@@ -8,6 +8,9 @@ from html.parser import HTMLParser
 from .inventory import ROOT, archive_entries
 
 VERSION = 'html-1'
+ENCODING_OVERRIDES = {
+    'e475d527542fd5d04c4e55bbca963b7f6683a4fa75de3f82218251495622bb4b': 'shift_jis',
+}
 
 class Parser(HTMLParser):
     def __init__(self):
@@ -67,11 +70,13 @@ class Parser(HTMLParser):
         else:
             self.text.append(data)
 
-def parse(raw):
+def parse(raw, encoding='utf-8-sig'):
     parser = Parser()
-    parser.feed(raw.decode('utf-8-sig',errors='strict'))
+    parser.feed(raw.decode(encoding,errors='strict'))
     parser.close()
     parser.flush()
+    for row in parser.lines:
+        row['encoding'] = encoding
     return parser.lines
 
 def import_archive(path, db_path, limit=1, dry_run=False, source_prefix='TaeKim/TaeKim_RU.zip'):
@@ -84,12 +89,14 @@ def import_archive(path, db_path, limit=1, dry_run=False, source_prefix='TaeKim/
             raw=z.read(entry)
             checksum=hashlib.sha256(raw).hexdigest()
             source=source_prefix+'!/'+entry.filename
+            encoding=ENCODING_OVERRIDES.get(checksum,'utf-8-sig')
+            version=VERSION if encoding=='utf-8-sig' else VERSION+'-shift-jis-1'
             def load():
                 try:
-                    return parse(raw), []
-                except (UnicodeError, ValueError):
-                    return [], [dict(locator='$', reason='invalid_html')]
-            report.append(run_import(db_path, source, checksum, VERSION, load, dry_run))
+                    return parse(raw,encoding), []
+                except (UnicodeError, ValueError) as error:
+                    return [], [dict(locator='$', reason='invalid_html',encoding=encoding,error=type(error).__name__)]
+            report.append(run_import(db_path, source, checksum, version, load, dry_run))
     return report
 
 if __name__ == '__main__':

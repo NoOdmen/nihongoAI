@@ -1,5 +1,8 @@
 # Программа и результаты тестирования
 
+## HTML Shift_JIS — 09.12.2026
+`npm run test:content`: PASS, 18 тестов; проверены явная кодировка, строгий UTF-8 по умолчанию и отказ на оборванном Shift_JIS. Реальный glossary.html: строгий decode/encode roundtrip PASS. Пакет dry-run: 92 источника/37957 записей/0 карантина/0 ошибок. Apply: 1 parsed/91 skipped; повтор 0 parsed/92 skipped. Исходный архив не изменён.
+
 ## Массовый импорт — 09.12.2026
 `npm run test:content`: PASS, 17 тестов, включая вложенный DOCX textbox без повторения текста. `python -X utf8 -m content_engine.batch`: 92 источника, 37822 записи, 1 карантин, 0 ошибок. Два запуска с --apply: 89 parsed/3 skipped, затем 0 parsed/92 skipped. SQLite quick_check и сверка количества staged с каждым источником отчёта выполнены отдельно. Учебная/лингвистическая проверка и UI каталога ещё не выполнены.
 
