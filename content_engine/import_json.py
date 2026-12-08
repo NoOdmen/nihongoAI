@@ -40,12 +40,12 @@ def parse(raw):
                                 translation_language='en', quality='review_needed'))
     return records, issues
 
-def import_archive(path, db_path, dry_run=False):
+def import_archive(path, db_path, dry_run=False, member=MEMBER):
     with zipfile.ZipFile(path) as archive:
         archive_entries(archive)
-        raw = archive.read(MEMBER)
+        raw = archive.read(member)
     checksum = hashlib.sha256(raw).hexdigest()
-    source = 'Hanabira/Hanabira_content.zip!/' + MEMBER
+    source = 'Hanabira/Hanabira_content.zip!/' + member
     from .staging import run_import
     def load():
         try:

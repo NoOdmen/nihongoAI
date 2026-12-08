@@ -5,7 +5,7 @@ import zipfile
 import xml.etree.ElementTree as ET
 from .inventory import ROOT, archive_entries, digest
 
-VERSION = 'docx-2'
+VERSION = 'docx-3'
 NS = {'w': 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'}
 
 def parse(path):
@@ -16,8 +16,9 @@ def parse(path):
             raise ValueError('DTD запрещён')
         tree = ET.fromstring(raw)
         result = []
-        def inline(node, rubies):
+        def inline(node, rubies, root=False):
             tag=node.tag.rsplit('}',1)[-1]
+            if tag=='p' and not root: return ''
             if tag=='ruby':
                 base=node.find('w:rubyBase',NS);reading=node.find('w:rt',NS)
                 value=''.join(base.itertext()) if base is not None else ''
@@ -36,12 +37,11 @@ def parse(path):
                 cell=dict(locator=locator,grid_span=span.get('{'+NS['w']+'}val') if span is not None else '1',
                           vertical_merge=merge.get('{'+NS['w']+'}val','continue') if merge is not None else None)
             if tag=='p':
-                rubies=[];text=inline(node,rubies).strip()
+                rubies=[];text=inline(node,rubies,True).strip()
                 if text:
                     style=node.find('w:pPr/w:pStyle',NS)
                     result.append(dict(locator=locator,text=text,ruby=rubies,cell=cell,
                         style=style.get('{'+NS['w']+'}val') if style is not None else None))
-                return
             counts={}
             for child in node:
                 name=child.tag.rsplit('}',1)[-1];index=counts.get(name,0);counts[name]=index+1

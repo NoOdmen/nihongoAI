@@ -1,5 +1,8 @@
 # Программа и результаты тестирования
 
+## Массовый импорт — 09.12.2026
+`npm run test:content`: PASS, 17 тестов, включая вложенный DOCX textbox без повторения текста. `python -X utf8 -m content_engine.batch`: 92 источника, 37822 записи, 1 карантин, 0 ошибок. Два запуска с --apply: 89 parsed/3 skipped, затем 0 parsed/92 skipped. SQLite quick_check и сверка количества staged с каждым источником отчёта выполнены отдельно. Учебная/лингвистическая проверка и UI каталога ещё не выполнены.
+
 ## DOCX v2 — 09.12.2026
 `npm run test:content`: PASS, 16 тестов, новый fixture таблицы/gridSpan/ruby/переноса строки. Два запуска `python -X utf8 -m content_engine.import_docx`: parsed 3181, skipped 3181. Сверка отличия от v1 (3187) ещё NOT RUN, полнота извлечения не подтверждена.
 
