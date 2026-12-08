@@ -1,5 +1,8 @@
 # Состояние учебных материалов
 
+## Hanabira JSON — 09.12.2026
+hanabira-json-1: N5 JSON из Hanabira_content.zip, 136 записей, 0 карантинных. Dry-run подтвердил те же количества, импорт parsed, повтор skipped. Хэш и UTC-время в data/import-runs.jsonl; исходные объекты/локаторы в staged, дефекты в import_issues. Английские объяснения и переводы помечены en, русскими не объявляются. Качество review_needed, лицензия unverified. Остальные 15 JSON пока не импортированы.
+
 ## Контрольная точка — 09.12.2026
 Реестр data/manifest.json: 30 оригиналов, 1 498 292 384 байта. DOCX v1 Konomi/Book_1.docx: 3187 непустых абзацев; HTML v1 Tae Kim address.html: 64 блока. Повторы skipped. SQLite: data/content.sqlite; машинный журнал: data/import-runs.jsonl. Статусы review_needed/unverified, проверенных уроков 0.
 
