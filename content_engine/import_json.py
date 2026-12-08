@@ -46,37 +46,13 @@ def import_archive(path, db_path, dry_run=False):
         raw = archive.read(MEMBER)
     checksum = hashlib.sha256(raw).hexdigest()
     source = 'Hanabira/Hanabira_content.zip!/' + MEMBER
-    report = dict(source=source, hash=checksum, version=VERSION, at=datetime.now(timezone.utc).isoformat())
-    if not dry_run and db_path.exists():
-        with closing(sqlite3.connect(db_path)) as db:
-            if db.execute("SELECT 1 FROM sqlite_master WHERE name='runs'").fetchone():
-                previous = db.execute('SELECT count FROM runs WHERE source=? AND hash=? AND version=?',
-                                      (source,checksum,VERSION)).fetchone()
-                if previous:
-                    return dict(report, status='skipped', accepted=previous[0])
-    try:
-        records, issues = parse(raw)
-    except (ValueError, UnicodeError, RecursionError):
-        records, issues = [], [dict(locator='$', reason='invalid_document')]
-    report.update(status='dry_run' if dry_run else 'parsed', accepted=len(records), quarantined=len(issues))
-    if dry_run:
-        return report
-    db_path.parent.mkdir(parents=True, exist_ok=True)
-    with closing(sqlite3.connect(db_path)) as db:
-        db.executescript('''CREATE TABLE IF NOT EXISTS runs(source TEXT, hash TEXT, version TEXT, count INTEGER,
-            PRIMARY KEY(source,hash,version));
-            CREATE TABLE IF NOT EXISTS staged(source TEXT, hash TEXT, version TEXT, locator TEXT, payload TEXT,
-            quality TEXT DEFAULT 'review_needed', license TEXT DEFAULT 'unverified',
-            PRIMARY KEY(source,hash,version,locator));
-            CREATE TABLE IF NOT EXISTS import_issues(source TEXT, hash TEXT, version TEXT, locator TEXT, payload TEXT,
-            PRIMARY KEY(source,hash,version,locator));''')
-        with db:
-            db.executemany('INSERT INTO staged(source,hash,version,locator,payload) VALUES(?,?,?,?,?)',
-                [(source,checksum,VERSION,r['locator'],json.dumps(r,ensure_ascii=False)) for r in records])
-            db.executemany('INSERT INTO import_issues VALUES(?,?,?,?,?)',
-                [(source,checksum,VERSION,r['locator'],json.dumps(r,ensure_ascii=False)) for r in issues])
-            db.execute('INSERT INTO runs VALUES(?,?,?,?)',(source,checksum,VERSION,len(records)))
-    return report
+    from .staging import run_import
+    def load():
+        try:
+            return parse(raw)
+        except (ValueError, UnicodeError, RecursionError):
+            return [], [dict(locator='$', reason='invalid_document')]
+    return run_import(db_path, source, checksum, VERSION, load, dry_run)
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()

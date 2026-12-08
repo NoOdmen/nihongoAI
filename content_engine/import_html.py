@@ -74,34 +74,22 @@ def parse(raw):
     parser.flush()
     return parser.lines
 
-def import_archive(path, db_path, limit=1):
-    db_path.parent.mkdir(parents=True,exist_ok=True)
+def import_archive(path, db_path, limit=1, dry_run=False, source_prefix='TaeKim/TaeKim_RU.zip'):
+    from .staging import run_import
     report=[]
-    with zipfile.ZipFile(path) as z, closing(sqlite3.connect(db_path)) as db:
+    with zipfile.ZipFile(path) as z:
         entries=archive_entries(z)
-        db.executescript('''CREATE TABLE IF NOT EXISTS runs(source TEXT, hash TEXT, version TEXT, count INTEGER,
-            PRIMARY KEY(source,hash,version));
-            CREATE TABLE IF NOT EXISTS staged(source TEXT, hash TEXT, version TEXT, locator TEXT, payload TEXT,
-            quality TEXT DEFAULT 'review_needed', license TEXT DEFAULT 'unverified',
-            PRIMARY KEY(source,hash,version,locator));''')
         candidates=sorted((i for i in entries if i.filename.lower().endswith(('.html','.htm'))),key=lambda i:i.filename)
         for entry in candidates[:limit]:
             raw=z.read(entry)
             checksum=hashlib.sha256(raw).hexdigest()
-            source='TaeKim/TaeKim_RU.zip!/'+entry.filename
-            old=db.execute('SELECT count FROM runs WHERE source=? AND hash=? AND version=?',(source,checksum,VERSION)).fetchone()
-            if old:
-                report.append(dict(source=source,status='skipped',records=old[0]))
-                continue
-            try:
-                records=parse(raw)
-                with db:
-                    db.executemany('INSERT INTO staged(source,hash,version,locator,payload) VALUES(?,?,?,?,?)',
-                        [(source,checksum,VERSION,r['locator'],json.dumps(r,ensure_ascii=False)) for r in records])
-                    db.execute('INSERT INTO runs VALUES(?,?,?,?)',(source,checksum,VERSION,len(records)))
-                report.append(dict(source=source,status='parsed',records=len(records)))
-            except (UnicodeError, ValueError) as e:
-                report.append(dict(source=source,status='quarantine',error=type(e).__name__))
+            source=source_prefix+'!/'+entry.filename
+            def load():
+                try:
+                    return parse(raw), []
+                except (UnicodeError, ValueError):
+                    return [], [dict(locator='$', reason='invalid_html')]
+            report.append(run_import(db_path, source, checksum, VERSION, load, dry_run))
     return report
 
 if __name__ == '__main__':
