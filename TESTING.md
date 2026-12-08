@@ -1,6 +1,7 @@
 # Программа и результаты тестирования
 
 ## Результаты — 09.12.2026
+`npm ci --offline`: PASS; `git diff --cached --check`: PASS; `git check-ignore`: PASS для оригиналов, OLD и data. Коммит кода 4771f29. CIM-характеристики прочитаны вне песочницы после отказа доступа внутри неё; сведения сохранены в PROGRESS.md.
 Среда Windows, Node 24.13.1, Python 3.11.0, Git 2.53.0.windows.1.
 - `npm run build`: PASS (статический каркас, не финальный React/Vite build).
 - `npm run test:content`: PASS, 4 теста: реестр/хэши/PDF, traversal/symlink, DOCX транзакции/повтор/битый XML, HTML ruby/script/nav/ссылки/повтор.
