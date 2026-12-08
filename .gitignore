@@ -1,0 +1,18 @@
+/МАТЕРИАЛ/
+/日本語 OLD/
+/data/
+/content/
+/dist/
+node_modules/
+__pycache__/
+*.pyc
+.env*
+!.env.example
+*.sqlite*
+*.db
+*.apkg
+*.mp3
+*.wav
+*.zip
+/backups/
+/test-results/
