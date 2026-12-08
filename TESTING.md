@@ -1,5 +1,8 @@
 # Программа и результаты тестирования
 
+## Каталог — 09.12.2026
+`npm run test:content`: PASS, 19 тестов. Новый тест проверяет выбор версии отчёта, исключение старой версии, язык en, отказ для dry-run и неверного количества. `python -X utf8 -m content_engine.catalog`: PASS, 92 источника/37957 записей, сверка с SQLite. API/UI каталога пока не реализованы.
+
 ## HTML Shift_JIS — 09.12.2026
 `npm run test:content`: PASS, 18 тестов; проверены явная кодировка, строгий UTF-8 по умолчанию и отказ на оборванном Shift_JIS. Реальный glossary.html: строгий decode/encode roundtrip PASS. Пакет dry-run: 92 источника/37957 записей/0 карантина/0 ошибок. Apply: 1 parsed/91 skipped; повтор 0 parsed/92 skipped. Исходный архив не изменён.
 
