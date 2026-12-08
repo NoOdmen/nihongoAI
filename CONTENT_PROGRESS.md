@@ -1,5 +1,8 @@
 # Состояние учебных материалов
 
+## XLSX — 09.12.2026
+xlsx-1 / Irodori/kanji_list.xlsx: 1082 staging-записи, включая 1079 строк, 2 листа и метаданные книги; 10177 ячеек, 0 формул. SHA-256 9f28d6e8e05e67a17ba4c31cfcfab7994c3c33e8846f96638269c9ba38e26c52. Dry-run/parsed/skipped подтверждены, журнал data/import-runs.jsonl. Качество review_needed, права unverified. Заголовки/пустые форматированные строки ещё не отделены от учебных данных, количество записей не равно количеству кандзи. Оригинал не изменён.
+
 ## Hanabira JSON — 09.12.2026
 hanabira-json-1: N5 JSON из Hanabira_content.zip, 136 записей, 0 карантинных. Dry-run подтвердил те же количества, импорт parsed, повтор skipped. Хэш и UTC-время в data/import-runs.jsonl; исходные объекты/локаторы в staged, дефекты в import_issues. Английские объяснения и переводы помечены en, русскими не объявляются. Качество review_needed, лицензия unverified. Остальные 15 JSON пока не импортированы.
 
