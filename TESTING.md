@@ -1,5 +1,8 @@
 # Программа и результаты тестирования
 
+## Аудио — 09.12.2026
+`npm run test:content`: PASS, 13 тестов. Добавлены WAV/MP3 длительность, обрезанные данные/ID3, исключение AppleDouble, карантин, кэш и инвалидирование изменённого архива. `python -X utf8 -m content_engine.audio_metadata`: два inspected/validated_structural, повтор два skipped. Реальные образцы: WAV 117.534 с, MP3 41.979 с по кадрам. Тест MP3 использует синтетические кадры для метаданных, не доказывает декодируемость; прослушивание и декодирование реального аудио NOT RUN.
+
 ## APKG — 09.12.2026
 `npm run test:content`: PASS, 11 тестов. Новые: readonly preview/неизменность SHA-256, количества/поля/осиротевшая карточка, отсутствие истории, traversal, неверная SQLite-сигнатура, запрет fallback к legacy при повреждении современной коллекции. `python -X utf8 -m content_engine.preview_apkg`: PASS на реальном Zstandard APKG, 4794/6656/0, без осиротевших связей. `git diff --check`: PASS. Проверка полного Anki-импорта, media и FSRS ещё NOT RUN.
 
