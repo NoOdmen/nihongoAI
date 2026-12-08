@@ -1,5 +1,8 @@
 # Программа и результаты тестирования
 
+## APKG — 09.12.2026
+`npm run test:content`: PASS, 11 тестов. Новые: readonly preview/неизменность SHA-256, количества/поля/осиротевшая карточка, отсутствие истории, traversal, неверная SQLite-сигнатура, запрет fallback к legacy при повреждении современной коллекции. `python -X utf8 -m content_engine.preview_apkg`: PASS на реальном Zstandard APKG, 4794/6656/0, без осиротевших связей. `git diff --check`: PASS. Проверка полного Anki-импорта, media и FSRS ещё NOT RUN.
+
 ## XLSX — 09.12.2026
 `npm run test:content`: PASS, 8 тестов. Добавлены проверки shared/inline строк, boolean, пустой ячейки, числового значения и формулы без вычисления, объединений, dry-run без БД, идемпотентности, запрета внешнего листа и traversal в relationship. `python -X utf8 -m content_engine.import_xlsx --dry-run`: 1082; обычный запуск parsed 1082; повтор skipped 1082. Сводка реального reader: 2 листа/1079 строк/10177 ячеек/0 формул. UI не менялся, браузерные проверки остаются открытыми.
 
