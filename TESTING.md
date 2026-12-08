@@ -1,5 +1,8 @@
 # Программа и результаты тестирования
 
+## DOCX v2 — 09.12.2026
+`npm run test:content`: PASS, 16 тестов, новый fixture таблицы/gridSpan/ruby/переноса строки. Два запуска `python -X utf8 -m content_engine.import_docx`: parsed 3181, skipped 3181. Сверка отличия от v1 (3187) ещё NOT RUN, полнота извлечения не подтверждена.
+
 ## Общий staging — 09.12.2026
 `npm run test:content`: PASS, 15 тестов после переноса всех четырёх адаптеров. Новые проверки: dry-run без БД, skipped без вызова loader, rollback после вставки staged при ошибке сериализации issues, стабильность source_id между версиями, backup старой схемы, отказ при несовместимых колонках без изменения файла. Реальные `python -X utf8 -m content_engine.import_docx/import_html/import_json/import_xlsx` (четыре отдельные команды): skipped 3187/64/136/1082. Интерфейс не менялся.
 
