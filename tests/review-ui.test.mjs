@@ -51,3 +51,13 @@ test('offline review status is built once without an invented send failure',asyn
  assert.match(message,/Сохранено карточек: 0/);assert.equal((message.match(/блокировку между вкладками/g)||[]).length,1);assert.doesNotMatch(message,/Не удалось отправить/);
  assert.doesNotMatch(offlineReviewStatus('',0,0,true),/блокировку/);
 });
+
+test('settings refresh restores draft and revealed answer only for the same card',async()=>{
+ const {restoreReviewDraft}=await import('../web/review.js');
+ const nodes={'#review-local-answer':{value:''},'#review-back':{textContent:''},'#review-answer':{hidden:true},'#review-reveal':{hidden:false}};
+ const document={querySelector:key=>nodes[key]},snapshot={id:'a',draft:'мой ответ',revealed:true,back:'ответ карточки'};
+ restoreReviewDraft(document,snapshot,'b');assert.equal(nodes['#review-local-answer'].value,'');assert.equal(nodes['#review-back'].textContent,'');assert.equal(nodes['#review-answer'].hidden,true);
+ restoreReviewDraft(document,snapshot,'a');assert.equal(nodes['#review-local-answer'].value,'мой ответ');assert.equal(nodes['#review-back'].textContent,'ответ карточки');assert.equal(nodes['#review-answer'].hidden,false);assert.equal(nodes['#review-reveal'].hidden,true);
+ nodes['#review-back'].textContent='';nodes['#review-answer'].hidden=true;nodes['#review-reveal'].hidden=false;
+ restoreReviewDraft(document,{...snapshot,revealed:false},'a');assert.equal(nodes['#review-local-answer'].value,'мой ответ');assert.equal(nodes['#review-back'].textContent,'');assert.equal(nodes['#review-answer'].hidden,true);
+});

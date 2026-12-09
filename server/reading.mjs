@@ -111,6 +111,26 @@ const passageWordIds={
  'continuation-rain-event':{公園:'kouen'},
  'continuation-delivery-note':{時間:'jikan'}
 };
+// Human-authored notes anchored to the complete sentence, not automatic analysis.
+const sentenceNotes={
+ 'starter-two-books':[
+  {sentence:'これは私の本です。',note:'は обозначает тему; の связывает 私 и 本, показывая принадлежность. です завершает вежливое утверждение.',lessonId:'starter-possessive-no'},
+ ],
+ 'starter-library-plan':[
+  {sentence:'駅で友達に会います。',note:'で отмечает место действия, а に указывает человека, с которым встречаются при глаголе 会う.',lessonId:'starter-place-action'},
+ ],
+ 'starter-book-request':[
+  {sentence:'田中さん、本を学校へ持ってきてください。',note:'を отмечает предмет просьбы, へ — направление; форма てください выражает вежливую просьбу.',lessonId:'starter-polite-request'},
+ ],
+ 'continuation-rain-event':[
+  {sentence:'雨が降ったら、中止ではなく、市民会館で行います。',note:'降ったら задаёт условие «если пойдёт»; ではなく противопоставляет отмену другому варианту, а で отмечает место проведения.',lessonId:'starter-condition-tara'},
+  {sentence:'参加する人は、入り口で名前を書いてください。',note:'参加する определяет 人; は выделяет участников как тему, で отмечает место, а てください выражает просьбу.',lessonId:'starter-polite-request'},
+ ],
+ 'continuation-delivery-note':[
+  {sentence:'荷物は持ち帰りました。',note:'は выделяет посылку как тему; 持ち帰りました — вежливая прошедшая форма действия, которым её забрали обратно.'},
+  {sentence:'電話の受付時間は午前九時から午後五時までです。',note:'の связывает телефон и время приёма; から и まで обозначают начало и конец интервала.',lessonId:'starter-from-to'},
+ ]
+};
 export function listReadings() {return readings.map(({id,title})=>({id,title}));}
 function selectReading(id='starter-two-books') {const found=readings.find(item=>item.id===id);if(!found)throw new RangeError('Unknown reading');return found;}
 
@@ -120,14 +140,18 @@ export function getReading(id='starter-two-books') {
   if(selected.wordIds) {const words=new Map(searchDictionary().entries.map(item=>[item.id,item]));rest.glossary=selected.wordIds.map(wordId=>{const word=words.get(wordId);if(!word)throw new Error('Missing glossary word');return {id:word.id,japanese:word.japanese,reading:word.reading,meaning:word.meaning};});}
   const words=new Map(searchDictionary().entries.map(item=>[item.id,item]));
   const links=passageWordIds[id] ?? {};
-  const seen=new Set();
-  rest.passage=selected.passage.map(line=>({...line,segments:line.segments.map(segment=>{
+  const seen=new Set(), notes=sentenceNotes[id] ?? [], seenNotes=new Set();
+  rest.passage=selected.passage.map(line=>{
+    const sentence=line.segments.map(segment=>segment.text).join('');
+    const note=notes.find(item=>item.sentence===sentence); if(note) seenNotes.add(sentence);
+    return {...line,...(note ? {breakdown:{note:note.note,...(note.lessonId ? {lessonId:note.lessonId} : {})}} : {}),segments:line.segments.map(segment=>{
     const wordId=links[segment.text]; if (!wordId) return segment;
     const word=words.get(wordId);
     if (!word || word.japanese!==segment.text || (segment.reading && word.reading!==segment.reading)) throw new Error('Invalid reading dictionary link');
     seen.add(segment.text);
     return {...segment,dictionary:{id:word.id,japanese:word.japanese,reading:word.reading,meaning:word.meaning}};
-  })}));
+  })};});
+  if(notes.some(item=>!seenNotes.has(item.sentence))) throw new Error('Unmatched sentence note');
   if(Object.keys(links).some(form=>!seen.has(form))) throw new Error('Unused reading dictionary link');
   return structuredClone({...rest,questions:questions.map(({answer,answers,feedback,disputedFeedback,...item}) => item)});
 }

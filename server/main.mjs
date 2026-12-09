@@ -22,7 +22,7 @@ import { addStudyCard } from './study-cards.mjs';
 import { getReading, getReadingState, submitReading, listReadings } from './reading.mjs';
 import { getWriting, getWritingState, submitWriting } from './writing.mjs';
 import { getDiagnostic, getDiagnosticHistory, submitDiagnostic } from './diagnostics.mjs';
-import { nextReview, revealReview, rateReview, prepareOfflineReview } from './reviews.mjs';
+import { nextReview, revealReview, rateReview, prepareOfflineReview, getReviewSettings, saveReviewSettings } from './reviews.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const projectFingerprint = createHash('sha256').update(resolve(fileURLToPath(import.meta.url)).toLowerCase(), 'utf8').digest('hex');
@@ -68,6 +68,7 @@ const postPaths = new Set(['/api/v1/chapter-practice/hint','/api/v1/chapter-prac
 postPaths.add('/api/v1/kana/attempt');
 postPaths.add('/api/v1/kanji/attempt');
 postPaths.add('/api/v1/dictionary/review-card');
+postPaths.add('/api/v1/reviews/settings/save');
 postPaths.add('/api/v1/writing/attempt');
 const maxAttemptBytes = 8192;
 
@@ -123,6 +124,7 @@ export function createApp({dataRoot = resolve(root,'data'), webRoot = resolve(ro
         if([...url.searchParams.keys()].some(key=>key!=='card') || url.searchParams.getAll('card').length>1)return send(400,{error:'Некорректная карточка'});
         try{return send(200,await nextReview(dataRoot,url.searchParams.get('card') ?? undefined));}catch(error){if(error instanceof RangeError)return send(400,{error:'Некорректная карточка'});throw error;}
       }
+      if (url.pathname === '/api/v1/reviews/settings') return send(200,getReviewSettings(dataRoot));
       if (url.pathname === '/api/v1/diagnostic') {
         if ([...url.searchParams.keys()].some(key=>key!=='set') || url.searchParams.getAll('set').length>1) return send(400,{error:'Некорректная диагностика'});
         try{return send(200,getDiagnostic(url.searchParams.get('set') ?? undefined));}catch(error){if(error instanceof RangeError)return send(400,{error:'Некорректная диагностика'});throw error;}
@@ -196,6 +198,7 @@ export function createApp({dataRoot = resolve(root,'data'), webRoot = resolve(ro
         try {
           const input = await attemptBody(req);
           if (url.pathname === reviewRevealPath) return send(200, await revealReview(dataRoot, input));
+          if (url.pathname === '/api/v1/reviews/settings/save') return send(200,saveReviewSettings(dataRoot,input));
           if (url.pathname === '/api/v1/plan/settings') return send(200, savePlanSettings(dataRoot,input));
           if (url.pathname === '/api/v1/reviews/offline-prepare') { if (!input || typeof input !== 'object' || Array.isArray(input) || Object.keys(input).some(key=>key !== 'id')) throw new RangeError('Invalid request'); return send(200, prepareOfflineReview(dataRoot,input.id)); }
           if (url.pathname === '/api/v1/tutor/ask') return send(200, await tutor.ask(input));

@@ -6,6 +6,12 @@ export function reviewDirection(id) {
   return !match ? null : match[1]==='jp-ru' ? 'Японский → русский' : 'Русский → японский';
 }
 export const visibleOfflineCards=(cards,selectedId)=>selectedId ? cards.filter(card=>card.id===selectedId) : cards;
+export const retainedReviewDraft=(snapshot,nextId)=>snapshot && snapshot.id===nextId ? snapshot : null;
+export function restoreReviewDraft(document,snapshot,nextId) {
+  const retained=retainedReviewDraft(snapshot,nextId);if(!retained)return;
+  document.querySelector('#review-local-answer').value=retained.draft;
+  if(retained.revealed){document.querySelector('#review-back').textContent=retained.back;document.querySelector('#review-answer').hidden=false;document.querySelector('#review-reveal').hidden=true;}
+}
 export function offlineReviewStatus(message,cardCount,eventCount,lockAvailable) {
   const base=message || `Сохранено карточек: ${cardCount} из 10. Ожидают подтверждения оценок: ${eventCount}.`;
   return base+(lockAvailable?'':' Отправка оценок недоступна: браузер не поддерживает блокировку между вкладками. Оценки остаются на устройстве.');
@@ -39,7 +45,8 @@ function setBusy(value) {
 function displayText(element, value) {
   element.textContent = typeof value === 'string' ? value : JSON.stringify(value ?? '');
 }
-async function loadReview() {
+async function loadReview({preserveCurrent=false}={}) {
+  const snapshot=preserveCurrent && card ? {id:card.id,draft:review('#review-local-answer').value,revealed:!review('#review-answer').hidden,back:review('#review-back').textContent} : null;
   setBusy(true); card = null;
   review('#review-card').hidden = true; review('#review-status').textContent = 'Загрузка карточек…';
   try {
@@ -60,6 +67,7 @@ async function loadReview() {
     review('#review-local-answer').value='';
     review('#review-back').textContent = ''; review('#review-answer').hidden = true;
     review('#review-reveal').hidden = false; review('#review-feedback').textContent = '';
+    restoreReviewDraft(document,snapshot,card.id);
     review('#review-card').hidden = false;
   } catch { review('#review-status').textContent = 'Не удалось загрузить очередь. Проверьте локальный сервер и обновите её.'; }
   finally { setBusy(false); }
@@ -96,6 +104,24 @@ reviewButtons().forEach(button => button.addEventListener('click', async () => {
   finally { setBusy(false); }
 }));
 review('#review-refresh').addEventListener('click', loadReview);
+const settings=document.createElement('form');
+settings.innerHTML='<h2>Настройки повторения</h2><p>Лимит относится только к новым карточкам. Карточки с наступившим сроком остаются в очереди. Цель удержания влияет на интервалы после следующих оценок; существующие сроки не меняются. Более высокая цель обычно увеличивает число повторений.</p><label>Новых карточек в день (0–200) <input name="newCardLimit" type="number" min="0" max="200" step="1" required></label> <label>Цель удержания, % (70–97) <input name="desiredRetention" type="number" min="70" max="97" step="1" required></label> <button type="submit">Сохранить настройки</button><p role="status"></p>';
+review('#review').append(settings);
+const settingsStatus=settings.querySelector('[role=status]');
+async function loadSettings(){
+  try {const response=await fetch('/api/v1/reviews/settings');if(!response.ok)throw new Error();const value=await response.json();settings.elements.newCardLimit.value=value.newCardLimit;settings.elements.desiredRetention.value=value.desiredRetention;settingsStatus.textContent='';}
+  catch {settingsStatus.textContent='Не удалось загрузить настройки.';}
+}
+settings.addEventListener('submit',async event=>{
+  event.preventDefault();if(!settings.reportValidity())return;
+  const button=settings.querySelector('button');button.disabled=true;settingsStatus.textContent='Сохраняем настройки…';
+  try {
+    const response=await fetch('/api/v1/reviews/settings/save',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({newCardLimit:Number(settings.elements.newCardLimit.value),desiredRetention:Number(settings.elements.desiredRetention.value)})});
+    if(!response.ok)throw new Error();settingsStatus.textContent='Настройки сохранены.';if(!retry && !busy)await loadReview({preserveCurrent:true});
+  } catch {settingsStatus.textContent='Не удалось сохранить настройки. Повторите попытку.';}
+  finally {button.disabled=false;}
+});
+loadSettings();
 async function recoverRating() {
   setBusy(true); review('#review-status').textContent = 'Проверяем сохранение предыдущей оценки…';
   try {

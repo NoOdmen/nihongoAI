@@ -4,7 +4,7 @@ import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { nextReview, revealReview, rateReview, prepareOfflineReview } from '../server/reviews.mjs';
+import { nextReview, revealReview, rateReview, prepareOfflineReview, getReviewSettings, saveReviewSettings, getReviewCounts } from '../server/reviews.mjs';
 
 test('FSRS review persists, replay is idempotent and source stays separate', () => {
   const dir = mkdtempSync(join(tmpdir(),'nihongo-review-'));
@@ -79,4 +79,54 @@ test('offline preparation and version conflict over HTTP do not change schedule'
  source.cards[0].back='back';writeFileSync(path,JSON.stringify(source));
  const result=await fetch(base+'/api/v1/reviews/rate',post(request));assert.equal(result.status,200);
  const again=await fetch(base+'/api/v1/reviews/rate',post(request));assert.deepEqual(await again.json(),await result.json());
+});
+
+test('settings persist, validate limits, preserve due cards and share policy with plan',()=>{
+ const dir=mkdtempSync(join(tmpdir(),'nihongo-review-settings-'));
+ try {
+  const cards=Array.from({length:4},(_,i)=>({id:`c${i}`,deck:'test',front:'front',back:'back'}));writeFileSync(join(dir,'anki-cards.json'),JSON.stringify({cards}));
+  assert.deepEqual(getReviewSettings(dir),{newCardLimit:20,desiredRetention:90});
+  rateReview(dir,{id:'c0',clientId:'first',rating:'easy'});rateReview(dir,{id:'c1',clientId:'second',rating:'easy'});
+  const db=new DatabaseSync(join(dir,'reviews.sqlite'));const before=db.prepare('SELECT * FROM fsrs_cards ORDER BY id').all();
+  try {db.prepare("UPDATE fsrs_cards SET due_at='2000-01-01T00:00:00.000Z' WHERE id='c0'").run();} finally {db.close();}
+  saveReviewSettings(dir,{newCardLimit:1,desiredRetention:95});
+  assert.deepEqual(getReviewSettings(dir),{newCardLimit:1,desiredRetention:95});
+  assert.deepEqual(getReviewCounts(dir),{available:true,due:1,newAvailable:0,status:'available'});
+  assert.equal(nextReview(dir).card.id,'c0');assert.equal(nextReview(dir,'c2').selection,'new_limit');
+  assert.throws(()=>rateReview(dir,{id:'c2',clientId:'blocked',rating:'good'}),{code:'NEW_CARD_LIMIT'});
+  assert.throws(()=>prepareOfflineReview(dir,'c2'),{code:'NEW_CARD_LIMIT'});
+  const check=new DatabaseSync(join(dir,'reviews.sqlite'),{readOnly:true});try {assert.equal(check.prepare("SELECT state_json FROM fsrs_cards WHERE id='c1'").get().state_json,before[1].state_json);assert.equal(check.prepare("SELECT due_at FROM fsrs_cards WHERE id='c1'").get().due_at,before[1].due_at);}finally{check.close();}
+  saveReviewSettings(dir,{newCardLimit:0,desiredRetention:85});assert.equal(nextReview(dir).card.id,'c0');assert.equal(getReviewCounts(dir).newAvailable,0);
+  rateReview(dir,{id:'c0',clientId:'due',rating:'easy'});assert.equal(nextReview(dir).newLimitReached,true);
+  for(const settings of [{newCardLimit:-1,desiredRetention:90},{newCardLimit:201,desiredRetention:90},{newCardLimit:1.5,desiredRetention:90},{newCardLimit:1,desiredRetention:69},{newCardLimit:1,desiredRetention:98},{newCardLimit:1,desiredRetention:90.5},{newCardLimit:'1',desiredRetention:90},{newCardLimit:1,desiredRetention:90,extra:1}]) assert.throws(()=>saveReviewSettings(dir,settings),RangeError);
+  assert.deepEqual(getReviewSettings(dir),{newCardLimit:0,desiredRetention:85});
+ } finally {rmSync(dir,{recursive:true,force:true});}
+});
+
+test('configured retention changes later ratings but settings do not reschedule or alter replay',()=>{
+ const dirs=[mkdtempSync(join(tmpdir(),'nihongo-retention-')),mkdtempSync(join(tmpdir(),'nihongo-retention-'))];
+ try {
+  const due=dirs.map((dir,i)=>{writeFileSync(join(dir,'anki-cards.json'),JSON.stringify({cards:[{id:'one',deck:'deck',front:'f',back:'b'}]}));saveReviewSettings(dir,{newCardLimit:20,desiredRetention:i?95:85});return rateReview(dir,{id:'one',clientId:'same',rating:'easy'}).dueAt;});
+  assert.ok(Date.parse(due[0])>Date.parse(due[1]));
+  saveReviewSettings(dirs[0],{newCardLimit:0,desiredRetention:97});assert.deepEqual(rateReview(dirs[0],{id:'one',clientId:'same',rating:'easy'}),{dueAt:due[0]});
+  const db=new DatabaseSync(join(dirs[0],'reviews.sqlite'),{readOnly:true});try{assert.equal(db.prepare('SELECT due_at FROM fsrs_cards').get().due_at,due[0]);}finally{db.close();}
+ } finally {for(const dir of dirs)rmSync(dir,{recursive:true,force:true});}
+});
+
+test('review settings HTTP rejects invalid requests and reopens saved values',async t=>{
+ const {createApp}=await import('../server/main.mjs');const dir=mkdtempSync(join(tmpdir(),'nihongo-review-settings-http-'));const server=createApp({dataRoot:dir});await new Promise(r=>server.listen(0,'127.0.0.1',r));t.after(async()=>{await new Promise(r=>server.close(r));rmSync(dir,{recursive:true,force:true});});
+ const base=`http://127.0.0.1:${server.address().port}`,post=body=>({method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+ assert.deepEqual(await (await fetch(base+'/api/v1/reviews/settings')).json(),{newCardLimit:20,desiredRetention:90});
+ assert.equal((await fetch(base+'/api/v1/reviews/settings/save',post({newCardLimit:0,desiredRetention:95}))).status,200);
+ assert.equal((await fetch(base+'/api/v1/reviews/settings/save',post({newCardLimit:201,desiredRetention:95}))).status,400);
+ assert.deepEqual(await (await fetch(base+'/api/v1/reviews/settings')).json(),{newCardLimit:0,desiredRetention:95});
+});
+
+test('legacy review database without settings uses the original defaults',()=>{
+ const dir=mkdtempSync(join(tmpdir(),'nihongo-review-legacy-'));
+ try {
+  writeFileSync(join(dir,'anki-cards.json'),JSON.stringify({cards:[{id:'one',deck:'deck',front:'f',back:'b'}]}));
+  const db=new DatabaseSync(join(dir,'reviews.sqlite'));db.exec('CREATE TABLE fsrs_cards (id TEXT PRIMARY KEY,due_at TEXT NOT NULL,state_json TEXT NOT NULL); CREATE TABLE fsrs_log (client_id TEXT PRIMARY KEY,card_id TEXT NOT NULL,rating TEXT NOT NULL,due_at TEXT NOT NULL,log_json TEXT NOT NULL)');db.close();
+  assert.deepEqual(getReviewSettings(dir),{newCardLimit:20,desiredRetention:90});assert.equal(getReviewCounts(dir).newAvailable,1);assert.equal(nextReview(dir).card.id,'one');
+ } finally {rmSync(dir,{recursive:true,force:true});}
 });

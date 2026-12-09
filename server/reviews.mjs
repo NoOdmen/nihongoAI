@@ -5,8 +5,13 @@ import { DatabaseSync } from 'node:sqlite';
 import { DefaultScheduler, Rating } from 'ts-fsrs';
 
 const scheduler = await DefaultScheduler({version:'FSRS-7', enableFuzz:false});
+// Whole percentages are deliberately bounded to avoid extreme review loads.
+const schedulers = new Map(await Promise.all(Array.from({length:28},async(_,i)=>{
+  const percent=i+70;
+  return [percent,percent===90?scheduler:await DefaultScheduler({version:'FSRS-7',enableFuzz:false,desiredRetention:percent/100})];
+})));
 const ratings = {again:Rating.Again, hard:Rating.Hard, good:Rating.Good, easy:Rating.Easy};
-const newCardLimit = 20;
+const defaultSettings = Object.freeze({newCardLimit:20,desiredRetention:90});
 
 function cards(root, activeDb) {
   let doc, absent = false;
@@ -57,6 +62,31 @@ export function prepareOfflineReview(dataRoot, id) {
 }
 function validateId(id) { if (typeof id !== 'string' || !id || id.length > 256) throw new RangeError('Invalid card ID'); }
 
+function readSettings(db) {
+  if (!hasTable(db,'review_settings')) return {...defaultSettings};
+  const row=db.prepare('SELECT new_card_limit,desired_retention FROM review_settings WHERE id=1').get();
+  if (!row) return {...defaultSettings};
+  return validateSettings({newCardLimit:row.new_card_limit,desiredRetention:row.desired_retention});
+}
+function validateSettings(input) {
+  if (!input || typeof input!=='object' || Array.isArray(input) || Object.keys(input).length!==2 || !Object.hasOwn(input,'newCardLimit') || !Object.hasOwn(input,'desiredRetention') || !Number.isInteger(input.newCardLimit) || input.newCardLimit<0 || input.newCardLimit>200 || !Number.isInteger(input.desiredRetention) || input.desiredRetention<70 || input.desiredRetention>97) throw new RangeError('Invalid review settings');
+  return {newCardLimit:input.newCardLimit,desiredRetention:input.desiredRetention};
+}
+export function getReviewSettings(root) {
+  const path=join(root,'reviews.sqlite');
+  if (!existsSync(path)) return {...defaultSettings};
+  const db=new DatabaseSync(path,{readOnly:true});
+  try {return readSettings(db);} finally {db.close();}
+}
+export function saveReviewSettings(root,input) {
+  const settings=validateSettings(input),db=openDb(root);
+  try {
+    db.exec('CREATE TABLE IF NOT EXISTS review_settings (id INTEGER PRIMARY KEY CHECK(id=1), new_card_limit INTEGER NOT NULL, desired_retention INTEGER NOT NULL)');
+    db.prepare('INSERT INTO review_settings VALUES (1,?,?) ON CONFLICT(id) DO UPDATE SET new_card_limit=excluded.new_card_limit,desired_retention=excluded.desired_retention').run(settings.newCardLimit,settings.desiredRetention);
+    return settings;
+  } finally {db.close();}
+}
+
 function newCardsLeft(db, now) {
   const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
@@ -66,7 +96,7 @@ function newCardsLeft(db, now) {
       AND json_extract(log_json, '$.reviewTime') >= ?
       AND json_extract(log_json, '$.reviewTime') < ?
   `).get(start.toISOString(), end.toISOString());
-  return Math.max(0, newCardLimit - count);
+  return Math.max(0, readSettings(db).newCardLimit - count);
 }
 
 function hasTable(db,name) {return Boolean(db?.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(name));}
@@ -76,7 +106,7 @@ function queuePolicy(all,db,now) {
   const due=all.filter(card=>states.has(card.id) && states.get(card.id)<=instant);
   due.sort((a,b)=>states.get(a.id).localeCompare(states.get(b.id)) || a.id.localeCompare(b.id));
   const fresh=all.filter(card=>!states.has(card.id)).sort((a,b)=>a.id.localeCompare(b.id));
-  const remaining=hasTable(db,'fsrs_log') ? newCardsLeft(db,now) : newCardLimit;
+  const remaining=hasTable(db,'fsrs_log') ? newCardsLeft(db,now) : readSettings(db).newCardLimit;
   return {due,fresh,allowance:Math.min(fresh.length,remaining)};
 }
 // Plan reads the exact queue policy without creating or migrating a learner database.
@@ -141,9 +171,10 @@ export function rateReview(dataRoot, input) {
         error.code = 'NEW_CARD_LIMIT';
         throw error;
       }
-      const card = row ? JSON.parse(row.state_json) : scheduler.newCard({cardId:input.id,now});
+      const activeScheduler=schedulers.get(readSettings(db).desiredRetention);
+      const card = row ? JSON.parse(row.state_json) : activeScheduler.newCard({cardId:input.id,now});
       if (row) {card.dueAt = new Date(card.dueAt); card.lastReviewAt = card.lastReviewAt ? new Date(card.lastReviewAt) : null;}
-      const result = scheduler.review({card,grade:ratings[input.rating],now});
+      const result = activeScheduler.review({card,grade:ratings[input.rating],now});
       const dueAt = result.card.dueAt.toISOString();
       db.prepare('INSERT INTO fsrs_cards VALUES (?,?,?) ON CONFLICT(id) DO UPDATE SET due_at=excluded.due_at,state_json=excluded.state_json').run(input.id,dueAt,JSON.stringify(result.card));
       db.prepare('INSERT INTO fsrs_log VALUES (?,?,?,?,?)').run(input.clientId,input.id,input.rating,dueAt,JSON.stringify(result.revlog));

@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { getReading, getReadingState, submitReading, listReadings } from '../server/reading.mjs';
 import { searchDictionary } from '../server/dictionary.mjs';
 import { createApp } from '../server/main.mjs';
+import { getCurriculum } from '../server/curriculum.mjs';
 
 test('reading separates ruby segments, translations and question keys', () => {
   const reading = getReading();
@@ -118,4 +119,22 @@ test('passage dictionary links are authored exact entries for both routes', () =
     }
   }
   assert.ok(getReading('continuation-rain-event').passage.flatMap(x=>x.segments).some(x=>x.text==='雨' && !x.dictionary));
+});
+
+
+test('authored sentence breakdowns target exact sentences and available course lessons', () => {
+  const lessons=new Set(getCurriculum().lessons.map(lesson=>lesson.id));
+  const expected={
+    'starter-two-books':['これは私の本です。'],
+    'starter-library-plan':['駅で友達に会います。'],
+    'starter-book-request':['田中さん、本を学校へ持ってきてください。'],
+    'continuation-rain-event':['雨が降ったら、中止ではなく、市民会館で行います。','参加する人は、入り口で名前を書いてください。'],
+    'continuation-delivery-note':['荷物は持ち帰りました。','電話の受付時間は午前九時から午後五時までです。']
+  };
+  for(const [id,sentences] of Object.entries(expected)) {
+    const lines=getReading(id).passage.filter(line=>line.breakdown);
+    assert.deepEqual(lines.map(line=>line.segments.map(segment=>segment.text).join('')),sentences);
+    for(const line of lines) {assert.ok(line.breakdown.note.length>20); if(line.breakdown.lessonId) assert.ok(lessons.has(line.breakdown.lessonId));}
+  }
+  assert.ok(getReading('continuation-rain-event').passage.some(line=>!line.breakdown));
 });

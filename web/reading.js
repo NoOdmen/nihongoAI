@@ -27,6 +27,12 @@ function renderText() {
       } else paragraph.append(content);
     }
     text.append(paragraph);if(translationToggle.checked)text.append(make('p',line.translation));
+    if(line.breakdown) {
+      const details=make('details'), summary=make('summary','Разобрать предложение'), explanation=make('p',line.breakdown.note);
+      details.append(summary,explanation);
+      if(line.breakdown.lessonId) {const link=make('a','Открыть связанный урок');link.href=`/course?lesson=${encodeURIComponent(line.breakdown.lessonId)}`;details.append(link);}
+      text.append(details);
+    }
   }
 }
 function renderState() {
