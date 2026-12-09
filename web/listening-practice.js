@@ -1,5 +1,7 @@
 const TRACK = '1415ddbcadb6996d232ebf025628149d8476ac6f9708c8eef564bb6703c9ebeb';
 const KEY = 'nihongo-listening-self-assessment-v1';
+const CHOICE_KEY = 'nihongo-listening-situation-v1';
+const choices = new Map([['introductions','Люди знакомятся и называют имена.'],['directions','Люди объясняют дорогу до станции.'],['shopping','Люди обсуждают цену покупки.']]);
 const levels = new Map([
   ['clear', 'Удалось уловить'],
   ['partial', 'Уловил(а) часть'],
@@ -8,6 +10,18 @@ const levels = new Map([
 
 export const hasPracticeTrack = items => Array.isArray(items) && items.some(item => item?.id === TRACK);
 export const canReveal = value => typeof value === 'string' && value.trim().length > 0;
+export function gradeSituation(value) {
+  if (!choices.has(value)) throw new RangeError('Invalid listening choice');
+  return value === 'introductions';
+}
+export function saveSituation(storage, value) {
+  gradeSituation(value);
+  storage.setItem(CHOICE_KEY,JSON.stringify({exerciseId:'irodori-worksheet-x-03-1',choice:value}));
+}
+export function readSituation(storage) {
+  try {const saved=JSON.parse(storage.getItem(CHOICE_KEY)); return saved?.exerciseId === 'irodori-worksheet-x-03-1' && choices.has(saved.choice) ? saved.choice : null;}
+  catch {return null;}
+}
 
 export function saveSelfAssessment(storage, value) {
   if (!levels.has(value)) throw new RangeError('Invalid self-assessment');
@@ -35,6 +49,41 @@ export function mountListeningPractice(items) {
     showListeningUnavailable('Для этого упражнения нужна локальная запись IRODORI Starter, урок 3, ❶.');
     return;
   }
+
+  const task = element('section');
+  task.append(element('h3','Понимание ситуации'),element('p','Послушайте запись ❶ выше. Что происходит в этой ситуации?'));
+  const form = element('form');
+  const options = element('fieldset'); options.append(element('legend','Выберите один вариант'));
+  const result = element('div'); result.setAttribute('role','status');
+  let savedChoice = null;
+  try {savedChoice = readSituation(localStorage);} catch {}
+  for (const [value,title] of choices) {
+    const option = element('label'); const radio = element('input');
+    radio.type='radio'; radio.name='situation'; radio.value=value; radio.required=true; radio.checked=value===savedChoice;
+    option.append(radio,document.createTextNode(` ${title}`)); options.append(option);
+  }
+  const submit=element('button','Проверить ответ'); submit.type='submit';
+  form.append(options,submit); task.append(form,result);
+  function showResult(value, stored) {
+    result.replaceChildren(element('p',gradeSituation(value) ? 'Верно: это знакомство.' : 'Попробуйте ещё раз: это ситуация знакомства.'));
+    result.append(element('p','Краткий пересказ: собеседники знакомятся и называют свои имена. Это смысловой ориентир, не дословная расшифровка.'));
+    const refs = [
+      ['Официальная страница аудио','https://www.irodori.jpf.go.jp/en/worksheet/audio/starter_01.html'],
+      ['Рабочий лист, урок 3, ❶','https://www.irodori.jpf.go.jp/assets/data/resources/Grammar_Worksheets_X.pdf#page=2'],
+      ['Ключ к рабочему листу','https://www.irodori.jpf.go.jp/assets/data/resources/Grammar_Worksheets_Answer.pdf#page=8'],
+      ['Сведения о записи ответов','https://www.irodori.jpf.go.jp/assets/data/resources/Grammar_Worksheets_Answer.pdf#page=5']
+    ];
+    const list=element('ul');
+    for (const [title,url] of refs) {const li=element('li');const link=element('a',title);link.href=url;link.rel='noopener noreferrer';li.append(link);list.append(li);}
+    result.append(list,element('p',stored ? 'Ответ сохранён на этом устройстве.' : 'Ответ показан, но сохранить его в браузере не удалось.'));
+  }
+  form.addEventListener('submit',event => {
+    event.preventDefault(); const value=new FormData(form).get('situation');
+    if (!choices.has(value)) return;
+    let stored=true; try {saveSituation(localStorage,value);} catch {stored=false;}
+    showResult(value,stored);
+  });
+  if (savedChoice) showResult(savedChoice,true);
 
   const status = element('p', 'Включите запись выше и запишите слова или звуки, которые удалось услышать.');
   status.setAttribute('role', 'status');
@@ -88,5 +137,5 @@ export function mountListeningPractice(items) {
     }
     hints.append(field, assessment);
   });
-  host.replaceChildren(status, label, privacy, reveal, hints);
+  host.replaceChildren(task, status, label, privacy, reveal, hints);
 }

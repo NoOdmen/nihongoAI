@@ -75,7 +75,13 @@ function showChapters() {
       if(completed.has(item.id)) li.append(make('span','✓ '));
       li.append(link);list.append(li);
     }
-    section.append(list);chapters.append(section);
+    section.append(list);
+    if (['sentences','actions','past','requests','places'].includes(chapter.id)) {
+      const practiceLink=make('a','Попрактиковаться после главы');
+      practiceLink.href=`/course?practice=${encodeURIComponent(chapter.id)}`;
+      section.append(practiceLink);
+    }
+    chapters.append(section);
   }
   if (active) [...chapters.querySelectorAll('a')].find(link=>link.getAttribute('href')===active)?.focus({preventScroll:true});
 }
@@ -104,6 +110,9 @@ async function refreshGuidance() {
   } catch { guidance.textContent = 'Рекомендация следующего урока пока недоступна.'; }
 }
 window.addEventListener('popstate',()=>{
+  const practice=new URLSearchParams(location.search).get('practice');
+  if(practice) {showPractice(practice);return;}
+  showCourseLesson();
   selectedLesson=new URLSearchParams(location.search).get('lesson') || 'desuka-prototype';
   if ([...selector.options].some(option=>option.value===selectedLesson)) selector.value=selectedLesson;
   retries.clear(); showChapters(); loadLesson();
@@ -218,4 +227,96 @@ async function loadLesson() {
   finally { if (sequence === loadSequence) button.disabled = false; }
 }
 $lesson('#lesson-refresh').addEventListener('click', loadLesson);
-loadLesson();
+
+const practicePanel=$lesson('#chapter-practice');
+const practiceStatus=$lesson('#chapter-practice-status');
+const practiceContent=$lesson('#chapter-practice-content');
+let practiceSequence=0;
+function practiceError(error) {
+  return error.network ? 'Не удалось связаться с локальным сервером. Проверьте подключение и повторите.' : error.conflict ? 'Попытка или версия задания изменилась. Обновите страницу или начните новую попытку.' : 'Сервер временно не может обработать запрос. Попробуйте ещё раз.';
+}
+async function practiceRequest(url,body) {
+  let response;
+  try {response=await fetch(url,body ? {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)} : undefined);}
+  catch {throw {network:true};}
+  if(!response.ok) throw {conflict:response.status===409};
+  try {return await response.json();} catch {throw {};}
+}
+function showCourseLesson() {
+  $lesson('#course-lesson-view').hidden=false;
+  practicePanel.hidden=true;
+}
+function showPractice(chapterId) {
+  $lesson('#course-lesson-view').hidden=true;practicePanel.hidden=false;practiceContent.replaceChildren();
+  practiceStatus.textContent='Загружаем задание…';
+  const sequence=++practiceSequence;
+  const supported=['sentences','actions','past','requests','places'];
+  if(!supported.includes(chapterId)) {practiceStatus.textContent='Практика для этой главы не найдена.';return;}
+  practiceRequest(`/api/v1/chapter-practice?chapterId=${encodeURIComponent(chapterId)}`).then(data=>{
+    if(sequence!==practiceSequence || practicePanel.hidden)return;
+    if(!Array.isArray(data.tasks) || !Array.isArray(data.attempts))throw {};
+    if(!data.tasks.length) {practiceStatus.textContent='Практика для этой главы пока недоступна.';return;}
+    practiceStatus.textContent='Прочитайте задание и предложите свой ответ.';
+    if (Number.isInteger(data.totalAttempts) && Number.isInteger(data.historyLimit)) {
+      practiceContent.append(make('p',`Всего попыток в главе: ${data.totalAttempts}. Показаны не более ${data.historyLimit} последних попыток по главе.`));
+    }
+    for(const task of data.tasks) renderPracticeTask(task,data.attempts);
+  }).catch(error=>{if(sequence===practiceSequence && !practicePanel.hidden)practiceStatus.textContent=practiceError(error);});
+}
+function renderPracticeTask(task,attempts) {
+  const section=make('section',undefined,'lesson-exercise');
+  section.append(make('h2','Новая ситуация'),make('p',task.prompt));
+  const previous=attempts.filter(item=>item.taskId===task.id);
+  if(previous.length) {
+    const history=make('details');history.append(make('summary','Последние ответы на это задание'));
+    const list=make('ol');
+    for(const item of previous.slice(-5).reverse()) {
+      const label=({correct:'Верно',incorrect:'Ошибка',disputed:'Нужна проверка'})[item.verdict] || 'Результат';
+      list.append(make('li',`${item.version && item.version!==task.version?'Ранняя версия задания. ':''}${label}. ${item.feedback} ${item.hintUsed?'С подсказкой в этой попытке.':'Без подсказки в этой попытке.'}`));
+    }
+    history.append(list);section.append(history);
+  }
+  const key=`nihongo-practice-${task.id}`;
+  let attempt=null;
+  try {const saved=JSON.parse(sessionStorage.getItem(key)||'null');if(saved?.taskId===task.id && typeof saved.clientId==='string')attempt=saved;} catch {}
+  let last=attempt && attempts.find(item=>item.clientId===attempt.clientId);
+  if(last){attempt=null;try{sessionStorage.removeItem(key);}catch{}}
+  const fresh=()=>({clientId:crypto.randomUUID(),taskId:task.id,expectedVersion:task.version});
+  const save=()=>{try{sessionStorage.setItem(key,JSON.stringify(attempt));}catch{}};
+  const form=make('form'),label=make('label','Ваш ответ'),input=document.createElement('textarea');
+  input.rows=3;input.maxLength=500;input.required=true;label.append(input);
+  const hintButton=make('button','Показать подсказку');hintButton.type='button';
+  const hint=make('p','');hint.setAttribute('role','status');
+  const submit=make('button','Проверить ответ');submit.type='submit';
+  const error=make('p','');error.setAttribute('role','status');
+  const result=make('div');result.hidden=true;result.setAttribute('role','status');
+  const again=make('button','Новая попытка');again.type='button';again.hidden=true;
+  const busy=value=>{hintButton.disabled=value;submit.disabled=value;};
+  const newAttempt=()=>{attempt=fresh();save();input.value='';input.disabled=false;hint.textContent='';error.textContent='';result.replaceChildren();result.hidden=true;again.hidden=true;submit.hidden=false;submit.textContent='Проверить ответ';hintButton.hidden=false;};
+  const showResult=item=>{
+    result.replaceChildren(make('p',({correct:'Верно',incorrect:'Ошибка',disputed:'Нужна проверка'})[item.verdict] || 'Результат'),make('p',item.feedback),make('p',item.hintUsed?'С подсказкой в этой попытке.':'Без подсказки в этой попытке.'));
+    result.hidden=false;again.hidden=false;submit.hidden=true;hintButton.hidden=true;input.disabled=true;
+  };
+  if(!attempt && !last)attempt=fresh();
+  if(attempt?.answer) {input.value=attempt.answer;input.disabled=true;submit.textContent='Повторить отправку';}
+  if(last){input.value=last.answer;showResult(last);}
+  hintButton.addEventListener('click',async()=>{
+    if(!attempt) return;save();busy(true);error.textContent='';
+    try {const data=await practiceRequest('/api/v1/chapter-practice/hint',{clientId:attempt.clientId,taskId:attempt.taskId,expectedVersion:attempt.expectedVersion});hint.textContent=data.hint;}
+    catch(e){error.textContent=practiceError(e);if(e.conflict)again.hidden=false;}
+    finally {busy(false);}
+  });
+  form.addEventListener('submit',async event=>{
+    event.preventDefault();if(!attempt)return;
+    const answer=attempt.answer ?? input.value;
+    if(!answer.trim())return;
+    attempt.answer=answer;save();input.disabled=true;busy(true);error.textContent='';
+    try {const data=await practiceRequest('/api/v1/chapter-practice/attempt',attempt);showResult(data.attempt);attempt=null;try{sessionStorage.removeItem(key);}catch{}}
+    catch(e){error.textContent=practiceError(e);submit.textContent='Повторить отправку';if(e.conflict)again.hidden=false;}
+    finally {busy(false);}
+  });
+  again.addEventListener('click',newAttempt);
+  form.append(label,hintButton,hint,submit,error,result,again);section.append(form);practiceContent.append(section);
+}
+const requestedPractice=new URLSearchParams(location.search).get('practice');
+if(requestedPractice)showPractice(requestedPractice);else loadLesson();

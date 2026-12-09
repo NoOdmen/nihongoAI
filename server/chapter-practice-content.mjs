@@ -1,0 +1,46 @@
+// Author-written transfer exercises. References identify grammar background.
+const source = name => ({kind:'local',locator:`МАТЕРИАЛ/TaeKim/TaeKim_RU.zip!TaeKimJapaneseGuideRu-master/${name}`,status:'license_unverified'});
+const items = [
+  {
+    id:'chapter-sentences-transfer-1',chapterId:'sentences',lessonIds:['starter-question-ka'],status:'review_needed',
+    prompt:'Вы показываете на предмет на полке. Спросите вежливо: «То — книга?». Используйте それ и 本.',
+    hint:'После темы назовите предмет и оформите вежливый вопрос частицей か.',
+    accepted:['それは本ですか','それはほんですか'],
+    errors:[{answers:['それは本です','それはほんです'],feedback:'Для вопроса добавьте か после вежливой формы.'}],
+    sources:[source('question.html')]
+  },
+  {
+    id:'chapter-actions-transfer-1',chapterId:'actions',lessonIds:['starter-object-wo','starter-time-ni'],status:'review_needed',
+    prompt:'Расскажите о своей утренней привычке: «В восемь часов пью воду». Используйте 八時、水 и 飲みます.',
+    hint:'Отметьте время на часах частицей に, а объект питья — частицей を.',
+    accepted:['八時に水を飲みます','はちじにみずをのみます','八時に水をのみます','はちじに水を飲みます','八時にみずを飲みます'],
+    errors:[{answers:['八時で水を飲みます','はちじでみずをのみます'],feedback:'В этом задании конкретное время на часах отмечается частицей に.'},{answers:['八時に水が飲みます','はちじにみずがのみます'],feedback:'Объект действия 飲みます в этой фразе отметьте частицей を.'}],
+    sources:[source('particles2.html')]
+  },
+  {
+    id:'chapter-past-transfer-1',chapterId:'past',lessonIds:['starter-past-negative'],status:'review_needed',
+    prompt:'Расскажите о вчерашнем дне: «Вчера я не пил воду». Используйте 昨日、水 и 飲む.',
+    hint:'Отметьте объект частицей を и используйте вежливое отрицание прошедшего времени.',
+    accepted:['昨日水を飲みませんでした','きのうみずをのみませんでした','昨日水をのみませんでした','きのう水を飲みませんでした','昨日みずを飲みませんでした'],
+    errors:[{answers:['昨日水を飲みました','きのうみずをのみました'],feedback:'ました утверждает действие; здесь требуется прошедшее отрицание.'},{answers:['昨日水を飲みません','きのうみずをのみません'],feedback:'ません — непрошедшее отрицание; для «вчера не пил» нужна прошедшая форма.'}],
+    sources:[source('polite.html')]
+  },
+  {
+    id:'chapter-requests-transfer-1',version:'2',chapterId:'requests',lessonIds:['starter-permission'],status:'review_needed',
+    prompt:'В кафе спросите сотрудника: «Можно мне воспользоваться розеткой?». Используйте コンセント и форму 使って.',
+    hint:'Поставьте после формы глагола на て/で выражение вопроса о разрешении.',
+    accepted:['コンセントを使ってもいいですか','コンセントをつかってもいいですか'],
+    errors:[{answers:['コンセントを使ってください','コンセントをつかってください'],feedback:'Это просьба к собеседнику; в задании нужно спросить разрешения.'},{answers:['コンセントを使ってもいいです','コンセントをつかってもいいです'],feedback:'Для вопроса о разрешении добавьте вопросительную частицу か.'}],
+    sources:[source('haveto.html'),source('question.html')]
+  },
+  {
+    id:'chapter-places-transfer-1',chapterId:'places',lessonIds:['starter-from-to'],status:'review_needed',
+    prompt:'Объясните свой маршрут после уроков: «Иду пешком от школы до станции». Используйте 学校、駅 и 歩きます.',
+    hint:'После начального места поставьте から, после конечного — まで.',
+    accepted:['学校から駅まで歩きます','がっこうからえきまであるきます','学校から駅まであるきます','がっこうから駅まで歩きます','学校からえきまで歩きます'],
+    errors:[{answers:['駅から学校まで歩きます','えきからがっこうまであるきます'],feedback:'Здесь начальная и конечная точки переставлены: начните со школы.'},{answers:['学校まで駅から歩きます','がっこうまでえきからあるきます'],feedback:'В этом варианте маршрут направлен от станции к школе; проверьте, после какого места стоят から и まで.'}],
+    sources:[{kind:'local',locator:'МАТЕРИАЛ/Irodori/Grammar_Worksheets_X.docx',status:'license_unverified'}]
+  }
+];
+
+export function getChapterPracticeContent() {return structuredClone(items.map(item => ({version:'1',...item})));}

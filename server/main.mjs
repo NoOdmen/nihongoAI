@@ -9,6 +9,7 @@ import { getKana, submitKana } from './kana.mjs';
 import { getKanji, submitKanji } from './kanji.mjs';
 import { getDialogue, submitDialogue } from './dialogue.mjs';
 import { getLesson, getLessonState, submitAttempt, getCurriculumProgress } from './lesson.mjs';
+import { getChapterPractice, revealChapterHint, submitChapterPractice } from './chapter-practice.mjs';
 import { getCurriculum } from './curriculum.mjs';
 import { getDailyPlan, savePlanSettings } from './plan.mjs';
 import { createTutor } from './tutor.mjs';
@@ -55,7 +56,7 @@ const attemptPath = lessonPath + '/attempt';
 const reviewsPath = '/api/v1/reviews';
 const reviewRevealPath = reviewsPath + '/reveal';
 const reviewRatePath = reviewsPath + '/rate';
-const postPaths = new Set(['/api/v1/tutor/ask', '/api/v1/reviews/offline-prepare', '/api/v1/plan/settings', attemptPath, reviewRevealPath, reviewRatePath, '/api/v1/diagnostic/submit', '/api/v1/dialogue/attempt', '/api/v1/dictionary/favorite', '/api/v1/reading/attempt']);
+const postPaths = new Set(['/api/v1/chapter-practice/hint','/api/v1/chapter-practice/attempt','/api/v1/tutor/ask', '/api/v1/reviews/offline-prepare', '/api/v1/plan/settings', attemptPath, reviewRevealPath, reviewRatePath, '/api/v1/diagnostic/submit', '/api/v1/dialogue/attempt', '/api/v1/dictionary/favorite', '/api/v1/reading/attempt']);
 postPaths.add('/api/v1/kana/attempt');
 postPaths.add('/api/v1/kanji/attempt');
 postPaths.add('/api/v1/dictionary/review-card');
@@ -140,6 +141,10 @@ export function createApp({dataRoot = resolve(root,'data'), webRoot = resolve(ro
         await mkdir(dataRoot, {recursive:true});
         return send(200, getCurriculumProgress(learnerDb));
       }
+      if (url.pathname === '/api/v1/chapter-practice') {
+        if ([...url.searchParams.keys()].some(key=>key!=='chapterId') || url.searchParams.getAll('chapterId').length!==1) return send(400,{error:'Некорректная глава'});
+        try {await mkdir(dataRoot,{recursive:true});return send(200,getChapterPractice(learnerDb,url.searchParams.get('chapterId')));} catch(error){if(error instanceof RangeError)return send(400,{error:'Некорректная глава'});throw error;}
+      }
       if (url.pathname === '/api/v1/curriculum') {
         const course = getCurriculum();
         return send(200, {id:course.id, version:course.version, status:course.status, coverage:course.coverage, chapters:course.chapters, lessons:course.lessons.map(({id,title,goal,prerequisites,chapterId}) => ({id,title,goal,prerequisites,chapterId}))});
@@ -166,6 +171,10 @@ export function createApp({dataRoot = resolve(root,'data'), webRoot = resolve(ro
           if (url.pathname === '/api/v1/plan/settings') return send(200, savePlanSettings(dataRoot,input));
           if (url.pathname === '/api/v1/reviews/offline-prepare') { if (!input || typeof input !== 'object' || Array.isArray(input) || Object.keys(input).some(key=>key !== 'id')) throw new RangeError('Invalid request'); return send(200, prepareOfflineReview(dataRoot,input.id)); }
           if (url.pathname === '/api/v1/tutor/ask') return send(200, await tutor.ask(input));
+          if (url.pathname === '/api/v1/chapter-practice/hint' || url.pathname === '/api/v1/chapter-practice/attempt') {
+            await mkdir(dataRoot,{recursive:true});
+            return send(200,url.pathname.endsWith('/hint') ? revealChapterHint(learnerDb,input) : submitChapterPractice(learnerDb,input));
+          }
           if (url.pathname === reviewRatePath) return send(200, await rateReview(dataRoot, input));
           await mkdir(dataRoot, {recursive:true});
           if (url.pathname === '/api/v1/kanji/attempt') return send(200,submitKanji(kanjiDb,input));
@@ -179,6 +188,7 @@ export function createApp({dataRoot = resolve(root,'data'), webRoot = resolve(ro
           const attempt = submitAttempt(learnerDb, input);
           return send(200, {attempt, state:getLessonState(learnerDb,input.lessonId)});
         } catch (error) {
+          if (error.code === 'PRACTICE_CONFLICT') return send(409,{error:'Версия задания или идентификатор изменились'});
           if (error.code === 'REVIEW_VERSION_MISMATCH') return send(409, {error:'Карточка или расписание изменились'});
           if (error.code === 'NEW_CARD_LIMIT') return send(409, {error:'Дневной лимит новых карточек исчерпан'});
           if (error.code === 'STEP_CONFLICT') return send(409,{error:'Шаг диалога изменился'});

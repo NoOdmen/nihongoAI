@@ -1,10 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { canReveal,hasPracticeTrack,saveSelfAssessment } from '../web/listening-practice.js';
+import { canReveal,hasPracticeTrack,saveSelfAssessment,gradeSituation,saveSituation,readSituation } from '../web/listening-practice.js';
 test('listening exercise requires the exact track and nonempty notes',()=>{
   assert.equal(hasPracticeTrack([{id:'other'}]),false);
   assert.equal(hasPracticeTrack([{id:'1415ddbcadb6996d232ebf025628149d8476ac6f9708c8eef564bb6703c9ebeb'}]),true);
   assert.equal(canReveal('  \n'),false);assert.equal(canReveal('聞こえた'),true);
+});
+test('situation question grades only listed choices and restores saved response',()=>{
+  let value=null; const storage={setItem:(_key,data)=>{value=data;},getItem:()=>value};
+  assert.equal(gradeSituation('introductions'),true); assert.equal(gradeSituation('shopping'),false);
+  assert.throws(()=>gradeSituation('unknown'),RangeError);
+  assert.equal(readSituation(storage),null); saveSituation(storage,'directions'); assert.equal(readSituation(storage),'directions');
+  value='{bad'; assert.equal(readSituation(storage),null);
 });
 test('only explicit assessment enum is persisted; learner text is never included',()=>{
   let saved;const storage={setItem:(key,value)=>{saved={key,value};}};
