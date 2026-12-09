@@ -82,3 +82,68 @@ def inspect_media(path):
             if len(data)>MAX_MEDIA: raise ValueError('Слишком большой медиафайл')
             if modern and (len(data)!=row['size'] or hashlib.sha1(data).hexdigest()!=row['sha1']): raise ValueError('Медиафайл не совпадает с индексом')
         return dict(format='modern' if modern else 'legacy',media=mapping)
+
+# This private staging store preserves the collection byte-for-byte, including
+# Anki's schema, IDs, history and opaque protobuf columns. It is not FSRS state.
+IMPORT_VERSION = 1
+MAX_COLLECTION = 128 * 1024 * 1024
+
+def import_collection(path, db_path, dry_run=True):
+    """Store a validated modern APKG snapshot transactionally; never alter Anki data."""
+    import sqlite3
+    from contextlib import closing
+    from .inventory import digest
+    path, db_path = Path(path), Path(db_path)
+    checksum = digest(path)
+    media = inspect_media(path)
+    if media['format'] != 'modern': raise ValueError('Поддерживается только современный APKG')
+    with zipfile.ZipFile(path) as archive, tempfile.TemporaryDirectory(prefix='nihongo-collection-') as name:
+        names={i.filename for i in archive_entries(archive)}
+        if 'collection.anki21b' not in names: raise ValueError('Нет современной коллекции')
+        tmp=Path(name); collection=_decompress(archive.read('collection.anki21b'),tmp)
+        if len(collection)>MAX_COLLECTION or not collection.startswith(b'SQLite format 3\x00'): raise ValueError('Неверная коллекция')
+        source=tmp/'collection.sqlite'; source.write_bytes(collection)
+        with closing(sqlite3.connect(source.as_uri()+'?mode=ro&immutable=1',uri=True)) as db:
+            db.execute('PRAGMA trusted_schema=OFF'); db.execute('PRAGMA query_only=ON')
+            budget=[0]
+            def timeout():
+                budget[0]+=1
+                return budget[0]>10000
+            db.set_progress_handler(timeout,1000)
+            tables={r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+            required={'notes':{'id','mid','flds','tags'},'cards':{'id','nid','did'},'revlog':{'id','cid'},'decks':{'id','name'},'notetypes':{'id'},'fields':{'ntid','ord','name'},'templates':{'ntid','ord','name'}}
+            counts={}
+            for table,columns in required.items():
+                if table not in tables or not columns <= {r[1] for r in db.execute('PRAGMA table_info('+table+')')}: raise ValueError('Неизвестная схема коллекции: '+table)
+                counts[table]=db.execute('SELECT count(*) FROM '+table+' NOT INDEXED').fetchone()[0]
+            orphan_cards=db.execute('SELECT count(*) FROM cards NOT INDEXED LEFT JOIN notes ON cards.nid=notes.id WHERE notes.id IS NULL').fetchone()[0]
+            orphan_reviews=db.execute('SELECT count(*) FROM revlog NOT INDEXED LEFT JOIN cards ON revlog.cid=cards.id WHERE cards.id IS NULL').fetchone()[0]
+            if orphan_cards or orphan_reviews: raise ValueError('Нарушена целостность коллекции')
+        # Save original compressed members alongside their verified index. File names
+        # are metadata only and are never interpreted as filesystem paths.
+        media_rows=[(row['member'],row['name'],row['size'],row['sha1'],archive.read(row['member'])) for row in media['media']]
+    if digest(path)!=checksum: raise ValueError('Архив изменился во время чтения')
+    report=dict(status='dry_run' if dry_run else 'imported',sha256=checksum,counts=counts,media=len(media_rows),
+        warnings=['Коллекция и медиа сохранены как исходный снимок; подключение к занятиям и FSRS не выполнено.'])
+    if dry_run: return report
+    db_path.parent.mkdir(parents=True,exist_ok=True)
+    with closing(sqlite3.connect(db_path)) as db:
+        existing={r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")}
+        if existing and existing!={'apkg_imports','apkg_media'}: raise ValueError('Несовместимая база импорта')
+        if existing:
+            expected={'apkg_imports':('sha256','version','collection','counts'),'apkg_media':('sha256','member','name','size','digest','compressed')}
+            for table,columns in expected.items():
+                if tuple(r[1] for r in db.execute('PRAGMA table_info('+table+')'))!=columns: raise ValueError('Несовместимая схема импорта')
+        db.execute('PRAGMA foreign_keys=ON')
+        db.execute('BEGIN IMMEDIATE')
+        db.execute('CREATE TABLE IF NOT EXISTS apkg_imports(sha256 TEXT PRIMARY KEY, version INTEGER NOT NULL, collection BLOB NOT NULL, counts TEXT NOT NULL)')
+        db.execute('CREATE TABLE IF NOT EXISTS apkg_media(sha256 TEXT NOT NULL REFERENCES apkg_imports(sha256), member TEXT NOT NULL, name TEXT NOT NULL, size INTEGER NOT NULL, digest TEXT NOT NULL, compressed BLOB NOT NULL, PRIMARY KEY(sha256,member))')
+        prior=db.execute('SELECT version FROM apkg_imports WHERE sha256=?',(checksum,)).fetchone()
+        if prior:
+            if prior[0]!=IMPORT_VERSION: raise ValueError('Неизвестная версия импорта')
+            report['status']='skipped'
+        else:
+            db.execute('INSERT INTO apkg_imports VALUES(?,?,?,?)',(checksum,IMPORT_VERSION,collection,json.dumps(counts)))
+            db.executemany('INSERT INTO apkg_media VALUES(?,?,?,?,?,?)',[(checksum,*r) for r in media_rows])
+        db.commit()
+    return report

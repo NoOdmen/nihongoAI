@@ -24,6 +24,7 @@ function renderLesson() {
   for (const exercise of lesson.exercises) {
     if (exercise.id === 'review' && !reviewNeeded && !state.attempts.some(attempt => attempt.exerciseId === 'review')) continue;
     const form = make('form', undefined, 'lesson-exercise');
+    const lastAttempt = state.attempts.findLast(attempt => attempt.exerciseId === exercise.id);
     const title = make('h3', exercise.id === 'review' ? 'Повторение' : exercise.id === 'choice' ? 'Выберите ответ' : 'Напишите ответ');
     const prompt = make('p', exercise.prompt); form.append(title, prompt);
     if (exercise.type === 'choice') {
@@ -31,15 +32,18 @@ function renderLesson() {
       exercise.options.forEach((option, index) => {
         const label = make('label', undefined, 'lesson-option'); const input = document.createElement('input');
         input.type = 'radio'; input.name = 'answer'; input.value = option; input.required = index === 0;
+        input.checked = lastAttempt?.answer === option;
         label.append(input, document.createTextNode(option)); field.append(label);
       }); form.append(field);
     } else {
       const label = make('label', 'Ваш ответ'); label.htmlFor = `answer-${exercise.id}`;
       const input = document.createElement('input'); input.id = label.htmlFor; input.name = 'answer'; input.required = true; input.maxLength = 500; input.autocomplete = 'off';
+      input.value = lastAttempt?.answer ?? '';
       form.append(label, input);
     }
     const button = make('button', 'Проверить'); button.type = 'submit'; form.append(button);
-    const feedback = make('p', '', 'lesson-feedback'); feedback.setAttribute('role', 'status'); form.append(feedback);
+    const resultText = lastAttempt ? `${verdicts[lastAttempt.verdict]}. ${lastAttempt.feedback}` : '';
+    const feedback = make('p', resultText, 'lesson-feedback'); feedback.setAttribute('role', 'status'); form.append(feedback);
     form.addEventListener('submit', async event => {
       event.preventDefault(); const answer = new FormData(form).get('answer');
       if (typeof answer !== 'string' || !answer.trim()) return;
@@ -51,8 +55,7 @@ function renderLesson() {
         if (!response.ok) throw new Error();
         const result = await response.json(); retries.delete(exercise.id); state = result.state; renderLesson();
         const target = document.querySelector(`[data-exercise="${exercise.id}"] .lesson-feedback`);
-        target.textContent = `${verdicts[result.attempt.verdict] || result.attempt.verdict}. ${result.attempt.feedback}`;
-        target.tabIndex = -1; target.focus();
+        if (target) { target.tabIndex = -1; target.focus(); }
       } catch { feedback.textContent = 'Не удалось сохранить ответ. Проверьте сервер и попробуйте ещё раз.'; }
       finally { button.disabled = false; }
     });

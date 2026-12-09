@@ -6,16 +6,28 @@ const exercises = [
   {id:'review', skill:'question-ka', type:'open', prompt:'Повторение: напишите по-японски «Это кошка?» Используйте これ и 猫.'}
 ];
 const normalize = value => value.normalize('NFKC').replace(/\s/gu, '').replace(/[。？?！!]+$/u, '');
-const expected = {choice:['Это книга?'], open:['これは本ですか'], review:['これは猫ですか','これはねこですか']};
-const knownIncorrect = {open:['これは本です'], review:['これは猫です','これはねこです']};
+const expected = {choice:['Это книга?'], open:['これは本ですか','これはほんですか'], review:['これは猫ですか','これはねこですか']};
+const knownIncorrect = {open:['これは本です','これはほんです'], review:['これは猫です','これはねこです']};
 const feedback = {
-  correct:'Верно: か в конце делает предложение вопросом.',
-  incorrect:'Попробуйте ещё раз: か в конце обозначает вопрос.',
+  correct:'Частица か в конце обозначает вопрос.',
+  incorrect:'Обратите внимание на か в конце: эта частица обозначает вопрос.',
   disputed:'Ответ не совпал с предусмотренными вариантами. Он может быть верным, но автоматическая проверка не может это определить.'
 };
 
 export function getLesson() {
-  return {id:'desuka-prototype', version:'1', title:'Пробный урок: вопрос с ですか', goal:'Распознавать и задавать простой вежливый вопрос с ですか.', prerequisite:'Знакомство с これ, частицей は и конструкцией です.', provenance:'Авторские примеры прототипа; не проверенный импорт учебных материалов.', explanation:'Частица か после です оформляет вежливый вопрос. Частица は обозначает тему; в этой роли она читается «ва».', examples:[{japanese:'これは本ですか。',reading:'これは ほん ですか。',translation:'Это книга?'},{japanese:'これは猫ですか。',reading:'これは ねこ ですか。',translation:'Это кошка?'},{japanese:'これは水ですか。',reading:'これは みず ですか。',translation:'Это вода?'}], exercises:structuredClone(exercises)};
+  return {
+    id:'desuka-prototype', version:'1', title:'Пробный урок: вопрос с ですか',
+    goal:'Распознавать и задавать простой вежливый вопрос с ですか.',
+    prerequisite:'Знакомство с これ, частицей は и конструкцией です.',
+    provenance:'Объяснение и примеры составлены для урока. Правило сверено с разделом о вежливых вопросах у Тэ Кима.',
+    explanation:'Добавьте か после です, чтобы оформить вежливый вопрос. Частица は обозначает тему и в этой роли читается «ва».',
+    examples:[
+      {japanese:'これは本ですか。', reading:'これは ほん ですか。', translation:'Это книга?'},
+      {japanese:'これは鉛筆ですか。', reading:'これは えんぴつ ですか。', translation:'Это карандаш?'},
+      {japanese:'これは水ですか。', reading:'これは みず ですか。', translation:'Это вода?'},
+    ],
+    exercises:structuredClone(exercises),
+  };
 }
 
 function openDb(path) {

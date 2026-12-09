@@ -1,11 +1,12 @@
 import hashlib
 import json
+import sqlite3
 import tempfile
 import subprocess
 import unittest
 import zipfile
 from pathlib import Path
-from content_engine.import_apkg import inspect_media, parse_modern_index
+from content_engine.import_apkg import inspect_media, parse_modern_index, import_collection
 from content_engine.inventory import digest
 
 def varint(n):
@@ -32,6 +33,28 @@ class ApkgMediaTests(unittest.TestCase):
             self.assertEqual(inspect_media(path)['format'],'modern')
             with zipfile.ZipFile(path,'w') as z: z.writestr('media',compress(index)); z.writestr('0',compress(b'wrong'))
             with self.assertRaises(ValueError): inspect_media(path)
+    def test_collection_dry_run_atomic_and_idempotent(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d); source=root/'source.sqlite'; target=root/'private.sqlite'; archive=root/'deck.apkg'
+            db=sqlite3.connect(source)
+            db.executescript("""CREATE TABLE notes(id INTEGER PRIMARY KEY,mid INTEGER,flds TEXT,tags TEXT);
+            CREATE TABLE cards(id INTEGER PRIMARY KEY,nid INTEGER,did INTEGER);
+            CREATE TABLE revlog(id INTEGER PRIMARY KEY,cid INTEGER);
+            CREATE TABLE decks(id INTEGER PRIMARY KEY,name TEXT);
+            CREATE TABLE notetypes(id INTEGER PRIMARY KEY);
+            CREATE TABLE fields(ntid INTEGER,ord INTEGER,name TEXT);
+            CREATE TABLE templates(ntid INTEGER,ord INTEGER,name TEXT);
+            INSERT INTO notes VALUES(1,2,'front','tag'); INSERT INTO cards VALUES(3,1,4);
+            INSERT INTO revlog VALUES(5,3); INSERT INTO decks VALUES(4,'deck');"""); db.commit(); db.close()
+            def compress(data):
+                return subprocess.run(['node','--input-type=module','-e',"import { zstdCompressSync } from 'node:zlib'; const a=[]; for await (const c of process.stdin) a.push(c); process.stdout.write(zstdCompressSync(Buffer.concat(a)));"],input=data,stdout=subprocess.PIPE,check=True).stdout
+            with zipfile.ZipFile(archive,'w') as z: z.writestr('media',compress(b'')); z.writestr('collection.anki21b',compress(source.read_bytes()))
+            before=digest(archive); self.assertEqual(import_collection(archive,target)['status'],'dry_run'); self.assertFalse(target.exists())
+            self.assertEqual(import_collection(archive,target,False)['status'],'imported')
+            self.assertEqual(import_collection(archive,target,False)['status'],'skipped'); self.assertEqual(before,digest(archive))
+            db=sqlite3.connect(target); rows=db.execute('SELECT collection FROM apkg_imports').fetchall(); db.close()
+            self.assertEqual(len(rows),1); recovered=root/'recovered.sqlite'; recovered.write_bytes(rows[0][0])
+            db=sqlite3.connect(recovered); self.assertEqual(db.execute('SELECT id,cid FROM revlog').fetchall(),[(5,3)]); db.close()
     def test_legacy_mapping_and_no_mutation(self):
         with tempfile.TemporaryDirectory() as d:
             path=Path(d)/'deck.apkg'
