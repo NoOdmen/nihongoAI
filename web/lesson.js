@@ -1,3 +1,4 @@
+import { createOfflineStore, openAttemptQueue, validateQueuedAttempt, replayAttempts } from './offline.js';
 const $lesson = selector => document.querySelector(selector);
 const make = (tag, text, className) => {
   const element = document.createElement(tag);
@@ -7,14 +8,47 @@ const make = (tag, text, className) => {
 };
 let lesson, state;
 let selectedLesson = 'desuka-prototype', loadSequence = 0;
+let syncing = false;
+const queueStatus = make('p', ''); queueStatus.setAttribute('role','status');
+const syncButton = make('button', 'Отправить ожидающие ответы'); syncButton.type = 'button';
+const discardButton = make('button', 'Удалить ожидающие ответы'); discardButton.type = 'button';
+$lesson('#lesson-status').before(queueStatus, syncButton, document.createTextNode(' '), discardButton);
+async function queueInfo() {
+  try { const queue = await openAttemptQueue(indexedDB); const rows = await queue.list(); queue.close();
+    queueStatus.textContent = rows.length ? `Ожидают отправки: ${rows.length}. Ответы ещё не проверены.${rows.some(row => row.status === 'blocked') ? ' Отправка отклонена: проверьте версию урока или удалите ожидающие ответы.' : ''}` : 'Нет ожидающих ответов.';
+    syncButton.disabled = !rows.length || syncing; discardButton.disabled = !rows.length || syncing;
+  } catch { queueStatus.textContent = 'Хранилище ожидающих ответов недоступно.'; syncButton.disabled = true; discardButton.disabled = true; }
+}
+async function syncQueue() {
+  if (syncing) return; syncing = true; await queueInfo();
+  try { const queue = await openAttemptQueue(indexedDB); const result = await replayAttempts(queue, fetch); queue.close();
+    if (result.sent) await loadLesson();
+  } catch { /* Queue remains intact when storage or network is unavailable. */ }
+  finally { syncing = false; await queueInfo(); }
+}
+syncButton.addEventListener('click',syncQueue);
+discardButton.addEventListener('click',async () => { try { const queue=await openAttemptQueue(indexedDB); for (const row of await queue.list()) await queue.remove(row.clientId); queue.close(); await queueInfo(); } catch { queueStatus.textContent='Не удалось удалить ожидающие ответы.'; } });
+window.addEventListener('online',syncQueue);
+queueInfo(); if (navigator.onLine) syncQueue();
+
 const selectorLabel = make('label', 'Выберите урок'); selectorLabel.htmlFor = 'lesson-select';
 const selector = make('select'); selector.id = 'lesson-select';
+const guidance = make('p', 'Загружаем рекомендации…', 'lesson-note'); guidance.setAttribute('role','status');
 const pilotOption = make('option', 'Пробный урок: вопрос с ですか'); pilotOption.value = selectedLesson; selector.append(pilotOption);
-$lesson('#lesson-status').before(selectorLabel, selector);
+$lesson('#lesson-status').before(selectorLabel, selector, guidance);
 selector.addEventListener('change', () => { selectedLesson = selector.value; retries.clear(); loadLesson(); });
 fetch('/api/v1/curriculum').then(response => {if (!response.ok) throw new Error(); return response.json();}).then(course => {
   for (const item of course.lessons) {const option = make('option', item.title); option.value = item.id; selector.append(option);}
+  refreshGuidance();
 }).catch(() => { $lesson('#lesson-status').textContent = 'Список курса недоступен; пробный урок можно открыть отдельно.'; });
+async function refreshGuidance() {
+  try {
+    const response = await fetch('/api/v1/curriculum/progress'); if (!response.ok) throw new Error();
+    const progress = await response.json();
+    const option = [...selector.options].find(item => item.value === progress.recommendedLessonId);
+    guidance.textContent = option ? `Далее по программе: ${option.textContent}. Завершено ${progress.completedLessonIds.length} из ${progress.lessons.length} уроков. Урок считается завершённым после верного ответа на каждое задание; это не диагностика освоения.` : `Все ${progress.lessons.length} доступных уроков выполнены. Это не оценка уровня японского.`;
+  } catch { guidance.textContent = 'Рекомендация следующего урока пока недоступна.'; }
+}
 const retries = new Map();
 const verdicts = {correct: 'Верно', incorrect: 'Ошибка', disputed: 'Нужна проверка'};
 function renderLesson() {
@@ -64,14 +98,25 @@ function renderLesson() {
       delete feedback.dataset.verdict;
       try {
         const requestLesson = lesson.id;
+        if (requestLesson === 'desuka-prototype') {
+          let pending = [];
+          try { const queue = await openAttemptQueue(indexedDB); pending = await queue.list(); queue.close(); } catch {}
+          if (pending.length) throw new Error('Pending attempts');
+        }
         const response = await fetch('/api/v1/lesson/attempt', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({clientId, exerciseId:exercise.id, answer, lessonId:requestLesson})});
         if (!response.ok) throw new Error();
-        const result = await response.json(); retries.delete(exercise.id); if (selectedLesson !== requestLesson) return; state = result.state; renderLesson();
+        const result = await response.json(); retries.delete(exercise.id); refreshGuidance(); if (selectedLesson !== requestLesson) return; state = result.state; renderLesson();
         const target = document.querySelector(`[data-exercise="${exercise.id}"] .lesson-feedback`);
         if (target) { target.tabIndex = -1; target.focus(); }
       } catch {
-        feedback.dataset.verdict = 'incorrect';
-        feedback.textContent = 'Не удалось сохранить ответ. Проверьте сервер и попробуйте ещё раз.';
+        try {
+          const saved = createOfflineStore(localStorage,fetch).read();
+          if (lesson.id !== 'desuka-prototype' || !saved) throw new Error('Offline pack unavailable');
+          const record = validateQueuedAttempt({clientId,exerciseId:exercise.id,answer},saved);
+          const queue = await openAttemptQueue(indexedDB); const existing = await queue.list(); record.queuedAt = Math.max(record.queuedAt, ...existing.map(row => row.queuedAt + 1)); await queue.add(record); queue.close(); retries.delete(exercise.id);
+          feedback.textContent = 'Ответ сохранён на устройстве и ожидает отправки. Он ещё не проверен.';
+          await queueInfo(); if (navigator.onLine) syncQueue();
+        } catch { feedback.textContent = 'Не удалось сохранить ответ. Проверьте сервер или доступ к хранилищу и попробуйте ещё раз.'; }
       }
       finally { button.disabled = false; }
     });
@@ -98,7 +143,11 @@ async function loadLesson() {
     const response = await fetch(`/api/v1/lesson?lesson=${encodeURIComponent(selectedLesson)}`); if (!response.ok) throw new Error();
     const data = await response.json(); if (sequence !== loadSequence) return; lesson = data.lesson; state = data.state; renderLesson();
     $lesson('#lesson-content').hidden = false; $lesson('#lesson-status').textContent = '';
-  } catch { if (sequence === loadSequence) { $lesson('#lesson-content').hidden = true; $lesson('#lesson-status').textContent = 'Не удалось загрузить урок. Проверьте локальный сервер и обновите урок.'; } }
+  } catch { if (sequence === loadSequence) {
+    let saved = null; try { if (selectedLesson === 'desuka-prototype') saved = createOfflineStore(localStorage,fetch).read(); } catch {}
+    if (saved) { lesson=saved; state={attempts:[],pending:[]}; renderLesson(); $lesson('#lesson-content').hidden=false; $lesson('#lesson-status').textContent='Автономная копия. История и оценка появятся после подключения.'; }
+    else { $lesson('#lesson-content').hidden=true; $lesson('#lesson-status').textContent='Не удалось загрузить урок. Проверьте локальный сервер и обновите урок.'; }
+  } }
   finally { if (sequence === loadSequence) button.disabled = false; }
 }
 $lesson('#lesson-refresh').addEventListener('click', loadLesson);

@@ -122,4 +122,18 @@ $('#next').addEventListener('click', () => { offset += limit; loadRecords(); });
 $('#catalog-refresh').addEventListener('click', loadCatalog);
 loadCatalog();
 
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+if ('serviceWorker' in navigator) {
+  const hadController = Boolean(navigator.serviceWorker.controller);
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController) return;
+    try {
+      if (sessionStorage.getItem('nihongo-shell-refreshed')) return;
+      sessionStorage.setItem('nihongo-shell-refreshed','1');
+      location.reload();
+    } catch { /* The next manual reload will request the current shell. */ }
+  });
+  navigator.serviceWorker.register('/sw.js').catch(() => {});
+}
+
+import { mountOffline } from './offline.js';
+try { mountOffline(document, localStorage, fetch); } catch {}

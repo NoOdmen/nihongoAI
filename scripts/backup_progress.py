@@ -9,7 +9,7 @@ from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
 
-DATABASES = ('learner.sqlite', 'reviews.sqlite')
+DATABASES = ('learner.sqlite', 'reviews.sqlite', 'diagnostics.sqlite')
 MANIFEST = 'manifest.json'
 
 
@@ -89,7 +89,7 @@ def restore(backup_dir, output):
 def main(argv=None):
     parser = argparse.ArgumentParser(description='Локальная резервная копия прогресса SQLite. Восстановление только в новую папку; существующие данные не перезаписываются.')
     sub = parser.add_subparsers(dest='command', required=True)
-    save = sub.add_parser('backup', help='Создать согласованные копии имеющихся learner.sqlite и reviews.sqlite')
+    save = sub.add_parser('backup', help='Создать согласованные копии имеющихся баз уроков, повторений и диагностики')
     save.add_argument('--data', required=True, help='Папка текущих баз')
     save.add_argument('--output', required=True, help='Новая папка резервной копии')
     load = sub.add_parser('restore', help='Проверить копию и восстановить базы в новую папку')

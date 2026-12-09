@@ -26,6 +26,22 @@ const curriculum = {
       examples:[{japanese:'これは猫ですか。',reading:'これは ねこ ですか。',translation:'Это кошка?'},{japanese:'これは水ですか。',reading:'これは みず ですか。',translation:'Это вода?'}],
       exercises:[{id:'starter-question-ka-1',type:'choice',prompt:'Какая фраза задаёт вопрос «Это вода?»?',options:['これは水です。','これは水ですか。','これは水ではありません。'],answerIndex:1,feedback:'В конце вежливого вопроса стоит か.'},{id:'starter-question-ka-2',type:'choice',prompt:'Как перевести «これは猫ですか。»?',options:['Это не кошка.','Это кошка.','Это кошка?'],answerIndex:2,feedback:'猫 — кошка; ですか оформляет вопрос.'}],
       sources:[{kind:'local',locator:'МАТЕРИАЛ/TaeKim/TaeKim_RU.zip!TaeKimJapaneseGuideRu-master/question.html',status:'license_unverified'}]
+    },
+    {
+      id:'starter-also-mo', title:'Частица も: тоже', goal:'Распознавать добавление «тоже» с частицей も.', prerequisites:['starter-question-ka'],
+      explanation:'も после темы добавляет значение «тоже»: это утверждение относится и к названному предмету или человеку.',
+      grammar:['も: тоже'], vocabulary:['これ — это','それ — то','本（ほん）— книга'],
+      examples:[{japanese:'これは本です。それも本です。',reading:'これは ほん です。それも ほん です。',translation:'Это книга. То тоже книга.'},{japanese:'これは猫です。それも猫です。',reading:'これは ねこ です。それも ねこ です。',translation:'Это кошка. То тоже кошка.'}],
+      exercises:[{id:'starter-also-mo-1',type:'choice',prompt:'Как перевести «それも本です。» в ответ на «これは本です。»?',options:['То тоже книга.','То не книга.','То книга?'],answerIndex:0,feedback:'も добавляет значение «тоже».'},{id:'starter-also-mo-2',type:'choice',prompt:'Какая частица в «それも本です» выражает «тоже»?',options:['も','か','の'],answerIndex:0,feedback:'Здесь も соответствует слову «тоже».'}],
+      sources:[{kind:'local',locator:'МАТЕРИАЛ/TaeKim/TaeKim_RU.zip!TaeKimJapaneseGuideRu-master/particles.html',status:'license_unverified'}]
+    },
+    {
+      id:'starter-possessive-no', title:'Связь существительных с の', goal:'Понимать простую принадлежность с の.', prerequisites:['starter-also-mo'],
+      explanation:'の связывает два существительных. В примерах первое обозначает владельца, второе — предмет.',
+      grammar:['の: принадлежность'], vocabulary:['私（わたし）— я','友達（ともだち）— друг','本（ほん）— книга'],
+      examples:[{japanese:'これは私の本です。',reading:'これは わたしの ほん です。',translation:'Это моя книга.'},{japanese:'それは友達の猫です。',reading:'それは ともだちの ねこ です。',translation:'То — кошка друга.'}],
+      exercises:[{id:'starter-possessive-no-1',type:'choice',prompt:'Как перевести «私の本»?',options:['моя книга','книга друга','я и книга'],answerIndex:0,feedback:'私 — я, の связывает владельца и предмет.'},{id:'starter-possessive-no-2',type:'choice',prompt:'Что означает «友達の猫»?',options:['друг кошки','кошка друга','тоже кошка'],answerIndex:1,feedback:'友達 — друг, 猫 — кошка; порядок — владелец, затем предмет.'}],
+      sources:[{kind:'local',locator:'МАТЕРИАЛ/TaeKim/TaeKim_RU.zip!TaeKimJapaneseGuideRu-master/particles3.html',status:'license_unverified'}]
     }
   ]
 };

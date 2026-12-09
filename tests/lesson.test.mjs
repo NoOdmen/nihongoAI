@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { getLesson, getLessonState, submitAttempt } from '../server/lesson.mjs';
+import { getLesson, getLessonState, submitAttempt, getCurriculumProgress } from '../server/lesson.mjs';
 
 test('attempt replay, conflicts, pending review and reopened database', () => {
   const dir = mkdtempSync(join(tmpdir(), 'nihongo-lesson-'));
@@ -34,6 +34,22 @@ test('attempt replay, conflicts, pending review and reopened database', () => {
     assert.equal(getLessonState(db).pending.length, 0);
     assert.throws(() => submitAttempt(db, {clientId:'five', exerciseId:'choice', answer:'invalid'}), RangeError);
   } finally { rmSync(dir, {recursive:true, force:true}); }
+});
+
+test('recommendation follows completed prerequisites and survives reopening', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'nihongo-progress-'));
+  const db = join(dir, 'learner.sqlite');
+  try {
+    assert.equal(getCurriculumProgress(db).recommendedLessonId,'starter-topic-copula');
+    const first = 'starter-topic-copula';
+    submitAttempt(db,{clientId:'p1',lessonId:first,exerciseId:'starter-topic-copula-1',answer:'Это книга.'});
+    assert.equal(getCurriculumProgress(db).recommendedLessonId,first);
+    submitAttempt(db,{clientId:'p2',lessonId:first,exerciseId:'starter-topic-copula-2',answer:'ва'});
+    const progress = getCurriculumProgress(db);
+    assert.deepEqual(progress.completedLessonIds,[first]);
+    assert.equal(progress.recommendedLessonId,'starter-negative-copula');
+    assert.equal(progress.lessons.find(item => item.id === 'starter-question-ka').available,false);
+  } finally { rmSync(dir,{recursive:true,force:true}); }
 });
 
 test('course lessons keep choices and histories separate from the pilot', () => {

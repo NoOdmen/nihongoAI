@@ -42,7 +42,7 @@ test('PWA shell assets have correct HTTP types and worker skips private requests
   const script=await (await fetch(base+'/sw.js')).text();
   const {runInNewContext}=await import('node:vm');
   const handlers={}; let cached;
-  const self={location:{origin:base},clients:{claim:async()=>{}},addEventListener:(name,fn)=>{handlers[name]=fn;}};
+  const self={location:{origin:base},skipWaiting:async()=>{},clients:{claim:async()=>{}},addEventListener:(name,fn)=>{handlers[name]=fn;}};
   const caches={open:async()=>({addAll:async paths=>{cached=paths;}}),match:async()=>null,keys:async()=>[]};
   runInNewContext(script,{self,caches,URL,Promise,fetch});
   let installation; handlers.install({waitUntil:value=>{installation=value;}}); await installation;
@@ -52,4 +52,20 @@ test('PWA shell assets have correct HTTP types and worker skips private requests
     handlers.fetch({request:{method,url:base+path,mode:'cors'},respondWith:()=>{intercepted=true;}});
     assert.equal(intercepted,false,`${method} ${path}`);
   }
+});
+
+test('new service worker activates immediately and prefers network with immutable offline fallback', async () => {
+  const {readFile} = await import('node:fs/promises'); const {runInNewContext}=await import('node:vm');
+  const script=await readFile(new URL('../web/sw.js',import.meta.url),'utf8');
+  const handlers={}; let skipped=0, claimed=0, added=0, network=true;
+  const saved={ok:true,body:'saved'}; const fresh={ok:true,body:'fresh'};
+  const cache={addAll:async()=>{added++;},match:async()=>saved};
+  const caches={open:async()=>cache,keys:async()=>['nihongo-shell-old','unrelated'],delete:async key=>{assert.equal(key,'nihongo-shell-old');}};
+  const self={location:{origin:'http://127.0.0.1:8787'},skipWaiting:async()=>{skipped++;},clients:{claim:async()=>{claimed++;}},addEventListener:(name,fn)=>{handlers[name]=fn;}};
+  runInNewContext(script,{self,caches,URL,Promise,fetch:async()=>{if(!network)throw new Error('offline');return fresh;}});
+  let work; handlers.install({waitUntil:p=>{work=p;}}); await work; assert.equal(added,1); assert.equal(skipped,1);
+  handlers.activate({waitUntil:p=>{work=p;}}); await work; assert.equal(claimed,1);
+  const request={method:'GET',url:'http://127.0.0.1:8787/',mode:'navigate'};
+  handlers.fetch({request,respondWith:p=>{work=p;}}); assert.equal(await work,fresh);
+  network=false; handlers.fetch({request,respondWith:p=>{work=p;}}); assert.equal(await work,saved);
 });

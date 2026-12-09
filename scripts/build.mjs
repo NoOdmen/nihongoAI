@@ -2,7 +2,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 await mkdir(new URL('../dist/',import.meta.url),{recursive:true});
 const hash = createHash('sha256');
-for (const name of ['index.html','app.js','style.css','lesson.js','review.js','manifest.webmanifest','icon-192.png','icon-512.png']) {
+for (const name of ['index.html','app.js','offline.js','audio.js','diagnostics.js','grammar.js','style.css','lesson.js','review.js','manifest.webmanifest','icon-192.png','icon-512.png']) {
   const contents = await readFile(new URL('../web/'+name,import.meta.url));
   hash.update(name).update(contents);
   await writeFile(new URL('../dist/'+name,import.meta.url),contents);
