@@ -74,6 +74,54 @@ const curriculum = {
       examples:[{japanese:'七時に起きます。',reading:'しちじに おきます。',translation:'Встаю / встану в семь часов.'},{japanese:'八時に本を読みます。',reading:'はちじに ほんを よみます。',translation:'Читаю / буду читать книгу в восемь часов.'}],
       exercises:[{id:'starter-time-ni-1',type:'choice',prompt:'Когда происходит действие в «七時に起きます。»?',options:['В семь часов.','В восемь часов.','Время не указано.'],answerIndex:0,feedback:'七時（しちじ）に — в семь часов.'},{id:'starter-time-ni-2',type:'choice',prompt:'Что происходит в «八時に本を読みます。»?',options:['Читаю книгу в восемь.','Пью воду в семь.','Не читаю книгу.'],answerIndex:0,feedback:'八時 — восемь часов, 本を読みます — читаю книгу.'}],
       sources:[{kind:'local',locator:'МАТЕРИАЛ/TaeKim/TaeKim_RU.zip!TaeKimJapaneseGuideRu-master/particles2.html',status:'license_unverified'}]
+    },
+    {
+      id:'starter-polite-past', title:'Прошедшее действие с ました', goal:'Различать вежливое прошедшее и непрошедшее действие.', prerequisites:['starter-time-ni'],
+      explanation:'В вежливой форме глагола ました обозначает прошедшее действие. Форма на ます сама по себе может обозначать настоящее или будущее.',
+      grammar:['ました: вежливое прошедшее действие'], vocabulary:['昨日（きのう）— вчера','読みました（よみました）— читал / прочитал','飲みました（のみました）— пил / выпил'],
+      examples:[{japanese:'昨日、本を読みました。',reading:'きのう、ほんを よみました。',translation:'Вчера я читал книгу.'},{japanese:'七時に水を飲みました。',reading:'しちじに みずを のみました。',translation:'В семь часов я выпил воду.'}],
+      exercises:[{id:'starter-polite-past-1',type:'choice',prompt:'Какое предложение означает «Вчера я читал книгу»?',options:['昨日、本を読みます。','昨日、本を読みました。','昨日、本を読みませんでした。'],answerIndex:1,feedback:'読みました — вежливая прошедшая форма действия «читать».'},{id:'starter-polite-past-2',type:'choice',prompt:'Что сообщает «七時に水を飲みました。»?',options:['Я выпил воду в семь часов.','Я не пил воду в семь часов.','Я выпью воду в семь часов.'],answerIndex:0,feedback:'飲みました указывает на прошедшее действие.'}],
+      sources:[{kind:'local',locator:'МАТЕРИАЛ/TaeKim/TaeKim_RU.zip!TaeKimJapaneseGuideRu-master/polite.html',status:'license_unverified'}]
+    },
+    {
+      id:'starter-past-negative', title:'Прошедшее отрицание с ませんでした', goal:'Распознавать вежливое отрицание прошедшего действия.', prerequisites:['starter-polite-past'],
+      explanation:'Вежливая отрицательная форма прошедшего действия оканчивается на ませんでした. Она отличается от ません — непрошедшего отрицания.',
+      grammar:['ませんでした: вежливое прошедшее отрицание'], vocabulary:['読みませんでした（よみませんでした）— не читал','飲みませんでした（のみませんでした）— не пил'],
+      examples:[{japanese:'昨日、本を読みませんでした。',reading:'きのう、ほんを よみませんでした。',translation:'Вчера я не читал книгу.'},{japanese:'七時に水を飲みませんでした。',reading:'しちじに みずを のみませんでした。',translation:'В семь часов я не пил воду.'}],
+      exercises:[{id:'starter-past-negative-1',type:'choice',prompt:'Как сказать «Вчера я не читал книгу»?',options:['昨日、本を読みませんでした。','昨日、本を読みました。','本を読みません。'],answerIndex:0,feedback:'読みませんでした выражает вежливое отрицание прошедшего действия.'},{id:'starter-past-negative-2',type:'choice',prompt:'Какое отличие у 飲みませんでした по сравнению с 飲みません?',options:['Отрицание относится к прошлому.','Это утверждение о будущем.','Оно обозначает книгу.'],answerIndex:0,feedback:'ませんでした — прошедшее отрицание; ません — непрошедшее.'}],
+      sources:[{kind:'local',locator:'МАТЕРИАЛ/TaeKim/TaeKim_RU.zip!TaeKimJapaneseGuideRu-master/polite.html',status:'license_unverified'}]
+    },
+    {
+      id:'starter-past-question', title:'Вопрос о прошедшем действии', goal:'Понимать вежливые вопросы о прошедшем и краткие ответы.', prerequisites:['starter-past-negative'],
+      explanation:'После вежливой прошедшей формы глагола か оформляет вопрос. В кратком ответе глагол может повторяться в утвердительной или отрицательной форме.',
+      grammar:['ましたか: вежливый вопрос о прошлом'], vocabulary:['はい — да','いいえ — нет','昨日（きのう）— вчера'],
+      examples:[{japanese:'昨日、本を読みましたか。はい、読みました。',reading:'きのう、ほんを よみましたか。はい、よみました。',translation:'Вы вчера читали книгу? Да, читал.'},{japanese:'水を飲みましたか。いいえ、飲みませんでした。',reading:'みずを のみましたか。いいえ、のみませんでした。',translation:'Вы пили воду? Нет, не пил.'}],
+      exercises:[{id:'starter-past-question-1',type:'choice',prompt:'Как спросить «Вы вчера читали книгу»?',options:['昨日、本を読みましたか。','昨日、本を読みませんでした。','本を読みます。'],answerIndex:0,feedback:'か после 読みました оформляет вопрос о прошлом.'},{id:'starter-past-question-2',type:'choice',prompt:'Выберите отрицательный ответ на «水を飲みましたか。»',options:['はい、飲みました。','いいえ、飲みませんでした。','水を飲みます。'],answerIndex:1,feedback:'いいえ и 飲みませんでした дают отрицательный ответ о прошлом.'}],
+      sources:[{kind:'local',locator:'МАТЕРИАЛ/TaeKim/TaeKim_RU.zip!TaeKimJapaneseGuideRu-master/polite.html',status:'license_unverified'},{kind:'local',locator:'МАТЕРИАЛ/TaeKim/TaeKim_RU.zip!TaeKimJapaneseGuideRu-master/question.html',status:'license_unverified'}]
+    },
+    {
+      id:'starter-polite-request',title:'Вежливая просьба с てください',goal:'Понимать просьбу выполнить действие.',prerequisites:['starter-past-question'],
+      explanation:'К форме глагола на て или で можно добавить ください: получается вежливая просьба. Например, 食べる → 食べて и 飲む → 飲んで; образование формы зависит от глагола.',
+      grammar:['〜てください: просьба'],vocabulary:['食べてください（たべてください）— пожалуйста, ешьте','飲んでください（のんでください）— пожалуйста, пейте'],
+      examples:[{japanese:'水を飲んでください。',reading:'みずを のんでください。',translation:'Пожалуйста, пейте воду.'},{japanese:'これを食べてください。',reading:'これを たべてください。',translation:'Пожалуйста, съешьте это.'}],
+      exercises:[{id:'starter-polite-request-1',type:'choice',prompt:'Как попросить: «Пожалуйста, пейте воду»?',options:['水を飲みました。','水を飲んでください。','水を飲んでもいいですか。'],answerIndex:1,feedback:'飲んでください — просьба выпить или пить.'},{id:'starter-polite-request-2',type:'choice',prompt:'Что означает «これを食べてください。»?',options:['Пожалуйста, съешьте это.','Можно мне съесть это?','Я не ел это.'],answerIndex:0,feedback:'食べてください выражает просьбу.'}],
+      sources:[{kind:'local',locator:'МАТЕРИАЛ/TaeKim/TaeKim_RU.zip!TaeKimJapaneseGuideRu-master/requests.html',status:'license_unverified'}]
+    },
+    {
+      id:'starter-permission',title:'Спросить разрешение: てもいいですか',goal:'Отличать просьбу о разрешении от просьбы к собеседнику.',prerequisites:['starter-polite-request'],
+      explanation:'Форма глагола на て или で + もいいですか вежливо спрашивает, разрешено ли действие. Кто именно будет действовать, определяется контекстом.',
+      grammar:['〜てもいいですか: вопрос о разрешении'],vocabulary:['飲んでもいいですか（のんでもいいですか）— можно выпить?','読んでもいいですか（よんでもいいですか）— можно прочитать?'],
+      examples:[{japanese:'水を飲んでもいいですか。',reading:'みずを のんでもいいですか。',translation:'Можно мне выпить воды?'},{japanese:'この本を読んでもいいですか。',reading:'この ほんを よんでもいいですか。',translation:'Можно мне прочитать эту книгу?'}],
+      exercises:[{id:'starter-permission-1',type:'choice',prompt:'Как спросить разрешения выпить воды?',options:['水を飲んでください。','水を飲んでもいいですか。','水を飲みました。'],answerIndex:1,feedback:'飲んでもいいですか спрашивает разрешение; 飲んでください — просьба к собеседнику.'},{id:'starter-permission-2',type:'choice',prompt:'Что означает «この本を読んでもいいですか。»?',options:['Можно мне прочитать эту книгу?','Пожалуйста, прочитайте эту книгу.','Я не читал эту книгу.'],answerIndex:0,feedback:'読んでもいいですか — вопрос о разрешении прочитать.'}],
+      sources:[{kind:'local',locator:'МАТЕРИАЛ/TaeKim/TaeKim_RU.zip!TaeKimJapaneseGuideRu-master/haveto.html',status:'license_unverified'}]
+    },
+    {
+      id:'starter-shop-question',title:'В магазине: сколько стоит?',goal:'Задать вежливый вопрос о цене предмета.',prerequisites:['starter-permission'],
+      explanation:'В магазине いくらですか спрашивает цену. この ставится перед существительным; これ употребляется самостоятельно.',
+      grammar:['いくらですか: вопрос о цене','この + существительное'],vocabulary:['いくら — сколько (о цене)','この — этот / эта перед существительным','本（ほん）— книга'],
+      examples:[{japanese:'この本はいくらですか。',reading:'この ほんは いくらですか。',translation:'Сколько стоит эта книга?'},{japanese:'これはいくらですか。',reading:'これは いくらですか。',translation:'Сколько это стоит?'}],
+      exercises:[{id:'starter-shop-question-1',type:'choice',prompt:'Как спросить «Сколько стоит эта книга»?',options:['この本はいくらですか。','この本を読んでください。','この本を読みました。'],answerIndex:0,feedback:'いくらですか задаёт вопрос о цене.'},{id:'starter-shop-question-2',type:'choice',prompt:'Как перевести «これはいくらですか。»?',options:['Можно мне прочитать это?','Сколько это стоит?','Пожалуйста, съешьте это.'],answerIndex:1,feedback:'Это вопрос о цене указанного предмета.'}],
+      sources:[{kind:'local',locator:'МАТЕРИАЛ/TaeKim/TaeKim_RU.zip!TaeKimJapaneseGuideRu-master/question.html',status:'license_unverified'},{kind:'local',locator:'МАТЕРИАЛ/TaeKim/TaeKim_RU.zip!TaeKimJapaneseGuideRu-master/windex.html',status:'license_unverified'},{kind:'public',locator:'https://www.irodori.jpf.go.jp/assets/data/starter/pdf/X_L16.pdf#page=22',status:'reference_only'}]
     }
   ]
 };

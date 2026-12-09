@@ -23,6 +23,39 @@ test('starter curriculum has navigable prerequisites and answerable choices', ()
   assert.ok(getCurriculum().lessons.length > 0);
 });
 
+test('situational sequence distinguishes requests, permission and price questions', () => {
+  const lessons = new Map(getCurriculum().lessons.map(item => [item.id,item]));
+  const expected = [
+    ['starter-polite-request','starter-past-question',['水を飲んでください。','Пожалуйста, съешьте это.']],
+    ['starter-permission','starter-polite-request',['水を飲んでもいいですか。','Можно мне прочитать эту книгу?']],
+    ['starter-shop-question','starter-permission',['この本はいくらですか。','Сколько это стоит?']]
+  ];
+  for (const [id,prerequisite,answers] of expected) {
+    const lesson=lessons.get(id);
+    assert.ok(lesson.prerequisites.includes(prerequisite));
+    assert.deepEqual(lesson.exercises.map(item => item.options[item.answerIndex]),answers);
+    assert.ok(lesson.examples.every(item => item.japanese && item.reading && item.translation));
+    assert.ok(lesson.sources.every(item => item.locator && ['license_unverified','reference_only'].includes(item.status)));
+  }
+  assert.ok(lessons.get('starter-shop-question').sources.some(item => item.locator === 'https://www.irodori.jpf.go.jp/assets/data/starter/pdf/X_L16.pdf#page=22' && item.status === 'reference_only'));
+});
+
+test('past-tense unit follows the first unit and contrasts affirmation, negation and questions', () => {
+  const lessons = new Map(getCurriculum().lessons.map(item => [item.id,item]));
+  const expected = [
+    ['starter-polite-past','starter-time-ni',['昨日、本を読みました。','Я выпил воду в семь часов.']],
+    ['starter-past-negative','starter-polite-past',['昨日、本を読みませんでした。','Отрицание относится к прошлому.']],
+    ['starter-past-question','starter-past-negative',['昨日、本を読みましたか。','いいえ、飲みませんでした。']]
+  ];
+  for (const [id,prerequisite,answers] of expected) {
+    const lesson=lessons.get(id);
+    assert.ok(lesson.prerequisites.includes(prerequisite));
+    assert.deepEqual(lesson.exercises.map(item => item.options[item.answerIndex]),answers);
+    assert.ok(lesson.examples.every(item => item.japanese && item.reading && item.translation));
+    assert.ok(lesson.sources.every(item => item.status === 'license_unverified'));
+  }
+});
+
 test('new action lessons follow the existing sequence and have stable answer keys', () => {
   const lessons = getCurriculum().lessons;
   const byId = new Map(lessons.map(lesson => [lesson.id,lesson]));
