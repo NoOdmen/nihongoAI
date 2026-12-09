@@ -69,21 +69,34 @@ function newCardsLeft(db, now) {
   return Math.max(0, newCardLimit - count);
 }
 
+function hasTable(db,name) {return Boolean(db?.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(name));}
+function queuePolicy(all,db,now) {
+  const states = new Map((hasTable(db,'fsrs_cards') ? db.prepare('SELECT id,due_at FROM fsrs_cards').all() : []).map(row=>[row.id,row.due_at]));
+  const instant=now.toISOString();
+  const due=all.filter(card=>states.has(card.id) && states.get(card.id)<=instant);
+  due.sort((a,b)=>states.get(a.id).localeCompare(states.get(b.id)) || a.id.localeCompare(b.id));
+  const fresh=all.filter(card=>!states.has(card.id)).sort((a,b)=>a.id.localeCompare(b.id));
+  const remaining=hasTable(db,'fsrs_log') ? newCardsLeft(db,now) : newCardLimit;
+  return {due,fresh,allowance:Math.min(fresh.length,remaining)};
+}
+// Plan reads the exact queue policy without creating or migrating a learner database.
+export function getReviewCounts(dataRoot,now=new Date()) {
+  if (!(now instanceof Date) || Number.isNaN(now.getTime())) throw new RangeError('Invalid date');
+  const all=cards(dataRoot);
+  if (!all?.length) return {available:false,due:null,newAvailable:null,status:'empty'};
+  const path=join(dataRoot,'reviews.sqlite');const db=existsSync(path)?new DatabaseSync(path,{readOnly:true}):null;
+  try {const queue=queuePolicy(all,db,now);return {available:true,due:queue.due.length,newAvailable:queue.allowance,status:'available'};}
+  finally {db?.close();}
+}
 export function nextReview(dataRoot) {
-  const all = cards(dataRoot);
+  const all=cards(dataRoot);
   if (!all) return {card:null,remaining:0,available:false};
-  const db = openDb(dataRoot);
+  const db=openDb(dataRoot);
   try {
-    const states = new Map(db.prepare('SELECT id,due_at FROM fsrs_cards').all().map(row => [row.id,row.due_at]));
-    const now = new Date();
-    const instant = now.toISOString();
-    const due = all.filter(card => states.has(card.id) && states.get(card.id) <= instant);
-    due.sort((a,b) => states.get(a.id).localeCompare(states.get(b.id)) || a.id.localeCompare(b.id));
-    const fresh = all.filter(card => !states.has(card.id)).sort((a,b) => a.id.localeCompare(b.id));
-    const allowance = Math.min(fresh.length, newCardsLeft(db, now));
-    const first = due[0] ?? (allowance > 0 ? fresh[0] : null);
-    const result = {card:first ? {id:first.id,deck:first.deck,front:first.front} : null, remaining:due.length + allowance,available:true};
-    if (!first && fresh.length > 0) result.newLimitReached = true;
+    const {due,fresh,allowance}=queuePolicy(all,db,new Date());
+    const first=due[0] ?? (allowance>0?fresh[0]:null);
+    const result={card:first?{id:first.id,deck:first.deck,front:first.front}:null,remaining:due.length+allowance,available:true};
+    if(!first && fresh.length>0)result.newLimitReached=true;
     return result;
   } finally {db.close();}
 }

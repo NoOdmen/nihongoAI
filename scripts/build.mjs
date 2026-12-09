@@ -5,7 +5,7 @@ import { dirname, join, resolve } from 'node:path';
 import { ROUTES } from '../routes.mjs';
 
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..');
-export const ASSETS=['shell.js','app.js','offline.js','offline-reviews.js','offline-backup.js','settings.js','audio.js','listening-practice.js','kana.js','kanji.js','pronunciation.js','dialogue.js','diagnostics.js','grammar.js','dictionary.js','reading.js','writing.js','progress.js','tutor.js','plan.js','style.css','lesson.js','review.js','manifest.webmanifest','icon-192.png','icon-512.png'];
+export const ASSETS=['shell.js','app.js','offline.js','offline-reviews.js','offline-backup.js','settings.js','audio.js','listening-practice.js','kana.js','kanji.js','kanji-strokes-data.js','pronunciation.js','dialogue.js','diagnostics.js','grammar.js','dictionary.js','reading.js','writing.js','progress.js','tutor.js','plan.js','style.css','lesson.js','review.js','manifest.webmanifest','icon-192.png','icon-512.png'];
 const MARKERS=['<!-- PAGE_TITLE -->','<!-- PAGE_SCRIPTS -->','<!-- PAGE_CONTENT -->'];
 export async function build({sourceDir=join(root,'web'),outputDir=join(root,'dist')}={}) {
   // Preflight every input before touching the previous build.

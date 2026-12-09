@@ -1,7 +1,44 @@
+import { getKanjiStrokes } from './kanji-strokes-data.js';
+
 // Rotate choices so the answer is not tied to one position.
 export function choicesFor(question,index) {
   if(!question || !Array.isArray(question.options) || question.options.length!==4 || new Set(question.options).size!==4) throw new Error('Invalid choices');
   return question.options.map((_,i)=>question.options[(i+2*index+1)%question.options.length]);
+}
+export function strokePosition(current,delta,total) {
+  if(!Number.isInteger(current) || !Number.isInteger(delta) || !Number.isInteger(total) || total<1 || current<0 || current>total) throw new RangeError('Invalid stroke position');
+  return Math.max(0,Math.min(total,current+delta));
+}
+export function strokePanel(wordId,expectedKanji) {
+  const data=getKanjiStrokes(wordId);
+  if(!data || data.kanji!==expectedKanji) return null;
+  const ns='http://www.w3.org/2000/svg';
+  const section=document.createElement('section');
+  const heading=document.createElement('h3');heading.textContent='Порядок черт: эталон';
+  const svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox',data.viewBox);svg.setAttribute('width','160');svg.setAttribute('height','160');svg.setAttribute('role','img');
+  const status=document.createElement('p');status.setAttribute('role','status');
+  const previous=document.createElement('button');previous.type='button';previous.textContent='Предыдущая черта';
+  const next=document.createElement('button');next.type='button';next.textContent='Следующая черта';
+  const all=document.createElement('button');all.type='button';all.textContent='Показать весь знак';
+  const disclaimer=document.createElement('p');disclaimer.textContent='Это визуальный эталон, а не проверка рукописи. Текстовых описаний направления черт пока нет.';
+  const credits=document.createElement('p');credits.append(document.createTextNode('© Ulrich Apel / KanjiVG. Черты извлечены из исходного SVG (адаптация). '));
+  const source=document.createElement('a');source.href=data.source;source.target='_blank';source.rel='noopener noreferrer';source.textContent='Исходный SVG';
+  const license=document.createElement('a');license.href=data.licenseUrl;license.target='_blank';license.rel='noopener noreferrer';license.textContent=data.license;
+  credits.append(source,document.createTextNode(' · '),license);
+  let count=0;
+  function draw() {
+    svg.replaceChildren();
+    for(const d of data.paths.slice(0,count)) {
+      const path=document.createElementNS(ns,'path');path.setAttribute('d',d);path.setAttribute('fill','none');path.setAttribute('stroke','currentColor');path.setAttribute('stroke-width','3');path.setAttribute('stroke-linecap','round');path.setAttribute('stroke-linejoin','round');svg.append(path);
+    }
+    status.textContent=`Показано черт: ${count} из ${data.paths.length}.`;
+    svg.setAttribute('aria-label',`Иероглиф ${data.kanji}: показано черт ${count} из ${data.paths.length}.`);
+    previous.disabled=count===0;next.disabled=count===data.paths.length;
+  }
+  previous.addEventListener('click',()=>{count=strokePosition(count,-1,data.paths.length);draw();});
+  next.addEventListener('click',()=>{count=strokePosition(count,1,data.paths.length);draw();});
+  all.addEventListener('click',()=>{count=data.paths.length;draw();});
+  section.append(heading,svg,status,previous,document.createTextNode(' '),next,document.createTextNode(' '),all,disclaimer,credits);draw();return section;
 }
 function mount() {
   const content=document.querySelector('#kanji-content'),status=document.querySelector('#kanji-status');
@@ -11,7 +48,7 @@ function mount() {
   try {const value=JSON.parse(localStorage.getItem(key)||'null');if(value && typeof value.clientId==='string' && typeof value.wordId==='string' && typeof value.answer==='string')pending=value;} catch {}
   const save=value=>{pending=value;try{if(value)localStorage.setItem(key,JSON.stringify(value));else localStorage.removeItem(key);}catch{}};
   function render(){
-    content.replaceChildren();content.append(el('p',lesson.description),el('p',lesson.sources));
+    content.replaceChildren();content.append(el('p',lesson.description),el('p','Ниже отдельно показан визуальный эталон порядка черт для выбранного знака.'),el('p',lesson.sources));
     const selectorLabel=el('label','Слово '),selector=el('select');
     for(const question of lesson.questions){const option=el('option',`${question.word} — ${question.meaning}`);option.value=question.wordId;option.selected=question.wordId===wordId;selector.append(option);}
     selector.disabled=!!pending;selectorLabel.append(selector);content.append(selectorLabel);
@@ -20,6 +57,7 @@ function mount() {
     if(!question)throw new Error('Invalid selected word');
     const field=el('fieldset');field.append(el('legend',`Как читается слово ${question.word} в значении «${question.meaning}»?`));
     for(const choice of choicesFor(question,index)){const button=el('button',choice);button.type='button';button.disabled=!!pending && pending.answer!==choice;button.addEventListener('click',()=>submit(choice));field.append(button,document.createTextNode(' '));}content.append(field);
+    const strokes=strokePanel(question.wordId,question.word);if(strokes)content.append(strokes);
     const last=state.attempts.findLast(item=>item.wordId===wordId);if(last)content.append(el('p',last.feedback));
     const history=el('details');history.append(el('summary',`История ответов: ${state.attempts.length}`));const list=el('ol');
     for(const item of state.attempts.slice(-20).reverse())list.append(el('li',item.feedback));history.append(list);content.append(history);

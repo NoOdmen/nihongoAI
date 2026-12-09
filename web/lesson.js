@@ -9,6 +9,8 @@ const make = (tag, text, className) => {
 try { mountOffline(document, localStorage, fetch); } catch {}
 let lesson, state, courseData=null, courseProgress=null;
 const requestedLesson = new URLSearchParams(location.search).get('lesson');
+const exerciseFromUrl=()=>{const id=new URLSearchParams(location.search).get('exercise');return id && /^[A-Za-z0-9_-]{1,128}$/.test(id)?id:null;};
+let focusExercise=exerciseFromUrl();
 let selectedLesson = requestedLesson || 'desuka-prototype', loadSequence = 0;
 let syncing = false;
 const queueStatus = make('p', ''); queueStatus.setAttribute('role','status');
@@ -85,7 +87,7 @@ function showChapters() {
   }
   if (active) [...chapters.querySelectorAll('a')].find(link=>link.getAttribute('href')===active)?.focus({preventScroll:true});
 }
-selector.addEventListener('change', () => { selectedLesson = selector.value; const chapter=courseData?.lessons.find(item=>item.id===selectedLesson)?.chapterId; if(chapter) chapterOpen.set(chapter,true); history.pushState(null,'',selectedLesson === 'desuka-prototype' ? '/course' : `/course?lesson=${encodeURIComponent(selectedLesson)}`); retries.clear(); showChapters(); loadLesson(); });
+selector.addEventListener('change', () => { focusExercise=null; selectedLesson = selector.value; const chapter=courseData?.lessons.find(item=>item.id===selectedLesson)?.chapterId; if(chapter) chapterOpen.set(chapter,true); history.pushState(null,'',selectedLesson === 'desuka-prototype' ? '/course' : `/course?lesson=${encodeURIComponent(selectedLesson)}`); retries.clear(); showChapters(); loadLesson(); });
 fetch('/api/v1/curriculum').then(response => {if (!response.ok) throw new Error(); return response.json();}).then(course => {
   if (!Array.isArray(course.lessons)) throw new Error('Invalid curriculum');
   const groups = Array.isArray(course.chapters) ? course.chapters.filter(chapter=>chapter && typeof chapter.id==='string' && typeof chapter.title==='string') : [];
@@ -114,6 +116,7 @@ window.addEventListener('popstate',()=>{
   if(practice) {showPractice(practice);return;}
   showCourseLesson();
   selectedLesson=new URLSearchParams(location.search).get('lesson') || 'desuka-prototype';
+  focusExercise=exerciseFromUrl();
   if ([...selector.options].some(option=>option.value===selectedLesson)) selector.value=selectedLesson;
   retries.clear(); showChapters(); loadLesson();
 });
@@ -212,16 +215,22 @@ function renderLesson() {
     history.append(list);
   }
 }
+function focusDeepLinkedExercise() {
+  if(!focusExercise)return;
+  const target=[...document.querySelectorAll('#lesson-exercises [data-exercise]')].find(item=>item.dataset.exercise===focusExercise);
+  focusExercise=null;
+  if(target) {target.tabIndex=-1;target.focus({preventScroll:true});target.scrollIntoView({block:'start'});}
+}
 async function loadLesson() {
   const sequence = ++loadSequence;
   const button = $lesson('#lesson-refresh'); button.disabled = true; $lesson('#lesson-status').textContent = 'Загрузка урока…';
   try {
     const response = await fetch(`/api/v1/lesson?lesson=${encodeURIComponent(selectedLesson)}`); if (!response.ok) throw new Error();
     const data = await response.json(); if (sequence !== loadSequence) return; lesson = data.lesson; state = data.state; renderLesson();
-    $lesson('#lesson-content').hidden = false; $lesson('#lesson-status').textContent = '';
+    $lesson('#lesson-content').hidden = false; $lesson('#lesson-status').textContent = ''; focusDeepLinkedExercise();
   } catch { if (sequence === loadSequence) {
     let saved = null; try { if (selectedLesson === 'desuka-prototype') saved = createOfflineStore(localStorage,fetch).read(); } catch {}
-    if (saved) { lesson=saved; state={attempts:[],pending:[]}; renderLesson(); $lesson('#lesson-content').hidden=false; $lesson('#lesson-status').textContent='Автономная копия. История и оценка появятся после подключения.'; }
+    if (saved) { lesson=saved; state={attempts:[],pending:[]}; renderLesson(); $lesson('#lesson-content').hidden=false; $lesson('#lesson-status').textContent='Автономная копия. История и оценка появятся после подключения.'; focusDeepLinkedExercise(); }
     else { $lesson('#lesson-content').hidden=true; $lesson('#lesson-status').textContent='Не удалось загрузить урок. Проверьте локальный сервер и обновите урок.'; }
   } }
   finally { if (sequence === loadSequence) button.disabled = false; }

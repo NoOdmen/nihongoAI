@@ -20,7 +20,7 @@ function openDb(path) {
 function state(db) {return {attempts:db.prepare('SELECT client_id AS clientId,version,word_id AS wordId,answer,correct,feedback,created_at AS createdAt FROM kanji_attempts ORDER BY rowid').all().map(row=>({...row,correct:!!row.correct}))};}
 export function getKanji(dbPath) {
   const words=entries();const options=words.map(word=>word.reading);const db=openDb(dbPath);
-  try {return {lesson:{id:'kanji-words',version:'1',status:'review_needed',title:'Распознавание слов с кандзи',description:'Четыре знакомых слова. Выберите чтение слова в указанном значении; отдельный кандзи может иметь и другие чтения. Порядок написания и полный словарь не рассматриваются.',sources:'Авторские задания по записям локального словаря и начальных уроков; лингвистическая проверка человеком впереди.',questions:words.map(word=>({wordId:word.id,word:word.japanese,meaning:word.meaning,options}))},state:state(db)};}
+  try {return {lesson:{id:'kanji-words',version:'1',status:'review_needed',title:'Распознавание слов с кандзи',description:'Четыре знакомых слова. Выберите чтение слова в указанном значении. У кандзи бывают другие чтения.',sources:'Авторские задания по записям локального словаря и начальных уроков; лингвистическая проверка человеком впереди.',questions:words.map(word=>({wordId:word.id,word:word.japanese,meaning:word.meaning,options}))},state:state(db)};}
   finally {db.close();}
 }
 export function submitKanji(dbPath,input) {

@@ -36,6 +36,7 @@ assets.set('/audio.js', ['audio.js', 'text/javascript']);
 assets.set('/listening-practice.js', ['listening-practice.js', 'text/javascript']);
 assets.set('/kana.js', ['kana.js', 'text/javascript']);
 assets.set('/kanji.js', ['kanji.js', 'text/javascript']);
+assets.set('/kanji-strokes-data.js', ['kanji-strokes-data.js', 'text/javascript']);
 assets.set('/pronunciation.js', ['pronunciation.js', 'text/javascript']);
 assets.set('/dialogue.js', ['dialogue.js', 'text/javascript']);
 assets.set('/diagnostics.js', ['diagnostics.js', 'text/javascript']);

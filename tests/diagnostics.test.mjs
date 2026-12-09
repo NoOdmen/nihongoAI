@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { getDiagnostic, getDiagnosticHistory, submitDiagnostic } from '../server/diagnostics.mjs';
 import { createApp } from '../server/main.mjs';
+import { readFileSync } from 'node:fs';
 
 test('diagnostic records limited skill results, replays and rejects incomplete submissions', () => {
   const dir = mkdtempSync(join(tmpdir(),'nihongo-diagnostic-'));
@@ -31,6 +32,16 @@ test('diagnostic records limited skill results, replays and rejects incomplete s
     assert.equal(submitDiagnostic(db,{clientId:'y',answers:changed}).recommendedLessonId,null);
     assert.equal(getDiagnosticHistory(db).length,2);
   } finally {rmSync(dir,{recursive:true,force:true});}
+});
+
+test('diagnostic page labels the 12-topic comparison and links actual five lessons', () => {
+  const html=readFileSync(new URL('../web/pages/diagnostics.html',import.meta.url),'utf8');
+  assert.match(html,/<details class="diagnostic-map">/);
+  for (let n=1;n<=12;n++) assert.match(html,new RegExp(`Урок ${n}\\.`));
+  assert.match(html,/не диагностика всех 12 уроков/);
+  assert.match(html,/3anet\.co\.jp/);
+  for (const item of getDiagnostic().items) assert.ok(html.includes(`/course?lesson=${item.lessonId}`));
+  assert.doesNotMatch(html,/карточ[екки]+\s*[:—-]?\s*(100|92|118|104|96|122|102)/i);
 });
 
 test('diagnostic HTTP flow validates and persists a result', async () => {
