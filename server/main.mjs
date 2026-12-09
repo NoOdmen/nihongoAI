@@ -9,9 +9,11 @@ import { getDialogue, submitDialogue } from './dialogue.mjs';
 import { getLesson, getLessonState, submitAttempt, getCurriculumProgress } from './lesson.mjs';
 import { getCurriculum } from './curriculum.mjs';
 import { getDailyPlan, savePlanSettings } from './plan.mjs';
+import { createTutor } from './tutor.mjs';
 import { getProgress } from './progress.mjs';
 import { searchGrammar } from './grammar.mjs';
 import { searchDictionary, getDictionaryFavorites, setDictionaryFavorite } from './dictionary.mjs';
+import { getErrorSuggestions } from './error-suggestions.mjs';
 import { addStudyCard } from './study-cards.mjs';
 import { getReading, getReadingState, submitReading } from './reading.mjs';
 import { getDiagnostic, getDiagnosticHistory, submitDiagnostic } from './diagnostics.mjs';
@@ -28,6 +30,7 @@ assets.set('/pronunciation.js', ['pronunciation.js', 'text/javascript']);
 assets.set('/dialogue.js', ['dialogue.js', 'text/javascript']);
 assets.set('/diagnostics.js', ['diagnostics.js', 'text/javascript']);
 assets.set('/plan.js', ['plan.js', 'text/javascript']);
+assets.set('/tutor.js', ['tutor.js', 'text/javascript']);
 assets.set('/progress.js', ['progress.js', 'text/javascript']);
 assets.set('/grammar.js', ['grammar.js', 'text/javascript']);
 assets.set('/dictionary.js', ['dictionary.js', 'text/javascript']);
@@ -42,7 +45,7 @@ const attemptPath = lessonPath + '/attempt';
 const reviewsPath = '/api/v1/reviews';
 const reviewRevealPath = reviewsPath + '/reveal';
 const reviewRatePath = reviewsPath + '/rate';
-const postPaths = new Set(['/api/v1/reviews/offline-prepare', '/api/v1/plan/settings', attemptPath, reviewRevealPath, reviewRatePath, '/api/v1/diagnostic/submit', '/api/v1/dialogue/attempt', '/api/v1/dictionary/favorite', '/api/v1/reading/attempt']);
+const postPaths = new Set(['/api/v1/tutor/ask', '/api/v1/reviews/offline-prepare', '/api/v1/plan/settings', attemptPath, reviewRevealPath, reviewRatePath, '/api/v1/diagnostic/submit', '/api/v1/dialogue/attempt', '/api/v1/dictionary/favorite', '/api/v1/reading/attempt']);
 postPaths.add('/api/v1/kana/attempt');
 postPaths.add('/api/v1/dictionary/review-card');
 const maxAttemptBytes = 8192;
@@ -62,6 +65,7 @@ async function attemptBody(req) {
 }
 
 export function createApp({dataRoot = resolve(root,'data'), webRoot = resolve(root,'dist')} = {}) {
+  const tutor = createTutor();
   const learnerDb = resolve(dataRoot, 'learner.sqlite');
   const diagnosticDb = resolve(dataRoot, 'diagnostics.sqlite');
   const kanaDb = resolve(dataRoot, 'kana.sqlite');
@@ -93,7 +97,9 @@ export function createApp({dataRoot = resolve(root,'data'), webRoot = resolve(ro
       if (url.pathname === reviewsPath) return send(200, await nextReview(dataRoot));
       if (url.pathname === '/api/v1/diagnostic') return send(200, getDiagnostic());
       if (url.pathname === '/api/v1/plan') return send(200, getDailyPlan(dataRoot));
+      if (url.pathname === '/api/v1/tutor/status') return send(200, {available:tutor.available(),provider:'ollama'});
       if (url.pathname === '/api/v1/progress') return send(200, getProgress(dataRoot));
+      if (url.pathname === '/api/v1/suggestions') return send(200, getErrorSuggestions(dataRoot));
       if (url.pathname === '/api/v1/reading') {await mkdir(dataRoot,{recursive:true}); return send(200,{reading:getReading(),state:getReadingState(readingDb)});}
       if (url.pathname === '/api/v1/dictionary') {
         if ([...url.searchParams.keys()].some(k => k !== 'q') || url.searchParams.getAll('q').length > 1) return send(400,{error:'Некорректный запрос'});
@@ -136,6 +142,7 @@ export function createApp({dataRoot = resolve(root,'data'), webRoot = resolve(ro
           if (url.pathname === reviewRevealPath) return send(200, await revealReview(dataRoot, input));
           if (url.pathname === '/api/v1/plan/settings') return send(200, savePlanSettings(dataRoot,input));
           if (url.pathname === '/api/v1/reviews/offline-prepare') { if (!input || typeof input !== 'object' || Array.isArray(input) || Object.keys(input).some(key=>key !== 'id')) throw new RangeError('Invalid request'); return send(200, prepareOfflineReview(dataRoot,input.id)); }
+          if (url.pathname === '/api/v1/tutor/ask') return send(200, await tutor.ask(input));
           if (url.pathname === reviewRatePath) return send(200, await rateReview(dataRoot, input));
           await mkdir(dataRoot, {recursive:true});
           if (url.pathname === '/api/v1/kana/attempt') return send(200,submitKana(kanaDb,input));

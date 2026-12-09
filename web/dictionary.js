@@ -5,6 +5,38 @@ const status = section.querySelector('[data-dictionary-status]');
 const results = section.querySelector('[data-dictionary-results]');
 const make = (tag,text) => {const node = document.createElement(tag); if (text !== undefined) node.textContent = text; return node;};
 let favorites = new Set(), sequence = 0;
+const suggestions = make('section');
+const suggestionTitle = make('h3','Предложения по ответам');
+const suggestionStatus = make('p','Загрузка предложений…'); suggestionStatus.setAttribute('role','status');
+const suggestionList = make('div');
+const refreshSuggestions = make('button','Обновить предложения'); refreshSuggestions.type = 'button';
+suggestions.append(suggestionTitle,refreshSuggestions,suggestionStatus,suggestionList); form.before(suggestions);
+async function loadSuggestions() {
+  refreshSuggestions.disabled = true;
+  try {
+    const response = await fetch('/api/v1/suggestions'); if (!response.ok) throw new Error();
+    const data = await response.json(); suggestionStatus.textContent = data.coverage; suggestionList.replaceChildren();
+    if (!data.suggestions.length) suggestionList.append(make('p','Предложений пока нет.'));
+    for (const item of data.suggestions) {
+      const article = make('article');
+      article.append(make('p',`${item.japanese}（${item.reading}）— ${item.meaning}`),make('p',item.reason));
+      const button = make('button','Добавить в повторение'); button.type = 'button';
+      button.addEventListener('click',async () => {
+        button.disabled = true;
+        try {
+          const result = await fetch('/api/v1/dictionary/review-card',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({wordId:item.wordId})});
+          if (!result.ok) throw new Error();
+          suggestionStatus.textContent = (await result.json()).added ? 'Карточка добавлена в повторение.' : 'Карточка уже добавлена; расписание сохранено.';
+        } catch {suggestionStatus.textContent = 'Не удалось добавить карточку.';}
+        finally {button.disabled = false;}
+      });
+      article.append(button); suggestionList.append(article);
+    }
+  } catch {suggestionStatus.textContent = 'Не удалось загрузить предложения.';}
+  finally {refreshSuggestions.disabled = false;}
+}
+refreshSuggestions.addEventListener('click',loadSuggestions);
+loadSuggestions();
 
 function render(data) {
   results.replaceChildren();
