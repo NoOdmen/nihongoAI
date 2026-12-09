@@ -19,7 +19,8 @@ async function harness(fetcher,store=new Map(),offlineStore=null){
   let sequence=0;
   const ctx={fetch:fetcher,crypto:{randomUUID:()=>`id-${++sequence}`},sessionStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)},document:{createElement:tag=>new Node(tag)},$lesson:key=>nodes[key],make:(tag,text)=>new Node(tag,text)};
   if(offlineStore){ctx.createPracticeOffline=()=>offlineStore;ctx.localStorage={};}
-  runInNewContext(snippet+';globalThis.openPractice=showPractice;globalThis.openLesson=showCourseLesson;',ctx);
+  const chapterIds=source.slice(source.indexOf('const baseChapterIds ='),source.indexOf('function showChapters()'));
+  runInNewContext(chapterIds+snippet+';globalThis.openPractice=showPractice;globalThis.openLesson=showCourseLesson;',ctx);
   ctx.openPractice('places');await new Promise(ok=>setImmediate(ok));
   return {nodes,store,openLesson:ctx.openLesson,openPractice:ctx.openPractice};
 }

@@ -91,7 +91,16 @@ const listeningComprehension={
   {id:'indonesia',skill:'Страна во второй реплике',lessonId:'starter-from-to',prompt:'Из какой страны приехал говорящий в этой реплике?',audio:{id:'104ecd5d9fc1a7ab36033b187f2242ce4177c052dd29fd4f9fe4ddcd7bad0b09',start:16,end:18.5},options:['Вьетнам.','Индонезия.','Япония.'],answer:'Индонезия.',feedback:'インドネシアから来ました。 — Я приехал(а) из Индонезии.'}
  ]
 };
-const diagnostics=new Map([[diagnostic.id,diagnostic],[minna79.id,minna79],[minna1112.id,minna1112],[minnaEarly.id,minnaEarly],[writingTransfer.id,writingTransfer],[readingComprehension.id,readingComprehension],[listeningComprehension.id,listeningComprehension]]);
+const listeningDetails={
+ id:'starter-listening-details',version:'1',title:'Аудирование: две новые реплики',
+ coverage:'Две ранее не использованные в упражнениях короткие реплики IRODORI, три вопроса о деталях. Рабочий лист и ключ сверены с локальным распознаванием отдельных срезов; проверка носителем не проводилась. Результат относится только к этим заданиям и не определяет уровень или независимое владение аудированием.',
+ items:[
+  {id:'first-country',skill:'Страна в первой реплике',lessonId:'starter-from-to',prompt:'Из какой страны приехал человек в первой реплике?',audio:{id:'104ecd5d9fc1a7ab36033b187f2242ce4177c052dd29fd4f9fe4ddcd7bad0b09',start:20.5,end:24.3},options:['Из Кореи.','Из Бразилии.','Из Вьетнама.'],answer:'Из Кореи.',feedback:'韓国から来ました。 — Я приехал(а) из Кореи. 韓国 обозначает Корею.'},
+  {id:'second-country',skill:'Страна во второй реплике',lessonId:'starter-from-to',prompt:'Из какой страны приехал человек во второй реплике?',audio:{id:'104ecd5d9fc1a7ab36033b187f2242ce4177c052dd29fd4f9fe4ddcd7bad0b09',start:30.9,end:32.7},options:['Из Кореи.','Из Вьетнама.','Из Бразилии.'],answer:'Из Бразилии.',feedback:'ブラジルから来ました。 — Я приехал(а) из Бразилии. ブラジル обозначает Бразилию.'},
+  {id:'first-direction',skill:'Направление в первой реплике',lessonId:'starter-from-to',prompt:'Что человек говорит о стране в первой реплике?',audio:{id:'104ecd5d9fc1a7ab36033b187f2242ce4177c052dd29fd4f9fe4ddcd7bad0b09',start:20.5,end:24.3},options:['Он приехал из неё.','Он собирается в неё.','Он купил там книгу.'],answer:'Он приехал из неё.',feedback:'韓国から来ました。 — «приехал(а) из Кореи»: から указывает исходный пункт, 来ました — прибытие.'}
+ ]
+};
+const diagnostics=new Map([[diagnostic.id,diagnostic],[minna79.id,minna79],[minna1112.id,minna1112],[minnaEarly.id,minnaEarly],[writingTransfer.id,writingTransfer],[readingComprehension.id,readingComprehension],[listeningComprehension.id,listeningComprehension],[listeningDetails.id,listeningDetails]]);
 function definition(id=diagnostic.id){const item=diagnostics.get(id);if(!item)throw new RangeError('Unknown diagnostic');return item;}
 
 export function getDiagnostic(id=diagnostic.id) {

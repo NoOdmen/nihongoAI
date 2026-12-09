@@ -191,6 +191,13 @@ const notes = {
   ,'continuation-habit-you-ni': {construction:'辞書形 / ない形 + ようにする',meaning:'Усилие и привычка',usage:'ようにしています может описывать регулярное усилие.',limitations:'Не гарантирует успеха при каждом повторении.',comparisons:[{lessonId:'next-new-ability',explanation:'ようになる описывает изменение состояния или способности.'}]}
   ,'continuation-appearance-sou': {construction:'形容詞の語幹 + そうです',meaning:'Впечатление по виду',usage:'そうです выражает впечатление по внешнему виду.',limitations:'Отличается от передачи услышанного с обычной формой.',comparisons:[{lessonId:'starter-opinion',explanation:'と思います выражает мнение.'}]}
 
+  ,'continuation-reported-source': {construction:'名詞 + によれば、普通形 + そうです',meaning:'Сведения с указанием источника',usage:'によれば называет источник, そうです передаёт услышанное.',limitations:'Не путайте с формой そうです для впечатления по виду.',comparisons:[{lessonId:'continuation-appearance-sou',explanation:'Видимое впечатление строится иначе, чем передача услышанного.'}]}
+  ,'continuation-decide-koto': {construction:'辞書形 + ことにしました',meaning:'Принятое решение',usage:'Сообщает о выборе выполнить действие.',limitations:'Кто принял решение, определяется контекстом.',comparisons:[{lessonId:'continuation-arranged-koto',explanation:'ことになりました представляет решение как сложившийся результат.'}]}
+  ,'continuation-arranged-koto': {construction:'辞書形 + ことになりました',meaning:'Сложившееся решение',usage:'Сообщает о решении или договорённости как о результате.',limitations:'Не определяет само по себе, кто принял решение.',comparisons:[{lessonId:'continuation-decide-koto',explanation:'ことにしました может описывать личный выбор.'}]}
+  ,'continuation-report-instruction': {construction:'人に + 辞書形 / ない形 + ように言いました',meaning:'Передача просьбы или указания',usage:'に отмечает адресата, ように言いました передаёт указание.',limitations:'Уместность перевода зависит от отношений и контекста.',comparisons:[{lessonId:'starter-quoted-speech',explanation:'と言いました передаёт содержание высказывания.'}]}
+  ,'continuation-prepare-oku': {construction:'て形 + おきます',meaning:'Предварительная подготовка',usage:'Обозначает действие, выполненное заранее для подготовки.',limitations:'У ておく есть и другие употребления.',comparisons:[{lessonId:'starter-after-tekara',explanation:'てから связывает действия последовательностью.'}]}
+  ,'continuation-regret-shimau': {construction:'て形 + しまいました',meaning:'Нежелательный результат',usage:'В контексте может выражать сожаление о результате.',limitations:'Также может подчёркивать завершённость без сожаления.',comparisons:[{lessonId:'starter-polite-past',explanation:'Прошедшая форма сама по себе не выражает сожаления.'}]}
+
 };
 const normalize = text => text.normalize('NFKC').toLocaleLowerCase('ru').trim();
 

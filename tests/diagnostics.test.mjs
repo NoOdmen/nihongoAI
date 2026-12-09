@@ -191,3 +191,42 @@ test('listening diagnostic cannot submit when local audio is missing',async t=>{
  const dir=mkdtempSync(join(tmpdir(),'nihongo-listening-missing-'));const app=createApp({dataRoot:dir});await new Promise(resolve=>app.listen(0,'127.0.0.1',resolve));t.after(async()=>{await new Promise(resolve=>app.close(resolve));rmSync(dir,{recursive:true,force:true});});
  const base=`http://127.0.0.1:${app.address().port}`,id='starter-listening-comprehension';const set=await (await fetch(`${base}/api/v1/diagnostic?set=${id}`)).json();const answers=set.items.map(item=>({itemId:item.id,answer:item.options[0]}));const response=await fetch(`${base}/api/v1/diagnostic/submit`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({clientId:'no-audio',diagnosticId:id,answers})});assert.equal(response.status,503);assert.equal((await (await fetch(`${base}/api/v1/diagnostic/history?set=${id}`)).json()).length,0);
 });
+
+test('new listening diagnostic has two separate clips and keeps explanations until submission',()=>{
+ const dir=mkdtempSync(join(tmpdir(),'nihongo-listening-details-'));const db=join(dir,'diagnostics.sqlite');try{
+  const id='starter-listening-details',set=getDiagnostic(id);assert.equal(set.version,'1');assert.equal(set.items.length,3);
+  assert.deepEqual([...new Set(set.items.map(item=>`${item.audio.start}-${item.audio.end}`))],['20.5-24.3','30.9-32.7']);
+  assert.ok(set.items.every(item=>!('answer' in item)&&!('feedback' in item)));assert.doesNotMatch(JSON.stringify(set),/韓国から|ブラジルから/);
+  const answers=['Из Кореи.','Из Бразилии.','Он приехал из неё.'].map((answer,index)=>({itemId:set.items[index].id,answer}));
+  const result=submitDiagnostic(db,{clientId:'details',diagnosticId:id,answers});assert.equal(result.correctCount,3);assert.equal(result.version,'1');assert.match(result.results[0].feedback,/韓国から来ました/);assert.match(result.results[1].feedback,/ブラジルから来ました/);
+  assert.equal(submitDiagnostic(db,{clientId:'details',diagnosticId:id,answers}).replayed,true);assert.equal(getDiagnosticHistory(db,id).length,1);assert.equal(getDiagnosticHistory(db,'starter-listening-comprehension').length,0);
+ }finally{rmSync(dir,{recursive:true,force:true});}
+});
+test('new listening diagnostic returns 503 without the verified audio',async t=>{
+ const dir=mkdtempSync(join(tmpdir(),'nihongo-listening-details-missing-'));const app=createApp({dataRoot:dir});await new Promise(resolve=>app.listen(0,'127.0.0.1',resolve));t.after(async()=>{await new Promise(resolve=>app.close(resolve));rmSync(dir,{recursive:true,force:true});});
+ const base=`http://127.0.0.1:${app.address().port}`,id='starter-listening-details',set=await (await fetch(`${base}/api/v1/diagnostic?set=${id}`)).json();
+ const response=await fetch(`${base}/api/v1/diagnostic/submit`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({clientId:'no-audio',diagnosticId:id,answers:set.items.map(item=>({itemId:item.id,answer:item.options[0]}))})});
+ assert.equal(response.status,503);assert.equal((await (await fetch(`${base}/api/v1/diagnostic/history?set=${id}`)).json()).length,0);
+});
+
+test('listening UI requires each distinct clip once, including shared questions',async()=>{
+ const {runInNewContext}=await import('node:vm');
+ const script=readFileSync(new URL('../web/diagnostics.js',import.meta.url),'utf8');
+ for(const id of ['starter-listening-details','starter-listening-comprehension']) {
+  class Element {
+   constructor(tag){this.tag=tag;this.children=[];this.handlers={};this.textContent='';this.value='';this.disabled=false;}
+   append(...children){this.children.push(...children);} before(...children){this.beforeChildren=children;} replaceChildren(...children){this.children=children;}
+   addEventListener(name,fn){this.handlers[name]=fn;} setAttribute(){} pause(){} play(){return Promise.resolve();}
+   querySelector(selector){return selector==='button[type=submit]'?this.children.find(child=>child.type==='submit'):null;}
+  }
+  const form=new Element('form'),status=new Element('p'),history=new Element('div'),coverage=new Element('p');
+  const section={querySelector:s=>({'form':form,'[data-diagnostic-status]':status,'[data-diagnostic-history]':history,'[data-diagnostic-coverage]':coverage}[s])};
+  const context={document:{querySelector:()=>section,createElement:tag=>new Element(tag),createTextNode:text=>({textContent:text})},location:{search:`?set=${id}`},URLSearchParams,window:{history:{replaceState(){}}},fetch:async url=>({ok:true,json:async()=>url.includes('/history')?[]:getDiagnostic(id)}),crypto:{randomUUID:()=> 'id'}};
+  runInNewContext(script,context);await new Promise(resolve=>setImmediate(resolve));
+  const players=form.children.filter(item=>item.tag==='audio'),buttons=form.children.filter(item=>item.tag==='button' && item.type!=='submit'),submit=form.children.find(item=>item.type==='submit');
+  assert.equal(players.length,2);assert.equal(buttons.length,2);assert.equal(submit.disabled,true);
+  buttons[0].handlers.click();players[0].currentTime=getDiagnostic(id).items[0].audio.end;players[0].handlers.timeupdate();assert.equal(submit.disabled,true);
+  buttons[1].handlers.click();players[1].currentTime=getDiagnostic(id).items[1].audio.end;players[1].handlers.timeupdate();assert.equal(submit.disabled,false);
+  if(id==='starter-listening-details')assert.ok(form.children.some(item=>item.textContent==='Вопрос относится к реплике 1.'));
+ }
+});

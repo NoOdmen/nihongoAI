@@ -8,7 +8,7 @@ import { createApp } from '../server/main.mjs';
 import { getCurriculum } from '../server/curriculum.mjs';
 
 test('dictionary searches Japanese, kana and Russian with sourced examples', () => {
-  assert.equal(searchDictionary().total,65);
+  assert.equal(searchDictionary().total,67);
   assert.equal(searchDictionary('こうえん').entries[0].id,'kouen');
   assert.equal(searchDictionary('猫').entries[0].id,'neko');
   assert.equal(searchDictionary('ねこ').entries[0].id,'neko');
@@ -74,5 +74,5 @@ test('intention lessons have exact sourced dictionary examples without changing 
  assert.equal(searchDictionary('欲しい').entries.find(word=>word.id==='hoshii').reading,'ほしい');
  assert.equal(searchDictionary('店').entries.find(word=>word.id==='mise').meaning,'магазин');
  assert.equal(searchDictionary('猫').entries.find(word=>word.id==='neko').meaning,'кошка');
- assert.equal(new Set(searchDictionary().entries.map(item=>item.id)).size,65);
+ assert.equal(new Set(searchDictionary().entries.map(item=>item.id)).size,67);
 });

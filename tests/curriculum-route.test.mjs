@@ -20,12 +20,19 @@ test('continuation lessons have linked examples and bounded grading',()=>{
  assert.equal(gradeCourseInput({...task,type:'input'},task.accepted[0]).verdict,'correct');assert.equal(gradeCourseInput({...task,type:'input'},task.errors[0].answers[0]).verdict,'incorrect');assert.equal(gradeCourseInput({...task,type:'input'},'別の答え').verdict,'disputed');
 });
 test('routes display lesson progress and direct chapter links',async()=>{
- const source=await readFile(new URL('../web/lesson.js',import.meta.url),'utf8');const snippet=source.slice(source.indexOf('function showChapters()'),source.indexOf("selector.addEventListener('change'"));
+ const source=await readFile(new URL('../web/lesson.js',import.meta.url),'utf8');const snippet=source.slice(source.indexOf('const baseChapterIds ='),source.indexOf("selector.addEventListener('change'"));
  class Node {constructor(tag,text=''){this.tag=tag;this.textContent=text;this.children=[];}append(...nodes){this.children.push(...nodes);}replaceChildren(){this.children=[];}setAttribute(){}addEventListener(){}contains(){return false;}querySelectorAll(){return [];} }
  const chapters=new Node('div'),courseData=getCurriculum(),courseProgress={completedLessonIds:['starter-topic-copula']};
  const ctx={chapters,courseData,courseProgress,chapterOpen:new Map(),selectedLesson:'starter-topic-copula',document:{activeElement:null},make:(tag,text)=>new Node(tag,text)};
- runInNewContext(snippet+';showChapters();',ctx);const walk=n=>[n,...n.children.flatMap(walk)];const nodes=walk(chapters);
+ runInNewContext(snippet+';showChapters();globalThis.routesForTest={base:baseChapterIds,continuation:continuationChapterIds,practice:practiceChapterIds};',ctx);
+ const routes=ctx.routesForTest; assert.deepEqual(Array.from(routes.continuation),['discourse','context']);
+ assert.deepEqual(Array.from(routes.practice),[...routes.base,...routes.continuation]);
+ assert.ok([...routes.base,...routes.continuation].every(id=>courseData.chapters.some(chapter=>chapter.id===id)));
+ const baseCount=courseData.lessons.filter(item=>routes.base.includes(item.chapterId)).length;
+ const continuationCount=courseData.lessons.filter(item=>routes.continuation.includes(item.chapterId)).length;
+ const walk=n=>[n,...n.children.flatMap(walk)];const nodes=walk(chapters);
  assert.ok(nodes.some(n=>n.textContent==='Основа'));assert.ok(nodes.some(n=>n.textContent==='Продолжение'));
- assert.ok(nodes.some(n=>n.textContent.includes('Выполнено уроков: 1 из 69')));assert.ok(nodes.some(n=>n.textContent.includes('Выполнено уроков: 0 из 6')));
- assert.ok(nodes.some(n=>n.href==='/course?lesson=continuation-reason-node'));assert.ok(nodes.some(n=>n.textContent.includes('не полный уровень JLPT')));
+ assert.ok(nodes.some(n=>n.textContent.includes(`Выполнено уроков: 1 из ${baseCount}`)));assert.ok(nodes.some(n=>n.textContent.includes(`Выполнено уроков: 0 из ${continuationCount}`)));
+ assert.equal(continuationCount,12);
+ assert.ok(nodes.some(n=>n.href==='/course?lesson=continuation-reason-node'));assert.ok(nodes.some(n=>n.href==='/course?lesson=continuation-reported-source')); assert.ok(nodes.some(n=>n.textContent.includes('не полный уровень JLPT')));
 });

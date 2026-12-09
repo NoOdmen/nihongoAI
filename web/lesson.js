@@ -124,6 +124,10 @@ function ensureCachedOptions(packs) {
 }
 courseInfo();if(navigator.onLine)syncCourse(false);
 
+const baseChapterIds = ['sentences','actions','past','requests','places','description','quantity','intentions','sequence','experience','conditions','communication'];
+const continuationChapterIds = ['discourse','context'];
+const practiceChapterIds = [...baseChapterIds,...continuationChapterIds];
+
 function showChapters() {
   const active = chapters.contains(document.activeElement) ? document.activeElement?.getAttribute('href') : null;
   chapters.replaceChildren();
@@ -131,8 +135,8 @@ function showChapters() {
   chapters.append(make('h2','Главы курса'));
   const completed = new Set(courseProgress?.completedLessonIds ?? []);
   const routes = [
-    {title:'Основа', ids:['sentences','actions','past','requests','places','description','quantity','intentions','sequence','experience','conditions','communication'], coverage:'69 уроков: базовые конструкции, действия, условия и взаимодействие. Материалы и языковая проверка ещё не приняты.'},
-    {title:'Продолжение', ids:['discourse'], coverage:'Отдельные темы связной речи: причины, противопоставление, привычка и впечатление. Это начало маршрута, а не полный уровень JLPT; аудирование и владение темами здесь не подтверждены.'}
+    {title:'Основа', ids:baseChapterIds, coverage:'69 уроков: базовые конструкции, действия, условия и взаимодействие. Материалы и языковая проверка ещё не приняты.'},
+    {title:'Продолжение', ids:continuationChapterIds, coverage:'Отдельные темы связной речи: причины, сообщения, решения и подготовка. Это начало маршрута, а не полный уровень JLPT; аудирование и владение темами здесь не подтверждены.'}
   ];
   const routeList=make('section'); routeList.append(make('h2','Учебные маршруты'));
   for (const route of routes) {
@@ -165,7 +169,7 @@ function showChapters() {
       li.append(link);list.append(li);
     }
     section.append(list);
-    if (['sentences','actions','past','requests','places','description','quantity','intentions','sequence','experience','conditions','communication','discourse'].includes(chapter.id)) {
+    if (practiceChapterIds.includes(chapter.id)) {
       const practiceLink=make('a','Попрактиковаться после главы');
       practiceLink.href=`/course?practice=${encodeURIComponent(chapter.id)}`;
       section.append(practiceLink);
@@ -402,8 +406,7 @@ function showPractice(chapterId) {
   $lesson('#course-lesson-view').hidden=true;practicePanel.hidden=false;practiceContent.replaceChildren();
   practiceStatus.textContent='Загружаем задание…';
   const sequence=++practiceSequence;
-  const supported=['sentences','actions','past','requests','places','description','quantity','intentions','sequence','experience','conditions','communication','discourse'];
-  if(!supported.includes(chapterId)) {practiceStatus.textContent='Практика для этой главы не найдена.';return;}
+  if(!practiceChapterIds.includes(chapterId)) {practiceStatus.textContent='Практика для этой главы не найдена.';return;}
   practiceRequest(`/api/v1/chapter-practice?chapterId=${encodeURIComponent(chapterId)}`).then(data=>{
     if(sequence!==practiceSequence || practicePanel.hidden)return;
     if(!Array.isArray(data.tasks) || !Array.isArray(data.attempts))throw {};
