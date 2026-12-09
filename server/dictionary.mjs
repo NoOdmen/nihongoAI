@@ -29,9 +29,10 @@ const existingRefs = {
 };
 // Explicit links use only examples containing the exact written form of this entry.
 const extraRefs = {
-  hon:[['starter-negative-copula',0],['starter-also-mo',0],['starter-verb-negative',0],['starter-past-negative',0],['starter-past-question',0],['starter-permission',1],['starter-shop-question',0],['starter-adjective-noun',0],['starter-reason-kara',1],['starter-adjective-past',0],['starter-want-object',1],['starter-want-action',0],['starter-purpose-motion',0],['starter-te-form',0],['starter-progressive',0]],
+  hon:[['starter-negative-copula',0],['starter-also-mo',0],['starter-verb-negative',0],['starter-past-negative',0],['starter-past-question',0],['starter-permission',1],['starter-shop-question',0],['starter-adjective-noun',0],['starter-reason-kara',1],['starter-adjective-past',0],['starter-want-object',1],['starter-want-action',0],['starter-purpose-motion',0],['starter-te-form',0],['starter-progressive',0],['starter-connect-actions',0],['starter-after-tekara',1],['starter-no-need',0],['starter-before-maeni',0]],
   neko:[['starter-question-ka',0]],
-  mizu:[['starter-polite-request',0],['starter-want-object',0],['starter-want-action',1],['starter-purpose-motion',1],['starter-progressive',1]],
+  mizu:[['starter-polite-request',0],['starter-want-object',0],['starter-want-action',1],['starter-purpose-motion',1],['starter-progressive',1],['starter-obligation',0]],
+  nihongo:[['starter-ability-koto',0]],
   toshokan:[['starter-purpose-motion',0]],
   pen:[['starter-te-form',1]],
   kouen:[['starter-invitation',0]],

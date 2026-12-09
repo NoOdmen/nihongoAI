@@ -2,6 +2,7 @@ import { getPlacesLessons } from './curriculum-places.mjs';
 import { getDescriptionLessons } from './curriculum-description.mjs';
 import { getQuantityLessons } from './curriculum-quantity.mjs';
 import { getActionLessons } from './curriculum-actions.mjs';
+import { getSequenceLessons } from './curriculum-sequence.mjs';
 
 // Original teaching examples. References identify grammar background, not copied text.
 const curriculum = {
@@ -140,6 +141,7 @@ const chapters = [
   {id:'description',title:'Признаки и предпочтения',lessonIds:['starter-means-de','starter-give-receive','starter-i-adjective','starter-na-adjective','starter-adjective-noun','starter-like','starter-reason-kara']},
   {id:'quantity',title:'Количество, время и сравнение',lessonIds:['starter-counter-general','starter-counter-people','starter-counter-flat','starter-frequency','starter-travel-time','starter-noun-past','starter-adjective-past','starter-comparison']},
   {id:'intentions',title:'Желания и действия',lessonIds:['starter-want-object','starter-want-action','starter-purpose-motion','starter-te-form','starter-prohibition','starter-progressive']},
+  {id:'sequence',title:'Порядок действий и возможности',lessonIds:['starter-connect-actions','starter-after-tekara','starter-obligation','starter-no-need','starter-ability-koto','starter-before-maeni']},
 ];
 export function getCurriculum() {
   const course=structuredClone(curriculum);
@@ -147,6 +149,7 @@ export function getCurriculum() {
   course.lessons.push(...getDescriptionLessons());
   course.lessons.push(...getQuantityLessons());
   course.lessons.push(...getActionLessons());
+  course.lessons.push(...getSequenceLessons());
   const lookup=new Map();
   for(const chapter of chapters) for(const id of chapter.lessonIds) {
     if(lookup.has(id)) throw new Error('Duplicate chapter lesson');

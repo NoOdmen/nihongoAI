@@ -6,10 +6,10 @@ const history = section.querySelector('[data-diagnostic-history]');
 let definition, retry, loadSequence=0;
 const label=make('label','Выберите проверку');label.htmlFor='diagnostic-set';
 const selector=document.createElement('select');selector.id='diagnostic-set';
-for(const [id,title] of [['starter-skills','Начальные пять навыков'],['minna-7-9-skills','Дополнительно: темы Minna 7–9'],['minna-11-12-skills','Дополнительно: темы Minna 11–12'],['minna-1-6-10-skills','Дополнительно: темы Minna 1–6 и 10']]) {const option=make('option',title);option.value=id;selector.append(option);}
+for(const [id,title] of [['starter-skills','Начальные пять навыков'],['minna-7-9-skills','Дополнительно: темы Minna 7–9'],['minna-11-12-skills','Дополнительно: темы Minna 11–12'],['minna-1-6-10-skills','Дополнительно: темы Minna 1–6 и 10'],['starter-transfer-writing','Самостоятельные письменные ответы']]) {const option=make('option',title);option.value=id;selector.append(option);}
 form.before(label,selector);
 const selectedSet=new URLSearchParams(location.search).get('set');
-if (['starter-skills','minna-7-9-skills','minna-11-12-skills','minna-1-6-10-skills'].includes(selectedSet)) selector.value=selectedSet;
+if (['starter-skills','minna-7-9-skills','minna-11-12-skills','minna-1-6-10-skills','starter-transfer-writing'].includes(selectedSet)) selector.value=selectedSet;
 selector.addEventListener('change',()=>{retry=null;window.history.replaceState(null,'',selector.value==='starter-skills'?'/diagnostics':`/diagnostics?set=${encodeURIComponent(selector.value)}`);start();});
 
 function renderHistory(entries) {
@@ -17,15 +17,16 @@ function renderHistory(entries) {
   if (!entries.length) {history.append(make('p','Проверок пока нет.')); return;}
   for (const result of entries) {
     const article = make('article');
-    article.append(make('h4',`${new Date(result.createdAt).toLocaleString('ru-RU')} — ${result.correctCount} из ${result.totalCount}`));
+    const score=result.gradedCount===undefined ? `${result.correctCount} из ${result.totalCount}` : result.gradedCount ? `${result.correctCount} из ${result.gradedCount} оценённых; нужна проверка: ${result.disputedCount}` : `Оценённых ответов нет; нужна проверка: ${result.disputedCount}`;
+    article.append(make('h4',`${new Date(result.createdAt).toLocaleString('ru-RU')} — ${score}`));
     article.append(make('p',result.coverage));
     const list = make('ul');
-    for (const item of result.results) list.append(make('li',`${item.skill}: ${item.correct ? 'верно' : 'ошибка'}. ${item.feedback}`));
+    for (const item of result.results) list.append(make('li',`${item.skill}: ${item.correct === null ? 'нужна проверка' : item.correct ? 'верно' : 'ошибка'}. ${item.feedback}`));
     article.append(list);
     const weak = result.results.find(item => item.lessonId === result.recommendedLessonId);
     if (weak && /^[a-z0-9-]+$/.test(weak.lessonId)) {
       const paragraph=make('p',`Рекомендуем повторить: ${weak.skill}. `);const link=make('a','Открыть урок');link.href=`/course?lesson=${encodeURIComponent(weak.lessonId)}`;paragraph.append(link);article.append(paragraph);
-    } else article.append(make('p',weak ? `Рекомендуем повторить: ${weak.skill}.` : 'Все ответы верны в пределах этой небольшой проверки.'));
+    } else article.append(make('p',weak ? `Рекомендуем повторить: ${weak.skill}.` : result.disputedCount ? 'Есть ответы, которым нужна проверка; вывод об их правильности не сделан.' : 'Все ответы верны в пределах этой небольшой проверки.'));
     history.append(article);
   }
 }
@@ -43,7 +44,10 @@ async function start() {
     form.replaceChildren();
     for (const item of definition.items) {
       const field = make('fieldset'); field.append(make('legend',item.prompt));
-      item.options.forEach((value,index) => {
+      if(item.type==='input') {
+        const label=make('label','Ваш ответ по-японски');const input=document.createElement('input');
+        input.type='text';input.name=item.id;input.required=true;input.maxLength=500;input.autocomplete='off';label.append(input);field.append(label);
+      } else item.options.forEach((value,index) => {
         const label = make('label'); const input = document.createElement('input');
         input.type = 'radio'; input.name = item.id; input.value = value; input.required = index === 0;
         label.append(input,document.createTextNode(` ${value}`)); field.append(label);

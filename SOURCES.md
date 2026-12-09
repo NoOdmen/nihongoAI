@@ -11,7 +11,7 @@ Hanabira ZIP: 1508 Markdown, 16 JSON, вспомогательные файлы 
 
 | Источник | Формат / назначение | Адрес для проверки происхождения | Лицензия / статус |
 |---|---|---|---|
-| Beginning Japanese for Professionals, Emiko Konomi, книги 1–3 | DOCX, уроки, диалоги, аудио при наличии | https://openlibrary-repo.ecampusontario.ca/jspui/handle/123456789/807 ; https://pdxscholar.library.pdx.edu/pdxopen/17/ ; https://openlibrary-repo.ecampusontario.ca/jspui/handle/123456789/809 | Проверить условия каждого издания и вложенных медиа отдельно. |
+| Beginning Japanese for Professionals, Emiko Konomi, книги 1–3 | Три локальных DOCX, уроки, диалоги и 11 архивов аудио | [Книга 1](https://pdxscholar.library.pdx.edu/pdxopen/6/) · [Книга 2](https://pdxscholar.library.pdx.edu/pdxopen/17/) · [Книга 3](https://pdxscholar.library.pdx.edu/pdxopen/22/) | PDXScholar указывает CC BY-NC 4.0 для книг. Для локальных копий DOCX и WAV сверить соответствие конкретным официальным файлам, права вложенных медиа и атрибуцию. |
 | Tae Kim Japanese Guide RU | HTML, объяснения грамматики | https://github.com/ganqqwerty/TaeKimJapaneseGuideRu | Проверить лицензию оригинала и перевода; не считать коммерческое использование разрешённым. |
 | Hanabira | JSON/Markdown, грамматика и примеры | https://github.com/tristcoil/hanabira.org-japanese-content ; https://hanabira.org/about | Проверить LICENSE конкретной версии и происхождение сторонних данных; качество отдельно. |
 | IRODORI (Japan Foundation) | XLSX/DOCX, словари, упражнения, аудио | https://www.irodori.jpf.go.jp/en/resources.html ; https://www.irodori.jpf.go.jp/en/editions.html | Проверить условия копирования, адаптации, распространения и медиа; бесплатное скачивание не означает свободную перепубликацию. |

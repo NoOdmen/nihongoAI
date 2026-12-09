@@ -64,6 +64,14 @@ const items = [
     accepted:['ここで写真を撮ってもいいですか','ここでしゃしんをとってもいいですか','ここで写真をとってもいいですか','ここでしゃしんを撮ってもいいですか'],
     errors:[{answers:['ここで写真を撮ってはいけません','ここでしゃしんをとってはいけません'],feedback:'〜てはいけません выражает запрет, а нужно спросить разрешение.'},{answers:['ここで写真を撮ってください','ここでしゃしんをとってください'],feedback:'〜てください просит собеседника выполнить действие; здесь нужен вопрос о разрешении.'}],
     sources:[source('haveto.html'),source('requests.html')]
+  },
+  {
+    id:'chapter-sequence-transfer-1',chapterId:'sequence',lessonIds:['starter-before-maeni','starter-obligation'],status:'review_needed',
+    prompt:'В учебной ситуации скажите: «Перед тем как читать книгу, нужно выпить воду». Используйте 本を読む前に и 水を飲む.',
+    hint:'После формы со значением «перед тем как» используйте вежливую форму необходимости.',
+    accepted:['本を読む前に水を飲まなければなりません','ほんをよむまえにみずをのまなければなりません','本をよむ前に水をのまなければなりません','ほんを読む前に水を飲まなければなりません'],
+    errors:[{answers:['本を読む前に水を飲まなくてもいいです','ほんをよむまえにみずをのまなくてもいいです'],feedback:'〜なくてもいいです означает отсутствие необходимости; в условии необходимость есть.'}],
+    sources:[source('haveto.html'),{kind:'local',locator:'МАТЕРИАЛ/Hanabira/Hanabira_content.zip!/hanabira.org-japanese-content-main/grammar_json/grammar_ja_N5_full_alphabetical_0001.json#$[60]',status:'license_unverified'}]
   }
 ];
 

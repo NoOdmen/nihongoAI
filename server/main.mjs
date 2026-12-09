@@ -35,6 +35,7 @@ assets.set('/offline-course.js', ['offline-course.js', 'text/javascript']);
 assets.set('/lesson.js', ['lesson.js', 'text/javascript']);
 assets.set('/audio.js', ['audio.js', 'text/javascript']);
 assets.set('/listening-practice.js', ['listening-practice.js', 'text/javascript']);
+assets.set('/listening-detail.js', ['listening-detail.js', 'text/javascript']);
 assets.set('/kana.js', ['kana.js', 'text/javascript']);
 assets.set('/kanji.js', ['kanji.js', 'text/javascript']);
 assets.set('/kanji-strokes-data.js', ['kanji-strokes-data.js', 'text/javascript']);

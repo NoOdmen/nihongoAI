@@ -13,6 +13,7 @@ async function loadAudio() {
     if (!Array.isArray(result.items)) throw new Error('Invalid audio list');
     mountListeningPractice(result.items);
     mountSecondListeningPractice(result.items);
+    mountCountryPractice(result.items);
     if (!result.items.length) {
       status.textContent = 'Подтверждённых записей для упражнений пока нет.';
       return;
@@ -31,7 +32,7 @@ async function loadAudio() {
       player.addEventListener('error', () => {
         status.textContent = `Не удалось загрузить «${item.title}». Проверьте локальный файл.`;
         if (hasPracticeTrack([item])) showListeningUnavailable('Не удалось загрузить запись ❶ для упражнения. Проверьте локальный файл.');
-        if (hasSecondPracticeTrack([item])) showSecondListeningUnavailable('Не удалось загрузить запись ❷ для упражнения. Проверьте локальный файл.');
+        if (hasSecondPracticeTrack([item])) { showSecondListeningUnavailable('Не удалось загрузить запись ❷ для упражнения. Проверьте локальный файл.'); showCountryUnavailable('Не удалось загрузить запись ❷ для упражнения. Проверьте локальный файл.'); }
       });
       const speedLabel = document.createElement('label');
       speedLabel.textContent = 'Скорость воспроизведения ';
@@ -60,6 +61,9 @@ async function loadAudio() {
     status.textContent = 'Не удалось проверить записи. Убедитесь, что локальный сервер запущен.';
     showListeningUnavailable('Не удалось проверить запись для упражнения.');
     showSecondListeningUnavailable('Не удалось проверить запись для упражнения.');
+    showCountryUnavailable('Не удалось проверить запись для упражнения.');
   }
 }
 if (status && list) loadAudio();
+import { mountDetailPractice, mountCountryPractice, showCountryUnavailable } from './listening-detail.js';
+mountDetailPractice();

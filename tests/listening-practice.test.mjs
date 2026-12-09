@@ -53,6 +53,7 @@ test('listening page serves the self-check module and honest empty state',async 
   const base=`http://127.0.0.1:${server.address().port}`;
   const page=await (await fetch(base+'/listening')).text();assert.match(page,/id="listening-practice"/);
   assert.match(await (await fetch(base+'/audio.js')).text(),/from '\.\/listening-practice\.js'/);
+  const detail=await fetch(base+'/listening-detail.js');assert.equal(detail.status,200);assert.match(detail.headers.get('content-type'),/text\/javascript/);assert.match(await detail.text(),/mountCountryPractice/);
   const module=await fetch(base+'/listening-practice.js');assert.equal(module.status,200);assert.match(await module.text(),/локальная запись IRODORI/);
   assert.deepEqual(await (await fetch(base+'/api/v1/audio')).json(),{items:[]});
 });

@@ -133,3 +133,30 @@ test('early-topic diagnostic HTTP preserves legacy history and validates selecti
  assert.equal((await (await fetch(`${base}/api/v1/diagnostic/history?set=${id}`)).json()).length,1);
  const script=readFileSync(new URL('../web/diagnostics.js',import.meta.url),'utf8');assert.ok(script.includes("'minna-1-6-10-skills'"));
 });
+
+test('writing diagnostic separates correct, known errors and disputed without changing legacy history',async()=>{
+ const {getCurriculum}=await import('../server/curriculum.mjs');const dir=mkdtempSync(join(tmpdir(),'nihongo-writing-diagnostic-'));const db=join(dir,'diagnostics.sqlite');
+ try {
+  const id='starter-transfer-writing',set=getDiagnostic(id);assert.equal(set.version,'1');assert.equal(set.items.length,7);assert.ok(set.items.every(item=>item.type==='input' && !('accepted' in item) && !('errors' in item) && !('feedback' in item)));
+  const lessons=new Set(getCurriculum().lessons.map(item=>item.id));assert.ok(set.items.every(item=>lessons.has(item.lessonId)));
+  const values=['それはみずですか？','りんご食べます','八時に起きます','りんごを食べません','部屋に本があります','本を買いたいです','別の表現'];
+  const answers=set.items.map((item,index)=>({itemId:item.id,answer:values[index]}));
+  const result=submitDiagnostic(db,{clientId:'writing',diagnosticId:id,answers});assert.equal(result.correctCount,5);assert.equal(result.gradedCount,6);assert.equal(result.totalCount,7);assert.equal(result.disputedCount,1);
+  assert.equal(result.results.find(item=>item.itemId==='object').verdict,'incorrect');assert.match(result.results.find(item=>item.itemId==='object').feedback,/を/);
+  assert.equal(result.results.find(item=>item.itemId==='frequency').verdict,'disputed');assert.equal(result.results.find(item=>item.itemId==='frequency').correct,null);assert.equal(result.recommendedLessonId,'starter-object-wo');
+  assert.equal(submitDiagnostic(db,{clientId:'writing',diagnosticId:id,answers:[...answers].reverse()}).replayed,true);
+  assert.throws(()=>submitDiagnostic(db,{clientId:'writing',diagnosticId:id,answers:answers.map((answer,index)=>index?answer:{...answer,answer:'それは水です'})}),{code:'ID_CONFLICT'});
+  assert.equal(getDiagnosticHistory(db,id).length,1);assert.equal(getDiagnosticHistory(db).length,0);
+  assert.throws(()=>submitDiagnostic(db,{clientId:'bad',diagnosticId:id,answers:answers.map((answer,index)=>index?answer:{...answer,answer:'x'.repeat(501)})}),RangeError);
+ } finally {rmSync(dir,{recursive:true,force:true});}
+});
+test('writing diagnostic HTTP hides keys before submission and preserves disputed results',async t=>{
+ const dir=mkdtempSync(join(tmpdir(),'nihongo-writing-diagnostic-http-'));const app=createApp({dataRoot:dir});await new Promise(resolve=>app.listen(0,'127.0.0.1',resolve));
+ t.after(async()=>{await new Promise(resolve=>app.close(resolve));rmSync(dir,{recursive:true,force:true});});
+ const base=`http://127.0.0.1:${app.address().port}`,id='starter-transfer-writing';const set=await (await fetch(`${base}/api/v1/diagnostic?set=${id}`)).json();
+ assert.ok(set.items.every(item=>!('accepted' in item) && !('errors' in item)));
+ const answers=set.items.map(item=>({itemId:item.id,answer:'неизвестный ответ'}));
+ const response=await fetch(`${base}/api/v1/diagnostic/submit`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({clientId:'unknown',diagnosticId:id,answers})});assert.equal(response.status,200);const result=await response.json();
+ assert.equal(result.gradedCount,0);assert.equal(result.disputedCount,7);assert.equal(result.correctCount,0);assert.equal(result.recommendedLessonId,null);
+ assert.equal((await (await fetch(`${base}/api/v1/diagnostic/history?set=${id}`)).json()).length,1);
+});

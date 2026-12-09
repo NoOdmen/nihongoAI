@@ -1,4 +1,5 @@
 import { DatabaseSync } from 'node:sqlite';
+import { gradeCourseInput } from './course-grading.mjs';
 
 const diagnostic = {
   id:'starter-skills', version:'1', title:'Проверка начальных навыков',
@@ -53,12 +54,25 @@ const minnaEarly = {
     {id:'location-question',skill:'Вопрос о местонахождении',lessonId:'starter-location',prompt:'На вопрос «本はどこですか» ответили «机の下です». Где книга?',options:['На столе.','Рядом со столом.','Под столом.'],answer:'Под столом.',feedback:'どこ спрашивает о месте, 机の下 — под столом.'}
   ]
 };
-const diagnostics=new Map([[diagnostic.id,diagnostic],[minna79.id,minna79],[minna1112.id,minna1112],[minnaEarly.id,minnaEarly]]);
+const writingTransfer = {
+ id:'starter-transfer-writing',version:'1',title:'Самостоятельные ответы: начальные конструкции',
+ coverage:'Семь авторских заданий с письменным вводом в новых ситуациях. Проверяются только явно заданные варианты и известные ошибки; иные ответы требуют проверки и не уменьшают число верных среди оценённых. Устная речь, аудирование и полноценное владение языком не проверяются; это не оценка JLPT. Задания ожидают лингвистической проверки.',
+ items:[
+  {id:'question',type:'input',skill:'Вежливый вопрос',lessonId:'starter-question-ka',prompt:'Спросите вежливо: «То — вода?». Используйте それ、水 и конструкцию は…ですか.',accepted:['それは水ですか','それはみずですか'],errors:[{answers:['それは水です','それはみずです'],feedback:'Для вопроса добавьте か после です.'}],feedback:'は отмечает тему, а ですか оформляет вежливый вопрос.'},
+  {id:'object',type:'input',skill:'Объект действия',lessonId:'starter-object-wo',prompt:'Напишите: «Ем яблоко». Используйте りんご、食べます и частицу を.',accepted:['りんごを食べます','りんごをたべます'],errors:[{answers:['りんご食べます','りんごたべます','りんごが食べます','りんごがたべます'],feedback:'Отметьте яблоко как объект действия частицей を.'}],feedback:'を отмечает яблоко как объект действия.'},
+  {id:'time',type:'input',skill:'Время действия',lessonId:'starter-time-ni',prompt:'Напишите: «Встаю в восемь часов». Используйте 八時、起きます и частицу に.',accepted:['八時に起きます','はちじにおきます','八時におきます','はちじに起きます','私は八時に起きます','私ははちじにおきます','私は八時におきます','私ははちじに起きます','わたしは八時に起きます','わたしははちじにおきます','わたしは八時におきます','わたしははちじに起きます'],errors:[{answers:['八時起きます','はちじおきます'],feedback:'В этом задании отметьте точное время частицей に.'}],feedback:'に отмечает точное время действия.'},
+  {id:'negative',type:'input',skill:'Отрицание действия',lessonId:'starter-verb-negative',prompt:'Напишите вежливо: «Не ем яблоко». Используйте りんご、食べる и отрицание на ません.',accepted:['りんごを食べません','りんごをたべません'],errors:[{answers:['りんごを食べます','りんごをたべます'],feedback:'ます утверждает действие; здесь требуется отрицание ません.'}],feedback:'食べません — вежливое отрицание действия.'},
+  {id:'location',type:'input',skill:'Местонахождение',lessonId:'starter-place-existence',prompt:'Напишите: «В комнате есть книга». Используйте 部屋、本 и конструкцию に…が…あります.',accepted:['部屋に本があります','へやにほんがあります','部屋にほんがあります','へやに本があります'],errors:[{answers:['部屋で本があります','へやでほんがあります'],feedback:'Для места нахождения с あります используйте に.'}],feedback:'に отмечает место нахождения, が — предмет в этой модели.'},
+  {id:'wish',type:'input',skill:'Желание действия',lessonId:'starter-want-action',prompt:'Напишите: «Хочу купить книгу». Используйте 本、買う и форму желания たいです.',accepted:['本を買いたいです','ほんをかいたいです','本をかいたいです','ほんを買いたいです'],errors:[{answers:['本を買います','ほんをかいます'],feedback:'買います обозначает действие; добавьте форму желания たい.'}],feedback:'買いたいです выражает желание купить.'},
+  {id:'frequency',type:'input',skill:'Частота действия',lessonId:'starter-frequency',prompt:'Напишите: «Хожу пешком раз в неделю». Используйте 週に一回 и 歩きます.',accepted:['週に一回歩きます','しゅうにいっかいあるきます','週に一回あるきます','しゅうにいっかい歩きます'],errors:[{answers:['週に二回歩きます','しゅうににかいあるきます'],feedback:'二回 означает два раза; требуется 一回.'}],feedback:'週に一回 — раз в неделю.'}
+ ]
+};
+const diagnostics=new Map([[diagnostic.id,diagnostic],[minna79.id,minna79],[minna1112.id,minna1112],[minnaEarly.id,minnaEarly],[writingTransfer.id,writingTransfer]]);
 function definition(id=diagnostic.id){const item=diagnostics.get(id);if(!item)throw new RangeError('Unknown diagnostic');return item;}
 
 export function getDiagnostic(id=diagnostic.id) {
   const diagnostic=definition(id);
-  return {...diagnostic,items:diagnostic.items.map(({answer,feedback,...item}) => structuredClone(item))};
+  return {...diagnostic,items:diagnostic.items.map(({answer,feedback,accepted,errors,...item}) => structuredClone(item))};
 }
 
 function openDb(path) {
@@ -78,7 +92,7 @@ export function submitDiagnostic(dbPath, input) {
   for (const entry of input.answers) {
     if (!entry || typeof entry !== 'object' || Array.isArray(entry) || Object.keys(entry).some(k => !['itemId','answer'].includes(k))) throw new RangeError('Invalid answer');
     const item = diagnostic.items.find(x => x.id === entry.itemId);
-    if (!item || choices.has(item.id) || !item.options.includes(entry.answer)) throw new RangeError('Invalid answer');
+    if (!item || choices.has(item.id) || typeof entry.answer!=='string' || !entry.answer.trim() || entry.answer.length>500 || (item.type!=='input' && !item.options.includes(entry.answer))) throw new RangeError('Invalid answer');
     choices.set(item.id,entry.answer);
   }
   const canonical = JSON.stringify(diagnostic.items.map(item => ({itemId:item.id,answer:choices.get(item.id)})));
@@ -91,8 +105,13 @@ export function submitDiagnostic(dbPath, input) {
         if (old.answers_json !== canonical || JSON.parse(old.result_json).diagnosticId !== diagnostic.id) {const error = new Error('Diagnostic ID already used'); error.code='ID_CONFLICT'; throw error;}
         db.exec('COMMIT'); return {...JSON.parse(old.result_json),replayed:true};
       }
-      const results = diagnostic.items.map(item => ({itemId:item.id,skill:item.skill,lessonId:item.lessonId,correct:choices.get(item.id) === item.answer,feedback:item.feedback}));
-      const result = {clientId:input.clientId,diagnosticId:diagnostic.id,version:diagnostic.version,createdAt:new Date().toISOString(),coverage:diagnostic.coverage,results,correctCount:results.filter(x => x.correct).length,totalCount:results.length,recommendedLessonId:results.find(x => !x.correct)?.lessonId ?? null};
+      const results = diagnostic.items.map(item => {
+        if(item.type!=='input') return {itemId:item.id,skill:item.skill,lessonId:item.lessonId,correct:choices.get(item.id)===item.answer,feedback:item.feedback};
+        const grade=gradeCourseInput(item,choices.get(item.id));
+        return {itemId:item.id,skill:item.skill,lessonId:item.lessonId,correct:grade.verdict==='disputed'?null:grade.verdict==='correct',verdict:grade.verdict,feedback:grade.feedback};
+      });
+      const result = {clientId:input.clientId,diagnosticId:diagnostic.id,version:diagnostic.version,createdAt:new Date().toISOString(),coverage:diagnostic.coverage,results,correctCount:results.filter(x => x.correct===true).length,totalCount:results.length,recommendedLessonId:results.find(x => x.correct===false)?.lessonId ?? null};
+      if(diagnostic.id===writingTransfer.id){result.gradedCount=results.filter(item=>item.correct!==null).length;result.disputedCount=results.filter(item=>item.correct===null).length;}
       db.prepare('INSERT INTO diagnostic_attempts VALUES (?,?,?)').run(input.clientId,canonical,JSON.stringify(result));
       db.exec('COMMIT'); return {...result,replayed:false};
     } catch (error) {db.exec('ROLLBACK'); throw error;}
