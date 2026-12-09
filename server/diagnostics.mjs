@@ -100,7 +100,21 @@ const listeningDetails={
   {id:'first-direction',skill:'Направление в первой реплике',lessonId:'starter-from-to',prompt:'Что человек говорит о стране в первой реплике?',audio:{id:'104ecd5d9fc1a7ab36033b187f2242ce4177c052dd29fd4f9fe4ddcd7bad0b09',start:20.5,end:24.3},options:['Он приехал из неё.','Он собирается в неё.','Он купил там книгу.'],answer:'Он приехал из неё.',feedback:'韓国から来ました。 — «приехал(а) из Кореи»: から указывает исходный пункт, 来ました — прибытие.'}
  ]
 };
-const diagnostics=new Map([[diagnostic.id,diagnostic],[minna79.id,minna79],[minna1112.id,minna1112],[minnaEarly.id,minnaEarly],[writingTransfer.id,writingTransfer],[readingComprehension.id,readingComprehension],[listeningComprehension.id,listeningComprehension],[listeningDetails.id,listeningDetails]]);
+const curriculumCheckpoint={
+ id:'intro-curriculum-checkpoint',version:'1',title:'Контрольный срез начальных тем курса',
+ coverage:'Самостоятельный учебный срез без ограничения времени: грамматика, короткое чтение и письменный ответ. Время не измеряется. Это не официальный экзамен и не оценка уровня JLPT; аудирование и устная речь не проверяются. Задания авторские, лингвистическая проверка ожидается. Неизвестные письменные ответы требуют проверки и не считаются ошибками.',
+ provenance:{authorship:'Авторские задания приложения, версия 1',basis:'Связанные уроки курса указаны для каждого задания; задания составлены отдельно от уроков.',review:'Требуется независимая лингвистическая проверка'},
+ passages:[{id:'library-walk',title:'Дорога в библиотеку',goal:'Прочитайте текст и ответьте на вопросы.',text:'明日、学校から図書館まで歩きます。図書館で日本語の本を読みます。',translation:'Завтра иду пешком от школы до библиотеки. В библиотеке читаю книгу на японском языке.'}],
+ items:[
+  {id:'grammar-negative',skill:'Отрицание именного сказуемого',lessonId:'starter-negative-copula',prompt:'Какое предложение означает «Это не газета»?',options:['これは新聞です。','これは新聞ではありません。','これは新聞ですか。'],answer:'これは新聞ではありません。',feedback:'ではありません оформляет вежливое отрицание.'},
+  {id:'grammar-also',skill:'Добавление с も',lessonId:'starter-also-mo',prompt:'Выберите перевод: «それも日本語の本です。»',options:['То тоже книга на японском языке.','Это не японская книга.','Та книга дорогая.'],answer:'То тоже книга на японском языке.',feedback:'も добавляет значение «тоже».'},
+  {id:'reading-route',passageId:'library-walk',skill:'Понимание маршрута',lessonId:'starter-from-to',prompt:'Откуда и куда идёт человек?',options:['От библиотеки до школы.','От школы до библиотеки.','От дома до школы.'],answer:'От школы до библиотеки.',feedback:'学校から — от школы, 図書館まで — до библиотеки.'},
+  {id:'reading-action',passageId:'library-walk',skill:'Понимание действия в тексте',lessonId:'starter-object-wo',prompt:'Что человек читает в библиотеке?',options:['Газету.','Письмо.','Книгу на японском языке.'],answer:'Книгу на японском языке.',feedback:'日本語の本を読みます означает чтение книги на японском языке.'},
+  {id:'write-question',type:'input',skill:'Письменный вежливый вопрос',lessonId:'starter-question-ka',prompt:'Спросите вежливо: «Это журнал?». Используйте これ и 雑誌（ざっし）.',accepted:['これは雑誌ですか','これはざっしですか'],errors:[{answers:['これは雑誌です','これはざっしです'],feedback:'Для вопроса добавьте か.'}],feedback:'ですか оформляет вежливый вопрос.'},
+  {id:'write-object',type:'input',skill:'Письменное обозначение объекта',lessonId:'starter-object-wo',prompt:'Напишите вежливо: «Читаю газету». Используйте 新聞（しんぶん） и 読みます（よみます）.',accepted:['新聞を読みます','しんぶんをよみます','新聞をよみます','しんぶんを読みます'],errors:[{answers:['新聞が読みます','しんぶんがよみます','新聞読みます','しんぶんよみます'],feedback:'В этом упражнении объект чтения отмечается частицей を.'}],feedback:'を отмечает объект действия 読みます.'}
+ ]
+};
+const diagnostics=new Map([[diagnostic.id,diagnostic],[minna79.id,minna79],[minna1112.id,minna1112],[minnaEarly.id,minnaEarly],[writingTransfer.id,writingTransfer],[readingComprehension.id,readingComprehension],[listeningComprehension.id,listeningComprehension],[listeningDetails.id,listeningDetails],[curriculumCheckpoint.id,curriculumCheckpoint]]);
 function definition(id=diagnostic.id){const item=diagnostics.get(id);if(!item)throw new RangeError('Unknown diagnostic');return item;}
 
 export function getDiagnostic(id=diagnostic.id) {
@@ -153,8 +167,8 @@ export function submitDiagnostic(dbPath, input) {
         return {itemId:item.id,skill:item.skill,lessonId:item.lessonId,correct:grade.verdict==='disputed'?null:grade.verdict==='correct',verdict:grade.verdict,feedback:grade.feedback};
       });
       const result = {clientId:input.clientId,diagnosticId:diagnostic.id,version:diagnostic.version,createdAt:new Date().toISOString(),coverage:diagnostic.coverage,results,correctCount:results.filter(x => x.correct===true).length,totalCount:results.length,recommendedLessonId:results.find(x => x.correct===false)?.lessonId ?? null};
-      if(diagnostic.id===readingComprehension.id)result.translations=readingComprehension.passages.map(({id,title,translation})=>({id,title,translation}));
-      if(diagnostic.id===writingTransfer.id){result.gradedCount=results.filter(item=>item.correct!==null).length;result.disputedCount=results.filter(item=>item.correct===null).length;}
+      if([readingComprehension.id,curriculumCheckpoint.id].includes(diagnostic.id))result.translations=diagnostic.passages.map(({id,title,translation})=>({id,title,translation}));
+      if([writingTransfer.id,curriculumCheckpoint.id].includes(diagnostic.id)){result.gradedCount=results.filter(item=>item.correct!==null).length;result.disputedCount=results.filter(item=>item.correct===null).length;}
       db.prepare('INSERT INTO diagnostic_attempts VALUES (?,?,?)').run(input.clientId,canonical,JSON.stringify(result));
       db.exec('COMMIT'); return {...result,replayed:false};
     } catch (error) {db.exec('ROLLBACK'); throw error;}

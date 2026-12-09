@@ -6,10 +6,10 @@ const history = section.querySelector('[data-diagnostic-history]');
 let definition, retry, loadSequence=0;
 const label=make('label','Выберите проверку');label.htmlFor='diagnostic-set';
 const selector=document.createElement('select');selector.id='diagnostic-set';
-for(const [id,title] of [['starter-skills','Начальные пять навыков'],['minna-7-9-skills','Дополнительно: темы Minna 7–9'],['minna-11-12-skills','Дополнительно: темы Minna 11–12'],['minna-1-6-10-skills','Дополнительно: темы Minna 1–6 и 10'],['starter-transfer-writing','Самостоятельные письменные ответы'],['starter-reading-comprehension','Понимание коротких текстов'],['starter-listening-comprehension','Понимание коротких аудиофрагментов'],['starter-listening-details','Аудирование: две новые реплики']]) {const option=make('option',title);option.value=id;selector.append(option);}
+for(const [id,title] of [['starter-skills','Начальные пять навыков'],['minna-7-9-skills','Дополнительно: темы Minna 7–9'],['minna-11-12-skills','Дополнительно: темы Minna 11–12'],['minna-1-6-10-skills','Дополнительно: темы Minna 1–6 и 10'],['starter-transfer-writing','Самостоятельные письменные ответы'],['starter-reading-comprehension','Понимание коротких текстов'],['starter-listening-comprehension','Понимание коротких аудиофрагментов'],['starter-listening-details','Аудирование: две новые реплики'],['intro-curriculum-checkpoint','Контрольный срез начальных тем курса']]) {const option=make('option',title);option.value=id;selector.append(option);}
 form.before(label,selector);
 const selectedSet=new URLSearchParams(location.search).get('set');
-if (['starter-skills','minna-7-9-skills','minna-11-12-skills','minna-1-6-10-skills','starter-transfer-writing','starter-reading-comprehension','starter-listening-comprehension','starter-listening-details'].includes(selectedSet)) selector.value=selectedSet;
+if (['starter-skills','minna-7-9-skills','minna-11-12-skills','minna-1-6-10-skills','starter-transfer-writing','starter-reading-comprehension','starter-listening-comprehension','starter-listening-details','intro-curriculum-checkpoint'].includes(selectedSet)) selector.value=selectedSet;
 selector.addEventListener('change',()=>{retry=null;window.history.replaceState(null,'',selector.value==='starter-skills'?'/diagnostics':`/diagnostics?set=${encodeURIComponent(selector.value)}`);start();});
 
 function renderHistory(entries) {
@@ -42,11 +42,19 @@ async function loadHistory(id=definition.id, sequence=loadSequence) {
 }
 async function start() {
   const sequence=++loadSequence;form.replaceChildren();history.replaceChildren();status.textContent='Загрузка проверки…';
+  const checkpoint=selector.value==='intro-curriculum-checkpoint';
+  section.querySelector('.diagnostic-map').hidden=checkpoint;history.parentElement.hidden=checkpoint;
   try {
     const response = await fetch(`/api/v1/diagnostic?set=${encodeURIComponent(selector.value)}`); if (!response.ok) throw new Error();
     const loaded=await response.json();if(sequence!==loadSequence)return;definition=loaded;
     section.querySelector('[data-diagnostic-coverage]').textContent = definition.coverage;
     form.replaceChildren();
+    if(checkpoint){
+      form.append(make('p','История результатов и карта тем скрыты до отправки. Ответьте самостоятельно; перевод и рекомендации появятся после проверки.'));
+      const historyButton=make('button','Прервать попытку и открыть историю');historyButton.type='button';
+      historyButton.addEventListener('click',async()=>{form.replaceChildren();history.parentElement.hidden=false;status.textContent='Загрузка истории…';try{await loadHistory(definition.id,sequence);status.textContent='Попытка прервана без сохранения.';}catch{status.textContent='Не удалось загрузить историю.';}});
+      form.append(historyButton);
+    }
     if(['starter-listening-comprehension','starter-listening-details'].includes(definition.id)){const credit=make('p','© The Japan Foundation Japanese-Language Institute, Urawa. IRODORI Starter, урок 3, ❷; для личного изучения. ');const link=make('a','Источник аудио и рабочих листов');link.href='https://www.irodori.jpf.go.jp/en/resources.html';link.rel='noopener noreferrer';credit.append(link);form.append(credit);}
     let previousPassage=null;const heard=new Set(), audioClips=new Map();let audioFailed=false;let submitButton;
     const audioKey=audio=>JSON.stringify([audio.id,audio.start,audio.end]);
@@ -83,7 +91,7 @@ async function start() {
       form.append(field);
     }
     const button = make('button','Проверить ответы'); button.type = 'submit'; submitButton=button;form.append(button);updateSubmit();
-    await loadHistory(definition.id,sequence); if(sequence===loadSequence)status.textContent = '';
+    if(!checkpoint)await loadHistory(definition.id,sequence); if(sequence===loadSequence)status.textContent = '';
   } catch { if(sequence===loadSequence)status.textContent = 'Не удалось загрузить диагностику. Проверьте локальный сервер.'; }
 }
 form.addEventListener('submit',async event => {
@@ -99,6 +107,7 @@ form.addEventListener('submit',async event => {
     if (response.status===503 && ['starter-listening-comprehension','starter-listening-details'].includes(definition.id)) {status.textContent='Локальная запись недоступна. Сдача невозможна до восстановления файла.';return;}
     if (!response.ok) throw new Error();
     retry = null;
+    history.parentElement.hidden=false;
     await loadHistory(); status.textContent = 'Результат сохранён. История и рекомендации ниже.';
     history.tabIndex = -1; history.focus();
   } catch { status.textContent = 'Результат не подтверждён. Повторите отправку, когда сервер будет доступен.'; }

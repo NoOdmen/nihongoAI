@@ -219,8 +219,8 @@ test('listening UI requires each distinct clip once, including shared questions'
    addEventListener(name,fn){this.handlers[name]=fn;} setAttribute(){} pause(){} play(){return Promise.resolve();}
    querySelector(selector){return selector==='button[type=submit]'?this.children.find(child=>child.type==='submit'):null;}
   }
-  const form=new Element('form'),status=new Element('p'),history=new Element('div'),coverage=new Element('p');
-  const section={querySelector:s=>({'form':form,'[data-diagnostic-status]':status,'[data-diagnostic-history]':history,'[data-diagnostic-coverage]':coverage}[s])};
+  const form=new Element('form'),status=new Element('p'),history=new Element('div'),coverage=new Element('p'),map=new Element('details');history.parentElement=new Element('section');
+  const section={querySelector:s=>({'form':form,'[data-diagnostic-status]':status,'[data-diagnostic-history]':history,'[data-diagnostic-coverage]':coverage,'.diagnostic-map':map}[s])};
   const context={document:{querySelector:()=>section,createElement:tag=>new Element(tag),createTextNode:text=>({textContent:text})},location:{search:`?set=${id}`},URLSearchParams,window:{history:{replaceState(){}}},fetch:async url=>({ok:true,json:async()=>url.includes('/history')?[]:getDiagnostic(id)}),crypto:{randomUUID:()=> 'id'}};
   runInNewContext(script,context);await new Promise(resolve=>setImmediate(resolve));
   const players=form.children.filter(item=>item.tag==='audio'),buttons=form.children.filter(item=>item.tag==='button' && item.type!=='submit'),submit=form.children.find(item=>item.type==='submit');
@@ -229,4 +229,27 @@ test('listening UI requires each distinct clip once, including shared questions'
   buttons[1].handlers.click();players[1].currentTime=getDiagnostic(id).items[1].audio.end;players[1].handlers.timeupdate();assert.equal(submit.disabled,false);
   if(id==='starter-listening-details')assert.ok(form.children.some(item=>item.textContent==='Вопрос относится к реплике 1.'));
  }
+});
+
+test('introductory checkpoint hides keys, scores mixed results and keeps separate versioned history',async t=>{
+ const dir=mkdtempSync(join(tmpdir(),'nihongo-checkpoint-')),db=join(dir,'diagnostics.sqlite'),id='intro-curriculum-checkpoint';
+ try {
+  const set=getDiagnostic(id);assert.equal(set.version,'1');assert.equal(set.items.length,6);assert.match(set.coverage,/не официальный экзамен/);assert.match(set.coverage,/Время не измеряется/);assert.match(set.provenance.review,/независимая/);
+  assert.ok(set.items.every(item=>!('answer' in item)&&!('accepted' in item)&&!('feedback' in item)&&!('errors' in item)));assert.ok(!JSON.stringify(set.passages).includes('translation'));
+  const answers=[{itemId:'grammar-negative',answer:'これは新聞ではありません。'},{itemId:'grammar-also',answer:'То тоже книга на японском языке.'},{itemId:'reading-route',answer:'От школы до библиотеки.'},{itemId:'reading-action',answer:'Книгу на японском языке.'},{itemId:'write-question',answer:'これは雑誌です'},{itemId:'write-object',answer:'другой вариант'}];
+  const result=submitDiagnostic(db,{diagnosticId:id,clientId:'checkpoint-one',answers});assert.equal(result.correctCount,4);assert.equal(result.gradedCount,5);assert.equal(result.disputedCount,1);assert.equal(result.results[4].verdict,'incorrect');assert.equal(result.results[5].verdict,'disputed');assert.equal(result.recommendedLessonId,'starter-question-ka');assert.equal(result.translations.length,1);
+  assert.equal(submitDiagnostic(db,{diagnosticId:id,clientId:'checkpoint-one',answers}).replayed,true);assert.equal(getDiagnosticHistory(db,id).length,1);assert.equal(getDiagnosticHistory(db).length,0);
+  const app=createApp({dataRoot:dir});await new Promise(r=>app.listen(0,'127.0.0.1',r));t.after(()=>new Promise(r=>app.close(r)));const base=`http://127.0.0.1:${app.address().port}`;
+  const publicSet=await (await fetch(`${base}/api/v1/diagnostic?set=${id}`)).json();assert.ok(!JSON.stringify(publicSet).includes('translation'));assert.equal((await (await fetch(`${base}/api/v1/diagnostic/history?set=${id}`)).json()).length,1);
+ } finally {rmSync(dir,{recursive:true,force:true});}
+});
+
+test('checkpoint UI hides history and course map until the learner ends the attempt',async()=>{
+ const {runInNewContext}=await import('node:vm');const script=readFileSync(new URL('../web/diagnostics.js',import.meta.url),'utf8'),id='intro-curriculum-checkpoint';
+ class Element {constructor(tag){this.tag=tag;this.children=[];this.handlers={};this.textContent='';this.value='';this.disabled=false;this.hidden=false;}append(...children){this.children.push(...children);}before(...children){this.beforeChildren=children;}replaceChildren(...children){this.children=children;}addEventListener(name,fn){this.handlers[name]=fn;}setAttribute(){}querySelector(selector){return selector==='button[type=submit]'?this.children.find(child=>child.type==='submit'):null;}}
+ const form=new Element('form'),status=new Element('p'),history=new Element('div'),coverage=new Element('p'),map=new Element('details');history.parentElement=new Element('section');
+ const section={querySelector:s=>({'form':form,'[data-diagnostic-status]':status,'[data-diagnostic-history]':history,'[data-diagnostic-coverage]':coverage,'.diagnostic-map':map}[s])},calls=[];
+ const context={document:{querySelector:()=>section,createElement:tag=>new Element(tag),createTextNode:text=>({textContent:text})},location:{search:`?set=${id}`},URLSearchParams,window:{history:{replaceState(){}}},fetch:async url=>{calls.push(url);return {ok:true,json:async()=>url.includes('/history')?[]:getDiagnostic(id)}},crypto:{randomUUID:()=> 'id'}};
+ runInNewContext(script,context);await new Promise(r=>setImmediate(r));assert.equal(map.hidden,true);assert.equal(history.parentElement.hidden,true);assert.equal(calls.some(url=>url.includes('/history')),false);
+ const stop=form.children.find(item=>item.textContent==='Прервать попытку и открыть историю');assert.ok(stop);await stop.handlers.click();assert.equal(history.parentElement.hidden,false);assert.equal(form.children.length,0);assert.ok(calls.some(url=>url.includes('/history')));assert.match(status.textContent,/прервана/);
 });

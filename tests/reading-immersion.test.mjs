@@ -14,10 +14,10 @@ const text=node=>node.children.length ? node.children.map(text).join('') : node.
 test('local immersion preserves text and links only exact unambiguous forms',async()=>{
   const source=(await readFile(new URL('../web/reading.js',import.meta.url),'utf8')).split('const immersionInput=')[1];
   const script='const immersionInput='+source;
-  const elements=Object.fromEntries(['input','output','status','detail','reset','analyze'].map(name=>[name,new Node()]));
+  const elements=Object.fromEntries(['input','output','status','detail','reset','analyze','file'].map(name=>[name,new Node()]));
   const section={querySelector:s=>elements[s.match(/data-immersion-(.+)\]/)[1]]};
   const calls=[];
-  const context={section,make:(tag,value)=>new Node(tag,value),document:{createTextNode:value=>new Node('#text',value)},fetch:async(...args)=>{calls.push(args);return {ok:true,json:async()=>searchDictionary()};},encodeURIComponent};
+  const context={section,make:(tag,value)=>new Node(tag,value),document:{createTextNode:value=>new Node('#text',value)},fetch:async(...args)=>{calls.push(args);return {ok:true,json:async()=>searchDictionary()};},encodeURIComponent,TextDecoder};
   runInNewContext(script,context);
   const input='本を読みます。利用、未知語！<img src=x>\n本を';elements.input.value=input;
   await elements.analyze.handlers.click();
@@ -34,11 +34,29 @@ test('local immersion preserves text and links only exact unambiguous forms',asy
 
 test('fallback avoids substring guesses without browser word segmentation',async()=>{
   const source=(await readFile(new URL('../web/reading.js',import.meta.url),'utf8')).split('const immersionInput=')[1];
-  const elements=Object.fromEntries(['input','output','status','detail','reset','analyze'].map(name=>[name,new Node()]));
+  const elements=Object.fromEntries(['input','output','status','detail','reset','analyze','file'].map(name=>[name,new Node()]));
   const section={querySelector:s=>elements[s.match(/data-immersion-(.+)\]/)[1]]};
   const context={section,make:(tag,value)=>new Node(tag,value),document:{createTextNode:value=>new Node('#text',value)},fetch:async()=>({ok:true,json:async()=>searchDictionary()}),encodeURIComponent,Intl:{}};
   runInNewContext('const immersionInput='+source,context);
   elements.input.value='本を読みます。本 を 読みます。';await elements.analyze.handlers.click();
   assert.equal(text(elements.output),elements.input.value);
   assert.deepEqual(elements.output.children.filter(item=>item.tag==='button').map(item=>item.textContent),['本','読みます']);
+});
+
+
+test('local subtitle files retain cue text and timing, reject invalid input without replacing prior text',async()=>{
+ const source=(await readFile(new URL('../web/reading.js',import.meta.url),'utf8')).split('const immersionInput=')[1];
+ const elements=Object.fromEntries(['input','output','status','detail','reset','analyze','file'].map(name=>[name,new Node()]));
+ const section={querySelector:s=>elements[s.match(/data-immersion-(.+)\]/)[1]]}, calls=[];
+ const context={section,make:(tag,value)=>new Node(tag,value),document:{createTextNode:value=>new Node('#text',value)},fetch:async(...args)=>{calls.push(args);return {ok:true,json:async()=>searchDictionary()};},encodeURIComponent,TextDecoder};
+ runInNewContext('const immersionInput='+source,context);
+ const file=(name,value)=>{const bytes=new TextEncoder().encode(value);return {name,size:bytes.length,arrayBuffer:async()=>bytes.buffer};};
+ elements.file.files=[file('sample.srt','1\r\n00:00:01,000 --> 00:00:03,000\r\n本を読みます。\r\n\r\n2\r\n00:00:04,000 --> 00:00:05,000\r\n<猫>です。')];
+ await elements.file.handlers.change();assert.equal(elements.input.value,'本を読みます。\n<猫>です。');
+ await elements.analyze.handlers.click();assert.match(text(elements.output),/\[00:00:01,000 → 00:00:03,000\] 本を読みます。/);assert.match(text(elements.output),/<猫>です。/);
+ elements.output.children.find(node=>node.tag==='button').handlers.click();assert.match(text(elements.detail),/00:00:01,000.*本を読みます。/);assert.deepEqual(calls,[['/api/v1/dictionary']]);
+ elements.file.files=[file('bad.srt','1\n00:00:03,000 --> 00:00:01,000\n破損')];await elements.file.handlers.change();assert.equal(elements.input.value,'本を読みます。\n<猫>です。');assert.match(elements.status.textContent,/Предыдущий текст сохранён/);
+ elements.file.files=[{name:'large.srt',size:131073,arrayBuffer:async()=>{throw new Error('must not read');}}];await elements.file.handlers.change();assert.equal(elements.input.value,'本を読みます。\n<猫>です。');
+ elements.file.files=[file('sample.vtt','WEBVTT\n\n00:01.000 --> 00:03.000\n学校です。')];await elements.file.handlers.change();assert.equal(elements.input.value,'学校です。');await elements.analyze.handlers.click();assert.match(text(elements.output),/00:01.000 → 00:03.000/);
+ elements.reset.handlers.click();assert.equal(elements.input.value,'');assert.equal(elements.output.children.length,0);
 });
