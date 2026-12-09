@@ -75,5 +75,9 @@ export const dictionaryExtra = [
   ['te-asobi','遊んで','あそんで','играя (форма 遊ぶ)','глагол','starter-te-mu-bu-nu',1],
   ['te-namae','名前','なまえ','имя','существительное','starter-te-ku-gu',0],
   ['te-yukkuri','ゆっくり','ゆっくり','медленно','наречие','starter-te-su-irregular',0],
+  ['travel-basu','バス','ばす','автобус','существительное','starter-transport-de',0],
+  ['travel-kazoku','家族','かぞく','семья','существительное','starter-companion-to',1],
+  ['travel-ocha','お茶','おちゃ','чай','существительное','starter-invite-masenka',1],
+  ['travel-getsuyoubi','月曜日','げつようび','понедельник','существительное','starter-weekday-range',0],
   ['ichiban','一番','いちばん','самый','наречие','starter-comparison',1]
 ].map(([id,japanese,reading,meaning,partOfSpeech,lessonId,index])=>({id,japanese,reading,meaning,partOfSpeech,exampleRefs:[[lessonId,index]]}));

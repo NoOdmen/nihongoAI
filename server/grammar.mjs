@@ -240,6 +240,11 @@ const notes = {
   ,'starter-te-ku-gu': {construction:'く → いて / ぐ → いで; 行く → 行って',meaning:'て/で-форма на く и ぐ',usage:'書く → 書いて, 泳ぐ → 泳いで.',limitations:'行く — исключение: 行って.',comparisons:[{lessonId:'starter-te-mu-bu-nu',explanation:'Окончания む, ぶ, ぬ дают んで.'}]}
   ,'starter-te-su-irregular': {construction:'す → して; する → して; 来る → 来て',meaning:'Форма на す и исключения',usage:'話す → 話して; する → して; 来る → 来て.',limitations:'Чтение 来て — きて.',comparisons:[{lessonId:'starter-te-ichidan',explanation:'来る — неправильный глагол и не следует правилу второй группы.'}]}
 
+  ,'starter-transport-de': {construction:'乗り物 + で + 行きます',meaning:'Средство передвижения',usage:'で после названия транспорта может обозначать способ поездки.',limitations:'Пешее передвижение обычно выражают иначе: 歩いて.',comparisons:[{lessonId:'starter-means-de',explanation:'で может обозначать также инструмент или язык.'}]}
+  ,'starter-companion-to': {construction:'人 + と + 行きます',meaning:'Спутник',usage:'と после названия человека может обозначать спутника.',limitations:'と также используется для перечисления и в других конструкциях.',comparisons:[{lessonId:'starter-give-receive',explanation:'に в моделях передачи может отмечать получателя или источник.'}]}
+  ,'starter-invite-masenka': {construction:'ます形の基礎 + ませんか',meaning:'Приглашение',usage:'ませんか может приглашать собеседника к совместному действию.',limitations:'Интерпретация отрицательного вопроса зависит от контекста.',comparisons:[{lessonId:'starter-invitation',explanation:'ましょう также может выражать предложение совместного действия.'}]}
+  ,'starter-weekday-range': {construction:'曜日 + に / 曜日 + から + 曜日 + まで',meaning:'День и диапазон дней',usage:'月曜日 — понедельник, 金曜日 — пятница; から и まで отмечают границы.',limitations:'Остальные дни недели и календарные даты здесь не рассматриваются.',comparisons:[{lessonId:'starter-time-ni',explanation:'に также может отмечать время действия.'}]}
+
 };
 const normalize = text => text.normalize('NFKC').toLocaleLowerCase('ru').trim();
 

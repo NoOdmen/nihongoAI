@@ -83,13 +83,14 @@ export function openOfflineReviews(indexedDB) {
   });
 }
 // The caller chooses when to synchronize; a local rating is never represented as scheduled.
-export async function replayOfflineReviews(store, fetcher) {
-  return withOfflineLock(()=>replayOfflineReviewsUnlocked(store,fetcher));
+export async function replayOfflineReviews(store, fetcher, {includeHeld=false}={}) {
+  return withOfflineLock(()=>replayOfflineReviewsUnlocked(store,fetcher,includeHeld));
 }
-async function replayOfflineReviewsUnlocked(store, fetcher) {
+async function replayOfflineReviewsUnlocked(store, fetcher, includeHeld) {
   const events=(await store.listEvents()).sort((a,b)=>a.createdAt-b.createdAt || a.clientId.localeCompare(b.clientId));
-  let sent=0;
+  let sent=0,held=false;
   for (const event of events) {
+    if(event.status==='held' && !includeHeld){held=true;continue;}
     if (event.status==='blocked') return {sent,blocked:true};
     if (!clientValid(event.clientId) || !idValid(event.cardId) || !versionValid(event.expectedCardVersion) || !versionValid(event.expectedScheduleRevision) || !RATINGS.has(event.rating)) {await store.markBlocked(event.clientId);return {sent,blocked:true};}
     let response;
@@ -101,7 +102,7 @@ async function replayOfflineReviewsUnlocked(store, fetcher) {
     if (typeof result?.dueAt!=='string' || !Number.isFinite(Date.parse(result.dueAt))) return {sent,offline:true};
     await store.confirmEvent(event); sent++;
   }
-  return {sent,blocked:false};
+  return held?{sent,blocked:false,held:true}:{sent,blocked:false};
 }
 export { MAX_CARDS };
 

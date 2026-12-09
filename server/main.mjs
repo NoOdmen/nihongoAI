@@ -40,6 +40,7 @@ assets.set('/listening-practice.js', ['listening-practice.js', 'text/javascript'
 assets.set('/listening-detail.js', ['listening-detail.js', 'text/javascript']);
 assets.set('/listening-backup.js', ['listening-backup.js', 'text/javascript']);
 assets.set('/dialogue-backup.js', ['dialogue-backup.js', 'text/javascript']);
+assets.set('/browser-transfer.js', ['browser-transfer.js', 'text/javascript']);
 assets.set('/kana.js', ['kana.js', 'text/javascript']);
 assets.set('/kanji.js', ['kanji.js', 'text/javascript']);
 assets.set('/kanji-strokes-data.js', ['kanji-strokes-data.js', 'text/javascript']);

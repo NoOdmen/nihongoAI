@@ -177,7 +177,7 @@ async function showOffline(message) {
       const answerNote=node('p','Ответ остаётся только в этом поле и не отправляется на сервер.');
       const details=offlineAnswerDisclosure(document,saved.back);
       const event=pending.get(saved.id);const open=node('a','Открыть эту автономную карточку');open.href=`/reviews?card=${encodeURIComponent(saved.id)}&offline=1`;article.append(heading,direction,front,open,answerLabel,answerNote,details);
-      if (event) article.append(node('p',event.status==='blocked' ? 'Оценка отклонена: карточка или её расписание изменились. Она остаётся в очереди до удаления.' : 'Оценка ожидает отправки и ещё не изменила расписание.'));
+      if (event) article.append(node('p',event.status==='blocked' ? 'Оценка отклонена: карточка или её расписание изменились. Она остаётся в очереди до удаления.' : event.status==='held' ? 'Восстановленная оценка ждёт ручной отправки и ещё не изменила расписание.' : 'Оценка ожидает отправки и ещё не изменила расписание.'));
       else if (saved.used) article.append(node('p','Оценка подтверждена сервером. Для нового повторения сохраните карточку заново, когда наступит срок.'));
       else {
         const field=document.createElement('fieldset'); const legend=node('legend','Оценить воспоминание'); field.append(legend);
@@ -196,10 +196,10 @@ async function showOffline(message) {
     }
   } catch {offlineStatus.textContent='Хранилище браузера недоступно.'; offlineSync.disabled=true; offlinePurge.disabled=true;}
 }
-async function syncOffline() {
+async function syncOffline(manual=false) {
   if (offlineBusy) return; if(!offlineLockAvailable()){await showOffline('');return;} offlineBusy=true; await showOffline('Отправка ожидающих оценок…');
-  try {const store=await openOfflineReviews(indexedDB); let result; try {result=await replayOfflineReviews(store,fetch);} finally {store.close();}
-    await showOffline(result.blocked ? 'Оценка отклонена. Очередь сохранена: удалите её явно или проверьте карточку.' : result.offline ? 'Сервер недоступен. Оценки остаются на устройстве.' : `Подтверждено оценок: ${result.sent}.`);
+  try {const store=await openOfflineReviews(indexedDB); let result; try {result=await replayOfflineReviews(store,fetch,{includeHeld:manual});} finally {store.close();}
+    await showOffline(result.blocked ? 'Оценка отклонена. Очередь сохранена: удалите её явно или проверьте карточку.' : result.offline ? 'Сервер недоступен. Оценки остаются на устройстве.' : result.held ? `Подтверждено оценок: ${result.sent}. Восстановленные оценки ждут ручной отправки.` : `Подтверждено оценок: ${result.sent}.`);
   } catch {await showOffline('Не удалось отправить оценки. Они остаются на устройстве.');}
   finally {offlineBusy=false; offlineSync.disabled=false; await showOffline();}
 }
@@ -220,8 +220,8 @@ offlinePurge.addEventListener('click',async()=>{
   try {const store=await openOfflineReviews(indexedDB); try {await store.purge();} finally {store.close();} await showOffline('Сохранённые карточки и оценки удалены.');}
   catch {offlineStatus.textContent='Не удалось удалить локальные данные.';}
 });
-offlineSync.addEventListener('click',syncOffline);
-window.addEventListener('online',syncOffline);
+offlineSync.addEventListener('click',()=>syncOffline(true));
+window.addEventListener('online',()=>syncOffline(false));
 if (navigator.onLine) syncOffline(); else showOffline();
 
 }

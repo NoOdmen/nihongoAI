@@ -23,22 +23,22 @@ const discardButton = make('button', 'Удалить ожидающие отве
 $lesson('#lesson-status').before(queueStatus, syncButton, document.createTextNode(' '), discardButton);
 async function queueInfo() {
   try { const queue = await openAttemptQueue(indexedDB); const rows = await queue.list(); queue.close();
-    const blocked=rows.filter(row=>row.status==='blocked').length;
-    queueStatus.textContent = rows.length ? `Ожидают отправки: ${rows.length-blocked}; отклонено: ${blocked}. Ответы ещё не проверены.${blocked ? ' Проверьте версию урока или удалите отклонённые ответы.' : ''}` : 'Нет ожидающих ответов.';
+    const blocked=rows.filter(row=>row.status==='blocked').length,held=rows.filter(row=>row.status==='held').length;
+    queueStatus.textContent = rows.length ? `Ожидают отправки: ${rows.length-blocked-held}; из копии до ручной отправки: ${held}; отклонено: ${blocked}. Ответы ещё не проверены.${blocked ? ' Проверьте версию урока или удалите отклонённые ответы.' : ''}` : 'Нет ожидающих ответов.';
     syncButton.disabled = rows.length===blocked || syncing || !offlineLockAvailable(); discardButton.disabled = !rows.length || syncing;
     if(!offlineLockAvailable())queueStatus.textContent+=' Отправка недоступна: браузер не поддерживает блокировку между вкладками. Сохранённые ответы остаются на устройстве.';
   } catch { queueStatus.textContent = 'Хранилище ожидающих ответов недоступно.'; syncButton.disabled = true; discardButton.disabled = true; }
 }
-async function syncQueue() {
+async function syncQueue(manual=false) {
   if (syncing) return; if(!offlineLockAvailable()){await queueInfo();return;} syncing = true; await queueInfo();
   let report='';
-  try { const queue = await openAttemptQueue(indexedDB); let result;try {result=await replayAttempts(queue, fetch);} finally {queue.close();}
+  try { const queue = await openAttemptQueue(indexedDB); let result;try {result=await replayAttempts(queue, fetch,{includeHeld:manual});} finally {queue.close();}
     if (result.sent) await loadLesson();
     report=` Отправлено: ${result.sent}.`+(result.offline?' Сервер недоступен или не подтвердил ответ; оставшиеся ответы сохранены.':'');
   } catch {report=' Не удалось отправить ответы; очередь сохранена.';}
   finally { syncing = false; await queueInfo();queueStatus.textContent+=report; }
 }
-syncButton.addEventListener('click',syncQueue);
+syncButton.addEventListener('click',()=>syncQueue(true));
 discardButton.addEventListener('click',async () => {
   if (syncing) return;
   syncing=true; syncButton.disabled=true; discardButton.disabled=true;
@@ -50,7 +50,7 @@ discardButton.addEventListener('click',async () => {
     else if (result.status==='deleted') queueStatus.textContent += ` Удалено ответов: ${result.count}.`;
   } catch {syncing=false; await queueInfo(); queueStatus.textContent += ' Не удалось удалить ответы; изменения отменены.';}
 });
-window.addEventListener('online',syncQueue);
+window.addEventListener('online',()=>syncQueue(false));
 queueInfo(); if (navigator.onLine) syncQueue();
 
 const courseOfflinePanel=make('section',undefined,'notice');
@@ -128,7 +128,7 @@ function ensureCachedOptions(packs) {
 }
 courseInfo();if(navigator.onLine)syncCourse(false);
 
-const baseChapterIds = ['sentences','actions','past','requests','places','description','quantity','intentions','te-conjugation','sequence','experience','conditions','communication'];
+const baseChapterIds = ['sentences','actions','past','requests','places','travel-meeting','description','quantity','intentions','te-conjugation','sequence','experience','conditions','communication'];
 const continuationChapterIds = ['discourse','context','nuance','argument','reading-discourse','inference','register'];
 const practiceChapterIds = [...baseChapterIds,...continuationChapterIds];
 
@@ -139,7 +139,7 @@ function showChapters() {
   chapters.append(make('h2','Главы курса'));
   const completed = new Set(courseProgress?.completedLessonIds ?? []);
   const routes = [
-    {title:'Основа', ids:baseChapterIds, coverage:'78 уроков: базовые конструкции, действия, условия и взаимодействие. Материалы и языковая проверка ещё не приняты.'},
+    {title:'Основа', ids:baseChapterIds, coverage:'82 урока: базовые конструкции, действия, условия и взаимодействие. Материалы и языковая проверка ещё не приняты.'},
     {title:'Продолжение', ids:continuationChapterIds, coverage:'Отдельные темы связной речи: причины, сообщения, решения и подготовка. Это начало маршрута, а не полный уровень JLPT; аудирование и владение темами здесь не подтверждены.'}
   ];
   const routeList=make('section'); routeList.append(make('h2','Учебные маршруты'));

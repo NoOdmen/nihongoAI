@@ -7,12 +7,12 @@ const cardId=value=>typeof value==='string' && value.length>0 && value.length<=2
 const exact=(object,keys)=>object && typeof object==='object' && !Array.isArray(object) && Object.keys(object).every(key=>keys.includes(key)) && keys.every(key=>Object.hasOwn(object,key));
 function attempt(value) {
  const keys=['clientId','exerciseId','answer','lessonId','expectedLessonVersion','queuedAt','status'];
- if(!exact(value,keys)||!id(value.clientId)||!['choice','open','review'].includes(value.exerciseId)||typeof value.answer!=='string'||!value.answer.trim()||value.answer.length>500||value.lessonId!=='desuka-prototype'||!supportedPilotVersion(value.expectedLessonVersion)||!Number.isSafeInteger(value.queuedAt)||value.queuedAt<0||!['pending','blocked'].includes(value.status))throw new RangeError('Invalid lesson event');
+ if(!exact(value,keys)||!id(value.clientId)||!['choice','open','review'].includes(value.exerciseId)||typeof value.answer!=='string'||!value.answer.trim()||value.answer.length>500||value.lessonId!=='desuka-prototype'||!supportedPilotVersion(value.expectedLessonVersion)||!Number.isSafeInteger(value.queuedAt)||value.queuedAt<0||!['pending','blocked','held'].includes(value.status))throw new RangeError('Invalid lesson event');
  return Object.fromEntries(keys.map(key=>[key,value[key]]));
 }
 function review(value) {
  const keys=['clientId','cardId','expectedCardVersion','expectedScheduleRevision','rating','createdAt','status'];
- if(!exact(value,keys)||!id(value.clientId)||!cardId(value.cardId)||!hash(value.expectedCardVersion)||!hash(value.expectedScheduleRevision)||!['again','hard','good','easy'].includes(value.rating)||!Number.isSafeInteger(value.createdAt)||value.createdAt<0||!['pending','blocked'].includes(value.status))throw new RangeError('Invalid review event');
+ if(!exact(value,keys)||!id(value.clientId)||!cardId(value.cardId)||!hash(value.expectedCardVersion)||!hash(value.expectedScheduleRevision)||!['again','hard','good','easy'].includes(value.rating)||!Number.isSafeInteger(value.createdAt)||value.createdAt<0||!['pending','blocked','held'].includes(value.status))throw new RangeError('Invalid review event');
  return Object.fromEntries(keys.map(key=>[key,value[key]]));
 }
 function card(value) {
@@ -41,6 +41,7 @@ export function decodeOfflineBackup(text) {
  let value;try{value=JSON.parse(text);}catch{throw new RangeError('Invalid JSON');}return parseBundle(value);
 }
 function compare(a,b) {return JSON.stringify(a)===JSON.stringify(b);}
+export const holdRestoredEvents=events=>events.map(item=>item.status==='pending'?{...item,status:'held'}:item);
 // Pure planning only: the caller must apply and report each independent store separately.
 export function planOfflineRestore(text,current) {
  const backup=decodeOfflineBackup(text);
@@ -48,7 +49,7 @@ export function planOfflineRestore(text,current) {
  if(backup.pilot && existing.pilot && !compare(backup.pilot,existing.pilot))throw new Error('Pilot conflict');
  function additions(incoming,old,key) {
   const map=new Map(old.map(item=>[item[key],item])),result=[];
-  for(const item of incoming){const found=map.get(item[key]);if(found && !compare(item,found))throw new Error('Backup conflict');if(!found)result.push(item);}
+  for(const item of incoming){const found=map.get(item[key]);if(found && !compare(item,found)){const equivalent=key==='clientId' && ['pending','held'].includes(item.status) && ['pending','held'].includes(found.status) && compare({...item,status:'pending'},{...found,status:'pending'});if(!equivalent)throw new Error('Backup conflict');}if(!found)result.push(item);}
   return result;
  }
  const lessonEvents=additions(backup.lessonEvents,existing.lessonEvents,'clientId');

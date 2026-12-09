@@ -1,0 +1,31 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {encodeBrowserTransfer,decodeBrowserTransfer} from '../web/browser-transfer.js';
+import {encodeOfflineBackup,decodeOfflineBackup,holdRestoredEvents} from '../web/offline-backup.js';
+import {decodeCourseBackup,decodePracticeBackup} from '../web/offline-course.js';
+import {decodeDialogueBackup} from '../web/dialogue-backup.js';
+import {decodeListeningBackup} from '../web/listening-backup.js';
+const parts=()=>({pilot:encodeOfflineBackup({pilot:null,lessonEvents:[],cards:[],reviewEvents:[]}),course:JSON.stringify({format:'nihongo-offline-course',version:1,packs:[],events:[]}),practice:JSON.stringify({format:'nihongo-offline-chapter-practice',version:1,packs:[],events:[]}),dialogue:JSON.stringify({format:'nihongo-dialogue-pointers',version:1,sessions:[]}),listening:JSON.stringify({format:'nihongo-listening-results',version:1,results:[]})});
+test('unified transfer validates and recovers each existing format independently',()=>{
+ const input=parts(),raw=encodeBrowserTransfer(input),restored=decodeBrowserTransfer(raw);for(const [key,decode] of Object.entries({pilot:decodeOfflineBackup,course:decodeCourseBackup,practice:decodePracticeBackup,dialogue:decodeDialogueBackup,listening:decodeListeningBackup}))assert.deepEqual(decode(restored[key]),decode(input[key]));
+ assert.equal(JSON.parse(raw).format,'nihongo-browser-transfer');assert.deepEqual(holdRestoredEvents([{status:'pending'},{status:'blocked'},{status:'held'}]).map(x=>x.status),['held','blocked','held']);
+});
+test('one invalid part, unknown fields, missing parts, invalid versions and oversize reject before extraction',()=>{
+ const raw=encodeBrowserTransfer(parts()),value=JSON.parse(raw);for(const item of [{...value,extra:true},{...value,version:2},{...value,parts:{...value.parts,dialogue:{format:'bad'}}},{...value,parts:{...value.parts,listening:{...value.parts.listening,extra:true}}},{...value,parts:{...value.parts,course:null}},{...value,parts:{...value.parts,unknown:{}}}])assert.throws(()=>decodeBrowserTransfer(JSON.stringify(item)));
+ const missing={...value,parts:{...value.parts}};delete missing.parts.practice;assert.throws(()=>decodeBrowserTransfer(JSON.stringify(missing)));assert.throws(()=>decodeBrowserTransfer(' '.repeat(4*1024*1024+1)));assert.throws(()=>decodeBrowserTransfer('{'));
+});
+import {mkdtemp,rm} from 'node:fs/promises';import {join} from 'node:path';import {tmpdir} from 'node:os';import {build} from '../scripts/build.mjs';import {createApp} from '../server/main.mjs';
+test('unified transfer module and settings are served and precached',async t=>{
+ const dir=await mkdtemp(join(tmpdir(),'nihongo-transfer-'));const webRoot=join(dir,'dist');await build({outputDir:webRoot});const server=createApp({dataRoot:join(dir,'data'),webRoot});await new Promise(ok=>server.listen(0,'127.0.0.1',ok));t.after(async()=>{await new Promise(ok=>server.close(ok));await rm(dir,{recursive:true,force:true});});const base=`http://127.0.0.1:${server.address().port}`;const module=await fetch(base+'/browser-transfer.js');assert.equal(module.status,200);assert.match(module.headers.get('content-type'),/text\/javascript/);assert.match(await (await fetch(base+'/settings')).text(),/transfer-file/);assert.match(await (await fetch(base+'/sw.js')).text(),/browser-transfer\.js/);
+});
+import {readFile} from 'node:fs/promises';import {runInNewContext} from 'node:vm';
+test('settings prevalidates all sections and prepares pilot without mutating storage',async()=>{
+ const source=await readFile(new URL('../web/settings.js',import.meta.url),'utf8'),snippet=source.slice(source.indexOf('// The container is validated'),source.indexOf('// Chapter-practice packages'));
+ class Element {constructor(){this.handlers={};this.children=[];this.textContent='';this.disabled=false;this.value='';}addEventListener(k,fn){this.handlers[k]=fn;}append(...items){this.children.push(...items);}replaceChildren(...items){this.children=items;}}
+ const nodes=Object.fromEntries(['export','file','parts','status'].map(key=>[`#transfer-${key}`,new Element()]));const raw=encodeBrowserTransfer(parts());nodes['#transfer-file'].files=[{size:raw.length,text:async()=>raw}];const apply=new Element(),status=new Element();let snapshots=0;
+ const context={transferOwners:new Map(),document:{querySelector:key=>nodes[key],createElement:()=>new Element(),createTextNode:()=>({})},lockingSupported:true,decodeBrowserTransfer,encodeBrowserTransfer,planOfflineRestore:()=>({lessonEvents:[],cards:[],reviewEvents:[],pilot:null}),snapshot:async()=>{snapshots++;return {};},dataOf:()=>({}),apply,status,candidate:null,candidateRevision:0,courseApply:new Element(),practiceApply:new Element(),dialogueApply:new Element(),listeningApply:new Element()};
+ runInNewContext(snippet,context);await nodes['#transfer-file'].handlers.change();assert.equal(nodes['#transfer-parts'].children.filter(x=>x instanceof Element).length,10);assert.equal(snapshots,0);assert.equal(apply.disabled,false);await nodes['#transfer-parts'].children[0].handlers.click();assert.equal(snapshots,1);assert.equal(apply.disabled,false);assert.equal(context.candidate,parts().pilot);assert.match(status.textContent,/Применить/);
+ nodes['#transfer-file'].files=[{size:1,text:async()=>'{'}];await nodes['#transfer-file'].handlers.change();assert.equal(nodes['#transfer-parts'].children.length,0);assert.match(nodes['#transfer-status'].textContent,/не прошёл/);assert.equal(context.candidate,null);assert.equal(apply.disabled,true);
+ context.candidate='standalone';apply.disabled=false;nodes['#transfer-file'].files=[{size:1,text:async()=>'{'}];await nodes['#transfer-file'].handlers.change();assert.equal(context.candidate,'standalone');assert.equal(apply.disabled,false);
+ let finishA,finishB;const file=nodes['#transfer-file'];file.value='A';file.files=[{size:raw.length,text:()=>new Promise(resolve=>{finishA=resolve;})}];const first=file.handlers.change();file.value='B';file.files=[{size:raw.length,text:()=>new Promise(resolve=>{finishB=resolve;})}];const second=file.handlers.change();finishA(raw);await first;assert.equal(file.value,'B');finishB(raw);await second;assert.equal(file.value,'');assert.equal(nodes['#transfer-parts'].children.filter(x=>x instanceof Element).length,10);
+});

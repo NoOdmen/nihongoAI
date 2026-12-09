@@ -44,3 +44,8 @@ test('built shell serves every precache entry and reports incomplete cache',asyn
  handlers.message({data:{type:'SHELL_READINESS'},ports:[port],waitUntil:p=>{work=p;}});await work;assert.equal(reply.ready,true);
  missing=true;handlers.message({data:{type:'SHELL_READINESS'},ports:[port],waitUntil:p=>{work=p;}});await work;assert.equal(reply.ready,false);
 });
+
+test('restored card evaluation waits for explicit send',async()=>{
+ const {holdRestoredEvents}=await import('../web/offline-backup.js');const event=holdRestoredEvents([pendingRating(card,'good','from-backup',123)])[0];const rows=new Map([[event.clientId,event]]),store={listEvents:async()=>[...rows.values()],confirmEvent:async item=>rows.delete(item.clientId),markBlocked:async()=>{}};let sends=0;const fetcher=async()=>{sends++;return {ok:true,json:async()=>({dueAt:'2026-01-01T00:00:00.000Z'})};};
+ assert.deepEqual(await replayOfflineReviews(store,fetcher),{sent:0,blocked:false,held:true});assert.equal(sends,0);assert.deepEqual(await replayOfflineReviews(store,fetcher,{includeHeld:true}),{sent:1,blocked:false});assert.equal(sends,1);
+});

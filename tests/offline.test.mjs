@@ -122,3 +122,10 @@ test('Web Locks keeps competing asynchronous actions serialized',async t=>{
  Object.defineProperty(globalThis,'navigator',{configurable:true,value:{locks:{request(_name,_opts,fn){const run=tail.then(fn);tail=run.catch(()=>{});return run;}}}});
  const first=withOfflineLock(async()=>{active++;max=Math.max(max,active);await new Promise(ok=>{release=ok;});active--;});const second=withOfflineLock(async()=>{active++;max=Math.max(max,active);active--;});await new Promise(ok=>setImmediate(ok));assert.equal(active,1);release();await Promise.all([first,second]);assert.equal(max,1);
 });
+
+test('restored pilot events stay held through reload and export until explicit send',async()=>{
+ const {holdRestoredEvents,encodeOfflineBackup,decodeOfflineBackup,planOfflineRestore}=await import('../web/offline-backup.js');const {replayAttempts,validateQueuedAttempt}=await import('../web/offline.js');const lesson=projectPilot({lesson:getLesson()}),pending=validateQueuedAttempt({clientId:'restored',exerciseId:'open',answer:'これは本ですか'},lesson);
+ const empty={pilot:null,lessonEvents:[],cards:[],reviewEvents:[]},raw=encodeOfflineBackup({...empty,pilot:lesson,lessonEvents:[pending]});const plan=planOfflineRestore(raw,empty),events=holdRestoredEvents(plan.lessonEvents);assert.equal(events[0].status,'held');assert.equal(decodeOfflineBackup(encodeOfflineBackup({...empty,pilot:lesson,lessonEvents:events})).lessonEvents[0].status,'held');
+ assert.equal(planOfflineRestore(raw,{...empty,pilot:lesson,lessonEvents:events}).lessonEvents.length,0);const map=new Map(events.map(item=>[item.clientId,item])),queue={list:async()=>[...map.values()],remove:async id=>map.delete(id),put:async row=>map.set(row.clientId,row)};let sent=0;const fetcher=async(_url,opts)=>{sent++;return {ok:true,json:async()=>({attempt:{clientId:JSON.parse(opts.body).clientId}})};};
+ assert.deepEqual(await replayAttempts(queue,fetcher),{sent:0,blocked:false,held:true});assert.equal(sent,0);assert.deepEqual(await replayAttempts(queue,fetcher,{includeHeld:true}),{sent:1,blocked:false});assert.equal(sent,1);
+});

@@ -93,14 +93,15 @@ export async function withOfflineLock(action, required=false) {
   if (!offlineLockAvailable()) throw new Error('Offline locking unavailable');
   return locks.request('nihongo-offline-sync',{mode:'exclusive'},action);
 }
-export async function replayAttempts(queue, fetcher) {
-  return withOfflineLock(()=>replayAttemptsUnlocked(queue,fetcher));
+export async function replayAttempts(queue, fetcher, {includeHeld=false}={}) {
+  return withOfflineLock(()=>replayAttemptsUnlocked(queue,fetcher,includeHeld));
 }
-async function replayAttemptsUnlocked(queue, fetcher) {
+async function replayAttemptsUnlocked(queue, fetcher, includeHeld) {
   const records = (await queue.list()).sort((a,b)=>a.queuedAt-b.queuedAt || a.clientId.localeCompare(b.clientId));
-  let sent = 0, blocked = false;
+  let sent = 0, blocked = false, held = false;
   for (const record of records) {
     if (record.status === 'blocked') {blocked=true;continue;}
+    if (record.status === 'held' && !includeHeld) {held=true;continue;}
     const {clientId,exerciseId,answer,lessonId,expectedLessonVersion} = record;
     let response;
     try { response=await fetcher('/api/v1/lesson/attempt',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({clientId,exerciseId,answer,lessonId,expectedLessonVersion})}); }
@@ -114,7 +115,7 @@ async function replayAttemptsUnlocked(queue, fetcher) {
     if (result?.attempt?.clientId !== clientId) return {sent,offline:true};
     await queue.remove(clientId); sent++;
   }
-  return {sent,blocked};
+  return held?{sent,blocked,held:true}:{sent,blocked};
 }
 
 // Confirm an exact snapshot; later events added by another tab are never removed.

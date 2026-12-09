@@ -1,13 +1,15 @@
+import {encodeBrowserTransfer,decodeBrowserTransfer} from './browser-transfer.js';
 import {decodeDialogueBackup,exportDialogueBackup,restoreDialogueBackup} from './dialogue-backup.js';
 import {createOfflineStore,openAttemptQueue,withOfflineLock,offlineLockAvailable} from './offline.js';
 import {createCourseOffline,decodeCourseBackup,mergeCourseBackup,createPracticeOffline,decodePracticeBackup,mergePracticeBackup} from './offline-course.js';
 import {openOfflineReviews} from './offline-reviews.js';
-import {encodeOfflineBackup,decodeOfflineBackup,planOfflineRestore} from './offline-backup.js';
+import {encodeOfflineBackup,decodeOfflineBackup,planOfflineRestore,holdRestoredEvents} from './offline-backup.js';
 const KEY='nihongo-offline-pilot-v1';
 const lockingSupported=offlineLockAvailable();
 const status=document.querySelector('#settings-status'),file=document.querySelector('#settings-file'),apply=document.querySelector('#settings-apply'),exportButton=document.querySelector('#settings-export');
 if(!lockingSupported){exportButton.disabled=true;file.disabled=true;status.textContent='Копия недоступна: браузер не поддерживает блокировку между вкладками.';}
-let candidate=null;
+let candidate=null,candidateRevision=0;
+const transferOwners=new Map();
 async function snapshot() {
  const pilotRaw=localStorage.getItem(KEY);const pilot=createOfflineStore(localStorage,fetch).read();
  if(pilotRaw!==null && !pilot)throw new Error('Сохранённый урок повреждён');
@@ -26,29 +28,30 @@ exportButton.addEventListener('click',async()=>{
  finally{exportButton.disabled=false;}
 });
 file.addEventListener('change',async()=>{
- candidate=null;apply.disabled=true;
+ transferOwners.delete('pilot');
+ const revision=++candidateRevision;candidate=null;apply.disabled=true;
  try {
   const selected=file.files[0];if(!selected || selected.size>1024*1024)throw new Error();
   const text=await selected.text();decodeOfflineBackup(text);
-  const plan=planOfflineRestore(text,dataOf(await snapshot()));candidate=text;apply.disabled=false;
+  const plan=planOfflineRestore(text,dataOf(await snapshot()));if(revision!==candidateRevision)return;candidate=text;apply.disabled=false;
   status.textContent=`Файл проверен. К добавлению: ответов ${plan.lessonEvents.length}, карточек ${plan.cards.length}, оценок ${plan.reviewEvents.length}${plan.pilot ? ', пробный урок' : ''}. Нажмите «Применить», чтобы сохранить их.`;
- } catch {status.textContent='Файл не прошёл проверку или конфликтует с данными браузера. Изменений нет.';}
+ } catch {if(revision===candidateRevision)status.textContent='Файл не прошёл проверку или конфликтует с данными браузера. Изменений нет.';}
 });
 apply.addEventListener('click',async()=>{
- if(!candidate)return;apply.disabled=true;
+ if(!candidate)return;const selectedCandidate=candidate;candidate=null;const revision=++candidateRevision;apply.disabled=true;
  try {
   const report=await withOfflineLock(async()=>{
-   const before=await snapshot(),plan=planOfflineRestore(candidate,dataOf(before)),results=[];
+   const before=await snapshot(),plan=planOfflineRestore(selectedCandidate,dataOf(before)),results=[];
    if(plan.pilot){try{createOfflineStore(localStorage,fetch).restoreIfUnchanged(before.pilotRaw,plan.pilot);results.push('урок: добавлен');}catch{results.push('урок: не добавлен');}}
    else results.push('урок: без изменений');
-   if(plan.lessonEvents.length){try{const db=await openAttemptQueue(indexedDB);try{await db.mergeSnapshot(before.lessonEvents,plan.lessonEvents);}finally{db.close();}results.push(`ответы: добавлено ${plan.lessonEvents.length}`);}catch{results.push('ответы: не добавлены');}}
+   if(plan.lessonEvents.length){try{const db=await openAttemptQueue(indexedDB);try{await db.mergeSnapshot(before.lessonEvents,holdRestoredEvents(plan.lessonEvents));}finally{db.close();}results.push(`ответы: добавлено ${plan.lessonEvents.length}`);}catch{results.push('ответы: не добавлены');}}
    else results.push('ответы: без изменений');
-   if(plan.cards.length || plan.reviewEvents.length){try{const db=await openOfflineReviews(indexedDB);try{await db.mergeSnapshot(before.cards,before.reviewEvents,plan.cards,plan.reviewEvents);}finally{db.close();}results.push(`карточки: добавлено ${plan.cards.length}, оценки: добавлено ${plan.reviewEvents.length}`);}catch{results.push('карточки и оценки: не добавлены');}}
+   if(plan.cards.length || plan.reviewEvents.length){try{const db=await openOfflineReviews(indexedDB);try{await db.mergeSnapshot(before.cards,before.reviewEvents,plan.cards,holdRestoredEvents(plan.reviewEvents));}finally{db.close();}results.push(`карточки: добавлено ${plan.cards.length}, оценки: добавлено ${plan.reviewEvents.length}`);}catch{results.push('карточки и оценки: не добавлены');}}
    else results.push('карточки и оценки: без изменений');
    return results;
   },true);
-  candidate=null;status.textContent=`Результат по отдельным хранилищам: ${report.join('; ')}. Оценки и ответы не отправлялись.`;
- } catch {status.textContent='Данные изменились, обнаружен конфликт или блокировка недоступна. Импорт не начат; выберите файл и проверьте его снова.';candidate=null;}
+  if(revision===candidateRevision)status.textContent=`Результат по отдельным хранилищам: ${report.join('; ')}. Оценки и ответы не отправлялись.`;
+ } catch {if(revision===candidateRevision)status.textContent='Данные изменились, обнаружен конфликт или блокировка недоступна. Импорт не начат; выберите файл и проверьте его снова.';}
 });
 
 
@@ -71,6 +74,7 @@ courseExport.addEventListener('click',async()=>{
  finally {courseExport.disabled=false;}
 });
 courseFile.addEventListener('change',async()=>{
+ transferOwners.delete('course');
  courseCandidate=null;courseApply.disabled=true;
  try {
   const selected=courseFile.files[0];if(!selected || selected.size>1024*1024)throw new Error();
@@ -97,6 +101,7 @@ listeningExport.addEventListener('click',()=>{
  catch {listeningStatus.textContent='Не удалось подготовить копию: проверьте доступность и целостность данных браузера.';}
 });
 listeningFile.addEventListener('change',async()=>{
+ transferOwners.delete('listening');
  listeningCandidate=null;listeningApply.disabled=true;
  try {const selected=listeningFile.files[0];if(!selected || selected.size>8192)throw new Error();const raw=await selected.text();const data=decodeListeningBackup(raw);listeningCandidate=raw;listeningApply.disabled=false;listeningStatus.textContent=`Файл проверен: записей ${data.results.length}. Нажмите «Добавить», чтобы восстановить отсутствующие ответы.`;}
  catch {listeningStatus.textContent='Файл не прошёл проверку. Изменений нет.';}
@@ -118,7 +123,8 @@ dialogueExport.addEventListener('click',async()=>{dialogueExport.disabled=true;
  catch {dialogueStatus.textContent='Не удалось подготовить копию. Проверьте данные диалогов, хранилище и поддержку блокировки браузера.';}
  finally {dialogueExport.disabled=false;}
 });
-dialogueFile.addEventListener('change',async()=>{dialogueCandidate=null;dialogueApply.disabled=true;
+dialogueFile.addEventListener('change',async()=>{
+ transferOwners.delete('dialogue');dialogueCandidate=null;dialogueApply.disabled=true;
  try {const file=dialogueFile.files[0];if(!file || file.size>16384)throw new Error();const raw=await file.text();const data=decodeDialogueBackup(raw);dialogueCandidate=raw;dialogueApply.disabled=false;dialogueStatus.textContent=`Файл проверен: сценариев ${data.sessions.length}. Для восстановления нажмите «Добавить».`;}
  catch {dialogueStatus.textContent='Файл не прошёл проверку. Изменений нет.';}
  finally {dialogueFile.value='';}
@@ -127,6 +133,57 @@ dialogueApply.addEventListener('click',async()=>{if(!dialogueCandidate)return;di
  try {const report=await restoreDialogueBackup(localStorage,dialogueCandidate);dialogueStatus.textContent=`Добавлено указателей: ${report.sessionsAdded}; ожидающих ответов: ${report.pendingAdded}; без изменений: ${report.unchanged}; конфликтов: ${report.conflicts}. Существующие данные сохранены. История доступна только при восстановленной серверной базе.`;}
  catch(error){dialogueStatus.textContent=error.message==='Rollback failed'?'Не удалось завершить восстановление или полностью отменить изменения. Проверьте диалоги.':'Не удалось восстановить копию. Изменения отменены или не начинались.';}
  dialogueCandidate=null;
+});
+
+// The container is validated as a whole; each existing restore remains a separate operation.
+const transferExport=document.querySelector('#transfer-export'),transferFile=document.querySelector('#transfer-file'),transferParts=document.querySelector('#transfer-parts'),transferStatus=document.querySelector('#transfer-status');
+let transferGeneration=0;
+if(!lockingSupported){transferExport.disabled=true;transferStatus.textContent='Создание копии недоступно: браузер не поддерживает блокировку между вкладками. Проверка файла доступна.';}
+function downloadJson(raw,name){const url=URL.createObjectURL(new Blob([raw],{type:'application/json'}));const link=document.createElement('a');link.href=url;link.download=name;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+transferExport.addEventListener('click',async()=>{transferExport.disabled=true;
+ try {
+  const pilot=await withOfflineLock(async()=>encodeOfflineBackup(dataOf(await snapshot())),true);
+  const course=await courseStore.export(),practice=await practiceStore.export(),dialogue=await exportDialogueBackup(localStorage),listening=encodeListeningBackup(localStorage);
+  downloadJson(encodeBrowserTransfer({pilot,course,practice,dialogue,listening}),'nihongo-browser-transfer.json');
+  transferStatus.textContent='Общий файл подготовлен. Части считывались последовательно; храните файл как личные данные.';
+ }catch{transferStatus.textContent='Не удалось создать общий файл: проверьте хранилища и блокировку браузера.';}
+ finally{transferExport.disabled=!lockingSupported;}
+});
+async function prepareTransferPart(key,raw,generation){
+ if(generation!==transferGeneration)throw new Error('Файл изменился');
+ if(key!=='listening' && !lockingSupported)throw new Error('Блокировка браузера недоступна');
+ if(key==='pilot'){
+  const revision=++candidateRevision;const plan=planOfflineRestore(raw,dataOf(await snapshot()));if(generation!==transferGeneration || revision!==candidateRevision)throw new Error('Файл изменился');transferOwners.set(key,generation);candidate=raw;apply.disabled=false;
+  status.textContent=`Часть проверена. К добавлению: ответов ${plan.lessonEvents.length}, карточек ${plan.cards.length}, оценок ${plan.reviewEvents.length}${plan.pilot?', пробный урок':''}. Нажмите «Применить проверенный файл».`;
+ }else if(key==='course'){
+  const incoming=decodeCourseBackup(raw);mergeCourseBackup(courseStore.read(),incoming);transferOwners.set(key,generation);courseCandidate=raw;courseApply.disabled=false;courseStatus.textContent=`Часть проверена: уроков ${incoming.packs.length}, ответов ${incoming.events.length}. Нажмите «Добавить проверенные уроки курса».`;
+ }else if(key==='practice'){
+  const incoming=decodePracticeBackup(raw);mergePracticeBackup(practiceStore.read(),incoming);transferOwners.set(key,generation);practiceCandidate=raw;practiceApply.disabled=false;practiceStatus.textContent=`Часть проверена: глав ${incoming.packs.length}, ответов ${incoming.events.length}. Нажмите «Добавить проверенную практику».`;
+ }else if(key==='dialogue'){
+  const incoming=decodeDialogueBackup(raw);transferOwners.set(key,generation);dialogueCandidate=raw;dialogueApply.disabled=false;dialogueStatus.textContent=`Часть проверена: сценариев ${incoming.sessions.length}. Нажмите «Добавить проверенные указатели». Конфликты проверятся при применении.`;
+ }else if(key==='listening'){
+  const incoming=decodeListeningBackup(raw);transferOwners.set(key,generation);listeningCandidate=raw;listeningApply.disabled=false;listeningStatus.textContent=`Часть проверена: записей ${incoming.results.length}. Нажмите «Добавить результаты аудирования».`;
+ }else throw new RangeError('Unknown transfer part');
+}
+function clearTransferCandidates(){
+ for(const key of transferOwners.keys()){
+  if(key==='pilot'){candidate=null;candidateRevision++;apply.disabled=true;}
+  else if(key==='course'){courseCandidate=null;courseApply.disabled=true;}
+  else if(key==='practice'){practiceCandidate=null;practiceApply.disabled=true;}
+  else if(key==='dialogue'){dialogueCandidate=null;dialogueApply.disabled=true;}
+  else if(key==='listening'){listeningCandidate=null;listeningApply.disabled=true;}
+ }
+ transferOwners.clear();
+}
+transferFile.addEventListener('change',async()=>{
+ const generation=++transferGeneration;clearTransferCandidates();transferParts.replaceChildren();
+ try {
+  const selected=transferFile.files[0];if(!selected || selected.size>4*1024*1024)throw new Error();const parts=decodeBrowserTransfer(await selected.text());if(generation!==transferGeneration)return;
+  const labels=[['pilot','Пробный урок и карточки','nihongo-offline-backup.json'],['course','Уроки курса','nihongo-offline-course.json'],['practice','Практика глав','nihongo-chapter-practice.json'],['dialogue','Указатели диалогов','nihongo-dialogue-pointers.json'],['listening','Результаты аудирования','nihongo-listening-results.json']];
+  for(const [key,title,filename] of labels){const button=document.createElement('button');button.type='button';button.textContent=`Подготовить: ${title}`;button.addEventListener('click',async()=>{button.disabled=true;try{await prepareTransferPart(key,parts[key],generation);transferStatus.textContent=`Часть «${title}» подготовлена. Примените её в соответствующем разделе ниже.`;}catch{if(generation===transferGeneration)transferStatus.textContent=`Не удалось подготовить часть «${title}»: данные конфликтуют или хранилище недоступно. Изменений нет.`;}finally{button.disabled=false;}});const download=document.createElement('button');download.type='button';download.textContent=`Скачать часть: ${title}`;download.addEventListener('click',()=>downloadJson(parts[key],filename));transferParts.append(button,document.createTextNode(' '),download,document.createTextNode(' '));}
+  transferStatus.textContent='Все пять частей проверены по формату; данные не изменены. Подготовьте и примените каждую часть в соответствующем разделе ниже; при необходимости части можно скачать. Конфликты проверяются по отдельности.';
+ }catch{if(generation!==transferGeneration)return;transferStatus.textContent='Общий файл не прошёл полную проверку. Данные не изменены; части недоступны.';}
+ finally{if(generation===transferGeneration)transferFile.value='';}
 });
 
 // Chapter-practice packages have their own format and are sent only manually.
@@ -141,6 +198,7 @@ practiceExport.addEventListener('click',async()=>{
  finally {practiceExport.disabled=false;}
 });
 practiceFile.addEventListener('change',async()=>{
+ transferOwners.delete('practice');
  practiceCandidate=null;practiceApply.disabled=true;
  try {const selected=practiceFile.files[0];if(!selected || selected.size>1024*1024)throw new Error();const raw=await selected.text();const incoming=decodePracticeBackup(raw);mergePracticeBackup(practiceStore.read(),incoming);practiceCandidate=raw;practiceApply.disabled=false;practiceStatus.textContent=`Файл проверен: глав ${incoming.packs.length}, ответов ${incoming.events.length}. Нажмите «Добавить», чтобы восстановить без отправки.`;}
  catch {practiceStatus.textContent='Копия практики повреждена или конфликтует с данными браузера. Изменений нет.';}

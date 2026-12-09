@@ -1,3 +1,4 @@
+import { getTravelMeetingLessons } from './curriculum-travel-meeting.mjs';
 import { getTeConjugationLessons } from './curriculum-te-conjugation.mjs';
 import { getFoundationalGaps } from './curriculum-foundational-gaps.mjs';
 import { getRegisterLessons } from './curriculum-register.mjs';
@@ -150,6 +151,7 @@ const chapters = [
   {id:'past',title:'Прошедшие действия',lessonIds:['starter-polite-past','starter-past-negative','starter-past-question']},
   {id:'requests',title:'Просьбы и вопросы',lessonIds:['starter-polite-request','starter-permission','starter-shop-question']},
   {id:'places',title:'Места и перемещение',lessonIds:['starter-place-existence','starter-person-existence','starter-location','starter-destination','starter-place-action','starter-from-to','starter-invitation']},
+  {id:'travel-meeting',title:'Договориться о поездке',lessonIds:['starter-transport-de','starter-companion-to','starter-invite-masenka','starter-weekday-range']},
   {id:'description',title:'Признаки и предпочтения',lessonIds:['starter-means-de','starter-give-receive','starter-i-adjective','starter-na-adjective','starter-adjective-noun','starter-like','starter-reason-kara']},
   {id:'quantity',title:'Количество, время и сравнение',lessonIds:['starter-counter-general','starter-counter-people','starter-counter-flat','starter-frequency','starter-travel-time','starter-noun-past','starter-adjective-past','starter-comparison']},
   {id:'intentions',title:'Желания и действия',lessonIds:['starter-want-object','starter-want-action','starter-purpose-motion','starter-te-form','starter-prohibition','starter-progressive']},
@@ -185,6 +187,7 @@ export function getCurriculum() {
   course.lessons.push(...getRegisterLessons());
   course.lessons.push(...getFoundationalGaps());
   course.lessons.push(...getTeConjugationLessons());
+  course.lessons.push(...getTravelMeetingLessons());
   const lookup=new Map();
   for(const chapter of chapters) for(const id of chapter.lessonIds) {
     if(lookup.has(id)) throw new Error('Duplicate chapter lesson');
