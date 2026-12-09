@@ -5,6 +5,7 @@ const translationToggle = section.querySelector('[data-reading-translation]');
 const selector = section.querySelector('#reading-select');
 const text = section.querySelector('[data-reading-text]');
 const glossary = section.querySelector('[data-reading-glossary]');
+const wordDetail = section.querySelector('[data-reading-word-detail]');
 const questions = section.querySelector('[data-reading-questions]');
 const history = section.querySelector('[data-reading-history]');
 const make = (tag,value) => {const node = document.createElement(tag); if (value !== undefined) node.textContent = value; return node;};
@@ -12,12 +13,18 @@ let reading, state, selectedId='starter-two-books', sequence=0;
 const retries = new Map();
 
 function renderText() {
-  text.replaceChildren();
+  text.replaceChildren(); wordDetail.replaceChildren();
   for (const line of reading.passage) {
     const paragraph = make('p');paragraph.lang='ja';
     for (const segment of line.segments) {
-      if (!segment.reading || !toggle.checked) paragraph.append(document.createTextNode(segment.text));
-      else {const ruby = make('ruby',segment.text); ruby.append(make('rt',segment.reading)); paragraph.append(ruby);}
+      let content;
+      if (!segment.reading || !toggle.checked) content=document.createTextNode(segment.text);
+      else {content = make('ruby',segment.text); content.append(make('rt',segment.reading));}
+      if (segment.dictionary) {
+        const word=segment.dictionary, button=make('button'); button.type='button'; button.className='reading-word'; button.setAttribute('aria-label',`${word.japanese}: показать значение`); button.append(content);
+        button.addEventListener('click',()=>{const description=make('span',`${word.japanese}（${word.reading}）— ${word.meaning}. `), link=make('a','Найти в словаре');link.href=`/dictionary?q=${encodeURIComponent(word.japanese)}`;wordDetail.replaceChildren(description,link);});
+        paragraph.append(button);
+      } else paragraph.append(content);
     }
     text.append(paragraph);if(translationToggle.checked)text.append(make('p',line.translation));
   }

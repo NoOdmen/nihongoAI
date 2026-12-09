@@ -109,6 +109,14 @@ export function getDiagnostic(id=diagnostic.id) {
   return {...rest,...(passages ? {passages:passages.map(({translation,...passage})=>structuredClone(passage))} : {}),items:diagnostic.items.map(({answer,feedback,accepted,errors,...item}) => structuredClone(item))};
 }
 
+// Only sets whose item-to-lesson links identify the construction being tested.
+// Other sets use lessonId as a nearby recommendation or test broader comprehension.
+export function getDiagnosticEvidenceDefinitions() {
+  return [diagnostic,minna79,minna1112,writingTransfer].map(set=>({
+    id:set.id,version:set.version,items:set.items.map(({id,lessonId})=>({id,lessonId}))
+  }));
+}
+
 function openDb(path) {
   const db = new DatabaseSync(path);
   try {

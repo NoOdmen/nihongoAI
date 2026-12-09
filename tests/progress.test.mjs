@@ -142,3 +142,34 @@ test('skill map separates assistance, disputes, repeated tasks and current versi
   assert.doesNotMatch(JSON.stringify(result.skillMap),/private answer|lesson-private-id/);
  } finally {rmSync(dir,{recursive:true,force:true});}
 });
+
+test('skill map uses qualified current diagnostic results separately and excludes malformed and old records',async()=>{
+ const {getDiagnostic,submitDiagnostic}=await import('../server/diagnostics.mjs');
+ const dir=mkdtempSync(join(tmpdir(),'nihongo-skill-diagnostic-')),path=join(dir,'diagnostics.sqlite');
+ try {
+  const set=getDiagnostic('starter-transfer-writing');
+  const values=['それはみずですか','りんご食べます','八時に起きます','りんごを食べません','部屋に本があります','本を買いたいです','private uncertain'];
+  const answers=set.items.map((item,index)=>({itemId:item.id,answer:values[index]}));
+  const first=submitDiagnostic(path,{clientId:'private-id',diagnosticId:set.id,answers});
+  submitDiagnostic(path,{clientId:'repeat-id',diagnosticId:set.id,answers});
+  const db=new DatabaseSync(path);try{
+   const old={...first,version:'old'};
+   db.prepare('INSERT INTO diagnostic_attempts VALUES (?,?,?)').run('old','[]',JSON.stringify(old));
+   db.prepare('INSERT INTO diagnostic_attempts VALUES (?,?,?)').run('malformed','[]','{bad');
+  }finally{db.close();}
+  const map=getProgress(dir).skillMap,topic=id=>map.items.find(item=>item.id===id);
+  assert.equal(map.diagnosticStatus,'available');assert.equal(map.skippedDiagnosticRecords,1);
+  assert.equal(topic('starter-question-ka').diagnostic.unknownAssistanceCorrect,2);assert.equal(topic('starter-question-ka').diagnostic.distinctTasks,1);assert.ok(topic('starter-question-ka').diagnostic.lastAttempt);
+  assert.equal(topic('starter-object-wo').diagnostic.incorrect,2);assert.equal(topic('starter-frequency').diagnostic.disputed,2);
+  assert.equal(topic('starter-question-ka').lesson.total,0);assert.equal(topic('starter-question-ka').transfer.total,0);
+  assert.doesNotMatch(JSON.stringify(map),/private uncertain|private-id|repeat-id/);
+ } finally {rmSync(dir,{recursive:true,force:true});}
+});
+
+test('diagnostic map distinguishes absent and damaged databases',()=>{
+ const dir=mkdtempSync(join(tmpdir(),'nihongo-skill-diagnostic-empty-'));
+ try {
+  assert.equal(getProgress(dir).skillMap.diagnosticStatus,'no_data');assert.equal(existsSync(join(dir,'diagnostics.sqlite')),false);
+  writeFileSync(join(dir,'diagnostics.sqlite'),'broken');assert.equal(getProgress(dir).skillMap.diagnosticStatus,'unavailable');
+ } finally {rmSync(dir,{recursive:true,force:true});}
+});

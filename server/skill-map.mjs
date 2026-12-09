@@ -1,11 +1,12 @@
 import { getChapterPracticeContent } from './chapter-practice-content.mjs';
+import { getDiagnosticEvidenceDefinitions } from './diagnostics.mjs';
 
 // A lesson is the narrowest reviewed association available for transfer tasks.
 // A linked transfer can cover several lessons, so it is not proof of each skill.
-export function buildSkillMap(lessons, lessonRows, transferRows, transferStatus) {
+export function buildSkillMap(lessons, lessonRows, transferRows, transferStatus, diagnosticRows, diagnosticStatus) {
   const map = new Map(lessons.map(lesson => [lesson.id, {
     id: lesson.id, title: lesson.title, goal: lesson.goal ?? null,
-    lesson: blank(), transfer: blank()
+    lesson: blank(), transfer: blank(), diagnostic: blank()
   }]));
   const lessonLookup = new Map(lessons.map(lesson => [lesson.id, lesson]));
   const transfers = new Map(getChapterPracticeContent().map(task => [task.id, task]));
@@ -19,11 +20,38 @@ export function buildSkillMap(lessons, lessonRows, transferRows, transferStatus)
     if (!task || task.chapterId !== row.chapter_id || task.version !== row.version) continue;
     for (const id of new Set(task.lessonIds)) if (map.has(id)) add(map.get(id).transfer, row, task.id, row.hint_used === 0 ? 'independent' : row.hint_used === 1 ? 'assisted' : 'unknown');
   }
-  for (const item of map.values()) for (const source of [item.lesson,item.transfer]) {
+  const definitions=new Map(getDiagnosticEvidenceDefinitions().map(set=>[set.id,set]));
+  let skippedDiagnosticRecords=0;
+  for (const row of diagnosticRows) {
+    let result;
+    try {result=JSON.parse(row.result_json);} catch {skippedDiagnosticRecords++;continue;}
+    if (!result || typeof result !== 'object') {skippedDiagnosticRecords++;continue;}
+    const set=definitions.get(result.diagnosticId);
+    // Unknown sets and older versions are outside the map's explicit scope.
+    if (!set || result.version !== set.version) continue;
+    if (!Array.isArray(result.results)) {skippedDiagnosticRecords++;continue;}
+    const items=new Map(set.items.map(item=>[item.id,item]));
+    const seen=new Set();
+    const valid=result.results.length===items.size && result.results.every(entry=>{
+      if (!entry || !items.has(entry.itemId) || seen.has(entry.itemId)) return false;
+      seen.add(entry.itemId);
+      return (entry.correct===true && (entry.verdict===undefined || entry.verdict==='correct')) ||
+        (entry.correct===false && (entry.verdict===undefined || entry.verdict==='incorrect')) ||
+        (entry.correct===null && entry.verdict==='disputed');
+    });
+    if (!valid) {skippedDiagnosticRecords++;continue;}
+    for (const entry of result.results) {
+      const item=items.get(entry.itemId), target=map.get(item.lessonId);
+      if (!target) continue;
+      const verdict=entry.correct===null?'disputed':entry.correct?'correct':'incorrect';
+      add(target.diagnostic,{verdict,created_at:result.createdAt},`${set.id}\0${item.id}`,'unknown');
+    }
+  }
+  for (const item of map.values()) for (const source of [item.lesson,item.transfer,item.diagnostic]) {
     source.distinctTasks = source.tasks.size;
     delete source.tasks;
   }
-  return {transferStatus, items:[...map.values()]};
+  return {transferStatus, diagnosticStatus, skippedDiagnosticRecords, items:[...map.values()]};
 }
 function blank() { return {total:0,independentCorrect:0,assistedCorrect:0,unknownAssistanceCorrect:0,incorrect:0,disputed:0,other:0,distinctTasks:0,lastAttempt:null,tasks:new Set()}; }
 function add(target,row,task,assistance) {

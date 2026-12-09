@@ -102,3 +102,20 @@ test('continuation readings support explicit Japanese variants and preserve inco
     }
   } finally {rmSync(dir,{recursive:true,force:true});}
 });
+
+
+test('passage dictionary links are authored exact entries for both routes', () => {
+  const expected={ 'starter-two-books':['watashi','hon','mizu'], 'starter-library-plan':['tomodachi','toshokan','eki','hon'], 'continuation-rain-event':['kouen'], 'continuation-delivery-note':['jikan'] };
+  for(const [id,ids] of Object.entries(expected)) {
+    const segments=getReading(id).passage.flatMap(line=>line.segments);
+    const links=segments.filter(segment=>segment.dictionary);
+    assert.deepEqual(new Set(links.map(segment=>segment.dictionary.id)),new Set(ids));
+    for(const segment of links) {
+      const word=segment.dictionary;
+      assert.equal(segment.text,word.japanese); assert.equal(segment.reading,word.reading);
+      const found=searchDictionary(word.japanese).entries.find(entry=>entry.id===word.id);
+      assert.ok(found); assert.equal(found.meaning,word.meaning); assert.equal(found.reading,word.reading);
+    }
+  }
+  assert.ok(getReading('continuation-rain-event').passage.flatMap(x=>x.segments).some(x=>x.text==='雨' && !x.dictionary));
+});

@@ -89,7 +89,7 @@ newReadings.push(
    {segments:[{text:'今日',reading:'きょう'},{text:'、'},{text:'荷物',reading:'にもつ'},{text:'を'},{text:'届',reading:'とど'},{text:'けに'},{text:'来',reading:'き'},{text:'ましたが、ご'},{text:'不在',reading:'ふざい'},{text:'でした。'}],translation:'Сегодня мы приходили доставить посылку, но вас не было дома.'},
    {segments:[{text:'荷物',reading:'にもつ'},{text:'は'},{text:'持',reading:'も'},{text:'ち'},{text:'帰',reading:'かえ'},{text:'りました。'}],translation:'Мы увезли посылку обратно.'},
    {segments:[{text:'再配達',reading:'さいはいたつ'},{text:'を'},{text:'希望',reading:'きぼう'},{text:'する'},{text:'場合',reading:'ばあい'},{text:'は、'},{text:'明日',reading:'あした'},{text:'の'},{text:'午後五時',reading:'ごごごじ'},{text:'までに'},{text:'電話',reading:'でんわ'},{text:'してください。'}],translation:'Если вы хотите повторную доставку, позвоните до пяти вечера завтра.'},
-   {segments:[{text:'電話',reading:'でんわ'},{text:'の'},{text:'受付',reading:'うけつけ'},{text:'は'},{text:'午前九時',reading:'ごぜんくじ'},{text:'から'},{text:'午後五時',reading:'ごごごじ'},{text:'までです。'}],translation:'Звонки принимаются с девяти утра до пяти вечера.'},
+   {segments:[{text:'電話',reading:'でんわ'},{text:'の'},{text:'受付',reading:'うけつけ'},{text:'時間',reading:'じかん'},{text:'は'},{text:'午前九時',reading:'ごぜんくじ'},{text:'から'},{text:'午後五時',reading:'ごごごじ'},{text:'までです。'}],translation:'Звонки принимаются с девяти утра до пяти вечера.'},
    {segments:[{text:'玄関',reading:'げんかん'},{text:'の'},{text:'前',reading:'まえ'},{text:'に'},{text:'荷物',reading:'にもつ'},{text:'は'},{text:'置',reading:'お'},{text:'いていません。'}],translation:'Перед входом посылку не оставляли.'}
   ],
   questions:[
@@ -100,6 +100,17 @@ newReadings.push(
   ],sources:[source('particles2.html'),source('compound.html')]}
 );
 const readings=[reading,...newReadings];
+// Explicitly selected exact written forms; no automatic tokenization or inferred senses.
+const passageWordIds={
+ 'starter-two-books':{私:'watashi',本:'hon',水:'mizu'},
+ 'starter-library-schedule':{図書館:'toshokan',本:'hon'},
+ 'starter-cafe-order':{},
+ 'starter-route-message':{学校:'gakkou',友達:'tomodachi',駅:'eki'},
+ 'starter-library-plan':{友達:'tomodachi',図書館:'toshokan',駅:'eki',本:'hon'},
+ 'starter-book-request':{本:'hon',学校:'gakkou',図書館:'toshokan'},
+ 'continuation-rain-event':{公園:'kouen'},
+ 'continuation-delivery-note':{時間:'jikan'}
+};
 export function listReadings() {return readings.map(({id,title})=>({id,title}));}
 function selectReading(id='starter-two-books') {const found=readings.find(item=>item.id===id);if(!found)throw new RangeError('Unknown reading');return found;}
 
@@ -107,6 +118,17 @@ export function getReading(id='starter-two-books') {
   const selected=selectReading(id);
   const {questions,...rest} = selected;
   if(selected.wordIds) {const words=new Map(searchDictionary().entries.map(item=>[item.id,item]));rest.glossary=selected.wordIds.map(wordId=>{const word=words.get(wordId);if(!word)throw new Error('Missing glossary word');return {id:word.id,japanese:word.japanese,reading:word.reading,meaning:word.meaning};});}
+  const words=new Map(searchDictionary().entries.map(item=>[item.id,item]));
+  const links=passageWordIds[id] ?? {};
+  const seen=new Set();
+  rest.passage=selected.passage.map(line=>({...line,segments:line.segments.map(segment=>{
+    const wordId=links[segment.text]; if (!wordId) return segment;
+    const word=words.get(wordId);
+    if (!word || word.japanese!==segment.text || (segment.reading && word.reading!==segment.reading)) throw new Error('Invalid reading dictionary link');
+    seen.add(segment.text);
+    return {...segment,dictionary:{id:word.id,japanese:word.japanese,reading:word.reading,meaning:word.meaning}};
+  })}));
+  if(Object.keys(links).some(form=>!seen.has(form))) throw new Error('Unused reading dictionary link');
   return structuredClone({...rest,questions:questions.map(({answer,answers,feedback,disputedFeedback,...item}) => item)});
 }
 function openDb(path) {

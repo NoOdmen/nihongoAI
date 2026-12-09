@@ -106,6 +106,11 @@ export function getProgress(dataRoot, now = new Date()) {
     }
     chapterPractice={status:rows.length?'available':'no_data',chapters:[...chapters.values()]};
   } catch {chapterPractice={status:'unavailable',chapters:[]};}
-  const skillMap=buildSkillMap(lessonContent,attempts,transferRows,transferStatus);
+  let diagnosticRows=[], diagnosticStatus;
+  try {
+    diagnosticRows=readOnly(join(dataRoot,'diagnostics.sqlite'),db=>hasTable(db,'diagnostic_attempts') ? db.prepare('SELECT result_json FROM diagnostic_attempts').all() : []) ?? [];
+    diagnosticStatus=diagnosticRows.length?'available':'no_data';
+  } catch {diagnosticStatus='unavailable';}
+  const skillMap=buildSkillMap(lessonContent,attempts,transferRows,transferStatus,diagnosticRows,diagnosticStatus);
   return {attempts:counts,reviews:{total:reviewTimes.length},today:byDay.get(today),activity,lessons,breakdown,chapterPractice,skillMap};
 }
