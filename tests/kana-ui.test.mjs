@@ -7,3 +7,10 @@ test('vowel comparison pairs scripts by the same reading',()=>{
   assert.deepEqual(compareKana(drills)[0],{hiragana:'あ',katakana:'ア',reading:'0'});
   drills[1].table[0].reading='i';assert.throws(()=>compareKana(drills));
 });
+
+test('comparison supports optional extensions with matching readings',()=>{
+  const rows=(characters)=>Array.from({length:25},(_,i)=>({character:characters+i,reading:String(i)}));
+  const drills=[{id:'hiragana',groups:{voiced:rows('h')}},{id:'katakana',groups:{voiced:rows('k')}}];
+  assert.deepEqual(compareKana(drills,'voiced')[0],{hiragana:'h0',katakana:'k0',reading:'0'});
+  assert.throws(()=>compareKana(drills,'unknown'));
+});

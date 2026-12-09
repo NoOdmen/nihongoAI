@@ -12,6 +12,7 @@ import { getDailyPlan, savePlanSettings } from './plan.mjs';
 import { getProgress } from './progress.mjs';
 import { searchGrammar } from './grammar.mjs';
 import { searchDictionary, getDictionaryFavorites, setDictionaryFavorite } from './dictionary.mjs';
+import { addStudyCard } from './study-cards.mjs';
 import { getReading, getReadingState, submitReading } from './reading.mjs';
 import { getDiagnostic, getDiagnosticHistory, submitDiagnostic } from './diagnostics.mjs';
 import { nextReview, revealReview, rateReview, prepareOfflineReview } from './reviews.mjs';
@@ -43,6 +44,7 @@ const reviewRevealPath = reviewsPath + '/reveal';
 const reviewRatePath = reviewsPath + '/rate';
 const postPaths = new Set(['/api/v1/reviews/offline-prepare', '/api/v1/plan/settings', attemptPath, reviewRevealPath, reviewRatePath, '/api/v1/diagnostic/submit', '/api/v1/dialogue/attempt', '/api/v1/dictionary/favorite', '/api/v1/reading/attempt']);
 postPaths.add('/api/v1/kana/attempt');
+postPaths.add('/api/v1/dictionary/review-card');
 const maxAttemptBytes = 8192;
 
 async function attemptBody(req) {
@@ -139,6 +141,7 @@ export function createApp({dataRoot = resolve(root,'data'), webRoot = resolve(ro
           if (url.pathname === '/api/v1/kana/attempt') return send(200,submitKana(kanaDb,input));
           if (url.pathname === '/api/v1/dialogue/attempt') return send(200,submitDialogue(dialogueDb,input));
           if (url.pathname === '/api/v1/dictionary/favorite') return send(200,setDictionaryFavorite(dictionaryDb,input));
+          if (url.pathname === '/api/v1/dictionary/review-card') return send(200,addStudyCard(dataRoot,input));
           if (url.pathname === '/api/v1/reading/attempt') return send(200,{attempt:submitReading(readingDb,input),state:getReadingState(readingDb)});
           if (url.pathname === '/api/v1/diagnostic/submit') return send(200, submitDiagnostic(diagnosticDb, input));
           const attempt = submitAttempt(learnerDb, input);

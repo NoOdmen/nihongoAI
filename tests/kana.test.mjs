@@ -34,7 +34,7 @@ test('previous version attempts remain visible',async t=>{
   const db=new DatabaseSync(path);db.prepare('INSERT INTO kana_attempts VALUES(?,?,?,?,?,?,?,?)').run('legacy','1','hiragana','あ','a',1,'Верно','2026-01-01');db.close();
   assert.equal(getKana(path).state.attempts[0].version,'1');
   const result=submitKana(path,{clientId:'new',script:'katakana',character:'シ',answer:'shi'});
-  assert.equal(result.attempt.version,'2');assert.equal(result.state.attempts.length,2);
+  assert.equal(result.attempt.version,'3');assert.equal(result.state.attempts.length,2);
 });
 test('HTTP kana route validates input and replays IDs',async t=>{
   const dir=await mkdtemp(join(tmpdir(),'nihongo-kana-http-'));const server=createApp({dataRoot:dir});await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
@@ -47,4 +47,15 @@ test('HTTP kana route validates input and replays IDs',async t=>{
   assert.equal((await (await post(body)).json()).replayed,true);
   assert.equal((await post({...body,answer:'i'})).status,409);
   assert.equal((await fetch(base,{headers:{Origin:'https://example.com'}})).status,403);
+});
+
+test('voiced, semi-voiced, and yoon forms grade deterministically',async t=>{
+  const dir=await mkdtemp(join(tmpdir(),'nihongo-kana-more-'));t.after(()=>rm(dir,{recursive:true,force:true}));
+  const db=join(dir,'kana.sqlite');const drills=getKana(db).lesson.drills;
+  for(const d of drills){assert.equal(d.groups.voiced.length,25);assert.equal(d.groups.yoon.length,33);}
+  for(const [index,script,character,answer] of [[1,'hiragana','が','ga'],[2,'katakana','パ','pa'],[3,'hiragana','しゃ','sha'],[4,'katakana','チュ','chu'],[5,'hiragana','じゃ','ja'],[6,'katakana','ピョ','pyo']]) {
+    assert.equal(submitKana(db,{clientId:`v${index}`,script,character,answer}).attempt.correct,true);
+  }
+  assert.equal(submitKana(db,{clientId:'bad',script:'hiragana',character:'じゃ',answer:'sha'}).attempt.correct,false);
+  assert.throws(()=>submitKana(db,{clientId:'unknown',script:'hiragana',character:'ぢゃ',answer:'ja'}),RangeError);
 });

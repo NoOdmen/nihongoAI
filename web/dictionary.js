@@ -24,6 +24,18 @@ function render(data) {
       finally {button.disabled = false;}
     });
     article.append(button);
+    const add = make('button','Добавить в повторение'); add.type = 'button';
+    add.addEventListener('click',async () => {
+      add.disabled = true;
+      try {
+        const response = await fetch('/api/v1/dictionary/review-card',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({wordId:word.id})});
+        if (!response.ok) throw new Error();
+        const result = await response.json();
+        status.textContent = result.added ? 'Карточка добавлена в очередь повторения.' : 'Эта карточка уже добавлена; её расписание сохранено.';
+      } catch {status.textContent = 'Не удалось добавить карточку. Проверьте локальный сервер.';}
+      finally {add.disabled = false;}
+    });
+    article.append(add);
     const examples = make('ul');
     for (const example of word.examples) {
       const item = make('li',`${example.japanese} (${example.reading}) — ${example.translation} `);

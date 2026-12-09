@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { DefaultScheduler, Rating } from 'ts-fsrs';
@@ -8,17 +8,28 @@ const scheduler = await DefaultScheduler({version:'FSRS-7', enableFuzz:false});
 const ratings = {again:Rating.Again, hard:Rating.Hard, good:Rating.Good, easy:Rating.Easy};
 const newCardLimit = 20;
 
-function cards(root) {
-  let doc;
+function cards(root, activeDb) {
+  let doc, absent = false;
   try { doc = JSON.parse(readFileSync(join(root, 'anki-cards.json'), 'utf8')); }
-  catch (error) { if (error.code === 'ENOENT') return null; throw error; }
+  catch (error) { if (error.code !== 'ENOENT') throw error; absent = true; }
+  let authored = [];
+  const db = activeDb ?? (existsSync(join(root,'reviews.sqlite')) ? new DatabaseSync(join(root,'reviews.sqlite'),{readOnly:true}) : null);
+  try {
+    if (db && db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='study_cards'").get()) authored = db.prepare('SELECT id,deck,front,back FROM study_cards ORDER BY id').all().map(row => ({...row}));
+  } finally {if (db && !activeDb) db.close();}
+  if (absent && !authored.length) return null;
+  if (absent) doc = {cards:[]};
   if (!doc || !Array.isArray(doc.cards)) throw new Error('Invalid card data');
   const seen = new Set();
   for (const card of doc.cards) {
     if (!card || !['id','deck','front','back'].every(k => typeof card[k] === 'string') || !card.id || card.id.length > 256 || seen.has(card.id)) throw new Error('Invalid card data');
     seen.add(card.id);
   }
-  return doc.cards;
+  for (const card of authored) {
+    if (seen.has(card.id)) throw new Error('Review card ID collision');
+    seen.add(card.id);
+  }
+  return [...doc.cards,...authored];
 }
 function openDb(root) {
   const db = new DatabaseSync(join(root,'reviews.sqlite'));
@@ -100,7 +111,7 @@ export function rateReview(dataRoot, input) {
         if (old.card_id !== input.id || old.rating !== input.rating) {const error = new Error('Review ID already used'); error.code='ID_CONFLICT'; throw error;}
         db.exec('COMMIT'); return {dueAt:old.due_at};
       }
-      const selected = cards(dataRoot)?.find(card => card.id === input.id);
+      const selected = cards(dataRoot,db)?.find(card => card.id === input.id);
       if (!selected) throw new RangeError('Unknown card');
       const now = new Date();
       const row = db.prepare('SELECT state_json,due_at FROM fsrs_cards WHERE id=?').get(input.id);
