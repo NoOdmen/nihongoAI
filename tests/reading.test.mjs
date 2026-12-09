@@ -19,7 +19,7 @@ test('reading separates ruby segments, translations and question keys', () => {
 });
 
 test('all reading questions have unique IDs and linked glossary records', () => {
-  const readings=listReadings(); assert.equal(readings.length,4);
+  const readings=listReadings(); assert.equal(readings.length,6);
   const words=new Set(searchDictionary().entries.map(item=>item.id)), seen=new Set();
   for(const item of readings) {
     const text=getReading(item.id);assert.equal(text.status,'review_needed');assert.ok(text.questions.length>=2);
@@ -40,7 +40,7 @@ test('reading HTTP returns passage and persists responses', async () => {
     const response = await fetch(`${url}/attempt`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
     assert.equal((await response.json()).attempt.verdict,'correct');
     assert.equal((await (await fetch(url)).json()).state.attempts.length,1);
-    assert.equal((await (await fetch(`${url}/list`)).json()).readings.length,4);
+    assert.equal((await (await fetch(`${url}/list`)).json()).readings.length,6);
     const input={clientId:'new',readingId:'starter-library-schedule',questionId:'schedule-start',answer:'В семь.'};
     const send=()=>fetch(`${url}/attempt`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(input)});
     assert.equal((await (await send()).json()).attempt.verdict,'correct');
@@ -62,5 +62,23 @@ test('attempts persist and replay without duplicating or altering previous resul
     assert.throws(() => submitReading(db,{clientId:'bad',questionId:'owner',answer:'invalid'}),RangeError);
     assert.equal(submitReading(db,{clientId:'two',questionId:'owner',answer:'Моя'}).verdict,'correct');
     assert.equal(getReadingState(db).attempts.length,2);
+  } finally {rmSync(dir,{recursive:true,force:true});}
+});
+
+test('new long readings retain question-specific history and explain answers', () => {
+  const dir=mkdtempSync(join(tmpdir(),'nihongo-reading-long-')), db=join(dir,'reading.sqlite');
+  try {
+    for (const id of ['starter-library-plan','starter-book-request']) {
+      const reading=getReading(id);
+      assert.ok(reading.passage.length>=6);
+      assert.equal(reading.questions.length,4);
+      for (const [index,question] of reading.questions.entries()) {
+        const result=submitReading(db,{clientId:`${id}-${index}`,readingId:id,questionId:question.id,answer:question.options[0]});
+        assert.ok(result.feedback.length>20);
+        assert.equal(result.questionId,question.id);
+      }
+      assert.equal(getReadingState(db,id).attempts.length,4);
+    }
+    assert.equal(getReadingState(db,'starter-two-books').attempts.length,0);
   } finally {rmSync(dir,{recursive:true,force:true});}
 });

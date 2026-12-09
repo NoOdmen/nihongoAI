@@ -31,6 +31,40 @@ const newReadings=[
    passage:[{segments:[{text:'学校',reading:'がっこう'},{text:'で'},{text:'友達',reading:'ともだち'},{text:'に'},{text:'会',reading:'あ'},{text:'います。'}],translation:'Встречаюсь с другом в школе.'},{segments:[{text:'駅',reading:'えき'},{text:'まで'},{text:'一緒',reading:'いっしょ'},{text:'に'},{text:'歩',reading:'ある'},{text:'きます。'}],translation:'Вместе идём пешком до станции.'}],
    questions:[{id:'route-start',prompt:'Где происходит встреча?',options:['В школе.','На станции.','В парке.'],answer:'В школе.',feedback:'学校で友達に会います — встречаюсь с другом в школе.'},{id:'route-end',prompt:'Куда они идут?',options:['В библиотеку.','На станцию.','В школу.'],answer:'На станцию.',feedback:'駅まで — до станции.'},{id:'route-friends',prompt:'С кем идёт говорящий?',options:['С другом.','С преподавателем.','Один.'],answer:'С другом.',feedback:'В тексте упомянут друг; 一緒に означает «вместе».'}],sources:[source('particles2.html'),source('numbers.html')]}
 ];
+newReadings.push(
+  {id:'starter-library-plan',version:'1',title:'План встречи в библиотеке',status:'review_needed',
+   coverage:'Авторское сообщение о планах; опора на частицы места и направления. Язык ожидает проверки; уровень JLPT не установлен.',wordIds:['toshokan','tomodachi','eki','hon','yomimasu'],
+   passage:[
+     {segments:[{text:'明日',reading:'あした'},{text:'、'},{text:'友達',reading:'ともだち'},{text:'と'},{text:'図書館',reading:'としょかん'},{text:'へ'},{text:'行',reading:'い'},{text:'きます。'}],translation:'Завтра я пойду с другом в библиотеку.'},
+     {segments:[{text:'駅',reading:'えき'},{text:'で'},{text:'友達',reading:'ともだち'},{text:'に'},{text:'会',reading:'あ'},{text:'います。'}],translation:'Я встречусь с другом на станции.'},
+     {segments:[{text:'それから、'},{text:'一緒',reading:'いっしょ'},{text:'に'},{text:'図書館',reading:'としょかん'},{text:'へ'},{text:'歩',reading:'ある'},{text:'きます。'}],translation:'Затем мы вместе пойдём пешком в библиотеку.'},
+     {segments:[{text:'図書館',reading:'としょかん'},{text:'で'},{text:'日本語',reading:'にほんご'},{text:'の'},{text:'本',reading:'ほん'},{text:'を'},{text:'読',reading:'よ'},{text:'みます。'}],translation:'В библиотеке мы будем читать книги на японском языке.'},
+     {segments:[{text:'そのあと、'},{text:'友達',reading:'ともだち'},{text:'は'},{text:'学校',reading:'がっこう'},{text:'へ'},{text:'行',reading:'い'},{text:'きます。'}],translation:'После этого друг пойдёт в школу.'},
+     {segments:[{text:'私',reading:'わたし'},{text:'は'},{text:'駅',reading:'えき'},{text:'へ'},{text:'帰',reading:'かえ'},{text:'ります。'}],translation:'Я вернусь на станцию.'}
+   ],
+   questions:[
+     {id:'library-plan-purpose',prompt:'О чём это сообщение?',options:['О плане встречи и чтения.','О покупке книг.','О расписании школы.'],answer:'О плане встречи и чтения.',feedback:'Говорящий собирается встретиться с другом и читать книги в библиотеке; о покупке и расписании школы речи нет.'},
+     {id:'library-plan-meeting',prompt:'Где друзья встретятся?',options:['На станции.','В школе.','В библиотеке.'],answer:'На станции.',feedback:'駅で友達に会います указывает станцию как место встречи.'},
+     {id:'library-plan-order',prompt:'Что произойдёт раньше: чтение или поход друга в школу?',options:['Чтение.','Поход в школу.','Порядок не указан.'],answer:'Чтение.',feedback:'После чтения стоит そのあと («после этого»): друг пойдёт в школу позже.'},
+     {id:'library-plan-separate',prompt:'Куда направятся говорящий и друг после чтения?',options:['Говорящий на станцию, друг в школу.','Оба на станцию.','Оба в школу.'],answer:'Говорящий на станцию, друг в школу.',feedback:'友達は学校へ行きます, а 私は駅へ帰ります: после чтения направления различаются.'}
+   ],sources:[source('particles2.html')]},
+  {id:'starter-book-request',version:'1',title:'Просьба о книге',status:'review_needed',
+   coverage:'Авторское сообщение с просьбой; опора на форму ～てください. Язык ожидает проверки; уровень JLPT не установлен.',wordIds:['hon','gakkou','toshokan'],
+   passage:[
+     {segments:[{text:'田中',reading:'たなか'},{text:'さん、こんにちは。'}],translation:'Танака-сан, здравствуйте.'},
+     {segments:[{text:'明日',reading:'あした'},{text:'、'},{text:'学校',reading:'がっこう'},{text:'で'},{text:'日本語',reading:'にほんご'},{text:'の'},{text:'本',reading:'ほん'},{text:'を'},{text:'読',reading:'よ'},{text:'みます。'}],translation:'Завтра я буду читать книгу на японском языке в школе.'},
+     {segments:[{text:'でも、'},{text:'本',reading:'ほん'},{text:'は'},{text:'図書館',reading:'としょかん'},{text:'にあります。'}],translation:'Но книга находится в библиотеке.'},
+     {segments:[{text:'今日',reading:'きょう'},{text:'、'},{text:'私',reading:'わたし'},{text:'は'},{text:'図書館',reading:'としょかん'},{text:'へ'},{text:'行',reading:'い'},{text:'きません。'}],translation:'Сегодня я не пойду в библиотеку.'},
+     {segments:[{text:'田中',reading:'たなか'},{text:'さん、'},{text:'本',reading:'ほん'},{text:'を'},{text:'学校',reading:'がっこう'},{text:'へ'},{text:'持',reading:'も'},{text:'ってきてください。'}],translation:'Танака-сан, пожалуйста, принесите книгу в школу.'},
+     {segments:[{text:'明日',reading:'あした'},{text:'、'},{text:'学校',reading:'がっこう'},{text:'で'},{text:'会',reading:'あ'},{text:'いましょう。'}],translation:'Давайте встретимся завтра в школе.'}
+   ],
+   questions:[
+     {id:'book-request-purpose',prompt:'Зачем написано сообщение?',options:['Попросить принести книгу.','Заказать билет.','Рассказать о покупке книги.'],answer:'Попросить принести книгу.',feedback:'本を学校へ持ってきてください — просьба принести книгу в школу.'},
+     {id:'book-request-location',prompt:'Где сейчас находится книга?',options:['В библиотеке.','В школе.','На станции.'],answer:'В библиотеке.',feedback:'本は図書館にあります прямо указывает место книги.'},
+     {id:'book-request-timing',prompt:'Когда предлагается встреча в школе?',options:['Завтра.','Сегодня.','Время не указано.'],answer:'Завтра.',feedback:'明日、学校で会いましょう — предложение встретиться завтра в школе.'},
+     {id:'book-request-inference',prompt:'Почему книгу нужно принести в школу для чтения?',options:['Книга в библиотеке, а читать её собираются в школе.','Книга уже в школе.','Встреча назначена в библиотеке.'],answer:'Книга в библиотеке, а читать её собираются в школе.',feedback:'В сообщении место книги — 図書館, а место чтения — 学校; просьба соединяет эти два факта.'}
+   ],sources:[source('requests.html'),source('particles2.html')]}
+);
 const readings=[reading,...newReadings];
 export function listReadings() {return readings.map(({id,title})=>({id,title}));}
 function selectReading(id='starter-two-books') {const found=readings.find(item=>item.id===id);if(!found)throw new RangeError('Unknown reading');return found;}

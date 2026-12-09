@@ -1,3 +1,4 @@
+import { getDiscourseLessons } from './curriculum-discourse.mjs';
 import { getCommunicationLessons } from './curriculum-communication.mjs';
 import { getConditionLessons } from './curriculum-conditions.mjs';
 import { getExperienceLessons } from './curriculum-experience.mjs';
@@ -148,6 +149,7 @@ const chapters = [
   {id:'experience',title:'Опыт, изменения и мнения',lessonIds:['starter-experience','starter-tari-list','starter-become','starter-plain-polite','starter-opinion','starter-quoted-speech']},
   {id:'conditions',title:'Уточнение, время и условия',lessonIds:['starter-relative-clause','starter-toki-before','starter-toki-after','starter-condition-to','starter-favor-kureru','starter-condition-tara','starter-even-if']},
   {id:'communication',title:'Объяснения, планы и взаимодействие',lessonIds:['next-explanation','next-polite-favor','next-advice','next-intention','next-simultaneous','next-new-ability','next-favor-morau']},
+  {id:'discourse',title:'Причины и связная речь',lessonIds:['continuation-reason-node','continuation-contrast-keredo','continuation-reasons-shi','continuation-unexpected-noni','continuation-habit-you-ni','continuation-appearance-sou']},
 ];
 export function getCurriculum() {
   const course=structuredClone(curriculum);
@@ -159,6 +161,7 @@ export function getCurriculum() {
   course.lessons.push(...getExperienceLessons());
   course.lessons.push(...getConditionLessons());
   course.lessons.push(...getCommunicationLessons());
+  course.lessons.push(...getDiscourseLessons());
   const lookup=new Map();
   for(const chapter of chapters) for(const id of chapter.lessonIds) {
     if(lookup.has(id)) throw new Error('Duplicate chapter lesson');

@@ -79,6 +79,8 @@ const items = [
 
   ,{id:'chapter-communication-transfer-1',chapterId:'communication',lessonIds:['next-simultaneous','next-intention'],status:'review_needed',prompt:'Скажите: «Завтра собираюсь учиться, слушая музыку». Используйте 聞きながら и 勉強するつもりです.',hint:'Сначала назовите сопутствующее действие с ながら, затем намерение с つもりです.',accepted:['明日音楽を聞きながら勉強するつもりです','あしたおんがくをききながらべんきょうするつもりです'],errors:[{answers:['明日音楽を聞いてから勉強するつもりです','あしたおんがくをきいてからべんきょうするつもりです'],feedback:'てから выражает последовательность; ながら — одновременность.'}],sources:[{kind:'local',locator:'МАТЕРИАЛ/Hanabira/Hanabira_content.zip!/hanabira.org-japanese-content-main/grammar_json/grammar_ja_N4_full_alphabetical_0001.json#$[53]',status:'license_unverified'},{kind:'local',locator:'МАТЕРИАЛ/Hanabira/Hanabira_content.zip!/hanabira.org-japanese-content-main/grammar_json/grammar_ja_N4_full_alphabetical_0001.json#$[26]',status:'license_unverified'}]}
 
+  ,{id:'chapter-discourse-transfer-1',chapterId:'discourse',lessonIds:['continuation-reason-node'],status:'review_needed',prompt:'Скажите: «Поскольку идёт дождь, я не пойду в библиотеку». Используйте 雨が降っているので и 図書館へ行きません.',hint:'Сначала назовите причину с ので, затем действие в отрицательной форме.',accepted:['雨が降っているので図書館へ行きません','あめがふっているのでとしょかんへいきません','雨が降っているので図書館に行きません'],errors:[{answers:['雨が降っているのに図書館へ行きません','あめがふっているのにとしょかんへいきません'],feedback:'のに выражает неожиданный контраст, а в задании требуется причина.'}],sources:[{kind:'local',locator:'МАТЕРИАЛ/Hanabira/Hanabira_content.zip!/hanabira.org-japanese-content-main/grammar_json/grammar_ja_N4_full_alphabetical_0001.json#$[109]',status:'license_unverified'}]}
+
 ];
 
 export function getChapterPracticeContent() {return structuredClone(items.map(item => ({version:'1',...item})));}

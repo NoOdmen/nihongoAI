@@ -99,3 +99,22 @@ test('identical pending answer after reload retains its ID and original hint sta
  const event={clientId:'original',chapterId:'sentences',taskId:task.id,expectedVersion:task.version,answer:'ответ',hintUsed:false};await first.enqueue(event);
  const restored=create();const result=await restored.enqueue({...event,clientId:'new',hintUsed:true});assert.equal(result.clientId,'original');assert.equal(result.hintUsed,false);assert.equal(restored.read().events.length,1);
 });
+import {decodePracticeBackup,mergePracticeBackup} from '../web/offline-course.js';
+test('chapter practice backup roundtrip, idempotent merge and manual-only replay',async t=>{
+ locks(t);const pack=getOfflineChapterPractice('sentences'),source=createPracticeOffline(memory(),async()=>({ok:true,json:async()=>pack}));await source.save('sentences');const task=pack.tasks[0];
+ await source.enqueue({clientId:'answer-1',chapterId:'sentences',taskId:task.id,expectedVersion:task.version,answer:'ответ',hintUsed:true});
+ const archive=await source.export();assert.equal(JSON.parse(archive).format,'nihongo-offline-chapter-practice');assert.equal(decodePracticeBackup(archive).events[0].clientId,'answer-1');
+ let sent=0;const target=createPracticeOffline(memory(),async(_url,options)=>{sent++;const body=JSON.parse(options.body);return {ok:true,json:async()=>({attempt:{clientId:body.clientId,taskId:body.taskId,version:body.expectedVersion,answer:body.answer}})};});
+ assert.deepEqual(await target.restore(archive),{packs:1,events:1});assert.deepEqual(await target.restore(archive),{packs:0,events:0});assert.equal(sent,0);assert.equal(target.read().events[0].status,'pending');
+ assert.deepEqual(await target.replay(),{sent:1,blocked:0});assert.equal(sent,2);
+});
+test('chapter backup rejects invalid data and conflicts atomically, retaining blocked state',async t=>{
+ locks(t);const pack=getOfflineChapterPractice('sentences'),store=createPracticeOffline(memory(),async()=>({ok:true,json:async()=>pack}));await store.save('sentences');const task=pack.tasks[0];
+ await store.enqueue({clientId:'id-one',chapterId:'sentences',taskId:task.id,expectedVersion:task.version,answer:'ответ',hintUsed:false});const archive=await store.export(),parsed=JSON.parse(archive),before=JSON.stringify(store.read());
+ for(const invalid of [{...parsed,version:2},{...parsed,extra:1},{...parsed,packs:[{...parsed.packs[0],extra:'private'}]},{...parsed,events:[{...parsed.events[0],extra:'private'}]},{...parsed,events:[{...parsed.events[0],expectedVersion:'wrong'}]},{...parsed,events:[...parsed.events,parsed.events[0]]}])assert.throws(()=>decodePracticeBackup(JSON.stringify(invalid)));
+ assert.throws(()=>decodePracticeBackup(' '.repeat(1024*1024+1)));assert.throws(()=>decodePracticeBackup('{'));
+ const conflict={...parsed,events:[{...parsed.events[0],answer:'different'}]};await assert.rejects(store.restore(JSON.stringify(conflict)),/conflict/);assert.equal(JSON.stringify(store.read()),before);
+ const other={...parsed,packs:[{...parsed.packs[0],tasks:parsed.packs[0].tasks.map(t=>({...t,prompt:'changed'}))}]};await assert.rejects(store.restore(JSON.stringify(other)),/conflict/);assert.equal(JSON.stringify(store.read()),before);
+ const blocked={...parsed,events:[{...parsed.events[0],status:'blocked'}]};await store.restore(JSON.stringify(blocked));assert.equal(store.read().events[0].status,'blocked');await store.restore(archive);assert.equal(store.read().events[0].status,'blocked');
+ assert.equal(mergePracticeBackup(store.read(),decodePracticeBackup(archive)).events.length,1);
+});

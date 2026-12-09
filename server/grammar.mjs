@@ -184,6 +184,13 @@ const notes = {
   ,'next-new-ability': {construction:'可能形 + ようになる',meaning:'Изменение умения',usage:'Выражает приобретённую возможность.',limitations:'ようになる также описывает другие изменения.',comparisons:[{lessonId:'starter-ability-koto',explanation:'ことができます сообщает о возможности без обязательного указания на изменение.'}]}
   ,'next-favor-morau': {construction:'て形 + もらう',meaning:'Полученная услуга',usage:'Описывает помощь с точки зрения получателя.',limitations:'Помощник обычно отмечается に.',comparisons:[{lessonId:'starter-favor-kureru',explanation:'てくれる представляет услугу со стороны помощника.'}]}
 
+  ,'continuation-reason-node': {construction:'普通形 + ので',meaning:'Причина',usage:'ので связывает причину и следствие.',limitations:'После существительных и な-прилагательных используется なので.',comparisons:[{lessonId:'starter-reason-kara',explanation:'から тоже вводит причину.'}]}
+  ,'continuation-contrast-keredo': {construction:'普通形 + けれど',meaning:'Противопоставление',usage:'けれど связывает противопоставленные факты.',limitations:'Существует разговорный вариант けど.',comparisons:[{lessonId:'continuation-unexpected-noni',explanation:'のに подчёркивает неожиданность результата.'}]}
+  ,'continuation-reasons-shi': {construction:'普通形 + し',meaning:'Причины и признаки',usage:'し перечисляет признаки или причины.',limitations:'Перечисление может быть неполным.',comparisons:[{lessonId:'continuation-reason-node',explanation:'ので связывает причину со следствием.'}]}
+  ,'continuation-unexpected-noni': {construction:'普通形 + のに',meaning:'Неожиданный контраст',usage:'のに связывает факт с неожиданным результатом.',limitations:'После существительных и な-прилагательных используется なのに.',comparisons:[{lessonId:'continuation-contrast-keredo',explanation:'けれど выражает противопоставление.'}]}
+  ,'continuation-habit-you-ni': {construction:'辞書形 / ない形 + ようにする',meaning:'Усилие и привычка',usage:'ようにしています может описывать регулярное усилие.',limitations:'Не гарантирует успеха при каждом повторении.',comparisons:[{lessonId:'next-new-ability',explanation:'ようになる описывает изменение состояния или способности.'}]}
+  ,'continuation-appearance-sou': {construction:'形容詞の語幹 + そうです',meaning:'Впечатление по виду',usage:'そうです выражает впечатление по внешнему виду.',limitations:'Отличается от передачи услышанного с обычной формой.',comparisons:[{lessonId:'starter-opinion',explanation:'と思います выражает мнение.'}]}
+
 };
 const normalize = text => text.normalize('NFKC').toLocaleLowerCase('ru').trim();
 

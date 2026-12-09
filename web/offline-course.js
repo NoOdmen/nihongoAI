@@ -137,6 +137,25 @@ function practiceBundle(value) {
  }
  return value;
 }
+const PRACTICE_FORMAT='nihongo-offline-chapter-practice';
+const canonical=value=>Array.isArray(value)?value.map(canonical):value && typeof value==='object'?Object.fromEntries(Object.keys(value).sort().map(key=>[key,canonical(value[key])])):value;
+const samePractice=(a,b)=>JSON.stringify(canonical(a))===JSON.stringify(canonical(b));
+export function decodePracticeBackup(raw) {
+ if(typeof raw!=='string' || bytes(raw)>MAX_BYTES)throw new RangeError('Practice backup too large');
+ let value;try{value=JSON.parse(raw);}catch{throw new RangeError('Invalid JSON');}
+ if(!exact(value,['format','version','packs','events']) || value.format!==PRACTICE_FORMAT)throw new RangeError('Invalid practice backup');
+ return practiceBundle({version:value.version,packs:value.packs,events:value.events});
+}
+export function mergePracticeBackup(current,incoming) {
+ const old=practiceBundle(current),other=practiceBundle(incoming);
+ const packs=old.packs.map(p=>p),events=old.events.map(e=>({...e}));
+ for(const pack of other.packs){const existing=packs.find(p=>p.chapterId===pack.chapterId);if(existing && !samePractice(existing,pack))throw new Error('Practice pack conflict');if(!existing)packs.push(pack);}
+ for(const event of other.events){const existing=events.find(e=>e.clientId===event.clientId);
+  if(existing){if(!samePractice({...existing,status:'pending'},{...event,status:'pending'}))throw new Error('Practice event conflict');if(event.status==='blocked')existing.status='blocked';}
+  else events.push({...event});
+ }
+ return practiceBundle({version:1,packs,events});
+}
 export function createPracticeOffline(storage,fetcher) {
  const read=()=>{const raw=storage.getItem(PRACTICE_KEY);if(raw===null)return {version:1,packs:[],events:[]};if(bytes(raw)>MAX_BYTES)throw new RangeError('Storage too large');return practiceBundle(JSON.parse(raw));};
  const write=data=>{const raw=JSON.stringify(practiceBundle(data));if(bytes(raw)>MAX_BYTES)throw new RangeError('Storage too large');storage.setItem(PRACTICE_KEY,raw);};
@@ -144,6 +163,8 @@ export function createPracticeOffline(storage,fetcher) {
  return {read,
   async save(chapterId){if(!id(chapterId))throw new RangeError('Invalid chapter');const response=await fetcher(`/api/v1/chapter-practice/offline?chapterId=${encodeURIComponent(chapterId)}`,{cache:'no-store'});if(!response.ok)throw new Error('Unavailable');const pack=await response.json();if(pack.chapterId!==chapterId)throw new Error('Mismatch');practiceBundle({version:1,packs:[pack],events:[]});return locked(()=>{const data=read(),old=data.packs.find(p=>p.chapterId===chapterId);if(old && JSON.stringify(old)!==JSON.stringify(pack) && data.events.some(e=>e.chapterId===chapterId))throw new Error('Pending attempts');data.packs=data.packs.filter(p=>p.chapterId!==chapterId);data.packs.push(pack);write(data);return pack;});},
   async enqueue(event){return locked(()=>{const data=read(),old=data.events.find(e=>e.clientId===event.clientId);if(old){if(JSON.stringify({...old,status:'pending'})!==JSON.stringify({...event,status:'pending'}))throw new Error('Attempt conflict');return old;}const duplicate=data.events.find(e=>e.status==='pending' && e.chapterId===event.chapterId && e.taskId===event.taskId && e.expectedVersion===event.expectedVersion && e.answer===event.answer);if(duplicate)return duplicate;data.events.push({...event,status:'pending'});write(data);return data.events.at(-1);});},
+  async export(){return locked(()=>{const data=read();const raw=JSON.stringify({format:PRACTICE_FORMAT,...data});decodePracticeBackup(raw);return raw;});},
+  async restore(raw){const incoming=decodePracticeBackup(raw);return locked(()=>{const current=read(),merged=mergePracticeBackup(current,incoming);const report={packs:merged.packs.length-current.packs.length,events:merged.events.length-current.events.length};write(merged);return report;});},
   async replay(){return locked(async()=>{let sent=0,blocked=0;for(const event of read().events.filter(e=>e.status==='pending')){
    const request={clientId:event.clientId,taskId:event.taskId,expectedVersion:event.expectedVersion};
    for(const path of event.hintUsed?['hint','attempt']:['attempt']){let response;try{response=await fetcher(`/api/v1/chapter-practice/${path}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(path==='hint'?request:{...request,answer:event.answer})});}catch{return {sent,blocked,offline:true};}

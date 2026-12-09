@@ -79,3 +79,15 @@ test('journal endpoint limits to current versions and returns separate unavailab
  t.after(async()=>{await new Promise(resolve=>app.close(resolve));rmSync(dir,{recursive:true,force:true});});
  const response=await fetch(`http://127.0.0.1:${app.address().port}/api/v1/error-journal`);assert.equal(response.status,200);const data=await response.json();assert.equal(data.entries.length,0);
 });
+
+test('journal links a new reading error to its exact question',async()=>{
+ const {getErrorJournal}=await import('../server/error-suggestions.mjs');
+ const {submitReading}=await import('../server/reading.mjs');
+ const dir=mkdtempSync(join(tmpdir(),'nihongo-journal-reading-'));
+ try {
+  submitReading(join(dir,'reading.sqlite'),{clientId:'new-reading',readingId:'starter-book-request',questionId:'book-request-inference',answer:'Книга уже в школе.'});
+  const result=await getErrorJournal(dir);
+  assert.equal(result.entries[0].href,'/reading?text=starter-book-request&question=book-request-inference');
+  assert.doesNotMatch(JSON.stringify(result),/new-reading|Книга уже в школе/);
+ } finally {rmSync(dir,{recursive:true,force:true});}
+});

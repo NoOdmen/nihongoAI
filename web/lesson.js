@@ -130,6 +130,23 @@ function showChapters() {
   if (!courseData) return;
   chapters.append(make('h2','Главы курса'));
   const completed = new Set(courseProgress?.completedLessonIds ?? []);
+  const routes = [
+    {title:'Основа', ids:['sentences','actions','past','requests','places','description','quantity','intentions','sequence','experience','conditions','communication'], coverage:'69 уроков: базовые конструкции, действия, условия и взаимодействие. Материалы и языковая проверка ещё не приняты.'},
+    {title:'Продолжение', ids:['discourse'], coverage:'Отдельные темы связной речи: причины, противопоставление, привычка и впечатление. Это начало маршрута, а не полный уровень JLPT; аудирование и владение темами здесь не подтверждены.'}
+  ];
+  const routeList=make('section'); routeList.append(make('h2','Учебные маршруты'));
+  for (const route of routes) {
+    const group=make('section'); group.append(make('h3',route.title),make('p',route.coverage));
+    const routeLessons=courseData.lessons.filter(item=>route.ids.includes(item.chapterId));
+    group.append(make('p',courseProgress ? `Выполнено уроков: ${routeLessons.filter(item=>completed.has(item.id)).length} из ${routeLessons.length}. Выполнение заданий не подтверждает владение темой.` : 'Прогресс маршрута пока недоступен.'));
+    const list=make('ul');
+    for (const chapter of courseData.chapters.filter(item=>route.ids.includes(item.id))) {
+      const first=courseData.lessons.find(item=>item.chapterId===chapter.id); if(!first)continue;
+      const li=make('li'),link=make('a',chapter.title);link.href=`/course?lesson=${encodeURIComponent(first.id)}`;li.append(link);list.append(li);
+    }
+    group.append(list);routeList.append(group);
+  }
+  chapters.append(routeList);
   for (const chapter of courseData.chapters) {
     const lessons = courseData.lessons.filter(item=>item.chapterId===chapter.id);
     if (!lessons.length) continue;
@@ -148,7 +165,7 @@ function showChapters() {
       li.append(link);list.append(li);
     }
     section.append(list);
-    if (['sentences','actions','past','requests','places','description','quantity','intentions','sequence','experience','conditions','communication'].includes(chapter.id)) {
+    if (['sentences','actions','past','requests','places','description','quantity','intentions','sequence','experience','conditions','communication','discourse'].includes(chapter.id)) {
       const practiceLink=make('a','Попрактиковаться после главы');
       practiceLink.href=`/course?practice=${encodeURIComponent(chapter.id)}`;
       section.append(practiceLink);
@@ -329,7 +346,7 @@ const practiceOffline=typeof createPracticeOffline==='function' ? createPractice
 function practiceOfflineControls(chapterId,refreshHistory) {
  if(!practiceOffline)return;
  const panel=make('section',undefined,'notice');
- panel.append(make('p','Автономная копия содержит задания и подсказки выбранной главы. Ответы сохраняются на устройстве без оценки и отправляются только по вашей команде. Копии уроков и карточек в настройках её не включают.'));
+ panel.append(make('p','Автономная копия содержит задания и подсказки выбранной главы. Ответы сохраняются на устройстве без оценки и отправляются только по вашей команде. Для неё есть отдельная резервная копия в настройках.'));
  const status=make('p','');status.setAttribute('role','status');const savedAnswers=make('ul');
  const save=make('button','Скачать практику главы');save.type='button';
  const send=make('button','Отправить ответы практики всех глав');send.type='button';
@@ -385,7 +402,7 @@ function showPractice(chapterId) {
   $lesson('#course-lesson-view').hidden=true;practicePanel.hidden=false;practiceContent.replaceChildren();
   practiceStatus.textContent='Загружаем задание…';
   const sequence=++practiceSequence;
-  const supported=['sentences','actions','past','requests','places','description','quantity','intentions','sequence','experience','conditions','communication'];
+  const supported=['sentences','actions','past','requests','places','description','quantity','intentions','sequence','experience','conditions','communication','discourse'];
   if(!supported.includes(chapterId)) {practiceStatus.textContent='Практика для этой главы не найдена.';return;}
   practiceRequest(`/api/v1/chapter-practice?chapterId=${encodeURIComponent(chapterId)}`).then(data=>{
     if(sequence!==practiceSequence || practicePanel.hidden)return;

@@ -1,5 +1,5 @@
 import {createOfflineStore,openAttemptQueue,withOfflineLock} from './offline.js';
-import {createCourseOffline,decodeCourseBackup,mergeCourseBackup} from './offline-course.js';
+import {createCourseOffline,decodeCourseBackup,mergeCourseBackup,createPracticeOffline,decodePracticeBackup,mergePracticeBackup} from './offline-course.js';
 import {openOfflineReviews} from './offline-reviews.js';
 import {encodeOfflineBackup,decodeOfflineBackup,planOfflineRestore} from './offline-backup.js';
 const KEY='nihongo-offline-pilot-v1';
@@ -102,4 +102,28 @@ listeningApply.addEventListener('click',()=>{
  try {const report=restoreListeningBackup(localStorage,listeningCandidate);listeningStatus.textContent=`Добавлено: ${report.added}; уже совпадают: ${report.same}; сохранены существующие при конфликте: ${report.conflicts}.`;}
  catch(error) {listeningStatus.textContent=error.message==='Rollback failed'?'Не удалось завершить восстановление или полностью отменить изменения. Проверьте ответы аудирования.':'Не удалось восстановить копию; изменения отменены.';}
  listeningCandidate=null;
+});
+
+
+// Chapter-practice packages have their own format and are sent only manually.
+const practiceStore=createPracticeOffline(localStorage,fetch);
+const practiceExport=document.querySelector('#practice-settings-export'),practiceFile=document.querySelector('#practice-settings-file'),practiceApply=document.querySelector('#practice-settings-apply'),practiceStatus=document.querySelector('#practice-settings-status');
+let practiceCandidate=null;
+practiceExport.addEventListener('click',async()=>{
+ practiceExport.disabled=true;
+ try {const raw=await practiceStore.export();const url=URL.createObjectURL(new Blob([raw],{type:'application/json'}));const link=document.createElement('a');link.href=url;link.download='nihongo-chapter-practice.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);practiceStatus.textContent='Копия подготовлена. Она может содержать личные ответы; храните файл в надёжном месте.';}
+ catch {practiceStatus.textContent='Не удалось подготовить копию практики. Проверьте хранилище и поддержку блокировки браузера.';}
+ finally {practiceExport.disabled=false;}
+});
+practiceFile.addEventListener('change',async()=>{
+ practiceCandidate=null;practiceApply.disabled=true;
+ try {const selected=practiceFile.files[0];if(!selected || selected.size>1024*1024)throw new Error();const raw=await selected.text();const incoming=decodePracticeBackup(raw);mergePracticeBackup(practiceStore.read(),incoming);practiceCandidate=raw;practiceApply.disabled=false;practiceStatus.textContent=`Файл проверен: глав ${incoming.packs.length}, ответов ${incoming.events.length}. Нажмите «Добавить», чтобы восстановить без отправки.`;}
+ catch {practiceStatus.textContent='Копия практики повреждена или конфликтует с данными браузера. Изменений нет.';}
+ finally {practiceFile.value='';}
+});
+practiceApply.addEventListener('click',async()=>{
+ if(!practiceCandidate)return;practiceApply.disabled=true;
+ try {const result=await practiceStore.restore(practiceCandidate);practiceStatus.textContent=`Добавлено глав: ${result.packs}, ответов: ${result.events}. Ожидающие ответы отправляются только вручную.`;}
+ catch {practiceStatus.textContent='Копия практики конфликтует с текущими данными или хранилище недоступно. Изменений нет.';}
+ practiceCandidate=null;
 });
