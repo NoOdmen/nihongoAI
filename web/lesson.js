@@ -1,4 +1,4 @@
-import { mountOffline, createOfflineStore, openAttemptQueue, validateQueuedAttempt, replayAttempts } from './offline.js';
+import { mountOffline, createOfflineStore, openAttemptQueue, validateQueuedAttempt, replayAttempts, discardAttempts } from './offline.js';
 const $lesson = selector => document.querySelector(selector);
 const make = (tag, text, className) => {
   const element = document.createElement(tag);
@@ -17,7 +17,8 @@ const discardButton = make('button', 'Удалить ожидающие отве
 $lesson('#lesson-status').before(queueStatus, syncButton, document.createTextNode(' '), discardButton);
 async function queueInfo() {
   try { const queue = await openAttemptQueue(indexedDB); const rows = await queue.list(); queue.close();
-    queueStatus.textContent = rows.length ? `Ожидают отправки: ${rows.length}. Ответы ещё не проверены.${rows.some(row => row.status === 'blocked') ? ' Отправка отклонена: проверьте версию урока или удалите ожидающие ответы.' : ''}` : 'Нет ожидающих ответов.';
+    const blocked=rows.filter(row=>row.status==='blocked').length;
+    queueStatus.textContent = rows.length ? `Ожидают отправки: ${rows.length-blocked}; отклонено: ${blocked}. Ответы ещё не проверены.${blocked ? ' Проверьте версию урока или удалите отклонённые ответы.' : ''}` : 'Нет ожидающих ответов.';
     syncButton.disabled = !rows.length || syncing; discardButton.disabled = !rows.length || syncing;
   } catch { queueStatus.textContent = 'Хранилище ожидающих ответов недоступно.'; syncButton.disabled = true; discardButton.disabled = true; }
 }
@@ -29,7 +30,17 @@ async function syncQueue() {
   finally { syncing = false; await queueInfo(); }
 }
 syncButton.addEventListener('click',syncQueue);
-discardButton.addEventListener('click',async () => { try { const queue=await openAttemptQueue(indexedDB); for (const row of await queue.list()) await queue.remove(row.clientId); queue.close(); await queueInfo(); } catch { queueStatus.textContent='Не удалось удалить ожидающие ответы.'; } });
+discardButton.addEventListener('click',async () => {
+  if (syncing) return;
+  syncing=true; syncButton.disabled=true; discardButton.disabled=true;
+  try {
+    const queue=await openAttemptQueue(indexedDB); let result;
+    try {result=await discardAttempts(queue,message=>window.confirm(message));} finally {queue.close();}
+    syncing=false; await queueInfo();
+    if (result.status==='cancelled') queueStatus.textContent += ' Удаление отменено.';
+    else if (result.status==='deleted') queueStatus.textContent += ` Удалено ответов: ${result.count}.`;
+  } catch {syncing=false; await queueInfo(); queueStatus.textContent += ' Не удалось удалить ответы; изменения отменены.';}
+});
 window.addEventListener('online',syncQueue);
 queueInfo(); if (navigator.onLine) syncQueue();
 

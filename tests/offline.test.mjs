@@ -55,3 +55,19 @@ test('server rejects new stale-version attempts without consuming their ID', asy
     assert.equal(getLessonState(path).attempts.length,1);
   } finally {rmSync(dir,{recursive:true,force:true});}
 });
+
+test('discard requires confirmation and only removes the displayed snapshot atomically',async()=>{
+ const {discardAttempts}=await import('../web/offline.js');
+ const rows=[{clientId:'a',status:'pending'},{clientId:'b',status:'blocked'}]; let removals=0;
+ const queue={list:async()=>rows.slice(),removeMany:async ids=>{removals++; for(const id of ids){const i=rows.findIndex(row=>row.clientId===id);if(i>=0)rows.splice(i,1);}}};
+ const cancelled=await discardAttempts(queue,message=>{assert.match(message,/2/);assert.match(message,/отклонено: 1/);return false;});
+ assert.equal(cancelled.status,'cancelled');assert.equal(removals,0);assert.equal(rows.length,2);
+ const cleared=await discardAttempts(queue,()=>{rows.push({clientId:'new',status:'pending'});return true;});
+ assert.deepEqual(cleared,{status:'deleted',count:2});assert.deepEqual(rows.map(row=>row.clientId),['new']);assert.equal(removals,1);
+});
+test('failed atomic deletion reports an error and does not claim success',async()=>{
+ const {discardAttempts}=await import('../web/offline.js');const rows=[{clientId:'a',status:'pending'}];
+ const queue={list:async()=>rows.slice(),removeMany:async()=>{throw new Error('transaction aborted');}};
+ await assert.rejects(discardAttempts(queue,()=>true),/transaction aborted/);assert.equal(rows.length,1);
+ assert.deepEqual(await discardAttempts({list:async()=>[]},()=>{throw new Error('must not ask');}),{status:'empty',count:0});
+});

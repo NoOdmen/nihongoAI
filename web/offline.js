@@ -67,10 +67,10 @@ export function openAttemptQueue(indexedDB) {
         return new Promise((done,fail) => {
           const tx = db.transaction('attempts',mode); let result;
           try { result = action(tx.objectStore('attempts')); } catch (error) { tx.abort(); fail(error); return; }
-          tx.oncomplete = () => done(result.result); tx.onerror = () => fail(tx.error); tx.onabort = () => fail(tx.error || new Error('Queue transaction aborted'));
+          tx.oncomplete = () => done(result?.result); tx.onerror = () => fail(tx.error); tx.onabort = () => fail(tx.error || new Error('Queue transaction aborted'));
         });
       }
-      resolve({add:record=>transaction('readwrite',store=>store.add(record)),list:()=>transaction('readonly',store=>store.getAll()),put:record=>transaction('readwrite',store=>store.put(record)),remove:id=>transaction('readwrite',store=>store.delete(id)),close:()=>db.close()});
+      resolve({add:record=>transaction('readwrite',store=>store.add(record)),list:()=>transaction('readonly',store=>store.getAll()),put:record=>transaction('readwrite',store=>store.put(record)),remove:id=>transaction('readwrite',store=>store.delete(id)),removeMany:ids=>transaction('readwrite',store=>{for (const id of ids) store.delete(id);}),close:()=>db.close()});
     };
   });
 }
@@ -97,4 +97,15 @@ export async function replayAttempts(queue, fetcher) {
     await queue.remove(clientId); sent++;
   }
   return {sent,blocked:false};
+}
+
+// Confirm an exact snapshot; later events added by another tab are never removed.
+export async function discardAttempts(queue, confirmAction) {
+  const rows=await queue.list();
+  if (!rows.length) return {status:'empty',count:0};
+  const blocked=rows.filter(row=>row.status==='blocked').length;
+  const message=`Удалить ожидающие ответы: ${rows.length} (из них отклонено: ${blocked})? Они не попадут в историю и восстановить их будет нельзя.`;
+  if (!await confirmAction(message)) return {status:'cancelled',count:rows.length};
+  await queue.removeMany(rows.map(row=>row.clientId));
+  return {status:'deleted',count:rows.length};
 }
