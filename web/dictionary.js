@@ -1,0 +1,61 @@
+const section = document.querySelector('#dictionary');
+const form = section.querySelector('[data-dictionary-form]');
+const query = section.querySelector('#dictionary-query');
+const status = section.querySelector('[data-dictionary-status]');
+const results = section.querySelector('[data-dictionary-results]');
+const make = (tag,text) => {const node = document.createElement(tag); if (text !== undefined) node.textContent = text; return node;};
+let favorites = new Set(), sequence = 0;
+
+function render(data) {
+  results.replaceChildren();
+  for (const word of data.entries) {
+    const article = make('article');
+    article.append(make('h3',`${word.japanese}（${word.reading}）— ${word.meaning}`),make('p',word.partOfSpeech));
+    const button = make('button',favorites.has(word.id) ? 'Убрать из избранного' : 'В избранное');
+    button.type = 'button'; button.setAttribute('aria-pressed',String(favorites.has(word.id)));
+    button.addEventListener('click',async () => {
+      button.disabled = true;
+      try {
+        const response = await fetch('/api/v1/dictionary/favorite',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:word.id,favorite:!favorites.has(word.id)})});
+        if (!response.ok) throw new Error(); favorites = new Set((await response.json()).ids);
+        button.textContent = favorites.has(word.id) ? 'Убрать из избранного' : 'В избранное'; button.setAttribute('aria-pressed',String(favorites.has(word.id)));
+        status.textContent = 'Избранное сохранено локально.';
+      } catch {status.textContent = 'Не удалось сохранить избранное.';}
+      finally {button.disabled = false;}
+    });
+    article.append(button);
+    const examples = make('ul');
+    for (const example of word.examples) {
+      const item = make('li',`${example.japanese} (${example.reading}) — ${example.translation} `);
+      const link = make('a','Открыть урок'); link.href = '#lesson';
+      link.addEventListener('click',() => {
+        const selector = document.querySelector('#lesson-select');
+        if (selector && [...selector.options].some(option => option.value === example.lessonId)) {selector.value = example.lessonId; selector.dispatchEvent(new Event('change',{bubbles:true}));}
+      });
+      item.append(link); examples.append(item);
+    }
+    article.append(examples,make('p','Примеры взяты из авторских уроков. Источники уроков служат справкой; данные словаря требуют проверки.'));
+    const refs = make('ul');
+    const seen = new Set();
+    for (const source of word.sources) {
+      if (seen.has(source.locator)) continue; seen.add(source.locator);
+      const item = make('li');
+      if (source.kind === 'public' && source.locator.startsWith('https://')) {const link = make('a','Источник урока'); link.href = source.locator; link.rel = 'noopener noreferrer'; item.append(link);}
+      else item.textContent = `Локальный источник урока: ${source.locator} (права не проверены)`;
+      refs.append(item);
+    }
+    article.append(refs); results.append(article);
+  }
+  status.textContent = data.total ? `Найдено записей: ${data.total}.` : 'По этому запросу ничего не найдено.';
+}
+async function search() {
+  const current = ++sequence; status.textContent = 'Ищем…';
+  try {
+    const [words, saved] = await Promise.all([fetch(`/api/v1/dictionary?q=${encodeURIComponent(query.value)}`),fetch('/api/v1/dictionary/favorites')]);
+    if (!words.ok || !saved.ok) throw new Error();
+    const [data, list] = await Promise.all([words.json(),saved.json()]);
+    if (current === sequence) {favorites = new Set(list.ids); render(data);}
+  } catch {if (current === sequence) {results.replaceChildren(); status.textContent = 'Не удалось загрузить словарь. Проверьте локальный сервер.';}}
+}
+form.addEventListener('submit',event => {event.preventDefault(); search();});
+search();

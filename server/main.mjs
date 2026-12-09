@@ -7,8 +7,10 @@ import { listAudio, readAudio } from './audio.mjs';
 import { getDialogue, submitDialogue } from './dialogue.mjs';
 import { getLesson, getLessonState, submitAttempt, getCurriculumProgress } from './lesson.mjs';
 import { getCurriculum } from './curriculum.mjs';
+import { getDailyPlan, savePlanSettings } from './plan.mjs';
 import { getProgress } from './progress.mjs';
 import { searchGrammar } from './grammar.mjs';
+import { searchDictionary, getDictionaryFavorites, setDictionaryFavorite } from './dictionary.mjs';
 import { getDiagnostic, getDiagnosticHistory, submitDiagnostic } from './diagnostics.mjs';
 import { nextReview, revealReview, rateReview } from './reviews.mjs';
 
@@ -17,10 +19,13 @@ const assets = new Map([['/', ['index.html','text/html']], ['/app.js',['app.js',
 assets.set('/offline.js', ['offline.js', 'text/javascript']);
 assets.set('/lesson.js', ['lesson.js', 'text/javascript']);
 assets.set('/audio.js', ['audio.js', 'text/javascript']);
+assets.set('/pronunciation.js', ['pronunciation.js', 'text/javascript']);
 assets.set('/dialogue.js', ['dialogue.js', 'text/javascript']);
 assets.set('/diagnostics.js', ['diagnostics.js', 'text/javascript']);
+assets.set('/plan.js', ['plan.js', 'text/javascript']);
 assets.set('/progress.js', ['progress.js', 'text/javascript']);
 assets.set('/grammar.js', ['grammar.js', 'text/javascript']);
+assets.set('/dictionary.js', ['dictionary.js', 'text/javascript']);
 assets.set('/review.js', ['review.js', 'text/javascript']);
 assets.set('/sw.js', ['sw.js', 'text/javascript']);
 assets.set('/manifest.webmanifest', ['manifest.webmanifest', 'application/manifest+json']);
@@ -31,7 +36,7 @@ const attemptPath = lessonPath + '/attempt';
 const reviewsPath = '/api/v1/reviews';
 const reviewRevealPath = reviewsPath + '/reveal';
 const reviewRatePath = reviewsPath + '/rate';
-const postPaths = new Set([attemptPath, reviewRevealPath, reviewRatePath, '/api/v1/diagnostic/submit', '/api/v1/dialogue/attempt']);
+const postPaths = new Set(['/api/v1/plan/settings', attemptPath, reviewRevealPath, reviewRatePath, '/api/v1/diagnostic/submit', '/api/v1/dialogue/attempt', '/api/v1/dictionary/favorite']);
 const maxAttemptBytes = 8192;
 
 async function attemptBody(req) {
@@ -52,11 +57,12 @@ export function createApp({dataRoot = resolve(root,'data'), webRoot = resolve(ro
   const learnerDb = resolve(dataRoot, 'learner.sqlite');
   const diagnosticDb = resolve(dataRoot, 'diagnostics.sqlite');
   const dialogueDb = resolve(dataRoot, 'dialogue.sqlite');
+  const dictionaryDb = resolve(dataRoot, 'dictionary.sqlite');
   return http.createServer(async (req,res) => {
     const port = res.socket.localPort;
     const hosts = [`127.0.0.1:${port}`, `localhost:${port}`];
     res.setHeader('X-Content-Type-Options','nosniff');
-    res.setHeader('Content-Security-Policy',"default-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'");
+    res.setHeader('Content-Security-Policy',"default-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self'; media-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'");
     res.setHeader('Cache-Control','no-store');
     const send = (status, body, type='application/json') => {res.writeHead(status, {'Content-Type':type === 'image/png' ? type : type+'; charset=utf-8'});res.end(type === 'application/json' ? JSON.stringify(body) : body);};
     if (!hosts.includes(req.headers.host) || (req.headers.origin && req.headers.origin !== `http://${req.headers.host}`)) return send(403,{error:'Запрещённый Host или Origin'});
@@ -75,7 +81,14 @@ export function createApp({dataRoot = resolve(root,'data'), webRoot = resolve(ro
       if (audioMatch) { const result=await readAudio(dataRoot,audioMatch[1],req.headers.range); res.writeHead(result.status,result.headers); return res.end(result.body); }
       if (url.pathname === reviewsPath) return send(200, await nextReview(dataRoot));
       if (url.pathname === '/api/v1/diagnostic') return send(200, getDiagnostic());
+      if (url.pathname === '/api/v1/plan') return send(200, getDailyPlan(dataRoot));
       if (url.pathname === '/api/v1/progress') return send(200, getProgress(dataRoot));
+      if (url.pathname === '/api/v1/dictionary') {
+        if ([...url.searchParams.keys()].some(k => k !== 'q') || url.searchParams.getAll('q').length > 1) return send(400,{error:'Некорректный запрос'});
+        try {return send(200,searchDictionary(url.searchParams.get('q') ?? ''));}
+        catch (error) {if (error instanceof RangeError) return send(400,{error:'Некорректный запрос'}); throw error;}
+      }
+      if (url.pathname === '/api/v1/dictionary/favorites') {await mkdir(dataRoot,{recursive:true}); return send(200,getDictionaryFavorites(dictionaryDb));}
       if (url.pathname === '/api/v1/grammar') {
         if ([...url.searchParams.keys()].some(k => k !== 'q') || url.searchParams.getAll('q').length > 1) return send(400,{error:'Некорректный запрос'});
         try { return send(200,searchGrammar(url.searchParams.get('q') ?? '')); }
@@ -109,9 +122,11 @@ export function createApp({dataRoot = resolve(root,'data'), webRoot = resolve(ro
         try {
           const input = await attemptBody(req);
           if (url.pathname === reviewRevealPath) return send(200, await revealReview(dataRoot, input));
+          if (url.pathname === '/api/v1/plan/settings') return send(200, savePlanSettings(dataRoot,input));
           if (url.pathname === reviewRatePath) return send(200, await rateReview(dataRoot, input));
           await mkdir(dataRoot, {recursive:true});
           if (url.pathname === '/api/v1/dialogue/attempt') return send(200,submitDialogue(dialogueDb,input));
+          if (url.pathname === '/api/v1/dictionary/favorite') return send(200,setDictionaryFavorite(dictionaryDb,input));
           if (url.pathname === '/api/v1/diagnostic/submit') return send(200, submitDiagnostic(diagnosticDb, input));
           const attempt = submitAttempt(learnerDb, input);
           return send(200, {attempt, state:getLessonState(learnerDb,input.lessonId)});
