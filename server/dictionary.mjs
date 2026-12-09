@@ -56,6 +56,7 @@ words.push(
 {id:'nuance-kirai',japanese:'嫌い',reading:'きらい',meaning:'не нравиться',partOfSpeech:'な-прилагательное',exampleRefs:[['continuation-not-necessarily',0]]});
 extraRefs.kouen.push(['starter-na-past-negative',1]);
 extraRefs.kinou=[['starter-i-past-negative',1]];
+extraRefs.pen.push(['starter-existence-question',0]);
 words.push(...dictionaryExtra);
 words.push({id:'botan',japanese:'ボタン',reading:'ぼたん',meaning:'кнопка',partOfSpeech:'существительное',exampleRefs:[['starter-condition-to',0]]});
 words.push({id:'sushi',japanese:'すし',reading:'すし',meaning:'суши',partOfSpeech:'существительное',exampleRefs:[['starter-experience',0]]},{id:'samuku',japanese:'寒く',reading:'さむく',meaning:'холодно (форма 寒い)',partOfSpeech:'い-прилагательное',exampleRefs:[['starter-become',0]]});

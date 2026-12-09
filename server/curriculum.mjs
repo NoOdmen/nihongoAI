@@ -1,3 +1,4 @@
+import { getLocationQuestionLessons } from './curriculum-location-questions.mjs';
 import { getCountingDurationLessons } from './curriculum-counting-duration.mjs';
 import { getComparisonPastLessons } from './curriculum-comparison-past.mjs';
 import { getUnderstandingLessons } from './curriculum-understanding.mjs';
@@ -159,6 +160,7 @@ const chapters = [
   {id:'past',title:'Прошедшие действия',lessonIds:['starter-polite-past','starter-past-negative','starter-past-question']},
   {id:'requests',title:'Просьбы и вопросы',lessonIds:['starter-polite-request','starter-permission','starter-shop-question']},
   {id:'places',title:'Места и перемещение',lessonIds:['starter-place-existence','starter-person-existence','starter-location','starter-destination','starter-place-action','starter-from-to','starter-invitation']},
+  {id:'location-questions',title:'Спросить о месте и наличии',lessonIds:['starter-ask-object-location','starter-ask-person-location','starter-existence-question','starter-relative-positions','starter-who-what-location']},
   {id:'travel-meeting',title:'Договориться о поездке',lessonIds:['starter-transport-de','starter-companion-to','starter-invite-masenka','starter-weekday-range']},
   {id:'time-calendar',title:'Время, дни и даты',lessonIds:['starter-minute-readings','starter-clock-minutes','starter-weekday-tue-sat','starter-hours-range','starter-calendar-special']},
   {id:'description',title:'Признаки и предпочтения',lessonIds:['starter-means-de','starter-give-receive','starter-i-adjective','starter-na-adjective','starter-adjective-noun','starter-like','starter-reason-kara']},
@@ -206,6 +208,7 @@ export function getCurriculum() {
   course.lessons.push(...getUnderstandingLessons());
   course.lessons.push(...getComparisonPastLessons());
   course.lessons.push(...getCountingDurationLessons());
+  course.lessons.push(...getLocationQuestionLessons());
   const lookup=new Map();
   for(const chapter of chapters) for(const id of chapter.lessonIds) {
     if(lookup.has(id)) throw new Error('Duplicate chapter lesson');

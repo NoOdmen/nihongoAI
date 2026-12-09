@@ -109,5 +109,9 @@ export const dictionaryExtra = [
   ['counter-nihiki','二匹','にひき','два небольших животных','счётное слово','starter-counter-hiki',1],
   ['duration-nijikan','二時間','にじかん','два часа','существительное','starter-duration-hours',1],
   ['duration-isshuukan','一週間','いっしゅうかん','одна неделя','существительное','starter-duration-weeks',0],
+  ['location-kagi','鍵','かぎ','ключ','существительное','starter-ask-object-location',0],
+  ['location-kaigishitsu','会議室','かいぎしつ','переговорная','существительное','starter-ask-person-location',0],
+  ['location-tonari','隣','となり','рядом','существительное','starter-relative-positions',0],
+  ['location-dare','誰','だれ','кто','местоимение','starter-who-what-location',0],
   ['ichiban','一番','いちばん','самый','наречие','starter-comparison',1]
 ].map(([id,japanese,reading,meaning,partOfSpeech,lessonId,index])=>({id,japanese,reading,meaning,partOfSpeech,exampleRefs:[[lessonId,index]]}));

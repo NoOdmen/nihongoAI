@@ -82,7 +82,7 @@ test('chapters cover stable lesson IDs and curriculum API exposes public metadat
   const course=getCurriculum(),chapters=new Set(course.chapters.map(item=>item.id));
   assert.equal(chapters.size,course.chapters.length);
   assert.ok(course.lessons.every(item=>chapters.has(item.chapterId)));
-  assert.equal(course.lessons.length,152);
+  assert.equal(course.lessons.length,157);
   assert.equal(course.lessons.filter(item=>item.chapterId==='places').length,7);
   assert.deepEqual(course.lessons.find(item=>item.id==='starter-place-existence').prerequisites,['starter-shop-question']);
   assert.ok(course.lessons.filter(item=>item.chapterId==='places').flatMap(item=>item.exercises).filter(item=>item.type==='input').length>=3);
@@ -662,4 +662,32 @@ test('counting and duration chapter distinguishes counters and grades new contex
   const days=lessons.find(item=>item.id==='starter-duration-weeks').exercises.find(item=>item.type==='input');
   assert.equal(gradeCourseInput(days,'三日休みます').verdict,'disputed');
   assert.equal(gradeCourseInput({...tasks[1],type:'input'},'公園に、猫が一匹います。二時間歩きました。').verdict,'incorrect');
+});
+
+test('location questions distinguish people, objects and existence in new contexts', async () => {
+  const {gradeCourseInput}=await import('../server/course-grading.mjs');
+  const {getChapterPracticeContent}=await import('../server/chapter-practice-content.mjs');
+  const {searchGrammar}=await import('../server/grammar.mjs');
+  const {searchDictionary}=await import('../server/dictionary.mjs');
+  const lessons=getCurriculum().lessons.filter(item=>item.chapterId==='location-questions');
+  assert.equal(lessons.length,5);
+  assert.notEqual(lessons[0].title,getCurriculum().lessons.find(item=>item.id==='starter-location').title);
+  for(const [index,lesson] of lessons.entries()){
+    assert.deepEqual(lesson.prerequisites,[index?lessons[index-1].id:'starter-location']);
+    assert.ok(lesson.sources.every(source=>source.kind==='local' && source.status==='license_unverified'));
+    assert.ok(searchGrammar().entries.some(entry=>entry.lessonId===lesson.id));assert.ok(searchDictionary('','',lesson.id).total>0);
+    const input=lesson.exercises.find(item=>item.type==='input');
+    assert.equal(gradeCourseInput(input,input.accepted[0]).verdict,'correct');
+    assert.equal(gradeCourseInput(input,input.errors[0].answers[0]).verdict,'incorrect');
+    assert.equal(gradeCourseInput(input,'別の答え').verdict,'disputed');
+  }
+  const tasks=getChapterPracticeContent().filter(item=>item.chapterId==='location-questions');assert.equal(tasks.length,3);
+  for(const task of tasks){
+    assert.equal(task.status,'review_needed');
+    for(const answer of task.accepted) assert.equal(gradeCourseInput({...task,type:'input'},`${answer}。`).verdict,'correct');
+    for(const error of task.errors) assert.equal(gradeCourseInput({...task,type:'input'},error.answers[0]).verdict,'incorrect');
+    assert.equal(gradeCourseInput({...task,type:'input'},'別の答え').verdict,'disputed');
+  }
+  assert.equal(gradeCourseInput({...tasks[0],type:'input'},'鍵はどこにありますか？ かばんの中にあります。').verdict,'correct');
+  assert.equal(gradeCourseInput({...tasks[0],type:'input'},'鍵はどこにいますか？かばんの中にあります。').verdict,'incorrect');
 });

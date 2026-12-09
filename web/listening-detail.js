@@ -222,19 +222,22 @@ export function mountRoutePractice(items){
  const intro=el('p','Прослушайте серию коротких разговоров об остановках. Это несколько отдельных ситуаций, а не один непрерывный диалог.');
  const note=el('p','Основа разбора — рабочий лист и ключ IRODORI, урок 13, ❷. Независимая сверка звучания человеком ещё не проведена.');
  const player=el('audio');player.controls=true;player.preload='metadata';player.src=`/api/v1/audio/${ROUTE_TRACK}`;player.setAttribute('aria-label','IRODORI: серия разговоров об остановках');
- const status=el('p','Прослушайте запись целиком, затем ответьте на вопросы.');status.setAttribute('role','status');const forms=[];let failed=false;
- const fragment={interrupt(){player.pause();finishFragment(fragment);status.textContent='Воспроизведение прервано. Включите запись снова.';}};
- player.addEventListener('play',()=>startFragment(fragment));
+ const status=el('p','Прослушайте запись целиком, затем ответьте на вопросы.');status.setAttribute('role','status');const forms=[];let failed=false,repeating=null,continuous=false,playing=false;
+ const fragment={interrupt(){player.pause();playing=false;continuous=false;finishFragment(fragment);status.textContent='Воспроизведение прервано. Включите запись снова с начала.';}};
+ player.addEventListener('play',()=>{startFragment(fragment);playing=true;if(repeating)continuous=player.currentTime<=0.25;});
+ player.addEventListener('pause',()=>{if(repeating && !player.ended){playing=false;continuous=false;status.textContent='Воспроизведение прервано. Включите запись снова с начала.';}});
+ player.addEventListener('seeking',()=>{if(repeating && playing){continuous=false;status.textContent='Перемотка прервала повтор. Включите запись снова с начала.';}});
  const container=el('div');
- for(const q of routeQuestions){const section=el('section'),form=el('form'),field=el('fieldset');field.append(el('legend',q.prompt));let saved=null;try{saved=readRoute(localStorage,q.id);}catch{}
-  for(const [value,title] of q.options){const label=el('label'),radio=el('input');radio.type='radio';radio.name='route';radio.value=value;radio.required=true;radio.checked=value===saved;label.append(radio,document.createTextNode(` ${title}`));field.append(label);}
-  const submit=el('button','Проверить ответ');submit.type='submit';submit.disabled=!saved;form.append(field,submit);const result=el('div');result.setAttribute('role','status');
+ for(const q of routeQuestions){const section=el('section'),form=el('form'),field=el('fieldset'),radios=[];field.append(el('legend',q.prompt));let saved=null;try{saved=readRoute(localStorage,q.id);}catch{}
+  for(const [value,title] of q.options){const label=el('label'),radio=el('input');radio.type='radio';radio.name='route';radio.value=value;radio.required=true;radio.checked=value===saved;radios.push(radio);label.append(radio,document.createTextNode(` ${title}`));field.append(label);}
+  const submit=el('button','Проверить ответ');submit.type='submit';submit.disabled=!saved;form.append(field,submit);const result=el('div');result.setAttribute('role','status');const repeat=el('button','Повторить вопрос');repeat.type='button';repeat.hidden=!saved;
   function show(value,stored){result.replaceChildren(el('p',gradeRoute(q.id,value)?'Верно.':'Попробуйте ещё раз.'),el('p',q.explanation),el('p',stored?'Ответ сохранён на этом устройстве.':'Не удалось сохранить ответ в браузере.'));}
-  form.addEventListener('submit',event=>{event.preventDefault();if(submit.disabled || failed)return;const value=new FormData(form).get('route');try{gradeRoute(q.id,value);}catch{return;}let stored=true;try{saveRoute(localStorage,q.id,value);}catch{stored=false;}show(value,stored);});
-  if(saved)show(saved,true);forms.push(submit);section.append(form,result);container.append(section);
+  form.addEventListener('submit',event=>{event.preventDefault();if(submit.disabled || failed)return;const value=new FormData(form).get('route');try{gradeRoute(q.id,value);}catch{return;}let stored=true;try{saveRoute(localStorage,q.id,value);}catch{stored=false;}show(value,stored);repeat.hidden=false;if(repeating===q.id){repeating=null;continuous=false;for(const item of forms){item.section.hidden=false;if(item.id!==q.id){item.submit.disabled=item.previousDisabled;item.result.replaceChildren(...item.previousResult);}}}});
+  repeat.addEventListener('click',()=>{repeating=q.id;continuous=false;playing=false;repeat.hidden=true;player.pause();player.currentTime=0;for(const item of forms){item.previousDisabled=item.submit.disabled;item.previousResult=Array.from(item.result.children);item.section.hidden=item.id!==q.id;item.submit.disabled=true;item.result.replaceChildren();}for(const radio of radios)radio.checked=false;status.textContent='Предыдущий ответ сохранён. Прослушайте запись с начала без перемотки, затем ответьте снова.';});
+  if(saved)show(saved,true);forms.push({id:q.id,section,submit,result,show});section.append(form,result,repeat);container.append(section);
  }
- player.addEventListener('ended',()=>{if(failed)return;finishFragment(fragment);for(const button of forms)button.disabled=false;status.textContent='Запись завершилась. Выберите ответы.';});
- player.addEventListener('error',()=>{failed=true;finishFragment(fragment);for(const button of forms)button.disabled=true;status.textContent='Не удалось загрузить запись. Проверьте локальный файл.';});
+ player.addEventListener('ended',()=>{if(failed)return;playing=false;finishFragment(fragment);if(repeating && !continuous){status.textContent='Повторите прослушивание с начала без перемотки.';return;}for(const item of forms)if(!repeating || item.id===repeating)item.submit.disabled=false;status.textContent='Запись завершилась. Выберите ответы.';});
+ player.addEventListener('error',()=>{failed=true;playing=false;continuous=false;finishFragment(fragment);for(const item of forms)item.submit.disabled=true;status.textContent='Не удалось загрузить запись. Проверьте локальный файл.';});
  const source=el('a','Источник: IRODORI, рабочие листы и аудио');source.href='https://www.irodori.jpf.go.jp/en/worksheet/audio/starter_03.html';source.rel='noopener noreferrer';
  host.replaceChildren(intro,note,player,status,container,el('p','© The Japan Foundation Japanese-Language Institute, Urawa. Только для личного изучения.'),source);
 }

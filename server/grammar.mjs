@@ -284,6 +284,12 @@ const notes = {
   ,'starter-duration-hours': {construction:'一時間 / 二時間',meaning:'Длительность в часах',usage:'時間 после числа обозначает продолжительность.',limitations:'一時 обозначает время на часах, а не длительность.',comparisons:[{lessonId:'starter-clock-minutes',explanation:'時 с に может обозначать время действия.'}]}
   ,'starter-duration-weeks': {construction:'一週間 / 二週間 / 三日間',meaning:'Длительность в неделях и днях',usage:'一週間 — одна неделя, 三日間 — три дня.',limitations:'一日（いちにち） может быть длительностью; ついたち — первое число месяца.',comparisons:[{lessonId:'starter-calendar-special',explanation:'Одно и то же написание 一日 имеет разные чтения по смыслу.'}]}
 
+  ,'starter-ask-object-location': {construction:'物はどこにありますか / 場所にあります',meaning:'Вопрос о месте предмета',usage:'どこにありますか спрашивает, где находится неодушевлённый предмет.',limitations:'Ответ зависит от конкретного контекста.',comparisons:[{lessonId:'starter-ask-person-location',explanation:'Для человека в этой ситуации используется いますか.'}]}
+  ,'starter-ask-person-location': {construction:'人はどこにいますか / 場所にいます',meaning:'Вопрос о месте человека',usage:'どこにいますか спрашивает, где находится человек.',limitations:'Место нахождения в этой модели отмечается に.',comparisons:[{lessonId:'starter-ask-object-location',explanation:'Для неодушевлённого предмета в этих примерах используется ありますか.'}]}
+  ,'starter-existence-question': {construction:'場所に物がありますか / 人がいますか',meaning:'Вопрос о наличии',usage:'ありますか спрашивает о предмете, いますか — о человеке.',limitations:'Краткий ответ относится к понятному из вопроса предмету или человеку.',comparisons:[{lessonId:'starter-place-existence',explanation:'あります также используется в утверждении о предмете.'}]}
+  ,'starter-relative-positions': {construction:'名詞の隣 / 名詞の前 + に',meaning:'Положение рядом или перед',usage:'隣 обозначает положение рядом, 前 — перед объектом.',limitations:'Расположение зависит от точки отсчёта.',comparisons:[{lessonId:'starter-location',explanation:'上 и 下 обозначают положения над и под.'}]}
+  ,'starter-who-what-location': {construction:'場所に誰がいますか / 何がありますか',meaning:'Кто или что находится в месте',usage:'誰 с います спрашивает о человеке, 何 с あります — о вещи.',limitations:'Выбор вопросительного слова и глагола зависит от контекста.',comparisons:[{lessonId:'starter-ask-person-location',explanation:'どこにいますか спрашивает о месте известного человека.'}]}
+
 };
 const normalize = text => text.normalize('NFKC').toLocaleLowerCase('ru').trim();
 
