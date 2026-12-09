@@ -272,6 +272,12 @@ const notes = {
   ,'starter-dislike-kirai': {construction:'対象 + が嫌いです',meaning:'Нелюбовь',usage:'嫌い выражает неприязнь к названному объекту.',limitations:'Степень выражения может отличаться от 好きではありません.',comparisons:[{lessonId:'starter-like',explanation:'好き выражает симпатию.'}]}
   ,'starter-possess-arimasu': {construction:'お金 / 時間 + があります / ありません',meaning:'Наличие денег или времени',usage:'あります и ありません могут сообщать о наличии или отсутствии.',limitations:'Обладатель определяется контекстом; у あります есть и другие употребления.',comparisons:[{lessonId:'starter-place-existence',explanation:'あります также сообщает о существовании предмета в месте.'}]}
 
+  ,'starter-i-past-negative': {construction:'高くなかったです',meaning:'Прошедшее отрицание い-прилагательного',usage:'Конечное い заменяется на くなかった, далее может следовать です.',limitations:'У いい особая основа: よくなかった.',comparisons:[{lessonId:'starter-adjective-past',explanation:'高かったです утверждает признак в прошлом.'}]}
+  ,'starter-na-past-negative': {construction:'静かではありませんでした / 静かじゃなかったです',meaning:'Прошедшее отрицание な-прилагательного',usage:'После основы можно использовать ではありませんでした или じゃなかったです.',limitations:'Выбор варианта зависит от стиля речи.',comparisons:[{lessonId:'starter-i-past-negative',explanation:'い-прилагательные образуют отрицание иначе.'}]}
+  ,'starter-which-comparison': {construction:'AとB（と）どちらが + 形容詞',meaning:'Вопрос о сравнении двух вариантов',usage:'どちらが спрашивает, какой из двух вариантов обладает признаком.',limitations:'Второе と может опускаться.',comparisons:[{lessonId:'starter-choice-dochira',explanation:'どちらがいいですか также может спрашивать о предпочтении.'}]}
+  ,'starter-houga-comparison': {construction:'AよりBのほうが…',meaning:'Выбранная сторона сравнения',usage:'Bのほうが указывает на вариант с большим признаком.',limitations:'Второй вариант может быть понятен из контекста.',comparisons:[{lessonId:'starter-comparison',explanation:'AはBより… также сравнивает два предмета.'}]}
+  ,'starter-group-superlative': {construction:'グループで何が一番 + 形容詞',meaning:'Вопрос о высшей степени в группе',usage:'Назовите группу и спросите, что в ней нравится больше всего.',limitations:'Группа должна быть известна из фразы или контекста.',comparisons:[{lessonId:'starter-comparison',explanation:'一番 также используется в ответе о высшей степени.'}]}
+
 };
 const normalize = text => text.normalize('NFKC').toLocaleLowerCase('ru').trim();
 

@@ -1,3 +1,4 @@
+import { getComparisonPastLessons } from './curriculum-comparison-past.mjs';
 import { getUnderstandingLessons } from './curriculum-understanding.mjs';
 import { getIntroductionLessons } from './curriculum-introduction.mjs';
 import { getDemonstrativeLessons } from './curriculum-demonstratives.mjs';
@@ -162,6 +163,7 @@ const chapters = [
   {id:'description',title:'Признаки и предпочтения',lessonIds:['starter-means-de','starter-give-receive','starter-i-adjective','starter-na-adjective','starter-adjective-noun','starter-like','starter-reason-kara']},
   {id:'understanding',title:'Понимание, умения и наличие',lessonIds:['starter-understand-ga','starter-noun-ability','starter-skill-jouzu','starter-dislike-kirai','starter-possess-arimasu']},
   {id:'quantity',title:'Количество, время и сравнение',lessonIds:['starter-counter-general','starter-counter-people','starter-counter-flat','starter-frequency','starter-travel-time','starter-noun-past','starter-adjective-past','starter-comparison']},
+  {id:'comparison-past',title:'Вчера и сравнение вариантов',lessonIds:['starter-i-past-negative','starter-na-past-negative','starter-which-comparison','starter-houga-comparison','starter-group-superlative']},
   {id:'intentions',title:'Желания и действия',lessonIds:['starter-want-object','starter-want-action','starter-purpose-motion','starter-te-form','starter-prohibition','starter-progressive']},
   {id:'te-conjugation',title:'Как образовать て-форму',lessonIds:['starter-te-ichidan','starter-te-u-tsu-ru','starter-te-mu-bu-nu','starter-te-ku-gu','starter-te-su-irregular']},
   {id:'sequence',title:'Порядок действий и возможности',lessonIds:['starter-connect-actions','starter-after-tekara','starter-obligation','starter-no-need','starter-ability-koto','starter-before-maeni']},
@@ -200,6 +202,7 @@ export function getCurriculum() {
   course.lessons.push(...getDemonstrativeLessons());
   course.lessons.push(...getIntroductionLessons());
   course.lessons.push(...getUnderstandingLessons());
+  course.lessons.push(...getComparisonPastLessons());
   const lookup=new Map();
   for(const chapter of chapters) for(const id of chapter.lessonIds) {
     if(lookup.has(id)) throw new Error('Duplicate chapter lesson');

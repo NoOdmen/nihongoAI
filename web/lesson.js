@@ -155,7 +155,7 @@ function ensureCachedOptions(packs) {
 }
 courseInfo();if(navigator.onLine)syncCourse(false);
 
-const baseChapterIds = ['sentences','demonstratives','introduction','actions','past','requests','places','travel-meeting','time-calendar','description','understanding','quantity','intentions','te-conjugation','sequence','experience','conditions','communication'];
+const baseChapterIds = ['sentences','demonstratives','introduction','actions','past','requests','places','travel-meeting','time-calendar','description','understanding','quantity','comparison-past','intentions','te-conjugation','sequence','experience','conditions','communication'];
 const continuationChapterIds = ['discourse','context','nuance','argument','reading-discourse','inference','register'];
 const practiceChapterIds = [...baseChapterIds,...continuationChapterIds];
 
@@ -166,7 +166,7 @@ function showChapters() {
   chapters.append(make('h2','Главы курса'));
   const completed = new Set(courseProgress?.completedLessonIds ?? []);
   const routes = [
-    {title:'Основа', ids:baseChapterIds, coverage:'104 урока: базовые конструкции, действия, условия и взаимодействие. Материалы и языковая проверка ещё не приняты.'},
+    {title:'Основа', ids:baseChapterIds, coverage:'109 уроков: базовые конструкции, действия, условия и взаимодействие. Материалы и языковая проверка ещё не приняты.'},
     {title:'Продолжение', ids:continuationChapterIds, coverage:'Отдельные темы связной речи: причины, сообщения, решения и подготовка. Это начало маршрута, а не полный уровень JLPT; аудирование и владение темами здесь не подтверждены.'}
   ];
   const routeList=make('section'); routeList.append(make('h2','Учебные маршруты'));
@@ -237,7 +237,7 @@ async function refreshGuidance() {
 }
 window.addEventListener('popstate',()=>{
   const practice=new URLSearchParams(location.search).get('practice');
-  if(practice) {showPractice(practice);return;}
+  if(practice) {showPractice(practice,new URLSearchParams(location.search).get('task'));return;}
   showCourseLesson();
   selectedLesson=new URLSearchParams(location.search).get('lesson') || 'desuka-prototype';
   focusExercise=exerciseFromUrl();
@@ -413,7 +413,7 @@ function renderOfflinePractice(task,chapterId,refreshControls) {
    const saved=await practiceOffline.enqueue(attempt);input.disabled=true;hintButton.disabled=true;status.textContent=saved.clientId===attempt.clientId?'Ответ сохранён и ожидает ручной отправки. Он ещё не проверен.':`Такой ответ уже ожидает отправки (${saved.hintUsed?'с подсказкой':'без подсказки'}). Он ещё не проверен.`;await refreshControls?.();
   }catch{attempt=null;status.textContent='Не удалось сохранить ответ. Проверьте доступ к хранилищу.';submit.disabled=false;}
  });
- form.append(label,hintButton,hint,submit,status);section.append(form);practiceContent.append(section);
+ form.append(label,hintButton,hint,submit,status);section.append(form);practiceContent.append(section);return section;
 }
 
 function practiceError(error) {
@@ -444,7 +444,7 @@ function practiceHistory(chapterId,sequence) {
  };
  return {render,refresh:async()=>{const data=await practiceRequest(`/api/v1/chapter-practice?chapterId=${encodeURIComponent(chapterId)}`);if(sequence===practiceSequence && !practicePanel.hidden)render(data);}};
 }
-function showPractice(chapterId) {
+function showPractice(chapterId,targetId=null) {
   $lesson('#course-lesson-view').hidden=true;practicePanel.hidden=false;practiceContent.replaceChildren();
   practiceStatus.textContent='Загружаем задание…';
   const sequence=++practiceSequence;
@@ -455,13 +455,17 @@ function showPractice(chapterId) {
     if(!data.tasks.length) {practiceStatus.textContent='Практика для этой главы пока недоступна.';return;}
     practiceStatus.textContent='Прочитайте задание и предложите свой ответ.';
     const history=practiceHistory(chapterId,sequence);practiceOfflineControls(chapterId,history.refresh);history.render(data);
-    for(const task of data.tasks) renderPracticeTask(task,data.attempts);
+    let target=null;for(const task of data.tasks){const section=renderPracticeTask(task,data.attempts);if(task.id===targetId)target=section;}
+    if(targetId && !target)practiceStatus.textContent+=' Выбранное задание не найдено; показана практика главы.';
+    if(target){target.setAttribute('tabindex','-1');target.focus?.({preventScroll:true});target.scrollIntoView?.({block:'start'});}
   }).catch(async error=>{if(sequence!==practiceSequence || practicePanel.hidden)return;
     try{if(practiceIdbMode())await practiceOffline.refresh();}catch{}if(sequence!==practiceSequence || practicePanel.hidden)return;
     let pack=null;try{pack=practiceOffline?.read().packs.find(item=>item.chapterId===chapterId);}catch{}
     if(!pack){practiceStatus.textContent=practiceError(error);practiceOfflineControls(chapterId);return;}
     practiceStatus.textContent='Автономная копия: ответы сохраняются без оценки до ручной отправки.';
-    const history=practiceHistory(chapterId,sequence);const refreshControls=practiceOfflineControls(chapterId,history.refresh);for(const task of pack.tasks)renderOfflinePractice(task,chapterId,refreshControls);
+    const history=practiceHistory(chapterId,sequence);const refreshControls=practiceOfflineControls(chapterId,history.refresh);let target=null;for(const task of pack.tasks){const section=renderOfflinePractice(task,chapterId,refreshControls);if(task.id===targetId)target=section;}
+    if(targetId && !target)practiceStatus.textContent+=' Выбранное задание не найдено; показана практика главы.';
+    if(target){target.setAttribute('tabindex','-1');target.focus?.({preventScroll:true});target.scrollIntoView?.({block:'start'});}
   });
 }
 function renderPracticeTask(task,attempts) {
@@ -507,7 +511,7 @@ function renderPracticeTask(task,attempts) {
     finally {busy(false);}
   });
   again.addEventListener('click',newAttempt);
-  form.append(label,hintButton,hint,submit,error,result,again);section.append(form);practiceContent.append(section);
+  form.append(label,hintButton,hint,submit,error,result,again);section.append(form);practiceContent.append(section);return section;
 }
 const requestedPractice=new URLSearchParams(location.search).get('practice');
-if(requestedPractice)showPractice(requestedPractice);else loadLesson();
+if(requestedPractice)showPractice(requestedPractice,new URLSearchParams(location.search).get('task'));else loadLesson();

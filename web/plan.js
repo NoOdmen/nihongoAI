@@ -9,6 +9,7 @@ export function suggestionView(item) {
   }
   if(item?.kind==='writing_error' && validId(item.taskId)) return {title:`Повторить письменное задание: ${item.title}`,href:`/writing?task=${encodeURIComponent(item.taskId)}`,reason:item.reason};
   if(item?.kind==='kanji_error' && validId(item.wordId)) return {title:`Повторить чтение: ${item.title}`,href:`/kanji?word=${encodeURIComponent(item.wordId)}`,reason:item.reason};
+  if(item?.kind==='chapter_error' && validId(item.chapterId) && validId(item.taskId)) return {title:`Повторить практику главы «${item.title}»`,href:`/course?practice=${encodeURIComponent(item.chapterId)}&task=${encodeURIComponent(item.taskId)}`,reason:item.reason};
   if(item?.kind==='reading_error' && validId(item.readingId) && validId(item.questionId)) return {title:`Повторить вопрос по тексту «${item.title}»`,href:`/reading?text=${encodeURIComponent(item.readingId)}&question=${encodeURIComponent(item.questionId)}`,reason:item.reason};
   if(item?.kind==='practice_error' && validId(item.lessonId)) {
     const exercise=validId(item.exerciseId)?`&exercise=${encodeURIComponent(item.exerciseId)}`:'';

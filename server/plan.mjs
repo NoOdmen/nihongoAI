@@ -7,6 +7,7 @@ import { getCurriculum } from './curriculum.mjs';
 import {listReadings,getReading} from './reading.mjs';
 import {getWriting} from './writing.mjs';
 import {getKanjiContent} from './kanji.mjs';
+import {getChapterPracticeContent} from './chapter-practice-content.mjs';
 
 const defaults = Object.freeze({dailyGoal:2, minutes:15});
 function validate(input) {
@@ -85,6 +86,24 @@ function recentPracticeError(root,now,type) {
  } catch{return null;} finally {db.close();}
 }
 
+function recentChapterError(root,now) {
+ const path=join(root,'learner.sqlite');if(!existsSync(path))return null;
+ const db=new DatabaseSync(path,{readOnly:true});
+ try {
+  db.exec('PRAGMA query_only=ON; PRAGMA trusted_schema=OFF');
+  if(!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='chapter_practice_attempts'").get())return null;
+  const tasks=getChapterPracticeContent(),byId=new Map(tasks.map(task=>[task.id,task]));
+  const names=new Map(getCurriculum().chapters.map(chapter=>[chapter.id,chapter.title]));
+  const seen=new Set();for(const row of db.prepare('SELECT task_id,chapter_id,version,verdict,created_at FROM chapter_practice_attempts ORDER BY rowid DESC LIMIT 500').iterate()){
+   const task=byId.get(row.task_id);if(!task || task.chapterId!==row.chapter_id || task.version!==row.version || !names.has(task.chapterId))continue;
+   const time=Date.parse(row.created_at);if(!Number.isFinite(time) || time>now.getTime())continue;
+   if(seen.has(task.id))continue;seen.add(task.id);
+   if(row.verdict==='incorrect' && time>=now.getTime()-30*86400000)return {chapterId:task.chapterId,taskId:task.id,title:names.get(task.chapterId)};
+  }
+  return null;
+ }catch{return null;}finally{db.close();}
+}
+
 // A gap is inferred only from readable server-side activity logs, not from
 // absent data or from the learner's unobservable activity outside this app.
 function recordedReturnState(root, now) {
@@ -127,7 +146,7 @@ function recordedReturnState(root, now) {
 }
 
 // Planning estimates are fixed starting assumptions, not measured durations.
-const estimatedMinutes={review:1,new_cards:2,lesson:5,practice_error:2,reading_error:3,writing_error:3,kanji_error:2};
+const estimatedMinutes={review:1,new_cards:2,lesson:5,practice_error:2,reading_error:3,writing_error:3,kanji_error:2,chapter_error:3};
 export function allocatePlan(suggestions, availableMinutes) {
   const lesson=suggestions.find(item=>item.kind==='lesson');
   const duplicate=suggestions.find(item=>item.kind==='practice_error' && lesson && item.lessonId===lesson.id && item.exerciseId===lesson.exerciseId);
@@ -176,6 +195,7 @@ export function getDailyPlan(root, now = new Date()) {
   const readingError=recentReadingError(root,now);if(readingError)suggestions.push({kind:'reading_error',...readingError,reason:'В последнем ответе на этот вопрос по тексту за 30 дней была ошибка.',estimatedMinutes:null});
   const writingError=recentPracticeError(root,now,'writing');if(writingError)suggestions.push({kind:'writing_error',...writingError,reason:'В последнем ответе на это письменное задание за 30 дней была известная ошибка.',estimatedMinutes:null});
   const kanjiError=recentPracticeError(root,now,'kanji');if(kanjiError)suggestions.push({kind:'kanji_error',...kanjiError,reason:'В последнем ответе на чтение этого слова за 30 дней была ошибка.',estimatedMinutes:null});
+  const chapterError=recentChapterError(root,now);if(chapterError)suggestions.push({kind:'chapter_error',...chapterError,reason:'В последнем ответе на это задание практики за 30 дней была известная ошибка.',estimatedMinutes:null});
   const allocation=allocatePlan(suggestions,settings.minutes);
   return {date:progress.today.date,settings,returning,remainingReviewGoal:remainingGoal,activity:{attempts:progress.today.attempts,reviews:progress.today.reviews},reviews,suggestions,allocation,explanation:'Время — приблизительные нормативы для планирования, не измеренная длительность и не обещание успеть. Переходы к отложенным занятиям остаются доступны.'};
 }

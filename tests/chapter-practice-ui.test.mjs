@@ -8,6 +8,8 @@ class Node {
   append(...items){this.children.push(...items);}
   replaceChildren(...items){this.children=items;}
   setAttribute(){}
+  focus(){this.focused=true;}
+  scrollIntoView(){this.scrolled=true;}
   addEventListener(name,fn){this.handlers[name]=fn;}
   async fire(name,event={preventDefault(){}}){return await this.handlers[name](event);}
 }
@@ -110,3 +112,5 @@ test('offline practice explains missing locking and disables unsafe controls',as
  for(const label of ['Скачать практику главы','Отправить ответы практики всех глав','Сохранить ответ'])assert.equal(nodes.find(node=>node.textContent===label).disabled,true);
  assert.ok(nodes.some(node=>node.textContent.includes('блокировку между вкладками')));assert.equal(writes,0);assert.equal(data.events[0].answer,'сохранён');
 });
+
+test('practice deep link focuses exact task and handles unknown task safely',async()=>{const tasks=[{id:'one',version:'1',prompt:'Первое'},{id:'two',version:'1',prompt:'Второе'},{id:'three',version:'1',prompt:'Третье'}];const h=await harness(async()=>response({tasks,attempts:[]}));h.openPractice('places','two');await new Promise(ok=>setImmediate(ok));const sections=walk(h.nodes['#chapter-practice-content']).filter(node=>node.tag==='section' && node.children.some(child=>child.textContent==='Второе'));assert.equal(sections.length,1);assert.equal(sections[0].focused,true);assert.equal(sections[0].scrolled,true);assert.equal(walk(h.nodes['#chapter-practice-content']).filter(node=>node.focused).length,1);h.openPractice('places','missing');await new Promise(ok=>setImmediate(ok));assert.match(h.nodes['#chapter-practice-status'].textContent,/не найдено/);assert.ok(walk(h.nodes['#chapter-practice-content']).some(node=>node.textContent==='Первое'));});

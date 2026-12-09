@@ -101,5 +101,8 @@ export const dictionaryExtra = [
   ['understanding-ryouri','料理','りょうり','приготовление еды','существительное','starter-skill-jouzu',0],
   ['understanding-coffee','コーヒー','こーひー','кофе','существительное','starter-dislike-kirai',0],
   ['understanding-okane','お金','おかね','деньги','существительное','starter-possess-arimasu',1],
+  ['compare-densha','電車','でんしゃ','поезд','существительное','starter-which-comparison',1],
+  ['compare-hayai','速い','はやい','быстрый','い-прилагательное','starter-houga-comparison',0],
+  ['compare-kudamono','果物','くだもの','фрукты','существительное','starter-group-superlative',0],
   ['ichiban','一番','いちばん','самый','наречие','starter-comparison',1]
 ].map(([id,japanese,reading,meaning,partOfSpeech,lessonId,index])=>({id,japanese,reading,meaning,partOfSpeech,exampleRefs:[[lessonId,index]]}));
