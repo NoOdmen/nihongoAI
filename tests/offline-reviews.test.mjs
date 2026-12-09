@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+Object.defineProperty(globalThis,'navigator',{configurable:true,value:{locks:{request:async(_name,_opts,fn)=>fn()}}});
 import {selectedCard,pendingRating,replayOfflineReviews,MAX_CARDS} from '../web/offline-reviews.js';
 const version='a'.repeat(64), revision='b'.repeat(64);
 const card={id:'private-id',deck:'deck',front:'front',back:'back',version,scheduleRevision:revision,secret:'not saved'};

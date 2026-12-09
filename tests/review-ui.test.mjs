@@ -45,3 +45,9 @@ test('specific reverse card hides all other saved fronts until leaving selection
  const visible=visibleOfflineCards(cards,'authored:dictionary:neko:ru-jp');assert.deepEqual(visible,[cards[1]]);assert.doesNotMatch(JSON.stringify(visible),/猫/);
  assert.deepEqual(visibleOfflineCards(cards,null),cards);assert.deepEqual(visibleOfflineCards(cards,'missing'),[]);
 });
+
+test('offline review status is built once without an invented send failure',async()=>{
+ const {offlineReviewStatus}=await import('../web/review.js');const message=offlineReviewStatus('',0,0,false);
+ assert.match(message,/Сохранено карточек: 0/);assert.equal((message.match(/блокировку между вкладками/g)||[]).length,1);assert.doesNotMatch(message,/Не удалось отправить/);
+ assert.doesNotMatch(offlineReviewStatus('',0,0,true),/блокировку/);
+});

@@ -27,6 +27,25 @@ function render(data) {
     content.append(list);
     if(group.skills.length){const skills=document.createElement('ul');for(const item of group.skills)skills.append(element('li',`Навык ${item.id}: попыток ${item.total}, верно ${item.correct}, неверно ${item.incorrect}, спорных ${item.disputed}.`));content.append(skills);}
   }
+  if(data.skillMap) {
+    content.append(element('h3','Наблюдения по темам уроков'));
+    content.append(element('p','Это сохранённые результаты текущих версий, а не оценка владения или прогноз JLPT. Уроки не записывают использование помощи. Задание переноса может быть связано с несколькими темами; его результат не доказывает каждую из них. Разные задания не обязательно означают разные контексты. Диагностика, чтение, письмо и остальные занятия сюда пока не включены.'));
+    if(data.skillMap.transferStatus==='unavailable') content.append(element('p','Данные переноса недоступны; показаны только результаты уроков.'));
+    const format = (label, row) => {
+      if(!row.total) return `${label}: наблюдений нет.`;
+      const last = row.lastAttempt ? new Date(row.lastAttempt).toLocaleString('ru-RU') : 'дата неизвестна';
+      return `${label}: попыток ${row.total}, разных заданий ${row.distinctTasks}; верно без подсказки ${row.independentCorrect}, верно с подсказкой ${row.assistedCorrect}, верно при неизвестной помощи ${row.unknownAssistanceCorrect}, неверно ${row.incorrect}, спорных ${row.disputed}, других ${row.other}. Последняя попытка: ${last}.`;
+    };
+    const details=document.createElement('details'); details.append(element('summary','Открыть карту тем'));
+    for(const item of data.skillMap.items) {
+      const topic=document.createElement('section'); topic.append(element('h4',item.title));
+      if(item.goal) topic.append(element('p',item.goal));
+      topic.append(element('p',format('Урок',item.lesson)));
+      topic.append(element('p',data.skillMap.transferStatus==='unavailable' ? 'Перенос: данные недоступны.' : format('Связанный перенос',item.transfer)));
+      details.append(topic);
+    }
+    content.append(details);
+  }
   content.append(element('h3','Практика по главам'));
   const practice=data.chapterPractice;
   if(!practice || practice.status==='unavailable')content.append(element('p','Данные практики недоступны.'));

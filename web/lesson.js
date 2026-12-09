@@ -1,4 +1,4 @@
-import { mountOffline, createOfflineStore, openAttemptQueue, validatePilotFallback, hasPendingPilotAttempts, replayAttempts, discardAttempts } from './offline.js';
+import { mountOffline, createOfflineStore, openAttemptQueue, validatePilotFallback, hasPendingPilotAttempts, offlineLockAvailable, replayAttempts, discardAttempts } from './offline.js';
 import { createCourseOffline, createPracticeOffline, pendingForExercise, courseAttemptId } from './offline-course.js';
 import { shellReady } from './offline-reviews.js';
 const $lesson = selector => document.querySelector(selector);
@@ -25,11 +25,12 @@ async function queueInfo() {
   try { const queue = await openAttemptQueue(indexedDB); const rows = await queue.list(); queue.close();
     const blocked=rows.filter(row=>row.status==='blocked').length;
     queueStatus.textContent = rows.length ? `Ожидают отправки: ${rows.length-blocked}; отклонено: ${blocked}. Ответы ещё не проверены.${blocked ? ' Проверьте версию урока или удалите отклонённые ответы.' : ''}` : 'Нет ожидающих ответов.';
-    syncButton.disabled = rows.length===blocked || syncing; discardButton.disabled = !rows.length || syncing;
+    syncButton.disabled = rows.length===blocked || syncing || !offlineLockAvailable(); discardButton.disabled = !rows.length || syncing;
+    if(!offlineLockAvailable())queueStatus.textContent+=' Отправка недоступна: браузер не поддерживает блокировку между вкладками. Сохранённые ответы остаются на устройстве.';
   } catch { queueStatus.textContent = 'Хранилище ожидающих ответов недоступно.'; syncButton.disabled = true; discardButton.disabled = true; }
 }
 async function syncQueue() {
-  if (syncing) return; syncing = true; await queueInfo();
+  if (syncing) return; if(!offlineLockAvailable()){await queueInfo();return;} syncing = true; await queueInfo();
   let report='';
   try { const queue = await openAttemptQueue(indexedDB); let result;try {result=await replayAttempts(queue, fetch);} finally {queue.close();}
     if (result.sent) await loadLesson();
@@ -72,17 +73,18 @@ async function courseInfo() {
     courseOfflineLinks.replaceChildren();
     for(const pack of data.packs) {const li=make('li'),link=make('a',pack.title);link.href=`/course?lesson=${encodeURIComponent(pack.id)}`;li.append(link);courseOfflineLinks.append(li);}
     const selected=data.packs.some(pack=>pack.id===selectedLesson);
-    courseSave.disabled=courseSyncing || !selectedLesson.startsWith('starter-');
-    courseRemove.disabled=courseSyncing || !selected;
-    courseSend.disabled=courseSyncing || !(pending+held.length);
-    courseDiscard.disabled=courseSyncing || !blocked.length;
+    courseSave.disabled=courseSyncing || !offlineLockAvailable() || !selectedLesson.startsWith('starter-');
+    courseRemove.disabled=courseSyncing || !offlineLockAvailable() || !selected;
+    courseSend.disabled=courseSyncing || !offlineLockAvailable() || !(pending+held.length);
+    courseDiscard.disabled=courseSyncing || !offlineLockAvailable() || !blocked.length;
     const ready=await shellReady(navigator.serviceWorker);
     if(sequence!==courseInfoSequence)return;
-    courseOfflineStatus.textContent=`Сохранено уроков: ${data.packs.length}. Ожидают отправки: ${pending}; из копии до ручной отправки: ${held.length}; отклонено: ${blocked.length}. `+(ready?'Автономная оболочка готова.':'Уроки сохранены; для открытия без сервера нужна готовая автономная оболочка.');
+    courseOfflineStatus.textContent=`Сохранено уроков: ${data.packs.length}. Ожидают отправки: ${pending}; из копии до ручной отправки: ${held.length}; отклонено: ${blocked.length}. `+(ready?'Автономная оболочка готова.':'Уроки сохранены; для открытия без сервера нужна готовая автономная оболочка.')+(!offlineLockAvailable()?' Изменение и отправка копий курса недоступны: браузер не поддерживает блокировку между вкладками.':'');
   } catch {courseOfflineStatus.textContent='Хранилище уроков курса недоступно или повреждено.';courseSave.disabled=courseRemove.disabled=courseSend.disabled=courseDiscard.disabled=true;}
 }
 async function syncCourse(manual=false) {
   if(courseSyncing)return;
+  if(!offlineLockAvailable()){await courseInfo();return;}
   courseSyncing=true;await courseInfo();
   try {const result=await courseOffline.replay({includeHeld:manual});if(result.sent)await loadLesson();}
   catch {courseOfflineStatus.textContent='Не удалось отправить ответы курса; они остались на устройстве.';}
@@ -355,7 +357,7 @@ function practiceOfflineControls(chapterId,refreshHistory) {
  const status=make('p','');status.setAttribute('role','status');const savedAnswers=make('ul');
  const save=make('button','Скачать практику главы');save.type='button';
  const send=make('button','Отправить ответы практики всех глав');send.type='button';
- const refresh=()=>{try{const data=practiceOffline.read(),events=data.events.filter(e=>e.chapterId===chapterId);status.textContent=`Сохранена глава: ${data.packs.some(p=>p.chapterId===chapterId)?'да':'нет'}. Ожидают отправки: ${events.filter(e=>e.status==='pending').length}; отклонено: ${events.filter(e=>e.status==='blocked').length}.${events.some(e=>e.status==='blocked')?' Отклонённые ответы сохранены.':''}`;savedAnswers.replaceChildren();for(const event of events)savedAnswers.append(make('li',`${event.status==='blocked'?'Отклонён (возможно, версия устарела)':'Ожидает отправки'}: ${event.answer}`));send.disabled=!data.events.some(e=>e.status==='pending');}catch{status.textContent='Хранилище практики недоступно или повреждено.';send.disabled=true;}};
+ const refresh=()=>{try{const data=practiceOffline.read(),events=data.events.filter(e=>e.chapterId===chapterId);status.textContent=`Сохранена глава: ${data.packs.some(p=>p.chapterId===chapterId)?'да':'нет'}. Ожидают отправки: ${events.filter(e=>e.status==='pending').length}; отклонено: ${events.filter(e=>e.status==='blocked').length}.${events.some(e=>e.status==='blocked')?' Отклонённые ответы сохранены.':''}`;savedAnswers.replaceChildren();for(const event of events)savedAnswers.append(make('li',`${event.status==='blocked'?'Отклонён (возможно, версия устарела)':'Ожидает отправки'}: ${event.answer}`));send.disabled=!offlineLockAvailable() || !data.events.some(e=>e.status==='pending');save.disabled=!offlineLockAvailable();if(!offlineLockAvailable())status.textContent+=' Сохранение и отправка недоступны: браузер не поддерживает блокировку между вкладками.';}catch{status.textContent='Хранилище практики недоступно или повреждено.';send.disabled=true;}};
  save.addEventListener('click',async()=>{save.disabled=true;try{await practiceOffline.save(chapterId);refresh();status.textContent+=' Практика сохранена.';}catch{refresh();status.textContent+=' Не удалось сохранить практику: проверьте сервер и отправьте ожидающие ответы, если задания изменились. Отклонённые ответы сохраняются.';}finally{save.disabled=false;}});
  send.addEventListener('click',async()=>{send.disabled=true;try{const result=await practiceOffline.replay();refresh();status.textContent+=` Отправлено: ${result.sent}; отклонено при отправке: ${result.blocked}.`+(result.offline?' Сервер недоступен; остальные ответы сохранены.':result.error?' Ошибка сервера; остальные ответы сохранены.':'');if(result.sent && refreshHistory)try{await refreshHistory();}catch{status.textContent+=' Не удалось обновить историю; обновите страницу.';}}catch{refresh();status.textContent+=' Не удалось отправить; ответы сохранены.';}});
  panel.append(status,savedAnswers,save,send);practiceContent.append(panel);refresh();return refresh;
@@ -366,7 +368,7 @@ function renderOfflinePractice(task,chapterId,refreshControls) {
  const form=make('form'),label=make('label','Ваш ответ'),input=document.createElement('textarea');input.rows=3;input.maxLength=500;input.required=true;label.append(input);
  const hintButton=make('button','Показать подсказку');hintButton.type='button';const hint=make('p','');hint.setAttribute('role','status');let hintUsed=false;
  hintButton.addEventListener('click',()=>{hintUsed=true;hint.textContent=task.hint;});
- const submit=make('button','Сохранить ответ');submit.type='submit';const status=make('p','');status.setAttribute('role','status');let attempt=null;
+ const submit=make('button','Сохранить ответ');submit.type='submit';submit.disabled=!offlineLockAvailable();const status=make('p',offlineLockAvailable()?'':'Сохранение ответа недоступно: браузер не поддерживает блокировку между вкладками.');status.setAttribute('role','status');let attempt=null;
  form.addEventListener('submit',async event=>{event.preventDefault();if(!input.value.trim())return;submit.disabled=true;
   try {if(!attempt)attempt={clientId:crypto.randomUUID(),chapterId,taskId:task.id,expectedVersion:task.version,answer:input.value,hintUsed};
    const saved=await practiceOffline.enqueue(attempt);input.disabled=true;hintButton.disabled=true;status.textContent=saved.clientId===attempt.clientId?'Ответ сохранён и ожидает ручной отправки. Он ещё не проверен.':`Такой ответ уже ожидает отправки (${saved.hintUsed?'с подсказкой':'без подсказки'}). Он ещё не проверен.`;refreshControls?.();

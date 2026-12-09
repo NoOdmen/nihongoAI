@@ -7,7 +7,9 @@ const scenarios={
  'introductions':{hello:['hello','thanks','goodbye'],name:null},
  'route-to-museum':{destination:null,transport:null,thanks:null},
  'meeting-time':{time:null,place:null,agree:null},
- 'wrong-drink':{problem:null,ordered:null,request:null}
+ 'wrong-drink':{problem:null,ordered:null,request:null},
+ 'reschedule-appointment':{change:null,day:null,confirm:null},
+ 'address-procedure':{purpose:null,requirements:null,form:null}
 };
 const id=value=>typeof value==='string' && /^[A-Za-z0-9_-]{1,128}$/.test(value);
 const exact=(value,keys)=>value && typeof value==='object' && !Array.isArray(value) && Object.keys(value).length===keys.length && keys.every(key=>Object.hasOwn(value,key));

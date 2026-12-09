@@ -87,9 +87,10 @@ export function validatePilotFallback(input,shown,saved) {
   if(!saved || saved.id!==shown?.id || saved.version!==shown.version)throw new Error('Matching offline pack unavailable');
   return validateQueuedAttempt(input,shown);
 }
+export function offlineLockAvailable() {return typeof globalThis.navigator?.locks?.request==='function';}
 export async function withOfflineLock(action, required=false) {
   const locks=globalThis.navigator?.locks;
-  if (!locks) {if(required) throw new Error('Offline import locking unavailable');return action();}
+  if (!offlineLockAvailable()) throw new Error('Offline locking unavailable');
   return locks.request('nihongo-offline-sync',{mode:'exclusive'},action);
 }
 export async function replayAttempts(queue, fetcher) {

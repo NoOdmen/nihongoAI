@@ -24,7 +24,7 @@ test('dialogue persists branching, feedback and idempotent attempts',async t=>{
 
 test('new scenarios have independent sessions, accept reading variants and preserve prior dialogue',async t=>{
   const dir=await mkdtemp(join(tmpdir(),'nihongo-dialogue-scenarios-'));t.after(()=>rm(dir,{recursive:true,force:true}));
-  const db=join(dir,'dialogue.sqlite');assert.equal(listDialogueScenarios().length,7);
+  const db=join(dir,'dialogue.sqlite');assert.equal(listDialogueScenarios().length,9);
   const scenarios=[['cafe-permission','order','one-kana','socket','コンセントをつかってもいいですか'],['station-route','where','えきはどこですか','time','minutes-kana'],['introductions','hello','hello','name','みかです']];
   for(const [scenarioId,first,answer,second,last] of scenarios){
     const sessionId=`session-${scenarioId}`;
@@ -66,7 +66,7 @@ test('dialogue HTTP validates session, remembers answer and detects conflicts',a
   assert.equal((await post({...attempt,choice:'thanks'})).status,409);
   assert.equal((await post({...attempt,clientId:'other'})).status,409);
   assert.equal((await fetch(base,{headers:{Origin:'https://example.com'}})).status,403);
-  assert.equal((await (await fetch(base+'/scenarios')).json()).scenarios.length,7);
+  assert.equal((await (await fetch(base+'/scenarios')).json()).scenarios.length,9);
   const written=await (await fetch(base+'?sessionId=new&scenarioId=station-route')).json();assert.equal(written.dialogue.steps[0].accepted,undefined);
   const result=await post({sessionId:'new',scenarioId:'station-route',clientId:'written',step:'where',choice:'えきはどこですか'});assert.equal((await result.json()).attempt.verdict,'correct');
   assert.equal((await fetch(base+'?sessionId=new&scenarioId=water-at-class')).status,409);
@@ -75,6 +75,8 @@ test('three new conversations preserve progress and distinguish input variants, 
  const dir=await mkdtemp(join(tmpdir(),'nihongo-dialogue-new-'));t.after(()=>rm(dir,{recursive:true,force:true}));const db=join(dir,'dialogue.sqlite');
  const {getCurriculum}=await import('../server/curriculum.mjs');const lessonIds=new Set(getCurriculum().lessons.map(item=>item.id));
  const examples=[
+  ['reschedule-appointment',[['change','予約を変更したくないです','よやくをへんこうしたいです'],['day','月曜日に変更してもいいですか','金曜日に変更してもいいですか'],['confirm','いいえお願いします','はい、お願いします']]],
+  ['address-procedure',[['purpose','住所を変更したくないです','じゅうしょをへんこうしたいです'],['requirements','何が必要ではありませんか','何が必要ですか'],['form','この書類に書いてください','この書類に書いてもいいですか']]],
   ['route-to-museum',[['destination','博物館はいくらですか','はくぶつかんはどこですか'],['transport','バスで行きます','バスでいってもいいですか'],['thanks','すみません','ありがとうございます']]],
   ['meeting-time',[['time','三時に会います','さんじにあいましょう'],['place','図書館の後ろで会いましょう','としょかんのまえであいましょう'],['agree','いいえそうです','はい、そうです']]],
   ['wrong-drink',[['problem','これはお茶です','これはおちゃではありません'],['ordered','お茶を注文します','おちゃをちゅうもんしました'],['request','コーヒーをください','おちゃをください']]]

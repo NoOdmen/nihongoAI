@@ -5,6 +5,7 @@ import { getLesson } from './lesson.mjs';
 import { searchDictionary } from './dictionary.mjs';
 import { getChapterPracticeContent } from './chapter-practice-content.mjs';
 import { getCurriculum } from './curriculum.mjs';
+import { buildSkillMap } from './skill-map.mjs';
 
 function readOnly(path, fn) {
   if (!existsSync(path)) return null;
@@ -49,7 +50,8 @@ export function getProgress(dataRoot, now = new Date()) {
     return db.prepare('SELECT log_json FROM fsrs_log').all().map(row=>JSON.parse(row.log_json).reviewTime);
   }) ?? [];
   for (const time of reviewTimes) { const day=byDay.get(localDay(time)); if (day) day.reviews++; }
-  const lessons = [getLesson(), ...getCurriculum().lessons.map(item=>getLesson(item.id))].map(lesson => {
+  const lessonContent = [getLesson(), ...getCurriculum().lessons.map(item=>getLesson(item.id))];
+  const lessons = lessonContent.map(lesson => {
     // The pilot's review is conditional and is not required for initial completion.
     const required = lesson.exercises.filter(exercise=>lesson.id !== 'desuka-prototype' || exercise.id !== 'review');
     const completedExercises = required.filter(exercise=>correct.has(`${lesson.id}\0${lesson.version}\0${exercise.id}`)).length;
@@ -81,7 +83,11 @@ export function getProgress(dataRoot, now = new Date()) {
     for(const row of rows){add(tasks,row.task,row.verdict);if(id==='lesson')add(skills,row.skill,row.verdict);}
     return {id,label,status,total:rows.length,tasks:[...tasks.values()],skills:[...skills.values()]};
   });
-  let chapterPractice;
+  let chapterPractice, transferRows=[], transferStatus;
+  try {
+    transferRows=readOnly(join(dataRoot,'learner.sqlite'),db=>hasTable(db,'chapter_practice_attempts') ? db.prepare('SELECT chapter_id,task_id,version,verdict,hint_used,created_at FROM chapter_practice_attempts').all() : []) ?? [];
+    transferStatus=transferRows.length?'available':'no_data';
+  } catch {transferStatus='unavailable';}
   try {
     const rows=readOnly(join(dataRoot,'learner.sqlite'),db=>hasTable(db,'chapter_practice_attempts') ? db.prepare('SELECT chapter_id,task_id,version,verdict,hint_used,count(*) AS count FROM chapter_practice_attempts GROUP BY chapter_id,task_id,version,verdict,hint_used').all() : []) ?? [];
     const versions=new Map(getChapterPracticeContent().map(task=>[`${task.chapterId}\0${task.id}`,task.version]));
@@ -100,5 +106,6 @@ export function getProgress(dataRoot, now = new Date()) {
     }
     chapterPractice={status:rows.length?'available':'no_data',chapters:[...chapters.values()]};
   } catch {chapterPractice={status:'unavailable',chapters:[]};}
-  return {attempts:counts,reviews:{total:reviewTimes.length},today:byDay.get(today),activity,lessons,breakdown,chapterPractice};
+  const skillMap=buildSkillMap(lessonContent,attempts,transferRows,transferStatus);
+  return {attempts:counts,reviews:{total:reviewTimes.length},today:byDay.get(today),activity,lessons,breakdown,chapterPractice,skillMap};
 }

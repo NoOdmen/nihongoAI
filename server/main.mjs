@@ -1,4 +1,5 @@
 import http from 'node:http';
+import { createHash } from 'node:crypto';
 import { mkdir, readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
@@ -24,6 +25,7 @@ import { getDiagnostic, getDiagnosticHistory, submitDiagnostic } from './diagnos
 import { nextReview, revealReview, rateReview, prepareOfflineReview } from './reviews.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
+const projectFingerprint = createHash('sha256').update(resolve(fileURLToPath(import.meta.url)).toLowerCase(), 'utf8').digest('hex');
 const assets = new Map([['/app.js',['app.js','text/javascript']], ['/style.css',['style.css','text/css']]]);
 for (const route of ROUTES) assets.set(route.path,[route.output,'text/html']);
 assets.set('/shell.js',['shell.js','text/javascript']);
@@ -231,7 +233,7 @@ export function createApp({dataRoot = resolve(root,'data'), webRoot = resolve(ro
           throw error;
         }
       }
-      if (url.pathname === '/api/v1/health') return send(200,{status:'ok',cloudAI:false,version:'0.1.0'});
+      if (url.pathname === '/api/v1/health') return send(200,{status:'ok',cloudAI:false,version:'0.1.0',processId:process.pid,projectFingerprint});
       if (url.pathname === '/api/v1/catalog') return send(200,await readCatalog(dataRoot));
       if (url.pathname === '/api/v1/catalog/records') {
         try { return send(200,await readRecords(dataRoot,url.searchParams)); }

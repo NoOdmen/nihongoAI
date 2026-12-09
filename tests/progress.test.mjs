@@ -123,3 +123,22 @@ test('unknown historical chapter and kanji identifiers are not returned',async()
   assert.doesNotMatch(JSON.stringify(result),/secret-unknown-id/);
  } finally {rmSync(dir,{recursive:true,force:true});}
 });
+
+test('skill map separates assistance, disputes, repeated tasks and current versions without private data', async()=>{
+ const {submitChapterPractice,revealChapterHint}=await import('../server/chapter-practice.mjs');
+ const dir=mkdtempSync(join(tmpdir(),'nihongo-skill-map-')),path=join(dir,'learner.sqlite');
+ try {
+  submitAttempt(path,{clientId:'lesson-private-id',exerciseId:'choice',answer:'Это книга?'});
+  const task={taskId:'chapter-sentences-transfer-1',expectedVersion:'1'};
+  submitChapterPractice(path,{...task,clientId:'i',answer:'それは本ですか'});
+  revealChapterHint(path,{...task,clientId:'h'});submitChapterPractice(path,{...task,clientId:'h',answer:'それは本ですか'});
+  submitChapterPractice(path,{...task,clientId:'d',answer:'private answer'});
+  submitChapterPractice(path,{...task,clientId:'old',answer:'それは本ですか'});
+  const db=new DatabaseSync(path);try{db.prepare("UPDATE chapter_practice_attempts SET version='old' WHERE client_id='old'").run();db.prepare("UPDATE chapter_practice_attempts SET created_at='2026-01-03T12:00:00.000Z' WHERE client_id='d'").run();}finally{db.close();}
+  const result=getProgress(dir),pilot=result.skillMap.items.find(item=>item.id==='desuka-prototype'),topic=result.skillMap.items.find(item=>item.id==='starter-question-ka');
+  assert.equal(pilot.lesson.unknownAssistanceCorrect,1);assert.equal(pilot.lesson.independentCorrect,0);
+  assert.equal(topic.transfer.total,3);assert.equal(topic.transfer.independentCorrect,1);assert.equal(topic.transfer.assistedCorrect,1);assert.equal(topic.transfer.disputed,1);assert.equal(topic.transfer.distinctTasks,1);assert.ok(topic.transfer.lastAttempt);
+  assert.equal(result.skillMap.items.find(item=>item.id==='starter-object-wo').lesson.total,0);
+  assert.doesNotMatch(JSON.stringify(result.skillMap),/private answer|lesson-private-id/);
+ } finally {rmSync(dir,{recursive:true,force:true});}
+});

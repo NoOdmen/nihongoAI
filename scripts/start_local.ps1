@@ -34,12 +34,16 @@ try {
     $isProject=$false
     try {
       $connections=@(Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction Stop | Where-Object {$_.LocalAddress -in @('127.0.0.1','0.0.0.0')})
+      $hash=[System.Security.Cryptography.SHA256]::Create()
+      try {$fingerprint=([System.BitConverter]::ToString($hash.ComputeHash([System.Text.Encoding]::UTF8.GetBytes($serverPath.ToLowerInvariant())))).Replace('-','').ToLowerInvariant()} finally {$hash.Dispose()}
       foreach($connection in $connections) {
         $processInfo=Get-CimInstance Win32_Process -Filter "ProcessId = $($connection.OwningProcess)" -ErrorAction Stop
         $pattern='(?i)(?:^|[\s"''])'+[regex]::Escape($serverPath)+'(?:$|[\s"''])'
-        if($processInfo.Name -ieq 'node.exe' -and $processInfo.CommandLine -match $pattern) {
+        $relativePattern='(?i)(?:^|[\s"''])server[\\/]main\.mjs(?:$|[\s"''])'
+        if($processInfo.Name -ieq 'node.exe' -and ($processInfo.CommandLine -match $pattern -or $processInfo.CommandLine -match $relativePattern)) {
           $health=Invoke-RestMethod -Uri "http://127.0.0.1:$Port/api/v1/health" -TimeoutSec 3 -ErrorAction Stop
-          if($health.status -eq 'ok' -and $health.cloudAI -eq $false -and $health.version -eq '0.1.0') {$isProject=$true;break}
+          $identity=($processInfo.CommandLine -match $pattern) -or ($health.processId -eq $connection.OwningProcess -and $health.projectFingerprint -ceq $fingerprint)
+          if($identity -and $health.status -eq 'ok' -and $health.cloudAI -eq $false -and $health.version -eq '0.1.0') {$isProject=$true;break}
         }
       }
     } catch {$isProject=$false}

@@ -1,10 +1,12 @@
 import {decodeDialogueBackup,exportDialogueBackup,restoreDialogueBackup} from './dialogue-backup.js';
-import {createOfflineStore,openAttemptQueue,withOfflineLock} from './offline.js';
+import {createOfflineStore,openAttemptQueue,withOfflineLock,offlineLockAvailable} from './offline.js';
 import {createCourseOffline,decodeCourseBackup,mergeCourseBackup,createPracticeOffline,decodePracticeBackup,mergePracticeBackup} from './offline-course.js';
 import {openOfflineReviews} from './offline-reviews.js';
 import {encodeOfflineBackup,decodeOfflineBackup,planOfflineRestore} from './offline-backup.js';
 const KEY='nihongo-offline-pilot-v1';
+const lockingSupported=offlineLockAvailable();
 const status=document.querySelector('#settings-status'),file=document.querySelector('#settings-file'),apply=document.querySelector('#settings-apply'),exportButton=document.querySelector('#settings-export');
+if(!lockingSupported){exportButton.disabled=true;file.disabled=true;status.textContent='Копия недоступна: браузер не поддерживает блокировку между вкладками.';}
 let candidate=null;
 async function snapshot() {
  const pilotRaw=localStorage.getItem(KEY);const pilot=createOfflineStore(localStorage,fetch).read();
@@ -57,6 +59,7 @@ const courseFile=document.querySelector('#course-settings-file');
 const courseApply=document.querySelector('#course-settings-apply');
 const courseStatus=document.querySelector('#course-settings-status');
 let courseCandidate=null;
+if(!lockingSupported){courseExport.disabled=true;courseFile.disabled=true;courseStatus.textContent='Копия недоступна: браузер не поддерживает блокировку между вкладками.';}
 courseExport.addEventListener('click',async()=>{
  courseExport.disabled=true;
  try {
@@ -109,6 +112,7 @@ listeningApply.addEventListener('click',()=>{
 // Dialogue pointers are separate from the server's dialogue history.
 const dialogueExport=document.querySelector('#dialogue-settings-export'),dialogueFile=document.querySelector('#dialogue-settings-file'),dialogueApply=document.querySelector('#dialogue-settings-apply'),dialogueStatus=document.querySelector('#dialogue-settings-status');
 let dialogueCandidate=null;
+if(!lockingSupported){dialogueExport.disabled=true;dialogueFile.disabled=true;dialogueStatus.textContent='Копия недоступна: браузер не поддерживает блокировку между вкладками.';}
 dialogueExport.addEventListener('click',async()=>{dialogueExport.disabled=true;
  try {const raw=await exportDialogueBackup(localStorage);const url=URL.createObjectURL(new Blob([raw],{type:'application/json'}));const link=document.createElement('a');link.href=url;link.download='nihongo-dialogue-pointers.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);dialogueStatus.textContent='Копия подготовлена. Она может содержать личные ответы; храните её в надёжном месте.';}
  catch {dialogueStatus.textContent='Не удалось подготовить копию. Проверьте данные диалогов, хранилище и поддержку блокировки браузера.';}
@@ -129,6 +133,7 @@ dialogueApply.addEventListener('click',async()=>{if(!dialogueCandidate)return;di
 const practiceStore=createPracticeOffline(localStorage,fetch);
 const practiceExport=document.querySelector('#practice-settings-export'),practiceFile=document.querySelector('#practice-settings-file'),practiceApply=document.querySelector('#practice-settings-apply'),practiceStatus=document.querySelector('#practice-settings-status');
 let practiceCandidate=null;
+if(!lockingSupported){practiceExport.disabled=true;practiceFile.disabled=true;practiceStatus.textContent='Копия недоступна: браузер не поддерживает блокировку между вкладками.';}
 practiceExport.addEventListener('click',async()=>{
  practiceExport.disabled=true;
  try {const raw=await practiceStore.export();const url=URL.createObjectURL(new Blob([raw],{type:'application/json'}));const link=document.createElement('a');link.href=url;link.download='nihongo-chapter-practice.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);practiceStatus.textContent='Копия подготовлена. Она может содержать личные ответы; храните файл в надёжном месте.';}

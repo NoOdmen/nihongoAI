@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+Object.defineProperty(globalThis,'navigator',{configurable:true,value:{locks:{request:async(_name,_opts,fn)=>fn()}}});
 import { createOfflineStore, projectPilot } from '../web/offline.js';
 import { getLesson } from '../server/lesson.mjs';
 
@@ -108,4 +109,16 @@ test('blocked v1 permits online v2 and fallback never relabels it using old save
  assert.equal(hasPendingPilotAttempts([{status:'blocked'}]),false);assert.equal(hasPendingPilotAttempts([{status:'blocked'},{status:'pending'}]),true);assert.equal(hasPendingPilotAttempts([{status:'held'}]),true);
  assert.throws(()=>validatePilotFallback(input,shown,old),/Matching offline pack/);assert.throws(()=>validatePilotFallback(input,shown,null),/Matching offline pack/);
  assert.equal(validatePilotFallback(input,shown,shown).expectedLessonVersion,'2');assert.equal(validatePilotFallback(input,old,old).expectedLessonVersion,'1');
+});
+
+test('missing or broken Web Locks fails closed for concurrent replays without reading, network or mutation',async t=>{
+ const {withOfflineLock,replayAttempts,offlineLockAvailable}=await import('../web/offline.js');const old=Object.getOwnPropertyDescriptor(globalThis,'navigator');t.after(()=>{if(old)Object.defineProperty(globalThis,'navigator',old);else delete globalThis.navigator;});
+ for(const locks of [undefined,{}, {request:null}]){Object.defineProperty(globalThis,'navigator',{configurable:true,value:{locks}});assert.equal(offlineLockAvailable(),false);let reads=0,calls=0,writes=0;const queue={list:async()=>{reads++;return [{clientId:'saved',status:'pending'}];},remove:async()=>writes++,put:async()=>writes++};
+  const results=await Promise.allSettled([replayAttempts(queue,async()=>{calls++;}),replayAttempts(queue,async()=>{calls++;}),withOfflineLock(()=>{writes++;},true)]);assert.ok(results.every(result=>result.status==='rejected'));assert.equal(reads,0);assert.equal(calls,0);assert.equal(writes,0);
+ }
+});
+test('Web Locks keeps competing asynchronous actions serialized',async t=>{
+ const {withOfflineLock}=await import('../web/offline.js');const old=Object.getOwnPropertyDescriptor(globalThis,'navigator');t.after(()=>{if(old)Object.defineProperty(globalThis,'navigator',old);else delete globalThis.navigator;});let tail=Promise.resolve(),active=0,max=0,release;
+ Object.defineProperty(globalThis,'navigator',{configurable:true,value:{locks:{request(_name,_opts,fn){const run=tail.then(fn);tail=run.catch(()=>{});return run;}}}});
+ const first=withOfflineLock(async()=>{active++;max=Math.max(max,active);await new Promise(ok=>{release=ok;});active--;});const second=withOfflineLock(async()=>{active++;max=Math.max(max,active);active--;});await new Promise(ok=>setImmediate(ok));assert.equal(active,1);release();await Promise.all([first,second]);assert.equal(max,1);
 });

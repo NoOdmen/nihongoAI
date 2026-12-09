@@ -12,12 +12,12 @@ class Node {
   async fire(name,event={preventDefault(){}}){return await this.handlers[name](event);}
 }
 const walk=node=>[node,...node.children.filter(x=>x instanceof Node).flatMap(walk)];
-async function harness(fetcher,store=new Map(),offlineStore=null){
+async function harness(fetcher,store=new Map(),offlineStore=null,locksAvailable=true){
   const source=await readFile(new URL('../web/lesson.js',import.meta.url),'utf8');
   const snippet=source.slice(source.indexOf('const practicePanel='),source.indexOf('const requestedPractice='));
   const nodes={'#chapter-practice':new Node(),'#chapter-practice-status':new Node(),'#chapter-practice-content':new Node(),'#course-lesson-view':new Node()};
   let sequence=0;
-  const ctx={fetch:fetcher,crypto:{randomUUID:()=>`id-${++sequence}`},sessionStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)},document:{createElement:tag=>new Node(tag)},$lesson:key=>nodes[key],make:(tag,text)=>new Node(tag,text)};
+  const ctx={fetch:fetcher,offlineLockAvailable:()=>locksAvailable,crypto:{randomUUID:()=>`id-${++sequence}`},sessionStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)},document:{createElement:tag=>new Node(tag)},$lesson:key=>nodes[key],make:(tag,text)=>new Node(tag,text)};
   if(offlineStore){ctx.createPracticeOffline=()=>offlineStore;ctx.localStorage={};}
   const chapterIds=source.slice(source.indexOf('const baseChapterIds ='),source.indexOf('function showChapters()'));
   runInNewContext(chapterIds+snippet+';globalThis.openPractice=showPractice;globalThis.openLesson=showCourseLesson;',ctx);
@@ -101,4 +101,12 @@ test('manual replay refreshes history without losing draft or send report',async
  const all=()=>walk(h.nodes['#chapter-practice-content']);const input=all().find(node=>node.tag==='textarea');input.value='Несохранённый текст';
  await all().find(node=>node.textContent==='Отправить ответы практики всех глав').fire('click');
  assert.equal(input.value,'Несохранённый текст');assert.ok(all().some(node=>node.textContent.includes('Всего попыток в главе: 1')));assert.ok(all().some(node=>node.textContent.includes('С подсказкой в этой попытке.')));assert.ok(all().some(node=>node.textContent.includes('Отправлено: 1')));
+});
+
+
+test('offline practice explains missing locking and disables unsafe controls',async()=>{
+ const data={packs:[{chapterId:'places',tasks:[{id:'task',version:'1',prompt:'Вопрос',hint:'Подсказка'}]}],events:[{chapterId:'places',taskId:'task',expectedVersion:'1',status:'pending',answer:'сохранён'}]};let writes=0;
+ const store={read:()=>data,enqueue:async()=>writes++,replay:async()=>writes++};const h=await harness(async()=>{throw new Error('offline');},new Map(),store,false);const nodes=walk(h.nodes['#chapter-practice-content']);
+ for(const label of ['Скачать практику главы','Отправить ответы практики всех глав','Сохранить ответ'])assert.equal(nodes.find(node=>node.textContent===label).disabled,true);
+ assert.ok(nodes.some(node=>node.textContent.includes('блокировку между вкладками')));assert.equal(writes,0);assert.equal(data.events[0].answer,'сохранён');
 });
