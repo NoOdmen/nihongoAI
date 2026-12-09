@@ -49,21 +49,24 @@ export function openOfflineReviews(indexedDB) {
         },
         listCards:()=>transaction(['cards'],'readonly',(tx,done)=>{const req=tx.objectStore('cards').getAll();req.onsuccess=()=>done(req.result);}),
         listEvents:()=>transaction(['events'],'readonly',(tx,done)=>{const req=tx.objectStore('events').getAll();req.onsuccess=()=>done(req.result);}),
-        async enqueue(cardId,rating,clientId) {
+        snapshot:()=>transaction(['cards','events'],'readonly',(tx,done)=>{const cards=tx.objectStore('cards').getAll(),events=tx.objectStore('events').getAll();let left=2;const finish=()=>{if(!--left)done({cards:cards.result,reviewEvents:events.result});};cards.onsuccess=finish;events.onsuccess=finish;}),
+        async enqueue(cardId,rating,clientId,expectedCard) {
           return transaction(['cards','events'],'readwrite',(tx,done)=>{
             const get=tx.objectStore('cards').get(cardId); get.onsuccess=()=>{
               try {
                 if (get.result?.used) throw new Error('Card already submitted');
+                if (expectedCard && (get.result?.version!==expectedCard.version || get.result?.scheduleRevision!==expectedCard.scheduleRevision || get.result?.id!==expectedCard.id)) throw new Error('Card changed');
                 const event=pendingRating(get.result,rating,clientId); const events=tx.objectStore('events');
                 const all=events.getAll(); all.onsuccess=()=>{event.createdAt=Math.max(event.createdAt,...all.result.map(row=>row.createdAt+1));events.add(event);done(event);};
               } catch {tx.abort();}
             };
           });
         },
-        markBlocked:id=>transaction(['events'],'readwrite',(tx,done)=>{const store=tx.objectStore('events');const req=store.get(id);req.onsuccess=()=>{if(req.result)store.put({...req.result,status:'blocked'});done();};}),
+        markBlocked:event=>transaction(['events'],'readwrite',(tx,done)=>{const store=tx.objectStore('events');const req=store.get(event.clientId);req.onsuccess=()=>{const matches=JSON.stringify(req.result)===JSON.stringify(event);if(matches)store.put({...req.result,status:'blocked'});done(matches);};}),
         confirmEvent:event=>transaction(['cards','events'],'readwrite',(tx,done)=>{
-          const cards=tx.objectStore('cards');const request=cards.get(event.cardId);
-          request.onsuccess=()=>{if(request.result)cards.put({...request.result,used:true});tx.objectStore('events').delete(event.clientId);done();};
+          const cards=tx.objectStore('cards'),events=tx.objectStore('events'),current=events.get(event.clientId);
+          current.onsuccess=()=>{if(JSON.stringify(current.result)!==JSON.stringify(event)){done(false);return;}const request=cards.get(event.cardId);
+            request.onsuccess=()=>{const card=request.result;if(!card || card.used || card.version!==event.expectedCardVersion || card.scheduleRevision!==event.expectedScheduleRevision){done(false);return;}cards.put({...card,used:true});events.delete(event.clientId);done(true);};};
         }),
         async removeCard(id) {
           if (!idValid(id)) throw new RangeError('Invalid card');
@@ -83,26 +86,26 @@ export function openOfflineReviews(indexedDB) {
   });
 }
 // The caller chooses when to synchronize; a local rating is never represented as scheduled.
-export async function replayOfflineReviews(store, fetcher, {includeHeld=false}={}) {
-  return withOfflineLock(()=>replayOfflineReviewsUnlocked(store,fetcher,includeHeld));
+export async function replayOfflineReviews(store, fetcher, {includeHeld=false,transactional=false}={}) {
+  return transactional?replayOfflineReviewsUnlocked(store,fetcher,includeHeld):withOfflineLock(()=>replayOfflineReviewsUnlocked(store,fetcher,includeHeld));
 }
 async function replayOfflineReviewsUnlocked(store, fetcher, includeHeld) {
   const events=(await store.listEvents()).sort((a,b)=>a.createdAt-b.createdAt || a.clientId.localeCompare(b.clientId));
-  let sent=0,held=false;
+  let sent=0,held=false,blocked=false;
   for (const event of events) {
     if(event.status==='held' && !includeHeld){held=true;continue;}
-    if (event.status==='blocked') return {sent,blocked:true};
-    if (!clientValid(event.clientId) || !idValid(event.cardId) || !versionValid(event.expectedCardVersion) || !versionValid(event.expectedScheduleRevision) || !RATINGS.has(event.rating)) {await store.markBlocked(event.clientId);return {sent,blocked:true};}
+    if (event.status==='blocked') {blocked=true;continue;}
+    if (!clientValid(event.clientId) || !idValid(event.cardId) || !versionValid(event.expectedCardVersion) || !versionValid(event.expectedScheduleRevision) || !RATINGS.has(event.rating)) {await store.markBlocked(event);blocked=true;continue;}
     let response;
     try {response=await fetcher('/api/v1/reviews/rate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:event.cardId,clientId:event.clientId,rating:event.rating,expectedCardVersion:event.expectedCardVersion,expectedScheduleRevision:event.expectedScheduleRevision})});}
     catch {return {sent,offline:true};}
-    if (response.status===400 || response.status===409) {await store.markBlocked(event.clientId);return {sent,blocked:true};}
+    if (response.status===400 || response.status===409) {await store.markBlocked(event);blocked=true;continue;}
     if (!response.ok) return {sent,offline:true};
     let result; try {result=await response.json();} catch {return {sent,offline:true};}
     if (typeof result?.dueAt!=='string' || !Number.isFinite(Date.parse(result.dueAt))) return {sent,offline:true};
-    await store.confirmEvent(event); sent++;
+    if(await store.confirmEvent(event)!==false)sent++;
   }
-  return held?{sent,blocked:false,held:true}:{sent,blocked:false};
+  return held?{sent,blocked,held:true}:{sent,blocked};
 }
 export { MAX_CARDS };
 

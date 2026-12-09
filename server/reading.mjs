@@ -1,3 +1,4 @@
+import { additionalReadings } from './reading-additional.mjs';
 import { DatabaseSync } from 'node:sqlite';
 import { searchDictionary } from './dictionary.mjs';
 
@@ -99,7 +100,7 @@ newReadings.push(
    {id:'delivery-short',type:'text',prompt:'Ответьте по-японски: до скольки завтра нужно позвонить? Укажите полное время суток и время с частицей までに.',answers:['午後五時までに','午後5時までに','ごごごじまでに'],feedback:'午後五時までに — до пяти вечера; までに указывает срок.',disputedFeedback:'Сверьте срок и частицу までに: например, 午後五時までに. Ответ сохранён для самостоятельной проверки.'}
   ],sources:[source('particles2.html'),source('compound.html')]}
 );
-const readings=[reading,...newReadings];
+const readings=[reading,...newReadings,...additionalReadings];
 // Explicitly selected exact written forms; no automatic tokenization or inferred senses.
 const passageWordIds={
  'starter-two-books':{私:'watashi',本:'hon',水:'mizu'},
@@ -109,7 +110,9 @@ const passageWordIds={
  'starter-library-plan':{友達:'tomodachi',図書館:'toshokan',駅:'eki',本:'hon'},
  'starter-book-request':{本:'hon',学校:'gakkou',図書館:'toshokan'},
  'continuation-rain-event':{公園:'kouen'},
- 'continuation-delivery-note':{時間:'jikan'}
+ 'continuation-delivery-note':{時間:'jikan'},
+ 'continuation-rainy-shopping':{友達:'tomodachi',駅:'eki',水:'mizu',図書館:'toshokan',本:'hon'},
+ 'continuation-work-schedule':{会議:'kaigi',部屋:'heya'}
 };
 // Human-authored notes anchored to the complete sentence, not automatic analysis.
 const sentenceNotes={
@@ -125,6 +128,14 @@ const sentenceNotes={
  'continuation-rain-event':[
   {sentence:'雨が降ったら、中止ではなく、市民会館で行います。',note:'降ったら задаёт условие «если пойдёт»; ではなく противопоставляет отмену другому варианту, а で отмечает место проведения.',lessonId:'starter-condition-tara'},
   {sentence:'参加する人は、入り口で名前を書いてください。',note:'参加する определяет 人; は выделяет участников как тему, で отмечает место, а てください выражает просьбу.',lessonId:'starter-polite-request'},
+ ],
+ 'continuation-rainy-shopping':[
+  {sentence:'そこで、私は水を家から持って行くことにしました。',note:'そこで связывает решение с предыдущими обстоятельствами; ことにしました выражает принятое решение.',lessonId:'continuation-decide-koto'},
+  {sentence:'駅で友達に会ってから、二人で図書館へ行きました。',note:'駅で отмечает место встречи, 会ってから — последовательность, へ — направление.',lessonId:'starter-after-tekara'},
+ ],
+ 'continuation-work-schedule':[
+  {sentence:'しかし、その部屋は火曜日には使えないことがわかりました。',note:'その部屋 отсылает к ранее названной комнате; 使えないことがわかりました сообщает, что выяснилась невозможность её использовать.'},
+  {sentence:'そのため、会議は二階の部屋で行います。',note:'そのため связывает изменение места с предыдущим обстоятельством; で отмечает место проведения.',lessonId:'starter-place-action'},
  ],
  'continuation-delivery-note':[
   {sentence:'荷物は持ち帰りました。',note:'は выделяет посылку как тему; 持ち帰りました — вежливая прошедшая форма действия, которым её забрали обратно.'},

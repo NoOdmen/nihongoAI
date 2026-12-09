@@ -20,7 +20,7 @@ test('reading separates ruby segments, translations and question keys', () => {
 });
 
 test('all reading questions have unique IDs and linked glossary records', () => {
-  const readings=listReadings(); assert.equal(readings.length,8);
+  const readings=listReadings(); assert.equal(readings.length,10);
   const words=new Set(searchDictionary().entries.map(item=>item.id)), seen=new Set();
   for(const item of readings) {
     const text=getReading(item.id);assert.equal(text.status,'review_needed');assert.ok(text.questions.length>=2);
@@ -41,7 +41,7 @@ test('reading HTTP returns passage and persists responses', async () => {
     const response = await fetch(`${url}/attempt`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
     assert.equal((await response.json()).attempt.verdict,'correct');
     assert.equal((await (await fetch(url)).json()).state.attempts.length,1);
-    assert.equal((await (await fetch(`${url}/list`)).json()).readings.length,8);
+    assert.equal((await (await fetch(`${url}/list`)).json()).readings.length,10);
     const input={clientId:'new',readingId:'starter-library-schedule',questionId:'schedule-start',answer:'В семь.'};
     const send=()=>fetch(`${url}/attempt`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(input)});
     assert.equal((await (await send()).json()).attempt.verdict,'correct');
@@ -137,4 +137,36 @@ test('authored sentence breakdowns target exact sentences and available course l
     for(const line of lines) {assert.ok(line.breakdown.note.length>20); if(line.breakdown.lessonId) assert.ok(lessons.has(line.breakdown.lessonId));}
   }
   assert.ok(getReading('continuation-rain-event').passage.some(line=>!line.breakdown));
+});
+
+test('new long texts check main idea, details, sequence and inference independently', () => {
+  const dir=mkdtempSync(join(tmpdir(),'nihongo-reading-new-long-')),db=join(dir,'reading.sqlite');
+  try {
+    const cases=[
+      ['continuation-rainy-shopping',[
+        ['shopping-main','О плане встречи и чтения.','О том, как изменился план перед встречей и что произошло потом.','Об отмене встречи с другом.'],
+        ['shopping-choice',null,'Взять её из дома.','Купить её у станции.'],
+        ['shopping-order',null,'Они пошли в библиотеку.','Они купили воду.'],
+        ['shopping-inference',null,'Дождь шёл, а магазин был далеко от дома; воду можно было взять дома.','Магазин был закрыт.']]],
+      ['continuation-work-schedule',[
+        ['work-main',null,'Сообщить об изменении места и подготовке к собранию.','Отменить собрание и удалить материалы.'],
+        ['work-detail',null,'В комнате на втором этаже.','В комнате на первом этаже.'],
+        ['work-reference',null,'К ранее запланированной комнате на первом этаже.','К новой комнате на втором этаже.'],
+        ['work-inference',null,'Только этаж: теперь второй; день и время сохраняются.','Только день: теперь понедельник.']]]
+    ];
+    for(const [id,questions] of cases){
+      const reading=getReading(id);assert.equal(reading.status,'review_needed');assert.equal(reading.passage.length,8);
+      assert.ok(reading.sources.every(item=>item.kind==='local' && item.status==='license_unverified'));
+      assert.ok(reading.passage.every(line=>line.translation && line.segments.every(segment=>!/\p{Script=Han}/u.test(segment.text)||segment.reading)));
+      assert.ok(reading.passage.filter(line=>line.breakdown).length>=2);
+      assert.ok(reading.passage.flatMap(line=>line.segments).filter(segment=>segment.dictionary).length>=2);
+      for(const [qid,,correct,wrong] of questions){
+        assert.equal(submitReading(db,{clientId:`${qid}-correct`,readingId:id,questionId:qid,answer:correct}).verdict,'correct');
+        const result=submitReading(db,{clientId:`${qid}-wrong`,readingId:id,questionId:qid,answer:wrong});
+        assert.equal(result.verdict,'incorrect');assert.ok(result.feedback.length>20);
+      }
+      assert.equal(getReadingState(db,id).attempts.length,8);
+    }
+    assert.equal(getReadingState(db,'starter-two-books').attempts.length,0);
+  } finally {rmSync(dir,{recursive:true,force:true});}
 });
