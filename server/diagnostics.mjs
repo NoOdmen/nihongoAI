@@ -83,7 +83,15 @@ const readingComprehension = {
   {id:'route-inference',passageId:'route',skill:'Вывод о времени',lessonId:'starter-time-ni',prompt:'В этой поездке прибывают в школу в семь часов?',options:['Нет, в восемь.','Да, в семь.','Время не указано.'],answer:'Нет, в восемь.',feedback:'八時に学校に着きます указывает прибытие в восемь.'}
  ]
 };
-const diagnostics=new Map([[diagnostic.id,diagnostic],[minna79.id,minna79],[minna1112.id,minna1112],[minnaEarly.id,minnaEarly],[writingTransfer.id,writingTransfer],[readingComprehension.id,readingComprehension]]);
+const listeningComprehension={
+ id:'starter-listening-comprehension',version:'1',title:'Понимание коротких аудиофрагментов',
+ coverage:'Два коротких фрагмента IRODORI: первый уже доступен в практике и может быть знаком. Результат показывает ответы на эти задания, не определяет уровень или независимое владение аудированием. Фрагменты сверены с рабочим листом и локальным автоматическим распознаванием, без проверки носителем.',
+ items:[
+  {id:'vietnam',skill:'Страна в короткой реплике',lessonId:'starter-from-to',prompt:'Из какой страны приехал говорящий?',audio:{id:'104ecd5d9fc1a7ab36033b187f2242ce4177c052dd29fd4f9fe4ddcd7bad0b09',start:1.6,end:4.2},options:['Вьетнам.','Китай.','Индонезия.'],answer:'Вьетнам.',feedback:'ベトナムから来ました。 — Я приехал(а) из Вьетнама.'},
+  {id:'indonesia',skill:'Страна во второй реплике',lessonId:'starter-from-to',prompt:'Из какой страны приехал говорящий в этой реплике?',audio:{id:'104ecd5d9fc1a7ab36033b187f2242ce4177c052dd29fd4f9fe4ddcd7bad0b09',start:16,end:18.5},options:['Вьетнам.','Индонезия.','Япония.'],answer:'Индонезия.',feedback:'インドネシアから来ました。 — Я приехал(а) из Индонезии.'}
+ ]
+};
+const diagnostics=new Map([[diagnostic.id,diagnostic],[minna79.id,minna79],[minna1112.id,minna1112],[minnaEarly.id,minnaEarly],[writingTransfer.id,writingTransfer],[readingComprehension.id,readingComprehension],[listeningComprehension.id,listeningComprehension]]);
 function definition(id=diagnostic.id){const item=diagnostics.get(id);if(!item)throw new RangeError('Unknown diagnostic');return item;}
 
 export function getDiagnostic(id=diagnostic.id) {

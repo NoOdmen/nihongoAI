@@ -181,3 +181,13 @@ test('reading diagnostic HTTP keeps pre-submit translation private and preserves
  const response=await fetch(`${base}/api/v1/diagnostic/submit`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({clientId:'read-http',diagnosticId:id,answers})});assert.equal(response.status,200);assert.equal((await response.json()).translations.length,2);
  assert.equal((await (await fetch(`${base}/api/v1/diagnostic/history`)).json()).length,0);assert.equal((await (await fetch(`${base}/api/v1/diagnostic/history?set=${id}`)).json()).length,1);
 });
+test('listening set hides transcripts, grades independently and preserves earlier histories',()=>{
+ const dir=mkdtempSync(join(tmpdir(),'nihongo-listening-diagnostic-'));const db=join(dir,'diagnostics.sqlite');try{
+ const id='starter-listening-comprehension',set=getDiagnostic(id);assert.equal(set.version,'1');assert.equal(set.items.length,2);assert.ok(set.items.every(item=>item.audio && !('feedback' in item) && !('answer' in item)));assert.ok(!JSON.stringify(set).includes('来ました'));
+ const answers=[{itemId:'vietnam',answer:'Вьетнам.'},{itemId:'indonesia',answer:'Индонезия.'}];const result=submitDiagnostic(db,{clientId:'listening',diagnosticId:id,answers});assert.equal(result.correctCount,2);assert.match(result.results[1].feedback,/インドネシアから来ました/);assert.equal(getDiagnosticHistory(db,id).length,1);assert.equal(getDiagnosticHistory(db).length,0);
+ }finally{rmSync(dir,{recursive:true,force:true});}
+});
+test('listening diagnostic cannot submit when local audio is missing',async t=>{
+ const dir=mkdtempSync(join(tmpdir(),'nihongo-listening-missing-'));const app=createApp({dataRoot:dir});await new Promise(resolve=>app.listen(0,'127.0.0.1',resolve));t.after(async()=>{await new Promise(resolve=>app.close(resolve));rmSync(dir,{recursive:true,force:true});});
+ const base=`http://127.0.0.1:${app.address().port}`,id='starter-listening-comprehension';const set=await (await fetch(`${base}/api/v1/diagnostic?set=${id}`)).json();const answers=set.items.map(item=>({itemId:item.id,answer:item.options[0]}));const response=await fetch(`${base}/api/v1/diagnostic/submit`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({clientId:'no-audio',diagnosticId:id,answers})});assert.equal(response.status,503);assert.equal((await (await fetch(`${base}/api/v1/diagnostic/history?set=${id}`)).json()).length,0);
+});

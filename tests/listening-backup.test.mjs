@@ -1,0 +1,44 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {encodeListeningBackup,decodeListeningBackup,restoreListeningBackup} from '../web/listening-backup.js';
+class Storage {
+ constructor(entries=[]){this.data=new Map(entries);this.fail=false;this.writes=0;}
+ getItem(k){return this.data.get(k)??null;}
+ setItem(k,v){if(this.fail && ++this.writes===2)throw new Error('quota');this.data.set(k,v);}
+ removeItem(k){this.data.delete(k);}
+}
+const rows=[
+ ['nihongo-listening-situation-v1',{exerciseId:'irodori-worksheet-x-03-1',choice:'shopping'}],
+ ['nihongo-listening-self-assessment-v1',{exerciseId:'irodori-worksheet-x-03-1',assessment:'partial'}],
+ ['nihongo-listening-origin-v1',{exerciseId:'irodori-worksheet-x-03-2',choice:'origin'}],
+ ['nihongo-listening-irodori-detail-v1',{exerciseId:'irodori-x-03-2-country-v1',choice:'vietnam'}],
+ ['nihongo-listening-detail-v1',{exerciseId:'original-library-hours-v1',choice:'9'}],
+];
+const entries=rows.map(([k,v])=>[k,JSON.stringify(v)]);
+test('exports only current known values and merges without overwriting',()=>{
+ const source=new Storage([...entries,['private','secret audio']]);const raw=encodeListeningBackup(source);assert.equal(decodeListeningBackup(raw).results.length,5);assert.doesNotMatch(raw,/secret|audio/);
+ const target=new Storage([[rows[0][0],JSON.stringify({...rows[0][1],choice:'directions'})]]);
+ assert.deepEqual(restoreListeningBackup(target,raw),{added:4,same:0,conflicts:1});assert.equal(JSON.parse(target.getItem(rows[0][0])).choice,'directions');
+ assert.deepEqual(restoreListeningBackup(target,raw),{added:0,same:4,conflicts:1});
+});
+test('rejects malformed, unknown and oversized input before writes',()=>{
+ const raw=encodeListeningBackup(new Storage(entries));const valid=JSON.parse(raw);const target=new Storage();
+ const bad=[{...valid,version:2},{...valid,unknown:1},{...valid,results:[...valid.results,valid.results[0]]},{...valid,results:[{key:'other',value:{}}]},{...valid,results:[{...valid.results[0],value:{...valid.results[0].value,choice:'bad'}}]},{...valid,results:[{...valid.results[0],value:{...valid.results[0].value,private:'x'}}]}];
+ for(const value of bad)assert.throws(()=>restoreListeningBackup(target,JSON.stringify(value)));assert.throws(()=>decodeListeningBackup(' '.repeat(8193)));assert.equal(target.data.size,0);
+ const invalid=new Storage([[rows[0][0],'{']]);assert.throws(()=>encodeListeningBackup(invalid));assert.throws(()=>restoreListeningBackup(invalid,raw));
+});
+test('rolls back earlier writes if storage rejects a later write',()=>{
+ const target=new Storage();target.fail=true;assert.throws(()=>restoreListeningBackup(target,encodeListeningBackup(new Storage(entries))));assert.equal(target.data.size,0);
+});
+import {mkdtemp,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {build} from '../scripts/build.mjs';
+import {createApp} from '../server/main.mjs';
+test('settings and backup module are served and included in offline shell',async t=>{
+ const dir=await mkdtemp(join(tmpdir(),'nihongo-backup-'));const webRoot=join(dir,'dist');await build({outputDir:webRoot});
+ const server=createApp({dataRoot:join(dir,'data'),webRoot});await new Promise(ok=>server.listen(0,'127.0.0.1',ok));
+ t.after(async()=>{await new Promise(ok=>server.close(ok));await rm(dir,{recursive:true,force:true});});
+ const base=`http://127.0.0.1:${server.address().port}`;const module=await fetch(base+'/listening-backup.js');assert.equal(module.status,200);assert.match(module.headers.get('content-type'),/text\/javascript/);
+ assert.match(await (await fetch(base+'/settings')).text(),/listening-settings-export/);assert.match(await (await fetch(base+'/sw.js')).text(),/listening-backup\.js/);
+});

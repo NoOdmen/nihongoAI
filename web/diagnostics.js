@@ -6,10 +6,10 @@ const history = section.querySelector('[data-diagnostic-history]');
 let definition, retry, loadSequence=0;
 const label=make('label','Выберите проверку');label.htmlFor='diagnostic-set';
 const selector=document.createElement('select');selector.id='diagnostic-set';
-for(const [id,title] of [['starter-skills','Начальные пять навыков'],['minna-7-9-skills','Дополнительно: темы Minna 7–9'],['minna-11-12-skills','Дополнительно: темы Minna 11–12'],['minna-1-6-10-skills','Дополнительно: темы Minna 1–6 и 10'],['starter-transfer-writing','Самостоятельные письменные ответы'],['starter-reading-comprehension','Понимание коротких текстов']]) {const option=make('option',title);option.value=id;selector.append(option);}
+for(const [id,title] of [['starter-skills','Начальные пять навыков'],['minna-7-9-skills','Дополнительно: темы Minna 7–9'],['minna-11-12-skills','Дополнительно: темы Minna 11–12'],['minna-1-6-10-skills','Дополнительно: темы Minna 1–6 и 10'],['starter-transfer-writing','Самостоятельные письменные ответы'],['starter-reading-comprehension','Понимание коротких текстов'],['starter-listening-comprehension','Понимание коротких аудиофрагментов']]) {const option=make('option',title);option.value=id;selector.append(option);}
 form.before(label,selector);
 const selectedSet=new URLSearchParams(location.search).get('set');
-if (['starter-skills','minna-7-9-skills','minna-11-12-skills','minna-1-6-10-skills','starter-transfer-writing','starter-reading-comprehension'].includes(selectedSet)) selector.value=selectedSet;
+if (['starter-skills','minna-7-9-skills','minna-11-12-skills','minna-1-6-10-skills','starter-transfer-writing','starter-reading-comprehension','starter-listening-comprehension'].includes(selectedSet)) selector.value=selectedSet;
 selector.addEventListener('change',()=>{retry=null;window.history.replaceState(null,'',selector.value==='starter-skills'?'/diagnostics':`/diagnostics?set=${encodeURIComponent(selector.value)}`);start();});
 
 function renderHistory(entries) {
@@ -28,7 +28,7 @@ function renderHistory(entries) {
       for(const passage of result.translations)details.append(make('p',`${passage.title}: ${passage.translation}`));
       article.append(details);
     }
-    const weak = result.results.find(item => item.lessonId === result.recommendedLessonId);
+    const weak = result.results.find(item => item.correct === false && item.lessonId === result.recommendedLessonId);
     if (weak && /^[a-z0-9-]+$/.test(weak.lessonId)) {
       const paragraph=make('p',`Рекомендуем повторить: ${weak.skill}. `);const link=make('a','Открыть урок');link.href=`/course?lesson=${encodeURIComponent(weak.lessonId)}`;paragraph.append(link);article.append(paragraph);
     } else article.append(make('p',weak ? `Рекомендуем повторить: ${weak.skill}.` : result.disputedCount ? 'Есть ответы, которым нужна проверка; вывод об их правильности не сделан.' : 'Все ответы верны в пределах этой небольшой проверки.'));
@@ -47,13 +47,23 @@ async function start() {
     const loaded=await response.json();if(sequence!==loadSequence)return;definition=loaded;
     section.querySelector('[data-diagnostic-coverage]').textContent = definition.coverage;
     form.replaceChildren();
-    let previousPassage=null;
+    if(definition.id==='starter-listening-comprehension'){const credit=make('p','© The Japan Foundation Japanese-Language Institute, Urawa. IRODORI Starter, урок 3, ❷; для личного изучения. ');const link=make('a','Источник аудио и рабочих листов');link.href='https://www.irodori.jpf.go.jp/en/resources.html';link.rel='noopener noreferrer';credit.append(link);form.append(credit);}
+    let previousPassage=null;const heard=new Set();let audioFailed=false;let submitButton;
+    const updateSubmit=()=>{if(submitButton)submitButton.disabled=audioFailed || definition.items.some(item=>item.audio && !heard.has(item.id));};
     for (const item of definition.items) {
       if(item.passageId && item.passageId!==previousPassage) {
         const passage=definition.passages?.find(value=>value.id===item.passageId);
         if(!passage) throw new Error('Missing passage');
         form.append(make('h3',passage.title),make('p',`Цель: ${passage.goal}`));
         const text=make('p',passage.text);text.lang='ja';form.append(text);previousPassage=item.passageId;
+      }
+      if(item.audio) {
+        const audio=document.createElement('audio');audio.preload='metadata';audio.src=`/api/v1/audio/${item.audio.id}`;audio.setAttribute('aria-label',`Аудиофрагмент: ${item.prompt}`);
+        const play=make('button','Прослушать фрагмент');play.type='button';const audioStatus=make('p','Прослушайте фрагмент перед ответом.');audioStatus.setAttribute('role','status');let playing=false;
+        audio.addEventListener('error',()=>{audioFailed=true;playing=false;play.disabled=true;heard.delete(item.id);audioStatus.textContent='Не удалось загрузить локальную запись. Сдача недоступна.';updateSubmit();});
+        audio.addEventListener('timeupdate',()=>{if(playing && audio.currentTime>=item.audio.end){audio.pause();playing=false;heard.add(item.id);audioStatus.textContent='Фрагмент воспроизведён.';updateSubmit();}});
+        play.addEventListener('click',()=>{playing=true;audio.currentTime=item.audio.start;try{const promise=audio.play();if(promise && typeof promise.catch==='function')promise.catch(()=>{playing=false;audioStatus.textContent='Не удалось воспроизвести фрагмент. Попробуйте ещё раз.';});}catch{playing=false;audioStatus.textContent='Не удалось воспроизвести фрагмент. Попробуйте ещё раз.';}});
+        form.append(play,audio,audioStatus);
       }
       const field = make('fieldset'); field.append(make('legend',item.prompt));
       if(item.type==='input') {
@@ -66,7 +76,7 @@ async function start() {
       });
       form.append(field);
     }
-    const button = make('button','Проверить ответы'); button.type = 'submit'; form.append(button);
+    const button = make('button','Проверить ответы'); button.type = 'submit'; submitButton=button;form.append(button);updateSubmit();
     await loadHistory(definition.id,sequence); if(sequence===loadSequence)status.textContent = '';
   } catch { if(sequence===loadSequence)status.textContent = 'Не удалось загрузить диагностику. Проверьте локальный сервер.'; }
 }
@@ -77,9 +87,10 @@ form.addEventListener('submit',async event => {
   if (answers.some(item => typeof item.answer !== 'string')) return;
   const payload = JSON.stringify(answers);
   if (!retry || retry.payload !== payload) retry = {payload,clientId:crypto.randomUUID()};
-  const button = form.querySelector('button'); button.disabled = true; selector.disabled=true; status.textContent = 'Сохраняем результат…';
+  const button = form.querySelector('button[type=submit]');if(button.disabled)return; button.disabled = true; selector.disabled=true; status.textContent = 'Сохраняем результат…';
   try {
     const response = await fetch('/api/v1/diagnostic/submit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({clientId:retry.clientId,diagnosticId:definition.id,answers})});
+    if (response.status===503 && definition.id==='starter-listening-comprehension') {status.textContent='Локальная запись недоступна. Сдача невозможна до восстановления файла.';return;}
     if (!response.ok) throw new Error();
     retry = null;
     await loadHistory(); status.textContent = 'Результат сохранён. История и рекомендации ниже.';

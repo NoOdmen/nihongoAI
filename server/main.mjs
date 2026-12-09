@@ -36,6 +36,7 @@ assets.set('/lesson.js', ['lesson.js', 'text/javascript']);
 assets.set('/audio.js', ['audio.js', 'text/javascript']);
 assets.set('/listening-practice.js', ['listening-practice.js', 'text/javascript']);
 assets.set('/listening-detail.js', ['listening-detail.js', 'text/javascript']);
+assets.set('/listening-backup.js', ['listening-backup.js', 'text/javascript']);
 assets.set('/kana.js', ['kana.js', 'text/javascript']);
 assets.set('/kanji.js', ['kanji.js', 'text/javascript']);
 assets.set('/kanji-strokes-data.js', ['kanji-strokes-data.js', 'text/javascript']);
@@ -201,7 +202,13 @@ export function createApp({dataRoot = resolve(root,'data'), webRoot = resolve(ro
           if (url.pathname === '/api/v1/dictionary/review-card') return send(200,addStudyCard(dataRoot,input));
           if (url.pathname === '/api/v1/reading/attempt') return send(200,{attempt:submitReading(readingDb,input),state:getReadingState(readingDb,input.readingId)});
           if (url.pathname === '/api/v1/writing/attempt') return send(200,{attempt:submitWriting(writingDb,input),state:getWritingState(writingDb)});
-          if (url.pathname === '/api/v1/diagnostic/submit') return send(200, submitDiagnostic(diagnosticDb, input));
+          if (url.pathname === '/api/v1/diagnostic/submit') {
+            if(input?.diagnosticId==='starter-listening-comprehension') {
+              try {const audio=await readAudio(dataRoot,'104ecd5d9fc1a7ab36033b187f2242ce4177c052dd29fd4f9fe4ddcd7bad0b09');if(audio.status!==200)return send(503,{error:'Listening audio unavailable'});}
+              catch {return send(503,{error:'Listening audio unavailable'});}
+            }
+            return send(200, submitDiagnostic(diagnosticDb, input));
+          }
           const attempt = submitAttempt(learnerDb, input);
           return send(200, {attempt, state:getLessonState(learnerDb,input.lessonId)});
         } catch (error) {

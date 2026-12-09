@@ -38,9 +38,10 @@ const extraRefs = {
   kouen:[['starter-invitation',0]],
   eki:[['starter-travel-time',0]]
 };
-extraRefs.hon.push(['starter-tari-list',0],['starter-plain-polite',0],['starter-opinion',1],['starter-quoted-speech',1]);
+extraRefs.hon.push(['starter-relative-clause',0],['starter-toki-before',0],['starter-toki-after',0],['starter-favor-kureru',1],['starter-condition-tara',0],['starter-even-if',1],['starter-tari-list',0],['starter-plain-polite',0],['starter-opinion',1],['starter-quoted-speech',1]);
 extraRefs.mizu.push(['starter-tari-list',0]);
 words.push(...dictionaryExtra);
+words.push({id:'botan',japanese:'ボタン',reading:'ぼたん',meaning:'кнопка',partOfSpeech:'существительное',exampleRefs:[['starter-condition-to',0]]});
 words.push({id:'sushi',japanese:'すし',reading:'すし',meaning:'суши',partOfSpeech:'существительное',exampleRefs:[['starter-experience',0]]},{id:'samuku',japanese:'寒く',reading:'さむく',meaning:'холодно (форма 寒い)',partOfSpeech:'い-прилагательное',exampleRefs:[['starter-become',0]]});
 const parts = ['существительное','глагол','местоимение','い-прилагательное','な-прилагательное','наречие','счётное слово'];
 const normalize = value => value.normalize('NFKC').toLocaleLowerCase('ru').trim();

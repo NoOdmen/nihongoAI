@@ -80,3 +80,26 @@ courseApply.addEventListener('click',async()=>{
  try {await courseStore.restore(courseCandidate);courseCandidate=null;courseStatus.textContent='Уроки и ответы добавлены. Ответы не отправлялись.';}
  catch {courseStatus.textContent='Копия конфликтует с текущими данными или хранилище недоступно. Изменений нет.';courseCandidate=null;}
 });
+
+// Listening results are a separate, strictly validated local backup.
+import {encodeListeningBackup,decodeListeningBackup,restoreListeningBackup} from './listening-backup.js';
+const listeningExport=document.querySelector('#listening-settings-export');
+const listeningFile=document.querySelector('#listening-settings-file');
+const listeningApply=document.querySelector('#listening-settings-apply');
+const listeningStatus=document.querySelector('#listening-settings-status');
+let listeningCandidate=null;
+listeningExport.addEventListener('click',()=>{
+ try {const raw=encodeListeningBackup(localStorage);const url=URL.createObjectURL(new Blob([raw],{type:'application/json'}));const link=document.createElement('a');link.href=url;link.download='nihongo-listening-results.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);listeningStatus.textContent='Копия ответов и самооценки подготовлена.';}
+ catch {listeningStatus.textContent='Не удалось подготовить копию: проверьте доступность и целостность данных браузера.';}
+});
+listeningFile.addEventListener('change',async()=>{
+ listeningCandidate=null;listeningApply.disabled=true;
+ try {const selected=listeningFile.files[0];if(!selected || selected.size>8192)throw new Error();const raw=await selected.text();const data=decodeListeningBackup(raw);listeningCandidate=raw;listeningApply.disabled=false;listeningStatus.textContent=`Файл проверен: записей ${data.results.length}. Нажмите «Добавить», чтобы восстановить отсутствующие ответы.`;}
+ catch {listeningStatus.textContent='Файл не прошёл проверку. Изменений нет.';}
+});
+listeningApply.addEventListener('click',()=>{
+ if(!listeningCandidate)return;listeningApply.disabled=true;
+ try {const report=restoreListeningBackup(localStorage,listeningCandidate);listeningStatus.textContent=`Добавлено: ${report.added}; уже совпадают: ${report.same}; сохранены существующие при конфликте: ${report.conflicts}.`;}
+ catch(error) {listeningStatus.textContent=error.message==='Rollback failed'?'Не удалось завершить восстановление или полностью отменить изменения. Проверьте ответы аудирования.':'Не удалось восстановить копию; изменения отменены.';}
+ listeningCandidate=null;
+});

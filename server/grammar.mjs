@@ -168,6 +168,14 @@ const notes = {
   ,'starter-opinion': {construction:'普通形 + と思います',meaning:'Мнение',usage:'と отмечает содержание мысли.',limitations:'Перед と утверждение с существительным или な-прилагательным использует だ.',comparisons:[{lessonId:'starter-quoted-speech',explanation:'と言いました передаёт сказанное.'}]}
   ,'starter-quoted-speech': {construction:'普通形 + と言いました',meaning:'Передача слов',usage:'と отмечает содержание сказанного.',limitations:'В прямой цитате сохраняются исходные слова.',comparisons:[{lessonId:'starter-opinion',explanation:'と思います передаёт мысль говорящего.'}]}
 
+  ,'starter-relative-clause': {construction:'普通形 + 名詞',meaning:'Определение существительного',usage:'Предложение стоит перед определяемым существительным.',limitations:'Исполнитель внутри определения часто отмечается が.',comparisons:[{lessonId:'starter-adjective-noun',explanation:'Прилагательное также может определять существительное.'}]}
+  ,'starter-toki-before': {construction:'辞書形 + とき',meaning:'Время до события',usage:'В данном контексте словарная форма обозначает предстоящее событие.',limitations:'Временная связь зависит от глагола и контекста.',comparisons:[{lessonId:'starter-toki-after',explanation:'た形 может указывать на уже завершённое событие.'}]}
+  ,'starter-toki-after': {construction:'た形 + とき',meaning:'Время после события',usage:'た形 указывает на завершение события к моменту другого действия.',limitations:'Смысл временной связи зависит от глагола и контекста.',comparisons:[{lessonId:'starter-toki-before',explanation:'辞書形 может указывать на ещё не наступившее событие.'}]}
+  ,'starter-condition-to': {construction:'普通形非過去 + と',meaning:'Закономерное условие',usage:'と связывает условие с закономерным результатом.',limitations:'В результате обычно не выражается воля или просьба говорящего.',comparisons:[{lessonId:'starter-condition-tara',explanation:'たら может вводить условие для действия по желанию говорящего.'}]}
+  ,'starter-favor-kureru': {construction:'て形 + くれます',meaning:'Действие для говорящего',usage:'Другой человек выполняет услугу для говорящего или его круга.',limitations:'Направление услуги зависит от точки зрения.',comparisons:[{lessonId:'starter-give-receive',explanation:'くれる также связано с направлением передачи.'}]}
+  ,'starter-condition-tara': {construction:'た形 + ら',meaning:'Условие',usage:'たら может вводить условие будущего действия.',limitations:'Конструкция имеет и другие контекстные значения.',comparisons:[{lessonId:'starter-even-if',explanation:'ても выражает уступку, а не только условие.'}]}
+  ,'starter-even-if': {construction:'て形 + も',meaning:'Уступка',usage:'ても может означать «даже если».',limitations:'В てもいい выражается разрешение.',comparisons:[{lessonId:'starter-permission',explanation:'てもいいですか спрашивает о разрешении.'}]}
+
 };
 const normalize = text => text.normalize('NFKC').toLocaleLowerCase('ru').trim();
 
