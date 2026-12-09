@@ -6,10 +6,10 @@ const history = section.querySelector('[data-diagnostic-history]');
 let definition, retry, loadSequence=0;
 const label=make('label','Выберите проверку');label.htmlFor='diagnostic-set';
 const selector=document.createElement('select');selector.id='diagnostic-set';
-for(const [id,title] of [['starter-skills','Начальные пять навыков'],['minna-7-9-skills','Дополнительно: темы Minna 7–9'],['minna-11-12-skills','Дополнительно: темы Minna 11–12'],['minna-1-6-10-skills','Дополнительно: темы Minna 1–6 и 10'],['starter-transfer-writing','Самостоятельные письменные ответы']]) {const option=make('option',title);option.value=id;selector.append(option);}
+for(const [id,title] of [['starter-skills','Начальные пять навыков'],['minna-7-9-skills','Дополнительно: темы Minna 7–9'],['minna-11-12-skills','Дополнительно: темы Minna 11–12'],['minna-1-6-10-skills','Дополнительно: темы Minna 1–6 и 10'],['starter-transfer-writing','Самостоятельные письменные ответы'],['starter-reading-comprehension','Понимание коротких текстов']]) {const option=make('option',title);option.value=id;selector.append(option);}
 form.before(label,selector);
 const selectedSet=new URLSearchParams(location.search).get('set');
-if (['starter-skills','minna-7-9-skills','minna-11-12-skills','minna-1-6-10-skills','starter-transfer-writing'].includes(selectedSet)) selector.value=selectedSet;
+if (['starter-skills','minna-7-9-skills','minna-11-12-skills','minna-1-6-10-skills','starter-transfer-writing','starter-reading-comprehension'].includes(selectedSet)) selector.value=selectedSet;
 selector.addEventListener('change',()=>{retry=null;window.history.replaceState(null,'',selector.value==='starter-skills'?'/diagnostics':`/diagnostics?set=${encodeURIComponent(selector.value)}`);start();});
 
 function renderHistory(entries) {
@@ -23,6 +23,11 @@ function renderHistory(entries) {
     const list = make('ul');
     for (const item of result.results) list.append(make('li',`${item.skill}: ${item.correct === null ? 'нужна проверка' : item.correct ? 'верно' : 'ошибка'}. ${item.feedback}`));
     article.append(list);
+    if(Array.isArray(result.translations)) {
+      const details=make('details');details.append(make('summary','Показать переводы текстов'));
+      for(const passage of result.translations)details.append(make('p',`${passage.title}: ${passage.translation}`));
+      article.append(details);
+    }
     const weak = result.results.find(item => item.lessonId === result.recommendedLessonId);
     if (weak && /^[a-z0-9-]+$/.test(weak.lessonId)) {
       const paragraph=make('p',`Рекомендуем повторить: ${weak.skill}. `);const link=make('a','Открыть урок');link.href=`/course?lesson=${encodeURIComponent(weak.lessonId)}`;paragraph.append(link);article.append(paragraph);
@@ -42,7 +47,14 @@ async function start() {
     const loaded=await response.json();if(sequence!==loadSequence)return;definition=loaded;
     section.querySelector('[data-diagnostic-coverage]').textContent = definition.coverage;
     form.replaceChildren();
+    let previousPassage=null;
     for (const item of definition.items) {
+      if(item.passageId && item.passageId!==previousPassage) {
+        const passage=definition.passages?.find(value=>value.id===item.passageId);
+        if(!passage) throw new Error('Missing passage');
+        form.append(make('h3',passage.title),make('p',`Цель: ${passage.goal}`));
+        const text=make('p',passage.text);text.lang='ja';form.append(text);previousPassage=item.passageId;
+      }
       const field = make('fieldset'); field.append(make('legend',item.prompt));
       if(item.type==='input') {
         const label=make('label','Ваш ответ по-японски');const input=document.createElement('input');

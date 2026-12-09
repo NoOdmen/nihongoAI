@@ -1,3 +1,4 @@
+import { getExperienceLessons } from './curriculum-experience.mjs';
 import { getPlacesLessons } from './curriculum-places.mjs';
 import { getDescriptionLessons } from './curriculum-description.mjs';
 import { getQuantityLessons } from './curriculum-quantity.mjs';
@@ -142,6 +143,7 @@ const chapters = [
   {id:'quantity',title:'Количество, время и сравнение',lessonIds:['starter-counter-general','starter-counter-people','starter-counter-flat','starter-frequency','starter-travel-time','starter-noun-past','starter-adjective-past','starter-comparison']},
   {id:'intentions',title:'Желания и действия',lessonIds:['starter-want-object','starter-want-action','starter-purpose-motion','starter-te-form','starter-prohibition','starter-progressive']},
   {id:'sequence',title:'Порядок действий и возможности',lessonIds:['starter-connect-actions','starter-after-tekara','starter-obligation','starter-no-need','starter-ability-koto','starter-before-maeni']},
+  {id:'experience',title:'Опыт, изменения и мнения',lessonIds:['starter-experience','starter-tari-list','starter-become','starter-plain-polite','starter-opinion','starter-quoted-speech']},
 ];
 export function getCurriculum() {
   const course=structuredClone(curriculum);
@@ -150,6 +152,7 @@ export function getCurriculum() {
   course.lessons.push(...getQuantityLessons());
   course.lessons.push(...getActionLessons());
   course.lessons.push(...getSequenceLessons());
+  course.lessons.push(...getExperienceLessons());
   const lookup=new Map();
   for(const chapter of chapters) for(const id of chapter.lessonIds) {
     if(lookup.has(id)) throw new Error('Duplicate chapter lesson');

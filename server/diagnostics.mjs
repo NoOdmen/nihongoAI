@@ -67,12 +67,29 @@ const writingTransfer = {
   {id:'frequency',type:'input',skill:'Частота действия',lessonId:'starter-frequency',prompt:'Напишите: «Хожу пешком раз в неделю». Используйте 週に一回 и 歩きます.',accepted:['週に一回歩きます','しゅうにいっかいあるきます','週に一回あるきます','しゅうにいっかい歩きます'],errors:[{answers:['週に二回歩きます','しゅうににかいあるきます'],feedback:'二回 означает два раза; требуется 一回.'}],feedback:'週に一回 — раз в неделю.'}
  ]
 };
-const diagnostics=new Map([[diagnostic.id,diagnostic],[minna79.id,minna79],[minna1112.id,minna1112],[minnaEarly.id,minnaEarly],[writingTransfer.id,writingTransfer]]);
+const readingComprehension = {
+ id:'starter-reading-comprehension',version:'1',title:'Понимание коротких текстов',
+ coverage:'Два авторских коротких текста и шесть вопросов с выбором ответа: общий смысл, детали и вывод из текста. Аудирование, самостоятельное письмо, устная речь и понимание длинных текстов не проверяются. Это не оценка JLPT; материалы ожидают лингвистической проверки.',
+ passages:[
+  {id:'library',title:'Библиотека',goal:'Понять сообщение о закрытии и планах на другой день.',text:'図書館は今日休みです。田中さんは明日、本を読みます。',translation:'Сегодня библиотека закрыта. Танака будет читать книгу завтра.'},
+  {id:'route',title:'Дорога в школу',goal:'Понять маршрут, транспорт и время прибытия.',text:'駅から学校までバスで行きます。八時に学校に着きます。',translation:'От станции до школы еду на автобусе. Прибываю в школу в восемь часов.'}
+ ],
+ items:[
+  {id:'library-main',passageId:'library',skill:'Общий смысл сообщения',lessonId:'starter-topic-copula',prompt:'О чём прежде всего говорится в сообщении?',options:['О закрытии библиотеки сегодня и планах на завтра.','О цене книги в магазине.','О поездке в школу.'],answer:'О закрытии библиотеки сегодня и планах на завтра.',feedback:'Первое предложение сообщает о сегодняшнем закрытии; второе — о чтении завтра.'},
+  {id:'library-detail',passageId:'library',skill:'Деталь о времени',lessonId:'starter-time-ni',prompt:'Когда Танака будет читать книгу?',options:['Сегодня.','Завтра.','Вчера.'],answer:'Завтра.',feedback:'明日 означает «завтра».'},
+  {id:'library-inference',passageId:'library',skill:'Вывод о закрытии',lessonId:'starter-topic-copula',prompt:'По сообщению, открыта ли библиотека сегодня?',options:['Да.','В тексте не сказано.','Нет.'],answer:'Нет.',feedback:'Сегодня библиотека 休み — закрыта.'},
+  {id:'route-main',passageId:'route',skill:'Общий смысл маршрута',lessonId:'starter-from-to',prompt:'Какой путь описан?',options:['От школы до станции.','От станции до школы.','От парка до библиотеки.'],answer:'От станции до школы.',feedback:'駅から отмечает начало у станции, 学校まで — конечную точку у школы.'},
+  {id:'route-detail',passageId:'route',skill:'Деталь о транспорте',lessonId:'starter-means-de',prompt:'На чём едут до школы?',options:['Пешком.','На поезде.','На автобусе.'],answer:'На автобусе.',feedback:'バスで обозначает средство передвижения — автобус.'},
+  {id:'route-inference',passageId:'route',skill:'Вывод о времени',lessonId:'starter-time-ni',prompt:'В этой поездке прибывают в школу в семь часов?',options:['Нет, в восемь.','Да, в семь.','Время не указано.'],answer:'Нет, в восемь.',feedback:'八時に学校に着きます указывает прибытие в восемь.'}
+ ]
+};
+const diagnostics=new Map([[diagnostic.id,diagnostic],[minna79.id,minna79],[minna1112.id,minna1112],[minnaEarly.id,minnaEarly],[writingTransfer.id,writingTransfer],[readingComprehension.id,readingComprehension]]);
 function definition(id=diagnostic.id){const item=diagnostics.get(id);if(!item)throw new RangeError('Unknown diagnostic');return item;}
 
 export function getDiagnostic(id=diagnostic.id) {
   const diagnostic=definition(id);
-  return {...diagnostic,items:diagnostic.items.map(({answer,feedback,accepted,errors,...item}) => structuredClone(item))};
+  const {passages,...rest}=diagnostic;
+  return {...rest,...(passages ? {passages:passages.map(({translation,...passage})=>structuredClone(passage))} : {}),items:diagnostic.items.map(({answer,feedback,accepted,errors,...item}) => structuredClone(item))};
 }
 
 function openDb(path) {
@@ -111,6 +128,7 @@ export function submitDiagnostic(dbPath, input) {
         return {itemId:item.id,skill:item.skill,lessonId:item.lessonId,correct:grade.verdict==='disputed'?null:grade.verdict==='correct',verdict:grade.verdict,feedback:grade.feedback};
       });
       const result = {clientId:input.clientId,diagnosticId:diagnostic.id,version:diagnostic.version,createdAt:new Date().toISOString(),coverage:diagnostic.coverage,results,correctCount:results.filter(x => x.correct===true).length,totalCount:results.length,recommendedLessonId:results.find(x => x.correct===false)?.lessonId ?? null};
+      if(diagnostic.id===readingComprehension.id)result.translations=readingComprehension.passages.map(({id,title,translation})=>({id,title,translation}));
       if(diagnostic.id===writingTransfer.id){result.gradedCount=results.filter(item=>item.correct!==null).length;result.disputedCount=results.filter(item=>item.correct===null).length;}
       db.prepare('INSERT INTO diagnostic_attempts VALUES (?,?,?)').run(input.clientId,canonical,JSON.stringify(result));
       db.exec('COMMIT'); return {...result,replayed:false};

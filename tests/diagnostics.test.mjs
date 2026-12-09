@@ -160,3 +160,24 @@ test('writing diagnostic HTTP hides keys before submission and preserves dispute
  assert.equal(result.gradedCount,0);assert.equal(result.disputedCount,7);assert.equal(result.correctCount,0);assert.equal(result.recommendedLessonId,null);
  assert.equal((await (await fetch(`${base}/api/v1/diagnostic/history?set=${id}`)).json()).length,1);
 });
+
+test('reading diagnostic exposes two Japanese texts but withholds translations and keys until grading',async()=>{
+ const {getCurriculum}=await import('../server/curriculum.mjs');const dir=mkdtempSync(join(tmpdir(),'nihongo-reading-diagnostic-'));const db=join(dir,'diagnostics.sqlite');
+ try {
+  const id='starter-reading-comprehension',set=getDiagnostic(id);assert.equal(set.version,'1');assert.equal(set.passages.length,2);assert.equal(set.items.length,6);
+  assert.ok(set.passages.every(item=>item.text && item.goal && !('translation' in item)));assert.ok(set.items.every(item=>!('answer' in item)&&!('feedback' in item)));
+  const lessons=new Set(getCurriculum().lessons.map(item=>item.id));assert.ok(set.items.every(item=>lessons.has(item.lessonId) && set.passages.some(passage=>passage.id===item.passageId)));
+  const answers=['О закрытии библиотеки сегодня и планах на завтра.','Завтра.','Нет.','От станции до школы.','На автобусе.','Нет, в восемь.'];
+  const entries=set.items.map((item,index)=>({itemId:item.id,answer:answers[index]}));
+  const result=submitDiagnostic(db,{clientId:'reading-test',diagnosticId:id,answers:entries});assert.equal(result.correctCount,6);assert.equal(result.translations.length,2);assert.ok(result.translations.every(item=>item.translation));
+  assert.equal(submitDiagnostic(db,{clientId:'reading-test',diagnosticId:id,answers:entries}).replayed,true);assert.equal(getDiagnosticHistory(db,id).length,1);assert.equal(getDiagnosticHistory(db,'starter-transfer-writing').length,0);
+ } finally {rmSync(dir,{recursive:true,force:true});}
+});
+test('reading diagnostic HTTP keeps pre-submit translation private and preserves legacy sets',async t=>{
+ const dir=mkdtempSync(join(tmpdir(),'nihongo-reading-diagnostic-http-'));const app=createApp({dataRoot:dir});await new Promise(resolve=>app.listen(0,'127.0.0.1',resolve));
+ t.after(async()=>{await new Promise(resolve=>app.close(resolve));rmSync(dir,{recursive:true,force:true});});
+ const base=`http://127.0.0.1:${app.address().port}`,id='starter-reading-comprehension';const set=await (await fetch(`${base}/api/v1/diagnostic?set=${id}`)).json();
+ assert.ok(!JSON.stringify(set).includes('translation'));const answers=set.items.map(item=>({itemId:item.id,answer:item.options[0]}));
+ const response=await fetch(`${base}/api/v1/diagnostic/submit`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({clientId:'read-http',diagnosticId:id,answers})});assert.equal(response.status,200);assert.equal((await response.json()).translations.length,2);
+ assert.equal((await (await fetch(`${base}/api/v1/diagnostic/history`)).json()).length,0);assert.equal((await (await fetch(`${base}/api/v1/diagnostic/history?set=${id}`)).json()).length,1);
+});

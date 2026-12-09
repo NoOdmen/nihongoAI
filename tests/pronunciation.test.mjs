@@ -23,3 +23,29 @@ test('pending microphone access is stopped after dispose and denied access does 
   const denied=createLocalRecorder({mediaDevices:{getUserMedia:async()=>{throw new Error('denied');}},Recorder:class {},urls:{createObjectURL(){}}});
   await assert.rejects(denied.start());denied.dispose();
 });
+import { mountReference } from '../web/pronunciation.js';
+test('reference plays the verified segment and reports missing or failing audio',async()=>{
+ const old=globalThis.document;
+ class Element {constructor(tag){this.tag=tag;this.children=[];this.handlers={};this.textContent='';}append(...children){this.children.push(...children);}setAttribute(){}addEventListener(key,fn){this.handlers[key]=fn;}play(){return Promise.resolve();}pause(){this.paused=true;}}
+ globalThis.document={createElement:t=>new Element(t),createTextNode:text=>({textContent:text})};
+ const id='104ecd5d9fc1a7ab36033b187f2242ce4177c052dd29fd4f9fe4ddcd7bad0b09';
+ try {const host=new Element('section');mountReference(host,async()=>({ok:true,json:async()=>({items:[{id}]})}));await new Promise(resolve=>setImmediate(resolve));const [,, ,status,play,audio]=host.children;assert.equal(host.children[1].children[0].lang,'ja');assert.match(host.children[1].children[1].textContent,/Я приехал/);assert.equal(play.disabled,false);play.handlers.click();assert.equal(audio.currentTime,1.6);audio.currentTime=4.2;audio.handlers.timeupdate();assert.equal(audio.paused,true);audio.handlers.error();assert.equal(play.disabled,true);assert.match(status.textContent,/Не удалось/);
+ const missing=new Element('section');mountReference(missing,async()=>({ok:true,json:async()=>({items:[]})}));await new Promise(resolve=>setImmediate(resolve));assert.equal(missing.children[4].disabled,true);assert.match(missing.children[3].textContent,/записать себя/);
+ const broken=new Element('section');mountReference(broken,async()=>{throw new Error('offline');});await new Promise(resolve=>setImmediate(resolve));assert.match(broken.children[3].textContent,/Не удалось проверить/);
+ } finally {globalThis.document=old;}
+});
+test('reset revokes a finished local recording',async()=>{
+ let revoked=[];class Recorder {constructor(){this.state='inactive';}start(){this.state='recording';}stop(){this.state='inactive';this.ondataavailable({data:new Blob(['voice'])});this.onstop();}}
+ const recorder=createLocalRecorder({mediaDevices:{getUserMedia:async()=>({getTracks:()=>[{stop(){}}]})},Recorder,urls:{createObjectURL:()=> 'blob:test',revokeObjectURL:url=>revoked.push(url)}});await recorder.start();await recorder.stop();recorder.reset();assert.deepEqual(revoked,['blob:test']);recorder.dispose();assert.equal(revoked.length,1);
+});
+test('unexpected recorder error and stop release microphone and notify UI without a blob',async()=>{
+ for(const event of ['error','stop']) {let stopped=0,notified=0,created=0,current;class Recorder {constructor(){current=this;this.state='inactive';}start(){this.state='recording';}}
+ const recorder=createLocalRecorder({mediaDevices:{getUserMedia:async()=>({getTracks:()=>[{stop(){stopped++;}}]})},Recorder,urls:{createObjectURL(){created++;}},onUnexpectedStop:()=>{notified++;}});
+ await recorder.start();current['on'+event]();current.onstop();assert.equal(stopped,1);assert.equal(notified,1);assert.equal(created,0);await assert.rejects(recorder.stop());recorder.dispose();}
+});
+import { createRecorderLifecycle } from '../web/pronunciation.js';
+test('BFCache hides dispose recording and restore a fresh idle recorder without duplicate callbacks',()=>{
+ let created=0,disposed=0;const states=[];const lifecycle=createRecorderLifecycle(()=>({id:++created,dispose(){disposed++;}}),restored=>states.push(restored));
+ const first=lifecycle.current(),generation=lifecycle.generation();lifecycle.hide();assert.equal(disposed,1);assert.notEqual(lifecycle.generation(),generation);lifecycle.show(true);assert.notEqual(lifecycle.current(),first);assert.equal(created,2);assert.deepEqual(states,[false,true]);
+ lifecycle.hide();lifecycle.show(true);assert.equal(disposed,2);assert.equal(created,3);assert.deepEqual(states,[false,true,false,true]);lifecycle.show(false);assert.equal(created,3);
+});

@@ -161,6 +161,13 @@ const notes = {
   'starter-ability-koto': {construction:'辞書形 + ことができます',meaning:'Умение или возможность',usage:'Словарная форма глагола с ことができます может выражать умение или возможность.',limitations:'Конкретный смысл зависит от контекста.',comparisons:[{lessonId:'starter-want-action',explanation:'たい выражает желание, а ことができます — умение или возможность.'}]},
   'starter-before-maeni': {construction:'辞書形 + 前に',meaning:'Перед действием',usage:'Словарная форма глагола с 前に указывает, перед каким действием происходит другое.',limitations:'Рассмотрена конструкция с глаголом; у 前に есть и другие употребления.',comparisons:[{lessonId:'starter-after-tekara',explanation:'前に — перед действием; てから — после него.'}]}
 
+  ,'starter-experience': {construction:'た形 + ことがあります',meaning:'Прошлый опыт',usage:'Прошедшая простая форма с ことがあります описывает опыт.',limitations:'Конкретное время события обычно не указано.',comparisons:[{lessonId:'starter-polite-past',explanation:'Прошедшая форма может сообщать о конкретном событии.'}]}
+  ,'starter-tari-list': {construction:'た形 + り、た形 + りします',meaning:'Примеры действий',usage:'たり перечисляет некоторые действия.',limitations:'Порядок и полнота перечисления не утверждаются.',comparisons:[{lessonId:'starter-connect-actions',explanation:'て также связывает действия, но не отмечает их как примеры.'}]}
+  ,'starter-become': {construction:'く / になります',meaning:'Изменение состояния',usage:'い меняется на く; после な-прилагательного и существительного ставится に.',limitations:'У いい особая форма よく.',comparisons:[{lessonId:'starter-i-adjective',explanation:'Форма зависит от типа прилагательного.'}]}
+  ,'starter-plain-polite': {construction:'読む / 読みます',meaning:'Простая и вежливая формы',usage:'Формы различаются по стилю и спряжению.',limitations:'Выбор зависит от ситуации и отношений.',comparisons:[{lessonId:'starter-polite-verbs',explanation:'Урок рассматривает вежливые формы.'}]}
+  ,'starter-opinion': {construction:'普通形 + と思います',meaning:'Мнение',usage:'と отмечает содержание мысли.',limitations:'Перед と утверждение с существительным или な-прилагательным использует だ.',comparisons:[{lessonId:'starter-quoted-speech',explanation:'と言いました передаёт сказанное.'}]}
+  ,'starter-quoted-speech': {construction:'普通形 + と言いました',meaning:'Передача слов',usage:'と отмечает содержание сказанного.',limitations:'В прямой цитате сохраняются исходные слова.',comparisons:[{lessonId:'starter-opinion',explanation:'と思います передаёт мысль говорящего.'}]}
+
 };
 const normalize = text => text.normalize('NFKC').toLocaleLowerCase('ru').trim();
 

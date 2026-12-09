@@ -72,7 +72,9 @@ const items = [
     accepted:['本を読む前に水を飲まなければなりません','ほんをよむまえにみずをのまなければなりません','本をよむ前に水をのまなければなりません','ほんを読む前に水を飲まなければなりません'],
     errors:[{answers:['本を読む前に水を飲まなくてもいいです','ほんをよむまえにみずをのまなくてもいいです'],feedback:'〜なくてもいいです означает отсутствие необходимости; в условии необходимость есть.'}],
     sources:[source('haveto.html'),{kind:'local',locator:'МАТЕРИАЛ/Hanabira/Hanabira_content.zip!/hanabira.org-japanese-content-main/grammar_json/grammar_ja_N5_full_alphabetical_0001.json#$[60]',status:'license_unverified'}]
-  }
+  },
+  {id:'chapter-experience-transfer-1',chapterId:'experience',lessonIds:['starter-experience','starter-opinion'],status:'review_needed',prompt:'В беседе расскажите: «Думаю, мой друг бывал в Японии». Используйте 友達は日本へ行ったことがある и と思います.',hint:'Для мнения после простой формы опыта добавьте と思います.',accepted:['友達は日本へ行ったことがあると思います','ともだちはにほんへいったことがあるとおもいます','友達は日本に行ったことがあると思います','ともだちはにほんにいったことがあるとおもいます'],errors:[{answers:['友達は日本へ行くと思います','ともだちはにほんへいくとおもいます'],feedback:'行くと思います выражает предположение о поездке, но не прошлый опыт.'}],sources:[source('genericnoun.html'),source('quotation.html')]}
+
 ];
 
 export function getChapterPracticeContent() {return structuredClone(items.map(item => ({version:'1',...item})));}
