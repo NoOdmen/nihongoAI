@@ -25,7 +25,21 @@ const minna79 = {
     {id:'reason',skill:'Причина с から',lessonId:'starter-reason-kara',prompt:'Какую роль играет から в «忙しいですから、行きません»?',options:['Обозначает вопрос.','Обозначает причину.','Обозначает получателя.'],answer:'Обозначает причину.',feedback:'から связывает причину с последующим результатом.'}
   ]
 };
-const diagnostics=new Map([[diagnostic.id,diagnostic],[minna79.id,minna79]]);
+const minna1112 = {
+  id:'minna-11-12-skills',version:'1',title:'Дополнительная проверка: темы Minna 11–12',
+  coverage:'Восемь авторских заданий с выбором ответа по отдельным темам Minna 11–12. Другие счётные слова, отрицательные прошедшие формы прилагательных, вопросы о сравнении, связное чтение, аудирование, самостоятельное письмо и устная речь не проверяются. Это не полная проверка глав и не оценка JLPT; задания ожидают лингвистической проверки.',
+  items:[
+    {id:'general-count',skill:'Общий счёт つ',lessonId:'starter-counter-general',prompt:'Сколько мандаринов в «みかんをふたつ買います»?',options:['Один.','Два.','Три.'],answer:'Два.',feedback:'ふたつ обозначает две штуки.'},
+    {id:'people-count',skill:'Счёт людей',lessonId:'starter-counter-people',prompt:'Как читается 二人 в значении «два человека»?',options:['ひとり','にまい','ふたり'],answer:'ふたり',feedback:'二人 в этом значении читается ふたり.'},
+    {id:'flat-count',skill:'Счёт плоских предметов',lessonId:'starter-counter-flat',prompt:'Как сказать «один лист бумаги»?',options:['紙を一枚','紙を二枚','紙を一人'],answer:'紙を一枚',feedback:'一枚 используется для одного плоского предмета.'},
+    {id:'frequency',skill:'Частота',lessonId:'starter-frequency',prompt:'Что означает 週に二回?',options:['Раз в неделю.','Два дня в неделю.','Дважды в неделю.'],answer:'Дважды в неделю.',feedback:'二回 считает два случая, а 週に задаёт период.'},
+    {id:'duration',skill:'Длительность пути',lessonId:'starter-travel-time',prompt:'Сколько длится путь в «駅まで二十分歩きます»?',options:['Двадцать минут.','Десять минут.','Два часа.'],answer:'Двадцать минут.',feedback:'二十分 в этом примере — двадцать минут.'},
+    {id:'noun-past',skill:'Прошедшее с существительным',lessonId:'starter-noun-past',prompt:'Как сказать «Не был студентом»?',options:['学生です。','学生ではありませんでした。','学生でした。'],answer:'学生ではありませんでした。',feedback:'ではありませんでした выражает вежливое отрицание в прошлом.'},
+    {id:'adjective-past',skill:'Прошедшее с прилагательным',lessonId:'starter-adjective-past',prompt:'Как сказать «В комнате было тихо»?',options:['部屋は静かです。','部屋は静かではありません。','部屋は静かでした。'],answer:'部屋は静かでした。',feedback:'静かでした выражает прошедший признак.'},
+    {id:'comparison',skill:'Сравнение с より',lessonId:'starter-comparison',prompt:'В «この本はその本より高いです» какая книга дороже?',options:['Та книга.','Эта книга.','Цена одинаковая.'],answer:'Эта книга.',feedback:'В AはBより高い сравнивается A, и A дороже B.'}
+  ]
+};
+const diagnostics=new Map([[diagnostic.id,diagnostic],[minna79.id,minna79],[minna1112.id,minna1112]]);
 function definition(id=diagnostic.id){const item=diagnostics.get(id);if(!item)throw new RangeError('Unknown diagnostic');return item;}
 
 export function getDiagnostic(id=diagnostic.id) {

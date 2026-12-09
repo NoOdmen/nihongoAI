@@ -83,3 +83,26 @@ test('diagnostic set routes reject invalid query and keep histories separate',as
  assert.equal((await (await fetch(`${base}/api/v1/diagnostic/history`)).json()).length,0);
  assert.equal((await (await fetch(`${base}/api/v1/diagnostic/history?set=${id}`)).json()).length,1);
 });
+
+test('Minna 11–12 set links eight lessons and leaves previous sets unchanged',async()=>{
+ const {getCurriculum}=await import('../server/curriculum.mjs');const dir=mkdtempSync(join(tmpdir(),'nihongo-diagnostic-1112-'));const db=join(dir,'diagnostics.sqlite');
+ try {
+  const id='minna-11-12-skills',set=getDiagnostic(id);assert.equal(set.version,'1');assert.equal(set.items.length,8);
+  assert.match(set.coverage,/аудирование/);assert.match(set.coverage,/письмо/);assert.match(set.coverage,/JLPT/);
+  const ids=new Set(getCurriculum().lessons.map(item=>item.id));assert.ok(set.items.every(item=>ids.has(item.lessonId) && !('answer' in item)));
+  const answers=['Два.','ふたり','紙を一枚','Дважды в неделю.','Двадцать минут.','学生ではありませんでした。','部屋は静かでした。','Эта книга.'];
+  const entries=set.items.map((item,index)=>({itemId:item.id,answer:answers[index]}));
+  const positions=new Set(set.items.map((item,index)=>item.options.indexOf(answers[index])));assert.deepEqual([...positions].sort(),[0,1,2]);
+  const result=submitDiagnostic(db,{clientId:'set-1112',diagnosticId:id,answers:entries});assert.equal(result.correctCount,8);assert.equal(submitDiagnostic(db,{clientId:'set-1112',diagnosticId:id,answers:entries}).replayed,true);
+  assert.equal(getDiagnosticHistory(db,id).length,1);assert.equal(getDiagnosticHistory(db,'minna-7-9-skills').length,0);assert.equal(getDiagnosticHistory(db).length,0);
+  assert.equal(getDiagnostic().items.length,5);assert.equal(getDiagnostic('minna-7-9-skills').items.length,7);
+ } finally {rmSync(dir,{recursive:true,force:true});}
+});
+test('Minna 11–12 diagnostic HTTP returns the selected set and separate history',async t=>{
+ const dir=mkdtempSync(join(tmpdir(),'nihongo-diagnostic-1112-http-'));const app=createApp({dataRoot:dir});await new Promise(resolve=>app.listen(0,'127.0.0.1',resolve));
+ t.after(async()=>{await new Promise(resolve=>app.close(resolve));rmSync(dir,{recursive:true,force:true});});
+ const base=`http://127.0.0.1:${app.address().port}`,id='minna-11-12-skills';
+ const set=await (await fetch(`${base}/api/v1/diagnostic?set=${id}`)).json();const answers=set.items.map(item=>({itemId:item.id,answer:item.options[0]}));
+ const response=await fetch(`${base}/api/v1/diagnostic/submit`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({clientId:'http-1112',diagnosticId:id,answers})});assert.equal(response.status,200);assert.equal((await response.json()).totalCount,8);
+ assert.equal((await (await fetch(`${base}/api/v1/diagnostic/history?set=${id}`)).json()).length,1);assert.equal((await (await fetch(`${base}/api/v1/diagnostic/history?set=minna-7-9-skills`)).json()).length,0);
+});

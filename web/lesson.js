@@ -1,4 +1,6 @@
 import { mountOffline, createOfflineStore, openAttemptQueue, validateQueuedAttempt, replayAttempts, discardAttempts } from './offline.js';
+import { createCourseOffline, pendingForExercise, courseAttemptId } from './offline-course.js';
+import { shellReady } from './offline-reviews.js';
 const $lesson = selector => document.querySelector(selector);
 const make = (tag, text, className) => {
   const element = document.createElement(tag);
@@ -7,12 +9,14 @@ const make = (tag, text, className) => {
   return element;
 };
 try { mountOffline(document, localStorage, fetch); } catch {}
-let lesson, state, courseData=null, courseProgress=null;
+let lesson, state, courseData=null, courseProgress=null, offlineLesson=false;
 const requestedLesson = new URLSearchParams(location.search).get('lesson');
 const exerciseFromUrl=()=>{const id=new URLSearchParams(location.search).get('exercise');return id && /^[A-Za-z0-9_-]{1,128}$/.test(id)?id:null;};
 let focusExercise=exerciseFromUrl();
 let selectedLesson = requestedLesson || 'desuka-prototype', loadSequence = 0;
 let syncing = false;
+const courseOffline=createCourseOffline(localStorage,fetch);
+let courseSyncing=false;
 const queueStatus = make('p', ''); queueStatus.setAttribute('role','status');
 const syncButton = make('button', 'Отправить ожидающие ответы'); syncButton.type = 'button';
 const discardButton = make('button', 'Удалить ожидающие ответы'); discardButton.type = 'button';
@@ -46,6 +50,60 @@ discardButton.addEventListener('click',async () => {
 window.addEventListener('online',syncQueue);
 queueInfo(); if (navigator.onLine) syncQueue();
 
+const courseOfflinePanel=make('section',undefined,'notice');
+courseOfflinePanel.append(make('h2','Уроки курса без подключения'),make('p','Сохраните выбранный обычный урок и при необходимости отправьте ожидающие ответы позже. Автоматической оценки без сервера нет. Резервная копия этих уроков создаётся отдельно в настройках.'));
+const courseOfflineStatus=make('p','');courseOfflineStatus.setAttribute('role','status');
+const courseOfflineLinks=make('ul');
+const courseSave=make('button','Сохранить выбранный урок');courseSave.type='button';
+const courseRemove=make('button','Удалить сохранённый выбранный урок');courseRemove.type='button';
+const courseSend=make('button','Отправить ответы курса');courseSend.type='button';
+const courseDiscard=make('button','Удалить отклонённые ответы курса');courseDiscard.type='button';
+courseOfflinePanel.append(courseOfflineStatus,courseOfflineLinks,courseSave,document.createTextNode(' '),courseRemove,document.createTextNode(' '),courseSend,document.createTextNode(' '),courseDiscard);
+$lesson('#lesson').before(courseOfflinePanel);
+let courseInfoSequence=0;
+async function courseInfo() {
+  const sequence=++courseInfoSequence;
+  try {
+    const data=courseOffline.read();
+    ensureCachedOptions(data.packs);
+    const blocked=data.events.filter(event=>event.status==='blocked'),held=data.events.filter(event=>event.status==='held'),pending=data.events.filter(event=>event.status==='pending').length;
+    courseOfflineLinks.replaceChildren();
+    for(const pack of data.packs) {const li=make('li'),link=make('a',pack.title);link.href=`/course?lesson=${encodeURIComponent(pack.id)}`;li.append(link);courseOfflineLinks.append(li);}
+    const selected=data.packs.some(pack=>pack.id===selectedLesson);
+    courseSave.disabled=courseSyncing || !selectedLesson.startsWith('starter-');
+    courseRemove.disabled=courseSyncing || !selected;
+    courseSend.disabled=courseSyncing || !(pending+held.length);
+    courseDiscard.disabled=courseSyncing || !blocked.length;
+    const ready=await shellReady(navigator.serviceWorker);
+    if(sequence!==courseInfoSequence)return;
+    courseOfflineStatus.textContent=`Сохранено уроков: ${data.packs.length}. Ожидают отправки: ${pending}; из копии до ручной отправки: ${held.length}; отклонено: ${blocked.length}. `+(ready?'Автономная оболочка готова.':'Уроки сохранены; для открытия без сервера нужна готовая автономная оболочка.');
+  } catch {courseOfflineStatus.textContent='Хранилище уроков курса недоступно или повреждено.';courseSave.disabled=courseRemove.disabled=courseSend.disabled=courseDiscard.disabled=true;}
+}
+async function syncCourse(manual=false) {
+  if(courseSyncing)return;
+  courseSyncing=true;await courseInfo();
+  try {const result=await courseOffline.replay({includeHeld:manual});if(result.sent)await loadLesson();}
+  catch {courseOfflineStatus.textContent='Не удалось отправить ответы курса; они остались на устройстве.';}
+  finally {courseSyncing=false;await courseInfo();}
+}
+courseSave.addEventListener('click',async()=>{
+  const id=selectedLesson;courseSave.disabled=true;
+  try {await courseOffline.save(id);await courseInfo();courseOfflineStatus.textContent+=' Урок сохранён.';}
+  catch {await courseInfo();courseOfflineStatus.textContent+=' Не удалось сохранить урок; при ожидающих ответах сначала отправьте или удалите их.';}
+});
+courseRemove.addEventListener('click',async()=>{
+  const id=selectedLesson;if(!window.confirm('Удалить сохранённую автономную копию выбранного урока?'))return;
+  try {await courseOffline.remove(id);await courseInfo();courseOfflineStatus.textContent+=' Копия удалена.';}
+  catch {await courseInfo();courseOfflineStatus.textContent+=' Копия не удалена: проверьте наличие ожидающих ответов.';}
+});
+courseSend.addEventListener('click',()=>syncCourse(true));
+courseDiscard.addEventListener('click',async()=>{
+  let blocked;try {blocked=courseOffline.read().events.filter(event=>event.status==='blocked').map(event=>event.clientId);}catch{return;}
+  if(!blocked.length || !window.confirm(`Удалить отклонённые ответы курса: ${blocked.length}? Они не попадут в историю.`))return;
+  try {await courseOffline.removeEvents(blocked);await courseInfo();courseOfflineStatus.textContent+=' Отклонённые ответы удалены.';}
+  catch {courseOfflineStatus.textContent='Не удалось удалить отклонённые ответы.';}
+});
+window.addEventListener('online',()=>syncCourse(false));
 const selectorLabel = make('label', 'Выберите урок'); selectorLabel.htmlFor = 'lesson-select';
 const selector = make('select'); selector.id = 'lesson-select';
 const guidance = make('p', 'Загружаем рекомендации…', 'lesson-note'); guidance.setAttribute('role','status');
@@ -54,6 +112,18 @@ const chapters = make('section');
 const chapterOpen = new Map();
 chapters.setAttribute('aria-label','Главы курса');
 $lesson('#lesson-status').before(chapters, selectorLabel, selector, guidance);
+
+function ensureCachedOptions(packs) {
+  const existing=selector.querySelector('[data-offline-course]');
+  if(existing)existing.remove();
+  const known=new Set([...selector.options].map(option=>option.value));
+  const group=make('optgroup');group.label='Сохранённые уроки';group.dataset.offlineCourse='true';
+  for(const pack of packs) if(!known.has(pack.id)) {const option=make('option',`${pack.title} (сохранён)`);option.value=pack.id;group.append(option);known.add(pack.id);}
+  if(group.children.length)selector.append(group);
+  if([...selector.options].some(option=>option.value===selectedLesson))selector.value=selectedLesson;
+}
+courseInfo();if(navigator.onLine)syncCourse(false);
+
 function showChapters() {
   const active = chapters.contains(document.activeElement) ? document.activeElement?.getAttribute('href') : null;
   chapters.replaceChildren();
@@ -87,7 +157,7 @@ function showChapters() {
   }
   if (active) [...chapters.querySelectorAll('a')].find(link=>link.getAttribute('href')===active)?.focus({preventScroll:true});
 }
-selector.addEventListener('change', () => { focusExercise=null; selectedLesson = selector.value; const chapter=courseData?.lessons.find(item=>item.id===selectedLesson)?.chapterId; if(chapter) chapterOpen.set(chapter,true); history.pushState(null,'',selectedLesson === 'desuka-prototype' ? '/course' : `/course?lesson=${encodeURIComponent(selectedLesson)}`); retries.clear(); showChapters(); loadLesson(); });
+selector.addEventListener('change', () => { focusExercise=null; selectedLesson = selector.value; const chapter=courseData?.lessons.find(item=>item.id===selectedLesson)?.chapterId; if(chapter) chapterOpen.set(chapter,true); history.pushState(null,'',selectedLesson === 'desuka-prototype' ? '/course' : `/course?lesson=${encodeURIComponent(selectedLesson)}`); retries.clear(); showChapters(); courseInfo(); loadLesson(); });
 fetch('/api/v1/curriculum').then(response => {if (!response.ok) throw new Error(); return response.json();}).then(course => {
   if (!Array.isArray(course.lessons)) throw new Error('Invalid curriculum');
   const groups = Array.isArray(course.chapters) ? course.chapters.filter(chapter=>chapter && typeof chapter.id==='string' && typeof chapter.title==='string') : [];
@@ -95,11 +165,13 @@ fetch('/api/v1/curriculum').then(response => {if (!response.ok) throw new Error(
   const lessons = course.lessons.map(item=>known.has(item.chapterId) ? item : {...item,chapterId:'other-lessons'});
   if (lessons.some(item=>item.chapterId==='other-lessons')) groups.push({id:'other-lessons',title:'Другие уроки'});
   courseData={...course,chapters:groups,lessons};
+  selector.querySelector('[data-offline-course]')?.remove();
   for (const chapter of courseData.chapters) {
     const group=make('optgroup');group.label=chapter.title;
     for(const item of courseData.lessons.filter(lesson=>lesson.chapterId===chapter.id)) {const option=make('option',item.title);option.value=item.id;group.append(option);}
     if(group.children.length) selector.append(group);
   }
+  try {ensureCachedOptions(courseOffline.read().packs);} catch {}
   if ([...selector.options].some(option=>option.value===selectedLesson)) selector.value=selectedLesson;
   showChapters(); refreshGuidance();
 }).catch(() => { guidance.textContent = 'Список курса недоступен. Выбранный урок можно открыть напрямую, если сервер доступен.'; });
@@ -118,7 +190,7 @@ window.addEventListener('popstate',()=>{
   selectedLesson=new URLSearchParams(location.search).get('lesson') || 'desuka-prototype';
   focusExercise=exerciseFromUrl();
   if ([...selector.options].some(option=>option.value===selectedLesson)) selector.value=selectedLesson;
-  retries.clear(); showChapters(); loadLesson();
+  retries.clear(); showChapters(); courseInfo(); loadLesson();
 });
 const retries = new Map();
 const verdicts = {correct: 'Верно', incorrect: 'Ошибка', disputed: 'Нужна проверка'};
@@ -143,10 +215,12 @@ function renderLesson() {
   }
   const exercises = $lesson('#lesson-exercises'); exercises.replaceChildren();
   const reviewNeeded = state.pending.length > 0;
+  let courseBundle=null;try {if(lesson.id!=='desuka-prototype')courseBundle=courseOffline.read();} catch {}
   for (const exercise of lesson.exercises) {
     if (exercise.id === 'review' && !reviewNeeded && !state.attempts.some(attempt => attempt.exerciseId === 'review')) continue;
     const form = make('form', undefined, 'lesson-exercise');
     const lastAttempt = state.attempts.findLast(attempt => attempt.exerciseId === exercise.id);
+    let queued=courseBundle ? pendingForExercise(courseBundle,lesson.id,lesson.version,exercise.id) : null;
     const title = make('h3', exercise.id === 'review' ? 'Повторение' : exercise.type === 'choice' ? 'Выберите ответ' : 'Напишите ответ');
     const prompt = make('p', exercise.prompt); form.append(title, prompt);
     if (exercise.type === 'choice') {
@@ -154,43 +228,53 @@ function renderLesson() {
       exercise.options.forEach((option, index) => {
         const label = make('label', undefined, 'lesson-option'); const input = document.createElement('input');
         input.type = 'radio'; input.name = 'answer'; input.value = option; input.required = index === 0;
-        input.checked = lastAttempt?.answer === option;
+        input.checked = (queued?.answer ?? lastAttempt?.answer) === option;
         label.append(input, document.createTextNode(option)); field.append(label);
       }); form.append(field);
     } else {
       const label = make('label', 'Ваш ответ'); label.htmlFor = `answer-${exercise.id}`;
       const input = document.createElement('input'); input.id = label.htmlFor; input.name = 'answer'; input.required = true; input.maxLength = 500; input.autocomplete = 'off';
-      input.value = lastAttempt?.answer ?? '';
+      input.value = queued?.answer ?? lastAttempt?.answer ?? '';
       form.append(label, input);
     }
-    const button = make('button', 'Проверить'); button.type = 'submit'; form.append(button);
+    const button = make('button', offlineLesson ? 'Сохранить ответ' : 'Проверить'); button.type = 'submit'; form.append(button);
     const resultText = lastAttempt ? `${verdicts[lastAttempt.verdict]}. ${lastAttempt.feedback}` : '';
     const feedback = make('p', resultText, 'lesson-feedback');
+    if (queued) {const queueNote=make('p',queued.status==='blocked'?'Этот ответ отклонён сервером и требует проверки или удаления.':queued.status==='held'?'Этот ответ ожидает ручной отправки.':'Этот ответ ожидает отправки.');queueNote.setAttribute('role','status');form.append(queueNote);}
     if (lastAttempt) feedback.dataset.verdict = lastAttempt.verdict;
     feedback.setAttribute('role', 'status'); form.append(feedback);
     form.addEventListener('submit', async event => {
       event.preventDefault(); const answer = new FormData(form).get('answer');
       if (typeof answer !== 'string' || !answer.trim()) return;
+      const requestLessonSnapshot=lesson;
       const previous = retries.get(exercise.id);
-      const clientId = previous?.answer === answer ? previous.clientId : crypto.randomUUID();
+      const clientId = courseAttemptId(previous,queued,answer,()=>crypto.randomUUID());
       retries.set(exercise.id, {answer, clientId}); button.disabled = true; feedback.textContent = 'Сохраняем ответ…';
       delete feedback.dataset.verdict;
       try {
-        const requestLesson = lesson.id;
+        const requestLesson = requestLessonSnapshot.id;
+        if(requestLesson!=='desuka-prototype' && courseOffline.read().events.some(item=>item.lessonId===requestLesson)) throw new Error('Pending course attempts');
         if (requestLesson === 'desuka-prototype') {
           let pending = [];
           try { const queue = await openAttemptQueue(indexedDB); pending = await queue.list(); queue.close(); } catch {}
           if (pending.length) throw new Error('Pending attempts');
         }
-        const response = await fetch('/api/v1/lesson/attempt', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({clientId, exerciseId:exercise.id, answer, lessonId:requestLesson})});
+        const response = await fetch('/api/v1/lesson/attempt', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({clientId, exerciseId:exercise.id, answer, lessonId:requestLesson, expectedLessonVersion:requestLessonSnapshot.version})});
+        if (response.status===400 || response.status===409) {const error=new Error('Attempt rejected');error.rejected=true;throw error;}
         if (!response.ok) throw new Error();
         const result = await response.json(); retries.delete(exercise.id); refreshGuidance(); if (selectedLesson !== requestLesson) return; state = result.state; renderLesson();
         const target = document.querySelector(`[data-exercise="${exercise.id}"] .lesson-feedback`);
         if (target) { target.tabIndex = -1; target.focus(); }
-      } catch {
+      } catch (error) {
+        if(error.rejected) {feedback.textContent='Ответ отклонён: проверьте версию урока и обновите страницу.';button.disabled=false;return;}
         try {
+          if(requestLessonSnapshot.id!=='desuka-prototype') {
+            queued=await courseOffline.enqueue({clientId,exerciseId:exercise.id,answer},requestLessonSnapshot);retries.delete(exercise.id);
+            feedback.textContent=queued.status==='blocked'?'Этот ответ отклонён сервером; проверьте версию или удалите его после подтверждения.':queued.status==='held'?'Ответ ожидает ручной отправки. Он ещё не проверен.':'Ответ сохранён на устройстве и ожидает отправки. Он ещё не проверен.';
+            await courseInfo();if(navigator.onLine)syncCourse(false);return;
+          }
           const saved = createOfflineStore(localStorage,fetch).read();
-          if (lesson.id !== 'desuka-prototype' || !saved) throw new Error('Offline pack unavailable');
+          if (!saved) throw new Error('Offline pack unavailable');
           const record = validateQueuedAttempt({clientId,exerciseId:exercise.id,answer},saved);
           const queue = await openAttemptQueue(indexedDB); const existing = await queue.list(); record.queuedAt = Math.max(record.queuedAt, ...existing.map(row => row.queuedAt + 1)); await queue.add(record); queue.close(); retries.delete(exercise.id);
           feedback.textContent = 'Ответ сохранён на устройстве и ожидает отправки. Он ещё не проверен.';
@@ -226,11 +310,11 @@ async function loadLesson() {
   const button = $lesson('#lesson-refresh'); button.disabled = true; $lesson('#lesson-status').textContent = 'Загрузка урока…';
   try {
     const response = await fetch(`/api/v1/lesson?lesson=${encodeURIComponent(selectedLesson)}`); if (!response.ok) throw new Error();
-    const data = await response.json(); if (sequence !== loadSequence) return; lesson = data.lesson; state = data.state; renderLesson();
+    const data = await response.json(); if (sequence !== loadSequence) return; lesson = data.lesson; state = data.state; offlineLesson=false; renderLesson();
     $lesson('#lesson-content').hidden = false; $lesson('#lesson-status').textContent = ''; focusDeepLinkedExercise();
   } catch { if (sequence === loadSequence) {
-    let saved = null; try { if (selectedLesson === 'desuka-prototype') saved = createOfflineStore(localStorage,fetch).read(); } catch {}
-    if (saved) { lesson=saved; state={attempts:[],pending:[]}; renderLesson(); $lesson('#lesson-content').hidden=false; $lesson('#lesson-status').textContent='Автономная копия. История и оценка появятся после подключения.'; focusDeepLinkedExercise(); }
+    let saved = null; try { saved = selectedLesson === 'desuka-prototype' ? createOfflineStore(localStorage,fetch).read() : courseOffline.read().packs.find(item=>item.id===selectedLesson); } catch {}
+    if (saved) { lesson=saved; state={attempts:[],pending:[]}; offlineLesson=true; renderLesson(); $lesson('#lesson-content').hidden=false; $lesson('#lesson-status').textContent='Автономная копия. История и оценка появятся после подключения.'; focusDeepLinkedExercise(); }
     else { $lesson('#lesson-content').hidden=true; $lesson('#lesson-status').textContent='Не удалось загрузить урок. Проверьте локальный сервер и обновите урок.'; }
   } }
   finally { if (sequence === loadSequence) button.disabled = false; }

@@ -7,7 +7,7 @@ import { ROUTES } from '../routes.mjs';
 import { listAudio, readAudio } from './audio.mjs';
 import { getKana, submitKana } from './kana.mjs';
 import { getKanji, submitKanji } from './kanji.mjs';
-import { getDialogue, submitDialogue } from './dialogue.mjs';
+import { getDialogue, submitDialogue, listDialogueScenarios } from './dialogue.mjs';
 import { getLesson, getLessonState, submitAttempt, getCurriculumProgress } from './lesson.mjs';
 import { getChapterPractice, revealChapterHint, submitChapterPractice } from './chapter-practice.mjs';
 import { getCurriculum } from './curriculum.mjs';
@@ -31,6 +31,7 @@ assets.set('/offline-reviews.js', ['offline-reviews.js', 'text/javascript']);
 assets.set('/offline-backup.js', ['offline-backup.js', 'text/javascript']);
 assets.set('/settings.js', ['settings.js', 'text/javascript']);
 assets.set('/offline.js', ['offline.js', 'text/javascript']);
+assets.set('/offline-course.js', ['offline-course.js', 'text/javascript']);
 assets.set('/lesson.js', ['lesson.js', 'text/javascript']);
 assets.set('/audio.js', ['audio.js', 'text/javascript']);
 assets.set('/listening-practice.js', ['listening-practice.js', 'text/javascript']);
@@ -102,10 +103,11 @@ export function createApp({dataRoot = resolve(root,'data'), webRoot = resolve(ro
     const expectedMethod = postPaths.has(url.pathname) ? 'POST' : 'GET';
     if (req.method !== expectedMethod) return send(405,{error:'Метод не поддерживается'});
     try {
+      if (url.pathname === '/api/v1/dialogue/scenarios') return send(200,{scenarios:listDialogueScenarios()});
       if (url.pathname === '/api/v1/dialogue') {
-        if ([...url.searchParams.keys()].some(k=>k!=='sessionId') || url.searchParams.getAll('sessionId').length!==1) return send(400,{error:'Некорректный диалог'});
-        try { await mkdir(dataRoot,{recursive:true}); return send(200,getDialogue(dialogueDb,url.searchParams.get('sessionId'))); }
-        catch (error) {if(error instanceof RangeError) return send(400,{error:'Некорректный диалог'}); throw error;}
+        if ([...url.searchParams.keys()].some(k=>!['sessionId','scenarioId'].includes(k)) || url.searchParams.getAll('sessionId').length!==1 || url.searchParams.getAll('scenarioId').length>1) return send(400,{error:'Некорректный диалог'});
+        try { await mkdir(dataRoot,{recursive:true}); return send(200,getDialogue(dialogueDb,url.searchParams.get('sessionId'),url.searchParams.get('scenarioId') ?? undefined)); }
+        catch (error) {if(error.code==='STEP_CONFLICT') return send(409,{error:'Сессия относится к другому сценарию'});if(error instanceof RangeError) return send(400,{error:'Некорректный диалог'}); throw error;}
       }
       if (url.pathname === '/api/v1/kanji') { await mkdir(dataRoot,{recursive:true}); return send(200,getKanji(kanjiDb)); }
       if (url.pathname === '/api/v1/kana') { await mkdir(dataRoot,{recursive:true}); return send(200,getKana(kanaDb)); }

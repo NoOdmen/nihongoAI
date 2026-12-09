@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { getDialogue, submitDialogue } from '../server/dialogue.mjs';
+import { getDialogue, submitDialogue, listDialogueScenarios } from '../server/dialogue.mjs';
 
 test('dialogue persists branching, feedback and idempotent attempts',async t=>{
   const dir=await mkdtemp(join(tmpdir(),'nihongo-dialogue-'));t.after(()=>rm(dir,{recursive:true,force:true}));
@@ -21,6 +21,35 @@ test('dialogue persists branching, feedback and idempotent attempts',async t=>{
   assert.throws(()=>submitDialogue(db,{sessionId:'session-1',clientId:'attempt-5',step:'question',choice:'water-question'}),{code:'STEP_CONFLICT'});
   assert.throws(()=>submitDialogue(db,{sessionId:'session-1',clientId:'attempt-6',step:'constructor',choice:'name'}),RangeError);
 });
+
+test('new scenarios have independent sessions, accept reading variants and preserve prior dialogue',async t=>{
+  const dir=await mkdtemp(join(tmpdir(),'nihongo-dialogue-scenarios-'));t.after(()=>rm(dir,{recursive:true,force:true}));
+  const db=join(dir,'dialogue.sqlite');assert.equal(listDialogueScenarios().length,4);
+  const scenarios=[['cafe-permission','order','one-kana','socket','コンセントをつかってもいいですか'],['station-route','where','えきはどこですか','time','minutes-kana'],['introductions','hello','hello','name','みかです']];
+  for(const [scenarioId,first,answer,second,last] of scenarios){
+    const sessionId=`session-${scenarioId}`;
+    const view=getDialogue(db,sessionId,scenarioId);assert.equal(view.state.step,first);
+    assert.ok(view.dialogue.relatedLessons.length);assert.ok(view.dialogue.relatedLessons.every(item=>item.title && item.title!==item.id));
+    const request={sessionId,scenarioId,clientId:`${scenarioId}-1`,step:first,choice:answer};
+    assert.equal(submitDialogue(db,request).state.step,second);
+    assert.equal(submitDialogue(db,request).replayed,true);
+    assert.equal(submitDialogue(db,{sessionId,scenarioId,clientId:`${scenarioId}-2`,step:second,choice:last}).state.complete,true);
+    assert.throws(()=>getDialogue(db,sessionId,'water-at-class'),{code:'STEP_CONFLICT'});
+    assert.equal(getDialogue(db,sessionId,scenarioId).state.history.length,2);
+  }
+  assert.equal(getDialogue(db,'old-session').state.step,'greeting');
+});
+
+test('written dialogue remains on disputed or incorrect answers and hides keys',async t=>{
+  const dir=await mkdtemp(join(tmpdir(),'nihongo-dialogue-input-'));t.after(()=>rm(dir,{recursive:true,force:true}));
+  const db=join(dir,'dialogue.sqlite'),scenarioId='station-route',sessionId='station';
+  const step=getDialogue(db,sessionId,scenarioId).dialogue.steps[0];assert.equal(step.type,'input');assert.equal(step.accepted,undefined);assert.equal(step.errors,undefined);
+  const ask=(clientId,choice)=>submitDialogue(db,{scenarioId,sessionId,clientId,step:'where',choice});
+  let result=ask('unknown','駅はどちらですか');assert.equal(result.attempt.verdict,'disputed');assert.equal(result.attempt.correct,null);assert.equal(result.state.step,'where');
+  result=ask('wrong','駅はいくらですか');assert.equal(result.attempt.verdict,'incorrect');assert.equal(result.state.step,'where');
+  result=ask('right','駅はどこですか');assert.equal(result.attempt.verdict,'correct');assert.equal(result.attempt.reply,'あちらです。');assert.equal(result.state.step,'time');
+  assert.equal(ask('unknown','駅はどちらですか').replayed,true);
+});
 import { createApp } from '../server/main.mjs';
 
 test('dialogue HTTP validates session, remembers answer and detects conflicts',async t=>{
@@ -37,4 +66,8 @@ test('dialogue HTTP validates session, remembers answer and detects conflicts',a
   assert.equal((await post({...attempt,choice:'thanks'})).status,409);
   assert.equal((await post({...attempt,clientId:'other'})).status,409);
   assert.equal((await fetch(base,{headers:{Origin:'https://example.com'}})).status,403);
+  assert.equal((await (await fetch(base+'/scenarios')).json()).scenarios.length,4);
+  const written=await (await fetch(base+'?sessionId=new&scenarioId=station-route')).json();assert.equal(written.dialogue.steps[0].accepted,undefined);
+  const result=await post({sessionId:'new',scenarioId:'station-route',clientId:'written',step:'where',choice:'えきはどこですか'});assert.equal((await result.json()).attempt.verdict,'correct');
+  assert.equal((await fetch(base+'?sessionId=new&scenarioId=water-at-class')).status,409);
 });

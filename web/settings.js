@@ -1,4 +1,5 @@
 import {createOfflineStore,openAttemptQueue,withOfflineLock} from './offline.js';
+import {createCourseOffline,decodeCourseBackup,mergeCourseBackup} from './offline-course.js';
 import {openOfflineReviews} from './offline-reviews.js';
 import {encodeOfflineBackup,decodeOfflineBackup,planOfflineRestore} from './offline-backup.js';
 const KEY='nihongo-offline-pilot-v1';
@@ -45,4 +46,37 @@ apply.addEventListener('click',async()=>{
   },true);
   candidate=null;status.textContent=`Результат по отдельным хранилищам: ${report.join('; ')}. Оценки и ответы не отправлялись.`;
  } catch {status.textContent='Данные изменились, обнаружен конфликт или блокировка недоступна. Импорт не начат; выберите файл и проверьте его снова.';candidate=null;}
+});
+
+
+// Separate format/store: old pilot-and-cards archives remain unchanged.
+const courseStore=createCourseOffline(localStorage,fetch);
+const courseExport=document.querySelector('#course-settings-export');
+const courseFile=document.querySelector('#course-settings-file');
+const courseApply=document.querySelector('#course-settings-apply');
+const courseStatus=document.querySelector('#course-settings-status');
+let courseCandidate=null;
+courseExport.addEventListener('click',async()=>{
+ courseExport.disabled=true;
+ try {
+  const json=await courseStore.export();
+  const url=URL.createObjectURL(new Blob([json],{type:'application/json'}));
+  const link=document.createElement('a');link.href=url;link.download='nihongo-offline-course.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  courseStatus.textContent='Копия подготовлена. Она может содержать личные ответы; храните файл в надёжном месте.';
+ } catch {courseStatus.textContent='Не удалось подготовить копию уроков курса. Проверьте хранилище и поддержку блокировки браузера.';}
+ finally {courseExport.disabled=false;}
+});
+courseFile.addEventListener('change',async()=>{
+ courseCandidate=null;courseApply.disabled=true;
+ try {
+  const selected=courseFile.files[0];if(!selected || selected.size>1024*1024)throw new Error();
+  const raw=await selected.text();const incoming=decodeCourseBackup(raw);mergeCourseBackup(courseStore.read(),incoming);
+  courseCandidate=raw;courseApply.disabled=false;
+  courseStatus.textContent=`Файл проверен: уроков ${incoming.packs.length}, ответов ${incoming.events.length}. Нажмите «Добавить», чтобы применить без отправки.`;
+ } catch {courseStatus.textContent='Копия уроков курса повреждена или конфликтует с данными браузера. Изменений нет.';}
+});
+courseApply.addEventListener('click',async()=>{
+ if(!courseCandidate)return;courseApply.disabled=true;
+ try {await courseStore.restore(courseCandidate);courseCandidate=null;courseStatus.textContent='Уроки и ответы добавлены. Ответы не отправлялись.';}
+ catch {courseStatus.textContent='Копия конфликтует с текущими данными или хранилище недоступно. Изменений нет.';courseCandidate=null;}
 });
