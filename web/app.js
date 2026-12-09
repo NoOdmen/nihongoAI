@@ -121,3 +121,5 @@ $('#previous').addEventListener('click', () => { offset = Math.max(0, offset - l
 $('#next').addEventListener('click', () => { offset += limit; loadRecords(); });
 $('#catalog-refresh').addEventListener('click', loadCatalog);
 loadCatalog();
+
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});

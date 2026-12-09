@@ -4,12 +4,17 @@ import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
 import { readCatalog, readRecords } from './catalog.mjs';
 import { getLesson, getLessonState, submitAttempt } from './lesson.mjs';
+import { getCurriculum } from './curriculum.mjs';
 import { nextReview, revealReview, rateReview } from './reviews.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const assets = new Map([['/', ['index.html','text/html']], ['/app.js',['app.js','text/javascript']], ['/style.css',['style.css','text/css']]]);
 assets.set('/lesson.js', ['lesson.js', 'text/javascript']);
 assets.set('/review.js', ['review.js', 'text/javascript']);
+assets.set('/sw.js', ['sw.js', 'text/javascript']);
+assets.set('/manifest.webmanifest', ['manifest.webmanifest', 'application/manifest+json']);
+assets.set('/icon-192.png', ['icon-192.png', 'image/png']);
+assets.set('/icon-512.png', ['icon-512.png', 'image/png']);
 const lessonPath = '/api/v1/lesson';
 const attemptPath = lessonPath + '/attempt';
 const reviewsPath = '/api/v1/reviews';
@@ -40,7 +45,7 @@ export function createApp({dataRoot = resolve(root,'data'), webRoot = resolve(ro
     res.setHeader('X-Content-Type-Options','nosniff');
     res.setHeader('Content-Security-Policy',"default-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'");
     res.setHeader('Cache-Control','no-store');
-    const send = (status, body, type='application/json') => {res.writeHead(status, {'Content-Type':type+'; charset=utf-8'});res.end(type === 'application/json' ? JSON.stringify(body) : body);};
+    const send = (status, body, type='application/json') => {res.writeHead(status, {'Content-Type':type === 'image/png' ? type : type+'; charset=utf-8'});res.end(type === 'application/json' ? JSON.stringify(body) : body);};
     if (!hosts.includes(req.headers.host) || (req.headers.origin && req.headers.origin !== `http://${req.headers.host}`)) return send(403,{error:'Запрещённый Host или Origin'});
     let url;
     try {url = new URL(req.url,`http://${req.headers.host}`);} catch {return send(400,{error:'Некорректный адрес'});}
@@ -48,9 +53,17 @@ export function createApp({dataRoot = resolve(root,'data'), webRoot = resolve(ro
     if (req.method !== expectedMethod) return send(405,{error:'Метод не поддерживается'});
     try {
       if (url.pathname === reviewsPath) return send(200, await nextReview(dataRoot));
+      if (url.pathname === '/api/v1/curriculum') {
+        const course = getCurriculum();
+        return send(200, {id:course.id, version:course.version, status:course.status, coverage:course.coverage, lessons:course.lessons.map(({id,title,goal,prerequisites}) => ({id,title,goal,prerequisites}))});
+      }
       if (url.pathname === lessonPath) {
+        if ([...url.searchParams.keys()].some(k => k !== 'lesson') || url.searchParams.getAll('lesson').length > 1) return send(400,{error:'Некорректный урок'});
+        const lessonId = url.searchParams.get('lesson') ?? undefined;
+        let lesson;
+        try { lesson = getLesson(lessonId); } catch (error) {if (error instanceof RangeError) return send(400,{error:'Некорректный урок'}); throw error;}
         await mkdir(dataRoot, {recursive:true});
-        return send(200, {lesson:getLesson(), state:getLessonState(learnerDb)});
+        return send(200, {lesson, state:getLessonState(learnerDb,lessonId)});
       }
       if (postPaths.has(url.pathname)) {
         if (req.headers['content-type']?.split(';')[0].trim().toLowerCase() !== 'application/json') {
@@ -66,8 +79,9 @@ export function createApp({dataRoot = resolve(root,'data'), webRoot = resolve(ro
           if (url.pathname === reviewRatePath) return send(200, await rateReview(dataRoot, input));
           await mkdir(dataRoot, {recursive:true});
           const attempt = submitAttempt(learnerDb, input);
-          return send(200, {attempt, state:getLessonState(learnerDb)});
+          return send(200, {attempt, state:getLessonState(learnerDb,input.lessonId)});
         } catch (error) {
+          if (error.code === 'NEW_CARD_LIMIT') return send(409, {error:'Дневной лимит новых карточек исчерпан'});
           if (error.code === 'ID_CONFLICT') return send(409, {error:'Идентификатор уже занят другой попыткой'});
           if (error instanceof RangeError || error instanceof SyntaxError) {
             return send(400, {error:'Некорректные данные ответа'});

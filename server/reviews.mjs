@@ -5,6 +5,7 @@ import { DefaultScheduler, Rating } from 'ts-fsrs';
 
 const scheduler = await DefaultScheduler({version:'FSRS-7', enableFuzz:false});
 const ratings = {again:Rating.Again, hard:Rating.Hard, good:Rating.Good, easy:Rating.Easy};
+const newCardLimit = 20;
 
 function cards(root) {
   let doc;
@@ -29,19 +30,34 @@ function openDb(root) {
 }
 function validateId(id) { if (typeof id !== 'string' || !id || id.length > 256) throw new RangeError('Invalid card ID'); }
 
+function newCardsLeft(db, now) {
+  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  const {count} = db.prepare(`
+    SELECT count(DISTINCT card_id) AS count FROM fsrs_log
+    WHERE json_extract(log_json, '$.scheduleStatus') = 'new'
+      AND json_extract(log_json, '$.reviewTime') >= ?
+      AND json_extract(log_json, '$.reviewTime') < ?
+  `).get(start.toISOString(), end.toISOString());
+  return Math.max(0, newCardLimit - count);
+}
+
 export function nextReview(dataRoot) {
   const all = cards(dataRoot);
   if (!all) return {card:null,remaining:0,available:false};
   const db = openDb(dataRoot);
   try {
     const states = new Map(db.prepare('SELECT id,due_at FROM fsrs_cards').all().map(row => [row.id,row.due_at]));
-    const now = new Date().toISOString();
-    const due = all.filter(card => !states.has(card.id) || states.get(card.id) <= now);
-    // Review scheduled cards first when their due time arrives.
-    due.sort((a,b) => Number(states.has(b.id)) - Number(states.has(a.id))
-      || (states.get(a.id) ?? '').localeCompare(states.get(b.id) ?? '') || a.id.localeCompare(b.id));
-    const first = due[0];
-    return {card:first ? {id:first.id,deck:first.deck,front:first.front} : null, remaining:due.length,available:true};
+    const now = new Date();
+    const instant = now.toISOString();
+    const due = all.filter(card => states.has(card.id) && states.get(card.id) <= instant);
+    due.sort((a,b) => states.get(a.id).localeCompare(states.get(b.id)) || a.id.localeCompare(b.id));
+    const fresh = all.filter(card => !states.has(card.id)).sort((a,b) => a.id.localeCompare(b.id));
+    const allowance = Math.min(fresh.length, newCardsLeft(db, now));
+    const first = due[0] ?? (allowance > 0 ? fresh[0] : null);
+    const result = {card:first ? {id:first.id,deck:first.deck,front:first.front} : null, remaining:due.length + allowance,available:true};
+    if (!first && fresh.length > 0) result.newLimitReached = true;
+    return result;
   } finally {db.close();}
 }
 
@@ -70,6 +86,11 @@ export function rateReview(dataRoot, input) {
       const now = new Date();
       const row = db.prepare('SELECT state_json,due_at FROM fsrs_cards WHERE id=?').get(input.id);
       if (row && row.due_at > now.toISOString()) throw new RangeError('Card is not due');
+      if (!row && !newCardsLeft(db, now)) {
+        const error = new RangeError('Daily new card limit');
+        error.code = 'NEW_CARD_LIMIT';
+        throw error;
+      }
       const card = row ? JSON.parse(row.state_json) : scheduler.newCard({cardId:input.id,now});
       if (row) {card.dueAt = new Date(card.dueAt); card.lastReviewAt = card.lastReviewAt ? new Date(card.lastReviewAt) : null;}
       const result = scheduler.review({card,grade:ratings[input.rating],now});

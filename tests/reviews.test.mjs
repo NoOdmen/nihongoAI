@@ -30,3 +30,21 @@ test('FSRS review persists, replay is idempotent and source stays separate', () 
     } finally {db.close();}
   } finally {rmSync(dir,{recursive:true,force:true});}
 });
+
+test('daily limit applies to new cards but not due cards', () => {
+  const dir = mkdtempSync(join(tmpdir(),'nihongo-limit-'));
+  try {
+    const cards = Array.from({length:22}, (_, i) => ({id:`card-${String(i).padStart(2,'0')}`,deck:'test',front:'front',back:'back'}));
+    writeFileSync(join(dir,'anki-cards.json'),JSON.stringify({cards}));
+    assert.equal(nextReview(dir).remaining,20);
+    for (let i=0;i<20;i++) rateReview(dir,{id:cards[i].id,clientId:`new-${i}`,rating:'good'});
+    assert.deepEqual(nextReview(dir),{card:null,remaining:0,available:true,newLimitReached:true});
+    assert.throws(() => rateReview(dir,{id:cards[20].id,clientId:'excess',rating:'good'}),{code:'NEW_CARD_LIMIT'});
+    const db = new DatabaseSync(join(dir,'reviews.sqlite'));
+    try { db.prepare('UPDATE fsrs_cards SET due_at=? WHERE id=?').run('2000-01-01T00:00:00.000Z',cards[0].id); } finally {db.close();}
+    assert.equal(nextReview(dir).card.id,cards[0].id);
+    assert.equal(nextReview(dir).remaining,1);
+    rateReview(dir,{id:cards[0].id,clientId:'due',rating:'good'});
+    assert.equal(nextReview(dir).newLimitReached,true);
+  } finally { rmSync(dir,{recursive:true,force:true}); }
+});

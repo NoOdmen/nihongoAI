@@ -25,3 +25,31 @@ test('Локальный API, пустой реестр, Host/Origin и гран
   await writeFile(join(dir,'manifest.json'),'broken');
   assert.equal((await fetch(base+'/api/v1/sources')).status,500);
 });
+
+test('PWA shell assets have correct HTTP types and worker skips private requests', async t => {
+  const dir=await mkdtemp(join(tmpdir(),'nihongo-pwa-'));
+  const server=createApp({dataRoot:dir,webRoot:join(process.cwd(),'web')});
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  t.after(async()=>{await new Promise(resolve=>server.close(resolve));await rm(dir,{recursive:true,force:true});});
+  const base=`http://127.0.0.1:${server.address().port}`;
+  for (const [path,type] of [['/sw.js','text/javascript'],['/manifest.webmanifest','application/manifest+json'],['/icon-192.png','image/png'],['/icon-512.png','image/png']]) {
+    const response=await fetch(base+path);
+    assert.equal(response.status,200); assert.ok(response.headers.get('content-type').startsWith(type));
+    if (type === 'image/png') assert.deepEqual([...new Uint8Array(await response.arrayBuffer()).slice(0,8)],[137,80,78,71,13,10,26,10]);
+  }
+  const manifest=await (await fetch(base+'/manifest.webmanifest')).json();
+  assert.equal(manifest.start_url,'/'); assert.equal(manifest.icons.length,2);
+  const script=await (await fetch(base+'/sw.js')).text();
+  const {runInNewContext}=await import('node:vm');
+  const handlers={}; let cached;
+  const self={location:{origin:base},clients:{claim:async()=>{}},addEventListener:(name,fn)=>{handlers[name]=fn;}};
+  const caches={open:async()=>({addAll:async paths=>{cached=paths;}}),match:async()=>null,keys:async()=>[]};
+  runInNewContext(script,{self,caches,URL,Promise,fetch});
+  let installation; handlers.install({waitUntil:value=>{installation=value;}}); await installation;
+  assert.ok(cached.includes('/')); assert.ok(cached.every(path=>!path.startsWith('/api/')));
+  for (const [path,method] of [['/api/v1/catalog','GET'],['/api/v1/lesson','GET'],['/api/v1/reviews/rate','POST']]) {
+    let intercepted=false;
+    handlers.fetch({request:{method,url:base+path,mode:'cors'},respondWith:()=>{intercepted=true;}});
+    assert.equal(intercepted,false,`${method} ${path}`);
+  }
+});

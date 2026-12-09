@@ -1,4 +1,12 @@
-import { mkdir, copyFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
 await mkdir(new URL('../dist/',import.meta.url),{recursive:true});
-for (const name of ['index.html','app.js','style.css','lesson.js','review.js']) await copyFile(new URL('../web/'+name,import.meta.url),new URL('../dist/'+name,import.meta.url));
+const hash = createHash('sha256');
+for (const name of ['index.html','app.js','style.css','lesson.js','review.js','manifest.webmanifest','icon-192.png','icon-512.png']) {
+  const contents = await readFile(new URL('../web/'+name,import.meta.url));
+  hash.update(name).update(contents);
+  await writeFile(new URL('../dist/'+name,import.meta.url),contents);
+}
+const worker = await readFile(new URL('../web/sw.js',import.meta.url),'utf8');
+await writeFile(new URL('../dist/sw.js',import.meta.url),worker.replace('__SHELL_VERSION__',hash.update(worker).digest('hex').slice(0,20)));
 console.log('Сборка интерфейса готова: dist/');

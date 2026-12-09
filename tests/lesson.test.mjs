@@ -35,3 +35,21 @@ test('attempt replay, conflicts, pending review and reopened database', () => {
     assert.throws(() => submitAttempt(db, {clientId:'five', exerciseId:'choice', answer:'invalid'}), RangeError);
   } finally { rmSync(dir, {recursive:true, force:true}); }
 });
+
+test('course lessons keep choices and histories separate from the pilot', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'nihongo-course-'));
+  const db = join(dir, 'learner.sqlite');
+  try {
+    const lessonId = 'starter-topic-copula';
+    const lesson = getLesson(lessonId);
+    assert.ok(lesson.exercises.every(item => !('answerIndex' in item)));
+    const wrong = {clientId:'course-one',lessonId,exerciseId:'starter-topic-copula-1',answer:'Это кошка.'};
+    assert.equal(submitAttempt(db,wrong).verdict,'incorrect');
+    assert.equal(submitAttempt(db,wrong).replayed,true);
+    assert.equal(submitAttempt(db,{...wrong,clientId:'course-two',answer:'Это книга.'}).verdict,'correct');
+    assert.equal(getLessonState(db,lessonId).attempts.length,2);
+    assert.equal(getLessonState(db,lessonId).pending.length,0);
+    assert.equal(getLessonState(db).attempts.length,0);
+    assert.throws(() => getLesson('missing'), RangeError);
+  } finally { rmSync(dir,{recursive:true,force:true}); }
+});

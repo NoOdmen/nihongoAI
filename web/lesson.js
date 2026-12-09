@@ -6,6 +6,15 @@ const make = (tag, text, className) => {
   return element;
 };
 let lesson, state;
+let selectedLesson = 'desuka-prototype', loadSequence = 0;
+const selectorLabel = make('label', 'Выберите урок'); selectorLabel.htmlFor = 'lesson-select';
+const selector = make('select'); selector.id = 'lesson-select';
+const pilotOption = make('option', 'Пробный урок: вопрос с ですか'); pilotOption.value = selectedLesson; selector.append(pilotOption);
+$lesson('#lesson-status').before(selectorLabel, selector);
+selector.addEventListener('change', () => { selectedLesson = selector.value; retries.clear(); loadLesson(); });
+fetch('/api/v1/curriculum').then(response => {if (!response.ok) throw new Error(); return response.json();}).then(course => {
+  for (const item of course.lessons) {const option = make('option', item.title); option.value = item.id; selector.append(option);}
+}).catch(() => { $lesson('#lesson-status').textContent = 'Список курса недоступен; пробный урок можно открыть отдельно.'; });
 const retries = new Map();
 const verdicts = {correct: 'Верно', incorrect: 'Ошибка', disputed: 'Нужна проверка'};
 function renderLesson() {
@@ -25,7 +34,7 @@ function renderLesson() {
     if (exercise.id === 'review' && !reviewNeeded && !state.attempts.some(attempt => attempt.exerciseId === 'review')) continue;
     const form = make('form', undefined, 'lesson-exercise');
     const lastAttempt = state.attempts.findLast(attempt => attempt.exerciseId === exercise.id);
-    const title = make('h3', exercise.id === 'review' ? 'Повторение' : exercise.id === 'choice' ? 'Выберите ответ' : 'Напишите ответ');
+    const title = make('h3', exercise.id === 'review' ? 'Повторение' : exercise.type === 'choice' ? 'Выберите ответ' : 'Напишите ответ');
     const prompt = make('p', exercise.prompt); form.append(title, prompt);
     if (exercise.type === 'choice') {
       const field = make('fieldset'); const legend = make('legend', 'Варианты ответа'); field.append(legend);
@@ -54,9 +63,10 @@ function renderLesson() {
       retries.set(exercise.id, {answer, clientId}); button.disabled = true; feedback.textContent = 'Сохраняем ответ…';
       delete feedback.dataset.verdict;
       try {
-        const response = await fetch('/api/v1/lesson/attempt', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({clientId, exerciseId:exercise.id, answer})});
+        const requestLesson = lesson.id;
+        const response = await fetch('/api/v1/lesson/attempt', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({clientId, exerciseId:exercise.id, answer, lessonId:requestLesson})});
         if (!response.ok) throw new Error();
-        const result = await response.json(); retries.delete(exercise.id); state = result.state; renderLesson();
+        const result = await response.json(); retries.delete(exercise.id); if (selectedLesson !== requestLesson) return; state = result.state; renderLesson();
         const target = document.querySelector(`[data-exercise="${exercise.id}"] .lesson-feedback`);
         if (target) { target.tabIndex = -1; target.focus(); }
       } catch {
@@ -68,7 +78,7 @@ function renderLesson() {
     form.dataset.exercise = exercise.id; exercises.append(form);
   }
   const history = $lesson('#lesson-history'); history.replaceChildren();
-  const pending = make('p', reviewNeeded ? 'Есть действие для повторения навыка.' : 'Нет незавершённых повторений.', 'lesson-note'); history.append(pending);
+  const pending = make('p', lesson.id !== 'desuka-prototype' ? 'Для этого урока отдельное повторение пока не настроено.' : reviewNeeded ? 'Есть действие для повторения навыка.' : 'Нет незавершённых повторений.', 'lesson-note'); history.append(pending);
   if (!state.attempts.length) history.append(make('p', 'Ответов пока нет.'));
   else {
     const list = make('ol', undefined, 'attempt-list');
@@ -82,13 +92,14 @@ function renderLesson() {
   }
 }
 async function loadLesson() {
+  const sequence = ++loadSequence;
   const button = $lesson('#lesson-refresh'); button.disabled = true; $lesson('#lesson-status').textContent = 'Загрузка урока…';
   try {
-    const response = await fetch('/api/v1/lesson'); if (!response.ok) throw new Error();
-    const data = await response.json(); lesson = data.lesson; state = data.state; renderLesson();
+    const response = await fetch(`/api/v1/lesson?lesson=${encodeURIComponent(selectedLesson)}`); if (!response.ok) throw new Error();
+    const data = await response.json(); if (sequence !== loadSequence) return; lesson = data.lesson; state = data.state; renderLesson();
     $lesson('#lesson-content').hidden = false; $lesson('#lesson-status').textContent = '';
-  } catch { $lesson('#lesson-content').hidden = true; $lesson('#lesson-status').textContent = 'Не удалось загрузить урок. Проверьте локальный сервер и обновите урок.'; }
-  finally { button.disabled = false; }
+  } catch { if (sequence === loadSequence) { $lesson('#lesson-content').hidden = true; $lesson('#lesson-status').textContent = 'Не удалось загрузить урок. Проверьте локальный сервер и обновите урок.'; } }
+  finally { if (sequence === loadSequence) button.disabled = false; }
 }
 $lesson('#lesson-refresh').addEventListener('click', loadLesson);
 loadLesson();
