@@ -15,12 +15,14 @@ test('memory mode hides glyphs and reading quiz until deliberate reveal',async()
   source=source.replace(/^import .*;\s*$/gm,'').replace(/^export /gm,'');
   const content=new Node('div'),status=new Node('p');
   const question={wordId:'hon',word:'本',meaning:'книга',reading:'ほん',options:['ほん','ねこ','みず','わたし']};
+  const selected={wordId:'neko',word:'猫',meaning:'кошка',reading:'ねこ',options:['ほん','ねこ','みず','わたし']};
   const document={querySelector:s=>s==='#kanji-content'?content:status,createElement:t=>new Node(t),createTextNode:text=>({textContent:text})};
   const drawing=new Node('section');drawing.textContent='Рисование по памяти';
-  const context={document,window:{addEventListener(){}},localStorage:{getItem:()=>null},fetch:async()=>({ok:true,json:async()=>({lesson:{description:'описание',sources:'источник',questions:[question]},state:{attempts:[]}})}),getKanjiStrokes:()=>null,createDrawingPanel:()=>({section:drawing,dispose(){}}),crypto:{randomUUID:()=> 'id'}};
+  const context={document,location:{search:'?word=neko'},URLSearchParams,window:{addEventListener(){}},localStorage:{getItem:()=>null},fetch:async()=>({ok:true,json:async()=>({lesson:{description:'описание',sources:'источник',questions:[question,selected]},state:{attempts:[]}})}),getKanjiStrokes:()=>null,createDrawingPanel:()=>({section:drawing,dispose(){}}),crypto:{randomUUID:()=> 'id'}};
   runInNewContext(source,context);await new Promise(ok=>setImmediate(ok));
+  assert.ok(walk(content).some(node=>node.textContent.includes('Как читается слово 猫')));
   const memory=walk(content).find(node=>node.tag==='button' && node.textContent==='Письмо по памяти');memory.handlers.click();
   const visible=walk(content).map(node=>node.textContent).join(' ');
-  assert.doesNotMatch(visible,/本/);assert.match(visible,/книга — ほん/);assert.doesNotMatch(visible,/Как читается/);
+  assert.doesNotMatch(visible,/本|猫/);assert.match(visible,/кошка — ねこ/);assert.doesNotMatch(visible,/Как читается/);
   assert.match(status.textContent,/Эталон скрыт/);
 });

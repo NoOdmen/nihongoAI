@@ -61,5 +61,10 @@ export const dictionaryExtra = [
   ['inference-maniau','間に合う','まにあう','успеть','глагол','continuation-certainty-kimatte',0],
   ['inference-kyuukanbi','休館日','きゅうかんび','день закрытия учреждения','существительное','continuation-inference-wake',0],
   ['inference-owari','終わり','おわり','основа глагола «заканчиваться»','глагол','continuation-unlikely-souni',0],
+  ['register-henkou','変更','へんこう','изменение','существительное','continuation-formal-topic',0],
+  ['register-kaijou','会場','かいじょう','место проведения','существительное','continuation-formal-setting',0],
+  ['register-nyuugaku','入学','にゅうがく','поступление','существительное','continuation-formal-occasion',0],
+  ['register-chousakekka','調査結果','ちょうさけっか','результаты исследования','существительное','continuation-formal-basis',0],
+  ['register-koushikisaito','公式サイト','こうしきさいと','официальный сайт','существительное','continuation-formal-medium',0],
   ['ichiban','一番','いちばん','самый','наречие','starter-comparison',1]
 ].map(([id,japanese,reading,meaning,partOfSpeech,lessonId,index])=>({id,japanese,reading,meaning,partOfSpeech,exampleRefs:[[lessonId,index]]}));

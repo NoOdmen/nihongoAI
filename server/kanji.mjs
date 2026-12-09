@@ -18,10 +18,13 @@ function openDb(path) {
   catch(error) {db.close();throw error;}
 }
 function state(db) {return {attempts:db.prepare('SELECT client_id AS clientId,version,word_id AS wordId,answer,correct,feedback,created_at AS createdAt FROM kanji_attempts ORDER BY rowid').all().map(row=>({...row,correct:!!row.correct}))};}
+export function getKanjiContent() {
+  const words=entries();
+  return {id:'kanji-words',version:'1',status:'review_needed',title:'Распознавание слов с кандзи',description:'Знакомые слова. Выберите чтение слова в указанном значении. У кандзи бывают другие чтения.',sources:'Авторские задания по записям локального словаря и начальных уроков; лингвистическая проверка человеком впереди.',questions:words.map((word,index)=>({wordId:word.id,word:word.japanese,meaning:word.meaning,reading:word.reading,options:words.slice(index<4?0:4,index<4?4:8).map(item=>item.reading)}))};
+}
 export function getKanji(dbPath) {
-  const words=entries();const db=openDb(dbPath);
-  try {return {lesson:{id:'kanji-words',version:'1',status:'review_needed',title:'Распознавание слов с кандзи',description:'Знакомые слова. Выберите чтение слова в указанном значении. У кандзи бывают другие чтения.',sources:'Авторские задания по записям локального словаря и начальных уроков; лингвистическая проверка человеком впереди.',questions:words.map((word,index)=>({wordId:word.id,word:word.japanese,meaning:word.meaning,reading:word.reading,options:words.slice(index<4?0:4,index<4?4:8).map(item=>item.reading)}))},state:state(db)};}
-  finally {db.close();}
+  const lesson=getKanjiContent(),db=openDb(dbPath);
+  try {return {lesson,state:state(db)};} finally {db.close();}
 }
 export function submitKanji(dbPath,input) {
   if(!input || typeof input!=='object' || Array.isArray(input) || Object.keys(input).some(k=>!['clientId','wordId','answer'].includes(k)) || !identifier(input.clientId) || typeof input.wordId!=='string' || typeof input.answer!=='string') throw new RangeError('Invalid kanji attempt');

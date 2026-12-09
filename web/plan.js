@@ -7,6 +7,8 @@ export function suggestionView(item) {
     const exercise=validId(item.exerciseId)?`&exercise=${encodeURIComponent(item.exerciseId)}`:'';
     return {title:`${item.action==='resume'?'Продолжить':'Открыть'} урок «${item.title}»`,href:`/course?lesson=${encodeURIComponent(item.id)}${exercise}`,reason:item.reason};
   }
+  if(item?.kind==='writing_error' && validId(item.taskId)) return {title:`Повторить письменное задание: ${item.title}`,href:`/writing?task=${encodeURIComponent(item.taskId)}`,reason:item.reason};
+  if(item?.kind==='kanji_error' && validId(item.wordId)) return {title:`Повторить чтение: ${item.title}`,href:`/kanji?word=${encodeURIComponent(item.wordId)}`,reason:item.reason};
   if(item?.kind==='reading_error' && validId(item.readingId) && validId(item.questionId)) return {title:`Повторить вопрос по тексту «${item.title}»`,href:`/reading?text=${encodeURIComponent(item.readingId)}&question=${encodeURIComponent(item.questionId)}`,reason:item.reason};
   if(item?.kind==='practice_error' && validId(item.lessonId)) {
     const exercise=validId(item.exerciseId)?`&exercise=${encodeURIComponent(item.exerciseId)}`:'';

@@ -87,7 +87,7 @@ function mount() {
       if(!Array.isArray(lesson.questions)||!lesson.questions.length||!Array.isArray(state.attempts))throw new Error();
       if(pending && state.attempts.some(item=>item.clientId===pending.clientId))save(null);
       if(pending && !lesson.questions.some(item=>item.wordId===pending.wordId && item.options.includes(pending.answer)))save(null);
-      wordId=pending?.wordId ?? lesson.questions[0].wordId;render();
+      const requested=new URLSearchParams(location.search).get('word');wordId=pending?.wordId ?? (lesson.questions.some(item=>item.wordId===requested)?requested:lesson.questions[0].wordId);render();
     }catch{status.textContent='Тренажёр недоступен. Проверьте локальный сервер.';}
   }
   async function submit(answer){

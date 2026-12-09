@@ -127,7 +127,7 @@ function ensureCachedOptions(packs) {
 courseInfo();if(navigator.onLine)syncCourse(false);
 
 const baseChapterIds = ['sentences','actions','past','requests','places','description','quantity','intentions','sequence','experience','conditions','communication'];
-const continuationChapterIds = ['discourse','context','nuance','argument','reading-discourse','inference'];
+const continuationChapterIds = ['discourse','context','nuance','argument','reading-discourse','inference','register'];
 const practiceChapterIds = [...baseChapterIds,...continuationChapterIds];
 
 function showChapters() {
@@ -356,7 +356,7 @@ function practiceOfflineControls(chapterId,refreshHistory) {
  const save=make('button','Скачать практику главы');save.type='button';
  const send=make('button','Отправить ответы практики всех глав');send.type='button';
  const refresh=()=>{try{const data=practiceOffline.read(),events=data.events.filter(e=>e.chapterId===chapterId);status.textContent=`Сохранена глава: ${data.packs.some(p=>p.chapterId===chapterId)?'да':'нет'}. Ожидают отправки: ${events.filter(e=>e.status==='pending').length}; отклонено: ${events.filter(e=>e.status==='blocked').length}.${events.some(e=>e.status==='blocked')?' Отклонённые ответы сохранены.':''}`;savedAnswers.replaceChildren();for(const event of events)savedAnswers.append(make('li',`${event.status==='blocked'?'Отклонён (возможно, версия устарела)':'Ожидает отправки'}: ${event.answer}`));send.disabled=!data.events.some(e=>e.status==='pending');}catch{status.textContent='Хранилище практики недоступно или повреждено.';send.disabled=true;}};
- save.addEventListener('click',async()=>{save.disabled=true;try{await practiceOffline.save(chapterId);refresh();status.textContent+=' Практика сохранена.';}catch{refresh();status.textContent+=' Не удалось сохранить практику: проверьте сервер и ожидающие ответы.';}finally{save.disabled=false;}});
+ save.addEventListener('click',async()=>{save.disabled=true;try{await practiceOffline.save(chapterId);refresh();status.textContent+=' Практика сохранена.';}catch{refresh();status.textContent+=' Не удалось сохранить практику: проверьте сервер и отправьте ожидающие ответы, если задания изменились. Отклонённые ответы сохраняются.';}finally{save.disabled=false;}});
  send.addEventListener('click',async()=>{send.disabled=true;try{const result=await practiceOffline.replay();refresh();status.textContent+=` Отправлено: ${result.sent}; отклонено при отправке: ${result.blocked}.`+(result.offline?' Сервер недоступен; остальные ответы сохранены.':result.error?' Ошибка сервера; остальные ответы сохранены.':'');if(result.sent && refreshHistory)try{await refreshHistory();}catch{status.textContent+=' Не удалось обновить историю; обновите страницу.';}}catch{refresh();status.textContent+=' Не удалось отправить; ответы сохранены.';}});
  panel.append(status,savedAnswers,save,send);practiceContent.append(panel);refresh();return refresh;
 }

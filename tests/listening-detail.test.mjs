@@ -65,3 +65,21 @@ test('bounded players interrupt each other without unlocking unfinished answers'
  b[2].currentTime=32.7;b[2].handlers.timeupdate();assert.equal(b[5].children[1].disabled,false);b[3].handlers.click();first[3].handlers.click();assert.equal(b[2].paused,true);assert.equal(b[5].children[1].disabled,false);existing[2].handlers.click();assert.equal(first[2].paused,true);assert.equal(first[5].children[1].disabled,true);a[3].handlers.click();assert.equal(existing[1].paused,true);assert.equal(existing[4].children[1].disabled,true);a[2].currentTime=18.5;a[2].handlers.timeupdate();
  } finally {globalThis.document=oldDoc;globalThis.localStorage=oldStore;}
 });
+import {gradeSequence,saveSequence,readSequence,mountSequencePractice} from '../web/listening-detail.js';
+test('sequence grades valid pairs and stores independently',()=>{
+ const map=new Map(),storage={getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v)};
+ assert.equal(gradeSequence('indonesia-brazil'),true);assert.equal(gradeSequence('brazil-indonesia'),false);assert.throws(()=>gradeSequence('unknown'),RangeError);saveSequence(storage,'vietnam-brazil');assert.equal(readSequence(storage),'vietnam-brazil');
+});
+test('sequence requires both full clips, interrupts other players and hides answer on failure',()=>{
+ const oldDoc=globalThis.document,oldStore=globalThis.localStorage,oldForm=globalThis.FormData;
+ class Element {constructor(tag){this.tag=tag;this.children=[];this.handlers={};this.textContent='';}append(...children){this.children.push(...children);}replaceChildren(...children){this.children=children;}setAttribute(){}addEventListener(key,fn){this.handlers[key]=fn;}play(){this.paused=false;return Promise.resolve();}pause(){this.paused=true;}}
+ const hosts=new Map([['#listening-sequence',new Element('section')],['#listening-country',new Element('section')]]);const values=new Map();
+ globalThis.document={querySelector:key=>hosts.get(key),createElement:t=>new Element(t),createTextNode:text=>({textContent:text})};globalThis.localStorage={getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v)};globalThis.FormData=class{get(){return 'indonesia-brazil';}};
+ const items=[{id:'104ecd5d9fc1a7ab36033b187f2242ce4177c052dd29fd4f9fe4ddcd7bad0b09'}];
+ try {mountSequencePractice([]);assert.match(hosts.get('#listening-sequence').children[0].textContent,/нужна локальная запись/);mountSequencePractice(items);mountCountryPractice(items);
+ const [,first,second,form,result]=hosts.get('#listening-sequence').children;const [p1,b1]=first.children,[p2,b2]=second.children,submit=form.children[1];assert.equal(submit.disabled,true);assert.equal(result.children.length,0);
+ b1.handlers.click();assert.equal(p1.currentTime,16);b2.handlers.click();assert.equal(p1.paused,true);p1.currentTime=18.5;p1.handlers.timeupdate();p2.currentTime=32.7;p2.handlers.timeupdate();assert.equal(submit.disabled,true);b1.handlers.click();p1.currentTime=18.5;p1.handlers.timeupdate();assert.equal(submit.disabled,false);form.handlers.submit({preventDefault(){}});assert.match(result.children[1].textContent,/インドネシア/);assert.match(result.children[2].textContent,/ブラジル/);assert.equal(readSequence(globalThis.localStorage),'indonesia-brazil');
+ b1.handlers.click();hosts.get('#listening-country').children[2].handlers.click();assert.equal(p1.paused,true);assert.equal(submit.disabled,false);p1.handlers.error();assert.equal(submit.disabled,true);assert.equal(result.children.length,0);assert.equal(b1.disabled,true);assert.equal(b2.disabled,true);
+ mountSequencePractice(items);assert.match(hosts.get('#listening-sequence').children[4].children[0].textContent,/Верно/);assert.equal(hosts.get('#listening-sequence').children[3].children[1].disabled,true);
+ } finally {globalThis.document=oldDoc;globalThis.localStorage=oldStore;globalThis.FormData=oldForm;}
+});

@@ -223,6 +223,12 @@ const notes = {
   ,'continuation-inference-wake': {construction:'普通形 + わけです',meaning:'Вывод из объяснения',usage:'わけです может выражать понятный из ситуации вывод.',limitations:'Не путайте с отрицанием вывода わけではありません.',comparisons:[{lessonId:'continuation-not-necessarily',explanation:'わけではありません ограничивает или отрицает вывод.'}]}
   ,'continuation-unlikely-souni': {construction:'ます形の基礎 + そうにありません',meaning:'Маловероятный исход',usage:'そうにありません выражает впечатление о маловероятности действия.',limitations:'Оно основано на признаках, а не гарантии.',comparisons:[{lessonId:'continuation-appearance-sou',explanation:'そうです может выражать впечатление по виду.'}]}
 
+  ,'continuation-formal-topic': {construction:'名詞 + に関して',meaning:'Тема официального сообщения',usage:'に関して обозначает тему в более официальной речи.',limitations:'Контекст и отношения влияют на выбор выражения.',comparisons:[{lessonId:'continuation-topic-tsuite',explanation:'について также обозначает тему и подходит для разных ситуаций.'}]}
+  ,'continuation-formal-setting': {construction:'名詞 + において',meaning:'Место или ситуация',usage:'において может указывать место или ситуацию события.',limitations:'В повседневной речи для места действия часто используется で.',comparisons:[{lessonId:'starter-place-action',explanation:'で может обозначать место действия.'}]}
+  ,'continuation-formal-occasion': {construction:'名詞 + に際して',meaning:'В связи с особым случаем',usage:'に際して указывает событие или связанный с ним момент.',limitations:'Оборот часто встречается в официальной и письменной речи.',comparisons:[{lessonId:'starter-toki-before',explanation:'とき обозначает время события в более широком круге ситуаций.'}]}
+  ,'continuation-formal-basis': {construction:'名詞 + に基づいて',meaning:'Основание решения',usage:'に基づいて называет данные или правило, на которых основано действие.',limitations:'Связь с основанием зависит от контекста.',comparisons:[{lessonId:'continuation-basis-kotokara',explanation:'ことから может вводить факт как основание вывода.'}]}
+  ,'continuation-formal-medium': {construction:'名詞 + を通じて',meaning:'Средство передачи',usage:'を通じて может указывать канал или посредника.',limitations:'В других контекстах может указывать период.',comparisons:[{lessonId:'continuation-range-watatte',explanation:'にわたって также может указывать временной охват.'}]}
+
 };
 const normalize = text => text.normalize('NFKC').toLocaleLowerCase('ru').trim();
 

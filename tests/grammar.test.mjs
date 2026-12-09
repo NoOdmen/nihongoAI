@@ -6,7 +6,7 @@ import { createApp } from '../server/main.mjs';
 test('grammar search exposes sourced examples and lesson comparisons without level claims', () => {
   const all = searchGrammar();
   assert.equal(all.status,'review_needed');
-  assert.equal(all.total,102);
+  assert.equal(all.total,107);
   const ids = new Set(all.entries.map(entry => entry.lessonId));
   for (const entry of all.entries) {
     assert.ok(entry.construction && entry.meaning && entry.usage && entry.limitations);

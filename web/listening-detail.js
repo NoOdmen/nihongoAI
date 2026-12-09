@@ -128,3 +128,46 @@ export function mountMoreCountryPractice(items) {mountFragments(items,'#listenin
 export function mountFirstFragmentPractice(items) {mountFragments(items,'#listening-first-fragment',firstTrack,firstQuestions,'Для этого задания нужна локальная запись IRODORI Starter, урок 3, ❶.',true);}
 export function showMoreCountryUnavailable(message) {unavailable('#listening-more',message);}
 export function showFirstFragmentUnavailable(message) {unavailable('#listening-first-fragment',message);}
+const sequenceKey='nihongo-listening-irodori-sequence-v1';
+const sequenceId='irodori-x-03-2-sequence-v1';
+const sequenceChoices=new Map([
+  ['indonesia-brazil','Сначала Индонезия, затем Бразилия'],
+  ['brazil-indonesia','Сначала Бразилия, затем Индонезия'],
+  ['vietnam-brazil','Сначала Вьетнам, затем Бразилия'],
+  ['indonesia-vietnam','Сначала Индонезия, затем Вьетнам'],
+]);
+export function gradeSequence(value) {
+  if(!sequenceChoices.has(value))throw new RangeError('Invalid listening choice');
+  return value==='indonesia-brazil';
+}
+export function saveSequence(storage,value) {
+  gradeSequence(value);storage.setItem(sequenceKey,JSON.stringify({exerciseId:sequenceId,choice:value}));
+}
+export function readSequence(storage) {
+  try {const saved=JSON.parse(storage.getItem(sequenceKey));if(saved?.exerciseId!==sequenceId)return null;gradeSequence(saved.choice);return saved.choice;}catch{return null;}
+}
+export function showSequenceUnavailable(message) {unavailable('#listening-sequence',message);}
+export function mountSequencePractice(items) {
+  const host=document.querySelector('#listening-sequence');if(!host)return;
+  if(!Array.isArray(items)||!items.some(item=>item?.id===IRODORI_DETAIL_TRACK)) {showSequenceUnavailable('Для этого задания нужна локальная запись IRODORI Starter, урок 3, ❷.');return;}
+  const prompt=el('p','Прослушайте оба фрагмента. Из каких стран приехали говорящие, по порядку?');
+  const form=el('form'),field=el('fieldset');field.append(el('legend','Выберите порядок стран'));
+  let saved=null;try{saved=readSequence(localStorage);}catch{}
+  for(const [value,title] of sequenceChoices){const label=el('label'),radio=el('input');radio.type='radio';radio.name='sequence';radio.value=value;radio.required=true;radio.checked=value===saved;label.append(radio,document.createTextNode(` ${title}`));field.append(label);}
+  const submit=el('button','Проверить ответ');submit.type='submit';submit.disabled=true;form.append(field,submit);
+  const result=el('div');result.setAttribute('role','status');let failed=false;const completed=[false,false];
+  function show(value,stored){result.replaceChildren(el('p',gradeSequence(value)?'Верно: сначала Индонезия, затем Бразилия.':'Неверно: сначала Индонезия, затем Бразилия.'),el('p','Первый фрагмент: インドネシアから来ました。 — Я приехал(а) из Индонезии.'),el('p','Второй фрагмент: ブラジルから来ました。 — Я приехал(а) из Бразилии.'),el('p','Фрагменты технически сверены по локальным материалам и распознаванию; независимая проверка на слух ещё нужна.'),el('p',stored?'Ответ сохранён на этом устройстве.':'Ответ показан, но сохранить его в браузере не удалось.'));const source=el('a','Источник: IRODORI, рабочие листы и аудио');source.href='https://www.irodori.jpf.go.jp/en/resources.html';source.rel='noopener noreferrer';result.append(source);}
+  const clips=moreCountryQuestions.map((question,index)=>{
+    const section=el('section'),player=el('audio');player.preload='metadata';player.src=`/api/v1/audio/${IRODORI_DETAIL_TRACK}`;
+    const play=el('button',`Прослушать фрагмент ${index+1}`);play.type='button';
+    const status=el('p','Фрагмент ещё не прослушан целиком.');status.setAttribute('role','status');let playing=false;
+    const fragment={interrupt(){player.pause();playing=false;finishFragment(fragment);status.textContent=completed[index]?'Воспроизведение прервано; фрагмент уже прослушан целиком.':'Воспроизведение прервано. Прослушайте фрагмент целиком.';}};
+    player.addEventListener('error',()=>{failed=true;playing=false;finishFragment(fragment);submit.disabled=true;result.replaceChildren();for(const button of buttons)button.disabled=true;status.textContent='Не удалось загрузить локальную запись для задания. Проверьте файл.';});
+    player.addEventListener('timeupdate',()=>{if(playing&&player.currentTime>=question.end){player.pause();playing=false;finishFragment(fragment);completed[index]=true;submit.disabled=failed||!completed.every(Boolean);status.textContent='Фрагмент прослушан целиком.';}});
+    play.addEventListener('click',()=>{if(failed)return;const token=startFragment(fragment);playing=true;player.currentTime=question.start;try{const started=player.play();if(started&&typeof started.catch==='function')started.catch(()=>{if(activeFragment?.token!==token)return;playing=false;finishFragment(fragment);status.textContent='Не удалось воспроизвести фрагмент. Попробуйте ещё раз.';});}catch{playing=false;finishFragment(fragment);status.textContent='Не удалось воспроизвести фрагмент. Попробуйте ещё раз.';}});
+    section.append(player,play,status);return {section,play};
+  });
+  const buttons=clips.map(clip=>clip.play);
+  form.addEventListener('submit',event=>{event.preventDefault();if(submit.disabled||failed)return;const value=new FormData(form).get('sequence');try{gradeSequence(value);}catch{return;}let stored=true;try{saveSequence(localStorage,value);}catch{stored=false;}show(value,stored);});
+  if(saved)show(saved,true);host.replaceChildren(prompt,...clips.map(clip=>clip.section),form,result);
+}

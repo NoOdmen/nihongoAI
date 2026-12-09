@@ -5,6 +5,8 @@ import { getProgress } from './progress.mjs';
 import { getReviewCounts } from './reviews.mjs';
 import { getCurriculum } from './curriculum.mjs';
 import {listReadings,getReading} from './reading.mjs';
+import {getWriting} from './writing.mjs';
+import {getKanjiContent} from './kanji.mjs';
 
 const defaults = Object.freeze({dailyGoal:2, minutes:15});
 function validate(input) {
@@ -61,6 +63,26 @@ function recentReadingError(root,now) {
   }
   return null;
  } catch {return null;} finally {db.close();}
+}
+
+// Only public task metadata and latest current-version results are used.
+function recentPracticeError(root,now,type) {
+ const writing=type==='writing',path=join(root,writing?'writing.sqlite':'kanji.sqlite');if(!existsSync(path))return null;
+ const db=new DatabaseSync(path,{readOnly:true});
+ try {
+  db.exec('PRAGMA query_only=ON; PRAGMA trusted_schema=OFF');const table=writing?'writing_attempts':'kanji_attempts';
+  if(!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(table))return null;
+  const content=writing?getWriting():getKanjiContent(),known=new Map((writing?content.tasks:content.questions).map(item=>[writing?item.id:item.wordId,item]));
+  const query=writing?"SELECT task_id AS taskId,json_extract(result_json,'$.writingId') AS contentId,json_extract(result_json,'$.taskId') AS resultTaskId,json_extract(result_json,'$.version') AS version,json_extract(result_json,'$.verdict') AS verdict,json_extract(result_json,'$.createdAt') AS createdAt FROM writing_attempts ORDER BY rowid DESC LIMIT 500":"SELECT word_id AS taskId,version,correct,created_at AS createdAt FROM kanji_attempts ORDER BY rowid DESC LIMIT 500";
+  const seen=new Set();for(const row of db.prepare(query).iterate()){
+   const task=known.get(row.taskId);if(!task || row.version!==content.version || (writing && (row.contentId!==content.id || row.resultTaskId!==row.taskId)))continue;
+   const time=Date.parse(row.createdAt);if(!Number.isFinite(time) || time>now.getTime())continue;
+   if(seen.has(row.taskId))continue;seen.add(row.taskId);
+   if(time<now.getTime()-30*86400000)continue;
+   if(writing && row.verdict==='incorrect')return {taskId:row.taskId,title:task.prompt};
+   if(!writing && row.correct===0)return {wordId:row.taskId,title:`${task.word} — ${task.meaning}`};
+  }return null;
+ } catch{return null;} finally {db.close();}
 }
 
 // A gap is inferred only from readable server-side activity logs, not from
@@ -129,5 +151,7 @@ export function getDailyPlan(root, now = new Date()) {
   if (next) suggestions.push({kind:'lesson',id:next.id,title:next.title,action:recent?'resume':'start',exerciseId:recent?.exercise_id ?? null,reason:recent?'Последний начатый доступный урок ещё не завершён.':'Предпосылки выполнены, урок ещё не завершён.',estimatedMinutes:null});
   if (mistake) {const lesson=available.get(mistake.lesson_id);suggestions.push({kind:'practice_error',lessonId:lesson.id,exerciseId:mistake.exercise_id,title:lesson.title,reason:'В последней попытке этого задания за 30 дней была известная ошибка.',estimatedMinutes:null});}
   const readingError=recentReadingError(root,now);if(readingError)suggestions.push({kind:'reading_error',...readingError,reason:'В последнем ответе на этот вопрос по тексту за 30 дней была ошибка.',estimatedMinutes:null});
+  const writingError=recentPracticeError(root,now,'writing');if(writingError)suggestions.push({kind:'writing_error',...writingError,reason:'В последнем ответе на это письменное задание за 30 дней была известная ошибка.',estimatedMinutes:null});
+  const kanjiError=recentPracticeError(root,now,'kanji');if(kanjiError)suggestions.push({kind:'kanji_error',...kanjiError,reason:'В последнем ответе на чтение этого слова за 30 дней была ошибка.',estimatedMinutes:null});
   return {date:progress.today.date,settings,returning,remainingReviewGoal:remainingGoal,activity:{attempts:progress.today.attempts,reviews:progress.today.reviews},reviews,suggestions,explanation:'План составлен по локальным результатам и срокам повторения, без AI. Длительность действий пока не измерена.'};
 }

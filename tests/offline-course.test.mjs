@@ -89,9 +89,9 @@ test('offline chapter projection and assisted replay preserve identity, version 
  await store.enqueue(event);await store.enqueue(event);assert.equal(store.read().events.length,1);online=false;assert.equal((await store.replay()).offline,true);online=true;
  assert.deepEqual(await store.replay(),{sent:1,blocked:0});assert.deepEqual(requests.map(r=>r.url.split('/').at(-1)),['hint','attempt']);assert.equal(requests[0].input.clientId,requests[1].input.clientId);assert.equal(revealChapterHint(db,requests[0].input).hint,task.hint);
 });
-test('offline practice retains rejected answers and prevents replacing a pack with queued events',async t=>{
+test('offline practice retains rejected answers and allows replacing a pack',async t=>{
  locks(t);let pack=getOfflineChapterPractice('sentences');const store=createPracticeOffline(memory(),async url=>url.includes('/offline?')?{ok:true,json:async()=>pack}:{ok:false,status:409});await store.save('sentences');const task=pack.tasks[0];await store.enqueue({clientId:'blocked',chapterId:'sentences',taskId:task.id,expectedVersion:task.version,answer:'回答',hintUsed:false});
- assert.deepEqual(await store.replay(),{sent:0,blocked:1});assert.equal(store.read().events[0].answer,'回答');assert.equal(store.read().events[0].status,'blocked');pack={...pack,tasks:pack.tasks.map(item=>({...item,version:'new'}))};await assert.rejects(store.save('sentences'),/Pending/);
+ assert.deepEqual(await store.replay(),{sent:0,blocked:1});assert.equal(store.read().events[0].answer,'回答');assert.equal(store.read().events[0].status,'blocked');pack={...pack,tasks:pack.tasks.map(item=>({...item,version:'new'}))};await store.save('sentences');assert.equal(store.read().events[0].status,'blocked');assert.equal(store.read().events[0].expectedVersion,task.version);
 });
 
 test('identical pending answer after reload retains its ID and original hint state',async t=>{
@@ -117,4 +117,15 @@ test('chapter backup rejects invalid data and conflicts atomically, retaining bl
  const other={...parsed,packs:[{...parsed.packs[0],tasks:parsed.packs[0].tasks.map(t=>({...t,prompt:'changed'}))}]};await assert.rejects(store.restore(JSON.stringify(other)),/conflict/);assert.equal(JSON.stringify(store.read()),before);
  const blocked={...parsed,events:[{...parsed.events[0],status:'blocked'}]};await store.restore(JSON.stringify(blocked));assert.equal(store.read().events[0].status,'blocked');await store.restore(archive);assert.equal(store.read().events[0].status,'blocked');
  assert.equal(mergePracticeBackup(store.read(),decodePracticeBackup(archive)).events.length,1);
+});
+
+test('updated practice pack retains rejected old answer in backup and accepts fresh current attempts',async t=>{
+ locks(t);let pack=getOfflineChapterPractice('sentences');const old=pack.tasks[0],requests=[];
+ const store=createPracticeOffline(memory(),async(url,options)=>{if(url.includes('/offline?'))return {ok:true,json:async()=>pack};const body=JSON.parse(options.body);requests.push(body);return body.clientId==='old'?{ok:false,status:409}:{ok:true,json:async()=>({attempt:{clientId:body.clientId,taskId:body.taskId,version:body.expectedVersion,answer:body.answer}})};});
+ await store.save('sentences');await store.enqueue({clientId:'old',chapterId:'sentences',taskId:old.id,expectedVersion:old.version,answer:'прежний личный ответ',hintUsed:false});
+ pack={...pack,tasks:pack.tasks.map(task=>({...task,version:'2'}))};await assert.rejects(store.save('sentences'),/Pending/);assert.equal(store.read().packs[0].tasks[0].version,old.version);
+ assert.deepEqual(await store.replay(),{sent:0,blocked:1});await store.save('sentences');const blocked=store.read().events[0];assert.equal(blocked.status,'blocked');assert.equal(blocked.expectedVersion,old.version);assert.equal(blocked.answer,'прежний личный ответ');
+ const archive=await store.export(),copy=createPracticeOffline(memory(),async()=>{throw new Error('must not replay blocked');});await copy.restore(archive);assert.deepEqual(copy.read().events,[blocked]);assert.deepEqual(await copy.replay(),{sent:0,blocked:0});
+ await store.enqueue({clientId:'new',chapterId:'sentences',taskId:old.id,expectedVersion:'2',answer:'новый ответ',hintUsed:false});assert.deepEqual(await store.replay(),{sent:1,blocked:0});assert.deepEqual(requests.map(item=>item.clientId),['old','new']);assert.deepEqual(store.read().events,[blocked]);
+ const invalid=JSON.parse(archive);invalid.events[0].status='pending';assert.throws(()=>decodePracticeBackup(JSON.stringify(invalid)));invalid.events[0].status='blocked';invalid.events[0].chapterId='missing';assert.throws(()=>decodePracticeBackup(JSON.stringify(invalid)));invalid.events[0].chapterId='sentences';invalid.events[0].expectedVersion='x'.repeat(65);assert.throws(()=>decodePracticeBackup(JSON.stringify(invalid)));
 });

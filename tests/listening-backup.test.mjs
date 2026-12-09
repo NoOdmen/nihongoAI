@@ -48,3 +48,7 @@ test('new fragment results round trip alongside older backup format',()=>{
  const raw=encodeListeningBackup(source);assert.equal(decodeListeningBackup(raw).results.length,8);assert.equal(restoreListeningBackup(target,raw).added,8);for(const [key,value] of extra)assert.equal(target.getItem(key),value);
  const old=encodeListeningBackup(new Storage(entries));assert.equal(restoreListeningBackup(new Storage(),old).added,5);
 });
+test('sequence backup restores alongside earlier results',()=>{
+ const source=new Storage([...entries,['nihongo-listening-irodori-sequence-v1',JSON.stringify({exerciseId:'irodori-x-03-2-sequence-v1',choice:'brazil-indonesia'})]]);const target=new Storage();
+ const raw=encodeListeningBackup(source);assert.equal(restoreListeningBackup(target,raw).added,6);assert.equal(JSON.parse(target.getItem('nihongo-listening-irodori-sequence-v1')).choice,'brazil-indonesia');
+});

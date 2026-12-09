@@ -4,6 +4,7 @@ const container = section.querySelector('[data-writing-tasks]');
 const make = (tag,value) => {const node=document.createElement(tag); if (value !== undefined) node.textContent=value; return node;};
 const labels = {correct:'Верно',incorrect:'Ошибка',disputed:'Нужна проверка'};
 let writing, state;
+let requestedTask=new URLSearchParams(location.search).get('task');
 const retries = new Map();
 function render() {
   container.replaceChildren();
@@ -35,7 +36,7 @@ function render() {
   }
 }
 async function load() {
-  try {const response=await fetch('/api/v1/writing'); if (!response.ok) throw new Error(); const data=await response.json(); writing=data.writing; state=data.state; status.textContent=writing.coverage; render();}
+  try {const response=await fetch('/api/v1/writing'); if (!response.ok) throw new Error(); const data=await response.json(); writing=data.writing; state=data.state; status.textContent=writing.coverage; render();if(requestedTask){const target=[...container.querySelectorAll('[data-task]')].find(item=>item.dataset.task===requestedTask);requestedTask=null;if(target){target.tabIndex=-1;target.focus({preventScroll:true});target.scrollIntoView({block:'start'});}}}
   catch {status.textContent='Не удалось загрузить задания. Проверьте локальный сервер.';}
 }
 load();

@@ -196,3 +196,18 @@ test('plan merges only exact lesson and error links while retaining both reasons
  assert.equal(lessonCallToAction([lesson,error]).href,views[0].href);assert.equal(planSuggestionViews([error,lesson]).length,1);
  assert.equal(planSuggestionViews([{kind:'review',count:1},{kind:'new_cards',count:1}]).length,2);
 });
+
+test('today selects latest known writing and kanji errors separately with exact routes',async()=>{
+ const {submitWriting}=await import('../server/writing.mjs');const {submitKanji}=await import('../server/kanji.mjs');const {suggestionView}=await import('../web/plan.js');const dir=mkdtempSync(join(tmpdir(),'nihongo-plan-practices-'));
+ try {
+  getDailyPlan(dir);assert.equal(existsSync(join(dir,'writing.sqlite')),false);assert.equal(existsSync(join(dir,'kanji.sqlite')),false);
+  submitWriting(join(dir,'writing.sqlite'),{clientId:'w1',taskId:'eat-polite',answer:'食べる'});submitWriting(join(dir,'writing.sqlite'),{clientId:'w2',taskId:'drink-water',answer:'水飲みます'});
+  submitKanji(join(dir,'kanji.sqlite'),{clientId:'k1',wordId:'hon',answer:'ねこ'});submitKanji(join(dir,'kanji.sqlite'),{clientId:'k2',wordId:'neko',answer:'ほん'});
+  let plan=getDailyPlan(dir),writing=plan.suggestions.find(s=>s.kind==='writing_error'),kanji=plan.suggestions.find(s=>s.kind==='kanji_error');
+  assert.equal(writing.taskId,'drink-water');assert.equal(kanji.wordId,'neko');assert.equal(suggestionView(writing).href,'/writing?task=drink-water');assert.equal(suggestionView(kanji).href,'/kanji?word=neko');assert.doesNotMatch(JSON.stringify(plan),/水飲みます|"answer"/);
+  submitWriting(join(dir,'writing.sqlite'),{clientId:'w3',taskId:'drink-water',answer:'水を飲みます'});submitKanji(join(dir,'kanji.sqlite'),{clientId:'k3',wordId:'neko',answer:'ねこ'});
+  plan=getDailyPlan(dir);assert.equal(plan.suggestions.find(s=>s.kind==='writing_error').taskId,'eat-polite');assert.equal(plan.suggestions.find(s=>s.kind==='kanji_error').wordId,'hon');
+  submitWriting(join(dir,'writing.sqlite'),{clientId:'w4',taskId:'eat-polite',answer:'未確認の回答'});assert.equal(getDailyPlan(dir).suggestions.some(s=>s.kind==='writing_error'),false);
+  const db=new DatabaseSync(join(dir,'kanji.sqlite'));try{db.prepare('UPDATE kanji_attempts SET version=?').run('old');}finally{db.close();}assert.equal(getDailyPlan(dir).suggestions.some(s=>s.kind==='kanji_error'),false);
+ } finally {rmSync(dir,{recursive:true,force:true});}
+});
