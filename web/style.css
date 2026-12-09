@@ -21,3 +21,6 @@ main{margin-left:242px;max-width:1320px;padding:26px clamp(24px,4vw,60px)}.topba
 
 /* Pointer drawing stays local; touch gestures draw within the bounded canvas. */
 .kanji-draw-canvas{display:block;width:300px;max-width:100%;height:auto;aspect-ratio:1;background:#fff;border:1px solid var(--line);border-radius:8px;touch-action:none}
+/* Long source links remain readable within narrow dictionary and grammar results. */
+[data-grammar-results] li, [data-dictionary-results] li {overflow-wrap:anywhere;}
+#audio audio {display:block;max-width:100%;}

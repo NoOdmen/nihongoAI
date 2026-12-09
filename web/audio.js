@@ -1,4 +1,4 @@
-import { mountListeningPractice, showListeningUnavailable, hasPracticeTrack } from './listening-practice.js';
+import { mountListeningPractice, showListeningUnavailable, hasPracticeTrack, mountSecondListeningPractice, showSecondListeningUnavailable, hasSecondPracticeTrack } from './listening-practice.js';
 
 const status = document.querySelector('#audio-status');
 const list = document.querySelector('#audio-list');
@@ -12,6 +12,7 @@ async function loadAudio() {
     const result = await response.json();
     if (!Array.isArray(result.items)) throw new Error('Invalid audio list');
     mountListeningPractice(result.items);
+    mountSecondListeningPractice(result.items);
     if (!result.items.length) {
       status.textContent = 'Подтверждённых записей для упражнений пока нет.';
       return;
@@ -28,8 +29,9 @@ async function loadAudio() {
       player.setAttribute('aria-label', item.title);
       player.src = `/api/v1/audio/${item.id}`;
       player.addEventListener('error', () => {
-        status.textContent = 'Не удалось загрузить запись. Проверьте локальный файл.';
-        if (hasPracticeTrack([item])) showListeningUnavailable('Не удалось загрузить запись для упражнения. Проверьте локальный файл.');
+        status.textContent = `Не удалось загрузить «${item.title}». Проверьте локальный файл.`;
+        if (hasPracticeTrack([item])) showListeningUnavailable('Не удалось загрузить запись ❶ для упражнения. Проверьте локальный файл.');
+        if (hasSecondPracticeTrack([item])) showSecondListeningUnavailable('Не удалось загрузить запись ❷ для упражнения. Проверьте локальный файл.');
       });
       const speedLabel = document.createElement('label');
       speedLabel.textContent = 'Скорость воспроизведения ';
@@ -57,6 +59,7 @@ async function loadAudio() {
   } catch {
     status.textContent = 'Не удалось проверить записи. Убедитесь, что локальный сервер запущен.';
     showListeningUnavailable('Не удалось проверить запись для упражнения.');
+    showSecondListeningUnavailable('Не удалось проверить запись для упражнения.');
   }
 }
 if (status && list) loadAudio();

@@ -48,6 +48,14 @@ const items = [
     accepted:['この本は高いですから買いません','このほんはたかいですからかいません','この本はたかいですから買いません','このほんは高いですから買いません'],
     errors:[{answers:['この本は高くないですから買いません','このほんはたかくないですからかいません'],feedback:'Здесь отрицается дороговизна, а по условию книга дорогая.'}],
     sources:[source('adjectives.html'),source('compound.html')]
+  },
+  {
+    id:'chapter-quantity-transfer-1',chapterId:'quantity',lessonIds:['starter-frequency','starter-counter-people'],status:'review_needed',
+    prompt:'Расскажите о встречах: «Вижусь с двумя друзьями раз в неделю». Используйте 友達二人、会います и 週に一回.',
+    hint:'Частица に после названия друга может отмечать человека, с которым встречаются; укажите частоту перед действием.',
+    accepted:['週に一回友達二人に会います','しゅうにいっかいともだちふたりにあいます','週に一回友達二人にあいます','しゅうにいっかい友達二人に会います'],
+    errors:[{answers:['週に二回友達二人に会います','しゅうににかいともだちふたりにあいます'],feedback:'二回 означает дважды, а по условию — один раз.'}],
+    sources:[source('numbers.html'),source('particles2.html')]
   }
 ];
 

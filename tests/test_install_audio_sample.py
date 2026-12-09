@@ -39,4 +39,21 @@ class InstallAudioTests(unittest.TestCase):
                 with self.assertRaises(ValueError):sample.install(root,base/'data')
                 self.assertFalse((base/'data').exists())
 
+    def test_second_track_preserves_first_and_checks_key(self):
+        with tempfile.TemporaryDirectory() as name:
+            base=Path(name);root=base/'materials';folder=root/'Irodori/audio';folder.mkdir(parents=True)
+            archive=folder/'GWS_X.zip';worksheet=root/'Irodori/Grammar_Worksheets_X.docx';answer=root/'Irodori/Grammar_Worksheets_Answer.docx'
+            worksheet.write_bytes(b'worksheet');answer.write_bytes(b'key');raw=b'second audio'
+            with zipfile.ZipFile(archive,'w') as z:z.writestr(sample.SECOND_MEMBER,raw)
+            data=base/'data';data.mkdir();first={'id':'first-track','title':'keep'}
+            (data/'audio-playback.json').write_text(json.dumps({'schema':1,'items':[first]}),encoding='utf-8')
+            sha=lambda p:hashlib.sha256(p.read_bytes()).hexdigest()
+            with patch.multiple(sample,ARCHIVE_SHA256=sha(archive),WORKSHEET_SHA256=sha(worksheet),ANSWER_SHA256=sha(answer),SECOND_AUDIO_SHA256=hashlib.sha256(raw).hexdigest(),SECOND_AUDIO_SIZE=len(raw)):
+                before=sha(archive);self.assertEqual(sample.install(root,data,'2')['status'],'installed')
+                manifest=json.loads((data/'audio-playback.json').read_text(encoding='utf-8'));self.assertEqual(manifest['items'][0],first);self.assertEqual(len(manifest['items']),2)
+                self.assertEqual(sample.install(root,data,'2')['status'],'skipped');self.assertEqual(sha(archive),before)
+                answer.write_bytes(b'changed')
+                with self.assertRaises(ValueError):sample.install(root,data,'2')
+                self.assertEqual(json.loads((data/'audio-playback.json').read_text(encoding='utf-8')),manifest)
+
 if __name__=='__main__': unittest.main()

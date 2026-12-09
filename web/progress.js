@@ -13,9 +13,9 @@ function render(data) {
   const attempts = data.attempts;
   content.append(element('h3','Ответы'), element('p', attempts.total ? `Всего попыток: ${attempts.total}. Верно: ${attempts.correct}; неверно: ${attempts.incorrect}; требуется проверка: ${attempts.disputed}${attempts.other ? `; другой результат: ${attempts.other}` : ''}.` : 'Пока нет ответов.'));
   content.append(element('p', attempts.accuracyPercent === null ? 'Процент правильных ответов пока не рассчитан.' : `Правильных среди проверенных: ${attempts.accuracyPercent}%.`));
-  content.append(element('h3','Активность'),element('p',`Сегодня: ответов — ${data.today.attempts}, повторений карточек — ${data.today.reviews}. Всего повторений: ${data.reviews.total}.`));
+  content.append(element('h3','Активность'),element('p',`Сегодня: ответов в уроках — ${data.today.attempts}, повторений карточек — ${data.today.reviews}. Всего повторений: ${data.reviews.total}.`));
   const days = document.createElement('ul');
-  for (const day of data.activity) days.append(element('li', `${day.date}: ответов — ${day.attempts}, повторений — ${day.reviews}`));
+  for (const day of data.activity) days.append(element('li', `${day.date}: ответов в уроках — ${day.attempts}, повторений — ${day.reviews}`));
   content.append(days,element('h3','По заданиям и навыкам'));
   content.append(element('p','Это числа сохранённых попыток, а не оценка владения языком. Общий счётчик выше относится только к урокам.'));
   for (const group of data.breakdown || []) {
@@ -26,6 +26,16 @@ function render(data) {
     for(const item of group.tasks)list.append(element('li',`${item.id}: попыток ${item.total}, верно ${item.correct}, неверно ${item.incorrect}, спорных ${item.disputed}${item.other ? `, не распознано ${item.other}` : ''}.`));
     content.append(list);
     if(group.skills.length){const skills=document.createElement('ul');for(const item of group.skills)skills.append(element('li',`Навык ${item.id}: попыток ${item.total}, верно ${item.correct}, неверно ${item.incorrect}, спорных ${item.disputed}.`));content.append(skills);}
+  }
+  content.append(element('h3','Практика по главам'));
+  const practice=data.chapterPractice;
+  if(!practice || practice.status==='unavailable')content.append(element('p','Данные практики недоступны.'));
+  else if(practice.status==='no_data')content.append(element('p','Попыток пока нет.'));
+  else {
+    content.append(element('p','Числа относятся к попыткам, а не к оценке освоения. Текущие и предыдущие или неизвестные версии заданий показаны отдельно.'));
+    const list=document.createElement('ul');
+    for(const chapter of practice.chapters)for(const [label,counts] of [['текущие версии',chapter.current],['предыдущие или неизвестные версии',chapter.previous]])if(counts.total)list.append(element('li',`${chapter.title}, ${label}: попыток ${counts.total}, верно без подсказки в этой попытке ${counts.independentCorrect}, верно после подсказки ${counts.assistedCorrect}, ошибок ${counts.incorrect}, спорных ${counts.disputed}${counts.other ? `, не распознано ${counts.other}` : ''}.`));
+    content.append(list);
   }
   content.append(element('h3','Уроки'));
   const lessons=document.createElement('ul');

@@ -1,5 +1,6 @@
 import { getPlacesLessons } from './curriculum-places.mjs';
 import { getDescriptionLessons } from './curriculum-description.mjs';
+import { getQuantityLessons } from './curriculum-quantity.mjs';
 
 // Original teaching examples. References identify grammar background, not copied text.
 const curriculum = {
@@ -136,11 +137,13 @@ const chapters = [
   {id:'requests',title:'Просьбы и вопросы',lessonIds:['starter-polite-request','starter-permission','starter-shop-question']},
   {id:'places',title:'Места и перемещение',lessonIds:['starter-place-existence','starter-person-existence','starter-location','starter-destination','starter-place-action','starter-from-to','starter-invitation']},
   {id:'description',title:'Признаки и предпочтения',lessonIds:['starter-means-de','starter-give-receive','starter-i-adjective','starter-na-adjective','starter-adjective-noun','starter-like','starter-reason-kara']},
+  {id:'quantity',title:'Количество, время и сравнение',lessonIds:['starter-counter-general','starter-counter-people','starter-counter-flat','starter-frequency','starter-travel-time','starter-noun-past','starter-adjective-past','starter-comparison']},
 ];
 export function getCurriculum() {
   const course=structuredClone(curriculum);
   course.lessons.push(...getPlacesLessons());
   course.lessons.push(...getDescriptionLessons());
+  course.lessons.push(...getQuantityLessons());
   const lookup=new Map();
   for(const chapter of chapters) for(const id of chapter.lessonIds) {
     if(lookup.has(id)) throw new Error('Duplicate chapter lesson');

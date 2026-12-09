@@ -82,7 +82,7 @@ test('chapters cover stable lesson IDs and curriculum API exposes public metadat
   const course=getCurriculum(),chapters=new Set(course.chapters.map(item=>item.id));
   assert.equal(chapters.size,course.chapters.length);
   assert.ok(course.lessons.every(item=>chapters.has(item.chapterId)));
-  assert.equal(course.lessons.length,29);
+  assert.equal(course.lessons.length,37);
   assert.equal(course.lessons.filter(item=>item.chapterId==='places').length,7);
   assert.deepEqual(course.lessons.find(item=>item.id==='starter-place-existence').prerequisites,['starter-shop-question']);
   assert.ok(course.lessons.filter(item=>item.chapterId==='places').flatMap(item=>item.exercises).filter(item=>item.type==='input').length>=3);
@@ -110,5 +110,22 @@ test('description chapter keeps a coherent prerequisite chain and graded inputs'
   const {getChapterPractice}=await import('../server/chapter-practice.mjs');
   const dir=await mkdtemp(join(tmpdir(),'nihongo-description-'));
   try {const practice=getChapterPractice(join(dir,'learner.sqlite'),'description');assert.equal(practice.tasks.length,1);assert.equal(practice.tasks[0].accepted,undefined);}
+  finally {await rm(dir,{recursive:true,force:true});}
+});
+
+test('quantity chapter includes graded writing and varied choice keys', async () => {
+  const {gradeCourseInput}=await import('../server/course-grading.mjs');
+  const lessons=getCurriculum().lessons.filter(item=>item.chapterId==='quantity');
+  assert.equal(lessons.length,8); let previous='starter-reason-kara',inputs=0; const positions=new Set();
+  for (const lesson of lessons) {
+    assert.ok(lesson.prerequisites.includes(previous)); previous=lesson.id;
+    for (const exercise of lesson.exercises) {
+      if (exercise.type==='choice') positions.add(exercise.answerIndex);
+      else {inputs++; for (const answer of exercise.accepted) assert.equal(gradeCourseInput(exercise,answer).verdict,'correct'); for (const error of exercise.errors) for (const answer of error.answers) assert.equal(gradeCourseInput(exercise,answer).verdict,'incorrect');}
+    }
+  }
+  assert.ok(inputs>=4); assert.deepEqual([...positions].sort(),[0,1,2]);
+  const {getChapterPractice}=await import('../server/chapter-practice.mjs'); const dir=await mkdtemp(join(tmpdir(),'nihongo-quantity-'));
+  try {assert.equal(getChapterPractice(join(dir,'learner.sqlite'),'quantity').tasks.length,1);}
   finally {await rm(dir,{recursive:true,force:true});}
 });

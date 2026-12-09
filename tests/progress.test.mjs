@@ -78,3 +78,48 @@ test('empty and unreadable task stores have distinct status without creating dat
   assert.equal(progress.breakdown.find(item=>item.id==='writing').status,'unavailable');assert.equal(progress.breakdown.find(item=>item.id==='reading').status,'no_data');
  } finally {rmSync(dir,{recursive:true,force:true});}
 });
+
+test('kanji readings and chapter practice report actual attempts separately by version and hint',async()=>{
+ const {submitKanji}=await import('../server/kanji.mjs');const {submitChapterPractice,revealChapterHint}=await import('../server/chapter-practice.mjs');
+ const dir=mkdtempSync(join(tmpdir(),'nihongo-progress-extra-')),learner=join(dir,'learner.sqlite'),kanji=join(dir,'kanji.sqlite');
+ try {
+  submitKanji(kanji,{clientId:'secret-kanji-id',wordId:'hon',answer:'ほん'});submitKanji(kanji,{clientId:'kanji-wrong',wordId:'hon',answer:'ねこ'});
+  const base={taskId:'chapter-sentences-transfer-1',expectedVersion:'1'};
+  submitChapterPractice(learner,{...base,clientId:'independent',answer:'それは本ですか'});
+  revealChapterHint(learner,{...base,clientId:'assisted'});submitChapterPractice(learner,{...base,clientId:'assisted',answer:'それはほんですか'});
+  submitChapterPractice(learner,{...base,clientId:'disputed',answer:'private-unrecognized'});
+  submitChapterPractice(learner,{...base,clientId:'old',answer:'それは本です'});
+  const db=new DatabaseSync(learner);try{db.prepare('UPDATE chapter_practice_attempts SET version=? WHERE client_id=?').run('old','old');}finally{db.close();}
+  const result=getProgress(dir),group=result.breakdown.find(item=>item.id==='kanji'),chapter=result.chapterPractice.chapters.find(item=>item.id==='sentences');
+  assert.equal(group.total,2);assert.equal(group.tasks[0].id,'本 — книга');assert.equal(chapter.title,'Простые высказывания');assert.equal(group.tasks[0].correct,1);assert.equal(group.tasks[0].incorrect,1);
+  assert.deepEqual(chapter.current,{total:3,independentCorrect:1,assistedCorrect:1,incorrect:0,disputed:1,other:0});
+  assert.deepEqual(chapter.previous,{total:1,independentCorrect:0,assistedCorrect:0,incorrect:1,disputed:0,other:0});
+  assert.equal(result.today.attempts,0);assert.doesNotMatch(JSON.stringify(result),/private-unrecognized|secret-kanji-id|independent"/);
+ } finally {rmSync(dir,{recursive:true,force:true});}
+});
+test('new progress sources distinguish missing, old schema and damaged data without creating stores',()=>{
+ const dir=mkdtempSync(join(tmpdir(),'nihongo-progress-old-'));
+ try {
+  let result=getProgress(dir);assert.equal(result.chapterPractice.status,'no_data');assert.equal(result.breakdown.find(item=>item.id==='kanji').status,'no_data');assert.equal(existsSync(join(dir,'kanji.sqlite')),false);
+  const old=new DatabaseSync(join(dir,'learner.sqlite'));old.exec('CREATE TABLE legacy_data(value TEXT)');old.close();
+  result=getProgress(dir);assert.equal(result.chapterPractice.status,'no_data');
+  writeFileSync(join(dir,'kanji.sqlite'),'not sqlite');result=getProgress(dir);assert.equal(result.breakdown.find(item=>item.id==='kanji').status,'unavailable');
+  const malformed=new DatabaseSync(join(dir,'learner.sqlite'));malformed.exec('CREATE TABLE chapter_practice_attempts(wrong TEXT)');malformed.close();
+  result=getProgress(dir);assert.equal(result.chapterPractice.status,'unavailable');
+ } finally {rmSync(dir,{recursive:true,force:true});}
+});
+
+
+test('unknown historical chapter and kanji identifiers are not returned',async()=>{
+ const {submitKanji}=await import('../server/kanji.mjs');const {submitChapterPractice}=await import('../server/chapter-practice.mjs');
+ const dir=mkdtempSync(join(tmpdir(),'nihongo-progress-unknown-'));
+ try {
+  const kanji=join(dir,'kanji.sqlite'),learner=join(dir,'learner.sqlite');
+  submitKanji(kanji,{clientId:'k',wordId:'hon',answer:'ほん'});
+  submitChapterPractice(learner,{clientId:'p',taskId:'chapter-sentences-transfer-1',expectedVersion:'1',answer:'それは本ですか'});
+  for(const [path,sql] of [[kanji,"UPDATE kanji_attempts SET word_id='secret-unknown-id'"],[learner,"UPDATE chapter_practice_attempts SET chapter_id='secret-unknown-id'"]]) {const db=new DatabaseSync(path);try{db.exec(sql);}finally{db.close();}}
+  const result=getProgress(dir);assert.equal(result.breakdown.find(item=>item.id==='kanji').tasks[0].id,'Неизвестное слово из старой записи');
+  assert.equal(result.chapterPractice.chapters[0].title,'Неизвестная глава из старой записи');assert.equal(result.chapterPractice.chapters[0].id,null);
+  assert.doesNotMatch(JSON.stringify(result),/secret-unknown-id/);
+ } finally {rmSync(dir,{recursive:true,force:true});}
+});

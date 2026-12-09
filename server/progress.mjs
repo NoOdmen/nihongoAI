@@ -2,6 +2,8 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { getLesson } from './lesson.mjs';
+import { searchDictionary } from './dictionary.mjs';
+import { getChapterPracticeContent } from './chapter-practice-content.mjs';
 import { getCurriculum } from './curriculum.mjs';
 
 function readOnly(path, fn) {
@@ -56,10 +58,16 @@ export function getProgress(dataRoot, now = new Date()) {
   const groups = [{id:'lesson',label:'Уроки',status:attempts.length?'available':'no_data',rows:attempts.map(row=>({task:`${row.lesson_id} / ${row.exercise_id}`,skill:row.skill,verdict:row.verdict}))}];
   for (const [id,label,filename,table,sql] of [
     ['reading','Чтение','reading.sqlite','reading_attempts',"SELECT question_id AS task, json_extract(result_json,'$.verdict') AS verdict FROM reading_attempts"],
+    ['kanji','Чтения кандзи','kanji.sqlite','kanji_attempts',"SELECT word_id AS task, CASE correct WHEN 1 THEN 'correct' WHEN 0 THEN 'incorrect' ELSE 'other' END AS verdict FROM kanji_attempts"],
     ['kana','Кана','kana.sqlite','kana_attempts',"SELECT script || ' / ' || character AS task, CASE correct WHEN 1 THEN 'correct' WHEN 0 THEN 'incorrect' ELSE 'other' END AS verdict FROM kana_attempts"],
     ['writing','Письмо','writing.sqlite','writing_attempts',"SELECT task_id AS task, json_extract(result_json,'$.verdict') AS verdict FROM writing_attempts"]
   ]) {
-    try {const rows=readOnly(join(dataRoot,filename),db=>hasTable(db,table)?db.prepare(sql).all():[]) ?? [];
+    try {let rows=readOnly(join(dataRoot,filename),db=>hasTable(db,table)?db.prepare(sql).all():[]) ?? [];
+      if(id==='kanji' && rows.length) {
+        const allowed=new Set(['hon','neko','mizu','watashi']);
+        const words=new Map(searchDictionary('').entries.filter(word=>allowed.has(word.id)).map(word=>[word.id,`${word.japanese} — ${word.meaning}`]));
+        rows=rows.map(row=>({...row,task:words.get(row.task) ?? 'Неизвестное слово из старой записи'}));
+      }
       groups.push({id,label,status:rows.length?'available':'no_data',rows});
     } catch {groups.push({id,label,status:'unavailable',rows:[]});}
   }
@@ -73,5 +81,24 @@ export function getProgress(dataRoot, now = new Date()) {
     for(const row of rows){add(tasks,row.task,row.verdict);if(id==='lesson')add(skills,row.skill,row.verdict);}
     return {id,label,status,total:rows.length,tasks:[...tasks.values()],skills:[...skills.values()]};
   });
-  return {attempts:counts,reviews:{total:reviewTimes.length},today:byDay.get(today),activity,lessons,breakdown};
+  let chapterPractice;
+  try {
+    const rows=readOnly(join(dataRoot,'learner.sqlite'),db=>hasTable(db,'chapter_practice_attempts') ? db.prepare('SELECT chapter_id,task_id,version,verdict,hint_used,count(*) AS count FROM chapter_practice_attempts GROUP BY chapter_id,task_id,version,verdict,hint_used').all() : []) ?? [];
+    const versions=new Map(getChapterPracticeContent().map(task=>[`${task.chapterId}\0${task.id}`,task.version]));
+    const chapterNames=new Map(getCurriculum().chapters.map(chapter=>[chapter.id,chapter.title]));
+    const chapters=new Map();
+    function blank(){return {total:0,independentCorrect:0,assistedCorrect:0,incorrect:0,disputed:0,other:0};}
+    for(const row of rows){
+      const chapterKey=chapterNames.has(row.chapter_id) ? row.chapter_id : null;
+      if(!chapters.has(chapterKey))chapters.set(chapterKey,{id:chapterKey,title:chapterNames.get(chapterKey) ?? 'Неизвестная глава из старой записи',current:blank(),previous:blank()});
+      const target=chapters.get(chapterKey)[versions.get(`${row.chapter_id}\0${row.task_id}`)===row.version?'current':'previous'];target.total+=row.count;
+      if(row.verdict==='correct' && row.hint_used===0)target.independentCorrect+=row.count;
+      else if(row.verdict==='correct' && row.hint_used===1)target.assistedCorrect+=row.count;
+      else if(row.verdict==='incorrect')target.incorrect+=row.count;
+      else if(row.verdict==='disputed')target.disputed+=row.count;
+      else target.other+=row.count;
+    }
+    chapterPractice={status:rows.length?'available':'no_data',chapters:[...chapters.values()]};
+  } catch {chapterPractice={status:'unavailable',chapters:[]};}
+  return {attempts:counts,reviews:{total:reviewTimes.length},today:byDay.get(today),activity,lessons,breakdown,chapterPractice};
 }
