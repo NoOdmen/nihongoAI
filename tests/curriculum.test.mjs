@@ -82,7 +82,7 @@ test('chapters cover stable lesson IDs and curriculum API exposes public metadat
   const course=getCurriculum(),chapters=new Set(course.chapters.map(item=>item.id));
   assert.equal(chapters.size,course.chapters.length);
   assert.ok(course.lessons.every(item=>chapters.has(item.chapterId)));
-  assert.equal(course.lessons.length,107);
+  assert.equal(course.lessons.length,111);
   assert.equal(course.lessons.filter(item=>item.chapterId==='places').length,7);
   assert.deepEqual(course.lessons.find(item=>item.id==='starter-place-existence').prerequisites,['starter-shop-question']);
   assert.ok(course.lessons.filter(item=>item.chapterId==='places').flatMap(item=>item.exercises).filter(item=>item.type==='input').length>=3);
@@ -175,11 +175,11 @@ test('sequence chapter grades choices, explicit written variants and transfer', 
   finally {await rm(dir,{recursive:true,force:true});}
 });
 
-test('experience chapter connects six sourced skills, written grading and transfer', async () => {
+test('experience chapter connects sourced skills, written grading and transfer', async () => {
   const {gradeCourseInput}=await import('../server/course-grading.mjs');
   const {getChapterPracticeContent}=await import('../server/chapter-practice-content.mjs');
   const lessons=getCurriculum().lessons.filter(item=>item.chapterId==='experience');
-  assert.equal(lessons.length,6);
+  assert.equal(lessons.length,9);
   for(const lesson of lessons){
     assert.equal(lesson.examples.length,2);
     assert.ok(lesson.sources.every(source=>source.locator.includes('TaeKim_RU.zip!')));
@@ -196,11 +196,11 @@ test('experience chapter connects six sourced skills, written grading and transf
   assert.equal(gradeCourseInput({...task,type:'input'},'別の答え').verdict,'disputed');
 });
 
-test('conditions chapter covers seven linked skills and preserves uncertain answers', async () => {
+test('conditions chapter covers linked skills and preserves uncertain answers', async () => {
   const {gradeCourseInput}=await import('../server/course-grading.mjs');
   const {getChapterPracticeContent}=await import('../server/chapter-practice-content.mjs');
   const lessons=getCurriculum().lessons.filter(item=>item.chapterId==='conditions');
-  assert.equal(lessons.length,7);
+  assert.equal(lessons.length,8);
   for(const lesson of lessons){
     assert.equal(lesson.examples.length,2);
     assert.ok(lesson.sources.every(source=>source.kind==='local' && source.status==='license_unverified'));
@@ -390,4 +390,30 @@ test('seventh continuation chapter teaches register and grades transfer', async 
   assert.equal(task.status,'review_needed');
   for(const [answer,verdict] of [[task.accepted[0],'correct'],[task.accepted[2],'correct'],[task.errors[0].answers[0],'incorrect'],['別の答え','disputed']])
     assert.equal(gradeCourseInput({...task,type:'input'},answer).verdict,verdict);
+});
+
+
+test('foundational additions preserve existing lessons and grade independent transfers', async () => {
+  const {gradeCourseInput}=await import('../server/course-grading.mjs');
+  const {getChapterPracticeContent}=await import('../server/chapter-practice-content.mjs');
+  const {searchGrammar}=await import('../server/grammar.mjs');
+  const {searchDictionary}=await import('../server/dictionary.mjs');
+  const course=getCurriculum();
+  for(const id of ['starter-plain-adjectives','starter-plain-noun','starter-deshou-confirm','starter-favor-ageru']) {
+    const lesson=course.lessons.find(item=>item.id===id);assert.ok(lesson);
+    assert.ok(searchGrammar().entries.some(entry=>entry.lessonId===id));assert.ok(searchDictionary('','',id).total>0);
+    const input=lesson.exercises.find(item=>item.type==='input');
+    assert.equal(gradeCourseInput(input,input.accepted[0]).verdict,'correct');
+    assert.equal(gradeCourseInput(input,input.errors[0].answers[0]).verdict,'incorrect');
+    assert.equal(gradeCourseInput(input,'別の答え').verdict,'disputed');
+  }
+  const writing=getChapterPracticeContent().find(item=>item.id==='chapter-experience-transfer-2');
+  for(const answer of ['この学生は先生じゃない。そして部屋は静かだ','このがくせいはせんせいじゃない。そしてへやはしずかだ'])
+    assert.equal(gradeCourseInput({...writing,type:'input'},answer).verdict,'correct');
+  for(const id of ['chapter-experience-transfer-2','chapter-experience-transfer-3','chapter-conditions-transfer-2']) {
+    const task=getChapterPracticeContent().find(item=>item.id===id);assert.equal(task.status,'review_needed');
+    assert.equal(gradeCourseInput({...task,type:'input'},task.accepted[0]).verdict,'correct');
+    assert.equal(gradeCourseInput({...task,type:'input'},task.errors[0].answers[0]).verdict,'incorrect');
+    assert.equal(gradeCourseInput({...task,type:'input'},'別の答え').verdict,'disputed');
+  }
 });

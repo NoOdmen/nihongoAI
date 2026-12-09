@@ -139,7 +139,7 @@ function showChapters() {
   chapters.append(make('h2','Главы курса'));
   const completed = new Set(courseProgress?.completedLessonIds ?? []);
   const routes = [
-    {title:'Основа', ids:baseChapterIds, coverage:'69 уроков: базовые конструкции, действия, условия и взаимодействие. Материалы и языковая проверка ещё не приняты.'},
+    {title:'Основа', ids:baseChapterIds, coverage:'73 урока: базовые конструкции, действия, условия и взаимодействие. Материалы и языковая проверка ещё не приняты.'},
     {title:'Продолжение', ids:continuationChapterIds, coverage:'Отдельные темы связной речи: причины, сообщения, решения и подготовка. Это начало маршрута, а не полный уровень JLPT; аудирование и владение темами здесь не подтверждены.'}
   ];
   const routeList=make('section'); routeList.append(make('h2','Учебные маршруты'));

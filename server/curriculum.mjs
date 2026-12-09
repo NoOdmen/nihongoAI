@@ -1,3 +1,4 @@
+import { getFoundationalGaps } from './curriculum-foundational-gaps.mjs';
 import { getRegisterLessons } from './curriculum-register.mjs';
 import { getInferenceLessons } from './curriculum-inference.mjs';
 import { getReadingDiscourseLessons } from './curriculum-reading-discourse.mjs';
@@ -152,8 +153,8 @@ const chapters = [
   {id:'quantity',title:'Количество, время и сравнение',lessonIds:['starter-counter-general','starter-counter-people','starter-counter-flat','starter-frequency','starter-travel-time','starter-noun-past','starter-adjective-past','starter-comparison']},
   {id:'intentions',title:'Желания и действия',lessonIds:['starter-want-object','starter-want-action','starter-purpose-motion','starter-te-form','starter-prohibition','starter-progressive']},
   {id:'sequence',title:'Порядок действий и возможности',lessonIds:['starter-connect-actions','starter-after-tekara','starter-obligation','starter-no-need','starter-ability-koto','starter-before-maeni']},
-  {id:'experience',title:'Опыт, изменения и мнения',lessonIds:['starter-experience','starter-tari-list','starter-become','starter-plain-polite','starter-opinion','starter-quoted-speech']},
-  {id:'conditions',title:'Уточнение, время и условия',lessonIds:['starter-relative-clause','starter-toki-before','starter-toki-after','starter-condition-to','starter-favor-kureru','starter-condition-tara','starter-even-if']},
+  {id:'experience',title:'Опыт, изменения и мнения',lessonIds:['starter-experience','starter-tari-list','starter-become','starter-plain-polite','starter-opinion','starter-quoted-speech','starter-plain-adjectives','starter-plain-noun','starter-deshou-confirm']},
+  {id:'conditions',title:'Уточнение, время и условия',lessonIds:['starter-relative-clause','starter-toki-before','starter-toki-after','starter-condition-to','starter-favor-kureru','starter-condition-tara','starter-even-if','starter-favor-ageru']},
   {id:'communication',title:'Объяснения, планы и взаимодействие',lessonIds:['next-explanation','next-polite-favor','next-advice','next-intention','next-simultaneous','next-new-ability','next-favor-morau']},
   {id:'discourse',title:'Причины и связная речь',lessonIds:['continuation-reason-node','continuation-contrast-keredo','continuation-reasons-shi','continuation-unexpected-noni','continuation-habit-you-ni','continuation-appearance-sou']},
   {id:'context',title:'Сообщения, решения и подготовка',lessonIds:['continuation-reported-source','continuation-decide-koto','continuation-arranged-koto','continuation-report-instruction','continuation-prepare-oku','continuation-regret-shimau']},
@@ -180,6 +181,7 @@ export function getCurriculum() {
   course.lessons.push(...getReadingDiscourseLessons());
   course.lessons.push(...getInferenceLessons());
   course.lessons.push(...getRegisterLessons());
+  course.lessons.push(...getFoundationalGaps());
   const lookup=new Map();
   for(const chapter of chapters) for(const id of chapter.lessonIds) {
     if(lookup.has(id)) throw new Error('Duplicate chapter lesson');

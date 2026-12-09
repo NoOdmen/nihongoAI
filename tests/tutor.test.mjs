@@ -12,9 +12,9 @@ test('local request includes only explicit question and authored allowlisted con
  let request;
  const tutor=createTutor({env,fetcher:async(url,options)=>{if(url.endsWith('/api/show'))return Response.json(localMetadata);request={url,options,body:JSON.parse(options.body)};return Response.json({response:'Это частица темы.',done:true});}});
  const result=await tutor.ask({question:'Что значит は?',lessonId:'starter-topic-copula'});
- assert.deepEqual(result,{available:true,answer:'Это частица темы.',unverified:true,provider:'ollama'});
+ assert.deepEqual(result,{available:true,answer:'Это частица темы.',unverified:true,provider:'ollama',grounding:{kind:'authored_lesson',lessonId:'starter-topic-copula',sourceVerification:'not_checked'}});
  assert.equal(request.url,'http://127.0.0.1:11434/api/generate');assert.equal(request.options.redirect,'error');assert.equal(request.body.stream,false);
- assert.match(request.body.prompt,/Что значит は\?/);assert.match(request.body.prompt,/Тема и вежливое утверждение/);
+ assert.match(request.body.prompt,/Что значит は\?/);assert.match(request.body.prompt,/Тема и вежливое утверждение/);assert.match(request.body.prompt,/これは本です。 — Это книга/);assert.match(request.body.system,/не имеешь доступа к журналу/i);assert.match(request.body.system,/не придумывай ссылки/i);
  assert.doesNotMatch(JSON.stringify(request.body),/TaeKim|sources|learner|audio|private/);
  await assert.rejects(tutor.ask({question:'вопрос',lessonId:'unknown'}),RangeError);
  await assert.rejects(tutor.ask({question:'вопрос',privateDeck:'secret'}),RangeError);
@@ -60,4 +60,9 @@ test('generation failures remain bounded after local model verification',async()
   const tutor=createTutor({env,fetcher:async url=>url.endsWith('/api/show')?Response.json(localMetadata):new Response(body)});
   assert.deepEqual(await tutor.ask({question:'question'}),{available:false,reason:'unavailable'});
  }
+});
+
+test('ungrounded replies report no source verification without inventing evidence',async()=>{
+ let generated;const tutor=createTutor({env,fetcher:async(url,options)=>{if(url.endsWith('/api/show'))return Response.json(localMetadata);generated=JSON.parse(options.body);return Response.json({response:'Нужно уточнить контекст.',done:true});}});
+ const result=await tutor.ask({question:'На какой странице неизвестного учебника это правило?'});assert.deepEqual(result.grounding,{kind:'none',lessonId:null,sourceVerification:'not_checked'});assert.doesNotMatch(generated.prompt,/Тема:|Примеры:/);assert.match(generated.system,/не имеешь доступа к журналу/i);assert.match(generated.system,/не придумывай ссылки/i);
 });

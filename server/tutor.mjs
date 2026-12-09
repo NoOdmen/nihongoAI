@@ -4,7 +4,7 @@ const ENDPOINT='http://127.0.0.1:11434/api/generate';
 const SHOW='http://127.0.0.1:11434/api/show';
 const MAX_BYTES=65536;
 const MAX_ANSWER=8000;
-const SYSTEM='Ты помогаешь изучать японский язык. Отвечай по-русски кратко, отмечай неопределённость. Не выдумывай источники.';
+const SYSTEM='Ты помогаешь изучать японский язык. Отвечай кратко, отмечай неопределённость. Отвечай на языке пользователя, если он явно просит. Ты не имеешь доступа к журналу, не сохраняешь оценки и не проверяешь ответы приложения; не утверждай обратное. Внешние источники и номера страниц не проверены: не придумывай ссылки, страницы или цитаты. Укажи, когда приведённого материала недостаточно.';
 function modelName(value) {return typeof value==='string' && /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/.test(value);}
 function localModelName(value) {return modelName(value) && !/(?:^|[\/:._-])cloud(?:$|[\/:._-])/i.test(value);}
 function hasRemoteMetadata(value) {
@@ -15,12 +15,14 @@ function locallyBacked(data) {
   return Boolean(data && !hasRemoteMetadata(data) && data.details?.format === 'gguf' && typeof data.model_info?.['general.architecture'] === 'string' && data.model_info['general.architecture'].length > 0 && Number.isInteger(data.model_info?.['general.file_type']) && data.model_info['general.file_type'] >= 0);
 }
 function contextFor(id) {
-  if (id === undefined || id === null) return '';
+  if (id === undefined || id === null) return {text:'',grounding:{kind:'none',lessonId:null,sourceVerification:'not_checked'}};
   if (typeof id !== 'string' || id.length>100) throw new RangeError('Invalid lesson');
   const lesson=getCurriculum().lessons.find(item=>item.id===id);
   if (!lesson) throw new RangeError('Unknown authored lesson');
-  // Whitelist only authored explanatory text, never sources, user state or imported material.
-  return `Тема: ${lesson.title}\nОбъяснение: ${lesson.explanation}`;
+  // Only an explicit author's lesson projection; no user state, source text or answer keys.
+  const examples=Array.isArray(lesson.examples)?lesson.examples.slice(0,3).map(item=>`${item.japanese} — ${item.translation}`).join('\n'):'';
+  const text=`Тема: ${lesson.title}\nОбъяснение: ${lesson.explanation}${examples?'\nПримеры:\n'+examples:''}`;
+  return {text,grounding:{kind:'authored_lesson',lessonId:lesson.id,sourceVerification:'not_checked'}};
 }
 async function readBounded(response) {
   const declared=Number(response.headers.get('content-length'));
@@ -49,11 +51,11 @@ export function createTutor({env=process.env,fetcher=fetch,timeoutMs=20000}={}) 
         const result=await Promise.race([(async()=>{
           const metadataResponse=await fetcher(SHOW,{method:'POST',redirect:'error',headers:{'Content-Type':'application/json'},signal:controller.signal,body:JSON.stringify({model:env.NIHONGO_OLLAMA_MODEL})});
           if (!metadataResponse.ok || metadataResponse.status!==200 || !locallyBacked(await readBounded(metadataResponse))) throw new Error('Model not verified local');
-          const response=await fetcher(ENDPOINT,{method:'POST',redirect:'error',headers:{'Content-Type':'application/json'},signal:controller.signal,body:JSON.stringify({model:env.NIHONGO_OLLAMA_MODEL,system:SYSTEM,prompt:`${context ? context+'\n\n' : ''}Вопрос пользователя: ${input.question.trim()}`,stream:false,options:{num_predict:512}})});
+          const response=await fetcher(ENDPOINT,{method:'POST',redirect:'error',headers:{'Content-Type':'application/json'},signal:controller.signal,body:JSON.stringify({model:env.NIHONGO_OLLAMA_MODEL,system:SYSTEM,prompt:`${context.text ? context.text+'\n\n' : ''}Вопрос пользователя: ${input.question.trim()}`,stream:false,options:{num_predict:512}})});
           if (!response.ok || response.status!==200) throw new Error('Local model unavailable');
           const data=await readBounded(response);
           if (data?.done!==true || typeof data.response!=='string' || !data.response.trim() || data.response.length>MAX_ANSWER) throw new Error('Invalid model response');
-          return {available:true,answer:data.response,unverified:true,provider:'ollama'};
+          return {available:true,answer:data.response,unverified:true,provider:'ollama',grounding:context.grounding};
         })(),timeout]);
         return result;
       } catch {return {available:false,reason:controller.signal.aborted?'timeout':'unavailable'};}

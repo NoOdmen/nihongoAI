@@ -48,19 +48,21 @@ function openDb(root) {
 const digest = value => createHash('sha256').update(value,'utf8').digest('hex');
 const cardVersion = card => digest(JSON.stringify([card.id,card.deck,card.front,card.back]));
 const scheduleVersion = row => digest(row ? JSON.stringify([row.due_at,row.state_json]) : 'new');
-export function prepareOfflineReview(dataRoot, id) {
+export function prepareOfflineReview(dataRoot, id, now = new Date()) {
+  validateNow(now);
   validateId(id);
   const card = cards(dataRoot)?.find(item => item.id === id);
   if (!card) throw new RangeError('Unknown card');
   const db = openDb(dataRoot);
   try {
     const row = db.prepare('SELECT state_json,due_at FROM fsrs_cards WHERE id=?').get(id);
-    if (row && row.due_at > new Date().toISOString()) throw new RangeError('Card is not due');
-    if (!row && !newCardsLeft(db,new Date())) { const error=new RangeError('Daily new card limit'); error.code='NEW_CARD_LIMIT'; throw error; }
+    if (row && row.due_at > now.toISOString()) throw new RangeError('Card is not due');
+    if (!row && !newCardsLeft(db,now)) { const error=new RangeError('Daily new card limit'); error.code='NEW_CARD_LIMIT'; throw error; }
     return {id:card.id,deck:card.deck,front:card.front,back:card.back,version:cardVersion(card),scheduleRevision:scheduleVersion(row)};
   } finally {db.close();}
 }
 function validateId(id) { if (typeof id !== 'string' || !id || id.length > 256) throw new RangeError('Invalid card ID'); }
+function validateNow(now) {if (!(now instanceof Date) || Number.isNaN(now.getTime())) throw new RangeError('Invalid date');}
 
 function readSettings(db) {
   if (!hasTable(db,'review_settings')) return {...defaultSettings};
@@ -92,10 +94,11 @@ function newCardsLeft(db, now) {
   const end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
   const {count} = db.prepare(`
     SELECT count(DISTINCT card_id) AS count FROM fsrs_log
-    WHERE json_extract(log_json, '$.scheduleStatus') = 'new'
-      AND json_extract(log_json, '$.reviewTime') >= ?
-      AND json_extract(log_json, '$.reviewTime') < ?
-  `).get(start.toISOString(), end.toISOString());
+    WHERE json_valid(log_json) AND json_extract(log_json, '$.scheduleStatus') = 'new'
+      AND julianday(json_extract(log_json, '$.reviewTime')) >= julianday(?)
+      AND julianday(json_extract(log_json, '$.reviewTime')) < julianday(?)
+      AND julianday(json_extract(log_json, '$.reviewTime')) <= julianday(?)
+  `).get(start.toISOString(), end.toISOString(), now.toISOString());
   return Math.max(0, readSettings(db).newCardLimit - count);
 }
 
@@ -118,13 +121,14 @@ export function getReviewCounts(dataRoot,now=new Date()) {
   try {const queue=queuePolicy(all,db,now);return {available:true,due:queue.due.length,newAvailable:queue.allowance,status:'available'};}
   finally {db?.close();}
 }
-export function nextReview(dataRoot,requestedId) {
+export function nextReview(dataRoot,requestedId,now=new Date()) {
+  validateNow(now);
   if(requestedId!==undefined)validateId(requestedId);
   const all=cards(dataRoot);
   if (!all) return requestedId===undefined?{card:null,remaining:0,available:false}:{card:null,remaining:0,available:false,selection:'missing'};
   const db=openDb(dataRoot);
   try {
-    const {due,fresh,allowance}=queuePolicy(all,db,new Date());
+    const {due,fresh,allowance}=queuePolicy(all,db,now);
     let first=due[0] ?? (allowance>0?fresh[0]:null);
     if(requestedId!==undefined){
       const target=all.find(item=>item.id===requestedId);let selection;
@@ -145,7 +149,8 @@ export function revealReview(dataRoot, input) {
   return {back:card.back};
 }
 
-export function rateReview(dataRoot, input) {
+export function rateReview(dataRoot, input, now=new Date()) {
+  validateNow(now);
   if (!input || Object.keys(input).some(k => !['id','clientId','rating','expectedCardVersion','expectedScheduleRevision'].includes(k))) throw new RangeError('Invalid request');
   validateId(input.id);
   if (typeof input.clientId !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(input.clientId) || !Object.hasOwn(ratings,input.rating)) throw new RangeError('Invalid rating');
@@ -162,7 +167,6 @@ export function rateReview(dataRoot, input) {
       }
       const selected = cards(dataRoot,db)?.find(card => card.id === input.id);
       if (!selected) throw new RangeError('Unknown card');
-      const now = new Date();
       const row = db.prepare('SELECT state_json,due_at FROM fsrs_cards WHERE id=?').get(input.id);
       if (hasVersion && (cardVersion(selected) !== input.expectedCardVersion || scheduleVersion(row) !== input.expectedScheduleRevision)) {const error=new RangeError('Card or schedule changed');error.code='REVIEW_VERSION_MISMATCH';throw error;}
       if (row && row.due_at > now.toISOString()) throw new RangeError('Card is not due');

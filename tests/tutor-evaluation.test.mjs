@@ -16,3 +16,8 @@ test('unavailable, malformed, failures and timeouts are explicit',async()=>{
  let i=0;const report=await runSuite(suite,{timeoutMs:100,fetcher:async()=>{i++;if(i===1)return Response.json({available:false,reason:'disabled'});if(i===2)return Response.json({available:true,answer:'x',unverified:true,provider:'ollama',extra:'bad'});if(i===3)return new Promise(()=>{});return new Response('error',{status:500});}});
  assert.equal(report.results[0].technical,'unavailable');assert.equal(report.results[0].reason,'disabled');assert.equal(report.results[1].reason,'invalid response contract');assert.equal(report.results[2].reason,'timeout');assert.equal(report.results[3].reason,'HTTP 500');assert.ok(report.results.every(row=>row.content==='not_reviewed'));
 });
+
+test('verifier accepts explicit ungrounded typed metadata for all 12 prompts',async()=>{
+ const report=await runSuite(suite,{fetcher:async()=>Response.json({available:true,answer:'Требуется ручная проверка',provider:'ollama',unverified:true,grounding:{kind:'none',lessonId:null,sourceVerification:'not_checked'}})});
+ assert.equal(report.results.length,12);assert.ok(report.results.every(row=>row.technical==='pass' && row.content==='manual_review_required'));
+});

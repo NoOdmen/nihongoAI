@@ -130,3 +130,53 @@ test('legacy review database without settings uses the original defaults',()=>{
   assert.deepEqual(getReviewSettings(dir),{newCardLimit:20,desiredRetention:90});assert.equal(getReviewCounts(dir).newAvailable,1);assert.equal(nextReview(dir).card.id,'one');
  } finally {rmSync(dir,{recursive:true,force:true});}
 });
+
+test('new-card limit follows local midnight for queue, offline preparation and ratings; replay survives next day',()=>{
+ const previous=process.env.TZ;process.env.TZ='America/New_York';const dir=mkdtempSync(join(tmpdir(),'nihongo-review-midnight-'));
+ try {
+  const cards=Array.from({length:4},(_,i)=>({id:`c${i}`,deck:'d',front:'f',back:'b'}));writeFileSync(join(dir,'anki-cards.json'),JSON.stringify({cards}));
+  saveReviewSettings(dir,{newCardLimit:1,desiredRetention:90});
+  const before=new Date(2026,0,9,23,59,59),midnight=new Date(2026,0,10,0,0,0),later=new Date(2026,0,10,0,2),tomorrow=new Date(2026,0,11,0,0);
+  const request={id:'c0',clientId:'before',rating:'again'},saved=rateReview(dir,request,before);
+  assert.equal(nextReview(dir,'c1',before).selection,'new_limit');assert.throws(()=>prepareOfflineReview(dir,'c1',before),{code:'NEW_CARD_LIMIT'});
+  assert.equal(nextReview(dir,'c1',midnight).selection,'ready');assert.ok(prepareOfflineReview(dir,'c1',midnight).version);
+  rateReview(dir,{id:'c1',clientId:'midnight',rating:'good'},midnight);
+  assert.equal(nextReview(dir,'c2',midnight).selection,'new_limit');assert.throws(()=>rateReview(dir,{id:'c2',clientId:'blocked',rating:'good'},midnight),{code:'NEW_CARD_LIMIT'});
+  assert.equal(nextReview(dir,'c0',later).selection,'ready');assert.ok(prepareOfflineReview(dir,'c0',later).version);
+  assert.deepEqual(rateReview(dir,request,tomorrow),saved);assert.equal(nextReview(dir,'c2',tomorrow).selection,'ready');
+  rateReview(dir,{id:'c2',clientId:'next-day',rating:'good'},tomorrow);assert.equal(nextReview(dir,'c3',tomorrow).selection,'new_limit');
+ } finally {rmSync(dir,{recursive:true,force:true});if(previous===undefined)delete process.env.TZ;else process.env.TZ=previous;}
+});
+
+test('DST days count local boundary and future entries correctly without mutating old database',()=>{
+ const previous=process.env.TZ;process.env.TZ='America/New_York';
+ try {for(const [month,day] of [[2,8],[10,1]]){
+  const dir=mkdtempSync(join(tmpdir(),'nihongo-review-dst-'));
+  try {
+   const midnight=new Date(2026,month,day,0),next=new Date(2026,month,day+1,0),before=new Date(midnight.getTime()-1000),noon=new Date(2026,month,day,12),afterNoon=new Date(2026,month,day,13);
+   assert.ok([23,25].includes((next-midnight)/3600000));
+   writeFileSync(join(dir,'anki-cards.json'),JSON.stringify({cards:[{id:'fresh',deck:'d',front:'f',back:'b'}]}));
+   const db=new DatabaseSync(join(dir,'reviews.sqlite'));try {
+    db.exec('CREATE TABLE fsrs_cards(id TEXT PRIMARY KEY,due_at TEXT NOT NULL,state_json TEXT NOT NULL); CREATE TABLE fsrs_log(client_id TEXT PRIMARY KEY,card_id TEXT NOT NULL,rating TEXT NOT NULL,due_at TEXT NOT NULL,log_json TEXT NOT NULL)');
+    const add=(id,date)=>db.prepare('INSERT INTO fsrs_log VALUES(?,?,?,?,?)').run(id,id,'good','2000-01-01T00:00:00Z',JSON.stringify({scheduleStatus:'new',reviewTime:date.toISOString()}));
+    add('before',before);add('start',midnight);add('future',afterNoon);add('next',next);
+   }finally{db.close();}
+   const snapshot=new DatabaseSync(join(dir,'reviews.sqlite'),{readOnly:true});let schema;try{schema=snapshot.prepare("SELECT sql FROM sqlite_master WHERE type='table' ORDER BY name").all();}finally{snapshot.close();}
+   assert.equal(getReviewCounts(dir,before).newAvailable,1);assert.equal(getReviewCounts(dir,midnight).newAvailable,1);
+   const unchanged=new DatabaseSync(join(dir,'reviews.sqlite'),{readOnly:true});try{assert.deepEqual(unchanged.prepare("SELECT sql FROM sqlite_master WHERE type='table' ORDER BY name").all(),schema);assert.equal(unchanged.prepare('SELECT count(*) AS n FROM fsrs_log').get().n,4);}finally{unchanged.close();}
+   saveReviewSettings(dir,{newCardLimit:1,desiredRetention:90});assert.equal(nextReview(dir,'fresh',noon).selection,'new_limit');assert.throws(()=>prepareOfflineReview(dir,'fresh',noon),{code:'NEW_CARD_LIMIT'});
+   const read=new DatabaseSync(join(dir,'reviews.sqlite'),{readOnly:true});try{assert.equal(read.prepare('SELECT count(*) AS n FROM fsrs_log').get().n,4);assert.equal(schema.length,2);}finally{read.close();}
+  }finally{rmSync(dir,{recursive:true,force:true});}
+ }}finally{if(previous===undefined)delete process.env.TZ;else process.env.TZ=previous;}
+});
+
+test('future entries do not consume new-card allowance before their timestamp',()=>{
+ const dir=mkdtempSync(join(tmpdir(),'nihongo-review-future-'));
+ try {
+  writeFileSync(join(dir,'anki-cards.json'),JSON.stringify({cards:[{id:'fresh',deck:'d',front:'f',back:'b'}]}));saveReviewSettings(dir,{newCardLimit:1,desiredRetention:90});
+  const now=new Date(2026,0,10,12),future=new Date(2026,0,10,13),db=new DatabaseSync(join(dir,'reviews.sqlite'));
+  try{db.prepare('INSERT INTO fsrs_log VALUES(?,?,?,?,?)').run('future','future-card','good','2000-01-01T00:00:00Z',JSON.stringify({scheduleStatus:'new',reviewTime:future.toISOString()}));}finally{db.close();}
+  assert.equal(getReviewCounts(dir,now).newAvailable,1);assert.equal(nextReview(dir,'fresh',now).selection,'ready');assert.ok(prepareOfflineReview(dir,'fresh',now).version);
+  rateReview(dir,{id:'fresh',clientId:'actual',rating:'good'},now);assert.equal(getReviewCounts(dir,now).newAvailable,0);
+ }finally{rmSync(dir,{recursive:true,force:true});}
+});

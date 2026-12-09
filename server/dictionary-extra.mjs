@@ -66,5 +66,9 @@ export const dictionaryExtra = [
   ['register-nyuugaku','入学','にゅうがく','поступление','существительное','continuation-formal-occasion',0],
   ['register-chousakekka','調査結果','ちょうさけっか','результаты исследования','существительное','continuation-formal-basis',0],
   ['register-koushikisaito','公式サイト','こうしきさいと','официальный сайт','существительное','continuation-formal-medium',0],
+  ['foundational-takai','高い','たかい','дорогой / высокий','い-прилагательное','starter-plain-adjectives',0],
+  ['foundational-gakusei','学生','がくせい','студент','существительное','starter-plain-noun',0],
+  ['foundational-kaigi','会議','かいぎ','собрание','существительное','starter-deshou-confirm',0],
+  ['foundational-michi','道','みち','дорога','существительное','starter-favor-ageru',0],
   ['ichiban','一番','いちばん','самый','наречие','starter-comparison',1]
 ].map(([id,japanese,reading,meaning,partOfSpeech,lessonId,index])=>({id,japanese,reading,meaning,partOfSpeech,exampleRefs:[[lessonId,index]]}));

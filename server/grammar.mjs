@@ -229,6 +229,11 @@ const notes = {
   ,'continuation-formal-basis': {construction:'名詞 + に基づいて',meaning:'Основание решения',usage:'に基づいて называет данные или правило, на которых основано действие.',limitations:'Связь с основанием зависит от контекста.',comparisons:[{lessonId:'continuation-basis-kotokara',explanation:'ことから может вводить факт как основание вывода.'}]}
   ,'continuation-formal-medium': {construction:'名詞 + を通じて',meaning:'Средство передачи',usage:'を通じて может указывать канал или посредника.',limitations:'В других контекстах может указывать период.',comparisons:[{lessonId:'continuation-range-watatte',explanation:'にわたって также может указывать временной охват.'}]}
 
+  ,'starter-plain-adjectives': {construction:'高い / 高くない; 静かだ / 静かじゃない',meaning:'Простые формы прилагательных',usage:'い- и な-прилагательные образуют утверждение и отрицание по-разному.',limitations:'Показаны только непрошедшие формы.',comparisons:[{lessonId:'starter-plain-polite',explanation:'Простые и вежливые формы выбираются с учётом ситуации.'}]}
+  ,'starter-plain-noun': {construction:'名詞 + だ / じゃない',meaning:'Простое именное сказуемое',usage:'だ утверждает, じゃない отрицает сказуемое с существительным.',limitations:'В разговоре утверждение может употребляться и без だ.',comparisons:[{lessonId:'starter-negative-copula',explanation:'ではありません — вежливая отрицательная форма.'}]}
+  ,'starter-deshou-confirm': {construction:'文 + でしょう？',meaning:'Просьба о подтверждении',usage:'В контексте общей информации и с восходящей интонацией でしょう может просить подтверждение.',limitations:'С другой интонацией и контекстом でしょう может выражать предположение.',comparisons:[{lessonId:'starter-question-ka',explanation:'か также может оформлять вежливый вопрос.'}]}
+  ,'starter-favor-ageru': {construction:'人に + て形 + あげます',meaning:'Действие для другого',usage:'てあげます описывает услугу, оказанную другому человеку.',limitations:'Выражение может звучать свысока, особенно по отношению к старшему.',comparisons:[{lessonId:'starter-favor-kureru',explanation:'てくれる описывает услугу для говорящего или его круга.'}]}
+
 };
 const normalize = text => text.normalize('NFKC').toLocaleLowerCase('ru').trim();
 

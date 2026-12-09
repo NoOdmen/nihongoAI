@@ -1,6 +1,6 @@
 const section=document.createElement('section');section.id='tutor';section.className='notice';
 const title=document.createElement('h2');title.textContent='Локальный AI-преподаватель';
-const description=document.createElement('p');description.textContent='Запрос отправляется только локальному Ollama. Модель может ошибаться; ответы не проверены преподавателем.';
+const description=document.createElement('p');description.textContent='Запрос отправляется только локальному Ollama. Модель может ошибаться; источники и ответы не проверяются. Она не сохраняет оценки и не имеет доступа к журналу.';
 const status=document.createElement('p');status.setAttribute('role','status');status.textContent='Проверяем доступность…';
 const form=document.createElement('form');
 const contextLabel=document.createElement('label');contextLabel.htmlFor='tutor-context';contextLabel.textContent='Контекст авторского урока';
@@ -36,7 +36,9 @@ form.addEventListener('submit',async event=>{
   const response=await fetch('/api/v1/tutor/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(input)});
   if(!response.ok)throw new Error();const data=await response.json();
   if(data.available!==true || typeof data.answer!=='string' || data.unverified!==true)throw new Error();
-  result.append(text('p',`Контекст: ${contextTitle}`),text('h3','Ответ модели — не проверен'),text('p',data.answer));
+  const grounding=data.grounding;
+  const basis=grounding?.kind==='authored_lesson' && grounding.lessonId===input.lessonId && grounding.sourceVerification==='not_checked'?`Передан текст выбранного авторского урока: ${contextTitle}. Источники и ответ не проверены.`:grounding?.kind==='none' && grounding.lessonId===null && grounding.sourceVerification==='not_checked'?'Материал урока не передан; источники и ответ не проверены.':'Сведения об использованном материале не подтверждены.';
+  result.append(text('p',basis),text('h3','Ответ модели — не проверен'),text('p',data.answer));
   status.textContent='Ответ получен. Проверьте важные объяснения по надёжному источнику.';
  } catch {status.textContent='Локальная модель недоступна или не ответила. Проверьте Ollama и выбранную модель, затем попробуйте ещё раз.';}
  finally {busy=false;refresh.disabled=false;submit.disabled=!available;}
