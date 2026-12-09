@@ -1,4 +1,4 @@
-import { createOfflineStore, openAttemptQueue, validateQueuedAttempt, replayAttempts } from './offline.js';
+import { mountOffline, createOfflineStore, openAttemptQueue, validateQueuedAttempt, replayAttempts } from './offline.js';
 const $lesson = selector => document.querySelector(selector);
 const make = (tag, text, className) => {
   const element = document.createElement(tag);
@@ -6,7 +6,9 @@ const make = (tag, text, className) => {
   if (className) element.className = className;
   return element;
 };
+try { mountOffline(document, localStorage, fetch); } catch {}
 let lesson, state;
+const requestedLesson = new URLSearchParams(location.search).get('lesson');
 let selectedLesson = 'desuka-prototype', loadSequence = 0;
 let syncing = false;
 const queueStatus = make('p', ''); queueStatus.setAttribute('role','status');
@@ -36,9 +38,10 @@ const selector = make('select'); selector.id = 'lesson-select';
 const guidance = make('p', 'Загружаем рекомендации…', 'lesson-note'); guidance.setAttribute('role','status');
 const pilotOption = make('option', 'Пробный урок: вопрос с ですか'); pilotOption.value = selectedLesson; selector.append(pilotOption);
 $lesson('#lesson-status').before(selectorLabel, selector, guidance);
-selector.addEventListener('change', () => { selectedLesson = selector.value; retries.clear(); loadLesson(); });
+selector.addEventListener('change', () => { selectedLesson = selector.value; history.replaceState(null,'',selectedLesson === 'desuka-prototype' ? '/course' : `/course?lesson=${encodeURIComponent(selectedLesson)}`); retries.clear(); loadLesson(); });
 fetch('/api/v1/curriculum').then(response => {if (!response.ok) throw new Error(); return response.json();}).then(course => {
   for (const item of course.lessons) {const option = make('option', item.title); option.value = item.id; selector.append(option);}
+  if (requestedLesson && [...selector.options].some(option=>option.value===requestedLesson)) { selector.value=requestedLesson; selectedLesson=requestedLesson; loadLesson(); }
   refreshGuidance();
 }).catch(() => { $lesson('#lesson-status').textContent = 'Список курса недоступен; пробный урок можно открыть отдельно.'; });
 async function refreshGuidance() {

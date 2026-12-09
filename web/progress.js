@@ -6,7 +6,7 @@ const refresh = document.createElement('button'); refresh.type = 'button'; refre
 const status = document.createElement('p'); status.setAttribute('role','status');
 const content = document.createElement('div');
 section.append(title,description,refresh,status,content);
-document.querySelector('#lesson').before(section);
+document.querySelector('#progress-mount').append(section);
 function element(tag, text) { const result=document.createElement(tag); result.textContent=text; return result; }
 function render(data) {
   content.replaceChildren();

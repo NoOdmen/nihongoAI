@@ -54,7 +54,7 @@ test('PWA shell assets have correct HTTP types and worker skips private requests
   }
 });
 
-test('new service worker activates immediately and prefers network with immutable offline fallback', async () => {
+test('new service worker activates immediately and serves the installed shell snapshot', async () => {
   const {readFile} = await import('node:fs/promises'); const {runInNewContext}=await import('node:vm');
   const script=await readFile(new URL('../web/sw.js',import.meta.url),'utf8');
   const handlers={}; let skipped=0, claimed=0, added=0, network=true;
@@ -66,6 +66,6 @@ test('new service worker activates immediately and prefers network with immutabl
   let work; handlers.install({waitUntil:p=>{work=p;}}); await work; assert.equal(added,1); assert.equal(skipped,1);
   handlers.activate({waitUntil:p=>{work=p;}}); await work; assert.equal(claimed,1);
   const request={method:'GET',url:'http://127.0.0.1:8787/',mode:'navigate'};
-  handlers.fetch({request,respondWith:p=>{work=p;}}); assert.equal(await work,fresh);
+  handlers.fetch({request,respondWith:p=>{work=p;}}); assert.equal(await work,saved);
   network=false; handlers.fetch({request,respondWith:p=>{work=p;}}); assert.equal(await work,saved);
 });

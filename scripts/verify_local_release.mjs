@@ -5,12 +5,15 @@ import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {createApp} from '../server/main.mjs';
+import {build} from './build.mjs';
+import {ROUTES} from '../routes.mjs';
 
 const dataRoot=await mkdtemp(join(tmpdir(),'nihongo-release-check-'));
-const webRoot=fileURLToPath(new URL('../web/',import.meta.url));
+const webRoot=join(dataRoot,'built-web');
 let server;
 const passed=[];
 try {
+  await build({outputDir:webRoot});
   await writeFile(join(dataRoot,'anki-cards.json'),JSON.stringify({cards:[{id:'synthetic-card',deck:'test',front:'test front',back:'test back'}]}));
   server=createApp({dataRoot,webRoot});
   await new Promise((ok,fail)=>{server.once('error',fail);server.listen(0,'127.0.0.1',ok);});
@@ -19,7 +22,8 @@ try {
   async function post(path,body,status=200) {const response=await fetch(base+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});assert.equal(response.status,status,`${path}: status`);return response;}
   async function check(name,run){await run();passed.push(name);console.log(`PASS ${name}`);}
   await check('локальная оболочка и запрет прямого доступа к данным',async()=>{
-    assert.match(await (await get('/')).text(),/Nihongo AI/);await get('/data/learner.sqlite',404);
+    for(const route of ROUTES){const html=await (await get(route.path)).text();assert.match(html,/Nihongo AI/);assert.ok(html.includes('src="/'+route.script+'"'));}
+    await get('/no-such-page',404);await get('/data/learner.sqlite',404);
     assert.equal((await get('/api/v1/health')).status,200);
     const response=await fetch(base+'/',{headers:{Origin:'https://invalid.example'}});assert.equal(response.status,403);
   });

@@ -1,11 +1,5 @@
 const $ = s => document.querySelector(s);
 let files = [];
-try {document.documentElement.dataset.theme = localStorage.getItem('theme') || 'dark';} catch {}
-$('#theme').onclick = () => {
-  const theme = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
-  document.documentElement.dataset.theme = theme;
-  try {localStorage.setItem('theme',theme);} catch {}
-};
 function render() {
   const query = $('#search').value.trim().toLocaleLowerCase('ru');
   const found = files.filter(f=>f.path.toLocaleLowerCase('ru').includes(query));
@@ -121,19 +115,3 @@ $('#previous').addEventListener('click', () => { offset = Math.max(0, offset - l
 $('#next').addEventListener('click', () => { offset += limit; loadRecords(); });
 $('#catalog-refresh').addEventListener('click', loadCatalog);
 loadCatalog();
-
-if ('serviceWorker' in navigator) {
-  const hadController = Boolean(navigator.serviceWorker.controller);
-  navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (!hadController) return;
-    try {
-      if (sessionStorage.getItem('nihongo-shell-refreshed')) return;
-      sessionStorage.setItem('nihongo-shell-refreshed','1');
-      location.reload();
-    } catch { /* The next manual reload will request the current shell. */ }
-  });
-  navigator.serviceWorker.register('/sw.js').catch(() => {});
-}
-
-import { mountOffline } from './offline.js';
-try { mountOffline(document, localStorage, fetch); } catch {}

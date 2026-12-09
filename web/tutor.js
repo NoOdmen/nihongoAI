@@ -12,7 +12,7 @@ const submit=document.createElement('button');submit.type='submit';submit.textCo
 const result=document.createElement('div');result.setAttribute('aria-live','polite');
 const refresh=document.createElement('button');refresh.type='button';refresh.textContent='Проверить подключение';
 form.append(contextLabel,context,questionLabel,question,submit);section.append(title,description,status,refresh,form,result);
-document.querySelector('#lesson').before(section);
+document.querySelector('#tutor-mount').append(section);
 let available=false,busy=false;
 function text(tag,value){const item=document.createElement(tag);item.textContent=value;return item;}
 async function loadStatus(){

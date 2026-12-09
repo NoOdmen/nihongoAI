@@ -7,13 +7,7 @@ const make = (tag,text) => {const node = document.createElement(tag); if (text !
 let sequence = 0;
 
 function lessonLink(id,title) {
-  const link = make('a',title); link.href = '#lesson';
-  link.addEventListener('click',() => {
-    const selector = document.querySelector('#lesson-select');
-    if (selector && [...selector.options].some(option => option.value === id)) {
-      selector.value = id; selector.dispatchEvent(new Event('change',{bubbles:true}));
-    }
-  });
+  const link = make('a',title); link.href = `/course?lesson=${encodeURIComponent(id)}`;
   return link;
 }
 function render(data) {

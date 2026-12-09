@@ -3,6 +3,7 @@ import { mkdir, readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
 import { readCatalog, readRecords } from './catalog.mjs';
+import { ROUTES } from '../routes.mjs';
 import { listAudio, readAudio } from './audio.mjs';
 import { getKana, submitKana } from './kana.mjs';
 import { getDialogue, submitDialogue } from './dialogue.mjs';
@@ -16,11 +17,14 @@ import { searchDictionary, getDictionaryFavorites, setDictionaryFavorite } from 
 import { getErrorSuggestions } from './error-suggestions.mjs';
 import { addStudyCard } from './study-cards.mjs';
 import { getReading, getReadingState, submitReading } from './reading.mjs';
+import { getWriting, getWritingState, submitWriting } from './writing.mjs';
 import { getDiagnostic, getDiagnosticHistory, submitDiagnostic } from './diagnostics.mjs';
 import { nextReview, revealReview, rateReview, prepareOfflineReview } from './reviews.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const assets = new Map([['/', ['index.html','text/html']], ['/app.js',['app.js','text/javascript']], ['/style.css',['style.css','text/css']]]);
+const assets = new Map([['/app.js',['app.js','text/javascript']], ['/style.css',['style.css','text/css']]]);
+for (const route of ROUTES) assets.set(route.path,[route.output,'text/html']);
+assets.set('/shell.js',['shell.js','text/javascript']);
 assets.set('/offline-reviews.js', ['offline-reviews.js', 'text/javascript']);
 assets.set('/offline.js', ['offline.js', 'text/javascript']);
 assets.set('/lesson.js', ['lesson.js', 'text/javascript']);
@@ -35,6 +39,7 @@ assets.set('/progress.js', ['progress.js', 'text/javascript']);
 assets.set('/grammar.js', ['grammar.js', 'text/javascript']);
 assets.set('/dictionary.js', ['dictionary.js', 'text/javascript']);
 assets.set('/reading.js', ['reading.js', 'text/javascript']);
+assets.set('/writing.js', ['writing.js', 'text/javascript']);
 assets.set('/review.js', ['review.js', 'text/javascript']);
 assets.set('/sw.js', ['sw.js', 'text/javascript']);
 assets.set('/manifest.webmanifest', ['manifest.webmanifest', 'application/manifest+json']);
@@ -48,6 +53,7 @@ const reviewRatePath = reviewsPath + '/rate';
 const postPaths = new Set(['/api/v1/tutor/ask', '/api/v1/reviews/offline-prepare', '/api/v1/plan/settings', attemptPath, reviewRevealPath, reviewRatePath, '/api/v1/diagnostic/submit', '/api/v1/dialogue/attempt', '/api/v1/dictionary/favorite', '/api/v1/reading/attempt']);
 postPaths.add('/api/v1/kana/attempt');
 postPaths.add('/api/v1/dictionary/review-card');
+postPaths.add('/api/v1/writing/attempt');
 const maxAttemptBytes = 8192;
 
 async function attemptBody(req) {
@@ -72,6 +78,7 @@ export function createApp({dataRoot = resolve(root,'data'), webRoot = resolve(ro
   const dialogueDb = resolve(dataRoot, 'dialogue.sqlite');
   const dictionaryDb = resolve(dataRoot, 'dictionary.sqlite');
   const readingDb = resolve(dataRoot, 'reading.sqlite');
+  const writingDb = resolve(dataRoot, 'writing.sqlite');
   return http.createServer(async (req,res) => {
     const port = res.socket.localPort;
     const hosts = [`127.0.0.1:${port}`, `localhost:${port}`];
@@ -101,6 +108,7 @@ export function createApp({dataRoot = resolve(root,'data'), webRoot = resolve(ro
       if (url.pathname === '/api/v1/progress') return send(200, getProgress(dataRoot));
       if (url.pathname === '/api/v1/suggestions') return send(200, getErrorSuggestions(dataRoot));
       if (url.pathname === '/api/v1/reading') {await mkdir(dataRoot,{recursive:true}); return send(200,{reading:getReading(),state:getReadingState(readingDb)});}
+      if (url.pathname === '/api/v1/writing') {await mkdir(dataRoot,{recursive:true}); return send(200,{writing:getWriting(),state:getWritingState(writingDb)});}
       if (url.pathname === '/api/v1/dictionary') {
         if ([...url.searchParams.keys()].some(k => k !== 'q') || url.searchParams.getAll('q').length > 1) return send(400,{error:'Некорректный запрос'});
         try {return send(200,searchDictionary(url.searchParams.get('q') ?? ''));}
@@ -150,6 +158,7 @@ export function createApp({dataRoot = resolve(root,'data'), webRoot = resolve(ro
           if (url.pathname === '/api/v1/dictionary/favorite') return send(200,setDictionaryFavorite(dictionaryDb,input));
           if (url.pathname === '/api/v1/dictionary/review-card') return send(200,addStudyCard(dataRoot,input));
           if (url.pathname === '/api/v1/reading/attempt') return send(200,{attempt:submitReading(readingDb,input),state:getReadingState(readingDb)});
+          if (url.pathname === '/api/v1/writing/attempt') return send(200,{attempt:submitWriting(writingDb,input),state:getWritingState(writingDb)});
           if (url.pathname === '/api/v1/diagnostic/submit') return send(200, submitDiagnostic(diagnosticDb, input));
           const attempt = submitAttempt(learnerDb, input);
           return send(200, {attempt, state:getLessonState(learnerDb,input.lessonId)});

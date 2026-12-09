@@ -71,11 +71,7 @@ function render(data) {
     const examples = make('ul');
     for (const example of word.examples) {
       const item = make('li',`${example.japanese} (${example.reading}) — ${example.translation} `);
-      const link = make('a','Открыть урок'); link.href = '#lesson';
-      link.addEventListener('click',() => {
-        const selector = document.querySelector('#lesson-select');
-        if (selector && [...selector.options].some(option => option.value === example.lessonId)) {selector.value = example.lessonId; selector.dispatchEvent(new Event('change',{bubbles:true}));}
-      });
+      const link = make('a','Открыть урок'); link.href = `/course?lesson=${encodeURIComponent(example.lessonId)}`;
       item.append(link); examples.append(item);
     }
     article.append(examples,make('p','Примеры взяты из авторских уроков. Источники уроков служат справкой; данные словаря требуют проверки.'));

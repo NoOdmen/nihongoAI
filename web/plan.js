@@ -12,7 +12,7 @@ function numberField(id,label,min,max) {
 const goal=numberField('plan-goal','Цель: повторений карточек в день',1,10);
 const minutes=numberField('plan-minutes','Предпочитаемое время занятий, минут',5,120);
 const save=document.createElement('button'); save.type='submit'; save.textContent='Сохранить настройки'; form.append(save);
-section.append(title,description,status,content,form); document.querySelector('#lesson').before(section);
+section.append(title,description,status,content,form); document.querySelector('#plan-mount').append(section);
 function render(data) {
   goal.value=data.settings.dailyGoal; minutes.value=data.settings.minutes;
   content.replaceChildren();
