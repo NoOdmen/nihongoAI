@@ -15,8 +15,9 @@ test('starter curriculum has navigable prerequisites and answerable choices', ()
     for (const example of lesson.examples) assert.ok(example.japanese && example.reading && example.translation);
     for (const exercise of lesson.exercises) {
       assert.ok(!exercises.has(exercise.id)); exercises.add(exercise.id);
-      assert.ok(Number.isInteger(exercise.answerIndex) && exercise.answerIndex >= 0 && exercise.answerIndex < exercise.options.length);
-      assert.equal(new Set(exercise.options).size,exercise.options.length);
+      if(exercise.type==='choice') {assert.ok(Number.isInteger(exercise.answerIndex) && exercise.answerIndex >= 0 && exercise.answerIndex < exercise.options.length);assert.equal(new Set(exercise.options).size,exercise.options.length);}
+      else if(exercise.type==='input') assert.ok(Array.isArray(exercise.accepted) && exercise.accepted.length && Array.isArray(exercise.errors));
+      else assert.fail('Unexpected exercise type');
     }
   }
   course.lessons.length = 0;
@@ -72,4 +73,24 @@ test('new action lessons follow the existing sequence and have stable answer key
     assert.ok(lesson.examples.every(item => item.japanese && item.reading && item.translation));
     assert.ok(lesson.sources.every(item => item.locator && item.status));
   }
+});
+import { createApp } from '../server/main.mjs';
+import { mkdtemp,rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+test('chapters cover stable lesson IDs and curriculum API exposes public metadata only',async t=>{
+  const course=getCurriculum(),chapters=new Set(course.chapters.map(item=>item.id));
+  assert.equal(chapters.size,course.chapters.length);
+  assert.ok(course.lessons.every(item=>chapters.has(item.chapterId)));
+  assert.equal(course.lessons.length,22);
+  assert.equal(course.lessons.filter(item=>item.chapterId==='places').length,7);
+  assert.deepEqual(course.lessons.find(item=>item.id==='starter-place-existence').prerequisites,['starter-shop-question']);
+  assert.ok(course.lessons.filter(item=>item.chapterId==='places').flatMap(item=>item.exercises).filter(item=>item.type==='input').length>=3);
+  assert.equal(course.lessons.find(item=>item.id==='starter-time-ni').chapterId,'actions');
+  const dir=await mkdtemp(join(tmpdir(),'nihongo-chapters-'));const server=createApp({dataRoot:dir});await new Promise(ok=>server.listen(0,'127.0.0.1',ok));
+  t.after(async()=>{await new Promise(ok=>server.close(ok));await rm(dir,{recursive:true,force:true});});
+  const data=await (await fetch(`http://127.0.0.1:${server.address().port}/api/v1/curriculum`)).json();
+  assert.deepEqual(data.chapters,course.chapters);assert.equal(data.lessons.length,course.lessons.length);
+  for(const item of data.lessons) assert.deepEqual(Object.keys(item).sort(),['chapterId','goal','id','prerequisites','title']);
+  assert.doesNotMatch(JSON.stringify(data),/answerIndex|"feedback"|"exercises"/);
 });

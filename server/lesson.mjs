@@ -1,5 +1,6 @@
 import { DatabaseSync } from 'node:sqlite';
 import { getCurriculum } from './curriculum.mjs';
+import { gradeCourseInput } from './course-grading.mjs';
 import { gradePilotOpen } from './pilot-grading.mjs';
 
 const pilotId = 'desuka-prototype';
@@ -20,7 +21,7 @@ export function getLesson(lessonId = pilotId) {
   if (lessonId !== pilotId) {
     const item = getCurriculum().lessons.find(x => x.id === lessonId);
     if (!item) throw new RangeError('Unknown lesson');
-    return {...item, version:'1', provenance:'Авторский учебный материал; требуется лингвистическая проверка.', exercises:item.exercises.map(({answerIndex,feedback,...exercise}) => exercise)};
+    return {...item, version:item.version ?? '1', provenance:'Авторский учебный материал; требуется лингвистическая проверка.', exercises:item.exercises.map(({answerIndex,feedback,accepted,errors,...exercise}) => exercise)};
   }
   return {
     id:'desuka-prototype', version:'1', title:'Пробный урок: вопрос с ですか',
@@ -58,7 +59,7 @@ export function submitAttempt(dbPath, input) {
   if (input.expectedLessonVersion !== undefined && (typeof input.expectedLessonVersion !== 'string' || input.expectedLessonVersion.length > 64)) throw new RangeError('Invalid lesson version');
   const courseLesson = lessonId === pilotId ? null : getCurriculum().lessons.find(item => item.id === lessonId);
   const exercise = (courseLesson ? courseLesson.exercises : exercises).find(item => item.id === input.exerciseId);
-  if (!exercise || (exercise.type === 'choice' && !exercise.options.includes(input.answer))) throw new RangeError('Invalid exercise or choice');
+  if (!exercise || !['choice','input','open'].includes(exercise.type) || (courseLesson && exercise.type === 'open') || (exercise.type === 'choice' && !exercise.options.includes(input.answer))) throw new RangeError('Invalid exercise or choice');
   const db = openDb(dbPath);
   try {
     db.exec('BEGIN IMMEDIATE');
@@ -71,11 +72,12 @@ export function submitAttempt(dbPath, input) {
       }
       if (input.expectedLessonVersion !== undefined && input.expectedLessonVersion !== currentLesson.version) { const error = new RangeError('Lesson version changed'); error.code = 'LESSON_VERSION_MISMATCH'; throw error; }
       if (courseLesson) {
-        const verdict = exercise.options[exercise.answerIndex] === input.answer ? 'correct' : 'incorrect';
+        const grading = exercise.type === 'input' ? gradeCourseInput(exercise,input.answer) : {verdict:exercise.options[exercise.answerIndex] === input.answer ? 'correct' : 'incorrect',feedback:exercise.feedback};
+        const {verdict,feedback:resultFeedback}=grading;
         const createdAt = new Date().toISOString(), skill = lessonId;
-        db.prepare('INSERT INTO lesson_attempts (client_id,exercise_id,answer,verdict,feedback,created_at,lesson_version,skill,lesson_id) VALUES (?,?,?,?,?,?,?,?,?)').run(input.clientId, exercise.id, input.answer, verdict, exercise.feedback, createdAt, '1', skill, lessonId);
+        db.prepare('INSERT INTO lesson_attempts (client_id,exercise_id,answer,verdict,feedback,created_at,lesson_version,skill,lesson_id) VALUES (?,?,?,?,?,?,?,?,?)').run(input.clientId, exercise.id, input.answer, verdict, resultFeedback, createdAt, currentLesson.version, skill, lessonId);
         db.exec('COMMIT');
-        return {clientId:input.clientId,exerciseId:exercise.id,answer:input.answer,verdict,feedback:exercise.feedback,createdAt,lessonVersion:'1',skill,lessonId,replayed:false};
+        return {clientId:input.clientId,exerciseId:exercise.id,answer:input.answer,verdict,feedback:resultFeedback,createdAt,lessonVersion:currentLesson.version,skill,lessonId,replayed:false};
       }
       const grading = exercise.type === 'choice' ? {verdict:expected.choice.includes(input.answer) ? 'correct' : 'incorrect'} : gradePilotOpen(exercise.id,input.answer);
       const verdict = grading.verdict, resultFeedback = grading.feedback ?? feedback[verdict];
@@ -102,10 +104,10 @@ export function getLessonState(dbPath, lessonId = pilotId) {
 export function getCurriculumProgress(dbPath) {
   const db = openDb(dbPath);
   try {
-    const correct = new Set(db.prepare("SELECT DISTINCT lesson_id,exercise_id FROM lesson_attempts WHERE verdict='correct'").all().map(row => `${row.lesson_id}\0${row.exercise_id}`));
+    const correct = new Set(db.prepare("SELECT DISTINCT lesson_id,lesson_version,exercise_id FROM lesson_attempts WHERE verdict='correct'").all().map(row => `${row.lesson_id}\0${row.lesson_version}\0${row.exercise_id}`));
     const completed = new Set();
     const lessons = getCurriculum().lessons.map(lesson => {
-      const correctExercises = lesson.exercises.filter(exercise => correct.has(`${lesson.id}\0${exercise.id}`)).length;
+      const correctExercises = lesson.exercises.filter(exercise => correct.has(`${lesson.id}\0${lesson.version ?? '1'}\0${exercise.id}`)).length;
       const done = correctExercises === lesson.exercises.length && lesson.exercises.length > 0;
       const available = lesson.prerequisites.every(id => completed.has(id));
       if (done) completed.add(lesson.id);

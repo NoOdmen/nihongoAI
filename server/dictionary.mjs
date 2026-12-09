@@ -9,10 +9,18 @@ const words = [
   {id:'watashi',japanese:'私',reading:'わたし',meaning:'я',partOfSpeech:'местоимение'},
   {id:'tomodachi',japanese:'友達',reading:'ともだち',meaning:'друг',partOfSpeech:'существительное'},
   {id:'kore',japanese:'これ',reading:'これ',meaning:'это',partOfSpeech:'местоимение'},
-  {id:'sore',japanese:'それ',reading:'それ',meaning:'то',partOfSpeech:'местоимение'}
+  {id:'sore',japanese:'それ',reading:'それ',meaning:'то',partOfSpeech:'местоимение'},
+  {id:'tsukue',japanese:'机',reading:'つくえ',meaning:'стол',partOfSpeech:'существительное'},
+  {id:'heya',japanese:'部屋',reading:'へや',meaning:'комната',partOfSpeech:'существительное'},
+  {id:'kouen',japanese:'公園',reading:'こうえん',meaning:'парк',partOfSpeech:'существительное'},
+  {id:'ue',japanese:'上',reading:'うえ',meaning:'верх, на',partOfSpeech:'существительное'},
+  {id:'shita',japanese:'下',reading:'した',meaning:'низ, под',partOfSpeech:'существительное'},
+  {id:'eki',japanese:'駅',reading:'えき',meaning:'станция',partOfSpeech:'существительное'},
+  {id:'gakkou',japanese:'学校',reading:'がっこう',meaning:'школа',partOfSpeech:'существительное'},
+  {id:'toshokan',japanese:'図書館',reading:'としょかん',meaning:'библиотека',partOfSpeech:'существительное'}
 ];
 const normalize = value => value.normalize('NFKC').toLocaleLowerCase('ru').trim();
-const coverage = 'Семь авторских словарных записей по примерам начальных уроков; это не полный словарь и не подтверждение уровня JLPT. Чтения и переводы требуют лингвистической проверки.';
+const coverage = 'Авторские словарные записи по примерам начальных уроков; это не полный словарь и не подтверждение уровня JLPT. Чтения и переводы требуют лингвистической проверки.';
 
 function entries() {
   const course = getCurriculum();

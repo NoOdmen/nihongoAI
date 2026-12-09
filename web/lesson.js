@@ -7,9 +7,9 @@ const make = (tag, text, className) => {
   return element;
 };
 try { mountOffline(document, localStorage, fetch); } catch {}
-let lesson, state;
+let lesson, state, courseData=null, courseProgress=null;
 const requestedLesson = new URLSearchParams(location.search).get('lesson');
-let selectedLesson = 'desuka-prototype', loadSequence = 0;
+let selectedLesson = requestedLesson || 'desuka-prototype', loadSequence = 0;
 let syncing = false;
 const queueStatus = make('p', ''); queueStatus.setAttribute('role','status');
 const syncButton = make('button', 'Отправить ожидающие ответы'); syncButton.type = 'button';
@@ -47,22 +47,67 @@ queueInfo(); if (navigator.onLine) syncQueue();
 const selectorLabel = make('label', 'Выберите урок'); selectorLabel.htmlFor = 'lesson-select';
 const selector = make('select'); selector.id = 'lesson-select';
 const guidance = make('p', 'Загружаем рекомендации…', 'lesson-note'); guidance.setAttribute('role','status');
-const pilotOption = make('option', 'Пробный урок: вопрос с ですか'); pilotOption.value = selectedLesson; selector.append(pilotOption);
-$lesson('#lesson-status').before(selectorLabel, selector, guidance);
-selector.addEventListener('change', () => { selectedLesson = selector.value; history.replaceState(null,'',selectedLesson === 'desuka-prototype' ? '/course' : `/course?lesson=${encodeURIComponent(selectedLesson)}`); retries.clear(); loadLesson(); });
+const pilotOption = make('option', 'Пробный урок: вопрос с ですか'); pilotOption.value = 'desuka-prototype'; selector.append(pilotOption);
+const chapters = make('section');
+const chapterOpen = new Map();
+chapters.setAttribute('aria-label','Главы курса');
+$lesson('#lesson-status').before(chapters, selectorLabel, selector, guidance);
+function showChapters() {
+  const active = chapters.contains(document.activeElement) ? document.activeElement?.getAttribute('href') : null;
+  chapters.replaceChildren();
+  if (!courseData) return;
+  chapters.append(make('h2','Главы курса'));
+  const completed = new Set(courseProgress?.completedLessonIds ?? []);
+  for (const chapter of courseData.chapters) {
+    const lessons = courseData.lessons.filter(item=>item.chapterId===chapter.id);
+    if (!lessons.length) continue;
+    const section = make('details');
+    if (!chapterOpen.has(chapter.id)) chapterOpen.set(chapter.id,lessons.some(item=>item.id===selectedLesson));
+    section.open=chapterOpen.get(chapter.id);
+    section.addEventListener('toggle',()=>chapterOpen.set(chapter.id,section.open));
+    section.append(make('summary',chapter.title));
+    if (courseProgress) section.append(make('p',`Выполнено ${lessons.filter(item=>completed.has(item.id)).length} из ${lessons.length} уроков.`));
+    const list=make('ul');
+    for (const item of lessons) {
+      const li=make('li'), link=make('a',item.title);
+      link.href=`/course?lesson=${encodeURIComponent(item.id)}`;
+      if(item.id===selectedLesson) link.setAttribute('aria-current','page');
+      if(completed.has(item.id)) li.append(make('span','✓ '));
+      li.append(link);list.append(li);
+    }
+    section.append(list);chapters.append(section);
+  }
+  if (active) [...chapters.querySelectorAll('a')].find(link=>link.getAttribute('href')===active)?.focus({preventScroll:true});
+}
+selector.addEventListener('change', () => { selectedLesson = selector.value; const chapter=courseData?.lessons.find(item=>item.id===selectedLesson)?.chapterId; if(chapter) chapterOpen.set(chapter,true); history.pushState(null,'',selectedLesson === 'desuka-prototype' ? '/course' : `/course?lesson=${encodeURIComponent(selectedLesson)}`); retries.clear(); showChapters(); loadLesson(); });
 fetch('/api/v1/curriculum').then(response => {if (!response.ok) throw new Error(); return response.json();}).then(course => {
-  for (const item of course.lessons) {const option = make('option', item.title); option.value = item.id; selector.append(option);}
-  if (requestedLesson && [...selector.options].some(option=>option.value===requestedLesson)) { selector.value=requestedLesson; selectedLesson=requestedLesson; loadLesson(); }
-  refreshGuidance();
-}).catch(() => { $lesson('#lesson-status').textContent = 'Список курса недоступен; пробный урок можно открыть отдельно.'; });
+  if (!Array.isArray(course.lessons)) throw new Error('Invalid curriculum');
+  const groups = Array.isArray(course.chapters) ? course.chapters.filter(chapter=>chapter && typeof chapter.id==='string' && typeof chapter.title==='string') : [];
+  const known = new Set(groups.map(chapter=>chapter.id));
+  const lessons = course.lessons.map(item=>known.has(item.chapterId) ? item : {...item,chapterId:'other-lessons'});
+  if (lessons.some(item=>item.chapterId==='other-lessons')) groups.push({id:'other-lessons',title:'Другие уроки'});
+  courseData={...course,chapters:groups,lessons};
+  for (const chapter of courseData.chapters) {
+    const group=make('optgroup');group.label=chapter.title;
+    for(const item of courseData.lessons.filter(lesson=>lesson.chapterId===chapter.id)) {const option=make('option',item.title);option.value=item.id;group.append(option);}
+    if(group.children.length) selector.append(group);
+  }
+  if ([...selector.options].some(option=>option.value===selectedLesson)) selector.value=selectedLesson;
+  showChapters(); refreshGuidance();
+}).catch(() => { guidance.textContent = 'Список курса недоступен. Выбранный урок можно открыть напрямую, если сервер доступен.'; });
 async function refreshGuidance() {
   try {
     const response = await fetch('/api/v1/curriculum/progress'); if (!response.ok) throw new Error();
-    const progress = await response.json();
+    const progress = await response.json(); courseProgress=progress; showChapters();
     const option = [...selector.options].find(item => item.value === progress.recommendedLessonId);
     guidance.textContent = option ? `Далее по программе: ${option.textContent}. Завершено ${progress.completedLessonIds.length} из ${progress.lessons.length} уроков. Урок считается завершённым после верного ответа на каждое задание; это не диагностика освоения.` : `Все ${progress.lessons.length} доступных уроков выполнены. Это не оценка уровня японского.`;
   } catch { guidance.textContent = 'Рекомендация следующего урока пока недоступна.'; }
 }
+window.addEventListener('popstate',()=>{
+  selectedLesson=new URLSearchParams(location.search).get('lesson') || 'desuka-prototype';
+  if ([...selector.options].some(option=>option.value===selectedLesson)) selector.value=selectedLesson;
+  retries.clear(); showChapters(); loadLesson();
+});
 const retries = new Map();
 const verdicts = {correct: 'Верно', incorrect: 'Ошибка', disputed: 'Нужна проверка'};
 function renderLesson() {
@@ -71,6 +116,14 @@ function renderLesson() {
   if (lesson.goal) explanation.append(make('p', `Цель: ${lesson.goal}`));
   if (lesson.prerequisite) explanation.append(make('p', `Перед уроком: ${lesson.prerequisite}`));
   explanation.append(make('p', lesson.explanation));
+  if (lesson.grammar?.length) {
+    explanation.append(make('p',`Темы: ${lesson.grammar.join(', ')}.`));
+    const link=make('a','Открыть справочник грамматики');link.href='/grammar';explanation.append(link);
+  }
+  if (lesson.vocabulary?.length) {
+    explanation.append(make('p',`Слова: ${lesson.vocabulary.join('; ')}.`));
+    const link=make('a','Открыть словарь');link.href='/dictionary';explanation.append(link);
+  }
   if (Array.isArray(lesson.examples)) {
     const examples = make('ul');
     for (const example of lesson.examples) examples.append(make('li', `${example.japanese} (${example.reading}) — ${example.translation}`));

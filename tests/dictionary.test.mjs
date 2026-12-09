@@ -7,7 +7,8 @@ import { searchDictionary, getDictionaryFavorites, setDictionaryFavorite } from 
 import { createApp } from '../server/main.mjs';
 
 test('dictionary searches Japanese, kana and Russian with sourced examples', () => {
-  assert.equal(searchDictionary().total,7);
+  assert.equal(searchDictionary().total,15);
+  assert.equal(searchDictionary('こうえん').entries[0].id,'kouen');
   assert.equal(searchDictionary('猫').entries[0].id,'neko');
   assert.equal(searchDictionary('ねこ').entries[0].id,'neko');
   assert.equal(searchDictionary('КОШКА').entries[0].id,'neko');

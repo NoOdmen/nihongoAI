@@ -69,3 +69,63 @@ test('course lessons keep choices and histories separate from the pilot', () => 
     assert.throws(() => getLesson('missing'), RangeError);
   } finally { rmSync(dir,{recursive:true,force:true}); }
 });
+
+test('pilot distinguishes bare word pair from an informal question',()=>{
+ const dir=mkdtempSync(join(tmpdir(),'nihongo-pilot-pair-'));const db=join(dir,'learner.sqlite');
+ try {
+  const bare=submitAttempt(db,{clientId:'bare-pair',exerciseId:'open',answer:'これ 本'});assert.equal(bare.verdict,'incorrect');assert.match(bare.feedback,/は/);assert.match(bare.feedback,/ですか/);
+  const informal=submitAttempt(db,{clientId:'informal',exerciseId:'open',answer:'これ、本？'});assert.equal(informal.verdict,'disputed');assert.match(informal.feedback,/Разговорн/);
+  assert.equal(submitAttempt(db,{clientId:'polite-kana',exerciseId:'open',answer:'これはほんですか。'}).verdict,'correct');
+  assert.equal(getLessonState(db).attempts.length,3);
+ } finally {rmSync(dir,{recursive:true,force:true});}
+});
+test('course input matches explicit kana/kanji, explains known errors and preserves disputed cases',async()=>{
+ const {gradeCourseInput}=await import('../server/course-grading.mjs');
+ const exercise={id:'fixture',type:'input',accepted:['これは本です','これはほんです'],errors:[{answers:['これ本です','これほんです'],feedback:'Добавьте は.'}],feedback:'Верно.'};
+ assert.equal(gradeCourseInput(exercise,'これは 本 です。').verdict,'correct');assert.equal(gradeCourseInput(exercise,'これはほんです').verdict,'correct');
+ assert.deepEqual(gradeCourseInput(exercise,'これ本です'),{verdict:'incorrect',feedback:'Добавьте は.'});
+ assert.equal(gradeCourseInput(exercise,'これは本でした').verdict,'disputed');
+ assert.throws(()=>gradeCourseInput({...exercise,accepted:[]},'x'),RangeError);
+});
+
+test('question punctuation is optional after か but does not convert an assertion into an answer',async()=>{
+ const {gradeCourseInput}=await import('../server/course-grading.mjs');
+ const question={type:'input',accepted:['これは本ですか','これはほんですか'],errors:[]};
+ assert.equal(gradeCourseInput(question,'これは本ですか？').verdict,'correct');
+ const statement={type:'input',accepted:['これは本です'],errors:[]};
+ assert.equal(gradeCourseInput(statement,'これは本です？').verdict,'disputed');
+});
+
+test('new input lesson HTTP grades explicit forms and disputed answer does not complete it',async t=>{
+ const {createApp}=await import('../server/main.mjs');const dir=mkdtempSync(join(tmpdir(),'nihongo-input-http-'));
+ const server=createApp({dataRoot:dir});await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+ t.after(async()=>{await new Promise(resolve=>server.close(resolve));rmSync(dir,{recursive:true,force:true});});
+ const base=`http://127.0.0.1:${server.address().port}`,lessonId='starter-place-existence';
+ const lesson=await (await fetch(`${base}/api/v1/lesson?lesson=${lessonId}`)).json();const exercise=lesson.lesson.exercises.find(item=>item.id==='starter-place-existence-2');
+ assert.equal(exercise.type,'input');assert.equal(exercise.accepted,undefined);assert.equal(exercise.errors,undefined);assert.equal(lesson.lesson.version,'1');
+ const post=async(clientId,exerciseId,answer)=>{const response=await fetch(base+'/api/v1/lesson/attempt',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({clientId,lessonId,exerciseId,answer})});assert.equal(response.status,200);return response.json();};
+ await post('select','starter-place-existence-1','部屋に水があります。');
+ assert.equal((await post('unknown',exercise.id,'別の答え')).attempt.verdict,'disputed');
+ let progress=await (await fetch(base+'/api/v1/curriculum/progress')).json();assert.equal(progress.lessons.find(item=>item.id===lessonId).completed,false);
+ const known=await post('known-error',exercise.id,'部屋で机があります');assert.equal(known.attempt.verdict,'incorrect');assert.match(known.attempt.feedback,/に/);
+ assert.equal((await post('kanji',exercise.id,'部屋に机があります')).attempt.verdict,'correct');
+ assert.equal((await post('kana',exercise.id,'へやにつくえがあります。')).attempt.verdict,'correct');
+ assert.equal((await post('kana',exercise.id,'へやにつくえがあります。')).attempt.replayed,true);
+ progress=await (await fetch(base+'/api/v1/curriculum/progress')).json();assert.equal(progress.lessons.find(item=>item.id===lessonId).completed,true);
+});
+
+test('current course completion ignores old-version evidence and keeps historical attempts',async()=>{
+ const {DatabaseSync}=await import('node:sqlite');const {getDailyPlan}=await import('../server/plan.mjs');
+ const dir=mkdtempSync(join(tmpdir(),'nihongo-course-version-'));const path=join(dir,'learner.sqlite'),lessonId='starter-topic-copula';
+ try {
+  const first={clientId:'v1-first',lessonId,exerciseId:'starter-topic-copula-1',answer:'Это книга.'};
+  const second={clientId:'v1-second',lessonId,exerciseId:'starter-topic-copula-2',answer:'ва'};
+  submitAttempt(path,first);submitAttempt(path,second);assert.equal(getCurriculumProgress(path).lessons.find(item=>item.id===lessonId).completed,true);
+  const db=new DatabaseSync(path);try{db.prepare('UPDATE lesson_attempts SET lesson_version=? WHERE client_id=?').run('old','v1-second');}finally{db.close();}
+  assert.equal(getCurriculumProgress(path).lessons.find(item=>item.id===lessonId).completed,false);
+  assert.equal(getDailyPlan(dir).suggestions.find(item=>item.kind==='lesson').id,lessonId);
+  assert.equal(getLessonState(path,lessonId).attempts.length,2);
+  assert.equal(submitAttempt(path,first).replayed,true);assert.equal(getLessonState(path,lessonId).attempts.length,2);
+  submitAttempt(path,{...second,clientId:'fresh-v1'});assert.equal(getCurriculumProgress(path).lessons.find(item=>item.id===lessonId).completed,true);
+ } finally {rmSync(dir,{recursive:true,force:true});}
+});

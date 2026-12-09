@@ -1,3 +1,5 @@
+import { getPlacesLessons } from './curriculum-places.mjs';
+
 // Original teaching examples. References identify grammar background, not copied text.
 const curriculum = {
   id:'starter-authored', version:'1', status:'review_needed',
@@ -126,4 +128,25 @@ const curriculum = {
   ]
 };
 
-export function getCurriculum() { return structuredClone(curriculum); }
+const chapters = [
+  {id:'sentences',title:'Простые высказывания',lessonIds:['starter-topic-copula','starter-negative-copula','starter-question-ka','starter-also-mo','starter-possessive-no']},
+  {id:'actions',title:'Действия и время',lessonIds:['starter-polite-verbs','starter-object-wo','starter-verb-negative','starter-time-ni']},
+  {id:'past',title:'Прошедшие действия',lessonIds:['starter-polite-past','starter-past-negative','starter-past-question']},
+  {id:'requests',title:'Просьбы и вопросы',lessonIds:['starter-polite-request','starter-permission','starter-shop-question']},
+  {id:'places',title:'Места и перемещение',lessonIds:['starter-place-existence','starter-person-existence','starter-location','starter-destination','starter-place-action','starter-from-to','starter-invitation']},
+];
+export function getCurriculum() {
+  const course=structuredClone(curriculum);
+  course.lessons.push(...getPlacesLessons());
+  const lookup=new Map();
+  for(const chapter of chapters) for(const id of chapter.lessonIds) {
+    if(lookup.has(id)) throw new Error('Duplicate chapter lesson');
+    lookup.set(id,chapter.id);
+  }
+  for(const lesson of course.lessons) {
+    if(!lookup.has(lesson.id)) throw new Error('Lesson without chapter');
+    lesson.chapterId=lookup.get(lesson.id);
+  }
+  course.chapters=chapters.map(({id,title})=>({id,title}));
+  return course;
+}

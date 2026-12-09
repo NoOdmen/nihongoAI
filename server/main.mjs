@@ -142,7 +142,7 @@ export function createApp({dataRoot = resolve(root,'data'), webRoot = resolve(ro
       }
       if (url.pathname === '/api/v1/curriculum') {
         const course = getCurriculum();
-        return send(200, {id:course.id, version:course.version, status:course.status, coverage:course.coverage, lessons:course.lessons.map(({id,title,goal,prerequisites}) => ({id,title,goal,prerequisites}))});
+        return send(200, {id:course.id, version:course.version, status:course.status, coverage:course.coverage, chapters:course.chapters, lessons:course.lessons.map(({id,title,goal,prerequisites,chapterId}) => ({id,title,goal,prerequisites,chapterId}))});
       }
       if (url.pathname === lessonPath) {
         if ([...url.searchParams.keys()].some(k => k !== 'lesson') || url.searchParams.getAll('lesson').length > 1) return send(400,{error:'Некорректный урок'});
