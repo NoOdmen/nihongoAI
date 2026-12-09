@@ -1,3 +1,4 @@
+import { openOfflineReviews, replayOfflineReviews, shellReady } from './offline-reviews.js';
 const review = selector => document.querySelector(selector);
 let card = null, retry = null, busy = false;
 try { retry = JSON.parse(sessionStorage.getItem('review-pending') || 'null'); } catch {}
@@ -82,3 +83,81 @@ async function recoverRating() {
   } finally { setBusy(false); }
 }
 if (retry) recoverRating(); else loadReview();
+
+// A separate, explicitly chosen browser pack; private cards are never put in the service-worker cache.
+const offlineSection=document.createElement('section');
+const offlineTitle=document.createElement('h3'); offlineTitle.textContent='Карточки без подключения';
+const offlineDescription=document.createElement('p'); offlineDescription.textContent='Сохраните выбранную текущую карточку в хранилище этого браузера (не более 10). Её текст и ожидающие оценки остаются на устройстве до удаления. Локальная оценка не меняет расписание до подтверждения сервером.';
+const offlineSave=document.createElement('button'); offlineSave.type='button'; offlineSave.textContent='Сохранить текущую карточку';
+const offlineSync=document.createElement('button'); offlineSync.type='button'; offlineSync.textContent='Отправить ожидающие оценки';
+const offlinePurge=document.createElement('button'); offlinePurge.type='button'; offlinePurge.textContent='Удалить сохранённые карточки и оценки';
+const readiness=document.createElement('p'); readiness.setAttribute('role','status'); readiness.textContent='Проверяем готовность автономной оболочки…';
+const offlineStatus=document.createElement('p'); offlineStatus.setAttribute('role','status');
+const offlineList=document.createElement('div');
+offlineSection.append(offlineTitle,offlineDescription,offlineSave,document.createTextNode(' '),offlineSync,document.createTextNode(' '),offlinePurge,readiness,offlineStatus,offlineList);
+review('#review').append(offlineSection);
+let offlineBusy=false, offlineReady=false;
+async function checkShell() {
+  offlineReady=await shellReady(navigator.serviceWorker);
+  readiness.textContent=offlineReady ? 'Автономная оболочка готова на этом устройстве.' : 'Автономная оболочка ещё не готова. Подключитесь к локальному серверу и перезагрузите страницу.';
+  offlineSave.disabled=offlineBusy || !offlineReady;
+  return offlineReady;
+}
+if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('controllerchange',checkShell);
+checkShell();
+const node=(tag,text)=>{const item=document.createElement(tag);item.textContent=text;return item;};
+async function showOffline(message='') {
+  try {
+    const store=await openOfflineReviews(indexedDB); const cards=await store.listCards(); const events=await store.listEvents(); store.close();
+    const pending=new Map(events.map(item=>[item.cardId,item])); offlineList.replaceChildren();
+    offlineStatus.textContent=message || `Сохранено карточек: ${cards.length} из 10. Ожидают подтверждения оценок: ${events.length}.`;
+    offlineSync.disabled=offlineBusy || !events.length; offlinePurge.disabled=offlineBusy || (!cards.length && !events.length); offlineSave.disabled=offlineBusy || !offlineReady;
+    for (const saved of cards) {
+      const article=document.createElement('article'); const heading=node('h4',saved.deck); const front=node('p',saved.front);
+      const details=document.createElement('details'); details.append(node('summary','Показать ответ'),node('p',saved.back));
+      const event=pending.get(saved.id); article.append(heading,front,details);
+      if (event) article.append(node('p',event.status==='blocked' ? 'Оценка отклонена: карточка или её расписание изменились. Она остаётся в очереди до удаления.' : 'Оценка ожидает отправки и ещё не изменила расписание.'));
+      else if (saved.used) article.append(node('p','Оценка подтверждена сервером. Для нового повторения сохраните карточку заново, когда наступит срок.'));
+      else {
+        const field=document.createElement('fieldset'); const legend=node('legend','Оценить воспоминание'); field.append(legend);
+        for (const [rating,label] of [['again','Снова'],['hard','Трудно'],['good','Хорошо'],['easy','Легко']]) {
+          const button=node('button',label); button.type='button'; button.disabled=offlineBusy;
+          button.addEventListener('click',async()=>{
+            button.disabled=true;
+            try {const store=await openOfflineReviews(indexedDB);try {await store.enqueue(saved.id,rating,crypto.randomUUID());} finally {store.close();} await showOffline('Оценка сохранена на устройстве и ожидает отправки; расписание пока не обновлено.');}
+            catch {await showOffline('Не удалось сохранить оценку. Проверьте доступ к хранилищу браузера.');}
+          }); field.append(button,document.createTextNode(' '));
+        }
+        details.append(field);
+      }
+      offlineList.append(article);
+    }
+  } catch {offlineStatus.textContent='Хранилище браузера недоступно.'; offlineSync.disabled=true; offlinePurge.disabled=true;}
+}
+async function syncOffline() {
+  if (offlineBusy) return; offlineBusy=true; await showOffline('Отправка ожидающих оценок…');
+  try {const store=await openOfflineReviews(indexedDB); let result; try {result=await replayOfflineReviews(store,fetch);} finally {store.close();}
+    await showOffline(result.blocked ? 'Оценка отклонена. Очередь сохранена: удалите её явно или проверьте карточку.' : result.offline ? 'Сервер недоступен. Оценки остаются на устройстве.' : `Подтверждено оценок: ${result.sent}.`);
+  } catch {await showOffline('Не удалось отправить оценки. Они остаются на устройстве.');}
+  finally {offlineBusy=false; offlineSync.disabled=false; await showOffline(offlineStatus.textContent);}
+}
+offlineSave.addEventListener('click',async()=>{
+  if (!await checkShell()) return;
+  if (!card || busy || retry || offlineBusy) {offlineStatus.textContent='Откройте текущую карточку и завершите ожидающую онлайн-оценку.';return;}
+  offlineBusy=true; offlineSave.disabled=true;
+  try {
+    const response=await fetch('/api/v1/reviews/offline-prepare',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:card.id})});
+    if (!response.ok) throw new Error(); const selected=await response.json();
+    const store=await openOfflineReviews(indexedDB); try {await store.select(selected);} finally {store.close();}
+    await showOffline('Карточка сохранена в браузере.');
+  } catch {await showOffline('Не удалось сохранить карточку. Проверьте сервер, хранилище и лимит в 10 карточек.');}
+  finally {offlineBusy=false; await showOffline(offlineStatus.textContent);}
+});
+offlinePurge.addEventListener('click',async()=>{
+  if (!window.confirm('Удалить все сохранённые карточки и ожидающие оценки из этого браузера? Неподтверждённые оценки не попадут в историю.')) return;
+  try {const store=await openOfflineReviews(indexedDB); try {await store.purge();} finally {store.close();} await showOffline('Сохранённые карточки и оценки удалены.');}
+  catch {offlineStatus.textContent='Не удалось удалить локальные данные.';}
+});
+offlineSync.addEventListener('click',syncOffline);
+window.addEventListener('online',syncOffline);
+if (navigator.onLine) syncOffline(); else showOffline();

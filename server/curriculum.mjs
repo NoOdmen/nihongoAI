@@ -42,6 +42,38 @@ const curriculum = {
       examples:[{japanese:'これは私の本です。',reading:'これは わたしの ほん です。',translation:'Это моя книга.'},{japanese:'それは友達の猫です。',reading:'それは ともだちの ねこ です。',translation:'То — кошка друга.'}],
       exercises:[{id:'starter-possessive-no-1',type:'choice',prompt:'Как перевести «私の本»?',options:['моя книга','книга друга','я и книга'],answerIndex:0,feedback:'私 — я, の связывает владельца и предмет.'},{id:'starter-possessive-no-2',type:'choice',prompt:'Что означает «友達の猫»?',options:['друг кошки','кошка друга','тоже кошка'],answerIndex:1,feedback:'友達 — друг, 猫 — кошка; порядок — владелец, затем предмет.'}],
       sources:[{kind:'local',locator:'МАТЕРИАЛ/TaeKim/TaeKim_RU.zip!TaeKimJapaneseGuideRu-master/particles3.html',status:'license_unverified'}]
+    },
+    {
+      id:'starter-polite-verbs', title:'Вежливые действия с ます', goal:'Распознавать вежливые формы действий в настоящем и будущем.', prerequisites:['starter-possessive-no'],
+      explanation:'Формы на ます вежливо обозначают действие. По контексту они могут относиться к настоящему или будущему; точное время зависит от ситуации.',
+      grammar:['ます: вежливая форма действия'], vocabulary:['食べます（たべます）— ем / буду есть','飲みます（のみます）— пью / буду пить'],
+      examples:[{japanese:'食べます。',reading:'たべます。',translation:'Ем / буду есть.'},{japanese:'飲みます。',reading:'のみます。',translation:'Пью / буду пить.'}],
+      exercises:[{id:'starter-polite-verbs-1',type:'choice',prompt:'Какое выражение означает «пью / буду пить»?',options:['飲みます。','食べます。','飲みません。'],answerIndex:0,feedback:'飲みます — вежливая форма «пью / буду пить».'},{id:'starter-polite-verbs-2',type:'choice',prompt:'Как перевести «食べます。» без дополнительного контекста?',options:['Ем / буду есть.','Не ем.','Это еда?'],answerIndex:0,feedback:'食べます выражает вежливую форму действия «есть».'}],
+      sources:[{kind:'local',locator:'МАТЕРИАЛ/TaeKim/TaeKim_RU.zip!TaeKimJapaneseGuideRu-master/polite.html',status:'license_unverified'}]
+    },
+    {
+      id:'starter-object-wo', title:'Прямой объект с を', goal:'Понимать, на что направлено действие.', prerequisites:['starter-polite-verbs'],
+      explanation:'を обозначает прямой объект действия и читается «о». Существительное с を обычно стоит перед глаголом.',
+      grammar:['を: прямой объект'], vocabulary:['水（みず）— вода','本（ほん）— книга','読みます（よみます）— читаю / буду читать'],
+      examples:[{japanese:'水を飲みます。',reading:'みずを のみます。',translation:'Пью / буду пить воду.'},{japanese:'本を読みます。',reading:'ほんを よみます。',translation:'Читаю / буду читать книгу.'}],
+      exercises:[{id:'starter-object-wo-1',type:'choice',prompt:'Что является объектом действия в «本を読みます。»?',options:['Книга.','Вода.','Кошка.'],answerIndex:0,feedback:'本を обозначает книгу как объект чтения.'},{id:'starter-object-wo-2',type:'choice',prompt:'Какое предложение означает «Пью воду»?',options:['水を飲みます。','本を読みます。','水ですか。'],answerIndex:0,feedback:'水を飲みます — «пью воду».'}],
+      sources:[{kind:'local',locator:'МАТЕРИАЛ/TaeKim/TaeKim_RU.zip!TaeKimJapaneseGuideRu-master/particles2.html',status:'license_unverified'}]
+    },
+    {
+      id:'starter-verb-negative', title:'Отрицание действия с ません', goal:'Различать действие и вежливое отрицание действия.', prerequisites:['starter-object-wo'],
+      explanation:'В вежливой отрицательной форме глагола вместо ます используется ません. Контекст определяет, относится ли речь к настоящему или будущему.',
+      grammar:['ません: вежливое отрицание действия'], vocabulary:['読みません（よみません）— не читаю / не буду читать','飲みません（のみません）— не пью / не буду пить'],
+      examples:[{japanese:'本を読みません。',reading:'ほんを よみません。',translation:'Не читаю / не буду читать книгу.'},{japanese:'水を飲みません。',reading:'みずを のみません。',translation:'Не пью / не буду пить воду.'}],
+      exercises:[{id:'starter-verb-negative-1',type:'choice',prompt:'Какое предложение означает «Не пью воду»?',options:['水を飲みません。','水を飲みます。','本を読みます。'],answerIndex:0,feedback:'飲みません — вежливое отрицание действия «пить».'},{id:'starter-verb-negative-2',type:'choice',prompt:'Какая форма выражает отрицание действия?',options:['読みません','読みます','本です'],answerIndex:0,feedback:'Окончание ません показывает отрицательную вежливую форму.'}],
+      sources:[{kind:'local',locator:'МАТЕРИАЛ/TaeKim/TaeKim_RU.zip!TaeKimJapaneseGuideRu-master/polite.html',status:'license_unverified'}]
+    },
+    {
+      id:'starter-time-ni', title:'Время действия с に', goal:'Понимать простые фразы с указанным временем на часах.', prerequisites:['starter-verb-negative'],
+      explanation:'После конкретного времени на часах に обозначает время действия. Некоторые другие выражения времени употребляются без に.',
+      grammar:['время на часах + に'], vocabulary:['七時（しちじ）— семь часов','八時（はちじ）— восемь часов','起きます（おきます）— встаю / встану'],
+      examples:[{japanese:'七時に起きます。',reading:'しちじに おきます。',translation:'Встаю / встану в семь часов.'},{japanese:'八時に本を読みます。',reading:'はちじに ほんを よみます。',translation:'Читаю / буду читать книгу в восемь часов.'}],
+      exercises:[{id:'starter-time-ni-1',type:'choice',prompt:'Когда происходит действие в «七時に起きます。»?',options:['В семь часов.','В восемь часов.','Время не указано.'],answerIndex:0,feedback:'七時（しちじ）に — в семь часов.'},{id:'starter-time-ni-2',type:'choice',prompt:'Что происходит в «八時に本を読みます。»?',options:['Читаю книгу в восемь.','Пью воду в семь.','Не читаю книгу.'],answerIndex:0,feedback:'八時 — восемь часов, 本を読みます — читаю книгу.'}],
+      sources:[{kind:'local',locator:'МАТЕРИАЛ/TaeKim/TaeKim_RU.zip!TaeKimJapaneseGuideRu-master/particles2.html',status:'license_unverified'}]
     }
   ]
 };

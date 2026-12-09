@@ -1,0 +1,62 @@
+const section = document.querySelector('#reading');
+const status = section.querySelector('[data-reading-status]');
+const toggle = section.querySelector('[data-reading-ruby]');
+const text = section.querySelector('[data-reading-text]');
+const glossary = section.querySelector('[data-reading-glossary]');
+const questions = section.querySelector('[data-reading-questions]');
+const history = section.querySelector('[data-reading-history]');
+const make = (tag,value) => {const node = document.createElement(tag); if (value !== undefined) node.textContent = value; return node;};
+let reading, state;
+const retries = new Map();
+
+function renderText() {
+  text.replaceChildren();
+  for (const line of reading.passage) {
+    const paragraph = make('p');
+    for (const segment of line.segments) {
+      if (!segment.reading || !toggle.checked) paragraph.append(document.createTextNode(segment.text));
+      else {const ruby = make('ruby',segment.text); ruby.append(make('rt',segment.reading)); paragraph.append(ruby);}
+    }
+    const translation = make('p',line.translation); text.append(paragraph,translation);
+  }
+}
+function renderState() {
+  questions.replaceChildren(); history.replaceChildren();
+  for (const question of reading.questions) {
+    const form = make('form'); const field = make('fieldset'); field.append(make('legend',question.prompt));
+    const last = state.attempts.findLast(item => item.questionId === question.id);
+    question.options.forEach((value,index) => {
+      const label = make('label'); const input = document.createElement('input');
+      input.type='radio'; input.name='answer'; input.value=value; input.required=index===0; input.checked=last?.answer===value;
+      label.append(input,document.createTextNode(` ${value}`)); field.append(label);
+    });
+    const button = make('button','Проверить'); button.type='submit';
+    const feedback = make('p',last ? `${last.verdict === 'correct' ? 'Верно' : 'Ошибка'}. ${last.feedback}` : ''); feedback.setAttribute('role','status');
+    form.append(field,button,feedback);
+    form.addEventListener('submit',async event => {
+      event.preventDefault(); const answer = new FormData(form).get('answer'); if (typeof answer !== 'string') return;
+      const previous = retries.get(question.id);
+      const clientId = previous?.answer === answer ? previous.clientId : crypto.randomUUID(); retries.set(question.id,{answer,clientId});
+      button.disabled=true; feedback.textContent='Сохраняем ответ…';
+      try {
+        const response = await fetch('/api/v1/reading/attempt',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({clientId,questionId:question.id,answer})});
+        if (!response.ok) throw new Error(); const data = await response.json(); retries.delete(question.id); state=data.state; renderState();
+        const target = questions.querySelector(`[data-question="${question.id}"] [role="status"]`); if (target) {target.tabIndex=-1; target.focus();}
+      } catch {feedback.textContent='Ответ не подтверждён. Проверьте сервер и повторите отправку.';}
+      finally {button.disabled=false;}
+    });
+    form.dataset.question=question.id; questions.append(form);
+  }
+  if (!state.attempts.length) history.append(make('p','Ответов пока нет.'));
+  else {const list = make('ol'); for (const item of state.attempts) {const question=reading.questions.find(q => q.id===item.questionId); list.append(make('li',`${question?.prompt ?? item.questionId} — ${item.answer}: ${item.verdict === 'correct' ? 'верно' : 'ошибка'}. ${item.feedback}`));} history.append(list);}
+}
+toggle.addEventListener('change',() => {if (reading) renderText();});
+async function load() {
+  try {
+    const response = await fetch('/api/v1/reading'); if (!response.ok) throw new Error();
+    const data = await response.json(); reading=data.reading; state=data.state; renderText(); renderState();
+    const list=make('ul'); for (const item of reading.glossary) list.append(make('li',`${item.japanese}（${item.reading}）— ${item.meaning}`)); glossary.replaceChildren(list);
+    status.textContent=reading.coverage;
+  } catch {status.textContent='Не удалось загрузить текст. Проверьте локальный сервер.';}
+}
+load();

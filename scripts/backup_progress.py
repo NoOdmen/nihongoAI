@@ -9,7 +9,7 @@ from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
 
-DATABASES = ('learner.sqlite', 'reviews.sqlite', 'diagnostics.sqlite', 'dialogue.sqlite', 'dictionary.sqlite')
+DATABASES = ('learner.sqlite', 'reviews.sqlite', 'diagnostics.sqlite', 'dialogue.sqlite', 'dictionary.sqlite', 'plan.sqlite', 'reading.sqlite', 'kana.sqlite')
 MANIFEST = 'manifest.json'
 
 

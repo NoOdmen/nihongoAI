@@ -6,7 +6,7 @@ import { createApp } from '../server/main.mjs';
 test('grammar search exposes sourced examples and lesson comparisons without level claims', () => {
   const all = searchGrammar();
   assert.equal(all.status,'review_needed');
-  assert.equal(all.total,5);
+  assert.equal(all.total,9);
   const ids = new Set(all.entries.map(entry => entry.lessonId));
   for (const entry of all.entries) {
     assert.ok(entry.construction && entry.meaning && entry.usage && entry.limitations);
@@ -17,6 +17,7 @@ test('grammar search exposes sourced examples and lesson comparisons without lev
   }
   assert.ok(searchGrammar('ではありません').entries.some(item => item.lessonId === 'starter-negative-copula'));
   assert.ok(searchGrammar('ПРИНАДЛЕЖНОСТЬ').entries.some(item => item.lessonId === 'starter-possessive-no'));
+  for (const [query,id] of [['ます','starter-polite-verbs'],['を','starter-object-wo'],['ません','starter-verb-negative'],['время на часах','starter-time-ni']]) assert.ok(searchGrammar(query).entries.some(item => item.lessonId === id));
   assert.equal(searchGrammar('unmatched-XYZ').total,0);
   assert.throws(() => searchGrammar('x'.repeat(201)),RangeError);
   all.entries[0].examples.length = 0;

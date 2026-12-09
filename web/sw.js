@@ -1,6 +1,6 @@
 const CACHE = 'nihongo-shell-__SHELL_VERSION__';
 const PREFIX = 'nihongo-shell-';
-const SHELL = ['/', '/app.js', '/offline.js', '/audio.js','/pronunciation.js','/dialogue.js', '/diagnostics.js', '/grammar.js', '/dictionary.js', '/progress.js', '/plan.js', '/lesson.js', '/review.js', '/style.css', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png'];
+const SHELL = ['/', '/app.js', '/offline.js', '/offline-reviews.js', '/audio.js','/kana.js','/pronunciation.js','/dialogue.js', '/diagnostics.js', '/grammar.js', '/dictionary.js', '/reading.js', '/progress.js', '/plan.js', '/lesson.js', '/review.js', '/style.css', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png'];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL)).then(() => self.skipWaiting()));
 });
@@ -23,4 +23,16 @@ self.addEventListener('fetch', event => {
   }
   if (!SHELL.includes(url.pathname) || url.search) return;
   event.respondWith(shellResponse(request, request));
+});
+self.addEventListener('message', event => {
+  if (event.data?.type !== 'SHELL_READINESS' || !event.ports?.[0]) return;
+  const port = event.ports[0];
+  event.waitUntil((async () => {
+    try {
+      const cache = await caches.open(CACHE);
+      const entries = await Promise.all(SHELL.map(path => cache.match(path)));
+      port.postMessage({ready:entries.every(Boolean)});
+    } catch { port.postMessage({ready:false}); }
+    finally { port.close(); }
+  })());
 });

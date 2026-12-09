@@ -22,3 +22,21 @@ test('starter curriculum has navigable prerequisites and answerable choices', ()
   course.lessons.length = 0;
   assert.ok(getCurriculum().lessons.length > 0);
 });
+
+test('new action lessons follow the existing sequence and have stable answer keys', () => {
+  const lessons = getCurriculum().lessons;
+  const byId = new Map(lessons.map(lesson => [lesson.id,lesson]));
+  const expected = [
+    ['starter-polite-verbs','starter-possessive-no',['飲みます。','Ем / буду есть.']],
+    ['starter-object-wo','starter-polite-verbs',['Книга.','水を飲みます。']],
+    ['starter-verb-negative','starter-object-wo',['水を飲みません。','読みません']],
+    ['starter-time-ni','starter-verb-negative',['В семь часов.','Читаю книгу в восемь.']]
+  ];
+  for (const [id,prerequisite,answers] of expected) {
+    const lesson = byId.get(id);
+    assert.ok(lesson.prerequisites.includes(prerequisite));
+    assert.deepEqual(lesson.exercises.map(item => item.options[item.answerIndex]),answers);
+    assert.ok(lesson.examples.every(item => item.japanese && item.reading && item.translation));
+    assert.ok(lesson.sources.every(item => item.locator && item.status));
+  }
+});
