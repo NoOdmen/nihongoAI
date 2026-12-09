@@ -90,5 +90,11 @@ export const dictionaryExtra = [
   ['demonstrative-asoko','あそこ','あそこ','вон там','местоимение','starter-point-place',0],
   ['demonstrative-dochira','どちら','どちら','который из двух','местоимение','starter-choice-dochira',0],
   ['demonstrative-zasshi','雑誌','ざっし','журнал','существительное','starter-alternative-identification',0],
+  ['intro-hajimemashite','はじめまして','はじめまして','приятно познакомиться','наречие','starter-self-introduction',0],
+  ['intro-shusshin','出身','しゅっしん','происхождение','существительное','starter-origin-organization',0],
+  ['intro-kochira','こちら','こちら','этот человек / здесь','местоимение','starter-introduce-person',0],
+  ['intro-hatachi','二十歳','はたち','двадцать лет','существительное','starter-ask-age',0],
+  ['intro-achira','あちら','あちら','вон там; вон туда','местоимение','starter-polite-direction',1],
+  ['intro-sanbyakuen','三百円','さんびゃくえん','триста иен','существительное','starter-price-yen',1],
   ['ichiban','一番','いちばん','самый','наречие','starter-comparison',1]
 ].map(([id,japanese,reading,meaning,partOfSpeech,lessonId,index])=>({id,japanese,reading,meaning,partOfSpeech,exampleRefs:[[lessonId,index]]}));

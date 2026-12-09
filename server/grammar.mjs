@@ -259,6 +259,13 @@ const notes = {
 
   ,'starter-alternative-identification': {construction:'Aですか、Bですか',meaning:'Уточнение предмета из двух вариантов',usage:'Последовательные вопросы уточняют, что за предмет перед говорящим.',limitations:'Контекст определяет два предполагаемых варианта.',comparisons:[{lessonId:'starter-choice-dochira',explanation:'どちらがいいですか спрашивает о предпочтении или выборе.'}]}
 
+  ,'starter-self-introduction': {construction:'はじめまして。私は名前です。',meaning:'Представление себя',usage:'При первом знакомстве можно поприветствовать и назвать имя.',limitations:'さん обычно не добавляется к собственному имени.',comparisons:[{lessonId:'starter-introduce-person',explanation:'Для представления другого человека можно использовать こちら.'}]}
+  ,'starter-origin-organization': {construction:'国 + 出身です / 組織 + の学生です',meaning:'Происхождение и организация',usage:'出身 сообщает происхождение, の связывает студента с университетом.',limitations:'出身 не обязательно означает гражданство.',comparisons:[{lessonId:'starter-possessive-no',explanation:'の связывает два существительных.'}]}
+  ,'starter-introduce-person': {construction:'こちらは名前さんです',meaning:'Представление другого',usage:'こちらは…さんです может представить находящегося рядом человека.',limitations:'こちら имеет и другие значения в зависимости от контекста.',comparisons:[{lessonId:'starter-polite-direction',explanation:'こちら также может обозначать место или направление.'}]}
+  ,'starter-ask-age': {construction:'何歳ですか / 二十歳です',meaning:'Вопрос и ответ о возрасте',usage:'何歳 спрашивает возраст; 二十歳 может читаться はたち.',limitations:'おいくつですか более вежливо; вопрос о возрасте уместен не всегда.',comparisons:[{lessonId:'starter-calendar-special',explanation:'二十日（はつか） — дата, а не возраст.'}]}
+  ,'starter-polite-direction': {construction:'こちら / そちら / あちら',meaning:'Вежливое указание направления',usage:'Выбор указывает сторону говорящего, собеседника или удалённую от обоих.',limitations:'Значение зависит от ситуации; слова могут обозначать и другие объекты.',comparisons:[{lessonId:'starter-point-place',explanation:'ここ・そこ・あそこ тоже указывают место.'}]}
+  ,'starter-price-yen': {construction:'いくらですか / 数字 + 円',meaning:'Цена в иенах',usage:'円 обозначает иены; 三百円 читается さんびゃくえん.',limitations:'Для других сумм нужно проверить соответствующие чтения.',comparisons:[{lessonId:'starter-shop-question',explanation:'いくらですか используется для вопроса о цене.'}]}
+
 };
 const normalize = text => text.normalize('NFKC').toLocaleLowerCase('ru').trim();
 

@@ -1,3 +1,5 @@
+import {createPracticeIdb} from './offline-practice-idb.js';
+import {decodePracticeBackup} from './offline-course.js';
 import {createCourseIdb} from './offline-course-idb.js';
 import {decodeCourseBackup} from './offline-course.js';
 import { mountOffline, createOfflineStore, openAttemptQueue, validatePilotFallback, hasPendingPilotAttempts, offlineLockAvailable, replayAttempts, discardAttempts } from './offline.js';
@@ -22,6 +24,7 @@ if(!offlineLockAvailable()) {
  try {idbCourse=await createCourseIdb(localStorage,indexedDB,fetch);courseOffline=idbCourse;}
  catch {courseOffline={mode:'unavailable',read(){throw new Error('Offline storage unavailable');}};}
 }
+let idbPractice=null;if(!offlineLockAvailable())try{idbPractice=await createPracticeIdb(localStorage,indexedDB,fetch);}catch{}
 const courseIdbMode=()=>courseOffline.mode==='idb';
 const courseLegacyExists=()=>{try{return localStorage.getItem('nihongo-offline-course-v1')!==null;}catch{return true;}};
 const courseCanWrite=()=>courseIdbMode()?!courseLegacyExists():offlineLockAvailable();
@@ -152,7 +155,7 @@ function ensureCachedOptions(packs) {
 }
 courseInfo();if(navigator.onLine)syncCourse(false);
 
-const baseChapterIds = ['sentences','demonstratives','actions','past','requests','places','travel-meeting','time-calendar','description','quantity','intentions','te-conjugation','sequence','experience','conditions','communication'];
+const baseChapterIds = ['sentences','demonstratives','introduction','actions','past','requests','places','travel-meeting','time-calendar','description','quantity','intentions','te-conjugation','sequence','experience','conditions','communication'];
 const continuationChapterIds = ['discourse','context','nuance','argument','reading-discourse','inference','register'];
 const practiceChapterIds = [...baseChapterIds,...continuationChapterIds];
 
@@ -163,7 +166,7 @@ function showChapters() {
   chapters.append(make('h2','Главы курса'));
   const completed = new Set(courseProgress?.completedLessonIds ?? []);
   const routes = [
-    {title:'Основа', ids:baseChapterIds, coverage:'93 урока: базовые конструкции, действия, условия и взаимодействие. Материалы и языковая проверка ещё не приняты.'},
+    {title:'Основа', ids:baseChapterIds, coverage:'99 уроков: базовые конструкции, действия, условия и взаимодействие. Материалы и языковая проверка ещё не приняты.'},
     {title:'Продолжение', ids:continuationChapterIds, coverage:'Отдельные темы связной речи: причины, сообщения, решения и подготовка. Это начало маршрута, а не полный уровень JLPT; аудирование и владение темами здесь не подтверждены.'}
   ];
   const routeList=make('section'); routeList.append(make('h2','Учебные маршруты'));
@@ -374,7 +377,10 @@ const practicePanel=$lesson('#chapter-practice');
 const practiceStatus=$lesson('#chapter-practice-status');
 const practiceContent=$lesson('#chapter-practice-content');
 let practiceSequence=0;
-const practiceOffline=typeof createPracticeOffline==='function' ? createPracticeOffline(localStorage,fetch) : null;
+const practiceOffline=typeof idbPractice!=='undefined' && idbPractice ? idbPractice : typeof createPracticeOffline==='function' ? createPracticeOffline(localStorage,fetch) : null;
+const practiceIdbMode=()=>practiceOffline?.mode==='idb';
+const practiceLegacyExists=()=>{try{return localStorage.getItem('nihongo-offline-chapter-practice-v1')!==null;}catch{return true;}};
+const practiceCanWrite=()=>practiceIdbMode()?!practiceLegacyExists():offlineLockAvailable();
 function practiceOfflineControls(chapterId,refreshHistory) {
  if(!practiceOffline)return;
  const panel=make('section',undefined,'notice');
@@ -382,10 +388,18 @@ function practiceOfflineControls(chapterId,refreshHistory) {
  const status=make('p','');status.setAttribute('role','status');const savedAnswers=make('ul');
  const save=make('button','Скачать практику главы');save.type='button';
  const send=make('button','Отправить ответы практики всех глав');send.type='button';
- const refresh=()=>{try{const data=practiceOffline.read(),events=data.events.filter(e=>e.chapterId===chapterId);status.textContent=`Сохранена глава: ${data.packs.some(p=>p.chapterId===chapterId)?'да':'нет'}. Ожидают отправки: ${events.filter(e=>e.status==='pending').length}; отклонено: ${events.filter(e=>e.status==='blocked').length}.${events.some(e=>e.status==='blocked')?' Отклонённые ответы сохранены.':''}`;savedAnswers.replaceChildren();for(const event of events)savedAnswers.append(make('li',`${event.status==='blocked'?'Отклонён (возможно, версия устарела)':'Ожидает отправки'}: ${event.answer}`));send.disabled=!offlineLockAvailable() || !data.events.some(e=>e.status==='pending');save.disabled=!offlineLockAvailable();if(!offlineLockAvailable())status.textContent+=' Сохранение и отправка недоступны: браузер не поддерживает блокировку между вкладками.';}catch{status.textContent='Хранилище практики недоступно или повреждено.';send.disabled=true;}};
- save.addEventListener('click',async()=>{save.disabled=true;try{await practiceOffline.save(chapterId);refresh();status.textContent+=' Практика сохранена.';}catch{refresh();status.textContent+=' Не удалось сохранить практику: проверьте сервер и отправьте ожидающие ответы, если задания изменились. Отклонённые ответы сохраняются.';}finally{save.disabled=false;}});
- send.addEventListener('click',async()=>{send.disabled=true;try{const result=await practiceOffline.replay();refresh();status.textContent+=` Отправлено: ${result.sent}; отклонено при отправке: ${result.blocked}.`+(result.offline?' Сервер недоступен; остальные ответы сохранены.':result.error?' Ошибка сервера; остальные ответы сохранены.':'');if(result.sent && refreshHistory)try{await refreshHistory();}catch{status.textContent+=' Не удалось обновить историю; обновите страницу.';}}catch{refresh();status.textContent+=' Не удалось отправить; ответы сохранены.';}});
- panel.append(status,savedAnswers,save,send);practiceContent.append(panel);refresh();return refresh;
+ const refresh=async()=>{try{if(practiceIdbMode())await practiceOffline.refresh();const data=practiceOffline.read(),events=data.events.filter(e=>e.chapterId===chapterId);status.textContent=`Сохранена глава: ${data.packs.some(p=>p.chapterId===chapterId)?'да':'нет'}. Ожидают отправки: ${events.filter(e=>e.status==='pending').length}; отклонено: ${events.filter(e=>e.status==='blocked').length}.${events.some(e=>e.status==='blocked')?' Отклонённые ответы сохранены.':''}`;savedAnswers.replaceChildren();for(const event of events)savedAnswers.append(make('li',`${event.status==='blocked'?'Отклонён (возможно, версия устарела)':'Ожидает отправки'}: ${event.answer}`));send.disabled=!practiceCanWrite() || !data.events.some(e=>e.status==='pending');save.disabled=!practiceCanWrite();if(practiceIdbMode())status.textContent+=practiceLegacyExists()?' Найдена прежняя копия. Изменения отключены; скачайте её и восстановите в отдельном профиле.':' Используется отдельная транзакционная копия; отправка только вручную.';else if(!offlineLockAvailable())status.textContent+=' Сохранение и отправка недоступны: браузер не поддерживает блокировку между вкладками.';}catch{status.textContent='Хранилище практики недоступно или повреждено.';send.disabled=true;}};
+ save.addEventListener('click',async()=>{save.disabled=true;try{await practiceOffline.save(chapterId);await refresh();status.textContent+=' Практика сохранена.';}catch{await refresh();status.textContent+=' Не удалось сохранить практику: проверьте сервер и отправьте ожидающие ответы, если задания изменились. Отклонённые ответы сохраняются.';}finally{save.disabled=!practiceCanWrite();}});
+ send.addEventListener('click',async()=>{send.disabled=true;try{const result=await practiceOffline.replay();await refresh();status.textContent+=` Отправлено: ${result.sent}; отклонено при отправке: ${result.blocked}.`+(result.offline?' Сервер недоступен; остальные ответы сохранены.':result.error?' Ошибка сервера; остальные ответы сохранены.':'');if(result.sent && refreshHistory)try{await refreshHistory();}catch{status.textContent+=' Не удалось обновить историю; обновите страницу.';}}catch{await refresh();status.textContent+=' Не удалось отправить; ответы сохранены.';}});
+ const transfer=make('details');transfer.append(make('summary','Отдельная копия практики без Web Locks'),make('p','Транзакционная копия IndexedDB и прежняя копия localStorage хранятся отдельно. Экспорт доступен и в браузере с Web Locks. Импорт и отправка не выполняются автоматически.'));
+ const transferStatus=make('p','');transferStatus.setAttribute('role','status');const exportIdb=make('button','Скачать транзакционную копию практики');exportIdb.type='button';const exportLegacy=make('button','Скачать прежнюю копию практики');exportLegacy.type='button';
+ const file=make('input');file.id='practice-idb-file';file.type='file';file.accept='application/json,.json';file.disabled=!practiceIdbMode() || !practiceCanWrite();const label=make('label','Выбрать копию практики');label.htmlFor=file.id;const apply=make('button','Восстановить в транзакционную копию практики');apply.type='button';apply.disabled=true;let candidate=null;
+ function download(raw,name){const url=URL.createObjectURL(new Blob([raw],{type:'application/json'}));const link=make('a');link.href=url;link.download=name;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+ exportIdb.addEventListener('click',async()=>{try{const store=practiceIdbMode()?practiceOffline:await createPracticeIdb(localStorage,indexedDB,fetch);try{const raw=await store.export(),data=decodePracticeBackup(raw);download(raw,'nihongo-practice-idb.json');transferStatus.textContent=`Транзакционная копия: глав ${data.packs.length}, ответов ${data.events.length}.`;}finally{if(store!==practiceOffline)store.close();}}catch{transferStatus.textContent='Не удалось прочитать транзакционную копию.';}});
+ exportLegacy.addEventListener('click',()=>{try{if(localStorage.getItem('nihongo-offline-chapter-practice-v1')===null)throw new Error();const data=createPracticeOffline(localStorage,fetch).read();const raw=JSON.stringify({format:'nihongo-offline-chapter-practice',...data});decodePracticeBackup(raw);download(raw,'nihongo-practice-legacy.json');transferStatus.textContent='Прежняя копия подготовлена. Другие вкладки не блокировались.';}catch{transferStatus.textContent='Прежняя копия отсутствует или повреждена.';}});
+ file.addEventListener('change',async()=>{candidate=null;apply.disabled=true;try{const selected=file.files[0];if(!selected || selected.size>1024*1024)throw new Error();const raw=await selected.text();decodePracticeBackup(raw);candidate=raw;apply.disabled=false;transferStatus.textContent='Файл проверен. Восстановление не отправляет ответы.';}catch{transferStatus.textContent='Файл практики не прошёл проверку.';}finally{file.value='';}});
+ apply.addEventListener('click',async()=>{if(!candidate)return;const raw=candidate;candidate=null;apply.disabled=true;try{await practiceOffline.restore(raw);await refresh();transferStatus.textContent='Копия добавлена; ответы ждут ручной отправки.';}catch{transferStatus.textContent='Копия конфликтует с данными, найдена прежняя копия или хранилище недоступно. Изменений нет.';}});
+ transfer.append(exportIdb,exportLegacy,label,file,apply,transferStatus);panel.append(status,savedAnswers,save,send,transfer);practiceContent.append(panel);refresh();return refresh;
 }
 function renderOfflinePractice(task,chapterId,refreshControls) {
  const section=make('section',undefined,'lesson-exercise');section.append(make('h2','Новая ситуация'),make('p',task.prompt));
@@ -393,10 +407,10 @@ function renderOfflinePractice(task,chapterId,refreshControls) {
  const form=make('form'),label=make('label','Ваш ответ'),input=document.createElement('textarea');input.rows=3;input.maxLength=500;input.required=true;label.append(input);
  const hintButton=make('button','Показать подсказку');hintButton.type='button';const hint=make('p','');hint.setAttribute('role','status');let hintUsed=false;
  hintButton.addEventListener('click',()=>{hintUsed=true;hint.textContent=task.hint;});
- const submit=make('button','Сохранить ответ');submit.type='submit';submit.disabled=!offlineLockAvailable();const status=make('p',offlineLockAvailable()?'':'Сохранение ответа недоступно: браузер не поддерживает блокировку между вкладками.');status.setAttribute('role','status');let attempt=null;
+ const submit=make('button','Сохранить ответ');submit.type='submit';submit.disabled=!practiceCanWrite();const status=make('p',practiceCanWrite()?'':'Сохранение ответа недоступно: проверьте прежнюю копию или блокировку браузера.');status.setAttribute('role','status');let attempt=null;
  form.addEventListener('submit',async event=>{event.preventDefault();if(!input.value.trim())return;submit.disabled=true;
   try {if(!attempt)attempt={clientId:crypto.randomUUID(),chapterId,taskId:task.id,expectedVersion:task.version,answer:input.value,hintUsed};
-   const saved=await practiceOffline.enqueue(attempt);input.disabled=true;hintButton.disabled=true;status.textContent=saved.clientId===attempt.clientId?'Ответ сохранён и ожидает ручной отправки. Он ещё не проверен.':`Такой ответ уже ожидает отправки (${saved.hintUsed?'с подсказкой':'без подсказки'}). Он ещё не проверен.`;refreshControls?.();
+   const saved=await practiceOffline.enqueue(attempt);input.disabled=true;hintButton.disabled=true;status.textContent=saved.clientId===attempt.clientId?'Ответ сохранён и ожидает ручной отправки. Он ещё не проверен.':`Такой ответ уже ожидает отправки (${saved.hintUsed?'с подсказкой':'без подсказки'}). Он ещё не проверен.`;await refreshControls?.();
   }catch{attempt=null;status.textContent='Не удалось сохранить ответ. Проверьте доступ к хранилищу.';submit.disabled=false;}
  });
  form.append(label,hintButton,hint,submit,status);section.append(form);practiceContent.append(section);
@@ -442,7 +456,8 @@ function showPractice(chapterId) {
     practiceStatus.textContent='Прочитайте задание и предложите свой ответ.';
     const history=practiceHistory(chapterId,sequence);practiceOfflineControls(chapterId,history.refresh);history.render(data);
     for(const task of data.tasks) renderPracticeTask(task,data.attempts);
-  }).catch(error=>{if(sequence!==practiceSequence || practicePanel.hidden)return;
+  }).catch(async error=>{if(sequence!==practiceSequence || practicePanel.hidden)return;
+    try{if(practiceIdbMode())await practiceOffline.refresh();}catch{}if(sequence!==practiceSequence || practicePanel.hidden)return;
     let pack=null;try{pack=practiceOffline?.read().packs.find(item=>item.chapterId===chapterId);}catch{}
     if(!pack){practiceStatus.textContent=practiceError(error);practiceOfflineControls(chapterId);return;}
     practiceStatus.textContent='Автономная копия: ответы сохраняются без оценки до ручной отправки.';
