@@ -18,6 +18,7 @@ async function loadAudio() {
     mountSequencePractice(result.items);
     mountFirstFragmentPractice(result.items);
     mountDialoguePractice(result.items);
+    mountRoutePractice(result.items);
     if (!result.items.length) {
       status.textContent = 'Подтверждённых записей для упражнений пока нет.';
       return;
@@ -70,8 +71,9 @@ async function loadAudio() {
     showSequenceUnavailable('Не удалось проверить запись для упражнения.');
     showFirstFragmentUnavailable('Не удалось проверить запись для упражнения.');
     showDialogueUnavailable('Не удалось проверить запись для упражнения.');
+    showRouteUnavailable('Не удалось проверить запись для упражнения.');
   }
 }
 if (status && list) loadAudio();
-import { mountDetailPractice, mountCountryPractice, showCountryUnavailable, mountMoreCountryPractice, showMoreCountryUnavailable, mountFirstFragmentPractice, showFirstFragmentUnavailable, mountSequencePractice, showSequenceUnavailable, mountDialoguePractice, showDialogueUnavailable } from './listening-detail.js';
+import { mountDetailPractice, mountCountryPractice, showCountryUnavailable, mountMoreCountryPractice, showMoreCountryUnavailable, mountFirstFragmentPractice, showFirstFragmentUnavailable, mountSequencePractice, showSequenceUnavailable, mountDialoguePractice, showDialogueUnavailable, mountRoutePractice, showRouteUnavailable } from './listening-detail.js';
 mountDetailPractice();

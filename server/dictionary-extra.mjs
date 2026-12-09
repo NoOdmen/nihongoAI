@@ -70,5 +70,10 @@ export const dictionaryExtra = [
   ['foundational-gakusei','学生','がくせい','студент','существительное','starter-plain-noun',0],
   ['foundational-kaigi','会議','かいぎ','собрание','существительное','starter-deshou-confirm',0],
   ['foundational-michi','道','みち','дорога','существительное','starter-favor-ageru',0],
+  ['te-yasai','野菜','やさい','овощи','существительное','starter-te-ichidan',0],
+  ['te-kippu','切符','きっぷ','билет','существительное','starter-te-u-tsu-ru',0],
+  ['te-asobi','遊んで','あそんで','играя (форма 遊ぶ)','глагол','starter-te-mu-bu-nu',1],
+  ['te-namae','名前','なまえ','имя','существительное','starter-te-ku-gu',0],
+  ['te-yukkuri','ゆっくり','ゆっくり','медленно','наречие','starter-te-su-irregular',0],
   ['ichiban','一番','いちばん','самый','наречие','starter-comparison',1]
 ].map(([id,japanese,reading,meaning,partOfSpeech,lessonId,index])=>({id,japanese,reading,meaning,partOfSpeech,exampleRefs:[[lessonId,index]]}));

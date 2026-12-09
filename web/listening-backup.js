@@ -10,6 +10,9 @@ const specs = [
  ['nihongo-listening-dialogue-first-v1','irodori-x-03-1-dialogue-first-v1','choice',['tanaka','ton','marcia']],
  ['nihongo-listening-dialogue-second-v1','irodori-x-03-1-dialogue-second-v1','choice',['ton','tanaka','marcia']],
  ['nihongo-listening-dialogue-situation-v1','irodori-x-03-1-dialogue-situation-v1','choice',['tanaka','ton','both']],
+ ['nihongo-listening-route-topic-v1','irodori-x-13-2-topic-v1','choice',['stops','food','names']],
+ ['nihongo-listening-route-next-v1','irodori-x-13-2-next-v1','choice',['nishisawaguchi','sawaguchi','kurobane']],
+ ['nihongo-listening-route-later-v1','irodori-x-13-2-later-v1','choice',['kitaurata','saki','honmiya']],
  ['nihongo-listening-detail-v1','original-library-hours-v1','choice',['9','8','10']],
 ];
 const exact=(v,keys)=>v && typeof v==='object' && !Array.isArray(v) && Object.keys(v).length===keys.length && keys.every(k=>Object.hasOwn(v,k));

@@ -234,6 +234,12 @@ const notes = {
   ,'starter-deshou-confirm': {construction:'文 + でしょう？',meaning:'Просьба о подтверждении',usage:'В контексте общей информации и с восходящей интонацией でしょう может просить подтверждение.',limitations:'С другой интонацией и контекстом でしょう может выражать предположение.',comparisons:[{lessonId:'starter-question-ka',explanation:'か также может оформлять вежливый вопрос.'}]}
   ,'starter-favor-ageru': {construction:'人に + て形 + あげます',meaning:'Действие для другого',usage:'てあげます описывает услугу, оказанную другому человеку.',limitations:'Выражение может звучать свысока, особенно по отношению к старшему.',comparisons:[{lessonId:'starter-favor-kureru',explanation:'てくれる описывает услугу для говорящего или его круга.'}]}
 
+  ,'starter-te-ichidan': {construction:'二類: る → て',meaning:'て-форма второй группы',usage:'У глагола второй группы замените る на て.',limitations:'Глагол на る не всегда относится ко второй группе.',comparisons:[{lessonId:'starter-te-u-tsu-ru',explanation:'У глаголов первой группы на る форма иная.'}]}
+  ,'starter-te-u-tsu-ru': {construction:'一類: う / つ / る → って',meaning:'て-форма первой группы',usage:'Окончания う, つ и る заменяются на って.',limitations:'Правило для る относится к глаголам первой группы.',comparisons:[{lessonId:'starter-te-ichidan',explanation:'У глаголов второй группы る заменяется на て.'}]}
+  ,'starter-te-mu-bu-nu': {construction:'一類: む / ぶ / ぬ → んで',meaning:'Форма на んで',usage:'У глаголов первой группы окончания む, ぶ и ぬ меняются на んで.',limitations:'Форма на で относится к той же группе употреблений, что и форма на て.',comparisons:[{lessonId:'starter-te-ku-gu',explanation:'Окончание ぐ образует форму на いで.'}]}
+  ,'starter-te-ku-gu': {construction:'く → いて / ぐ → いで; 行く → 行って',meaning:'て/で-форма на く и ぐ',usage:'書く → 書いて, 泳ぐ → 泳いで.',limitations:'行く — исключение: 行って.',comparisons:[{lessonId:'starter-te-mu-bu-nu',explanation:'Окончания む, ぶ, ぬ дают んで.'}]}
+  ,'starter-te-su-irregular': {construction:'す → して; する → して; 来る → 来て',meaning:'Форма на す и исключения',usage:'話す → 話して; する → して; 来る → 来て.',limitations:'Чтение 来て — きて.',comparisons:[{lessonId:'starter-te-ichidan',explanation:'来る — неправильный глагол и не следует правилу второй группы.'}]}
+
 };
 const normalize = text => text.normalize('NFKC').toLocaleLowerCase('ru').trim();
 

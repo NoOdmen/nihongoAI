@@ -12,6 +12,7 @@ LISTENING_KEYS=(
  'nihongo-listening-irodori-detail-v1','nihongo-listening-irodori-name-v1','nihongo-listening-irodori-indonesia-v1',
  'nihongo-listening-irodori-brazil-v1','nihongo-listening-irodori-sequence-v1',
  'nihongo-listening-dialogue-first-v1','nihongo-listening-dialogue-second-v1','nihongo-listening-dialogue-situation-v1',
+ 'nihongo-listening-route-topic-v1','nihongo-listening-route-next-v1','nihongo-listening-route-later-v1',
  'nihongo-listening-detail-v1')
 
 def _metadata(path):

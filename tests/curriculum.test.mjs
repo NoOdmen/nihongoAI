@@ -82,7 +82,7 @@ test('chapters cover stable lesson IDs and curriculum API exposes public metadat
   const course=getCurriculum(),chapters=new Set(course.chapters.map(item=>item.id));
   assert.equal(chapters.size,course.chapters.length);
   assert.ok(course.lessons.every(item=>chapters.has(item.chapterId)));
-  assert.equal(course.lessons.length,111);
+  assert.equal(course.lessons.length,116);
   assert.equal(course.lessons.filter(item=>item.chapterId==='places').length,7);
   assert.deepEqual(course.lessons.find(item=>item.id==='starter-place-existence').prerequisites,['starter-shop-question']);
   assert.ok(course.lessons.filter(item=>item.chapterId==='places').flatMap(item=>item.exercises).filter(item=>item.type==='input').length>=3);
@@ -416,4 +416,30 @@ test('foundational additions preserve existing lessons and grade independent tra
     assert.equal(gradeCourseInput({...task,type:'input'},task.errors[0].answers[0]).verdict,'incorrect');
     assert.equal(gradeCourseInput({...task,type:'input'},'別の答え').verdict,'disputed');
   }
+});
+
+test('te conjugation chapter connects group rules and grades transfer', async () => {
+  const {gradeCourseInput}=await import('../server/course-grading.mjs');
+  const {getChapterPracticeContent}=await import('../server/chapter-practice-content.mjs');
+  const {searchGrammar}=await import('../server/grammar.mjs');
+  const {searchDictionary}=await import('../server/dictionary.mjs');
+  const lessons=getCurriculum().lessons.filter(item=>item.chapterId==='te-conjugation');
+  assert.equal(lessons.length,5);
+  for(const [index,lesson] of lessons.entries()){
+    assert.deepEqual(lesson.prerequisites,[index?lessons[index-1].id:'starter-te-form']);
+    assert.ok(lesson.sources.every(source=>source.kind==='local' && source.status==='license_unverified'));
+    assert.ok(searchGrammar().entries.some(entry=>entry.lessonId===lesson.id));assert.ok(searchDictionary('','',lesson.id).total>0);
+    const input=lesson.exercises.find(item=>item.type==='input');
+    assert.equal(gradeCourseInput(input,input.accepted[0]).verdict,'correct');
+    assert.equal(gradeCourseInput(input,input.errors[0].answers[0]).verdict,'incorrect');
+    assert.equal(gradeCourseInput(input,'別の答え').verdict,'disputed');
+  }
+  assert.ok(lessons.some(item=>item.exercises.some(exercise=>exercise.id==='starter-te-ku-gu-3')));
+  assert.ok(lessons.some(item=>item.exercises.some(exercise=>exercise.id==='starter-te-su-irregular-3')));
+  const task=getChapterPracticeContent().find(item=>item.chapterId==='te-conjugation');assert.equal(task.status,'review_needed');
+  for(const answer of ['駅へ行って、手紙を読んでください','えきへいって、てがみをよんでください','駅へ行って、 手紙を読んでください。','えきにいって、 てがみをよんでください。'])
+    assert.equal(gradeCourseInput({...task,type:'input'},answer).verdict,'correct');
+  assert.equal(gradeCourseInput({...task,type:'input'},'駅へ行いて、手紙を読んでください').verdict,'incorrect');
+  for(const [answer,verdict] of [[task.accepted[0],'correct'],[task.accepted[1],'correct'],[task.errors[1].answers[0],'incorrect'],['別の答え','disputed']])
+    assert.equal(gradeCourseInput({...task,type:'input'},answer).verdict,verdict);
 });

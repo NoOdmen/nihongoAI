@@ -1,5 +1,12 @@
 # Реестр источников
 
+## Сверка условий исходных материалов — 10.12.2026
+
+- **Hanabira.** В корневых `LICENSE` и `README.md` локального `Hanabira_content.zip` с SHA-256 `bb1ffb15e4cd53efc55912b4e47dacc58c8d407c068140543a364d042d641970` указана CC BY 4.0. Для каждого включаемого материала нужно проверить происхождение и указать автора, лицензию и изменения. Возможные вложения с отдельными правами требуют собственной сверки. [Лицензия CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+- **Tae Kim RU.** У локального `TaeKim_RU.zip` SHA-256 `c95ed7941388faecbe37c39277a82a66eaec3a886b328be2215b3a21706c3c5d`. В `index.html` заметка и метаданные ссылаются на CC BY-NC-SA 2.0, значок ссылается на 2.5. В `compound.html` и `pastverb.html` найдена ссылка на 2.5. Точная применимая версия для перепубликации перевода остаётся открытой. Русский перевод и английский оригинал учитываются отдельно. [Русское издание](https://ganqqwerty.github.io/TaeKimJapaneseGuideRu/) · [Оригинал](https://guidetojapanese.org/completeguide.html)
+- **IRODORI.** Japan Foundation указывает частное хранение и личное обучение в допустимых сценариях. Условия публикации собственных связанных учебных материалов требуют бесплатного доступа и указания источника. Условия отдельно ограничивают использование в материалах, полностью не связанных с IRODORI. Локальные дорожки используются для личного обучения, публичная поставка требует проверки конкретного сценария. [Условия Japan Foundation](https://www.irodori.jpf.go.jp/en/privacy.html) · [FAQ IRODORI](https://www.irodori.jpf.go.jp/en/faq.html)
+- **Konomi.** PDXScholar публикует аудио вместе с книгами и указывает CC BY-NC 4.0 для учебников. Для каждой используемой локальной дорожки нужно сверить официальный файл, атрибуцию и применимые к самой записи условия. [Книга 1](https://pdxscholar.library.pdx.edu/pdxopen/6/) · [Книга 2](https://pdxscholar.library.pdx.edu/pdxopen/17/) · [Книга 3](https://pdxscholar.library.pdx.edu/pdxopen/22/)
+
 Уточнение 09.12.2026: прежнее число 336 WAV означает записи ZIP с расширением .wav, включая служебные __MACOSX/._*.wav. Это не число аудиозаписей. В проверенном Lesson_00 — 5 настоящих WAV из 10 записей .wav. Полный пересчёт с фильтрацией ещё предстоит.
 
 ## Фактический состав — 09.12.2026
@@ -12,8 +19,8 @@ Hanabira ZIP: 1508 Markdown, 16 JSON, вспомогательные файлы 
 | Источник | Формат / назначение | Адрес для проверки происхождения | Лицензия / статус |
 |---|---|---|---|
 | Beginning Japanese for Professionals, Emiko Konomi, книги 1–3 | Три локальных DOCX, уроки, диалоги и 11 архивов аудио | [Книга 1](https://pdxscholar.library.pdx.edu/pdxopen/6/) · [Книга 2](https://pdxscholar.library.pdx.edu/pdxopen/17/) · [Книга 3](https://pdxscholar.library.pdx.edu/pdxopen/22/) | PDXScholar указывает CC BY-NC 4.0 для книг. Для локальных копий DOCX и WAV сверить соответствие конкретным официальным файлам, права вложенных медиа и атрибуцию. |
-| Tae Kim Japanese Guide RU | HTML, объяснения грамматики | https://github.com/ganqqwerty/TaeKimJapaneseGuideRu | Проверить лицензию оригинала и перевода; не считать коммерческое использование разрешённым. |
-| Hanabira | JSON/Markdown, грамматика и примеры | https://github.com/tristcoil/hanabira.org-japanese-content ; https://hanabira.org/about | Проверить LICENSE конкретной версии и происхождение сторонних данных; качество отдельно. |
+| Tae Kim Japanese Guide RU | HTML, объяснения грамматики | [Репозиторий русского перевода](https://github.com/ganqqwerty/TaeKimJapaneseGuideRu) | В локальных материалах встречаются CC BY-NC-SA 2.0 и 2.5. См. сверку выше. |
+| Hanabira | JSON/Markdown, грамматика и примеры | [Репозиторий контента](https://github.com/tristcoil/hanabira.org-japanese-content) · [Проект Hanabira](https://hanabira.org/about) | В локальном архиве указана CC BY 4.0. Проверка происхождения и качества отдельных записей открыта. |
 | IRODORI (Japan Foundation) | XLSX/DOCX, словари, упражнения, аудио | https://www.irodori.jpf.go.jp/en/resources.html ; https://www.irodori.jpf.go.jp/en/editions.html | Проверить условия копирования, адаптации, распространения и медиа; бесплатное скачивание не означает свободную перепубликацию. |
 | Личная колода Anki | APKG, поля, карточки, медиа, история если есть | Локальный пользовательский архив | Приватные данные; права вложенных материалов могут различаться; не публиковать. |
 | Старые PDF и данные OLD | Резерв, не активный контент | Локальная резервная папка | Исключить из импорта и OCR; не изменять. |

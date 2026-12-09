@@ -204,3 +204,37 @@ export function mountDialoguePractice(items){
  play.addEventListener('click',()=>{if(failed)return;const token=startFragment(fragment);playing=true;player.currentTime=20.25;try{const started=player.play();if(started&&typeof started.catch==='function')started.catch(()=>{if(activeFragment?.token!==token)return;playing=false;finishFragment(fragment);status.textContent='Не удалось воспроизвести разговор. Попробуйте ещё раз.';});}catch{playing=false;finishFragment(fragment);status.textContent='Не удалось воспроизвести разговор. Попробуйте ещё раз.';}});
  host.replaceChildren(prompt,player,play,status,...forms.map(form=>form.section));
 }
+
+const ROUTE_TRACK='6262b03f9a1fc4518889096db9471efa37a0d69999c70ecbda5f822c9362e453';
+const routeQuestions=[
+ {id:'topic',prompt:'О чём эти короткие разговоры?',options:[['stops','О том, где находятся и какая остановка следующая'],['food','О заказе еды'],['names','О знакомстве и именах']],correct:'stops',explanation:'В репликах уточняют, где находятся сейчас и какая остановка будет следующей.'},
+ {id:'next',prompt:'Во втором задании какую остановку называют следующей?',options:[['nishisawaguchi','Ниси-Савагути'],['sawaguchi','Савагути'],['kurobane','Куробанэ']],correct:'nishisawaguchi',explanation:'Во втором задании сейчас Савагути, а Ниси-Савагути — следующая остановка.'},
+ {id:'later',prompt:'В четвёртом задании какая остановка следующая?',options:[['kitaurata','Кита-Урата'],['saki','Сакияма-Синтосин'],['honmiya','Хоммия']],correct:'kitaurata',explanation:'В четвёртом задании следующая остановка — Кита-Урата; Сакияма-Синтосин находится дальше.'},
+];
+const routeKey=id=>`nihongo-listening-route-${id}-v1`;
+export function gradeRoute(id,value){const q=routeQuestions.find(item=>item.id===id);if(!q || !q.options.some(option=>option[0]===value))throw new RangeError('Invalid route choice');return value===q.correct;}
+export function saveRoute(storage,id,value){gradeRoute(id,value);storage.setItem(routeKey(id),JSON.stringify({exerciseId:`irodori-x-13-2-${id}-v1`,choice:value}));}
+export function readRoute(storage,id){try{const q=routeQuestions.find(item=>item.id===id),saved=JSON.parse(storage.getItem(routeKey(id)));return q && saved?.exerciseId===`irodori-x-13-2-${id}-v1` && q.options.some(option=>option[0]===saved.choice)?saved.choice:null;}catch{return null;}}
+export function showRouteUnavailable(message){const host=document.querySelector('#listening-route');if(!host)return;const status=el('p',message);status.setAttribute('role','status');host.replaceChildren(status);}
+export function mountRoutePractice(items){
+ const host=document.querySelector('#listening-route');if(!host)return;
+ if(!Array.isArray(items) || !items.some(item=>item?.id===ROUTE_TRACK)){showRouteUnavailable('Для этой серии нужна локальная запись IRODORI Starter, урок 13, ❷.');return;}
+ const intro=el('p','Прослушайте серию коротких разговоров об остановках. Это несколько отдельных ситуаций, а не один непрерывный диалог.');
+ const note=el('p','Основа разбора — рабочий лист и ключ IRODORI, урок 13, ❷. Независимая сверка звучания человеком ещё не проведена.');
+ const player=el('audio');player.controls=true;player.preload='metadata';player.src=`/api/v1/audio/${ROUTE_TRACK}`;player.setAttribute('aria-label','IRODORI: серия разговоров об остановках');
+ const status=el('p','Прослушайте запись целиком, затем ответьте на вопросы.');status.setAttribute('role','status');const forms=[];let failed=false;
+ const fragment={interrupt(){player.pause();finishFragment(fragment);status.textContent='Воспроизведение прервано. Включите запись снова.';}};
+ player.addEventListener('play',()=>startFragment(fragment));
+ const container=el('div');
+ for(const q of routeQuestions){const section=el('section'),form=el('form'),field=el('fieldset');field.append(el('legend',q.prompt));let saved=null;try{saved=readRoute(localStorage,q.id);}catch{}
+  for(const [value,title] of q.options){const label=el('label'),radio=el('input');radio.type='radio';radio.name='route';radio.value=value;radio.required=true;radio.checked=value===saved;label.append(radio,document.createTextNode(` ${title}`));field.append(label);}
+  const submit=el('button','Проверить ответ');submit.type='submit';submit.disabled=!saved;form.append(field,submit);const result=el('div');result.setAttribute('role','status');
+  function show(value,stored){result.replaceChildren(el('p',gradeRoute(q.id,value)?'Верно.':'Попробуйте ещё раз.'),el('p',q.explanation),el('p',stored?'Ответ сохранён на этом устройстве.':'Не удалось сохранить ответ в браузере.'));}
+  form.addEventListener('submit',event=>{event.preventDefault();if(submit.disabled || failed)return;const value=new FormData(form).get('route');try{gradeRoute(q.id,value);}catch{return;}let stored=true;try{saveRoute(localStorage,q.id,value);}catch{stored=false;}show(value,stored);});
+  if(saved)show(saved,true);forms.push(submit);section.append(form,result);container.append(section);
+ }
+ player.addEventListener('ended',()=>{if(failed)return;finishFragment(fragment);for(const button of forms)button.disabled=false;status.textContent='Запись завершилась. Выберите ответы.';});
+ player.addEventListener('error',()=>{failed=true;finishFragment(fragment);for(const button of forms)button.disabled=true;status.textContent='Не удалось загрузить запись. Проверьте локальный файл.';});
+ const source=el('a','Источник: IRODORI, рабочие листы и аудио');source.href='https://www.irodori.jpf.go.jp/en/worksheet/audio/starter_03.html';source.rel='noopener noreferrer';
+ host.replaceChildren(intro,note,player,status,container,el('p','© The Japan Foundation Japanese-Language Institute, Urawa. Только для личного изучения.'),source);
+}

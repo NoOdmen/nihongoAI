@@ -42,3 +42,10 @@ test('audio HTTP route serves range and rejects invalid origin',async t=>{
   assert.equal(response.status,206);assert.equal(await response.text(),'ixt');
   assert.equal((await fetch(base+'/api/v1/audio/'+id,{headers:{Origin:'https://example.com'}})).status,403);
 });
+
+test('lesson 13 source is bound to the exact verified track and missing file is rejected',async t=>{
+ const dir=await mkdtemp(join(tmpdir(),'nihongo-route-audio-'));t.after(()=>rm(dir,{recursive:true,force:true}));const id='6262b03f9a1fc4518889096db9471efa37a0d69999c70ecbda5f822c9362e453';
+ const item={id,title:'Маршрут',lessonId:'irodori-starter-13',mime:'audio/mpeg',bytes:1152588,rights:{status:'verified_local',evidence:'fixture'},worksheetEvidence:'fixture',attribution:'Japan Foundation',sourceUrl:'https://www.irodori.jpf.go.jp/en/worksheet/audio/starter_03.html'};
+ await writeFile(join(dir,'audio-playback.json'),JSON.stringify({schema:1,items:[item]}));assert.equal((await listAudio(dir)).items[0].id,id);await assert.rejects(readAudio(dir,id));
+ item.id='a'.repeat(64);await writeFile(join(dir,'audio-playback.json'),JSON.stringify({schema:1,items:[item]}));await assert.rejects(listAudio(dir),/Invalid audio source/);
+});
