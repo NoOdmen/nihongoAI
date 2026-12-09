@@ -34,6 +34,7 @@ assets.set('/offline-backup.js', ['offline-backup.js', 'text/javascript']);
 assets.set('/settings.js', ['settings.js', 'text/javascript']);
 assets.set('/offline.js', ['offline.js', 'text/javascript']);
 assets.set('/offline-course.js', ['offline-course.js', 'text/javascript']);
+assets.set('/offline-course-idb.js', ['offline-course-idb.js', 'text/javascript']);
 assets.set('/lesson.js', ['lesson.js', 'text/javascript']);
 assets.set('/audio.js', ['audio.js', 'text/javascript']);
 assets.set('/listening-practice.js', ['listening-practice.js', 'text/javascript']);

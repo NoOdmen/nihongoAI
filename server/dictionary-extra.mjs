@@ -84,5 +84,11 @@ export const dictionaryExtra = [
   ['calendar-kayoubi','火曜日','かようび','вторник','существительное','starter-weekday-tue-sat',0],
   ['calendar-jugyou','授業','じゅぎょう','занятие','существительное','starter-hours-range',1],
   ['calendar-hatsuka','二十日','はつか','двадцатое число месяца','существительное','starter-calendar-special',1],
+  ['demonstrative-sore','それ','それ','то у собеседника','местоимение','starter-point-object',0],
+  ['demonstrative-sono','その','その','этот у собеседника (перед существительным)','местоимение','starter-point-noun',0],
+  ['demonstrative-kaban','かばん','かばん','сумка','существительное','starter-ellipsis-no',1],
+  ['demonstrative-asoko','あそこ','あそこ','вон там','местоимение','starter-point-place',0],
+  ['demonstrative-dochira','どちら','どちら','который из двух','местоимение','starter-choice-dochira',0],
+  ['demonstrative-zasshi','雑誌','ざっし','журнал','существительное','starter-alternative-identification',0],
   ['ichiban','一番','いちばん','самый','наречие','starter-comparison',1]
 ].map(([id,japanese,reading,meaning,partOfSpeech,lessonId,index])=>({id,japanese,reading,meaning,partOfSpeech,exampleRefs:[[lessonId,index]]}));

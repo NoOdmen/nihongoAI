@@ -1,3 +1,5 @@
+import {createCourseIdb} from './offline-course-idb.js';
+import {decodeCourseBackup} from './offline-course.js';
 import { mountOffline, createOfflineStore, openAttemptQueue, validatePilotFallback, hasPendingPilotAttempts, offlineLockAvailable, replayAttempts, discardAttempts } from './offline.js';
 import { createCourseOffline, createPracticeOffline, pendingForExercise, courseAttemptId } from './offline-course.js';
 import { shellReady } from './offline-reviews.js';
@@ -15,7 +17,14 @@ const exerciseFromUrl=()=>{const id=new URLSearchParams(location.search).get('ex
 let focusExercise=exerciseFromUrl();
 let selectedLesson = requestedLesson || 'desuka-prototype', loadSequence = 0;
 let syncing = false;
-const courseOffline=createCourseOffline(localStorage,fetch);
+let courseOffline=createCourseOffline(localStorage,fetch),idbCourse=null;
+if(!offlineLockAvailable()) {
+ try {idbCourse=await createCourseIdb(localStorage,indexedDB,fetch);courseOffline=idbCourse;}
+ catch {courseOffline={mode:'unavailable',read(){throw new Error('Offline storage unavailable');}};}
+}
+const courseIdbMode=()=>courseOffline.mode==='idb';
+const courseLegacyExists=()=>{try{return localStorage.getItem('nihongo-offline-course-v1')!==null;}catch{return true;}};
+const courseCanWrite=()=>courseIdbMode()?!courseLegacyExists():offlineLockAvailable();
 let courseSyncing=false;
 const queueStatus = make('p', ''); queueStatus.setAttribute('role','status');
 const syncButton = make('button', 'Отправить ожидающие ответы'); syncButton.type = 'button';
@@ -54,7 +63,7 @@ window.addEventListener('online',()=>syncQueue(false));
 queueInfo(); if (navigator.onLine) syncQueue();
 
 const courseOfflinePanel=make('section',undefined,'notice');
-courseOfflinePanel.append(make('h2','Уроки курса без подключения'),make('p','Сохраните выбранный обычный урок и при необходимости отправьте ожидающие ответы позже. Автоматической оценки без сервера нет. Резервная копия этих уроков создаётся отдельно в настройках.'));
+courseOfflinePanel.append(make('h2','Уроки курса без подключения'),make('p',courseIdbMode()?'Сохраните выбранный урок и отправьте ответы вручную после подключения. Резервная копия этой версии хранилища доступна ниже.':'Сохраните выбранный обычный урок и при необходимости отправьте ожидающие ответы позже. Автоматической оценки без сервера нет. Резервная копия этих уроков создаётся отдельно в настройках.'));
 const courseOfflineStatus=make('p','');courseOfflineStatus.setAttribute('role','status');
 const courseOfflineLinks=make('ul');
 const courseSave=make('button','Сохранить выбранный урок');courseSave.type='button';
@@ -63,32 +72,47 @@ const courseSend=make('button','Отправить ответы курса');cou
 const courseDiscard=make('button','Удалить отклонённые ответы курса');courseDiscard.type='button';
 courseOfflinePanel.append(courseOfflineStatus,courseOfflineLinks,courseSave,document.createTextNode(' '),courseRemove,document.createTextNode(' '),courseSend,document.createTextNode(' '),courseDiscard);
 $lesson('#lesson').before(courseOfflinePanel);
+const courseTransfer=make('details');courseTransfer.append(make('summary','Отдельная копия курса без Web Locks'));
+const courseTransferHelp=make('p','Транзакционная копия IndexedDB независима от прежней копии localStorage. Экспорт доступен и в браузере с Web Locks. Импорт в неё доступен только в режиме без Web Locks и не отправляет ответы.');
+const courseTransferStatus=make('p','');courseTransferStatus.setAttribute('role','status');
+const courseIdbExport=make('button','Скачать транзакционную копию курса');courseIdbExport.type='button';
+const courseLegacyExport=make('button','Скачать прежнюю копию курса');courseLegacyExport.type='button';
+const courseIdbFile=make('input');courseIdbFile.id='course-idb-file';courseIdbFile.type='file';const courseIdbLabel=make('label','Выбрать копию курса');courseIdbLabel.htmlFor=courseIdbFile.id;courseIdbFile.accept='application/json,.json';courseIdbFile.disabled=!courseIdbMode() || !courseCanWrite();
+const courseIdbApply=make('button','Восстановить в транзакционную копию');courseIdbApply.type='button';courseIdbApply.disabled=true;let idbCandidate=null;
+function downloadCourse(raw,name){const url=URL.createObjectURL(new Blob([raw],{type:'application/json'}));const link=make('a');link.href=url;link.download=name;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+courseIdbExport.addEventListener('click',async()=>{try{const store=idbCourse ?? await createCourseIdb(localStorage,indexedDB,fetch);try{const raw=await store.export(),data=decodeCourseBackup(raw);downloadCourse(raw,'nihongo-course-idb.json');courseTransferStatus.textContent=`Транзакционная копия: уроков ${data.packs.length}, ответов ${data.events.length}.`;}finally{if(store!==idbCourse)store.close();}}catch{courseTransferStatus.textContent='Не удалось прочитать транзакционную копию.';}});
+courseLegacyExport.addEventListener('click',()=>{try{const raw=localStorage.getItem('nihongo-offline-course-v1');if(raw===null)throw new Error();decodeCourseBackup(raw);downloadCourse(raw,'nihongo-course-legacy.json');courseTransferStatus.textContent='Прежняя копия подготовлена. Другие вкладки не блокировались.';}catch{courseTransferStatus.textContent='Прежняя копия отсутствует или повреждена.';}});
+courseIdbFile.addEventListener('change',async()=>{idbCandidate=null;courseIdbApply.disabled=true;try{const selected=courseIdbFile.files[0];if(!selected || selected.size>1024*1024)throw new Error();const raw=await selected.text();decodeCourseBackup(raw);idbCandidate=raw;courseIdbApply.disabled=false;courseTransferStatus.textContent='Файл проверен. Нажмите восстановление; ответы останутся до ручной отправки.';}catch{courseTransferStatus.textContent='Файл курса не прошёл проверку.';}finally{courseIdbFile.value='';}});
+courseIdbApply.addEventListener('click',async()=>{if(!idbCandidate)return;const raw=idbCandidate;idbCandidate=null;courseIdbApply.disabled=true;try{await idbCourse.restore(raw);await courseInfo();courseTransferStatus.textContent='Копия добавлена; восстановленные ответы ждут ручной отправки.';}catch{courseTransferStatus.textContent='Копия конфликтует с данными, найдена прежняя копия или хранилище недоступно. Изменений нет.';}});
+courseTransfer.append(courseTransferHelp,courseIdbExport,document.createTextNode(' '),courseLegacyExport,courseIdbLabel,courseIdbFile,courseIdbApply,courseTransferStatus);courseOfflinePanel.append(courseTransfer);
+
 let courseInfoSequence=0;
 async function courseInfo() {
   const sequence=++courseInfoSequence;
   try {
+    if(courseIdbMode())await courseOffline.refresh();
     const data=courseOffline.read();
     ensureCachedOptions(data.packs);
     const blocked=data.events.filter(event=>event.status==='blocked'),held=data.events.filter(event=>event.status==='held'),pending=data.events.filter(event=>event.status==='pending').length;
     courseOfflineLinks.replaceChildren();
     for(const pack of data.packs) {const li=make('li'),link=make('a',pack.title);link.href=`/course?lesson=${encodeURIComponent(pack.id)}`;li.append(link);courseOfflineLinks.append(li);}
     const selected=data.packs.some(pack=>pack.id===selectedLesson);
-    courseSave.disabled=courseSyncing || !offlineLockAvailable() || !selectedLesson.startsWith('starter-');
-    courseRemove.disabled=courseSyncing || !offlineLockAvailable() || !selected;
-    courseSend.disabled=courseSyncing || !offlineLockAvailable() || !(pending+held.length);
-    courseDiscard.disabled=courseSyncing || !offlineLockAvailable() || !blocked.length;
+    courseSave.disabled=courseSyncing || !courseCanWrite() || !selectedLesson.startsWith('starter-');
+    courseRemove.disabled=courseSyncing || !courseCanWrite() || !selected;
+    courseSend.disabled=courseSyncing || !courseCanWrite() || !(pending+held.length);
+    courseDiscard.disabled=courseSyncing || !courseCanWrite() || !blocked.length;
     const ready=await shellReady(navigator.serviceWorker);
     if(sequence!==courseInfoSequence)return;
-    courseOfflineStatus.textContent=`Сохранено уроков: ${data.packs.length}. Ожидают отправки: ${pending}; из копии до ручной отправки: ${held.length}; отклонено: ${blocked.length}. `+(ready?'Автономная оболочка готова.':'Уроки сохранены; для открытия без сервера нужна готовая автономная оболочка.')+(!offlineLockAvailable()?' Изменение и отправка копий курса недоступны: браузер не поддерживает блокировку между вкладками.':'');
+    courseOfflineStatus.textContent=`Сохранено уроков: ${data.packs.length}. Ожидают отправки: ${pending}; из копии до ручной отправки: ${held.length}; отклонено: ${blocked.length}. `+(ready?'Автономная оболочка готова.':'Уроки сохранены; для открытия без сервера нужна готовая автономная оболочка.')+(courseIdbMode()?(courseLegacyExists()?' Найдена прежняя копия в localStorage. Изменения отключены; скачайте её и восстановите в отдельном профиле.':' Используется отдельная транзакционная копия IndexedDB. Отправка выполняется только вручную.'):!offlineLockAvailable()?' Изменение копий курса недоступно.':'');
   } catch {courseOfflineStatus.textContent='Хранилище уроков курса недоступно или повреждено.';courseSave.disabled=courseRemove.disabled=courseSend.disabled=courseDiscard.disabled=true;}
 }
 async function syncCourse(manual=false) {
   if(courseSyncing)return;
-  if(!offlineLockAvailable()){await courseInfo();return;}
-  courseSyncing=true;await courseInfo();
-  try {const result=await courseOffline.replay({includeHeld:manual});if(result.sent)await loadLesson();}
-  catch {courseOfflineStatus.textContent='Не удалось отправить ответы курса; они остались на устройстве.';}
-  finally {courseSyncing=false;await courseInfo();}
+  if(!courseCanWrite() || (courseIdbMode() && !manual)){await courseInfo();return;}
+  courseSyncing=true;await courseInfo();let report='';
+  try {const result=await courseOffline.replay({includeHeld:manual});if(result.sent)await loadLesson();report=` Отправлено: ${result.sent}.`+(result.offline?' Сервер недоступен; остальные ответы сохранены.':result.blocked?' Отклонённые ответы сохранены.':'');}
+  catch {report=' Не удалось отправить ответы курса; они остались на устройстве.';}
+  finally {courseSyncing=false;await courseInfo();courseOfflineStatus.textContent+=report;}
 }
 courseSave.addEventListener('click',async()=>{
   const id=selectedLesson;courseSave.disabled=true;
@@ -102,7 +126,7 @@ courseRemove.addEventListener('click',async()=>{
 });
 courseSend.addEventListener('click',()=>syncCourse(true));
 courseDiscard.addEventListener('click',async()=>{
-  let blocked;try {blocked=courseOffline.read().events.filter(event=>event.status==='blocked').map(event=>event.clientId);}catch{return;}
+  let blocked;try {if(courseIdbMode())await courseOffline.refresh();blocked=courseOffline.read().events.filter(event=>event.status==='blocked').map(event=>event.clientId);}catch{return;}
   if(!blocked.length || !window.confirm(`Удалить отклонённые ответы курса: ${blocked.length}? Они не попадут в историю.`))return;
   try {await courseOffline.removeEvents(blocked);await courseInfo();courseOfflineStatus.textContent+=' Отклонённые ответы удалены.';}
   catch {courseOfflineStatus.textContent='Не удалось удалить отклонённые ответы.';}
@@ -128,7 +152,7 @@ function ensureCachedOptions(packs) {
 }
 courseInfo();if(navigator.onLine)syncCourse(false);
 
-const baseChapterIds = ['sentences','actions','past','requests','places','travel-meeting','time-calendar','description','quantity','intentions','te-conjugation','sequence','experience','conditions','communication'];
+const baseChapterIds = ['sentences','demonstratives','actions','past','requests','places','travel-meeting','time-calendar','description','quantity','intentions','te-conjugation','sequence','experience','conditions','communication'];
 const continuationChapterIds = ['discourse','context','nuance','argument','reading-discourse','inference','register'];
 const practiceChapterIds = [...baseChapterIds,...continuationChapterIds];
 
@@ -139,7 +163,7 @@ function showChapters() {
   chapters.append(make('h2','Главы курса'));
   const completed = new Set(courseProgress?.completedLessonIds ?? []);
   const routes = [
-    {title:'Основа', ids:baseChapterIds, coverage:'87 уроков: базовые конструкции, действия, условия и взаимодействие. Материалы и языковая проверка ещё не приняты.'},
+    {title:'Основа', ids:baseChapterIds, coverage:'93 урока: базовые конструкции, действия, условия и взаимодействие. Материалы и языковая проверка ещё не приняты.'},
     {title:'Продолжение', ids:continuationChapterIds, coverage:'Отдельные темы связной речи: причины, сообщения, решения и подготовка. Это начало маршрута, а не полный уровень JLPT; аудирование и владение темами здесь не подтверждены.'}
   ];
   const routeList=make('section'); routeList.append(make('h2','Учебные маршруты'));
@@ -278,6 +302,7 @@ function renderLesson() {
       delete feedback.dataset.verdict;
       try {
         const requestLesson = requestLessonSnapshot.id;
+        if(requestLesson!=='desuka-prototype' && courseIdbMode())await courseOffline.refresh();
         if(requestLesson!=='desuka-prototype' && courseOffline.read().events.some(item=>item.lessonId===requestLesson)) throw new Error('Pending course attempts');
         if (requestLesson === 'desuka-prototype') {
           let pending = [];
@@ -337,7 +362,7 @@ async function loadLesson() {
     const data = await response.json(); if (sequence !== loadSequence) return; lesson = data.lesson; state = data.state; offlineLesson=false; renderLesson();
     $lesson('#lesson-content').hidden = false; $lesson('#lesson-status').textContent = ''; focusDeepLinkedExercise();
   } catch { if (sequence === loadSequence) {
-    let saved = null; try { saved = selectedLesson === 'desuka-prototype' ? createOfflineStore(localStorage,fetch).read() : courseOffline.read().packs.find(item=>item.id===selectedLesson); } catch {}
+    let saved = null; try { if(courseIdbMode())await courseOffline.refresh();saved = selectedLesson === 'desuka-prototype' ? createOfflineStore(localStorage,fetch).read() : courseOffline.read().packs.find(item=>item.id===selectedLesson); } catch {}
     if (saved) { lesson=saved; state={attempts:[],pending:[]}; offlineLesson=true; renderLesson(); $lesson('#lesson-content').hidden=false; $lesson('#lesson-status').textContent='Автономная копия. История и оценка появятся после подключения.'; focusDeepLinkedExercise(); }
     else { $lesson('#lesson-content').hidden=true; $lesson('#lesson-status').textContent='Не удалось загрузить урок. Проверьте локальный сервер и обновите урок.'; }
   } }

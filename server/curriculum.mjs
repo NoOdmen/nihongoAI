@@ -1,3 +1,4 @@
+import { getDemonstrativeLessons } from './curriculum-demonstratives.mjs';
 import { getTimeCalendarLessons } from './curriculum-time-calendar.mjs';
 import { getTravelMeetingLessons } from './curriculum-travel-meeting.mjs';
 import { getTeConjugationLessons } from './curriculum-te-conjugation.mjs';
@@ -148,6 +149,7 @@ const curriculum = {
 
 const chapters = [
   {id:'sentences',title:'Простые высказывания',lessonIds:['starter-topic-copula','starter-negative-copula','starter-question-ka','starter-also-mo','starter-possessive-no']},
+  {id:'demonstratives',title:'Указания и выбор',lessonIds:['starter-point-object','starter-point-noun','starter-ellipsis-no','starter-point-place','starter-choice-dochira','starter-alternative-identification']},
   {id:'actions',title:'Действия и время',lessonIds:['starter-polite-verbs','starter-object-wo','starter-verb-negative','starter-time-ni']},
   {id:'past',title:'Прошедшие действия',lessonIds:['starter-polite-past','starter-past-negative','starter-past-question']},
   {id:'requests',title:'Просьбы и вопросы',lessonIds:['starter-polite-request','starter-permission','starter-shop-question']},
@@ -191,6 +193,7 @@ export function getCurriculum() {
   course.lessons.push(...getTeConjugationLessons());
   course.lessons.push(...getTravelMeetingLessons());
   course.lessons.push(...getTimeCalendarLessons());
+  course.lessons.push(...getDemonstrativeLessons());
   const lookup=new Map();
   for(const chapter of chapters) for(const id of chapter.lessonIds) {
     if(lookup.has(id)) throw new Error('Duplicate chapter lesson');

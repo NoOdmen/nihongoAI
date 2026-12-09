@@ -251,6 +251,14 @@ const notes = {
   ,'starter-hours-range': {construction:'時刻 + から + 時刻 + まで',meaning:'Начало и конец интервала',usage:'から указывает начало, まで — конец интервала.',limitations:'При необходимости время дня нужно уточнить из контекста.',comparisons:[{lessonId:'starter-weekday-range',explanation:'から и まで также задают диапазон дней.'}]}
   ,'starter-calendar-special': {construction:'一日 / 四日 / 二十日',meaning:'Особые чтения дат',usage:'一日 ついたち; 二日 ふつか; 三日 みっか; 四日 よっか; 五日 いつか; 六日 むいか; 七日 なのか; 八日 ようか; 九日 ここのか; 十日 とおか; 十四日 じゅうよっか; 二十日 はつか; 二十四日 にじゅうよっか.',limitations:'一日 может читаться いちにち в значении «один день».',comparisons:[{lessonId:'starter-weekday-range',explanation:'День недели и календарное число выражаются разными словами.'}]}
 
+  ,'starter-point-object': {construction:'これ / それ / あれ / どれ',meaning:'Самостоятельные указания на предмет',usage:'これ — у говорящего, それ — у собеседника, あれ — вдали от обоих, どれ — какое из нескольких.',limitations:'Выбор точки отсчёта зависит от ситуации.',comparisons:[{lessonId:'starter-point-noun',explanation:'この и подобные формы стоят перед существительным.'}]}
+  ,'starter-point-noun': {construction:'この / その / あの / どの + 名詞',meaning:'Указание перед существительным',usage:'この ряд используется перед существительным.',limitations:'Выбор ко-, со-, а- зависит от ситуации.',comparisons:[{lessonId:'starter-point-object',explanation:'これ и подобные формы употребляются самостоятельно.'}]}
+  ,'starter-ellipsis-no': {construction:'人 + の（名詞省略）',meaning:'Принадлежность без повторения предмета',usage:'Если предмет понятен, после обозначения владельца его можно опустить.',limitations:'Нужен контекст, из которого ясно, о каком предмете речь.',comparisons:[{lessonId:'starter-possessive-no',explanation:'の также связывает владельца с названным предметом.'}]}
+  ,'starter-point-place': {construction:'ここ / そこ / あそこ / どこ',meaning:'Указание места',usage:'ここ — здесь, そこ — там у собеседника, あそこ — вдали от обоих, どこ — где.',limitations:'Выбор зависит от ситуации; こちら・そちら・あちら отдельно не рассматриваются.',comparisons:[{lessonId:'starter-location',explanation:'Положение предмета также можно уточнить с 上 и 下.'}]}
+  ,'starter-choice-dochira': {construction:'AとBとどちら',meaning:'Выбор из двух',usage:'どちら спрашивает о выборе между двумя указанными вариантами; второе と может опускаться.',limitations:'Вопрос может выражать предпочтение или сравнение в зависимости от контекста.',comparisons:[{lessonId:'starter-comparison',explanation:'より также используется в сравнении.'}]}
+
+  ,'starter-alternative-identification': {construction:'Aですか、Bですか',meaning:'Уточнение предмета из двух вариантов',usage:'Последовательные вопросы уточняют, что за предмет перед говорящим.',limitations:'Контекст определяет два предполагаемых варианта.',comparisons:[{lessonId:'starter-choice-dochira',explanation:'どちらがいいですか спрашивает о предпочтении или выборе.'}]}
+
 };
 const normalize = text => text.normalize('NFKC').toLocaleLowerCase('ru').trim();
 
