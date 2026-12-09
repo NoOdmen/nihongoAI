@@ -33,8 +33,12 @@ def build(db_path,report):
     return dict(schema=1,batch_at=report['at'],sources=sources,count=len(sources),records=sum(s['records'] for s in sources),
                 note='und — язык не размечен. Каталог промежуточных данных, не готовых уроков.')
 
+def publish(db_path, report, path):
+    catalog = build(db_path, report)
+    atomic_json(path, catalog)
+    return catalog
+
 if __name__=='__main__':
     report=json.loads((ROOT/'data/batch-apply.json').read_text(encoding='utf-8'))
-    catalog=build(ROOT/'data/content.sqlite',report)
-    atomic_json(ROOT/'data/catalog.json',catalog)
+    catalog=publish(ROOT/'data/content.sqlite', report, ROOT/'data/catalog.json')
     print(json.dumps(dict(sources=catalog['count'],records=catalog['records']),ensure_ascii=False))

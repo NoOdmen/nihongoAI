@@ -5,6 +5,7 @@ import stat
 import zipfile
 from collections import Counter
 from pathlib import Path, PurePosixPath
+from tempfile import NamedTemporaryFile
 
 ROOT = Path(__file__).resolve().parents[1]
 MAX_ENTRY = 128 * 1024 * 1024
@@ -35,9 +36,15 @@ def digest(path):
 
 def atomic_json(path, value):
     path.parent.mkdir(parents=True, exist_ok=True)
-    temp = path.with_suffix('.tmp')
-    temp.write_text(json.dumps(value, ensure_ascii=False, indent=2), encoding='utf-8')
-    temp.replace(path)
+    with NamedTemporaryFile(mode='w', encoding='utf-8', dir=path.parent, delete=False) as handle:
+        temp = Path(handle.name)
+        try:
+            json.dump(value, handle, ensure_ascii=False, indent=2)
+            handle.close()
+            temp.replace(path)
+        finally:
+            handle.close()
+            temp.unlink(missing_ok=True)
 
 def inventory(root):
     records = []

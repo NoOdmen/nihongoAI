@@ -32,3 +32,92 @@ async function load() {
   finally {$('#refresh').disabled=false;}
 }
 $('#search').addEventListener('input',render);$('#refresh').onclick=load;load();
+
+// Catalog data is rendered exclusively as text; imported content is untrusted.
+let catalog = null, offset = 0, total = 0, requestId = 0;
+const limit = 20;
+const language = value => ({und: 'язык не размечен', en: 'английский', ru: 'русский', ja: 'японский'}[value] || value || 'язык не размечен');
+function textElement(tag, value, className) {
+  const element = document.createElement(tag);
+  if (className) element.className = className;
+  element.textContent = String(value ?? '—');
+  return element;
+}
+function showSource() {
+  const source = catalog.sources.find(item => item.source_id === $('#catalog-source').value);
+  const details = $('#catalog-source-details'); details.replaceChildren();
+  if (!source) return;
+  details.append(textElement('p', `Версия: ${source.version} · Хеш: ${source.hash}`),
+    textElement('p', `Записей: ${source.records} · В карантине: ${source.quarantined}`));
+}
+function addPayload(container, value, key = '') {
+  if (value === null || value === undefined) return;
+  if (typeof value === 'object') {
+    for (const [name, child] of Object.entries(value)) addPayload(container, child, key ? `${key} / ${name}` : name);
+  } else {
+    const entry = document.createElement('div'); entry.className = 'payload-field';
+    if (key) entry.append(textElement('dt', key));
+    entry.append(textElement('dd', value)); container.append(entry);
+  }
+}
+function renderRecords(records) {
+  const list = $('#records'); list.replaceChildren();
+  for (const record of records) {
+    const article = document.createElement('article'); article.className = 'catalog-record';
+    const payload = document.createElement('dl'); payload.className = 'payload';
+    addPayload(payload, record.payload);
+    article.append(payload);
+    const details = document.createElement('details');
+    details.append(textElement('summary', 'Сведения о записи'));
+    const meta = document.createElement('dl'); meta.className = 'record-meta';
+    for (const [label, value] of [['Источник', record.source], ['Идентификатор источника', record.source_id], ['Версия', record.adapter_version], ['Хеш источника', record.source_hash], ['Локатор', record.locator], ['Качество', record.quality], ['Права', record.license], ['Язык перевода', language(record.translation_language)]]) {
+      const row = document.createElement('div');
+      row.append(textElement('dt', label), textElement('dd', typeof value === 'object' && value !== null ? JSON.stringify(value) : value)); meta.append(row);
+    }
+    details.append(meta); article.append(details); list.append(article);
+  }
+}
+async function loadRecords() {
+  const id = ++requestId;
+  $('#records').replaceChildren(); $('#records-status').textContent = 'Загрузка записей…';
+  $('#previous').disabled = true; $('#next').disabled = true; $('#page-info').textContent = '';
+  const params = new URLSearchParams({source_id: $('#catalog-source').value, q: $('#catalog-query').value.trim(), offset: String(offset), limit: String(limit)});
+  try {
+    const response = await fetch(`/api/v1/catalog/records?${params}`);
+    if (!response.ok) throw new Error();
+    const data = await response.json(); if (id !== requestId) return;
+    total = data.total; renderRecords(data.records);
+    $('#records-status').textContent = total ? `Найдено записей: ${total}` : 'Совпадений нет. Измените запрос или выберите другой источник.';
+    $('#page-info').textContent = total ? `${offset + 1}–${offset + data.records.length} из ${total}` : '';
+    $('#previous').disabled = offset === 0; $('#next').disabled = offset + limit >= total;
+  } catch {
+    if (id !== requestId) return;
+    $('#records-status').textContent = 'Не удалось прочитать записи. Проверьте локальный сервер и обновите каталог.';
+  }
+}
+async function loadCatalog() {
+  ++requestId; $('#catalog-refresh').disabled = true; $('#catalog-content').hidden = true;
+  $('#catalog-status').textContent = 'Загрузка каталога…';
+  try {
+    const response = await fetch('/api/v1/catalog'); if (!response.ok) throw new Error();
+    const data = await response.json();
+    if (data === null) { $('#catalog-status').textContent = 'Импорт ещё не выполнен. После завершения импорта здесь появится каталог.'; return; }
+    if (!Array.isArray(data.sources)) throw new Error();
+    catalog = data;
+    if (!catalog.sources.length) { $('#catalog-status').textContent = 'Каталог пуст: в завершённом импорте нет источников.'; return; }
+    const select = $('#catalog-source'); const previous = select.value; select.replaceChildren();
+    for (const source of catalog.sources) {
+      const option = textElement('option', `${source.source} (${source.records})`); option.value = source.source_id; select.append(option);
+    }
+    if (catalog.sources.some(source => source.source_id === previous)) select.value = previous;
+    $('#catalog-status').textContent = `Источников: ${catalog.count} · Записей: ${catalog.records}`;
+    $('#catalog-content').hidden = false; offset = 0; showSource(); await loadRecords();
+  } catch { $('#catalog-status').textContent = 'Не удалось прочитать каталог. Проверьте локальный сервер и нажмите «Обновить каталог».'; }
+  finally { $('#catalog-refresh').disabled = false; }
+}
+$('#catalog-source').addEventListener('change', () => { offset = 0; showSource(); loadRecords(); });
+$('#catalog-form').addEventListener('submit', event => { event.preventDefault(); offset = 0; loadRecords(); });
+$('#previous').addEventListener('click', () => { offset = Math.max(0, offset - limit); loadRecords(); });
+$('#next').addEventListener('click', () => { offset += limit; loadRecords(); });
+$('#catalog-refresh').addEventListener('click', loadCatalog);
+loadCatalog();

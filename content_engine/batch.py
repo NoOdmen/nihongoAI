@@ -6,6 +6,7 @@ import zipfile
 from contextlib import closing
 from datetime import datetime, timezone
 from .inventory import ROOT, archive_entries, atomic_json
+from .catalog import publish
 from . import import_docx, import_html, import_json, import_xlsx
 
 def jobs(root,db,dry):
@@ -26,7 +27,7 @@ def jobs(root,db,dry):
     for member in members:
         yield member,lambda m=member: [import_json.import_archive(path_json,db,dry,m)]
 
-def run(root,db,report_path,dry=True):
+def run(root,db,report_path,dry=True, *, catalog_path=None):
     report=dict(at=datetime.now(timezone.utc).isoformat(),dry_run=dry,results=[],failures=[],
                 excluded=['APKG: только preview','Аудио: отдельные отчёты','Markdown и другие JSON: схема не проверена','PDF/OLD'])
     if not dry and db.exists():
@@ -42,10 +43,17 @@ def run(root,db,report_path,dry=True):
         quarantined=sum(r['quarantined'] for r in report['results']),failures=len(report['failures']),
         parsed=sum(r['status']=='parsed' for r in report['results']),skipped=sum(r['status']=='skipped' for r in report['results']))
     atomic_json(report_path,report)
+    if not dry and not report['failures'] and catalog_path is not None:
+        publish(db, report, catalog_path)
     return report
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser();parser.add_argument('--apply',action='store_true');args=parser.parse_args()
-    root=next(p for p in ROOT.iterdir() if p.is_dir() and p.name.casefold()=='материал')
-    report=run(root,ROOT/'data/content.sqlite',ROOT/('data/batch-apply.json' if args.apply else 'data/batch-dry-run.json'),not args.apply)
+    root=next((p for p in ROOT.iterdir() if p.is_dir() and p.name.casefold()=='материал'), None)
+    if root is None:
+        parser.exit(1, 'Папка материалов не найдена. Ожидается «материал» в корне проекта.\n')
+    report=run(root,ROOT/'data/content.sqlite',ROOT/('data/batch-apply.json' if args.apply else 'data/batch-dry-run.json'),
+               not args.apply, catalog_path=ROOT/'data/catalog.json')
     print(json.dumps(report['summary'],ensure_ascii=False))
+    if report['failures']:
+        raise SystemExit(1)

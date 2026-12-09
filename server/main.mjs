@@ -1,11 +1,33 @@
 import http from 'node:http';
-import { readFile } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
+import { readCatalog, readRecords } from './catalog.mjs';
+import { getLesson, getLessonState, submitAttempt } from './lesson.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const assets = new Map([['/', ['index.html','text/html']], ['/app.js',['app.js','text/javascript']], ['/style.css',['style.css','text/css']]]);
+assets.set('/lesson.js', ['lesson.js', 'text/javascript']);
+const lessonPath = '/api/v1/lesson';
+const attemptPath = lessonPath + '/attempt';
+const maxAttemptBytes = 8192;
+
+async function attemptBody(req) {
+  const chunks = [];
+  let length = 0;
+  for await (const chunk of req.iterator({destroyOnReturn:false})) {
+    length += chunk.length;
+    if (length > maxAttemptBytes) {
+      req.resume();
+      throw new RangeError('Тело запроса слишком большое');
+    }
+    chunks.push(chunk);
+  }
+  return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+}
+
 export function createApp({dataRoot = resolve(root,'data'), webRoot = resolve(root,'dist')} = {}) {
+  const learnerDb = resolve(dataRoot, 'learner.sqlite');
   return http.createServer(async (req,res) => {
     const port = res.socket.localPort;
     const hosts = [`127.0.0.1:${port}`, `localhost:${port}`];
@@ -14,11 +36,42 @@ export function createApp({dataRoot = resolve(root,'data'), webRoot = resolve(ro
     res.setHeader('Cache-Control','no-store');
     const send = (status, body, type='application/json') => {res.writeHead(status, {'Content-Type':type+'; charset=utf-8'});res.end(type === 'application/json' ? JSON.stringify(body) : body);};
     if (!hosts.includes(req.headers.host) || (req.headers.origin && req.headers.origin !== `http://${req.headers.host}`)) return send(403,{error:'Запрещённый Host или Origin'});
-    if (req.method !== 'GET') return send(405,{error:'Метод не поддерживается'});
     let url;
     try {url = new URL(req.url,`http://${req.headers.host}`);} catch {return send(400,{error:'Некорректный адрес'});}
+    const expectedMethod = url.pathname === attemptPath ? 'POST' : 'GET';
+    if (req.method !== expectedMethod) return send(405,{error:'Метод не поддерживается'});
     try {
+      if (url.pathname === lessonPath) {
+        await mkdir(dataRoot, {recursive:true});
+        return send(200, {lesson:getLesson(), state:getLessonState(learnerDb)});
+      }
+      if (url.pathname === attemptPath) {
+        if (req.headers['content-type']?.split(';')[0].trim().toLowerCase() !== 'application/json') {
+          return send(415, {error:'Ожидается JSON'});
+        }
+        if (Number(req.headers['content-length']) > maxAttemptBytes) {
+          req.resume();
+          return send(413, {error:'Тело запроса слишком большое'});
+        }
+        try {
+          const input = await attemptBody(req);
+          await mkdir(dataRoot, {recursive:true});
+          const attempt = submitAttempt(learnerDb, input);
+          return send(200, {attempt, state:getLessonState(learnerDb)});
+        } catch (error) {
+          if (error.code === 'ID_CONFLICT') return send(409, {error:'Идентификатор уже занят другой попыткой'});
+          if (error instanceof RangeError || error instanceof SyntaxError) {
+            return send(400, {error:'Некорректная попытка'});
+          }
+          throw error;
+        }
+      }
       if (url.pathname === '/api/v1/health') return send(200,{status:'ok',cloudAI:false,version:'0.1.0'});
+      if (url.pathname === '/api/v1/catalog') return send(200,await readCatalog(dataRoot));
+      if (url.pathname === '/api/v1/catalog/records') {
+        try { return send(200,await readRecords(dataRoot,url.searchParams)); }
+        catch (error) { if (error instanceof RangeError) return send(400,{error:'Некорректные параметры поиска'}); throw error; }
+      }
       if (url.pathname === '/api/v1/sources') {
         try { return send(200,JSON.parse(await readFile(resolve(dataRoot,'manifest.json'),'utf8'))); }
         catch(e) {if(e.code==='ENOENT') return send(200,{files:[],count:0,bytes:0}); throw e;}
