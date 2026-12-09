@@ -67,3 +67,15 @@ class RouteInstallTests(unittest.TestCase):
    with patch.multiple(sample,ARCHIVE_SHA256=sha(archive),WORKSHEET_SHA256=sha(worksheet),ANSWER_SHA256=sha(answer),ROUTE_AUDIO_SHA256=hashlib.sha256(raw).hexdigest(),ROUTE_AUDIO_SIZE=len(raw)):
     self.assertEqual(sample.install(root,data,'13-2')['status'],'installed');value=json.loads((data/'audio-playback.json').read_text(encoding='utf-8'));self.assertEqual(value['items'][0]['id'],'prior');self.assertEqual(value['items'][1]['sourceUrl'],sample.ROUTE_SOURCE_URL);self.assertEqual(sample.install(root,data,'13-2')['status'],'skipped');answer.write_bytes(b'changed')
     with self.assertRaises(ValueError):sample.install(root,data,'13-2')
+
+class OrderInstallTests(unittest.TestCase):
+ def test_order_track_requires_verified_archive_and_key(self):
+  with tempfile.TemporaryDirectory() as name:
+   root=Path(name)/'materials';folder=root/'Irodori/audio';folder.mkdir(parents=True);archive=folder/'GWS_X.zip';worksheet=root/'Irodori/Grammar_Worksheets_X.docx';answer=root/'Irodori/Grammar_Worksheets_Answer.docx';worksheet.write_bytes(b'worksheet');answer.write_bytes(b'answer');raw=b'order audio'
+   with zipfile.ZipFile(archive,'w') as z:z.writestr(sample.ORDER_MEMBER,raw)
+   sha=lambda p:hashlib.sha256(p.read_bytes()).hexdigest();data=Path(name)/'data'
+   with patch.multiple(sample,ARCHIVE_SHA256=sha(archive),WORKSHEET_SHA256=sha(worksheet),ANSWER_SHA256=sha(answer),ORDER_AUDIO_SHA256=hashlib.sha256(raw).hexdigest(),ORDER_AUDIO_SIZE=len(raw)):
+    self.assertEqual(sample.install(root,data,'6-1')['status'],'installed')
+    value=json.loads((data/'audio-playback.json').read_text(encoding='utf-8'));self.assertEqual(value['items'][0]['lessonId'],'irodori-starter-06')
+    self.assertEqual(sample.install(root,data,'6-1')['status'],'skipped');answer.write_bytes(b'changed')
+    with self.assertRaises(ValueError):sample.install(root,data,'6-1')

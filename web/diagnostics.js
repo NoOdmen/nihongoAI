@@ -6,10 +6,10 @@ const history = section.querySelector('[data-diagnostic-history]');
 let definition, retry, loadSequence=0;
 const label=make('label','Выберите проверку');label.htmlFor='diagnostic-set';
 const selector=document.createElement('select');selector.id='diagnostic-set';
-for(const [id,title] of [['starter-skills','Начальные пять навыков'],['minna-7-9-skills','Дополнительно: темы Minna 7–9'],['minna-11-12-skills','Дополнительно: темы Minna 11–12'],['minna-1-6-10-skills','Дополнительно: темы Minna 1–6 и 10'],['starter-transfer-writing','Самостоятельные письменные ответы'],['starter-reading-comprehension','Понимание коротких текстов'],['starter-listening-comprehension','Понимание коротких аудиофрагментов'],['starter-listening-details','Аудирование: две новые реплики'],['intro-curriculum-checkpoint','Контрольный срез начальных тем курса'],['independent-long-reading','Понимание связного текста']]) {const option=make('option',title);option.value=id;selector.append(option);}
+for(const [id,title] of [['starter-skills','Начальные пять навыков'],['minna-7-9-skills','Дополнительно: темы Minna 7–9'],['minna-11-12-skills','Дополнительно: темы Minna 11–12'],['minna-1-6-10-skills','Дополнительно: темы Minna 1–6 и 10'],['starter-transfer-writing','Самостоятельные письменные ответы'],['starter-reading-comprehension','Понимание коротких текстов'],['starter-listening-comprehension','Понимание коротких аудиофрагментов'],['starter-listening-details','Аудирование: две новые реплики'],['intro-curriculum-checkpoint','Контрольный срез начальных тем курса'],['independent-long-reading','Понимание связного текста'],['starter-listening-order-dialogue','Аудирование: учебный диалог']]) {const option=make('option',title);option.value=id;selector.append(option);}
 form.before(label,selector);
 const selectedSet=new URLSearchParams(location.search).get('set');
-if (['starter-skills','minna-7-9-skills','minna-11-12-skills','minna-1-6-10-skills','starter-transfer-writing','starter-reading-comprehension','starter-listening-comprehension','starter-listening-details','intro-curriculum-checkpoint','independent-long-reading'].includes(selectedSet)) selector.value=selectedSet;
+if (['starter-skills','minna-7-9-skills','minna-11-12-skills','minna-1-6-10-skills','starter-transfer-writing','starter-reading-comprehension','starter-listening-comprehension','starter-listening-details','intro-curriculum-checkpoint','independent-long-reading','starter-listening-order-dialogue'].includes(selectedSet)) selector.value=selectedSet;
 selector.addEventListener('change',()=>{retry=null;window.history.replaceState(null,'',selector.value==='starter-skills'?'/diagnostics':`/diagnostics?set=${encodeURIComponent(selector.value)}`);start();});
 
 function renderHistory(entries) {
@@ -42,7 +42,7 @@ async function loadHistory(id=definition.id, sequence=loadSequence) {
 }
 async function start() {
   const sequence=++loadSequence;form.replaceChildren();history.replaceChildren();status.textContent='Загрузка проверки…';
-  const checkpoint=['intro-curriculum-checkpoint','independent-long-reading'].includes(selector.value);
+  const checkpoint=['intro-curriculum-checkpoint','independent-long-reading','starter-listening-order-dialogue'].includes(selector.value);
   section.querySelector('.diagnostic-map').hidden=checkpoint;history.parentElement.hidden=checkpoint;
   try {
     const response = await fetch(`/api/v1/diagnostic?set=${encodeURIComponent(selector.value)}`); if (!response.ok) throw new Error();
@@ -55,7 +55,7 @@ async function start() {
       historyButton.addEventListener('click',async()=>{form.replaceChildren();history.parentElement.hidden=false;status.textContent='Загрузка истории…';try{await loadHistory(definition.id,sequence);status.textContent='Попытка прервана без сохранения.';}catch{status.textContent='Не удалось загрузить историю.';}});
       form.append(historyButton);
     }
-    if(['starter-listening-comprehension','starter-listening-details'].includes(definition.id)){const credit=make('p','© The Japan Foundation Japanese-Language Institute, Urawa. IRODORI Starter, урок 3, ❷; для личного изучения. ');const link=make('a','Источник аудио и рабочих листов');link.href='https://www.irodori.jpf.go.jp/en/resources.html';link.rel='noopener noreferrer';credit.append(link);form.append(credit);}
+    if(['starter-listening-comprehension','starter-listening-details','starter-listening-order-dialogue'].includes(definition.id)){const credit=make('p',definition.id==='starter-listening-order-dialogue'?'© The Japan Foundation Japanese-Language Institute, Urawa. IRODORI Starter, урок 6, ❶; только для личного изучения. ':'© The Japan Foundation Japanese-Language Institute, Urawa. IRODORI Starter, урок 3, ❷; для личного изучения. ');const link=make('a','Источник аудио и рабочих листов');link.href='https://www.irodori.jpf.go.jp/en/resources.html';link.rel='noopener noreferrer';credit.append(link);form.append(credit);}
     let previousPassage=null;const heard=new Set(), audioClips=new Map();let audioFailed=false;let submitButton;
     const audioKey=audio=>JSON.stringify([audio.id,audio.start,audio.end]);
     const updateSubmit=()=>{if(submitButton)submitButton.disabled=audioFailed || definition.items.some(item=>item.audio && !heard.has(audioKey(item.audio)));};
@@ -74,8 +74,19 @@ async function start() {
           const audio=document.createElement('audio');audio.preload='metadata';audio.src=`/api/v1/audio/${item.audio.id}`;audio.setAttribute('aria-label',`Аудиореплика ${number}`);
           const play=make('button',`Прослушать реплику ${number}`);play.type='button';const audioStatus=make('p','Прослушайте фрагмент перед ответом.');audioStatus.setAttribute('role','status');let playing=false;
           audio.addEventListener('error',()=>{audioFailed=true;playing=false;play.disabled=true;heard.delete(key);audioStatus.textContent='Не удалось загрузить локальную запись. Сдача недоступна.';updateSubmit();});
-          audio.addEventListener('timeupdate',()=>{if(playing && audio.currentTime>=item.audio.end){audio.pause();playing=false;heard.add(key);audioStatus.textContent='Фрагмент воспроизведён.';updateSubmit();}});
-          play.addEventListener('click',()=>{playing=true;audio.currentTime=item.audio.start;try{const promise=audio.play();if(promise && typeof promise.catch==='function')promise.catch(()=>{playing=false;audioStatus.textContent='Не удалось воспроизвести фрагмент. Попробуйте ещё раз.';});}catch{playing=false;audioStatus.textContent='Не удалось воспроизвести фрагмент. Попробуйте ещё раз.';}});
+          if(definition.id==='starter-listening-order-dialogue') {
+            let starting=false;
+            const interrupted=()=>{starting=false;playing=false;heard.delete(key);audio.pause();audioStatus.textContent='Прослушивание прервано. Воспроизведите фрагмент заново без перемотки.';updateSubmit();};
+            audio.addEventListener('seeking',()=>{if(playing || (starting && Math.abs(audio.currentTime-item.audio.start)>0.15))interrupted();});
+            audio.addEventListener('ratechange',()=>{if((playing || starting) && audio.playbackRate!==1)interrupted();});
+            audio.addEventListener('pause',()=>{if(playing)interrupted();});
+            audio.addEventListener('seeked',()=>{if(!starting)return; if(Math.abs(audio.currentTime-item.audio.start)>0.15 || audio.playbackRate!==1){interrupted();return;}starting=false;playing=true;try{const promise=audio.play();if(promise && typeof promise.catch==='function')promise.catch(interrupted);}catch{interrupted();}});
+            audio.addEventListener('timeupdate',()=>{if(!playing || audio.currentTime<item.audio.end)return;let complete=false;for(let i=0;i<audio.played.length;i++)if(audio.played.start(i)<=item.audio.start+0.15 && audio.played.end(i)>=item.audio.end-0.15)complete=true;playing=false;audio.pause();if(complete){heard.add(key);audioStatus.textContent='Фрагмент воспроизведён полностью.';}else{heard.delete(key);audioStatus.textContent='Фрагмент воспроизведён не полностью. Начните заново.';}updateSubmit();});
+            play.addEventListener('click',()=>{playing=false;starting=true;heard.delete(key);audio.pause();audio.playbackRate=1;audio.currentTime=item.audio.start;audioStatus.textContent='Воспроизводим фрагмент с начала.';updateSubmit();});
+          } else {
+            audio.addEventListener('timeupdate',()=>{if(playing && audio.currentTime>=item.audio.end){audio.pause();playing=false;heard.add(key);audioStatus.textContent='Фрагмент воспроизведён.';updateSubmit();}});
+            play.addEventListener('click',()=>{playing=true;audio.currentTime=item.audio.start;try{const promise=audio.play();if(promise && typeof promise.catch==='function')promise.catch(()=>{playing=false;audioStatus.textContent='Не удалось воспроизвести фрагмент. Попробуйте ещё раз.';});}catch{playing=false;audioStatus.textContent='Не удалось воспроизвести фрагмент. Попробуйте ещё раз.';}});
+          }
           form.append(play,audio,audioStatus);
         }
       }
@@ -104,7 +115,7 @@ form.addEventListener('submit',async event => {
   const button = form.querySelector('button[type=submit]');if(button.disabled)return; button.disabled = true; selector.disabled=true; status.textContent = 'Сохраняем результат…';
   try {
     const response = await fetch('/api/v1/diagnostic/submit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({clientId:retry.clientId,diagnosticId:definition.id,answers})});
-    if (response.status===503 && ['starter-listening-comprehension','starter-listening-details'].includes(definition.id)) {status.textContent='Локальная запись недоступна. Сдача невозможна до восстановления файла.';return;}
+    if (response.status===503 && ['starter-listening-comprehension','starter-listening-details','starter-listening-order-dialogue'].includes(definition.id)) {status.textContent='Локальная запись недоступна. Сдача невозможна до восстановления файла.';return;}
     if (!response.ok) throw new Error();
     retry = null;
     history.parentElement.hidden=false;

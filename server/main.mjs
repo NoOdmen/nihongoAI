@@ -226,6 +226,10 @@ export function createApp({dataRoot = resolve(root,'data'), webRoot = resolve(ro
               try {const audio=await readAudio(dataRoot,'104ecd5d9fc1a7ab36033b187f2242ce4177c052dd29fd4f9fe4ddcd7bad0b09');if(audio.status!==200)return send(503,{error:'Listening audio unavailable'});}
               catch {return send(503,{error:'Listening audio unavailable'});}
             }
+            if(input?.diagnosticId==='starter-listening-order-dialogue') {
+              try {const audio=await readAudio(dataRoot,'e66cc470123455beb29fcd127e368c8ef0bfa1ad1045e61fab59c611a670628d');if(audio.status!==200)return send(503,{error:'Listening audio unavailable'});}
+              catch {return send(503,{error:'Listening audio unavailable'});}
+            }
             return send(200, submitDiagnostic(diagnosticDb, input));
           }
           const attempt = submitAttempt(learnerDb, input);

@@ -23,15 +23,18 @@ ROUTE_MEMBER='GWS_X_L13_2.mp3'
 ROUTE_AUDIO_SHA256='6262b03f9a1fc4518889096db9471efa37a0d69999c70ecbda5f822c9362e453'
 ROUTE_AUDIO_SIZE=1152588
 ROUTE_SOURCE_URL='https://www.irodori.jpf.go.jp/en/worksheet/audio/starter_03.html'
+ORDER_MEMBER='GWS_X_L06_1.mp3'
+ORDER_AUDIO_SHA256='e66cc470123455beb29fcd127e368c8ef0bfa1ad1045e61fab59c611a670628d'
+ORDER_AUDIO_SIZE=1795602
 
 def install(root, data_root, track='1'):
     """Verify exact originals, install idempotently and preserve other registry entries."""
-    if track not in ('1','2','13-2'): raise ValueError('Неизвестная запись')
+    if track not in ('1','2','13-2','6-1'): raise ValueError('Неизвестная запись')
     root=Path(root); data_root=Path(data_root)
-    member,checksum,size=(MEMBER,AUDIO_SHA256,AUDIO_SIZE) if track=='1' else (SECOND_MEMBER,SECOND_AUDIO_SHA256,SECOND_AUDIO_SIZE) if track=='2' else (ROUTE_MEMBER,ROUTE_AUDIO_SHA256,ROUTE_AUDIO_SIZE)
+    member,checksum,size=(MEMBER,AUDIO_SHA256,AUDIO_SIZE) if track=='1' else (SECOND_MEMBER,SECOND_AUDIO_SHA256,SECOND_AUDIO_SIZE) if track=='2' else (ROUTE_MEMBER,ROUTE_AUDIO_SHA256,ROUTE_AUDIO_SIZE) if track=='13-2' else (ORDER_MEMBER,ORDER_AUDIO_SHA256,ORDER_AUDIO_SIZE)
     archive=root/'Irodori/audio/GWS_X.zip'; worksheet=root/'Irodori/Grammar_Worksheets_X.docx'
     answer=root/'Irodori/Grammar_Worksheets_Answer.docx'
-    if track in ('2','13-2') and digest(answer)!=ANSWER_SHA256: raise ValueError('Ключ отличается от проверенной версии')
+    if track in ('2','13-2','6-1') and digest(answer)!=ANSWER_SHA256: raise ValueError('Ключ отличается от проверенной версии')
     if digest(archive)!=ARCHIVE_SHA256 or digest(worksheet)!=WORKSHEET_SHA256: raise ValueError('Оригиналы отличаются от проверенной версии')
     with zipfile.ZipFile(archive) as z:
         entries=archive_entries(z)
@@ -40,12 +43,14 @@ def install(root, data_root, track='1'):
         data=z.read(candidates[0])
     if len(data)!=size or hashlib.sha256(data).hexdigest()!=checksum: raise ValueError('Контрольная сумма аудиозаписи не совпадает')
     if digest(archive)!=ARCHIVE_SHA256 or digest(worksheet)!=WORKSHEET_SHA256: raise ValueError('Оригиналы изменились во время проверки')
-    if track in ('2','13-2') and digest(answer)!=ANSWER_SHA256: raise ValueError('Ключ изменился во время проверки')
+    if track in ('2','13-2','6-1') and digest(answer)!=ANSWER_SHA256: raise ValueError('Ключ изменился во время проверки')
     label='❶' if track=='1' else '❷'
     evidence=('Локальный Grammar_Worksheets_X.docx и аудио ❶ побайтно совпадают с официальными файлами; лист урок 3, раздел ❶. Точная расшифровка аудио не проверена.' if track=='1' else 'Аудио ❷, рабочий лист и ключ побайтно совпадают с официальными файлами; урок 3, раздел ❷. Точная расшифровка аудио не проверена.')
     if track=='13-2':
         label='❷';evidence='Локальный аудиофайл совпадает с опубликованным MP3; лист и ключ урока 13, раздел ❷. Независимое прослушивание и пометка временных границ не проводились.'
-    entry=dict(id=checksum,title='IRODORI Starter — грамматический лист, урок '+('13' if track=='13-2' else '3')+', запись '+label,lessonId='irodori-starter-'+('13' if track=='13-2' else '03'),mime='audio/mpeg',bytes=size,attribution='© The Japan Foundation Japanese-Language Institute, Urawa. Только для личного изучения.',sourceUrl=ROUTE_SOURCE_URL if track=='13-2' else SOURCE_URL,rights=dict(status='verified_local',evidence=TERMS_URL+' — личное изучение; без публикации'),worksheetEvidence=evidence)
+    if track=='6-1':
+        label='❶';evidence='Локальный аудиофайл совпадает с опубликованным MP3; лист и ключ урока 6, раздел ❶, пункт 2; независимое прослушивание человеком не выполнялось.'
+    entry=dict(id=checksum,title='IRODORI Starter — грамматический лист, урок '+('13' if track=='13-2' else '6' if track=='6-1' else '3')+', запись '+label,lessonId='irodori-starter-'+('13' if track=='13-2' else '06' if track=='6-1' else '03'),mime='audio/mpeg',bytes=size,attribution='© The Japan Foundation Japanese-Language Institute, Urawa. Только для личного изучения.',sourceUrl=ROUTE_SOURCE_URL if track=='13-2' else SOURCE_URL,rights=dict(status='verified_local',evidence=TERMS_URL+' — личное изучение; без публикации'),worksheetEvidence=evidence)
     data_root.mkdir(parents=True,exist_ok=True)
     lock=data_root/'.audio-playback.lock'
     descriptor=os.open(lock,os.O_CREAT|os.O_EXCL|os.O_WRONLY,0o600)
@@ -81,7 +86,7 @@ def install(root, data_root, track='1'):
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description='Установить проверенный локальный аудиообразец IRODORI')
-    parser.add_argument('--track',choices=('1','2','13-2'),default='1',help='Номер записи: 1 (по умолчанию) или 2')
+    parser.add_argument('--track',choices=('1','2','13-2','6-1'),default='1',help='Номер записи: 1 (по умолчанию) или 2')
     parser.add_argument('--data-root',type=Path,default=ROOT/'data',help='Папка локального реестра (по умолчанию data/)')
     args=parser.parse_args()
     root=next((p for p in ROOT.iterdir() if p.is_dir() and p.name.casefold()=='материал'),None)

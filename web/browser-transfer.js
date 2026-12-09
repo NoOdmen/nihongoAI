@@ -1,4 +1,4 @@
-import {decodeOfflineBackup} from './offline-backup.js';
+import {decodeOfflineBackup,encodeOfflineBackup} from './offline-backup.js';
 import {decodeCourseBackup,decodePracticeBackup} from './offline-course.js';
 import {decodeDialogueBackup} from './dialogue-backup.js';
 import {decodeListeningBackup} from './listening-backup.js';
@@ -19,4 +19,16 @@ export function encodeBrowserTransfer(parts){
  for(let index=0;index<names.length;index++){const name=names[index];validators[index](parts[name]);objects[name]=JSON.parse(parts[name]);}
  if(version===2){decodePendingTransfer(parts.scripts);objects.scripts=JSON.parse(parts.scripts);}
  const raw=JSON.stringify({format:FORMAT,version,parts:objects});decodeBrowserTransfer(raw);return raw;
+}
+
+// The caller passes a fully validated container part and opens the corresponding
+// existing transactional store. No lesson or localStorage state is changed.
+export async function restoreTransactionalTransferPart(key,raw,openStore,assertCurrent=()=>{}){
+ let payload=raw;
+ if(key==='pilot') {const data=decodeOfflineBackup(raw);payload=encodeOfflineBackup({pilot:null,lessonEvents:[],cards:data.cards,reviewEvents:data.reviewEvents});}
+ else if(key==='course')decodeCourseBackup(raw);
+ else if(key==='practice')decodePracticeBackup(raw);
+ else throw new RangeError('Unsupported transactional part');
+ assertCurrent();const store=await openStore(key);
+ try{assertCurrent();return await (key==='pilot'?store.restoreBackup(payload):store.restore(payload));}finally{store.close();}
 }

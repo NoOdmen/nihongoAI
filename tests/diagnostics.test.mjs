@@ -281,3 +281,43 @@ test('independent long reading UI hides prior results until submission or explic
  runInNewContext(script,context);await new Promise(r=>setImmediate(r));assert.equal(map.hidden,true);assert.equal(history.parentElement.hidden,true);assert.equal(calls.some(url=>url.includes('/history')),false);
  const stop=form.children.find(item=>item.textContent==='Прервать попытку и открыть историю');assert.ok(stop);await stop.handlers.click();assert.equal(history.parentElement.hidden,false);assert.equal(form.children.length,0);assert.ok(calls.some(url=>url.includes('/history')));
 });
+
+test('order listening holds transcript and answers until submit; missing or corrupted audio blocks HTTP',async t=>{
+ const dir=mkdtempSync(join(tmpdir(),'nihongo-order-diagnostic-'));const app=createApp({dataRoot:dir});await new Promise(r=>app.listen(0,'127.0.0.1',r));t.after(async()=>{await new Promise(r=>app.close(r));rmSync(dir,{recursive:true,force:true});});
+ const base=`http://127.0.0.1:${app.address().port}`,id='starter-listening-order-dialogue',set=await (await fetch(`${base}/api/v1/diagnostic?set=${id}`)).json();
+ assert.equal(set.items.length,4);assert.ok(set.items.every(item=>item.audio.start===29.05 && item.audio.end===46 && !('answer' in item) && !('feedback' in item)));
+ assert.doesNotMatch(`${set.title} ${set.coverage}`,/заказ|кофе|напит|температур/iu);
+ assert.doesNotMatch(set.items.find(item=>item.id==='order-sequence').prompt,/кофе/iu);
+ assert.ok(set.items.find(item=>item.id==='order-main').options.includes('Об оплате уже готового заказа.'));
+ assert.ok(!('review' in set));assert.ok(!JSON.stringify(set).includes('ホット'));
+ const answers=set.items.map(item=>({itemId:item.id,answer:item.options[0]}));
+ const send=()=>fetch(`${base}/api/v1/diagnostic/submit`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({clientId:'order-no-file',diagnosticId:id,answers})});
+ assert.equal((await send()).status,503);assert.equal((await (await fetch(`${base}/api/v1/diagnostic/history?set=${id}`)).json()).length,0);
+ const fs=await import('node:fs/promises');const hash='e66cc470123455beb29fcd127e368c8ef0bfa1ad1045e61fab59c611a670628d';
+ await fs.mkdir(join(dir,'audio-assets'));await fs.writeFile(join(dir,'audio-assets',`${hash}.mp3`),'x');
+ await fs.writeFile(join(dir,'audio-playback.json'),JSON.stringify({schema:1,items:[{id:hash,title:'test',lessonId:'irodori-starter-06',mime:'audio/mpeg',bytes:1,attribution:'test',sourceUrl:'https://www.irodori.jpf.go.jp/en/worksheet/audio/starter_01.html',rights:{status:'verified_local',evidence:'test'},worksheetEvidence:'test'}]}));
+ assert.equal((await send()).status,503);assert.equal((await (await fetch(`${base}/api/v1/diagnostic/history?set=${id}`)).json()).length,0);
+});
+
+test('order listening grading keeps its own history and reveals review after submission',()=>{
+ const dir=mkdtempSync(join(tmpdir(),'nihongo-order-result-')),db=join(dir,'diagnostics.sqlite'),id='starter-listening-order-dialogue';try{
+  const answers=[{itemId:'order-main',answer:'О заказе напитка и уточнении, каким его подать.'},{itemId:'order-drink',answer:'Кофе.'},{itemId:'order-choice',answer:'Горячий.'},{itemId:'order-sequence',answer:'Сотрудник уточняет: горячий или холодный.'}];
+  const result=submitDiagnostic(db,{diagnosticId:id,clientId:'order-result',answers});assert.equal(result.correctCount,4);assert.match(result.translations[0].translation,/кофе/);assert.match(result.translations[0].analysis,/повторяют/);
+  assert.equal(submitDiagnostic(db,{diagnosticId:id,clientId:'order-result',answers}).replayed,true);assert.equal(getDiagnosticHistory(db,id).length,1);assert.equal(getDiagnosticHistory(db,'starter-listening-details').length,0);
+ }finally{rmSync(dir,{recursive:true,force:true});}
+});
+
+test('order listening requires continuous playback, rejects seeking and resets completion',async()=>{
+ const {runInNewContext}=await import('node:vm');const script=readFileSync(new URL('../web/diagnostics.js',import.meta.url),'utf8'),id='starter-listening-order-dialogue';
+ class Element {constructor(tag){this.tag=tag;this.children=[];this.handlers={};this.textContent='';this.value='';this.disabled=false;this.hidden=false;this.currentTime=0;this.playbackRate=1;this.played={length:0};}append(...children){this.children.push(...children);}before(...children){this.beforeChildren=children;}replaceChildren(...children){this.children=children;}addEventListener(name,fn){this.handlers[name]=fn;}setAttribute(){}pause(){}play(){return Promise.resolve();}querySelector(selector){return selector==='button[type=submit]'?this.children.find(child=>child.type==='submit'):null;}}
+ const form=new Element('form'),status=new Element('p'),history=new Element('div'),coverage=new Element('p'),map=new Element('details');history.parentElement=new Element('section');
+ const section={querySelector:s=>({'form':form,'[data-diagnostic-status]':status,'[data-diagnostic-history]':history,'[data-diagnostic-coverage]':coverage,'.diagnostic-map':map}[s])};
+ const context={document:{querySelector:()=>section,createElement:tag=>new Element(tag),createTextNode:text=>({textContent:text})},location:{search:`?set=${id}`},URLSearchParams,window:{history:{replaceState(){}}},fetch:async url=>({ok:true,json:async()=>url.includes('/history')?[]:getDiagnostic(id)}),crypto:{randomUUID:()=> 'id'}};
+ runInNewContext(script,context);await new Promise(r=>setImmediate(r));
+ const selector=form.beforeChildren.find(item=>item.tag==='select');const option=selector.children.find(item=>item.value===id);assert.equal(option.textContent,'Аудирование: учебный диалог');assert.doesNotMatch(coverage.textContent,/заказ|кофе|напит|температур/iu);
+ const audio=form.children.find(item=>item.tag==='audio'),play=form.children.find(item=>item.textContent==='Прослушать реплику 1'),submit=form.children.find(item=>item.type==='submit');
+ assert.equal(submit.disabled,true);play.handlers.click();audio.handlers.seeking();audio.handlers.seeked();audio.currentTime=46;audio.played={length:1,start:()=>40,end:()=>46};audio.handlers.timeupdate();assert.equal(submit.disabled,true);
+ play.handlers.click();audio.handlers.seeking();audio.handlers.seeked();audio.currentTime=35;audio.handlers.seeking();audio.currentTime=46;audio.played={length:1,start:()=>29.05,end:()=>46};audio.handlers.timeupdate();assert.equal(submit.disabled,true);
+ play.handlers.click();audio.handlers.seeking();audio.handlers.seeked();audio.currentTime=46;audio.played={length:1,start:()=>29.05,end:()=>46};audio.handlers.timeupdate();assert.equal(submit.disabled,false);
+ play.handlers.click();assert.equal(submit.disabled,true);
+});

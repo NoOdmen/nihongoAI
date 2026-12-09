@@ -17,6 +17,7 @@ async function registry(dataRoot) {
   for (const item of value.items) {
     if (!item || !HASH.test(item.id) || ids.has(item.id) || !MIME.has(item.mime) || !Number.isSafeInteger(item.bytes) || item.bytes<1 || item.bytes>MAX_BYTES || typeof item.title!=='string' || !item.title.trim() || item.title.length>200 || typeof item.lessonId!=='string' || !/^[a-z0-9-]{1,100}$/.test(item.lessonId) || item.rights?.status!=='verified_local' || typeof item.rights?.evidence!=='string' || !item.rights.evidence.trim() || typeof item.worksheetEvidence!=='string' || !item.worksheetEvidence.trim() || typeof item.attribution!=='string' || !item.attribution.trim() || item.attribution.length>300 || !['https://www.irodori.jpf.go.jp/en/worksheet/audio/starter_01.html','https://www.irodori.jpf.go.jp/en/worksheet/audio/starter_03.html'].includes(item.sourceUrl)) throw new Error('Invalid audio registry entry');
     if(item.sourceUrl.endsWith('/starter_03.html') && item.id!=='6262b03f9a1fc4518889096db9471efa37a0d69999c70ecbda5f822c9362e453') throw new Error('Invalid audio source');
+    if((item.lessonId==='irodori-starter-06' || item.id==='e66cc470123455beb29fcd127e368c8ef0bfa1ad1045e61fab59c611a670628d') && (item.lessonId!=='irodori-starter-06' || item.id!=='e66cc470123455beb29fcd127e368c8ef0bfa1ad1045e61fab59c611a670628d' || item.sourceUrl!=='https://www.irodori.jpf.go.jp/en/worksheet/audio/starter_01.html')) throw new Error('Invalid audio source');
     ids.add(item.id);
   }
   return value.items;
