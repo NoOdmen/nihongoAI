@@ -104,5 +104,10 @@ export const dictionaryExtra = [
   ['compare-densha','電車','でんしゃ','поезд','существительное','starter-which-comparison',1],
   ['compare-hayai','速い','はやい','быстрый','い-прилагательное','starter-houga-comparison',0],
   ['compare-kudamono','果物','くだもの','фрукты','существительное','starter-group-superlative',0],
+  ['counter-ippon','一本','いっぽん','один длинный предмет','счётное слово','starter-counter-hon',0],
+  ['counter-nisatsu','二冊','にさつ','две книги','счётное слово','starter-counter-satsu',1],
+  ['counter-nihiki','二匹','にひき','два небольших животных','счётное слово','starter-counter-hiki',1],
+  ['duration-nijikan','二時間','にじかん','два часа','существительное','starter-duration-hours',1],
+  ['duration-isshuukan','一週間','いっしゅうかん','одна неделя','существительное','starter-duration-weeks',0],
   ['ichiban','一番','いちばん','самый','наречие','starter-comparison',1]
 ].map(([id,japanese,reading,meaning,partOfSpeech,lessonId,index])=>({id,japanese,reading,meaning,partOfSpeech,exampleRefs:[[lessonId,index]]}));

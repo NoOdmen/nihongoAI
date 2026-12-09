@@ -278,6 +278,12 @@ const notes = {
   ,'starter-houga-comparison': {construction:'AよりBのほうが…',meaning:'Выбранная сторона сравнения',usage:'Bのほうが указывает на вариант с большим признаком.',limitations:'Второй вариант может быть понятен из контекста.',comparisons:[{lessonId:'starter-comparison',explanation:'AはBより… также сравнивает два предмета.'}]}
   ,'starter-group-superlative': {construction:'グループで何が一番 + 形容詞',meaning:'Вопрос о высшей степени в группе',usage:'Назовите группу и спросите, что в ней нравится больше всего.',limitations:'Группа должна быть известна из фразы или контекста.',comparisons:[{lessonId:'starter-comparison',explanation:'一番 также используется в ответе о высшей степени.'}]}
 
+  ,'starter-counter-hon': {construction:'一本 / 二本 / 三本',meaning:'Счёт длинных предметов',usage:'本 может считать карандаши: いっぽん, にほん, さんぼん.',limitations:'Выбор счётного слова зависит от предмета.',comparisons:[{lessonId:'starter-counter-flat',explanation:'枚 используется для плоских предметов.'}]}
+  ,'starter-counter-satsu': {construction:'一冊 / 二冊',meaning:'Счёт книг',usage:'冊 используется для книг: いっさつ, にさつ.',limitations:'Выбор счётного слова зависит от предмета.',comparisons:[{lessonId:'starter-counter-hon',explanation:'本 может считать длинные предметы, а 冊 — книги.'}]}
+  ,'starter-counter-hiki': {construction:'一匹 / 二匹 / 三匹',meaning:'Счёт небольших животных',usage:'匹 часто используется для кошек: いっぴき, にひき, さんびき.',limitations:'Выбор счётного слова зависит от животного и контекста.',comparisons:[{lessonId:'starter-counter-people',explanation:'人 используется для подсчёта людей.'}]}
+  ,'starter-duration-hours': {construction:'一時間 / 二時間',meaning:'Длительность в часах',usage:'時間 после числа обозначает продолжительность.',limitations:'一時 обозначает время на часах, а не длительность.',comparisons:[{lessonId:'starter-clock-minutes',explanation:'時 с に может обозначать время действия.'}]}
+  ,'starter-duration-weeks': {construction:'一週間 / 二週間 / 三日間',meaning:'Длительность в неделях и днях',usage:'一週間 — одна неделя, 三日間 — три дня.',limitations:'一日（いちにち） может быть длительностью; ついたち — первое число месяца.',comparisons:[{lessonId:'starter-calendar-special',explanation:'Одно и то же написание 一日 имеет разные чтения по смыслу.'}]}
+
 };
 const normalize = text => text.normalize('NFKC').toLocaleLowerCase('ru').trim();
 

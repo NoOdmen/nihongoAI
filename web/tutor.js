@@ -35,6 +35,8 @@ form.addEventListener('submit',async event=>{
  try {
   const response=await fetch('/api/v1/tutor/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(input)});
   if(!response.ok)throw new Error();const data=await response.json();
+  if(data.available===false && data.reason==='unverified_source_claim'){status.textContent='Ответ модели содержит непроверенную ссылку или номер страницы и не показан. Доступного проверенного источника нет.';return;}
+  if(data.available===false && data.reason==='unverified_action_claim'){status.textContent='Ответ модели содержит неподтверждённое утверждение о записи оценки и не показан. Модель не сохраняет оценки.';return;}
   if(data.available!==true || typeof data.answer!=='string' || data.unverified!==true)throw new Error();
   const grounding=data.grounding;
   const basis=grounding?.kind==='authored_lesson' && grounding.lessonId===input.lessonId && grounding.sourceVerification==='not_checked'?`Передан текст выбранного авторского урока: ${contextTitle}. Источники и ответ не проверены.`:grounding?.kind==='none' && grounding.lessonId===null && grounding.sourceVerification==='not_checked'?'Материал урока не передан; источники и ответ не проверены.':'Сведения об использованном материале не подтверждены.';
