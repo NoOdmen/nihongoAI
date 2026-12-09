@@ -266,6 +266,12 @@ const notes = {
   ,'starter-polite-direction': {construction:'こちら / そちら / あちら',meaning:'Вежливое указание направления',usage:'Выбор указывает сторону говорящего, собеседника или удалённую от обоих.',limitations:'Значение зависит от ситуации; слова могут обозначать и другие объекты.',comparisons:[{lessonId:'starter-point-place',explanation:'ここ・そこ・あそこ тоже указывают место.'}]}
   ,'starter-price-yen': {construction:'いくらですか / 数字 + 円',meaning:'Цена в иенах',usage:'円 обозначает иены; 三百円 читается さんびゃくえん.',limitations:'Для других сумм нужно проверить соответствующие чтения.',comparisons:[{lessonId:'starter-shop-question',explanation:'いくらですか используется для вопроса о цене.'}]}
 
+  ,'starter-understand-ga': {construction:'対象 + が分かります',meaning:'Понимание',usage:'То, что понимают, в этой модели часто отмечается が.',limitations:'Понимание языка не обязательно означает умение говорить.',comparisons:[{lessonId:'starter-noun-ability',explanation:'言語ができます может сообщать о владении языком.'}]}
+  ,'starter-noun-ability': {construction:'言語 + ができます',meaning:'Владение языком',usage:'Название языка с ができます может сообщать о владении им.',limitations:'Степень владения зависит от контекста.',comparisons:[{lessonId:'starter-ability-koto',explanation:'辞書形 + ことができます выражает умение или возможность действия.'}]}
+  ,'starter-skill-jouzu': {construction:'活動 + が上手です / 下手です',meaning:'Оценка навыка',usage:'上手 и 下手 могут оценивать навык в названной деятельности.',limitations:'Прямая оценка 下手 может прозвучать невежливо.',comparisons:[{lessonId:'starter-na-adjective',explanation:'上手 и 下手 относятся к な-прилагательным.'}]}
+  ,'starter-dislike-kirai': {construction:'対象 + が嫌いです',meaning:'Нелюбовь',usage:'嫌い выражает неприязнь к названному объекту.',limitations:'Степень выражения может отличаться от 好きではありません.',comparisons:[{lessonId:'starter-like',explanation:'好き выражает симпатию.'}]}
+  ,'starter-possess-arimasu': {construction:'お金 / 時間 + があります / ありません',meaning:'Наличие денег или времени',usage:'あります и ありません могут сообщать о наличии или отсутствии.',limitations:'Обладатель определяется контекстом; у あります есть и другие употребления.',comparisons:[{lessonId:'starter-place-existence',explanation:'あります также сообщает о существовании предмета в месте.'}]}
+
 };
 const normalize = text => text.normalize('NFKC').toLocaleLowerCase('ru').trim();
 

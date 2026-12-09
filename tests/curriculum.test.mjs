@@ -82,7 +82,7 @@ test('chapters cover stable lesson IDs and curriculum API exposes public metadat
   const course=getCurriculum(),chapters=new Set(course.chapters.map(item=>item.id));
   assert.equal(chapters.size,course.chapters.length);
   assert.ok(course.lessons.every(item=>chapters.has(item.chapterId)));
-  assert.equal(course.lessons.length,137);
+  assert.equal(course.lessons.length,142);
   assert.equal(course.lessons.filter(item=>item.chapterId==='places').length,7);
   assert.deepEqual(course.lessons.find(item=>item.id==='starter-place-existence').prerequisites,['starter-shop-question']);
   assert.ok(course.lessons.filter(item=>item.chapterId==='places').flatMap(item=>item.exercises).filter(item=>item.type==='input').length>=3);
@@ -565,4 +565,33 @@ test('introduction chapter connects identity, age, direction and price with tran
     assert.equal(gradeCourseInput({...task,type:'input'},task.errors[0].answers[0]).verdict,'incorrect');
     assert.equal(gradeCourseInput({...task,type:'input'},'別の答え').verdict,'disputed');
   }
+});
+
+test('understanding chapter teaches distinct skills and grades transfer contexts', async () => {
+  const {gradeCourseInput}=await import('../server/course-grading.mjs');
+  const {getChapterPracticeContent}=await import('../server/chapter-practice-content.mjs');
+  const {searchGrammar}=await import('../server/grammar.mjs');
+  const {searchDictionary}=await import('../server/dictionary.mjs');
+  const lessons=getCurriculum().lessons.filter(item=>item.chapterId==='understanding');
+  assert.equal(lessons.length,5);
+  for(const [index,lesson] of lessons.entries()){
+    assert.deepEqual(lesson.prerequisites,[index?lessons[index-1].id:'starter-like']);
+    assert.equal(lesson.examples.length,2);
+    assert.ok(lesson.sources.every(source=>source.kind==='local' && source.status==='license_unverified'));
+    assert.ok(searchGrammar().entries.some(entry=>entry.lessonId===lesson.id));assert.ok(searchDictionary('','',lesson.id).total>0);
+    const input=lesson.exercises.find(item=>item.type==='input');
+    assert.equal(gradeCourseInput(input,input.accepted[0]).verdict,'correct');
+    assert.equal(gradeCourseInput(input,input.errors[0].answers[0]).verdict,'incorrect');
+    assert.equal(gradeCourseInput(input,'別の答え').verdict,'disputed');
+  }
+  const tasks=getChapterPracticeContent().filter(item=>item.chapterId==='understanding');assert.equal(tasks.length,3);
+  for(const task of tasks){
+    assert.equal(task.status,'review_needed');
+    for(const answer of task.accepted) assert.equal(gradeCourseInput({...task,type:'input'},`${answer}。`).verdict,'correct');
+    assert.equal(gradeCourseInput({...task,type:'input'},task.errors[0].answers[0]).verdict,'incorrect');
+    assert.equal(gradeCourseInput({...task,type:'input'},'別の答え').verdict,'disputed');
+  }
+  assert.equal(gradeCourseInput({...tasks[1],type:'input'},'今はお金がありませんから、 本を買いません。').verdict,'correct');
+  assert.equal(gradeCourseInput({...tasks[1],type:'input'},'今お金がありませんから、本を買いません').verdict,'correct');
+  assert.equal(gradeCourseInput({...tasks[1],type:'input'},'お金がありませんから、今は本を買いません').verdict,'disputed');
 });

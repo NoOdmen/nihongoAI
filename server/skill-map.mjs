@@ -1,5 +1,14 @@
 import { getChapterPracticeContent } from './chapter-practice-content.mjs';
-import { getDiagnosticEvidenceDefinitions } from './diagnostics.mjs';
+import { getDiagnosticEvidenceDefinitions, getDiagnostic } from './diagnostics.mjs';
+
+// Reviewed direct constructions only; reading questions test comprehension of
+// a passage, so the grammar occurring in that passage is not linked here.
+const checkpointLinks = new Map([
+  ['grammar-negative','starter-negative-copula'],
+  ['grammar-also','starter-also-mo'],
+  ['write-question','starter-question-ka'],
+  ['write-object','starter-object-wo']
+]);
 
 // A lesson is the narrowest reviewed association available for transfer tasks.
 // A linked transfer can cover several lessons, so it is not proof of each skill.
@@ -21,6 +30,11 @@ export function buildSkillMap(lessons, lessonRows, transferRows, transferStatus,
     for (const id of new Set(task.lessonIds)) if (map.has(id)) add(map.get(id).transfer, row, task.id, row.hint_used === 0 ? 'independent' : row.hint_used === 1 ? 'assisted' : 'unknown');
   }
   const definitions=new Map(getDiagnosticEvidenceDefinitions().map(set=>[set.id,set]));
+  const checkpoint=getDiagnostic('intro-curriculum-checkpoint');
+  if(checkpoint.version==='1') definitions.set(checkpoint.id,{
+    id:checkpoint.id,version:checkpoint.version,
+    items:checkpoint.items.map(item=>({id:item.id,lessonId:checkpointLinks.get(item.id)===item.lessonId?item.lessonId:null}))
+  });
   let skippedDiagnosticRecords=0;
   for (const row of diagnosticRows) {
     let result;

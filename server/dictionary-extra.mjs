@@ -96,5 +96,10 @@ export const dictionaryExtra = [
   ['intro-hatachi','二十歳','はたち','двадцать лет','существительное','starter-ask-age',0],
   ['intro-achira','あちら','あちら','вон там; вон туда','местоимение','starter-polite-direction',1],
   ['intro-sanbyakuen','三百円','さんびゃくえん','триста иен','существительное','starter-price-yen',1],
+  ['understanding-shitsumon','質問','しつもん','вопрос','существительное','starter-understand-ga',1],
+  ['understanding-eigo','英語','えいご','английский язык','существительное','starter-noun-ability',0],
+  ['understanding-ryouri','料理','りょうり','приготовление еды','существительное','starter-skill-jouzu',0],
+  ['understanding-coffee','コーヒー','こーひー','кофе','существительное','starter-dislike-kirai',0],
+  ['understanding-okane','お金','おかね','деньги','существительное','starter-possess-arimasu',1],
   ['ichiban','一番','いちばん','самый','наречие','starter-comparison',1]
 ].map(([id,japanese,reading,meaning,partOfSpeech,lessonId,index])=>({id,japanese,reading,meaning,partOfSpeech,exampleRefs:[[lessonId,index]]}));

@@ -204,3 +204,15 @@ test('review analytics distinguishes missing, legacy and unavailable logs',()=>{
   result=getProgress(dir);assert.equal(result.reviewAnalytics.status,'unavailable');
  } finally {rmSync(dir,{recursive:true,force:true});}
 });
+
+test('checkpoint links only direct grammar and writing evidence, never passage context',async()=>{
+ const {getDiagnostic,submitDiagnostic}=await import('../server/diagnostics.mjs');const dir=mkdtempSync(join(tmpdir(),'nihongo-skill-checkpoint-')),path=join(dir,'diagnostics.sqlite');
+ try{const set=getDiagnostic('intro-curriculum-checkpoint'),values={'grammar-negative':'これは新聞ではありません。','grammar-also':'Это не японская книга.','reading-route':'От школы до библиотеки.','reading-action':'Книгу на японском языке.','write-question':'これは雑誌ですか','write-object':'private unclear'};const answers=set.items.map(item=>({itemId:item.id,answer:values[item.id]}));const first=submitDiagnostic(path,{clientId:'private-checkpoint',diagnosticId:set.id,answers});submitDiagnostic(path,{clientId:'private-repeat',diagnosticId:set.id,answers});
+ const db=new DatabaseSync(path);try{const insert=db.prepare('INSERT INTO diagnostic_attempts VALUES (?,?,?)');insert.run('old','[]',JSON.stringify({...first,version:'old'}));insert.run('broken','[]',JSON.stringify({...first,results:first.results.slice(0,-1)}));}finally{db.close();}
+ const map=getProgress(dir).skillMap,topic=id=>map.items.find(item=>item.id===id).diagnostic;assert.equal(topic('starter-negative-copula').unknownAssistanceCorrect,2);assert.equal(topic('starter-negative-copula').independentCorrect,0);assert.equal(topic('starter-negative-copula').distinctTasks,1);assert.ok(topic('starter-negative-copula').lastAttempt);assert.equal(topic('starter-also-mo').incorrect,2);assert.equal(topic('starter-question-ka').unknownAssistanceCorrect,2);assert.equal(topic('starter-object-wo').disputed,2);assert.equal(topic('starter-from-to').total,0);assert.equal(map.skippedDiagnosticRecords,1);assert.doesNotMatch(JSON.stringify(map),/private unclear|private-checkpoint|private-repeat/);
+ }finally{rmSync(dir,{recursive:true,force:true});}
+});
+
+test('checkpoint derives targets from reviewed definition rather than persisted lesson labels',async()=>{
+ const {buildSkillMap}=await import('../server/skill-map.mjs'),{getDiagnostic}=await import('../server/diagnostics.mjs');const set=getDiagnostic('intro-curriculum-checkpoint');const result={diagnosticId:set.id,version:set.version,createdAt:'2026-01-03T00:00:00Z',results:set.items.map(item=>({itemId:item.id,lessonId:'starter-from-to',correct:true}))};const lessons=['starter-negative-copula','starter-from-to'].map(id=>({id,title:id,version:'1',exercises:[]}));const map=buildSkillMap(lessons,[],[],'no_data',[{result_json:JSON.stringify(result)}],'available');assert.equal(map.items.find(x=>x.id==='starter-negative-copula').diagnostic.unknownAssistanceCorrect,1);assert.equal(map.items.find(x=>x.id==='starter-from-to').diagnostic.total,0);
+});
