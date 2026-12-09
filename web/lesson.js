@@ -43,20 +43,26 @@ function renderLesson() {
     }
     const button = make('button', 'Проверить'); button.type = 'submit'; form.append(button);
     const resultText = lastAttempt ? `${verdicts[lastAttempt.verdict]}. ${lastAttempt.feedback}` : '';
-    const feedback = make('p', resultText, 'lesson-feedback'); feedback.setAttribute('role', 'status'); form.append(feedback);
+    const feedback = make('p', resultText, 'lesson-feedback');
+    if (lastAttempt) feedback.dataset.verdict = lastAttempt.verdict;
+    feedback.setAttribute('role', 'status'); form.append(feedback);
     form.addEventListener('submit', async event => {
       event.preventDefault(); const answer = new FormData(form).get('answer');
       if (typeof answer !== 'string' || !answer.trim()) return;
       const previous = retries.get(exercise.id);
       const clientId = previous?.answer === answer ? previous.clientId : crypto.randomUUID();
       retries.set(exercise.id, {answer, clientId}); button.disabled = true; feedback.textContent = 'Сохраняем ответ…';
+      delete feedback.dataset.verdict;
       try {
         const response = await fetch('/api/v1/lesson/attempt', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({clientId, exerciseId:exercise.id, answer})});
         if (!response.ok) throw new Error();
         const result = await response.json(); retries.delete(exercise.id); state = result.state; renderLesson();
         const target = document.querySelector(`[data-exercise="${exercise.id}"] .lesson-feedback`);
         if (target) { target.tabIndex = -1; target.focus(); }
-      } catch { feedback.textContent = 'Не удалось сохранить ответ. Проверьте сервер и попробуйте ещё раз.'; }
+      } catch {
+        feedback.dataset.verdict = 'incorrect';
+        feedback.textContent = 'Не удалось сохранить ответ. Проверьте сервер и попробуйте ещё раз.';
+      }
       finally { button.disabled = false; }
     });
     form.dataset.exercise = exercise.id; exercises.append(form);

@@ -1,8 +1,20 @@
 {
-  "name": "nihongo-ai", "version": "0.1.0", "private": true, "type": "module",
+  "name": "nihongo-ai",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
   "scripts": {
-    "start": "node server/main.mjs", "build": "node scripts/build.mjs",
-    "test": "node --test tests/*.test.mjs", "test:content": "python -m unittest discover -s tests -p test_*.py -v",
-    "inventory": "python -m content_engine.inventory", "import:sample": "python -m content_engine.import_docx"
-  }, "engines": { "node": ">=24" }
+    "start": "node server/main.mjs",
+    "build": "node scripts/build.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "test:content": "python -m unittest discover -s tests -p test_*.py -v",
+    "inventory": "python -m content_engine.inventory",
+    "import:sample": "python -m content_engine.import_docx"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "dependencies": {
+    "ts-fsrs": "6.0.1"
+  }
 }

@@ -4,12 +4,18 @@ import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
 import { readCatalog, readRecords } from './catalog.mjs';
 import { getLesson, getLessonState, submitAttempt } from './lesson.mjs';
+import { nextReview, revealReview, rateReview } from './reviews.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const assets = new Map([['/', ['index.html','text/html']], ['/app.js',['app.js','text/javascript']], ['/style.css',['style.css','text/css']]]);
 assets.set('/lesson.js', ['lesson.js', 'text/javascript']);
+assets.set('/review.js', ['review.js', 'text/javascript']);
 const lessonPath = '/api/v1/lesson';
 const attemptPath = lessonPath + '/attempt';
+const reviewsPath = '/api/v1/reviews';
+const reviewRevealPath = reviewsPath + '/reveal';
+const reviewRatePath = reviewsPath + '/rate';
+const postPaths = new Set([attemptPath, reviewRevealPath, reviewRatePath]);
 const maxAttemptBytes = 8192;
 
 async function attemptBody(req) {
@@ -38,14 +44,15 @@ export function createApp({dataRoot = resolve(root,'data'), webRoot = resolve(ro
     if (!hosts.includes(req.headers.host) || (req.headers.origin && req.headers.origin !== `http://${req.headers.host}`)) return send(403,{error:'Запрещённый Host или Origin'});
     let url;
     try {url = new URL(req.url,`http://${req.headers.host}`);} catch {return send(400,{error:'Некорректный адрес'});}
-    const expectedMethod = url.pathname === attemptPath ? 'POST' : 'GET';
+    const expectedMethod = postPaths.has(url.pathname) ? 'POST' : 'GET';
     if (req.method !== expectedMethod) return send(405,{error:'Метод не поддерживается'});
     try {
+      if (url.pathname === reviewsPath) return send(200, await nextReview(dataRoot));
       if (url.pathname === lessonPath) {
         await mkdir(dataRoot, {recursive:true});
         return send(200, {lesson:getLesson(), state:getLessonState(learnerDb)});
       }
-      if (url.pathname === attemptPath) {
+      if (postPaths.has(url.pathname)) {
         if (req.headers['content-type']?.split(';')[0].trim().toLowerCase() !== 'application/json') {
           return send(415, {error:'Ожидается JSON'});
         }
@@ -55,13 +62,15 @@ export function createApp({dataRoot = resolve(root,'data'), webRoot = resolve(ro
         }
         try {
           const input = await attemptBody(req);
+          if (url.pathname === reviewRevealPath) return send(200, await revealReview(dataRoot, input));
+          if (url.pathname === reviewRatePath) return send(200, await rateReview(dataRoot, input));
           await mkdir(dataRoot, {recursive:true});
           const attempt = submitAttempt(learnerDb, input);
           return send(200, {attempt, state:getLessonState(learnerDb)});
         } catch (error) {
           if (error.code === 'ID_CONFLICT') return send(409, {error:'Идентификатор уже занят другой попыткой'});
           if (error instanceof RangeError || error instanceof SyntaxError) {
-            return send(400, {error:'Некорректная попытка'});
+            return send(400, {error:'Некорректные данные ответа'});
           }
           throw error;
         }

@@ -1,0 +1,82 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { DefaultScheduler, Rating } from 'ts-fsrs';
+
+const scheduler = await DefaultScheduler({version:'FSRS-7', enableFuzz:false});
+const ratings = {again:Rating.Again, hard:Rating.Hard, good:Rating.Good, easy:Rating.Easy};
+
+function cards(root) {
+  let doc;
+  try { doc = JSON.parse(readFileSync(join(root, 'anki-cards.json'), 'utf8')); }
+  catch (error) { if (error.code === 'ENOENT') return null; throw error; }
+  if (!doc || !Array.isArray(doc.cards)) throw new Error('Invalid card data');
+  const seen = new Set();
+  for (const card of doc.cards) {
+    if (!card || !['id','deck','front','back'].every(k => typeof card[k] === 'string') || !card.id || card.id.length > 256 || seen.has(card.id)) throw new Error('Invalid card data');
+    seen.add(card.id);
+  }
+  return doc.cards;
+}
+function openDb(root) {
+  const db = new DatabaseSync(join(root,'reviews.sqlite'));
+  try {
+    db.exec(`PRAGMA trusted_schema=OFF; PRAGMA busy_timeout=5000;
+      CREATE TABLE IF NOT EXISTS fsrs_cards (id TEXT PRIMARY KEY, due_at TEXT NOT NULL, state_json TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS fsrs_log (client_id TEXT PRIMARY KEY, card_id TEXT NOT NULL, rating TEXT NOT NULL, due_at TEXT NOT NULL, log_json TEXT NOT NULL);`);
+    return db;
+  } catch (error) {db.close(); throw error;}
+}
+function validateId(id) { if (typeof id !== 'string' || !id || id.length > 256) throw new RangeError('Invalid card ID'); }
+
+export function nextReview(dataRoot) {
+  const all = cards(dataRoot);
+  if (!all) return {card:null,remaining:0,available:false};
+  const db = openDb(dataRoot);
+  try {
+    const states = new Map(db.prepare('SELECT id,due_at FROM fsrs_cards').all().map(row => [row.id,row.due_at]));
+    const now = new Date().toISOString();
+    const due = all.filter(card => !states.has(card.id) || states.get(card.id) <= now);
+    // Review scheduled cards first when their due time arrives.
+    due.sort((a,b) => Number(states.has(b.id)) - Number(states.has(a.id))
+      || (states.get(a.id) ?? '').localeCompare(states.get(b.id) ?? '') || a.id.localeCompare(b.id));
+    const first = due[0];
+    return {card:first ? {id:first.id,deck:first.deck,front:first.front} : null, remaining:due.length,available:true};
+  } finally {db.close();}
+}
+
+export function revealReview(dataRoot, input) {
+  if (!input || Object.keys(input).some(k => k !== 'id')) throw new RangeError('Invalid request');
+  validateId(input.id);
+  const card = cards(dataRoot)?.find(item => item.id === input.id);
+  if (!card) throw new RangeError('Unknown card');
+  return {back:card.back};
+}
+
+export function rateReview(dataRoot, input) {
+  if (!input || Object.keys(input).some(k => !['id','clientId','rating'].includes(k))) throw new RangeError('Invalid request');
+  validateId(input.id);
+  if (typeof input.clientId !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(input.clientId) || !Object.hasOwn(ratings,input.rating)) throw new RangeError('Invalid rating');
+  const db = openDb(dataRoot);
+  try {
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      const old = db.prepare('SELECT * FROM fsrs_log WHERE client_id=?').get(input.clientId);
+      if (old) {
+        if (old.card_id !== input.id || old.rating !== input.rating) {const error = new Error('Review ID already used'); error.code='ID_CONFLICT'; throw error;}
+        db.exec('COMMIT'); return {dueAt:old.due_at};
+      }
+      if (!cards(dataRoot)?.some(card => card.id === input.id)) throw new RangeError('Unknown card');
+      const now = new Date();
+      const row = db.prepare('SELECT state_json,due_at FROM fsrs_cards WHERE id=?').get(input.id);
+      if (row && row.due_at > now.toISOString()) throw new RangeError('Card is not due');
+      const card = row ? JSON.parse(row.state_json) : scheduler.newCard({cardId:input.id,now});
+      if (row) {card.dueAt = new Date(card.dueAt); card.lastReviewAt = card.lastReviewAt ? new Date(card.lastReviewAt) : null;}
+      const result = scheduler.review({card,grade:ratings[input.rating],now});
+      const dueAt = result.card.dueAt.toISOString();
+      db.prepare('INSERT INTO fsrs_cards VALUES (?,?,?) ON CONFLICT(id) DO UPDATE SET due_at=excluded.due_at,state_json=excluded.state_json').run(input.id,dueAt,JSON.stringify(result.card));
+      db.prepare('INSERT INTO fsrs_log VALUES (?,?,?,?,?)').run(input.clientId,input.id,input.rating,dueAt,JSON.stringify(result.revlog));
+      db.exec('COMMIT'); return {dueAt};
+    } catch (error) {db.exec('ROLLBACK'); throw error;}
+  } finally {db.close();}
+}

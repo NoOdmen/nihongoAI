@@ -1,4 +1,5 @@
-"""Validate APKG media indexes and payloads; this is not a collection import."""
+"""Validate APKG media and stage supported modern collections locally."""
+import argparse
 import hashlib
 import json
 import re
@@ -147,3 +148,15 @@ def import_collection(path, db_path, dry_run=True):
             db.executemany('INSERT INTO apkg_media VALUES(?,?,?,?,?,?)',[(checksum,*r) for r in media_rows])
         db.commit()
     return report
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description='Локальный импорт современной колоды Anki')
+    parser.add_argument('--apply', action='store_true')
+    materials = next((path for path in ROOT.iterdir() if path.is_dir() and path.name.casefold() == 'материал'), None)
+    args = parser.parse_args()
+    archives = sorted(materials.glob('*.apkg')) if materials else []
+    if len(archives) != 1:
+        parser.exit(1, 'Для этой команды нужна одна колода APKG в корне папки материалов.\n')
+    result = import_collection(archives[0], ROOT / 'data/apkg-staging.sqlite', dry_run=not args.apply)
+    print(json.dumps(result, ensure_ascii=False))
