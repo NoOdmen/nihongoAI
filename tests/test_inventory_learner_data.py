@@ -15,7 +15,7 @@ class InventoryLearnerTests(unittest.TestCase):
    root=Path(name);completed=subprocess.run([sys.executable,'-m','scripts.inventory_learner_data','--data',str(root)],capture_output=True,text=True,encoding='utf-8');self.assertEqual(completed.returncode,0,completed.stderr);value=json.loads(completed.stdout);self.assertTrue(all(item['file']['state']=='absent' for item in value['server_databases']));self.assertEqual(list(root.iterdir()),[])
  def test_known_unexported_and_exported_storage_scopes_are_explicit(self):
   with tempfile.TemporaryDirectory() as name:
-   value=inventory(name);layers={row['id']:row for row in value['browser']['layers']};self.assertEqual(layers['kana_kanji_pending']['recovery'],'not_in_settings_backup');self.assertIn('localStorage:nihongo-dialogue-session-v1',layers['dialogue_pointers']['storage']);self.assertEqual(len(LISTENING_KEYS),15);self.assertEqual(len(_dialogue_keys()),18);self.assertEqual(layers['listening']['recovery'],'settings_listening_backup');self.assertIn('не проверяет',value['limitations'][0])
+   value=inventory(name);layers={row['id']:row for row in value['browser']['layers']};self.assertEqual(layers['kana_kanji_pending']['recovery'],'settings_browser_transfer_v2');self.assertIn('localStorage:nihongo-dialogue-session-v1',layers['dialogue_pointers']['storage']);self.assertEqual(len(LISTENING_KEYS),15);self.assertEqual(len(_dialogue_keys()),18);self.assertEqual(layers['listening']['recovery'],'settings_listening_backup');self.assertIn('не проверяет',value['limitations'][0])
  def test_inventory_keys_and_recovery_ids_match_current_runtime(self):
   root=Path(__file__).resolve().parents[1]
   dialogue=(root/'web/dialogue-backup.js').read_text(encoding='utf-8').split('const scenarios={',1)[1].split('};',1)[0]

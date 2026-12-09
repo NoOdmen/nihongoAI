@@ -1,3 +1,4 @@
+import {writePending,pendingHistoryStatus} from './script-pending.js';
 // A small first lesson: the two scripts share the same basic readings.
 export function compareKana(drills, group='basic') {
   const h=drills.find(item=>item.id==='hiragana'); const hira=group==='basic'?h?.table:h?.groups?.[group];
@@ -9,11 +10,20 @@ function mount() {
   const content=document.querySelector('#kana-content'),status=document.querySelector('#kana-status');
   if(!content || !status) return;
   const el=(tag,text)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;return node;};
-  let lesson,state,script='hiragana',group='basic',character='あ',pending=null;
+  let lesson,state,script='hiragana',group='basic',character='あ',pending=null,pendingIssue=false;
   const key='nihongo-kana-pending-v1';
-  try {pending=JSON.parse(localStorage.getItem(key)||'null');} catch {}
-  const save=value=>{pending=value;try{if(value)localStorage.setItem(key,JSON.stringify(value));else localStorage.removeItem(key);}catch{}};
+  let pendingRaw=null;try {pendingRaw=localStorage.getItem(key);pending=JSON.parse(pendingRaw||'null');} catch {}
+  const save=async value=>{pendingRaw=await writePending(localStorage,'kana',pendingRaw,value);pending=value;};
+  function showPendingIssue(){
+    content.replaceChildren();const message=el('p','Ожидающий ответ конфликтует с историей или больше недоступен в текущем задании. До удаления попробуйте сохранить общий файл браузера в настройках.');
+    const remove=el('button','Убрать ожидающий ответ');remove.type='button';remove.addEventListener('click',async()=>{
+      if(!window.confirm('Убрать ожидающий ответ с этого устройства? Он больше не будет доступен для повтора.'))return;
+      remove.disabled=true;try{await save(null);pendingIssue=false;script='hiragana';group='basic';character=lesson.drills.find(d=>d.id===script).table[0].character;render();}catch{remove.disabled=false;status.textContent='Ответ изменился в другой вкладке или хранилище недоступно. Обновите страницу.';}
+    });content.append(message,remove);status.textContent='Ожидающий ответ сохранён; требуется решение пользователя.';
+  }
+
   function render() {
+    if(pendingIssue){showPendingIssue();return;}
     content.replaceChildren();
     const description=el('p',lesson.description);content.append(description);
     const groupLabel=el('label','Раздел '),groupSelect=el('select');
@@ -41,21 +51,21 @@ function mount() {
     if(last)content.append(el('p',last.feedback));
     const history=el('details');history.append(el('summary',`История ответов: ${state.attempts.length}`));const list=el('ol');
     for(const item of state.attempts.slice(-20).reverse())list.append(el('li',`${item.character}: ${item.answer} — ${item.feedback}`));history.append(list);content.append(history);
-    status.textContent=pending?'Предыдущая отправка не подтверждена. Нажмите тот же ответ, чтобы повторить её.':'Выберите чтение знака.';
+    status.textContent=pending?(pending.held?'Восстановленный ответ ждёт ручной отправки. Нажмите тот же ответ, чтобы повторить её.':'Предыдущая отправка не подтверждена. Нажмите тот же ответ, чтобы повторить её.'):'Выберите чтение знака.';
   }
   async function load(){
     status.textContent='Загружаем кана…';
     try {const response=await fetch('/api/v1/kana');if(!response.ok)throw new Error();({lesson,state}=await response.json());compareKana(lesson.drills);
-      if(pending && state.attempts.some(item=>item.clientId===pending.clientId))save(null);
-      if(pending){script=pending.script;character=pending.character;const d=lesson.drills.find(x=>x.id===script);group=['basic','voiced','yoon'].find(g=>(g==='basic'?d?.table:d?.groups?.[g])?.some(x=>x.character===character))||'basic';}render();
+      if(pending){const confirmation=pendingHistoryStatus('kana',pending,state.attempts);if(confirmation==='confirmed')await save(null);else if(confirmation==='conflict')pendingIssue=true;}
+      if(pending){script=pending.script;character=pending.character;const d=lesson.drills.find(x=>x.id===script);const match=['basic','voiced','yoon'].find(g=>(g==='basic'?d?.table:d?.groups?.[g])?.some(x=>x.character===character));if(!match)pendingIssue=true;else{group=match;const rows=group==='basic'?d.table:d.groups[group],position=rows.findIndex(item=>item.character===character);const options=[...new Set(Array.from({length:rows.length},(_,i)=>rows[(position+i-2+rows.length)%rows.length].reading))].slice(0,5);if(!options.includes(pending.answer))pendingIssue=true;}}render();
     } catch {status.textContent='Тренажёр недоступен. Проверьте локальный сервер.';}
   }
   async function submit(answer){
-    const attempt=pending ?? {clientId:crypto.randomUUID(),script,character,answer};save(attempt);
+    const attempt=pending ?? {clientId:crypto.randomUUID(),script,character,answer};try{await save(attempt);}catch{status.textContent='Ответ изменился в другой вкладке или хранилище недоступно. Обновите страницу.';return;}
     content.querySelectorAll('button,select').forEach(node=>node.disabled=true);status.textContent='Сохраняем ответ…';
-    try{const response=await fetch('/api/v1/kana/attempt',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(attempt)});
-      if(response.status===409){save(null);status.textContent='Идентификатор ответа уже занят. Обновите страницу.';return;}
-      if(!response.ok)throw new Error();const result=await response.json();state=result.state;save(null);render();
+    try{const response=await fetch('/api/v1/kana/attempt',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.fromEntries(Object.entries(attempt).filter(([key])=>key!=='held')))});
+      if(response.status===409){pendingIssue=true;render();return;}
+      if(!response.ok)throw new Error();const result=await response.json();state=result.state;await save(null);render();
     }catch{render();}
   }
   load();

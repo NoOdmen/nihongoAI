@@ -1,3 +1,4 @@
+import {writePending,pendingHistoryStatus} from './script-pending.js';
 import { getKanjiStrokes } from './kanji-strokes-data.js';
 import { createDrawingPanel } from './kanji-draw.js';
 
@@ -47,13 +48,22 @@ function mount() {
   const content=document.querySelector('#kanji-content'),status=document.querySelector('#kanji-status');
   if(!content || !status)return;
   const el=(tag,text)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;return node;};
-  const key='nihongo-kanji-pending-v1';let lesson,state,wordId,pending=null,drawing=null,mode='reading';
+  const key='nihongo-kanji-pending-v1';let lesson,state,wordId,pending=null,drawing=null,mode='reading',pendingIssue=false;
   window.addEventListener('pagehide',()=>{drawing?.dispose();drawing=null;});
   window.addEventListener('pageshow',event=>{if(event.persisted && lesson && state)render();});
-  try {const value=JSON.parse(localStorage.getItem(key)||'null');if(value && typeof value.clientId==='string' && typeof value.wordId==='string' && typeof value.answer==='string')pending=value;} catch {}
-  const save=value=>{pending=value;try{if(value)localStorage.setItem(key,JSON.stringify(value));else localStorage.removeItem(key);}catch{}};
+  let pendingRaw=null;try {pendingRaw=localStorage.getItem(key);const value=JSON.parse(pendingRaw||'null');if(value && typeof value.clientId==='string' && typeof value.wordId==='string' && typeof value.answer==='string')pending=value;} catch {}
+  const save=async value=>{pendingRaw=await writePending(localStorage,'kanji',pendingRaw,value);pending=value;};
+  function showPendingIssue(){
+    content.replaceChildren();const message=el('p','Ожидающий ответ конфликтует с историей или больше недоступен в текущем задании. До удаления попробуйте сохранить общий файл браузера в настройках.');
+    const remove=el('button','Убрать ожидающий ответ');remove.type='button';remove.addEventListener('click',async()=>{
+      if(!window.confirm('Убрать ожидающий ответ с этого устройства? Он больше не будет доступен для повтора.'))return;
+      remove.disabled=true;try{await save(null);pendingIssue=false;wordId=lesson.questions[0].wordId;render();}catch{remove.disabled=false;status.textContent='Ответ изменился в другой вкладке или хранилище недоступно. Обновите страницу.';}
+    });content.append(message,remove);status.textContent='Ожидающий ответ сохранён; требуется решение пользователя.';
+  }
+
   function render(){
     drawing?.dispose();drawing=null;
+    if(pendingIssue){showPendingIssue();return;}
     content.replaceChildren();
     const modeGroup=el('div');modeGroup.setAttribute('role','group');modeGroup.setAttribute('aria-label','Режим тренировки');
     for(const [id,title] of [['reading','Чтение'],['memory','Письмо по памяти']]) {
@@ -79,23 +89,23 @@ function mount() {
     const last=state.attempts.findLast(item=>item.wordId===wordId);if(last)content.append(el('p',last.feedback));
     const history=el('details');history.append(el('summary',`История ответов: ${state.attempts.length}`));const list=el('ol');
     for(const item of state.attempts.slice(-20).reverse())list.append(el('li',item.feedback));history.append(list);content.append(history);
-    status.textContent=pending?'Предыдущая отправка не подтверждена. Нажмите тот же ответ, чтобы повторить её.':'Выберите чтение слова.';
+    status.textContent=pending?(pending.held?'Восстановленный ответ ждёт ручной отправки. Нажмите тот же ответ, чтобы повторить её.':'Предыдущая отправка не подтверждена. Нажмите тот же ответ, чтобы повторить её.'):'Выберите чтение слова.';
   }
   async function load(){
     status.textContent='Загружаем задания…';
     try{const response=await fetch('/api/v1/kanji');if(!response.ok)throw new Error();({lesson,state}=await response.json());
       if(!Array.isArray(lesson.questions)||!lesson.questions.length||!Array.isArray(state.attempts))throw new Error();
-      if(pending && state.attempts.some(item=>item.clientId===pending.clientId))save(null);
-      if(pending && !lesson.questions.some(item=>item.wordId===pending.wordId && item.options.includes(pending.answer)))save(null);
+      if(pending){const confirmation=pendingHistoryStatus('kanji',pending,state.attempts);if(confirmation==='confirmed')await save(null);else if(confirmation==='conflict')pendingIssue=true;}
+      if(pending && !lesson.questions.some(item=>item.wordId===pending.wordId && item.options.includes(pending.answer)))pendingIssue=true;
       const requested=new URLSearchParams(location.search).get('word');wordId=pending?.wordId ?? (lesson.questions.some(item=>item.wordId===requested)?requested:lesson.questions[0].wordId);render();
     }catch{status.textContent='Тренажёр недоступен. Проверьте локальный сервер.';}
   }
   async function submit(answer){
-    const attempt=pending ?? {clientId:crypto.randomUUID(),wordId,answer};save(attempt);
+    const attempt=pending ?? {clientId:crypto.randomUUID(),wordId,answer};try{await save(attempt);}catch{status.textContent='Ответ изменился в другой вкладке или хранилище недоступно. Обновите страницу.';return;}
     content.querySelectorAll('button,select').forEach(node=>node.disabled=true);status.textContent='Сохраняем ответ…';
-    try{const response=await fetch('/api/v1/kanji/attempt',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(attempt)});
-      if(response.status===409){save(null);status.textContent='Идентификатор ответа уже занят. Обновите страницу.';return;}
-      if(!response.ok)throw new Error();const result=await response.json();state=result.state;save(null);render();
+    try{const response=await fetch('/api/v1/kanji/attempt',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.fromEntries(Object.entries(attempt).filter(([key])=>key!=='held')))});
+      if(response.status===409){pendingIssue=true;render();return;}
+      if(!response.ok)throw new Error();const result=await response.json();state=result.state;await save(null);render();
     }catch{render();}
   }
   load();

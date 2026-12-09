@@ -128,7 +128,7 @@ function ensureCachedOptions(packs) {
 }
 courseInfo();if(navigator.onLine)syncCourse(false);
 
-const baseChapterIds = ['sentences','actions','past','requests','places','travel-meeting','description','quantity','intentions','te-conjugation','sequence','experience','conditions','communication'];
+const baseChapterIds = ['sentences','actions','past','requests','places','travel-meeting','time-calendar','description','quantity','intentions','te-conjugation','sequence','experience','conditions','communication'];
 const continuationChapterIds = ['discourse','context','nuance','argument','reading-discourse','inference','register'];
 const practiceChapterIds = [...baseChapterIds,...continuationChapterIds];
 
@@ -139,7 +139,7 @@ function showChapters() {
   chapters.append(make('h2','Главы курса'));
   const completed = new Set(courseProgress?.completedLessonIds ?? []);
   const routes = [
-    {title:'Основа', ids:baseChapterIds, coverage:'82 урока: базовые конструкции, действия, условия и взаимодействие. Материалы и языковая проверка ещё не приняты.'},
+    {title:'Основа', ids:baseChapterIds, coverage:'87 уроков: базовые конструкции, действия, условия и взаимодействие. Материалы и языковая проверка ещё не приняты.'},
     {title:'Продолжение', ids:continuationChapterIds, coverage:'Отдельные темы связной речи: причины, сообщения, решения и подготовка. Это начало маршрута, а не полный уровень JLPT; аудирование и владение темами здесь не подтверждены.'}
   ];
   const routeList=make('section'); routeList.append(make('h2','Учебные маршруты'));

@@ -82,7 +82,7 @@ test('chapters cover stable lesson IDs and curriculum API exposes public metadat
   const course=getCurriculum(),chapters=new Set(course.chapters.map(item=>item.id));
   assert.equal(chapters.size,course.chapters.length);
   assert.ok(course.lessons.every(item=>chapters.has(item.chapterId)));
-  assert.equal(course.lessons.length,120);
+  assert.equal(course.lessons.length,125);
   assert.equal(course.lessons.filter(item=>item.chapterId==='places').length,7);
   assert.deepEqual(course.lessons.find(item=>item.id==='starter-place-existence').prerequisites,['starter-shop-question']);
   assert.ok(course.lessons.filter(item=>item.chapterId==='places').flatMap(item=>item.exercises).filter(item=>item.type==='input').length>=3);
@@ -475,4 +475,37 @@ test('travel meeting chapter connects destination, companion, invitation and wee
   assert.equal(gradeCourseInput({...companion,type:'input'},'月曜日から金曜日まで友達に電車で大学へ行きます').verdict,'incorrect');
   assert.equal(gradeCourseInput({...companion,type:'input'},'金曜日から月曜日まで友達と電車で大学へ行きます').verdict,'incorrect');
   assert.equal(gradeCourseInput({...companion,type:'input'},'別の答え').verdict,'disputed');
+});
+
+test('time and calendar chapter covers readings and grades transfers', async () => {
+  const {gradeCourseInput}=await import('../server/course-grading.mjs');
+  const {getChapterPracticeContent}=await import('../server/chapter-practice-content.mjs');
+  const {searchGrammar}=await import('../server/grammar.mjs');
+  const {searchDictionary}=await import('../server/dictionary.mjs');
+  const lessons=getCurriculum().lessons.filter(item=>item.chapterId==='time-calendar');
+  assert.equal(lessons.length,5);
+  for(const [index,lesson] of lessons.entries()){
+    assert.deepEqual(lesson.prerequisites,[index?lessons[index-1].id:'starter-weekday-range']);
+    assert.equal(lesson.examples.length,2);
+    assert.ok(lesson.sources.every(source=>source.kind==='local' && source.status==='license_unverified'));
+    assert.ok(searchGrammar().entries.some(entry=>entry.lessonId===lesson.id));assert.ok(searchDictionary('','',lesson.id).total>0);
+    const input=lesson.exercises.find(item=>item.type==='input');
+    assert.equal(gradeCourseInput(input,input.accepted[0]).verdict,'correct');
+    assert.equal(gradeCourseInput(input,input.errors[0].answers[0]).verdict,'incorrect');
+    assert.equal(gradeCourseInput(input,'別の答え').verdict,'disputed');
+  }
+  assert.match(lessons.find(item=>item.id==='starter-weekday-tue-sat').explanation,/月曜日.*火曜日.*水曜日.*木曜日.*金曜日.*土曜日.*日曜日/);
+  assert.match(lessons.find(item=>item.id==='starter-calendar-special').explanation,/十四日（じゅうよっか）.*二十日（はつか）.*二十四日（にじゅうよっか）/);
+  for(const id of ['chapter-time-calendar-transfer-1','chapter-time-calendar-transfer-2']){
+    const task=getChapterPracticeContent().find(item=>item.id===id);assert.equal(task.status,'review_needed');
+    assert.equal(gradeCourseInput({...task,type:'input'},task.accepted[0]).verdict,'correct');
+    assert.equal(gradeCourseInput({...task,type:'input'},task.errors[0].answers[0]).verdict,'incorrect');
+    assert.equal(gradeCourseInput({...task,type:'input'},'別の答え').verdict,'disputed');
+  }
+  const task=getChapterPracticeContent().find(item=>item.id==='chapter-time-calendar-transfer-1');
+  for(const answer of ['火曜日の九時六分に友達と会います','かようびに、 くじろっぷんにともだちとあいます。'])
+    assert.equal(gradeCourseInput({...task,type:'input'},answer).verdict,'correct');
+  const schedule=getChapterPracticeContent().find(item=>item.id==='chapter-time-calendar-transfer-2');
+  for(const answer of ['五月二十日の授業は一時から三時までです','5月20日の授業は1時から3時までです','ごがつはつかのじゅぎょうはいちじからさんじまでです','五月二十日は、授業が一時から三時までです','ごがつはつかは、じゅぎょうがいちじからさんじまでです'])
+    assert.equal(gradeCourseInput({...schedule,type:'input'},answer).verdict,'correct');
 });

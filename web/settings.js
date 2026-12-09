@@ -1,3 +1,4 @@
+import {encodePendingTransfer,decodePendingTransfer,restorePendingTransfer} from './script-pending.js';
 import {encodeBrowserTransfer,decodeBrowserTransfer} from './browser-transfer.js';
 import {decodeDialogueBackup,exportDialogueBackup,restoreDialogueBackup} from './dialogue-backup.js';
 import {createOfflineStore,openAttemptQueue,withOfflineLock,offlineLockAvailable} from './offline.js';
@@ -136,6 +137,11 @@ dialogueApply.addEventListener('click',async()=>{if(!dialogueCandidate)return;di
 });
 
 // The container is validated as a whole; each existing restore remains a separate operation.
+const scriptApply=document.querySelector('#script-pending-apply'),scriptStatus=document.querySelector('#script-pending-status');let scriptCandidate=null;
+scriptApply.addEventListener('click',async()=>{if(!scriptCandidate)return;const raw=scriptCandidate;scriptCandidate=null;scriptApply.disabled=true;
+ try{const report=await restorePendingTransfer(localStorage,raw);scriptStatus.textContent=`Добавлено: ${report.added}; уже совпадают: ${report.same}; конфликтов: ${report.conflicts}. Существующие ответы сохранены; восстановленные ждут ручного повтора.`;}
+ catch(error){scriptStatus.textContent=error.message==='Rollback failed'?'Не удалось полностью отменить изменения. Проверьте ответы каны и кандзи.':'Не удалось восстановить ответы. Изменения отменены или не начинались.';}
+});
 const transferExport=document.querySelector('#transfer-export'),transferFile=document.querySelector('#transfer-file'),transferParts=document.querySelector('#transfer-parts'),transferStatus=document.querySelector('#transfer-status');
 let transferGeneration=0;
 if(!lockingSupported){transferExport.disabled=true;transferStatus.textContent='Создание копии недоступно: браузер не поддерживает блокировку между вкладками. Проверка файла доступна.';}
@@ -143,8 +149,8 @@ function downloadJson(raw,name){const url=URL.createObjectURL(new Blob([raw],{ty
 transferExport.addEventListener('click',async()=>{transferExport.disabled=true;
  try {
   const pilot=await withOfflineLock(async()=>encodeOfflineBackup(dataOf(await snapshot())),true);
-  const course=await courseStore.export(),practice=await practiceStore.export(),dialogue=await exportDialogueBackup(localStorage),listening=encodeListeningBackup(localStorage);
-  downloadJson(encodeBrowserTransfer({pilot,course,practice,dialogue,listening}),'nihongo-browser-transfer.json');
+  const course=await courseStore.export(),practice=await practiceStore.export(),dialogue=await exportDialogueBackup(localStorage),listening=encodeListeningBackup(localStorage),scripts=await withOfflineLock(()=>encodePendingTransfer(localStorage),true);
+  downloadJson(encodeBrowserTransfer({pilot,course,practice,dialogue,listening,scripts}),'nihongo-browser-transfer.json');
   transferStatus.textContent='Общий файл подготовлен. Части считывались последовательно; храните файл как личные данные.';
  }catch{transferStatus.textContent='Не удалось создать общий файл: проверьте хранилища и блокировку браузера.';}
  finally{transferExport.disabled=!lockingSupported;}
@@ -161,6 +167,8 @@ async function prepareTransferPart(key,raw,generation){
   const incoming=decodePracticeBackup(raw);mergePracticeBackup(practiceStore.read(),incoming);transferOwners.set(key,generation);practiceCandidate=raw;practiceApply.disabled=false;practiceStatus.textContent=`Часть проверена: глав ${incoming.packs.length}, ответов ${incoming.events.length}. Нажмите «Добавить проверенную практику».`;
  }else if(key==='dialogue'){
   const incoming=decodeDialogueBackup(raw);transferOwners.set(key,generation);dialogueCandidate=raw;dialogueApply.disabled=false;dialogueStatus.textContent=`Часть проверена: сценариев ${incoming.sessions.length}. Нажмите «Добавить проверенные указатели». Конфликты проверятся при применении.`;
+ }else if(key==='scripts'){
+  const incoming=decodePendingTransfer(raw);transferOwners.set(key,generation);scriptCandidate=raw;scriptApply.disabled=false;scriptStatus.textContent=`Часть проверена: кана ${incoming.kana?'есть':'нет'}, кандзи ${incoming.kanji?'есть':'нет'}. Нажмите «Добавить ответы каны и кандзи». Конфликты проверятся при применении.`;
  }else if(key==='listening'){
   const incoming=decodeListeningBackup(raw);transferOwners.set(key,generation);listeningCandidate=raw;listeningApply.disabled=false;listeningStatus.textContent=`Часть проверена: записей ${incoming.results.length}. Нажмите «Добавить результаты аудирования».`;
  }else throw new RangeError('Unknown transfer part');
@@ -172,6 +180,7 @@ function clearTransferCandidates(){
   else if(key==='practice'){practiceCandidate=null;practiceApply.disabled=true;}
   else if(key==='dialogue'){dialogueCandidate=null;dialogueApply.disabled=true;}
   else if(key==='listening'){listeningCandidate=null;listeningApply.disabled=true;}
+  else if(key==='scripts'){scriptCandidate=null;scriptApply.disabled=true;}
  }
  transferOwners.clear();
 }
@@ -180,8 +189,9 @@ transferFile.addEventListener('change',async()=>{
  try {
   const selected=transferFile.files[0];if(!selected || selected.size>4*1024*1024)throw new Error();const parts=decodeBrowserTransfer(await selected.text());if(generation!==transferGeneration)return;
   const labels=[['pilot','Пробный урок и карточки','nihongo-offline-backup.json'],['course','Уроки курса','nihongo-offline-course.json'],['practice','Практика глав','nihongo-chapter-practice.json'],['dialogue','Указатели диалогов','nihongo-dialogue-pointers.json'],['listening','Результаты аудирования','nihongo-listening-results.json']];
+  if(parts.scripts)labels.push(['scripts','Ответы каны и кандзи','nihongo-script-pending.json']);
   for(const [key,title,filename] of labels){const button=document.createElement('button');button.type='button';button.textContent=`Подготовить: ${title}`;button.addEventListener('click',async()=>{button.disabled=true;try{await prepareTransferPart(key,parts[key],generation);transferStatus.textContent=`Часть «${title}» подготовлена. Примените её в соответствующем разделе ниже.`;}catch{if(generation===transferGeneration)transferStatus.textContent=`Не удалось подготовить часть «${title}»: данные конфликтуют или хранилище недоступно. Изменений нет.`;}finally{button.disabled=false;}});const download=document.createElement('button');download.type='button';download.textContent=`Скачать часть: ${title}`;download.addEventListener('click',()=>downloadJson(parts[key],filename));transferParts.append(button,document.createTextNode(' '),download,document.createTextNode(' '));}
-  transferStatus.textContent='Все пять частей проверены по формату; данные не изменены. Подготовьте и примените каждую часть в соответствующем разделе ниже; при необходимости части можно скачать. Конфликты проверяются по отдельности.';
+  transferStatus.textContent=`Все ${parts.scripts?'шесть частей (версия 2)':'пять частей (версия 1)'} проверены по формату; данные не изменены. Подготовьте и примените каждую часть в соответствующем разделе ниже; при необходимости части можно скачать. Конфликты проверяются по отдельности.`;
  }catch{if(generation!==transferGeneration)return;transferStatus.textContent='Общий файл не прошёл полную проверку. Данные не изменены; части недоступны.';}
  finally{if(generation===transferGeneration)transferFile.value='';}
 });

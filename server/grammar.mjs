@@ -245,6 +245,12 @@ const notes = {
   ,'starter-invite-masenka': {construction:'ます形の基礎 + ませんか',meaning:'Приглашение',usage:'ませんか может приглашать собеседника к совместному действию.',limitations:'Интерпретация отрицательного вопроса зависит от контекста.',comparisons:[{lessonId:'starter-invitation',explanation:'ましょう также может выражать предложение совместного действия.'}]}
   ,'starter-weekday-range': {construction:'曜日 + に / 曜日 + から + 曜日 + まで',meaning:'День и диапазон дней',usage:'月曜日 — понедельник, 金曜日 — пятница; から и まで отмечают границы.',limitations:'Остальные дни недели и календарные даты здесь не рассматриваются.',comparisons:[{lessonId:'starter-time-ni',explanation:'に также может отмечать время действия.'}]}
 
+  ,'starter-minute-readings': {construction:'一分 / 二分 / 三分 / 六分',meaning:'Чтения минут',usage:'一分 — いっぷん, 二分 — にふん, 三分 — さんぷん, 六分 — ろっぷん.',limitations:'Другие числа имеют собственные чтения.',comparisons:[{lessonId:'starter-travel-time',explanation:'分 также обозначает длительность.'}]}
+  ,'starter-clock-minutes': {construction:'時刻 + に',meaning:'Часы и минуты',usage:'時 обозначает часы, 分 — минуты; に может отмечать время действия.',limitations:'Чтения часов и минут зависят от чисел.',comparisons:[{lessonId:'starter-time-ni',explanation:'に также отмечает время в целых часах.'}]}
+  ,'starter-weekday-tue-sat': {construction:'火曜日 / 土曜日 + に',meaning:'Вторник и суббота',usage:'月曜日（げつようび）、火曜日（かようび）、水曜日（すいようび）、木曜日（もくようび）、金曜日（きんようび）、土曜日（どようび）、日曜日（にちようび）.',limitations:'В упражнениях этого урока проверяются вторник и суббота.',comparisons:[{lessonId:'starter-weekday-range',explanation:'Другой урок знакомит с понедельником и пятницей.'}]}
+  ,'starter-hours-range': {construction:'時刻 + から + 時刻 + まで',meaning:'Начало и конец интервала',usage:'から указывает начало, まで — конец интервала.',limitations:'При необходимости время дня нужно уточнить из контекста.',comparisons:[{lessonId:'starter-weekday-range',explanation:'から и まで также задают диапазон дней.'}]}
+  ,'starter-calendar-special': {construction:'一日 / 四日 / 二十日',meaning:'Особые чтения дат',usage:'一日 ついたち; 二日 ふつか; 三日 みっか; 四日 よっか; 五日 いつか; 六日 むいか; 七日 なのか; 八日 ようか; 九日 ここのか; 十日 とおか; 十四日 じゅうよっか; 二十日 はつか; 二十四日 にじゅうよっか.',limitations:'一日 может читаться いちにち в значении «один день».',comparisons:[{lessonId:'starter-weekday-range',explanation:'День недели и календарное число выражаются разными словами.'}]}
+
 };
 const normalize = text => text.normalize('NFKC').toLocaleLowerCase('ru').trim();
 

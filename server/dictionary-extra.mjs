@@ -79,5 +79,10 @@ export const dictionaryExtra = [
   ['travel-kazoku','家族','かぞく','семья','существительное','starter-companion-to',1],
   ['travel-ocha','お茶','おちゃ','чай','существительное','starter-invite-masenka',1],
   ['travel-getsuyoubi','月曜日','げつようび','понедельник','существительное','starter-weekday-range',0],
+  ['calendar-sanpun','三分','さんぷん','три минуты','существительное','starter-minute-readings',0],
+  ['calendar-kuji','九時','くじ','девять часов','существительное','starter-clock-minutes',1],
+  ['calendar-kayoubi','火曜日','かようび','вторник','существительное','starter-weekday-tue-sat',0],
+  ['calendar-jugyou','授業','じゅぎょう','занятие','существительное','starter-hours-range',1],
+  ['calendar-hatsuka','二十日','はつか','двадцатое число месяца','существительное','starter-calendar-special',1],
   ['ichiban','一番','いちばん','самый','наречие','starter-comparison',1]
 ].map(([id,japanese,reading,meaning,partOfSpeech,lessonId,index])=>({id,japanese,reading,meaning,partOfSpeech,exampleRefs:[[lessonId,index]]}));

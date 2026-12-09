@@ -47,7 +47,7 @@ def inventory(data_dir):
   {'id':'chapter_practice','storage':['localStorage:nihongo-offline-chapter-practice-v1'],'recovery':'settings_practice_backup','scope':'Задания, подсказки и ожидающие или отклонённые ответы практики глав.'},
   {'id':'listening','storage':['localStorage:'+key for key in LISTENING_KEYS],'recovery':'settings_listening_backup','scope':'Сохранённые ответы и самооценка, без аудиозаписей.'},
   {'id':'dialogue_pointers','storage':['localStorage:'+key for key in _dialogue_keys()],'recovery':'settings_dialogue_backup','scope':'Указатели текущих диалогов и неподтверждённые ответы; история находится в dialogue.sqlite.'},
-  {'id':'kana_kanji_pending','storage':['localStorage:nihongo-kana-pending-v1','localStorage:nihongo-kanji-pending-v1'],'recovery':'not_in_settings_backup','scope':'Неподтверждённые попытки; доступные серверные результаты хранятся отдельно.'},
+  {'id':'kana_kanji_pending','storage':['localStorage:nihongo-kana-pending-v1','localStorage:nihongo-kanji-pending-v1'],'recovery':'settings_browser_transfer_v2','scope':'Неподтверждённые попытки; восстановленные ответы ждут ручного повтора. Серверные результаты хранятся отдельно.'},
   {'id':'tab_retries','storage':['sessionStorage:review-pending','sessionStorage:nihongo-practice-<task-id>'],'recovery':'not_in_settings_backup','scope':'Временные состояния повторной отправки в конкретной вкладке.'},
   {'id':'memory_only','storage':['in_memory:lesson.retries','in_memory:reading.retries','in_memory:writing.retries'],'recovery':'not_in_settings_backup','scope':'Временные состояния вкладки, исчезают при закрытии; наличие не определено.'},
  ]
@@ -63,6 +63,7 @@ def inventory(data_dir):
    'settings_practice_backup':'Настройки → Скачать практику глав; серверные базы не включены.',
    'settings_listening_backup':'Настройки → Скачать результаты аудирования; аудиозаписи не включены.',
    'settings_dialogue_backup':'Настройки → Скачать указатели диалогов; история находится в серверной базе.',
+   'settings_browser_transfer_v2':'Настройки → общий файл браузера версии 2 → подготовить и добавить ответы каны и кандзи.',
    'not_in_settings_backup':'Этот слой не входит в копии настроек; до закрытия вкладки или очистки хранилища проверьте неподтверждённые операции.',
   },
   'limitations':['Наличие файла не проверяет его содержимое, целостность или восстановимость.','Sidecar указывает только на наличие файла, а не на активность сервера или согласованность снимка.','Биты режима не описывают ACL Windows и не подтверждают фактические права доступа.','Нет остановки сервера/вкладок, эксклюзивной блокировки, перемещения или удаления данных.','Другие локальные и импортированные материалы не сканируются.']}
