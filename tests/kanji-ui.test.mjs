@@ -32,6 +32,9 @@ test('stroke panel shows exact progressive paths and accessible status and attri
     button('Предыдущая черта').handlers.click();assert.equal(svg.children.length,4);
     const credits=panel.children.find(x=>x.tag==='p' && x.children.some(y=>y.href));
     assert.ok(credits.children.some(x=>x.href==='https://creativecommons.org/licenses/by-sa/3.0/'));
+    const accessible=strokePanel('ue','上');
+    const directions=accessible.children.find(x=>x.tag==='ol');
+    assert.equal(directions.children.length,3);assert.match(directions.children[0].textContent,/сверху вниз/);
     assert.equal(strokePanel('hon','猫'),null);
   } finally {globalThis.document=previousDocument;}
 });

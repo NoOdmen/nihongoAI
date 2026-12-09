@@ -82,7 +82,7 @@ test('chapters cover stable lesson IDs and curriculum API exposes public metadat
   const course=getCurriculum(),chapters=new Set(course.chapters.map(item=>item.id));
   assert.equal(chapters.size,course.chapters.length);
   assert.ok(course.lessons.every(item=>chapters.has(item.chapterId)));
-  assert.equal(course.lessons.length,37);
+  assert.equal(course.lessons.length,43);
   assert.equal(course.lessons.filter(item=>item.chapterId==='places').length,7);
   assert.deepEqual(course.lessons.find(item=>item.id==='starter-place-existence').prerequisites,['starter-shop-question']);
   assert.ok(course.lessons.filter(item=>item.chapterId==='places').flatMap(item=>item.exercises).filter(item=>item.type==='input').length>=3);
@@ -127,5 +127,29 @@ test('quantity chapter includes graded writing and varied choice keys', async ()
   assert.ok(inputs>=4); assert.deepEqual([...positions].sort(),[0,1,2]);
   const {getChapterPractice}=await import('../server/chapter-practice.mjs'); const dir=await mkdtemp(join(tmpdir(),'nihongo-quantity-'));
   try {assert.equal(getChapterPractice(join(dir,'learner.sqlite'),'quantity').tasks.length,1);}
+  finally {await rm(dir,{recursive:true,force:true});}
+});
+
+test('intentions chapter covers six linked skills with bounded productive grading', async () => {
+  const {gradeCourseInput}=await import('../server/course-grading.mjs');
+  const lessons=getCurriculum().lessons.filter(item=>item.chapterId==='intentions');
+  assert.equal(lessons.length,6); let previous='starter-comparison';
+  for(const lesson of lessons) {
+    assert.ok(lesson.prerequisites.includes(previous));previous=lesson.id;
+    assert.ok(lesson.sources.length && lesson.examples.every(item=>item.japanese && item.reading && item.translation));
+    const input=lesson.exercises.find(item=>item.type==='input');assert.ok(input);
+    for(const answer of input.accepted) assert.equal(gradeCourseInput(input,answer).verdict,'correct');
+    for(const error of input.errors)for(const answer of error.answers)assert.equal(gradeCourseInput(input,answer).verdict,'incorrect');
+    assert.equal(gradeCourseInput(input,'別の答え').verdict,'disputed');
+  }
+  const destination=lessons.find(item=>item.id==='starter-purpose-motion').exercises.find(item=>item.type==='input');
+  assert.equal(gradeCourseInput(destination,'店へ本を買いに行きます').verdict,'correct');
+  assert.equal(gradeCourseInput(destination,'店に本を買いに行きます').verdict,'correct');
+  const {getChapterPracticeContent}=await import('../server/chapter-practice-content.mjs');
+  const transfer=getChapterPracticeContent().find(item=>item.chapterId==='intentions');
+  for(const answer of transfer.accepted) assert.equal(gradeCourseInput({...transfer,type:'input'},answer).verdict,'correct');
+  for(const error of transfer.errors)for(const answer of error.answers)assert.equal(gradeCourseInput({...transfer,type:'input'},answer).verdict,'incorrect');
+  const {getChapterPractice}=await import('../server/chapter-practice.mjs');const dir=await mkdtemp(join(tmpdir(),'nihongo-intentions-'));
+  try {const practice=getChapterPractice(join(dir,'learner.sqlite'),'intentions');assert.equal(practice.tasks.length,1);assert.equal(practice.tasks[0].accepted,undefined);}
   finally {await rm(dir,{recursive:true,force:true});}
 });

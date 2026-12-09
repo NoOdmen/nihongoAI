@@ -39,7 +39,21 @@ const minna1112 = {
     {id:'comparison',skill:'Сравнение с より',lessonId:'starter-comparison',prompt:'В «この本はその本より高いです» какая книга дороже?',options:['Та книга.','Эта книга.','Цена одинаковая.'],answer:'Эта книга.',feedback:'В AはBより高い сравнивается A, и A дороже B.'}
   ]
 };
-const diagnostics=new Map([[diagnostic.id,diagnostic],[minna79.id,minna79],[minna1112.id,minna1112]]);
+const minnaEarly = {
+  id:'minna-1-6-10-skills',version:'1',title:'Дополнительная проверка: темы Minna 1–6 и 10',
+  coverage:'Восемь авторских заданий с выбором ответа по отдельным темам Minna 1–6 и 10. Уроки в рекомендациях дают близкую основу и могут не охватывать всю проверяемую ситуацию. Возраст, полный ряд указательных слов, этажи и организации, дни недели и даты, приглашение с ませんか, связное чтение, аудирование, самостоятельное письмо и устная речь не проверяются. Это не полная проверка глав и не оценка JLPT; задания ожидают лингвистической проверки.',
+  items:[
+    {id:'introduction',skill:'Представление себя',lessonId:'starter-topic-copula',prompt:'В представлении «わたしは学生です» что говорится о говорящем?',options:['Он преподаватель.','Он студент.','Он спрашивает о студенте.'],answer:'Он студент.',feedback:'わたしは学生です — «я студент»; は обозначает тему, です оформляет утверждение.'},
+    {id:'demonstrative',skill:'Указание на предмет',lessonId:'starter-shop-question',prompt:'Что означает この本 в вопросе «この本はいくらですか»?',options:['Та книга.','Какая книга.','Эта книга.'],answer:'Эта книга.',feedback:'この стоит перед существительным и указывает на близкий к говорящему предмет.'},
+    {id:'yen-price',skill:'Цена в иенах',lessonId:'starter-shop-question',prompt:'На вопрос о цене продавец ответил «500円です». Сколько стоит предмет?',options:['500 иен.','500 минут.','Пять иен.'],answer:'500 иен.',feedback:'円 обозначает иены; число перед ним — цена в иенах.'},
+    {id:'half-hour',skill:'Время на часах',lessonId:'starter-time-ni',prompt:'Во сколько начинается встреча, если сказано «七時半に会います»?',options:['В семь часов.','В половине восьмого.','В половине седьмого.'],answer:'В половине восьмого.',feedback:'七時半 — семь часов тридцать минут; に отмечает время действия.'},
+    {id:'transport',skill:'Средство передвижения',lessonId:'starter-means-de',prompt:'Как добираются в «電車で学校へ行きます»?',options:['Пешком.','На автобусе.','На поезде.'],answer:'На поезде.',feedback:'電車で обозначает средство передвижения: на поезде.'},
+    {id:'companion',skill:'Спутник действия',lessonId:'starter-invitation',prompt:'Что означает «友達と公園へ行きます»?',options:['Иду с другом в парк.','Иду к другу из парка.','Друг не идёт в парк.'],answer:'Иду с другом в парк.',feedback:'友達と здесь означает «с другом», 公園へ — направление в парк.'},
+    {id:'action-question',skill:'Вопрос о действии',lessonId:'starter-object-wo',prompt:'О чём спрашивают в «何を読みますか»?',options:['Когда читают?','Что читают?','Где читают?'],answer:'Что читают?',feedback:'何を спрашивает об объекте действия; 読みますか задаёт вопрос о чтении.'},
+    {id:'location-question',skill:'Вопрос о местонахождении',lessonId:'starter-location',prompt:'На вопрос «本はどこですか» ответили «机の下です». Где книга?',options:['На столе.','Рядом со столом.','Под столом.'],answer:'Под столом.',feedback:'どこ спрашивает о месте, 机の下 — под столом.'}
+  ]
+};
+const diagnostics=new Map([[diagnostic.id,diagnostic],[minna79.id,minna79],[minna1112.id,minna1112],[minnaEarly.id,minnaEarly]]);
 function definition(id=diagnostic.id){const item=diagnostics.get(id);if(!item)throw new RangeError('Unknown diagnostic');return item;}
 
 export function getDiagnostic(id=diagnostic.id) {

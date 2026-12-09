@@ -6,7 +6,7 @@ import { createApp } from '../server/main.mjs';
 test('grammar search exposes sourced examples and lesson comparisons without level claims', () => {
   const all = searchGrammar();
   assert.equal(all.status,'review_needed');
-  assert.equal(all.total,37);
+  assert.equal(all.total,43);
   const ids = new Set(all.entries.map(entry => entry.lessonId));
   for (const entry of all.entries) {
     assert.ok(entry.construction && entry.meaning && entry.usage && entry.limitations);
@@ -38,4 +38,12 @@ test('grammar HTTP search rejects invalid parameters', async () => {
     assert.equal((await fetch(`${url}?q=a&q=b`)).status,400);
     assert.equal((await fetch(`${url}?q=${'x'.repeat(201)}`)).status,400);
   } finally {await new Promise(resolve => app.close(resolve));}
+});
+
+
+test('six intention grammar entries use exact course examples and valid links',async()=>{
+ const {getCurriculum}=await import('../server/curriculum.mjs');const course=new Map(getCurriculum().lessons.map(item=>[item.id,item]));
+ for(const [id,query] of [['starter-want-object','欲しい'],['starter-want-action','たいです'],['starter-purpose-motion','に行きます'],['starter-te-form','読んで'],['starter-prohibition','てはいけません'],['starter-progressive','ています']]){
+  const entry=searchGrammar(query).entries.find(item=>item.lessonId===id);assert.ok(entry,id);assert.deepEqual(entry.examples,course.get(id).examples);assert.deepEqual(entry.sources,course.get(id).sources);assert.ok(entry.comparisons.every(item=>course.has(item.lessonId)));
+ }
 });

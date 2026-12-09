@@ -106,3 +106,30 @@ test('Minna 11–12 diagnostic HTTP returns the selected set and separate histor
  const response=await fetch(`${base}/api/v1/diagnostic/submit`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({clientId:'http-1112',diagnosticId:id,answers})});assert.equal(response.status,200);assert.equal((await response.json()).totalCount,8);
  assert.equal((await (await fetch(`${base}/api/v1/diagnostic/history?set=${id}`)).json()).length,1);assert.equal((await (await fetch(`${base}/api/v1/diagnostic/history?set=minna-7-9-skills`)).json()).length,0);
 });
+
+test('early-topic diagnostic is separately versioned and recommends real prerequisite lessons',async()=>{
+ const {getCurriculum}=await import('../server/curriculum.mjs');const dir=mkdtempSync(join(tmpdir(),'nihongo-diagnostic-early-'));const db=join(dir,'diagnostics.sqlite');
+ try {
+  const id='minna-1-6-10-skills',set=getDiagnostic(id);assert.equal(set.version,'1');assert.equal(set.items.length,8);
+  assert.match(set.coverage,/близкую основу/);assert.match(set.coverage,/аудирование/);assert.match(set.coverage,/письмо/);assert.match(set.coverage,/JLPT/);
+  const lessons=new Set(getCurriculum().lessons.map(item=>item.id));assert.ok(set.items.every(item=>lessons.has(item.lessonId) && !('answer' in item) && !('feedback' in item)));
+  const answers=['Он студент.','Эта книга.','500 иен.','В половине восьмого.','На поезде.','Иду с другом в парк.','Что читают?','Под столом.'];
+  assert.deepEqual([...new Set(set.items.map((item,index)=>item.options.indexOf(answers[index])))].sort(),[0,1,2]);
+  const entries=set.items.map((item,index)=>({itemId:item.id,answer:answers[index]}));const result=submitDiagnostic(db,{clientId:'early',diagnosticId:id,answers:entries});assert.equal(result.correctCount,8);assert.equal(submitDiagnostic(db,{clientId:'early',diagnosticId:id,answers:entries}).replayed,true);
+  for(const old of ['starter-skills','minna-7-9-skills','minna-11-12-skills']) assert.equal(getDiagnosticHistory(db,old).length,0);
+  assert.equal(getDiagnosticHistory(db,id).length,1);
+ } finally {rmSync(dir,{recursive:true,force:true});}
+});
+test('early-topic diagnostic HTTP preserves legacy history and validates selection',async t=>{
+ const dir=mkdtempSync(join(tmpdir(),'nihongo-diagnostic-early-http-'));const app=createApp({dataRoot:dir});await new Promise(resolve=>app.listen(0,'127.0.0.1',resolve));
+ t.after(async()=>{await new Promise(resolve=>app.close(resolve));rmSync(dir,{recursive:true,force:true});});
+ const base=`http://127.0.0.1:${app.address().port}`,id='minna-1-6-10-skills';
+ const legacy=await (await fetch(`${base}/api/v1/diagnostic`)).json(),oldAnswers=legacy.items.map(item=>({itemId:item.id,answer:item.options[0]}));
+ const send=body=>fetch(`${base}/api/v1/diagnostic/submit`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+ assert.equal((await send({clientId:'old',answers:oldAnswers})).status,200);
+ const early=await (await fetch(`${base}/api/v1/diagnostic?set=${id}`)).json();const answers=early.items.map(item=>({itemId:item.id,answer:item.options[0]}));
+ assert.equal((await send({clientId:'new',diagnosticId:id,answers})).status,200);
+ assert.equal((await (await fetch(`${base}/api/v1/diagnostic/history`)).json()).length,1);
+ assert.equal((await (await fetch(`${base}/api/v1/diagnostic/history?set=${id}`)).json()).length,1);
+ const script=readFileSync(new URL('../web/diagnostics.js',import.meta.url),'utf8');assert.ok(script.includes("'minna-1-6-10-skills'"));
+});

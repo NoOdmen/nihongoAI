@@ -6,10 +6,10 @@ const history = section.querySelector('[data-diagnostic-history]');
 let definition, retry, loadSequence=0;
 const label=make('label','Выберите проверку');label.htmlFor='diagnostic-set';
 const selector=document.createElement('select');selector.id='diagnostic-set';
-for(const [id,title] of [['starter-skills','Начальные пять навыков'],['minna-7-9-skills','Дополнительно: темы Minna 7–9'],['minna-11-12-skills','Дополнительно: темы Minna 11–12']]) {const option=make('option',title);option.value=id;selector.append(option);}
+for(const [id,title] of [['starter-skills','Начальные пять навыков'],['minna-7-9-skills','Дополнительно: темы Minna 7–9'],['minna-11-12-skills','Дополнительно: темы Minna 11–12'],['minna-1-6-10-skills','Дополнительно: темы Minna 1–6 и 10']]) {const option=make('option',title);option.value=id;selector.append(option);}
 form.before(label,selector);
 const selectedSet=new URLSearchParams(location.search).get('set');
-if (['starter-skills','minna-7-9-skills','minna-11-12-skills'].includes(selectedSet)) selector.value=selectedSet;
+if (['starter-skills','minna-7-9-skills','minna-11-12-skills','minna-1-6-10-skills'].includes(selectedSet)) selector.value=selectedSet;
 selector.addEventListener('change',()=>{retry=null;window.history.replaceState(null,'',selector.value==='starter-skills'?'/diagnostics':`/diagnostics?set=${encodeURIComponent(selector.value)}`);start();});
 
 function renderHistory(entries) {

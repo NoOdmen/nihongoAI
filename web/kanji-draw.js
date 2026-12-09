@@ -75,7 +75,7 @@ export function createDrawingPanel(wordId,expectedKanji) {
   const section=el('section');section.append(el('h3','Напишите по памяти'));
   section.append(el('p','Нарисуйте знак мышью, пальцем или пером. Эталон скрыт до вашего запроса. Рисунок хранится только на этой странице и очищается при выборе другого слова, смене режима или проверке чтения. Автоматической оценки нет.'));
   const canvas=el('canvas');canvas.width=300;canvas.height=300;canvas.className='kanji-draw-canvas';canvas.setAttribute('aria-label','Поле для рисования знака по памяти');
-  section.append(canvas,el('p','Рисование требует визуального ввода; невизуальных описаний направления черт пока нет. Кнопки отмены, очистки и показа эталона доступны с клавиатуры.'));
+  section.append(canvas,el('p',data.directions ? 'Рисование требует визуального ввода. Описание направления черт доступно вместе с эталоном.' : 'Рисование требует визуального ввода; невизуальных описаний направления черт для этого знака пока нет. Кнопки отмены, очистки и показа эталона доступны с клавиатуры.'));
   const undo=el('button','Отменить последнюю черту');undo.type='button';
   const clear=el('button','Очистить рисунок');clear.type='button';
   const show=el('button','Показать эталон для сверки');show.type='button';show.setAttribute('aria-expanded','false');
@@ -85,7 +85,9 @@ export function createDrawingPanel(wordId,expectedKanji) {
   const credits=el('p','© Ulrich Apel / KanjiVG. Черты извлечены из исходного SVG (адаптация). ');
   const source=el('a','Исходный SVG');source.href=data.source;source.target='_blank';source.rel='noopener noreferrer';
   const license=el('a',data.license);license.href=data.licenseUrl;license.target='_blank';license.rel='noopener noreferrer';
-  credits.append(source,document.createTextNode(' · '),license);reference.append(svg,credits);
+  credits.append(source,document.createTextNode(' · '),license);reference.append(svg);
+  if(data.directions) {const list=el('ol');for(const description of data.directions)list.append(el('li',description));reference.append(list);}
+  reference.append(credits);
   const status=el('p','');status.setAttribute('role','status');
   let controller;
   try {controller=createDrawingController(canvas,window,({hasStrokes,active})=>{undo.disabled=!hasStrokes || active;clear.disabled=!hasStrokes || active;});}

@@ -148,7 +148,7 @@ function showChapters() {
       li.append(link);list.append(li);
     }
     section.append(list);
-    if (['sentences','actions','past','requests','places','description','quantity'].includes(chapter.id)) {
+    if (['sentences','actions','past','requests','places','description','quantity','intentions'].includes(chapter.id)) {
       const practiceLink=make('a','Попрактиковаться после главы');
       practiceLink.href=`/course?practice=${encodeURIComponent(chapter.id)}`;
       section.append(practiceLink);
@@ -343,7 +343,7 @@ function showPractice(chapterId) {
   $lesson('#course-lesson-view').hidden=true;practicePanel.hidden=false;practiceContent.replaceChildren();
   practiceStatus.textContent='Загружаем задание…';
   const sequence=++practiceSequence;
-  const supported=['sentences','actions','past','requests','places','description','quantity'];
+  const supported=['sentences','actions','past','requests','places','description','quantity','intentions'];
   if(!supported.includes(chapterId)) {practiceStatus.textContent='Практика для этой главы не найдена.';return;}
   practiceRequest(`/api/v1/chapter-practice?chapterId=${encodeURIComponent(chapterId)}`).then(data=>{
     if(sequence!==practiceSequence || practicePanel.hidden)return;

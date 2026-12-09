@@ -32,5 +32,9 @@ export const dictionaryExtra = [
   ['nikai','二回','にかい','два раза','счётное слово','starter-frequency',1],
   ['gakusei','学生','がくせい','студент','существительное','starter-noun-past',0],
   ['sensei','先生','せんせい','преподаватель','существительное','starter-noun-past',1],
+  ['hoshii','欲しい','ほしい','хочу иметь','い-прилагательное','starter-want-object',0],
+  ['mise','店','みせ','магазин','существительное','starter-purpose-motion',1],
+  ['koko','ここ','ここ','здесь','местоимение','starter-prohibition',0],
+  ['ima','今','いま','сейчас','наречие','starter-progressive',0],
   ['ichiban','一番','いちばん','самый','наречие','starter-comparison',1]
 ].map(([id,japanese,reading,meaning,partOfSpeech,lessonId,index])=>({id,japanese,reading,meaning,partOfSpeech,exampleRefs:[[lessonId,index]]}));

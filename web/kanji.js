@@ -21,7 +21,9 @@ export function strokePanel(wordId,expectedKanji) {
   const previous=document.createElement('button');previous.type='button';previous.textContent='Предыдущая черта';
   const next=document.createElement('button');next.type='button';next.textContent='Следующая черта';
   const all=document.createElement('button');all.type='button';all.textContent='Показать весь знак';
-  const disclaimer=document.createElement('p');disclaimer.textContent='Это визуальный эталон, а не проверка рукописи. Текстовых описаний направления черт пока нет.';
+  const disclaimer=document.createElement('p');disclaimer.textContent=data.directions ? 'Порядок и направление черт приведены ниже. Автоматической проверки рукописи нет.' : 'Это визуальный эталон, а не проверка рукописи. Текстовых описаний направления черт для этого знака пока нет.';
+  const directions=document.createElement('ol');
+  for(const description of data.directions ?? []) {const item=document.createElement('li');item.textContent=description;directions.append(item);}
   const credits=document.createElement('p');credits.append(document.createTextNode('© Ulrich Apel / KanjiVG. Черты извлечены из исходного SVG (адаптация). '));
   const source=document.createElement('a');source.href=data.source;source.target='_blank';source.rel='noopener noreferrer';source.textContent='Исходный SVG';
   const license=document.createElement('a');license.href=data.licenseUrl;license.target='_blank';license.rel='noopener noreferrer';license.textContent=data.license;
@@ -39,7 +41,7 @@ export function strokePanel(wordId,expectedKanji) {
   previous.addEventListener('click',()=>{count=strokePosition(count,-1,data.paths.length);draw();});
   next.addEventListener('click',()=>{count=strokePosition(count,1,data.paths.length);draw();});
   all.addEventListener('click',()=>{count=data.paths.length;draw();});
-  section.append(heading,svg,status,previous,document.createTextNode(' '),next,document.createTextNode(' '),all,disclaimer,credits);draw();return section;
+  section.append(heading,svg,status,previous,document.createTextNode(' '),next,document.createTextNode(' '),all,disclaimer,directions,credits);draw();return section;
 }
 function mount() {
   const content=document.querySelector('#kanji-content'),status=document.querySelector('#kanji-status');

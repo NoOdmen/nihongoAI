@@ -8,7 +8,7 @@ import { createApp } from '../server/main.mjs';
 import { getCurriculum } from '../server/curriculum.mjs';
 
 test('dictionary searches Japanese, kana and Russian with sourced examples', () => {
-  assert.equal(searchDictionary().total,48);
+  assert.equal(searchDictionary().total,52);
   assert.equal(searchDictionary('こうえん').entries[0].id,'kouen');
   assert.equal(searchDictionary('猫').entries[0].id,'neko');
   assert.equal(searchDictionary('ねこ').entries[0].id,'neko');
@@ -65,4 +65,14 @@ test('favorites persist across connections and changes are idempotent', () => {
     assert.throws(() => setDictionaryFavorite(db,{id:'unknown',favorite:true}),RangeError);
     assert.deepEqual(setDictionaryFavorite(db,{id:'neko',favorite:false}),{ids:[]});
   } finally {rmSync(dir,{recursive:true,force:true});}
+});
+
+
+test('intention lessons have exact sourced dictionary examples without changing old IDs',()=>{
+ const ids=['starter-want-object','starter-want-action','starter-purpose-motion','starter-te-form','starter-prohibition','starter-progressive'];
+ for(const id of ids){const result=searchDictionary('','',id);assert.ok(result.total>0,id);for(const word of result.entries){assert.ok(word.examples.some(example=>example.lessonId===id && example.japanese.includes(word.japanese)),`${id}: ${word.id}`);assert.ok(word.sources.some(source=>source.lessonId===id));}}
+ assert.equal(searchDictionary('欲しい').entries.find(word=>word.id==='hoshii').reading,'ほしい');
+ assert.equal(searchDictionary('店').entries.find(word=>word.id==='mise').meaning,'магазин');
+ assert.equal(searchDictionary('猫').entries.find(word=>word.id==='neko').meaning,'кошка');
+ assert.equal(new Set(searchDictionary().entries.map(item=>item.id)).size,52);
 });
