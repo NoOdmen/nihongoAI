@@ -32,6 +32,13 @@ export function mountDetailPractice(synth=globalThis.speechSynthesis, Utterance=
   if(synth && typeof synth.addEventListener==='function')synth.addEventListener('voiceschanged',updateVoice);
   updateVoice();if(saved)show(saved,true);host.replaceChildren(prompt,note,status,play,form,result);
 }
+// A single page-scoped player owns the bounded preview at a time.
+let activeFragment = null;
+function startFragment(fragment) {
+  if(activeFragment) activeFragment.fragment.interrupt();
+  const token={};activeFragment={fragment,token};return token;
+}
+function finishFragment(fragment) {if(activeFragment?.fragment===fragment) activeFragment=null;}
 const IRODORI_DETAIL_TRACK = '104ecd5d9fc1a7ab36033b187f2242ce4177c052dd29fd4f9fe4ddcd7bad0b09';
 const IRODORI_DETAIL_KEY = 'nihongo-listening-irodori-detail-v1';
 const countryChoices = new Map([['vietnam','Вьетнам'],['japan','Япония'],['china','Китай']]);
@@ -54,7 +61,7 @@ export function mountCountryPractice(items) {
   const host=document.querySelector('#listening-country');if(!host)return;
   if(!Array.isArray(items) || !items.some(item=>item?.id===IRODORI_DETAIL_TRACK)) {showCountryUnavailable('Для этого задания нужна локальная запись IRODORI Starter, урок 3, ❷.');return;}
   const prompt=el('p','Прослушайте фрагмент записи ❷. Из какой страны приехал говорящий?');
-  const player=el('audio');player.controls=true;player.preload='metadata';player.src=`/api/v1/audio/${IRODORI_DETAIL_TRACK}`;player.setAttribute('aria-label','Фрагмент записи IRODORI ❷');
+  const player=el('audio');player.preload='metadata';player.src=`/api/v1/audio/${IRODORI_DETAIL_TRACK}`;player.setAttribute('aria-label','Фрагмент записи IRODORI ❷');
   const play=el('button','Прослушать фрагмент');play.type='button';
   const status=el('p','Фрагмент: 1,60–4,20 секунды.');status.setAttribute('role','status');
   const form=el('form'),field=el('fieldset');field.append(el('legend','Выберите страну'));
@@ -62,10 +69,62 @@ export function mountCountryPractice(items) {
   for(const [value,title] of countryChoices){const label=el('label'),radio=el('input');radio.type='radio';radio.name='country';radio.value=value;radio.required=true;radio.checked=value===saved;label.append(radio,document.createTextNode(` ${title}`));field.append(label);}
   const submit=el('button','Проверить ответ');submit.type='submit';submit.disabled=!saved;form.append(field,submit);
   const result=el('div');result.setAttribute('role','status');let failed=false,playing=false;
+  const fragment={interrupt(){player.pause();playing=false;finishFragment(fragment);status.textContent='Воспроизведение прервано. Прослушайте фрагмент целиком.';}};
   function show(value,stored){result.replaceChildren(el('p',gradeCountry(value)?'Верно: Вьетнам.':'Неверно: говорящий приехал из Вьетнама.'),el('p','Японский фрагмент: ベトナムから来ました。'),el('p','Перевод: Я приехал(а) из Вьетнама.'),el('p','Фрагмент сверён с локальным рабочим листом IRODORI и автоматическим распознаванием аудио; проверка носителем не проводилась.'),el('p',stored?'Ответ сохранён на этом устройстве.':'Ответ показан, но сохранить его в браузере не удалось.'));const source=el('a','Источник: IRODORI, рабочие листы и аудио');source.href='https://www.irodori.jpf.go.jp/en/resources.html';source.rel='noopener noreferrer';result.append(source);}
   form.addEventListener('submit',event=>{event.preventDefault();if(submit.disabled || failed)return;const value=new FormData(form).get('country');if(!countryChoices.has(value))return;let stored=true;try{saveCountry(localStorage,value);}catch{stored=false;}show(value,stored);});
-  player.addEventListener('error',()=>{failed=true;playing=false;play.disabled=true;submit.disabled=true;result.replaceChildren();status.textContent='Не удалось загрузить локальную запись для задания. Проверьте файл.';});
-  player.addEventListener('timeupdate',()=>{if(playing && player.currentTime>=4.2){player.pause();playing=false;submit.disabled=false;status.textContent='Фрагмент воспроизведён. Выберите ответ.';}});
-  play.addEventListener('click',()=>{if(failed)return;playing=true;player.currentTime=1.6;const started=player.play();if(started && typeof started.catch==='function')started.catch(()=>{playing=false;status.textContent='Не удалось воспроизвести фрагмент. Попробуйте ещё раз.';});});
+  player.addEventListener('error',()=>{failed=true;playing=false;finishFragment(fragment);play.disabled=true;submit.disabled=true;result.replaceChildren();status.textContent='Не удалось загрузить локальную запись для задания. Проверьте файл.';});
+  player.addEventListener('timeupdate',()=>{if(playing && player.currentTime>=4.2){player.pause();playing=false;finishFragment(fragment);submit.disabled=false;status.textContent='Фрагмент воспроизведён. Выберите ответ.';}});
+  play.addEventListener('click',()=>{if(failed)return;const token=startFragment(fragment);playing=true;player.currentTime=1.6;try{const started=player.play();if(started && typeof started.catch==='function')started.catch(()=>{if(activeFragment?.token!==token)return;playing=false;finishFragment(fragment);status.textContent='Не удалось воспроизвести фрагмент. Попробуйте ещё раз.';});}catch{playing=false;finishFragment(fragment);status.textContent='Не удалось воспроизвести фрагмент. Попробуйте ещё раз.';}});
   if(saved)show(saved,true);host.replaceChildren(prompt,player,play,status,form,result);
 }
+
+// These fragments are also used in the existing listening diagnostics.
+const moreCountryQuestions = [
+  {id:'indonesia', start:16, end:18.5, answer:'indonesia', japanese:'インドネシアから来ました。', russian:'Я приехал(а) из Индонезии.', options:[['indonesia','Индонезия'],['vietnam','Вьетнам'],['japan','Япония']]},
+  {id:'brazil', start:30.9, end:32.7, answer:'brazil', japanese:'ブラジルから来ました。', russian:'Я приехал(а) из Бразилии.', options:[['brazil','Бразилия'],['korea','Корея'],['vietnam','Вьетнам']]},
+];
+const firstTrack = '1415ddbcadb6996d232ebf025628149d8476ac6f9708c8eef564bb6703c9ebeb';
+const firstQuestions = [{id:'name',start:10.1,end:13.3,answer:'marcia',japanese:'はじめまして。マルシアです。',russian:'Приятно познакомиться. Я Марсия.',options:[['marcia','Марсия'],['anna','Анна'],['maria','Мария']]}];
+const allQuestions = [...moreCountryQuestions,...firstQuestions];
+const moreExercise = id => `irodori-x-03-${id==='name'?'1':'2'}-${id}-v1`;
+const moreKey = id => `nihongo-listening-irodori-${id}-v1`;
+export function gradeMoreCountry(id, value) {
+  const question=allQuestions.find(item=>item.id===id);
+  if(!question || !question.options.some(([option])=>option===value)) throw new RangeError('Invalid listening choice');
+  return value===question.answer;
+}
+export function saveMoreCountry(storage,id,value) {
+  gradeMoreCountry(id,value);
+  storage.setItem(moreKey(id),JSON.stringify({exerciseId:moreExercise(id),choice:value}));
+}
+export function readMoreCountry(storage,id) {
+  try {const saved=JSON.parse(storage.getItem(moreKey(id)));if(saved?.exerciseId!==moreExercise(id))return null;gradeMoreCountry(id,saved.choice);return saved.choice;}catch{return null;}
+}
+function mountFragments(items, selector, track, questions, missing, first=false) {
+  const host=document.querySelector(selector);if(!host)return;
+  if(!Array.isArray(items) || !items.some(item=>item?.id===track)) {unavailable(selector,missing);return;}
+  const sections=questions.map((question,index)=>{
+    const section=el('section');section.append(el('h3',`Фрагмент ${first?1:index+2}`),el('p',first?'Как зовут говорящую?':'Из какой страны приехал говорящий?'));
+    const player=el('audio');player.preload='metadata';player.src=`/api/v1/audio/${track}`;
+    const play=el('button','Прослушать фрагмент');play.type='button';
+    const status=el('p',`Фрагмент: ${String(question.start).replace('.',',')}–${String(question.end).replace('.',',')} секунды.`);status.setAttribute('role','status');
+    const form=el('form'),field=el('fieldset');field.append(el('legend',first?'Выберите имя':'Выберите страну'));
+    let saved=null;try{saved=readMoreCountry(localStorage,question.id);}catch{}
+    for(const [value,title] of question.options){const label=el('label'),radio=el('input');radio.type='radio';radio.name='country';radio.value=value;radio.required=true;radio.checked=value===saved;label.append(radio,document.createTextNode(` ${title}`));field.append(label);}
+    const submit=el('button','Проверить ответ');submit.type='submit';submit.disabled=!saved;form.append(field,submit);
+    const result=el('div');result.setAttribute('role','status');let failed=false,playing=false;
+    const fragment={interrupt(){player.pause();playing=false;finishFragment(fragment);status.textContent='Воспроизведение прервано. Прослушайте фрагмент целиком.';}};
+    function show(value,stored){const title=question.options.find(([option])=>option===question.answer)[1];result.replaceChildren(el('p',`${gradeMoreCountry(question.id,value)?'Верно':'Неверно'}: ${title}.`),el('p',`Японский фрагмент: ${question.japanese}`),el('p',`Перевод: ${question.russian}`),el('p',first?'Фрагмент технически сверен с локальным рабочим листом, распознаванием и границами звука; независимая проверка на слух ещё нужна.':'Фрагмент использован в локальной диагностике; независимая проверка на слух ещё нужна.'),el('p',stored?'Ответ сохранён на этом устройстве.':'Ответ показан, но сохранить его в браузере не удалось.'));}
+    form.addEventListener('submit',event=>{event.preventDefault();if(submit.disabled||failed)return;const value=new FormData(form).get('country');try{gradeMoreCountry(question.id,value);}catch{return;}let stored=true;try{saveMoreCountry(localStorage,question.id,value);}catch{stored=false;}show(value,stored);});
+    player.addEventListener('error',()=>{failed=true;playing=false;finishFragment(fragment);play.disabled=true;submit.disabled=true;result.replaceChildren();status.textContent='Не удалось загрузить локальную запись для задания. Проверьте файл.';});
+    player.addEventListener('timeupdate',()=>{if(playing&&player.currentTime>=question.end){player.pause();playing=false;finishFragment(fragment);submit.disabled=false;status.textContent='Фрагмент воспроизведён. Выберите ответ.';}});
+    play.addEventListener('click',()=>{if(failed)return;const token=startFragment(fragment);playing=true;player.currentTime=question.start;try{const started=player.play();if(started&&typeof started.catch==='function')started.catch(()=>{if(activeFragment?.token!==token)return;playing=false;finishFragment(fragment);status.textContent='Не удалось воспроизвести фрагмент. Попробуйте ещё раз.';});}catch{playing=false;finishFragment(fragment);status.textContent='Не удалось воспроизвести фрагмент. Попробуйте ещё раз.';}});
+    if(saved)show(saved,true);section.append(player,play,status,form,result);return section;
+  });
+  host.replaceChildren(...sections);
+}
+function unavailable(selector,message) {const host=document.querySelector(selector);if(!host)return;const status=el('p',message);status.setAttribute('role','status');host.replaceChildren(status);}
+export function mountMoreCountryPractice(items) {mountFragments(items,'#listening-more',IRODORI_DETAIL_TRACK,moreCountryQuestions,'Для этих заданий нужна локальная запись IRODORI Starter, урок 3, ❷.');}
+export function mountFirstFragmentPractice(items) {mountFragments(items,'#listening-first-fragment',firstTrack,firstQuestions,'Для этого задания нужна локальная запись IRODORI Starter, урок 3, ❶.',true);}
+export function showMoreCountryUnavailable(message) {unavailable('#listening-more',message);}
+export function showFirstFragmentUnavailable(message) {unavailable('#listening-first-fragment',message);}

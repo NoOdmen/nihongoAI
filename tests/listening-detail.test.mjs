@@ -28,3 +28,40 @@ test('IRODORI detail requires track, plays bounded segment and hides answer on f
  try {mountCountryPractice([]);assert.match(host.children[0].textContent,/нужна локальная запись/);mountCountryPractice([{id:'104ecd5d9fc1a7ab36033b187f2242ce4177c052dd29fd4f9fe4ddcd7bad0b09'}]);const [,player,play,,form,result]=host.children;assert.equal(result.children.length,0);assert.equal(form.children[1].disabled,true);play.handlers.click();assert.equal(player.currentTime,1.6);player.currentTime=4.2;player.handlers.timeupdate();assert.equal(player.paused,true);assert.equal(form.children[1].disabled,false);form.handlers.submit({preventDefault(){}});assert.match(result.children[1].textContent,/ベトナムから来ました/);player.handlers.error();assert.equal(form.children[1].disabled,true);assert.equal(result.children.length,0);
  } finally {globalThis.document=oldDoc;globalThis.localStorage=oldStore;globalThis.FormData=oldForm;}
 });
+import {gradeMoreCountry,saveMoreCountry,readMoreCountry,mountMoreCountryPractice,mountFirstFragmentPractice} from '../web/listening-detail.js';
+test('additional fragments have independent validated answers and survive storage',()=>{
+ const map=new Map(),storage={getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v)};
+ assert.equal(gradeMoreCountry('indonesia','indonesia'),true);assert.equal(gradeMoreCountry('brazil','vietnam'),false);assert.throws(()=>gradeMoreCountry('brazil','japan'),RangeError);
+ saveMoreCountry(storage,'indonesia','vietnam');saveMoreCountry(storage,'brazil','brazil');assert.equal(readMoreCountry(storage,'indonesia'),'vietnam');assert.equal(readMoreCountry(storage,'brazil'),'brazil');
+});
+test('additional fragments require playback, conceal text, and handle missing audio',()=>{
+ const oldDoc=globalThis.document,oldStore=globalThis.localStorage,oldForm=globalThis.FormData;
+ class Element {constructor(tag){this.tag=tag;this.children=[];this.handlers={};this.textContent='';}append(...children){this.children.push(...children);}replaceChildren(...children){this.children=children;}setAttribute(){}addEventListener(key,fn){this.handlers[key]=fn;}play(){return Promise.resolve();}pause(){this.paused=true;}}
+ const host=new Element('section');globalThis.document={querySelector:()=>host,createElement:t=>new Element(t),createTextNode:text=>({textContent:text})};globalThis.localStorage={getItem:()=>null,setItem(){}};globalThis.FormData=class{get(){return 'indonesia';}};
+ try {mountMoreCountryPractice([]);assert.match(host.children[0].textContent,/нужна локальная запись/);mountMoreCountryPractice([{id:'104ecd5d9fc1a7ab36033b187f2242ce4177c052dd29fd4f9fe4ddcd7bad0b09'}]);
+ const [, ,player,play,,form,result]=host.children[0].children;assert.equal(result.children.length,0);assert.equal(form.children[1].disabled,true);play.handlers.click();assert.equal(player.currentTime,16);player.currentTime=18.5;player.handlers.timeupdate();assert.equal(player.paused,true);form.handlers.submit({preventDefault(){}});assert.match(result.children[1].textContent,/インドネシア/);player.handlers.error();assert.equal(form.children[1].disabled,true);assert.equal(result.children.length,0);
+ const second=host.children[1].children;second[3].handlers.click();assert.equal(second[2].currentTime,30.9);second[2].currentTime=32.7;second[2].handlers.timeupdate();assert.equal(second[2].paused,true);
+ } finally {globalThis.document=oldDoc;globalThis.localStorage=oldStore;globalThis.FormData=oldForm;}
+});
+
+test('first-track name fragment is bounded and hidden until response',()=>{
+ const oldDoc=globalThis.document,oldStore=globalThis.localStorage,oldForm=globalThis.FormData;
+ class Element {constructor(tag){this.tag=tag;this.children=[];this.handlers={};this.textContent='';}append(...children){this.children.push(...children);}replaceChildren(...children){this.children=children;}setAttribute(){}addEventListener(key,fn){this.handlers[key]=fn;}play(){return Promise.resolve();}pause(){this.paused=true;}}
+ const host=new Element('section');globalThis.document={querySelector:()=>host,createElement:t=>new Element(t),createTextNode:text=>({textContent:text})};globalThis.localStorage={getItem:()=>null,setItem(){}};globalThis.FormData=class{get(){return 'marcia';}};
+ try {mountFirstFragmentPractice([]);assert.match(host.children[0].textContent,/нужна локальная запись/);mountFirstFragmentPractice([{id:'1415ddbcadb6996d232ebf025628149d8476ac6f9708c8eef564bb6703c9ebeb'}]);const [, ,player,play,,form,result]=host.children[0].children;assert.equal(result.children.length,0);assert.equal(form.children[1].disabled,true);play.handlers.click();assert.equal(player.currentTime,10.1);player.currentTime=13.3;player.handlers.timeupdate();form.handlers.submit({preventDefault(){}});assert.match(result.children[1].textContent,/マルシア/);player.handlers.error();assert.equal(result.children.length,0);assert.equal(form.children[1].disabled,true);
+ } finally {globalThis.document=oldDoc;globalThis.localStorage=oldStore;globalThis.FormData=oldForm;}
+});
+import {mountCountryPractice as mountExistingFragment} from '../web/listening-detail.js';
+test('bounded players interrupt each other without unlocking unfinished answers',()=>{
+ const oldDoc=globalThis.document,oldStore=globalThis.localStorage;
+ class Element {constructor(tag){this.tag=tag;this.children=[];this.handlers={};this.textContent='';}append(...children){this.children.push(...children);}replaceChildren(...children){this.children=children;}setAttribute(){}addEventListener(key,fn){this.handlers[key]=fn;}play(){this.paused=false;return Promise.resolve();}pause(){this.paused=true;}}
+ const hosts=new Map([['#listening-more',new Element('section')],['#listening-country',new Element('section')],['#listening-first-fragment',new Element('section')]]);
+ globalThis.document={querySelector:key=>hosts.get(key),createElement:t=>new Element(t),createTextNode:text=>({textContent:text})};globalThis.localStorage={getItem:()=>null,setItem(){}};
+ const items=[{id:'104ecd5d9fc1a7ab36033b187f2242ce4177c052dd29fd4f9fe4ddcd7bad0b09'},{id:'1415ddbcadb6996d232ebf025628149d8476ac6f9708c8eef564bb6703c9ebeb'}];
+ try {mountExistingFragment(items);mountMoreCountryPractice(items);mountFirstFragmentPractice(items);
+ const existing=hosts.get('#listening-country').children,more=hosts.get('#listening-more').children,first=hosts.get('#listening-first-fragment').children[0].children;
+ const a=more[0].children,b=more[1].children;assert.match(first[4].textContent,/10,1–13,3/);
+ a[3].handlers.click();b[3].handlers.click();assert.equal(a[2].paused,true);assert.equal(a[5].children[1].disabled,true);assert.match(a[4].textContent,/прервано/);a[2].currentTime=18.5;a[2].handlers.timeupdate();assert.equal(a[5].children[1].disabled,true);
+ b[2].currentTime=32.7;b[2].handlers.timeupdate();assert.equal(b[5].children[1].disabled,false);b[3].handlers.click();first[3].handlers.click();assert.equal(b[2].paused,true);assert.equal(b[5].children[1].disabled,false);existing[2].handlers.click();assert.equal(first[2].paused,true);assert.equal(first[5].children[1].disabled,true);a[3].handlers.click();assert.equal(existing[1].paused,true);assert.equal(existing[4].children[1].disabled,true);a[2].currentTime=18.5;a[2].handlers.timeupdate();
+ } finally {globalThis.document=oldDoc;globalThis.localStorage=oldStore;}
+});

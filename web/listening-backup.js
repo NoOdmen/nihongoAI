@@ -3,6 +3,9 @@ const specs = [
  ['nihongo-listening-self-assessment-v1','irodori-worksheet-x-03-1','assessment',['clear','partial','again']],
  ['nihongo-listening-origin-v1','irodori-worksheet-x-03-2','choice',['origin','price','owner']],
  ['nihongo-listening-irodori-detail-v1','irodori-x-03-2-country-v1','choice',['vietnam','japan','china']],
+ ['nihongo-listening-irodori-name-v1','irodori-x-03-1-name-v1','choice',['marcia','anna','maria']],
+ ['nihongo-listening-irodori-indonesia-v1','irodori-x-03-2-indonesia-v1','choice',['indonesia','vietnam','japan']],
+ ['nihongo-listening-irodori-brazil-v1','irodori-x-03-2-brazil-v1','choice',['brazil','korea','vietnam']],
  ['nihongo-listening-detail-v1','original-library-hours-v1','choice',['9','8','10']],
 ];
 const exact=(v,keys)=>v && typeof v==='object' && !Array.isArray(v) && Object.keys(v).length===keys.length && keys.every(k=>Object.hasOwn(v,k));

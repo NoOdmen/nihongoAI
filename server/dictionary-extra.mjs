@@ -56,5 +56,10 @@ export const dictionaryExtra = [
   ['discourse-kiroku','記録','きろく','запись','существительное','continuation-basis-kotokara',0],
   ['discourse-kakunin','確認','かくにん','проверка','существительное','continuation-after-consideration',0],
   ['discourse-mikkakan','三日間','みっかかん','три дня','существительное','continuation-range-watatte',0],
+  ['inference-okureru','遅れる','おくれる','опаздывать','глагол','continuation-possibility-kamo',0],
+  ['inference-yoteihyou','予定表','よていひょう','расписание','существительное','continuation-expectation-hazu',0],
+  ['inference-maniau','間に合う','まにあう','успеть','глагол','continuation-certainty-kimatte',0],
+  ['inference-kyuukanbi','休館日','きゅうかんび','день закрытия учреждения','существительное','continuation-inference-wake',0],
+  ['inference-owari','終わり','おわり','основа глагола «заканчиваться»','глагол','continuation-unlikely-souni',0],
   ['ichiban','一番','いちばん','самый','наречие','starter-comparison',1]
 ].map(([id,japanese,reading,meaning,partOfSpeech,lessonId,index])=>({id,japanese,reading,meaning,partOfSpeech,exampleRefs:[[lessonId,index]]}));

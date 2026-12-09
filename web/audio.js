@@ -14,6 +14,8 @@ async function loadAudio() {
     mountListeningPractice(result.items);
     mountSecondListeningPractice(result.items);
     mountCountryPractice(result.items);
+    mountMoreCountryPractice(result.items);
+    mountFirstFragmentPractice(result.items);
     if (!result.items.length) {
       status.textContent = 'Подтверждённых записей для упражнений пока нет.';
       return;
@@ -31,8 +33,8 @@ async function loadAudio() {
       player.src = `/api/v1/audio/${item.id}`;
       player.addEventListener('error', () => {
         status.textContent = `Не удалось загрузить «${item.title}». Проверьте локальный файл.`;
-        if (hasPracticeTrack([item])) showListeningUnavailable('Не удалось загрузить запись ❶ для упражнения. Проверьте локальный файл.');
-        if (hasSecondPracticeTrack([item])) { showSecondListeningUnavailable('Не удалось загрузить запись ❷ для упражнения. Проверьте локальный файл.'); showCountryUnavailable('Не удалось загрузить запись ❷ для упражнения. Проверьте локальный файл.'); }
+        if (hasPracticeTrack([item])) { showListeningUnavailable('Не удалось загрузить запись ❶ для упражнения. Проверьте локальный файл.'); showFirstFragmentUnavailable('Не удалось загрузить запись ❶ для упражнения. Проверьте локальный файл.'); }
+        if (hasSecondPracticeTrack([item])) { showSecondListeningUnavailable('Не удалось загрузить запись ❷ для упражнения. Проверьте локальный файл.'); showCountryUnavailable('Не удалось загрузить запись ❷ для упражнения. Проверьте локальный файл.'); showMoreCountryUnavailable('Не удалось загрузить запись ❷ для упражнения. Проверьте локальный файл.'); }
       });
       const speedLabel = document.createElement('label');
       speedLabel.textContent = 'Скорость воспроизведения ';
@@ -62,8 +64,10 @@ async function loadAudio() {
     showListeningUnavailable('Не удалось проверить запись для упражнения.');
     showSecondListeningUnavailable('Не удалось проверить запись для упражнения.');
     showCountryUnavailable('Не удалось проверить запись для упражнения.');
+    showMoreCountryUnavailable('Не удалось проверить запись для упражнения.');
+    showFirstFragmentUnavailable('Не удалось проверить запись для упражнения.');
   }
 }
 if (status && list) loadAudio();
-import { mountDetailPractice, mountCountryPractice, showCountryUnavailable } from './listening-detail.js';
+import { mountDetailPractice, mountCountryPractice, showCountryUnavailable, mountMoreCountryPractice, showMoreCountryUnavailable, mountFirstFragmentPractice, showFirstFragmentUnavailable } from './listening-detail.js';
 mountDetailPractice();

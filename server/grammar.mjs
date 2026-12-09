@@ -217,6 +217,12 @@ const notes = {
   ,'continuation-after-consideration': {construction:'た形 + 上で',meaning:'Решение после предварительного шага',usage:'た上で связывает решение или действие с выполненной предварительной проверкой.',limitations:'У 上で есть и другие употребления.',comparisons:[{lessonId:'starter-after-tekara',explanation:'てから также обозначает последовательность действий.'}]}
   ,'continuation-range-watatte': {construction:'期間 + にわたって',meaning:'Временной охват',usage:'にわたって показывает период, охваченный событием.',limitations:'Конструкция может обозначать и другие виды протяжённости.',comparisons:[{lessonId:'starter-travel-time',explanation:'Длительность также можно выразить числом минут.'}]}
 
+  ,'continuation-possibility-kamo': {construction:'普通形 + かもしれません',meaning:'Возможность',usage:'かもしれません выражает неопределённую возможность.',limitations:'Не утверждает, что событие произойдёт.',comparisons:[{lessonId:'continuation-expectation-hazu',explanation:'はずです выражает ожидание на основе сведений.'}]}
+  ,'continuation-expectation-hazu': {construction:'普通形 + はずです',meaning:'Обоснованное ожидание',usage:'はずです выражает ожидание на основе знаний говорящего.',limitations:'Ожидание не гарантирует результата.',comparisons:[{lessonId:'continuation-possibility-kamo',explanation:'かもしれません выражает возможность без утверждения уверенности.'}]}
+  ,'continuation-certainty-kimatte': {construction:'普通形 + に決まっています',meaning:'Сильная уверенность',usage:'に決まっています выражает уверенность говорящего.',limitations:'Это субъективное мнение и может звучать категорично.',comparisons:[{lessonId:'continuation-expectation-hazu',explanation:'はずです также выражает ожидание на основе сведений.'}]}
+  ,'continuation-inference-wake': {construction:'普通形 + わけです',meaning:'Вывод из объяснения',usage:'わけです может выражать понятный из ситуации вывод.',limitations:'Не путайте с отрицанием вывода わけではありません.',comparisons:[{lessonId:'continuation-not-necessarily',explanation:'わけではありません ограничивает или отрицает вывод.'}]}
+  ,'continuation-unlikely-souni': {construction:'ます形の基礎 + そうにありません',meaning:'Маловероятный исход',usage:'そうにありません выражает впечатление о маловероятности действия.',limitations:'Оно основано на признаках, а не гарантии.',comparisons:[{lessonId:'continuation-appearance-sou',explanation:'そうです может выражать впечатление по виду.'}]}
+
 };
 const normalize = text => text.normalize('NFKC').toLocaleLowerCase('ru').trim();
 

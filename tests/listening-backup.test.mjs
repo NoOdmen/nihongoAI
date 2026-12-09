@@ -42,3 +42,9 @@ test('settings and backup module are served and included in offline shell',async
  const base=`http://127.0.0.1:${server.address().port}`;const module=await fetch(base+'/listening-backup.js');assert.equal(module.status,200);assert.match(module.headers.get('content-type'),/text\/javascript/);
  assert.match(await (await fetch(base+'/settings')).text(),/listening-settings-export/);assert.match(await (await fetch(base+'/sw.js')).text(),/listening-backup\.js/);
 });
+test('new fragment results round trip alongside older backup format',()=>{
+ const extra=[['nihongo-listening-irodori-name-v1',{exerciseId:'irodori-x-03-1-name-v1',choice:'marcia'}],['nihongo-listening-irodori-indonesia-v1',{exerciseId:'irodori-x-03-2-indonesia-v1',choice:'vietnam'}],['nihongo-listening-irodori-brazil-v1',{exerciseId:'irodori-x-03-2-brazil-v1',choice:'brazil'}]].map(([k,v])=>[k,JSON.stringify(v)]);
+ const source=new Storage([...entries,...extra]), target=new Storage();
+ const raw=encodeListeningBackup(source);assert.equal(decodeListeningBackup(raw).results.length,8);assert.equal(restoreListeningBackup(target,raw).added,8);for(const [key,value] of extra)assert.equal(target.getItem(key),value);
+ const old=encodeListeningBackup(new Storage(entries));assert.equal(restoreListeningBackup(new Storage(),old).added,5);
+});

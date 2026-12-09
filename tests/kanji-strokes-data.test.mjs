@@ -28,5 +28,5 @@ test('ordered source paths and license metadata remain pinned',()=>{
 });
 
 test('available direction descriptions cover every stroke',()=>{
-  for(const id of ['ue','shita']) {const data=getKanjiStrokes(id);assert.equal(data.directions.length,data.paths.length);assert.ok(data.directions.every(item=>item.length>0));}
+  for(const id of ['hon','neko','mizu','watashi','ue','shita','tsukue','kami']) {const data=getKanjiStrokes(id);assert.equal(data.directions.length,data.paths.length);assert.ok(data.directions.every(item=>item.length>0));}
 });

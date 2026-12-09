@@ -127,7 +127,7 @@ function ensureCachedOptions(packs) {
 courseInfo();if(navigator.onLine)syncCourse(false);
 
 const baseChapterIds = ['sentences','actions','past','requests','places','description','quantity','intentions','sequence','experience','conditions','communication'];
-const continuationChapterIds = ['discourse','context','nuance','argument','reading-discourse'];
+const continuationChapterIds = ['discourse','context','nuance','argument','reading-discourse','inference'];
 const practiceChapterIds = [...baseChapterIds,...continuationChapterIds];
 
 function showChapters() {
