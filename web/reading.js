@@ -27,13 +27,15 @@ function renderState() {
   for (const question of reading.questions) {
     const form = make('form'); const field = make('fieldset'); field.append(make('legend',question.prompt));
     const last = state.attempts.findLast(item => item.questionId === question.id);
-    question.options.forEach((value,index) => {
+    if (question.type === 'text') {
+      const label=make('label','Ответ по-японски: '), input=make('input'); input.type='text'; input.name='answer'; input.required=true; input.maxLength=200; input.lang='ja'; input.value=last?.answer ?? ''; label.append(input); field.append(label);
+    } else question.options.forEach((value,index) => {
       const label = make('label'); const input = document.createElement('input');
       input.type='radio'; input.name='answer'; input.value=value; input.required=index===0; input.checked=last?.answer===value;
       label.append(input,document.createTextNode(` ${value}`)); field.append(label);
     });
     const button = make('button','Проверить'); button.type='submit';
-    const feedback = make('p',last ? `${last.verdict === 'correct' ? 'Верно' : 'Ошибка'}. ${last.feedback}` : ''); feedback.setAttribute('role','status');
+    const feedback = make('p',last ? `${last.verdict === 'correct' ? 'Верно' : last.verdict === 'disputed' ? 'Нужна самостоятельная проверка' : 'Ошибка'}. ${last.feedback}` : ''); feedback.setAttribute('role','status');
     form.append(field,button,feedback);
     form.addEventListener('submit',async event => {
       event.preventDefault(); const answer = new FormData(form).get('answer'); if (typeof answer !== 'string') return;
@@ -51,7 +53,7 @@ function renderState() {
     form.dataset.question=question.id; questions.append(form);
   }
   if (!state.attempts.length) history.append(make('p','Ответов пока нет.'));
-  else {const list = make('ol'); for (const item of state.attempts) {const question=reading.questions.find(q => q.id===item.questionId); list.append(make('li',`${question?.prompt ?? item.questionId} — ${item.answer}: ${item.verdict === 'correct' ? 'верно' : 'ошибка'}. ${item.feedback}`));} history.append(list);}
+  else {const list = make('ol'); for (const item of state.attempts) {const question=reading.questions.find(q => q.id===item.questionId); list.append(make('li',`${question?.prompt ?? item.questionId} — ${item.answer}: ${item.verdict === 'correct' ? 'верно' : item.verdict === 'disputed' ? 'нужна самостоятельная проверка' : 'ошибка'}. ${item.feedback}`));} history.append(list);}
 }
 toggle.addEventListener('change',() => {if (reading) renderText();});
 translationToggle.addEventListener('change',() => {if (reading) renderText();});

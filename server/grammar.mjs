@@ -211,6 +211,12 @@ const notes = {
   ,'continuation-as-long-kagiri': {construction:'普通形 + 限り',meaning:'Пока условие выполняется',usage:'限り указывает предел условия, при котором справедливо утверждение.',limitations:'У 限り есть и другие значения в зависимости от контекста.',comparisons:[{lessonId:'continuation-while-uchi',explanation:'うちに может описывать действие до изменения состояния.'}]}
   ,'continuation-compared-kurabete': {construction:'名詞 + に比べて',meaning:'Основание сравнения',usage:'に比べて называет объект, с которым проводится сравнение.',limitations:'Сравниваемый признак следует понимать из контекста.',comparisons:[{lessonId:'starter-comparison',explanation:'より также вводит объект сравнения.'}]}
 
+  ,'continuation-topic-tsuite': {construction:'名詞 + について',meaning:'Тема сообщения',usage:'について отмечает тему разговора или текста.',limitations:'Само выражение не сообщает вывод о теме.',comparisons:[{lessonId:'starter-topic-copula',explanation:'は также может отмечать тему высказывания.'}]}
+  ,'continuation-contrast-ippou': {construction:'普通形 + 一方',meaning:'Сопоставление сторон',usage:'一方 может связывать разные стороны ситуации.',limitations:'Форма перед 一方 зависит от части речи.',comparisons:[{lessonId:'continuation-concession-monono',explanation:'ものの тоже связывает факт с контрастирующим обстоятельством.'}]}
+  ,'continuation-basis-kotokara': {construction:'普通形 + ことから',meaning:'Основание вывода',usage:'ことから вводит факт, на котором основан вывод.',limitations:'Оно не гарантирует достоверности вывода.',comparisons:[{lessonId:'continuation-reason-node',explanation:'ので также вводит причину.'}]}
+  ,'continuation-after-consideration': {construction:'た形 + 上で',meaning:'Решение после предварительного шага',usage:'た上で связывает решение или действие с выполненной предварительной проверкой.',limitations:'У 上で есть и другие употребления.',comparisons:[{lessonId:'starter-after-tekara',explanation:'てから также обозначает последовательность действий.'}]}
+  ,'continuation-range-watatte': {construction:'期間 + にわたって',meaning:'Временной охват',usage:'にわたって показывает период, охваченный событием.',limitations:'Конструкция может обозначать и другие виды протяжённости.',comparisons:[{lessonId:'starter-travel-time',explanation:'Длительность также можно выразить числом минут.'}]}
+
 };
 const normalize = text => text.normalize('NFKC').toLocaleLowerCase('ru').trim();
 

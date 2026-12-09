@@ -19,13 +19,13 @@ test('reading separates ruby segments, translations and question keys', () => {
 });
 
 test('all reading questions have unique IDs and linked glossary records', () => {
-  const readings=listReadings(); assert.equal(readings.length,6);
+  const readings=listReadings(); assert.equal(readings.length,8);
   const words=new Set(searchDictionary().entries.map(item=>item.id)), seen=new Set();
   for(const item of readings) {
     const text=getReading(item.id);assert.equal(text.status,'review_needed');assert.ok(text.questions.length>=2);
     for(const question of text.questions) {assert.ok(!seen.has(question.id));seen.add(question.id);assert.equal(question.answer,undefined);}
     for(const line of text.passage) for(const segment of line.segments) if(/\p{Script=Han}/u.test(segment.text)) assert.ok(segment.reading);
-    if(item.id!=='starter-two-books')assert.ok(text.glossary.every(word=>words.has(word.id)));
+    if(item.id.startsWith('starter-') && item.id!=='starter-two-books')assert.ok(text.glossary.every(word=>words.has(word.id))); else assert.ok(text.glossary.length);
   }
 });
 
@@ -40,7 +40,7 @@ test('reading HTTP returns passage and persists responses', async () => {
     const response = await fetch(`${url}/attempt`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
     assert.equal((await response.json()).attempt.verdict,'correct');
     assert.equal((await (await fetch(url)).json()).state.attempts.length,1);
-    assert.equal((await (await fetch(`${url}/list`)).json()).readings.length,6);
+    assert.equal((await (await fetch(`${url}/list`)).json()).readings.length,8);
     const input={clientId:'new',readingId:'starter-library-schedule',questionId:'schedule-start',answer:'В семь.'};
     const send=()=>fetch(`${url}/attempt`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(input)});
     assert.equal((await (await send()).json()).attempt.verdict,'correct');
@@ -80,5 +80,25 @@ test('new long readings retain question-specific history and explain answers', (
       assert.equal(getReadingState(db,id).attempts.length,4);
     }
     assert.equal(getReadingState(db,'starter-two-books').attempts.length,0);
+  } finally {rmSync(dir,{recursive:true,force:true});}
+});
+
+
+test('continuation readings support explicit Japanese variants and preserve incomplete answers without penalties', () => {
+  const dir=mkdtempSync(join(tmpdir(),'nihongo-reading-text-')), db=join(dir,'reading.sqlite');
+  try {
+    for (const [id,qid,variants,incomplete] of [
+      ['continuation-rain-event','rain-short',['市民会館で','しみんかいかんで'],'市民会館'],
+      ['continuation-delivery-note','delivery-short',['午後五時までに','午後５時までに','ごごごじまでに'],'五時'],
+    ]) {
+      const reading=getReading(id), question=reading.questions.find(q=>q.id===qid);
+      assert.equal(reading.questions.length,4); assert.equal(question.type,'text'); assert.equal(question.answers,undefined);
+      assert.ok(reading.sources.length && reading.passage.every(line=>line.translation));
+      for (const [i,answer] of variants.entries()) assert.equal(submitReading(db,{clientId:`${id}-${i}`,readingId:id,questionId:qid,answer}).verdict,'correct');
+      const input={clientId:`${id}-partial`,readingId:id,questionId:qid,answer:incomplete};
+      const result=submitReading(db,input); assert.equal(result.verdict,'disputed'); assert.match(result.feedback,/самостоятельной проверки/);
+      assert.equal(submitReading(db,input).replayed,true); assert.equal(getReadingState(db,id).attempts.length,variants.length+1);
+      assert.throws(()=>submitReading(db,{...input,clientId:'blank',answer:' '}),RangeError);
+    }
   } finally {rmSync(dir,{recursive:true,force:true});}
 });

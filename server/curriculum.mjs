@@ -1,3 +1,4 @@
+import { getReadingDiscourseLessons } from './curriculum-reading-discourse.mjs';
 import { getArgumentLessons } from './curriculum-argument.mjs';
 import { getNuanceLessons } from './curriculum-nuance.mjs';
 import { getContextLessons } from './curriculum-context.mjs';
@@ -156,6 +157,7 @@ const chapters = [
   {id:'context',title:'Сообщения, решения и подготовка',lessonIds:['continuation-reported-source','continuation-decide-koto','continuation-arranged-koto','continuation-report-instruction','continuation-prepare-oku','continuation-regret-shimau']},
   {id:'nuance',title:'Повторение, причины и уточнения',lessonIds:['continuation-every-time','continuation-purpose-tame','continuation-while-uchi','continuation-thanks-okage','continuation-cause-sei','continuation-not-necessarily']},
   {id:'argument',title:'Условия, оговорки и сравнение',lessonIds:['continuation-concession-monono','continuation-depending-oujite','continuation-even-assuming','continuation-as-long-kagiri','continuation-compared-kurabete']},
+  {id:'reading-discourse',title:'Чтение и структура сообщения',lessonIds:['continuation-topic-tsuite','continuation-contrast-ippou','continuation-basis-kotokara','continuation-after-consideration','continuation-range-watatte']},
 ];
 export function getCurriculum() {
   const course=structuredClone(curriculum);
@@ -171,6 +173,7 @@ export function getCurriculum() {
   course.lessons.push(...getContextLessons());
   course.lessons.push(...getNuanceLessons());
   course.lessons.push(...getArgumentLessons());
+  course.lessons.push(...getReadingDiscourseLessons());
   const lookup=new Map();
   for(const chapter of chapters) for(const id of chapter.lessonIds) {
     if(lookup.has(id)) throw new Error('Duplicate chapter lesson');

@@ -51,5 +51,10 @@ export const dictionaryExtra = [
   ['argument-enki','延期','えんき','перенос на другое время','существительное','continuation-even-assuming',1],
   ['argument-riyou','利用','りよう','использование','существительное','continuation-as-long-kagiri',0],
   ['argument-heijitsu','平日','へいじつ','будний день','существительное','continuation-compared-kurabete',0],
+  ['discourse-riyou','利用','りよう','использование','существительное','continuation-topic-tsuite',0],
+  ['discourse-benri','便利','べんり','удобный','な-прилагательное','continuation-contrast-ippou',0],
+  ['discourse-kiroku','記録','きろく','запись','существительное','continuation-basis-kotokara',0],
+  ['discourse-kakunin','確認','かくにん','проверка','существительное','continuation-after-consideration',0],
+  ['discourse-mikkakan','三日間','みっかかん','три дня','существительное','continuation-range-watatte',0],
   ['ichiban','一番','いちばん','самый','наречие','starter-comparison',1]
 ].map(([id,japanese,reading,meaning,partOfSpeech,lessonId,index])=>({id,japanese,reading,meaning,partOfSpeech,exampleRefs:[[lessonId,index]]}));

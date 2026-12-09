@@ -65,6 +65,40 @@ newReadings.push(
      {id:'book-request-inference',prompt:'Почему книгу нужно принести в школу для чтения?',options:['Книга в библиотеке, а читать её собираются в школе.','Книга уже в школе.','Встреча назначена в библиотеке.'],answer:'Книга в библиотеке, а читать её собираются в школе.',feedback:'В сообщении место книги — 図書館, а место чтения — 学校; просьба соединяет эти два факта.'}
    ],sources:[source('requests.html'),source('particles2.html')]}
 );
+newReadings.push(
+ {id:'continuation-rain-event',version:'1',title:'Объявление: праздник в дождь',status:'review_needed',
+  coverage:'Авторское объявление для маршрута «Продолжение»; формы условия и разрешения ожидают лингвистической проверки. Уровень JLPT не установлен.',
+  glossary:[{japanese:'雨',reading:'あめ',meaning:'дождь'},{japanese:'中止',reading:'ちゅうし',meaning:'отмена'},{japanese:'市民会館',reading:'しみんかいかん',meaning:'городской общественный центр'},{japanese:'入り口',reading:'いりぐち',meaning:'вход'},{japanese:'参加',reading:'さんか',meaning:'участие'}],
+  passage:[
+   {segments:[{text:'日曜日',reading:'にちようび'},{text:'の'},{text:'公園',reading:'こうえん'},{text:'のまつりは、'},{text:'午前十時',reading:'ごぜんじゅうじ'},{text:'に'},{text:'始',reading:'はじ'},{text:'まります。'}],translation:'Воскресный праздник в парке начнётся в десять утра.'},
+   {segments:[{text:'雨',reading:'あめ'},{text:'が'},{text:'降',reading:'ふ'},{text:'ったら、'},{text:'中止',reading:'ちゅうし'},{text:'ではなく、'},{text:'市民会館',reading:'しみんかいかん'},{text:'で'},{text:'行',reading:'おこな'},{text:'います。'}],translation:'Если пойдёт дождь, праздник не отменят, а проведут в городском общественном центре.'},
+   {segments:[{text:'会館',reading:'かいかん'},{text:'で'},{text:'行',reading:'おこな'},{text:'う'},{text:'場合',reading:'ばあい'},{text:'も、'},{text:'開始時間',reading:'かいしじかん'},{text:'は'},{text:'同',reading:'おな'},{text:'じです。'}],translation:'Если праздник пройдёт в центре, время начала останется тем же.'},
+   {segments:[{text:'参加',reading:'さんか'},{text:'する'},{text:'人',reading:'ひと'},{text:'は、'},{text:'入',reading:'い'},{text:'り'},{text:'口',reading:'ぐち'},{text:'で'},{text:'名前',reading:'なまえ'},{text:'を'},{text:'書',reading:'か'},{text:'いてください。'}],translation:'Участников просят записать своё имя у входа.'},
+   {segments:[{text:'申',reading:'もう'},{text:'し'},{text:'込',reading:'こ'},{text:'みは'},{text:'必要',reading:'ひつよう'},{text:'ありません。'}],translation:'Предварительная запись не нужна.'}
+  ],
+  questions:[
+   {id:'rain-location',prompt:'Где пройдёт праздник, если будет дождь?',options:['В городском общественном центре.','В парке.','Его отменят.'],answer:'В городском общественном центре.',feedback:'雨が降ったら событие перенесут в 市民会館, а не отменят.'},
+   {id:'rain-time',prompt:'Вы пришли в центр в 9:50 из-за дождя. Что следует из объявления?',options:['Начало ещё через десять минут.','Начало уже прошло.','Время начала не указано.'],answer:'Начало ещё через десять минут.',feedback:'В обоих местах начало в десять; в 9:50 осталось десять минут.'},
+   {id:'rain-entry',prompt:'Что нужно сделать у входа?',options:['Записать своё имя.','Показать подтверждение предварительной записи.','Купить билет.'],answer:'Записать своё имя.',feedback:'入り口で名前を書いてください просит записать имя у входа; предварительная запись не нужна.'},
+   {id:'rain-short',type:'text',prompt:'Ответьте по-японски: где пройдёт праздник в дождь? Укажите место с частицей で.',answers:['市民会館で','しみんかいかんで'],feedback:'市民会館で — «в городском общественном центре»; で отмечает место проведения.',disputedFeedback:'Сверьте место и частицу で: например, 市民会館で. Ответ сохранён для самостоятельной проверки.'}
+  ],sources:[source('conditional.html'),source('particles2.html')]},
+ {id:'continuation-delivery-note',version:'1',title:'Записка о доставке',status:'review_needed',
+  coverage:'Авторская бытовая записка для маршрута «Продолжение»; язык и задания ожидают лингвистической проверки. Уровень JLPT не установлен.',
+  glossary:[{japanese:'荷物',reading:'にもつ',meaning:'посылка'},{japanese:'不在',reading:'ふざい',meaning:'отсутствие дома'},{japanese:'再配達',reading:'さいはいたつ',meaning:'повторная доставка'},{japanese:'受付',reading:'うけつけ',meaning:'приём заявок'},{japanese:'玄関',reading:'げんかん',meaning:'вход в дом'}],
+  passage:[
+   {segments:[{text:'今日',reading:'きょう'},{text:'、'},{text:'荷物',reading:'にもつ'},{text:'を'},{text:'届',reading:'とど'},{text:'けに'},{text:'来',reading:'き'},{text:'ましたが、ご'},{text:'不在',reading:'ふざい'},{text:'でした。'}],translation:'Сегодня мы приходили доставить посылку, но вас не было дома.'},
+   {segments:[{text:'荷物',reading:'にもつ'},{text:'は'},{text:'持',reading:'も'},{text:'ち'},{text:'帰',reading:'かえ'},{text:'りました。'}],translation:'Мы увезли посылку обратно.'},
+   {segments:[{text:'再配達',reading:'さいはいたつ'},{text:'を'},{text:'希望',reading:'きぼう'},{text:'する'},{text:'場合',reading:'ばあい'},{text:'は、'},{text:'明日',reading:'あした'},{text:'の'},{text:'午後五時',reading:'ごごごじ'},{text:'までに'},{text:'電話',reading:'でんわ'},{text:'してください。'}],translation:'Если вы хотите повторную доставку, позвоните до пяти вечера завтра.'},
+   {segments:[{text:'電話',reading:'でんわ'},{text:'の'},{text:'受付',reading:'うけつけ'},{text:'は'},{text:'午前九時',reading:'ごぜんくじ'},{text:'から'},{text:'午後五時',reading:'ごごごじ'},{text:'までです。'}],translation:'Звонки принимаются с девяти утра до пяти вечера.'},
+   {segments:[{text:'玄関',reading:'げんかん'},{text:'の'},{text:'前',reading:'まえ'},{text:'に'},{text:'荷物',reading:'にもつ'},{text:'は'},{text:'置',reading:'お'},{text:'いていません。'}],translation:'Перед входом посылку не оставляли.'}
+  ],
+  questions:[
+   {id:'delivery-where',prompt:'Где сейчас посылка согласно записке?',options:['Её увезли обратно.','Перед входом.','Её передали соседу.'],answer:'Её увезли обратно.',feedback:'荷物は持ち帰りました означает, что посылку увезли обратно.'},
+   {id:'delivery-action',prompt:'Что сделать, чтобы попросить повторную доставку?',options:['Позвонить до пяти вечера завтра.','Ждать посылку у входа.','Позвонить послезавтра.'],answer:'Позвонить до пяти вечера завтра.',feedback:'Для 再配達 просят позвонить до завтрашних пяти вечера.'},
+   {id:'delivery-transfer',prompt:'Вы можете позвонить завтра только в 8:30 или в 16:00. Какое время подходит?',options:['16:00.','8:30.','Оба времени.'],answer:'16:00.',feedback:'Приём звонков начинается в 9:00 и заканчивается в 17:00; 16:00 попадает в этот интервал.'},
+   {id:'delivery-short',type:'text',prompt:'Ответьте по-японски: до скольки завтра нужно позвонить? Укажите полное время суток и время с частицей までに.',answers:['午後五時までに','午後5時までに','ごごごじまでに'],feedback:'午後五時までに — до пяти вечера; までに указывает срок.',disputedFeedback:'Сверьте срок и частицу までに: например, 午後五時までに. Ответ сохранён для самостоятельной проверки.'}
+  ],sources:[source('particles2.html'),source('compound.html')]}
+);
 const readings=[reading,...newReadings];
 export function listReadings() {return readings.map(({id,title})=>({id,title}));}
 function selectReading(id='starter-two-books') {const found=readings.find(item=>item.id===id);if(!found)throw new RangeError('Unknown reading');return found;}
@@ -73,7 +107,7 @@ export function getReading(id='starter-two-books') {
   const selected=selectReading(id);
   const {questions,...rest} = selected;
   if(selected.wordIds) {const words=new Map(searchDictionary().entries.map(item=>[item.id,item]));rest.glossary=selected.wordIds.map(wordId=>{const word=words.get(wordId);if(!word)throw new Error('Missing glossary word');return {id:word.id,japanese:word.japanese,reading:word.reading,meaning:word.meaning};});}
-  return structuredClone({...rest,questions:questions.map(({answer,feedback,...item}) => item)});
+  return structuredClone({...rest,questions:questions.map(({answer,answers,feedback,disputedFeedback,...item}) => item)});
 }
 function openDb(path) {
   const db = new DatabaseSync(path);
@@ -84,7 +118,7 @@ export function submitReading(dbPath,input) {
   if (!input || typeof input !== 'object' || Array.isArray(input) || Object.keys(input).some(k => !['clientId','questionId','answer','readingId'].includes(k)) || typeof input.clientId !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(input.clientId)) throw new RangeError('Invalid reading attempt');
   const selected=selectReading(input.readingId ?? 'starter-two-books');
   const question = selected.questions.find(item => item.id === input.questionId);
-  if (!question || !question.options.includes(input.answer)) throw new RangeError('Invalid answer');
+  if (!question || typeof input.answer !== 'string' || (question.type === 'text' ? !input.answer.trim() || input.answer.length > 200 : !question.options.includes(input.answer))) throw new RangeError('Invalid answer');
   const db = openDb(dbPath);
   try {
     db.exec('BEGIN IMMEDIATE');
@@ -94,7 +128,8 @@ export function submitReading(dbPath,input) {
         if (old.question_id !== input.questionId || old.answer !== input.answer || JSON.parse(old.result_json).readingId!==selected.id) {const error = new Error('Attempt ID already used'); error.code='ID_CONFLICT'; throw error;}
         db.exec('COMMIT'); return {...JSON.parse(old.result_json),replayed:true};
       }
-      const result = {clientId:input.clientId,readingId:selected.id,version:selected.version,questionId:question.id,answer:input.answer,verdict:input.answer === question.answer ? 'correct' : 'incorrect',feedback:question.feedback,createdAt:new Date().toISOString()};
+      const correct=question.type === 'text' ? question.answers.includes(input.answer.normalize('NFKC').trim().replace(/[。．.]$/u,'')) : input.answer === question.answer;
+      const result = {clientId:input.clientId,readingId:selected.id,version:selected.version,questionId:question.id,answer:input.answer,verdict:correct ? 'correct' : question.type === 'text' ? 'disputed' : 'incorrect',feedback:correct || question.type !== 'text' ? question.feedback : question.disputedFeedback,createdAt:new Date().toISOString()};
       db.prepare('INSERT INTO reading_attempts VALUES (?,?,?,?)').run(input.clientId,question.id,input.answer,JSON.stringify(result));
       db.exec('COMMIT'); return {...result,replayed:false};
     } catch (error) {db.exec('ROLLBACK'); throw error;}

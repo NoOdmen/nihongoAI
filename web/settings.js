@@ -1,3 +1,4 @@
+import {decodeDialogueBackup,exportDialogueBackup,restoreDialogueBackup} from './dialogue-backup.js';
 import {createOfflineStore,openAttemptQueue,withOfflineLock} from './offline.js';
 import {createCourseOffline,decodeCourseBackup,mergeCourseBackup,createPracticeOffline,decodePracticeBackup,mergePracticeBackup} from './offline-course.js';
 import {openOfflineReviews} from './offline-reviews.js';
@@ -104,6 +105,25 @@ listeningApply.addEventListener('click',()=>{
  listeningCandidate=null;
 });
 
+
+// Dialogue pointers are separate from the server's dialogue history.
+const dialogueExport=document.querySelector('#dialogue-settings-export'),dialogueFile=document.querySelector('#dialogue-settings-file'),dialogueApply=document.querySelector('#dialogue-settings-apply'),dialogueStatus=document.querySelector('#dialogue-settings-status');
+let dialogueCandidate=null;
+dialogueExport.addEventListener('click',async()=>{dialogueExport.disabled=true;
+ try {const raw=await exportDialogueBackup(localStorage);const url=URL.createObjectURL(new Blob([raw],{type:'application/json'}));const link=document.createElement('a');link.href=url;link.download='nihongo-dialogue-pointers.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);dialogueStatus.textContent='Копия подготовлена. Она может содержать личные ответы; храните её в надёжном месте.';}
+ catch {dialogueStatus.textContent='Не удалось подготовить копию. Проверьте данные диалогов, хранилище и поддержку блокировки браузера.';}
+ finally {dialogueExport.disabled=false;}
+});
+dialogueFile.addEventListener('change',async()=>{dialogueCandidate=null;dialogueApply.disabled=true;
+ try {const file=dialogueFile.files[0];if(!file || file.size>16384)throw new Error();const raw=await file.text();const data=decodeDialogueBackup(raw);dialogueCandidate=raw;dialogueApply.disabled=false;dialogueStatus.textContent=`Файл проверен: сценариев ${data.sessions.length}. Для восстановления нажмите «Добавить».`;}
+ catch {dialogueStatus.textContent='Файл не прошёл проверку. Изменений нет.';}
+ finally {dialogueFile.value='';}
+});
+dialogueApply.addEventListener('click',async()=>{if(!dialogueCandidate)return;dialogueApply.disabled=true;
+ try {const report=await restoreDialogueBackup(localStorage,dialogueCandidate);dialogueStatus.textContent=`Добавлено указателей: ${report.sessionsAdded}; ожидающих ответов: ${report.pendingAdded}; без изменений: ${report.unchanged}; конфликтов: ${report.conflicts}. Существующие данные сохранены. История доступна только при восстановленной серверной базе.`;}
+ catch(error){dialogueStatus.textContent=error.message==='Rollback failed'?'Не удалось завершить восстановление или полностью отменить изменения. Проверьте диалоги.':'Не удалось восстановить копию. Изменения отменены или не начинались.';}
+ dialogueCandidate=null;
+});
 
 // Chapter-practice packages have their own format and are sent only manually.
 const practiceStore=createPracticeOffline(localStorage,fetch);
