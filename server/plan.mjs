@@ -4,6 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { getProgress } from './progress.mjs';
 import { getReviewCounts } from './reviews.mjs';
 import { getCurriculum } from './curriculum.mjs';
+import {listReadings,getReading} from './reading.mjs';
 
 const defaults = Object.freeze({dailyGoal:2, minutes:15});
 function validate(input) {
@@ -41,6 +42,25 @@ function recentLessonHistory(root) {
       )
     ) WHERE position=1 ORDER BY seq DESC`).all();
   } finally {db.close();}
+}
+
+// Mirror the journal's current-version, latest-result semantics for reading.
+function recentReadingError(root,now) {
+ const path=join(root,'reading.sqlite');if(!existsSync(path))return null;
+ const db=new DatabaseSync(path,{readOnly:true});
+ try {
+  db.exec('PRAGMA query_only=ON; PRAGMA trusted_schema=OFF');
+  if(!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='reading_attempts'").get())return null;
+  const readings=new Map(listReadings().map(item=>[item.id,getReading(item.id)]));
+  const rows=db.prepare("SELECT question_id,json_extract(result_json,'$.readingId') AS readingId,json_extract(result_json,'$.version') AS version,json_extract(result_json,'$.verdict') AS verdict,json_extract(result_json,'$.createdAt') AS createdAt FROM reading_attempts ORDER BY rowid DESC LIMIT 500").all();
+  const seen=new Set();
+  for(const row of rows){const reading=readings.get(row.readingId),question=reading?.questions.find(item=>item.id===row.question_id);if(!question || reading.version!==row.version)continue;
+   const time=Date.parse(row.createdAt);if(!Number.isFinite(time) || time>now.getTime())continue;
+   const key=`${row.readingId}\0${row.question_id}`;if(seen.has(key))continue;seen.add(key);
+   if(row.verdict==='incorrect' && time>=now.getTime()-30*86400000)return {readingId:reading.id,questionId:question.id,title:reading.title};
+  }
+  return null;
+ } catch {return null;} finally {db.close();}
 }
 
 // A gap is inferred only from readable server-side activity logs, not from
@@ -108,5 +128,6 @@ export function getDailyPlan(root, now = new Date()) {
   if (newCount) suggestions.push({kind:'new_cards',count:newCount,reason:'Доступны новые карточки в пределах дневного лимита.',estimatedMinutes:null});
   if (next) suggestions.push({kind:'lesson',id:next.id,title:next.title,action:recent?'resume':'start',exerciseId:recent?.exercise_id ?? null,reason:recent?'Последний начатый доступный урок ещё не завершён.':'Предпосылки выполнены, урок ещё не завершён.',estimatedMinutes:null});
   if (mistake) {const lesson=available.get(mistake.lesson_id);suggestions.push({kind:'practice_error',lessonId:lesson.id,exerciseId:mistake.exercise_id,title:lesson.title,reason:'В последней попытке этого задания за 30 дней была известная ошибка.',estimatedMinutes:null});}
+  const readingError=recentReadingError(root,now);if(readingError)suggestions.push({kind:'reading_error',...readingError,reason:'В последнем ответе на этот вопрос по тексту за 30 дней была ошибка.',estimatedMinutes:null});
   return {date:progress.today.date,settings,returning,remainingReviewGoal:remainingGoal,activity:{attempts:progress.today.attempts,reviews:progress.today.reviews},reviews,suggestions,explanation:'План составлен по локальным результатам и срокам повторения, без AI. Длительность действий пока не измерена.'};
 }

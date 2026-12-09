@@ -25,7 +25,7 @@ test('routes display lesson progress and direct chapter links',async()=>{
  const chapters=new Node('div'),courseData=getCurriculum(),courseProgress={completedLessonIds:['starter-topic-copula']};
  const ctx={chapters,courseData,courseProgress,chapterOpen:new Map(),selectedLesson:'starter-topic-copula',document:{activeElement:null},make:(tag,text)=>new Node(tag,text)};
  runInNewContext(snippet+';showChapters();globalThis.routesForTest={base:baseChapterIds,continuation:continuationChapterIds,practice:practiceChapterIds};',ctx);
- const routes=ctx.routesForTest; assert.deepEqual(Array.from(routes.continuation),['discourse','context','nuance']);
+ const routes=ctx.routesForTest; assert.deepEqual(Array.from(routes.continuation),['discourse','context','nuance','argument']);
  assert.deepEqual(Array.from(routes.practice),[...routes.base,...routes.continuation]);
  assert.ok([...routes.base,...routes.continuation].every(id=>courseData.chapters.some(chapter=>chapter.id===id)));
  const baseCount=courseData.lessons.filter(item=>routes.base.includes(item.chapterId)).length;
@@ -33,6 +33,6 @@ test('routes display lesson progress and direct chapter links',async()=>{
  const walk=n=>[n,...n.children.flatMap(walk)];const nodes=walk(chapters);
  assert.ok(nodes.some(n=>n.textContent==='Основа'));assert.ok(nodes.some(n=>n.textContent==='Продолжение'));
  assert.ok(nodes.some(n=>n.textContent.includes(`Выполнено уроков: 1 из ${baseCount}`)));assert.ok(nodes.some(n=>n.textContent.includes(`Выполнено уроков: 0 из ${continuationCount}`)));
- assert.equal(continuationCount,18);
- assert.ok(nodes.some(n=>n.href==='/course?lesson=continuation-reason-node'));assert.ok(nodes.some(n=>n.href==='/course?lesson=continuation-reported-source'));assert.ok(nodes.some(n=>n.href==='/course?lesson=continuation-every-time')); assert.ok(nodes.some(n=>n.textContent.includes('не полный уровень JLPT')));
+ assert.equal(continuationCount,23);
+ assert.ok(nodes.some(n=>n.href==='/course?lesson=continuation-reason-node'));assert.ok(nodes.some(n=>n.href==='/course?lesson=continuation-reported-source'));assert.ok(nodes.some(n=>n.href==='/course?lesson=continuation-every-time'));assert.ok(nodes.some(n=>n.href==='/course?lesson=continuation-concession-monono')); assert.ok(nodes.some(n=>n.textContent.includes('не полный уровень JLPT')));
 });

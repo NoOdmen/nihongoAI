@@ -6,9 +6,26 @@ import { join } from 'node:path';
 import { searchDictionary, getDictionaryFavorites, setDictionaryFavorite } from '../server/dictionary.mjs';
 import { createApp } from '../server/main.mjs';
 import { getCurriculum } from '../server/curriculum.mjs';
+import { inflectedForms } from '../server/dictionary-inflections.mjs';
+
+test('explicit conjugation search identifies forms without inventing classes',()=>{
+ for(const [query,id] of [['食べる','tabemasu'],['たべなかった','tabemasu'],['飲んで','nomimasu'],['よみました','yomimasu'],['行って','ikimasu'],['いった','ikimasu'],['書いて','kakimasu'],['泳いだ','oyogu'],['買わない','kaimasu'],['休まない','yasumu'],['高くなかった','takai'],['さむい','samuku']]) {
+  const word=searchDictionary(query).entries.find(item=>item.id===id);
+  assert.ok(word,`${query}: ${id}`);
+  if(![word.japanese,word.reading,word.meaning].some(value=>value.includes(query))) assert.deepEqual(word.match,{type:'inflection',form:query});
+ }
+ assert.equal(searchDictionary('行いて').total,0);
+ assert.deepEqual(inflectedForms('unknown'),[]);
+ assert.equal(searchDictionary('する').total,0);
+ assert.equal(searchDictionary('来た').total,0);
+ assert.equal(searchDictionary('よかった').total,0);
+ assert.equal(searchDictionary('食べる','существительное').total,0);
+ assert.equal(searchDictionary('食べる','глагол','starter-polite-verbs').entries[0].id,'tabemasu');
+ assert.equal(searchDictionary('猫').entries.find(word=>word.id==='neko').match.type,'entry');
+});
 
 test('dictionary searches Japanese, kana and Russian with sourced examples', () => {
-  assert.equal(searchDictionary().total,73);
+  assert.equal(searchDictionary().total,78);
   assert.equal(searchDictionary('こうえん').entries[0].id,'kouen');
   assert.equal(searchDictionary('猫').entries[0].id,'neko');
   assert.equal(searchDictionary('ねこ').entries[0].id,'neko');
@@ -41,6 +58,8 @@ test('dictionary HTTP search and favorite survive subsequent reads', async () =>
     const url = `http://127.0.0.1:${app.address().port}/api/v1/dictionary`;
     const response = await fetch(`${url}?q=${encodeURIComponent('ねこ')}`);
     assert.equal((await response.json()).entries[0].id,'neko');
+    const inflected=await (await fetch(`${url}?q=${encodeURIComponent('行って')}`)).json();
+    assert.deepEqual(inflected.entries.find(item=>item.id==='ikimasu').match,{type:'inflection',form:'行って'});
     assert.equal((await fetch(`${url}?q=a&q=b`)).status,400);
     assert.ok((await (await fetch(`${url}?partOfSpeech=${encodeURIComponent('глагол')}`)).json()).entries.every(item=>item.partOfSpeech==='глагол'));
     assert.equal((await fetch(`${url}?partOfSpeech=bad`)).status,400);
@@ -74,5 +93,5 @@ test('intention lessons have exact sourced dictionary examples without changing 
  assert.equal(searchDictionary('欲しい').entries.find(word=>word.id==='hoshii').reading,'ほしい');
  assert.equal(searchDictionary('店').entries.find(word=>word.id==='mise').meaning,'магазин');
  assert.equal(searchDictionary('猫').entries.find(word=>word.id==='neko').meaning,'кошка');
- assert.equal(new Set(searchDictionary().entries.map(item=>item.id)).size,73);
+ assert.equal(new Set(searchDictionary().entries.map(item=>item.id)).size,78);
 });

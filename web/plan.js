@@ -7,11 +7,29 @@ export function suggestionView(item) {
     const exercise=validId(item.exerciseId)?`&exercise=${encodeURIComponent(item.exerciseId)}`:'';
     return {title:`${item.action==='resume'?'Продолжить':'Открыть'} урок «${item.title}»`,href:`/course?lesson=${encodeURIComponent(item.id)}${exercise}`,reason:item.reason};
   }
+  if(item?.kind==='reading_error' && validId(item.readingId) && validId(item.questionId)) return {title:`Повторить вопрос по тексту «${item.title}»`,href:`/reading?text=${encodeURIComponent(item.readingId)}&question=${encodeURIComponent(item.questionId)}`,reason:item.reason};
   if(item?.kind==='practice_error' && validId(item.lessonId)) {
     const exercise=validId(item.exerciseId)?`&exercise=${encodeURIComponent(item.exerciseId)}`:'';
     return {title:`Повторить по ошибке: «${item.title}»`,href:`/course?lesson=${encodeURIComponent(item.lessonId)}${exercise}`,reason:item.reason};
   }
   return null;
+}
+export function planSuggestionViews(suggestions) {
+  const views=[],lessons=new Map();
+  for(const item of suggestions){const view=suggestionView(item);if(!view)continue;
+    if(item.kind==='lesson' || item.kind==='practice_error'){
+      const existing=lessons.get(view.href);
+      if(existing && existing.kind!==item.kind){if(view.reason && view.reason!==existing.view.reason)existing.view.reason=[existing.view.reason,view.reason].filter(Boolean).join(' ');continue;}
+      if(!existing)lessons.set(view.href,{kind:item.kind,view});
+    }
+    views.push(view);
+  }
+  return views;
+}
+export function lessonCallToAction(suggestions) {
+  const lesson=Array.isArray(suggestions) ? suggestions.find(item=>item?.kind==='lesson') : null;
+  const view=lesson ? suggestionView(lesson) : null;
+  return view ? {href:view.href,title:lesson.action==='resume'?'Продолжить урок':'Начать урок'} : {href:'/course',title:'Продолжить урок'};
 }
 function mountPlan() {
   const section=document.createElement('section'); section.id='plan'; section.className='notice';
@@ -29,10 +47,12 @@ function mountPlan() {
   const minutes=numberField('plan-minutes','Предпочитаемое время занятий, минут',5,120);
   const save=document.createElement('button'); save.type='submit'; save.textContent='Сохранить настройки'; form.append(save);
   section.append(title,description,status,content,form); document.querySelector('#plan-mount').append(section);
+  function setLessonLink(suggestions) {const link=document.querySelector('[data-plan-lesson]');if(!link)return;const view=lessonCallToAction(suggestions);link.href=view.href;link.textContent=view.title;}
   function render(data) {
+    setLessonLink(data.suggestions);
     goal.value=data.settings.dailyGoal; minutes.value=data.settings.minutes;
     content.replaceChildren();
-    const activity=document.createElement('p'); activity.textContent=`Сегодня: ответов — ${data.activity.attempts}, повторений — ${data.activity.reviews}. До цели повторений осталось: ${data.remainingReviewGoal}.`; content.append(activity);
+    const activity=document.createElement('p'); activity.textContent=`Сегодня: ответов в уроках — ${data.activity.attempts}, повторений — ${data.activity.reviews}. До цели повторений осталось: ${data.remainingReviewGoal}.`; content.append(activity);
     const reviews=document.createElement('p');
     if(data.reviews?.status==='available' && Number.isInteger(data.reviews.due) && Number.isInteger(data.reviews.newAvailable)) reviews.textContent=`Карточки: к повторению — ${data.reviews.due}; новых доступно — ${data.reviews.newAvailable}.`;
     else if(data.reviews?.status==='empty') reviews.textContent='Нет доступных карточек для расчёта очереди.';
@@ -46,8 +66,7 @@ function mountPlan() {
     }
     else if(data.returning?.status==='unavailable') {const note=document.createElement('p');note.textContent='История занятий недоступна или неполна; снижение нагрузки не рассчитано.';content.append(note);}
     const list=document.createElement('ul');let visible=0;
-    for (const item of data.suggestions) {
-      const view=suggestionView(item);if(!view)continue;
+    for (const view of planSuggestionViews(data.suggestions)) {
       const li=document.createElement('li'),link=document.createElement('a');link.href=view.href;link.textContent=view.title;
       li.append(link,document.createTextNode(`. ${view.reason || ''}`));list.append(li);visible++;
     }
@@ -58,7 +77,7 @@ function mountPlan() {
   async function load() {
     save.disabled=true; status.textContent='Загрузка плана…';
     try {const response=await fetch('/api/v1/plan'); if(!response.ok) throw new Error(); render(await response.json()); status.textContent=''; return true;}
-    catch {content.replaceChildren(); status.textContent='Не удалось загрузить план. Проверьте локальный сервер.'; return false;}
+    catch {setLessonLink(null);content.replaceChildren(); status.textContent='Не удалось загрузить план. Проверьте локальный сервер.'; return false;}
     finally {save.disabled=false;}
   }
   form.addEventListener('submit',async event=>{

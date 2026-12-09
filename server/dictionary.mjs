@@ -1,6 +1,7 @@
 import { DatabaseSync } from 'node:sqlite';
 import { getCurriculum } from './curriculum.mjs';
 import { dictionaryExtra } from './dictionary-extra.mjs';
+import { inflectedForms } from './dictionary-inflections.mjs';
 
 // Small authored index; fields and examples require linguistic review.
 const words = [
@@ -79,7 +80,13 @@ export function searchDictionary(query = '', partOfSpeech = '', lessonId = '') {
   const lesson = lessonId ? getCurriculum().lessons.find(item => item.id === lessonId) : null;
   if (lessonId && !lesson) throw new RangeError('Unknown lesson');
   const needle = normalize(query);
-  const matches = entries().filter(word => (!lessonId || word.lessonIds.includes(lessonId)) && (!partOfSpeech || word.partOfSpeech===partOfSpeech) && (!needle || [word.japanese,word.reading,word.meaning].some(value => normalize(value).includes(needle))));
+  const matches = entries().flatMap(word => {
+    if ((lessonId && !word.lessonIds.includes(lessonId)) || (partOfSpeech && word.partOfSpeech!==partOfSpeech)) return [];
+    const direct = !needle || [word.japanese,word.reading,word.meaning].some(value => normalize(value).includes(needle));
+    const form = needle && inflectedForms(word.id).find(value => normalize(value)===needle);
+    if (!direct && !form) return [];
+    return [{...word,match:direct ? {type:'entry'} : {type:'inflection',form}}];
+  });
   return {version:'1',status:'review_needed',coverage,query,partOfSpeech,lessonId,lessonTitle:lesson?.title ?? null,partsOfSpeech:parts,total:matches.length,entries:matches};
 }
 

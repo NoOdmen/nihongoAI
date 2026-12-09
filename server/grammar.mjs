@@ -205,6 +205,12 @@ const notes = {
   ,'continuation-cause-sei': {construction:'名詞 + のせいで',meaning:'Причина нежелательного результата',usage:'せいで связывает причину с неприятным результатом.',limitations:'Фраза может звучать как обвинение.',comparisons:[{lessonId:'continuation-thanks-okage',explanation:'おかげで обычно связывают с положительным результатом.'}]}
   ,'continuation-not-necessarily': {construction:'普通形 + わけではありません',meaning:'Ограничение вывода',usage:'Отрицает конкретное обобщение или вывод.',limitations:'Не утверждает автоматически противоположное.',comparisons:[{lessonId:'starter-negative-copula',explanation:'Простое отрицание может прямо отрицать признак.'}]}
 
+  ,'continuation-concession-monono': {construction:'普通形 + ものの',meaning:'Оговорка после признанного факта',usage:'ものの связывает факт с контрастирующим обстоятельством.',limitations:'Более формальное выражение; форма перед ним зависит от части речи.',comparisons:[{lessonId:'continuation-contrast-keredo',explanation:'けれど также связывает противопоставленные факты.'}]}
+  ,'continuation-depending-oujite': {construction:'名詞 + に応じて',meaning:'Соответствие условиям',usage:'に応じて указывает условие, в зависимости от которого меняется выбор или действие.',limitations:'Перед に応じて стоит существительное.',comparisons:[{lessonId:'starter-condition-to',explanation:'Условное と выражает закономерное следствие.'}]}
+  ,'continuation-even-assuming': {construction:'普通形 + としても',meaning:'Допущение',usage:'としても вводит допущение, при котором сохраняется последующий вывод.',limitations:'Форма перед конструкцией зависит от части речи.',comparisons:[{lessonId:'starter-even-if',explanation:'ても также может выражать уступительное условие.'}]}
+  ,'continuation-as-long-kagiri': {construction:'普通形 + 限り',meaning:'Пока условие выполняется',usage:'限り указывает предел условия, при котором справедливо утверждение.',limitations:'У 限り есть и другие значения в зависимости от контекста.',comparisons:[{lessonId:'continuation-while-uchi',explanation:'うちに может описывать действие до изменения состояния.'}]}
+  ,'continuation-compared-kurabete': {construction:'名詞 + に比べて',meaning:'Основание сравнения',usage:'に比べて называет объект, с которым проводится сравнение.',limitations:'Сравниваемый признак следует понимать из контекста.',comparisons:[{lessonId:'starter-comparison',explanation:'より также вводит объект сравнения.'}]}
+
 };
 const normalize = text => text.normalize('NFKC').toLocaleLowerCase('ru').trim();
 

@@ -155,3 +155,44 @@ test('return gap counts local calendar days through daylight-saving change',()=>
   const plan=getDailyPlan(dir,now);assert.equal(plan.returning.status,'gentle');assert.equal(plan.returning.missedDays,3);
  } finally {rmSync(dir,{recursive:true,force:true});if(previous===undefined)delete process.env.TZ;else process.env.TZ=previous;}
 });
+
+test('today recommends separate current lesson and reading errors with exact links and no private answers',async()=>{
+ const {submitReading}=await import('../server/reading.mjs');const {suggestionView}=await import('../web/plan.js');const dir=mkdtempSync(join(tmpdir(),'nihongo-plan-reading-'));
+ try {
+  submitAttempt(join(dir,'learner.sqlite'),{clientId:'lesson-error',lessonId:'starter-topic-copula',exerciseId:'starter-topic-copula-1',answer:'Это кошка.'});
+  submitReading(join(dir,'reading.sqlite'),{clientId:'reading-error',readingId:'starter-two-books',questionId:'owner',answer:'Друга'});
+  let plan=getDailyPlan(dir),lesson=plan.suggestions.find(s=>s.kind==='practice_error'),reading=plan.suggestions.find(s=>s.kind==='reading_error');
+  assert.ok(lesson);assert.equal(reading.readingId,'starter-two-books');assert.equal(reading.questionId,'owner');assert.match(reading.reason,/последнем ответе/);assert.equal(suggestionView(reading).href,'/reading?text=starter-two-books&question=owner');assert.doesNotMatch(JSON.stringify(plan),/Друга/);
+  submitReading(join(dir,'reading.sqlite'),{clientId:'reading-fixed',readingId:'starter-two-books',questionId:'owner',answer:'Моя'});assert.equal(getDailyPlan(dir).suggestions.some(s=>s.kind==='reading_error'),false);
+  const db=new DatabaseSync(join(dir,'reading.sqlite'));try{const row=db.prepare('SELECT result_json FROM reading_attempts WHERE client_id=?').get('reading-fixed');const result=JSON.parse(row.result_json);result.verdict='disputed';db.prepare('UPDATE reading_attempts SET result_json=? WHERE client_id=?').run(JSON.stringify(result),'reading-fixed');}finally{db.close();}
+  assert.equal(getDailyPlan(dir).suggestions.some(s=>s.kind==='reading_error'),false);
+ } finally {rmSync(dir,{recursive:true,force:true});}
+});
+test('reading recommendations ignore stale versions, unknown questions and old errors',async()=>{
+ const {submitReading}=await import('../server/reading.mjs');const dir=mkdtempSync(join(tmpdir(),'nihongo-plan-reading-stale-'));const path=join(dir,'reading.sqlite');
+ try {
+  submitReading(path,{clientId:'old',readingId:'starter-two-books',questionId:'owner',answer:'Друга'});
+  const update=change=>{const db=new DatabaseSync(path);try{const result=JSON.parse(db.prepare('SELECT result_json FROM reading_attempts').get().result_json);Object.assign(result,change);db.prepare('UPDATE reading_attempts SET result_json=?').run(JSON.stringify(result));}finally{db.close();}};
+  update({version:'old'});assert.equal(getDailyPlan(dir).suggestions.some(s=>s.kind==='reading_error'),false);
+  update({version:'1',createdAt:'2000-01-01T00:00:00Z'});assert.equal(getDailyPlan(dir).suggestions.some(s=>s.kind==='reading_error'),false);
+  update({createdAt:new Date().toISOString()});const db=new DatabaseSync(path);try{db.prepare('UPDATE reading_attempts SET question_id=?').run('unknown');}finally{db.close();}assert.equal(getDailyPlan(dir).suggestions.some(s=>s.kind==='reading_error'),false);
+ } finally {rmSync(dir,{recursive:true,force:true});}
+});
+
+test('today primary action uses the recommended lesson, with safe fallback',async()=>{
+ const {lessonCallToAction}=await import('../web/plan.js');const dir=mkdtempSync(join(tmpdir(),'nihongo-plan-cta-'));
+ try {const initial=getDailyPlan(dir);assert.deepEqual(lessonCallToAction(initial.suggestions),{href:'/course?lesson=starter-topic-copula',title:'Начать урок'});
+  submitAttempt(join(dir,'learner.sqlite'),{clientId:'cta',lessonId:'starter-topic-copula',exerciseId:'starter-topic-copula-1',answer:'Это кошка.'});const plan=getDailyPlan(dir);assert.deepEqual(lessonCallToAction(plan.suggestions),{href:'/course?lesson=starter-topic-copula&exercise=starter-topic-copula-1',title:'Продолжить урок'});
+  assert.deepEqual(lessonCallToAction([{kind:'reading_error',readingId:'starter-two-books',questionId:'owner'}]),{href:'/course',title:'Продолжить урок'});assert.deepEqual(lessonCallToAction(null),{href:'/course',title:'Продолжить урок'});
+ } finally {rmSync(dir,{recursive:true,force:true});}
+});
+
+test('plan merges only exact lesson and error links while retaining both reasons',async()=>{
+ const {planSuggestionViews,lessonCallToAction}=await import('../web/plan.js');
+ const lesson={kind:'lesson',id:'starter-topic-copula',exerciseId:'starter-topic-copula-1',action:'resume',title:'Тема',reason:'Урок начат.'};
+ const error={kind:'practice_error',lessonId:lesson.id,exerciseId:lesson.exerciseId,title:'Тема',reason:'В последнем ответе была ошибка.'};
+ const different={...error,exerciseId:'starter-topic-copula-2'};
+ const views=planSuggestionViews([lesson,error,different]);assert.equal(views.length,2);assert.match(views[0].reason,/Урок начат/);assert.match(views[0].reason,/ошибка/);assert.match(views[1].href,/copula-2/);
+ assert.equal(lessonCallToAction([lesson,error]).href,views[0].href);assert.equal(planSuggestionViews([error,lesson]).length,1);
+ assert.equal(planSuggestionViews([{kind:'review',count:1},{kind:'new_cards',count:1}]).length,2);
+});

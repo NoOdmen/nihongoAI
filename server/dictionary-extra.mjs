@@ -46,5 +46,10 @@ export const dictionaryExtra = [
   ['mise','店','みせ','магазин','существительное','starter-purpose-motion',1],
   ['koko','ここ','ここ','здесь','местоимение','starter-prohibition',0],
   ['ima','今','いま','сейчас','наречие','starter-progressive',0],
+  ['argument-kouza','講座','こうざ','курс занятий','существительное','continuation-concession-monono',0],
+  ['argument-yotei','予定','よてい','планы','существительное','continuation-depending-oujite',0],
+  ['argument-enki','延期','えんき','перенос на другое время','существительное','continuation-even-assuming',1],
+  ['argument-riyou','利用','りよう','использование','существительное','continuation-as-long-kagiri',0],
+  ['argument-heijitsu','平日','へいじつ','будний день','существительное','continuation-compared-kurabete',0],
   ['ichiban','一番','いちばん','самый','наречие','starter-comparison',1]
 ].map(([id,japanese,reading,meaning,partOfSpeech,lessonId,index])=>({id,japanese,reading,meaning,partOfSpeech,exampleRefs:[[lessonId,index]]}));

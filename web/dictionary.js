@@ -65,6 +65,8 @@ function render(data) {
   for (const word of data.entries) {
     const article = make('article');
     article.append(make('h3',`${word.japanese}（${word.reading}）— ${word.meaning}`),make('p',word.partOfSpeech));
+    if(word.match?.type==='inflection') article.append(make('p',`Найдено по словоформе: ${word.match.form}. Запись словаря приведена выше.`));
+    else if(query.value.trim()) article.append(make('p','Найдено по записи, чтению или переводу.'));
     const button = make('button',favorites.has(word.id) ? 'Убрать из избранного' : 'В избранное');
     button.type = 'button'; button.setAttribute('aria-pressed',String(favorites.has(word.id)));
     button.addEventListener('click',async () => {
