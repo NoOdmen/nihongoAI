@@ -29,3 +29,5 @@ main{margin-left:242px;max-width:1320px;padding:26px clamp(24px,4vw,60px)}.topba
 #reading .reading-word{display:inline;min-height:0;padding:0;border:0;border-bottom:1px dotted var(--accent);border-radius:0;background:transparent;color:inherit;line-height:inherit}#reading [data-reading-word-detail] a{text-decoration:underline;color:var(--accent)}
 
 #reading [data-reading-text] details{margin:.4em 0 1em;color:var(--muted)}#reading [data-reading-text] summary{cursor:pointer;color:var(--accent);width:fit-content}#reading [data-reading-text] details a{text-decoration:underline;color:var(--accent)}
+
+#reading .reading-immersion{margin-top:2rem;padding-top:1rem;border-top:1px solid var(--line)}#reading .reading-immersion textarea{display:block;width:100%;font:inherit;color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px}#reading [data-immersion-output]{white-space:pre-wrap;overflow-wrap:anywhere;margin:1rem 0}#reading [data-immersion-detail] a{text-decoration:underline;color:var(--accent)}

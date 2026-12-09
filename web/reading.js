@@ -87,3 +87,42 @@ async function start() {
   catch {status.textContent='Не удалось загрузить список текстов. Проверьте локальный сервер.';}
 }
 start();
+
+// Match complete Japanese word segments to unambiguous dictionary forms only.
+const immersionInput=section.querySelector('[data-immersion-input]');
+const immersionOutput=section.querySelector('[data-immersion-output]');
+const immersionStatus=section.querySelector('[data-immersion-status]');
+const immersionDetail=section.querySelector('[data-immersion-detail]');
+let immersionSequence=0;
+immersionInput.addEventListener('input',()=>{immersionSequence++;immersionOutput.replaceChildren();immersionDetail.replaceChildren();immersionStatus.textContent='Текст изменён; запустите поиск снова.';});
+section.querySelector('[data-immersion-reset]').addEventListener('click',()=>{immersionSequence++;immersionInput.value='';immersionOutput.replaceChildren();immersionDetail.replaceChildren();immersionStatus.textContent='Текст очищен.';});
+section.querySelector('[data-immersion-analyze]').addEventListener('click',async()=>{
+  const value=immersionInput.value, current=++immersionSequence;
+  immersionOutput.replaceChildren();immersionDetail.replaceChildren();
+  if(!value.trim() || value.length>4000) {immersionStatus.textContent='Введите текст длиной от 1 до 4000 символов.';return;}
+  immersionStatus.textContent='Загружаем словарь…';
+  try {
+    const response=await fetch('/api/v1/dictionary');if(!response.ok)throw new Error();
+    const data=await response.json();if(current!==immersionSequence)return;
+    const forms=new Map();
+    for(const word of data.entries) {if(!forms.has(word.japanese))forms.set(word.japanese,[]);forms.get(word.japanese).push(word);}
+    let matches=0, segmenter=null;
+    try {if(typeof Intl.Segmenter==='function') segmenter=new Intl.Segmenter('ja',{granularity:'word'});} catch {}
+    // Keep every original character, including sentence punctuation and line breaks.
+    const sentences=value.match(/[^。！？!?\n]*(?:[。！？!?]|\n|$)/gu) ?? [];
+    for(const sentence of sentences) {
+      if(!sentence)continue;
+      const tokens=segmenter ? Array.from(segmenter.segment(sentence),item=>item.segment) : sentence.split(/([\s、。！？!?「」『』（）()［］\[\]【】〈〉《》,.;:：；]+)/u);
+      for(const token of tokens) {
+        if(!token)continue;
+        const candidates=forms.get(token);
+        if(candidates?.length===1) {
+          const word=candidates[0],button=make('button',token);button.type='button';button.className='reading-word';button.setAttribute('aria-label',`${token}: показать значение`);
+          button.addEventListener('click',()=>{const description=make('span',`${word.japanese}（${word.reading}）— ${word.meaning}. Контекст: ${sentence.trim()} `),link=make('a','Найти в словаре');link.href=`/dictionary?q=${encodeURIComponent(word.japanese)}`;immersionDetail.replaceChildren(description,link);});
+          immersionOutput.append(button);matches++;
+        } else immersionOutput.append(document.createTextNode(token));
+      }
+    }
+    immersionStatus.textContent=`Найдено точных однозначных совпадений: ${matches}. Остальной текст не разобран.`;
+  } catch {if(current===immersionSequence)immersionStatus.textContent='Не удалось загрузить локальный словарь. Текст остался в поле.';}
+});

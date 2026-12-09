@@ -126,6 +126,29 @@ function recordedReturnState(root, now) {
   return missedDays>=3 ? {status:'gentle',missedDays,suggestedReviewLimit:2} : {status:'normal',missedDays,suggestedReviewLimit:null};
 }
 
+// Planning estimates are fixed starting assumptions, not measured durations.
+const estimatedMinutes={review:1,new_cards:2,lesson:5,practice_error:2,reading_error:3,writing_error:3,kanji_error:2};
+export function allocatePlan(suggestions, availableMinutes) {
+  const lesson=suggestions.find(item=>item.kind==='lesson');
+  const duplicate=suggestions.find(item=>item.kind==='practice_error' && lesson && item.lessonId===lesson.id && item.exerciseId===lesson.exerciseId);
+  const merged=duplicate ? {...lesson,reason:`${lesson.reason} ${duplicate.reason}`} : null;
+  const candidates=suggestions.filter(item=>item!==duplicate && item!==lesson);
+  if(lesson)candidates.push(merged ?? lesson);
+  const priority=item=>item.kind==='review'?0:item.kind.endsWith('_error')?1:item.kind==='lesson' && merged?1:item.kind==='lesson'?2:3;
+  candidates.sort((a,b)=>priority(a)-priority(b));
+  let remaining=availableMinutes;const scheduled=[],deferred=[];
+  for(const item of candidates){
+    const unit=estimatedMinutes[item.kind];
+    if(item.kind==='review' || item.kind==='new_cards') {
+      const count=Math.min(item.count,Math.floor(remaining/unit));
+      if(count){scheduled.push({...item,count,estimatedMinutes:count*unit});remaining-=count*unit;}
+      if(count<item.count)deferred.push({...item,count:item.count-count,estimatedMinutes:(item.count-count)*unit});
+    } else if(unit<=remaining){scheduled.push({...item,estimatedMinutes:unit});remaining-=unit;}
+    else deferred.push({...item,estimatedMinutes:unit});
+  }
+  return {availableMinutes,assignedMinutes:availableMinutes-remaining,scheduled,deferred};
+}
+
 export function getDailyPlan(root, now = new Date()) {
   if (!(now instanceof Date) || Number.isNaN(now.getTime())) throw new RangeError('Invalid date');
   const settings=readSettings(root), progress=getProgress(root,now), reviews=reviewCounts(root,now), returning=recordedReturnState(root,now);
@@ -153,5 +176,6 @@ export function getDailyPlan(root, now = new Date()) {
   const readingError=recentReadingError(root,now);if(readingError)suggestions.push({kind:'reading_error',...readingError,reason:'В последнем ответе на этот вопрос по тексту за 30 дней была ошибка.',estimatedMinutes:null});
   const writingError=recentPracticeError(root,now,'writing');if(writingError)suggestions.push({kind:'writing_error',...writingError,reason:'В последнем ответе на это письменное задание за 30 дней была известная ошибка.',estimatedMinutes:null});
   const kanjiError=recentPracticeError(root,now,'kanji');if(kanjiError)suggestions.push({kind:'kanji_error',...kanjiError,reason:'В последнем ответе на чтение этого слова за 30 дней была ошибка.',estimatedMinutes:null});
-  return {date:progress.today.date,settings,returning,remainingReviewGoal:remainingGoal,activity:{attempts:progress.today.attempts,reviews:progress.today.reviews},reviews,suggestions,explanation:'План составлен по локальным результатам и срокам повторения, без AI. Длительность действий пока не измерена.'};
+  const allocation=allocatePlan(suggestions,settings.minutes);
+  return {date:progress.today.date,settings,returning,remainingReviewGoal:remainingGoal,activity:{attempts:progress.today.attempts,reviews:progress.today.reviews},reviews,suggestions,allocation,explanation:'Время — приблизительные нормативы для планирования, не измеренная длительность и не обещание успеть. Переходы к отложенным занятиям остаются доступны.'};
 }

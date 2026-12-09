@@ -211,3 +211,33 @@ test('today selects latest known writing and kanji errors separately with exact 
   const db=new DatabaseSync(join(dir,'kanji.sqlite'));try{db.prepare('UPDATE kanji_attempts SET version=?').run('old');}finally{db.close();}assert.equal(getDailyPlan(dir).suggestions.some(s=>s.kind==='kanji_error'),false);
  } finally {rmSync(dir,{recursive:true,force:true});}
 });
+
+test('time allocation splits overflow, combines matching lesson error and preserves the lesson link',async()=>{
+ const {lessonCallToAction,suggestionView}=await import('../web/plan.js');
+ const dir=mkdtempSync(join(tmpdir(),'nihongo-plan-time-'));
+ try {
+  const cards=Array.from({length:8},(_,i)=>({id:`c${i}`,deck:'d',front:'f',back:'b'}));writeFileSync(join(dir,'anki-cards.json'),JSON.stringify({cards}));
+  const db=new DatabaseSync(join(dir,'reviews.sqlite'));try {db.exec('CREATE TABLE fsrs_cards(id TEXT PRIMARY KEY,due_at TEXT NOT NULL,state_json TEXT NOT NULL); CREATE TABLE fsrs_log(client_id TEXT PRIMARY KEY,card_id TEXT NOT NULL,rating TEXT NOT NULL,due_at TEXT NOT NULL,log_json TEXT NOT NULL)');for(let i=0;i<4;i++)db.prepare('INSERT INTO fsrs_cards VALUES(?,?,?)').run(`c${i}`,'2000-01-01T00:00:00.000Z','{}');}finally{db.close();}
+  submitAttempt(join(dir,'learner.sqlite'),{clientId:'error',lessonId:'starter-topic-copula',exerciseId:'starter-topic-copula-1',answer:'Это кошка.'});
+  savePlanSettings(dir,{dailyGoal:8,minutes:5});let plan=getDailyPlan(dir),allocation=plan.allocation;
+  assert.equal(allocation.availableMinutes,5);assert.equal(allocation.assignedMinutes,4);assert.deepEqual(allocation.scheduled.map(({kind,count,estimatedMinutes})=>({kind,count,estimatedMinutes})),[{kind:'review',count:4,estimatedMinutes:4}]);
+  assert.deepEqual(allocation.deferred.map(item=>item.kind),['lesson','new_cards']);assert.equal(allocation.deferred[1].count,4);assert.match(allocation.deferred[0].reason,/ошибка/);
+  assert.equal(lessonCallToAction(plan.suggestions).href,suggestionView(allocation.deferred[0]).href);
+  savePlanSettings(dir,{dailyGoal:8,minutes:20});plan=getDailyPlan(dir);allocation=plan.allocation;
+  assert.equal(allocation.assignedMinutes,17);assert.deepEqual(allocation.scheduled.map(item=>item.kind),['review','lesson','new_cards']);assert.equal(allocation.scheduled[2].count,4);assert.equal(allocation.deferred.length,0);
+ } finally {rmSync(dir,{recursive:true,force:true});}
+});
+
+test('time budget splits due cards and keeps gentle limit without claiming an absence of errors',async()=>{
+ const {allocatePlan}=await import('../server/plan.mjs');
+ const reason='Известная ошибка.';
+ const result=allocatePlan([{kind:'review',count:7,reason:'Срок наступил.'},{kind:'reading_error',readingId:'r',questionId:'q',title:'Текст',reason},{kind:'new_cards',count:2,reason:'Новые.'}],5);
+ assert.equal(result.assignedMinutes,5);assert.equal(result.scheduled[0].count,5);assert.equal(result.deferred[0].count,2);assert.equal(result.deferred.find(item=>item.kind==='reading_error').reason,reason);
+ const dir=mkdtempSync(join(tmpdir(),'nihongo-plan-budget-return-'));const path=join(dir,'learner.sqlite'),now=new Date(2026,1,6,12);
+ try {
+  submitAttempt(path,{clientId:'old',lessonId:'starter-topic-copula',exerciseId:'starter-topic-copula-1',answer:'Это кошка.'});
+  const db=new DatabaseSync(path);try{db.prepare('UPDATE lesson_attempts SET created_at=?').run(new Date(2026,1,1,12).toISOString());}finally{db.close();}
+  writeFileSync(join(dir,'anki-cards.json'),JSON.stringify({cards:Array.from({length:5},(_,i)=>({id:`c${i}`,deck:'d',front:'f',back:'b'}))}));savePlanSettings(dir,{dailyGoal:5,minutes:5});
+  const plan=getDailyPlan(dir,now);assert.equal(plan.returning.status,'gentle');assert.ok([...plan.allocation.scheduled,...plan.allocation.deferred].filter(item=>item.kind==='new_cards').reduce((n,item)=>n+item.count,0)<=2);assert.ok(plan.allocation.assignedMinutes<=5);
+ }finally{rmSync(dir,{recursive:true,force:true});}
+});

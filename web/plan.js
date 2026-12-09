@@ -19,6 +19,7 @@ export function suggestionView(item) {
 export function planSuggestionViews(suggestions) {
   const views=[],lessons=new Map();
   for(const item of suggestions){const view=suggestionView(item);if(!view)continue;
+    if(Number.isFinite(item.estimatedMinutes))view.estimatedMinutes=item.estimatedMinutes;
     if(item.kind==='lesson' || item.kind==='practice_error'){
       const existing=lessons.get(view.href);
       if(existing && existing.kind!==item.kind){if(view.reason && view.reason!==existing.view.reason)existing.view.reason=[existing.view.reason,view.reason].filter(Boolean).join(' ');continue;}
@@ -36,7 +37,7 @@ export function lessonCallToAction(suggestions) {
 function mountPlan() {
   const section=document.createElement('section'); section.id='plan'; section.className='notice';
   const title=document.createElement('h2'); title.textContent='План на сегодня';
-  const description=document.createElement('p'); description.textContent='План опирается на ваши локальные результаты. Время — ваше предпочтение, а не оценка длительности заданий.';
+  const description=document.createElement('p'); description.textContent='План опирается на ваши локальные результаты и примерные затраты времени.';
   const status=document.createElement('p'); status.setAttribute('role','status');
   const content=document.createElement('div');
   const form=document.createElement('form');
@@ -67,13 +68,21 @@ function mountPlan() {
       content.append(gentle);
     }
     else if(data.returning?.status==='unavailable') {const note=document.createElement('p');note.textContent='История занятий недоступна или неполна; снижение нагрузки не рассчитано.';content.append(note);}
-    const list=document.createElement('ul');let visible=0;
-    for (const view of planSuggestionViews(data.suggestions)) {
-      const li=document.createElement('li'),link=document.createElement('a');link.href=view.href;link.textContent=view.title;
-      li.append(link,document.createTextNode(`. ${view.reason || ''}`));list.append(li);visible++;
+    const allocation=data.allocation;
+    if(allocation){const budget=document.createElement('p');budget.textContent=`Примерно запланировано: ${allocation.assignedMinutes} из ${allocation.availableMinutes} минут.`;content.append(budget);}
+    function showItems(items,heading) {
+      const views=planSuggestionViews(items || []);if(!views.length)return false;
+      const title=document.createElement('h3');title.textContent=heading;content.append(title);
+      const list=document.createElement('ul');
+      for (const view of views) {
+        const li=document.createElement('li'),link=document.createElement('a');link.href=view.href;link.textContent=view.title;
+        li.append(link,document.createTextNode(`. ${view.reason || ''}${Number.isFinite(view.estimatedMinutes)?` Примерно ${view.estimatedMinutes} мин.`:''}`));list.append(li);
+      }
+      content.append(list);return true;
     }
-    if (visible) content.append(list);
-    else {const empty=document.createElement('p'); empty.textContent='Сейчас нет предложенных действий. Доступные уроки и повторения можно открыть самостоятельно.'; content.append(empty);}
+    const visible=showItems(allocation?.scheduled ?? data.suggestions,'В пределах времени');
+    const deferred=showItems(allocation?.deferred,'Можно сделать позже');
+    if(!visible && !deferred){const empty=document.createElement('p');empty.textContent='Сейчас нет предложенных действий. Доступные уроки и повторения можно открыть самостоятельно.';content.append(empty);}
     const explanation=document.createElement('p'); explanation.textContent=data.explanation; content.append(explanation);
   }
   async function load() {
