@@ -6,10 +6,10 @@ const history = section.querySelector('[data-diagnostic-history]');
 let definition, retry, loadSequence=0;
 const label=make('label','Выберите проверку');label.htmlFor='diagnostic-set';
 const selector=document.createElement('select');selector.id='diagnostic-set';
-for(const [id,title] of [['starter-skills','Начальные пять навыков'],['minna-7-9-skills','Дополнительно: темы Minna 7–9'],['minna-11-12-skills','Дополнительно: темы Minna 11–12'],['minna-1-6-10-skills','Дополнительно: темы Minna 1–6 и 10'],['starter-transfer-writing','Самостоятельные письменные ответы'],['starter-reading-comprehension','Понимание коротких текстов'],['starter-listening-comprehension','Понимание коротких аудиофрагментов'],['starter-listening-details','Аудирование: две новые реплики'],['intro-curriculum-checkpoint','Контрольный срез начальных тем курса'],['independent-long-reading','Понимание связного текста'],['starter-listening-order-dialogue','Аудирование: учебный диалог']]) {const option=make('option',title);option.value=id;selector.append(option);}
+for(const [id,title] of [['starter-skills','Начальные пять навыков'],['minna-7-9-skills','Дополнительно: темы Minna 7–9'],['minna-11-12-skills','Дополнительно: темы Minna 11–12'],['minna-1-6-10-skills','Дополнительно: темы Minna 1–6 и 10'],['starter-transfer-writing','Самостоятельные письменные ответы'],['starter-reading-comprehension','Понимание коротких текстов'],['starter-listening-comprehension','Понимание коротких аудиофрагментов'],['starter-listening-details','Аудирование: две новые реплики'],['intro-curriculum-checkpoint','Контрольный срез начальных тем курса'],['independent-long-reading','Понимание связного текста'],['starter-listening-order-dialogue','Аудирование: учебный диалог'],['foundations-context-checkpoint','Учебный срез: место, количество и сравнение']]) {const option=make('option',title);option.value=id;selector.append(option);}
 form.before(label,selector);
 const selectedSet=new URLSearchParams(location.search).get('set');
-if (['starter-skills','minna-7-9-skills','minna-11-12-skills','minna-1-6-10-skills','starter-transfer-writing','starter-reading-comprehension','starter-listening-comprehension','starter-listening-details','intro-curriculum-checkpoint','independent-long-reading','starter-listening-order-dialogue'].includes(selectedSet)) selector.value=selectedSet;
+if (['starter-skills','minna-7-9-skills','minna-11-12-skills','minna-1-6-10-skills','starter-transfer-writing','starter-reading-comprehension','starter-listening-comprehension','starter-listening-details','intro-curriculum-checkpoint','independent-long-reading','starter-listening-order-dialogue','foundations-context-checkpoint'].includes(selectedSet)) selector.value=selectedSet;
 selector.addEventListener('change',()=>{retry=null;window.history.replaceState(null,'',selector.value==='starter-skills'?'/diagnostics':`/diagnostics?set=${encodeURIComponent(selector.value)}`);start();});
 
 function renderHistory(entries) {
@@ -42,7 +42,7 @@ async function loadHistory(id=definition.id, sequence=loadSequence) {
 }
 async function start() {
   const sequence=++loadSequence;form.replaceChildren();history.replaceChildren();status.textContent='Загрузка проверки…';
-  const checkpoint=['intro-curriculum-checkpoint','independent-long-reading','starter-listening-order-dialogue'].includes(selector.value);
+  const checkpoint=['intro-curriculum-checkpoint','independent-long-reading','starter-listening-order-dialogue','foundations-context-checkpoint'].includes(selector.value);
   section.querySelector('.diagnostic-map').hidden=checkpoint;history.parentElement.hidden=checkpoint;
   try {
     const response = await fetch(`/api/v1/diagnostic?set=${encodeURIComponent(selector.value)}`); if (!response.ok) throw new Error();

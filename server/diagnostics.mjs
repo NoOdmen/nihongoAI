@@ -1,3 +1,4 @@
+import { foundationsCheckpoint } from './diagnostics-foundations-checkpoint.mjs';
 import { orderListening } from './diagnostics-order-listening.mjs';
 import { longReadingDiagnostic } from './diagnostics-long-reading.mjs';
 import { DatabaseSync } from 'node:sqlite';
@@ -116,7 +117,7 @@ const curriculumCheckpoint={
   {id:'write-object',type:'input',skill:'Письменное обозначение объекта',lessonId:'starter-object-wo',prompt:'Напишите вежливо: «Читаю газету». Используйте 新聞（しんぶん） и 読みます（よみます）.',accepted:['新聞を読みます','しんぶんをよみます','新聞をよみます','しんぶんを読みます'],errors:[{answers:['新聞が読みます','しんぶんがよみます','新聞読みます','しんぶんよみます'],feedback:'В этом упражнении объект чтения отмечается частицей を.'}],feedback:'を отмечает объект действия 読みます.'}
  ]
 };
-const diagnostics=new Map([[diagnostic.id,diagnostic],[minna79.id,minna79],[minna1112.id,minna1112],[minnaEarly.id,minnaEarly],[writingTransfer.id,writingTransfer],[readingComprehension.id,readingComprehension],[listeningComprehension.id,listeningComprehension],[listeningDetails.id,listeningDetails],[curriculumCheckpoint.id,curriculumCheckpoint],[longReadingDiagnostic.id,longReadingDiagnostic],[orderListening.id,orderListening]]);
+const diagnostics=new Map([[diagnostic.id,diagnostic],[minna79.id,minna79],[minna1112.id,minna1112],[minnaEarly.id,minnaEarly],[writingTransfer.id,writingTransfer],[readingComprehension.id,readingComprehension],[listeningComprehension.id,listeningComprehension],[listeningDetails.id,listeningDetails],[curriculumCheckpoint.id,curriculumCheckpoint],[longReadingDiagnostic.id,longReadingDiagnostic],[orderListening.id,orderListening],[foundationsCheckpoint.id,foundationsCheckpoint]]);
 function definition(id=diagnostic.id){const item=diagnostics.get(id);if(!item)throw new RangeError('Unknown diagnostic');return item;}
 
 export function getDiagnostic(id=diagnostic.id) {
@@ -169,9 +170,9 @@ export function submitDiagnostic(dbPath, input) {
         return {itemId:item.id,skill:item.skill,lessonId:item.lessonId,correct:grade.verdict==='disputed'?null:grade.verdict==='correct',verdict:grade.verdict,feedback:grade.feedback};
       });
       const result = {clientId:input.clientId,diagnosticId:diagnostic.id,version:diagnostic.version,createdAt:new Date().toISOString(),coverage:diagnostic.coverage,results,correctCount:results.filter(x => x.correct===true).length,totalCount:results.length,recommendedLessonId:results.find(x => x.correct===false)?.lessonId ?? null};
-      if([readingComprehension.id,curriculumCheckpoint.id,longReadingDiagnostic.id].includes(diagnostic.id))result.translations=diagnostic.passages.map(({id,title,translation,analysis})=>({id,title,translation,...(analysis?{analysis}:{})}));
+      if([readingComprehension.id,curriculumCheckpoint.id,longReadingDiagnostic.id,foundationsCheckpoint.id].includes(diagnostic.id))result.translations=diagnostic.passages.map(({id,title,translation,analysis})=>({id,title,translation,...(analysis?{analysis}:{})}));
       if(diagnostic.id===orderListening.id)result.translations=[structuredClone(diagnostic.review)];
-      if([writingTransfer.id,curriculumCheckpoint.id].includes(diagnostic.id)){result.gradedCount=results.filter(item=>item.correct!==null).length;result.disputedCount=results.filter(item=>item.correct===null).length;}
+      if([writingTransfer.id,curriculumCheckpoint.id,foundationsCheckpoint.id].includes(diagnostic.id)){result.gradedCount=results.filter(item=>item.correct!==null).length;result.disputedCount=results.filter(item=>item.correct===null).length;}
       db.prepare('INSERT INTO diagnostic_attempts VALUES (?,?,?)').run(input.clientId,canonical,JSON.stringify(result));
       db.exec('COMMIT'); return {...result,replayed:false};
     } catch (error) {db.exec('ROLLBACK'); throw error;}
