@@ -17,7 +17,7 @@ test('local immersion preserves text and links only exact unambiguous forms',asy
   const elements=Object.fromEntries(['input','output','status','detail','reset','analyze','file'].map(name=>[name,new Node()]));
   const section={querySelector:s=>elements[s.match(/data-immersion-(.+)\]/)[1]]};
   const calls=[];
-  const context={section,make:(tag,value)=>new Node(tag,value),document:{createTextNode:value=>new Node('#text',value)},fetch:async(...args)=>{calls.push(args);return {ok:true,json:async()=>searchDictionary()};},encodeURIComponent,TextDecoder};
+  const context={section,make:(tag,value)=>new Node(tag,value),document:{createTextNode:value=>new Node('#text',value)},fetch:async(...args)=>{calls.push(args);return {ok:true,json:async()=>args[0]==='/api/v1/dictionary'?searchDictionary():({added:true,card:{id:'safe-id'}})};},encodeURIComponent,TextDecoder};
   runInNewContext(script,context);
   const input='本を読みます。利用、未知語！<img src=x>\n本を';elements.input.value=input;
   await elements.analyze.handlers.click();
@@ -27,8 +27,10 @@ test('local immersion preserves text and links only exact unambiguous forms',asy
   assert.equal(calls.length,1);assert.deepEqual(calls[0],['/api/v1/dictionary']);
   buttons[0].handlers.click();assert.match(text(elements.detail),/本（ほん）— книга.*本を読みます。/);
   assert.equal(elements.detail.children[1].href,'/dictionary?q=%E6%9C%AC');
+  const save=elements.detail.children.find(item=>item.tag==='button');assert.match(save.textContent,/слово и это предложение/);await save.handlers.click();
+  assert.equal(calls.length,2);assert.equal(calls[1][0],'/api/v1/reading/context-card');assert.deepEqual(JSON.parse(calls[1][1].body),{wordId:'hon',context:'本を読みます。'});
   elements.reset.handlers.click();assert.equal(elements.input.value,'');assert.equal(elements.output.children.length,0);assert.equal(elements.detail.children.length,0);
-  elements.input.value='本'.repeat(4001);await elements.analyze.handlers.click();assert.match(elements.status.textContent,/4000/);assert.equal(calls.length,1);
+  elements.input.value='本'.repeat(4001);await elements.analyze.handlers.click();assert.match(elements.status.textContent,/4000/);assert.equal(calls.length,2);
 });
 
 

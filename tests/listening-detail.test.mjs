@@ -83,3 +83,18 @@ test('sequence requires both full clips, interrupts other players and hides answ
  mountSequencePractice(items);assert.match(hosts.get('#listening-sequence').children[4].children[0].textContent,/Верно/);assert.equal(hosts.get('#listening-sequence').children[3].children[1].disabled,true);
  } finally {globalThis.document=oldDoc;globalThis.localStorage=oldStore;globalThis.FormData=oldForm;}
 });
+import {gradeDialogue,saveDialogue,readDialogue,mountDialoguePractice} from '../web/listening-detail.js';
+test('dialogue answers are independently validated and persisted',()=>{
+ const map=new Map(),storage={getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v)};
+ assert.equal(gradeDialogue('first','tanaka'),true);assert.equal(gradeDialogue('second','tanaka'),false);assert.equal(gradeDialogue('situation','ton'),true);assert.throws(()=>gradeDialogue('first','both'),RangeError);saveDialogue(storage,'first','marcia');saveDialogue(storage,'second','ton');assert.equal(readDialogue(storage,'first'),'marcia');assert.equal(readDialogue(storage,'second'),'ton');
+});
+test('long dialogue gates all questions, cooperates with clips and exposes snippets only after response',()=>{
+ const oldDoc=globalThis.document,oldStore=globalThis.localStorage,oldForm=globalThis.FormData;
+ class Element {constructor(tag){this.tag=tag;this.children=[];this.handlers={};this.textContent='';}append(...children){this.children.push(...children);}replaceChildren(...children){this.children=children;}setAttribute(){}addEventListener(key,fn){this.handlers[key]=fn;}play(){this.paused=false;return Promise.resolve();}pause(){this.paused=true;}}
+ const hosts=new Map([['#listening-dialogue',new Element('section')],['#listening-first-fragment',new Element('section')]]);const values=new Map();globalThis.document={querySelector:key=>hosts.get(key),createElement:t=>new Element(t),createTextNode:text=>({textContent:text})};globalThis.localStorage={getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v)};globalThis.FormData=class{get(){return 'tanaka';}};
+ const items=[{id:'1415ddbcadb6996d232ebf025628149d8476ac6f9708c8eef564bb6703c9ebeb'}];
+ try {mountDialoguePractice([]);assert.match(hosts.get('#listening-dialogue').children[0].textContent,/нужна локальная запись/);mountDialoguePractice(items);mountFirstFragmentPractice(items);const [,player,play,,...questions]=hosts.get('#listening-dialogue').children;
+ for(const q of questions){assert.equal(q.children[1].children[1].disabled,true);assert.equal(q.children[2].children.length,0);}play.handlers.click();assert.equal(player.currentTime,20.25);hosts.get('#listening-first-fragment').children[0].children[3].handlers.click();assert.equal(player.paused,true);player.currentTime=31.4;player.handlers.timeupdate();assert.equal(questions[0].children[1].children[1].disabled,true);
+ play.handlers.click();player.currentTime=31.4;player.handlers.timeupdate();for(const q of questions)assert.equal(q.children[1].children[1].disabled,false);questions[0].children[1].handlers.submit({preventDefault(){}});assert.match(questions[0].children[2].children[1].textContent,/田中/);assert.equal(questions[1].children[2].children.length,0);assert.equal(readDialogue(globalThis.localStorage,'first'),'tanaka');player.handlers.error();for(const q of questions){assert.equal(q.children[1].children[1].disabled,true);assert.equal(q.children[2].children.length,0);}
+ }finally{globalThis.document=oldDoc;globalThis.localStorage=oldStore;globalThis.FormData=oldForm;}
+});

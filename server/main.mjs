@@ -18,7 +18,7 @@ import { getProgress } from './progress.mjs';
 import { searchGrammar } from './grammar.mjs';
 import { searchDictionary, getDictionaryFavorites, setDictionaryFavorite } from './dictionary.mjs';
 import { getErrorSuggestions, getErrorJournal } from './error-suggestions.mjs';
-import { addStudyCard } from './study-cards.mjs';
+import { addStudyCard, addContextStudyCard } from './study-cards.mjs';
 import { getReading, getReadingState, submitReading, listReadings } from './reading.mjs';
 import { getWriting, getWritingState, submitWriting } from './writing.mjs';
 import { getDiagnostic, getDiagnosticHistory, submitDiagnostic } from './diagnostics.mjs';
@@ -68,6 +68,7 @@ const postPaths = new Set(['/api/v1/chapter-practice/hint','/api/v1/chapter-prac
 postPaths.add('/api/v1/kana/attempt');
 postPaths.add('/api/v1/kanji/attempt');
 postPaths.add('/api/v1/dictionary/review-card');
+postPaths.add('/api/v1/reading/context-card');
 postPaths.add('/api/v1/reviews/settings/save');
 postPaths.add('/api/v1/writing/attempt');
 const maxAttemptBytes = 8192;
@@ -213,6 +214,7 @@ export function createApp({dataRoot = resolve(root,'data'), webRoot = resolve(ro
           if (url.pathname === '/api/v1/dialogue/attempt') return send(200,submitDialogue(dialogueDb,input));
           if (url.pathname === '/api/v1/dictionary/favorite') return send(200,setDictionaryFavorite(dictionaryDb,input));
           if (url.pathname === '/api/v1/dictionary/review-card') return send(200,addStudyCard(dataRoot,input));
+          if (url.pathname === '/api/v1/reading/context-card') return send(200,addContextStudyCard(dataRoot,input));
           if (url.pathname === '/api/v1/reading/attempt') return send(200,{attempt:submitReading(readingDb,input),state:getReadingState(readingDb,input.readingId)});
           if (url.pathname === '/api/v1/writing/attempt') return send(200,{attempt:submitWriting(writingDb,input),state:getWritingState(writingDb)});
           if (url.pathname === '/api/v1/diagnostic/submit') {

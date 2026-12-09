@@ -173,3 +173,34 @@ test('diagnostic map distinguishes absent and damaged databases',()=>{
   writeFileSync(join(dir,'diagnostics.sqlite'),'broken');assert.equal(getProgress(dir).skillMap.diagnosticStatus,'unavailable');
  } finally {rmSync(dir,{recursive:true,force:true});}
 });
+
+test('30-day review analytics separates pre-review phases, grades and excluded records',()=>{
+ const dir=mkdtempSync(join(tmpdir(),'nihongo-review-analytics-')),path=join(dir,'reviews.sqlite'),now=new Date(2026,5,30,12);
+ try {
+  const db=new DatabaseSync(path);try{
+   db.exec('CREATE TABLE fsrs_log(client_id TEXT PRIMARY KEY,card_id TEXT,rating TEXT,log_json TEXT)');
+   const insert=(i,rating,log)=>db.prepare('INSERT INTO fsrs_log VALUES(?,?,?,?)').run(`secret-id-${i}`,'private-card',rating,typeof log==='string'?log:JSON.stringify(log));
+   const at=(day,hour=10)=>new Date(2026,5,day,hour).toISOString();
+   insert(1,'good',{reviewTime:at(30),scheduleStatus:'review',state:2});insert(2,'again',{reviewTime:at(30),scheduleStatus:'review',state:2});
+   insert(3,'hard',{reviewTime:at(1,0),scheduleStatus:'review'});insert(4,'unknown',{reviewTime:at(29),scheduleStatus:'review',state:2});
+   insert(5,'good',{reviewTime:at(28),scheduleStatus:'new',state:0});insert(6,'good',{reviewTime:at(28),scheduleStatus:'learning',state:1});insert(7,'again',{reviewTime:at(27),scheduleStatus:'learning',state:3});
+   insert(8,'good',{reviewTime:at(26),scheduleStatus:'learning'});insert(9,'good',{reviewTime:new Date(2026,4,31,23,59).toISOString(),scheduleStatus:'review',state:2});
+   insert(10,'good','{invalid');insert(11,'good',{reviewTime:at(30,13),scheduleStatus:'review',state:2});insert(12,'good',{reviewTime:'2026-06-30T09:00:00',scheduleStatus:'review',state:2});
+  }finally{db.close();}
+  const result=getProgress(dir,now),analytics=result.reviewAnalytics;
+  assert.equal(analytics.status,'available');assert.equal(analytics.startDate,'2026-06-01');assert.equal(analytics.endDate,'2026-06-30');assert.equal(analytics.activeDays,6);
+  assert.deepEqual(analytics.review,{total:4,remembered:2,forgot:1,unknownRating:1});assert.equal(analytics.newCards,1);assert.equal(analytics.learning,1);assert.equal(analytics.relearning,1);assert.equal(analytics.unknownPhase,1);assert.equal(analytics.excludedInvalidOrFuture,3);
+  assert.equal(result.reviews.total,12);assert.doesNotMatch(JSON.stringify(analytics),/secret|private/);
+ } finally {rmSync(dir,{recursive:true,force:true});}
+});
+
+test('review analytics distinguishes missing, legacy and unavailable logs',()=>{
+ const dir=mkdtempSync(join(tmpdir(),'nihongo-review-analytics-old-')),path=join(dir,'reviews.sqlite');
+ try {
+  assert.equal(getProgress(dir).reviewAnalytics.status,'no_data');assert.equal(existsSync(path),false);
+  const db=new DatabaseSync(path);try {db.exec('CREATE TABLE fsrs_log(log_json TEXT)');db.prepare('INSERT INTO fsrs_log VALUES(?)').run(JSON.stringify({reviewTime:new Date().toISOString(),scheduleStatus:'review',rating:3}));}finally{db.close();}
+  let result=getProgress(dir);assert.equal(result.reviewAnalytics.review.remembered,1);assert.equal(result.reviewAnalytics.review.total,1);
+  const broken=new DatabaseSync(path);try{broken.exec('DROP TABLE fsrs_log; CREATE TABLE fsrs_log(wrong TEXT)');}finally{broken.close();}
+  result=getProgress(dir);assert.equal(result.reviewAnalytics.status,'unavailable');
+ } finally {rmSync(dir,{recursive:true,force:true});}
+});

@@ -147,7 +147,13 @@ section.querySelector('[data-immersion-analyze]').addEventListener('click',async
         const candidates=forms.get(token);
         if(candidates?.length===1) {
           const word=candidates[0],button=make('button',token);button.type='button';button.className='reading-word';button.setAttribute('aria-label',`${token}: показать значение`);
-          button.addEventListener('click',()=>{const description=make('span',`${word.japanese}（${word.reading}）— ${word.meaning}. Контекст: ${cue.start ? `[${cue.start} → ${cue.end}] ` : ''}${sentence.trim()} `),link=make('a','Найти в словаре');link.href=`/dictionary?q=${encodeURIComponent(word.japanese)}`;immersionDetail.replaceChildren(description,link);});
+          button.addEventListener('click',()=>{
+            const context=sentence.trim(), description=make('span',`${word.japanese}（${word.reading}）— ${word.meaning}. Контекст: ${cue.start ? `[${cue.start} → ${cue.end}] ` : ''}${context} `),link=make('a','Найти в словаре');link.href=`/dictionary?q=${encodeURIComponent(word.japanese)}`;
+            const save=make('button','Сохранить слово и это предложение в повторение');save.type='button';const message=make('span');message.setAttribute('role','status');
+            if(context.length>500) {save.disabled=true;message.textContent='Предложение длиннее 500 символов; сократите его в поле и повторите поиск.';}
+            save.addEventListener('click',async()=>{save.disabled=true;message.textContent='Сохраняем выбранное слово и предложение…';try {const response=await fetch('/api/v1/reading/context-card',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({wordId:word.id,context})});if(!response.ok)throw new Error();const result=await response.json();message.textContent=result.added?'Карточка сохранена.':'Такая карточка уже есть.';const review=make('a','Открыть карточку');review.href=`/reviews?card=${encodeURIComponent(result.card.id)}`;message.append(document.createTextNode(' '),review);}catch{message.textContent='Не удалось сохранить карточку. Проверьте локальный сервер.';}finally{save.disabled=false;}});
+            immersionDetail.replaceChildren(description,link,document.createTextNode(' '),save,message);
+          });
           immersionOutput.append(button);matches++;
         } else immersionOutput.append(document.createTextNode(token));
       }

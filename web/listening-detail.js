@@ -171,3 +171,36 @@ export function mountSequencePractice(items) {
   form.addEventListener('submit',event=>{event.preventDefault();if(submit.disabled||failed)return;const value=new FormData(form).get('sequence');try{gradeSequence(value);}catch{return;}let stored=true;try{saveSequence(localStorage,value);}catch{stored=false;}show(value,stored);});
   if(saved)show(saved,true);host.replaceChildren(prompt,...clips.map(clip=>clip.section),form,result);
 }
+const conversationKey=id=>`nihongo-listening-dialogue-${id}-v1`;
+const conversationQuestions=[
+ {id:'first',prompt:'Как зовут первого участника?',options:[['tanaka','Танака'],['ton','Тон'],['marcia','Марсия']],answer:'tanaka',text:'こんにちは。田中です。よろしくお願いします。',translation:'Здравствуйте. Я Танака. Приятно познакомиться.'},
+ {id:'second',prompt:'Как зовут второго участника?',options:[['ton','Тон'],['tanaka','Танака'],['marcia','Марсия']],answer:'ton',text:'こんにちは。トンです。どうぞよろしくお願いします。',translation:'Здравствуйте. Я Тон. Очень приятно познакомиться.'},
+ {id:'situation',prompt:'Кто добавляет どうぞ к фразе よろしくお願いします?',options:[['tanaka','Танака'],['ton','Тон'],['both','Оба участника']],answer:'ton',text:'こんにちは。田中です。よろしくお願いします。／こんにちは。トンです。どうぞよろしくお願いします。',translation:'Здравствуйте. Я Танака. Приятно познакомиться. / Здравствуйте. Я Тон. Очень приятно познакомиться.'},
+];
+function dialogueQuestion(id){const question=conversationQuestions.find(item=>item.id===id);if(!question)throw new RangeError('Invalid question');return question;}
+export function gradeDialogue(id,value){const q=dialogueQuestion(id);if(!q.options.some(([option])=>option===value))throw new RangeError('Invalid listening choice');return value===q.answer;}
+export function saveDialogue(storage,id,value){gradeDialogue(id,value);storage.setItem(conversationKey(id),JSON.stringify({exerciseId:`irodori-x-03-1-dialogue-${id}-v1`,choice:value}));}
+export function readDialogue(storage,id){try{const saved=JSON.parse(storage.getItem(conversationKey(id)));if(saved?.exerciseId!==`irodori-x-03-1-dialogue-${id}-v1`)return null;gradeDialogue(id,saved.choice);return saved.choice;}catch{return null;}}
+export function showDialogueUnavailable(message){unavailable('#listening-dialogue',message);}
+export function mountDialoguePractice(items){
+ const host=document.querySelector('#listening-dialogue');if(!host)return;
+ if(!Array.isArray(items)||!items.some(item=>item?.id===firstTrack)){showDialogueUnavailable('Для этого задания нужна локальная запись IRODORI Starter, урок 3, ❶.');return;}
+ const prompt=el('p','Прослушайте разговор целиком, затем ответьте на вопросы. Фрагмент: 20,25–31,40 секунды.');
+ const player=el('audio');player.preload='metadata';player.src=`/api/v1/audio/${firstTrack}`;
+ const play=el('button','Прослушать разговор');play.type='button';const status=el('p','Сначала прослушайте разговор целиком.');status.setAttribute('role','status');
+ let completed=false,playing=false,failed=false;
+ const fragment={interrupt(){player.pause();playing=false;finishFragment(fragment);status.textContent=completed?'Воспроизведение прервано; разговор уже прослушан целиком.':'Воспроизведение прервано. Прослушайте разговор целиком.';}};
+ const forms=conversationQuestions.map(q=>{
+  const section=el('section');section.append(el('h3',q.prompt));const form=el('form'),field=el('fieldset');field.append(el('legend','Выберите ответ'));
+  let saved=null;try{saved=readDialogue(localStorage,q.id);}catch{}
+  for(const [value,title] of q.options){const label=el('label'),radio=el('input');radio.type='radio';radio.name='dialogue';radio.value=value;radio.required=true;radio.checked=value===saved;label.append(radio,document.createTextNode(` ${title}`));field.append(label);}
+  const submit=el('button','Проверить ответ');submit.type='submit';submit.disabled=true;form.append(field,submit);const result=el('div');result.setAttribute('role','status');
+  function show(value,stored){const title=q.options.find(([option])=>option===q.answer)[1];result.replaceChildren(el('p',`${gradeDialogue(q.id,value)?'Верно':'Неверно'}: ${title}.`),el('p',`Японский фрагмент: ${q.text}`),el('p',`Перевод: ${q.translation}`),el('p','Фрагмент технически сверен с локальным рабочим листом, распознаванием и границами звука; независимая проверка на слух ещё нужна.'),el('p',stored?'Ответ сохранён на этом устройстве.':'Ответ показан, но сохранить его в браузере не удалось.'));const source=el('a','Источник: IRODORI, рабочие листы и аудио');source.href='https://www.irodori.jpf.go.jp/en/resources.html';source.rel='noopener noreferrer';result.append(source);}
+  form.addEventListener('submit',event=>{event.preventDefault();if(submit.disabled||failed)return;const value=new FormData(form).get('dialogue');try{gradeDialogue(q.id,value);}catch{return;}let stored=true;try{saveDialogue(localStorage,q.id,value);}catch{stored=false;}show(value,stored);});
+  if(saved)show(saved,true);section.append(form,result);return {section,submit,result};
+ });
+ player.addEventListener('error',()=>{failed=true;playing=false;finishFragment(fragment);play.disabled=true;for(const form of forms){form.submit.disabled=true;form.result.replaceChildren();}status.textContent='Не удалось загрузить локальную запись для задания. Проверьте файл.';});
+ player.addEventListener('timeupdate',()=>{if(playing&&player.currentTime>=31.4){player.pause();playing=false;finishFragment(fragment);completed=true;for(const form of forms)form.submit.disabled=false;status.textContent='Разговор прослушан целиком. Можно ответить на вопросы.';}});
+ play.addEventListener('click',()=>{if(failed)return;const token=startFragment(fragment);playing=true;player.currentTime=20.25;try{const started=player.play();if(started&&typeof started.catch==='function')started.catch(()=>{if(activeFragment?.token!==token)return;playing=false;finishFragment(fragment);status.textContent='Не удалось воспроизвести разговор. Попробуйте ещё раз.';});}catch{playing=false;finishFragment(fragment);status.textContent='Не удалось воспроизвести разговор. Попробуйте ещё раз.';}});
+ host.replaceChildren(prompt,player,play,status,...forms.map(form=>form.section));
+}

@@ -52,3 +52,7 @@ test('sequence backup restores alongside earlier results',()=>{
  const source=new Storage([...entries,['nihongo-listening-irodori-sequence-v1',JSON.stringify({exerciseId:'irodori-x-03-2-sequence-v1',choice:'brazil-indonesia'})]]);const target=new Storage();
  const raw=encodeListeningBackup(source);assert.equal(restoreListeningBackup(target,raw).added,6);assert.equal(JSON.parse(target.getItem('nihongo-listening-irodori-sequence-v1')).choice,'brazil-indonesia');
 });
+test('dialogue answers are compatible with earlier backup format',()=>{
+ const extra=[['nihongo-listening-dialogue-first-v1',{exerciseId:'irodori-x-03-1-dialogue-first-v1',choice:'tanaka'}],['nihongo-listening-dialogue-second-v1',{exerciseId:'irodori-x-03-1-dialogue-second-v1',choice:'ton'}],['nihongo-listening-dialogue-situation-v1',{exerciseId:'irodori-x-03-1-dialogue-situation-v1',choice:'both'}]].map(([k,v])=>[k,JSON.stringify(v)]);
+ const target=new Storage(),raw=encodeListeningBackup(new Storage([...entries,...extra]));assert.equal(restoreListeningBackup(target,raw).added,8);for(const [key,value] of extra)assert.equal(target.getItem(key),value);
+});

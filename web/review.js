@@ -1,7 +1,8 @@
 import { offlineLockAvailable } from './offline.js';
 import { openOfflineReviews, replayOfflineReviews, shellReady } from './offline-reviews.js';
-// Only IDs created by our dictionary have a known direction; personal Anki is not inferred.
+// Only IDs created by our dictionary and context-card flow have a known direction.
 export function reviewDirection(id) {
+  if(typeof id==='string' && /^authored:context:[a-f0-9]{64}$/.test(id)) return 'Японский → русский';
   const match=typeof id==='string' && /^authored:dictionary:[A-Za-z0-9_-]+:(jp-ru|ru-jp)$/.exec(id);
   return !match ? null : match[1]==='jp-ru' ? 'Японский → русский' : 'Русский → японский';
 }

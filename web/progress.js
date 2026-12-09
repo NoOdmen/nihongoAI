@@ -16,7 +16,22 @@ function render(data) {
   content.append(element('h3','Активность'),element('p',`Сегодня: ответов в уроках — ${data.today.attempts}, повторений карточек — ${data.today.reviews}. Всего повторений: ${data.reviews.total}.`));
   const days = document.createElement('ul');
   for (const day of data.activity) days.append(element('li', `${day.date}: ответов в уроках — ${day.attempts}, повторений — ${day.reviews}`));
-  content.append(days,element('h3','По заданиям и навыкам'));
+  content.append(days);
+  const history=data.reviewAnalytics;
+  if(history){
+    content.append(element('h3','История карточек за 30 дней'));
+    if(history.status==='unavailable')content.append(element('p','Журнал карточек недоступен.'));
+    else {
+      content.append(element('p',`Период: ${history.startDate} — ${history.endDate}, местные календарные дни до текущего момента. Дней с оценкой карточки: ${history.activeDays}.`));
+      const review=history.review;
+      if(review.total)content.append(element('p',`Оценок на этапе повторения: ${review.total}. «Снова» — ${review.forgot}; «Трудно», «Хорошо» или «Легко» — ${review.remembered}; оценка неизвестна — ${review.unknownRating}.`));
+      else content.append(element('p','Оценок на этапе повторения за этот период нет.'));
+      content.append(element('p',`Оценок новых карточек: ${history.newCards}; на этапе обучения: ${history.learning}; переучивания: ${history.relearning}; этап неизвестен: ${history.unknownPhase}.`));
+      if(history.excludedInvalidOrFuture)content.append(element('p',`Записей без корректного прошедшего времени: ${history.excludedInvalidOrFuture}; они исключены из периода.`));
+      content.append(element('p','Это самооценки на момент ответа, а не измеренный процент сохранения материала. Время занятий не измерялось.'));
+    }
+  }
+  content.append(element('h3','По заданиям и навыкам'));
   content.append(element('p','Это числа сохранённых попыток, а не оценка владения языком. Общий счётчик выше относится только к урокам.'));
   for (const group of data.breakdown || []) {
     content.append(element('h4',group.label));

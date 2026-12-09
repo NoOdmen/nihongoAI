@@ -17,6 +17,7 @@ async function loadAudio() {
     mountMoreCountryPractice(result.items);
     mountSequencePractice(result.items);
     mountFirstFragmentPractice(result.items);
+    mountDialoguePractice(result.items);
     if (!result.items.length) {
       status.textContent = 'Подтверждённых записей для упражнений пока нет.';
       return;
@@ -34,7 +35,7 @@ async function loadAudio() {
       player.src = `/api/v1/audio/${item.id}`;
       player.addEventListener('error', () => {
         status.textContent = `Не удалось загрузить «${item.title}». Проверьте локальный файл.`;
-        if (hasPracticeTrack([item])) { showListeningUnavailable('Не удалось загрузить запись ❶ для упражнения. Проверьте локальный файл.'); showFirstFragmentUnavailable('Не удалось загрузить запись ❶ для упражнения. Проверьте локальный файл.'); }
+        if (hasPracticeTrack([item])) { showListeningUnavailable('Не удалось загрузить запись ❶ для упражнения. Проверьте локальный файл.'); showFirstFragmentUnavailable('Не удалось загрузить запись ❶ для упражнения. Проверьте локальный файл.'); showDialogueUnavailable('Не удалось загрузить запись ❶ для упражнения. Проверьте локальный файл.'); }
         if (hasSecondPracticeTrack([item])) { showSecondListeningUnavailable('Не удалось загрузить запись ❷ для упражнения. Проверьте локальный файл.'); showCountryUnavailable('Не удалось загрузить запись ❷ для упражнения. Проверьте локальный файл.'); showMoreCountryUnavailable('Не удалось загрузить запись ❷ для упражнения. Проверьте локальный файл.'); showSequenceUnavailable('Не удалось загрузить запись ❷ для упражнения. Проверьте локальный файл.'); }
       });
       const speedLabel = document.createElement('label');
@@ -68,8 +69,9 @@ async function loadAudio() {
     showMoreCountryUnavailable('Не удалось проверить запись для упражнения.');
     showSequenceUnavailable('Не удалось проверить запись для упражнения.');
     showFirstFragmentUnavailable('Не удалось проверить запись для упражнения.');
+    showDialogueUnavailable('Не удалось проверить запись для упражнения.');
   }
 }
 if (status && list) loadAudio();
-import { mountDetailPractice, mountCountryPractice, showCountryUnavailable, mountMoreCountryPractice, showMoreCountryUnavailable, mountFirstFragmentPractice, showFirstFragmentUnavailable, mountSequencePractice, showSequenceUnavailable } from './listening-detail.js';
+import { mountDetailPractice, mountCountryPractice, showCountryUnavailable, mountMoreCountryPractice, showMoreCountryUnavailable, mountFirstFragmentPractice, showFirstFragmentUnavailable, mountSequencePractice, showSequenceUnavailable, mountDialoguePractice, showDialogueUnavailable } from './listening-detail.js';
 mountDetailPractice();

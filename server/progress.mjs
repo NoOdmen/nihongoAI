@@ -6,6 +6,7 @@ import { searchDictionary } from './dictionary.mjs';
 import { getChapterPracticeContent } from './chapter-practice-content.mjs';
 import { getCurriculum } from './curriculum.mjs';
 import { buildSkillMap } from './skill-map.mjs';
+import { reviewAnalytics } from './review-analytics.mjs';
 
 function readOnly(path, fn) {
   if (!existsSync(path)) return null;
@@ -45,10 +46,13 @@ export function getProgress(dataRoot, now = new Date()) {
   }
   const graded = counts.correct + counts.incorrect;
   if (graded) counts.accuracyPercent = Math.round(counts.correct / graded * 100);
-  const reviewTimes = readOnly(join(dataRoot,'reviews.sqlite'),db => {
+  let reviewRows=[],reviewStatus='available';
+  try {reviewRows=readOnly(join(dataRoot,'reviews.sqlite'),db => {
     if (!hasTable(db,'fsrs_log')) return [];
-    return db.prepare('SELECT log_json FROM fsrs_log').all().map(row=>JSON.parse(row.log_json).reviewTime);
-  }) ?? [];
+    const columns=new Set(db.prepare('PRAGMA table_info(fsrs_log)').all().map(row=>row.name));
+    return db.prepare(`SELECT log_json,${columns.has('rating')?'rating':'NULL AS rating'} FROM fsrs_log`).all();
+  }) ?? [];} catch {reviewStatus='unavailable';}
+  const reviewTimes=reviewRows.map(row=>{try {return JSON.parse(row.log_json)?.reviewTime;} catch{return null;}});
   for (const time of reviewTimes) { const day=byDay.get(localDay(time)); if (day) day.reviews++; }
   const lessonContent = [getLesson(), ...getCurriculum().lessons.map(item=>getLesson(item.id))];
   const lessons = lessonContent.map(lesson => {
@@ -112,5 +116,5 @@ export function getProgress(dataRoot, now = new Date()) {
     diagnosticStatus=diagnosticRows.length?'available':'no_data';
   } catch {diagnosticStatus='unavailable';}
   const skillMap=buildSkillMap(lessonContent,attempts,transferRows,transferStatus,diagnosticRows,diagnosticStatus);
-  return {attempts:counts,reviews:{total:reviewTimes.length},today:byDay.get(today),activity,lessons,breakdown,chapterPractice,skillMap};
+  return {attempts:counts,reviews:{total:reviewTimes.length},today:byDay.get(today),activity,lessons,breakdown,chapterPractice,skillMap,reviewAnalytics:reviewAnalytics(reviewRows,now,reviewStatus)};
 }

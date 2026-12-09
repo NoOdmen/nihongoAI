@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { addStudyCard, listStudyCards } from '../server/study-cards.mjs';
+import { addStudyCard, addContextStudyCard, listStudyCards } from '../server/study-cards.mjs';
 import { nextReview, prepareOfflineReview, rateReview } from '../server/reviews.mjs';
 import { createApp } from '../server/main.mjs';
 
@@ -92,4 +92,33 @@ test('HTTP accepts explicit reverse direction without altering default direction
  assert.equal((await (await add({wordId:'hon'})).json()).card.id,'authored:dictionary:hon:jp-ru');
  assert.equal((await (await add({wordId:'hon',direction:'ru-jp'})).json()).card.id,'authored:dictionary:hon:ru-jp');
  assert.equal((await add({wordId:'hon',direction:'invalid'})).status,400);
+});
+
+
+test('selected context creates one deduplicated review card with an opaque ID',()=>{
+ const dir=mkdtempSync(join(tmpdir(),'nihongo-context-card-'));
+ try {
+  const input={wordId:'hon',context:'本を読みます。'}, first=addContextStudyCard(dir,input);
+  assert.equal(first.added,true);assert.match(first.card.id,/^authored:context:[a-f0-9]{64}$/);assert.doesNotMatch(first.card.id,/本|読みます/);
+  assert.equal(first.card.front,'本\n本を読みます。');assert.equal(first.card.back,'ほん — книга');
+  assert.deepEqual(addContextStudyCard(dir,input),{card:first.card,added:false});
+  assert.notEqual(addContextStudyCard(dir,{...input,context:'本です。'}).card.id,first.card.id);
+  assert.throws(()=>addContextStudyCard(dir,{wordId:'hon',context:'日本語'}),RangeError);
+  assert.throws(()=>addContextStudyCard(dir,{wordId:'argument-riyou',context:'利用します。'}),RangeError);
+  assert.throws(()=>addContextStudyCard(dir,{...input,context:'本'.repeat(501)}),RangeError);
+  assert.throws(()=>addContextStudyCard(dir,{...input,file:'private'}),RangeError);
+  const offline=prepareOfflineReview(dir,first.card.id);assert.equal(offline.front,first.card.front);assert.equal(offline.back,first.card.back);
+  const request={id:first.card.id,clientId:'context-rating',rating:'good',expectedCardVersion:offline.version,expectedScheduleRevision:offline.scheduleRevision};
+  assert.deepEqual(rateReview(dir,request),rateReview(dir,request));assert.equal(addContextStudyCard(dir,input).added,false);
+ } finally {rmSync(dir,{recursive:true,force:true});}
+});
+
+test('context card HTTP validates selected context and adds it to reviews',async t=>{
+ const dir=mkdtempSync(join(tmpdir(),'nihongo-context-http-')),app=createApp({dataRoot:dir});await new Promise(resolve=>app.listen(0,'127.0.0.1',resolve));
+ t.after(async()=>{await new Promise(resolve=>app.close(resolve));rmSync(dir,{recursive:true,force:true});});
+ const url=`http://127.0.0.1:${app.address().port}/api/v1/reading/context-card`;
+ const post=body=>fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+ assert.equal((await post({wordId:'hon',context:'日本語'})).status,400);
+ const first=await (await post({wordId:'hon',context:'本を読みます。'})).json();assert.equal(first.added,true);
+ assert.equal((await (await post({wordId:'hon',context:'本を読みます。'})).json()).added,false);assert.equal(nextReview(dir).card.id,first.card.id);
 });

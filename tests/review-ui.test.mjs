@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { reviewDirection,offlineAnswerDisclosure,visibleOfflineCards } from '../web/review.js';
-test('direction is labeled only for known dictionary card IDs',()=>{
+test('direction is labeled only for known dictionary and context card IDs',()=>{
   assert.equal(reviewDirection('authored:dictionary:hon:jp-ru'),'Японский → русский');
   assert.equal(reviewDirection('authored:dictionary:hon:ru-jp'),'Русский → японский');
-  for(const id of ['12345','authored:dictionary:hon','authored:dictionary:hon:ru-jp:extra','other:hon:ru-jp']) assert.equal(reviewDirection(id),null);
+  assert.equal(reviewDirection(`authored:context:${'a1'.repeat(32)}`),'Японский → русский');
+  for(const id of [`authored:context:${'a'.repeat(63)}`,`authored:context:${'a'.repeat(65)}`,`authored:context:${'A'.repeat(64)}`,`authored:context:${'g'.repeat(64)}`,`authored:context:${'a'.repeat(64)}:extra`,'12345','authored:dictionary:hon','authored:dictionary:hon:ru-jp:extra','other:hon:ru-jp']) assert.equal(reviewDirection(id),null);
 });
 test('offline answer text is absent from DOM until the learner opens disclosure',()=>{
   class Node {constructor(){this.children=[];this.handlers={};this.textContent='';this.open=false;}append(...items){this.children.push(...items);}addEventListener(key,fn){this.handlers[key]=fn;}}
