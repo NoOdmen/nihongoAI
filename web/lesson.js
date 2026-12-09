@@ -1,5 +1,5 @@
 import { mountOffline, createOfflineStore, openAttemptQueue, validateQueuedAttempt, replayAttempts, discardAttempts } from './offline.js';
-import { createCourseOffline, pendingForExercise, courseAttemptId } from './offline-course.js';
+import { createCourseOffline, createPracticeOffline, pendingForExercise, courseAttemptId } from './offline-course.js';
 import { shellReady } from './offline-reviews.js';
 const $lesson = selector => document.querySelector(selector);
 const make = (tag, text, className) => {
@@ -148,7 +148,7 @@ function showChapters() {
       li.append(link);list.append(li);
     }
     section.append(list);
-    if (['sentences','actions','past','requests','places','description','quantity','intentions','sequence','experience','conditions'].includes(chapter.id)) {
+    if (['sentences','actions','past','requests','places','description','quantity','intentions','sequence','experience','conditions','communication'].includes(chapter.id)) {
       const practiceLink=make('a','Попрактиковаться после главы');
       practiceLink.href=`/course?practice=${encodeURIComponent(chapter.id)}`;
       section.append(practiceLink);
@@ -325,6 +325,34 @@ const practicePanel=$lesson('#chapter-practice');
 const practiceStatus=$lesson('#chapter-practice-status');
 const practiceContent=$lesson('#chapter-practice-content');
 let practiceSequence=0;
+const practiceOffline=typeof createPracticeOffline==='function' ? createPracticeOffline(localStorage,fetch) : null;
+function practiceOfflineControls(chapterId,refreshHistory) {
+ if(!practiceOffline)return;
+ const panel=make('section',undefined,'notice');
+ panel.append(make('p','Автономная копия содержит задания и подсказки выбранной главы. Ответы сохраняются на устройстве без оценки и отправляются только по вашей команде. Копии уроков и карточек в настройках её не включают.'));
+ const status=make('p','');status.setAttribute('role','status');const savedAnswers=make('ul');
+ const save=make('button','Скачать практику главы');save.type='button';
+ const send=make('button','Отправить ответы практики всех глав');send.type='button';
+ const refresh=()=>{try{const data=practiceOffline.read(),events=data.events.filter(e=>e.chapterId===chapterId);status.textContent=`Сохранена глава: ${data.packs.some(p=>p.chapterId===chapterId)?'да':'нет'}. Ожидают отправки: ${events.filter(e=>e.status==='pending').length}; отклонено: ${events.filter(e=>e.status==='blocked').length}.${events.some(e=>e.status==='blocked')?' Отклонённые ответы сохранены.':''}`;savedAnswers.replaceChildren();for(const event of events)savedAnswers.append(make('li',`${event.status==='blocked'?'Отклонён (возможно, версия устарела)':'Ожидает отправки'}: ${event.answer}`));send.disabled=!data.events.some(e=>e.status==='pending');}catch{status.textContent='Хранилище практики недоступно или повреждено.';send.disabled=true;}};
+ save.addEventListener('click',async()=>{save.disabled=true;try{await practiceOffline.save(chapterId);refresh();status.textContent+=' Практика сохранена.';}catch{refresh();status.textContent+=' Не удалось сохранить практику: проверьте сервер и ожидающие ответы.';}finally{save.disabled=false;}});
+ send.addEventListener('click',async()=>{send.disabled=true;try{const result=await practiceOffline.replay();refresh();status.textContent+=` Отправлено: ${result.sent}; отклонено при отправке: ${result.blocked}.`+(result.offline?' Сервер недоступен; остальные ответы сохранены.':result.error?' Ошибка сервера; остальные ответы сохранены.':'');if(result.sent && refreshHistory)try{await refreshHistory();}catch{status.textContent+=' Не удалось обновить историю; обновите страницу.';}}catch{refresh();status.textContent+=' Не удалось отправить; ответы сохранены.';}});
+ panel.append(status,savedAnswers,save,send);practiceContent.append(panel);refresh();return refresh;
+}
+function renderOfflinePractice(task,chapterId,refreshControls) {
+ const section=make('section',undefined,'lesson-exercise');section.append(make('h2','Новая ситуация'),make('p',task.prompt));
+ try {for(const event of practiceOffline.read().events.filter(e=>e.chapterId===chapterId && e.taskId===task.id && e.expectedVersion===task.version)) {const saved=make('p',`${event.status==='blocked'?'Отклонён сервером (возможно, версия задания устарела)':'Ожидает ручной отправки'}: ${event.answer}`);section.append(saved);}}catch{}
+ const form=make('form'),label=make('label','Ваш ответ'),input=document.createElement('textarea');input.rows=3;input.maxLength=500;input.required=true;label.append(input);
+ const hintButton=make('button','Показать подсказку');hintButton.type='button';const hint=make('p','');hint.setAttribute('role','status');let hintUsed=false;
+ hintButton.addEventListener('click',()=>{hintUsed=true;hint.textContent=task.hint;});
+ const submit=make('button','Сохранить ответ');submit.type='submit';const status=make('p','');status.setAttribute('role','status');let attempt=null;
+ form.addEventListener('submit',async event=>{event.preventDefault();if(!input.value.trim())return;submit.disabled=true;
+  try {if(!attempt)attempt={clientId:crypto.randomUUID(),chapterId,taskId:task.id,expectedVersion:task.version,answer:input.value,hintUsed};
+   const saved=await practiceOffline.enqueue(attempt);input.disabled=true;hintButton.disabled=true;status.textContent=saved.clientId===attempt.clientId?'Ответ сохранён и ожидает ручной отправки. Он ещё не проверен.':`Такой ответ уже ожидает отправки (${saved.hintUsed?'с подсказкой':'без подсказки'}). Он ещё не проверен.`;refreshControls?.();
+  }catch{attempt=null;status.textContent='Не удалось сохранить ответ. Проверьте доступ к хранилищу.';submit.disabled=false;}
+ });
+ form.append(label,hintButton,hint,submit,status);section.append(form);practiceContent.append(section);
+}
+
 function practiceError(error) {
   return error.network ? 'Не удалось связаться с локальным сервером. Проверьте подключение и повторите.' : error.conflict ? 'Попытка или версия задания изменилась. Обновите страницу или начните новую попытку.' : 'Сервер временно не может обработать запрос. Попробуйте ещё раз.';
 }
@@ -339,36 +367,43 @@ function showCourseLesson() {
   $lesson('#course-lesson-view').hidden=false;
   practicePanel.hidden=true;
 }
+function practiceHistory(chapterId,sequence) {
+ const host=make('div');practiceContent.append(host);
+ const render=data=>{
+  if(!Array.isArray(data.tasks) || !Array.isArray(data.attempts))throw new Error('Invalid history');
+  const nodes=[];
+  if(Number.isInteger(data.totalAttempts) && Number.isInteger(data.historyLimit))nodes.push(make('p',`Всего попыток в главе: ${data.totalAttempts}. Показаны не более ${data.historyLimit} последних попыток по главе.`));
+  for(const task of data.tasks){const previous=data.attempts.filter(item=>item.taskId===task.id);if(!previous.length)continue;
+   const history=make('details');history.append(make('summary',`Последние ответы: ${task.prompt}`));const list=make('ol');
+   for(const item of previous.slice(-5).reverse()){const label=({correct:'Верно',incorrect:'Ошибка',disputed:'Нужна проверка'})[item.verdict] || 'Результат';list.append(make('li',`${item.version && item.version!==task.version?'Ранняя версия задания. ':''}${label}. ${item.feedback} ${item.hintUsed?'С подсказкой в этой попытке.':'Без подсказки в этой попытке.'}`));}history.append(list);nodes.push(history);
+  }
+  host.replaceChildren(...nodes);
+ };
+ return {render,refresh:async()=>{const data=await practiceRequest(`/api/v1/chapter-practice?chapterId=${encodeURIComponent(chapterId)}`);if(sequence===practiceSequence && !practicePanel.hidden)render(data);}};
+}
 function showPractice(chapterId) {
   $lesson('#course-lesson-view').hidden=true;practicePanel.hidden=false;practiceContent.replaceChildren();
   practiceStatus.textContent='Загружаем задание…';
   const sequence=++practiceSequence;
-  const supported=['sentences','actions','past','requests','places','description','quantity','intentions','sequence','experience','conditions'];
+  const supported=['sentences','actions','past','requests','places','description','quantity','intentions','sequence','experience','conditions','communication'];
   if(!supported.includes(chapterId)) {practiceStatus.textContent='Практика для этой главы не найдена.';return;}
   practiceRequest(`/api/v1/chapter-practice?chapterId=${encodeURIComponent(chapterId)}`).then(data=>{
     if(sequence!==practiceSequence || practicePanel.hidden)return;
     if(!Array.isArray(data.tasks) || !Array.isArray(data.attempts))throw {};
     if(!data.tasks.length) {practiceStatus.textContent='Практика для этой главы пока недоступна.';return;}
     practiceStatus.textContent='Прочитайте задание и предложите свой ответ.';
-    if (Number.isInteger(data.totalAttempts) && Number.isInteger(data.historyLimit)) {
-      practiceContent.append(make('p',`Всего попыток в главе: ${data.totalAttempts}. Показаны не более ${data.historyLimit} последних попыток по главе.`));
-    }
+    const history=practiceHistory(chapterId,sequence);practiceOfflineControls(chapterId,history.refresh);history.render(data);
     for(const task of data.tasks) renderPracticeTask(task,data.attempts);
-  }).catch(error=>{if(sequence===practiceSequence && !practicePanel.hidden)practiceStatus.textContent=practiceError(error);});
+  }).catch(error=>{if(sequence!==practiceSequence || practicePanel.hidden)return;
+    let pack=null;try{pack=practiceOffline?.read().packs.find(item=>item.chapterId===chapterId);}catch{}
+    if(!pack){practiceStatus.textContent=practiceError(error);practiceOfflineControls(chapterId);return;}
+    practiceStatus.textContent='Автономная копия: ответы сохраняются без оценки до ручной отправки.';
+    const history=practiceHistory(chapterId,sequence);const refreshControls=practiceOfflineControls(chapterId,history.refresh);for(const task of pack.tasks)renderOfflinePractice(task,chapterId,refreshControls);
+  });
 }
 function renderPracticeTask(task,attempts) {
   const section=make('section',undefined,'lesson-exercise');
   section.append(make('h2','Новая ситуация'),make('p',task.prompt));
-  const previous=attempts.filter(item=>item.taskId===task.id);
-  if(previous.length) {
-    const history=make('details');history.append(make('summary','Последние ответы на это задание'));
-    const list=make('ol');
-    for(const item of previous.slice(-5).reverse()) {
-      const label=({correct:'Верно',incorrect:'Ошибка',disputed:'Нужна проверка'})[item.verdict] || 'Результат';
-      list.append(make('li',`${item.version && item.version!==task.version?'Ранняя версия задания. ':''}${label}. ${item.feedback} ${item.hintUsed?'С подсказкой в этой попытке.':'Без подсказки в этой попытке.'}`));
-    }
-    history.append(list);section.append(history);
-  }
   const key=`nihongo-practice-${task.id}`;
   let attempt=null;
   try {const saved=JSON.parse(sessionStorage.getItem(key)||'null');if(saved?.taskId===task.id && typeof saved.clientId==='string')attempt=saved;} catch {}

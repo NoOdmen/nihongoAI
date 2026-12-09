@@ -176,6 +176,14 @@ const notes = {
   ,'starter-condition-tara': {construction:'た形 + ら',meaning:'Условие',usage:'たら может вводить условие будущего действия.',limitations:'Конструкция имеет и другие контекстные значения.',comparisons:[{lessonId:'starter-even-if',explanation:'ても выражает уступку, а не только условие.'}]}
   ,'starter-even-if': {construction:'て形 + も',meaning:'Уступка',usage:'ても может означать «даже если».',limitations:'В てもいい выражается разрешение.',comparisons:[{lessonId:'starter-permission',explanation:'てもいいですか спрашивает о разрешении.'}]}
 
+  ,'next-explanation': {construction:'普通形 + んです',meaning:'Объяснение и уточнение',usage:'んです связывает высказывание с ситуацией.',limitations:'После существительных и な-прилагательных употребляется なんです.',comparisons:[{lessonId:'starter-reason-kara',explanation:'から явно связывает причину и следствие.'}]}
+  ,'next-polite-favor': {construction:'て形 + いただけませんか',meaning:'Вежливая просьба',usage:'Вежливо попросите собеседника выполнить действие.',limitations:'Уместность зависит от отношений и ситуации.',comparisons:[{lessonId:'starter-polite-request',explanation:'てください тоже выражает просьбу.'}]}
+  ,'next-advice': {construction:'た形 + らいい',meaning:'Совет',usage:'たらいいです может предлагать совет.',limitations:'Значение зависит от контекста.',comparisons:[{lessonId:'starter-condition-tara',explanation:'たら также вводит условие.'}]}
+  ,'next-intention': {construction:'辞書形 + つもりです',meaning:'Намерение',usage:'Выражает намерение совершить действие.',limitations:'Не гарантирует осуществления плана.',comparisons:[{lessonId:'starter-want-action',explanation:'たい выражает желание.'}]}
+  ,'next-simultaneous': {construction:'ます-основа + ながら',meaning:'Одновременные действия',usage:'ながら вводит сопутствующее действие.',limitations:'Обычно исполнитель один; главное действие стоит в конце.',comparisons:[{lessonId:'starter-after-tekara',explanation:'てから выражает последовательность.'}]}
+  ,'next-new-ability': {construction:'可能形 + ようになる',meaning:'Изменение умения',usage:'Выражает приобретённую возможность.',limitations:'ようになる также описывает другие изменения.',comparisons:[{lessonId:'starter-ability-koto',explanation:'ことができます сообщает о возможности без обязательного указания на изменение.'}]}
+  ,'next-favor-morau': {construction:'て形 + もらう',meaning:'Полученная услуга',usage:'Описывает помощь с точки зрения получателя.',limitations:'Помощник обычно отмечается に.',comparisons:[{lessonId:'starter-favor-kureru',explanation:'てくれる представляет услугу со стороны помощника.'}]}
+
 };
 const normalize = text => text.normalize('NFKC').toLocaleLowerCase('ru').trim();
 

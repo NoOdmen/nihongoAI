@@ -45,6 +45,25 @@ const scenarios={
     responses:{hello:{hello:{correct:true,feedback:'こんにちは — приветствие.',reply:'こんにちは。'},thanks:{correct:false,feedback:'ありがとう означает «спасибо».',reply:'もう一度お願いします。'},goodbye:{correct:false,feedback:'さようなら — прощание.',reply:'もう一度お願いします。'}},name:{mika:{correct:true,feedback:'ミカです — представление именем Мика.',reply:'よろしくお願いします。'},'mika-hira':{correct:true,feedback:'みかです — представление именем Мика.',reply:'よろしくお願いします。'},book:{correct:false,feedback:'本 означает «книга»; здесь нужно имя.',reply:'もう一度お願いします。'}}}
   }
 };
+// Author-written scenarios: bounded input checking, pending linguistic review.
+const newDialogues=[
+ {id:'route-to-museum',title:'Как добраться до музея',description:'Вы у станции и спрашиваете прохожего о пути к музею. После ответа уточните транспорт и поблагодарите.',lessonIds:['starter-location','starter-means-de','starter-permission'],steps:[
+  {id:'destination',line:'こんにちは。',translation:'Здравствуйте.',prompt:'Спросите, где музей. Используйте 博物館 и どこ.',accepted:['博物館はどこですか','はくぶつかんはどこですか'],errors:[{answers:['博物館はいくらですか','はくぶつかんはいくらですか'],feedback:'いくら спрашивает цену; для места используйте どこ.'}],feedback:'どこですか спрашивает о месте.',correctReply:'駅の近くです。'},
+  {id:'transport',line:'駅の近くです。',translation:'Рядом со станцией.',prompt:'Спросите, можно ли доехать на автобусе. Используйте バスで行ってもいいですか.',accepted:['バスで行ってもいいですか','バスでいってもいいですか'],errors:[{answers:['バスで行きます','バスでいきます'],feedback:'Это утверждение. Для вопроса о возможности используйте 〜てもいいですか.'}],feedback:'バスで обозначает средство передвижения; 〜てもいいですか спрашивает о возможности.',correctReply:'はい、バスで行けます。'},
+  {id:'thanks',line:'はい、バスで行けます。',translation:'Да, можно доехать на автобусе.',prompt:'Поблагодарите вежливо: ありがとうございます.',accepted:['ありがとうございます'],errors:[{answers:['すみません'],feedback:'すみません может означать «извините», но в этом задании требуется благодарность.'}],feedback:'ありがとうございます — вежливая благодарность.',correctReply:'どういたしまして。'}],
+ ending:{speaker:'Прохожий',line:'どういたしまして。',translation:'Пожалуйста.',explanation:'Вы спросили дорогу и уточнили транспорт.'}},
+ {id:'meeting-time',title:'Время встречи',description:'Вы договариваетесь с другом о встрече перед библиотекой. Предложите время, уточните место и согласитесь.',lessonIds:['starter-time-ni','starter-invitation','starter-location','starter-place-action'],steps:[
+  {id:'time',line:'何時に会いますか。',translation:'Во сколько встретимся?',prompt:'Предложите встретиться в три часа: 三時に会いましょう.',accepted:['三時に会いましょう','さんじにあいましょう','三時にあいましょう','さんじに会いましょう'],errors:[{answers:['三時に会います','さんじにあいます'],feedback:'会います сообщает о действии; для предложения здесь используйте 会いましょう.'}],feedback:'三時に会いましょう предлагает встретиться в три часа.',correctReply:'三時ですね。どこで会いますか。'},
+  {id:'place',line:'三時ですね。どこで会いますか。',translation:'В три часа, верно. Где встретимся?',prompt:'Предложите встретиться перед библиотекой: 図書館の前で会いましょう.',accepted:['図書館の前で会いましょう','としょかんのまえであいましょう','図書館の前であいましょう'],errors:[{answers:['図書館の後ろで会いましょう','としょかんのうしろであいましょう'],feedback:'後ろ означает «сзади»; перед библиотекой — 前.'}],feedback:'図書館の前で — перед библиотекой; で отмечает место встречи.',correctReply:'はい、図書館の前ですね。'},
+  {id:'agree',line:'はい、図書館の前ですね。',translation:'Да, перед библиотекой.',prompt:'Подтвердите: はい、そうです.',accepted:['はいそうです','はい、そうです','はい,そうです','そうです'],errors:[{answers:['いいえそうです'],feedback:'いいえ выражает несогласие; для подтверждения используйте はい.'}],feedback:'はい、そうです подтверждает сказанное.',correctReply:'では、三時に。'}],
+ ending:{speaker:'Друг',line:'では、三時に。',translation:'Тогда до трёх.',explanation:'Вы согласовали время и место встречи.'}},
+ {id:'wrong-drink',title:'Проблема с заказом',description:'В кафе вам принесли кофе вместо заказанного чая. Вежливо сообщите об ошибке и попросите чай.',lessonIds:['starter-negative-copula','starter-polite-past','starter-counter-general'],steps:[
+  {id:'problem',line:'お待たせしました。コーヒーです。',translation:'Спасибо за ожидание. Это кофе.',prompt:'Скажите: «Это не чай». Используйте これはお茶ではありません.',accepted:['これはお茶ではありません','これはおちゃではありません'],errors:[{answers:['これはお茶です','これはおちゃです'],feedback:'です утверждает, что это чай; для отрицания используйте ではありません.'}],feedback:'ではありません выражает вежливое отрицание.',correctReply:'すみません。何を注文しましたか。'},
+  {id:'ordered',line:'すみません。何を注文しましたか。',translation:'Извините. Что вы заказали?',prompt:'Скажите: «Я заказал(а) чай». Используйте お茶を注文しました.',accepted:['お茶を注文しました','おちゃをちゅうもんしました','お茶をちゅうもんしました'],errors:[{answers:['お茶を注文します','おちゃをちゅうもんします'],feedback:'注文します относится к непрошедшему; здесь заказ уже сделан — 注文しました.'}],feedback:'注文しました — вежливая прошедшая форма «заказал(а)».',correctReply:'申し訳ありません。'},
+  {id:'request',line:'申し訳ありません。',translation:'Приношу извинения.',prompt:'Вежливо попросите чай: お茶をください.',accepted:['お茶をください','おちゃをください'],errors:[{answers:['コーヒーをください'],feedback:'コーヒー — кофе; в этом заказе нужен お茶.'}],feedback:'お茶をください — вежливая просьба принести чай.',correctReply:'はい、お持ちします。'}],
+ ending:{speaker:'Сотрудник',line:'はい、お持ちします。',translation:'Да, сейчас принесу.',explanation:'Вы сообщили об ошибке и попросили нужный напиток.'}}
+];
+for(const entry of newDialogues){const {steps,...rest}=entry;scenarios[entry.id]={dialogue:{...rest,version:'1',status:'review_needed',attribution:'Авторский сценарий; языковая проверка человеком впереди.',steps:steps.map(step=>({...step,speaker:entry.id==='route-to-museum'?'Прохожий':entry.id==='meeting-time'?'Друг':'Сотрудник',type:'input'}))},responses:{}};}
 export function listDialogueScenarios() {return Object.values(scenarios).map(({dialogue:d})=>({id:d.id,title:d.title}));}
 const writtenSteps={
   'cafe-permission':{id:'socket',prompt:'Спросите, можно ли воспользоваться розеткой. Используйте コンセント и 使って.',accepted:['コンセントを使ってもいいですか','コンセントをつかってもいいですか'],errors:[{answers:['コンセントを使ってください','コンセントをつかってください'],feedback:'Это просьба к собеседнику, а нужно спросить разрешение.'}]},
@@ -81,7 +100,7 @@ export function getDialogue(dbPath,sessionId,scenarioId='water-at-class') {
   validateSession(sessionId);
   const selected=selectScenario(scenarioId);
   const db=openDb(dbPath);
-  try {const d=structuredClone(selected.dialogue);d.steps=d.steps.map(({accepted,errors,feedback,...step})=>step);const lessonMap=new Map(getCurriculum().lessons.map(item=>[item.id,item.title]));d.relatedLessons=(d.lessonIds ?? []).filter(id=>lessonMap.has(id)).map(id=>({id,title:lessonMap.get(id)}));return {dialogue:d,state:readState(db,sessionId,scenarioId)};} finally {db.close();}
+  try {const d=structuredClone(selected.dialogue);d.steps=d.steps.map(({accepted,errors,feedback,correctReply,...step})=>step);const lessonMap=new Map(getCurriculum().lessons.map(item=>[item.id,item.title]));d.relatedLessons=(d.lessonIds ?? []).filter(id=>lessonMap.has(id)).map(id=>({id,title:lessonMap.get(id)}));return {dialogue:d,state:readState(db,sessionId,scenarioId)};} finally {db.close();}
 }
 export function submitDialogue(dbPath,input) {
   if (!input || typeof input!=='object' || Array.isArray(input) || Object.keys(input).some(k=>!['sessionId','clientId','step','choice','scenarioId'].includes(k)) || !identifier(input.sessionId) || !identifier(input.clientId) || typeof input.step!=='string' || typeof input.choice!=='string') throw new RangeError('Invalid dialogue attempt');
@@ -102,7 +121,7 @@ export function submitDialogue(dbPath,input) {
       const state=readState(db,input.sessionId,scenarioId);
       if (state.complete || state.step!==input.step) {const error=new Error('Dialogue step changed');error.code='STEP_CONFLICT';throw error;}
       let outcome;
-      if(configured.type==='input') {const grade=gradeCourseInput(configured,input.choice);outcome={...grade,correct:grade.verdict==='correct',reply:grade.verdict==='correct'?writtenReplies[scenarioId]:grade.verdict==='disputed'?'':'もう一度お願いします。'};}
+      if(configured.type==='input') {const grade=gradeCourseInput(configured,input.choice);outcome={...grade,correct:grade.verdict==='correct',reply:grade.verdict==='correct'?(configured.correctReply ?? writtenReplies[scenarioId]):grade.verdict==='disputed'?'':'もう一度お願いします。'};}
       else {outcome=responses[input.step][input.choice];outcome={...outcome,verdict:outcome.correct?'correct':'incorrect'};}
       const createdAt=new Date().toISOString();
       db.prepare('INSERT INTO dialogue_sessions(session_id,version,step) VALUES(?,?,0) ON CONFLICT(session_id) DO NOTHING').run(input.sessionId,dialogue.version);

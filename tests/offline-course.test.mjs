@@ -76,3 +76,26 @@ test('retry of an unchanged queued answer retains its original client ID',()=>{
  assert.equal(courseAttemptId({clientId:'retry',answer:'a'},{clientId:'saved',answer:'a'},'a',make),'retry');
  assert.equal(generated,1);
 });
+import {createPracticeOffline} from '../web/offline-course.js';
+import {getOfflineChapterPractice,revealChapterHint,submitChapterPractice} from '../server/chapter-practice.mjs';
+test('offline chapter projection and assisted replay preserve identity, version and rejection',async t=>{
+ locks(t);const dir=mkdtempSync(join(tmpdir(),'nihongo-offline-practice-'));t.after(()=>rmSync(dir,{recursive:true,force:true}));const db=join(dir,'learner.sqlite');const pack=getOfflineChapterPractice('sentences');
+ assert.ok(pack.tasks[0].hint);assert.doesNotMatch(JSON.stringify(pack),/accepted|feedback|verdict|answer/);
+ let online=true,requests=[];const store=createPracticeOffline(memory(),async(url,options)=>{
+  if(url.includes('/offline?'))return {ok:true,json:async()=>pack};if(!online)throw new Error('offline');const input=JSON.parse(options.body);requests.push({url,input});
+  try {const value=url.endsWith('/hint')?revealChapterHint(db,input):submitChapterPractice(db,input);return {ok:true,json:async()=>value};}catch(error){if(error.code==='PRACTICE_CONFLICT')return {ok:false,status:409};throw error;}
+ });
+ await store.save('sentences');const task=pack.tasks[0],event={clientId:'offline-one',chapterId:'sentences',taskId:task.id,expectedVersion:task.version,answer:'それは本ですか',hintUsed:true};
+ await store.enqueue(event);await store.enqueue(event);assert.equal(store.read().events.length,1);online=false;assert.equal((await store.replay()).offline,true);online=true;
+ assert.deepEqual(await store.replay(),{sent:1,blocked:0});assert.deepEqual(requests.map(r=>r.url.split('/').at(-1)),['hint','attempt']);assert.equal(requests[0].input.clientId,requests[1].input.clientId);assert.equal(revealChapterHint(db,requests[0].input).hint,task.hint);
+});
+test('offline practice retains rejected answers and prevents replacing a pack with queued events',async t=>{
+ locks(t);let pack=getOfflineChapterPractice('sentences');const store=createPracticeOffline(memory(),async url=>url.includes('/offline?')?{ok:true,json:async()=>pack}:{ok:false,status:409});await store.save('sentences');const task=pack.tasks[0];await store.enqueue({clientId:'blocked',chapterId:'sentences',taskId:task.id,expectedVersion:task.version,answer:'回答',hintUsed:false});
+ assert.deepEqual(await store.replay(),{sent:0,blocked:1});assert.equal(store.read().events[0].answer,'回答');assert.equal(store.read().events[0].status,'blocked');pack={...pack,tasks:pack.tasks.map(item=>({...item,version:'new'}))};await assert.rejects(store.save('sentences'),/Pending/);
+});
+
+test('identical pending answer after reload retains its ID and original hint state',async t=>{
+ locks(t);const storage=memory(),pack=getOfflineChapterPractice('sentences');const create=()=>createPracticeOffline(storage,async()=>({ok:true,json:async()=>pack}));const first=create();await first.save('sentences');const task=pack.tasks[0];
+ const event={clientId:'original',chapterId:'sentences',taskId:task.id,expectedVersion:task.version,answer:'ответ',hintUsed:false};await first.enqueue(event);
+ const restored=create();const result=await restored.enqueue({...event,clientId:'new',hintUsed:true});assert.equal(result.clientId,'original');assert.equal(result.hintUsed,false);assert.equal(restored.read().events.length,1);
+});

@@ -9,7 +9,7 @@ import { getKana, submitKana } from './kana.mjs';
 import { getKanji, submitKanji } from './kanji.mjs';
 import { getDialogue, submitDialogue, listDialogueScenarios } from './dialogue.mjs';
 import { getLesson, getLessonState, submitAttempt, getCurriculumProgress } from './lesson.mjs';
-import { getChapterPractice, revealChapterHint, submitChapterPractice } from './chapter-practice.mjs';
+import { getChapterPractice, getOfflineChapterPractice, revealChapterHint, submitChapterPractice } from './chapter-practice.mjs';
 import { getCurriculum } from './curriculum.mjs';
 import { getDailyPlan, savePlanSettings } from './plan.mjs';
 import { createTutor } from './tutor.mjs';
@@ -158,6 +158,10 @@ export function createApp({dataRoot = resolve(root,'data'), webRoot = resolve(ro
       if (url.pathname === '/api/v1/curriculum/progress') {
         await mkdir(dataRoot, {recursive:true});
         return send(200, getCurriculumProgress(learnerDb));
+      }
+      if (url.pathname === '/api/v1/chapter-practice/offline') {
+        if ([...url.searchParams.keys()].some(key=>key!=='chapterId') || url.searchParams.getAll('chapterId').length!==1) return send(400,{error:'Некорректная глава'});
+        try {return send(200,getOfflineChapterPractice(url.searchParams.get('chapterId')));} catch(error){if(error instanceof RangeError)return send(400,{error:'Некорректная глава'});throw error;}
       }
       if (url.pathname === '/api/v1/chapter-practice') {
         if ([...url.searchParams.keys()].some(key=>key!=='chapterId') || url.searchParams.getAll('chapterId').length!==1) return send(400,{error:'Некорректная глава'});

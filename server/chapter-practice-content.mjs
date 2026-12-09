@@ -77,6 +77,8 @@ const items = [
 ,
   {id:'chapter-conditions-transfer-1',chapterId:'conditions',lessonIds:['starter-condition-tara','starter-even-if'],status:'review_needed',prompt:'Скажите: «Даже если будет дождь, завтра прочитаю эту книгу». Используйте 降っても и この本を読みます.',hint:'Для «даже если» добавьте も к форме 降って; завтра — 明日.',accepted:['雨が降っても明日この本を読みます','あめがふってもあしたこのほんをよみます'],errors:[{answers:['雨が降ったら明日この本を読みます','あめがふったらあしたこのほんをよみます'],feedback:'降ったら выражает условие; для «даже если» используйте 降っても.'}],sources:[{kind:'local',locator:'МАТЕРИАЛ/Hanabira/Hanabira_content.zip!/hanabira.org-japanese-content-main/grammar_json/grammar_ja_N4_full_alphabetical_0001.json#$[96]',status:'license_unverified'}]}
 
+  ,{id:'chapter-communication-transfer-1',chapterId:'communication',lessonIds:['next-simultaneous','next-intention'],status:'review_needed',prompt:'Скажите: «Завтра собираюсь учиться, слушая музыку». Используйте 聞きながら и 勉強するつもりです.',hint:'Сначала назовите сопутствующее действие с ながら, затем намерение с つもりです.',accepted:['明日音楽を聞きながら勉強するつもりです','あしたおんがくをききながらべんきょうするつもりです'],errors:[{answers:['明日音楽を聞いてから勉強するつもりです','あしたおんがくをきいてからべんきょうするつもりです'],feedback:'てから выражает последовательность; ながら — одновременность.'}],sources:[{kind:'local',locator:'МАТЕРИАЛ/Hanabira/Hanabira_content.zip!/hanabira.org-japanese-content-main/grammar_json/grammar_ja_N4_full_alphabetical_0001.json#$[53]',status:'license_unverified'},{kind:'local',locator:'МАТЕРИАЛ/Hanabira/Hanabira_content.zip!/hanabira.org-japanese-content-main/grammar_json/grammar_ja_N4_full_alphabetical_0001.json#$[26]',status:'license_unverified'}]}
+
 ];
 
 export function getChapterPracticeContent() {return structuredClone(items.map(item => ({version:'1',...item})));}

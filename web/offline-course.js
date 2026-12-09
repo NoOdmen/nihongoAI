@@ -121,3 +121,36 @@ export function createCourseOffline(storage,fetcher) {
   });},
  };
 }
+
+// A separate practice package keeps the established course backup format unchanged.
+const PRACTICE_KEY='nihongo-offline-chapter-practice-v1';
+function practiceBundle(value) {
+ if(!exact(value,['version','packs','events']) || value.version!==1 || !Array.isArray(value.packs) || value.packs.length>50 || !Array.isArray(value.events) || value.events.length>1000)throw new RangeError('Invalid practice storage');
+ const chapters=new Set(),tasks=new Set();
+ for(const pack of value.packs){
+  if(!exact(pack,['chapterId','tasks']) || !id(pack.chapterId) || chapters.has(pack.chapterId) || !Array.isArray(pack.tasks) || !pack.tasks.length || pack.tasks.length>30)throw new RangeError('Invalid practice pack');chapters.add(pack.chapterId);
+  for(const task of pack.tasks){if(!exact(task,['id','version','prompt','hint']) || !id(task.id) || tasks.has(task.id) || !text(task.version,64) || !task.version || !text(task.prompt) || !task.prompt.trim() || !text(task.hint) || !task.hint.trim())throw new RangeError('Invalid practice task');tasks.add(task.id);}
+ }
+ const ids=new Set();for(const event of value.events){
+  if(!exact(event,['clientId','chapterId','taskId','expectedVersion','answer','hintUsed','status']) || !id(event.clientId) || ids.has(event.clientId) || !id(event.chapterId) || !id(event.taskId) || !text(event.answer,500) || !event.answer.trim() || typeof event.hintUsed!=='boolean' || !['pending','blocked'].includes(event.status))throw new RangeError('Invalid practice event');
+  const task=value.packs.find(p=>p.chapterId===event.chapterId)?.tasks.find(t=>t.id===event.taskId);if(!task || task.version!==event.expectedVersion)throw new RangeError('Practice version mismatch');ids.add(event.clientId);
+ }
+ return value;
+}
+export function createPracticeOffline(storage,fetcher) {
+ const read=()=>{const raw=storage.getItem(PRACTICE_KEY);if(raw===null)return {version:1,packs:[],events:[]};if(bytes(raw)>MAX_BYTES)throw new RangeError('Storage too large');return practiceBundle(JSON.parse(raw));};
+ const write=data=>{const raw=JSON.stringify(practiceBundle(data));if(bytes(raw)>MAX_BYTES)throw new RangeError('Storage too large');storage.setItem(PRACTICE_KEY,raw);};
+ const locked=fn=>withOfflineLock(fn,true);
+ return {read,
+  async save(chapterId){if(!id(chapterId))throw new RangeError('Invalid chapter');const response=await fetcher(`/api/v1/chapter-practice/offline?chapterId=${encodeURIComponent(chapterId)}`,{cache:'no-store'});if(!response.ok)throw new Error('Unavailable');const pack=await response.json();if(pack.chapterId!==chapterId)throw new Error('Mismatch');practiceBundle({version:1,packs:[pack],events:[]});return locked(()=>{const data=read(),old=data.packs.find(p=>p.chapterId===chapterId);if(old && JSON.stringify(old)!==JSON.stringify(pack) && data.events.some(e=>e.chapterId===chapterId))throw new Error('Pending attempts');data.packs=data.packs.filter(p=>p.chapterId!==chapterId);data.packs.push(pack);write(data);return pack;});},
+  async enqueue(event){return locked(()=>{const data=read(),old=data.events.find(e=>e.clientId===event.clientId);if(old){if(JSON.stringify({...old,status:'pending'})!==JSON.stringify({...event,status:'pending'}))throw new Error('Attempt conflict');return old;}const duplicate=data.events.find(e=>e.status==='pending' && e.chapterId===event.chapterId && e.taskId===event.taskId && e.expectedVersion===event.expectedVersion && e.answer===event.answer);if(duplicate)return duplicate;data.events.push({...event,status:'pending'});write(data);return data.events.at(-1);});},
+  async replay(){return locked(async()=>{let sent=0,blocked=0;for(const event of read().events.filter(e=>e.status==='pending')){
+   const request={clientId:event.clientId,taskId:event.taskId,expectedVersion:event.expectedVersion};
+   for(const path of event.hintUsed?['hint','attempt']:['attempt']){let response;try{response=await fetcher(`/api/v1/chapter-practice/${path}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(path==='hint'?request:{...request,answer:event.answer})});}catch{return {sent,blocked,offline:true};}
+    if(response.status===400 || response.status===409){const data=read();data.events.find(e=>e.clientId===event.clientId).status='blocked';write(data);blocked++;break;}
+    if(!response.ok)return {sent,blocked,error:true};let result;try{result=await response.json();}catch{return {sent,blocked,error:true};}
+    if(path==='attempt'){if(result?.attempt?.clientId!==event.clientId || result.attempt.taskId!==event.taskId || result.attempt.version!==event.expectedVersion || result.attempt.answer!==event.answer)return {sent,blocked,error:true};const data=read();data.events=data.events.filter(e=>e.clientId!==event.clientId);write(data);sent++;}
+   }
+  }return {sent,blocked};});}
+ };
+}

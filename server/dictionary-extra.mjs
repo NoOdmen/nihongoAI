@@ -1,5 +1,11 @@
 // Original entries with explicit references to authored examples: [lesson ID, example index].
 export const dictionaryExtra = [
+  ['isogashii','忙しい','いそがしい','занятый','い-прилагательное','next-explanation',0],
+  ['michi','道','みち','дорога','существительное','next-polite-favor',0],
+  ['yasumu','休んだ','やすんだ','отдохнул (форма 休む)','глагол','next-advice',0],
+  ['ryokou','旅行','りょこう','путешествие','существительное','next-intention',0],
+  ['ongaku','音楽','おんがく','музыка','существительное','next-simultaneous',0],
+  ['oyogu','泳げる','およげる','мочь плавать (форма 泳ぐ)','глагол','next-new-ability',0],
   ['tabemasu','食べます','たべます','ем / буду есть','глагол','starter-polite-verbs',0],
   ['nomimasu','飲みます','のみます','пью / буду пить','глагол','starter-polite-verbs',1],
   ['yomimasu','読みます','よみます','читаю / буду читать','глагол','starter-object-wo',1],

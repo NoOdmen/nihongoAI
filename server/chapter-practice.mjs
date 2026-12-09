@@ -56,3 +56,9 @@ export function submitChapterPractice(dbPath,input){
   const current=state(db,task.chapterId);db.exec('COMMIT');return {attempt:result,state:current};
  }catch(error){db.exec('ROLLBACK');throw error;}}finally{db.close();}
 }
+
+export function getOfflineChapterPractice(chapterId){
+ const tasks=getChapterPracticeContent().filter(item=>item.chapterId===chapterId);
+ if(!tasks.length)throw new RangeError('Unknown chapter');
+ return {chapterId,tasks:tasks.map(({id,version,prompt,hint})=>({id,version,prompt,hint}))};
+}

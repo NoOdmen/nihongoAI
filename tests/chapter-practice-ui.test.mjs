@@ -12,12 +12,13 @@ class Node {
   async fire(name,event={preventDefault(){}}){return await this.handlers[name](event);}
 }
 const walk=node=>[node,...node.children.filter(x=>x instanceof Node).flatMap(walk)];
-async function harness(fetcher,store=new Map()){
+async function harness(fetcher,store=new Map(),offlineStore=null){
   const source=await readFile(new URL('../web/lesson.js',import.meta.url),'utf8');
   const snippet=source.slice(source.indexOf('const practicePanel='),source.indexOf('const requestedPractice='));
   const nodes={'#chapter-practice':new Node(),'#chapter-practice-status':new Node(),'#chapter-practice-content':new Node(),'#course-lesson-view':new Node()};
   let sequence=0;
   const ctx={fetch:fetcher,crypto:{randomUUID:()=>`id-${++sequence}`},sessionStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)},document:{createElement:tag=>new Node(tag)},$lesson:key=>nodes[key],make:(tag,text)=>new Node(tag,text)};
+  if(offlineStore){ctx.createPracticeOffline=()=>offlineStore;ctx.localStorage={};}
   runInNewContext(snippet+';globalThis.openPractice=showPractice;globalThis.openLesson=showCourseLesson;',ctx);
   ctx.openPractice('places');await new Promise(ok=>setImmediate(ok));
   return {nodes,store,openLesson:ctx.openLesson,openPractice:ctx.openPractice};
@@ -82,4 +83,21 @@ test('practice UI distinguishes network and server failures',async()=>{
   assert.match(offline.nodes['#chapter-practice-status'].textContent,/связаться/);
   const failure=await harness(async()=>({ok:false,status:500}));
   assert.match(failure.nodes['#chapter-practice-status'].textContent,/временно/);
+});
+
+test('offline queue controls refresh immediately after saving an answer',async()=>{
+ const data={packs:[{chapterId:'places',tasks:[{id:'task',version:'1',prompt:'Вопрос',hint:'Подсказка'}]}],events:[]};
+ const offlineStore={read:()=>data,enqueue:async event=>{const saved={...event,status:'pending'};data.events.push(saved);return saved;}};
+ const h=await harness(async()=>{throw new Error('offline');},new Map(),offlineStore);const all=()=>walk(h.nodes['#chapter-practice-content']);
+ const send=all().find(node=>node.textContent==='Отправить ответы практики всех глав');assert.equal(send.disabled,true);
+ all().find(node=>node.tag==='textarea').value='ответ';await all().find(node=>node.tag==='form').fire('submit');
+ assert.equal(send.disabled,false);assert.ok(all().some(node=>node.textContent.includes('Ожидают отправки: 1')));assert.ok(!all().some(node=>node.textContent.includes('Отклонённые ответы сохранены')));
+});
+
+test('manual replay refreshes history without losing draft or send report',async()=>{
+ let calls=0;const offlineStore={read:()=>({packs:[],events:[{chapterId:'places',status:'pending',answer:'queued'}]}),replay:async()=>({sent:1,blocked:0})};
+ const h=await harness(async()=>{calls++;return response({tasks:[{id:'task',version:'1',prompt:'Вопрос'}],attempts:calls===1?[]:[{taskId:'task',version:'1',verdict:'correct',feedback:'Верно',hintUsed:true}],totalAttempts:calls===1?0:1,historyLimit:50});},new Map(),offlineStore);
+ const all=()=>walk(h.nodes['#chapter-practice-content']);const input=all().find(node=>node.tag==='textarea');input.value='Несохранённый текст';
+ await all().find(node=>node.textContent==='Отправить ответы практики всех глав').fire('click');
+ assert.equal(input.value,'Несохранённый текст');assert.ok(all().some(node=>node.textContent.includes('Всего попыток в главе: 1')));assert.ok(all().some(node=>node.textContent.includes('С подсказкой в этой попытке.')));assert.ok(all().some(node=>node.textContent.includes('Отправлено: 1')));
 });

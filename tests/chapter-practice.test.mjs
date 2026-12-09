@@ -30,6 +30,7 @@ test('chapter practice HTTP requires valid chapter and separates hint from publi
  const base=`http://127.0.0.1:${server.address().port}`,post=(path,body)=>fetch(base+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
  assert.equal((await fetch(base+'/api/v1/chapter-practice?chapterId=bad')).status,400);
  const view=await (await fetch(base+'/api/v1/chapter-practice?chapterId=sentences')).json();assert.equal(view.tasks[0].hint,undefined);
+ const offline=await (await fetch(base+'/api/v1/chapter-practice/offline?chapterId=sentences')).json();assert.ok(offline.tasks[0].hint);assert.doesNotMatch(JSON.stringify(offline),/accepted|feedback|verdict|answer/);assert.equal((await fetch(base+'/api/v1/chapter-practice/offline?chapterId=bad')).status,400);
  const request={clientId:'one',taskId,expectedVersion:'1'};assert.equal((await post('/api/v1/chapter-practice/hint',request)).status,200);
  const result=await (await post('/api/v1/chapter-practice/attempt',{...request,answer:'それは本ですか'})).json();assert.equal(result.attempt.hintUsed,true);assert.equal(result.state.evidence.assistedCorrect,1);
  assert.equal((await post('/api/v1/chapter-practice/attempt',{...request,answer:'other'})).status,409);

@@ -24,7 +24,7 @@ test('dialogue persists branching, feedback and idempotent attempts',async t=>{
 
 test('new scenarios have independent sessions, accept reading variants and preserve prior dialogue',async t=>{
   const dir=await mkdtemp(join(tmpdir(),'nihongo-dialogue-scenarios-'));t.after(()=>rm(dir,{recursive:true,force:true}));
-  const db=join(dir,'dialogue.sqlite');assert.equal(listDialogueScenarios().length,4);
+  const db=join(dir,'dialogue.sqlite');assert.equal(listDialogueScenarios().length,7);
   const scenarios=[['cafe-permission','order','one-kana','socket','コンセントをつかってもいいですか'],['station-route','where','えきはどこですか','time','minutes-kana'],['introductions','hello','hello','name','みかです']];
   for(const [scenarioId,first,answer,second,last] of scenarios){
     const sessionId=`session-${scenarioId}`;
@@ -66,8 +66,27 @@ test('dialogue HTTP validates session, remembers answer and detects conflicts',a
   assert.equal((await post({...attempt,choice:'thanks'})).status,409);
   assert.equal((await post({...attempt,clientId:'other'})).status,409);
   assert.equal((await fetch(base,{headers:{Origin:'https://example.com'}})).status,403);
-  assert.equal((await (await fetch(base+'/scenarios')).json()).scenarios.length,4);
+  assert.equal((await (await fetch(base+'/scenarios')).json()).scenarios.length,7);
   const written=await (await fetch(base+'?sessionId=new&scenarioId=station-route')).json();assert.equal(written.dialogue.steps[0].accepted,undefined);
   const result=await post({sessionId:'new',scenarioId:'station-route',clientId:'written',step:'where',choice:'えきはどこですか'});assert.equal((await result.json()).attempt.verdict,'correct');
   assert.equal((await fetch(base+'?sessionId=new&scenarioId=water-at-class')).status,409);
+});
+test('three new conversations preserve progress and distinguish input variants, errors and disputed answers',async t=>{
+ const dir=await mkdtemp(join(tmpdir(),'nihongo-dialogue-new-'));t.after(()=>rm(dir,{recursive:true,force:true}));const db=join(dir,'dialogue.sqlite');
+ const {getCurriculum}=await import('../server/curriculum.mjs');const lessonIds=new Set(getCurriculum().lessons.map(item=>item.id));
+ const examples=[
+  ['route-to-museum',[['destination','博物館はいくらですか','はくぶつかんはどこですか'],['transport','バスで行きます','バスでいってもいいですか'],['thanks','すみません','ありがとうございます']]],
+  ['meeting-time',[['time','三時に会います','さんじにあいましょう'],['place','図書館の後ろで会いましょう','としょかんのまえであいましょう'],['agree','いいえそうです','はい、そうです']]],
+  ['wrong-drink',[['problem','これはお茶です','これはおちゃではありません'],['ordered','お茶を注文します','おちゃをちゅうもんしました'],['request','コーヒーをください','おちゃをください']]]
+ ];
+ for(const [scenarioId,steps] of examples){const sessionId=`session-${scenarioId}`;const initial=getDialogue(db,sessionId,scenarioId);assert.equal(initial.dialogue.version,'1');assert.ok(initial.dialogue.lessonIds.every(id=>lessonIds.has(id)));assert.equal(initial.dialogue.relatedLessons.length,initial.dialogue.lessonIds.length);assert.equal(initial.dialogue.steps.length,3);assert.ok(initial.dialogue.steps.every(x=>x.type==='input' && !('accepted' in x) && !('correctReply' in x)));
+  for(const [index,[step,wrong,right]] of steps.entries()){
+   const send=(suffix,choice)=>submitDialogue(db,{sessionId,scenarioId,step,clientId:`${scenarioId}-${index}-${suffix}`,choice});
+   const disputed=send('disputed','別の表現');assert.equal(disputed.attempt.verdict,'disputed');assert.equal(disputed.state.step,step);
+   const error=send('error',wrong);assert.equal(error.attempt.verdict,'incorrect');assert.ok(error.attempt.feedback);assert.equal(error.state.step,step);
+   const correct=send('correct',right);assert.equal(correct.attempt.verdict,'correct');assert.ok(correct.attempt.reply);assert.equal(getDialogue(db,sessionId,scenarioId).state.step,steps[index+1]?.[0]??null);assert.equal(getDialogue(db,sessionId,scenarioId).state.complete,index===2);
+  }
+  assert.equal(getDialogue(db,sessionId,scenarioId).state.history.length,9);
+ }
+ assert.equal(getDialogue(db,'legacy').dialogue.version,'1');
 });
