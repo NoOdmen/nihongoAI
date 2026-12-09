@@ -6,6 +6,7 @@ import { readCatalog, readRecords } from './catalog.mjs';
 import { ROUTES } from '../routes.mjs';
 import { listAudio, readAudio } from './audio.mjs';
 import { getKana, submitKana } from './kana.mjs';
+import { getKanji, submitKanji } from './kanji.mjs';
 import { getDialogue, submitDialogue } from './dialogue.mjs';
 import { getLesson, getLessonState, submitAttempt, getCurriculumProgress } from './lesson.mjs';
 import { getCurriculum } from './curriculum.mjs';
@@ -26,10 +27,13 @@ const assets = new Map([['/app.js',['app.js','text/javascript']], ['/style.css',
 for (const route of ROUTES) assets.set(route.path,[route.output,'text/html']);
 assets.set('/shell.js',['shell.js','text/javascript']);
 assets.set('/offline-reviews.js', ['offline-reviews.js', 'text/javascript']);
+assets.set('/offline-backup.js', ['offline-backup.js', 'text/javascript']);
+assets.set('/settings.js', ['settings.js', 'text/javascript']);
 assets.set('/offline.js', ['offline.js', 'text/javascript']);
 assets.set('/lesson.js', ['lesson.js', 'text/javascript']);
 assets.set('/audio.js', ['audio.js', 'text/javascript']);
 assets.set('/kana.js', ['kana.js', 'text/javascript']);
+assets.set('/kanji.js', ['kanji.js', 'text/javascript']);
 assets.set('/pronunciation.js', ['pronunciation.js', 'text/javascript']);
 assets.set('/dialogue.js', ['dialogue.js', 'text/javascript']);
 assets.set('/diagnostics.js', ['diagnostics.js', 'text/javascript']);
@@ -52,6 +56,7 @@ const reviewRevealPath = reviewsPath + '/reveal';
 const reviewRatePath = reviewsPath + '/rate';
 const postPaths = new Set(['/api/v1/tutor/ask', '/api/v1/reviews/offline-prepare', '/api/v1/plan/settings', attemptPath, reviewRevealPath, reviewRatePath, '/api/v1/diagnostic/submit', '/api/v1/dialogue/attempt', '/api/v1/dictionary/favorite', '/api/v1/reading/attempt']);
 postPaths.add('/api/v1/kana/attempt');
+postPaths.add('/api/v1/kanji/attempt');
 postPaths.add('/api/v1/dictionary/review-card');
 postPaths.add('/api/v1/writing/attempt');
 const maxAttemptBytes = 8192;
@@ -75,6 +80,7 @@ export function createApp({dataRoot = resolve(root,'data'), webRoot = resolve(ro
   const learnerDb = resolve(dataRoot, 'learner.sqlite');
   const diagnosticDb = resolve(dataRoot, 'diagnostics.sqlite');
   const kanaDb = resolve(dataRoot, 'kana.sqlite');
+  const kanjiDb = resolve(dataRoot, 'kanji.sqlite');
   const dialogueDb = resolve(dataRoot, 'dialogue.sqlite');
   const dictionaryDb = resolve(dataRoot, 'dictionary.sqlite');
   const readingDb = resolve(dataRoot, 'reading.sqlite');
@@ -97,6 +103,7 @@ export function createApp({dataRoot = resolve(root,'data'), webRoot = resolve(ro
         try { await mkdir(dataRoot,{recursive:true}); return send(200,getDialogue(dialogueDb,url.searchParams.get('sessionId'))); }
         catch (error) {if(error instanceof RangeError) return send(400,{error:'Некорректный диалог'}); throw error;}
       }
+      if (url.pathname === '/api/v1/kanji') { await mkdir(dataRoot,{recursive:true}); return send(200,getKanji(kanjiDb)); }
       if (url.pathname === '/api/v1/kana') { await mkdir(dataRoot,{recursive:true}); return send(200,getKana(kanaDb)); }
       if (url.pathname === '/api/v1/audio') return send(200, await listAudio(dataRoot));
       const audioMatch = /^\/api\/v1\/audio\/([a-f0-9]{64})$/.exec(url.pathname);
@@ -153,6 +160,7 @@ export function createApp({dataRoot = resolve(root,'data'), webRoot = resolve(ro
           if (url.pathname === '/api/v1/tutor/ask') return send(200, await tutor.ask(input));
           if (url.pathname === reviewRatePath) return send(200, await rateReview(dataRoot, input));
           await mkdir(dataRoot, {recursive:true});
+          if (url.pathname === '/api/v1/kanji/attempt') return send(200,submitKanji(kanjiDb,input));
           if (url.pathname === '/api/v1/kana/attempt') return send(200,submitKana(kanaDb,input));
           if (url.pathname === '/api/v1/dialogue/attempt') return send(200,submitDialogue(dialogueDb,input));
           if (url.pathname === '/api/v1/dictionary/favorite') return send(200,setDictionaryFavorite(dictionaryDb,input));

@@ -1,7 +1,7 @@
 const CACHE = 'nihongo-shell-__SHELL_VERSION__';
 const PREFIX = 'nihongo-shell-';
-const PAGES = ['/', '/course', '/diagnostics', '/reviews', '/library', '/grammar', '/dictionary', '/kana', '/reading', '/writing', '/listening', '/pronunciation', '/dialogue', '/tutor', '/progress'];
-const SHELL = [...PAGES, '/shell.js', '/app.js', '/offline.js', '/offline-reviews.js', '/audio.js', '/kana.js', '/pronunciation.js', '/dialogue.js', '/diagnostics.js', '/grammar.js', '/dictionary.js', '/reading.js', '/writing.js', '/progress.js', '/tutor.js', '/plan.js', '/lesson.js', '/review.js', '/style.css', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png'];
+const PAGES = ['/', '/course', '/diagnostics', '/reviews', '/library', '/grammar', '/dictionary', '/kana', '/kanji', '/reading', '/writing', '/listening', '/pronunciation', '/dialogue', '/tutor', '/progress', '/settings'];
+const SHELL = [...PAGES, '/shell.js', '/app.js', '/offline.js', '/offline-reviews.js', '/offline-backup.js', '/settings.js', '/audio.js', '/kana.js', '/kanji.js', '/pronunciation.js', '/dialogue.js', '/diagnostics.js', '/grammar.js', '/dictionary.js', '/reading.js', '/writing.js', '/progress.js', '/tutor.js', '/plan.js', '/lesson.js', '/review.js', '/style.css', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png'];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL)).then(() => self.skipWaiting()));
 });

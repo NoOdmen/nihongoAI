@@ -1,3 +1,4 @@
+import {withOfflineLock} from './offline.js';
 // Explicitly selected private cards only. Nothing here intercepts or caches HTTP requests.
 const MAX_CARDS=10;
 const RATINGS=new Set(['again','hard','good','easy']);
@@ -70,6 +71,11 @@ export function openOfflineReviews(indexedDB) {
             const pending=tx.objectStore('events').index('cardId').get(id);pending.onsuccess=()=>{if(pending.result){tx.abort();return;}tx.objectStore('cards').delete(id);done();};
           });
         },
+        mergeSnapshot:(expectedCards,expectedEvents,newCards,newEvents)=>transaction(['cards','events'],'readwrite',(tx,done)=>{
+          const cards=tx.objectStore('cards'),events=tx.objectStore('events');const a=cards.getAll(),b=events.getAll();let left=2;
+          const finish=()=>{if(--left)return;if(JSON.stringify(a.result)!==JSON.stringify(expectedCards)||JSON.stringify(b.result)!==JSON.stringify(expectedEvents)){tx.abort();return;}for(const card of newCards)cards.add(card);for(const event of newEvents)events.add(event);done();};
+          a.onsuccess=finish;b.onsuccess=finish;
+        }),
         async purge() {return transaction(['cards','events'],'readwrite',(tx,done)=>{tx.objectStore('cards').clear();tx.objectStore('events').clear();done();});},
         close:()=>db.close()
       });
@@ -78,6 +84,9 @@ export function openOfflineReviews(indexedDB) {
 }
 // The caller chooses when to synchronize; a local rating is never represented as scheduled.
 export async function replayOfflineReviews(store, fetcher) {
+  return withOfflineLock(()=>replayOfflineReviewsUnlocked(store,fetcher));
+}
+async function replayOfflineReviewsUnlocked(store, fetcher) {
   const events=(await store.listEvents()).sort((a,b)=>a.createdAt-b.createdAt || a.clientId.localeCompare(b.clientId));
   let sent=0;
   for (const event of events) {

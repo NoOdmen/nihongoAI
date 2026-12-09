@@ -19,7 +19,8 @@ export function createOfflineStore(storage, fetcher) {
       const raw = storage.getItem(KEY); if (!raw) return null;
       try { return projectPilot({lesson:JSON.parse(raw)}); } catch { return null; }
     },
-    remove() { storage.removeItem(KEY); }
+    remove() { storage.removeItem(KEY); },
+    restoreIfUnchanged(expected, value) { const before=storage.getItem(KEY); if (before!==expected) throw new Error('Pilot changed'); if (before!==null) throw new Error('Pilot exists'); storage.setItem(KEY,JSON.stringify(projectPilot({lesson:value}))); }
   };
 }
 export function mountOffline(document, storage, fetcher) {
@@ -70,7 +71,7 @@ export function openAttemptQueue(indexedDB) {
           tx.oncomplete = () => done(result?.result); tx.onerror = () => fail(tx.error); tx.onabort = () => fail(tx.error || new Error('Queue transaction aborted'));
         });
       }
-      resolve({add:record=>transaction('readwrite',store=>store.add(record)),list:()=>transaction('readonly',store=>store.getAll()),put:record=>transaction('readwrite',store=>store.put(record)),remove:id=>transaction('readwrite',store=>store.delete(id)),removeMany:ids=>transaction('readwrite',store=>{for (const id of ids) store.delete(id);}),close:()=>db.close()});
+      resolve({add:record=>transaction('readwrite',store=>store.add(record)),list:()=>transaction('readonly',store=>store.getAll()),put:record=>transaction('readwrite',store=>store.put(record)),remove:id=>transaction('readwrite',store=>store.delete(id)),removeMany:ids=>transaction('readwrite',store=>{for (const id of ids) store.delete(id);}),mergeSnapshot:(expected,items)=>transaction('readwrite',store=>{const request=store.getAll();request.onsuccess=()=>{if (JSON.stringify(request.result)!==JSON.stringify(expected)) {store.transaction.abort();return;} for(const item of items)store.add(item);};return request;}),close:()=>db.close()});
     };
   });
 }
@@ -78,7 +79,15 @@ export function validateQueuedAttempt(input, lesson) {
   if (!lesson || lesson.id !== 'desuka-prototype' || lesson.version !== '1' || !input || !/^[A-Za-z0-9_-]{1,128}$/.test(input.clientId || '') || !['choice','open','review'].includes(input.exerciseId) || typeof input.answer !== 'string' || !input.answer.trim() || input.answer.length > 500) throw new Error('Invalid offline attempt');
   return {clientId:input.clientId,exerciseId:input.exerciseId,answer:input.answer,lessonId:lesson.id,expectedLessonVersion:lesson.version,queuedAt:Date.now(),status:'pending'};
 }
+export async function withOfflineLock(action, required=false) {
+  const locks=globalThis.navigator?.locks;
+  if (!locks) {if(required) throw new Error('Offline import locking unavailable');return action();}
+  return locks.request('nihongo-offline-sync',{mode:'exclusive'},action);
+}
 export async function replayAttempts(queue, fetcher) {
+  return withOfflineLock(()=>replayAttemptsUnlocked(queue,fetcher));
+}
+async function replayAttemptsUnlocked(queue, fetcher) {
   const records = (await queue.list()).sort((a,b)=>a.queuedAt-b.queuedAt || a.clientId.localeCompare(b.clientId));
   let sent = 0;
   for (const record of records) {

@@ -1,0 +1,48 @@
+import {createOfflineStore,openAttemptQueue,withOfflineLock} from './offline.js';
+import {openOfflineReviews} from './offline-reviews.js';
+import {encodeOfflineBackup,decodeOfflineBackup,planOfflineRestore} from './offline-backup.js';
+const KEY='nihongo-offline-pilot-v1';
+const status=document.querySelector('#settings-status'),file=document.querySelector('#settings-file'),apply=document.querySelector('#settings-apply'),exportButton=document.querySelector('#settings-export');
+let candidate=null;
+async function snapshot() {
+ const pilotRaw=localStorage.getItem(KEY);const pilot=createOfflineStore(localStorage,fetch).read();
+ if(pilotRaw!==null && !pilot)throw new Error('Сохранённый урок повреждён');
+ const lessons=await openAttemptQueue(indexedDB);let lessonEvents;try{lessonEvents=await lessons.list();}finally{lessons.close();}
+ const reviews=await openOfflineReviews(indexedDB);let cards,reviewEvents;try{cards=await reviews.listCards();reviewEvents=await reviews.listEvents();}finally{reviews.close();}
+ return {pilotRaw,pilot,lessonEvents,cards,reviewEvents};
+}
+function dataOf(s){return {pilot:s.pilot,lessonEvents:s.lessonEvents,cards:s.cards,reviewEvents:s.reviewEvents};}
+exportButton.addEventListener('click',async()=>{
+ exportButton.disabled=true;
+ try {
+  const json=await withOfflineLock(async()=>encodeOfflineBackup(dataOf(await snapshot())),true);
+  const url=URL.createObjectURL(new Blob([json],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='nihongo-offline-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  status.textContent='Файл подготовлен. Он содержит личные ответы и выбранные карточки; храните его в надёжном месте.';
+ } catch {status.textContent='Не удалось подготовить файл. Проверьте доступ к хранилищу и поддержку блокировки браузера.';}
+ finally{exportButton.disabled=false;}
+});
+file.addEventListener('change',async()=>{
+ candidate=null;apply.disabled=true;
+ try {
+  const selected=file.files[0];if(!selected || selected.size>1024*1024)throw new Error();
+  const text=await selected.text();decodeOfflineBackup(text);
+  const plan=planOfflineRestore(text,dataOf(await snapshot()));candidate=text;apply.disabled=false;
+  status.textContent=`Файл проверен. К добавлению: ответов ${plan.lessonEvents.length}, карточек ${plan.cards.length}, оценок ${plan.reviewEvents.length}${plan.pilot ? ', пробный урок' : ''}. Нажмите «Применить», чтобы сохранить их.`;
+ } catch {status.textContent='Файл не прошёл проверку или конфликтует с данными браузера. Изменений нет.';}
+});
+apply.addEventListener('click',async()=>{
+ if(!candidate)return;apply.disabled=true;
+ try {
+  const report=await withOfflineLock(async()=>{
+   const before=await snapshot(),plan=planOfflineRestore(candidate,dataOf(before)),results=[];
+   if(plan.pilot){try{createOfflineStore(localStorage,fetch).restoreIfUnchanged(before.pilotRaw,plan.pilot);results.push('урок: добавлен');}catch{results.push('урок: не добавлен');}}
+   else results.push('урок: без изменений');
+   if(plan.lessonEvents.length){try{const db=await openAttemptQueue(indexedDB);try{await db.mergeSnapshot(before.lessonEvents,plan.lessonEvents);}finally{db.close();}results.push(`ответы: добавлено ${plan.lessonEvents.length}`);}catch{results.push('ответы: не добавлены');}}
+   else results.push('ответы: без изменений');
+   if(plan.cards.length || plan.reviewEvents.length){try{const db=await openOfflineReviews(indexedDB);try{await db.mergeSnapshot(before.cards,before.reviewEvents,plan.cards,plan.reviewEvents);}finally{db.close();}results.push(`карточки: добавлено ${plan.cards.length}, оценки: добавлено ${plan.reviewEvents.length}`);}catch{results.push('карточки и оценки: не добавлены');}}
+   else results.push('карточки и оценки: без изменений');
+   return results;
+  },true);
+  candidate=null;status.textContent=`Результат по отдельным хранилищам: ${report.join('; ')}. Оценки и ответы не отправлялись.`;
+ } catch {status.textContent='Данные изменились, обнаружен конфликт или блокировка недоступна. Импорт не начат; выберите файл и проверьте его снова.';candidate=null;}
+});

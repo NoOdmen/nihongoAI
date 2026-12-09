@@ -1,0 +1,47 @@
+// Rotate choices so the answer is not tied to one position.
+export function choicesFor(question,index) {
+  if(!question || !Array.isArray(question.options) || question.options.length!==4 || new Set(question.options).size!==4) throw new Error('Invalid choices');
+  return question.options.map((_,i)=>question.options[(i+2*index+1)%question.options.length]);
+}
+function mount() {
+  const content=document.querySelector('#kanji-content'),status=document.querySelector('#kanji-status');
+  if(!content || !status)return;
+  const el=(tag,text)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;return node;};
+  const key='nihongo-kanji-pending-v1';let lesson,state,wordId,pending=null;
+  try {const value=JSON.parse(localStorage.getItem(key)||'null');if(value && typeof value.clientId==='string' && typeof value.wordId==='string' && typeof value.answer==='string')pending=value;} catch {}
+  const save=value=>{pending=value;try{if(value)localStorage.setItem(key,JSON.stringify(value));else localStorage.removeItem(key);}catch{}};
+  function render(){
+    content.replaceChildren();content.append(el('p',lesson.description),el('p',lesson.sources));
+    const selectorLabel=el('label','Слово '),selector=el('select');
+    for(const question of lesson.questions){const option=el('option',`${question.word} — ${question.meaning}`);option.value=question.wordId;option.selected=question.wordId===wordId;selector.append(option);}
+    selector.disabled=!!pending;selectorLabel.append(selector);content.append(selectorLabel);
+    selector.addEventListener('change',()=>{wordId=selector.value;render();});
+    const index=lesson.questions.findIndex(question=>question.wordId===wordId),question=lesson.questions[index];
+    if(!question)throw new Error('Invalid selected word');
+    const field=el('fieldset');field.append(el('legend',`Как читается слово ${question.word} в значении «${question.meaning}»?`));
+    for(const choice of choicesFor(question,index)){const button=el('button',choice);button.type='button';button.disabled=!!pending && pending.answer!==choice;button.addEventListener('click',()=>submit(choice));field.append(button,document.createTextNode(' '));}content.append(field);
+    const last=state.attempts.findLast(item=>item.wordId===wordId);if(last)content.append(el('p',last.feedback));
+    const history=el('details');history.append(el('summary',`История ответов: ${state.attempts.length}`));const list=el('ol');
+    for(const item of state.attempts.slice(-20).reverse())list.append(el('li',item.feedback));history.append(list);content.append(history);
+    status.textContent=pending?'Предыдущая отправка не подтверждена. Нажмите тот же ответ, чтобы повторить её.':'Выберите чтение слова.';
+  }
+  async function load(){
+    status.textContent='Загружаем задания…';
+    try{const response=await fetch('/api/v1/kanji');if(!response.ok)throw new Error();({lesson,state}=await response.json());
+      if(!Array.isArray(lesson.questions)||!lesson.questions.length||!Array.isArray(state.attempts))throw new Error();
+      if(pending && state.attempts.some(item=>item.clientId===pending.clientId))save(null);
+      if(pending && !lesson.questions.some(item=>item.wordId===pending.wordId && item.options.includes(pending.answer)))save(null);
+      wordId=pending?.wordId ?? lesson.questions[0].wordId;render();
+    }catch{status.textContent='Тренажёр недоступен. Проверьте локальный сервер.';}
+  }
+  async function submit(answer){
+    const attempt=pending ?? {clientId:crypto.randomUUID(),wordId,answer};save(attempt);
+    content.querySelectorAll('button,select').forEach(node=>node.disabled=true);status.textContent='Сохраняем ответ…';
+    try{const response=await fetch('/api/v1/kanji/attempt',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(attempt)});
+      if(response.status===409){save(null);status.textContent='Идентификатор ответа уже занят. Обновите страницу.';return;}
+      if(!response.ok)throw new Error();const result=await response.json();state=result.state;save(null);render();
+    }catch{render();}
+  }
+  load();
+}
+if(typeof document!=='undefined')mount();
