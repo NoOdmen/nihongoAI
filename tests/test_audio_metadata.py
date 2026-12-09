@@ -4,7 +4,7 @@ import unittest
 import wave
 import zipfile
 from pathlib import Path
-from content_engine.audio_metadata import wav_metadata, mp3_metadata, inspect_archive
+from content_engine.audio_metadata import wav_metadata, mp3_metadata, inspect_archive, inventory_audio
 
 def wav():
     stream=io.BytesIO()
@@ -34,3 +34,19 @@ class AudioTests(unittest.TestCase):
             self.assertEqual(inspect_archive(path,'audio.zip',cache,2)['status'],'skipped')
             with zipfile.ZipFile(path,'w') as z: z.writestr('a.wav',wav())
             self.assertEqual(inspect_archive(path,'audio.zip',cache,2)['status'],'inspected')
+
+    def test_inventory_all_archives_and_unsupported(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d); audio=root/'Konomi/audio'; audio.mkdir(parents=True)
+            with zipfile.ZipFile(audio/'one.zip','w') as z:
+                z.writestr('folder/a.wav',wav()); z.writestr('bad.mp3',b'bad'); z.writestr('ignored.ogg',b'unknown'); z.writestr('__MACOSX/._a.wav',b'bad')
+            with zipfile.ZipFile(audio/'unsafe.zip','w') as z: z.writestr('../outside.wav',wav())
+            report=inventory_audio(root)
+            self.assertEqual(report['summary']['archives_found'],2)
+            self.assertEqual(report['summary']['archives_inspected'],1)
+            self.assertEqual(report['summary']['validated'],1)
+            self.assertEqual(report['summary']['quarantined'],1)
+            self.assertEqual(report['summary']['unsupported'],1)
+            self.assertEqual(report['summary']['archive_failures'],1)
+            self.assertEqual(report['archives'][0]['files'][1]['member'],'folder/a.wav')
+            self.assertEqual(report['archives'][0]['unsupported_members'],['ignored.ogg'])
