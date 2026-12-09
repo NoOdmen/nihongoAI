@@ -1,0 +1,37 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { searchGrammar } from '../server/grammar.mjs';
+import { createApp } from '../server/main.mjs';
+
+test('grammar search exposes sourced examples and lesson comparisons without level claims', () => {
+  const all = searchGrammar();
+  assert.equal(all.status,'review_needed');
+  assert.equal(all.total,5);
+  const ids = new Set(all.entries.map(entry => entry.lessonId));
+  for (const entry of all.entries) {
+    assert.ok(entry.construction && entry.meaning && entry.usage && entry.limitations);
+    assert.ok(entry.sources.length && entry.examples.length && entry.comparisons.length);
+    assert.ok(entry.examples.every(x => x.japanese && x.reading && x.translation));
+    assert.ok(entry.comparisons.every(x => ids.has(x.lessonId) && x.title && x.explanation));
+    assert.ok(!('level' in entry));
+  }
+  assert.ok(searchGrammar('ではありません').entries.some(item => item.lessonId === 'starter-negative-copula'));
+  assert.ok(searchGrammar('ПРИНАДЛЕЖНОСТЬ').entries.some(item => item.lessonId === 'starter-possessive-no'));
+  assert.equal(searchGrammar('unmatched-XYZ').total,0);
+  assert.throws(() => searchGrammar('x'.repeat(201)),RangeError);
+  all.entries[0].examples.length = 0;
+  assert.ok(searchGrammar().entries[0].examples.length);
+});
+
+test('grammar HTTP search rejects invalid parameters', async () => {
+  const app = createApp();
+  await new Promise(resolve => app.listen(0,'127.0.0.1',resolve));
+  try {
+    const url = `http://127.0.0.1:${app.address().port}/api/v1/grammar`;
+    const response = await fetch(`${url}?q=${encodeURIComponent('ですか')}`);
+    assert.equal(response.status,200);
+    assert.ok((await response.json()).entries.some(item => item.lessonId === 'starter-question-ka'));
+    assert.equal((await fetch(`${url}?q=a&q=b`)).status,400);
+    assert.equal((await fetch(`${url}?q=${'x'.repeat(201)}`)).status,400);
+  } finally {await new Promise(resolve => app.close(resolve));}
+});

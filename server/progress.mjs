@@ -1,0 +1,56 @@
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { getLesson } from './lesson.mjs';
+import { getCurriculum } from './curriculum.mjs';
+
+function readOnly(path, fn) {
+  if (!existsSync(path)) return null;
+  const db = new DatabaseSync(path,{readOnly:true});
+  try { db.exec('PRAGMA trusted_schema=OFF'); return fn(db); } finally { db.close(); }
+}
+function hasTable(db,name) { return Boolean(db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(name)); }
+function dayKey(date) {
+  return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
+}
+function localDay(value) { const date = new Date(value); return Number.isNaN(date.getTime()) ? null : dayKey(date); }
+
+// Read aggregate evidence only; never return answers, card text or identifiers for attempts.
+export function getProgress(dataRoot, now = new Date()) {
+  if (!(now instanceof Date) || Number.isNaN(now.getTime())) throw new RangeError('Invalid date');
+  const today = dayKey(now);
+  const activity = [];
+  for (let offset=6;offset>=0;offset--) {
+    const date = new Date(now.getFullYear(),now.getMonth(),now.getDate()-offset);
+    activity.push({date:dayKey(date),attempts:0,reviews:0});
+  }
+  const byDay = new Map(activity.map(item=>[item.date,item]));
+  const attempts = readOnly(join(dataRoot,'learner.sqlite'), db => {
+    if (!hasTable(db,'lesson_attempts')) return [];
+    const columns = new Set(db.prepare('PRAGMA table_info(lesson_attempts)').all().map(row=>row.name));
+    const lesson = columns.has('lesson_id') ? 'lesson_id' : "'desuka-prototype' AS lesson_id";
+    const version = columns.has('lesson_version') ? 'lesson_version' : "'1' AS lesson_version";
+    return db.prepare(`SELECT ${lesson},${version},exercise_id,verdict,created_at FROM lesson_attempts`).all();
+  }) ?? [];
+  const counts = {correct:0,incorrect:0,disputed:0,other:0,total:attempts.length,accuracyPercent:null};
+  const correct = new Set();
+  for (const row of attempts) {
+    if (['correct','incorrect','disputed'].includes(row.verdict)) counts[row.verdict]++; else counts.other++;
+    if (row.verdict === 'correct') correct.add(`${row.lesson_id}\0${row.lesson_version}\0${row.exercise_id}`);
+    const day = byDay.get(localDay(row.created_at)); if (day) day.attempts++;
+  }
+  const graded = counts.correct + counts.incorrect;
+  if (graded) counts.accuracyPercent = Math.round(counts.correct / graded * 100);
+  const reviewTimes = readOnly(join(dataRoot,'reviews.sqlite'),db => {
+    if (!hasTable(db,'fsrs_log')) return [];
+    return db.prepare('SELECT log_json FROM fsrs_log').all().map(row=>JSON.parse(row.log_json).reviewTime);
+  }) ?? [];
+  for (const time of reviewTimes) { const day=byDay.get(localDay(time)); if (day) day.reviews++; }
+  const lessons = [getLesson(), ...getCurriculum().lessons.map(item=>getLesson(item.id))].map(lesson => {
+    // The pilot's review is conditional and is not required for initial completion.
+    const required = lesson.exercises.filter(exercise=>lesson.id !== 'desuka-prototype' || exercise.id !== 'review');
+    const completedExercises = required.filter(exercise=>correct.has(`${lesson.id}\0${lesson.version}\0${exercise.id}`)).length;
+    return {id:lesson.id,title:lesson.title,version:lesson.version,completedExercises,totalExercises:required.length,completed:required.length>0 && completedExercises===required.length};
+  });
+  return {attempts:counts,reviews:{total:reviewTimes.length},today:byDay.get(today),activity,lessons};
+}

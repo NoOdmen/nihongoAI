@@ -1,0 +1,30 @@
+const section = document.createElement('section');
+section.id = 'progress'; section.className = 'notice';
+const title = document.createElement('h2'); title.textContent = 'Ваш прогресс';
+const description = document.createElement('p'); description.textContent = 'Статистика хранится локально. Спорные ответы не входят в процент правильных.';
+const refresh = document.createElement('button'); refresh.type = 'button'; refresh.textContent = 'Обновить статистику';
+const status = document.createElement('p'); status.setAttribute('role','status');
+const content = document.createElement('div');
+section.append(title,description,refresh,status,content);
+document.querySelector('#lesson').before(section);
+function element(tag, text) { const result=document.createElement(tag); result.textContent=text; return result; }
+function render(data) {
+  content.replaceChildren();
+  const attempts = data.attempts;
+  content.append(element('h3','Ответы'), element('p', attempts.total ? `Всего попыток: ${attempts.total}. Верно: ${attempts.correct}; неверно: ${attempts.incorrect}; требуется проверка: ${attempts.disputed}${attempts.other ? `; другой результат: ${attempts.other}` : ''}.` : 'Пока нет ответов.'));
+  content.append(element('p', attempts.accuracyPercent === null ? 'Процент правильных ответов пока не рассчитан.' : `Правильных среди проверенных: ${attempts.accuracyPercent}%.`));
+  content.append(element('h3','Активность'),element('p',`Сегодня: ответов — ${data.today.attempts}, повторений карточек — ${data.today.reviews}. Всего повторений: ${data.reviews.total}.`));
+  const days = document.createElement('ul');
+  for (const day of data.activity) days.append(element('li', `${day.date}: ответов — ${day.attempts}, повторений — ${day.reviews}`));
+  content.append(days,element('h3','Уроки'));
+  const lessons=document.createElement('ul');
+  for (const lesson of data.lessons) lessons.append(element('li',`${lesson.title}: ${lesson.completedExercises} из ${lesson.totalExercises} заданий${lesson.completed ? ' — завершён' : ''}`));
+  content.append(lessons);
+}
+async function load() {
+  refresh.disabled=true; status.textContent='Загрузка статистики…';
+  try {const response=await fetch('/api/v1/progress'); if(!response.ok) throw new Error(); const data=await response.json(); render(data); status.textContent='';}
+  catch {content.replaceChildren(); status.textContent='Не удалось загрузить статистику. Проверьте локальный сервер и повторите попытку.';}
+  finally {refresh.disabled=false;}
+}
+refresh.addEventListener('click',load); load();

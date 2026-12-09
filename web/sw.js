@@ -1,6 +1,6 @@
 const CACHE = 'nihongo-shell-__SHELL_VERSION__';
 const PREFIX = 'nihongo-shell-';
-const SHELL = ['/', '/app.js', '/offline.js', '/audio.js', '/diagnostics.js', '/grammar.js', '/lesson.js', '/review.js', '/style.css', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png'];
+const SHELL = ['/', '/app.js', '/offline.js', '/audio.js','/dialogue.js', '/diagnostics.js', '/grammar.js', '/progress.js', '/lesson.js', '/review.js', '/style.css', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png'];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL)).then(() => self.skipWaiting()));
 });

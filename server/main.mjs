@@ -4,8 +4,10 @@ import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
 import { readCatalog, readRecords } from './catalog.mjs';
 import { listAudio, readAudio } from './audio.mjs';
+import { getDialogue, submitDialogue } from './dialogue.mjs';
 import { getLesson, getLessonState, submitAttempt, getCurriculumProgress } from './lesson.mjs';
 import { getCurriculum } from './curriculum.mjs';
+import { getProgress } from './progress.mjs';
 import { searchGrammar } from './grammar.mjs';
 import { getDiagnostic, getDiagnosticHistory, submitDiagnostic } from './diagnostics.mjs';
 import { nextReview, revealReview, rateReview } from './reviews.mjs';
@@ -15,7 +17,9 @@ const assets = new Map([['/', ['index.html','text/html']], ['/app.js',['app.js',
 assets.set('/offline.js', ['offline.js', 'text/javascript']);
 assets.set('/lesson.js', ['lesson.js', 'text/javascript']);
 assets.set('/audio.js', ['audio.js', 'text/javascript']);
+assets.set('/dialogue.js', ['dialogue.js', 'text/javascript']);
 assets.set('/diagnostics.js', ['diagnostics.js', 'text/javascript']);
+assets.set('/progress.js', ['progress.js', 'text/javascript']);
 assets.set('/grammar.js', ['grammar.js', 'text/javascript']);
 assets.set('/review.js', ['review.js', 'text/javascript']);
 assets.set('/sw.js', ['sw.js', 'text/javascript']);
@@ -27,7 +31,7 @@ const attemptPath = lessonPath + '/attempt';
 const reviewsPath = '/api/v1/reviews';
 const reviewRevealPath = reviewsPath + '/reveal';
 const reviewRatePath = reviewsPath + '/rate';
-const postPaths = new Set([attemptPath, reviewRevealPath, reviewRatePath, '/api/v1/diagnostic/submit']);
+const postPaths = new Set([attemptPath, reviewRevealPath, reviewRatePath, '/api/v1/diagnostic/submit', '/api/v1/dialogue/attempt']);
 const maxAttemptBytes = 8192;
 
 async function attemptBody(req) {
@@ -47,6 +51,7 @@ async function attemptBody(req) {
 export function createApp({dataRoot = resolve(root,'data'), webRoot = resolve(root,'dist')} = {}) {
   const learnerDb = resolve(dataRoot, 'learner.sqlite');
   const diagnosticDb = resolve(dataRoot, 'diagnostics.sqlite');
+  const dialogueDb = resolve(dataRoot, 'dialogue.sqlite');
   return http.createServer(async (req,res) => {
     const port = res.socket.localPort;
     const hosts = [`127.0.0.1:${port}`, `localhost:${port}`];
@@ -60,11 +65,17 @@ export function createApp({dataRoot = resolve(root,'data'), webRoot = resolve(ro
     const expectedMethod = postPaths.has(url.pathname) ? 'POST' : 'GET';
     if (req.method !== expectedMethod) return send(405,{error:'Метод не поддерживается'});
     try {
+      if (url.pathname === '/api/v1/dialogue') {
+        if ([...url.searchParams.keys()].some(k=>k!=='sessionId') || url.searchParams.getAll('sessionId').length!==1) return send(400,{error:'Некорректный диалог'});
+        try { await mkdir(dataRoot,{recursive:true}); return send(200,getDialogue(dialogueDb,url.searchParams.get('sessionId'))); }
+        catch (error) {if(error instanceof RangeError) return send(400,{error:'Некорректный диалог'}); throw error;}
+      }
       if (url.pathname === '/api/v1/audio') return send(200, await listAudio(dataRoot));
       const audioMatch = /^\/api\/v1\/audio\/([a-f0-9]{64})$/.exec(url.pathname);
       if (audioMatch) { const result=await readAudio(dataRoot,audioMatch[1],req.headers.range); res.writeHead(result.status,result.headers); return res.end(result.body); }
       if (url.pathname === reviewsPath) return send(200, await nextReview(dataRoot));
       if (url.pathname === '/api/v1/diagnostic') return send(200, getDiagnostic());
+      if (url.pathname === '/api/v1/progress') return send(200, getProgress(dataRoot));
       if (url.pathname === '/api/v1/grammar') {
         if ([...url.searchParams.keys()].some(k => k !== 'q') || url.searchParams.getAll('q').length > 1) return send(400,{error:'Некорректный запрос'});
         try { return send(200,searchGrammar(url.searchParams.get('q') ?? '')); }
@@ -100,11 +111,13 @@ export function createApp({dataRoot = resolve(root,'data'), webRoot = resolve(ro
           if (url.pathname === reviewRevealPath) return send(200, await revealReview(dataRoot, input));
           if (url.pathname === reviewRatePath) return send(200, await rateReview(dataRoot, input));
           await mkdir(dataRoot, {recursive:true});
+          if (url.pathname === '/api/v1/dialogue/attempt') return send(200,submitDialogue(dialogueDb,input));
           if (url.pathname === '/api/v1/diagnostic/submit') return send(200, submitDiagnostic(diagnosticDb, input));
           const attempt = submitAttempt(learnerDb, input);
           return send(200, {attempt, state:getLessonState(learnerDb,input.lessonId)});
         } catch (error) {
           if (error.code === 'NEW_CARD_LIMIT') return send(409, {error:'Дневной лимит новых карточек исчерпан'});
+          if (error.code === 'STEP_CONFLICT') return send(409,{error:'Шаг диалога изменился'});
           if (error.code === 'ID_CONFLICT') return send(409, {error:'Идентификатор уже занят другой попыткой'});
           if (error instanceof RangeError || error instanceof SyntaxError) {
             return send(400, {error:'Некорректные данные ответа'});
