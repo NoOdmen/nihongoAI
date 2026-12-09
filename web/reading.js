@@ -1,23 +1,25 @@
 const section = document.querySelector('#reading');
 const status = section.querySelector('[data-reading-status]');
 const toggle = section.querySelector('[data-reading-ruby]');
+const translationToggle = section.querySelector('[data-reading-translation]');
+const selector = section.querySelector('#reading-select');
 const text = section.querySelector('[data-reading-text]');
 const glossary = section.querySelector('[data-reading-glossary]');
 const questions = section.querySelector('[data-reading-questions]');
 const history = section.querySelector('[data-reading-history]');
 const make = (tag,value) => {const node = document.createElement(tag); if (value !== undefined) node.textContent = value; return node;};
-let reading, state;
+let reading, state, selectedId='starter-two-books', sequence=0;
 const retries = new Map();
 
 function renderText() {
   text.replaceChildren();
   for (const line of reading.passage) {
-    const paragraph = make('p');
+    const paragraph = make('p');paragraph.lang='ja';
     for (const segment of line.segments) {
       if (!segment.reading || !toggle.checked) paragraph.append(document.createTextNode(segment.text));
       else {const ruby = make('ruby',segment.text); ruby.append(make('rt',segment.reading)); paragraph.append(ruby);}
     }
-    const translation = make('p',line.translation); text.append(paragraph,translation);
+    text.append(paragraph);if(translationToggle.checked)text.append(make('p',line.translation));
   }
 }
 function renderState() {
@@ -39,8 +41,9 @@ function renderState() {
       const clientId = previous?.answer === answer ? previous.clientId : crypto.randomUUID(); retries.set(question.id,{answer,clientId});
       button.disabled=true; feedback.textContent='Сохраняем ответ…';
       try {
-        const response = await fetch('/api/v1/reading/attempt',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({clientId,questionId:question.id,answer})});
-        if (!response.ok) throw new Error(); const data = await response.json(); retries.delete(question.id); state=data.state; renderState();
+        const requestId=reading.id;
+        const response = await fetch('/api/v1/reading/attempt',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({clientId,questionId:question.id,answer,readingId:requestId})});
+        if (!response.ok) throw new Error(); const data = await response.json(); retries.delete(question.id); if(selectedId!==requestId)return; if(data.state.attempts.length<state.attempts.length)return; state=data.state; renderState();
         const target = questions.querySelector(`[data-question="${question.id}"] [role="status"]`); if (target) {target.tabIndex=-1; target.focus();}
       } catch {feedback.textContent='Ответ не подтверждён. Проверьте сервер и повторите отправку.';}
       finally {button.disabled=false;}
@@ -51,12 +54,21 @@ function renderState() {
   else {const list = make('ol'); for (const item of state.attempts) {const question=reading.questions.find(q => q.id===item.questionId); list.append(make('li',`${question?.prompt ?? item.questionId} — ${item.answer}: ${item.verdict === 'correct' ? 'верно' : 'ошибка'}. ${item.feedback}`));} history.append(list);}
 }
 toggle.addEventListener('change',() => {if (reading) renderText();});
+translationToggle.addEventListener('change',() => {if (reading) renderText();});
+selector.addEventListener('change',()=>{selectedId=selector.value;const url=new URL(location.href);url.searchParams.delete('readingId');url.searchParams.delete('questionId');if(selectedId==='starter-two-books')url.searchParams.delete('text');else url.searchParams.set('text',selectedId);url.searchParams.delete('question');historyReplace(url);load();});
+function historyReplace(url) {window.history.replaceState(null,'',url.pathname+url.search+url.hash);}
 async function load() {
+  const current=++sequence, id=selectedId;
   try {
-    const response = await fetch('/api/v1/reading'); if (!response.ok) throw new Error();
-    const data = await response.json(); reading=data.reading; state=data.state; renderText(); renderState();
-    const list=make('ul'); for (const item of reading.glossary) list.append(make('li',`${item.japanese}（${item.reading}）— ${item.meaning}`)); glossary.replaceChildren(list);
+    const response = await fetch(`/api/v1/reading?readingId=${encodeURIComponent(id)}`); if (!response.ok) throw new Error();
+    const data = await response.json(); if(current!==sequence)return; reading=data.reading; state=data.state; renderText(); renderState();
+    const list=make('ul'); for (const item of reading.glossary) {const li=make('li',`${item.japanese}（${item.reading}）— ${item.meaning} `);if(item.id){const link=make('a','Найти в словаре');link.href=`/dictionary?q=${encodeURIComponent(item.japanese)}`;li.append(link);}list.append(li);} glossary.replaceChildren(list);
     status.textContent=reading.coverage;
-  } catch {status.textContent='Не удалось загрузить текст. Проверьте локальный сервер.';}
+    const params=new URL(location.href).searchParams;const targetId=params.get('question') ?? params.get('questionId');const target=[...questions.querySelectorAll('form')].find(item=>item.dataset.question===targetId);if(target){target.tabIndex=-1;target.focus();}
+  } catch {if(current===sequence)status.textContent='Не удалось загрузить текст. Проверьте локальный сервер.';}
 }
-load();
+async function start() {
+  try {const response=await fetch('/api/v1/reading/list');if(!response.ok)throw new Error();const data=await response.json();for(const item of data.readings){const option=make('option',item.title);option.value=item.id;selector.append(option);}const params=new URL(location.href).searchParams;const requested=params.get('text') ?? params.get('readingId');if(requested && data.readings.some(item=>item.id===requested))selectedId=requested;selector.value=selectedId;await load();}
+  catch {status.textContent='Не удалось загрузить список текстов. Проверьте локальный сервер.';}
+}
+start();

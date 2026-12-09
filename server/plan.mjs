@@ -43,9 +43,50 @@ function recentLessonHistory(root) {
   } finally {db.close();}
 }
 
+// A gap is inferred only from readable server-side activity logs, not from
+// absent data or from the learner's unobservable activity outside this app.
+function recordedReturnState(root, now) {
+  const sources=[
+    ['learner.sqlite','lesson_attempts','created_at'],
+    ['learner.sqlite','chapter_practice_attempts','created_at'],
+    ['reviews.sqlite','fsrs_log',"json_extract(log_json, '$.reviewTime')"],
+    ['reading.sqlite','reading_attempts',"json_extract(result_json, '$.createdAt')"],
+    ['writing.sqlite','writing_attempts',"json_extract(result_json, '$.createdAt')"],
+    ['kana.sqlite','kana_attempts','created_at'],
+    ['kanji.sqlite','kanji_attempts','created_at'],
+    ['dialogue.sqlite','dialogue_attempts','created_at'],
+  ];
+  const todayOrdinal=Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())/86400000;
+  let latestBeforeToday=null, hasToday=false;
+  try {
+    for(const [filename,table,column] of sources) {
+      const path=join(root,filename);if(!existsSync(path))continue;
+      const db=new DatabaseSync(path,{readOnly:true});
+      try {
+        db.exec('PRAGMA trusted_schema=OFF');
+        if(!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(table))continue;
+        for(const row of db.prepare(`SELECT ${column} AS activity_at FROM ${table}`).iterate()) {
+          const raw=row.activity_at;
+          if(typeof raw!=='string' || !/T.*(?:Z|[+-]\d{2}:\d{2})$/i.test(raw))return {status:'unavailable',missedDays:null,suggestedReviewLimit:null};
+          const stamp=Date.parse(raw);
+          if(!Number.isFinite(stamp) || stamp>now.getTime())return {status:'unavailable',missedDays:null,suggestedReviewLimit:null};
+          const date=new Date(stamp),day=Date.UTC(date.getFullYear(),date.getMonth(),date.getDate())/86400000;
+          if(day===todayOrdinal)hasToday=true;
+          else if(day<todayOrdinal && (latestBeforeToday===null || stamp>latestBeforeToday))latestBeforeToday=stamp;
+        }
+      } finally {db.close();}
+    }
+  } catch {return {status:'unavailable',missedDays:null,suggestedReviewLimit:null};}
+  if(latestBeforeToday===null)return hasToday ? {status:'normal',missedDays:0,suggestedReviewLimit:null} : {status:'no_data',missedDays:null,suggestedReviewLimit:null};
+  const date=new Date(latestBeforeToday);
+  const previousOrdinal=Date.UTC(date.getFullYear(),date.getMonth(),date.getDate())/86400000;
+  const missedDays=Math.max(0,todayOrdinal-previousOrdinal-1);
+  return missedDays>=3 ? {status:'gentle',missedDays,suggestedReviewLimit:2} : {status:'normal',missedDays,suggestedReviewLimit:null};
+}
+
 export function getDailyPlan(root, now = new Date()) {
   if (!(now instanceof Date) || Number.isNaN(now.getTime())) throw new RangeError('Invalid date');
-  const settings=readSettings(root), progress=getProgress(root,now), reviews=reviewCounts(root,now);
+  const settings=readSettings(root), progress=getProgress(root,now), reviews=reviewCounts(root,now), returning=recordedReturnState(root,now);
   const completed=new Set(progress.lessons.filter(item=>item.completed).map(item=>item.id));
   const course=getCurriculum().lessons;
   const eligible=course.filter(item=>!completed.has(item.id) && item.prerequisites.every(id=>completed.has(id)));
@@ -60,11 +101,12 @@ export function getDailyPlan(root, now = new Date()) {
   }
   const suggestions=[];
   const remainingGoal = Math.max(0,settings.dailyGoal-progress.today.reviews);
-  const dueCount=Math.min(reviews.due ?? 0,remainingGoal);
+  const reviewBudget=returning.status==='gentle' ? Math.min(remainingGoal,Math.max(0,returning.suggestedReviewLimit-progress.today.reviews)) : remainingGoal;
+  const dueCount=Math.min(reviews.due ?? 0,reviewBudget);
   if (dueCount) suggestions.push({kind:'review',count:dueCount,reason:'Есть карточки, срок повторения которых наступил.',estimatedMinutes:null});
-  const newCount=Math.min(reviews.newAvailable ?? 0,Math.max(0,remainingGoal-dueCount));
+  const newCount=Math.min(reviews.newAvailable ?? 0,Math.max(0,reviewBudget-dueCount));
   if (newCount) suggestions.push({kind:'new_cards',count:newCount,reason:'Доступны новые карточки в пределах дневного лимита.',estimatedMinutes:null});
   if (next) suggestions.push({kind:'lesson',id:next.id,title:next.title,action:recent?'resume':'start',exerciseId:recent?.exercise_id ?? null,reason:recent?'Последний начатый доступный урок ещё не завершён.':'Предпосылки выполнены, урок ещё не завершён.',estimatedMinutes:null});
   if (mistake) {const lesson=available.get(mistake.lesson_id);suggestions.push({kind:'practice_error',lessonId:lesson.id,exerciseId:mistake.exercise_id,title:lesson.title,reason:'В последней попытке этого задания за 30 дней была известная ошибка.',estimatedMinutes:null});}
-  return {date:progress.today.date,settings,remainingReviewGoal:remainingGoal,activity:{attempts:progress.today.attempts,reviews:progress.today.reviews},reviews,suggestions,explanation:'План составлен по локальным результатам и срокам повторения, без AI. Длительность действий пока не измерена.'};
+  return {date:progress.today.date,settings,returning,remainingReviewGoal:remainingGoal,activity:{attempts:progress.today.attempts,reviews:progress.today.reviews},reviews,suggestions,explanation:'План составлен по локальным результатам и срокам повторения, без AI. Длительность действий пока не измерена.'};
 }

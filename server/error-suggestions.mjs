@@ -46,3 +46,59 @@ export function getErrorSuggestions(dataRoot) {
     return {coverage,suggestions};
   } finally {db.close();}
 }
+
+// Journal exposes only authored task labels and local links, never learner answers or attempt IDs.
+export async function getErrorJournal(dataRoot) {
+  const {getCurriculum}=await import('./curriculum.mjs');
+  const {getLesson}=await import('./lesson.mjs');
+  const {getChapterPracticeContent}=await import('./chapter-practice-content.mjs');
+  const {listReadings,getReading}=await import('./reading.mjs');
+  const curriculum=getCurriculum(),lessons=new Map([getLesson(),...curriculum.lessons.map(item=>getLesson(item.id))].map(item=>[item.id,item]));
+  const practice=getChapterPracticeContent(),byTask=new Map(practice.map(item=>[item.id,item]));
+  const onlyTaskInChapter=id=>practice.filter(item=>item.chapterId===id).length===1;
+  const readings=new Map(listReadings().map(item=>[item.id,getReading(item.id)]));
+  const chapterNames=new Map(curriculum.chapters.map(item=>[item.id,item.title]));
+  const readLink=(id,question)=>`/reading?text=${encodeURIComponent(id)}&question=${encodeURIComponent(question)}`;
+  const lessonLink=(id,exercise)=>`/course?lesson=${encodeURIComponent(id)}&exercise=${encodeURIComponent(exercise)}`;
+  const practiceLink=id=>`/course?practice=${encodeURIComponent(id)}`;
+  const relatedForLesson=id=>{const target=practice.find(item=>item.lessonIds.includes(id) && onlyTaskInChapter(item.chapterId));return target?{label:`Практика главы «${chapterNames.get(target.chapterId) ?? 'Курс'}»`,href:practiceLink(target.chapterId)}:null;};
+  const relatedForPractice=task=>{for(const id of task.lessonIds){const lesson=lessons.get(id);if(lesson?.exercises?.length)return {label:`Упражнение урока «${lesson.title}»`,href:lessonLink(id,lesson.exercises[0].id)};}return null;};
+  const readingRelated={'starter-library-schedule/schedule-start':'places','starter-library-schedule/schedule-end':'places','starter-route-message/route-end':'places'};
+  const sources=[];
+  function collect(filename,reader) {
+    const path=join(dataRoot,filename);if(!existsSync(path))return;
+    try {const db=new DatabaseSync(path,{readOnly:true});try{db.exec('PRAGMA query_only=ON; PRAGMA trusted_schema=OFF');reader(db);}finally{db.close();}}
+    catch {sources.push(filename==='learner.sqlite'?'уроки и практика':'чтение');}
+  }
+  const rows=[];
+  const has=(db,table)=>Boolean(db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(table));
+  collect('learner.sqlite',db=>{
+    if(has(db,'lesson_attempts')){
+      const columns=new Set(db.prepare('PRAGMA table_info(lesson_attempts)').all().map(row=>row.name));
+      const lesson=columns.has('lesson_id')?'lesson_id':"'desuka-prototype' AS lesson_id";
+      const version=columns.has('lesson_version')?'lesson_version':"'1' AS lesson_version";
+      for(const row of db.prepare(`SELECT ${lesson},${version},exercise_id,verdict,created_at FROM lesson_attempts ORDER BY rowid DESC LIMIT 500`).all()){
+        const item=lessons.get(row.lesson_id),task=item?.exercises.find(exercise=>exercise.id===row.exercise_id);
+        if(!task || row.lesson_version!==item.version)continue;
+        rows.push({key:`lesson:${item.id}:${task.id}`,type:'lesson',title:`${item.title}: ${task.prompt}`,verdict:row.verdict,createdAt:row.created_at,href:lessonLink(item.id,task.id),related:relatedForLesson(item.id)});
+      }
+    }
+    if(has(db,'chapter_practice_attempts'))for(const row of db.prepare('SELECT task_id,chapter_id,version,verdict,created_at FROM chapter_practice_attempts ORDER BY rowid DESC LIMIT 500').all()){
+      const task=byTask.get(row.task_id);if(!task || task.chapterId!==row.chapter_id || task.version!==row.version || !onlyTaskInChapter(task.chapterId))continue;
+      rows.push({key:`practice:${task.id}`,type:'practice',title:`Практика главы «${chapterNames.get(task.chapterId) ?? 'Курс'}»: ${task.prompt}`,verdict:row.verdict,createdAt:row.created_at,href:practiceLink(task.chapterId),related:relatedForPractice(task)});
+    }
+  });
+  collect('reading.sqlite',db=>{
+    if(!has(db,'reading_attempts'))return;
+    const query="SELECT question_id,json_extract(result_json,'$.readingId') AS readingId,json_extract(result_json,'$.version') AS version,json_extract(result_json,'$.verdict') AS verdict,json_extract(result_json,'$.createdAt') AS createdAt FROM reading_attempts ORDER BY rowid DESC LIMIT 500";
+    for(const row of db.prepare(query).all()){
+      const reading=readings.get(row.readingId),question=reading?.questions.find(item=>item.id===row.question_id);if(!question || reading.version!==row.version)continue;
+      const chapter=readingRelated[`${reading.id}/${question.id}`],task=practice.find(item=>item.chapterId===chapter && onlyTaskInChapter(chapter));
+      rows.push({key:`reading:${reading.id}:${question.id}`,type:'reading',title:`${reading.title}: ${question.prompt}`,verdict:row.verdict,createdAt:row.createdAt,href:readLink(reading.id,question.id),related:task?{label:`Практика главы «${chapterNames.get(chapter)}»`,href:practiceLink(chapter)}:null});
+    }
+  });
+  rows.sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt)));
+  const seen=new Set(),entries=[];
+  for(const {key,...row} of rows){if(seen.has(key))continue;seen.add(key);if(!['incorrect','disputed'].includes(row.verdict))continue;entries.push(row);if(entries.length===30)break;}
+  return {entries,unavailable:sources,scope:'Последние результаты по отдельным заданиям; спорные ответы не считаются ошибками.'};
+}

@@ -49,3 +49,25 @@ async function load() {
   finally {refresh.disabled=false;}
 }
 refresh.addEventListener('click',load); load();
+
+const journal=document.createElement('section');journal.append(element('h3','Последние ошибки и спорные ответы'));
+const journalStatus=element('p','Загрузка журнала…');journalStatus.setAttribute('role','status');const journalList=document.createElement('div');journal.append(journalStatus,journalList);section.append(journal);
+function journalLink(href,label) {
+  if(typeof href!=='string' || !(href.startsWith('/course?') || href.startsWith('/reading?'))) return element('span',label);
+  const link=element('a',label);link.href=href;return link;
+}
+async function loadJournal() {
+  journalStatus.textContent='Загрузка журнала…';
+  try {
+    const response=await fetch('/api/v1/error-journal');if(!response.ok)throw new Error();const data=await response.json();journalList.replaceChildren();
+    journalStatus.textContent=data.unavailable.length ? `Не удалось прочитать: ${data.unavailable.join(', ')}.` : data.scope;
+    if(!data.entries.length){journalList.append(element('p','Последних ошибок или спорных ответов нет.'));return;}
+    const list=document.createElement('ul');for(const entry of data.entries){
+      const li=element('li',`${entry.verdict==='disputed'?'Нужна проверка':'Ошибка'}: ${entry.title} `);
+      li.append(journalLink(entry.href,'Открыть исходное задание'));
+      if(entry.related){li.append(document.createTextNode(' '),journalLink(entry.related.href,`Другой контекст: ${entry.related.label}`));}
+      list.append(li);
+    }journalList.append(list);
+  } catch {journalList.replaceChildren();journalStatus.textContent='Не удалось загрузить журнал. Проверьте локальный сервер.';}
+}
+refresh.addEventListener('click',loadJournal);loadJournal();

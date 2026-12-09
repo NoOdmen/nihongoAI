@@ -39,6 +39,12 @@ function mountPlan() {
     else if(data.reviews?.status==='unavailable') reviews.textContent='Очередь карточек сейчас недоступна.';
     else reviews.textContent='Данные об очереди карточек не подтверждены.';
     content.append(reviews);
+    if(data.returning?.status==='gentle') {
+      const gentle=document.createElement('p');
+      gentle.textContent=`Перед сегодняшним днём в сохранённых на сервере журналах не было записей в течение полных дней: ${data.returning.missedDays}. Для возвращения предложено не более ${data.returning.suggestedReviewLimit} карточек; ваша дневная цель не изменена. Занятия вне приложения и неотправленные ответы здесь не учтены.`;
+      content.append(gentle);
+    }
+    else if(data.returning?.status==='unavailable') {const note=document.createElement('p');note.textContent='История занятий недоступна или неполна; снижение нагрузки не рассчитано.';content.append(note);}
     const list=document.createElement('ul');let visible=0;
     for (const item of data.suggestions) {
       const view=suggestionView(item);if(!view)continue;

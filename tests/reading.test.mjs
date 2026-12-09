@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { getReading, getReadingState, submitReading } from '../server/reading.mjs';
+import { getReading, getReadingState, submitReading, listReadings } from '../server/reading.mjs';
+import { searchDictionary } from '../server/dictionary.mjs';
 import { createApp } from '../server/main.mjs';
 
 test('reading separates ruby segments, translations and question keys', () => {
@@ -17,6 +18,17 @@ test('reading separates ruby segments, translations and question keys', () => {
   assert.ok(reading.questions.every(item => !('answer' in item) && !('feedback' in item)));
 });
 
+test('all reading questions have unique IDs and linked glossary records', () => {
+  const readings=listReadings(); assert.equal(readings.length,4);
+  const words=new Set(searchDictionary().entries.map(item=>item.id)), seen=new Set();
+  for(const item of readings) {
+    const text=getReading(item.id);assert.equal(text.status,'review_needed');assert.ok(text.questions.length>=2);
+    for(const question of text.questions) {assert.ok(!seen.has(question.id));seen.add(question.id);assert.equal(question.answer,undefined);}
+    for(const line of text.passage) for(const segment of line.segments) if(/\p{Script=Han}/u.test(segment.text)) assert.ok(segment.reading);
+    if(item.id!=='starter-two-books')assert.ok(text.glossary.every(word=>words.has(word.id)));
+  }
+});
+
 test('reading HTTP returns passage and persists responses', async () => {
   const dir = mkdtempSync(join(tmpdir(),'nihongo-reading-http-'));
   const app = createApp({dataRoot:dir});
@@ -28,6 +40,14 @@ test('reading HTTP returns passage and persists responses', async () => {
     const response = await fetch(`${url}/attempt`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
     assert.equal((await response.json()).attempt.verdict,'correct');
     assert.equal((await (await fetch(url)).json()).state.attempts.length,1);
+    assert.equal((await (await fetch(`${url}/list`)).json()).readings.length,4);
+    const input={clientId:'new',readingId:'starter-library-schedule',questionId:'schedule-start',answer:'В семь.'};
+    const send=()=>fetch(`${url}/attempt`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(input)});
+    assert.equal((await (await send()).json()).attempt.verdict,'correct');
+    assert.equal((await (await send()).json()).attempt.replayed,true);
+    assert.equal((await (await fetch(`${url}?readingId=starter-library-schedule`)).json()).state.attempts.length,1);
+    assert.equal((await (await fetch(url)).json()).state.attempts.length,1);
+    assert.equal((await fetch(`${url}?readingId=missing`)).status,400);
   } finally {await new Promise(resolve => app.close(resolve)); rmSync(dir,{recursive:true,force:true});}
 });
 

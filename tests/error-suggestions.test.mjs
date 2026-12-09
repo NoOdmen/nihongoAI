@@ -51,3 +51,31 @@ test('HTTP suggestions omit private answers and require explicit card addition',
     assert.equal((await (await fetch(`${url}/api/v1/reviews`)).json()).card.id,'authored:dictionary:hon:jp-ru');
   } finally {await new Promise(resolve => app.close(resolve)); rmSync(dir,{recursive:true,force:true});}
 });
+
+test('journal links latest real errors to exact authored tasks and related practice without private answers',async()=>{
+ const {getErrorJournal}=await import('../server/error-suggestions.mjs');const {submitAttempt,getLesson}=await import('../server/lesson.mjs');const {submitReading}=await import('../server/reading.mjs');const {submitChapterPractice}=await import('../server/chapter-practice.mjs');
+ const dir=mkdtempSync(join(tmpdir(),'nihongo-journal-'));
+ try {
+  const learner=join(dir,'learner.sqlite');
+  const choice=getLesson('starter-question-ka').exercises.find(item=>item.id==='starter-question-ka-1');
+  assert.equal(submitAttempt(learner,{clientId:'private-id',lessonId:'starter-question-ka',exerciseId:choice.id,answer:choice.options[0]}).verdict,'incorrect');
+  submitChapterPractice(learner,{clientId:'uncertain',taskId:'chapter-actions-transfer-1',expectedVersion:'1',answer:'private answer'});
+  submitReading(join(dir,'reading.sqlite'),{clientId:'reading-private',readingId:'starter-route-message',questionId:'route-end',answer:'В библиотеку.'});
+  let result=await getErrorJournal(dir);assert.equal(result.entries.length,3);assert.deepEqual(result.unavailable,[]);
+  const lesson=result.entries.find(item=>item.type==='lesson');assert.equal(lesson.href,'/course?lesson=starter-question-ka&exercise=starter-question-ka-1');assert.equal(lesson.related.href,'/course?practice=sentences');
+  const practice=result.entries.find(item=>item.type==='practice');assert.equal(practice.verdict,'disputed');assert.equal(practice.href,'/course?practice=actions');assert.match(practice.related.href,/^\/course\?lesson=/);
+  const reading=result.entries.find(item=>item.type==='reading');assert.equal(reading.href,'/reading?text=starter-route-message&question=route-end');assert.equal(reading.related.href,'/course?practice=places');
+  assert.doesNotMatch(JSON.stringify(result),/private-id|private answer|reading-private|В библиотеку/);
+  submitAttempt(learner,{clientId:'resolved',lessonId:'starter-question-ka',exerciseId:'starter-question-ka-1',answer:'これは水ですか。'});
+  result=await getErrorJournal(dir);assert.equal(result.entries.some(item=>item.type==='lesson'),false);
+ } finally {rmSync(dir,{recursive:true,force:true});}
+});
+test('journal endpoint limits to current versions and returns separate unavailable state',async t=>{
+ const {submitAttempt,getLesson}=await import('../server/lesson.mjs');const dir=mkdtempSync(join(tmpdir(),'nihongo-journal-http-'));const path=join(dir,'learner.sqlite');
+ const choice=getLesson('starter-question-ka').exercises.find(item=>item.id==='starter-question-ka-1');
+ assert.equal(submitAttempt(path,{clientId:'old',lessonId:'starter-question-ka',exerciseId:choice.id,answer:choice.options[0]}).verdict,'incorrect');
+ const db=new DatabaseSync(path);try{db.prepare('UPDATE lesson_attempts SET lesson_version=?').run('old');}finally{db.close();}
+ const app=createApp({dataRoot:dir});await new Promise(resolve=>app.listen(0,'127.0.0.1',resolve));
+ t.after(async()=>{await new Promise(resolve=>app.close(resolve));rmSync(dir,{recursive:true,force:true});});
+ const response=await fetch(`http://127.0.0.1:${app.address().port}/api/v1/error-journal`);assert.equal(response.status,200);const data=await response.json();assert.equal(data.entries.length,0);
+});

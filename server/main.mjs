@@ -16,9 +16,9 @@ import { createTutor } from './tutor.mjs';
 import { getProgress } from './progress.mjs';
 import { searchGrammar } from './grammar.mjs';
 import { searchDictionary, getDictionaryFavorites, setDictionaryFavorite } from './dictionary.mjs';
-import { getErrorSuggestions } from './error-suggestions.mjs';
+import { getErrorSuggestions, getErrorJournal } from './error-suggestions.mjs';
 import { addStudyCard } from './study-cards.mjs';
-import { getReading, getReadingState, submitReading } from './reading.mjs';
+import { getReading, getReadingState, submitReading, listReadings } from './reading.mjs';
 import { getWriting, getWritingState, submitWriting } from './writing.mjs';
 import { getDiagnostic, getDiagnosticHistory, submitDiagnostic } from './diagnostics.mjs';
 import { nextReview, revealReview, rateReview, prepareOfflineReview } from './reviews.mjs';
@@ -129,8 +129,14 @@ export function createApp({dataRoot = resolve(root,'data'), webRoot = resolve(ro
           return send(200,report);
         } catch (error) {if (error.code === 'ENOENT') return send(200,null); throw error;}
       }
+      if (url.pathname === '/api/v1/error-journal') return send(200, await getErrorJournal(dataRoot));
       if (url.pathname === '/api/v1/suggestions') return send(200, getErrorSuggestions(dataRoot));
-      if (url.pathname === '/api/v1/reading') {await mkdir(dataRoot,{recursive:true}); return send(200,{reading:getReading(),state:getReadingState(readingDb)});}
+      if (url.pathname === '/api/v1/reading/list') return send(200,{readings:listReadings()});
+      if (url.pathname === '/api/v1/reading') {
+        if ([...url.searchParams.keys()].some(k=>k!=='readingId') || url.searchParams.getAll('readingId').length>1) return send(400,{error:'Некорректный текст'});
+        try {const id=url.searchParams.get('readingId') ?? undefined;const reading=getReading(id);await mkdir(dataRoot,{recursive:true});return send(200,{reading,state:getReadingState(readingDb,id)});}
+        catch(error) {if(error instanceof RangeError)return send(400,{error:'Некорректный текст'});throw error;}
+      }
       if (url.pathname === '/api/v1/writing') {await mkdir(dataRoot,{recursive:true}); return send(200,{writing:getWriting(),state:getWritingState(writingDb)});}
       if (url.pathname === '/api/v1/dictionary') {
         if ([...url.searchParams.keys()].some(k => !['q','partOfSpeech','lesson'].includes(k)) || ['q','partOfSpeech','lesson'].some(k=>url.searchParams.getAll(k).length>1)) return send(400,{error:'Некорректный запрос'});
@@ -192,7 +198,7 @@ export function createApp({dataRoot = resolve(root,'data'), webRoot = resolve(ro
           if (url.pathname === '/api/v1/dialogue/attempt') return send(200,submitDialogue(dialogueDb,input));
           if (url.pathname === '/api/v1/dictionary/favorite') return send(200,setDictionaryFavorite(dictionaryDb,input));
           if (url.pathname === '/api/v1/dictionary/review-card') return send(200,addStudyCard(dataRoot,input));
-          if (url.pathname === '/api/v1/reading/attempt') return send(200,{attempt:submitReading(readingDb,input),state:getReadingState(readingDb)});
+          if (url.pathname === '/api/v1/reading/attempt') return send(200,{attempt:submitReading(readingDb,input),state:getReadingState(readingDb,input.readingId)});
           if (url.pathname === '/api/v1/writing/attempt') return send(200,{attempt:submitWriting(writingDb,input),state:getWritingState(writingDb)});
           if (url.pathname === '/api/v1/diagnostic/submit') return send(200, submitDiagnostic(diagnosticDb, input));
           const attempt = submitAttempt(learnerDb, input);

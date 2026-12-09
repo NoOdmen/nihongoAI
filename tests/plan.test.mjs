@@ -103,3 +103,55 @@ test('plan shares queue validation and never creates empty review DB',()=>{
   assert.equal(getDailyPlan(dir).reviews.status,'unavailable');
  } finally {rmSync(dir,{recursive:true,force:true});}
 });
+
+
+test('gentle return lasts the first local day, preserves goal and resumes normal next day',()=>{
+ const dir=mkdtempSync(join(tmpdir(),'nihongo-plan-return-'));const path=join(dir,'learner.sqlite');
+ const now=new Date(2026,1,6,0,1),old=new Date(2026,1,2,23,59).toISOString();
+ try {
+  assert.equal(getDailyPlan(dir,now).returning.status,'no_data');
+  savePlanSettings(dir,{dailyGoal:5,minutes:25});
+  submitAttempt(path,{clientId:'old',lessonId:'starter-topic-copula',exerciseId:'starter-topic-copula-1',answer:'Это книга.'});
+  let db=new DatabaseSync(path);try{db.prepare('UPDATE lesson_attempts SET created_at=? WHERE client_id=?').run(old,'old');}finally{db.close();}
+  writeFileSync(join(dir,'anki-cards.json'),JSON.stringify({cards:[0,1,2,3,4].map(i=>({id:`c${i}`,deck:'d',front:'f',back:'b'}))}));
+  db=new DatabaseSync(join(dir,'reviews.sqlite'));try{
+   db.exec('CREATE TABLE fsrs_cards(id TEXT PRIMARY KEY,due_at TEXT NOT NULL,state_json TEXT NOT NULL); CREATE TABLE fsrs_log(client_id TEXT PRIMARY KEY,card_id TEXT NOT NULL,rating TEXT NOT NULL,due_at TEXT NOT NULL,log_json TEXT NOT NULL)');
+   db.prepare('INSERT INTO fsrs_cards VALUES(?,?,?)').run('c0',new Date(2026,1,1).toISOString(),'{}');
+   db.prepare('INSERT INTO fsrs_log VALUES(?,?,?,?,?)').run('r0','c0','good',new Date(2026,1,1).toISOString(),JSON.stringify({reviewTime:old,scheduleStatus:'new'}));
+  }finally{db.close();}
+  let plan=getDailyPlan(dir,now);assert.equal(plan.returning.status,'gentle');assert.equal(plan.returning.missedDays,3);
+  assert.deepEqual(plan.settings,{dailyGoal:5,minutes:25});assert.equal(plan.remainingReviewGoal,5);
+  assert.equal(plan.suggestions.find(item=>item.kind==='review').count,1);assert.equal(plan.suggestions.find(item=>item.kind==='new_cards').count,1);
+  assert.equal(plan.suggestions.find(item=>item.kind==='lesson').action,'resume');
+  db=new DatabaseSync(join(dir,'reviews.sqlite'),{readOnly:true});try{assert.equal(db.prepare('SELECT count(*) AS n FROM fsrs_log').get().n,1);}finally{db.close();}
+  db=new DatabaseSync(join(dir,'kana.sqlite'));try{db.exec('CREATE TABLE kana_attempts(script TEXT,character TEXT,correct INTEGER,created_at TEXT)');db.prepare('INSERT INTO kana_attempts VALUES(?,?,?,?)').run('hiragana','あ',1,now.toISOString());}finally{db.close();}
+  plan=getDailyPlan(dir,now);assert.equal(plan.returning.status,'gentle');assert.equal(plan.suggestions.find(item=>item.kind==='new_cards').count,1);
+  db=new DatabaseSync(join(dir,'reviews.sqlite'));try{db.prepare('INSERT INTO fsrs_log VALUES(?,?,?,?,?)').run('r1','c1','good',now.toISOString(),JSON.stringify({reviewTime:now.toISOString(),scheduleStatus:'new'}));}finally{db.close();}
+  plan=getDailyPlan(dir,now);assert.equal(plan.returning.status,'gentle');assert.equal(plan.suggestions.find(item=>item.kind==='review').count,1);assert.equal(plan.suggestions.some(item=>item.kind==='new_cards'),false);assert.equal(plan.settings.dailyGoal,5);
+  plan=getDailyPlan(dir,new Date(2026,1,7,0,1));assert.equal(plan.returning.status,'normal');assert.equal(plan.suggestions.find(item=>item.kind==='new_cards').count,4);
+ } finally {rmSync(dir,{recursive:true,force:true});}
+});
+test('return detection uses local day boundaries and does not infer a gap from invalid history',()=>{
+ const dir=mkdtempSync(join(tmpdir(),'nihongo-plan-calendar-'));const path=join(dir,'learner.sqlite');
+ const now=new Date(2026,1,6,0,1);
+ try {
+  submitAttempt(path,{clientId:'boundary',lessonId:'starter-topic-copula',exerciseId:'starter-topic-copula-1',answer:'Это книга.'});
+  const db=new DatabaseSync(path);try{db.prepare('UPDATE lesson_attempts SET created_at=?').run(new Date(2026,1,5,23,59).toISOString());}finally{db.close();}
+  assert.equal(getDailyPlan(dir,now).returning.missedDays,0);assert.equal(getDailyPlan(dir,now).returning.status,'normal');
+  const onlyToday=mkdtempSync(join(tmpdir(),'nihongo-plan-today-'));try {const todayDb=new DatabaseSync(join(onlyToday,'kana.sqlite'));try{todayDb.exec('CREATE TABLE kana_attempts(script TEXT,character TEXT,correct INTEGER,created_at TEXT)');todayDb.prepare('INSERT INTO kana_attempts VALUES(?,?,?,?)').run('hiragana','あ',1,now.toISOString());}finally{todayDb.close();}assert.equal(getDailyPlan(onlyToday,now).returning.status,'normal');}finally{rmSync(onlyToday,{recursive:true,force:true});}
+  const broken=new DatabaseSync(join(dir,'kana.sqlite'));try{broken.exec('CREATE TABLE kana_attempts(script TEXT,character TEXT,correct INTEGER,created_at TEXT)');broken.prepare('INSERT INTO kana_attempts VALUES(?,?,?,?)').run('hiragana','あ',1,'not-a-time');}finally{broken.close();}
+  assert.equal(getDailyPlan(dir,now).returning.status,'unavailable');
+ } finally {rmSync(dir,{recursive:true,force:true});}
+});
+
+test('return gap counts local calendar days through daylight-saving change',()=>{
+ const previous=process.env.TZ;process.env.TZ='America/New_York';
+ const dir=mkdtempSync(join(tmpdir(),'nihongo-plan-dst-'));const path=join(dir,'learner.sqlite');
+ try {
+  const now=new Date(2026,2,11,0,1),last=new Date(2026,2,7,23,59);
+  assert.notEqual(now.getTimezoneOffset(),last.getTimezoneOffset());
+  submitAttempt(path,{clientId:'dst',lessonId:'starter-topic-copula',exerciseId:'starter-topic-copula-1',answer:'Это книга.'});
+  const db=new DatabaseSync(path);try{db.prepare('UPDATE lesson_attempts SET created_at=?').run(last.toISOString());}finally{db.close();}
+  const plan=getDailyPlan(dir,now);assert.equal(plan.returning.status,'gentle');assert.equal(plan.returning.missedDays,3);
+ } finally {rmSync(dir,{recursive:true,force:true});if(previous===undefined)delete process.env.TZ;else process.env.TZ=previous;}
+});
