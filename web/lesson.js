@@ -206,7 +206,7 @@ function renderLesson() {
   }
   if (lesson.vocabulary?.length) {
     explanation.append(make('p',`Слова: ${lesson.vocabulary.join('; ')}.`));
-    const link=make('a','Открыть словарь');link.href='/dictionary';explanation.append(link);
+    const link=make('a','Открыть словарь');link.href=`/dictionary?lesson=${encodeURIComponent(lesson.id)}`;explanation.append(link);
   }
   if (Array.isArray(lesson.examples)) {
     const examples = make('ul');

@@ -4,6 +4,27 @@ const query = section.querySelector('#dictionary-query');
 const status = section.querySelector('[data-dictionary-status]');
 const results = section.querySelector('[data-dictionary-results]');
 const make = (tag,text) => {const node = document.createElement(tag); if (text !== undefined) node.textContent = text; return node;};
+const partLabel=make('label','Часть речи');partLabel.htmlFor='dictionary-part';
+const partSelect=make('select');partSelect.id=partLabel.htmlFor;
+for(const [value,title] of [['','Все части речи'],['существительное','Существительное'],['глагол','Глагол'],['местоимение','Местоимение'],['い-прилагательное','い-прилагательное'],['な-прилагательное','な-прилагательное'],['наречие','Наречие'],['счётное слово','Счётное слово']]) {const option=make('option',title);option.value=value;partSelect.append(option);}
+form.querySelector('button[type="submit"]').before(partLabel,partSelect);
+const directionLabel=make('label','Направление добавляемой карточки');directionLabel.htmlFor='dictionary-direction';
+const direction=make('select');direction.id=directionLabel.htmlFor;
+for(const [value,title] of [['jp-ru','Японский → русский'],['ru-jp','Русский → японский']]) {const option=make('option',title);option.value=value;direction.append(option);}
+form.after(directionLabel,direction);
+const initialParams=new URLSearchParams(location.search);
+query.value=initialParams.get('q') ?? '';
+if ([...partSelect.options].some(option=>option.value===initialParams.get('partOfSpeech'))) partSelect.value=initialParams.get('partOfSpeech');
+let lessonFilter=initialParams.get('lesson') ?? '';
+const lessonFilterStatus=make('p');lessonFilterStatus.setAttribute('role','status');
+const clearLesson=make('button','Снять фильтр урока');clearLesson.type='button';clearLesson.hidden=!lessonFilter;
+form.before(lessonFilterStatus,clearLesson);
+function syncUrl() {
+  const url=new URL(location.href);
+  for (const [key,value] of [['lesson',lessonFilter],['q',query.value],['partOfSpeech',partSelect.value]]) {if(value)url.searchParams.set(key,value);else url.searchParams.delete(key);}
+  history.replaceState(null,'',url.pathname+url.search+url.hash);
+}
+clearLesson.addEventListener('click',()=>{lessonFilter='';clearLesson.hidden=true;lessonFilterStatus.textContent='';syncUrl();search();});
 let favorites = new Set(), sequence = 0;
 const suggestions = make('section');
 const suggestionTitle = make('h3','Предложения по ответам');
@@ -24,7 +45,7 @@ async function loadSuggestions() {
       button.addEventListener('click',async () => {
         button.disabled = true;
         try {
-          const result = await fetch('/api/v1/dictionary/review-card',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({wordId:item.wordId})});
+          const result = await fetch('/api/v1/dictionary/review-card',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({wordId:item.wordId,direction:direction.value})});
           if (!result.ok) throw new Error();
           suggestionStatus.textContent = (await result.json()).added ? 'Карточка добавлена в повторение.' : 'Карточка уже добавлена; расписание сохранено.';
         } catch {suggestionStatus.textContent = 'Не удалось добавить карточку.';}
@@ -60,7 +81,7 @@ function render(data) {
     add.addEventListener('click',async () => {
       add.disabled = true;
       try {
-        const response = await fetch('/api/v1/dictionary/review-card',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({wordId:word.id})});
+        const response = await fetch('/api/v1/dictionary/review-card',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({wordId:word.id,direction:direction.value})});
         if (!response.ok) throw new Error();
         const result = await response.json();
         status.textContent = result.added ? 'Карточка добавлена в очередь повторения.' : 'Эта карточка уже добавлена; её расписание сохранено.';
@@ -69,10 +90,15 @@ function render(data) {
     });
     article.append(add);
     const examples = make('ul');
+    const groups=new Map();
     for (const example of word.examples) {
+      const key=JSON.stringify([example.japanese,example.reading,example.translation]);
+      if(!groups.has(key))groups.set(key,{example,lessonIds:new Set()});groups.get(key).lessonIds.add(example.lessonId);
+    }
+    for (const {example,lessonIds} of groups.values()) {
       const item = make('li',`${example.japanese} (${example.reading}) — ${example.translation} `);
-      const link = make('a','Открыть урок'); link.href = `/course?lesson=${encodeURIComponent(example.lessonId)}`;
-      item.append(link); examples.append(item);
+      for (const id of lessonIds) {const link=make('a','Открыть урок');link.href=`/course?lesson=${encodeURIComponent(id)}`;item.append(link,document.createTextNode(' '));}
+      examples.append(item);
     }
     article.append(examples,make('p','Примеры взяты из авторских уроков. Источники уроков служат справкой; данные словаря требуют проверки.'));
     const refs = make('ul');
@@ -91,11 +117,12 @@ function render(data) {
 async function search() {
   const current = ++sequence; status.textContent = 'Ищем…';
   try {
-    const [words, saved] = await Promise.all([fetch(`/api/v1/dictionary?q=${encodeURIComponent(query.value)}`),fetch('/api/v1/dictionary/favorites')]);
+    const params=new URLSearchParams({q:query.value,partOfSpeech:partSelect.value,lesson:lessonFilter});
+    const [words, saved] = await Promise.all([fetch(`/api/v1/dictionary?${params}`),fetch('/api/v1/dictionary/favorites')]);
     if (!words.ok || !saved.ok) throw new Error();
     const [data, list] = await Promise.all([words.json(),saved.json()]);
-    if (current === sequence) {favorites = new Set(list.ids); render(data);}
-  } catch {if (current === sequence) {results.replaceChildren(); status.textContent = 'Не удалось загрузить словарь. Проверьте локальный сервер.';}}
+    if (current === sequence) {favorites = new Set(list.ids);lessonFilterStatus.textContent=lessonFilter?`Слова, связанные с уроком «${data.lessonTitle}».`:'';clearLesson.hidden=!lessonFilter;render(data);}
+  } catch {if (current === sequence) {results.replaceChildren(); status.textContent = lessonFilter?'Не удалось открыть выбранный урок в словаре. Сбросьте фильтр или проверьте сервер.':'Не удалось загрузить словарь. Проверьте локальный сервер.';clearLesson.hidden=!lessonFilter;}}
 }
-form.addEventListener('submit',event => {event.preventDefault(); search();});
+form.addEventListener('submit',event => {event.preventDefault();syncUrl();search();});
 search();

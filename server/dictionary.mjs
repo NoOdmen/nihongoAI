@@ -1,5 +1,6 @@
 import { DatabaseSync } from 'node:sqlite';
 import { getCurriculum } from './curriculum.mjs';
+import { dictionaryExtra } from './dictionary-extra.mjs';
 
 // Small authored index; fields and examples require linguistic review.
 const words = [
@@ -19,24 +20,47 @@ const words = [
   {id:'gakkou',japanese:'学校',reading:'がっこう',meaning:'школа',partOfSpeech:'существительное'},
   {id:'toshokan',japanese:'図書館',reading:'としょかん',meaning:'библиотека',partOfSpeech:'существительное'}
 ];
+const existingRefs = {
+  hon:[['starter-topic-copula',0],['starter-object-wo',1]], neko:[['starter-topic-copula',1],['starter-like',0]],
+  mizu:[['starter-object-wo',0]], watashi:[['starter-possessive-no',0]], tomodachi:[['starter-possessive-no',1]],
+  kore:[['starter-topic-copula',0]], sore:[['starter-possessive-no',1]], tsukue:[['starter-place-existence',0]],
+  heya:[['starter-place-existence',1]], kouen:[['starter-person-existence',0]], ue:[['starter-location',0]],
+  shita:[['starter-location',1]], eki:[['starter-destination',0]], gakkou:[['starter-from-to',0]], toshokan:[['starter-place-action',0]]
+};
+// Explicit links use only examples containing the exact written form of this entry.
+const extraRefs = {
+  hon:[['starter-negative-copula',0],['starter-also-mo',0],['starter-verb-negative',0],['starter-past-negative',0],['starter-past-question',0],['starter-permission',1],['starter-shop-question',0],['starter-adjective-noun',0],['starter-reason-kara',1],['starter-adjective-past',0]],
+  neko:[['starter-question-ka',0]],
+  mizu:[['starter-polite-request',0]],
+  kouen:[['starter-invitation',0]],
+  eki:[['starter-travel-time',0]]
+};
+words.push(...dictionaryExtra);
+const parts = ['существительное','глагол','местоимение','い-прилагательное','な-прилагательное','наречие','счётное слово'];
 const normalize = value => value.normalize('NFKC').toLocaleLowerCase('ru').trim();
 const coverage = 'Авторские словарные записи по примерам начальных уроков; это не полный словарь и не подтверждение уровня JLPT. Чтения и переводы требуют лингвистической проверки.';
 
 function entries() {
   const course = getCurriculum();
+  const lessons = new Map(course.lessons.map(lesson => [lesson.id,lesson]));
   return words.map(word => {
-    const lessons = course.lessons.filter(lesson => lesson.examples.some(example => example.japanese.includes(word.japanese)));
-    const examples = lessons.flatMap(lesson => lesson.examples.filter(example => example.japanese.includes(word.japanese)).map(example => ({...example,lessonId:lesson.id})));
-    const sources = lessons.flatMap(lesson => lesson.sources.map(source => ({...source,lessonId:lesson.id})));
-    return {...word,examples,sources,lessonIds:lessons.map(lesson => lesson.id)};
+    const refs = [...(word.exampleRefs ?? existingRefs[word.id] ?? []),...(extraRefs[word.id] ?? [])];
+    if (!Array.isArray(refs) || !refs.length) throw new Error('Missing dictionary example reference');
+    const examples = refs.map(([id,index]) => {const example=lessons.get(id)?.examples[index]; if(!example) throw new Error('Missing dictionary example');return {...example,lessonId:id};});
+    const lessonIds = [...new Set(refs.map(([id]) => id))];
+    const sources = lessonIds.flatMap(id => lessons.get(id).sources.map(source => ({...source,lessonId:id})));
+    const {exampleRefs,...publicWord}=word;
+    return {...publicWord,examples,sources,lessonIds};
   });
 }
 
-export function searchDictionary(query = '') {
-  if (typeof query !== 'string' || query.length > 200) throw new RangeError('Invalid dictionary query');
+export function searchDictionary(query = '', partOfSpeech = '', lessonId = '') {
+  if (typeof query !== 'string' || query.length > 200 || typeof partOfSpeech !== 'string' || (partOfSpeech && !parts.includes(partOfSpeech)) || typeof lessonId !== 'string') throw new RangeError('Invalid dictionary query');
+  const lesson = lessonId ? getCurriculum().lessons.find(item => item.id === lessonId) : null;
+  if (lessonId && !lesson) throw new RangeError('Unknown lesson');
   const needle = normalize(query);
-  const matches = entries().filter(word => !needle || [word.japanese,word.reading,word.meaning].some(value => normalize(value).includes(needle)));
-  return {version:'1',status:'review_needed',coverage,query,total:matches.length,entries:matches};
+  const matches = entries().filter(word => (!lessonId || word.lessonIds.includes(lessonId)) && (!partOfSpeech || word.partOfSpeech===partOfSpeech) && (!needle || [word.japanese,word.reading,word.meaning].some(value => normalize(value).includes(needle))));
+  return {version:'1',status:'review_needed',coverage,query,partOfSpeech,lessonId,lessonTitle:lesson?.title ?? null,partsOfSpeech:parts,total:matches.length,entries:matches};
 }
 
 function openDb(path) {

@@ -13,13 +13,17 @@ function openDb(root) {
 function cardFromRow(row) {return {id:row.id,deck:row.deck,front:row.front,back:row.back};}
 
 export function addStudyCard(dataRoot,input) {
-  if (!input || typeof input !== 'object' || Array.isArray(input) || Object.keys(input).some(k => k !== 'wordId') || typeof input.wordId !== 'string') throw new RangeError('Invalid source');
+  if (!input || typeof input !== 'object' || Array.isArray(input) || Object.keys(input).some(k => !['wordId','direction'].includes(k)) || typeof input.wordId !== 'string' || (input.direction !== undefined && !['jp-ru','ru-jp'].includes(input.direction))) throw new RangeError('Invalid source');
   const word = searchDictionary().entries.find(entry => entry.id === input.wordId);
   if (!word) throw new RangeError('Unknown word');
-  const id = `authored:dictionary:${word.id}:jp-ru`;
+  const direction=input.direction ?? 'jp-ru';
+  const id = `authored:dictionary:${word.id}:${direction}`;
+  const deck=direction==='jp-ru'?'Авторский словарь':'Авторский словарь (русский → японский)';
+  const front=direction==='jp-ru'?word.japanese:word.meaning;
+  const back=direction==='jp-ru'?`${word.reading} — ${word.meaning}`:`${word.japanese} — ${word.reading}`;
   const db = openDb(dataRoot);
   try {
-    const result = db.prepare('INSERT OR IGNORE INTO study_cards VALUES (?,?,?,?,?,?)').run(id,'dictionary',word.id,'Авторский словарь',word.japanese,`${word.reading} — ${word.meaning}`);
+    const result = db.prepare('INSERT OR IGNORE INTO study_cards VALUES (?,?,?,?,?,?)').run(id,'dictionary',word.id,deck,front,back);
     const row = db.prepare('SELECT id,deck,front,back FROM study_cards WHERE id=?').get(id);
     return {card:cardFromRow(row),added:result.changes === 1};
   } finally {db.close();}

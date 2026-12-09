@@ -65,3 +65,31 @@ test('HTTP addition enters queue and offline version guard preserves schedule', 
     assert.throws(() => nextReview(dir),/collision/);
   } finally {await new Promise(resolve => app.close(resolve)); rmSync(dir,{recursive:true,force:true});}
 });
+
+test('authored directions have independent identities, scheduling and offline revisions',()=>{
+ const dir=mkdtempSync(join(tmpdir(),'nihongo-directions-'));
+ try {
+  const forward=addStudyCard(dir,{wordId:'neko'}), reverse=addStudyCard(dir,{wordId:'neko',direction:'ru-jp'});
+  assert.equal(forward.card.id,'authored:dictionary:neko:jp-ru');
+  assert.deepEqual(reverse.card,{id:'authored:dictionary:neko:ru-jp',deck:'Авторский словарь (русский → японский)',front:'кошка',back:'猫 — ねこ'});
+  assert.equal(addStudyCard(dir,{wordId:'neko',direction:'jp-ru'}).added,false);assert.equal(addStudyCard(dir,{wordId:'neko',direction:'ru-jp'}).added,false);
+  assert.throws(()=>addStudyCard(dir,{wordId:'neko',direction:'both'}),RangeError);
+  const firstPack=prepareOfflineReview(dir,forward.card.id),secondPack=prepareOfflineReview(dir,reverse.card.id);
+  assert.notEqual(firstPack.version,secondPack.version);assert.equal(secondPack.front,'кошка');assert.equal(secondPack.back,'猫 — ねこ');
+  rateReview(dir,{id:forward.card.id,clientId:'forward',rating:'good'});
+  let db=new DatabaseSync(join(dir,'reviews.sqlite'),{readOnly:true});try{assert.equal(db.prepare('SELECT count(*) AS n FROM fsrs_cards').get().n,1);assert.equal(db.prepare('SELECT id FROM fsrs_cards').get().id,forward.card.id);}finally{db.close();}
+  assert.equal(nextReview(dir).card.id,reverse.card.id);
+  const reverseRequest={id:reverse.card.id,clientId:'reverse',rating:'again',expectedCardVersion:secondPack.version,expectedScheduleRevision:secondPack.scheduleRevision};
+  const saved=rateReview(dir,reverseRequest);assert.deepEqual(rateReview(dir,reverseRequest),saved);
+  db=new DatabaseSync(join(dir,'reviews.sqlite'),{readOnly:true});try{assert.equal(db.prepare('SELECT count(*) AS n FROM fsrs_cards').get().n,2);assert.equal(db.prepare('SELECT count(*) AS n FROM fsrs_log').get().n,2);}finally{db.close();}
+ } finally {rmSync(dir,{recursive:true,force:true});}
+});
+test('HTTP accepts explicit reverse direction without altering default direction',async t=>{
+ const dir=mkdtempSync(join(tmpdir(),'nihongo-direction-http-'));const app=createApp({dataRoot:dir});await new Promise(resolve=>app.listen(0,'127.0.0.1',resolve));
+ t.after(async()=>{await new Promise(resolve=>app.close(resolve));rmSync(dir,{recursive:true,force:true});});
+ const url=`http://127.0.0.1:${app.address().port}/api/v1/dictionary/review-card`;
+ const add=body=>fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+ assert.equal((await (await add({wordId:'hon'})).json()).card.id,'authored:dictionary:hon:jp-ru');
+ assert.equal((await (await add({wordId:'hon',direction:'ru-jp'})).json()).card.id,'authored:dictionary:hon:ru-jp');
+ assert.equal((await add({wordId:'hon',direction:'invalid'})).status,400);
+});

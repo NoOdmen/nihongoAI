@@ -1,4 +1,18 @@
 import { openOfflineReviews, replayOfflineReviews, shellReady } from './offline-reviews.js';
+// Only IDs created by our dictionary have a known direction; personal Anki is not inferred.
+export function reviewDirection(id) {
+  const match=typeof id==='string' && /^authored:dictionary:[A-Za-z0-9_-]+:(jp-ru|ru-jp)$/.exec(id);
+  return !match ? null : match[1]==='jp-ru' ? 'Японский → русский' : 'Русский → японский';
+}
+export function offlineAnswerDisclosure(document,back) {
+  const details=document.createElement('details');
+  const summary=document.createElement('summary');summary.textContent='Показать ответ';
+  const answer=document.createElement('p');
+  details.append(summary,answer);
+  details.addEventListener('toggle',()=>{if(details.open)answer.textContent=back;});
+  return details;
+}
+function mountReview() {
 const review = selector => document.querySelector(selector);
 let card = null, retry = null, busy = false;
 try { retry = JSON.parse(sessionStorage.getItem('review-pending') || 'null'); } catch {}
@@ -31,6 +45,8 @@ async function loadReview() {
     }
     review('#review-status').textContent = `Осталось карточек: ${data.remaining}`;
     displayText(review('#review-deck'), card.deck); displayText(review('#review-front'), card.front);
+    review('#review-direction').textContent=reviewDirection(card.id) || 'Направление не размечено';
+    review('#review-local-answer').value='';
     review('#review-back').textContent = ''; review('#review-answer').hidden = true;
     review('#review-reveal').hidden = false; review('#review-feedback').textContent = '';
     review('#review-card').hidden = false;
@@ -114,8 +130,12 @@ async function showOffline(message='') {
     offlineSync.disabled=offlineBusy || !events.length; offlinePurge.disabled=offlineBusy || (!cards.length && !events.length); offlineSave.disabled=offlineBusy || !offlineReady;
     for (const saved of cards) {
       const article=document.createElement('article'); const heading=node('h4',saved.deck); const front=node('p',saved.front);
-      const details=document.createElement('details'); details.append(node('summary','Показать ответ'),node('p',saved.back));
-      const event=pending.get(saved.id); article.append(heading,front,details);
+      const direction=node('p',reviewDirection(saved.id) || 'Направление не размечено');
+      const answerLabel=document.createElement('label');answerLabel.textContent='Ваш ответ (необязательно) ';
+      const localAnswer=document.createElement('input');localAnswer.type='text';localAnswer.maxLength=500;localAnswer.autocomplete='off';answerLabel.append(localAnswer);
+      const answerNote=node('p','Ответ остаётся только в этом поле и не отправляется на сервер.');
+      const details=offlineAnswerDisclosure(document,saved.back);
+      const event=pending.get(saved.id); article.append(heading,direction,front,answerLabel,answerNote,details);
       if (event) article.append(node('p',event.status==='blocked' ? 'Оценка отклонена: карточка или её расписание изменились. Она остаётся в очереди до удаления.' : 'Оценка ожидает отправки и ещё не изменила расписание.'));
       else if (saved.used) article.append(node('p','Оценка подтверждена сервером. Для нового повторения сохраните карточку заново, когда наступит срок.'));
       else {
@@ -128,7 +148,8 @@ async function showOffline(message='') {
             catch {await showOffline('Не удалось сохранить оценку. Проверьте доступ к хранилищу браузера.');}
           }); field.append(button,document.createTextNode(' '));
         }
-        details.append(field);
+        field.hidden=true;details.append(field);
+        details.addEventListener('toggle',()=>{field.hidden=!details.open;});
       }
       offlineList.append(article);
     }
@@ -161,3 +182,6 @@ offlinePurge.addEventListener('click',async()=>{
 offlineSync.addEventListener('click',syncOffline);
 window.addEventListener('online',syncOffline);
 if (navigator.onLine) syncOffline(); else showOffline();
+
+}
+if(typeof document!=='undefined')mountReview();

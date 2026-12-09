@@ -133,8 +133,8 @@ export function createApp({dataRoot = resolve(root,'data'), webRoot = resolve(ro
       if (url.pathname === '/api/v1/reading') {await mkdir(dataRoot,{recursive:true}); return send(200,{reading:getReading(),state:getReadingState(readingDb)});}
       if (url.pathname === '/api/v1/writing') {await mkdir(dataRoot,{recursive:true}); return send(200,{writing:getWriting(),state:getWritingState(writingDb)});}
       if (url.pathname === '/api/v1/dictionary') {
-        if ([...url.searchParams.keys()].some(k => k !== 'q') || url.searchParams.getAll('q').length > 1) return send(400,{error:'Некорректный запрос'});
-        try {return send(200,searchDictionary(url.searchParams.get('q') ?? ''));}
+        if ([...url.searchParams.keys()].some(k => !['q','partOfSpeech','lesson'].includes(k)) || ['q','partOfSpeech','lesson'].some(k=>url.searchParams.getAll(k).length>1)) return send(400,{error:'Некорректный запрос'});
+        try {return send(200,searchDictionary(url.searchParams.get('q') ?? '',url.searchParams.get('partOfSpeech') ?? '',url.searchParams.get('lesson') ?? ''));}
         catch (error) {if (error instanceof RangeError) return send(400,{error:'Некорректный запрос'}); throw error;}
       }
       if (url.pathname === '/api/v1/dictionary/favorites') {await mkdir(dataRoot,{recursive:true}); return send(200,getDictionaryFavorites(dictionaryDb));}

@@ -5,9 +5,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { searchDictionary, getDictionaryFavorites, setDictionaryFavorite } from '../server/dictionary.mjs';
 import { createApp } from '../server/main.mjs';
+import { getCurriculum } from '../server/curriculum.mjs';
 
 test('dictionary searches Japanese, kana and Russian with sourced examples', () => {
-  assert.equal(searchDictionary().total,15);
+  assert.equal(searchDictionary().total,48);
   assert.equal(searchDictionary('こうえん').entries[0].id,'kouen');
   assert.equal(searchDictionary('猫').entries[0].id,'neko');
   assert.equal(searchDictionary('ねこ').entries[0].id,'neko');
@@ -20,6 +21,16 @@ test('dictionary searches Japanese, kana and Russian with sourced examples', () 
     assert.ok(!('level' in word));
   }
   assert.throws(() => searchDictionary('x'.repeat(201)),RangeError);
+  assert.throws(() => searchDictionary('','invalid'),RangeError);
+  const verbs=searchDictionary('','глагол');assert.ok(verbs.total>0);assert.ok(verbs.entries.every(item=>item.partOfSpeech==='глагол'));
+  const book=searchDictionary().entries.find(item=>item.id==='hon');
+  assert.ok(book.examples.every(example=>!example.japanese.includes('日本語')));
+  assert.ok(searchDictionary().entries.every(item=>item.examples.every(example=>example.japanese.includes(item.japanese))));
+  const lessons=getCurriculum().lessons;
+  assert.equal(new Set(searchDictionary().entries.flatMap(item=>item.lessonIds)).size,lessons.length);
+  for(const lesson of lessons) assert.ok(searchDictionary('','',lesson.id).total>0,lesson.id);
+  assert.ok(searchDictionary('','глагол','starter-polite-verbs').entries.every(item=>item.partOfSpeech==='глагол' && item.lessonIds.includes('starter-polite-verbs')));
+  assert.throws(()=>searchDictionary('','','unknown'),RangeError);
 });
 
 test('dictionary HTTP search and favorite survive subsequent reads', async () => {
@@ -31,6 +42,12 @@ test('dictionary HTTP search and favorite survive subsequent reads', async () =>
     const response = await fetch(`${url}?q=${encodeURIComponent('ねこ')}`);
     assert.equal((await response.json()).entries[0].id,'neko');
     assert.equal((await fetch(`${url}?q=a&q=b`)).status,400);
+    assert.ok((await (await fetch(`${url}?partOfSpeech=${encodeURIComponent('глагол')}`)).json()).entries.every(item=>item.partOfSpeech==='глагол'));
+    assert.equal((await fetch(`${url}?partOfSpeech=bad`)).status,400);
+    const filtered=await (await fetch(`${url}?lesson=starter-object-wo&q=${encodeURIComponent('水')}`)).json();
+    assert.equal(filtered.lessonId,'starter-object-wo');assert.equal(filtered.entries[0].id,'mizu');
+    assert.equal((await fetch(`${url}?lesson=unknown`)).status,400);
+    assert.equal((await fetch(`${url}?lesson=a&lesson=b`)).status,400);
     const favorite = await fetch(`${url}/favorite`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:'neko',favorite:true})});
     assert.equal(favorite.status,200);
     assert.deepEqual(await (await fetch(`${url}/favorites`)).json(),{ids:['neko']});
