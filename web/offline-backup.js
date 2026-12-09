@@ -1,4 +1,4 @@
-import {projectPilot} from './offline.js';
+import {projectPilot,supportedPilotVersion} from './offline.js';
 import {selectedCard} from './offline-reviews.js';
 const MAX_BYTES=1024*1024, MAX_ATTEMPTS=1000, MAX_CARDS=10;
 const id=value=>typeof value==='string' && /^[A-Za-z0-9_-]{1,128}$/.test(value);
@@ -7,7 +7,7 @@ const cardId=value=>typeof value==='string' && value.length>0 && value.length<=2
 const exact=(object,keys)=>object && typeof object==='object' && !Array.isArray(object) && Object.keys(object).every(key=>keys.includes(key)) && keys.every(key=>Object.hasOwn(object,key));
 function attempt(value) {
  const keys=['clientId','exerciseId','answer','lessonId','expectedLessonVersion','queuedAt','status'];
- if(!exact(value,keys)||!id(value.clientId)||!['choice','open','review'].includes(value.exerciseId)||typeof value.answer!=='string'||!value.answer.trim()||value.answer.length>500||value.lessonId!=='desuka-prototype'||value.expectedLessonVersion!=='1'||!Number.isSafeInteger(value.queuedAt)||value.queuedAt<0||!['pending','blocked'].includes(value.status))throw new RangeError('Invalid lesson event');
+ if(!exact(value,keys)||!id(value.clientId)||!['choice','open','review'].includes(value.exerciseId)||typeof value.answer!=='string'||!value.answer.trim()||value.answer.length>500||value.lessonId!=='desuka-prototype'||!supportedPilotVersion(value.expectedLessonVersion)||!Number.isSafeInteger(value.queuedAt)||value.queuedAt<0||!['pending','blocked'].includes(value.status))throw new RangeError('Invalid lesson event');
  return Object.fromEntries(keys.map(key=>[key,value[key]]));
 }
 function review(value) {

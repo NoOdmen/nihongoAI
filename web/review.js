@@ -4,6 +4,7 @@ export function reviewDirection(id) {
   const match=typeof id==='string' && /^authored:dictionary:[A-Za-z0-9_-]+:(jp-ru|ru-jp)$/.exec(id);
   return !match ? null : match[1]==='jp-ru' ? 'Японский → русский' : 'Русский → японский';
 }
+export const visibleOfflineCards=(cards,selectedId)=>selectedId ? cards.filter(card=>card.id===selectedId) : cards;
 export function offlineAnswerDisclosure(document,back) {
   const details=document.createElement('details');
   const summary=document.createElement('summary');summary.textContent='Показать ответ';
@@ -15,6 +16,10 @@ export function offlineAnswerDisclosure(document,back) {
 function mountReview() {
 const review = selector => document.querySelector(selector);
 let card = null, retry = null, busy = false;
+const params=new URLSearchParams(location.search);const requestedCard=params.get('card');
+let selectedCard=typeof requestedCard==='string' && requestedCard.length<=256 && requestedCard.length>0 ? requestedCard : null;
+const offlineSelected=params.get('offline')==='1' ? selectedCard : null;
+function clearSelection(){selectedCard=null;const url=new URL(location.href);url.searchParams.delete('card');url.searchParams.delete('offline');history.replaceState(null,'',url.pathname+url.search+url.hash);}
 try { retry = JSON.parse(sessionStorage.getItem('review-pending') || 'null'); } catch {}
 function rememberRetry(value) {
   retry = value;
@@ -33,9 +38,10 @@ async function loadReview() {
   setBusy(true); card = null;
   review('#review-card').hidden = true; review('#review-status').textContent = 'Загрузка карточек…';
   try {
-    const response = await fetch('/api/v1/reviews'); if (!response.ok) throw new Error();
+    const response = await fetch(selectedCard ? `/api/v1/reviews?card=${encodeURIComponent(selectedCard)}` : '/api/v1/reviews'); if (!response.ok) throw new Error();
     const data = await response.json(); card = data.card;
     if (!card) {
+      if(selectedCard && data.selection){review('#review-status').textContent=({missing:'Выбранная карточка не найдена. Вернитесь в словарь или откройте общую очередь.',not_due:'Срок выбранной карточки ещё не наступил. Расписание сохранено; откройте её позже или перейдите к общей очереди.',new_limit:'Дневной лимит новых карточек исчерпан. Откройте выбранную карточку позже или перейдите к общей очереди.'})[data.selection] || 'Выбранная карточка недоступна.';const link=document.createElement('a');link.href='/reviews';link.textContent=' Открыть общую очередь';review('#review-status').append(link);return;}
       if (data.newLimitReached) {
         review('#review-status').textContent = 'Дневной лимит новых карточек исчерпан. Карточки с наступившим сроком появятся в очереди.';
         return;
@@ -80,7 +86,7 @@ reviewButtons().forEach(button => button.addEventListener('click', async () => {
     review('#review-answer').hidden = true; card = null; rememberRetry(null);
     review('#review-feedback').textContent = `Оценка сохранена. Следующее повторение: ${new Date(result.dueAt).toLocaleString('ru-RU')}.`;
     const next = document.createElement('button'); next.type = 'button'; next.textContent = 'Следующая карточка';
-    next.addEventListener('click', loadReview); review('#review-feedback').append(' ', next); next.focus();
+    next.addEventListener('click',()=>{clearSelection();loadReview();}); review('#review-feedback').append(' ', next); next.focus();
   } catch { review('#review-feedback').textContent = 'Не удалось подтвердить сохранение. Нажмите ту же оценку ещё раз.'; }
   finally { setBusy(false); }
 }));
@@ -127,15 +133,17 @@ async function showOffline(message='') {
     const store=await openOfflineReviews(indexedDB); const cards=await store.listCards(); const events=await store.listEvents(); store.close();
     const pending=new Map(events.map(item=>[item.cardId,item])); offlineList.replaceChildren();
     offlineStatus.textContent=message || `Сохранено карточек: ${cards.length} из 10. Ожидают подтверждения оценок: ${events.length}.`;
+    if(selectedCard){const all=node('a','Показать все сохранённые карточки');all.href='/reviews';offlineList.append(all);}
     offlineSync.disabled=offlineBusy || !events.length; offlinePurge.disabled=offlineBusy || (!cards.length && !events.length); offlineSave.disabled=offlineBusy || !offlineReady;
-    for (const saved of cards) {
+    if(offlineSelected && !cards.some(saved=>saved.id===offlineSelected))offlineStatus.textContent+=' Выбранная карточка не сохранена в этом браузере.';
+    for (const saved of visibleOfflineCards(cards,selectedCard)) {
       const article=document.createElement('article'); const heading=node('h4',saved.deck); const front=node('p',saved.front);
       const direction=node('p',reviewDirection(saved.id) || 'Направление не размечено');
       const answerLabel=document.createElement('label');answerLabel.textContent='Ваш ответ (необязательно) ';
       const localAnswer=document.createElement('input');localAnswer.type='text';localAnswer.maxLength=500;localAnswer.autocomplete='off';answerLabel.append(localAnswer);
       const answerNote=node('p','Ответ остаётся только в этом поле и не отправляется на сервер.');
       const details=offlineAnswerDisclosure(document,saved.back);
-      const event=pending.get(saved.id); article.append(heading,direction,front,answerLabel,answerNote,details);
+      const event=pending.get(saved.id);const open=node('a','Открыть эту автономную карточку');open.href=`/reviews?card=${encodeURIComponent(saved.id)}&offline=1`;article.append(heading,direction,front,open,answerLabel,answerNote,details);
       if (event) article.append(node('p',event.status==='blocked' ? 'Оценка отклонена: карточка или её расписание изменились. Она остаётся в очереди до удаления.' : 'Оценка ожидает отправки и ещё не изменила расписание.'));
       else if (saved.used) article.append(node('p','Оценка подтверждена сервером. Для нового повторения сохраните карточку заново, когда наступит срок.'));
       else {

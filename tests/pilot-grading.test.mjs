@@ -19,6 +19,7 @@ test('incomplete answers receive targeted feedback and an example', () => {
   assert.match(gradePilotOpen('review','これねこ').feedback,/これは猫ですか。/);
 });
 test('ambiguous and unrecognized answers are disputed rather than silently accepted', () => {
-  for (const answer of ['これ本ですか','これは本か','別の答え','これは本ではありません']) assert.equal(gradePilotOpen('open',answer).verdict,'disputed');
+  for (const answer of ['これ本ですか','これは本か','これは本です？','これは本?','別の答え','これは本ではありません']) assert.equal(gradePilotOpen('open',answer).verdict,'disputed');
+  for (const answer of ['これは猫です？','これは猫？']) assert.equal(gradePilotOpen('review',answer).verdict,'disputed');
   assert.throws(()=>gradePilotOpen('unknown','これは本ですか'),RangeError);
 });

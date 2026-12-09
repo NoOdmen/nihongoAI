@@ -116,7 +116,10 @@ export function createApp({dataRoot = resolve(root,'data'), webRoot = resolve(ro
       if (url.pathname === '/api/v1/audio') return send(200, await listAudio(dataRoot));
       const audioMatch = /^\/api\/v1\/audio\/([a-f0-9]{64})$/.exec(url.pathname);
       if (audioMatch) { const result=await readAudio(dataRoot,audioMatch[1],req.headers.range); res.writeHead(result.status,result.headers); return res.end(result.body); }
-      if (url.pathname === reviewsPath) return send(200, await nextReview(dataRoot));
+      if (url.pathname === reviewsPath) {
+        if([...url.searchParams.keys()].some(key=>key!=='card') || url.searchParams.getAll('card').length>1)return send(400,{error:'Некорректная карточка'});
+        try{return send(200,await nextReview(dataRoot,url.searchParams.get('card') ?? undefined));}catch(error){if(error instanceof RangeError)return send(400,{error:'Некорректная карточка'});throw error;}
+      }
       if (url.pathname === '/api/v1/diagnostic') {
         if ([...url.searchParams.keys()].some(key=>key!=='set') || url.searchParams.getAll('set').length>1) return send(400,{error:'Некорректная диагностика'});
         try{return send(200,getDiagnostic(url.searchParams.get('set') ?? undefined));}catch(error){if(error instanceof RangeError)return send(400,{error:'Некорректная диагностика'});throw error;}

@@ -88,13 +88,19 @@ export function getReviewCounts(dataRoot,now=new Date()) {
   try {const queue=queuePolicy(all,db,now);return {available:true,due:queue.due.length,newAvailable:queue.allowance,status:'available'};}
   finally {db?.close();}
 }
-export function nextReview(dataRoot) {
+export function nextReview(dataRoot,requestedId) {
+  if(requestedId!==undefined)validateId(requestedId);
   const all=cards(dataRoot);
-  if (!all) return {card:null,remaining:0,available:false};
+  if (!all) return requestedId===undefined?{card:null,remaining:0,available:false}:{card:null,remaining:0,available:false,selection:'missing'};
   const db=openDb(dataRoot);
   try {
     const {due,fresh,allowance}=queuePolicy(all,db,new Date());
-    const first=due[0] ?? (allowance>0?fresh[0]:null);
+    let first=due[0] ?? (allowance>0?fresh[0]:null);
+    if(requestedId!==undefined){
+      const target=all.find(item=>item.id===requestedId);let selection;
+      if(!target)selection='missing';else if(due.some(item=>item.id===requestedId))selection='ready';else if(fresh.some(item=>item.id===requestedId))selection=allowance>0?'ready':'new_limit';else selection='not_due';
+      first=selection==='ready'?target:null;return {card:first?{id:first.id,deck:first.deck,front:first.front}:null,remaining:due.length+allowance,available:true,selection};
+    }
     const result={card:first?{id:first.id,deck:first.deck,front:first.front}:null,remaining:due.length+allowance,available:true};
     if(!first && fresh.length>0)result.newLimitReached=true;
     return result;

@@ -39,6 +39,7 @@ test('daily limit applies to new cards but not due cards', () => {
     assert.equal(nextReview(dir).remaining,20);
     for (let i=0;i<20;i++) rateReview(dir,{id:cards[i].id,clientId:`new-${i}`,rating:'good'});
     assert.deepEqual(nextReview(dir),{card:null,remaining:0,available:true,newLimitReached:true});
+    assert.equal(nextReview(dir,cards[20].id).selection,'new_limit');assert.equal(nextReview(dir,cards[20].id).card,null);
     assert.throws(() => rateReview(dir,{id:cards[20].id,clientId:'excess',rating:'good'}),{code:'NEW_CARD_LIMIT'});
     const db = new DatabaseSync(join(dir,'reviews.sqlite'));
     try { db.prepare('UPDATE fsrs_cards SET due_at=? WHERE id=?').run('2000-01-01T00:00:00.000Z',cards[0].id); } finally {db.close();}

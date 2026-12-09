@@ -1,3 +1,4 @@
+import { getNuanceLessons } from './curriculum-nuance.mjs';
 import { getContextLessons } from './curriculum-context.mjs';
 import { getDiscourseLessons } from './curriculum-discourse.mjs';
 import { getCommunicationLessons } from './curriculum-communication.mjs';
@@ -40,7 +41,7 @@ const curriculum = {
     },
     {
       id:'starter-also-mo', title:'Частица も: тоже', goal:'Распознавать добавление «тоже» с частицей も.', prerequisites:['starter-question-ka'],
-      explanation:'も после темы добавляет значение «тоже»: это утверждение относится и к названному предмету или человеку.',
+      explanation:'В этих примерах も заменяет тематическую частицу は и добавляет значение «тоже»: утверждение относится и к названному предмету.',
       grammar:['も: тоже'], vocabulary:['これ — это','それ — то','本（ほん）— книга'],
       examples:[{japanese:'これは本です。それも本です。',reading:'これは ほん です。それも ほん です。',translation:'Это книга. То тоже книга.'},{japanese:'これは猫です。それも猫です。',reading:'これは ねこ です。それも ねこ です。',translation:'Это кошка. То тоже кошка.'}],
       exercises:[{id:'starter-also-mo-1',type:'choice',prompt:'Как перевести «それも本です。» в ответ на «これは本です。»?',options:['То тоже книга.','То не книга.','То книга?'],answerIndex:0,feedback:'も добавляет значение «тоже».'},{id:'starter-also-mo-2',type:'choice',prompt:'Какая частица в «それも本です» выражает «тоже»?',options:['も','か','の'],answerIndex:0,feedback:'Здесь も соответствует слову «тоже».'}],
@@ -152,6 +153,7 @@ const chapters = [
   {id:'communication',title:'Объяснения, планы и взаимодействие',lessonIds:['next-explanation','next-polite-favor','next-advice','next-intention','next-simultaneous','next-new-ability','next-favor-morau']},
   {id:'discourse',title:'Причины и связная речь',lessonIds:['continuation-reason-node','continuation-contrast-keredo','continuation-reasons-shi','continuation-unexpected-noni','continuation-habit-you-ni','continuation-appearance-sou']},
   {id:'context',title:'Сообщения, решения и подготовка',lessonIds:['continuation-reported-source','continuation-decide-koto','continuation-arranged-koto','continuation-report-instruction','continuation-prepare-oku','continuation-regret-shimau']},
+  {id:'nuance',title:'Повторение, причины и уточнения',lessonIds:['continuation-every-time','continuation-purpose-tame','continuation-while-uchi','continuation-thanks-okage','continuation-cause-sei','continuation-not-necessarily']},
 ];
 export function getCurriculum() {
   const course=structuredClone(curriculum);
@@ -165,6 +167,7 @@ export function getCurriculum() {
   course.lessons.push(...getCommunicationLessons());
   course.lessons.push(...getDiscourseLessons());
   course.lessons.push(...getContextLessons());
+  course.lessons.push(...getNuanceLessons());
   const lookup=new Map();
   for(const chapter of chapters) for(const id of chapter.lessonIds) {
     if(lookup.has(id)) throw new Error('Duplicate chapter lesson');

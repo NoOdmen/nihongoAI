@@ -27,13 +27,34 @@ test('attempt replay, conflicts, pending review and reopened database', () => {
     assert.equal(submitAttempt(db, {clientId:'four', exerciseId:'review', answer:'これはねこですか。'}).verdict, 'correct');
     const reopened = getLessonState(db);
     assert.equal(reopened.attempts.length, 7);
-    assert.equal(reopened.attempts[0].lessonVersion, '1');
+    assert.equal(reopened.attempts[0].lessonVersion, '2');
     assert.equal(reopened.attempts[0].skill, 'question-ka');
     assert.equal(reopened.pending.length, 0);
     assert.equal(submitAttempt(db, first).replayed, true);
     assert.equal(getLessonState(db).pending.length, 0);
     assert.throws(() => submitAttempt(db, {clientId:'five', exerciseId:'choice', answer:'invalid'}), RangeError);
   } finally { rmSync(dir, {recursive:true, force:true}); }
+});
+
+test('pilot version preserves prior attempts and pending review across an update', async () => {
+  const {DatabaseSync} = await import('node:sqlite');
+  const dir=mkdtempSync(join(tmpdir(),'nihongo-pilot-version-')), path=join(dir,'learner.sqlite');
+  try {
+    const old={clientId:'old',exerciseId:'open',answer:'これは本です？'};
+    submitAttempt(path,{clientId:'seed',exerciseId:'choice',answer:'Это книга.'});
+    const db=new DatabaseSync(path);
+    try { db.prepare("INSERT INTO lesson_attempts (client_id,exercise_id,answer,verdict,feedback,created_at,lesson_version,skill,lesson_id) VALUES (?,?,?,?,?,?,?,?,?)").run('old','open',old.answer,'incorrect','Старый отзыв','2026-01-01T00:00:00.000Z','1','question-ka','desuka-prototype'); }
+    finally { db.close(); }
+    assert.equal(getLesson().version,'2');
+    assert.throws(()=>submitAttempt(path,{clientId:'stale',exerciseId:'open',answer:old.answer,expectedLessonVersion:'1'}),{code:'LESSON_VERSION_MISMATCH'});
+    assert.equal(getLessonState(path).pending.length,1);
+    const replay=submitAttempt(path,{...old,expectedLessonVersion:'1'});
+    assert.equal(replay.replayed,true); assert.equal(replay.verdict,'incorrect'); assert.equal(replay.lessonVersion,'1');
+    const fresh=submitAttempt(path,{clientId:'fresh',exerciseId:'open',answer:old.answer,expectedLessonVersion:'2'});
+    assert.equal(fresh.verdict,'disputed'); assert.equal(fresh.lessonVersion,'2');
+    assert.equal(getLessonState(path).pending.length,1);
+    assert.deepEqual(getLessonState(path).attempts.filter(x=>x.clientId==='old'||x.clientId==='fresh').map(x=>x.lessonVersion),['1','2']);
+  } finally { rmSync(dir,{recursive:true,force:true}); }
 });
 
 test('recommendation follows completed prerequisites and survives reopening', () => {

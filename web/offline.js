@@ -1,9 +1,10 @@
 const KEY = 'nihongo-offline-pilot-v1';
 const endpoint = '/api/v1/lesson?lesson=desuka-prototype';
+export const supportedPilotVersion = version => version === '1' || version === '2';
 const shortText = value => typeof value === 'string' && value.length <= 4000;
 export function projectPilot(data) {
   const lesson = data?.lesson;
-  if (!lesson || lesson.id !== 'desuka-prototype' || lesson.version !== '1' || !['title','goal','prerequisite','provenance','explanation'].every(key => shortText(lesson[key])) || !Array.isArray(lesson.examples) || lesson.examples.length > 10 || !lesson.examples.every(item => item && ['japanese','reading','translation'].every(key => shortText(item[key])))) throw new Error('Unsupported lesson');
+  if (!lesson || lesson.id !== 'desuka-prototype' || !supportedPilotVersion(lesson.version) || !['title','goal','prerequisite','provenance','explanation'].every(key => shortText(lesson[key])) || !Array.isArray(lesson.examples) || lesson.examples.length > 10 || !lesson.examples.every(item => item && ['japanese','reading','translation'].every(key => shortText(item[key])))) throw new Error('Unsupported lesson');
   if (!Array.isArray(lesson.exercises) || lesson.exercises.length !== 3 || !lesson.exercises.every((exercise, index) => exercise?.id === ['choice','open','review'][index] && exercise.type === (index === 0 ? 'choice' : 'open') && shortText(exercise.prompt) && (index !== 0 || (Array.isArray(exercise.options) && exercise.options.length <= 10 && exercise.options.every(shortText))))) throw new Error('Unsupported exercises');
   return {exercises:lesson.exercises.map(({id,type,prompt,options}) => ({id,type,prompt,...(options ? {options:[...options]} : {})})),id:lesson.id,version:lesson.version,title:lesson.title,goal:lesson.goal,prerequisite:lesson.prerequisite,provenance:lesson.provenance,explanation:lesson.explanation,examples:lesson.examples.map(({japanese,reading,translation}) => ({japanese,reading,translation}))};
 }
@@ -76,8 +77,15 @@ export function openAttemptQueue(indexedDB) {
   });
 }
 export function validateQueuedAttempt(input, lesson) {
-  if (!lesson || lesson.id !== 'desuka-prototype' || lesson.version !== '1' || !input || !/^[A-Za-z0-9_-]{1,128}$/.test(input.clientId || '') || !['choice','open','review'].includes(input.exerciseId) || typeof input.answer !== 'string' || !input.answer.trim() || input.answer.length > 500) throw new Error('Invalid offline attempt');
+  if (!lesson || lesson.id !== 'desuka-prototype' || !supportedPilotVersion(lesson.version) || !input || !/^[A-Za-z0-9_-]{1,128}$/.test(input.clientId || '') || !['choice','open','review'].includes(input.exerciseId) || typeof input.answer !== 'string' || !input.answer.trim() || input.answer.length > 500) throw new Error('Invalid offline attempt');
   return {clientId:input.clientId,exerciseId:input.exerciseId,answer:input.answer,lessonId:lesson.id,expectedLessonVersion:lesson.version,queuedAt:Date.now(),status:'pending'};
+}
+export function hasPendingPilotAttempts(records) {
+  return records.some(record=>record.status==='pending' || record.status==='held');
+}
+export function validatePilotFallback(input,shown,saved) {
+  if(!saved || saved.id!==shown?.id || saved.version!==shown.version)throw new Error('Matching offline pack unavailable');
+  return validateQueuedAttempt(input,shown);
 }
 export async function withOfflineLock(action, required=false) {
   const locks=globalThis.navigator?.locks;
@@ -89,15 +97,15 @@ export async function replayAttempts(queue, fetcher) {
 }
 async function replayAttemptsUnlocked(queue, fetcher) {
   const records = (await queue.list()).sort((a,b)=>a.queuedAt-b.queuedAt || a.clientId.localeCompare(b.clientId));
-  let sent = 0;
+  let sent = 0, blocked = false;
   for (const record of records) {
-    if (record.status === 'blocked') return {sent,blocked:true};
+    if (record.status === 'blocked') {blocked=true;continue;}
     const {clientId,exerciseId,answer,lessonId,expectedLessonVersion} = record;
     let response;
     try { response=await fetcher('/api/v1/lesson/attempt',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({clientId,exerciseId,answer,lessonId,expectedLessonVersion})}); }
     catch { return {sent,offline:true}; }
     if (response.status === 400 || response.status === 409) {
-      await queue.put({...record,status:'blocked'}); return {sent,blocked:true};
+      await queue.put({...record,status:'blocked'}); blocked=true;continue;
     }
     if (!response.ok) return {sent,offline:true};
     // Do not discard an attempt unless the server confirms the same id.
@@ -105,7 +113,7 @@ async function replayAttemptsUnlocked(queue, fetcher) {
     if (result?.attempt?.clientId !== clientId) return {sent,offline:true};
     await queue.remove(clientId); sent++;
   }
-  return {sent,blocked:false};
+  return {sent,blocked};
 }
 
 // Confirm an exact snapshot; later events added by another tab are never removed.

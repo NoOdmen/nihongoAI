@@ -46,6 +46,13 @@ extraRefs.mise=[['continuation-reasons-shi',0]];
 extraRefs.hon.push(['continuation-decide-koto',0],['continuation-report-instruction',0],['continuation-prepare-oku',1],['continuation-regret-shimau',0]);
 extraRefs.toshokan.push(['continuation-reported-source',1]);
 words.push({id:'tenkiyohou',japanese:'天気予報',reading:'てんきよほう',meaning:'прогноз погоды',partOfSpeech:'существительное',exampleRefs:[['continuation-reported-source',0]]},{id:'kaigi',japanese:'会議',reading:'かいぎ',meaning:'собрание',partOfSpeech:'существительное',exampleRefs:[['continuation-arranged-koto',0]]});
+words.push(
+{id:'nuance-sobo',japanese:'祖母',reading:'そぼ',meaning:'бабушка',partOfSpeech:'существительное',exampleRefs:[['continuation-every-time',0]]},
+{id:'nuance-rekishi',japanese:'歴史',reading:'れきし',meaning:'история',partOfSpeech:'существительное',exampleRefs:[['continuation-purpose-tame',0]]},
+{id:'nuance-ocha',japanese:'お茶',reading:'おちゃ',meaning:'чай',partOfSpeech:'существительное',exampleRefs:[['continuation-while-uchi',0]]},
+{id:'nuance-tasuke',japanese:'助け',reading:'たすけ',meaning:'помощь',partOfSpeech:'существительное',exampleRefs:[['continuation-thanks-okage',0]]},
+{id:'nuance-juutai',japanese:'渋滞',reading:'じゅうたい',meaning:'пробка',partOfSpeech:'существительное',exampleRefs:[['continuation-cause-sei',0]]},
+{id:'nuance-kirai',japanese:'嫌い',reading:'きらい',meaning:'не нравиться',partOfSpeech:'な-прилагательное',exampleRefs:[['continuation-not-necessarily',0]]});
 words.push(...dictionaryExtra);
 words.push({id:'botan',japanese:'ボタン',reading:'ぼたん',meaning:'кнопка',partOfSpeech:'существительное',exampleRefs:[['starter-condition-to',0]]});
 words.push({id:'sushi',japanese:'すし',reading:'すし',meaning:'суши',partOfSpeech:'существительное',exampleRefs:[['starter-experience',0]]},{id:'samuku',japanese:'寒く',reading:'さむく',meaning:'холодно (форма 寒い)',partOfSpeech:'い-прилагательное',exampleRefs:[['starter-become',0]]});

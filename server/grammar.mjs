@@ -17,7 +17,7 @@ const notes = {
     construction:'ですか', meaning:'Вежливый вопрос',
     usage:'か после です оформляет вежливый вопрос.',
     limitations:'Вопросы возможны и с другими формами; одна частица か не охватывает все способы задавать вопросы.',
-    comparisons:[{lessonId:'starter-topic-copula',explanation:'です само по себе оформляет утверждение, а ですか — вопрос.'}]
+    comparisons:[{lessonId:'starter-topic-copula',explanation:'ですか оформляет вопрос; вопрос с です возможен и с вопросительной интонацией.'}]
   },
   'starter-also-mo': {
     construction:'も', meaning:'Тоже',
@@ -197,6 +197,13 @@ const notes = {
   ,'continuation-report-instruction': {construction:'人に + 辞書形 / ない形 + ように言いました',meaning:'Передача просьбы или указания',usage:'に отмечает адресата, ように言いました передаёт указание.',limitations:'Уместность перевода зависит от отношений и контекста.',comparisons:[{lessonId:'starter-quoted-speech',explanation:'と言いました передаёт содержание высказывания.'}]}
   ,'continuation-prepare-oku': {construction:'て形 + おきます',meaning:'Предварительная подготовка',usage:'Обозначает действие, выполненное заранее для подготовки.',limitations:'У ておく есть и другие употребления.',comparisons:[{lessonId:'starter-after-tekara',explanation:'てから связывает действия последовательностью.'}]}
   ,'continuation-regret-shimau': {construction:'て形 + しまいました',meaning:'Нежелательный результат',usage:'В контексте может выражать сожаление о результате.',limitations:'Также может подчёркивать завершённость без сожаления.',comparisons:[{lessonId:'starter-polite-past',explanation:'Прошедшая форма сама по себе не выражает сожаления.'}]}
+
+  ,'continuation-every-time': {construction:'辞書形 + たびに',meaning:'Каждый раз',usage:'Одно событие повторяется при каждом наступлении другого.',limitations:'С существительным используется のたびに.',comparisons:[{lessonId:'starter-frequency',explanation:'Частоту можно также выразить числом раз за период.'}]}
+  ,'continuation-purpose-tame': {construction:'辞書形 + ために',meaning:'Цель',usage:'Словарная форма волевого глагола с ために может выражать цель.',limitations:'ために имеет и причинное значение.',comparisons:[{lessonId:'starter-purpose-motion',explanation:'Основа глагола с に行きます также может указывать цель движения.'}]}
+  ,'continuation-while-uchi': {construction:'状態 + うちに',meaning:'Пока сохраняется состояние',usage:'うちに указывает на действие до изменения состояния.',limitations:'Контекст определяет временную связь.',comparisons:[{lessonId:'starter-toki-before',explanation:'とき обозначает время события без обязательного акцента на изменении состояния.'}]}
+  ,'continuation-thanks-okage': {construction:'名詞 + のおかげで',meaning:'Причина положительного результата',usage:'おかげで связывает фактор с благоприятным результатом.',limitations:'Оттенок благодарности зависит от контекста.',comparisons:[{lessonId:'continuation-cause-sei',explanation:'せいで часто указывает на причину нежелательного результата.'}]}
+  ,'continuation-cause-sei': {construction:'名詞 + のせいで',meaning:'Причина нежелательного результата',usage:'せいで связывает причину с неприятным результатом.',limitations:'Фраза может звучать как обвинение.',comparisons:[{lessonId:'continuation-thanks-okage',explanation:'おかげで обычно связывают с положительным результатом.'}]}
+  ,'continuation-not-necessarily': {construction:'普通形 + わけではありません',meaning:'Ограничение вывода',usage:'Отрицает конкретное обобщение или вывод.',limitations:'Не утверждает автоматически противоположное.',comparisons:[{lessonId:'starter-negative-copula',explanation:'Простое отрицание может прямо отрицать признак.'}]}
 
 };
 const normalize = text => text.normalize('NFKC').toLocaleLowerCase('ru').trim();

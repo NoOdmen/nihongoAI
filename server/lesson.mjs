@@ -4,11 +4,12 @@ import { gradeCourseInput } from './course-grading.mjs';
 import { gradePilotOpen } from './pilot-grading.mjs';
 
 const pilotId = 'desuka-prototype';
+const pilotVersion = '2';
 
 const exercises = [
   {id:'choice', skill:'question-ka', type:'choice', prompt:'Как перевести «これは本ですか。»?', options:['Это книга?', 'Это книга.', 'Где книга?']},
-  {id:'open', skill:'question-ka', type:'open', prompt:'Составьте полное вежливое предложение по-японски: «Это книга?». Используйте これ и 本.'},
-  {id:'review', skill:'question-ka', type:'open', prompt:'Повторение: напишите по-японски «Это кошка?» Используйте これ и 猫.'}
+  {id:'open', skill:'question-ka', type:'open', prompt:'Составьте вопрос «Это книга?» по-японски. Используйте これ, 本 и конструкцию は…ですか.'},
+  {id:'review', skill:'question-ka', type:'open', prompt:'Повторение: напишите «Это кошка?» по-японски. Используйте これ, 猫 и конструкцию は…ですか.'}
 ];
 const expected = {choice:['Это книга?']};
 const feedback = {
@@ -24,7 +25,7 @@ export function getLesson(lessonId = pilotId) {
     return {...item, version:item.version ?? '1', provenance:'Авторский учебный материал; требуется лингвистическая проверка.', exercises:item.exercises.map(({answerIndex,feedback,accepted,errors,...exercise}) => exercise)};
   }
   return {
-    id:'desuka-prototype', version:'1', title:'Пробный урок: вопрос с ですか',
+    id:'desuka-prototype', version:pilotVersion, title:'Пробный урок: вопрос с ですか',
     goal:'Распознавать и задавать простой вежливый вопрос с ですか.',
     prerequisite:'Знакомство с これ, частицей は и конструкцией です.',
     provenance:'Объяснение и примеры составлены для урока. Правило сверено с разделом о вежливых вопросах у Тэ Кима.',
@@ -82,11 +83,11 @@ export function submitAttempt(dbPath, input) {
       const grading = exercise.type === 'choice' ? {verdict:expected.choice.includes(input.answer) ? 'correct' : 'incorrect'} : gradePilotOpen(exercise.id,input.answer);
       const verdict = grading.verdict, resultFeedback = grading.feedback ?? feedback[verdict];
       const createdAt = new Date().toISOString();
-      db.prepare('INSERT INTO lesson_attempts (client_id,exercise_id,answer,verdict,feedback,created_at,lesson_version,skill) VALUES (?,?,?,?,?,?,?,?)').run(input.clientId, exercise.id, input.answer, verdict, resultFeedback, createdAt, '1', exercise.skill);
+      db.prepare('INSERT INTO lesson_attempts (client_id,exercise_id,answer,verdict,feedback,created_at,lesson_version,skill) VALUES (?,?,?,?,?,?,?,?)').run(input.clientId, exercise.id, input.answer, verdict, resultFeedback, createdAt, pilotVersion, exercise.skill);
       if (verdict === 'incorrect') db.prepare('INSERT INTO lesson_pending VALUES (?,?,?) ON CONFLICT(skill) DO UPDATE SET exercise_id=excluded.exercise_id, updated_at=excluded.updated_at').run(exercise.skill, 'review', createdAt);
       else if (verdict === 'correct' && exercise.id === 'review') db.prepare('DELETE FROM lesson_pending WHERE skill=?').run(exercise.skill);
       db.exec('COMMIT');
-      return {clientId:input.clientId, exerciseId:exercise.id, answer:input.answer, verdict, feedback:resultFeedback, createdAt, lessonVersion:'1', skill:exercise.skill, lessonId, replayed:false};
+      return {clientId:input.clientId, exerciseId:exercise.id, answer:input.answer, verdict, feedback:resultFeedback, createdAt, lessonVersion:pilotVersion, skill:exercise.skill, lessonId, replayed:false};
     } catch (error) { db.exec('ROLLBACK'); throw error; }
   } finally { db.close(); }
 }

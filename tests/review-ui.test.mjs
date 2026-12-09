@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { reviewDirection,offlineAnswerDisclosure } from '../web/review.js';
+import { reviewDirection,offlineAnswerDisclosure,visibleOfflineCards } from '../web/review.js';
 test('direction is labeled only for known dictionary card IDs',()=>{
   assert.equal(reviewDirection('authored:dictionary:hon:jp-ru'),'Японский → русский');
   assert.equal(reviewDirection('authored:dictionary:hon:ru-jp'),'Русский → японский');
@@ -27,4 +27,21 @@ test('authored RU→JP queue withholds kanji and reading until reveal',async t=>
   const queue=await (await fetch(base+'/reviews')).json();assert.equal(queue.card.front,'кошка');
   assert.equal(reviewDirection(queue.card.id),'Русский → японский');assert.doesNotMatch(JSON.stringify(queue),/猫|ねこ|"back"/);
   const reveal=await (await post('/reviews/reveal',{id:queue.card.id})).json();assert.match(reveal.back,/猫/);assert.match(reveal.back,/ねこ/);
+});
+
+test('specific direction opens exactly its card and respects its schedule',async t=>{
+ const dir=await mkdtemp(join(tmpdir(),'nihongo-target-review-'));const server=createApp({dataRoot:dir});await new Promise(ok=>server.listen(0,'127.0.0.1',ok));t.after(async()=>{await new Promise(ok=>server.close(ok));await rm(dir,{recursive:true,force:true});});
+ const base=`http://127.0.0.1:${server.address().port}/api/v1`;const post=(path,body)=>fetch(base+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+ const a=await (await post('/dictionary/review-card',{wordId:'neko',direction:'jp-ru'})).json();const b=await (await post('/dictionary/review-card',{wordId:'neko',direction:'ru-jp'})).json();
+ for(const [item,front] of [[a,'猫'],[b,'кошка']]){const value=await (await fetch(`${base}/reviews?card=${encodeURIComponent(item.card.id)}`)).json();assert.equal(value.selection,'ready');assert.equal(value.card.id,item.card.id);assert.equal(value.card.front,front);assert.doesNotMatch(JSON.stringify(value),/"back"/);const reveal=await (await post('/reviews/reveal',{id:item.card.id})).json();assert.ok(reveal.back);}
+ await post('/reviews/rate',{id:b.card.id,rating:'good',clientId:'selected-one'});const unavailable=await (await fetch(`${base}/reviews?card=${encodeURIComponent(b.card.id)}`)).json();assert.equal(unavailable.selection,'not_due');assert.equal(unavailable.card,null);
+ assert.equal((await (await fetch(`${base}/reviews?card=unknown`)).json()).selection,'missing');assert.equal((await fetch(`${base}/reviews?card=x&card=y`)).status,400);
+ assert.equal((await (await post('/dictionary/review-card',{wordId:'neko',direction:'ru-jp'})).json()).added,false);assert.equal((await (await fetch(`${base}/reviews?card=${encodeURIComponent(b.card.id)}`)).json()).selection,'not_due');
+});
+
+
+test('specific reverse card hides all other saved fronts until leaving selection',()=>{
+ const cards=[{id:'authored:dictionary:neko:jp-ru',front:'猫'},{id:'authored:dictionary:neko:ru-jp',front:'кошка'}];
+ const visible=visibleOfflineCards(cards,'authored:dictionary:neko:ru-jp');assert.deepEqual(visible,[cards[1]]);assert.doesNotMatch(JSON.stringify(visible),/猫/);
+ assert.deepEqual(visibleOfflineCards(cards,null),cards);assert.deepEqual(visibleOfflineCards(cards,'missing'),[]);
 });

@@ -19,6 +19,7 @@ export function gradePilotOpen(exerciseId, answer) {
     const topic = value.startsWith('これは'+noun);
     const suffix = value.slice(('これ'+(topic?'は':'')+noun).length);
     if (topic && suffix === 'ですか') return {verdict:'correct',feedback:'Верно: は обозначает тему, а ですか оформляет вежливый вопрос.'};
+    if (topic && (suffix === 'です' || suffix === '') && /[?？]\s*$/u.test(answer)) return {verdict:'disputed',feedback:'Вопрос с такой интонацией возможен. В этом задании требуется конструкция は…ですか.'+example};
     if (topic && suffix === 'です') return {verdict:'incorrect',feedback:'Здесь получилось утверждение. Добавьте か после です, чтобы задать вопрос.'+example};
     if (topic && suffix === '') return {verdict:'incorrect',feedback:'После существительного добавьте ですか, чтобы составить вежливый вопрос.'+example};
     if (!topic && suffix === '' && /[?？]\s*$/u.test(answer)) return {verdict:'disputed',feedback:'Разговорный вопрос может опускать は и ですか. Здесь требуется полное вежливое предложение.'+example};

@@ -1,4 +1,4 @@
-import { mountOffline, createOfflineStore, openAttemptQueue, validateQueuedAttempt, replayAttempts, discardAttempts } from './offline.js';
+import { mountOffline, createOfflineStore, openAttemptQueue, validatePilotFallback, hasPendingPilotAttempts, replayAttempts, discardAttempts } from './offline.js';
 import { createCourseOffline, createPracticeOffline, pendingForExercise, courseAttemptId } from './offline-course.js';
 import { shellReady } from './offline-reviews.js';
 const $lesson = selector => document.querySelector(selector);
@@ -25,15 +25,17 @@ async function queueInfo() {
   try { const queue = await openAttemptQueue(indexedDB); const rows = await queue.list(); queue.close();
     const blocked=rows.filter(row=>row.status==='blocked').length;
     queueStatus.textContent = rows.length ? `Ожидают отправки: ${rows.length-blocked}; отклонено: ${blocked}. Ответы ещё не проверены.${blocked ? ' Проверьте версию урока или удалите отклонённые ответы.' : ''}` : 'Нет ожидающих ответов.';
-    syncButton.disabled = !rows.length || syncing; discardButton.disabled = !rows.length || syncing;
+    syncButton.disabled = rows.length===blocked || syncing; discardButton.disabled = !rows.length || syncing;
   } catch { queueStatus.textContent = 'Хранилище ожидающих ответов недоступно.'; syncButton.disabled = true; discardButton.disabled = true; }
 }
 async function syncQueue() {
   if (syncing) return; syncing = true; await queueInfo();
-  try { const queue = await openAttemptQueue(indexedDB); const result = await replayAttempts(queue, fetch); queue.close();
+  let report='';
+  try { const queue = await openAttemptQueue(indexedDB); let result;try {result=await replayAttempts(queue, fetch);} finally {queue.close();}
     if (result.sent) await loadLesson();
-  } catch { /* Queue remains intact when storage or network is unavailable. */ }
-  finally { syncing = false; await queueInfo(); }
+    report=` Отправлено: ${result.sent}.`+(result.offline?' Сервер недоступен или не подтвердил ответ; оставшиеся ответы сохранены.':'');
+  } catch {report=' Не удалось отправить ответы; очередь сохранена.';}
+  finally { syncing = false; await queueInfo();queueStatus.textContent+=report; }
 }
 syncButton.addEventListener('click',syncQueue);
 discardButton.addEventListener('click',async () => {
@@ -125,7 +127,7 @@ function ensureCachedOptions(packs) {
 courseInfo();if(navigator.onLine)syncCourse(false);
 
 const baseChapterIds = ['sentences','actions','past','requests','places','description','quantity','intentions','sequence','experience','conditions','communication'];
-const continuationChapterIds = ['discourse','context'];
+const continuationChapterIds = ['discourse','context','nuance'];
 const practiceChapterIds = [...baseChapterIds,...continuationChapterIds];
 
 function showChapters() {
@@ -278,7 +280,7 @@ function renderLesson() {
         if (requestLesson === 'desuka-prototype') {
           let pending = [];
           try { const queue = await openAttemptQueue(indexedDB); pending = await queue.list(); queue.close(); } catch {}
-          if (pending.length) throw new Error('Pending attempts');
+          if (hasPendingPilotAttempts(pending)) throw new Error('Pending attempts');
         }
         const response = await fetch('/api/v1/lesson/attempt', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({clientId, exerciseId:exercise.id, answer, lessonId:requestLesson, expectedLessonVersion:requestLessonSnapshot.version})});
         if (response.status===400 || response.status===409) {const error=new Error('Attempt rejected');error.rejected=true;throw error;}
@@ -295,8 +297,7 @@ function renderLesson() {
             await courseInfo();if(navigator.onLine)syncCourse(false);return;
           }
           const saved = createOfflineStore(localStorage,fetch).read();
-          if (!saved) throw new Error('Offline pack unavailable');
-          const record = validateQueuedAttempt({clientId,exerciseId:exercise.id,answer},saved);
+          const record = validatePilotFallback({clientId,exerciseId:exercise.id,answer},requestLessonSnapshot,saved);
           const queue = await openAttemptQueue(indexedDB); const existing = await queue.list(); record.queuedAt = Math.max(record.queuedAt, ...existing.map(row => row.queuedAt + 1)); await queue.add(record); queue.close(); retries.delete(exercise.id);
           feedback.textContent = 'Ответ сохранён на устройстве и ожидает отправки. Он ещё не проверен.';
           await queueInfo(); if (navigator.onLine) syncQueue();

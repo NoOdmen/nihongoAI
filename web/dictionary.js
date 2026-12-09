@@ -47,7 +47,8 @@ async function loadSuggestions() {
         try {
           const result = await fetch('/api/v1/dictionary/review-card',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({wordId:item.wordId,direction:direction.value})});
           if (!result.ok) throw new Error();
-          suggestionStatus.textContent = (await result.json()).added ? 'Карточка добавлена в повторение.' : 'Карточка уже добавлена; расписание сохранено.';
+          const data=await result.json();suggestionStatus.textContent = data.added ? 'Карточка добавлена в повторение.' : 'Карточка уже добавлена; расписание сохранено.';
+          const link=make('a','Открыть выбранную карточку');link.href=`/reviews?card=${encodeURIComponent(data.card.id)}`;article.querySelector('[data-card-links]')?.remove();const links=make('span');links.dataset.cardLinks='';const offline=make('a','Открыть автономную копию');offline.href=link.href+'&offline=1';links.append(link,document.createTextNode(' · '),offline);article.append(links);
         } catch {suggestionStatus.textContent = 'Не удалось добавить карточку.';}
         finally {button.disabled = false;}
       });
@@ -85,6 +86,7 @@ function render(data) {
         if (!response.ok) throw new Error();
         const result = await response.json();
         status.textContent = result.added ? 'Карточка добавлена в очередь повторения.' : 'Эта карточка уже добавлена; её расписание сохранено.';
+        const link=make('a','Открыть выбранную карточку');link.href=`/reviews?card=${encodeURIComponent(result.card.id)}`;article.querySelector('[data-card-links]')?.remove();const links=make('span');links.dataset.cardLinks='';const offline=make('a','Открыть автономную копию');offline.href=link.href+'&offline=1';links.append(link,document.createTextNode(' · '),offline);article.append(links);
       } catch {status.textContent = 'Не удалось добавить карточку. Проверьте локальный сервер.';}
       finally {add.disabled = false;}
     });

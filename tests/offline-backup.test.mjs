@@ -44,3 +44,11 @@ test('restore requires a browser lock and uses exclusive replay lock',async()=>{
   assert.equal(await withOfflineLock(()=>42,true),42);assert.equal(captured.name,'nihongo-offline-sync');assert.equal(captured.options.mode,'exclusive');
  } finally {if(old)Object.defineProperty(globalThis,'navigator',old);else delete globalThis.navigator;}
 });
+
+test('backup roundtrips v1 and v2 packs and mixed-version events without rewriting',()=>{
+ const legacy=projectPilot({lesson:{...getLesson(),version:'1'}}),current=projectPilot({lesson:{...getLesson(),version:'2'}});
+ const one={...validateQueuedAttempt({clientId:'v1',exerciseId:'open',answer:'旧'},legacy),queuedAt:1,status:'blocked'};
+ const two={...validateQueuedAttempt({clientId:'v2',exerciseId:'open',answer:'新'},current),queuedAt:2,status:'pending'};
+ for(const pack of [legacy,current]){const original={...empty,pilot:pack,lessonEvents:[one,two]};const raw=encodeOfflineBackup(original),decoded=decodeOfflineBackup(raw);assert.equal(decoded.pilot.version,pack.version);assert.deepEqual(decoded.lessonEvents,[one,two]);assert.deepEqual(planOfflineRestore(raw,empty).lessonEvents,[one,two]);}
+ assert.throws(()=>encodeOfflineBackup({...empty,lessonEvents:[{...two,expectedLessonVersion:'3'}]}));
+});
