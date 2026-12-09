@@ -16,7 +16,18 @@ function render(data) {
   content.append(element('h3','Активность'),element('p',`Сегодня: ответов — ${data.today.attempts}, повторений карточек — ${data.today.reviews}. Всего повторений: ${data.reviews.total}.`));
   const days = document.createElement('ul');
   for (const day of data.activity) days.append(element('li', `${day.date}: ответов — ${day.attempts}, повторений — ${day.reviews}`));
-  content.append(days,element('h3','Уроки'));
+  content.append(days,element('h3','По заданиям и навыкам'));
+  content.append(element('p','Это числа сохранённых попыток, а не оценка владения языком. Общий счётчик выше относится только к урокам.'));
+  for (const group of data.breakdown || []) {
+    content.append(element('h4',group.label));
+    if(group.status==='unavailable'){content.append(element('p','Данные временно недоступны.'));continue;}
+    if(!group.total){content.append(element('p','Попыток пока нет.'));continue;}
+    const list=document.createElement('ul');
+    for(const item of group.tasks)list.append(element('li',`${item.id}: попыток ${item.total}, верно ${item.correct}, неверно ${item.incorrect}, спорных ${item.disputed}${item.other ? `, не распознано ${item.other}` : ''}.`));
+    content.append(list);
+    if(group.skills.length){const skills=document.createElement('ul');for(const item of group.skills)skills.append(element('li',`Навык ${item.id}: попыток ${item.total}, верно ${item.correct}, неверно ${item.incorrect}, спорных ${item.disputed}.`));content.append(skills);}
+  }
+  content.append(element('h3','Уроки'));
   const lessons=document.createElement('ul');
   for (const lesson of data.lessons) lessons.append(element('li',`${lesson.title}: ${lesson.completedExercises} из ${lesson.totalExercises} заданий${lesson.completed ? ' — завершён' : ''}`));
   content.append(lessons);

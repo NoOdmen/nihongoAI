@@ -115,3 +115,30 @@ $('#previous').addEventListener('click', () => { offset = Math.max(0, offset - l
 $('#next').addEventListener('click', () => { offset += limit; loadRecords(); });
 $('#catalog-refresh').addEventListener('click', loadCatalog);
 loadCatalog();
+
+const coverageSection = document.createElement('section');
+coverageSection.className = 'catalog';
+const coverageTitle = textElement('h2','Грамматика Hanabira: состав источника');
+const coverageStatus = textElement('p','Загрузка локального отчёта…'); coverageStatus.setAttribute('role','status');
+const coverageDetails = document.createElement('div');
+coverageSection.append(coverageTitle,coverageStatus,coverageDetails);
+document.querySelector('#catalog').after(coverageSection);
+async function loadHanabiraCoverage() {
+  try {
+    const response = await fetch('/api/v1/hanabira-coverage'); if (!response.ok) throw new Error();
+    const data = await response.json(); coverageDetails.replaceChildren();
+    if (!data) {coverageStatus.textContent='Отчёт ещё не создан. Запустите python -m content_engine.hanabira_metadata в папке проекта.'; return;}
+    coverageStatus.textContent = 'Метки уровней приведены по источнику и не подтверждают полноту JLPT. Английские данные и качество требуют проверки.';
+    const list = document.createElement('ul');
+    for (const item of data.levels) {
+      const description = item.status === 'matched' ? `${item.total} записей, структурно принято ${item.valid}, карантин ${item.quarantined}` : item.status === 'missing' ? 'файл отсутствует' : item.status === 'changed_or_invalid' ? 'файл изменён или некорректен' : 'источник или лицензия недоступны для проверки';
+      list.append(textElement('li',`${item.source_level_label}: ${description}`));
+    }
+    const rights = textElement('p',data.license_status === 'matched' ? 'Лицензия источника: CC BY 4.0; атрибуция hanabira.org. Счётчики относятся к исходным данным, а не к готовым урокам.' : 'Лицензия локальной копии не подтверждена; содержимое не учитывается как проверенное.');
+    const source = textElement('a','Репозиторий Hanabira'); source.href='https://github.com/tristcoil/hanabira.org-japanese-content'; source.rel='noopener noreferrer';
+    const license = textElement('a','Условия CC BY 4.0'); license.href='https://creativecommons.org/licenses/by/4.0/'; license.rel='noopener noreferrer';
+    const links = document.createElement('p'); links.append(source,document.createTextNode(' · '),license);
+    coverageDetails.append(list,rights,links);
+  } catch {coverageStatus.textContent='Не удалось прочитать отчёт Hanabira. Проверьте локальный сервер.';}
+}
+loadHanabiraCoverage();

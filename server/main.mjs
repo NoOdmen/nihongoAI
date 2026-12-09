@@ -32,6 +32,7 @@ assets.set('/settings.js', ['settings.js', 'text/javascript']);
 assets.set('/offline.js', ['offline.js', 'text/javascript']);
 assets.set('/lesson.js', ['lesson.js', 'text/javascript']);
 assets.set('/audio.js', ['audio.js', 'text/javascript']);
+assets.set('/listening-practice.js', ['listening-practice.js', 'text/javascript']);
 assets.set('/kana.js', ['kana.js', 'text/javascript']);
 assets.set('/kanji.js', ['kanji.js', 'text/javascript']);
 assets.set('/pronunciation.js', ['pronunciation.js', 'text/javascript']);
@@ -113,6 +114,13 @@ export function createApp({dataRoot = resolve(root,'data'), webRoot = resolve(ro
       if (url.pathname === '/api/v1/plan') return send(200, getDailyPlan(dataRoot));
       if (url.pathname === '/api/v1/tutor/status') return send(200, {available:tutor.available(),provider:'ollama'});
       if (url.pathname === '/api/v1/progress') return send(200, getProgress(dataRoot));
+      if (url.pathname === '/api/v1/hanabira-coverage') {
+        try {
+          const report = JSON.parse(await readFile(resolve(dataRoot,'hanabira-coverage.json'),'utf8'));
+          if (report?.schema !== 1 || !Array.isArray(report.levels) || report.levels.length !== 5 || report.levels.some(item => !item || !['N5','N4','N3','N2','N1'].includes(item.source_level_label) || !['matched','missing','changed_or_invalid','unavailable'].includes(item.status) || (item.status === 'matched' && ![item.valid,item.quarantined,item.total].every(value => Number.isSafeInteger(value) && value >= 0)))) throw new Error('Invalid report');
+          return send(200,report);
+        } catch (error) {if (error.code === 'ENOENT') return send(200,null); throw error;}
+      }
       if (url.pathname === '/api/v1/suggestions') return send(200, getErrorSuggestions(dataRoot));
       if (url.pathname === '/api/v1/reading') {await mkdir(dataRoot,{recursive:true}); return send(200,{reading:getReading(),state:getReadingState(readingDb)});}
       if (url.pathname === '/api/v1/writing') {await mkdir(dataRoot,{recursive:true}); return send(200,{writing:getWriting(),state:getWritingState(writingDb)});}

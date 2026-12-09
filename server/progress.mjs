@@ -30,7 +30,8 @@ export function getProgress(dataRoot, now = new Date()) {
     const columns = new Set(db.prepare('PRAGMA table_info(lesson_attempts)').all().map(row=>row.name));
     const lesson = columns.has('lesson_id') ? 'lesson_id' : "'desuka-prototype' AS lesson_id";
     const version = columns.has('lesson_version') ? 'lesson_version' : "'1' AS lesson_version";
-    return db.prepare(`SELECT ${lesson},${version},exercise_id,verdict,created_at FROM lesson_attempts`).all();
+    const skill = columns.has('skill') ? 'skill' : "'unclassified' AS skill";
+    return db.prepare(`SELECT ${lesson},${version},${skill},exercise_id,verdict,created_at FROM lesson_attempts`).all();
   }) ?? [];
   const counts = {correct:0,incorrect:0,disputed:0,other:0,total:attempts.length,accuracyPercent:null};
   const correct = new Set();
@@ -52,5 +53,25 @@ export function getProgress(dataRoot, now = new Date()) {
     const completedExercises = required.filter(exercise=>correct.has(`${lesson.id}\0${lesson.version}\0${exercise.id}`)).length;
     return {id:lesson.id,title:lesson.title,version:lesson.version,completedExercises,totalExercises:required.length,completed:required.length>0 && completedExercises===required.length};
   });
-  return {attempts:counts,reviews:{total:reviewTimes.length},today:byDay.get(today),activity,lessons};
+  const groups = [{id:'lesson',label:'Уроки',status:attempts.length?'available':'no_data',rows:attempts.map(row=>({task:`${row.lesson_id} / ${row.exercise_id}`,skill:row.skill,verdict:row.verdict}))}];
+  for (const [id,label,filename,table,sql] of [
+    ['reading','Чтение','reading.sqlite','reading_attempts',"SELECT question_id AS task, json_extract(result_json,'$.verdict') AS verdict FROM reading_attempts"],
+    ['kana','Кана','kana.sqlite','kana_attempts',"SELECT script || ' / ' || character AS task, CASE correct WHEN 1 THEN 'correct' WHEN 0 THEN 'incorrect' ELSE 'other' END AS verdict FROM kana_attempts"],
+    ['writing','Письмо','writing.sqlite','writing_attempts',"SELECT task_id AS task, json_extract(result_json,'$.verdict') AS verdict FROM writing_attempts"]
+  ]) {
+    try {const rows=readOnly(join(dataRoot,filename),db=>hasTable(db,table)?db.prepare(sql).all():[]) ?? [];
+      groups.push({id,label,status:rows.length?'available':'no_data',rows});
+    } catch {groups.push({id,label,status:'unavailable',rows:[]});}
+  }
+  const breakdown=groups.map(({id,label,status,rows})=>{
+    const tasks=new Map(), skills=new Map();
+    function add(map,key,verdict){
+      if(typeof key!=='string' || !key || key.length>256) key='Не размечено';
+      let item=map.get(key);if(!item){item={id:key,total:0,correct:0,incorrect:0,disputed:0,other:0};map.set(key,item);}
+      item.total++;if(['correct','incorrect','disputed'].includes(verdict))item[verdict]++;else item.other++;
+    }
+    for(const row of rows){add(tasks,row.task,row.verdict);if(id==='lesson')add(skills,row.skill,row.verdict);}
+    return {id,label,status,total:rows.length,tasks:[...tasks.values()],skills:[...skills.values()]};
+  });
+  return {attempts:counts,reviews:{total:reviewTimes.length},today:byDay.get(today),activity,lessons,breakdown};
 }

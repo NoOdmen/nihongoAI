@@ -54,3 +54,27 @@ test('progress HTTP endpoint exposes aggregates and not attempt text', async t =
   assert.equal(data.attempts.disputed,1); assert.equal(data.attempts.accuracyPercent,null);
   assert.doesNotMatch(JSON.stringify(data),/private response|http-test/);
 });
+
+test('task breakdown aggregates persisted lesson, reading, kana and writing without answer text',async()=>{
+ const {submitReading}=await import('../server/reading.mjs');const {submitKana}=await import('../server/kana.mjs');const {submitWriting}=await import('../server/writing.mjs');
+ const dir=mkdtempSync(join(tmpdir(),'nihongo-breakdown-'));
+ try {
+  submitAttempt(join(dir,'learner.sqlite'),{clientId:'lesson-1',exerciseId:'choice',answer:'Это книга?'});
+  submitReading(join(dir,'reading.sqlite'),{clientId:'reading-1',questionId:'owner',answer:'Моя'});
+  submitKana(join(dir,'kana.sqlite'),{clientId:'kana-1',script:'hiragana',character:'あ',answer:'i'});
+  submitWriting(join(dir,'writing.sqlite'),{clientId:'writing-1',taskId:'eat-polite',answer:'private-unrecognized'});
+  const progress=getProgress(dir),group=id=>progress.breakdown.find(item=>item.id===id);
+  assert.equal(group('lesson').total,1);assert.equal(group('lesson').skills[0].id,'question-ka');
+  assert.deepEqual(group('reading').tasks[0],{id:'owner',total:1,correct:1,incorrect:0,disputed:0,other:0});
+  assert.equal(group('kana').tasks[0].incorrect,1);assert.equal(group('writing').tasks[0].disputed,1);
+  assert.equal(progress.attempts.total,1);assert.doesNotMatch(JSON.stringify(progress),/private-unrecognized|writing-1/);
+ } finally {rmSync(dir,{recursive:true,force:true});}
+});
+test('empty and unreadable task stores have distinct status without creating databases',()=>{
+ const dir=mkdtempSync(join(tmpdir(),'nihongo-breakdown-empty-'));
+ try {
+  let progress=getProgress(dir);assert.equal(progress.breakdown.find(item=>item.id==='kana').status,'no_data');assert.equal(existsSync(join(dir,'kana.sqlite')),false);
+  writeFileSync(join(dir,'writing.sqlite'),'not a sqlite database');progress=getProgress(dir);
+  assert.equal(progress.breakdown.find(item=>item.id==='writing').status,'unavailable');assert.equal(progress.breakdown.find(item=>item.id==='reading').status,'no_data');
+ } finally {rmSync(dir,{recursive:true,force:true});}
+});
