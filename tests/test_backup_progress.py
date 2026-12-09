@@ -14,14 +14,14 @@ class BackupProgressTests(unittest.TestCase):
             root = Path(temp)
             data = root / 'data'
             data.mkdir()
-            for name in ('learner.sqlite', 'reviews.sqlite', 'diagnostics.sqlite'):
+            for name in ('learner.sqlite', 'reviews.sqlite', 'diagnostics.sqlite', 'dialogue.sqlite'):
                 with closing(sqlite3.connect(data / name)) as db:
                     db.execute('CREATE TABLE records (value TEXT)')
                     db.execute('INSERT INTO records VALUES (?)', (name,))
                     db.commit()
             backup(data, root / 'backup')
             restore(root / 'backup', root / 'restored')
-            for name in ('learner.sqlite', 'reviews.sqlite', 'diagnostics.sqlite'):
+            for name in ('learner.sqlite', 'reviews.sqlite', 'diagnostics.sqlite', 'dialogue.sqlite'):
                 with closing(sqlite3.connect(root / 'restored' / name)) as db:
                     self.assertEqual(db.execute('SELECT value FROM records').fetchone(), (name,))
             with self.assertRaises(FileExistsError):
@@ -54,6 +54,7 @@ class BackupProgressTests(unittest.TestCase):
             restore(root / 'backup', root / 'restored')
             self.assertTrue((root / 'restored' / 'learner.sqlite').exists())
             self.assertFalse((root / 'restored' / 'diagnostics.sqlite').exists())
+            self.assertFalse((root / 'restored' / 'dialogue.sqlite').exists())
 
 
 if __name__ == '__main__':
