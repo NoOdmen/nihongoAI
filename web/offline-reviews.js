@@ -1,4 +1,5 @@
 import {withOfflineLock} from './offline.js';
+import {decodeOfflineBackup,planOfflineRestore,holdRestoredEvents} from './offline-backup.js';
 // Explicitly selected private cards only. Nothing here intercepts or caches HTTP requests.
 const MAX_CARDS=10;
 const RATINGS=new Set(['again','hard','good','easy']);
@@ -50,6 +51,15 @@ export function openOfflineReviews(indexedDB) {
         listCards:()=>transaction(['cards'],'readonly',(tx,done)=>{const req=tx.objectStore('cards').getAll();req.onsuccess=()=>done(req.result);}),
         listEvents:()=>transaction(['events'],'readonly',(tx,done)=>{const req=tx.objectStore('events').getAll();req.onsuccess=()=>done(req.result);}),
         snapshot:()=>transaction(['cards','events'],'readonly',(tx,done)=>{const cards=tx.objectStore('cards').getAll(),events=tx.objectStore('events').getAll();let left=2;const finish=()=>{if(!--left)done({cards:cards.result,reviewEvents:events.result});};cards.onsuccess=finish;events.onsuccess=finish;}),
+        async restoreBackup(raw) {
+          const incoming=decodeOfflineBackup(raw);
+          if(incoming.pilot!==null || incoming.lessonEvents.length)throw new RangeError('Backup contains lesson data');
+          return transaction(['cards','events'],'readwrite',(tx,done)=>{
+            const cards=tx.objectStore('cards'),events=tx.objectStore('events'),a=cards.getAll(),b=events.getAll();let left=2;
+            const finish=()=>{if(--left)return;try{const plan=planOfflineRestore(raw,{pilot:null,lessonEvents:[],cards:a.result,reviewEvents:b.result});for(const card of plan.cards)cards.add(card);for(const event of holdRestoredEvents(plan.reviewEvents))events.add(event);done({cards:plan.cards.length,events:plan.reviewEvents.length});}catch{tx.abort();}};
+            a.onsuccess=finish;b.onsuccess=finish;
+          });
+        },
         async enqueue(cardId,rating,clientId,expectedCard) {
           return transaction(['cards','events'],'readwrite',(tx,done)=>{
             const get=tx.objectStore('cards').get(cardId); get.onsuccess=()=>{

@@ -6,10 +6,10 @@ const history = section.querySelector('[data-diagnostic-history]');
 let definition, retry, loadSequence=0;
 const label=make('label','Выберите проверку');label.htmlFor='diagnostic-set';
 const selector=document.createElement('select');selector.id='diagnostic-set';
-for(const [id,title] of [['starter-skills','Начальные пять навыков'],['minna-7-9-skills','Дополнительно: темы Minna 7–9'],['minna-11-12-skills','Дополнительно: темы Minna 11–12'],['minna-1-6-10-skills','Дополнительно: темы Minna 1–6 и 10'],['starter-transfer-writing','Самостоятельные письменные ответы'],['starter-reading-comprehension','Понимание коротких текстов'],['starter-listening-comprehension','Понимание коротких аудиофрагментов'],['starter-listening-details','Аудирование: две новые реплики'],['intro-curriculum-checkpoint','Контрольный срез начальных тем курса']]) {const option=make('option',title);option.value=id;selector.append(option);}
+for(const [id,title] of [['starter-skills','Начальные пять навыков'],['minna-7-9-skills','Дополнительно: темы Minna 7–9'],['minna-11-12-skills','Дополнительно: темы Minna 11–12'],['minna-1-6-10-skills','Дополнительно: темы Minna 1–6 и 10'],['starter-transfer-writing','Самостоятельные письменные ответы'],['starter-reading-comprehension','Понимание коротких текстов'],['starter-listening-comprehension','Понимание коротких аудиофрагментов'],['starter-listening-details','Аудирование: две новые реплики'],['intro-curriculum-checkpoint','Контрольный срез начальных тем курса'],['independent-long-reading','Понимание связного текста']]) {const option=make('option',title);option.value=id;selector.append(option);}
 form.before(label,selector);
 const selectedSet=new URLSearchParams(location.search).get('set');
-if (['starter-skills','minna-7-9-skills','minna-11-12-skills','minna-1-6-10-skills','starter-transfer-writing','starter-reading-comprehension','starter-listening-comprehension','starter-listening-details','intro-curriculum-checkpoint'].includes(selectedSet)) selector.value=selectedSet;
+if (['starter-skills','minna-7-9-skills','minna-11-12-skills','minna-1-6-10-skills','starter-transfer-writing','starter-reading-comprehension','starter-listening-comprehension','starter-listening-details','intro-curriculum-checkpoint','independent-long-reading'].includes(selectedSet)) selector.value=selectedSet;
 selector.addEventListener('change',()=>{retry=null;window.history.replaceState(null,'',selector.value==='starter-skills'?'/diagnostics':`/diagnostics?set=${encodeURIComponent(selector.value)}`);start();});
 
 function renderHistory(entries) {
@@ -25,13 +25,13 @@ function renderHistory(entries) {
     article.append(list);
     if(Array.isArray(result.translations)) {
       const details=make('details');details.append(make('summary','Показать переводы текстов'));
-      for(const passage of result.translations)details.append(make('p',`${passage.title}: ${passage.translation}`));
+      for(const passage of result.translations){details.append(make('p',`${passage.title}: ${passage.translation}`));if(passage.analysis)details.append(make('p',`Разбор: ${passage.analysis}`));}
       article.append(details);
     }
     const weak = result.results.find(item => item.correct === false && item.lessonId === result.recommendedLessonId);
     if (weak && /^[a-z0-9-]+$/.test(weak.lessonId)) {
       const paragraph=make('p',`Рекомендуем повторить: ${weak.skill}. `);const link=make('a','Открыть урок');link.href=`/course?lesson=${encodeURIComponent(weak.lessonId)}`;paragraph.append(link);article.append(paragraph);
-    } else article.append(make('p',weak ? `Рекомендуем повторить: ${weak.skill}.` : result.disputedCount ? 'Есть ответы, которым нужна проверка; вывод об их правильности не сделан.' : 'Все ответы верны в пределах этой небольшой проверки.'));
+    } else article.append(make('p',weak ? `Рекомендуем повторить: ${weak.skill}.` : result.disputedCount ? 'Есть ответы, которым нужна проверка; вывод об их правильности не сделан.' : result.results.some(item=>item.correct===false) ? 'Разберите отмеченные ошибки в этой проверке.' : 'Все ответы верны в пределах этой небольшой проверки.'));
     history.append(article);
   }
 }
@@ -42,7 +42,7 @@ async function loadHistory(id=definition.id, sequence=loadSequence) {
 }
 async function start() {
   const sequence=++loadSequence;form.replaceChildren();history.replaceChildren();status.textContent='Загрузка проверки…';
-  const checkpoint=selector.value==='intro-curriculum-checkpoint';
+  const checkpoint=['intro-curriculum-checkpoint','independent-long-reading'].includes(selector.value);
   section.querySelector('.diagnostic-map').hidden=checkpoint;history.parentElement.hidden=checkpoint;
   try {
     const response = await fetch(`/api/v1/diagnostic?set=${encodeURIComponent(selector.value)}`); if (!response.ok) throw new Error();

@@ -1,6 +1,6 @@
 import { offlineLockAvailable } from './offline.js';
 import { openOfflineReviews, replayOfflineReviews, shellReady } from './offline-reviews.js';
-import {encodeOfflineBackup} from './offline-backup.js';
+import {encodeOfflineBackup,decodeOfflineBackup} from './offline-backup.js';
 // Only IDs created by our dictionary and context-card flow have a known direction.
 export function reviewDirection(id) {
   if(typeof id==='string' && /^authored:context:[a-f0-9]{64}$/.test(id)) return 'Японский → русский';
@@ -147,10 +147,12 @@ const offlineSave=document.createElement('button'); offlineSave.type='button'; o
 const offlineSync=document.createElement('button'); offlineSync.type='button'; offlineSync.textContent='Отправить ожидающие оценки';
 const offlinePurge=document.createElement('button'); offlinePurge.type='button'; offlinePurge.textContent='Удалить сохранённые карточки и оценки';
 const offlineExport=document.createElement('button');offlineExport.type='button';offlineExport.textContent='Скачать копию сохранённых карточек и оценок';
+const transfer=document.createElement('details'),transferTitle=document.createElement('summary'),transferHelp=document.createElement('p'),transferLabel=document.createElement('label'),transferFile=document.createElement('input'),transferApply=document.createElement('button'),transferStatus=document.createElement('p');
+transferTitle.textContent='Восстановить копию карточек и оценок';transferHelp.textContent='Выберите отдельную копию v1 без данных пробного урока. Оценки будут ждать ручной отправки; при конфликте ничего не изменится.';transferLabel.textContent='Файл копии ';transferFile.type='file';transferFile.accept='application/json,.json';transferLabel.append(transferFile);transferApply.type='button';transferApply.textContent='Восстановить карточки и оценки';transferApply.disabled=true;transferStatus.setAttribute('role','status');transfer.append(transferTitle,transferHelp,transferLabel,transferApply,transferStatus);
 const readiness=document.createElement('p'); readiness.setAttribute('role','status'); readiness.textContent='Проверяем готовность автономной оболочки…';
 const offlineStatus=document.createElement('p'); offlineStatus.setAttribute('role','status');
 const offlineList=document.createElement('div');
-offlineSection.append(offlineTitle,offlineDescription,offlineSave,document.createTextNode(' '),offlineSync,document.createTextNode(' '),offlineExport,document.createTextNode(' '),offlinePurge,readiness,offlineStatus,offlineList);
+offlineSection.append(offlineTitle,offlineDescription,offlineSave,document.createTextNode(' '),offlineSync,document.createTextNode(' '),offlineExport,document.createTextNode(' '),offlinePurge,transfer,readiness,offlineStatus,offlineList);
 review('#review').append(offlineSection);
 let offlineBusy=false, offlineReady=false, offlineMessage='';
 async function checkShell() {
@@ -223,7 +225,10 @@ offlinePurge.addEventListener('click',async()=>{
   catch {offlineStatus.textContent='Не удалось удалить локальные данные.';}
 });
 offlineSync.addEventListener('click',()=>syncOffline(true));
-offlineExport.addEventListener('click',async()=>{try{const store=await openOfflineReviews(indexedDB);let snapshot;try{snapshot=await store.snapshot();}finally{store.close();}const raw=encodeOfflineBackup({pilot:null,lessonEvents:[],...snapshot});const url=URL.createObjectURL(new Blob([raw],{type:'application/json'}));const link=document.createElement('a');link.href=url;link.download='nihongo-offline-reviews.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);await showOffline('Копия карточек и оценок скачана. Восстановление доступно в настройках при наличии Web Locks.');}catch{await showOffline('Не удалось подготовить копию карточек и оценок.');}});
+offlineExport.addEventListener('click',async()=>{try{const store=await openOfflineReviews(indexedDB);let snapshot;try{snapshot=await store.snapshot();}finally{store.close();}const raw=encodeOfflineBackup({pilot:null,lessonEvents:[],...snapshot});const url=URL.createObjectURL(new Blob([raw],{type:'application/json'}));const link=document.createElement('a');link.href=url;link.download='nihongo-offline-reviews.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);await showOffline('Копия карточек и оценок скачана.');}catch{await showOffline('Не удалось подготовить копию карточек и оценок.');}});
+let transferGeneration=0,transferCandidate=null;
+transferFile.addEventListener('change',async()=>{const generation=++transferGeneration;transferCandidate=null;transferApply.disabled=true;try{const file=transferFile.files[0];if(!file || file.size>1024*1024)throw new RangeError();const raw=await file.text();if(generation!==transferGeneration)return;const data=decodeOfflineBackup(raw);if(data.pilot!==null || data.lessonEvents.length)throw new RangeError();transferCandidate=raw;transferApply.disabled=false;transferStatus.textContent=`Файл проверен: карточек ${data.cards.length}, оценок ${data.reviewEvents.length}.`; }catch{if(generation===transferGeneration)transferStatus.textContent='Файл повреждён или содержит данные урока; ничего не изменено.';}finally{if(generation===transferGeneration)transferFile.value='';}});
+transferApply.addEventListener('click',async()=>{if(!transferCandidate || offlineBusy)return;const raw=transferCandidate;transferCandidate=null;transferApply.disabled=true;offlineBusy=true;try{const store=await openOfflineReviews(indexedDB);let result;try{result=await store.restoreBackup(raw);}finally{store.close();}transferStatus.textContent=`Восстановлено карточек: ${result.cards}, оценок: ${result.events}. Восстановленные оценки ждут ручной отправки.`;}catch{transferStatus.textContent='Конфликт или ошибка хранилища. Данные не изменены.';}finally{offlineBusy=false;await showOffline();}});
 window.addEventListener('online',()=>syncOffline(false));
 if (navigator.onLine) syncOffline(); else showOffline();
 

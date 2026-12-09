@@ -253,3 +253,31 @@ test('checkpoint UI hides history and course map until the learner ends the atte
  runInNewContext(script,context);await new Promise(r=>setImmediate(r));assert.equal(map.hidden,true);assert.equal(history.parentElement.hidden,true);assert.equal(calls.some(url=>url.includes('/history')),false);
  const stop=form.children.find(item=>item.textContent==='Прервать попытку и открыть историю');assert.ok(stop);await stop.handlers.click();assert.equal(history.parentElement.hidden,false);assert.equal(form.children.length,0);assert.ok(calls.some(url=>url.includes('/history')));assert.match(status.textContent,/прервана/);
 });
+
+test('independent long reading withholds keys and analysis, grades and isolates history',async t=>{
+ const dir=mkdtempSync(join(tmpdir(),'nihongo-long-diagnostic-')),db=join(dir,'diagnostics.sqlite'),id='independent-long-reading';
+ const app=createApp({dataRoot:dir});await new Promise(r=>app.listen(0,'127.0.0.1',r));t.after(async()=>{await new Promise(r=>app.close(r));rmSync(dir,{recursive:true,force:true});});
+ const base=`http://127.0.0.1:${app.address().port}`,set=await (await fetch(`${base}/api/v1/diagnostic?set=${id}`)).json();
+ assert.equal(set.version,'1');assert.equal(set.items.length,5);assert.equal(set.passages.length,1);
+ assert.ok(set.sources.every(item=>item.kind==='local' && item.status==='license_unverified'));
+ assert.ok(!JSON.stringify(set).includes('translation') && !JSON.stringify(set).includes('analysis'));
+ assert.ok(set.items.every(item=>!('answer' in item) && !('feedback' in item)));
+ const answers=[{itemId:'photo-main',answer:'О подготовке к совместной поездке на фотовыставку и дороге туда.'},{itemId:'photo-reference',answer:'К фотоаппарату организаторов выставки.'},{itemId:'photo-order',answer:'Они сразу сели на автобус.'},{itemId:'photo-detail',answer:'Пятнадцать минут.'},{itemId:'photo-inference',answer:'Пять минут.'}];
+ const send=()=>fetch(`${base}/api/v1/diagnostic/submit`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({clientId:'long-one',diagnosticId:id,answers})});
+ const response=await send();assert.equal(response.status,200);const result=await response.json();
+ assert.equal(result.correctCount,4);assert.equal(result.totalCount,5);assert.equal(result.results[1].correct,false);assert.match(result.results[1].feedback,/фотоаппарату Танаки/);
+ assert.match(result.translations[0].translation,/9:55/);assert.match(result.translations[0].analysis,/そのカメラ/);assert.equal((await (await send()).json()).replayed,true);
+ assert.equal((await (await fetch(`${base}/api/v1/diagnostic/history?set=${id}`)).json()).length,1);
+ assert.equal((await (await fetch(`${base}/api/v1/diagnostic/history?set=starter-reading-comprehension`)).json()).length,0);
+ assert.equal(getDiagnosticHistory(db).length,0);
+});
+
+test('independent long reading UI hides prior results until submission or explicit interruption',async()=>{
+ const {runInNewContext}=await import('node:vm');const script=readFileSync(new URL('../web/diagnostics.js',import.meta.url),'utf8'),id='independent-long-reading';
+ class Element {constructor(tag){this.tag=tag;this.children=[];this.handlers={};this.textContent='';this.value='';this.disabled=false;this.hidden=false;}append(...children){this.children.push(...children);}before(...children){this.beforeChildren=children;}replaceChildren(...children){this.children=children;}addEventListener(name,fn){this.handlers[name]=fn;}setAttribute(){}querySelector(selector){return selector==='button[type=submit]'?this.children.find(child=>child.type==='submit'):null;}}
+ const form=new Element('form'),status=new Element('p'),history=new Element('div'),coverage=new Element('p'),map=new Element('details');history.parentElement=new Element('section');
+ const section={querySelector:s=>({'form':form,'[data-diagnostic-status]':status,'[data-diagnostic-history]':history,'[data-diagnostic-coverage]':coverage,'.diagnostic-map':map}[s])},calls=[];
+ const context={document:{querySelector:()=>section,createElement:tag=>new Element(tag),createTextNode:text=>({textContent:text})},location:{search:`?set=${id}`},URLSearchParams,window:{history:{replaceState(){}}},fetch:async url=>{calls.push(url);return {ok:true,json:async()=>url.includes('/history')?[]:getDiagnostic(id)}},crypto:{randomUUID:()=> 'id'}};
+ runInNewContext(script,context);await new Promise(r=>setImmediate(r));assert.equal(map.hidden,true);assert.equal(history.parentElement.hidden,true);assert.equal(calls.some(url=>url.includes('/history')),false);
+ const stop=form.children.find(item=>item.textContent==='Прервать попытку и открыть историю');assert.ok(stop);await stop.handlers.click();assert.equal(history.parentElement.hidden,false);assert.equal(form.children.length,0);assert.ok(calls.some(url=>url.includes('/history')));
+});
