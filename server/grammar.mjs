@@ -132,7 +132,14 @@ const notes = {
     usage:'Форма на ましょう может выражать предложение сделать что-либо вместе.',
     limitations:'Точный смысл и уместность предложения зависят от ситуации.',
     comparisons:[{lessonId:'starter-polite-request',explanation:'ましょう может предлагать совместное действие; てください просит собеседника выполнить действие.'}]
-  }
+  },
+  'starter-means-de': {construction:'手段・言語 + で',meaning:'Средство действия или язык',usage:'で может обозначать средство действия или язык речи.',limitations:'У で есть и другие употребления, включая место действия.',comparisons:[{lessonId:'starter-place-action',explanation:'で может обозначать средство или место; смысл зависит от контекста.'}]},
+  'starter-give-receive': {construction:'人に物をあげます / もらいます',meaning:'Передача и получение',usage:'あげます и もらいます описывают передачу с разных точек зрения.',limitations:'Выбор глагола зависит от направления передачи и перспективы говорящего.',comparisons:[{lessonId:'starter-object-wo',explanation:'を отмечает передаваемый предмет; に — участника передачи.'}]},
+  'starter-i-adjective': {construction:'い / くない',meaning:'Отрицание い-прилагательного',usage:'У 高い конечное い заменяется на くない.',limitations:'Есть исключения, например いい → よくない.',comparisons:[{lessonId:'starter-na-adjective',explanation:'な-прилагательные образуют отрицание иначе.'}]},
+  'starter-na-adjective': {construction:'な-прилагательное + です / ではありません',meaning:'Утверждение и отрицание признака',usage:'静かです утверждает признак, 静かではありません отрицает.',limitations:'Разговорные варианты и прошедшие формы здесь не рассматриваются.',comparisons:[{lessonId:'starter-i-adjective',explanation:'い-прилагательные используют другую отрицательную форму.'}]},
+  'starter-adjective-noun': {construction:'高い本 / 静かな部屋',meaning:'Признак перед существительным',usage:'Перед существительным い-прилагательное сохраняет い, а な-прилагательное получает な.',limitations:'Принадлежность прилагательного к группе необходимо знать отдельно.',comparisons:[{lessonId:'starter-na-adjective',explanation:'な ставится перед существительным, но не перед です в сказуемом.'}]},
+  'starter-like': {construction:'物が好きです',meaning:'Выражение предпочтения',usage:'好き — な-прилагательное; предмет предпочтения часто отмечается が.',limitations:'Рассмотрена простая модель; возможны другие темы и контексты.',comparisons:[{lessonId:'starter-na-adjective',explanation:'好き относится к な-прилагательным.'}]},
+  'starter-reason-kara': {construction:'причина + から',meaning:'Объяснение причины',usage:'から после предложения может связывать причину с результатом.',limitations:'から также отмечает исходную точку или временную границу.',comparisons:[{lessonId:'starter-from-to',explanation:'Здесь から связывает причину с результатом; в маршруте отмечает исходную точку.'}]}
 };
 const normalize = text => text.normalize('NFKC').toLocaleLowerCase('ru').trim();
 

@@ -12,7 +12,24 @@ const diagnostic = {
   ]
 };
 
-export function getDiagnostic() {
+const minna79 = {
+  id:'minna-7-9-skills',version:'1',title:'Дополнительная проверка: темы Minna 7–9',
+  coverage:'Семь авторских заданий с выбором ответа по отдельным темам, связанным с Minna 7–9. Это не полная проверка глав и не определение уровня JLPT. Чтение связных текстов, аудирование, письменная и устная речь здесь не проверяются; задания ожидают лингвистической проверки.',
+  items:[
+    {id:'means',skill:'Средство действия с で',lessonId:'starter-means-de',prompt:'В «公園で日本語で話します» что обозначают две частицы で?',options:['Сначала язык, затем место.','Сначала место, затем язык.','Обе обозначают направление.'],answer:'Сначала место, затем язык.',feedback:'公園で обозначает место действия, 日本語で — язык речи.'},
+    {id:'give',skill:'Передача с あげます',lessonId:'starter-give-receive',prompt:'Что означает «友達に本をあげます»?',options:['Получаю книгу от друга.','Читаю книгу друга.','Даю книгу другу.'],answer:'Даю книгу другу.',feedback:'あげます обозначает передачу другому человеку.'},
+    {id:'receive',skill:'Получение с もらいます',lessonId:'starter-give-receive',prompt:'Что означает «友達に本をもらいます»?',options:['Даю книгу другу.','Получаю книгу от друга.','Читаю книгу друга.'],answer:'Получаю книгу от друга.',feedback:'もらいます обозначает получение.'},
+    {id:'iadj',skill:'い-прилагательное',lessonId:'starter-i-adjective',prompt:'Какое выражение означает «книга интересная»?',options:['本はおもしろくないです。','本はおもしろいです。','本は静かです。'],answer:'本はおもしろいです。',feedback:'おもしろい — интересный; おもしろくない выражает отрицание.'},
+    {id:'naadj',skill:'な-прилагательное',lessonId:'starter-na-adjective',prompt:'Какое выражение означает «комната тихая»?',options:['部屋は静かではありません。','部屋はおもしろいです。','部屋は静かです。'],answer:'部屋は静かです。',feedback:'静かです — вежливое утверждение «тихо».'},
+    {id:'like',skill:'Нравится с が',lessonId:'starter-like',prompt:'Как выразить «мне нравится японский язык»?',options:['日本語が好きではありません。','日本語が好きです。','日本語を勉強します。'],answer:'日本語が好きです。',feedback:'好きです выражает симпатию; が отмечает то, что нравится.'},
+    {id:'reason',skill:'Причина с から',lessonId:'starter-reason-kara',prompt:'Какую роль играет から в «忙しいですから、行きません»?',options:['Обозначает вопрос.','Обозначает причину.','Обозначает получателя.'],answer:'Обозначает причину.',feedback:'から связывает причину с последующим результатом.'}
+  ]
+};
+const diagnostics=new Map([[diagnostic.id,diagnostic],[minna79.id,minna79]]);
+function definition(id=diagnostic.id){const item=diagnostics.get(id);if(!item)throw new RangeError('Unknown diagnostic');return item;}
+
+export function getDiagnostic(id=diagnostic.id) {
+  const diagnostic=definition(id);
   return {...diagnostic,items:diagnostic.items.map(({answer,feedback,...item}) => structuredClone(item))};
 }
 
@@ -26,7 +43,9 @@ function openDb(path) {
 }
 
 export function submitDiagnostic(dbPath, input) {
-  if (!input || typeof input !== 'object' || Array.isArray(input) || Object.keys(input).some(k => !['clientId','answers'].includes(k)) || typeof input.clientId !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(input.clientId) || !Array.isArray(input.answers) || input.answers.length !== diagnostic.items.length) throw new RangeError('Invalid diagnostic submission');
+  if (!input || typeof input !== 'object' || Array.isArray(input) || Object.keys(input).some(k => !['clientId','answers','diagnosticId'].includes(k)) || typeof input.clientId !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(input.clientId) || !Array.isArray(input.answers)) throw new RangeError('Invalid diagnostic submission');
+  const diagnostic=definition(input.diagnosticId);
+  if(input.answers.length!==diagnostic.items.length)throw new RangeError('Invalid diagnostic submission');
   const choices = new Map();
   for (const entry of input.answers) {
     if (!entry || typeof entry !== 'object' || Array.isArray(entry) || Object.keys(entry).some(k => !['itemId','answer'].includes(k))) throw new RangeError('Invalid answer');
@@ -41,7 +60,7 @@ export function submitDiagnostic(dbPath, input) {
     try {
       const old = db.prepare('SELECT answers_json,result_json FROM diagnostic_attempts WHERE client_id=?').get(input.clientId);
       if (old) {
-        if (old.answers_json !== canonical) {const error = new Error('Diagnostic ID already used'); error.code='ID_CONFLICT'; throw error;}
+        if (old.answers_json !== canonical || JSON.parse(old.result_json).diagnosticId !== diagnostic.id) {const error = new Error('Diagnostic ID already used'); error.code='ID_CONFLICT'; throw error;}
         db.exec('COMMIT'); return {...JSON.parse(old.result_json),replayed:true};
       }
       const results = diagnostic.items.map(item => ({itemId:item.id,skill:item.skill,lessonId:item.lessonId,correct:choices.get(item.id) === item.answer,feedback:item.feedback}));
@@ -52,8 +71,9 @@ export function submitDiagnostic(dbPath, input) {
   } finally {db.close();}
 }
 
-export function getDiagnosticHistory(dbPath) {
+export function getDiagnosticHistory(dbPath, id=diagnostic.id) {
+  definition(id);
   const db = openDb(dbPath);
-  try {return db.prepare('SELECT result_json FROM diagnostic_attempts ORDER BY rowid DESC').all().map(row => JSON.parse(row.result_json));}
+  try {return db.prepare("SELECT result_json FROM diagnostic_attempts WHERE json_extract(result_json,'$.diagnosticId')=? ORDER BY rowid DESC").all(id).map(row => JSON.parse(row.result_json));}
   finally {db.close();}
 }

@@ -59,3 +59,27 @@ test('diagnostic HTTP flow validates and persists a result', async () => {
     assert.equal((await (await fetch(`${base}/api/v1/diagnostic/history`)).json()).length,1);
   } finally {await new Promise(resolve => app.close(resolve)); rmSync(dir,{recursive:true,force:true});}
 });
+
+test('Minna 7–9 set is separate, versioned and links existing lessons',async()=>{
+ const {getCurriculum}=await import('../server/curriculum.mjs');const dir=mkdtempSync(join(tmpdir(),'nihongo-diagnostic-79-'));const db=join(dir,'diagnostics.sqlite');
+ try {
+  const extra=getDiagnostic('minna-7-9-skills');assert.equal(extra.items.length,7);assert.match(extra.coverage,/выбором/);assert.match(extra.coverage,/аудирование/);assert.match(extra.coverage,/JLPT/);
+  const lessonIds=new Set(getCurriculum().lessons.map(item=>item.id));assert.ok(extra.items.every(item=>lessonIds.has(item.lessonId) && !('answer' in item)));
+  const answers=extra.items.map(item=>({itemId:item.id,answer:item.options[0]}));const result=submitDiagnostic(db,{clientId:'extra',diagnosticId:extra.id,answers});
+  assert.equal(result.totalCount,7);assert.equal(result.version,'1');assert.ok(result.correctCount<7);assert.equal(submitDiagnostic(db,{clientId:'extra',diagnosticId:extra.id,answers}).replayed,true);
+  assert.equal(getDiagnosticHistory(db).length,0);assert.equal(getDiagnosticHistory(db,extra.id).length,1);
+  assert.throws(()=>getDiagnostic('unknown'),RangeError);
+  assert.throws(()=>submitDiagnostic(db,{clientId:'extra',answers:[]}),RangeError);
+ } finally {rmSync(dir,{recursive:true,force:true});}
+});
+test('diagnostic set routes reject invalid query and keep histories separate',async t=>{
+ const dir=mkdtempSync(join(tmpdir(),'nihongo-diagnostic-sets-http-'));const app=createApp({dataRoot:dir});await new Promise(resolve=>app.listen(0,'127.0.0.1',resolve));
+ t.after(async()=>{await new Promise(resolve=>app.close(resolve));rmSync(dir,{recursive:true,force:true});});
+ const base=`http://127.0.0.1:${app.address().port}`,id='minna-7-9-skills';
+ assert.equal((await fetch(`${base}/api/v1/diagnostic?set=unknown`)).status,400);
+ assert.equal((await fetch(`${base}/api/v1/diagnostic?set=${id}&set=${id}`)).status,400);
+ const extra=await (await fetch(`${base}/api/v1/diagnostic?set=${id}`)).json();const answers=extra.items.map(item=>({itemId:item.id,answer:item.options[0]}));
+ const response=await fetch(`${base}/api/v1/diagnostic/submit`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({clientId:'second-set',diagnosticId:id,answers})});assert.equal(response.status,200);
+ assert.equal((await (await fetch(`${base}/api/v1/diagnostic/history`)).json()).length,0);
+ assert.equal((await (await fetch(`${base}/api/v1/diagnostic/history?set=${id}`)).json()).length,1);
+});

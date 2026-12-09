@@ -3,7 +3,14 @@ const make = (tag, text) => {const node = document.createElement(tag); if (text 
 const status = section.querySelector('[data-diagnostic-status]');
 const form = section.querySelector('form');
 const history = section.querySelector('[data-diagnostic-history]');
-let definition, retry;
+let definition, retry, loadSequence=0;
+const label=make('label','Выберите проверку');label.htmlFor='diagnostic-set';
+const selector=document.createElement('select');selector.id='diagnostic-set';
+for(const [id,title] of [['starter-skills','Начальные пять навыков'],['minna-7-9-skills','Дополнительно: темы Minna 7–9']]) {const option=make('option',title);option.value=id;selector.append(option);}
+form.before(label,selector);
+const selectedSet=new URLSearchParams(location.search).get('set');
+if (['starter-skills','minna-7-9-skills'].includes(selectedSet)) selector.value=selectedSet;
+selector.addEventListener('change',()=>{retry=null;window.history.replaceState(null,'',selector.value==='starter-skills'?'/diagnostics':`/diagnostics?set=${encodeURIComponent(selector.value)}`);start();});
 
 function renderHistory(entries) {
   history.replaceChildren();
@@ -16,19 +23,22 @@ function renderHistory(entries) {
     for (const item of result.results) list.append(make('li',`${item.skill}: ${item.correct ? 'верно' : 'ошибка'}. ${item.feedback}`));
     article.append(list);
     const weak = result.results.find(item => item.lessonId === result.recommendedLessonId);
-    article.append(make('p',weak ? `Рекомендуем повторить: ${weak.skill}. Выберите соответствующий урок в разделе «Начальные уроки».` : 'Все ответы верны в пределах этой небольшой проверки.'));
+    if (weak && /^[a-z0-9-]+$/.test(weak.lessonId)) {
+      const paragraph=make('p',`Рекомендуем повторить: ${weak.skill}. `);const link=make('a','Открыть урок');link.href=`/course?lesson=${encodeURIComponent(weak.lessonId)}`;paragraph.append(link);article.append(paragraph);
+    } else article.append(make('p',weak ? `Рекомендуем повторить: ${weak.skill}.` : 'Все ответы верны в пределах этой небольшой проверки.'));
     history.append(article);
   }
 }
-async function loadHistory() {
-  const response = await fetch('/api/v1/diagnostic/history');
+async function loadHistory(id=definition.id, sequence=loadSequence) {
+  const response = await fetch(`/api/v1/diagnostic/history?set=${encodeURIComponent(id)}`);
   if (!response.ok) throw new Error();
-  renderHistory(await response.json());
+  const entries=await response.json();if(sequence===loadSequence)renderHistory(entries);
 }
 async function start() {
+  const sequence=++loadSequence;form.replaceChildren();history.replaceChildren();status.textContent='Загрузка проверки…';
   try {
-    const response = await fetch('/api/v1/diagnostic'); if (!response.ok) throw new Error();
-    definition = await response.json();
+    const response = await fetch(`/api/v1/diagnostic?set=${encodeURIComponent(selector.value)}`); if (!response.ok) throw new Error();
+    const loaded=await response.json();if(sequence!==loadSequence)return;definition=loaded;
     section.querySelector('[data-diagnostic-coverage]').textContent = definition.coverage;
     form.replaceChildren();
     for (const item of definition.items) {
@@ -41,8 +51,8 @@ async function start() {
       form.append(field);
     }
     const button = make('button','Проверить ответы'); button.type = 'submit'; form.append(button);
-    await loadHistory(); status.textContent = '';
-  } catch { status.textContent = 'Не удалось загрузить диагностику. Проверьте локальный сервер.'; }
+    await loadHistory(definition.id,sequence); if(sequence===loadSequence)status.textContent = '';
+  } catch { if(sequence===loadSequence)status.textContent = 'Не удалось загрузить диагностику. Проверьте локальный сервер.'; }
 }
 form.addEventListener('submit',async event => {
   event.preventDefault();
@@ -51,14 +61,14 @@ form.addEventListener('submit',async event => {
   if (answers.some(item => typeof item.answer !== 'string')) return;
   const payload = JSON.stringify(answers);
   if (!retry || retry.payload !== payload) retry = {payload,clientId:crypto.randomUUID()};
-  const button = form.querySelector('button'); button.disabled = true; status.textContent = 'Сохраняем результат…';
+  const button = form.querySelector('button'); button.disabled = true; selector.disabled=true; status.textContent = 'Сохраняем результат…';
   try {
-    const response = await fetch('/api/v1/diagnostic/submit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({clientId:retry.clientId,answers})});
+    const response = await fetch('/api/v1/diagnostic/submit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({clientId:retry.clientId,diagnosticId:definition.id,answers})});
     if (!response.ok) throw new Error();
     retry = null;
     await loadHistory(); status.textContent = 'Результат сохранён. История и рекомендации ниже.';
     history.tabIndex = -1; history.focus();
   } catch { status.textContent = 'Результат не подтверждён. Повторите отправку, когда сервер будет доступен.'; }
-  finally {button.disabled = false;}
+  finally {button.disabled = false; selector.disabled=false;}
 });
 start();

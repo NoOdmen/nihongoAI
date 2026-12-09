@@ -37,6 +37,7 @@ assets.set('/listening-practice.js', ['listening-practice.js', 'text/javascript'
 assets.set('/kana.js', ['kana.js', 'text/javascript']);
 assets.set('/kanji.js', ['kanji.js', 'text/javascript']);
 assets.set('/kanji-strokes-data.js', ['kanji-strokes-data.js', 'text/javascript']);
+assets.set('/kanji-draw.js', ['kanji-draw.js', 'text/javascript']);
 assets.set('/pronunciation.js', ['pronunciation.js', 'text/javascript']);
 assets.set('/dialogue.js', ['dialogue.js', 'text/javascript']);
 assets.set('/diagnostics.js', ['diagnostics.js', 'text/javascript']);
@@ -112,7 +113,10 @@ export function createApp({dataRoot = resolve(root,'data'), webRoot = resolve(ro
       const audioMatch = /^\/api\/v1\/audio\/([a-f0-9]{64})$/.exec(url.pathname);
       if (audioMatch) { const result=await readAudio(dataRoot,audioMatch[1],req.headers.range); res.writeHead(result.status,result.headers); return res.end(result.body); }
       if (url.pathname === reviewsPath) return send(200, await nextReview(dataRoot));
-      if (url.pathname === '/api/v1/diagnostic') return send(200, getDiagnostic());
+      if (url.pathname === '/api/v1/diagnostic') {
+        if ([...url.searchParams.keys()].some(key=>key!=='set') || url.searchParams.getAll('set').length>1) return send(400,{error:'Некорректная диагностика'});
+        try{return send(200,getDiagnostic(url.searchParams.get('set') ?? undefined));}catch(error){if(error instanceof RangeError)return send(400,{error:'Некорректная диагностика'});throw error;}
+      }
       if (url.pathname === '/api/v1/plan') return send(200, getDailyPlan(dataRoot));
       if (url.pathname === '/api/v1/tutor/status') return send(200, {available:tutor.available(),provider:'ollama'});
       if (url.pathname === '/api/v1/progress') return send(200, getProgress(dataRoot));
@@ -137,7 +141,10 @@ export function createApp({dataRoot = resolve(root,'data'), webRoot = resolve(ro
         try { return send(200,searchGrammar(url.searchParams.get('q') ?? '')); }
         catch (error) {if (error instanceof RangeError) return send(400,{error:'Некорректный запрос'}); throw error;}
       }
-      if (url.pathname === '/api/v1/diagnostic/history') { await mkdir(dataRoot, {recursive:true}); return send(200, getDiagnosticHistory(diagnosticDb)); }
+      if (url.pathname === '/api/v1/diagnostic/history') {
+        if ([...url.searchParams.keys()].some(key=>key!=='set') || url.searchParams.getAll('set').length>1) return send(400,{error:'Некорректная диагностика'});
+        try {await mkdir(dataRoot,{recursive:true});return send(200,getDiagnosticHistory(diagnosticDb,url.searchParams.get('set') ?? undefined));}catch(error){if(error instanceof RangeError)return send(400,{error:'Некорректная диагностика'});throw error;}
+      }
       if (url.pathname === '/api/v1/curriculum/progress') {
         await mkdir(dataRoot, {recursive:true});
         return send(200, getCurriculumProgress(learnerDb));

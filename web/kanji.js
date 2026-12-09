@@ -1,4 +1,5 @@
 import { getKanjiStrokes } from './kanji-strokes-data.js';
+import { createDrawingPanel } from './kanji-draw.js';
 
 // Rotate choices so the answer is not tied to one position.
 export function choicesFor(question,index) {
@@ -44,20 +45,35 @@ function mount() {
   const content=document.querySelector('#kanji-content'),status=document.querySelector('#kanji-status');
   if(!content || !status)return;
   const el=(tag,text)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;return node;};
-  const key='nihongo-kanji-pending-v1';let lesson,state,wordId,pending=null;
+  const key='nihongo-kanji-pending-v1';let lesson,state,wordId,pending=null,drawing=null,mode='reading';
+  window.addEventListener('pagehide',()=>{drawing?.dispose();drawing=null;});
+  window.addEventListener('pageshow',event=>{if(event.persisted && lesson && state)render();});
   try {const value=JSON.parse(localStorage.getItem(key)||'null');if(value && typeof value.clientId==='string' && typeof value.wordId==='string' && typeof value.answer==='string')pending=value;} catch {}
   const save=value=>{pending=value;try{if(value)localStorage.setItem(key,JSON.stringify(value));else localStorage.removeItem(key);}catch{}};
   function render(){
-    content.replaceChildren();content.append(el('p',lesson.description),el('p','Ниже отдельно показан визуальный эталон порядка черт для выбранного знака.'),el('p',lesson.sources));
+    drawing?.dispose();drawing=null;
+    content.replaceChildren();
+    const modeGroup=el('div');modeGroup.setAttribute('role','group');modeGroup.setAttribute('aria-label','Режим тренировки');
+    for(const [id,title] of [['reading','Чтение'],['memory','Письмо по памяти']]) {
+      const button=el('button',title);button.type='button';button.disabled=!!pending;button.setAttribute('aria-pressed',String(mode===id));
+      button.addEventListener('click',()=>{mode=id;render();});modeGroup.append(button,document.createTextNode(' '));
+    }
+    content.append(modeGroup,el('p',mode==='reading'?lesson.description:'Выберите значение и чтение, затем напишите знак по памяти.'),el('p',lesson.sources));
     const selectorLabel=el('label','Слово '),selector=el('select');
-    for(const question of lesson.questions){const option=el('option',`${question.word} — ${question.meaning}`);option.value=question.wordId;option.selected=question.wordId===wordId;selector.append(option);}
+    for(const question of lesson.questions){const option=el('option',mode==='memory'?`${question.meaning} — ${question.reading}`:`${question.word} — ${question.meaning}`);option.value=question.wordId;option.selected=question.wordId===wordId;selector.append(option);}
     selector.disabled=!!pending;selectorLabel.append(selector);content.append(selectorLabel);
     selector.addEventListener('change',()=>{wordId=selector.value;render();});
     const index=lesson.questions.findIndex(question=>question.wordId===wordId),question=lesson.questions[index];
     if(!question)throw new Error('Invalid selected word');
+    if(mode==='memory') {
+      drawing=createDrawingPanel(question.wordId,question.word);if(drawing)content.append(drawing.section);
+      status.textContent='Эталон скрыт до запроса. Рисунок не проверяется автоматически.';
+      return;
+    }
     const field=el('fieldset');field.append(el('legend',`Как читается слово ${question.word} в значении «${question.meaning}»?`));
     for(const choice of choicesFor(question,index)){const button=el('button',choice);button.type='button';button.disabled=!!pending && pending.answer!==choice;button.addEventListener('click',()=>submit(choice));field.append(button,document.createTextNode(' '));}content.append(field);
-    const strokes=strokePanel(question.wordId,question.word);if(strokes)content.append(strokes);
+    const strokes=strokePanel(question.wordId,question.word);
+    if(strokes) {const reference=el('details');reference.append(el('summary','Открыть пошаговый эталон'),strokes);content.append(reference);}
     const last=state.attempts.findLast(item=>item.wordId===wordId);if(last)content.append(el('p',last.feedback));
     const history=el('details');history.append(el('summary',`История ответов: ${state.attempts.length}`));const list=el('ol');
     for(const item of state.attempts.slice(-20).reverse())list.append(el('li',item.feedback));history.append(list);content.append(history);

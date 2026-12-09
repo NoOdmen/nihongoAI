@@ -40,6 +40,14 @@ const items = [
     accepted:['学校から駅まで歩きます','がっこうからえきまであるきます','学校から駅まであるきます','がっこうから駅まで歩きます','学校からえきまで歩きます'],
     errors:[{answers:['駅から学校まで歩きます','えきからがっこうまであるきます'],feedback:'Здесь начальная и конечная точки переставлены: начните со школы.'},{answers:['学校まで駅から歩きます','がっこうまでえきからあるきます'],feedback:'В этом варианте маршрут направлен от станции к школе; проверьте, после какого места стоят から и まで.'}],
     sources:[{kind:'local',locator:'МАТЕРИАЛ/Irodori/Grammar_Worksheets_X.docx',status:'license_unverified'}]
+  },
+  {
+    id:'chapter-description-transfer-1',chapterId:'description',lessonIds:['starter-i-adjective','starter-reason-kara'],status:'review_needed',
+    prompt:'В магазине объясните: «Эта книга дорогая, поэтому я её не покупаю». Используйте この本、高い и 買いません.',
+    hint:'Назовите причину с вежливой формой признака, затем присоедините から и результат.',
+    accepted:['この本は高いですから買いません','このほんはたかいですからかいません','この本はたかいですから買いません','このほんは高いですから買いません'],
+    errors:[{answers:['この本は高くないですから買いません','このほんはたかくないですからかいません'],feedback:'Здесь отрицается дороговизна, а по условию книга дорогая.'}],
+    sources:[source('adjectives.html'),source('compound.html')]
   }
 ];
 

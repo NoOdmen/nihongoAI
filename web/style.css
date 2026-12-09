@@ -18,3 +18,6 @@ main{margin-left:242px;max-width:1320px;padding:26px clamp(24px,4vw,60px)}.topba
 @media(max-width:1100px){.sidebar{width:210px}main{margin-left:210px}}
 @media(max-width:700px){.sidebar{position:static;width:auto;padding:14px 18px;overflow:visible}.sidebar-subtitle,.local{display:none}.navigation{margin-top:10px}.navigation>summary{display:list-item;cursor:pointer;min-height:36px;padding:6px 0;color:var(--muted)}.navigation nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;max-height:230px;overflow:auto;padding:8px 0}.nav-group a{min-height:38px;font-size:13px}.nav-group>span{font-size:11px}main{margin:0;padding:20px}.topbar-caption{display:none}.home-intro{padding:30px 0 18px}.home-shortcuts{grid-template-columns:1fr;gap:0;margin-top:24px}.home-shortcuts a{padding:14px 0}.section-title{align-items:flex-start;flex-wrap:wrap}.metrics{grid-template-columns:1fr}}
 .section-title h1{margin:0;font-size:clamp(25px,3vw,34px);line-height:1.2}.navigation summary:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+
+/* Pointer drawing stays local; touch gestures draw within the bounded canvas. */
+.kanji-draw-canvas{display:block;width:300px;max-width:100%;height:auto;aspect-ratio:1;background:#fff;border:1px solid var(--line);border-radius:8px;touch-action:none}
