@@ -148,14 +148,15 @@ async function cardAction(request, path) {
     if (revealed === null) throw new RequestError(409, 'Время повторения карточки ещё не наступило.');
     return revealed;
   }
-  if (typeof body.requestId !== 'string' ||
-      !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/u.test(body.requestId) ||
+  const isUuid = value => typeof value === 'string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/u.test(value);
+  const correcting = path === '/api/cards/correct';
+  if (!isUuid(body.requestId) || (correcting && !isUuid(body.reviewRequestId)) ||
       !['again', 'hard', 'good', 'easy'].includes(body.rating) ||
       !Number.isSafeInteger(body.revision) || body.revision < 0 ||
       typeof body.contentVersion !== 'string' || !/^[a-z][a-z0-9-]{0,119}$/u.test(body.contentVersion)) {
     throw new RequestError(400, 'Проверьте оценку и версию карточки.');
   }
-  const reviewed = progress.reviewCard(body);
+  const reviewed = correcting ? progress.correctCard(body) : progress.reviewCard(body);
   if (!reviewed) throw new RequestError(409, 'Расписание изменилось. Обновите список карточек.');
   return reviewed;
 }
@@ -220,7 +221,7 @@ const server = createServer(async (request, response) => {
         cards: [],
         summary: { due: 0, new: 0, future: 0, nextDueAt: null },
       });
-    } else if (method === 'POST' && ['/api/cards/reveal', '/api/cards/review'].includes(path)) {
+    } else if (method === 'POST' && ['/api/cards/reveal', '/api/cards/review', '/api/cards/correct'].includes(path)) {
       json(response, 200, await cardAction(request, path));
     } else if ((method === 'GET' || method === 'HEAD') && staticFiles.has(path)) {
       const { type, body } = staticFiles.get(path);

@@ -229,6 +229,25 @@ progress::-moz-progress-bar { background: var(--pine); border-radius: 1rem; }
   border-radius: .65rem; color: var(--pine-dark); background: var(--surface);
 }
 .card-notice time { font-weight: 650; white-space: nowrap; }
+.card-history {
+  margin-top: 1.25rem; padding: .8rem 1rem; border: 1px solid var(--line);
+  border-radius: .75rem; background: var(--surface); overflow-wrap: anywhere;
+}
+.card-history summary { cursor: pointer; color: var(--pine-dark); font-weight: 700; }
+.card-history-list { list-style: none; margin: .55rem 0 0; padding: 0; }
+.card-history-list > li { padding-block: .8rem; border-top: 1px solid var(--line); }
+.card-history-list > li:last-child { padding-bottom: 0; }
+.card-history-list p + p { margin-top: .15rem; color: var(--muted); font-size: .89rem; }
+.card-history-list > li > .button, .card-correction-form { margin-top: .65rem; }
+.card-correction-form .actions { margin-top: .65rem; }
+.card-correction-option {
+  display: flex; align-items: center; gap: .4rem; min-height: 46px; padding: .45rem;
+  border: 1px solid var(--line); border-radius: .63rem; font-size: .9rem; line-height: 1.25;
+  cursor: pointer;
+}
+.card-correction-option:has(input:checked) { border-color: var(--pine-dark); background: var(--mint); }
+.card-correction-option input { margin: 0; flex: none; accent-color: var(--pine-dark); }
+.card-correction-option:has(input:disabled), #card-correction-submit:disabled { cursor: default; }
 .plan-budget { padding: clamp(1rem, 3vw, 1.5rem); }
 .plan h2 { font-size: clamp(1.5rem, 3vw, 2rem); }
 .plan-durations {

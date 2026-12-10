@@ -97,9 +97,21 @@ test('онлайн-копия сохраняет WAL, историю, диагн
       }),
     });
     assert.equal(reviewed.status, 200);
-    const scheduled = await reviewed.json();
+    const rated = await reviewed.json();
+    const corrected = await fetch(server.url + '/api/cards/correct', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        requestId: randomUUID(), cardId: firstCard.id, revision: rated.card.revision,
+        contentVersion: firstCard.contentVersion, reviewRequestId: rated.card.lastReview.requestId, rating: 'easy',
+      }),
+    });
+    assert.equal(corrected.status, 200);
+    const scheduled = await corrected.json();
     const exported = await (await fetch(server.url + '/api/progress/export')).json();
     assert.equal(exported.memory.reviews.length, 1);
+    assert.equal(exported.memory.corrections[0].previous_rating, 'good');
+    assert.equal(exported.memory.corrections[0].rating, 'easy');
     assert.equal(attempts.length, 5);
     assert.ok((await readdir(source)).includes(progressFilename + '-wal'));
     const onlyMainFile = join(workspace, 'without-wal.sqlite');

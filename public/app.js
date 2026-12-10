@@ -327,7 +327,7 @@ function render(focus = true) {
   const exercises = page === 'review' ? batch?.kind !== 'cards' : ['lesson', 'diagnostic'].includes(page);
   round = exercises ? createRound(page, lesson) : null;
   cardsView = page === 'review' && batch?.kind !== 'errors'
-    ? { data: null, answer: null, review: null, notice: '', error: '', busy: true, batch, cardIds: null } : null;
+    ? { data: null, answer: null, review: null, correction: null, notice: '', error: '', busy: true, batch, cardIds: null } : null;
   planView = page === 'plan' ? { data: null, error: '', busy: true, retry: false } : null;
   updateNav();
   main.innerHTML = pages[page](lesson);
@@ -537,27 +537,83 @@ function cardContent(active) {
     </article>`;
 }
 
+function cardCorrectionForm(card, pending) {
+  const { rating: previousRating } = card.lastReview;
+  return `<form id="card-correction-form" class="card-correction-form">
+    <fieldset class="card-rating"${pending ? ' disabled' : ''}>
+      <legend>Исправить последнюю оценку</legend>
+      <div class="card-rating-options">
+        ${Object.entries(cardRatings).map(([rating, label]) => `<label class="card-correction-option">
+          <input type="radio" name="rating" value="${rating}"${rating === (pending?.rating ?? previousRating) ? ' checked' : ''}>
+          <span>${label}</span>
+        </label>`).join('')}
+      </div>
+    </fieldset>
+    <div class="actions">
+      <button class="button primary" id="card-correction-submit" type="submit"${pending ? '' : ' disabled'}>
+        ${pending ? 'Повторить отправку исправления' : 'Сохранить исправление'}
+      </button>
+      ${pending ? '' : '<button class="button outline" type="button" data-action="card-correct-cancel">Отмена</button>'}
+    </div>
+  </form>`;
+}
+
+function cardReviewHistory(active, open) {
+  const reviewed = active.data?.cards.filter(card => card.lastReview)
+    .sort((left, right) => Date.parse(right.lastReview.reviewedAt) - Date.parse(left.lastReview.reviewedAt));
+  if (!reviewed?.length) return '';
+  return `<details class="card-history" id="card-review-history"${open ? ' open' : ''}>
+    <summary>Последние оценки карточек</summary>
+    <ul class="card-history-list">
+      ${reviewed.map(card => `<li data-review-card="${escape(card.id)}">
+        <p><strong>${cardText(card.prompt)}</strong></p>
+        <p>Последняя оценка «${escape(cardRatings[card.lastReview.rating])}» · ${cardTime(card.lastReview.reviewedAt)}</p>
+        <p>${card.available ? 'Повтор доступен с' : 'Следующий повтор'} ${cardTime(card.dueAt)}</p>
+        ${active.correction?.cardId === card.id ? cardCorrectionForm(card, active.correction.request) :
+          `<button class="button outline" type="button" data-action="card-correct-open"${active.review || active.correction?.request ? ' disabled' : ''}>Исправить оценку</button>`}
+      </li>`).join('')}
+    </ul>
+  </details>`;
+}
+
 function renderCards(active, focusSelector) {
   if (cardsView !== active) return;
   const panel = main.querySelector('#cards');
   const restoreFocus = focusSelector && panel.contains(document.activeElement);
+  const historyOpen = panel.querySelector('#card-review-history')?.open ?? true;
   panel.innerHTML = `${active.notice ? `<p class="card-notice" id="card-notice" role="status" tabindex="-1">${active.notice}</p>` : ''}
     ${active.error ? `<p class="form-error" id="card-error" role="alert" tabindex="-1">${escape(active.error)}</p>` : ''}
-    ${cardContent(active)}`;
+    ${cardContent(active)}${cardReviewHistory(active, historyOpen)}`;
+  if (active.correction?.request) {
+    panel.querySelectorAll('[data-action="card-rate"], [data-action="card-reveal"], [data-action="cards-load"]')
+      .forEach(button => button.setAttribute('aria-disabled', 'true'));
+  }
   if (restoreFocus) panel.querySelector(focusSelector)?.focus();
 }
 
 async function loadCards(active, focusSelector) {
-  active.data = null;
+  const revealed = active.answer === null || !active.data ? null : availableCards(active)[0];
   active.error = '';
   active.refresh = false;
   try {
     active.data = await request('cards');
-    if (active.batch && active.cardIds === null) {
-      active.cardIds = active.data.cards.filter(card => card.available).slice(0, active.batch.limit).map(card => card.id);
+    if (active.batch) {
+      if (active.cardIds === null) {
+        active.cardIds = active.data.cards.filter(card => card.available).slice(0, active.batch.limit).map(card => card.id);
+      } else if (availableCards(active).length === 0) {
+        active.cardIds = [];
+      }
     }
   } catch {
+    active.data = null;
     active.error = 'Не удалось загрузить список карточек. Проверьте связь с NihongoAI и попробуйте ещё раз.';
+  }
+  if (revealed) {
+    const current = active.data && availableCards(active)[0];
+    if (current?.id !== revealed.id || current.revision !== revealed.revision || current.contentVersion !== revealed.contentVersion) {
+      active.answer = null;
+      active.review = null;
+    }
   }
   if (active.refresh && cardsView === active) return loadCards(active, focusSelector);
   active.busy = false;
@@ -566,7 +622,7 @@ async function loadCards(active, focusSelector) {
 
 function refreshAfterPractice() {
   const active = cardsView;
-  if (!active || active.answer !== null || active.data?.supported === false) return;
+  if (!active || active.answer !== null || active.correction?.request || active.data?.supported === false) return;
   if (active.busy) {
     active.refresh = true;
     return;
@@ -575,10 +631,62 @@ function refreshAfterPractice() {
   void loadCards(active);
 }
 
+async function submitCardCorrection(form) {
+  const active = cardsView;
+  if (!active?.correction || active.busy || active.review) return;
+  const card = active.data.cards.find(item => item.id === active.correction.cardId);
+  if (!card?.lastReview) return;
+  const rating = new FormData(form).get('rating');
+  if (!active.correction.request) {
+    if (!Object.hasOwn(cardRatings, rating) || rating === card.lastReview.rating) return;
+    active.correction.request = {
+      requestId: crypto.randomUUID(),
+      cardId: card.id,
+      reviewRequestId: card.lastReview.requestId,
+      rating,
+      revision: card.revision,
+      contentVersion: card.contentVersion,
+    };
+  }
+
+  active.busy = true;
+  active.error = '';
+  active.notice = '';
+  form.querySelector('fieldset').disabled = true;
+  main.querySelectorAll('#cards button').forEach(button => button.setAttribute('aria-disabled', 'true'));
+  try {
+    const data = await request('cards/correct', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(active.correction.request),
+    });
+    active.correction = null;
+    active.notice = `Оценка исправлена. ${data.card.available ? 'Повтор доступен с' : 'Следующий повтор этой карточки'} ${cardTime(data.card.dueAt)}.`;
+  } catch (error) {
+    if (error.status !== 409) {
+      active.busy = false;
+      active.error = 'Не удалось подтвердить исправление оценки. Повторите отправку.';
+      renderCards(active, '#card-error');
+      return;
+    }
+    active.correction = null;
+    active.notice = 'Последняя оценка или содержание карточки изменились. Проверьте текущую оценку и срок повторения.';
+  }
+  await loadCards(active, '#card-notice');
+}
+
 async function handleCards(control) {
   const active = cardsView;
-  if (!active || active.busy) return;
+  if (!active || active.busy || active.correction?.request) return;
   const { action, rating } = control.dataset;
+  if (action === 'card-correct-open' || action === 'card-correct-cancel') {
+    if (active.review) return;
+    const cardId = control.closest('[data-review-card]').dataset.reviewCard;
+    active.correction = action === 'card-correct-open' ? { cardId, request: null } : null;
+    renderCards(active, active.correction ? '#card-correction-form input:checked' :
+      `[data-review-card="${CSS.escape(cardId)}"] [data-action="card-correct-open"]`);
+    return;
+  }
   active.busy = true;
   main.querySelectorAll('#cards button').forEach(button => button.setAttribute('aria-disabled', 'true'));
   if (action === 'cards-load') {
@@ -591,6 +699,7 @@ async function handleCards(control) {
   active.error = '';
   active.notice = '';
   if (!revealing && !active.review) {
+    active.correction = null;
     active.review = {
       requestId: crypto.randomUUID(),
       cardId: card.id,
@@ -612,6 +721,7 @@ async function handleCards(control) {
       if (active.batch) active.cardIds = active.cardIds.filter(id => id !== card.id);
       active.answer = null;
       active.review = null;
+      active.correction = null;
       active.notice = `Оценка сохранена. Следующий повтор этой карточки ${cardTime(data.card.dueAt)}.`;
       await loadCards(active, '#card-notice');
       return;
@@ -620,6 +730,7 @@ async function handleCards(control) {
     if (error.status === 409) {
       active.answer = null;
       active.review = null;
+      active.correction = null;
       active.notice = 'Расписание или содержание карточки изменилось.';
       await loadCards(active, '#card-notice');
       return;
@@ -662,7 +773,20 @@ main.addEventListener('click', event => {
   }
 });
 
+main.addEventListener('change', event => {
+  const radio = event.target;
+  if (radio.form?.id !== 'card-correction-form') return;
+  const active = cardsView;
+  const card = active.data.cards.find(item => item.id === active.correction.cardId);
+  radio.form.querySelector('#card-correction-submit').disabled = radio.value === card.lastReview.rating;
+});
+
 main.addEventListener('submit', async event => {
+  if (event.target.id === 'card-correction-form') {
+    event.preventDefault();
+    await submitCardCorrection(event.target);
+    return;
+  }
   if (event.target.id !== 'answer-form') return;
   event.preventDefault();
   const form = event.target;
