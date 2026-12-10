@@ -625,6 +625,27 @@ textarea#lesson-route-answer { resize: vertical; }
 .recovery-bands, .recovery-topics ul, .recovery-history ol { margin-block: .4rem; padding-inline-start: 1.3rem; }
 .recovery-topics summary, .recovery-history summary { cursor: pointer; font-weight: 650; }
 .recovery-history { margin-top: .9rem; }
+.phonetics-panel {
+  display: grid; gap: .75rem; padding: clamp(1rem, 3.5vw, 2rem);
+  border: 1px solid var(--sakura-border); border-radius: 1rem; background: var(--surface);
+}
+.phonetics-settings { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: center; gap: .45rem .7rem; }
+.phonetics-settings label { font-weight: 650; }
+.phonetics-settings select {
+  width: 100%; min-width: 0; min-height: 44px; padding: .35rem .45rem;
+  border: 1px solid var(--line); border-radius: .45rem; color: var(--ink); background: white; font: inherit;
+}
+.phonetics-sample { display: grid; gap: .45rem; padding: .8rem .9rem; border-radius: .65rem; background: #f8f2ed; }
+.phonetics-actions { display: flex; flex-wrap: wrap; gap: .45rem; }
+.phonetics-sample [hidden], .phonetics-reference-error:empty, .phonetics-result:empty { display: none; }
+.phonetics-source { overflow-wrap: anywhere; }
+.phonetics-result {
+  padding: .75rem .9rem; border: 1px solid var(--sakura-border); border-radius: .65rem; background: var(--sakura);
+}
+.phonetics-recorder .sensei-voice-panel { margin-top: 0; }
+@media (max-width: 31rem) {
+  .phonetics-settings { grid-template-columns: minmax(0, 1fr); }
+}
 .sensei-cafe-scene {
   display: grid; gap: .95rem; max-width: 45rem;
   padding: clamp(1rem, 3.5vw, 2rem); background: var(--surface);

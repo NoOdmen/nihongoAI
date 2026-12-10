@@ -9,6 +9,7 @@ import { mountStudyFocus } from './study-focus.js';
 import { mountRecovery } from './recovery.js';
 import { mountRecoveryPractice } from './recovery-practice.js';
 import { mountSenseiCafe } from './sensei-cafe.js';
+import { mountPhonetics } from './phonetics.js';
 
 const main = document.querySelector('#content');
 const nav = document.querySelector('#nav');
@@ -53,6 +54,7 @@ let foundationsView;
 let closeRecovery;
 let closeRecoveryPractice;
 let closeSenseiCafe;
+let closePhonetics;
 let guidedLessonIds = new Set();
 let closeLessonRoute;
 const practiceWorkspaces = new Map();
@@ -118,7 +120,7 @@ function updateNav() {
   ] : [offlineLink]).map(([page, href, label]) => {
     const active = page === route.page || (page === 'home' && ['lesson', 'diagnostic'].includes(route.page)) ||
       (page === 'plan' && route.page === 'coverage') ||
-      (page === 'progress' && ['recovery', 'recovery-practice'].includes(route.page)) ||
+      (page === 'progress' && ['recovery', 'recovery-practice', 'phonetics'].includes(route.page)) ||
       (page === 'today' && route.page === 'transfers') ||
       (page === 'cards' && route.page === 'candidates') ||
       (page === 'library' && ['library-notes', 'library-offline'].includes(route.page));
@@ -789,6 +791,7 @@ function skillProgressPanel() {
     <div class="actions">
       <a class="text-link" id="skill-progress-map" href="${coverageHref(level)}">Карта программы</a>
       ${offline.profileId ? button('#/recovery', 'Оценка по навыкам', 'outline') : ''}
+      ${offline.profileId ? button('#/phonetics', 'Практика произношения', 'outline') : ''}
     </div>
   </section>`;
 }
@@ -895,6 +898,12 @@ function recoveryPracticePage() {
     <div id="recovery-practice-workspace"><p role="status">Загружаем учебный блок…</p></div>`;
 }
 
+function phoneticsPage() {
+  return `<a class="text-link back" href="#/progress">Учебный прогресс</a>
+    <header class="page-heading"><h1 tabindex="-1">Практика произношения</h1></header>
+    <div id="phonetics-workspace"><p role="status">Загружаем образцы…</p></div>`;
+}
+
 function readRoute() {
   const [path, query] = location.hash.split('?');
   const [, page, id, documentId] = path.split('/');
@@ -903,6 +912,7 @@ function readRoute() {
   if (page === 'foundations') return { page, unitId: id || '' };
   if (page === 'recovery') return { page, skillId: /^[a-z]+$/u.test(id ?? '') ? id : '' };
   if (page === 'recovery-practice') return { page, blockId: /^[a-z][a-z0-9-]+$/u.test(id ?? '') ? id : '' };
+  if (page === 'phonetics') return { page };
   if (page === 'transfers') {
     const value = new URLSearchParams(query).get('limit');
     const limit = Number(value);
@@ -988,6 +998,8 @@ function render(focus = true) {
   closeRecoveryPractice = null;
   closeSenseiCafe?.();
   closeSenseiCafe = null;
+  closePhonetics?.();
+  closePhonetics = null;
   readingSelection = null;
   if (route.page === 'offline') offline.revealed = null;
   route = readRoute();
@@ -995,7 +1007,8 @@ function render(focus = true) {
   const pages = { home, plan: planPage, today: todayPage, coverage: coveragePage, review: reviewPage, lesson: lessonPage, diagnostic: diagnosticPage,
     progress: progressPage, cards: cardLibraryPage, candidates: candidatePage, offline: offlinePage,
     library: knowledgeLibraryPage, 'library-notes': annotationsPage, 'library-offline': offlineReadingPage,
-    foundations: foundationsPage, transfers: foundationsPage, recovery: recoveryPage, 'recovery-practice': recoveryPracticePage };
+    foundations: foundationsPage, transfers: foundationsPage, recovery: recoveryPage, 'recovery-practice': recoveryPracticePage,
+    phonetics: phoneticsPage };
   const exercises = page === 'review' ? batch?.kind !== 'cards' :
     page === 'diagnostic' || (page === 'lesson' && !route.guided && !route.dialogue);
   round = exercises ? createRound(page, lesson) : null;
@@ -1076,6 +1089,9 @@ function render(focus = true) {
       profileChanged: () => loadAppSession().catch(() => {}),
     });
   }
+  if (page === 'phonetics') closePhonetics = mountPhonetics(main.querySelector('#phonetics-workspace'), {
+    profileId: offline.profileId, request, escape,
+  });
   if (foundationsView) void loadFoundations(foundationsView);
   if (coverageView) {
     resetCoverageLocal(coverageView);
@@ -3964,7 +3980,7 @@ function loadAppSession() {
       practiceWorkspaces.clear();
       if (knowledgeLibrary || cardLibrary?.screen?.fromLibrary || glossaryView || annotationsView ||
           annotationEditor || offlineReading || coverageView || foundationsView || closeLessonRoute || closeRecovery ||
-          closeRecoveryPractice || closeSenseiCafe ||
+          closeRecoveryPractice || closeSenseiCafe || closePhonetics ||
           ['home', 'plan', 'today', 'progress'].includes(route.page)) {
         render(Boolean(glossaryView || annotationEditor));
       }

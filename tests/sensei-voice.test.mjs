@@ -3,7 +3,7 @@ import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import test from 'node:test';
-import { createSenseiVoice, VoiceError, voiceLimits, voiceMediaType } from '../lib/sensei-voice.mjs';
+import { createSenseiVoice, phoneticLimits, VoiceError, voiceLimits, voiceMediaType } from '../lib/sensei-voice.mjs';
 
 const phrase = '紅茶をください。';
 const sampleRate = 16000;
@@ -186,5 +186,34 @@ test('один сеанс на экземпляр, отмена и ошибки 
   await assertClean();
   fail = false;
   assert.equal(await voice.transcribe(piece, 'audio/wav'), phrase);
+  await assertClean();
+});
+
+test('Акустическое сравнение работает через FFmpeg без Whisper и применяет собственный предел', async t => {
+  const { env, tempRoot, assertClean } = await fixture(t);
+  const input = wave(0.3);
+  let decoded = input;
+  let inspected = 0;
+  const voice = createSenseiVoice({ NIHONGO_VOICE_FFMPEG: env.NIHONGO_VOICE_FFMPEG }, { tempRoot,
+    execute: async (command, args) => {
+      assert.equal(command, env.NIHONGO_VOICE_FFMPEG);
+      assert.ok(Number(argument(args, '-t')) > phoneticLimits.maximumSeconds);
+      assert.ok(Number(argument(args, '-t')) < voiceLimits.maximumSeconds);
+      await writeFile(args.at(-1), decoded);
+    },
+  });
+  assert.equal(voice.enabled, false);
+  assert.equal(voice.analysis, true);
+  const inspect = samples => {
+    inspected += 1;
+    assert.deepEqual(samples, input.subarray(44));
+    return { status: 'unclear', reason: 'ambiguous' };
+  };
+  assert.deepEqual(await voice.inspectPronunciation(input, 'audio/wav', inspect), { status: 'unclear', reason: 'ambiguous' });
+  decoded = wave(phoneticLimits.maximumSeconds + 0.1);
+  await assert.rejects(voice.inspectPronunciation(input, 'audio/wav', inspect), hasStatus(413));
+  decoded = wave(0.3, () => 0);
+  await assert.rejects(voice.inspectPronunciation(input, 'audio/wav', inspect), hasStatus(422));
+  assert.equal(inspected, 1);
   await assertClean();
 });

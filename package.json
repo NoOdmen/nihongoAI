@@ -1,6 +1,6 @@
 {
   "name": "nihongoai",
-  "version": "0.2.35",
+  "version": "0.2.36",
   "private": true,
   "type": "module",
   "engines": {
@@ -32,6 +32,7 @@
     "test:recovery": "node scripts/recovery-browser-qa.mjs",
     "test:recovery-listening": "node scripts/recovery-listening-browser-qa.mjs",
     "test:recovery-speaking": "node scripts/recovery-speaking-browser-qa.mjs",
+    "test:phonetics": "node scripts/phonetics-browser-qa.mjs",
     "test:recovery-practice": "node scripts/recovery-practice-browser-qa.mjs",
     "test:sensei-cafe": "node scripts/sensei-cafe-browser-qa.mjs",
     "test:sensei-listening": "node scripts/sensei-listening-browser-qa.mjs",

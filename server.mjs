@@ -14,8 +14,10 @@ import { gradeRecoveryPractice, publicRecoveryPractice, recoveryPracticeKey } fr
 import { gradeSpeaking, openSpeakingReviews } from './lib/recovery-speaking.mjs';
 import { gradeSenseiCafe, loadSenseiCafe } from './lib/sensei-cafe.mjs';
 import { loadSenseiListening } from './lib/sensei-listening.mjs';
-import { createSenseiVoice, VoiceError, voiceLimits, voiceMediaType } from './lib/sensei-voice.mjs';
+import { createSenseiVoice, phoneticLimits, VoiceError, voiceLimits, voiceMediaType } from './lib/sensei-voice.mjs';
 import { publicLessonAudio } from './lib/lesson-audio.mjs';
+import { loadPhonetics, publicPhonetics } from './lib/phonetics-content.mjs';
+import { comparePhoneticTiming } from './lib/phonetics.mjs';
 import { applyLessonRouteAction, initialLessonRoute, lessonRouteStep, lessonRouteView, routeTransferStatus } from './lib/lesson-route-flow.mjs';
 import { normalizeGlossaryQuery, openCourseGlossary } from './lib/course-glossary.mjs';
 import { openProgress } from './lib/progress.mjs';
@@ -38,6 +40,7 @@ const { current: recoveryBank, editions: recoveryEditions, practice: recoveryPra
 const senseiCafe = loadSenseiCafe(join(import.meta.dirname, 'knowledge', 'sensei-cafe.json'), course, sourceRegistry);
 const senseiListening = loadSenseiListening(join(import.meta.dirname, 'knowledge', 'sensei-listening.json'),
   senseiCafe, sourceRegistry, join(publicDir, 'audio'));
+const phonetics = loadPhonetics(join(import.meta.dirname, 'knowledge', 'phonetics.json'), sourceRegistry, join(publicDir, 'audio'));
 const recoverySkills = new Map(coverage.levels.flatMap(level =>
   level.topics.flatMap(topic => topic.skills.map(({ id, title }) => [id, title]))));
 const coverageTopicsByLesson = new Map();
@@ -113,6 +116,7 @@ const staticFiles = new Map([
   ['/recovery-practice.js', ['recovery-practice.js', 'text/javascript; charset=utf-8']],
   ['/sensei-cafe.js', ['sensei-cafe.js', 'text/javascript; charset=utf-8']],
   ['/sensei-listening.js', ['sensei-listening.js', 'text/javascript; charset=utf-8']],
+  ['/phonetics.js', ['phonetics.js', 'text/javascript; charset=utf-8']],
   ['/sensei-voice.js', ['sensei-voice.js', 'text/javascript; charset=utf-8']],
   ['/study-focus.js', ['study-focus.js', 'text/javascript; charset=utf-8']],
   ['/offline-store.js', ['offline-store.js', 'text/javascript; charset=utf-8']],
@@ -121,6 +125,9 @@ const staticFiles = new Map([
 ].map(([path, [file, type]]) => [path, { type, body: readFileSync(join(publicDir, file)) }]));
 for (const [file, body] of [...senseiListening.assets, ...recoveryAudioAssets]) {
   staticFiles.set('/audio/' + file, { type: 'audio/mpeg', body });
+}
+for (const [file, body] of phonetics.assets) {
+  staticFiles.set('/audio/' + file, { type: 'audio/wav', body });
 }
 const shellWorker = readFileSync(join(publicDir, 'sw.js'), 'utf8');
 const shellHash = createHash('sha256').update(shellWorker);
@@ -518,25 +525,53 @@ async function localSenseiListening(request) {
   return { profileId, version, itemId: item.id, feedback: listeningFeedback(item, latest) };
 }
 
-async function transcribeLocalVoice(request, response, presentResult, { forAssessment = false } = {}) {
+async function respondToVoice(request, response, useAudio, { available, limits, unavailable }) {
   const mediaType = voiceMediaType(request.headers['content-type']);
   if (!mediaType) throw new RequestError(415, 'Формат записи не поддерживается.');
-  if (!localVoice.enabled) throw new RequestError(503, 'Локальное распознавание сейчас недоступно.');
+  if (!available) throw new RequestError(503, unavailable);
 
   const controller = new AbortController();
   const abort = () => controller.abort();
   response.once('close', abort);
   if (response.destroyed) abort();
   try {
-    const audio = await readBody(request, voiceLimits.maximumBytes);
-    const text = await localVoice.transcribe(audio, mediaType, { signal: controller.signal, forAssessment });
-    if (!controller.signal.aborted) json(response, 200, presentResult(text));
+    const audio = await readBody(request, limits.maximumBytes);
+    const result = await useAudio(audio, mediaType, controller.signal);
+    if (!controller.signal.aborted) json(response, 200, result);
   } catch (error) {
     if (error instanceof VoiceError) throw new RequestError(error.status, error.message);
     throw error;
   } finally {
     response.off('close', abort);
   }
+}
+
+function transcribeLocalVoice(request, response, presentResult, { forAssessment = false } = {}) {
+  return respondToVoice(request, response, async (audio, mediaType, signal) => {
+    const text = await localVoice.transcribe(audio, mediaType, { signal, forAssessment });
+    return signal.aborted ? null : presentResult(text);
+  }, { available: localVoice.enabled, limits: voiceLimits, unavailable: 'Локальное распознавание сейчас недоступно.' });
+}
+
+function phoneticsProfile() {
+  const profileId = progress.profileId?.();
+  if (!profileId) throw new RequestError(501, 'Практика произношения доступна в локальном профиле.');
+  return profileId;
+}
+
+async function comparePronunciation(request, response) {
+  const profileId = phoneticsProfile();
+  const { 'x-nihongo-profile-id': openedProfile, 'x-nihongo-version': version,
+    'x-nihongo-pair-id': pairId, 'x-nihongo-word-id': targetId } = request.headers;
+  if (openedProfile !== profileId) throw new RequestError(409, 'Открыт другой локальный профиль.');
+  if (version !== phonetics.version) throw new RequestError(409, 'Упражнение обновилось. Откройте его ещё раз.');
+  const pair = phonetics.pairs.get(pairId);
+  if (!pair?.words.some(word => word.id === targetId)) throw new RequestError(400, 'Выберите слово из открытой пары.');
+  await respondToVoice(request, response, async (audio, mediaType, signal) => {
+    const result = await localVoice.inspectPronunciation(audio, mediaType,
+      samples => comparePhoneticTiming(samples, pair.words), { signal });
+    return { profileId, ...result };
+  }, { available: localVoice.analysis, limits: phoneticLimits, unavailable: 'Для сравнения нужен локальный FFmpeg.' });
 }
 
 async function transcribeSenseiCafe(request, response) {
@@ -1132,6 +1167,11 @@ const server = createServer(async (request, response) => {
       json(response, 200, await localRecovery(request));
     } else if (method === 'POST' && path === '/api/recovery/speaking-preview') {
       await previewSpeaking(request, response);
+    } else if (method === 'GET' && path === '/api/phonetics') {
+      json(response, 200, { profileId: phoneticsProfile(), ...publicPhonetics(phonetics),
+        voice: { analysis: localVoice.analysis, ...phoneticLimits } });
+    } else if (method === 'POST' && path === '/api/phonetics/compare') {
+      await comparePronunciation(request, response);
     } else if ((method === 'GET' || method === 'POST') && path === '/api/recovery-practice') {
       json(response, 200, await localRecoveryPractice(request));
     } else if ((method === 'GET' || method === 'POST') && path === '/api/sensei-cafe') {

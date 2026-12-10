@@ -3818,6 +3818,62 @@
           ]
         }
       ]
+    },
+    {
+      "id": "nihongoai-phonetics",
+      "title": "Минимальные пары на долготу гласных и удвоение согласных",
+      "owner": "NihongoAI, записи Fukujinzuke / Lingua Libre",
+      "format": "json",
+      "editions": [
+        {
+          "version": "phonetics-v1",
+          "locator": "knowledge/phonetics.json",
+          "sha256": "ff2ae4e976ed2bf423da0fce0f504f0803aa270aa8937d55725c58a5aabda16c",
+          "rights": {
+            "status": "approved",
+            "evidence": "Разметка NihongoAI. Записи Fukujinzuke / Lingua Libre, CC BY 4.0. Ссылки на записи, кредит и изменения указаны в манифесте и SOURCES.md.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "minimal-pairs",
+              "title": "Долгота звуков в минимальных парах",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "a-length",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/pairs/0"
+                  },
+                  "sha256": "8272f7cc98964b68974dd55f523281e68fdeb14ffeffc58b2ac139f78d6c3f7d"
+                },
+                {
+                  "id": "i-length",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/pairs/1"
+                  },
+                  "sha256": "453946833634c0925cc0f27cc76d5becae7eaccdc161a6e8385352defed87a26"
+                },
+                {
+                  "id": "t-length",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/pairs/2"
+                  },
+                  "sha256": "e6c8f58b116fc56565e292b2cbcf6382fd3287ec61a531d521653d86efb63c4d"
+                }
+              ]
+            }
+          ]
+        }
+      ]
     }
   ]
 }

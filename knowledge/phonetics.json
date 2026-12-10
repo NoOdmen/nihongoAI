@@ -1,0 +1,161 @@
+{
+  "version": "phonetics-v1",
+  "pairs": [
+    {
+      "id": "a-length",
+      "title": "おばさん и おばあさん",
+      "focus": "Долгота гласного а",
+      "instructions": "Прослушайте слова и выделенный гласный. В おばあさん удерживайте «а» после «б» дольше. Остальные части слова произносите в обычном темпе.",
+      "words": [
+        {
+          "id": "obasan",
+          "ja": "おばさん",
+          "ru": "тётя",
+          "segment": [
+            405,
+            550
+          ],
+          "audio": {
+            "file": "phonetics-obasan.wav",
+            "durationMs": 1197,
+            "sha256": "481d9208aba5cfbcd9d4cc48408eda6637b6cbaa0efdb69d7ee863b320a05c87",
+            "transcript": "おばさん",
+            "label": "Fukujinzuke / Lingua Libre · CC BY 4.0"
+          },
+          "source": {
+            "title": "Запись Lingua Libre",
+            "url": "https://commons.wikimedia.org/wiki/File:LL-Q5287_(jpn)-Fukujinzuke-%E3%81%8A%E3%81%B0%E3%81%95%E3%82%93.wav",
+            "author": "Fukujinzuke",
+            "license": "CC BY 4.0"
+          }
+        },
+        {
+          "id": "obaasan",
+          "ja": "おばあさん",
+          "ru": "бабушка",
+          "segment": [
+            440,
+            730
+          ],
+          "audio": {
+            "file": "phonetics-obaasan.wav",
+            "durationMs": 1371,
+            "sha256": "72a3c39345d2a3ec92d1d4d237b1829b4045f5a29d14f0be5df39437609b941a",
+            "transcript": "おばあさん",
+            "label": "Fukujinzuke / Lingua Libre · CC BY 4.0"
+          },
+          "source": {
+            "title": "Запись Lingua Libre",
+            "url": "https://commons.wikimedia.org/wiki/File:LL-Q5287_(jpn)-Fukujinzuke-%E3%81%8A%E5%A9%86%E3%81%95%E3%82%93.wav",
+            "author": "Fukujinzuke",
+            "license": "CC BY 4.0"
+          }
+        }
+      ]
+    },
+    {
+      "id": "i-length",
+      "title": "おじさん и おじいさん",
+      "focus": "Долгота гласного и",
+      "instructions": "Сравните «и» в середине слов. В おじいさん гласный длится дольше. Повторите слово целиком, сохраняя различие в долготе.",
+      "words": [
+        {
+          "id": "ojisan",
+          "ja": "おじさん",
+          "ru": "дядя",
+          "segment": [
+            455,
+            575
+          ],
+          "audio": {
+            "file": "phonetics-ojisan.wav",
+            "durationMs": 1168,
+            "sha256": "4d5ccfc159df753afdd9ea9140a8d494bd407e4c915a48dda36f14ffffe887e2",
+            "transcript": "おじさん",
+            "label": "Fukujinzuke / Lingua Libre · CC BY 4.0"
+          },
+          "source": {
+            "title": "Запись Lingua Libre",
+            "url": "https://commons.wikimedia.org/wiki/File:LL-Q5287_(jpn)-Fukujinzuke-%E3%81%8A%E3%81%98%E3%81%95%E3%82%93.wav",
+            "author": "Fukujinzuke",
+            "license": "CC BY 4.0"
+          }
+        },
+        {
+          "id": "ojiisan",
+          "ja": "おじいさん",
+          "ru": "дедушка",
+          "segment": [
+            455,
+            695
+          ],
+          "audio": {
+            "file": "phonetics-ojiisan.wav",
+            "durationMs": 1301,
+            "sha256": "6aacbb5d122cf81d396057f5f3c2f86eb0a15676885d02795c1427fd2d8bf196",
+            "transcript": "おじいさん",
+            "label": "Fukujinzuke / Lingua Libre · CC BY 4.0"
+          },
+          "source": {
+            "title": "Запись Lingua Libre",
+            "url": "https://commons.wikimedia.org/wiki/File:LL-Q5287_(jpn)-Fukujinzuke-%E3%81%8A%E3%81%98%E3%81%84%E3%81%95%E3%82%93.wav",
+            "author": "Fukujinzuke",
+            "license": "CC BY 4.0"
+          }
+        }
+      ]
+    },
+    {
+      "id": "t-length",
+      "title": "おと и おっと",
+      "focus": "Смычка перед «т»",
+      "instructions": "Сравните паузу перед «т». В おっと задержите раскрытие смычки дольше, чем в おと. Затем произнесите второе «о».",
+      "words": [
+        {
+          "id": "oto",
+          "ja": "おと",
+          "ru": "звук",
+          "segment": [
+            395,
+            530
+          ],
+          "audio": {
+            "file": "phonetics-oto.wav",
+            "durationMs": 968,
+            "sha256": "cc075d0e1f31c6a91a85ffdfaae8a416ebe372c682be1c7ae54e8cbbe22080ba",
+            "transcript": "おと",
+            "label": "Fukujinzuke / Lingua Libre · CC BY 4.0"
+          },
+          "source": {
+            "title": "Запись Lingua Libre",
+            "url": "https://commons.wikimedia.org/wiki/File:LL-Q5287_(jpn)-Fukujinzuke-%E9%9F%B3.wav",
+            "author": "Fukujinzuke",
+            "license": "CC BY 4.0"
+          }
+        },
+        {
+          "id": "otto",
+          "ja": "おっと",
+          "ru": "муж",
+          "segment": [
+            400,
+            665
+          ],
+          "audio": {
+            "file": "phonetics-otto.wav",
+            "durationMs": 1096,
+            "sha256": "6ad634e4f90ed470e44c94df7a058007a58528d80f61ead278652864d62ed427",
+            "transcript": "おっと",
+            "label": "Fukujinzuke / Lingua Libre · CC BY 4.0"
+          },
+          "source": {
+            "title": "Запись Lingua Libre",
+            "url": "https://commons.wikimedia.org/wiki/File:LL-Q5287_(jpn)-Fukujinzuke-%E5%A4%AB.wav",
+            "author": "Fukujinzuke",
+            "license": "CC BY 4.0"
+          }
+        }
+      ]
+    }
+  ]
+}

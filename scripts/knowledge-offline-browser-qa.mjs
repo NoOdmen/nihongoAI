@@ -187,7 +187,7 @@ try {
     const shell = (await caches.keys()).find(key => key.startsWith('nihongoai-shell-'));
     return (await (await caches.open(shell)).keys()).map(request => new URL(request.url).pathname).sort();
   });
-  assert.deepEqual(cachePaths, ['/', '/app.js', '/lesson-route.js', '/mark.svg', '/offline-store.js', '/recovery-audio.js', '/recovery-practice.js',
+  assert.deepEqual(cachePaths, ['/', '/app.js', '/lesson-route.js', '/mark.svg', '/offline-store.js', '/phonetics.js', '/recovery-audio.js', '/recovery-practice.js',
     '/recovery.js', '/sensei-cafe.js', '/sensei-listening.js', '/sensei-voice.js', '/study-focus.js', '/style.css']);
 
   await browser.close();
