@@ -92,11 +92,12 @@ try {
   await page.getByRole('heading', { name: 'Учебный прогресс', exact: true }).waitFor();
   await page.getByRole('link', { name: 'Оценка по навыкам', exact: true }).click();
   await grammar().waitFor();
-  for (const name of ['Аудирование', 'Говорение']) {
-    const skill = area().getByRole('listitem').filter({ has: page.getByRole('heading', { name, exact: true }) });
-    await skill.getByText('Проверяемые задания ещё готовятся.', { exact: true }).waitFor();
-    assert.equal(await skill.getByRole('link').count(), 0);
-  }
+  const listening = area().getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Аудирование', exact: true }) });
+  await listening.getByRole('link', { name: 'Аудирование', exact: true }).waitFor();
+  await listening.getByText('Задания N5, N4, N3, N2, N1', { exact: true }).waitFor();
+  const speaking = area().getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Говорение', exact: true }) });
+  await speaking.getByText('Проверяемые задания ещё готовятся.', { exact: true }).waitFor();
+  assert.equal(await speaking.getByRole('link').count(), 0);
   await page.goto(server.url + '/#/recovery/speaking');
   await area().getByText('Проверяемые задания для этого навыка ещё готовятся.', { exact: true }).waitFor();
   assert.equal(await button('Начать проверку').count(), 0);

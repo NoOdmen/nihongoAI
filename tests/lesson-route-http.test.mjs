@@ -77,11 +77,12 @@ test('Четыре шага, сохранение места, повтор за�
     const coverage = await ok(server, 'skill-progress');
     assert.equal(coverage.profileId, session.profileId);
     assert.equal(skill(coverage, 'kana').attempted, 0);
-    assert.equal(skill(coverage, 'listening').available, 0);
+    assert.equal(skill(coverage, 'listening').available, 8);
+    assert.equal(skill(coverage, 'listening').attempted, 0);
     assert.equal(skill(coverage, 'speaking').available, 0);
     const advanced = coverage.levels.find(level => level.id === 'N1').skills;
     assert.ok(advanced.find(item => item.id === 'grammar').available >= 2);
-    assert.equal(advanced.find(item => item.id === 'listening').available, 0);
+    assert.equal(advanced.find(item => item.id === 'listening').available, 4);
     const { version: foundationVersion } = await ok(server, 'foundations');
     await ok(server, 'foundations', {
       profileId: session.profileId, version: foundationVersion, exerciseId: 'hiragana-letter-a',

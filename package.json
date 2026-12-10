@@ -1,6 +1,6 @@
 {
   "name": "nihongoai",
-  "version": "0.2.33",
+  "version": "0.2.34",
   "private": true,
   "type": "module",
   "engines": {
@@ -30,6 +30,7 @@
     "test:lesson-route": "node scripts/lesson-route-browser-qa.mjs",
     "test:study-focus": "node scripts/study-focus-browser-qa.mjs",
     "test:recovery": "node scripts/recovery-browser-qa.mjs",
+    "test:recovery-listening": "node scripts/recovery-listening-browser-qa.mjs",
     "test:recovery-practice": "node scripts/recovery-practice-browser-qa.mjs",
     "test:sensei-cafe": "node scripts/sensei-cafe-browser-qa.mjs",
     "test:sensei-listening": "node scripts/sensei-listening-browser-qa.mjs",

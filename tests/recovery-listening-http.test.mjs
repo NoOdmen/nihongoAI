@@ -1,0 +1,235 @@
+import assert from 'node:assert/strict';
+import { createHash, randomUUID } from 'node:crypto';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import test from 'node:test';
+import { launch } from '../scripts/qa-server.mjs';
+
+const root = resolve(import.meta.dirname, '..');
+const listening = 'recovery?skill=listening';
+
+async function call(server, path, body) {
+  const response = await fetch(server.url + '/api/' + path, body === undefined ? {} : {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+  return { status: response.status, data: await response.json() };
+}
+
+async function ok(server, path, body) {
+  const { status, data } = await call(server, path, body);
+  assert.equal(status, 200, JSON.stringify(data));
+  return data;
+}
+
+function command(view, action, fields = {}) {
+  const { profileId, version, skillId, revision } = view;
+  return { profileId, version, skillId, revision, requestId: randomUUID(), action, ...fields };
+}
+
+const apply = (server, view, action, fields) => ok(server, 'recovery', command(view, action, fields));
+
+function assertHidden(object, keys) {
+  for (const key of keys) assert.equal(Object.hasOwn(object, key), false, key);
+}
+
+function assertPublicAudio(publicAudio, audio) {
+  assert.deepEqual(publicAudio, { url: '/audio/' + audio.file, durationMs: audio.durationMs, label: audio.label });
+}
+
+async function assertMp3(server, publicAudio, spec) {
+  assertPublicAudio(publicAudio, spec);
+  const response = await fetch(server.url + publicAudio.url);
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('content-type'), 'audio/mpeg');
+  const bytes = Buffer.from(await response.arrayBuffer());
+  assert.equal(bytes.length, Number(response.headers.get('content-length')));
+  assert.equal(createHash('sha256').update(bytes).digest('hex'), spec.sha256);
+
+  let firstFrame = 0;
+  if (bytes.subarray(0, 3).toString('ascii') === 'ID3') {
+    const tagSize = bytes.subarray(6, 10).reduce((size, byte) => size * 128 + (byte & 0x7f), 0);
+    firstFrame = 10 + tagSize + ((bytes[5] & 0x10) ? 10 : 0);
+  }
+  assert.ok(bytes.length > firstFrame + 4, 'В клипе есть аудиоданные после тега.');
+  assert.equal(bytes[firstFrame], 0xff);
+  assert.equal(bytes[firstFrame + 1] & 0xe6, 0xe2, 'Первый кадр использует MPEG Audio Layer III.');
+}
+
+function prerequisiteTopics(coverage, id) {
+  const topics = new Map(coverage.levels.flatMap(level => level.topics.map(topic => [topic.id, topic])));
+  const seen = new Set([id]);
+  const queue = [id];
+  for (let index = 0; index < queue.length; index += 1) {
+    for (const prerequisite of topics.get(queue[index]).prerequisites) {
+      if (seen.has(prerequisite.id)) continue;
+      seen.add(prerequisite.id);
+      queue.push(prerequisite.id);
+    }
+  }
+  seen.delete(id);
+  return seen;
+}
+
+test('Аудирование адаптируется по независимым ответам, сохраняет пропуск и предлагает отдельное аудио для практики', async () => {
+  const manifest = await readFile(join(root, 'knowledge', 'recovery-listening.json'), 'utf8');
+  const catalog = JSON.parse(manifest.replace(/^\uFEFF/u, ''));
+  const questions = new Map(catalog.questions.map(question => [question.id, question]));
+  const blocks = new Map(catalog.blocks.map(block => [block.id, block]));
+  const readingQuestions = new Map((await Promise.all([
+    'recovery.json', 'recovery-expansion-n5-core.json', 'recovery-expansion-n5-n4.json', 'recovery-expansion-n3-n1.json',
+  ].map(async file => JSON.parse(await readFile(join(root, 'knowledge', file), 'utf8')))))
+    .flatMap(bank => bank.questions.map(question => [question.id, question])));
+  const workspace = await mkdtemp(join(tmpdir(), 'nihongo-recovery-listening-http-'));
+  const profile = join(workspace, 'profile');
+  let server;
+
+  function question(view, level) {
+    assert.equal(view.step, 'question');
+    assert.equal(view.question.level, level);
+    assert.equal(view.question.kind, 'choice');
+    assert.equal(view.question.ja, '');
+    assert.equal(view.question.practice, false);
+    assertHidden(view, ['feedback']);
+    assertHidden(view.question, ['answer', 'answers', 'explanation', 'expected', 'transcript']);
+    const source = questions.get(view.question.id);
+    assert.ok(source, view.question.id);
+    assertPublicAudio(view.question.audio, source.audio);
+    assert.ok(!JSON.stringify(view).includes(source.audio.transcript));
+    return source;
+  }
+
+  async function skip(view, source) {
+    const skipped = await apply(server, view, 'skip', { exerciseId: source.id });
+    assert.equal(skipped.feedback.status, 'skipped');
+    assertHidden(skipped.feedback, ['transcript', 'expected', 'explanation']);
+    assert.ok(!JSON.stringify(skipped).includes(source.audio.transcript));
+    return skipped;
+  }
+
+  async function answer(view, source, correct) {
+    const answer = correct ? source.answers[0] : source.options.find(option => !source.answers.includes(option));
+    assert.ok(answer);
+    const graded = await apply(server, view, 'answer', { exerciseId: source.id, answer });
+    assert.equal(graded.feedback.status, correct ? 'correct' : 'incorrect');
+    assert.equal(graded.feedback.transcript, source.audio.transcript);
+    assert.equal(graded.feedback.expected, source.answers[0]);
+    assert.equal(graded.feedback.source.fragmentId, source.id);
+    assertPublicAudio(graded.question.audio, source.audio);
+    return graded;
+  }
+
+  try {
+    server = await launch(root, profile);
+    const original = await ok(server, 'progress/export');
+    const coverage = await ok(server, 'coverage');
+    const readingPath = 'recovery?skill=reading';
+    let reading = await apply(server, await ok(server, readingPath), 'start', { level: 'N1' });
+    for (let count = 0; reading.step !== 'complete' && count < 6; count += 1) {
+      assert.equal(reading.question.level, 'N1');
+      const { id } = reading.question;
+      const scored = count < 2
+        ? await apply(server, reading, 'answer', { exerciseId: id, answer: readingQuestions.get(id).answers[0] })
+        : await apply(server, reading, 'skip', { exerciseId: id });
+      reading = await apply(server, scored, 'advance');
+    }
+    assert.equal(reading.result.highestSupportedLevel, 'N1');
+    const intro = await ok(server, listening);
+    assert.equal(intro.step, 'intro');
+    assert.deepEqual(intro.coveredLevels, ['N5', 'N4', 'N3', 'N2', 'N1']);
+    assert.deepEqual(intro.uncoveredTopics, []);
+
+    let view = await apply(server, intro, 'start', { level: 'N5' });
+    const initial = question(view, 'N5');
+    await assertMp3(server, view.question.audio, initial.audio);
+    const skipped = await skip(view, initial);
+    view = await apply(server, skipped, 'advance');
+    const first = question(view, 'N5');
+    assert.notEqual(first.id, initial.id);
+    view = await apply(server, await answer(view, first, true), 'advance');
+    const second = question(view, 'N5');
+    assert.notEqual(second.id, first.id);
+    assert.notEqual(second.audio.sha256, first.audio.sha256);
+    view = await apply(server, await answer(view, second, true), 'advance');
+    const higher = question(view, 'N4');
+    const gap = await answer(view, higher, false);
+
+    await server.stop();
+    server = await launch(root, profile);
+    assert.deepEqual(await ok(server, listening), gap);
+    view = await apply(server, gap, 'advance');
+    const prerequisite = question(view, 'N5');
+    assert.ok(prerequisiteTopics(coverage, higher.topicId).has(prerequisite.topicId));
+
+    for (let count = 0; view.step !== 'complete' && count < 6; count += 1) {
+      const current = question(view, 'N5');
+      view = await apply(server, await skip(view, current), 'advance');
+    }
+    assert.equal(view.step, 'complete');
+    const completed = view;
+    assert.equal(view.result.highestSupportedLevel, 'N5');
+    assert.deepEqual(view.result.evidenceBands, [
+      { level: 'N5', correct: 2, incorrect: 0 },
+      { level: 'N4', correct: 0, incorrect: 1 },
+    ]);
+    assert.ok(view.result.checkedBands.find(band => band.level === 'N5').skipped >= 2);
+    assert.equal(view.result.attempts.find(attempt => attempt.exerciseId === initial.id).status, 'skipped');
+    assert.equal(view.history.length, 1);
+    const recommendation = view.result.recommendedBlocks.find(item => item.topicId === higher.topicId && item.reason === 'gap');
+    assert.ok(recommendation?.practiceBlockId);
+
+    const rawBlock = blocks.get(recommendation.practiceBlockId);
+    assert.ok(rawBlock);
+    assert.equal(rawBlock.topicId, higher.topicId);
+    assert.equal(rawBlock.skillId, 'listening');
+    assert.notEqual(rawBlock.exercise.id, higher.id);
+    assert.notEqual(rawBlock.exercise.audio.sha256, higher.audio.sha256);
+    assert.notEqual(rawBlock.exercise.audio.transcript, higher.audio.transcript);
+
+    const practicePath = 'recovery-practice?block=' + rawBlock.id;
+    const available = await ok(server, practicePath);
+    assert.equal(available.block.topicId, higher.topicId);
+    assert.equal(available.block.skillId, 'listening');
+    assert.equal(available.feedback, null);
+    assertHidden(available.block.exercise, ['answers', 'explanation', 'expected', 'transcript']);
+    assert.ok(!JSON.stringify(available).includes(rawBlock.exercise.audio.transcript));
+    await assertMp3(server, available.block.exercise.audio, rawBlock.exercise.audio);
+
+    const submit = {
+      profileId: available.profileId, blockId: rawBlock.id, exerciseId: rawBlock.exercise.id,
+      version: available.block.version, requestId: randomUUID(), answer: rawBlock.exercise.answers[0],
+    };
+    const [checked, replay] = await Promise.all([
+      ok(server, 'recovery-practice', submit), ok(server, 'recovery-practice', submit),
+    ]);
+    assert.deepEqual(replay, checked);
+    assert.equal(checked.feedback.status, 'correct');
+    assert.equal(checked.feedback.transcript, rawBlock.exercise.audio.transcript);
+    assert.equal(checked.feedback.source.fragmentId, rawBlock.id);
+    assertPublicAudio(checked.block.exercise.audio, rawBlock.exercise.audio);
+    const otherOption = rawBlock.exercise.options.find(option => !rawBlock.exercise.answers.includes(option));
+    assert.ok(otherOption);
+    assert.equal((await call(server, 'recovery-practice', { ...submit, answer: otherOption })).status, 409);
+
+    await server.stop();
+    server = await launch(root, profile);
+    assert.deepEqual(await ok(server, practicePath), checked);
+    assert.deepEqual(await ok(server, 'recovery-practice', submit), checked);
+    assert.deepEqual(await ok(server, listening), completed);
+    assert.deepEqual(await ok(server, readingPath), reading);
+
+    const exported = await ok(server, 'progress/export');
+    assert.deepEqual(exported.attempts, original.attempts);
+    assert.deepEqual(exported.memory, original.memory);
+    assert.deepEqual(exported.recovery.sessions.map(({ skillId }) => skillId).sort(), ['listening', 'reading']);
+    assert.deepEqual(exported.recoveryPractice.attempts.map(({ blockId, status }) => ({ blockId, status })),
+      [{ blockId: rawBlock.id, status: 'correct' }]);
+    assert.ok(!JSON.stringify(exported).includes(rawBlock.exercise.audio.transcript));
+  } finally {
+    await server?.stop();
+    await rm(workspace, { recursive: true, force: true, maxRetries: 3 });
+  }
+});

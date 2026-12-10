@@ -1,3 +1,5 @@
+import { mountRecoveryAudio, recoveryAudioTranscript } from './recovery-audio.js';
+
 const feedbackLabels = {
   correct: 'Верно',
   incorrect: 'Разберём ответ',
@@ -8,10 +10,12 @@ const dateFormat = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium', timeS
 export function mountRecoveryPractice(root, { blockId, profileId, request, escape, feedbackSource, profileChanged }) {
   const controller = new AbortController();
   const path = 'recovery-practice?' + new URLSearchParams({ block: blockId });
-  const view = { data: null, stage: 'learn', busy: false, error: '', draft: '', pending: null };
+  const view = { data: null, stage: 'learn', busy: false, error: '', draft: '', pending: null, heard: false };
+  let closeAudio;
   const current = () => !controller.signal.aborted && root.isConnected;
 
   function question(exercise) {
+    const requiresAudio = view.data.block.skillId === 'listening' || Boolean(exercise.audio);
     let field;
     if (exercise.kind === 'choice') {
       field = `<fieldset class="choices"><legend class="sr-only">Вариант ответа</legend>${exercise.options.map(option =>
@@ -27,10 +31,14 @@ export function mountRecoveryPractice(root, { blockId, profileId, request, escap
     return `<h3 id="recovery-practice-focus" tabindex="-1">Новое задание</h3>
       <p class="question-prompt" id="recovery-practice-prompt">${escape(exercise.prompt)}</p>
       ${exercise.ja ? `<p class="prompt-ja" lang="ja">${escape(exercise.ja)}</p>` : ''}
+      ${requiresAudio && !view.pending ? '<div class="recovery-audio"></div>' : ''}
       <form data-recovery-practice-answer aria-labelledby="recovery-practice-prompt">
         <fieldset class="lesson-route-fields"${view.pending ? ' disabled' : ''}>
           ${field}
-          <div class="actions"><button type="submit" class="button primary">Проверить ответ</button></div>
+          <div class="actions">
+            <button type="submit" class="button primary"${requiresAudio && !view.heard ? ' disabled' : ''}>Проверить ответ</button>
+            ${requiresAudio ? `<a class="button outline" href="#/recovery/${encodeURIComponent(view.data.block.skillId)}">Пропустить</a>` : ''}
+          </div>
         </fieldset>
       </form>`;
   }
@@ -46,9 +54,11 @@ export function mountRecoveryPractice(root, { blockId, profileId, request, escap
 
   function result(data) {
     const { feedback, reviews } = data;
+    const { audio } = data.block.exercise;
     return `<div class="feedback${feedback.status === 'incorrect' ? ' incorrect' : ''}" id="recovery-practice-focus" tabindex="-1">
         <p class="feedback-title">${feedbackLabels[feedback.status]}</p>
-        ${feedback.expected ? `<p class="prompt-ja" lang="ja">${escape(feedback.expected)}</p>` : ''}
+        ${feedback.expected ? `<p class="prompt-ja" lang="${audio ? 'ru' : 'ja'}">${escape(feedback.expected)}</p>` : ''}
+        ${recoveryAudioTranscript(feedback, audio, escape)}
         ${feedback.explanation ? `<p>${escape(feedback.explanation)}</p>` : ''}
         ${feedbackSource(feedback.source)}
       </div>
@@ -66,6 +76,8 @@ export function mountRecoveryPractice(root, { blockId, profileId, request, escap
 
   function render(focus) {
     if (!current()) return;
+    closeAudio?.();
+    closeAudio = null;
     root.setAttribute('aria-busy', String(view.busy));
     const { data } = view;
     const error = view.error ? `<p class="form-error" id="recovery-practice-error" role="alert" tabindex="-1">${escape(view.error)}</p>
@@ -82,6 +94,16 @@ export function mountRecoveryPractice(root, { blockId, profileId, request, escap
       </section>`;
     } else {
       root.innerHTML = view.busy ? '<p role="status">Загружаем учебный блок…</p>' : error;
+    }
+    const audio = root.querySelector('.recovery-audio');
+    if (audio) {
+      closeAudio = mountRecoveryAudio(audio, data.block.exercise.audio, {
+        heard: view.heard,
+        onHeard() {
+          view.heard = true;
+          root.querySelector('[data-recovery-practice-answer] button[type="submit"]').disabled = false;
+        },
+      });
     }
     if (focus) root.querySelector(focus)?.focus();
   }
@@ -100,7 +122,7 @@ export function mountRecoveryPractice(root, { blockId, profileId, request, escap
 
   async function load(focus = false) {
     if (!current() || view.busy) return;
-    Object.assign(view, { data: null, stage: 'learn', busy: true, error: '', draft: '', pending: null });
+    Object.assign(view, { data: null, stage: 'learn', busy: true, error: '', draft: '', pending: null, heard: false });
     render();
     try {
       const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]);
@@ -118,7 +140,8 @@ export function mountRecoveryPractice(root, { blockId, profileId, request, escap
 
   async function send(answer) {
     if (!current() || view.busy || view.stage !== 'question') return;
-    const { version, exercise } = view.data.block;
+    const { version, exercise, skillId } = view.data.block;
+    if ((skillId === 'listening' || exercise.audio) && !view.heard) return;
     view.pending ??= { profileId, blockId, version, exerciseId: exercise.id, answer, requestId: crypto.randomUUID() };
     view.busy = true;
     view.error = '';
@@ -133,12 +156,16 @@ export function mountRecoveryPractice(root, { blockId, profileId, request, escap
       view.data = checked(data);
       view.pending = null;
       view.draft = '';
+      view.heard = false;
       view.stage = 'result';
     } catch (error) {
       focus = '#recovery-practice-error';
       if (error.status && error.status < 500) {
         view.pending = null;
-        if (error.status !== 400) view.data = null;
+        if (error.status !== 400) {
+          view.data = null;
+          view.heard = false;
+        }
         view.error = error.message;
       } else {
         view.error = 'Подтверждение потеряно. Можно повторить отправку.';
@@ -160,6 +187,7 @@ export function mountRecoveryPractice(root, { blockId, profileId, request, escap
       view.stage = action === 'start' ? 'question' : 'learn';
       view.error = '';
       view.draft = '';
+      view.heard = false;
       render(action === 'start' ? '#recovery-practice-focus' : '#recovery-practice-title');
     }
   }, events);
@@ -177,5 +205,8 @@ export function mountRecoveryPractice(root, { blockId, profileId, request, escap
     view.error = 'Практика восстановления доступна в локальном профиле.';
     render();
   }
-  return () => controller.abort();
+  return () => {
+    controller.abort();
+    closeAudio?.();
+  };
 }

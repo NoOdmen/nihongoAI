@@ -611,6 +611,15 @@ textarea#lesson-route-answer { resize: vertical; }
   border: 1px solid var(--sakura-border); border-radius: 1rem;
 }
 .recovery-panel .prompt-ja { white-space: pre-wrap; }
+.recovery-audio {
+  display: grid; gap: .42rem; padding: .65rem .75rem; border-radius: .55rem;
+  border: 1px solid var(--sakura-border); background: #f8f2ed;
+}
+.recovery-audio-actions { display: flex; flex-wrap: wrap; gap: .45rem; }
+.recovery-audio-status:empty, .recovery-audio-error:empty,
+.recovery-audio-credit:empty, .recovery-audio [hidden] { display: none; }
+.recovery-audio-transcript { font-weight: 650; white-space: pre-wrap; overflow-wrap: anywhere; }
+.recovery-panel .choice input { flex-shrink: 0; }
 .recovery-start { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; }
 .recovery-start select { min-height: 46px; }
 .recovery-bands, .recovery-topics ul, .recovery-history ol { margin-block: .4rem; padding-inline-start: 1.3rem; }

@@ -1,0 +1,249 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { launch } from './qa-server.mjs';
+
+const root = resolve(import.meta.dirname, '..');
+const externalPackage = process.env.NIHONGO_PLAYWRIGHT_PATH;
+const { chromium } = await import(externalPackage
+  ? pathToFileURL(resolve(externalPackage, 'index.mjs')).href : 'playwright-core');
+const { questions, blocks } = JSON.parse(await readFile(join(root, 'knowledge', 'recovery-listening.json'), 'utf8'));
+const byId = new Map(questions.map(question => [question.id, question]));
+const practiceById = new Map(blocks.map(block => [block.id, block]));
+const workspace = await mkdtemp(join(tmpdir(), 'nihongo-recovery-listen-browser-'));
+const build = join(workspace, 'release');
+const errors = [];
+const mediaRequests = [];
+const repeated = [];
+const recoveryPath = 'recovery?skill=listening';
+let server, browser, page;
+
+const assessment = () => page.locator('#recovery-workspace');
+const practice = () => page.locator('#recovery-practice-workspace');
+const player = () => page.locator('.recovery-audio');
+const feedback = () => page.locator('.recovery-panel .feedback');
+const transcript = () => page.locator('.recovery-audio-transcript');
+const heading = label => assessment().getByRole('heading', { name: label + ' · Аудирование', exact: true });
+const button = name => page.locator('.recovery-panel').getByRole('button', { name, exact: true });
+const submit = () => button('Проверить ответ');
+const playButton = () => player().getByRole('button', { name: 'Прослушать', exact: true });
+const stopButton = () => player().getByRole('button', { name: 'Остановить', exact: true });
+
+async function api(path = recoveryPath) {
+  const response = await fetch(server.url + '/api/' + path);
+  assert.equal(response.status, 200, path);
+  return response.json();
+}
+
+async function activate(control) {
+  await control.focus();
+  await page.keyboard.press('Enter');
+}
+
+function assertHiddenKeys(question) {
+  assert.equal(question.ja, '');
+  assert.ok(question.audio?.url.startsWith('/audio/recovery-'));
+  for (const hidden of ['answers', 'explanation', 'transcript', 'source']) {
+    assert.equal(Object.hasOwn(question, hidden), false);
+    assert.equal(Object.hasOwn(question.audio, hidden), false);
+  }
+}
+
+async function startPlaying() {
+  await activate(playButton());
+  await stopButton().waitFor();
+  await page.waitForFunction(() => {
+    const audio = document.querySelector('.recovery-audio audio');
+    return audio && !audio.paused && audio.currentTime > 0;
+  });
+}
+
+async function finishPlaying() {
+  await startPlaying();
+  await player().getByRole('button', { name: 'Прослушать ещё раз', exact: true }).waitFor();
+  assert.equal(await submit().isEnabled(), true);
+}
+
+async function next() {
+  await activate(button('Продолжить'));
+  await assessment().locator('#recovery-step').filter({
+    hasText: /^(Проверочное задание|Результаты проверки) · Аудирование$/u,
+  }).waitFor();
+}
+
+async function questionAt(level) {
+  await heading('Проверочное задание').waitFor();
+  const { question } = await api();
+  if (level) assert.equal(question.level, level);
+  assertHiddenKeys(question);
+  await player().getByText(question.audio.label, { exact: true }).waitFor();
+  assert.equal(await transcript().count(), 0);
+  return question;
+}
+
+async function checkChoice(value) {
+  await page.locator('.recovery-panel').getByRole('radio', { name: value, exact: true }).check();
+}
+
+async function skip() {
+  await activate(button('Пропустить'));
+  await feedback().getByText('Задание пропущено', { exact: true }).waitFor();
+  assert.equal(await transcript().count(), 0);
+  const result = await api();
+  assert.equal(result.feedback.status, 'skipped');
+  assert.equal(Object.hasOwn(result.feedback, 'transcript'), false);
+  await next();
+}
+
+async function noOverflow() {
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true);
+}
+
+try {
+  execFileSync(process.execPath, [join(root, 'scripts', 'build.mjs'), build], { stdio: 'inherit' });
+  server = await launch(build, join(workspace, 'profile'));
+  browser = await chromium.launch({ executablePath: process.env.NIHONGO_BROWSER, headless: true });
+  page = await browser.newPage({ viewport: { width: 320, height: 844 } });
+  page.setDefaultTimeout(22000);
+  page.on('pageerror', error => errors.push(error.stack ?? error.message));
+  page.on('request', request => {
+    const { pathname } = new URL(request.url());
+    if (pathname.startsWith('/audio/recovery-')) mediaRequests.push(pathname);
+  });
+  await page.addInitScript(() => {
+    const qa = { mediaAttempts: 0, lastAudio: null };
+    globalThis.recoveryListeningQa = qa;
+    if (navigator.mediaDevices) {
+      navigator.mediaDevices.getUserMedia = async () => {
+        qa.mediaAttempts++;
+        throw new Error('В аудировании микрофон не нужен.');
+      };
+    }
+    document.addEventListener('play', event => {
+      if (event.target.closest('.recovery-audio')) qa.lastAudio = event.target;
+    }, true);
+  });
+
+  await page.goto(server.url + '/#/recovery');
+  await assessment().getByRole('link', { name: 'Аудирование', exact: true }).click();
+  await page.waitForURL(url => url.hash === '#/recovery/listening');
+  await heading('Начать проверку').waitFor();
+  await assessment().getByLabel('Уровень для первого задания', { exact: true }).selectOption('N5');
+  await activate(button('Начать проверку'));
+  const first = await questionAt('N5');
+  const key = byId.get(first.id);
+  assert.ok(key);
+  await checkChoice(key.answers[0]);
+  assert.equal(await submit().isDisabled(), true);
+  assert.deepEqual(mediaRequests, []);
+  await noOverflow();
+
+  const beforeFailure = await api();
+  await assessment().locator('form[data-recovery-form="answer"]').evaluate(form => {
+    form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+  });
+  assert.deepEqual(await api(), beforeFailure);
+  const brokenAudio = interception => interception.fulfill({ contentType: 'audio/mpeg', body: 'повреждённая запись' });
+  await page.route('**' + first.audio.url, brokenAudio);
+  await activate(playButton());
+  const audioError = player().locator('.recovery-audio-error');
+  await audioError.waitFor();
+  assert.match(await audioError.innerText(), /Не удалось воспроизвести запись/u);
+  await page.unroute('**' + first.audio.url, brokenAudio);
+  assert.equal(await submit().isDisabled(), true);
+  assert.deepEqual(await api(), beforeFailure);
+
+  await startPlaying();
+  await activate(stopButton());
+  await playButton().waitFor();
+  assert.equal(await submit().isDisabled(), true);
+  assert.equal(await player().locator('audio').count(), 0);
+  await finishPlaying();
+  assert.equal(await transcript().count(), 0);
+  await page.route('**/api/recovery?skill=listening', async interception => {
+    const request = interception.request();
+    if (request.method() !== 'POST' || request.postDataJSON().exerciseId !== first.id ||
+        request.postDataJSON().action !== 'answer') return interception.continue();
+    repeated.push(request.postDataJSON());
+    if (repeated.length > 1) return interception.continue();
+    const accepted = await interception.fetch();
+    assert.equal(accepted.status(), 200);
+    await interception.abort('connectionreset');
+  });
+  await activate(submit());
+  await assessment().getByRole('button', { name: 'Повторить отправку', exact: true }).waitFor();
+  assert.equal(await assessment().getByRole('radio', { name: key.answers[0], exact: true }).isChecked(), true);
+  assert.equal(await transcript().count(), 0);
+  await activate(assessment().getByRole('button', { name: 'Повторить отправку', exact: true }));
+  await feedback().getByText('Верно', { exact: true }).waitFor();
+  assert.equal(await transcript().innerText(), key.audio.transcript);
+  await feedback().getByText(first.audio.label, { exact: true }).waitFor();
+  assert.deepEqual(repeated[0], repeated[1]);
+  assert.equal((await api()).progress.answered, 1);
+  await next();
+
+  const second = await questionAt('N5');
+  assert.notEqual(second.id, first.id);
+  await checkChoice(byId.get(second.id).answers[0]);
+  await finishPlaying();
+  await activate(submit());
+  await feedback().getByText('Верно', { exact: true }).waitFor();
+  await next();
+
+  const firstUpper = await questionAt('N4');
+  await startPlaying();
+  await skip();
+  assert.equal(await page.evaluate(() => globalThis.recoveryListeningQa.lastAudio.paused && !globalThis.recoveryListeningQa.lastAudio.isConnected), true);
+  const missed = await questionAt('N4');
+  assert.notEqual(missed.id, firstUpper.id);
+  const missedKey = byId.get(missed.id);
+  await checkChoice(missed.options.find(option => !missedKey.answers.includes(option)));
+  await finishPlaying();
+  await activate(submit());
+  await feedback().getByText('Разберём ответ', { exact: true }).waitFor();
+  await next();
+  for (let count = 0; count <= 6 && await heading('Проверочное задание').isVisible(); count++) await skip();
+  await heading('Результаты проверки').waitFor();
+
+  const { result } = await api();
+  assert.equal(result.highestSupportedLevel, 'N5');
+  const upper = result.checkedBands.find(band => band.level === 'N4');
+  assert.ok(upper.skipped >= 1);
+  assert.equal(upper.incorrect, 1);
+  assert.ok(result.attempts.some(attempt => attempt.exerciseId === firstUpper.id && attempt.status === 'skipped'));
+  const planned = result.recommendedBlocks.find(block => practiceById.has(block.practiceBlockId));
+  assert.ok(planned, 'Результат предлагает блок восстановления с аудированием.');
+  const block = practiceById.get(planned.practiceBlockId);
+  const href = '#/recovery-practice/' + block.id;
+  await assessment().locator(`a[href="${href}"]`).click();
+  await practice().getByRole('button', { name: 'Попробовать', exact: true }).waitFor();
+  const practicePath = 'recovery-practice?block=' + block.id;
+  assertHiddenKeys((await api(practicePath)).block.exercise);
+  await activate(practice().getByRole('button', { name: 'Попробовать', exact: true }));
+  assert.equal(await transcript().count(), 0);
+  assert.equal(await submit().isDisabled(), true);
+  await startPlaying();
+  await practice().getByRole('link', { name: 'Пропустить', exact: true }).click();
+  await heading('Результаты проверки').waitFor();
+  assert.equal(await page.evaluate(() => globalThis.recoveryListeningQa.lastAudio.paused && !globalThis.recoveryListeningQa.lastAudio.isConnected), true);
+  assert.equal((await api(practicePath)).feedback, null);
+
+  await assessment().locator(`a[href="${href}"]`).click();
+  await activate(practice().getByRole('button', { name: 'Попробовать', exact: true }));
+  await checkChoice(block.exercise.answers[0]);
+  await finishPlaying();
+  await activate(submit());
+  await feedback().getByText('Верно', { exact: true }).waitFor();
+  assert.equal(await transcript().innerText(), block.exercise.audio.transcript);
+  assert.equal(await page.evaluate(() => globalThis.recoveryListeningQa.mediaAttempts), 0);
+  await noOverflow();
+  assert.deepEqual(errors, []);
+  console.log('На 320 px проверены встроенное аудио, клавиатура, отказ и повтор, пропуск, переход N5 → N4 и озвученное восстановление.');
+} finally {
+  await browser?.close();
+  await server?.stop();
+  await rm(workspace, { recursive: true, force: true, maxRetries: 3 });
+}

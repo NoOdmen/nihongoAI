@@ -1,0 +1,100 @@
+const audioPath = /^\/audio\/recovery-[a-z0-9][a-z0-9-]*\.mp3$/u;
+
+export function recoveryAudioTranscript(feedback, audio, escape) {
+  if (!audio || feedback.status === 'skipped' || typeof feedback.transcript !== 'string' || !feedback.transcript.trim()) return '';
+  return `<p class="recovery-audio-transcript" lang="ja">${escape(feedback.transcript)}</p>
+    ${audio.label ? `<p class="meta recovery-audio-credit">${escape(audio.label)}</p>` : ''}`;
+}
+
+export function mountRecoveryAudio(root, audio, { heard: initiallyHeard, onHeard }) {
+  const lifecycle = new AbortController();
+  const current = () => !lifecycle.signal.aborted && root.isConnected;
+  const valid = audioPath.test(audio?.url ?? '') && Number.isFinite(audio.durationMs) && audio.durationMs > 0;
+  let heard = initiallyHeard;
+  let playback;
+  let error = valid ? '' : 'Запись недоступна. Можно пропустить задание.';
+  root.innerHTML = `<div class="recovery-audio-actions">
+      <button class="button outline" type="button" data-recovery-audio-action="play">Прослушать</button>
+      <button class="button outline" type="button" data-recovery-audio-action="stop" hidden>Остановить</button>
+    </div>
+    <p class="meta recovery-audio-credit"></p>
+    <p class="meta recovery-audio-status" role="status"></p>
+    <p class="form-error recovery-audio-error" role="alert" tabindex="-1"></p>`;
+  const playButton = root.querySelector('[data-recovery-audio-action="play"]');
+  const stopButton = root.querySelector('[data-recovery-audio-action="stop"]');
+  const credit = root.querySelector('.recovery-audio-credit');
+  const status = root.querySelector('.recovery-audio-status');
+  const alert = root.querySelector('.recovery-audio-error');
+  credit.textContent = typeof audio?.label === 'string' ? audio.label : '';
+
+  function refresh() {
+    playButton.hidden = Boolean(playback);
+    playButton.disabled = !valid;
+    playButton.textContent = heard ? 'Прослушать ещё раз' : 'Прослушать';
+    stopButton.hidden = !playback;
+    status.textContent = playback ? 'Воспроизводится запись.' :
+      heard ? 'Запись прослушана.' : 'Прослушайте запись до конца, чтобы отправить ответ.';
+    alert.textContent = error;
+  }
+
+  function stop() {
+    if (!playback) return;
+    const active = playback;
+    playback = null;
+    active.events.abort();
+    active.media.pause();
+    active.media.removeAttribute('src');
+    active.media.load();
+    active.media.remove();
+    if (current()) refresh();
+  }
+
+  function fail(active) {
+    if (!current() || playback !== active) return;
+    const focus = document.activeElement === stopButton;
+    error = 'Не удалось воспроизвести запись. Попробуйте ещё раз или пропустите задание.';
+    stop();
+    if (focus) alert.focus();
+  }
+
+  async function play() {
+    if (!current() || playback || !valid) return;
+    const focused = document.activeElement === playButton;
+    const media = document.createElement('audio');
+    media.preload = 'none';
+    media.hidden = true;
+    const active = { media, events: new AbortController() };
+    const events = { signal: active.events.signal };
+    playback = active;
+    media.addEventListener('ended', () => {
+      if (!current() || playback !== active) return;
+      const focus = document.activeElement === stopButton;
+      heard = true;
+      stop();
+      onHeard();
+      if (focus) playButton.focus();
+    }, events);
+    media.addEventListener('error', () => fail(active), events);
+    media.src = audio.url;
+    root.append(media);
+    error = '';
+    refresh();
+    if (focused) stopButton.focus();
+    try {
+      await media.play();
+    } catch {
+      fail(active);
+    }
+  }
+
+  playButton.addEventListener('click', () => void play(), { signal: lifecycle.signal });
+  stopButton.addEventListener('click', () => {
+    stop();
+    playButton.focus();
+  }, { signal: lifecycle.signal });
+  refresh();
+  return () => {
+    lifecycle.abort();
+    stop();
+  };
+}

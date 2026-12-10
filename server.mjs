@@ -14,6 +14,7 @@ import { gradeRecoveryPractice, publicRecoveryPractice, recoveryPracticeKey } fr
 import { gradeSenseiCafe, loadSenseiCafe } from './lib/sensei-cafe.mjs';
 import { loadSenseiListening } from './lib/sensei-listening.mjs';
 import { createSenseiVoice, VoiceError, voiceLimits, voiceMediaType } from './lib/sensei-voice.mjs';
+import { publicLessonAudio } from './lib/lesson-audio.mjs';
 import { applyLessonRouteAction, initialLessonRoute, lessonRouteStep, lessonRouteView, routeTransferStatus } from './lib/lesson-route-flow.mjs';
 import { normalizeGlossaryQuery, openCourseGlossary } from './lib/course-glossary.mjs';
 import { openProgress } from './lib/progress.mjs';
@@ -31,7 +32,7 @@ const sourceRegistry = loadSourceRegistry(join(import.meta.dirname, 'knowledge',
 const assessmentSources = verifyCourseAssessment(course, sourceRegistry);
 const coverage = loadCourseCoverage(join(import.meta.dirname, 'knowledge', 'coverage.json'), course, assessmentSources);
 const coverageTopicsByLevel = coverageTopicSkills(coverage);
-const { current: recoveryBank, editions: recoveryEditions, practice: recoveryPractice } =
+const { current: recoveryBank, editions: recoveryEditions, practice: recoveryPractice, assets: recoveryAudioAssets } =
   loadRecoveryEditions(join(import.meta.dirname, 'knowledge'), coverage, sourceRegistry);
 const senseiCafe = loadSenseiCafe(join(import.meta.dirname, 'knowledge', 'sensei-cafe.json'), course, sourceRegistry);
 const senseiListening = loadSenseiListening(join(import.meta.dirname, 'knowledge', 'sensei-listening.json'),
@@ -105,6 +106,7 @@ const staticFiles = new Map([
   ['/app.js', ['app.js', 'text/javascript; charset=utf-8']],
   ['/lesson-route.js', ['lesson-route.js', 'text/javascript; charset=utf-8']],
   ['/recovery.js', ['recovery.js', 'text/javascript; charset=utf-8']],
+  ['/recovery-audio.js', ['recovery-audio.js', 'text/javascript; charset=utf-8']],
   ['/recovery-practice.js', ['recovery-practice.js', 'text/javascript; charset=utf-8']],
   ['/sensei-cafe.js', ['sensei-cafe.js', 'text/javascript; charset=utf-8']],
   ['/sensei-listening.js', ['sensei-listening.js', 'text/javascript; charset=utf-8']],
@@ -114,7 +116,7 @@ const staticFiles = new Map([
   ['/style.css', ['style.css', 'text/css; charset=utf-8']],
   ['/mark.svg', ['mark.svg', 'image/svg+xml']],
 ].map(([path, [file, type]]) => [path, { type, body: readFileSync(join(publicDir, file)) }]));
-for (const [file, body] of senseiListening.assets) {
+for (const [file, body] of [...senseiListening.assets, ...recoveryAudioAssets]) {
   staticFiles.set('/audio/' + file, { type: 'audio/mpeg', body });
 }
 const shellWorker = readFileSync(join(publicDir, 'sw.js'), 'utf8');
@@ -461,15 +463,11 @@ async function localSenseiCafe(request) {
   return {
     profileId,
     scene: { id, version, title, opening, closing, exercise: { id: exercise.id, prompt: exercise.prompt } },
-    playback: { opening: publicSenseiAudio(senseiListening.opening), closing: publicSenseiAudio(senseiListening.closing) },
+    playback: { opening: publicLessonAudio(senseiListening.opening), closing: publicLessonAudio(senseiListening.closing) },
     voice: { transcription: localVoice.enabled, ...voiceLimits },
     feedback: latest ? { ...latest, expected: exercise.answers[0], explanation: exercise.explanation, source } : null,
     ...(hint ? { hint } : {}),
   };
-}
-
-function publicSenseiAudio({ url, durationMs, label }) {
-  return { url, durationMs, label };
 }
 
 function listeningFeedback(item, result) {
@@ -494,7 +492,7 @@ async function localSenseiListening(request) {
       items: items.map(item => ({
         id: item.id,
         prompt: item.prompt,
-        audio: publicSenseiAudio(item.audio),
+        audio: publicLessonAudio(item.audio),
         options: item.options,
         feedback: listeningFeedback(item, store.latest(item.id, version)),
       })),
@@ -615,9 +613,10 @@ async function localRecovery(request) {
 function practiceFeedback(block, attempt) {
   if (!attempt) return null;
   const { status, createdAt } = attempt;
-  const { explanation, answers } = block.exercise;
+  const { explanation, answers, audio } = block.exercise;
   return { status, createdAt, source: block.source,
-    ...(status !== 'review' ? { explanation, expected: answers[0] } : {}) };
+    ...(status !== 'review' ? { explanation, expected: answers[0] } : {}),
+    ...(audio ? { transcript: audio.transcript } : {}) };
 }
 
 async function localRecoveryPractice(request) {

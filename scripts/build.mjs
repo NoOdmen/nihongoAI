@@ -19,9 +19,10 @@ const files = [
   'lib/skill-progress.mjs',
   'lib/foundations-course.mjs', 'knowledge/foundations.json', 'knowledge/transfers.json',
   'lib/lesson-route-flow.mjs', 'lib/lesson-routes.mjs', 'lib/lesson-route-progress.mjs', 'knowledge/lesson-routes.json',
-  'lib/recovery-bank.mjs', 'lib/recovery-flow.mjs', 'lib/recovery-progress.mjs', 'knowledge/recovery.json',
+  'lib/recovery-bank.mjs', 'lib/recovery-flow.mjs', 'lib/recovery-progress.mjs', 'lib/lesson-audio.mjs', 'knowledge/recovery.json',
   'lib/recovery-editions.mjs', 'knowledge/recovery-expansion-n5-core.json', 'knowledge/recovery-expansion-n5-n4.json',
   'knowledge/recovery-expansion-n3-n1.json',
+  'knowledge/recovery-listening.json',
   'lib/recovery-practice.mjs', 'lib/recovery-practice-progress.mjs',
   'lib/sensei-cafe.mjs', 'lib/sensei-cafe-progress.mjs', 'lib/sensei-listening.mjs', 'lib/sensei-voice.mjs',
   'knowledge/sensei-cafe.json', 'knowledge/sensei-listening.json',
@@ -41,7 +42,8 @@ const files = [
   'scripts/anki_media.py', 'scripts/anki_proto.py', 'scripts/anki-zstd.mjs',
   'public/index.html', 'public/style.css', 'public/app.js', 'public/mark.svg', 'public/course.json',
   'public/offline-store.js', 'public/lesson-route.js', 'public/study-focus.js', 'public/recovery.js',
-  'public/recovery-practice.js', 'public/sensei-cafe.js', 'public/sensei-listening.js', 'public/sensei-voice.js', 'public/sw.js',
+  'public/recovery-audio.js', 'public/recovery-practice.js', 'public/sensei-cafe.js', 'public/sensei-listening.js',
+  'public/sensei-voice.js', 'public/sw.js',
 ];
 const course = loadCourse(join(root, 'public/course.json'));
 const registry = loadSourceRegistry(join(root, 'knowledge/sources.json'));
@@ -50,10 +52,10 @@ const coverage = loadCourseCoverage(join(root, 'knowledge/coverage.json'), cours
 loadFoundations(join(root, 'knowledge/foundations.json'), registry);
 loadTransfers(join(root, 'knowledge/transfers.json'), registry, course);
 loadLessonRoutes(join(root, 'knowledge/lesson-routes.json'), course, registry);
-loadRecoveryEditions(join(root, 'knowledge'), coverage, registry);
+const { assets: recoveryAudio } = loadRecoveryEditions(join(root, 'knowledge'), coverage, registry);
 const cafe = loadSenseiCafe(join(root, 'knowledge/sensei-cafe.json'), course, registry);
 const listening = loadSenseiListening(join(root, 'knowledge/sensei-listening.json'), cafe, registry, join(root, 'public/audio'));
-for (const file of listening.assets.keys()) files.push('public/audio/' + file);
+for (const file of [...listening.assets.keys(), ...recoveryAudio.keys()]) files.push('public/audio/' + file);
 openCourseGlossary(course);
 if (course.lessons.length < 3) throw new Error('В релизе должно быть не менее трёх уроков.');
 if (root === target) throw new Error('Выберите отдельную папку сборки.');

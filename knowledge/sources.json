@@ -2921,6 +2921,468 @@
           ]
         }
       ]
+    },
+    {
+      "id": "nihongoai-recovery-listening",
+      "title": "Авторские задания диагностики аудирования NihongoAI",
+      "owner": "Проект NihongoAI, синтез VOICEVOX Nemo",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-listening-v1",
+          "locator": "knowledge/recovery-listening.json",
+          "sha256": "652c597b11f1153a0e90ef084389b0e733bca6cd78281007e4838624f1d6306c",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские задания NihongoAI. Озвучка VOICEVOX Nemo со стилями 10005, 10001, 10007 и 10000. Условия разрешают воспроизведение и распространение с кредитом VOICEVOX Nemo. Использование в машинном обучении запрещено. https://voicevox.hiroshiba.jp/nemo/term/",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n5",
+              "title": "Аудирование N5",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "listen-introductions-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "6a0d8a94d10e4b5c97d057e978c73947b00bb8053fe17ea6858b5f51984bca95"
+                },
+                {
+                  "id": "listen-introductions-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "a7a67139bc2f7ab4595e5c7827a92d38fa82d76bd0680e569b6a05d64a65fb8b"
+                },
+                {
+                  "id": "listen-cafe-order-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "e0b1eda604b17f9869499f3f193d75e7ca015345af73243e7e90e1d3d8c2d700"
+                },
+                {
+                  "id": "listen-cafe-order-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "eabca5c1df1100e343a451587e3115da1446db81be241d10507f5e4231e27c78"
+                },
+                {
+                  "id": "listen-meeting-plans-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/4"
+                  },
+                  "sha256": "290a92c6b242e3bb6ff66c317a8410c9e78771306fa5476e63c1310a15d3cab0"
+                },
+                {
+                  "id": "listen-meeting-plans-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/5"
+                  },
+                  "sha256": "a1c6cf9e20182ada613465fa6f7afa9cb79caaf1d1b4d70dc98e4665fd4a4f7f"
+                },
+                {
+                  "id": "listen-n5-message-and-dialogue-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/6"
+                  },
+                  "sha256": "23325e194a6b5b049bf9756d29883e3f7567b1985c38572289ae5bd0fd2a4023"
+                },
+                {
+                  "id": "listen-n5-message-and-dialogue-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/7"
+                  },
+                  "sha256": "58295e0c0223f0a6bd637219b314a1c18af155a1b3c5034a8a4e61af9cb130bb"
+                },
+                {
+                  "id": "restore-listening-introductions",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "0323723a99f753cd70063085f5715da926d48c8d97a7a4e8bf3ca9c863aebc77"
+                },
+                {
+                  "id": "restore-listening-cafe-order",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/1"
+                  },
+                  "sha256": "733b3eded4170e90a3b216b73c10af7c1afcde7188f5f62a9e27f6be04503405"
+                },
+                {
+                  "id": "restore-listening-meeting-plans",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/2"
+                  },
+                  "sha256": "fbf80f83edff0e8cb1fc2d1c286bc923de8455171dc0fc666b67e58ee5ccfba4"
+                },
+                {
+                  "id": "restore-listening-n5-message-and-dialogue",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/3"
+                  },
+                  "sha256": "58e294a165bf1c814fdfaa5ce94443b6b0468ea5465be837a04ce2b16600028e"
+                }
+              ]
+            },
+            {
+              "id": "n4",
+              "title": "Аудирование N4",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "listen-n4-permission-and-prohibition-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/8"
+                  },
+                  "sha256": "bd5b72ff3cd405725cd4922d847f3ee621d9d48c1d30d8563de7c503b4ffa87f"
+                },
+                {
+                  "id": "listen-n4-permission-and-prohibition-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/9"
+                  },
+                  "sha256": "40aeb9a81ef701c6ca0819ebe7927fb57e9d1cba21c6babce6facc88b5590eb1"
+                },
+                {
+                  "id": "listen-n4-plain-forms-and-plans-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/10"
+                  },
+                  "sha256": "d935a5f73cf194682e2dc8337e2f1fa0a4ea53435795f7c663eebf7d3cd3dbb4"
+                },
+                {
+                  "id": "listen-n4-plain-forms-and-plans-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/11"
+                  },
+                  "sha256": "9159767433ae116432155c2d62a2a0b30e8595729b00af4acdb9ff1bc6ae56bf"
+                },
+                {
+                  "id": "listen-n4-reasons-and-short-story-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/12"
+                  },
+                  "sha256": "610244998aee07112b29306cb24f47a53534b074c1e482b7d2092d118dbcc820"
+                },
+                {
+                  "id": "listen-n4-reasons-and-short-story-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/13"
+                  },
+                  "sha256": "8993c9a363d77e6f6e1560edd5816f538d89885f80e5e2789e34a9c7495d9df0"
+                },
+                {
+                  "id": "restore-listening-n4-permission-and-prohibition",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/4"
+                  },
+                  "sha256": "ee65cc5f84036faefa95400e035313758dbf0ad27ea85550ad9a17814eec7598"
+                },
+                {
+                  "id": "restore-listening-n4-plain-forms-and-plans",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/5"
+                  },
+                  "sha256": "a6642b550451d2b4af4ee77eaff9a6bf6694dda303d5f078f4bda2860284380b"
+                },
+                {
+                  "id": "restore-listening-n4-reasons-and-short-story",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/6"
+                  },
+                  "sha256": "88905be45f5a3f79da9b9c7e32e0240fe715a1fcbb3474dc9a9e927bd9c061ee"
+                }
+              ]
+            },
+            {
+              "id": "n3",
+              "title": "Аудирование N3",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "listen-n3-conditions-and-assumptions-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/14"
+                  },
+                  "sha256": "79209fcee58681d936396e0a5ec0bcc0e409004f7347b376d61b2ab1e7f0c14e"
+                },
+                {
+                  "id": "listen-n3-conditions-and-assumptions-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/15"
+                  },
+                  "sha256": "c14397f09a31d0d90465a6a3e1affc45929fc8ee5215fb090f64a7b47302376e"
+                },
+                {
+                  "id": "listen-n3-reported-speech-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/16"
+                  },
+                  "sha256": "dea85e654f79eefd866d7f28a212283ca7234fe4c86c5c9282371f80103ca72c"
+                },
+                {
+                  "id": "listen-n3-reported-speech-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/17"
+                  },
+                  "sha256": "323e907f6541e666968670295d3e3fba271362193e0a77dc4dcefae41cb8b427"
+                },
+                {
+                  "id": "listen-n3-study-and-work-registers-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/18"
+                  },
+                  "sha256": "0ff11ad203792d98d63318570f08fa2699b57b2484438768456daad54b8c1983"
+                },
+                {
+                  "id": "listen-n3-study-and-work-registers-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/19"
+                  },
+                  "sha256": "b02a02f7c29b60ff995ab32bcee5601c7e6fa7a091b8bfed50ea8c0cb39359b7"
+                },
+                {
+                  "id": "restore-listening-n3-conditions-and-assumptions",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/7"
+                  },
+                  "sha256": "0ad6f37c6400a0e09135e79398daa985a1ccee4fdcee0c84e833a3d77505a993"
+                },
+                {
+                  "id": "restore-listening-n3-reported-speech",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/8"
+                  },
+                  "sha256": "bce1033faff8c2fe4fe86f619a1acc41f12df315aa7e6334cca38cfcb5a1c772"
+                },
+                {
+                  "id": "restore-listening-n3-study-and-work-registers",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/9"
+                  },
+                  "sha256": "f039f00e8fedcceb03eccb189c5fa0c40b5b2cabed3a33e10ba5ae14b6f3c96e"
+                }
+              ]
+            },
+            {
+              "id": "n2",
+              "title": "Аудирование N2",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "listen-n2-conditions-and-exceptions-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/20"
+                  },
+                  "sha256": "b202e732c9a3d396ec2dc51f088264cd9e9244ea7fd308397cc9ba18d7a576a2"
+                },
+                {
+                  "id": "listen-n2-conditions-and-exceptions-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/21"
+                  },
+                  "sha256": "e9f4a21c58e87a89a7539dcde5c4bf31b25f2c5db54fbc8eae01e60f66b8c87b"
+                },
+                {
+                  "id": "listen-n2-concessions-and-contrasts-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/22"
+                  },
+                  "sha256": "9ff4e134db90c4a357fa9dd1e3299e6e50fbb48b004055ea7d99c6306167034d"
+                },
+                {
+                  "id": "listen-n2-concessions-and-contrasts-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/23"
+                  },
+                  "sha256": "80ace8f233e73ff1c414e6de90dc1a93b4805dc96638844fde3c6e341976a2c3"
+                },
+                {
+                  "id": "listen-n2-multiple-materials-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/24"
+                  },
+                  "sha256": "c733593be1ec436b98b7e3f6539dfd797e9bed1d1f219da4f483cb8a1d9f42f1"
+                },
+                {
+                  "id": "listen-n2-multiple-materials-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/25"
+                  },
+                  "sha256": "ec9f04f6d17e91c11add51ba9c580f5b331c1359c1d314c8bdb4d1f52646e803"
+                },
+                {
+                  "id": "restore-listening-n2-conditions-and-exceptions",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/10"
+                  },
+                  "sha256": "8f9a7305dba4f56f97f38ed766552179d9095dc39a9dad8411f4533a75ad8201"
+                },
+                {
+                  "id": "restore-listening-n2-concessions-and-contrasts",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/11"
+                  },
+                  "sha256": "c1288b9a10e323945cc3427cf1275cd48e7d1b3cc938c3b17e6cf9738c9e0ab8"
+                },
+                {
+                  "id": "restore-listening-n2-multiple-materials",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/12"
+                  },
+                  "sha256": "0c5ccaebc43602c0dbe9413cc458786206be83ef740ba5865a83cb6f0d259af9"
+                }
+              ]
+            },
+            {
+              "id": "n1",
+              "title": "Аудирование N1",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "listen-n1-lectures-and-discussions-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/26"
+                  },
+                  "sha256": "5d2ee08c83b4a9c80cee03eb982e328853b221ffa76c908fab5f89bcca6ae240"
+                },
+                {
+                  "id": "listen-n1-lectures-and-discussions-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/27"
+                  },
+                  "sha256": "659c796d63af4c595fc661759d902fe22eafdd76f829d901852787c5bae03281"
+                },
+                {
+                  "id": "listen-n1-source-synthesis-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/28"
+                  },
+                  "sha256": "a95f6180a21b8d0c7e0b57417e3d106a56bfb420fcb16b28d93720d1bcb5b4b5"
+                },
+                {
+                  "id": "listen-n1-source-synthesis-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/29"
+                  },
+                  "sha256": "ad706aa0373107e406adb0492155a6ca20cd6ba51ba0b79fe9e11ffba136c905"
+                },
+                {
+                  "id": "restore-listening-n1-lectures-and-discussions",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/13"
+                  },
+                  "sha256": "a3b3f1213832f641de6124fd762378f2911269d1b9aae6508ed9cdd0057f4b63"
+                },
+                {
+                  "id": "restore-listening-n1-source-synthesis",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/14"
+                  },
+                  "sha256": "43db55fbc13fc167dd7491fdd756eeb157b4e71d691879971883d865014ffeed"
+                }
+              ]
+            }
+          ]
+        }
+      ]
     }
   ]
 }
