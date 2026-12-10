@@ -102,6 +102,7 @@ test('миграция v15 сохраняет прежний профиль, а 
       using database = new DatabaseSync(join(source, progressFilename));
       migrateProgress(database);
       database.exec(`
+        DROP TABLE sensei_cafe_attempts;
         DROP TABLE recovery_practice_attempts;
         DROP TABLE recovery_events;
         PRAGMA user_version = 15;

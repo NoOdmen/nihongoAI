@@ -96,7 +96,11 @@ test('резерв v17 восстанавливает частный разбо�
     {
       using database = new DatabaseSync(join(source, progressFilename));
       migrateProgress(database);
-      database.exec('DROP TABLE recovery_practice_attempts; PRAGMA user_version = 16;');
+      database.exec(`
+        DROP TABLE sensei_cafe_attempts;
+        DROP TABLE recovery_practice_attempts;
+        PRAGMA user_version = 16;
+      `);
       const diagnostic = openRecoveryProgress(database);
       assert.ok(diagnostic.record(skill, diagnosticVersion,
         { requestId: randomUUID(), expectedRevision: 0, signature: 'complete' },

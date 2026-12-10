@@ -2827,6 +2827,44 @@
           ]
         }
       ]
+    },
+    {
+      "id": "nihongoai-sensei-cafe",
+      "title": "Авторский диалог Sensei «Заказ холодного чая»",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "sensei-cafe-v1",
+          "locator": "knowledge/sensei-cafe.json",
+          "sha256": "8a704c3281e8807aa67eaa6641eb65619558a46bd3aa4a6773ae414ff55265cd",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторская сцена и задание NihongoAI, реплики из стартового курса проекта.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "tea-order",
+              "title": "Заказ холодного чая",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "sensei-cafe-order-tea",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/exercise"
+                  },
+                  "sha256": "b823e420584ae61fd6d0e9dc8dc6e9298cb396930d987776b62e446a2a2a16f6"
+                }
+              ]
+            }
+          ]
+        }
+      ]
     }
   ]
 }

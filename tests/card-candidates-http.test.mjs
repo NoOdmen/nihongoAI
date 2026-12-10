@@ -31,6 +31,7 @@ test('предложения из прежнего профиля сохраня
     try {
       migrateProgress(database);
       database.exec(`
+        DROP TABLE sensei_cafe_attempts;
         DROP TABLE recovery_practice_attempts;
         DROP TABLE recovery_events;
         DROP TABLE lesson_route_events;

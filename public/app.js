@@ -8,6 +8,7 @@ import { lessonRouteStatus, mountLessonRoute } from './lesson-route.js';
 import { mountStudyFocus } from './study-focus.js';
 import { mountRecovery } from './recovery.js';
 import { mountRecoveryPractice } from './recovery-practice.js';
+import { mountSenseiCafe } from './sensei-cafe.js';
 
 const main = document.querySelector('#content');
 const nav = document.querySelector('#nav');
@@ -51,6 +52,7 @@ let learningEntryGeneration = 0;
 let foundationsView;
 let closeRecovery;
 let closeRecoveryPractice;
+let closeSenseiCafe;
 let guidedLessonIds = new Set();
 let closeLessonRoute;
 const practiceWorkspaces = new Map();
@@ -382,6 +384,11 @@ function home() {
 
 function lessonPage(lesson) {
   if (route.exercise) return targetedPracticePage(lesson.title, 'Упражнение урока');
+  if (route.dialogue) {
+    return `<a class="text-link back" href="${lessonLink(lesson)}">К уроку «Заказ в кафе»</a>
+      <header class="page-heading"><h1 tabindex="-1">Диалог с Sensei</h1></header>
+      <div id="sensei-cafe" class="sensei-cafe"><p role="status">Загружаем диалог…</p></div>`;
+  }
   const index = course.lessons.indexOf(lesson);
   if (route.guided) {
     const delayed = route.guided === 'delayed';
@@ -407,6 +414,7 @@ function lessonPage(lesson) {
       </div>
       <div class="actions lesson-reading-actions">
         <button class="button primary" type="button" data-action="practice">К упражнениям <span aria-hidden="true">↓</span></button>
+        ${lesson.id === 'cafe-order' && offline.profileId ? button(lessonLink(lesson) + '?dialogue=1', 'Диалог с Sensei', 'outline') : ''}
         ${glossaryButton()}
       </div>
     </section>
@@ -922,7 +930,8 @@ function readRoute() {
       const exercise = lesson.exercises.find(item => item.id === params.get('exercise'));
       const guided = !exercise && params.get('classic') !== '1' && guidedLessonIds.has(lesson.id)
         ? params.get('guided') === 'delayed' ? 'delayed' : 'main' : null;
-      return { page, lesson, exercise, guided };
+      const dialogue = !exercise && lesson.id === 'cafe-order' && params.get('dialogue') === '1' && Boolean(offline.profileId);
+      return { page, lesson, exercise, guided, dialogue };
     }
   }
   if (page === 'diagnostic') {
@@ -977,6 +986,8 @@ function render(focus = true) {
   closeRecovery = null;
   closeRecoveryPractice?.();
   closeRecoveryPractice = null;
+  closeSenseiCafe?.();
+  closeSenseiCafe = null;
   readingSelection = null;
   if (route.page === 'offline') offline.revealed = null;
   route = readRoute();
@@ -985,7 +996,8 @@ function render(focus = true) {
     progress: progressPage, cards: cardLibraryPage, candidates: candidatePage, offline: offlinePage,
     library: knowledgeLibraryPage, 'library-notes': annotationsPage, 'library-offline': offlineReadingPage,
     foundations: foundationsPage, transfers: foundationsPage, recovery: recoveryPage, 'recovery-practice': recoveryPracticePage };
-  const exercises = page === 'review' ? batch?.kind !== 'cards' : page === 'diagnostic' || (page === 'lesson' && !route.guided);
+  const exercises = page === 'review' ? batch?.kind !== 'cards' :
+    page === 'diagnostic' || (page === 'lesson' && !route.guided && !route.dialogue);
   round = exercises ? createRound(page, lesson) : null;
   cardsView = page === 'review' && batch?.kind !== 'errors'
     ? { data: null, answer: null, review: null, correction: null, undo: null, notice: '', error: '',
@@ -1022,6 +1034,12 @@ function render(focus = true) {
         state = value;
         updateNav();
       },
+    });
+  }
+  if (route.dialogue) {
+    closeSenseiCafe = mountSenseiCafe(main.querySelector('#sensei-cafe'), {
+      profileId: offline.profileId, request, escape, feedbackSource,
+      profileChanged: () => loadAppSession().catch(() => {}),
     });
   }
   if (cardsView) {
@@ -3945,7 +3963,8 @@ function loadAppSession() {
       annotationWorkspace = null;
       practiceWorkspaces.clear();
       if (knowledgeLibrary || cardLibrary?.screen?.fromLibrary || glossaryView || annotationsView ||
-          annotationEditor || offlineReading || coverageView || foundationsView || closeLessonRoute || closeRecovery || closeRecoveryPractice ||
+          annotationEditor || offlineReading || coverageView || foundationsView || closeLessonRoute || closeRecovery ||
+          closeRecoveryPractice || closeSenseiCafe ||
           ['home', 'plan', 'today', 'progress'].includes(route.page)) {
         render(Boolean(glossaryView || annotationEditor));
       }

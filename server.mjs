@@ -11,6 +11,7 @@ import { loadLessonRoutes } from './lib/lesson-routes.mjs';
 import { loadRecoveryEditions } from './lib/recovery-editions.mjs';
 import { applyRecoveryAction, recoveryView } from './lib/recovery-flow.mjs';
 import { gradeRecoveryPractice, publicRecoveryPractice, recoveryPracticeKey } from './lib/recovery-practice.mjs';
+import { gradeSenseiCafe, loadSenseiCafe } from './lib/sensei-cafe.mjs';
 import { applyLessonRouteAction, initialLessonRoute, lessonRouteStep, lessonRouteView, routeTransferStatus } from './lib/lesson-route-flow.mjs';
 import { normalizeGlossaryQuery, openCourseGlossary } from './lib/course-glossary.mjs';
 import { openProgress } from './lib/progress.mjs';
@@ -30,6 +31,7 @@ const coverage = loadCourseCoverage(join(import.meta.dirname, 'knowledge', 'cove
 const coverageTopicsByLevel = coverageTopicSkills(coverage);
 const { current: recoveryBank, editions: recoveryEditions, practice: recoveryPractice } =
   loadRecoveryEditions(join(import.meta.dirname, 'knowledge'), coverage, sourceRegistry);
+const senseiCafe = loadSenseiCafe(join(import.meta.dirname, 'knowledge', 'sensei-cafe.json'), course, sourceRegistry);
 const recoverySkills = new Map(coverage.levels.flatMap(level =>
   level.topics.flatMap(topic => topic.skills.map(({ id, title }) => [id, title]))));
 const coverageTopicsByLesson = new Map();
@@ -99,6 +101,7 @@ const staticFiles = new Map([
   ['/lesson-route.js', ['lesson-route.js', 'text/javascript; charset=utf-8']],
   ['/recovery.js', ['recovery.js', 'text/javascript; charset=utf-8']],
   ['/recovery-practice.js', ['recovery-practice.js', 'text/javascript; charset=utf-8']],
+  ['/sensei-cafe.js', ['sensei-cafe.js', 'text/javascript; charset=utf-8']],
   ['/study-focus.js', ['study-focus.js', 'text/javascript; charset=utf-8']],
   ['/offline-store.js', ['offline-store.js', 'text/javascript; charset=utf-8']],
   ['/style.css', ['style.css', 'text/css; charset=utf-8']],
@@ -410,6 +413,38 @@ function gradeSupplemental({ exercise, source }, answer) {
   const correct = grade(exercise, answer);
   if (correct === null) throw new RequestError(400, 'Проверьте, что ответ заполнен полностью.');
   return { correct, expected: exercise.answers[0], explanation: exercise.explanation, source };
+}
+
+async function localSenseiCafe(request) {
+  const store = progress.senseiCafeProgress;
+  if (!store) throw new RequestError(501, 'Диалог с Sensei доступен в локальном профиле.');
+  const profileId = progress.profileId();
+  const { id, version, title, opening, closing, exercise, source } = senseiCafe;
+  let latest;
+  let hint;
+  if (request.method === 'POST') {
+    const input = await readJson(request);
+    if (input?.profileId !== profileId) throw new RequestError(409, 'Открыт другой локальный профиль.');
+    if (input.sceneId !== id || input.version !== version) throw new RequestError(409, 'Сцена обновилась. Откройте её ещё раз.');
+    if (!isUuid(input.requestId) || input.exerciseId !== exercise.id || !isCardText(input.answer, 240) || !input.answer.trim()) {
+      throw new RequestError(400, 'Введите реплику на японском.');
+    }
+    const status = gradeSenseiCafe(exercise, input.answer);
+    if (status === null) throw new RequestError(400, 'Введите реплику на японском.');
+    latest = store.record({
+      requestId: input.requestId, sceneId: id, contentVersion: version, answer: input.answer, correct: status === 'correct',
+    });
+    if (!latest) throw new RequestError(409, 'Этот запрос уже сохранён с другим ответом.');
+  } else {
+    latest = store.latest(id, version);
+    if (new URL(request.url, 'http://localhost').searchParams.get('hint') === '1') hint = exercise.hint;
+  }
+  return {
+    profileId,
+    scene: { id, version, title, opening, closing, exercise: { id: exercise.id, prompt: exercise.prompt } },
+    feedback: latest ? { ...latest, expected: exercise.answers[0], explanation: exercise.explanation, source } : null,
+    ...(hint ? { hint } : {}),
+  };
 }
 
 async function localRecovery(request) {
@@ -934,6 +969,8 @@ const server = createServer(async (request, response) => {
       json(response, 200, await localRecovery(request));
     } else if ((method === 'GET' || method === 'POST') && path === '/api/recovery-practice') {
       json(response, 200, await localRecoveryPractice(request));
+    } else if ((method === 'GET' || method === 'POST') && path === '/api/sensei-cafe') {
+      json(response, 200, await localSenseiCafe(request));
     } else if (method === 'GET' && path === '/api/coverage') {
       json(response, 200, coverageWithPractice());
     } else if (method === 'GET' && path === '/api/skill-progress') {
