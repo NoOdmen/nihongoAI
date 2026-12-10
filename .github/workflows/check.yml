@@ -26,4 +26,5 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
+      - run: python -m pip install --only-binary=:all: anki==26.11
       - run: npm run test:anki
