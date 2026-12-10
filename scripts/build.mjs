@@ -5,8 +5,7 @@ import { verifyCourseAssessment } from '../lib/course-assessment.mjs';
 import { loadCourseCoverage } from '../lib/course-coverage.mjs';
 import { loadFoundations, loadTransfers } from '../lib/foundations-course.mjs';
 import { loadLessonRoutes } from '../lib/lesson-routes.mjs';
-import { loadRecoveryBank } from '../lib/recovery-bank.mjs';
-import { loadRecoveryPractice } from '../lib/recovery-practice.mjs';
+import { loadRecoveryEditions } from '../lib/recovery-editions.mjs';
 import { openCourseGlossary } from '../lib/course-glossary.mjs';
 import { loadSourceRegistry } from '../lib/source-registry.mjs';
 
@@ -19,6 +18,8 @@ const files = [
   'lib/foundations-course.mjs', 'knowledge/foundations.json', 'knowledge/transfers.json',
   'lib/lesson-route-flow.mjs', 'lib/lesson-routes.mjs', 'lib/lesson-route-progress.mjs', 'knowledge/lesson-routes.json',
   'lib/recovery-bank.mjs', 'lib/recovery-flow.mjs', 'lib/recovery-progress.mjs', 'knowledge/recovery.json',
+  'lib/recovery-editions.mjs', 'knowledge/recovery-expansion-n5-core.json', 'knowledge/recovery-expansion-n5-n4.json',
+  'knowledge/recovery-expansion-n3-n1.json',
   'lib/recovery-practice.mjs', 'lib/recovery-practice-progress.mjs',
   'knowledge/recovery-practice-basics.json', 'knowledge/recovery-practice-advanced.json',
   'lib/course-glossary.mjs', 'lib/anki-glossary.mjs',
@@ -45,8 +46,7 @@ const coverage = loadCourseCoverage(join(root, 'knowledge/coverage.json'), cours
 loadFoundations(join(root, 'knowledge/foundations.json'), registry);
 loadTransfers(join(root, 'knowledge/transfers.json'), registry, course);
 loadLessonRoutes(join(root, 'knowledge/lesson-routes.json'), course, registry);
-const recovery = loadRecoveryBank(join(root, 'knowledge/recovery.json'), coverage, registry);
-loadRecoveryPractice(join(root, 'knowledge'), recovery, registry);
+loadRecoveryEditions(join(root, 'knowledge'), coverage, registry);
 openCourseGlossary(course);
 if (course.lessons.length < 3) throw new Error('В релизе должно быть не менее трёх уроков.');
 if (root === target) throw new Error('Выберите отдельную папку сборки.');

@@ -8,9 +8,9 @@ import { verifyCourseAssessment } from './lib/course-assessment.mjs';
 import { coverageTopicSkills, loadCourseCoverage } from './lib/course-coverage.mjs';
 import { loadFoundations, loadTransfers } from './lib/foundations-course.mjs';
 import { loadLessonRoutes } from './lib/lesson-routes.mjs';
-import { loadRecoveryBank } from './lib/recovery-bank.mjs';
+import { loadRecoveryEditions } from './lib/recovery-editions.mjs';
 import { applyRecoveryAction, recoveryView } from './lib/recovery-flow.mjs';
-import { gradeRecoveryPractice, loadRecoveryPractice, publicRecoveryPractice, recoveryPracticeKey } from './lib/recovery-practice.mjs';
+import { gradeRecoveryPractice, publicRecoveryPractice, recoveryPracticeKey } from './lib/recovery-practice.mjs';
 import { applyLessonRouteAction, initialLessonRoute, lessonRouteStep, lessonRouteView, routeTransferStatus } from './lib/lesson-route-flow.mjs';
 import { normalizeGlossaryQuery, openCourseGlossary } from './lib/course-glossary.mjs';
 import { openProgress } from './lib/progress.mjs';
@@ -28,8 +28,8 @@ const sourceRegistry = loadSourceRegistry(join(import.meta.dirname, 'knowledge',
 const assessmentSources = verifyCourseAssessment(course, sourceRegistry);
 const coverage = loadCourseCoverage(join(import.meta.dirname, 'knowledge', 'coverage.json'), course, assessmentSources);
 const coverageTopicsByLevel = coverageTopicSkills(coverage);
-const recoveryBank = loadRecoveryBank(join(import.meta.dirname, 'knowledge', 'recovery.json'), coverage, sourceRegistry);
-const recoveryPractice = loadRecoveryPractice(join(import.meta.dirname, 'knowledge'), recoveryBank, sourceRegistry);
+const { current: recoveryBank, editions: recoveryEditions, practice: recoveryPractice } =
+  loadRecoveryEditions(join(import.meta.dirname, 'knowledge'), coverage, sourceRegistry);
 const recoverySkills = new Map(coverage.levels.flatMap(level =>
   level.topics.flatMap(topic => topic.skills.map(({ id, title }) => [id, title]))));
 const coverageTopicsByLesson = new Map();
@@ -416,7 +416,6 @@ async function localRecovery(request) {
   const store = progress.recoveryProgress;
   if (!store) throw new RequestError(501, 'Оценка навыков доступна в локальном профиле.');
   const profileId = progress.profileId();
-  const { version } = recoveryBank;
   const previousLevel = progress.learningEntry()?.previousLevel;
   const saving = request.method === 'POST';
   const params = new URL(request.url, 'http://localhost').searchParams;
@@ -427,17 +426,23 @@ async function localRecovery(request) {
   }
   if (skillId == null && !saving) {
     const skills = [...recoverySkills].map(([id, title]) => {
-      const view = recoveryView(recoveryBank, store.get(id, version), id, previousLevel);
-      return { id, title, step: view.step, levels: view.coveredLevels, latest: store.history(id, 1)[0] ?? null };
+      const current = store.getLatest(id);
+      const bank = recoveryEditions.get(current?.version) ?? recoveryBank;
+      const view = recoveryView(bank, current?.state, id, previousLevel);
+      const { coveredLevels } = recoveryView(recoveryBank, null, id, previousLevel);
+      return { id, title, step: view.step, levels: coveredLevels, latest: store.history(id, 1)[0] ?? null };
     });
-    return { profileId, version, skills };
+    return { profileId, version: recoveryBank.version, skills };
   }
   const title = recoverySkills.get(skillId);
   if (!title) throw new RequestError(404, 'Такого навыка нет в программе.');
-  let state;
+  const latest = store.getLatest(skillId);
+  let bank = recoveryEditions.get(latest?.version) ?? recoveryBank;
+  let state = latest?.state;
   if (saving) {
     const { requestId, revision, level, action, exerciseId, answer } = input;
-    if (input.version !== version) throw new RequestError(409, 'Банк заданий обновился. Откройте диагностику ещё раз.');
+    bank = recoveryEditions.get(input.version);
+    if (!bank) throw new RequestError(409, 'Банк заданий обновился. Откройте диагностику ещё раз.');
     if (!isUuid(requestId) || !isCardRevision(revision) || !['start', 'answer', 'skip', 'advance'].includes(action) ||
         (action === 'start' && level !== undefined && !coverageTopicsByLevel.has(level)) ||
         (['answer', 'skip'].includes(action) && !isCardKey(exerciseId)) ||
@@ -445,13 +450,21 @@ async function localRecovery(request) {
       throw new RequestError(400, 'Проверьте действие и ответ.');
     }
     const signature = JSON.stringify([action, action === 'start' ? level : exerciseId, action === 'answer' ? answer : null]);
-    const outcome = store.record(skillId, version, { requestId, expectedRevision: revision, signature },
-      (saved, recordedAt) => applyRecoveryAction(recoveryBank, saved, input, recordedAt, previousLevel));
+    const outcome = store.record(skillId, bank.version, { requestId, expectedRevision: revision, signature },
+      (saved, recordedAt) => {
+        const head = store.getLatest(skillId);
+        if (action !== 'start') {
+          if (head?.version !== bank.version) return null;
+          return applyRecoveryAction(bank, saved, input, recordedAt, previousLevel);
+        }
+        if (bank !== recoveryBank || (head?.version !== bank.version && head && head.state.step !== 'complete')) return null;
+        const prior = saved ?? (head ? { ...head.state, revision: 0 } : null);
+        return applyRecoveryAction(bank, prior, input, recordedAt, previousLevel);
+      });
     if (!outcome) throw new RequestError(409, 'Задание уже обновилось. Откройте текущий шаг.');
     state = outcome.state;
   }
-  state ??= store.get(skillId, version);
-  const view = recoveryView(recoveryBank, state, skillId, previousLevel);
+  const view = recoveryView(bank, state, skillId, previousLevel);
   if (view.result) {
     view.result = {
       ...view.result,
@@ -462,7 +475,9 @@ async function localRecovery(request) {
     };
   }
   return {
-    profileId, version, title, ...view, history: store.history(skillId),
+    profileId, version: bank.version, title, ...view, history: store.history(skillId),
+    startVersion: recoveryBank.version,
+    startRevision: bank === recoveryBank ? view.revision : (store.get(skillId, recoveryBank.version)?.revision ?? 0),
   };
 }
 
@@ -548,7 +563,7 @@ async function localSkillProgress() {
   }
   if (progress.recoveryProgress) {
     const outcomesBySkill = new Map([...recoverySkills.keys()].map(skillId => {
-      const state = progress.recoveryProgress.get(skillId, recoveryBank.version);
+      const state = progress.recoveryProgress.getLatest(skillId)?.state;
       return [skillId, new Map(state?.evidence.map(item => [item.exerciseId, item.status]) ?? [])];
     }));
     for (const question of recoveryBank.questions.values()) {

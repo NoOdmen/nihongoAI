@@ -92,7 +92,9 @@ try {
   await localChapter().locator('.coverage-local-position').filter({ hasText: 'Строка 3' }).waitFor();
   assert.equal(await page.locator('[data-coverage-probe]').count(), 0);
   const localSkill = coverage().locator('[data-coverage-skill="reading"]').filter({ has: page.locator('[data-coverage-local]') });
-  assert.equal(await localSkill.locator('.coverage-gap').isVisible(), true);
+  const practice = localSkill.getByRole('link', { name: 'Открыть блок восстановления', exact: true });
+  await practice.waitFor();
+  assert.ok((await practice.getAttribute('href')).startsWith('#/recovery-practice/'));
   await localChapter().getByRole('link', { name: 'Открыть место', exact: true }).click();
   await heading(sourceName).waitFor();
   assert.equal(new URL(page.url()).hash, '#/library/' + sourceId + '?offset=1');
@@ -101,10 +103,11 @@ try {
   await localChapter().waitFor();
 
   await levels().getByRole('link', { name: 'N4', exact: true }).click();
-  await page.waitForFunction(() => new URLSearchParams(location.hash.split('?')[1]).get('level') === 'N4');
+  await coverage().getByRole('heading', { name: 'Планы и просьбы', exact: true }).waitFor();
   await coverage().locator('.coverage-gap').first().waitFor();
   assert.equal(await evidence().count(), 0);
   await levels().getByRole('link', { name: 'N1', exact: true }).click();
+  await coverage().getByRole('heading', { name: 'Развёрнутые тексты и речь', exact: true }).waitFor();
   await coverage().locator('.coverage-gap').first().waitFor();
   assert.equal(await evidence().count(), 0);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true);

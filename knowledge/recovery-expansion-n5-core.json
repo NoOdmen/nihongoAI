@@ -1,0 +1,541 @@
+{
+  "version": "recovery-expansion-n5-core-v1",
+  "questions": [
+    {
+      "id": "recovery-core-intro-teacher", "topicId": "introductions", "skillId": "grammar", "kind": "choice",
+      "prompt": "Закончи утверждение «Танака — преподаватель».",
+      "ja": "田中さんは先生＿＿。",
+      "options": ["ですか", "です", "ます"],
+      "answers": ["です"],
+      "explanation": "После существительного 先生 окончание です образует вежливое утверждение."
+    },
+    {
+      "id": "recovery-core-intro-negative", "topicId": "introductions", "skillId": "grammar", "kind": "choice",
+      "prompt": "Закончи вежливый ответ «Нет, я не работаю в компании».",
+      "ja": "いいえ、会社員＿＿。",
+      "options": ["ではありません", "です", "ではありました"],
+      "answers": ["ではありません"],
+      "explanation": "会社員ではありません — вежливое отрицание после названия профессии."
+    },
+    {
+      "id": "recovery-core-intro-name-word", "topicId": "introductions", "skillId": "vocabulary", "kind": "choice",
+      "prompt": "О чём спрашивает собеседник?",
+      "ja": "お名前は何ですか。",
+      "options": ["Об имени", "О профессии", "О стране проживания"],
+      "answers": ["Об имени"],
+      "explanation": "名前 означает «имя», а お名前 — вежливая форма при обращении к другому человеку."
+    },
+    {
+      "id": "recovery-core-intro-classmate", "topicId": "introductions", "skillId": "vocabulary", "kind": "choice",
+      "prompt": "Как по этой фразе связаны собеседник и Юки?",
+      "ja": "ユキさんと私は同じクラスです。",
+      "options": ["Они живут в одном доме", "Они работают в одной компании", "Они учатся в одном классе"],
+      "answers": ["Они учатся в одном классе"],
+      "explanation": "同じ означает «одинаковый» или «тот же», а クラス здесь — класс."
+    },
+    {
+      "id": "recovery-core-intro-name-nao", "topicId": "introductions", "skillId": "kana", "kind": "choice",
+      "prompt": "Выбери запись имени Нао катаканой.",
+      "ja": "＿＿です。よろしくお願いします。",
+      "options": ["ナイ", "ネオ", "ナオ"],
+      "answers": ["ナオ"],
+      "explanation": "ナ читается na, オ читается o. Вместе получается ナオ."
+    },
+    {
+      "id": "recovery-core-intro-watashi-kana", "topicId": "introductions", "skillId": "kana", "kind": "choice",
+      "prompt": "С какой хираганы начинается слово watashi («я»)?",
+      "ja": "＿たし",
+      "options": ["れ", "わ", "ね"],
+      "answers": ["わ"],
+      "explanation": "わ читается wa. Полная запись слова — わたし."
+    },
+    {
+      "id": "recovery-core-intro-student-reading", "topicId": "introductions", "skillId": "kanji", "kind": "choice",
+      "prompt": "Выбери чтение слова 学生 в этой реплике.",
+      "ja": "ルカさんも学生です。",
+      "options": ["がくせい", "がっこう", "せんせい"],
+      "answers": ["がくせい"],
+      "explanation": "学生（がくせい） означает «студент» или «учащийся»."
+    },
+    {
+      "id": "recovery-core-intro-teacher-reading", "topicId": "introductions", "skillId": "kanji", "kind": "choice",
+      "prompt": "Как читается слово 先生 в вопросе?",
+      "ja": "キムさんは先生ですか。",
+      "options": ["せんしゅ", "せいせん", "せんせい"],
+      "answers": ["せんせい"],
+      "explanation": "先生（せんせい） здесь означает «преподаватель»."
+    },
+    {
+      "id": "recovery-core-intro-mori-profile", "topicId": "introductions", "skillId": "reading", "kind": "choice",
+      "prompt": "Чем занимается Мори согласно представлению?",
+      "ja": "はじめまして。森です。日本語の先生です。",
+      "options": ["Изучает японский в школе", "Преподаёт японский язык", "Работает в кафе"],
+      "answers": ["Преподаёт японский язык"],
+      "explanation": "日本語の先生 говорит, какой предмет преподаёт Мори."
+    },
+    {
+      "id": "recovery-core-intro-two-origins", "topicId": "introductions", "skillId": "reading", "kind": "choice",
+      "prompt": "Кто приехал из Канады?",
+      "ja": "エマさんはフランスから来ました。アナさんはカナダから来ました。",
+      "options": ["Ана", "Эмма", "Обе"],
+      "answers": ["Ана"],
+      "explanation": "カナダから означает «из Канады» и относится ко второй фразе об Ане."
+    },
+    {
+      "id": "recovery-core-intro-profession-input", "topicId": "introductions", "skillId": "writing", "kind": "input",
+      "prompt": "Дополни «Я преподаватель». Впиши слово «преподаватель» и вежливое окончание, без точки.",
+      "ja": "私は＿＿。",
+      "answers": ["先生です", "せんせいです"],
+      "explanation": "先生 читается せんせい. Вместе с です получается вежливое утверждение."
+    },
+    {
+      "id": "recovery-core-intro-aki-input", "topicId": "introductions", "skillId": "writing", "kind": "input",
+      "prompt": "Закончи фразу «Меня зовут Аки». Напиши имя катаканой и добавь вежливое окончание. Точка уже стоит.",
+      "ja": "私の名前は＿＿。",
+      "answers": ["アキです"],
+      "explanation": "Аки пишется アキ. Вежливое окончание です даёт アキです."
+    },
+    {
+      "id": "recovery-core-cafe-combined-order", "topicId": "cafe-order", "skillId": "grammar", "kind": "choice",
+      "prompt": "Свяжи два предмета заказа «Кофе и сэндвич, пожалуйста».",
+      "ja": "コーヒー＿＿サンドイッチをお願いします。",
+      "options": ["と", "に", "で"],
+      "answers": ["と"],
+      "explanation": "Частица と соединяет два перечисленных предмета. を относится ко всему заказу."
+    },
+    {
+      "id": "recovery-core-cafe-availability-question", "topicId": "cafe-order", "skillId": "grammar", "kind": "choice",
+      "prompt": "Закончи нейтральный вежливый вопрос к сотруднику «Есть ли суп?».",
+      "ja": "スープはあります＿＿。",
+      "options": ["ね", "よ", "か"],
+      "answers": ["か"],
+      "explanation": "か в конце ありますか оформляет вопрос о наличии."
+    },
+    {
+      "id": "recovery-core-cafe-bill-word", "topicId": "cafe-order", "skillId": "vocabulary", "kind": "choice",
+      "prompt": "Что просит посетитель после еды?",
+      "ja": "すみません、お会計をお願いします。",
+      "options": ["Меню", "Счёт", "Ещё одну чашку"],
+      "answers": ["Счёт"],
+      "explanation": "В кафе お会計をお願いします — вежливая просьба рассчитать посетителя."
+    },
+    {
+      "id": "recovery-core-cafe-takeout-word", "topicId": "cafe-order", "skillId": "vocabulary", "kind": "choice",
+      "prompt": "Какой вариант обслуживания выбрал посетитель?",
+      "ja": "持ち帰りでお願いします。",
+      "options": ["На вынос", "Для еды за столиком", "В два отдельных блюда"],
+      "answers": ["На вынос"],
+      "explanation": "持ち帰り означает, что заказ хотят забрать с собой."
+    },
+    {
+      "id": "recovery-core-cafe-cake-kana", "topicId": "cafe-order", "skillId": "kana", "kind": "choice",
+      "prompt": "Выбери обычную запись катаканой слова «торт» со звучанием kēki.",
+      "ja": "＿＿もありますか。",
+      "options": ["ケキ", "ケーキ", "ケキー"],
+      "answers": ["ケーキ"],
+      "explanation": "Долгий e отмечается знаком ー после ケ."
+    },
+    {
+      "id": "recovery-core-cafe-bread-kana", "topicId": "cafe-order", "skillId": "kana", "kind": "choice",
+      "prompt": "С какого знака начинается японское слово pan («хлеб»)?",
+      "ja": "＿ン",
+      "options": ["ハ", "バ", "パ"],
+      "answers": ["パ"],
+      "explanation": "Кружок у ハ даёт звук p. ハ читается ha, バ — ba, パ — pa."
+    },
+    {
+      "id": "recovery-core-cafe-milk-reading", "topicId": "cafe-order", "skillId": "kanji", "kind": "choice",
+      "prompt": "Как читается 牛乳 в этом вопросе?",
+      "ja": "牛乳もありますか。",
+      "options": ["ぎゅうにく", "ぎゅうにゅう", "ぎゅうゆ"],
+      "answers": ["ぎゅうにゅう"],
+      "explanation": "牛乳（ぎゅうにゅう） обозначает коровье молоко. 牛肉（ぎゅうにく） — говядина."
+    },
+    {
+      "id": "recovery-core-cafe-meal-reading", "topicId": "cafe-order", "skillId": "kanji", "kind": "choice",
+      "prompt": "Выбери чтение слова 食事 в надписи.",
+      "ja": "ここで食事ができます。",
+      "options": ["しょくじ", "しょっき", "たべもの"],
+      "answers": ["しょくじ"],
+      "explanation": "食事（しょくじ） — приём пищи. Надпись сообщает, что здесь можно поесть."
+    },
+    {
+      "id": "recovery-core-cafe-unavailable-drink", "topicId": "cafe-order", "skillId": "reading", "kind": "choice",
+      "prompt": "Какого напитка сегодня нет?",
+      "ja": "今日はコーヒーと紅茶があります。ジュースはありません。",
+      "options": ["Кофе", "Чёрного чая", "Сока"],
+      "answers": ["Сока"],
+      "explanation": "Последняя фраза ジュースはありません означает, что сока нет."
+    },
+    {
+      "id": "recovery-core-cafe-menu-prices", "topicId": "cafe-order", "skillId": "reading", "kind": "choice",
+      "prompt": "Что стоит триста иен?",
+      "ja": "パンは百五十円です。ケーキは三百円です。",
+      "options": ["Торт", "Хлеб", "Оба пункта"],
+      "answers": ["Торт"],
+      "explanation": "Триста — 三百. Эта цена указана после ケーキ, названия торта."
+    },
+    {
+      "id": "recovery-core-cafe-no-sugar-input", "topicId": "cafe-order", "skillId": "writing", "kind": "input",
+      "prompt": "Впиши хираганой слово nashi, чтобы попросить напиток без сахара. Ответ дай без точки.",
+      "ja": "砂糖＿＿でお願いします。",
+      "answers": ["なし"],
+      "explanation": "В записи 砂糖なし слово なし означает отсутствие сахара."
+    },
+    {
+      "id": "recovery-core-cafe-single-item-input", "topicId": "cafe-order", "skillId": "writing", "kind": "input",
+      "prompt": "Закажи один сэндвич. Запиши только счётное слово hitotsu хираганой или с кандзи 一.",
+      "ja": "サンドイッチを＿＿お願いします。",
+      "answers": ["ひとつ", "一つ"],
+      "explanation": "一つ, или ひとつ хираганой, означает одну штуку."
+    },
+    {
+      "id": "recovery-core-meeting-day-particle", "topicId": "meeting-plans", "skillId": "grammar", "kind": "choice",
+      "prompt": "Выбери частицу, которая отмечает день встречи в предложении «Давайте встретимся в субботу у кинотеатра».",
+      "ja": "土曜日＿＿映画館の前で会いましょう。",
+      "options": ["で", "を", "に"],
+      "answers": ["に"],
+      "explanation": "土曜日に отмечает день. Место действия отдельно отмечено で после 映画館の前."
+    },
+    {
+      "id": "recovery-core-meeting-with-whom", "topicId": "meeting-plans", "skillId": "grammar", "kind": "choice",
+      "prompt": "Спроси «С кем вы завтра встретитесь?». Как показать, с кем происходит встреча?",
+      "ja": "明日、だれ＿＿会いますか。",
+      "options": ["を", "と", "で"],
+      "answers": ["と"],
+      "explanation": "だれと означает «с кем». Частица と отмечает другого участника встречи."
+    },
+    {
+      "id": "recovery-core-meeting-next-month", "topicId": "meeting-plans", "skillId": "vocabulary", "kind": "choice",
+      "prompt": "Когда предлагается встреча?",
+      "ja": "来月、また会いましょう。",
+      "options": ["В следующем месяце", "На этой неделе", "В прошлом месяце"],
+      "answers": ["В следующем месяце"],
+      "explanation": "来月（らいげつ） означает «в следующем месяце»."
+    },
+    {
+      "id": "recovery-core-meeting-next-to", "topicId": "meeting-plans", "skillId": "vocabulary", "kind": "choice",
+      "prompt": "Что сообщает собеседник о расположении кафе?",
+      "ja": "交番のとなりに喫茶店があります。",
+      "options": ["Кафе внутри полицейского поста", "Кафе рядом с полицейским постом", "Кафе далеко от полицейского поста"],
+      "answers": ["Кафе рядом с полицейским постом"],
+      "explanation": "となり обозначает ближнее соседство. 交番のとなり — рядом с полицейским постом."
+    },
+    {
+      "id": "recovery-core-meeting-station-kana", "topicId": "meeting-plans", "skillId": "kana", "kind": "choice",
+      "prompt": "Как записать eki («станция») хираганой?",
+      "ja": "＿＿で待ちます。",
+      "options": ["いき", "えけ", "えき"],
+      "answers": ["えき"],
+      "explanation": "え читается e, き читается ki. Обычно слово записывают кандзи 駅."
+    },
+    {
+      "id": "recovery-core-meeting-next-week-kana", "topicId": "meeting-plans", "skillId": "kana", "kind": "choice",
+      "prompt": "Выбери запись raishū («следующая неделя») хираганой.",
+      "ja": "＿＿も会いますか。",
+      "options": ["らいしゅう", "らいしゆう", "らいしゅ"],
+      "answers": ["らいしゅう"],
+      "explanation": "В しゅ маленькая ゅ образует слог shu. Финальная う продлевает гласный, поэтому получается らいしゅう."
+    },
+    {
+      "id": "recovery-core-meeting-south-exit", "topicId": "meeting-plans", "skillId": "kanji", "kind": "choice",
+      "prompt": "Как читается 南口 в сообщении о встрече?",
+      "ja": "駅の南口で待ちます。",
+      "options": ["ひがしぐち", "みなみぐち", "みなみくち"],
+      "answers": ["みなみぐち"],
+      "explanation": "南 означает «юг». Южный выход — 南口（みなみぐち）."
+    },
+    {
+      "id": "recovery-core-meeting-before-noon", "topicId": "meeting-plans", "skillId": "kanji", "kind": "choice",
+      "prompt": "Выбери чтение слова 午前 в расписании.",
+      "ja": "郵便局は午前九時に開きます。",
+      "options": ["ごご", "ごぜん", "ごはん"],
+      "answers": ["ごぜん"],
+      "explanation": "午前（ごぜん） обозначает время до полудня. Почта открывается в девять утра."
+    },
+    {
+      "id": "recovery-core-meeting-time-agreement", "topicId": "meeting-plans", "skillId": "reading", "kind": "choice",
+      "prompt": "На какое время собеседники договорились в итоге?",
+      "ja": "ハル：三時はどうですか。\nナナ：三時は仕事です。四時はどうですか。\nハル：はい、四時に会いましょう。",
+      "options": ["На два часа", "На три часа", "На четыре часа"],
+      "answers": ["На четыре часа"],
+      "explanation": "Три часа не подошли Нане. Последняя реплика подтверждает вариант на четыре часа."
+    },
+    {
+      "id": "recovery-core-meeting-rain-place", "topicId": "meeting-plans", "skillId": "reading", "kind": "choice",
+      "prompt": "Где в итоге ждёт отправитель сообщения?",
+      "ja": "雨です。公園では会いません。駅の中で待っています。",
+      "options": ["Внутри станции", "В парке", "Перед зданием школы"],
+      "answers": ["Внутри станции"],
+      "explanation": "駅の中で待っています означает «жду внутри станции». От встречи в парке отказались из-за дождя."
+    },
+    {
+      "id": "recovery-core-meeting-wait-invitation", "topicId": "meeting-plans", "skillId": "writing", "kind": "input",
+      "prompt": "Введи вежливую форму предложения «давайте подождём» от 待つ. Запиши только глагол, без точки.",
+      "ja": "六時に橋の前で＿＿。",
+      "answers": ["待ちましょう", "まちましょう"],
+      "explanation": "У вежливой формы 待ちます окончание ます заменяется на ましょう."
+    },
+    {
+      "id": "recovery-core-meeting-half-hour-input", "topicId": "meeting-plans", "skillId": "writing", "kind": "input",
+      "prompt": "Впиши только время «восемь тридцать». Число можно писать цифрой или кандзи, а после знака часа используй 半.",
+      "ja": "午後＿＿に電話します。",
+      "answers": ["八時半", "8時半", "８時半"],
+      "explanation": "八時半 — половина девятого. 午後 добавляет значение «вечера», а に уже стоит после пропуска."
+    }
+  ],
+  "blocks": [
+    {
+      "id": "practice-core-intro-question", "topicId": "introductions", "skillId": "grammar",
+      "title": "Уточнить имя вежливым вопросом",
+      "explanation": "После имени или названия роли です образует утверждение. Добавьте か, чтобы уточнить, верно ли вы поняли собеседника.",
+      "example": { "ja": "アレックスさんは高校生ですか。", "ru": "Алекс, вы учитесь в старшей школе?" },
+      "exercise": {
+        "id": "practice-core-intro-question-exercise", "kind": "choice",
+        "prompt": "Закончи вопрос «Тот человек — Сара?».",
+        "ja": "あの人はサラさん＿＿。",
+        "options": ["でした", "ではありません", "ですか"],
+        "answers": ["ですか"],
+        "explanation": "Вежливый вопрос после имени заканчивается на ですか."
+      }
+    },
+    {
+      "id": "practice-core-intro-origin-word", "topicId": "introductions", "skillId": "vocabulary",
+      "title": "Откуда человек родом",
+      "explanation": "出身（しゅっしん） указывает, откуда человек родом. Перед 出身 можно назвать город или страну.",
+      "example": { "ja": "父は東京出身です。", "ru": "Мой отец родом из Токио." },
+      "exercise": {
+        "id": "practice-core-intro-origin-word-exercise", "kind": "choice",
+        "prompt": "Что Лиа говорит о себе?",
+        "ja": "リアです。ソウル出身です。",
+        "options": ["Она едет в Сеул", "Она родом из Сеула", "Она преподаёт в Сеуле"],
+        "answers": ["Она родом из Сеула"],
+        "explanation": "Сочетание ソウル出身 указывает происхождение, поэтому Лиа родом из Сеула."
+      }
+    },
+    {
+      "id": "practice-core-intro-kana-kenta", "topicId": "introductions", "skillId": "kana",
+      "title": "Записать имя катаканой",
+      "explanation": "Разделите звучание имени на слоги и запишите их по порядку. Если n звучит отдельно перед согласным, его передаёт ン.",
+      "example": { "ja": "リナです。", "ru": "Меня зовут Рина. Имя составлено из リ и ナ." },
+      "exercise": {
+        "id": "practice-core-intro-kana-kenta-exercise", "kind": "choice",
+        "prompt": "Выбери запись имени Кэнта катаканой для карточки знакомящегося.",
+        "ja": "はじめまして。＿＿です。",
+        "options": ["ケンタ", "ケノタ", "キンタ"],
+        "answers": ["ケンタ"],
+        "explanation": "Последовательность ケ, ン и タ образует имя ケンタ."
+      }
+    },
+    {
+      "id": "practice-core-intro-friend-kanji", "topicId": "introductions", "skillId": "kanji",
+      "title": "Прочитать слово «друг»",
+      "explanation": "Слово 友達 означает «друг» или «друзья» и читается ともだち. Прочитайте его как целое слово, а значение числа уточните по контексту.",
+      "example": { "ja": "ナオさんは私の友達です。", "ru": "Нао — мой друг." },
+      "exercise": {
+        "id": "practice-core-intro-friend-kanji-exercise", "kind": "choice",
+        "prompt": "Как читается 友達, когда человек представляет друга?",
+        "ja": "こちらは友達のソラさんです。",
+        "options": ["ゆうたち", "ともたち", "ともだち"],
+        "answers": ["ともだち"],
+        "explanation": "В слове 友達 второй компонент здесь читается だち, поэтому целиком получается ともだち."
+      }
+    },
+    {
+      "id": "practice-core-intro-read-family", "topicId": "introductions", "skillId": "reading",
+      "title": "Разобраться, кто кому приходится",
+      "explanation": "В коротком представлении ищите имя после です и слова о родстве, например 姉 для старшей сестры и 兄 для старшего брата.",
+      "example": { "ja": "私はアンナです。姉はエミです。", "ru": "Я Анна. Мою старшую сестру зовут Эми." },
+      "exercise": {
+        "id": "practice-core-intro-read-family-exercise", "kind": "choice",
+        "prompt": "Кем Кей приходится Соре?",
+        "ja": "私はソラです。兄はケイです。二人とも学生です。",
+        "options": ["Старшим братом", "Учителем", "Младшим братом"],
+        "answers": ["Старшим братом"],
+        "explanation": "兄 здесь означает «мой старший брат». 二人とも говорит, что оба учатся."
+      }
+    },
+    {
+      "id": "practice-core-intro-open-writing", "topicId": "introductions", "skillId": "writing",
+      "title": "Написать короткое представление",
+      "explanation": "Имя можно назвать формой с です. Затем добавьте город с 出身です или соедините сведения в одной короткой реплике.",
+      "example": { "ja": "エマです。ロンドン出身です。", "ru": "Я Эмма. Я из Лондона." },
+      "exercise": {
+        "id": "practice-core-intro-open-writing-exercise", "kind": "input",
+        "prompt": "Представься одногруппнику по-японски. Скажи, что тебя зовут Мина и что ты из Осаки. Достаточно одной или двух коротких фраз.",
+        "ja": "",
+        "answers": ["大阪出身のミナです。", "ミナです。大阪出身です。", "ミナです。大阪から来ました。", "私はミナです。大阪出身です。", "わたしはミナです。大阪から来ました。"],
+        "explanation": "ミナ сообщает имя, а 大阪出身 или 大阪から来ました передаёт, что человек из Осаки.",
+        "reviewUnlisted": true
+      }
+    },
+    {
+      "id": "practice-core-cafe-list-grammar", "topicId": "cafe-order", "skillId": "grammar",
+      "title": "Перечислить два пункта заказа",
+      "explanation": "Частица と соединяет существительные при перечислении. を после последнего предмета относится ко всему списку.",
+      "example": { "ja": "スープとパンをお願いします。", "ru": "Суп и хлеб, пожалуйста." },
+      "exercise": {
+        "id": "practice-core-cafe-list-grammar-exercise", "kind": "choice",
+        "prompt": "Попроси яблочный сок и печенье. Выбери частицу, соединяющую два предмета.",
+        "ja": "りんごジュース＿＿クッキーをください。",
+        "options": ["が", "と", "を"],
+        "answers": ["と"],
+        "explanation": "りんごジュースとクッキー — список из яблочного сока и печенья."
+      }
+    },
+    {
+      "id": "practice-core-cafe-dine-in", "topicId": "cafe-order", "skillId": "vocabulary",
+      "title": "Ответить, где будете есть",
+      "explanation": "店内 означает «внутри заведения». После него で показывает место действия. 持ち帰り обозначает заказ на вынос.",
+      "example": { "ja": "店内でお召し上がりですか。", "ru": "Вы будете есть здесь, в зале?" },
+      "exercise": {
+        "id": "practice-core-cafe-dine-in-exercise", "kind": "choice",
+        "prompt": "Что ответил покупатель на вопрос о заказе?",
+        "ja": "はい、店内で食べます。",
+        "options": ["Он заберёт еду с собой", "Он поест в зале", "Он пока только посмотрит меню"],
+        "answers": ["Он поест в зале"],
+        "explanation": "店内で食べます означает, что покупатель поест внутри кафе."
+      }
+    },
+    {
+      "id": "practice-core-cafe-menu-kana", "topicId": "cafe-order", "skillId": "kana",
+      "title": "Маленькая ュ и долгота в катакане",
+      "explanation": "Маленькая ュ образует сочетание с предыдущим знаком. После ニ получается ニュ. Знак ー после ニュ продлевает последний гласный.",
+      "example": { "ja": "ニュース", "ru": "Новости. Начало слова ニュー читается nyū." },
+      "exercise": {
+        "id": "practice-core-cafe-menu-kana-exercise", "kind": "choice",
+        "prompt": "Выбери обычную запись слова «меню» со звучанием menyū.",
+        "ja": "＿＿を見せてください。",
+        "options": ["メーニュ", "メニュー", "メニユー"],
+        "answers": ["メニュー"],
+        "explanation": "После メ идёт слог ニュ с маленькой ュ. Затем ー обозначает долгий гласный."
+      }
+    },
+    {
+      "id": "practice-core-cafe-tea-kanji", "topicId": "cafe-order", "skillId": "kanji",
+      "title": "Прочитать кандзи «чай» в слове お茶",
+      "explanation": "В слове お茶 знак 茶 читается ちゃ, а вежливый префикс お читается отдельно. Всё слово — おちゃ.",
+      "example": { "ja": "お茶はあたたかいです。", "ru": "Чай тёплый." },
+      "exercise": {
+        "id": "practice-core-cafe-tea-kanji-exercise", "kind": "choice",
+        "prompt": "Как здесь читается знак 茶 без стоящего перед ним お?",
+        "ja": "お茶のおかわりをお願いします。",
+        "options": ["ちょ", "さ", "ちゃ"],
+        "answers": ["ちゃ"],
+        "explanation": "В お茶 чтение знака 茶 — ちゃ. В реплике просят ещё чая."
+      }
+    },
+    {
+      "id": "practice-core-cafe-lunch-reading", "topicId": "cafe-order", "skillId": "reading",
+      "title": "Проверить время заказа по объявлению",
+      "explanation": "Сочетание с から и まで задаёт интервал. В меню этот интервал может действовать только для одного блюда или набора.",
+      "example": { "ja": "朝のセットは午前八時から十時までです。", "ru": "Утренний набор подают с восьми до десяти утра." },
+      "exercise": {
+        "id": "practice-core-cafe-lunch-reading-exercise", "kind": "choice",
+        "prompt": "Можно ли заказать обеденный суп в три часа дня?",
+        "ja": "ランチのスープは午前十一時から午後二時までです。ケーキは午後五時までです。",
+        "options": ["Да, суп подают до пяти", "Нет, суп подают только до двух", "Нет, суп начинают подавать в четыре"],
+        "answers": ["Нет, суп подают только до двух"],
+        "explanation": "Ограничение до двух относится к супу. Вторая фраза указывает другое время для торта."
+      }
+    },
+    {
+      "id": "practice-core-cafe-open-writing", "topicId": "cafe-order", "skillId": "writing",
+      "title": "Написать заказ одной порции напитка",
+      "explanation": "Назовите напиток с を. 一杯 означает один стакан или одну чашку. Завершите реплику вежливой просьбой ください или お願いします.",
+      "example": { "ja": "コーヒーを一杯お願いします。", "ru": "Одну чашку кофе, пожалуйста." },
+      "exercise": {
+        "id": "practice-core-cafe-open-writing-exercise", "kind": "input",
+        "prompt": "Напиши официанту короткую фразу по-японски. Попроси один стакан апельсинового сока.",
+        "ja": "",
+        "answers": ["オレンジジュースを一杯ください。", "オレンジジュースを一杯お願いします。", "オレンジジュースを一杯、お願いします。", "オレンジジュースを一杯いただけますか。", "すみません、オレンジジュースを一杯お願いします。"],
+        "explanation": "オレンジジュース называет напиток, 一杯 — один стакан. Реплику завершает вежливая просьба.",
+        "reviewUnlisted": true
+      }
+    },
+    {
+      "id": "practice-core-meeting-invitation", "topicId": "meeting-plans", "skillId": "grammar",
+      "title": "Предложить встретиться",
+      "explanation": "会います сообщает о встрече, а 会いましょう предлагает её. В обеих формах место встречи можно указать с で.",
+      "example": { "ja": "明日の朝、学校の前で会いましょう。", "ru": "Давайте встретимся завтра утром перед школой." },
+      "exercise": {
+        "id": "practice-core-meeting-invitation-exercise", "kind": "choice",
+        "prompt": "Закончи предложение встретиться в воскресенье на станции.",
+        "ja": "日曜日に駅で＿＿。",
+        "options": ["会いますか", "会いましょう", "会いません"],
+        "answers": ["会いましょう"],
+        "explanation": "会いましょう — форма вежливого приглашения «давайте встретимся»."
+      }
+    },
+    {
+      "id": "practice-core-meeting-half-hour", "topicId": "meeting-plans", "skillId": "vocabulary",
+      "title": "Понять время со словом 半",
+      "explanation": "半（はん） после часа означает ещё полчаса. 午前 — время до полудня, 午後 — после полудня.",
+      "example": { "ja": "午前十時半に会います。", "ru": "Встретимся в десять тридцать утра." },
+      "exercise": {
+        "id": "practice-core-meeting-half-hour-exercise", "kind": "choice",
+        "prompt": "Когда собеседник обещает позвонить?",
+        "ja": "午後三時半に電話します。",
+        "options": ["В 15:30", "В 03:30", "В 15:00"],
+        "answers": ["В 15:30"],
+        "explanation": "午後三時 означает три часа дня, а 半 добавляет тридцать минут."
+      }
+    },
+    {
+      "id": "practice-core-meeting-after-tomorrow-kana", "topicId": "meeting-plans", "skillId": "kana",
+      "title": "Записать слово «послезавтра»",
+      "explanation": "Маленькая っ отмечает удвоение следующего согласного. Большая つ читается отдельным слогом и меняет слово.",
+      "example": { "ja": "きっさてんで会います。", "ru": "Встретимся в кафе. В слове kissaten маленькая っ удваивает s." },
+      "exercise": {
+        "id": "practice-core-meeting-after-tomorrow-kana-exercise", "kind": "choice",
+        "prompt": "Выбери запись asatte («послезавтра») хираганой, чтобы предложить время.",
+        "ja": "＿＿の朝はどうですか。",
+        "options": ["あさて", "あさつて", "あさって"],
+        "answers": ["あさって"],
+        "explanation": "Перед て стоит маленькая っ. Полное слово читается asatte."
+      }
+    },
+    {
+      "id": "practice-core-meeting-west-exit-kanji", "topicId": "meeting-plans", "skillId": "kanji",
+      "title": "Отличить западный выход от восточного",
+      "explanation": "На схеме станции 西 означает запад, а 東 — восток. В названиях этих выходов 口 читается ぐち.",
+      "example": { "ja": "東口（ひがしぐち）で会いましょう。", "ru": "Давайте встретимся у восточного выхода." },
+      "exercise": {
+        "id": "practice-core-meeting-west-exit-kanji-exercise", "kind": "choice",
+        "prompt": "Выбери чтение названия выхода 西口 в сообщении.",
+        "ja": "西口の前にいます。",
+        "options": ["にしぐち", "ひがしぐち", "にしくち"],
+        "answers": ["にしぐち"],
+        "explanation": "西 в этом слове читается にし, а 口 — ぐち. 西口 означает «западный выход»."
+      }
+    },
+    {
+      "id": "practice-core-meeting-read-alternative", "topicId": "meeting-plans", "skillId": "reading",
+      "title": "Найти предложенную замену в диалоге",
+      "explanation": "Уточняйте, что сказал каждый собеседник. Вариант, после которого стоит どうですか, — новый вопрос или предложение, а не уже заключённая договорённость.",
+      "example": { "ja": "ユウ：カフェはどうですか。\nナナ：いいですね。", "ru": "Ю предлагает кафе, Нана соглашается." },
+      "exercise": {
+        "id": "practice-core-meeting-read-alternative-exercise", "kind": "choice",
+        "prompt": "Какое время вместо среды предлагает получатель сообщения?",
+        "ja": "マイ：水曜日に会いますか。\nタク：水曜日は仕事です。木曜日の夕方はどうですか。",
+        "options": ["Четверг вечером", "Четверг утром", "Среду вечером"],
+        "answers": ["Четверг вечером"],
+        "explanation": "木曜日 означает четверг, а 夕方 — время ближе к вечеру. Это предложение, согласия Маи пока нет."
+      }
+    },
+    {
+      "id": "practice-core-meeting-open-writing", "topicId": "meeting-plans", "skillId": "writing",
+      "title": "Написать время и место встречи",
+      "explanation": "Добавьте に после точного времени и で после места встречи. Вы можете назвать время раньше места или начать с места.",
+      "example": { "ja": "月曜日に学校の前で会いましょう。", "ru": "Давайте встретимся перед школой в понедельник." },
+      "exercise": {
+        "id": "practice-core-meeting-open-writing-exercise", "kind": "input",
+        "prompt": "Предложи по-японски встретиться перед кинотеатром в два часа. Напиши одну фразу.",
+        "ja": "",
+        "answers": ["二時に映画館の前で会いましょう。", "二時に、映画館の前で会いましょう。", "映画館の前で二時に会いましょう。", "映画館の前で、二時に会いましょう。", "2時に映画館の前で会いましょう。", "映画館の前で2時に会いましょう。", "にじにえいがかんのまえであいましょう。"],
+        "explanation": "二時に отмечает время, а 映画館の前で — место перед кинотеатром. 会いましょう передаёт приглашение.",
+        "reviewUnlisted": true
+      }
+    }
+  ]
+}

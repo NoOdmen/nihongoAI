@@ -187,7 +187,9 @@ export function mountRecovery(root, { skillId, profileId, request, escape, feedb
   async function send(action, fields = {}) {
     if (!current() || view.busy || !view.data) return;
     view.pending ??= {
-      profileId, skillId, version: view.data.version, revision: view.data.revision,
+      profileId, skillId,
+      version: action === 'start' ? (view.data.startVersion ?? view.data.version) : view.data.version,
+      revision: action === 'start' ? (view.data.startRevision ?? view.data.revision) : view.data.revision,
       action, requestId: crypto.randomUUID(), ...fields,
     };
     view.busy = true;

@@ -10,8 +10,9 @@ const root = resolve(import.meta.dirname, '..');
 const externalPackage = process.env.NIHONGO_PLAYWRIGHT_PATH;
 const { chromium } = await import(externalPackage
   ? pathToFileURL(resolve(externalPackage, 'index.mjs')).href : 'playwright-core');
-const { questions } = JSON.parse(await readFile(join(root, 'knowledge', 'recovery.json'), 'utf8'));
-const byId = new Map(questions.map(question => [question.id, question]));
+const files = ['recovery.json', 'recovery-expansion-n5-core.json', 'recovery-expansion-n5-n4.json', 'recovery-expansion-n3-n1.json'];
+const catalogs = await Promise.all(files.map(async file => JSON.parse(await readFile(join(root, 'knowledge', file), 'utf8'))));
+const byId = new Map(catalogs.flatMap(({ questions }) => questions.map(question => [question.id, question])));
 const workspace = await mkdtemp(join(tmpdir(), 'nihongo-recovery-browser-'));
 const build = join(workspace, 'release');
 const profile = join(workspace, 'profile');
@@ -179,10 +180,10 @@ try {
   await level().selectOption('N5');
   await button('Проверить ещё раз').click();
   const retest = await currentQuestion();
-  assert.equal(retest.practice, true);
-  await area().getByText('Повторная практика', { exact: true }).waitFor();
+  assert.equal(retest.practice, false);
+  assert.ok(!firstRun.attempts.some(attempt => attempt.exerciseId === retest.id));
   while (await step('Проверочное задание').isVisible()) {
-    await answer(await currentQuestion(), true);
+    await skip();
     await advance();
   }
   await step('Результаты проверки').waitFor();

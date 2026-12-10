@@ -7,8 +7,9 @@ import test from 'node:test';
 import { launch } from '../scripts/qa-server.mjs';
 
 const root = resolve(import.meta.dirname, '..');
-const bank = JSON.parse(await readFile(join(root, 'knowledge', 'recovery.json'), 'utf8'));
-const questions = new Map(bank.questions.map(question => [question.id, question]));
+const files = ['recovery.json', 'recovery-expansion-n5-core.json', 'recovery-expansion-n5-n4.json', 'recovery-expansion-n3-n1.json'];
+const catalogs = await Promise.all(files.map(async file => JSON.parse(await readFile(join(root, 'knowledge', file), 'utf8'))));
+const questions = new Map(catalogs.flatMap(({ questions }) => questions.map(question => [question.id, question])));
 const recoveryPath = 'recovery?skill=';
 
 async function call(server, path, body, method = body === undefined ? 'GET' : 'POST') {
@@ -56,14 +57,16 @@ test('Оценка разделяет навыки, учитывает слож�
     assert.equal(overview.skills.length, 8);
     for (const id of ['listening', 'speaking']) {
       assert.deepEqual(overview.skills.find(skill => skill.id === id).levels, []);
-      assert.equal((await ok(server, recoveryPath + id)).step, 'unavailable');
+      const waiting = await ok(server, recoveryPath + id);
+      assert.equal(waiting.step, 'unavailable');
+      assert.ok(waiting.uncoveredTopics.length > 0);
     }
 
     const intro = await ok(server, grammar);
     assert.equal(intro.revision, 0);
     assert.equal(intro.requestedLevel, 'N4');
     assert.deepEqual(intro.coveredLevels, ['N5', 'N4', 'N3', 'N2', 'N1']);
-    assert.ok(intro.uncoveredTopics.length > 0);
+    assert.deepEqual(intro.uncoveredTopics, []);
     const start = command(intro, 'start');
     const [active, replayed] = await Promise.all([ok(server, 'recovery', start), ok(server, 'recovery', start)]);
     assert.equal(active.question.id, replayed.question.id);
@@ -94,7 +97,8 @@ test('Оценка разделяет навыки, учитывает слож�
     const gap = await answer(server, higher, false);
     assert.equal(gap.feedback.status, 'incorrect');
     let view = await apply(server, gap, 'advance');
-    assert.equal(view.question.level, 'N5');
+    assert.ok(['N5', 'N4'].includes(view.question.level));
+    const prerequisiteLevel = view.question.level;
     const skipped = await apply(server, view, 'skip', { exerciseId: view.question.id });
     assert.equal(skipped.feedback.status, 'skipped');
     assert.equal(Object.hasOwn(skipped.feedback, 'expected'), false);
@@ -111,7 +115,7 @@ test('Оценка разделяет навыки, учитывает слож�
     const recommendedPractice = await ok(server, 'recovery-practice?block=' + blockLink.practiceBlockId);
     assert.equal(recommendedPractice.block.topicId, blockLink.topicId);
     assert.equal(recommendedPractice.block.skillId, 'grammar');
-    assert.equal(view.result.checkedBands.find(band => band.level === 'N5').skipped, 1);
+    assert.equal(view.result.checkedBands.find(band => band.level === prerequisiteLevel).skipped, 1);
     assert.equal(view.history.length, 1);
 
     const vocabulary = await ok(server, recoveryPath + 'vocabulary');
@@ -121,10 +125,12 @@ test('Оценка разделяет навыки, учитывает слож�
     assert.equal(independentSkill.question.level, 'N2');
     assert.equal((await ok(server, grammar)).history.length, 1);
 
+    const attempted = new Set(view.result.attempts.map(item => item.exerciseId));
     view = await apply(server, view, 'start', { level: 'N4' });
-    assert.equal(view.question.practice, true);
+    assert.equal(view.question.practice, false);
+    assert.equal(attempted.has(view.question.id), false);
     const repeated = await answer(server, view, true);
-    assert.equal(repeated.feedback.practice, true);
+    assert.equal(repeated.feedback.practice, false);
     view = await apply(server, repeated, 'advance');
     for (let attempt = 0; view.step !== 'complete' && attempt < 6; attempt++) {
       view = await apply(server, await answer(server, view, true), 'advance');
@@ -140,7 +146,7 @@ test('Оценка разделяет навыки, учитывает слож�
     assert.equal(after.recovery.sessions.length, 2);
     assert.ok(!JSON.stringify(after.recovery).includes('"answer":'));
     const progress = await ok(server, 'skill-progress');
-    assert.equal(progress.levels.find(level => level.id === 'N4').skills.find(skill => skill.id === 'grammar').correct, 2);
+    assert.ok(progress.levels.find(level => level.id === 'N4').skills.find(skill => skill.id === 'grammar').correct >= 2);
 
     const kana = await ok(server, recoveryPath + 'kana');
     assert.deepEqual(kana.uncoveredLevels, ['N3', 'N2']);
@@ -157,7 +163,7 @@ test('Оценка разделяет навыки, учитывает слож�
     }
     assert.equal(writingView.step, 'complete');
     assert.equal(writingView.result.highestSupportedLevel, 'N1');
-    assert.equal(writingView.result.checkedBands.find(band => band.level === 'N1').correct, 2);
+    assert.ok(writingView.result.checkedBands.find(band => band.level === 'N1').correct >= 2);
 
     peer = await launch(root, join(workspace, 'peer'));
     assert.equal((await call(peer, 'recovery', start)).status, 409);

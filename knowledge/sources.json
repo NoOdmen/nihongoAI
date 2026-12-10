@@ -1504,6 +1504,1329 @@
           ]
         }
       ]
+    },
+    {
+      "id": "nihongoai-recovery-expansion-n5-core",
+      "title": "Дополнительная оценка и практика по стартовым темам N5",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-expansion-n5-core-v1",
+          "locator": "knowledge/recovery-expansion-n5-core.json",
+          "sha256": "f29d999036cefb039a08fc81ba3d3fc9d2c6cd261f65d26da154b8f744190174",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские диагностические задания, объяснения и упражнения проекта NihongoAI.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n5",
+              "title": "N5",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-core-intro-teacher",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "d350b8739464cc0b1f63a1e6aee2e4bc4868717b17d2b566d055a610dddb2dc1"
+                },
+                {
+                  "id": "recovery-core-intro-negative",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "ef8ae9cdd52b325cebd188e68fa7bb838a69988fddf146e78fc79e7b8981becb"
+                },
+                {
+                  "id": "recovery-core-intro-name-word",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "382e0a7979ef8130a0d7881e6ae5d4f0feb63462ecdf67de25fe5577381e7624"
+                },
+                {
+                  "id": "recovery-core-intro-classmate",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "8976c6b54806a9b91ecb8703bffc020002f606a8f6564d8df0ff65f838c2b62e"
+                },
+                {
+                  "id": "recovery-core-intro-name-nao",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/4"
+                  },
+                  "sha256": "7ad79a33552568db13e5b8e960c659826ead4df081290663d1fa8d5f33c400c8"
+                },
+                {
+                  "id": "recovery-core-intro-watashi-kana",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/5"
+                  },
+                  "sha256": "0f4a678f698e858d1072713bc6407a1f554d41ed95280caab8499bacc8aaf96b"
+                },
+                {
+                  "id": "recovery-core-intro-student-reading",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/6"
+                  },
+                  "sha256": "c11901d0e42861877c21936d94fa0e12ab7abffb0cd6a7e2b81414288244dc5d"
+                },
+                {
+                  "id": "recovery-core-intro-teacher-reading",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/7"
+                  },
+                  "sha256": "4f4503f108b574db20de65e9fe1eb0ddccab64e876c8bf5220d407b01811b8f7"
+                },
+                {
+                  "id": "recovery-core-intro-mori-profile",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/8"
+                  },
+                  "sha256": "ebfde2dfdcb3248c2773cf9c294b65f1f2573671322cd0ff3f7d01bc9e26dca7"
+                },
+                {
+                  "id": "recovery-core-intro-two-origins",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/9"
+                  },
+                  "sha256": "6c0e01a6f3c11d1055d66e4a6cc02d983f8de6328fed4bed3e8fbf95f208ee99"
+                },
+                {
+                  "id": "recovery-core-intro-profession-input",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/10"
+                  },
+                  "sha256": "a9d17ea62be013b83eef2916834dafbc2a7dcccbfc23f1c6754d88924f8112c2"
+                },
+                {
+                  "id": "recovery-core-intro-aki-input",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/11"
+                  },
+                  "sha256": "253e28727fbbac7c209fbe095b82e26b8e8b42c5a288bfec34361dcfe63c5f79"
+                },
+                {
+                  "id": "recovery-core-cafe-combined-order",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/12"
+                  },
+                  "sha256": "24ea7fa05fe0b03c9300d6ddd2c6320437b85680e6e78279a50fedbdb03e32d6"
+                },
+                {
+                  "id": "recovery-core-cafe-availability-question",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/13"
+                  },
+                  "sha256": "0313ac5b7ded295a592de61089238ee86669ec68d48f533cd01bb6a8cf8ebf03"
+                },
+                {
+                  "id": "recovery-core-cafe-bill-word",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/14"
+                  },
+                  "sha256": "ded3e80f331c1303e7b0258e1c58d23e792204f1ddd4956f061505c7740d213e"
+                },
+                {
+                  "id": "recovery-core-cafe-takeout-word",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/15"
+                  },
+                  "sha256": "91df44769fba34b11134e1d2c7ca787634f4dee2aa695297f0b38bf318a8db46"
+                },
+                {
+                  "id": "recovery-core-cafe-cake-kana",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/16"
+                  },
+                  "sha256": "96f52de0df9985d7946ac82b2b1a9849c97dca5cb8b0a316528aaa02208d59a3"
+                },
+                {
+                  "id": "recovery-core-cafe-bread-kana",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/17"
+                  },
+                  "sha256": "252d22ac1fd55f138e66ba45b3e0a39a83017c470a7dcea75984279f4d607ea3"
+                },
+                {
+                  "id": "recovery-core-cafe-milk-reading",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/18"
+                  },
+                  "sha256": "270fad4fe379e3ac962598c73320fc5b1748240306e7c97ae0ca0d3ad378fde1"
+                },
+                {
+                  "id": "recovery-core-cafe-meal-reading",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/19"
+                  },
+                  "sha256": "c8ee854f466c04c50ac7e9edcd0dea7a440504754202d160cde57b9652676f59"
+                },
+                {
+                  "id": "recovery-core-cafe-unavailable-drink",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/20"
+                  },
+                  "sha256": "845f324f9ff508e7f2427d2ae4504606691a1e17dc07fea8ee36252fc0e216b9"
+                },
+                {
+                  "id": "recovery-core-cafe-menu-prices",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/21"
+                  },
+                  "sha256": "83ccb2ecb8b5d29151feb02df1ac085ae5c45cc43b551e6584b7767707fd8880"
+                },
+                {
+                  "id": "recovery-core-cafe-no-sugar-input",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/22"
+                  },
+                  "sha256": "05cc86fadc5eaaa57d8a96aa99db2cb5e352a00b4e54be6bb524db1c519a7a0a"
+                },
+                {
+                  "id": "recovery-core-cafe-single-item-input",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/23"
+                  },
+                  "sha256": "958388a000ad9b2532a84415ec9d0115fa2ddd6cef8a36e59e77c8b9d5ad2926"
+                },
+                {
+                  "id": "recovery-core-meeting-day-particle",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/24"
+                  },
+                  "sha256": "a8ecd6a8d53ded2e422f1cd5e1e6b735a6d30c9701785000fef8b64d55131f19"
+                },
+                {
+                  "id": "recovery-core-meeting-with-whom",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/25"
+                  },
+                  "sha256": "eca1034250e4b65c62c067089f8868607af023faef5ca6bfd3f7e13d89e68cc2"
+                },
+                {
+                  "id": "recovery-core-meeting-next-month",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/26"
+                  },
+                  "sha256": "ff9c794c0756b126cffdcc664693f8bee3f36f88c37a8ecefed2b188b72dc294"
+                },
+                {
+                  "id": "recovery-core-meeting-next-to",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/27"
+                  },
+                  "sha256": "db1e64e04c482423bf6320ab6e3c78dcb9ab34c10a56d73268f11b2e2263d841"
+                },
+                {
+                  "id": "recovery-core-meeting-station-kana",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/28"
+                  },
+                  "sha256": "2f21e493dc4d1a24a7d5dedb7ae01321ea9acd0906ac6d4863ec24113256b485"
+                },
+                {
+                  "id": "recovery-core-meeting-next-week-kana",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/29"
+                  },
+                  "sha256": "ecd976af24549818c5c19378773dd84138898e5f61df45afc94666ba1a82ce00"
+                },
+                {
+                  "id": "recovery-core-meeting-south-exit",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/30"
+                  },
+                  "sha256": "9fdbdd708a682f7ab2b09aeb2412f916fa16ce20ccb69b17176611bdeada9369"
+                },
+                {
+                  "id": "recovery-core-meeting-before-noon",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/31"
+                  },
+                  "sha256": "059a917c9543c26725df8096eac91538bce2dc43bdc08bddee136232c6b59734"
+                },
+                {
+                  "id": "recovery-core-meeting-time-agreement",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/32"
+                  },
+                  "sha256": "e0ec07e5c62e3ee60e26578b7eba700bc656bcc31d236a3b0e6e587bb4993349"
+                },
+                {
+                  "id": "recovery-core-meeting-rain-place",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/33"
+                  },
+                  "sha256": "5fa0ff0482c1173fff775a95e2c9aad4eb41d4182d184b060476369c25825606"
+                },
+                {
+                  "id": "recovery-core-meeting-wait-invitation",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/34"
+                  },
+                  "sha256": "6f100e0d8525c1086a00d44dab1de0590aa385136b782ea2550c7a95e2a70199"
+                },
+                {
+                  "id": "recovery-core-meeting-half-hour-input",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/35"
+                  },
+                  "sha256": "09c44e85fa94c3f9eb7cbcef68d38613df123aa57097a8e9016a6168945a40f5"
+                },
+                {
+                  "id": "practice-core-intro-question",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "82b593049bdb5e305affcc834915444b0a9634b265bfac32fbaa7b3569dc2ac0"
+                },
+                {
+                  "id": "practice-core-intro-origin-word",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/1"
+                  },
+                  "sha256": "e28bae7369e13c2a44ecee35e768a6a43ab23c2f2a8388d1061ba78810475645"
+                },
+                {
+                  "id": "practice-core-intro-kana-kenta",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/2"
+                  },
+                  "sha256": "ed38ba7ccd5f39f06fdc63c846b03d596751080ab5fb4605e892c0e3cf89da20"
+                },
+                {
+                  "id": "practice-core-intro-friend-kanji",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/3"
+                  },
+                  "sha256": "b9713d16f9f2129e79fae3d528a1508bfb444e87702d3a662fed050fe6bde46c"
+                },
+                {
+                  "id": "practice-core-intro-read-family",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/4"
+                  },
+                  "sha256": "9a6b08e6da4f3dcf5bf83c1d3baabcd7d3fec8abdf4419e0d658744c255cea95"
+                },
+                {
+                  "id": "practice-core-intro-open-writing",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/5"
+                  },
+                  "sha256": "d980dc10491162f349b04acb92cea6e6fb56923ed9f9b8e7f481172e0dff79b4"
+                },
+                {
+                  "id": "practice-core-cafe-list-grammar",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/6"
+                  },
+                  "sha256": "85611c0ff295cd38e1df98f04f8d5312ddbf6c0c03a78487c9e28e437a2c56f0"
+                },
+                {
+                  "id": "practice-core-cafe-dine-in",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/7"
+                  },
+                  "sha256": "5fca90e65fd78e31222b61ea1b8773967f9f5db9447fe2033789e78b731f1700"
+                },
+                {
+                  "id": "practice-core-cafe-menu-kana",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/8"
+                  },
+                  "sha256": "c6c1006dfef16e0ca6e105c36caec432a87bb1c2c0f4b1fdec81940531482e35"
+                },
+                {
+                  "id": "practice-core-cafe-tea-kanji",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/9"
+                  },
+                  "sha256": "ed38c2ac4881b2fafb023867069d65f2c2c46498020d041f432fbee9ce54daf5"
+                },
+                {
+                  "id": "practice-core-cafe-lunch-reading",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/10"
+                  },
+                  "sha256": "89e3531ba6287b3e5bb9d0c924d5907481c32ac69c3c8de55996e7b444e8dcd6"
+                },
+                {
+                  "id": "practice-core-cafe-open-writing",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/11"
+                  },
+                  "sha256": "343ab037b2172183fe7e2a2308cc85623aacd9c9fa17889698d6b629398dda36"
+                },
+                {
+                  "id": "practice-core-meeting-invitation",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/12"
+                  },
+                  "sha256": "d6676c8203a72fe1310d65729ea11d3892c0b80e50c20a1f9d8cdf10581e24d8"
+                },
+                {
+                  "id": "practice-core-meeting-half-hour",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/13"
+                  },
+                  "sha256": "8274697922c2db4bee7f9362495ade7064d5624c93679b98c46e5fd1ce30513a"
+                },
+                {
+                  "id": "practice-core-meeting-after-tomorrow-kana",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/14"
+                  },
+                  "sha256": "beeb15f20808e649697f8dcef9e35c9d3b4607322806b29b70d657629068eac1"
+                },
+                {
+                  "id": "practice-core-meeting-west-exit-kanji",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/15"
+                  },
+                  "sha256": "c40eb09bd8d1595d6facac49aa2d89e31ffa7dc0fca01c81934562a132c5019f"
+                },
+                {
+                  "id": "practice-core-meeting-read-alternative",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/16"
+                  },
+                  "sha256": "de3a0e0cbfb69fe838477368ef2e54b537d29737150171efc3c9c64b8ec8fb30"
+                },
+                {
+                  "id": "practice-core-meeting-open-writing",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/17"
+                  },
+                  "sha256": "ba70457b6e46396ec4881f24c7c08fc453e9d8fc35f1fae79c2af5d709f3a6d0"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-expansion-n5-n4",
+      "title": "Дополнительная оценка и практика N5–N4",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-expansion-n5-n4-v1",
+          "locator": "knowledge/recovery-expansion-n5-n4.json",
+          "sha256": "216cc4d573704a5874333a330235207737dc66048d9d95ef135c843df5645442",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские диагностические задания, объяснения и упражнения проекта NihongoAI.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n5",
+              "title": "N5",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-exp-n5-kana-sleep-ne",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "fcc0c55ed73a79ffbcd3e1d82c8c8673c3f9830ec6e25532f8d8346690deddda"
+                },
+                {
+                  "id": "recovery-exp-n5-kana-cooking-ryo",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "bbc09ea11c5693e3d1088591ef148a718b38aebf4b416613796aebb3c104f055"
+                },
+                {
+                  "id": "recovery-exp-n5-read-post-office",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "6f75ad829f4f9ae81a5816966a0333e8c2f6b813490fdbb5d26cea11bb08b867"
+                },
+                {
+                  "id": "recovery-exp-n5-read-transport-to-zoo",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "74b00f812bd7beb5a784e3e23c159ee4ae5c92da268fcb33226877e35a0df071"
+                },
+                {
+                  "id": "recovery-exp-n5-vocab-change-at-counter",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/4"
+                  },
+                  "sha256": "e039410900e0801ed4b54557615b348d9a722120866cdb5e71139e718503e472"
+                },
+                {
+                  "id": "recovery-exp-n5-vocab-sold-out",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/5"
+                  },
+                  "sha256": "05e8573076a32f447090e99cc9071c8e16abea8943c2a7a4931022322f3830ff"
+                },
+                {
+                  "id": "recovery-exp-n5-kana-menu-nyu",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/6"
+                  },
+                  "sha256": "49b9ee81b7e6e8671eb2de0635791b4d6984dab9e26370546b0435770a9e28d3"
+                },
+                {
+                  "id": "recovery-exp-n5-kana-pizza-pi",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/7"
+                  },
+                  "sha256": "67e64f26084ffd475d55d475730c611634aaa201687e947d907fdbda957d4eae"
+                },
+                {
+                  "id": "recovery-exp-n5-dialogue-shop-place",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/8"
+                  },
+                  "sha256": "46317e76c40cf7aea4e78c41e90562c5f799d9f3af28f275baf41263e4a9fa91"
+                },
+                {
+                  "id": "recovery-exp-n5-dialogue-invite-film",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/9"
+                  },
+                  "sha256": "317d0481d0fc84efe06bdbe890291c04a56bf6802c93faf168723e10d017c31b"
+                },
+                {
+                  "id": "recovery-exp-n5-dialogue-time-later",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/10"
+                  },
+                  "sha256": "adfe8d2e09078bcaa66841c13deb031639f26ae81d58fe5fcce150b76602cd20"
+                },
+                {
+                  "id": "recovery-exp-n5-dialogue-accept-availability",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/11"
+                  },
+                  "sha256": "40504240f86cf617d744ed7b5b58121f977ee40f60fbccfea97f973e9d5d1704"
+                },
+                {
+                  "id": "recovery-exp-n5-write-milk-request",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/12"
+                  },
+                  "sha256": "76f09d0e7fbb58ba7361e7a629e8e0bb88e6b439ce65643c43199a8588584b0e"
+                },
+                {
+                  "id": "recovery-exp-n5-write-visit-question",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/13"
+                  },
+                  "sha256": "d5b94a319dd5788e2aa82eb8726ab6e66fb7ef4c9d4906b8db217f19c820b436"
+                },
+                {
+                  "id": "practice-exp-n5-kana-small-tsu",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "8ecaad29b4ffd92af1a755cc825f554c04d12215477da54a8a727eea83fb4cb4"
+                },
+                {
+                  "id": "practice-exp-n5-reading-find-room",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/1"
+                  },
+                  "sha256": "3bc7bfda4546641d06329da7beebf25d32ce5981fdfac692019dd0cba3f1865c"
+                },
+                {
+                  "id": "practice-exp-n5-vocab-free-and-paid",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/2"
+                  },
+                  "sha256": "db36fe33cdfdec826040aa4713e09c7c8b9280416f07dadc081ea7e87e499979"
+                },
+                {
+                  "id": "practice-exp-n5-kana-menu-long-vowels",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/3"
+                  },
+                  "sha256": "a57219b4f82c01674a70cf6cd4ce7dcd9902ec245012a0505da9eafc61e93ad1"
+                },
+                {
+                  "id": "practice-exp-n5-dialogue-time-marker",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/4"
+                  },
+                  "sha256": "8cb49a7d6c77654aa2b495c590940a9285accf63d1e049f73c6d0a809dd12bc6"
+                },
+                {
+                  "id": "practice-exp-n5-dialogue-another-time",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/5"
+                  },
+                  "sha256": "d8165f5732b41bdf1d3626ad8542b6e0e37706b7ae6e06896313dbf069281417"
+                },
+                {
+                  "id": "practice-exp-n5-write-sunday-meeting",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/6"
+                  },
+                  "sha256": "cd161adf5a94479dc54d51101cf353eaf728b002bdb0e7f0736ed1e8c52e9494"
+                }
+              ]
+            },
+            {
+              "id": "n4",
+              "title": "N4",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-exp-n4-request-borrow",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/14"
+                  },
+                  "sha256": "cd8d64589cbb7414101791ed190d8a365944b261577eb4e533fc525ef4742bb5"
+                },
+                {
+                  "id": "recovery-exp-n4-request-prepare-handouts",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/15"
+                  },
+                  "sha256": "df794b25cf6c60b5db52bf9bdf20b9abf1020e8b06ff821b16ffa8448e7955c5"
+                },
+                {
+                  "id": "recovery-exp-n4-rule-photography",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/16"
+                  },
+                  "sha256": "d0425fb9aa1c67ce006bb4628fd17ebcbeac5c3bc2e9dc7defdf6c8965e5ec6c"
+                },
+                {
+                  "id": "recovery-exp-n4-rule-free-tour",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/17"
+                  },
+                  "sha256": "6a87508d1075373453187daf09ed8e24ce10847b57a61c5c5b41cf1f87c1f31f"
+                },
+                {
+                  "id": "recovery-exp-n4-plan-intent-dictionary",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/18"
+                  },
+                  "sha256": "655f5eb9c4b3fda07a89517ed893e19d35c856c399516f86f3efe793c66cf93f"
+                },
+                {
+                  "id": "recovery-exp-n4-plan-set-decision",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/19"
+                  },
+                  "sha256": "3e2397f6d5b23bb91d83d55a33e89cd27e43682408f61d153d835e23f1bc1a41"
+                },
+                {
+                  "id": "recovery-exp-n4-read-bus-plan-change",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/20"
+                  },
+                  "sha256": "04a39854667ae3dd64b857068af4956e35538877c7290c3bbbb306478c66158c"
+                },
+                {
+                  "id": "recovery-exp-n4-read-movie-plan-change",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/21"
+                  },
+                  "sha256": "ad427ed09d3ab7ce70d380bb1ec954719782b42abbda45492e4784013ad0ffc7"
+                },
+                {
+                  "id": "recovery-exp-n4-write-intent-buy",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/22"
+                  },
+                  "sha256": "4361f2b1149b4d85b39f4b4170a46982ea079bd8862f9e04879c50f512b6c42c"
+                },
+                {
+                  "id": "recovery-exp-n4-write-decision-sweets",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/23"
+                  },
+                  "sha256": "f1f8f328746849ac60f88336c04d1f078158c9a6105b83676dd83ca21571d826"
+                },
+                {
+                  "id": "recovery-exp-n4-reason-current-rain",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/24"
+                  },
+                  "sha256": "7cf8aa927175b262162e766291e5e264fdb96110410711a6b7d78f1fcb128dae"
+                },
+                {
+                  "id": "recovery-exp-n4-reason-quiet-adjective",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/25"
+                  },
+                  "sha256": "51491f7897f61f3fd2119c4500f0fcb114dc94159a306ebd9f7b07a1d69b06f3"
+                },
+                {
+                  "id": "practice-exp-n4-request-put-things-away",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/7"
+                  },
+                  "sha256": "11bdadd3828b5a141ad7b12e01b82209148c2676be868f1afe8862e4722af671"
+                },
+                {
+                  "id": "practice-exp-n4-rule-bringing-items",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/8"
+                  },
+                  "sha256": "7eb46568f70f46adced056ca390ffec0e8e09e11f4e200a9413247158fa98f68"
+                },
+                {
+                  "id": "practice-exp-n4-plan-own-decision",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/9"
+                  },
+                  "sha256": "77998a7a6ce3ddc54ade3609417fb54290a9ba9013b960425fab703d0738fd08"
+                },
+                {
+                  "id": "practice-exp-n4-read-spot-updated-plan",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/10"
+                  },
+                  "sha256": "a66d03a684e12f82f725f1f97401c2c732aa4449f23ed6ba9e58de393b779ff3"
+                },
+                {
+                  "id": "practice-exp-n4-write-decision-wake",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/11"
+                  },
+                  "sha256": "41eed02317f40abf3fcd46250b21400af8f0eadf1fd3ad532d99c36d29f35190"
+                },
+                {
+                  "id": "practice-exp-n4-reason-after-noun",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/12"
+                  },
+                  "sha256": "54f3659d23b118bbfa84cc8b18cd03ca8d5ecf57e6b8acdb9fb98a943803cd71"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-expansion-n3-n1",
+      "title": "Дополнительная оценка и практика N3–N1",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-expansion-n3-n1-v1",
+          "locator": "knowledge/recovery-expansion-n3-n1.json",
+          "sha256": "6c84a432026f9ce66cd91060f6964bea0d704bcca81282ce16870426594b8924",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские диагностические задания, объяснения и упражнения проекта NihongoAI.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n3",
+              "title": "N3",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-expansion-n3-ferry-wind",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "ef5cadd34ef320d615474f5a664b9321c1c6e94b23371eace346baff17be1d76"
+                },
+                {
+                  "id": "recovery-expansion-n3-library-system",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "f9ec0428efb551c0a7400c5724adb069bdf997d69d33a7d28848648698a99b5c"
+                },
+                {
+                  "id": "recovery-expansion-n3-wet-notice",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "e15274bb67ca2fa9af0acdc5e481acb8619cad83897355247d532d69dcceb3b2"
+                },
+                {
+                  "id": "recovery-expansion-n3-reservations-rise",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "53f8d20eafddf6d5d4a1302de8ad94109b48f4656dfe3fbdbc6a1267fa188c45"
+                },
+                {
+                  "id": "recovery-expansion-n3-in-case-lost",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/4"
+                  },
+                  "sha256": "5713a0a9fb7477fd5eec2b88e7e5b884d8c439d2301944086c45295fdab4bd68"
+                },
+                {
+                  "id": "recovery-expansion-n3-hypothetical-reduction",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/5"
+                  },
+                  "sha256": "123fbd61a0a9448216b35278590945861c57d197829b1439053e000c4461c24f"
+                },
+                {
+                  "id": "recovery-expansion-n3-online-tour",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/6"
+                  },
+                  "sha256": "4f12d12b0b0008bb1026a284fd426d4cacbe3f218e0ecea63b698c26da1a76bd"
+                },
+                {
+                  "id": "recovery-expansion-n3-replacement-material",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/7"
+                  },
+                  "sha256": "a71b7a7ad25fce3b8d9d61aff11f7321f4f7f945b752bd76f1aebd74d239b483"
+                },
+                {
+                  "id": "recovery-expansion-n3-absence-report",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/8"
+                  },
+                  "sha256": "1bff44ba6bb8a6d2d751d7df1c75488901cbb23cd9eaa580452d381123a14de5"
+                },
+                {
+                  "id": "recovery-expansion-n3-request-in-quotation",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/9"
+                  },
+                  "sha256": "316e510eacb843945abbf32f3ca28e0ed7aa8e6703cec85315f57535e8bc87f1"
+                },
+                {
+                  "id": "recovery-expansion-n3-polite-explanation-request",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/10"
+                  },
+                  "sha256": "bef7ad9210bcc5906c5097fa9e683bf31cae8d2eb54b1a7eaa78ac8f785ce44e"
+                },
+                {
+                  "id": "recovery-expansion-n3-permission-to-sit",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/11"
+                  },
+                  "sha256": "edd803ac3fd7697bf2e15fae4f75f1d45999822fbff39f83050d3c63d0f95936"
+                },
+                {
+                  "id": "practice-expansion-n3-cause-reading",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "d7417c48e1279ed72e44fc98f753bd18a0b7beed4260f943150ab1de64b29600"
+                },
+                {
+                  "id": "practice-expansion-n3-cause-writing",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/1"
+                  },
+                  "sha256": "63572c88199a029de384de0017492f43e25c6588e00d50cdf53644ba9da9729a"
+                },
+                {
+                  "id": "practice-expansion-n3-conditions-vocabulary",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/2"
+                  },
+                  "sha256": "19a38604e9bd3f8a419f97559a13402990ce85b2e94cb8eef2c5e9a73601f304"
+                },
+                {
+                  "id": "practice-expansion-n3-conditions-reading",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/3"
+                  },
+                  "sha256": "a488306f42bff1cf11d6fae39d3ee46df98c562a658d17b6932170c5d0af5d16"
+                },
+                {
+                  "id": "practice-expansion-n3-report-grammar",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/4"
+                  },
+                  "sha256": "a432a55e19454c03dac30dd074de18ccb994359b0fe841ec9816452f1faa79a6"
+                },
+                {
+                  "id": "practice-expansion-n3-work-register-grammar",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/5"
+                  },
+                  "sha256": "2ee036b950bee4b188d1fe767b02ae8513464747eb1bc2aa6e7731a4ac15c7d9"
+                }
+              ]
+            },
+            {
+              "id": "n2",
+              "title": "N2",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-expansion-n2-repair-time-cost",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/12"
+                  },
+                  "sha256": "9d28aafdbe96e31c911adc2469efc7d5604795252100df90fc18960af63b6cea"
+                },
+                {
+                  "id": "recovery-expansion-n2-evening-library",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/13"
+                  },
+                  "sha256": "b13ad0ccaacd9231ec1987e265a31ce2473f16cc7a1a88fabff2ab1ace320184"
+                },
+                {
+                  "id": "recovery-expansion-n2-worth-noting",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/14"
+                  },
+                  "sha256": "53c1751f7e0204245f3b84777696c0ac2de606b808443203dde5a0701071feb8"
+                },
+                {
+                  "id": "recovery-expansion-n2-unavoidable-postponement",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/15"
+                  },
+                  "sha256": "bc62a94e232ef8169e46c44576e39fa08bf26be10aa66d0fd6272bc6c190a034"
+                },
+                {
+                  "id": "recovery-expansion-n2-committee-open-consideration",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/16"
+                  },
+                  "sha256": "742aaa22ff5d57aa75c83b11588f33ec0b1711730707dadfa8f64e3004c95c9a"
+                },
+                {
+                  "id": "recovery-expansion-n2-temporary-measure",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/17"
+                  },
+                  "sha256": "d14c3f5d0ad2772a489e99de0f69006b9e1a0de0492d050ca4158f20063b3bac"
+                },
+                {
+                  "id": "recovery-expansion-n2-confirming-measurement",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/18"
+                  },
+                  "sha256": "4b511ff0cc19bd43d6106851a7cf28e3c51190de4121459c0de7ee55844de308"
+                },
+                {
+                  "id": "recovery-expansion-n2-accounts-disagree",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/19"
+                  },
+                  "sha256": "9e3569bc64f45b9bee91ac08fb2e065dd6551183ecc7f863ae38c49d994966b7"
+                },
+                {
+                  "id": "recovery-expansion-n2-in-person-and-mail",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/20"
+                  },
+                  "sha256": "074ae27612880803e953a847d109beec6cd11c23c5ea244fd9f4c5691399599c"
+                },
+                {
+                  "id": "recovery-expansion-n2-shared-purpose-word",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/21"
+                  },
+                  "sha256": "3a181ede2f1265bcf01365b58dcb7dd91b80dc2fa6edb332e6862059c29fad9a"
+                },
+                {
+                  "id": "practice-expansion-n2-contrast-reading",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/6"
+                  },
+                  "sha256": "f93bed16707bc5d2f4ff2776984fab80f505aa2e283cc5fd2c01f489839d77f6"
+                },
+                {
+                  "id": "practice-expansion-n2-formal-grammar",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/7"
+                  },
+                  "sha256": "12f714078d53dfea6050f7213dbc67506ff344abe795f4e9127477afcbb41a51"
+                },
+                {
+                  "id": "practice-expansion-n2-formal-reading",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/8"
+                  },
+                  "sha256": "cb4d4cb7c3ccbe333c2635ec3e734d63494f74c1cbfc145e94dc64ba47b25841"
+                },
+                {
+                  "id": "practice-expansion-n2-materials-vocabulary",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/9"
+                  },
+                  "sha256": "a8d27d84c2d6432b30e580fbea9f4384de177c5d86a218731eeb08bf1d427452"
+                },
+                {
+                  "id": "practice-expansion-n2-materials-writing",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/10"
+                  },
+                  "sha256": "6fac5e60dada1370340d1891ef50317b5bdcbcc96787079c4acec6b1ce491bb8"
+                }
+              ]
+            },
+            {
+              "id": "n1",
+              "title": "N1",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-expansion-n1-limited-application",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/22"
+                  },
+                  "sha256": "38b28a0b3afd6ea24b335c3b74aa4e282d48ca416425b9346e74404ab417d48b"
+                },
+                {
+                  "id": "recovery-expansion-n1-partial-phenomenon",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/23"
+                  },
+                  "sha256": "feeb0de9c4b1257bb3c832802400cb46b5385621d2d45583aa03ceaf37b3ef18"
+                },
+                {
+                  "id": "recovery-expansion-n1-hard-to-treat-as-stable",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/24"
+                  },
+                  "sha256": "d4b9c22680ee6dce43f169611664542fc81a219f9d5c17760e5aa763ed1de5c3"
+                },
+                {
+                  "id": "recovery-expansion-n1-forced-venue-review",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/25"
+                  },
+                  "sha256": "dea8b97073c6c420076b1cba1634a88a626073a31b96c9d2c93643f020a424f0"
+                },
+                {
+                  "id": "recovery-expansion-n1-talking-past",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/26"
+                  },
+                  "sha256": "5fde60eaef9792e7b497f9817893cb558a7dd6f03ac87f3fe60950701447969b"
+                },
+                {
+                  "id": "recovery-expansion-n1-valid-point",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/27"
+                  },
+                  "sha256": "1f86d81d92fccee9448fd7afb07fb0e6ee348baff47abf26dd931d78d137c13a"
+                },
+                {
+                  "id": "practice-expansion-n1-style-reading",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/11"
+                  },
+                  "sha256": "bd309a1a334228163d5f28120150ef558ac6ac1abdd3b90556b0236642224428"
+                },
+                {
+                  "id": "practice-expansion-n1-style-writing",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/12"
+                  },
+                  "sha256": "9f25217cbca522093f1ae739b1fdc16d0efa79c743d2ae3b36c03151517a419b"
+                },
+                {
+                  "id": "practice-expansion-n1-discussion-vocabulary",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/13"
+                  },
+                  "sha256": "636b190812a54a030fc4740e62b7b6821711bb59260228d8d40f723fb92796d2"
+                }
+              ]
+            }
+          ]
+        }
+      ]
     }
   ]
 }
