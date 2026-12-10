@@ -28,7 +28,7 @@ def environment(profile):
 
 def activate(profile, sha):
     return subprocess.run(['node', str(ACTIVATE), sha], cwd=ROOT, env=environment(profile),
-                          capture_output=True, text=True, timeout=60)
+                          capture_output=True, encoding='utf-8', timeout=60)
 
 
 def db_rows(profile, table):
@@ -100,7 +100,7 @@ class ActivationTests(unittest.TestCase):
             profile = root / 'profile'
             _, _, sha = self.stage(root, profile)
             processes = [subprocess.Popen(['node', str(ACTIVATE), sha], cwd=ROOT, env=environment(profile),
-                                          stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) for _ in range(2)]
+                                          stdout=subprocess.PIPE, stderr=subprocess.PIPE, encoding='utf-8') for _ in range(2)]
             outcomes = []
             for process in processes:
                 stdout, stderr = process.communicate(timeout=60)
@@ -220,7 +220,7 @@ class ActivationTests(unittest.TestCase):
             server_env = environment(profile)
             server_env['NIHONGO_PORT'] = '0'
             server = subprocess.Popen(['node', 'server.mjs'], cwd=ROOT, env=server_env,
-                                      stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+                                      stdout=subprocess.PIPE, stderr=subprocess.PIPE, encoding='utf-8')
             try:
                 import re
                 first_line = server.stdout.readline()
@@ -272,7 +272,8 @@ class ActivationTests(unittest.TestCase):
                 restored = root / 'restored'
                 for args in (['backup', str(backup)], ['restore', str(backup), str(restored)]):
                     result = subprocess.run(['node', str(ROOT / 'scripts' / 'progress.mjs'), *args],
-                                            cwd=ROOT, env=environment(profile), capture_output=True, text=True, timeout=60)
+                                            cwd=ROOT, env=environment(profile), capture_output=True,
+                                            encoding='utf-8', timeout=60)
                     self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                 self.assertEqual(before, {table: db_rows(restored, table) for table in tables})
                 self.assertEqual(db_rows(profile, 'anki_imports'), db_rows(restored, 'anki_imports'))
@@ -280,7 +281,7 @@ class ActivationTests(unittest.TestCase):
                 restored_env = environment(restored)
                 restored_env['NIHONGO_PORT'] = '0'
                 restored_server = subprocess.Popen(['node', 'server.mjs'], cwd=ROOT, env=restored_env,
-                                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+                                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE, encoding='utf-8')
                 try:
                     restored_line = restored_server.stdout.readline()
                     restored_match = re.search(r'http://127\.0\.0\.1:\d+', restored_line)
