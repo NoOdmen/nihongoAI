@@ -6,3 +6,4 @@ backups/
 profiles/
 .env
 .local-access/
+__pycache__/

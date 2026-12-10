@@ -23,3 +23,7 @@ jobs:
           node-version: '24.13.1'
       - run: npm ci --ignore-scripts
       - run: npm run verify
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - run: npm run test:anki

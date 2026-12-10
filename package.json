@@ -1,6 +1,6 @@
 {
   "name": "nihongoai",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "private": true,
   "type": "module",
   "engines": {
@@ -15,7 +15,8 @@
     "test:cards": "node scripts/fsrs-browser-qa.mjs",
     "test:cards:correction": "node scripts/fsrs-correction-browser-qa.mjs",
     "test:plan": "node scripts/study-plan-browser-qa.mjs",
-    "test:plan:postgres": "node scripts/study-plan-postgres-qa.mjs"
+    "test:plan:postgres": "node scripts/study-plan-postgres-qa.mjs",
+    "test:anki": "python -m unittest discover -s tests -p test_anki_*.py -v"
   },
   "dependencies": {
     "pg": "^8.23.1",

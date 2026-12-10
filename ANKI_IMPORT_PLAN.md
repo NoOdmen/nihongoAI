@@ -34,7 +34,7 @@ F3-01 · 10 декабря 2026 г. · [TASKS.md](TASKS.md) · [ROADMAP_DELIVERY
 
 ## Контракт отчёта
 
-Предлагаемый вызов `py -3.12 scripts/anki_preview.py <deck.apkg>` на Windows и `python3 scripts/anki_preview.py <deck.apkg>` на Linux. Один JSON в stdout с `reportVersion: 1`, `status: "dry_run"`, `sourceSha256`, `packageVersion`, `collectionMember`, `collectionSchema` и следующими блоками. SHA-256 относится к байтам, которые фактически разобраны, поэтому для принятого архива считать хэш при создании изолированной копии.
+Команда проверки — `py -3.12 scripts/anki_inspect.py <deck.apkg>` на Windows и `python3 scripts/anki_inspect.py <deck.apkg>` на Linux. В stdout выводится один JSON с `formatVersion: 1`, `status: "inspected"`, `package: {sha256, version, collectionMember}`, `schemaVersion` и следующими блоками. SHA-256 относится к байтам изолированной копии, которые фактически разобраны.
 
 - `counts` содержит числа заметок, карточек, записей revlog, колод, типов заметок, полей, шаблонов, заметок с тегами, связей «заметка — тег», уникальных тегов и повторов GUID. Одинаковое содержимое двух заметок само по себе не доказывает дубликат.
 - `relations` содержит числа карточек без заметок и колод, заметок без типа, карточек без соответствующего шаблона, несоответствий числа полей, событий без карточек и карточек с историей. У Cloze `ord` карточки определяет номер пропуска, а используется первый шаблон типа. Отдельно признать Cloze неподдерживаемой проекцией, сохраняя корректный подсчёт связей. [Генерация карточек](https://docs.ankiweb.net/manual/templates/generation) · [Модель типа заметки Anki](https://github.com/ankitects/anki/blob/26.11/rslib/src/notetype/mod.rs)
