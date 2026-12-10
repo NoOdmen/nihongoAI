@@ -23,7 +23,7 @@ def _json_bytes(value):
     return json.dumps(value, ensure_ascii=False, separators=(',', ':')).encode('utf-8')
 
 
-def _inspect_staged(profile_dir, sha256, project_card):
+def _inspect_staged(profile_dir, sha256, project_card=None, *, visit_verified=None):
     final = find_snapshot(profile_dir, sha256)
     limits = Limits()
     with tempfile.TemporaryDirectory(prefix='nihongo-anki-project-') as tmp:
@@ -35,7 +35,10 @@ def _inspect_staged(profile_dir, sha256, project_card):
                 raise ApkgError('staging_conflict')
             report = inspect_snapshot(package, candidate, project_card=project_card)
         adapter_version = verify_snapshot(final, candidate, sha256, report)
-    return {'formatVersion': 1, 'sourceSha256': sha256, 'adapterVersion': adapter_version, 'report': report}
+        summary = {'formatVersion': 1, 'sourceSha256': sha256, 'adapterVersion': adapter_version, 'report': report}
+        if visit_verified is not None:
+            visit_verified(candidate / 'collection.sqlite', summary)
+    return summary
 
 
 def project_staged(profile_dir, expected_sha256, output):

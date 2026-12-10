@@ -49,7 +49,7 @@ def tree_bytes(root):
 
 
 def rows(path):
-    with closing(sqlite3.connect(f'{path.as_uri()}?mode=ro', uri=True)) as db:
+    with closing(sqlite3.connect(f'{path.as_uri()}?mode=ro&immutable=1', uri=True)) as db:
         return db.execute('SELECT * FROM revlog ORDER BY id').fetchall()
 
 

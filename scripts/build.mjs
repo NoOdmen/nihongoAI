@@ -11,6 +11,8 @@ const files = [
   'lib/profile.mjs', 'lib/backup.mjs', 'lib/schema.mjs', 'lib/anki-activation.mjs', 'scripts/progress.mjs',
   'scripts/anki-activate.mjs', 'scripts/anki_project.py', 'scripts/anki_inspect.py',
   'lib/anki-export.mjs', 'scripts/anki-export.mjs', 'scripts/anki_write_apkg.py',
+  'lib/anki-memory.mjs', 'lib/anki-schedule.mjs', 'scripts/anki-memory.mjs',
+  'scripts/anki-projection.mjs', 'scripts/anki_memory_projection.py',
   'scripts/anki_stage.py', 'scripts/anki_stage_store.py',
   'scripts/anki_archive.py', 'scripts/anki_collection.py',
   'scripts/anki_media.py', 'scripts/anki_proto.py', 'scripts/anki-zstd.mjs',

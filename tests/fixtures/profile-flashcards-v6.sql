@@ -1,4 +1,5 @@
 PRAGMA foreign_keys = OFF;
+DROP TABLE IF EXISTS anki_memory_restorations;
 DROP TABLE anki_import_cards;
 CREATE TABLE flashcards_v6 (
   id TEXT PRIMARY KEY,

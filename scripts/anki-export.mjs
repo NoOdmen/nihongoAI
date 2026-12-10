@@ -6,7 +6,7 @@ import { defaultProfileDir } from '../lib/profile.mjs';
 
 const omittedFields = [
   'original_card_ids', 'card_content_versions', 'fsrs_state', 'review_history', 'review_corrections',
-  'lesson_exercise_links', 'anki_source_links', 'source_snapshots', 'source_scheduling', 'source_decks',
+  'lesson_exercise_links', 'anki_source_links', 'anki_memory_restorations', 'source_snapshots', 'source_scheduling', 'source_decks',
   'source_tags', 'source_note_models', 'source_note_fields', 'source_media',
 ];
 const reject = code => ({ formatVersion: 1, status: 'rejected', code });
