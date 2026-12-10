@@ -1,6 +1,6 @@
 {
   "name": "nihongoai",
-  "version": "0.2.15",
+  "version": "0.2.16",
   "private": true,
   "type": "module",
   "engines": {
@@ -19,6 +19,7 @@
     "test:cards:offline": "node scripts/offline-browser-qa.mjs",
     "test:cards:candidates": "node scripts/card-candidates-browser-qa.mjs",
     "test:library": "node scripts/knowledge-library-browser-qa.mjs",
+    "test:glossary": "node scripts/glossary-browser-qa.mjs",
     "test:plan": "node scripts/study-plan-browser-qa.mjs",
     "test:plan:postgres": "node scripts/study-plan-postgres-qa.mjs",
     "test:anki": "python -m unittest discover -s tests -p test_anki_*.py -v"

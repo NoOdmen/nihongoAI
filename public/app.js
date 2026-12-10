@@ -29,6 +29,8 @@ let cardLibrary;
 let candidateView;
 let knowledgeLibrary;
 let libraryDraft;
+let glossaryView;
+let readingSelection;
 let planView;
 let sessionRequest;
 const offline = { pack: null, events: [], loaded: false, connected: false, busy: false, notice: '', error: '' };
@@ -143,11 +145,14 @@ function lessonPage(lesson) {
       <div class="dialogue">
         ${lesson.examples.map(example => `<div class="utterance">
           <p class="speaker">${escape(example.speaker)}</p>
-          <p class="utterance-ja" lang="ja">${escape(example.ja)}</p>
-          <p class="translation">${escape(example.ru)}</p>
+          <p class="utterance-ja" lang="ja" data-glossary-text>${escape(example.ja)}</p>
+          <p class="translation" data-glossary-text>${escape(example.ru)}</p>
         </div>`).join('')}
       </div>
-      <button class="button primary" type="button" data-action="practice">К упражнениям <span aria-hidden="true">↓</span></button>
+      <div class="actions lesson-reading-actions">
+        <button class="button primary" type="button" data-action="practice">К упражнениям <span aria-hidden="true">↓</span></button>
+        ${glossaryButton()}
+      </div>
     </section>
     <aside class="rules" aria-labelledby="rules-title">
       <h2 id="rules-title">Языковая опора</h2>
@@ -346,6 +351,8 @@ function createRound(mode, lesson, restart = false) {
 }
 
 function render(focus = true) {
+  closeGlossary(false);
+  readingSelection = null;
   if (route.page === 'offline') offline.revealed = null;
   route = readRoute();
   const { page, lesson, batch } = route;
@@ -1275,8 +1282,11 @@ function libraryFragmentList(active) {
     const label = target ? `<a class="text-link" href="${escape(target)}">${escape(position)}</a>` : escape(position || 'Фрагмент');
     return `<li class="memory-card library-fragment" data-library-fragment="${index}" aria-labelledby="${headingId}">
       <h2 class="library-fragment-position" id="${headingId}" tabindex="-1">${label}</h2>
-      <p class="library-fragment-text">${cardText(fragment.text)}</p>
-      ${position ? '<button class="button outline" type="button" data-action="library-draft" aria-describedby="library-selection-help">В карточку</button>' : ''}
+      <p class="library-fragment-text" data-glossary-text>${cardText(fragment.text)}</p>
+      <div class="actions library-fragment-actions">
+        ${glossaryButton()}
+        ${position ? '<button class="button outline" type="button" data-action="library-draft" aria-describedby="library-selection-help">В карточку</button>' : ''}
+      </div>
     </li>`;
   }).join('')}</ol>`;
 }
@@ -1364,12 +1374,21 @@ async function loadKnowledgeLibrary(active, { append = false, focus } = {}) {
   renderKnowledgeLibrary(active, focus);
 }
 
-function selectedLibraryText(control) {
-  const text = control.closest('[data-library-fragment]').querySelector('.library-fragment-text');
+function selectedReadingText(control) {
+  const scope = control.closest('[data-library-fragment], .reading');
   const selection = document.getSelection();
-  if (!selection || selection.isCollapsed || selection.rangeCount !== 1) return '';
+  if (!scope || !selection || selection.isCollapsed || selection.rangeCount !== 1) return '';
   const range = selection.getRangeAt(0);
-  return text.contains(range.startContainer) && text.contains(range.endContainer) ? range.toString() : '';
+  const inside = [...scope.querySelectorAll('[data-glossary-text]')].some(text =>
+    text.contains(range.startContainer) && text.contains(range.endContainer));
+  return inside ? range.toString() : '';
+}
+
+function readingTextForClick(control, click) {
+  const selected = click.detail && readingSelection?.control === control
+    ? readingSelection.text : selectedReadingText(control);
+  readingSelection = null;
+  return selected;
 }
 
 function librarySourceLabel(source, position) {
@@ -1427,15 +1446,145 @@ function handleKnowledgeLibrary(control, click) {
   const { action } = control.dataset;
   if (action === 'library-draft') {
     const index = Number(control.closest('[data-library-fragment]').dataset.libraryFragment);
-    const selected = click.detail && active.pointerSelection?.control === control
-      ? active.pointerSelection.text : selectedLibraryText(control);
-    active.pointerSelection = null;
-    void openLibraryDraft(active, index, selected);
+    void openLibraryDraft(active, index, readingTextForClick(control, click));
   } else if (action === 'library-more') {
     const next = `li:nth-child(${active.items.length + 1}) h2`;
     void loadKnowledgeLibrary(active, { append: true, focus: next });
   } else if (action === 'library-reload') {
     void loadKnowledgeLibrary(active, { focus: active.sourceId ? '#library-search' : '#library-sources h2' });
+  }
+}
+
+function glossaryButton() {
+  return '<button class="button outline" type="button" data-action="glossary-open" aria-haspopup="dialog">Словарь</button>';
+}
+
+function glossarySource(source) {
+  if (source?.kind === 'course') {
+    const lesson = course.lessons.find(item => item.id === source.lessonId);
+    const title = source.lessonTitle || lesson?.title;
+    const link = lesson && title ? `<a class="text-link" href="${escape(lessonLink(lesson))}" data-action="glossary-source">${cardText(title)}</a>` :
+      title ? cardText(title) : '';
+    const position = typeof source.position === 'string' ? source.position : source.position?.pointer;
+    const sourceDetails = [source.title ? cardText(source.title) : 'Курс NihongoAI', source.version && `версия ${escape(source.version)}`, link]
+      .filter(Boolean).join(' · ');
+    return `<p class="meta glossary-source">${sourceDetails}${position ?
+      ` <code>${escape(position)}</code>` : ''}</p>`;
+  }
+  if (source?.kind === 'anki') {
+    const card = source.sourceCardId ? ` · Карточка <code>${escape(source.sourceCardId)}</code>` : '';
+    const digest = typeof source.sourceSha256 === 'string' && /^[a-f0-9]{64}$/iu.test(source.sourceSha256)
+      ? ` · Пакет <code title="${escape(source.sourceSha256)}">${escape(source.sourceSha256.slice(0, 12))}</code>` : '';
+    return `<p class="meta glossary-source">Из Anki${card}${digest}</p>`;
+  }
+  return '';
+}
+
+function glossaryEntry(entry) {
+  const reading = entry.reading && entry.reading !== entry.term ? ` <span class="glossary-reading">${jp(entry.reading)}</span>` : '';
+  const matched = entry.matchedForm && (entry.matchedForm !== entry.term || (entry.matchedReading && entry.matchedReading !== entry.reading))
+    ? `<p class="meta">Найденная форма ${cardText(entry.matchedForm)}${entry.matchedReading && entry.matchedReading !== entry.matchedForm
+      ? ` ${jp(entry.matchedReading)}` : ''}</p>` : '';
+  const forms = entry.forms?.length ? `<ul class="glossary-forms" aria-label="Другие формы">${entry.forms.map(form => `<li>
+    ${cardText(form.text)}${form.reading && form.reading !== form.text ? ` ${jp(form.reading)}` : ''}
+    ${form.label ? `<span class="meta">${escape(form.label)}</span>` : ''}</li>`).join('')}</ul>` : '';
+  return `<li class="glossary-entry">
+    <h3>${cardText(entry.term)}${reading}</h3>
+    <p class="glossary-meaning">${cardText(entry.meaning)}</p>
+    ${entry.partOfSpeech ? `<p class="meta">${escape(entry.partOfSpeech)}</p>` : ''}
+    ${matched}${typeof entry.analysis === 'string' && entry.analysis ? `<p class="meta">${cardText(entry.analysis)}</p>` : ''}
+    ${forms}${glossarySource(entry.source)}
+  </li>`;
+}
+
+function openGlossary(trigger, selected) {
+  if (trigger.getAttribute('aria-disabled') === 'true' || glossaryView) return;
+  main.insertAdjacentHTML('beforeend', `<dialog id="glossary-dialog" class="glossary-dialog" aria-labelledby="glossary-title">
+    <header class="glossary-header">
+      <h2 id="glossary-title">Словарь</h2>
+      <button type="button" class="button outline" data-action="glossary-close">Закрыть</button>
+    </header>
+    <form id="glossary-form" class="glossary-form" role="search">
+      <label for="glossary-query">Слово или форма</label>
+      <div class="card-search-controls">
+        <textarea id="glossary-query" name="q" rows="1" maxlength="80" required autofocus></textarea>
+        <button type="submit" class="button primary">Найти</button>
+      </div>
+    </form>
+    <p id="glossary-error" class="form-error" role="alert"></p>
+    <p id="glossary-status" class="meta" role="status" aria-atomic="true"></p>
+    <ul id="glossary-results" class="glossary-results"></ul>
+  </dialog>`);
+  const dialog = main.querySelector('#glossary-dialog');
+  const active = { dialog, trigger, profileId: offline.profileId, hash: location.hash, request: null };
+  glossaryView = active;
+  dialog.addEventListener('cancel', event => {
+    event.preventDefault();
+    closeGlossary();
+  });
+  const form = dialog.querySelector('#glossary-form');
+  const input = dialog.querySelector('#glossary-query');
+  input.addEventListener('keydown', event => {
+    if (event.key === 'Enter' && !event.shiftKey && !event.isComposing && event.keyCode !== 229) {
+      event.preventDefault();
+      form.requestSubmit();
+    }
+  });
+  dialog.showModal();
+  input.focus();
+  const query = selected.trim();
+  if (query.length > 80) dialog.querySelector('#glossary-error').textContent = 'Выделите до 80 знаков или введите слово.';
+  else if (query) {
+    input.value = query;
+    void lookupGlossary(active, query);
+  }
+}
+
+function closeGlossary(restoreFocus = true) {
+  const active = glossaryView;
+  if (!active) return;
+  glossaryView = null;
+  active.request?.abort();
+  active.dialog.close();
+  active.dialog.remove();
+  if (restoreFocus && active.trigger.isConnected) active.trigger.focus();
+}
+
+function resetGlossaryOutput(active) {
+  active.request?.abort();
+  active.request = null;
+  active.dialog.querySelector('#glossary-error').textContent = '';
+  active.dialog.querySelector('#glossary-status').textContent = '';
+  active.dialog.querySelector('#glossary-results').replaceChildren();
+}
+
+async function lookupGlossary(active, query) {
+  resetGlossaryOutput(active);
+  if (!query) return;
+  const errorOutput = active.dialog.querySelector('#glossary-error');
+  if (query.length > 80) {
+    errorOutput.textContent = 'Введите не больше 80 знаков.';
+    return;
+  }
+  const status = active.dialog.querySelector('#glossary-status');
+  const controller = new AbortController();
+  active.request = controller;
+  const current = () => glossaryView === active && active.request === controller &&
+    active.hash === location.hash && active.profileId === offline.profileId;
+  const timeout = setTimeout(() => controller.abort(), 8000);
+  status.textContent = 'Ищем в локальном словаре…';
+  try {
+    const { entries } = await request('glossary?' + new URLSearchParams({ q: query }), { signal: controller.signal });
+    if (!current() || await loadAppSession() !== active.profileId || !current()) return;
+    active.dialog.querySelector('#glossary-results').innerHTML = entries.map(glossaryEntry).join('');
+    status.textContent = entries.length ? `Найдено статей ${format(entries.length)}.` : 'По этому запросу ничего не найдено.';
+  } catch (error) {
+    if (!current()) return;
+    status.textContent = '';
+    errorOutput.textContent = error.status && error.message ? error.message : 'Не удалось загрузить словарную справку. Попробуйте ещё раз.';
+  } finally {
+    clearTimeout(timeout);
+    if (active.request === controller) active.request = null;
   }
 }
 
@@ -1729,7 +1878,7 @@ function loadAppSession() {
     offline.connected = true;
     if (profileChanged) {
       libraryDraft = null;
-      if (knowledgeLibrary || cardLibrary?.screen?.fromLibrary) render(false);
+      if (knowledgeLibrary || cardLibrary?.screen?.fromLibrary || glossaryView) render(Boolean(glossaryView));
     }
     if (profileId) registerOfflineWorker();
     return profileId;
@@ -1877,6 +2026,23 @@ function handleOffline(control) {
 main.addEventListener('click', event => {
   const control = event.target.closest('[data-action]');
   const action = control?.dataset.action;
+  if (action === 'glossary-open') {
+    openGlossary(control, readingTextForClick(control, event));
+    return;
+  }
+  if (action === 'glossary-close') {
+    closeGlossary();
+    return;
+  }
+  if (action === 'glossary-source') {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    const href = control.getAttribute('href');
+    const sameLesson = href === location.hash;
+    closeGlossary(sameLesson);
+    if (!sameLesson) location.hash = href;
+    return;
+  }
   if (control?.closest('#knowledge-library')) {
     handleKnowledgeLibrary(control, event);
     return;
@@ -1918,10 +2084,10 @@ main.addEventListener('click', event => {
 });
 
 main.addEventListener('pointerdown', event => {
-  const control = event.target.closest('[data-action="library-draft"]');
-  if (control && knowledgeLibrary && !knowledgeLibrary.busy) {
+  const control = event.target.closest('[data-action="library-draft"], [data-action="glossary-open"]');
+  if (control && control.getAttribute('aria-disabled') !== 'true') {
     // The browser may collapse the selection when it moves focus to the button.
-    knowledgeLibrary.pointerSelection = { control, text: selectedLibraryText(control) };
+    readingSelection = { control, text: selectedReadingText(control) };
   }
 });
 
@@ -1935,6 +2101,11 @@ main.addEventListener('change', event => {
 });
 
 main.addEventListener('submit', async event => {
+  if (event.target.id === 'glossary-form') {
+    event.preventDefault();
+    if (glossaryView) await lookupGlossary(glossaryView, new FormData(event.target).get('q').trim());
+    return;
+  }
   if (event.target.id === 'library-search-form') {
     event.preventDefault();
     const active = knowledgeLibrary;
@@ -2023,6 +2194,7 @@ main.addEventListener('submit', async event => {
 
 main.addEventListener('input', event => {
   if (event.target.id === 'candidate-daily-limit') candidateView.limitDraft = event.target.value;
+  if (event.target.id === 'glossary-query' && glossaryView) resetGlossaryOutput(glossaryView);
 });
 
 document.querySelector('.skip').addEventListener('click', event => {

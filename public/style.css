@@ -152,6 +152,7 @@ nav a:hover, nav a[aria-current] { color: var(--pine-dark); background: var(--mi
 .reading, .rules { padding: clamp(1rem, 3vw, 2rem); }
 .reading .section-top { margin-bottom: .7rem; }
 .dialogue { display: grid; gap: .65rem; margin-block: 1rem 1.3rem; }
+.lesson-reading-actions { margin-top: 0; }
 .utterance { background: #f1f3ea; border-radius: .7rem; padding: .8rem .95rem; }
 .utterance:nth-child(even) { background: #f7f0e2; }
 .speaker { color: var(--pine-dark); font-weight: 700; font-size: .82rem; }
@@ -329,10 +330,35 @@ progress::-moz-progress-bar { background: var(--pine); border-radius: 1rem; }
 .library-sources h2, .library-fragment-position { font-size: clamp(1.35rem, 3vw, 1.8rem); line-height: 1.18; }
 .library-sources .meta, .library-fragment-text { margin-top: .5rem; }
 .library-fragment-text { white-space: pre-wrap; }
-.library-fragment .button { margin-top: .75rem; }
+.library-fragment-actions { margin-top: .75rem; }
 .library-more { margin-top: 1rem; }
 #knowledge-library button[aria-disabled="true"] { cursor: wait; opacity: .68; }
 .library-fragment-position:focus-visible { outline: 3px solid #aa5a26; outline-offset: 4px; }
+.glossary-dialog {
+  width: min(37rem, calc(100% - 1.5rem)); max-height: calc(100dvh - 1.5rem); overflow: auto;
+  padding: clamp(.85rem, 3vw, 1.45rem); border: 1px solid var(--line); border-radius: 1rem;
+  background: var(--surface); color: var(--ink); overflow-wrap: anywhere;
+}
+.glossary-dialog::backdrop { background: #19372b66; }
+.glossary-header { display: flex; justify-content: space-between; align-items: center; gap: .65rem; }
+.glossary-form { margin-top: .85rem; }
+.glossary-form label { font-weight: 650; }
+.glossary-form textarea {
+  flex: 1; min-width: 0; min-height: 46px; padding: .5rem .65rem; resize: vertical;
+  border: 1px solid #a7b3a5; border-radius: .6rem; color: var(--ink); background: white; font: inherit;
+}
+#glossary-error:empty, #glossary-status:empty, .glossary-results:empty { margin: 0; }
+#glossary-status { margin-top: .65rem; }
+.glossary-results, .glossary-forms { list-style: none; margin: .55rem 0 0; padding: 0; }
+.glossary-entry { padding-block: .75rem; border-top: 1px solid var(--line); }
+.glossary-entry:last-child { padding-bottom: 0; }
+.glossary-entry h3 { font-size: clamp(1.25rem, 3vw, 1.65rem); line-height: 1.18; }
+.glossary-reading { color: var(--muted); font-size: .85em; }
+.glossary-entry p { margin-top: .25rem; }
+.glossary-meaning { white-space: pre-wrap; }
+.glossary-forms { display: flex; flex-wrap: wrap; gap: .3rem; }
+.glossary-forms li { padding: .18rem .45rem; border-radius: .4rem; background: var(--mint); }
+.glossary-source code { overflow-wrap: anywhere; }
 .offline-panel { max-width: 44rem; }
 .offline-preparation p + p { margin-top: .28rem; }
 .offline-storage-note { margin-top: .8rem; }

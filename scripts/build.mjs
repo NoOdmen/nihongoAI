@@ -2,6 +2,7 @@ import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync } from 'node:
 import { dirname, join, resolve } from 'node:path';
 import { loadCourse } from '../lib/course.mjs';
 import { verifyCourseAssessment } from '../lib/course-assessment.mjs';
+import { openCourseGlossary } from '../lib/course-glossary.mjs';
 import { loadSourceRegistry } from '../lib/source-registry.mjs';
 
 const root = resolve(import.meta.dirname, '..');
@@ -9,6 +10,7 @@ const target = resolve(process.argv[2] ?? join(root, 'dist'));
 const files = [
   'package.json', 'package-lock.json', 'server.mjs', 'lib/course.mjs', 'lib/progress.mjs', 'lib/progress-state.mjs',
   'lib/course-assessment.mjs', 'lib/source-registry.mjs', 'knowledge/sources.json',
+  'lib/course-glossary.mjs', 'lib/anki-glossary.mjs',
   'lib/knowledge-extract.mjs', 'lib/knowledge-store.mjs', 'scripts/knowledge.mjs',
   'lib/knowledge-docx.mjs', 'scripts/knowledge_extract_docx.py',
   'lib/cards.mjs', 'lib/card-editor.mjs', 'lib/card-candidates.mjs', 'lib/fsrs.mjs', 'lib/postgres-progress.mjs', 'lib/study-plan.mjs',
@@ -26,6 +28,7 @@ const files = [
 ];
 const course = loadCourse(join(root, 'public/course.json'));
 verifyCourseAssessment(course, loadSourceRegistry(join(root, 'knowledge/sources.json')));
+openCourseGlossary(course);
 if (course.lessons.length < 3) throw new Error('В релизе должно быть не менее трёх уроков.');
 if (root === target) throw new Error('Выберите отдельную папку сборки.');
 for (const file of files) {

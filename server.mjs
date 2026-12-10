@@ -5,6 +5,7 @@ import { access } from 'node:fs/promises';
 import { join } from 'node:path';
 import { loadCourse, grade, publicCourse } from './lib/course.mjs';
 import { verifyCourseAssessment } from './lib/course-assessment.mjs';
+import { normalizeGlossaryQuery, openCourseGlossary } from './lib/course-glossary.mjs';
 import { openProgress } from './lib/progress.mjs';
 import { defaultProfileDir, progressFilename } from './lib/profile.mjs';
 import { openKnowledgeStore } from './lib/knowledge-store.mjs';
@@ -16,6 +17,7 @@ const publicDir = join(import.meta.dirname, 'public');
 const { version } = JSON.parse(readFileSync(join(import.meta.dirname, 'package.json'), 'utf8'));
 const course = loadCourse(join(publicDir, 'course.json'));
 const assessmentSources = verifyCourseAssessment(course, loadSourceRegistry(join(import.meta.dirname, 'knowledge', 'sources.json')));
+const courseGlossary = openCourseGlossary(course);
 const lessonIds = new Set(course.lessons.map(lesson => lesson.id));
 const diagnostics = new Map(course.diagnostic.map(exercise => [exercise.id, exercise]));
 const lessonExercises = new Map(course.lessons.flatMap(lesson =>
@@ -368,6 +370,18 @@ async function localLibrary(request) {
   }
 }
 
+function lookupGlossary(request) {
+  const { searchParams } = new URL(request.url, 'http://localhost');
+  const text = searchParams.get('q');
+  if (!isCardText(text, 80)) throw new RequestError(400, 'Введите слово или короткое выражение до 80 знаков.');
+  const query = normalizeGlossaryQuery(text);
+  if (!query || query.length > 80) throw new RequestError(400, 'Введите слово или короткое выражение до 80 знаков.');
+  const builtIn = courseGlossary(query, 8);
+  const remaining = 8 - builtIn.length;
+  const personal = remaining > 0 ? progress.ankiGlossary?.(query, remaining) ?? [] : [];
+  return { query: text.trim(), entries: [...builtIn, ...personal] };
+}
+
 const server = createServer(async (request, response) => {
   response.setHeader('Cache-Control', 'no-store');
   response.setHeader('X-Content-Type-Options', 'nosniff');
@@ -405,6 +419,8 @@ const server = createServer(async (request, response) => {
     } else if (method === 'POST' && path === '/api/tutor') {
       const result = await askTutor(await readJson(request));
       json(response, result.status, result.body);
+    } else if (method === 'GET' && path === '/api/glossary') {
+      json(response, 200, lookupGlossary(request));
     } else if (method === 'GET' && path === '/api/library') {
       json(response, 200, await localLibrary(request));
     } else if (method === 'GET' && path === '/api/cards') {

@@ -1,0 +1,62 @@
+import assert from 'node:assert/strict';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import test from 'node:test';
+import { loadCourse } from '../lib/course.mjs';
+import { openProgress } from '../lib/progress.mjs';
+import { launch } from '../scripts/qa-server.mjs';
+
+const root = resolve(import.meta.dirname, '..');
+const course = loadCourse(join(root, 'public/course.json'));
+const sourceSha256 = 'f'.repeat(64);
+
+test('словарная справка объединяет авторские формы с Anki только открытого профиля', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'nihongo-glossary-http-'));
+  let first, second;
+  try {
+    const seed = openProgress(join(directory, 'progress.sqlite'), course);
+    try {
+      assert.equal(seed.activateAnki({ sourceSha256, adapterVersion: 1, cards: [
+        { cardId: '51', noteId: '52', deckId: '53', guid: 'synthetic-word', reason: null, prompt: '湖畔', answer: 'берег озера' },
+      ] }).activatedCards, 1);
+    } finally {
+      seed.close();
+    }
+    first = await launch(root, directory);
+    second = await launch(root, join(directory, 'isolated'));
+
+    async function lookup(server, q) {
+      const suffix = q === undefined ? '' : '?' + new URLSearchParams({ q });
+      const response = await fetch(`${server.url}/api/glossary${suffix}`);
+      assert.equal(response.headers.get('cache-control'), 'no-store');
+      return { status: response.status, data: await response.json() };
+    }
+
+    assert.equal((await lookup(first)).status, 400);
+    assert.equal((await lookup(first, '　 ')).status, 400);
+    assert.equal((await lookup(first, '語'.repeat(81))).status, 400);
+    assert.deepEqual((await lookup(first, '合成未登録語')).data.entries, []);
+    const { status, data: builtIn } = await lookup(second, '　大学生　');
+    assert.equal(status, 200);
+    assert.equal(builtIn.query, '大学生');
+    assert.equal(builtIn.entries[0].reading, 'だいがくせい');
+    assert.equal(builtIn.entries[0].source.kind, 'course');
+    assert.equal(builtIn.entries[0].source.lessonId, 'introductions');
+    assert.match(builtIn.entries[0].source.position, /^\/lessons\/0\//u);
+
+    const anki = (await lookup(first, 'БЕРЕГ　ОЗЕРА')).data.entries[0];
+    assert.equal(anki.term, '湖畔');
+    assert.equal(anki.meaning, 'берег озера');
+    assert.equal(anki.source.kind, 'anki');
+    assert.equal(anki.source.sourceSha256, sourceSha256);
+    assert.equal(anki.source.sourceCardId, '51');
+    assert.deepEqual((await lookup(second, '湖畔')).data.entries, []);
+    const history = await (await fetch(first.url + '/api/progress/export')).json();
+    assert.deepEqual(history.attempts, []);
+    assert.deepEqual(history.memory.reviews, []);
+  } finally {
+    await Promise.all([first?.stop(), second?.stop()]);
+    await rm(directory, { recursive: true, force: true, maxRetries: 3 });
+  }
+});

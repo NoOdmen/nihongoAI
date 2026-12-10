@@ -1,0 +1,129 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { mkdtemp, mkdir, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { loadCourse } from '../lib/course.mjs';
+import { extractSource } from '../lib/knowledge-extract.mjs';
+import { openKnowledgeStore } from '../lib/knowledge-store.mjs';
+import { openProgress } from '../lib/progress.mjs';
+import { launch } from './qa-server.mjs';
+
+const root = resolve(import.meta.dirname, '..');
+const externalPackage = process.env.NIHONGO_PLAYWRIGHT_PATH;
+const { chromium } = await import(externalPackage
+  ? pathToFileURL(resolve(externalPackage, 'index.mjs')).href : 'playwright-core');
+const workspace = await mkdtemp(join(tmpdir(), 'nihongo-glossary-browser-'));
+const build = join(workspace, 'release');
+const profile = join(workspace, 'profile');
+const sourceName = 'Чтение для проверки.txt';
+const literal = '<b data-glossary-fixture="literal">берег озера</b>';
+const errors = [];
+let server, browser;
+
+async function seedProfile() {
+  await mkdir(profile);
+  const progress = openProgress(join(profile, 'progress.sqlite'), loadCourse(join(root, 'public/course.json')));
+  try {
+    assert.equal(progress.activateAnki({ sourceSha256: 'a'.repeat(64), adapterVersion: 1, cards: [
+      { cardId: '51', noteId: '52', deckId: '53', guid: 'synthetic-word', reason: null, prompt: '湖畔', answer: literal },
+    ] }).activatedCards, 1);
+  } finally {
+    progress.close();
+  }
+  const store = openKnowledgeStore(join(profile, 'knowledge.sqlite'));
+  try {
+    const bytes = Buffer.from('明日は湖畔へ行きます。');
+    const sha256 = createHash('sha256').update(bytes).digest('hex');
+    const { sourceId } = store.stage({ displayName: sourceName, format: 'txt', sha256, bytes });
+    assert.equal(store.finish(store.claim(), extractSource('txt', bytes)), true);
+    const { reviewToken } = store.inspect(sourceId);
+    assert.equal(store.review({ sourceId, reviewToken, evidence: 'Авторская фикстура.' }).status, 'reviewed');
+  } finally {
+    store.close();
+  }
+}
+
+async function selectText(locator, text) {
+  return locator.evaluate((element, query) => {
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    let node;
+    while ((node = walker.nextNode())) {
+      const offset = node.textContent.indexOf(query);
+      if (offset < 0) continue;
+      const range = document.createRange();
+      range.setStart(node, offset);
+      range.setEnd(node, offset + query.length);
+      document.getSelection().removeAllRanges();
+      document.getSelection().addRange(range);
+      return true;
+    }
+    return false;
+  }, text);
+}
+
+try {
+  execFileSync(process.execPath, [join(root, 'scripts', 'build.mjs'), build], { cwd: root, stdio: 'inherit' });
+  await seedProfile();
+  server = await launch(build, profile);
+  browser = await chromium.launch({ executablePath: process.env.NIHONGO_BROWSER, headless: true });
+  const page = await browser.newPage({ viewport: { width: 320, height: 800 } });
+  page.on('pageerror', error => errors.push(error.message));
+  const button = (parent, name) => parent.getByRole('button', { name, exact: true });
+  const dialog = page.getByRole('dialog', { name: 'Словарь' });
+  const field = dialog.getByLabel('Слово или форма');
+  const entries = dialog.locator('.glossary-entry');
+  const glossaryResponse = q => page.waitForResponse(response => {
+    const url = new URL(response.url());
+    return url.pathname === '/api/glossary' && url.searchParams.get('q') === q;
+  });
+
+  await page.goto(server.url + '/#/lesson/introductions');
+  const reading = page.locator('.reading');
+  const lessonButton = button(reading, 'Словарь');
+  const utterance = reading.locator('.utterance-ja').filter({ hasText: '大学生' }).first();
+  assert.equal(await selectText(utterance, '大学生'), true);
+  const [selected] = await Promise.all([glossaryResponse('大学生'), lessonButton.click()]);
+  assert.equal(selected.status(), 200);
+  await dialog.getByText('だいがくせい', { exact: true }).waitFor();
+  assert.ok((await entries.first().getByRole('link').getAttribute('href')).includes('introductions'));
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({ state: 'hidden' });
+  assert.equal(await lessonButton.evaluate(element => document.activeElement === element), true);
+
+  await page.evaluate(() => document.getSelection().removeAllRanges());
+  await lessonButton.click();
+  await field.fill('合成未登録語');
+  const [unlisted] = await Promise.all([glossaryResponse('合成未登録語'), button(dialog, 'Найти').click()]);
+  assert.deepEqual((await unlisted.json()).entries, []);
+  await dialog.getByText(/не найден|не наш[её]л|нет записей/ui).waitFor();
+  await field.fill('会いましょう');
+  const [form] = await Promise.all([glossaryResponse('会いましょう'), field.press('Enter')]);
+  assert.equal(form.status(), 200);
+  await entries.getByText(/предлагает встретиться/u).waitFor();
+  assert.ok((await entries.first().getByRole('link').getAttribute('href')).includes('meeting-plans'));
+  await button(dialog, 'Закрыть').click();
+
+  await page.getByRole('navigation').getByRole('link', { name: 'Библиотека', exact: true }).click();
+  await page.getByRole('link', { name: sourceName, exact: true }).click();
+  const fragment = page.locator('[data-library-fragment]').first();
+  assert.equal(await selectText(fragment.locator('.library-fragment-text'), '湖畔'), true);
+  const [anki] = await Promise.all([glossaryResponse('湖畔'), button(fragment, 'Словарь').click()]);
+  assert.equal(anki.status(), 200);
+  await entries.getByText(literal, { exact: true }).waitFor();
+  await entries.getByText(/Anki/u).first().waitFor();
+  assert.equal(await entries.locator('[data-glossary-fixture]').count(), 0);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true);
+  await page.keyboard.press('Escape');
+  assert.deepEqual(errors, []);
+  const history = await (await fetch(server.url + '/api/progress/export')).json();
+  assert.deepEqual(history.attempts, []);
+  assert.deepEqual(history.memory.reviews, []);
+  console.log('Словарь: выделение в уроке и библиотеке, чтение, Anki, безопасный текст и клавиатура на 320 px.');
+} finally {
+  if (browser) await browser.close();
+  if (server) await server.stop();
+  await rm(workspace, { recursive: true, force: true, maxRetries: 3 });
+}
