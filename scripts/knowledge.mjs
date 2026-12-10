@@ -1,0 +1,106 @@
+import { createHash } from 'node:crypto';
+import { constants } from 'node:fs';
+import { access, mkdir, open } from 'node:fs/promises';
+import { basename, extname, join } from 'node:path';
+import { defaultProfileDir } from '../lib/profile.mjs';
+import { extractSource, sourceFormats } from '../lib/knowledge-extract.mjs';
+
+const maxSourceBytes = 16 * 1024 * 1024;
+const argumentCounts = new Map([['formats', 0], ['stage', 1], ['list', 0], ['work', 0], ['cancel', 1], ['retry', 1]]);
+
+class CommandError extends Error {
+  constructor(code, message) {
+    super(message);
+    this.code = code;
+  }
+}
+
+async function readOriginal(path) {
+  let file;
+  try {
+    file = await open(path, constants.O_RDONLY | constants.O_NONBLOCK);
+    const before = await file.stat({ bigint: true });
+    if (!before.isFile()) throw new CommandError('source_not_file', 'Укажите обычный файл.');
+    if (before.size > maxSourceBytes) throw new CommandError('source_size_limit', 'Размер файла превышает 16 МиБ.');
+
+    const buffer = Buffer.allocUnsafe(Number(before.size) + 1);
+    let length = 0;
+    while (length < buffer.length) {
+      const { bytesRead } = await file.read(buffer, length, buffer.length - length, length);
+      if (bytesRead === 0) break;
+      length += bytesRead;
+    }
+    if (length > maxSourceBytes) throw new CommandError('source_size_limit', 'Размер файла превышает 16 МиБ.');
+    const after = await file.stat({ bigint: true });
+    if (BigInt(length) !== before.size || before.size !== after.size ||
+        before.mtimeNs !== after.mtimeNs || before.ctimeNs !== after.ctimeNs) {
+      throw new CommandError('source_changed', 'Файл изменился во время чтения. Повторите приём после завершения записи.');
+    }
+    const bytes = buffer.subarray(0, length);
+    const sha256 = createHash('sha256').update(bytes).digest('hex');
+    const displayName = basename(path);
+    const extension = extname(displayName).slice(1).toLowerCase();
+    const format = Object.hasOwn(sourceFormats, extension) ? extension : 'unknown';
+    return { sha256, format, displayName, bytes };
+  } catch (error) {
+    if (error instanceof CommandError) throw error;
+    throw new CommandError('source_unreadable', 'Не удалось прочитать файл источника.');
+  } finally {
+    await file?.close();
+  }
+}
+
+function runWork(store) {
+  const claim = store.claim();
+  if (!claim) return { status: 'idle' };
+  const { jobId, sourceId, format, bytes } = claim;
+  if (claim.report) return { jobId, sourceId, status: 'failed', report: claim.report };
+  const output = extractSource(format, bytes);
+  if (!store.finish(claim, output)) return { jobId, sourceId, status: 'unchanged', report: null };
+  const { extractorVersion, status, fragments, issues } = output;
+  return {
+    jobId, sourceId, status: status === 'failed' ? 'failed' : 'completed',
+    report: { extractorVersion, status, fragmentCount: fragments.length, issues },
+  };
+}
+
+async function run([action, ...args]) {
+  if (argumentCounts.get(action) !== args.length || args.some(argument => !argument.trim())) {
+    throw new CommandError('usage', 'Укажите команду formats, stage <файл>, list, work, cancel <задача> или retry <задача>.');
+  }
+  if (action === 'formats') return { formats: sourceFormats, maxSourceBytes };
+  const original = action === 'stage' ? await readOriginal(args[0]) : null;
+  const directory = defaultProfileDir();
+  const database = join(directory, 'knowledge.sqlite');
+  if (original) {
+    await mkdir(directory, { recursive: true });
+  } else {
+    try { await access(database); } catch (error) {
+      if (error.code !== 'ENOENT') throw error;
+      if (action === 'list') return { sources: [], jobs: [] };
+      if (action === 'work') return { status: 'idle' };
+      throw new CommandError('job_state_conflict', 'Задача отсутствует или её статус изменился.');
+    }
+  }
+  const { openKnowledgeStore } = await import('../lib/knowledge-store.mjs');
+  const store = openKnowledgeStore(database);
+  try {
+    if (action === 'stage') return store.stage(original);
+    if (action === 'list') return store.list();
+    if (action === 'work') return runWork(store);
+    const [jobId] = args;
+    if (!store[action](jobId)) throw new CommandError('job_state_conflict', 'Задача отсутствует или её статус изменился.');
+    return { jobId, status: action === 'cancel' ? 'cancelled' : 'queued' };
+  } finally {
+    store.close();
+  }
+}
+
+try {
+  process.stdout.write(JSON.stringify(await run(process.argv.slice(2))) + '\n');
+} catch (error) {
+  const { code, message } = error instanceof CommandError ? error
+    : new CommandError('storage_error', 'Не удалось выполнить операцию с хранилищем источников.');
+  process.stderr.write(JSON.stringify({ error: code, message }) + '\n');
+  process.exitCode = 1;
+}

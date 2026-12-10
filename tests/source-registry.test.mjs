@@ -105,13 +105,14 @@ test('идентификаторы уникальны в пределах соо
   assert.throws(() => validateSourceRegistry(raw), /Некорректный идентификатор/u);
 });
 
-test('позиции проверяют синтаксис RFC 6901 и точные границы страницы или интервала', () => {
+test('позиции проверяют синтаксис RFC 6901 и точные границы страниц, строк и интервалов', () => {
   const { raw, fragment } = fixture();
   for (const position of [
     { kind: 'json-pointer', pointer: '' },
     { kind: 'json-pointer', pointer: '/' },
     { kind: 'json-pointer', pointer: '/a~1b/m~0n/~01' },
     { kind: 'page', page: 1, fragment: 'Абзац 2' },
+    { kind: 'lines', startLine: 3, endLine: 5 },
     { kind: 'time', startMs: 0, endMs: 1 },
   ]) {
     fragment.position = position;
@@ -125,6 +126,9 @@ test('позиции проверяют синтаксис RFC 6901 и точн�
     { kind: 'page', page: 0, fragment: 'Абзац' },
     { kind: 'page', page: 1.5, fragment: 'Абзац' },
     { kind: 'page', page: 1, fragment: ' ' },
+    { kind: 'lines', startLine: 0, endLine: 1 },
+    { kind: 'lines', startLine: 3, endLine: 2 },
+    { kind: 'lines', startLine: 1, endLine: 1.5 },
     { kind: 'time', startMs: -1, endMs: 1 },
     { kind: 'time', startMs: 2, endMs: 2 },
     { kind: 'time', startMs: 0, endMs: Number.MAX_SAFE_INTEGER + 1 },
