@@ -3,14 +3,17 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import { readFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { loadCourse, grade, publicCourse } from './lib/course.mjs';
+import { verifyCourseAssessment } from './lib/course-assessment.mjs';
 import { openProgress } from './lib/progress.mjs';
 import { defaultProfileDir, progressFilename } from './lib/profile.mjs';
+import { loadSourceRegistry } from './lib/source-registry.mjs';
 import { buildStudyPlan, studyDurations } from './lib/study-plan.mjs';
 import { createSimulatedTutorProvider, createTutor } from './lib/tutor.mjs';
 
 const publicDir = join(import.meta.dirname, 'public');
 const { version } = JSON.parse(readFileSync(join(import.meta.dirname, 'package.json'), 'utf8'));
 const course = loadCourse(join(publicDir, 'course.json'));
+const assessmentSources = verifyCourseAssessment(course, loadSourceRegistry(join(import.meta.dirname, 'knowledge', 'sources.json')));
 const lessonIds = new Set(course.lessons.map(lesson => lesson.id));
 const diagnostics = new Map(course.diagnostic.map(exercise => [exercise.id, exercise]));
 const lessonExercises = new Map(course.lessons.flatMap(lesson =>
@@ -140,7 +143,7 @@ async function recordAttempt(request) {
     throw new RequestError(409, 'Это задание уже обновилось. Перезагрузите страницу.');
   }
   return {
-    result: { correct, expected: exercise.answers[0], explanation: exercise.explanation },
+    result: { correct, expected: exercise.answers[0], explanation: exercise.explanation, source: assessmentSources.get(exerciseId) },
     state: await progress.snapshot(),
   };
 }

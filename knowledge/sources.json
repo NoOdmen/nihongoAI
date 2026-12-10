@@ -1,0 +1,163 @@
+{
+  "formatVersion": 1,
+  "sources": [
+    {
+      "id": "nihongoai-starter",
+      "title": "Стартовый курс NihongoAI",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "starter-v1",
+          "locator": "public/course.json",
+          "sha256": "ede7f04cac364c089c2d7ce2d1f502b55d4d7fa4ffe7066186538f28192a427e",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторский курс проекта. Происхождение и сверка заданий в CURRICULUM.md.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "diagnostic",
+              "title": "Входная диагностика",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "diagnostic-introductions",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/diagnostic/0"
+                  },
+                  "sha256": "863c8ee4926945ba9a8274e3bc7be1d5bb171d881e59f622d97dddf8c260bc3e"
+                },
+                {
+                  "id": "diagnostic-cafe-order",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/diagnostic/1"
+                  },
+                  "sha256": "e4ed85eea6d483f2d1b6b49e7e8f74c76b71c44902be9d6669ef376ba8671a5e"
+                },
+                {
+                  "id": "diagnostic-meeting-plans",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/diagnostic/2"
+                  },
+                  "sha256": "b9256d869e5b5ea8dba5dfc0933fd0687da0c7fad0c7d5f2d00b6242e6202dd0"
+                }
+              ]
+            },
+            {
+              "id": "introductions",
+              "title": "Знакомство",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "introductions-topic",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/lessons/0/exercises/0"
+                  },
+                  "sha256": "b33321f6571ba3a6c97ff1ddf85dcb8da9768b223a8fc27d99be0eacb14ddda6"
+                },
+                {
+                  "id": "introductions-affirmative",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/lessons/0/exercises/1"
+                  },
+                  "sha256": "fd9b9249f6cdabed6e76a10a189bdb5ee4747ee50023a49bce4dd6a8f9977fc1"
+                },
+                {
+                  "id": "introductions-question",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/lessons/0/exercises/2"
+                  },
+                  "sha256": "ab73e7375f489d082ad1ef840c753c9cf950a0a5f2839d8f4019312a7be72b63"
+                }
+              ]
+            },
+            {
+              "id": "cafe-order",
+              "title": "Заказ в кафе",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "cafe-order-object",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/lessons/1/exercises/0"
+                  },
+                  "sha256": "dda70839444c5bbb6e8d1ed82c89ddc5c19204b6e0082fd3f8cbf379ed945fd0"
+                },
+                {
+                  "id": "cafe-order-request",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/lessons/1/exercises/1"
+                  },
+                  "sha256": "cdc86ba3c8f987f03a1afd3aa19eaa621a2605da84cb2c4f9b837b4ad247e881"
+                },
+                {
+                  "id": "cafe-order-water",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/lessons/1/exercises/2"
+                  },
+                  "sha256": "b6f4aad393755edb342a11aaae67af0b6a4b261f6ae2ab9f91590a3d928da708"
+                }
+              ]
+            },
+            {
+              "id": "meeting-plans",
+              "title": "Время и место встречи",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "meeting-plans-time",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/lessons/2/exercises/0"
+                  },
+                  "sha256": "3eac6e50c4d976cf691eca84a6a9ea89a66767df15c7cc1b820ceed82e9189de"
+                },
+                {
+                  "id": "meeting-plans-place",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/lessons/2/exercises/1"
+                  },
+                  "sha256": "41facc75326767ff7b9bbe6f9aacf271b06ab45666e778e1a9db682ce1e8b00a"
+                },
+                {
+                  "id": "meeting-plans-combine",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/lessons/2/exercises/2"
+                  },
+                  "sha256": "9e0c234cab4896dbd807f6fef2345f200505fe4fee1ee08d85e226b181b0a26a"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

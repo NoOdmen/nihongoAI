@@ -4,6 +4,8 @@
 !server.mjs
 !lib/
 !lib/*.mjs
+!knowledge/
+!knowledge/sources.json
 !public/
 !public/index.html
 !public/app.js

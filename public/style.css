@@ -192,6 +192,16 @@ progress::-moz-progress-bar { background: var(--pine); border-radius: 1rem; }
 .feedback-title { font-weight: 760; }
 .feedback p + p { margin-top: .32rem; }
 .feedback-note { font-size: .89rem; color: var(--muted); }
+.feedback-source {
+  margin-top: .65rem; padding-top: .45rem; border-top: 1px solid #abb8a6;
+  font-size: .89rem; overflow-wrap: anywhere;
+}
+.feedback-source summary { cursor: pointer; font-weight: 650; }
+.feedback-source p { margin-top: .35rem; }
+.feedback-source dl { display: grid; gap: .15rem; margin: .25rem 0 0; }
+.feedback-source dl div { display: flex; flex-wrap: wrap; gap: 0 .45rem; }
+.feedback-source dt { color: var(--muted); }
+.feedback-source dd { min-width: 0; margin: 0; }
 .tutor { margin-top: .85rem; }
 .tutor button[aria-disabled="true"] { cursor: default; }
 .tutor-status, .tutor-text { overflow-wrap: anywhere; }

@@ -411,6 +411,18 @@ function roundSummary(current) {
     </div>`;
 }
 
+function feedbackSource(source) {
+  if (source?.position?.kind !== 'json-pointer') return '';
+  return `<details class="feedback-source">
+    <summary>Источник задания</summary>
+    <p>${escape(source.title)}</p>
+    <dl>
+      <div><dt>Версия</dt><dd>${escape(source.version)}</dd></div>
+      <div><dt>Позиция в источнике</dt><dd><code>${escape(source.position.pointer)}</code></dd></div>
+    </dl>
+  </details>`;
+}
+
 function questionForm(question, current) {
   const { feedback, items, index, mode } = current;
   const isJapanese = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u;
@@ -435,6 +447,7 @@ function questionForm(question, current) {
       <p>${escape(feedback.explanation)}</p>
       ${feedback.correct && mode === 'review' ? '<p class="feedback-note">Задание закрыто в очереди.</p>' : ''}
       ${!feedback.correct ? '<p class="feedback-note">Задание сохранено в очереди повторения.</p>' : ''}
+      ${feedbackSource(feedback.source)}
     </div>
     <button class="button primary" type="button" data-action="next">${index + 1 < items.length ? 'Дальше' : 'К результату'} <span aria-hidden="true">→</span></button>`
     : `<form id="answer-form" aria-labelledby="question-title">
