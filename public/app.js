@@ -1,6 +1,8 @@
 import {
   saveOfflinePack, loadOfflinePack, listOfflineEvents, queueOfflineReview,
   finishOfflineReview, markOfflineConflict, discardOfflineConflict,
+  rememberOfflineLibraryProfile, loadOfflineLibraryProfile, saveOfflineDocument,
+  listOfflineDocuments, loadOfflineDocument, removeOfflineDocument,
 } from './offline-store.js';
 
 const main = document.querySelector('#content');
@@ -36,13 +38,27 @@ let glossaryView;
 let readingSelection;
 let planView;
 let sessionRequest;
+let offlineReading;
+let offlineLibraryCheck;
+let libraryCopyNotice;
+let librarySessionDenied = false;
+let libraryMarkerError = false;
+const blockedOfflineVersions = new Set();
 const offline = { pack: null, events: [], loaded: false, connected: false, busy: false, notice: '', error: '' };
 
-async function request(path, options) {
-  const response = await fetch('/api/' + path, options);
-  const data = await response.json();
-  if (!response.ok) throw Object.assign(new Error(data.error), { status: response.status });
+async function apiResponse(response) {
+  let data;
+  try {
+    data = await response.json();
+  } catch {
+    throw Object.assign(new Error('Некорректный ответ сервера.'), { status: response.status });
+  }
+  if (!response.ok) throw Object.assign(new Error(data?.error || 'Сервер отклонил запрос.'), { status: response.status });
   return data;
+}
+
+async function request(path, options) {
+  return apiResponse(await fetch('/api/' + path, options));
 }
 
 function button(href, label, style = 'primary') {
@@ -73,7 +89,8 @@ function updateNav() {
     ['progress', '#/progress', 'Прогресс'],
   ] : [offlineLink]).map(([page, href, label]) => {
     const active = page === route.page || (page === 'home' && ['lesson', 'diagnostic'].includes(route.page)) ||
-      (page === 'cards' && route.page === 'candidates') || (page === 'library' && route.page === 'library-notes');
+      (page === 'cards' && route.page === 'candidates') ||
+      (page === 'library' && ['library-notes', 'library-offline'].includes(route.page));
     const count = page === 'review' && state?.pending.length
       ? ` <span class="nav-count" aria-label="${state.pending.length} заданий">${state.pending.length}</span>`
       : '';
@@ -312,7 +329,8 @@ function progressPage() {
 
 function readRoute() {
   const [path, query] = location.hash.split('?');
-  const [, page, id] = path.split('/');
+  const [, page, id, documentId] = path.split('/');
+  if (page === 'library' && id === 'offline') return { page: 'library-offline', sourceId: documentId || '' };
   if (page === 'offline' || !course) return { page: 'offline' };
   if (page === 'cards' && id === 'candidates') return { page: 'candidates' };
   if (page === 'library' && id === 'notes') return { page: 'library-notes' };
@@ -365,7 +383,7 @@ function render(focus = true) {
   const { page, lesson, batch } = route;
   const pages = { home, plan: planPage, review: reviewPage, lesson: lessonPage, diagnostic: diagnosticPage,
     progress: progressPage, cards: cardLibraryPage, candidates: candidatePage, offline: offlinePage,
-    library: knowledgeLibraryPage, 'library-notes': annotationsPage };
+    library: knowledgeLibraryPage, 'library-notes': annotationsPage, 'library-offline': offlineReadingPage };
   const exercises = page === 'review' ? batch?.kind !== 'cards' : ['lesson', 'diagnostic'].includes(page);
   round = exercises ? createRound(page, lesson) : null;
   cardsView = page === 'review' && batch?.kind !== 'errors'
@@ -376,6 +394,7 @@ function render(focus = true) {
   const draft = cardLibrary && libraryDraft?.profileId === offline.profileId ? libraryDraft : null;
   libraryDraft = null;
   knowledgeLibrary = page === 'library' ? { ...route, profileId: offline.profileId, items: [], error: '', busy: true } : null;
+  offlineReading = page === 'library-offline' ? { ...route, copies: [], offset: 0, busy: true, error: '', notice: '' } : null;
   annotationsView = page === 'library-notes' ? { records: [], profileId: offline.profileId, error: '', notice: '', busy: true } : null;
   planView = page === 'plan' ? { data: null, error: '', busy: true, retry: false } : null;
   updateNav();
@@ -393,6 +412,7 @@ function render(focus = true) {
   if (knowledgeLibrary) void loadKnowledgeLibrary(knowledgeLibrary,
     { focus: route.paragraph ? `#library-paragraph-${route.paragraph}` : route.exact ? '#library-position-0' : route.q ? '#library-search' : undefined });
   if (annotationsView) void loadAnnotationsPage(annotationsView);
+  if (offlineReading) void loadOfflineReading(offlineReading);
   if (page === 'candidates') {
     if (!candidateView || candidateView.profileId !== offline.profileId) {
       candidateView = { profileId: offline.profileId, candidates: [], pending: null, notice: '', error: '' };
@@ -1237,12 +1257,16 @@ function knowledgeLibraryPage() {
   const { sourceId, q } = route;
   return `${sourceId ? '<a class="text-link back" href="#/library">Все материалы</a>' : ''}
     <header class="page-heading card-library-heading"><h1 id="library-title" tabindex="-1">${sourceId ? 'Материал' : 'Библиотека'}</h1>
-      ${sourceId ? '' : button('#/library/notes', 'Заметки и закладки', 'outline')}
+      ${sourceId ? '' : `<div class="actions library-header-actions">
+        ${button('#/library/notes', 'Заметки и закладки', 'outline')}
+        ${button('#/library/offline', 'Сохранённые материалы', 'outline')}
+      </div>`}
     </header>
     <div id="knowledge-library">
       <p class="form-error" id="library-error" role="alert" tabindex="-1"></p>
       <p class="form-error" id="library-annotation-error" role="alert" tabindex="-1"></p>
       <p class="card-notice" id="library-annotation-notice" role="status" tabindex="-1"></p>
+      ${sourceId ? '<div id="library-offline-controls"></div>' : ''}
       ${sourceId ? `<form id="library-search-form" class="library-search-form" role="search" hidden>
         <label for="library-search">Поиск по документу</label>
         <div class="card-search-controls">
@@ -1274,6 +1298,290 @@ function libraryPosition(position) {
     return `Время ${libraryTime(position.startMs)}–${libraryTime(position.endMs)}`;
   }
   return '';
+}
+
+function offlineReadingPage() {
+  return `<a class="text-link back" href="${route.sourceId ? '#/library/offline' : '#/library'}">${route.sourceId ? 'Сохранённые материалы' : 'Библиотека'}</a>
+    <header class="page-heading"><h1 id="offline-library-title" tabindex="-1">${route.sourceId ? 'Сохранённая копия' : 'Сохранённые материалы'}</h1></header>
+    <section id="offline-library">
+      <p class="form-error" id="offline-library-error" role="alert"></p>
+      <p class="card-notice" id="offline-library-notice" role="status"></p>
+      <div id="offline-library-results"></div>
+    </section>`;
+}
+
+function offlineReadingHref(sourceId) {
+  return '#/library/offline/' + encodeURIComponent(sourceId);
+}
+
+async function requestOfflineLibrary(params) {
+  const response = await fetch('/api/library/offline?' + new URLSearchParams(params), {
+    signal: AbortSignal.timeout(8000),
+    cache: 'no-store',
+  });
+  try {
+    return await apiResponse(response);
+  } catch (error) {
+    error.profileId = response.headers.get('x-nihongo-profile-id');
+    if (error.status === 401 || error.status === 403) await denyOfflineLibrarySession();
+    throw error;
+  }
+}
+
+async function denyOfflineLibrarySession() {
+  librarySessionDenied = true;
+  try { await rememberOfflineLibraryProfile(null); } catch { libraryMarkerError = true; }
+}
+
+function offlineVersionKey(profileId, copy) {
+  return JSON.stringify([profileId, copy.source.id, copy.version]);
+}
+
+async function checkOfflineLibrary() {
+  const online = navigator.onLine;
+  if (offlineLibraryCheck?.online === online) return offlineLibraryCheck.promise;
+  const active = { online };
+  offlineLibraryCheck = active;
+  active.promise = readOfflineLibrary(online).finally(() => {
+    if (offlineLibraryCheck === active) offlineLibraryCheck = null;
+  });
+  return active.promise;
+}
+
+async function readOfflineLibrary(online) {
+  let profileId;
+  let verifiedSession = false;
+  if (online) {
+    try {
+      profileId = await loadAppSession();
+      verifiedSession = true;
+    } catch (error) {
+      if (error.status || librarySessionDenied) throw new Error('Сервер не подтвердил доступ к локальному профилю.');
+    }
+  }
+  if (!verifiedSession) {
+    if (librarySessionDenied || libraryMarkerError) throw new Error('Не удалось подтвердить локальный профиль.');
+    profileId = await loadOfflineLibraryProfile();
+  }
+  if (!profileId) return { profileId, copies: [], removed: 0, unchecked: 0 };
+  const stored = await listOfflineDocuments(profileId);
+  const copies = [];
+  let removed = 0;
+  let unchecked = 0;
+  for (let offset = 0; offset < stored.length; offset += 4) {
+    const batch = await Promise.all(stored.slice(offset, offset + 4).map(async copy => {
+      const key = offlineVersionKey(profileId, copy);
+      if (verifiedSession) {
+        const { id: sourceId } = copy.source;
+        try {
+          const result = await requestOfflineLibrary({ sourceId, version: copy.version });
+          if (result?.profileId !== profileId) {
+            throw Object.assign(new Error('Локальный профиль изменился. Откройте список ещё раз.'), { status: 409, profileChanged: true });
+          }
+          if (result.sourceId !== sourceId || result.version !== copy.version) {
+            throw Object.assign(new Error('Сервер вернул другую версию материала.'), { status: 502 });
+          }
+          blockedOfflineVersions.delete(key);
+        } catch (error) {
+          if (error.status) blockedOfflineVersions.add(key);
+          if (error.status === 401 || error.status === 403 || error.profileChanged ||
+              (error.profileId && error.profileId !== profileId)) {
+            throw new Error('Сервер не подтвердил доступ к локальному профилю.');
+          }
+          if ([404, 409].includes(error.status) && error.profileId === profileId) {
+            if (await removeOfflineDocument(profileId, sourceId, copy.version)) {
+              blockedOfflineVersions.delete(key);
+              removed++;
+            }
+            return null;
+          }
+          unchecked++;
+        }
+      }
+      return blockedOfflineVersions.has(key) ? null : copy;
+    }));
+    copies.push(...batch.filter(Boolean));
+  }
+  if (librarySessionDenied || (verifiedSession && offline.profileId !== profileId) ||
+      (!verifiedSession && await loadOfflineLibraryProfile() !== profileId)) {
+    throw new Error('Локальный профиль изменился. Откройте список ещё раз.');
+  }
+  return { profileId, copies, removed, unchecked };
+}
+
+function offlineCopyDetails(active) {
+  const pageSize = 30;
+  const copy = active.copy;
+  const fragments = copy.fragments.slice(active.offset, active.offset + pageSize);
+  const pages = `<div class="actions offline-library-actions">
+    ${active.offset ? '<button class="button outline" type="button" data-action="offline-library-prev">Предыдущие фрагменты</button>' : ''}
+    ${active.offset + fragments.length < copy.fragments.length ? '<button class="button outline" type="button" data-action="offline-library-next">Следующие фрагменты</button>' : ''}
+  </div>`;
+  return `<div class="actions offline-library-actions">
+    <button class="button outline" type="button" data-action="offline-library-remove"${active.removing ? ' disabled' : ''}>Удалить копию</button>
+  </div>
+  <p class="meta">Сохранено ${cardTime(copy.savedAt)} · ${escape(copy.source.format.toUpperCase())}</p>
+  ${fragments.length ? `<p class="meta" role="status">Фрагменты ${active.offset + 1}–${active.offset + fragments.length} из ${copy.fragments.length}</p>
+    <ol id="offline-library-fragments" class="library-fragments" aria-label="Фрагменты сохранённого материала">
+      ${fragments.map(fragment => `<li class="memory-card library-fragment">
+        <h2 class="library-fragment-position" tabindex="-1">${escape(libraryPosition(fragment.position) || 'Фрагмент')}</h2>
+        <p class="library-fragment-text">${cardText(fragment.text)}</p>
+      </li>`).join('')}
+    </ol>${pages}` : '<p>В сохранённой копии нет фрагментов.</p>'}`;
+}
+
+function renderOfflineReading(active) {
+  if (offlineReading !== active) return;
+  const title = main.querySelector('#offline-library-title');
+  const results = main.querySelector('#offline-library-results');
+  title.textContent = active.sourceId ? active.copy?.source.displayName ??
+    (active.busy ? 'Сохранённая копия' : 'Копия недоступна') : 'Сохранённые материалы';
+  document.title = title.textContent + ' · NihongoAI';
+  main.querySelector('#offline-library-error').textContent = active.error;
+  main.querySelector('#offline-library-notice').textContent = active.notice;
+  if (active.busy) {
+    results.innerHTML = '<p role="status">Проверяем сохранённые материалы…</p>';
+  } else if (active.copy) {
+    results.innerHTML = offlineCopyDetails(active);
+  } else {
+    const list = active.copies.map(copy => `<li class="memory-card" data-offline-source>
+      <h2><a class="text-link" href="${escape(offlineReadingHref(copy.source.id))}">${cardText(copy.source.displayName)}</a></h2>
+      <p class="meta">${escape(copy.source.format.toUpperCase())} · Сохранено ${cardTime(copy.savedAt)}</p>
+    </li>`).join('');
+    results.innerHTML = (!active.sourceId ? list ? `<ul id="offline-library-sources" class="library-sources">${list}</ul>` :
+      active.error ? '' : '<p>Сохранённых материалов пока нет.</p>' : '') +
+      (active.error ? '<button type="button" class="button outline" data-action="offline-library-retry">Проверить ещё раз</button>' : '');
+  }
+}
+
+async function loadOfflineReading(active) {
+  const load = active.load = (active.load ?? 0) + 1;
+  Object.assign(active, { busy: true, copy: null, copies: [], error: '', notice: '' });
+  renderOfflineReading(active);
+  const current = () => offlineReading === active && active.load === load;
+  try {
+    const result = await checkOfflineLibrary();
+    if (!current()) return;
+    const metadata = result.copies.find(copy => copy.source.id === active.sourceId);
+    const copy = metadata ? await loadOfflineDocument(result.profileId, active.sourceId) : null;
+    if (!current()) return;
+    if (librarySessionDenied || (offline.connected && offline.profileId !== result.profileId)) {
+      throw new Error('Локальный профиль изменился. Откройте список ещё раз.');
+    }
+    active.profileId = result.profileId;
+    active.copies = result.copies;
+    active.copy = metadata && copy?.version === metadata.version ? copy : null;
+    if (active.sourceId && !active.copy) {
+      active.error = result.unchecked ? 'Сервер не подтвердил доступ к сохранённой копии.' :
+        'Копия отсутствует, изменилась или материал больше недоступен.';
+    }
+    if (result.removed) active.notice = 'Устаревшие или отозванные копии удалены.';
+    if (result.unchecked && !active.sourceId) active.notice += (active.notice ? ' ' : '') +
+      'Связь или проверка доступа к части материалов не удалась.';
+    if (libraryCopyNotice?.profileId === result.profileId) active.notice ||= libraryCopyNotice.text;
+    libraryCopyNotice = null;
+  } catch (error) {
+    if (current()) active.error = error.message || 'Не удалось прочитать сохранённые материалы.';
+  } finally {
+    if (current()) {
+      active.busy = false;
+      renderOfflineReading(active);
+    }
+  }
+}
+
+async function handleOfflineReading(control) {
+  const active = offlineReading;
+  if (!active || active.removing || active.busy) return;
+  if (control.dataset.action === 'offline-library-retry') {
+    await loadOfflineReading(active);
+    if (offlineReading === active) main.querySelector('#offline-library-title').focus();
+    return;
+  }
+  if (!active.copy) return;
+  if (control.dataset.action === 'offline-library-remove') {
+    const { profileId, sourceId } = active;
+    active.removing = true;
+    control.disabled = true;
+    try {
+      const removed = await removeOfflineDocument(profileId, sourceId, active.copy.version);
+      if (offlineReading !== active) return;
+      if (removed) {
+        libraryCopyNotice = { profileId, text: 'Сохранённая копия удалена.' };
+        location.hash = '#/library/offline';
+      } else {
+        await loadOfflineReading(active);
+      }
+    } catch {
+      if (offlineReading === active) active.error = 'Не удалось удалить копию из хранилища браузера.';
+    } finally {
+      active.removing = false;
+      if (offlineReading === active) {
+        renderOfflineReading(active);
+        main.querySelector('#offline-library-title').focus();
+      }
+    }
+    return;
+  }
+  active.offset += control.dataset.action === 'offline-library-prev' ? -30 : 30;
+  renderOfflineReading(active);
+  main.querySelector('#offline-library-fragments h2')?.focus();
+}
+
+function renderLibrarySaveControls(active) {
+  if (!active || knowledgeLibrary !== active) return;
+  const target = main.querySelector('#library-offline-controls');
+  if (!target) return;
+  const hadFocus = target.contains(document.activeElement);
+  const controlled = Boolean(navigator.serviceWorker?.controller);
+  const local = typeof offline.profileId === 'string';
+  target.innerHTML = active.source && local ? `<div class="actions library-offline-actions">
+    <button type="button" class="button outline" data-action="library-save-offline"${controlled && navigator.onLine ? '' : ' disabled'}${active.copyBusy ? ' aria-disabled="true"' : ''}>Сохранить для чтения без сети</button>
+    ${active.copySaved ? button(offlineReadingHref(active.sourceId), 'Открыть сохранённую копию', 'outline') : ''}
+  </div>
+  ${!controlled ? `<p class="meta">${escape(offline.workerError || 'Готовим приложение к работе без сети…')}</p>` : ''}
+  <p class="form-error" id="library-offline-save-error" role="alert">${escape(active.copyError || '')}</p>
+  <p class="card-notice" id="library-offline-save-notice" role="status">${escape(active.copyNotice || '')}</p>` : '';
+  if (hadFocus) target.querySelector('[data-action="library-save-offline"]')?.focus();
+}
+
+async function saveLibraryCopy(active) {
+  const profileId = offline.profileId;
+  if (!active?.source || active.copyBusy || !navigator.onLine || !navigator.serviceWorker?.controller || !profileId) return;
+  active.copyBusy = true;
+  active.copyError = '';
+  active.copyNotice = '';
+  renderLibrarySaveControls(active);
+  let previous;
+  try {
+    previous = await loadOfflineDocument(profileId, active.sourceId);
+    const currentProfile = await loadAppSession();
+    if (knowledgeLibrary !== active || currentProfile !== profileId) return;
+    const copy = await requestOfflineLibrary({ sourceId: active.sourceId });
+    if (knowledgeLibrary !== active || offline.profileId !== profileId) return;
+    if (copy?.profileId !== profileId || copy.source?.id !== active.sourceId || copy.source?.sha256 !== active.source.sha256) {
+      active.copyError = 'Источник или локальный профиль изменился. Откройте материал ещё раз.';
+      return;
+    }
+    await saveOfflineDocument(copy);
+    active.copySaved = true;
+    active.copyNotice = 'Копия сохранена для чтения без сети.';
+    blockedOfflineVersions.delete(offlineVersionKey(profileId, copy));
+  } catch (error) {
+    if ([404, 409].includes(error.status) && error.profileId === profileId && previous) {
+      try {
+        await removeOfflineDocument(profileId, active.sourceId, previous.version);
+      } catch {
+        blockedOfflineVersions.add(offlineVersionKey(profileId, previous));
+      }
+      active.copySaved = false;
+    }
+    active.copyError = error.name === 'QuotaExceededError' ? 'В браузере нет места для сохранения копии.' :
+      error.status ? error.message : 'Не удалось сохранить копию. Проверьте связь и хранилище браузера.';
+  } finally {
+    active.copyBusy = false;
+    renderLibrarySaveControls(active);
+  }
 }
 
 function librarySourceList(active) {
@@ -1335,6 +1643,7 @@ function renderKnowledgeLibrary(active, focus) {
       ${active.error ? '<button type="button" class="button outline library-more" data-action="library-reload">Обновить</button>' : ''}`;
   }
   if (!active.busy) panel.querySelectorAll('button[aria-disabled="true"]').forEach(button => button.removeAttribute('aria-disabled'));
+  renderLibrarySaveControls(active);
   if (keepFocus) {
     const target = panel.querySelector(focus) ?? (!searchForm?.hidden ? searchForm?.querySelector('#library-search') : null);
     (target ?? title).focus();
@@ -2294,6 +2603,7 @@ function renderOffline(focus) {
         ${local ? `<button type="button" class="button primary" data-action="offline-prepare"${controlled && offline.loaded ? '' : ' disabled'}>Подготовить офлайн-набор</button>` : ''}
         ${local && !controlled && offline.workerReady ? '<button type="button" class="button outline" data-action="offline-reload">Перезагрузить страницу</button>' : ''}
         <button type="button" class="button outline" data-action="offline-sync">Отправить оценки</button>
+        ${button('#/library/offline', 'Сохранённые материалы', 'outline')}
       </div>
       <p class="meta offline-storage-note">Оценки отправляются, пока приложение открыто. Браузер может удалить локальные данные.</p>
     </section>
@@ -2317,13 +2627,27 @@ function registerOfflineWorker() {
     }).catch(() => {
       offline.workerRegistration = null;
       offline.workerError = 'Не удалось включить офлайн-загрузку. Проверьте связь и перезагрузите страницу.';
-    }).finally(() => renderOffline());
+    }).finally(() => {
+      renderOffline();
+      renderLibrarySaveControls(knowledgeLibrary);
+    });
 }
 
 function loadAppSession() {
-  if (!sessionRequest) sessionRequest = request('session', { signal: AbortSignal.timeout(6000) }).then(data => {
+  if (!sessionRequest) sessionRequest = request('session', { signal: AbortSignal.timeout(6000) }).then(async data => {
+    if (!Array.isArray(data?.course?.lessons) || !Array.isArray(data.course.diagnostic) ||
+        (data.profileId != null && typeof data.profileId !== 'string')) {
+      throw Object.assign(new Error('Сервер вернул недоступную сессию.'), { status: 502 });
+    }
     const profileId = data.profileId ?? null;
     const profileChanged = Boolean(course) && offline.profileId !== profileId;
+    try {
+      await rememberOfflineLibraryProfile(profileId);
+      libraryMarkerError = false;
+    } catch {
+      libraryMarkerError = true;
+    }
+    librarySessionDenied = false;
     if (!course || offline.profileId !== profileId) {
       ({ course, state } = data);
       questions = new Map([
@@ -2342,14 +2666,16 @@ function loadAppSession() {
     if (profileChanged) {
       libraryDraft = null;
       annotationWorkspace = null;
-      if (knowledgeLibrary || cardLibrary?.screen?.fromLibrary || glossaryView || annotationsView || annotationEditor) {
+      if (knowledgeLibrary || cardLibrary?.screen?.fromLibrary || glossaryView || annotationsView || annotationEditor || offlineReading) {
         render(Boolean(glossaryView || annotationEditor));
       }
     }
     if (profileId) registerOfflineWorker();
     return profileId;
-  }).catch(error => {
+  }).catch(async error => {
     offline.connected = false;
+    if (error.status) librarySessionDenied = true;
+    if (error.status === 401 || error.status === 403) await denyOfflineLibrarySession();
     throw error;
   }).finally(() => { sessionRequest = null; });
   return sessionRequest;
@@ -2492,6 +2818,14 @@ function handleOffline(control) {
 main.addEventListener('click', event => {
   const control = event.target.closest('[data-action]');
   const action = control?.dataset.action;
+  if (action === 'library-save-offline') {
+    void saveLibraryCopy(knowledgeLibrary);
+    return;
+  }
+  if (action?.startsWith('offline-library-')) {
+    void handleOfflineReading(control);
+    return;
+  }
   if (action?.startsWith('annotation-')) {
     handleAnnotation(control);
     return;
@@ -2702,12 +3036,22 @@ document.querySelector('.skip').addEventListener('click', event => {
 });
 
 window.addEventListener('hashchange', () => render());
-window.addEventListener('online', () => void updateOffline('online'));
+window.addEventListener('online', () => {
+  void updateOffline('online');
+  renderLibrarySaveControls(knowledgeLibrary);
+  if (offlineReading) void loadOfflineReading(offlineReading);
+  else void checkOfflineLibrary().catch(() => {});
+});
 window.addEventListener('offline', () => {
   offline.connected = false;
   renderOffline();
+  renderLibrarySaveControls(knowledgeLibrary);
+  if (offlineReading) void loadOfflineReading(offlineReading);
 });
-navigator.serviceWorker?.addEventListener('controllerchange', () => renderOffline());
+navigator.serviceWorker?.addEventListener('controllerchange', () => {
+  renderOffline();
+  renderLibrarySaveControls(knowledgeLibrary);
+});
 
 if (location.hash.split('?')[0] === '#/offline') render(false);
 if (navigator.onLine) {

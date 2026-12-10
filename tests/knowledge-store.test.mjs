@@ -583,3 +583,68 @@ test('миграция v2 сохраняет оригинал, извлечен�
   assert.equal(reopened.annotation(saved.id).annotation.readable, true);
   assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
 });
+
+test('офлайн-снимок выдаёт все утверждённые абзацы, а проверка версии ограничивается метаданными', t => {
+  using store = open(diskFixture(t));
+  const paragraphs = Array.from({ length: 34 }, (_, index) => [index * 3 + 1, `架空の段落 ${index + 1}`]);
+  const { sourceId } = libraryFixture(store, 'Офлайн.docx', paragraphs);
+  assert.equal(store.libraryOfflineSnapshot('missing'), null);
+  assert.equal(store.libraryOfflineSnapshot(sourceId), null);
+  assert.equal(store.libraryOfflineSnapshot(sourceId, { includeFragments: false }), null);
+  const inspected = store.inspect(sourceId);
+  const review = store.review({
+    sourceId, reviewToken: inspected.reviewToken, evidence: 'Синтетическое внутреннее основание для проверки.',
+  }, at(3));
+  const { sha256, position } = inspected.fragments[0];
+  store.saveAnnotation({ sourceId, kind: 'note', fragmentSha256: sha256, position, revision: 0,
+    text: 'Частная заметка для этой позиции.', requestId: 'offline-annotation' }, at(4));
+
+  const full = store.libraryOfflineSnapshot(sourceId);
+  assert.equal(store.libraryPage(sourceId).fragments.length, 30);
+  assert.deepEqual(Object.keys(full).sort(), ['fragments', 'source', 'version']);
+  const source = { id: sourceId, format: 'docx', displayName: 'Офлайн.docx', sha256: inspected.sha256, reviewedAt: review.reviewedAt };
+  assert.deepEqual(full.source, source);
+  assert.deepEqual(full.fragments, paragraphs.map(([index, text]) => ({
+    text, position: { kind: 'docx-paragraph', index }, sha256: digest(text),
+  })));
+  assert.match(full.version, /^[a-f0-9]{64}$/u);
+  assert.notEqual(full.version, inspected.reviewToken);
+  const metadata = store.libraryOfflineSnapshot(sourceId, { includeFragments: false });
+  assert.deepEqual(metadata, { source, version: full.version });
+  for (const hidden of [review.evidence, 'Частная заметка', inspected.reviewToken]) {
+    assert.ok(!JSON.stringify(full).includes(hidden));
+  }
+  assert.ok(!JSON.stringify(metadata).includes(paragraphs[0][1]));
+  assert.deepEqual(store.libraryOfflineSnapshot(sourceId), full);
+});
+
+test('офлайн-проверка блокирует отозванный или изменённый источник и меняет версию при повторном допуске', t => {
+  const path = diskFixture(t);
+  using store = open(path);
+  using peer = open(path);
+  const { sourceId, jobId } = libraryFixture(store, 'Допуск.docx', [[1, '最初'], [6, '続き']]);
+  approveForLibrary(store, sourceId, at(3));
+  const cached = store.libraryOfflineSnapshot(sourceId);
+  peer.quarantine(sourceId, at(3));
+  assert.equal(store.libraryOfflineSnapshot(sourceId), null);
+  assert.equal(store.libraryOfflineSnapshot(sourceId, { includeFragments: false }), null);
+  approveForLibrary(peer, sourceId, at(3));
+  const reopened = store.libraryOfflineSnapshot(sourceId);
+  assert.deepEqual(reopened.source, cached.source);
+  assert.deepEqual(reopened.fragments, cached.fragments);
+  assert.notEqual(reopened.version, cached.version);
+
+  using db = new DatabaseSync(path);
+  const position = db.prepare('UPDATE knowledge_fragments SET position_json = ? WHERE job_id = ? AND fragment_index = 1');
+  position.run(JSON.stringify({ kind: 'docx-paragraph', index: 19 }), jobId);
+  assert.equal(store.libraryOfflineSnapshot(sourceId), null);
+  assert.equal(store.libraryOfflineSnapshot(sourceId, { includeFragments: false }), null);
+  position.run(JSON.stringify(reopened.fragments[1].position), jobId);
+  assert.equal(store.libraryOfflineSnapshot(sourceId, { includeFragments: false }).version, reopened.version);
+
+  const changedText = '別の段落';
+  db.prepare('UPDATE knowledge_fragments SET text = ?, sha256 = ? WHERE job_id = ? AND fragment_index = 1')
+    .run(changedText, digest(changedText), jobId);
+  assert.equal(store.libraryOfflineSnapshot(sourceId), null);
+  assert.equal(store.libraryOfflineSnapshot(sourceId, { includeFragments: false }), null);
+});

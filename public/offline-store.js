@@ -1,20 +1,33 @@
 const databaseName = 'nihongoai-offline';
 const latestProfile = 'latestProfile';
+const latestLibraryProfile = 'latestLibraryProfile';
 const lastSequence = 'lastSequence';
+const documentDigest = /^[a-f0-9]{64}$/u;
+const documentSourceId = /^source-[a-f0-9]{64}$/u;
 
 function openDatabase() {
   return new Promise((resolve, reject) => {
-    const request = indexedDB.open(databaseName, 1);
+    const request = indexedDB.open(databaseName, 2);
     let blocked = false;
-    request.onupgradeneeded = () => {
+    request.onupgradeneeded = ({ oldVersion }) => {
       const database = request.result;
-      database.createObjectStore('metadata');
-      database.createObjectStore('packs', { keyPath: 'profileId' });
-      const outbox = database.createObjectStore('outbox', { keyPath: ['profileId', 'cardId'] });
-      outbox.createIndex('bySequence', ['profileId', 'sequence'], { unique: true });
-      outbox.createIndex('byRequest', ['profileId', 'requestId'], { unique: true });
-      const receipts = database.createObjectStore('receipts', { keyPath: ['profileId', 'requestId'] });
-      receipts.createIndex('byVersion', ['profileId', 'cardId', 'revision', 'contentVersion']);
+      if (oldVersion < 1) {
+        database.createObjectStore('metadata');
+        database.createObjectStore('packs', { keyPath: 'profileId' });
+        const outbox = database.createObjectStore('outbox', { keyPath: ['profileId', 'cardId'] });
+        outbox.createIndex('bySequence', ['profileId', 'sequence'], { unique: true });
+        outbox.createIndex('byRequest', ['profileId', 'requestId'], { unique: true });
+        const receipts = database.createObjectStore('receipts', { keyPath: ['profileId', 'requestId'] });
+        receipts.createIndex('byVersion', ['profileId', 'cardId', 'revision', 'contentVersion']);
+      }
+      if (oldVersion < 2) {
+        const documents = database.createObjectStore('documents', { keyPath: ['profileId', 'sourceId'] });
+        // A key cursor can list metadata without deserializing fragment text.
+        documents.createIndex('byProfileSavedAt', [
+          'profileId', 'document.savedAt', 'sourceId', 'document.source.displayName',
+          'document.source.format', 'document.source.sha256', 'document.source.reviewedAt', 'document.version',
+        ]);
+      }
     };
     request.onerror = () => reject(request.error);
     request.onblocked = () => {
@@ -225,4 +238,92 @@ export async function markOfflineConflict(event, reason) {
 
 export async function discardOfflineConflict(event) {
   return removeEvent(event);
+}
+
+const isNonemptyString = value => typeof value === 'string' && value.length > 0;
+const isDocumentDigest = value => isNonemptyString(value) && value.length === 64 && documentDigest.test(value);
+const isDocumentSourceId = value => isNonemptyString(value) && value.length === 71 && documentSourceId.test(value);
+
+export async function rememberOfflineLibraryProfile(profileId) {
+  if (profileId !== null && !isNonemptyString(profileId)) throw new TypeError('Требуется идентификатор профиля.');
+  return transact(['metadata'], 'readwrite', ({ store }) => {
+    const metadata = store('metadata');
+    if (profileId === null) metadata.delete(latestLibraryProfile);
+    else metadata.put(profileId, latestLibraryProfile);
+  });
+}
+
+export async function loadOfflineLibraryProfile() {
+  return transact(['metadata'], 'readonly', ({ store, receive, reply }) => {
+    receive(store('metadata').get(latestLibraryProfile), profileId => reply(profileId ?? null));
+  });
+}
+
+export async function saveOfflineDocument(document) {
+  const { formatVersion, profileId, savedAt, source, version, fragments } = document ?? {};
+  if (formatVersion !== 1 || ![profileId, savedAt, source?.displayName, source?.format, source?.reviewedAt]
+    .every(isNonemptyString) || !isDocumentSourceId(source.id) || !isDocumentDigest(source.sha256) ||
+    !isDocumentDigest(version) || !Array.isArray(fragments)) {
+    throw new TypeError('Некорректный офлайн-документ.');
+  }
+  const { id, displayName, format, sha256, reviewedAt } = source;
+  const kept = fragments.map(fragment => {
+    const { text, position, sha256 } = fragment ?? {};
+    if (!isNonemptyString(text) || !isNonemptyString(position?.kind) || !isDocumentDigest(sha256)) {
+      throw new TypeError('Некорректный фрагмент офлайн-документа.');
+    }
+    return { text, position, sha256 };
+  });
+  const snapshot = {
+    formatVersion, profileId, savedAt, source: { id, displayName, format, sha256, reviewedAt }, version, fragments: kept,
+  };
+  return transact(['documents'], 'readwrite', ({ store, receive }) => {
+    const documents = store('documents');
+    receive(documents.get([profileId, id]), previous => {
+      if (previous?.document.savedAt > savedAt) return;
+      documents.put({ profileId, sourceId: id, document: snapshot });
+    });
+  });
+}
+
+export async function listOfflineDocuments(profileId) {
+  if (!isNonemptyString(profileId)) return [];
+  // Array keys sort after string keys, so this covers every savedAt for this profile.
+  const range = IDBKeyRange.bound([profileId], [profileId, []], false, true);
+  return transact(['documents'], 'readonly', ({ store, receive, reply }) => {
+    const documents = [];
+    receive(store('documents').index('byProfileSavedAt').openKeyCursor(range, 'prev'), cursor => {
+      if (!cursor) {
+        reply(documents);
+        return;
+      }
+      const [, savedAt, id, displayName, format, sha256, reviewedAt, version] = cursor.key;
+      documents.push({ formatVersion: 1, profileId, savedAt, source: { id, displayName, format, sha256, reviewedAt },
+        version });
+      cursor.continue();
+    });
+  });
+}
+
+export async function loadOfflineDocument(profileId, sourceId) {
+  if (!isNonemptyString(profileId) || !isDocumentSourceId(sourceId)) return null;
+  return transact(['documents'], 'readonly', ({ store, receive, reply }) => {
+    receive(store('documents').get([profileId, sourceId]), saved => reply(saved?.document ?? null));
+  });
+}
+
+export async function removeOfflineDocument(profileId, sourceId, expectedVersion = undefined) {
+  if (!isNonemptyString(profileId) || !isDocumentSourceId(sourceId)) return false;
+  return transact(['documents'], 'readwrite', ({ store, receive, reply }) => {
+    const documents = store('documents');
+    const key = [profileId, sourceId];
+    receive(documents.get(key), saved => {
+      if (!saved || (expectedVersion !== undefined && saved.document.version !== expectedVersion)) {
+        reply(false);
+        return;
+      }
+      documents.delete(key);
+      reply(true);
+    });
+  });
 }

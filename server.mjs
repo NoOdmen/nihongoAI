@@ -381,6 +381,31 @@ async function localLibrary(request) {
   }
 }
 
+async function localLibraryOffline(request, response) {
+  const { searchParams } = new URL(request.url, 'http://localhost');
+  const sourceId = searchParams.get('sourceId');
+  const version = searchParams.get('version');
+  if (!knowledgeSourceId.test(sourceId ?? '') || (version !== null && !fragmentDigest.test(version))) {
+    throw new RequestError(400, 'Проверьте источник и версию сохранённого документа.');
+  }
+
+  const profileId = progress.profileId?.();
+  if (profileId) response.setHeader('X-Nihongo-Profile-Id', profileId);
+  const store = await openLocalKnowledge();
+  try {
+    const snapshot = store?.libraryOfflineSnapshot(sourceId, { includeFragments: version === null });
+    if (!snapshot) throw new RequestError(404, 'Источник сейчас недоступен для чтения.');
+    const now = new Date().toISOString();
+    if (version === null) return { formatVersion: 1, profileId, savedAt: now, ...snapshot };
+    if (version !== snapshot.version) {
+      throw new RequestError(409, 'Сохранённая копия устарела. Скачайте материал заново.');
+    }
+    return { profileId, sourceId, version, checkedAt: now };
+  } finally {
+    store?.close();
+  }
+}
+
 async function localAnnotations(request) {
   if (request.method === 'GET') {
     const { searchParams } = new URL(request.url, 'http://localhost');
@@ -488,6 +513,8 @@ const server = createServer(async (request, response) => {
       json(response, 200, lookupGlossary(request));
     } else if (method === 'GET' && path === '/api/library') {
       json(response, 200, await localLibrary(request));
+    } else if (method === 'GET' && path === '/api/library/offline') {
+      json(response, 200, await localLibraryOffline(request, response));
     } else if ((method === 'GET' || method === 'POST') && path === '/api/library/annotations') {
       json(response, 200, await localAnnotations(request));
     } else if (method === 'GET' && path === '/api/cards') {

@@ -322,6 +322,10 @@ progress::-moz-progress-bar { background: var(--pine); border-radius: 1rem; }
 #candidate-notice:empty, #candidate-error:empty { margin: 0; padding: 0; border: 0; }
 #knowledge-library { max-width: 52rem; }
 #library-title, .library-fragment-text { overflow-wrap: anywhere; }
+#offline-library-title, #offline-library-sources h2 { overflow-wrap: anywhere; }
+#library-offline-controls p:empty, #offline-library-error:empty, #offline-library-notice:empty { margin: 0; padding: 0; border: 0; }
+.library-offline-actions, .offline-library-actions { margin-bottom: .75rem; }
+#offline-library-fragments + .offline-library-actions { margin-top: .75rem; }
 #library-error:empty { margin: 0; }
 .library-search-form { width: min(100%, 32rem); margin-bottom: .85rem; }
 .library-search-form label { font-weight: 650; }

@@ -71,3 +71,74 @@ test('HTTP-библиотека выдаёт только действующую
     await rm(profile, { recursive: true, force: true, maxRetries: 3 });
   }
 });
+
+test('Офлайн-копия привязана к профилю и к действующей сверке целого документа', async () => {
+  const profile = await mkdtemp(join(tmpdir(), 'nihongo-library-offline-http-'));
+  const database = join(profile, 'knowledge.sqlite');
+  let server, otherServer, store;
+  async function get(query = {}, instance = server) {
+    const response = await fetch(`${instance.url}/api/library/offline?${new URLSearchParams(query)}`);
+    assert.equal(response.headers.get('cache-control'), 'no-store');
+    return { status: response.status, data: await response.json(), profile: response.headers.get('x-nihongo-profile-id') };
+  }
+  try {
+    server = await launch(root, profile);
+    const { profileId } = await fetch(server.url + '/api/session').then(response => response.json());
+    assert.equal((await get()).status, 400);
+    assert.equal((await get({ sourceId: '../private' })).status, 400);
+    assert.equal((await get({ sourceId: 'source-' + 'a'.repeat(64), version: 'x' })).status, 400);
+    assert.equal((await get({ sourceId: 'source-' + 'a'.repeat(64) })).status, 404);
+    await assert.rejects(access(database), { code: 'ENOENT' });
+
+    store = openKnowledgeStore(database);
+    const paragraphs = Array.from({ length: 34 }, (_, index) => `仮名 — абзац ${index + 1}.`);
+    const sourceId = prepare(store, 'Материал.txt', paragraphs.join('\n\n'));
+    const evidence = 'Личное основание для сверки.';
+    const review = () => store.review({ sourceId, reviewToken: store.inspect(sourceId).reviewToken, evidence });
+    assert.equal((await get({ sourceId })).status, 404);
+    assert.equal(review().status, 'reviewed');
+
+    const { status, data: document, profile: copyProfile } = await get({ sourceId, limit: 1 });
+    assert.equal(status, 200);
+    assert.equal(copyProfile, profileId);
+    assert.deepEqual(Object.keys(document).sort(), ['formatVersion', 'fragments', 'profileId', 'savedAt', 'source', 'version']);
+    assert.equal(document.formatVersion, 1);
+    assert.equal(document.profileId, profileId);
+    assert.equal(new Date(document.savedAt).toISOString(), document.savedAt);
+    assert.deepEqual(Object.keys(document.source).sort(), ['displayName', 'format', 'id', 'reviewedAt', 'sha256']);
+    assert.equal(document.source.id, sourceId);
+    assert.equal(document.source.displayName, 'Материал.txt');
+    assert.match(document.version, /^[a-f0-9]{64}$/u);
+    assert.deepEqual(document.fragments.map(({ text }) => text), paragraphs);
+    assert.deepEqual(document.fragments.at(-1).position, { kind: 'lines', startLine: 67, endLine: 67 });
+    assert.equal(JSON.stringify(document).includes(evidence), false);
+    const { version } = document;
+    const validation = await get({ sourceId, version });
+    assert.equal(validation.status, 200);
+    assert.deepEqual(validation.data, { profileId, sourceId, version, checkedAt: new Date(validation.data.checkedAt).toISOString() });
+
+    otherServer = await launch(root, join(profile, 'second-profile'));
+    const otherProfile = await get({ sourceId, version }, otherServer);
+    assert.equal(otherProfile.status, 404);
+    assert.ok(otherProfile.profile);
+    assert.notEqual(otherProfile.profile, profileId);
+    assert.equal((await get({ sourceId }, otherServer)).status, 404);
+
+    assert.equal(store.quarantine(sourceId).status, 'quarantined');
+    const revoked = await get({ sourceId, version });
+    assert.equal(revoked.status, 404);
+    assert.equal(revoked.profile, profileId);
+    assert.equal((await get({ sourceId })).status, 404);
+    assert.equal(review().status, 'reviewed');
+    const outdated = await get({ sourceId, version });
+    assert.equal(outdated.status, 409);
+    assert.deepEqual(Object.keys(outdated.data), ['error']);
+    const replaced = await get({ sourceId });
+    assert.equal(replaced.status, 200);
+    assert.notEqual(replaced.data.version, version);
+  } finally {
+    store?.close();
+    await Promise.all([server?.stop(), otherServer?.stop()]);
+    await rm(profile, { recursive: true, force: true, maxRetries: 3 });
+  }
+});
