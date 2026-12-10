@@ -2865,6 +2865,62 @@
           ]
         }
       ]
+    },
+    {
+      "id": "nihongoai-sensei-listening",
+      "title": "Авторские задания Sensei на слух «Напитки в кафе»",
+      "owner": "Проект NihongoAI, синтез VOICEVOX Nemo",
+      "format": "json",
+      "editions": [
+        {
+          "version": "sensei-listening-v1",
+          "locator": "knowledge/sensei-listening.json",
+          "sha256": "2330a653e3c1bb81dc7069de6b03124d34a975af303ee646234b523bc18a2058",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские задания NihongoAI. Синтез VOICEVOX Nemo, голос 女声1（ノーマル）, стиль 10005. Условия разрешают воспроизведение и распространение с кредитом VOICEVOX Nemo. Использование в машинном обучении запрещено. https://voicevox.hiroshiba.jp/nemo/term/",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "cafe-listening",
+              "title": "Напитки в кафе",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "cafe-listening-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/0"
+                  },
+                  "sha256": "e51f65bda297112face959f639378dd05132dd1f7327b94aaa07d0ee32e2b71b"
+                },
+                {
+                  "id": "cafe-listening-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/1"
+                  },
+                  "sha256": "01704ac6ff47d33a102be3610f46fc06327d5008f43220d24d56a8920a8d0c39"
+                },
+                {
+                  "id": "cafe-listening-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/2"
+                  },
+                  "sha256": "5846970be618bce8c0b5760e7c48e47e30f7b419cd3c4954d48b0b9ff57284cd"
+                }
+              ]
+            }
+          ]
+        }
+      ]
     }
   ]
 }

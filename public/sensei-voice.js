@@ -18,7 +18,7 @@ function openRecorder(stream) {
   throw new DOMException('Нет поддерживаемого формата аудио.', 'NotSupportedError');
 }
 
-export function mountSenseiVoice(root, { profileId, request, limits, onTranscript }) {
+export function mountSenseiVoice(root, { profileId, request, limits, onTranscript, beforeRecording, beforePlayback }) {
   const { maximumBytes, maximumSeconds, transcription } = limits ?? {};
   const supported = typeof navigator.mediaDevices?.getUserMedia === 'function' &&
     typeof globalThis.MediaRecorder === 'function' && Number.isSafeInteger(maximumBytes) && maximumBytes > 0 &&
@@ -178,6 +178,7 @@ export function mountSenseiVoice(root, { profileId, request, limits, onTranscrip
 
   async function startRecording() {
     if (!supported || !current() || disabled || opening || recording || clip) return;
+    beforeRecording?.();
     const ticket = {};
     opening = ticket;
     status = 'Ожидаем доступ к микрофону…';
@@ -252,6 +253,7 @@ export function mountSenseiVoice(root, { profileId, request, limits, onTranscrip
     }
   }
 
+  audio.addEventListener('play', () => beforePlayback?.(), { signal: events.signal });
   panel.addEventListener('click', event => {
     const action = event.target.closest('[data-voice]')?.dataset.voice;
     if (disabled) return;
@@ -277,6 +279,8 @@ export function mountSenseiVoice(root, { profileId, request, limits, onTranscrip
       else render();
     },
     discard,
+    captureActive: () => opening !== null || recording !== null,
+    stopPlayback: () => audio.pause(),
     close() {
       discard();
       events.abort();

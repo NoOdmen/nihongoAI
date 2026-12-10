@@ -7,6 +7,7 @@ import { loadFoundations, loadTransfers } from '../lib/foundations-course.mjs';
 import { loadLessonRoutes } from '../lib/lesson-routes.mjs';
 import { loadRecoveryEditions } from '../lib/recovery-editions.mjs';
 import { loadSenseiCafe } from '../lib/sensei-cafe.mjs';
+import { loadSenseiListening } from '../lib/sensei-listening.mjs';
 import { openCourseGlossary } from '../lib/course-glossary.mjs';
 import { loadSourceRegistry } from '../lib/source-registry.mjs';
 
@@ -22,7 +23,8 @@ const files = [
   'lib/recovery-editions.mjs', 'knowledge/recovery-expansion-n5-core.json', 'knowledge/recovery-expansion-n5-n4.json',
   'knowledge/recovery-expansion-n3-n1.json',
   'lib/recovery-practice.mjs', 'lib/recovery-practice-progress.mjs',
-  'lib/sensei-cafe.mjs', 'lib/sensei-cafe-progress.mjs', 'lib/sensei-voice.mjs', 'knowledge/sensei-cafe.json',
+  'lib/sensei-cafe.mjs', 'lib/sensei-cafe-progress.mjs', 'lib/sensei-listening.mjs', 'lib/sensei-voice.mjs',
+  'knowledge/sensei-cafe.json', 'knowledge/sensei-listening.json',
   'knowledge/recovery-practice-basics.json', 'knowledge/recovery-practice-advanced.json',
   'lib/course-glossary.mjs', 'lib/anki-glossary.mjs',
   'lib/knowledge-extract.mjs', 'lib/knowledge-store.mjs', 'scripts/knowledge.mjs',
@@ -39,7 +41,7 @@ const files = [
   'scripts/anki_media.py', 'scripts/anki_proto.py', 'scripts/anki-zstd.mjs',
   'public/index.html', 'public/style.css', 'public/app.js', 'public/mark.svg', 'public/course.json',
   'public/offline-store.js', 'public/lesson-route.js', 'public/study-focus.js', 'public/recovery.js',
-  'public/recovery-practice.js', 'public/sensei-cafe.js', 'public/sensei-voice.js', 'public/sw.js',
+  'public/recovery-practice.js', 'public/sensei-cafe.js', 'public/sensei-listening.js', 'public/sensei-voice.js', 'public/sw.js',
 ];
 const course = loadCourse(join(root, 'public/course.json'));
 const registry = loadSourceRegistry(join(root, 'knowledge/sources.json'));
@@ -49,7 +51,9 @@ loadFoundations(join(root, 'knowledge/foundations.json'), registry);
 loadTransfers(join(root, 'knowledge/transfers.json'), registry, course);
 loadLessonRoutes(join(root, 'knowledge/lesson-routes.json'), course, registry);
 loadRecoveryEditions(join(root, 'knowledge'), coverage, registry);
-loadSenseiCafe(join(root, 'knowledge/sensei-cafe.json'), course, registry);
+const cafe = loadSenseiCafe(join(root, 'knowledge/sensei-cafe.json'), course, registry);
+const listening = loadSenseiListening(join(root, 'knowledge/sensei-listening.json'), cafe, registry, join(root, 'public/audio'));
+for (const file of listening.assets.keys()) files.push('public/audio/' + file);
 openCourseGlossary(course);
 if (course.lessons.length < 3) throw new Error('В релизе должно быть не менее трёх уроков.');
 if (root === target) throw new Error('Выберите отдельную папку сборки.');

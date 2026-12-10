@@ -12,6 +12,7 @@ import { loadRecoveryEditions } from './lib/recovery-editions.mjs';
 import { applyRecoveryAction, recoveryView } from './lib/recovery-flow.mjs';
 import { gradeRecoveryPractice, publicRecoveryPractice, recoveryPracticeKey } from './lib/recovery-practice.mjs';
 import { gradeSenseiCafe, loadSenseiCafe } from './lib/sensei-cafe.mjs';
+import { loadSenseiListening } from './lib/sensei-listening.mjs';
 import { createSenseiVoice, VoiceError, voiceLimits, voiceMediaType } from './lib/sensei-voice.mjs';
 import { applyLessonRouteAction, initialLessonRoute, lessonRouteStep, lessonRouteView, routeTransferStatus } from './lib/lesson-route-flow.mjs';
 import { normalizeGlossaryQuery, openCourseGlossary } from './lib/course-glossary.mjs';
@@ -33,6 +34,8 @@ const coverageTopicsByLevel = coverageTopicSkills(coverage);
 const { current: recoveryBank, editions: recoveryEditions, practice: recoveryPractice } =
   loadRecoveryEditions(join(import.meta.dirname, 'knowledge'), coverage, sourceRegistry);
 const senseiCafe = loadSenseiCafe(join(import.meta.dirname, 'knowledge', 'sensei-cafe.json'), course, sourceRegistry);
+const senseiListening = loadSenseiListening(join(import.meta.dirname, 'knowledge', 'sensei-listening.json'),
+  senseiCafe, sourceRegistry, join(publicDir, 'audio'));
 const recoverySkills = new Map(coverage.levels.flatMap(level =>
   level.topics.flatMap(topic => topic.skills.map(({ id, title }) => [id, title]))));
 const coverageTopicsByLesson = new Map();
@@ -104,12 +107,16 @@ const staticFiles = new Map([
   ['/recovery.js', ['recovery.js', 'text/javascript; charset=utf-8']],
   ['/recovery-practice.js', ['recovery-practice.js', 'text/javascript; charset=utf-8']],
   ['/sensei-cafe.js', ['sensei-cafe.js', 'text/javascript; charset=utf-8']],
+  ['/sensei-listening.js', ['sensei-listening.js', 'text/javascript; charset=utf-8']],
   ['/sensei-voice.js', ['sensei-voice.js', 'text/javascript; charset=utf-8']],
   ['/study-focus.js', ['study-focus.js', 'text/javascript; charset=utf-8']],
   ['/offline-store.js', ['offline-store.js', 'text/javascript; charset=utf-8']],
   ['/style.css', ['style.css', 'text/css; charset=utf-8']],
   ['/mark.svg', ['mark.svg', 'image/svg+xml']],
 ].map(([path, [file, type]]) => [path, { type, body: readFileSync(join(publicDir, file)) }]));
+for (const [file, body] of senseiListening.assets) {
+  staticFiles.set('/audio/' + file, { type: 'audio/mpeg', body });
+}
 const shellWorker = readFileSync(join(publicDir, 'sw.js'), 'utf8');
 const shellHash = createHash('sha256').update(shellWorker);
 for (const [path, { body }] of staticFiles) shellHash.update(path).update(body);
@@ -454,10 +461,60 @@ async function localSenseiCafe(request) {
   return {
     profileId,
     scene: { id, version, title, opening, closing, exercise: { id: exercise.id, prompt: exercise.prompt } },
+    playback: { opening: publicSenseiAudio(senseiListening.opening), closing: publicSenseiAudio(senseiListening.closing) },
     voice: { transcription: localVoice.enabled, ...voiceLimits },
     feedback: latest ? { ...latest, expected: exercise.answers[0], explanation: exercise.explanation, source } : null,
     ...(hint ? { hint } : {}),
   };
+}
+
+function publicSenseiAudio({ url, durationMs, label }) {
+  return { url, durationMs, label };
+}
+
+function listeningFeedback(item, result) {
+  if (!result) return null;
+  return {
+    ...result,
+    expected: item.options.find(option => option.id === item.answerId).label,
+    transcript: item.audio.transcript,
+    explanation: item.explanation,
+    source: item.source,
+  };
+}
+
+async function localSenseiListening(request) {
+  const store = progress.senseiCafeProgress;
+  if (!store) throw new RequestError(501, 'Аудирование с Sensei доступно в локальном профиле.');
+  const profileId = progress.profileId();
+  const { version, items } = senseiListening;
+  if (request.method === 'GET') {
+    return {
+      profileId, version,
+      items: items.map(item => ({
+        id: item.id,
+        prompt: item.prompt,
+        audio: publicSenseiAudio(item.audio),
+        options: item.options,
+        feedback: listeningFeedback(item, store.latest(item.id, version)),
+      })),
+    };
+  }
+
+  const input = await readJson(request);
+  if (input?.profileId !== profileId) throw new RequestError(409, 'Открыт другой локальный профиль.');
+  if (input.version !== version) throw new RequestError(409, 'Задание обновилось. Откройте его ещё раз.');
+  const item = items.find(candidate => candidate.id === input.itemId);
+  if (!item) throw new RequestError(404, 'Задание на слух недоступно.');
+  if (!isUuid(input.requestId) || !item.options.some(option => option.id === input.optionId)) {
+    throw new RequestError(400, 'Выберите один из вариантов ответа.');
+  }
+  const latest = store.record({
+    requestId: input.requestId, sceneId: item.id, contentVersion: version,
+    answer: input.optionId, correct: input.optionId === item.answerId,
+  });
+  if (!latest) throw new RequestError(409, 'Этот запрос уже сохранён с другим ответом.');
+  return { profileId, version, itemId: item.id, feedback: listeningFeedback(item, latest) };
 }
 
 async function transcribeSenseiCafe(request, response) {
@@ -1010,6 +1067,8 @@ const server = createServer(async (request, response) => {
       json(response, 200, await localRecoveryPractice(request));
     } else if ((method === 'GET' || method === 'POST') && path === '/api/sensei-cafe') {
       json(response, 200, await localSenseiCafe(request));
+    } else if ((method === 'GET' || method === 'POST') && path === '/api/sensei-cafe/listening') {
+      json(response, 200, await localSenseiListening(request));
     } else if (method === 'POST' && path === '/api/sensei-cafe/transcribe') {
       await transcribeSenseiCafe(request, response);
     } else if (method === 'GET' && path === '/api/coverage') {

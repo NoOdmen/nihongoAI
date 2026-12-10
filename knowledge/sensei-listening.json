@@ -1,0 +1,101 @@
+{
+  "version": "sensei-listening-v1",
+  "sceneId": "tea-order",
+  "opening": {
+    "file": "cafe-opening.mp3",
+    "durationMs": 1099,
+    "sha256": "c31b7a2cf56b748135f2b4c81d6cf60f49bf5af98d67220d7b467b97544d8e35",
+    "transcript": "いらっしゃいませ。",
+    "label": "Синтезированная озвучка: VOICEVOX Nemo"
+  },
+  "closing": {
+    "file": "cafe-closing.mp3",
+    "durationMs": 1781,
+    "sha256": "58a570ad818a992a58ef1c6678e8849f063b500c1cc587da0306a3ea4e4f1a69",
+    "transcript": "はい、かしこまりました。",
+    "label": "Синтезированная озвучка: VOICEVOX Nemo"
+  },
+  "items": [
+    {
+      "id": "cafe-listening-01",
+      "prompt": "Какой напиток назвал сотрудник кафе?",
+      "audio": {
+        "file": "cafe-listening-01.mp3",
+        "durationMs": 2485,
+        "sha256": "dce975d17b6e1c9a1d9e72bde326aaf866e4a0271e87dd8a59d690dc4c8ba269",
+        "transcript": "お飲み物は、温かい紅茶です。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo"
+      },
+      "options": [
+        {
+          "id": "variant-1",
+          "label": "Холодный чёрный чай"
+        },
+        {
+          "id": "variant-2",
+          "label": "Горячий чёрный чай"
+        },
+        {
+          "id": "variant-3",
+          "label": "Горячий кофе"
+        }
+      ],
+      "answerId": "variant-2",
+      "explanation": "温かい означает «тёплый». При заказе напитка так отличают горячую подачу от холодной. 紅茶 — «чёрный чай»."
+    },
+    {
+      "id": "cafe-listening-02",
+      "prompt": "Какой напиток назвал сотрудник кафе?",
+      "audio": {
+        "file": "cafe-listening-02.mp3",
+        "durationMs": 2219,
+        "sha256": "bc3498becd3781fb3d7e5aead0f22307c6339382e1e5f9a5d8d64fa7194d4b5b",
+        "transcript": "お飲み物は、冷たい水です。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo"
+      },
+      "options": [
+        {
+          "id": "variant-1",
+          "label": "Горячая вода"
+        },
+        {
+          "id": "variant-2",
+          "label": "Холодный чёрный чай"
+        },
+        {
+          "id": "variant-3",
+          "label": "Холодная вода"
+        }
+      ],
+      "answerId": "variant-3",
+      "explanation": "冷たい означает «холодный», а 水 — «вода»."
+    },
+    {
+      "id": "cafe-listening-03",
+      "prompt": "Какой напиток назвал сотрудник кафе?",
+      "audio": {
+        "file": "cafe-listening-03.mp3",
+        "durationMs": 2048,
+        "sha256": "76e41bb8e00b041ad88ea852881d56396f8ba4a486fc3e457a0c4536ff3fb729",
+        "transcript": "こちらは、りんごジュースです。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo"
+      },
+      "options": [
+        {
+          "id": "variant-1",
+          "label": "Яблочный сок"
+        },
+        {
+          "id": "variant-2",
+          "label": "Апельсиновый сок"
+        },
+        {
+          "id": "variant-3",
+          "label": "Молоко"
+        }
+      ],
+      "answerId": "variant-1",
+      "explanation": "りんご — «яблоко», а ジュース — «сок»."
+    }
+  ]
+}
