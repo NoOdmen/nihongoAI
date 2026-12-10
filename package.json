@@ -1,0 +1,21 @@
+{
+  "name": "nihongoai",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24.13.1 <25"
+  },
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test",
+    "build": "node scripts/build.mjs",
+    "verify": "node scripts/verify.mjs",
+    "test:browser": "node scripts/browser-qa.mjs",
+    "test:cards": "node scripts/fsrs-browser-qa.mjs"
+  },
+  "dependencies": {
+    "pg": "^8.23.1",
+    "ts-fsrs": "6.0.1"
+  }
+}

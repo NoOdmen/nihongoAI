@@ -1,0 +1,248 @@
+import { createServer } from 'node:http';
+import { createHash, timingSafeEqual } from 'node:crypto';
+import { readFileSync, mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { loadCourse, grade, publicCourse } from './lib/course.mjs';
+import { openProgress } from './lib/progress.mjs';
+import { defaultProfileDir, progressFilename } from './lib/profile.mjs';
+import { buildStudyPlan, studyDurations } from './lib/study-plan.mjs';
+
+const publicDir = join(import.meta.dirname, 'public');
+const { version } = JSON.parse(readFileSync(join(import.meta.dirname, 'package.json'), 'utf8'));
+const course = loadCourse(join(publicDir, 'course.json'));
+const diagnostics = new Map(course.diagnostic.map(exercise => [exercise.id, exercise]));
+const lessonExercises = new Map(course.lessons.flatMap(lesson =>
+  lesson.exercises.map(exercise => [exercise.id, exercise])));
+const portText = process.env.NIHONGO_PORT ?? '4173';
+const port = Number(portText);
+if (!/^\d+$/u.test(portText) || !Number.isInteger(port) || port > 65535) {
+  throw new Error('NIHONGO_PORT должен быть целым числом от 0 до 65535.');
+}
+const databaseUrl = process.env.DATABASE_URL;
+const hosted = databaseUrl !== undefined;
+let publicOrigin;
+let credentialsHash;
+if (hosted) {
+  if (!/^postgres(?:ql)?:\/\//u.test(databaseUrl)) throw new Error('Ожидается DATABASE_URL для PostgreSQL.');
+  const originText = process.env.NIHONGO_PUBLIC_ORIGIN;
+  try { publicOrigin = new URL(originText); } catch { /* Проверяется ниже. */ }
+  if (publicOrigin?.protocol !== 'https:' || publicOrigin.origin !== originText) {
+    throw new Error('NIHONGO_PUBLIC_ORIGIN должен быть HTTPS-адресом без завершающего слеша.');
+  }
+  const password = process.env.NIHONGO_PASSWORD ?? '';
+  if (!/^[a-f0-9]{64}$/u.test(password)) {
+    throw new Error('NIHONGO_PASSWORD должен содержать 64 шестнадцатеричных символа.');
+  }
+  credentialsHash = hash('Basic ' + Buffer.from('nihongo:' + password).toString('base64'));
+} else if (process.env.NIHONGO_PUBLIC_ORIGIN || process.env.NIHONGO_PASSWORD || process.env.NIHONGO_BIND) {
+  throw new Error('Для серверного режима задайте DATABASE_URL.');
+}
+const dataDir = defaultProfileDir();
+const progressPath = join(dataDir, progressFilename);
+let progress;
+if (hosted) {
+  const { openPostgresProgress } = await import('./lib/postgres-progress.mjs');
+  progress = await openPostgresProgress(databaseUrl, course);
+} else {
+  mkdirSync(dataDir, { recursive: true });
+  progress = openProgress(progressPath, course);
+}
+const staticFiles = new Map([
+  ['/', ['index.html', 'text/html; charset=utf-8']],
+  ['/app.js', ['app.js', 'text/javascript; charset=utf-8']],
+  ['/style.css', ['style.css', 'text/css; charset=utf-8']],
+  ['/mark.svg', ['mark.svg', 'image/svg+xml']],
+].map(([path, [file, type]]) => [path, { type, body: readFileSync(join(publicDir, file)) }]));
+
+class RequestError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
+
+function hash(value) {
+  return createHash('sha256').update(value).digest();
+}
+
+function json(response, status, data) {
+  response.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
+  response.end(JSON.stringify(data));
+}
+
+async function reportReadiness(response) {
+  try {
+    if (await progress.isReady()) {
+      json(response, 200, { status: 'ready', version });
+      return;
+    }
+  } catch (error) {
+    console.error('Хранилище профиля недоступно:', error.code);
+  }
+  json(response, 503, { status: 'unavailable', version });
+}
+
+async function readJson(request) {
+  if (request.headers['content-type']?.split(';')[0].trim() !== 'application/json') {
+    throw new RequestError(415, 'Ожидается ответ в формате JSON.');
+  }
+  let bytes = 0;
+  const chunks = [];
+  for await (const chunk of request.iterator({ destroyOnReturn: false })) {
+    bytes += chunk.length;
+    if (bytes > 4096) {
+      request.resume();
+      throw new RequestError(413, 'Слишком большой запрос.');
+    }
+    chunks.push(chunk);
+  }
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+  } catch {
+    throw new RequestError(400, 'Не удалось прочитать ответ.');
+  }
+}
+
+async function recordAttempt(request) {
+  const body = await readJson(request);
+  if (!body || typeof body !== 'object' ||
+      typeof body.requestId !== 'string' || !/^[a-f0-9-]{36}$/u.test(body.requestId)) {
+    throw new RequestError(400, 'Некорректный идентификатор попытки.');
+  }
+  const { requestId, exerciseId, mode, answer } = body;
+  const isDiagnostic = diagnostics.has(exerciseId);
+  const exercise = diagnostics.get(exerciseId) ?? lessonExercises.get(exerciseId);
+  if (!exercise || (mode !== 'review' && mode !== (isDiagnostic ? 'diagnostic' : 'lesson'))) {
+    throw new RequestError(400, 'Задание недоступно в этом режиме.');
+  }
+  const correct = grade(exercise, answer);
+  if (correct === null) throw new RequestError(400, 'Проверьте, что ответ заполнен полностью.');
+  if (!await progress.record({ requestId, exerciseId, mode, correct })) {
+    throw new RequestError(409, 'Это задание уже обновилось. Перезагрузите страницу.');
+  }
+  return {
+    result: { correct, expected: exercise.answers[0], explanation: exercise.explanation },
+    state: await progress.snapshot(),
+  };
+}
+
+async function cardAction(request, path) {
+  if (!progress.revealCard) throw new RequestError(501, 'Карточки доступны в локальной версии.');
+  const body = await readJson(request);
+  if (typeof body?.cardId !== 'string' || !/^[a-z][a-z0-9-]{0,119}$/u.test(body.cardId)) {
+    throw new RequestError(400, 'Укажите карточку.');
+  }
+  if (path === '/api/cards/reveal') {
+    const revealed = progress.revealCard(body.cardId);
+    if (revealed === undefined) throw new RequestError(404, 'Карточка ещё не открыта.');
+    if (revealed === null) throw new RequestError(409, 'Время повторения карточки ещё не наступило.');
+    return revealed;
+  }
+  if (typeof body.requestId !== 'string' ||
+      !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/u.test(body.requestId) ||
+      !['again', 'hard', 'good', 'easy'].includes(body.rating) ||
+      !Number.isSafeInteger(body.revision) || body.revision < 0 ||
+      typeof body.contentVersion !== 'string' || !/^[a-z][a-z0-9-]{0,119}$/u.test(body.contentVersion)) {
+    throw new RequestError(400, 'Проверьте оценку и версию карточки.');
+  }
+  const reviewed = progress.reviewCard(body);
+  if (!reviewed) throw new RequestError(409, 'Расписание изменилось. Обновите список карточек.');
+  return reviewed;
+}
+
+async function studyPlan(request) {
+  let minutes;
+  if (request.method === 'PUT') {
+    ({ minutes } = (await readJson(request)) ?? {});
+    if (!studyDurations.includes(minutes)) {
+      throw new RequestError(400, 'Выберите длительность из списка.');
+    }
+    await progress.setStudyMinutes(minutes);
+  } else {
+    minutes = await progress.studyMinutes();
+  }
+  const state = await progress.snapshot();
+  return {
+    ...buildStudyPlan({ course, state, memory: progress.listCards?.() ?? null, minutes }),
+    durations: studyDurations,
+  };
+}
+
+const server = createServer(async (request, response) => {
+  response.setHeader('Cache-Control', 'no-store');
+  response.setHeader('X-Content-Type-Options', 'nosniff');
+  response.setHeader('Content-Security-Policy',
+    "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
+  const method = request.method;
+  const path = request.url.split('?')[0];
+  try {
+    if (hosted) {
+      if (request.headers.host !== publicOrigin.host ||
+          (request.headers.origin && request.headers.origin !== publicOrigin.origin)) {
+        throw new RequestError(403, 'Откройте приложение по его HTTPS-адресу.');
+      }
+      const authorization = (request.headers.authorization ?? '').replace(/^basic /iu, 'Basic ');
+      if (!timingSafeEqual(hash(authorization), credentialsHash)) {
+        response.setHeader('WWW-Authenticate', 'Basic realm="NihongoAI", charset="UTF-8"');
+        throw new RequestError(401, 'Войдите в личный профиль NihongoAI.');
+      }
+    } else if (!['127.0.0.1:', 'localhost:'].some(host => request.headers.host === host + server.address().port) ||
+        (request.headers.origin && request.headers.origin !== 'http://' + request.headers.host)) {
+      throw new RequestError(403, 'Откройте приложение по локальному адресу.');
+    }
+    if (method === 'GET' && path === '/api/health') {
+      await reportReadiness(response);
+    } else if (method === 'GET' && path === '/api/session') {
+      json(response, 200, { course: publicCourse(course), state: await progress.snapshot() });
+    } else if ((method === 'GET' || method === 'PUT') && path === '/api/study-plan') {
+      json(response, 200, await studyPlan(request));
+    } else if (method === 'GET' && path === '/api/progress/export') {
+      response.setHeader('Content-Disposition', 'attachment; filename="nihongoai-progress.json"');
+      json(response, 200, await progress.exportHistory());
+    } else if (method === 'POST' && path === '/api/attempts') {
+      json(response, 200, await recordAttempt(request));
+    } else if (method === 'GET' && path === '/api/cards') {
+      json(response, 200, progress.listCards?.() ?? {
+        supported: false,
+        cards: [],
+        summary: { due: 0, new: 0, future: 0, nextDueAt: null },
+      });
+    } else if (method === 'POST' && ['/api/cards/reveal', '/api/cards/review'].includes(path)) {
+      json(response, 200, await cardAction(request, path));
+    } else if ((method === 'GET' || method === 'HEAD') && staticFiles.has(path)) {
+      const { type, body } = staticFiles.get(path);
+      response.writeHead(200, { 'Content-Type': type, 'Content-Length': body.length });
+      response.end(method === 'HEAD' ? undefined : body);
+    } else {
+      throw new RequestError(404, 'Страница не найдена.');
+    }
+  } catch (error) {
+    if (error instanceof RequestError) {
+      json(response, error.status, { error: error.message });
+    } else {
+      console.error(error);
+      json(response, 500, { error: 'Не удалось обработать запрос. Попробуйте ещё раз.' });
+    }
+  }
+});
+
+server.once('close', async () => {
+  try {
+    await progress.close();
+  } catch (error) {
+    console.error('Ошибка закрытия хранилища:', error.message);
+    process.exitCode = 1;
+  }
+});
+server.on('error', error => {
+  console.error('Ошибка запуска NihongoAI:', error.message);
+  server.close();
+  process.exitCode = 1;
+});
+server.listen(port, hosted ? process.env.NIHONGO_BIND || '127.0.0.1' : '127.0.0.1', () => {
+  console.log('NihongoAI v' + version + ' — ' + (publicOrigin?.origin ?? 'http://127.0.0.1:' + server.address().port));
+  console.log('Прогресс — ' + (hosted ? 'PostgreSQL' : progressPath));
+});
+
+process.once('SIGINT', () => server.close());
+process.once('SIGTERM', () => server.close());

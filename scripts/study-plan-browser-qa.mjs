@@ -1,0 +1,114 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { launch } from './qa-server.mjs';
+
+const externalPackage = process.env.NIHONGO_PLAYWRIGHT_PATH;
+const { chromium } = await import(externalPackage
+  ? pathToFileURL(resolve(externalPackage, 'index.mjs')).href
+  : 'playwright-core');
+const workspace = await mkdtemp(join(tmpdir(), 'nihongo-plan-'));
+const build = join(workspace, 'release');
+const data = join(workspace, 'profile');
+const root = resolve(import.meta.dirname, '..');
+let server;
+let browser;
+const errors = [];
+
+async function plan(page) {
+  return page.evaluate(async () => {
+    const response = await fetch('/api/study-plan');
+    if (!response.ok) throw new Error(`GET /api/study-plan: ${response.status}`);
+    return response.json();
+  });
+}
+
+async function openPlan(page) {
+  await page.getByRole('navigation').getByRole('link', { name: 'План занятия' }).click();
+  await page.getByRole('heading', { level: 1, name: 'План занятия' }).waitFor();
+}
+
+async function answer(page, value, correct) {
+  const input = page.getByLabel('Ваш ответ');
+  if (await input.count()) await input.fill(value);
+  else await page.getByRole('radio', { name: value, exact: true }).check();
+  await page.getByRole('button', { name: 'Проверить ответ' }).click();
+  await page.locator('.feedback-title').getByText(correct ? 'Верно' : 'Есть ошибка', { exact: true }).waitFor();
+}
+
+async function advance(page) {
+  await page.getByRole('button', { name: /^(Дальше|К результату)$/u }).click();
+}
+
+try {
+  execFileSync(process.execPath, [join(root, 'scripts', 'build.mjs'), build], { stdio: 'inherit' });
+  server = await launch(build, data);
+  browser = await chromium.launch({ executablePath: process.env.NIHONGO_BROWSER, headless: true });
+  const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+  const page = await context.newPage();
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto(server.url);
+  await openPlan(page);
+  const initial = await plan(page);
+  assert.ok(initial.steps.some(step => step.kind === 'diagnostic'), 'В новом профиле нужна диагностика');
+  await page.locator('#plan-steps').getByRole('link', { name: 'Пройти диагностику' }).waitFor();
+
+  const tenMinutes = page.locator('[data-action="plan-duration"][data-minutes="10"]');
+  await tenMinutes.click();
+  await assertEventually(async () => (await plan(page)).minutes === 10);
+  await tenMinutes.waitFor();
+  assert.equal(await tenMinutes.getAttribute('aria-pressed'), 'true');
+  await page.locator('#plan-steps').getByRole('link', { name: 'Пройти диагностику' }).click();
+  await page.getByRole('heading', { level: 1, name: 'Входная диагностика' }).waitFor();
+  for (const [value, correct] of [['を・です', false], ['を', true], ['に・で', true]]) {
+    await answer(page, value, correct);
+    await advance(page);
+  }
+  await page.getByRole('heading', { name: 'Диагностика завершена' }).waitFor();
+  await page.getByRole('link', { name: /Знакомство →/u }).click();
+  await page.getByRole('heading', { level: 1, name: 'Знакомство' }).waitFor();
+  await page.getByRole('button', { name: 'К упражнениям' }).click();
+  await answer(page, 'を', false);
+  await page.getByText('Задание сохранено в очереди повторения.').waitFor();
+
+  await openPlan(page);
+  const updated = await plan(page);
+  assert.equal(updated.minutes, 10);
+  assert.ok(!updated.steps.some(step => step.kind === 'diagnostic'), 'Завершённая диагностика не должна предлагаться снова');
+  const recommendationLinks = page.locator('#plan-steps a[href^="#/review"], #plan-steps a[href^="#/lesson/"]');
+  const hrefs = await recommendationLinks.evaluateAll(links => links.map(link => link.getAttribute('href')));
+  assert.ok(hrefs.length, 'План должен предложить повторение ошибки или незавершённый урок');
+  for (const href of hrefs) {
+    await page.locator('#plan-steps').locator(`a[href="${href}"]`).first().click();
+    await page.getByRole('heading', { level: 1, name: href.startsWith('#/review') ? 'Повторение ошибок' : 'Знакомство' }).waitFor();
+    await openPlan(page);
+  }
+
+  const port = new URL(server.url).port;
+  await server.stop();
+  server = await launch(build, data, port);
+  await page.reload();
+  await page.getByRole('heading', { level: 1, name: 'План занятия' }).waitFor();
+  const restored = await plan(page);
+  assert.equal(restored.minutes, 10);
+  assert.deepEqual(restored.steps, updated.steps);
+  assert.equal(await page.locator('[data-action="plan-duration"][data-minutes="10"]').getAttribute('aria-pressed'), 'true');
+  assert.deepEqual(await page.locator('#plan-steps a[href^="#/review"], #plan-steps a[href^="#/lesson/"]').evaluateAll(links => links.map(link => link.getAttribute('href'))), hrefs);
+  assert.deepEqual(errors, []);
+  console.log('План: новый профиль, 10 минут, диагностика, ошибка, ссылки и сохранение после перезапуска проверены.');
+} finally {
+  if (browser) await browser.close();
+  if (server) await server.stop();
+  await rm(workspace, { force: true, recursive: true, maxRetries: 3 });
+}
+
+async function assertEventually(predicate) {
+  for (let attempt = 0; attempt < 50; attempt++) {
+    if (await predicate()) return;
+    await new Promise(resolveWait => setTimeout(resolveWait, 100));
+  }
+  assert.fail('Изменение плана не сохранилось');
+}

@@ -1,0 +1,45 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: nihongoai
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      NIHONGO_DB_PASSWORD: ${NIHONGO_DB_PASSWORD:?Set NIHONGO_DB_PASSWORD in .env}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./scripts/postgres-init.sql:/docker-entrypoint-initdb.d/postgres-init.sql:ro
+    healthcheck:
+      test: [CMD-SHELL, 'PGPASSWORD="$$NIHONGO_DB_PASSWORD" psql -h 127.0.0.1 -U nihongoai -d nihongoai -Atqc "SELECT 1" >/dev/null']
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    restart: unless-stopped
+  app:
+    build: .
+    environment:
+      DATABASE_URL: postgresql://nihongoai:${NIHONGO_DB_PASSWORD:?Set NIHONGO_DB_PASSWORD in .env}@db:5432/nihongoai
+      NIHONGO_PUBLIC_ORIGIN: https://${NIHONGO_DOMAIN:?Set NIHONGO_DOMAIN in .env}
+      NIHONGO_PASSWORD: ${NIHONGO_PASSWORD:?Set NIHONGO_PASSWORD in .env}
+      NIHONGO_BIND: 0.0.0.0
+    depends_on:
+      db:
+        condition: service_healthy
+    init: true
+    restart: unless-stopped
+  caddy:
+    image: caddy:2-alpine
+    environment:
+      NIHONGO_DOMAIN: ${NIHONGO_DOMAIN:?Set NIHONGO_DOMAIN in .env}
+    ports:
+      - '80:80'
+      - '443:443'
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    depends_on:
+      - app
+    restart: unless-stopped
+
+volumes:
+  postgres-data:
+  caddy-data:

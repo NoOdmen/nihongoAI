@@ -1,0 +1,8 @@
+.local/
+dist/
+node_modules/
+materials/originals/
+backups/
+profiles/
+.env
+.local-access/

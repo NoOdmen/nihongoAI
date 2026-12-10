@@ -1,0 +1,658 @@
+const main = document.querySelector('#content');
+const nav = document.querySelector('#nav');
+const escape = value => String(value).replace(/[&<>"']/g, character =>
+  ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
+const jp = value => '<span lang="ja">' + escape(value) + '</span>';
+const comma = new Intl.NumberFormat('ru-RU');
+const format = value => comma.format(value);
+const cardDate = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium', timeStyle: 'short' });
+const cardRatings = {
+  again: 'Не вспомнил',
+  hard: 'С трудом',
+  good: 'Вспомнил',
+  easy: 'Легко',
+};
+
+let course;
+let state;
+let questions;
+let route = { page: 'home' };
+let round;
+let cardsView;
+let planView;
+
+async function request(path, options) {
+  const response = await fetch('/api/' + path, options);
+  const data = await response.json();
+  if (!response.ok) throw Object.assign(new Error(data.error), { status: response.status });
+  return data;
+}
+
+function button(href, label, style = 'primary') {
+  return `<a class="button ${style}" href="${href}">${label}</a>`;
+}
+
+function lessonLink(lesson) {
+  return '#/lesson/' + lesson.id;
+}
+
+function heading(kicker, title, description) {
+  return `<header class="page-heading">
+    <p class="eyebrow">${escape(kicker)}</p>
+    <h1 tabindex="-1">${escape(title)}</h1>
+    <p class="subheading">${escape(description)}</p>
+  </header>`;
+}
+
+function updateNav() {
+  nav.innerHTML = [
+    ['home', '#/', 'Уроки'],
+    ['plan', '#/plan', 'План занятия'],
+    ['review', '#/review', 'Повторение'],
+    ['progress', '#/progress', 'Прогресс'],
+  ].map(([page, href, label]) => {
+    const active = page === route.page || (page === 'home' && ['lesson', 'diagnostic'].includes(route.page));
+    const count = page === 'review' && state.pending.length
+      ? ` <span class="nav-count" aria-label="${state.pending.length} заданий">${state.pending.length}</span>`
+      : '';
+    return `<a href="${href}"${active ? ' aria-current="page"' : ''}>${label}${count}</a>`;
+  }).join('');
+}
+
+function diagnosticChoice() {
+  const gap = course.diagnostic.findIndex(question => state.diagnostics[question.id] === false);
+  return gap === -1
+    ? { lesson: course.lessons.at(-1), gap: false }
+    : { lesson: course.lessons[gap], gap: true };
+}
+
+function home() {
+  const initial = !state.lastLesson && Object.keys(state.diagnostics).length < course.diagnostic.length;
+  const current = course.lessons.find(lesson => lesson.id === state.lastLesson && !state.completed.includes(lesson.id));
+  const recommended = initial ? course.lessons[0] : diagnosticChoice().lesson;
+  const next = current ?? (state.lastLesson
+    ? course.lessons.find(lesson => !state.completed.includes(lesson.id))
+    : recommended);
+  const complete = state.completed.length === course.lessons.length;
+  const action = initial
+    ? button('#/diagnostic', 'Пройти диагностику <span aria-hidden="true">→</span>')
+    : complete
+      ? button('#/progress', 'Посмотреть прогресс <span aria-hidden="true">→</span>')
+      : button(lessonLink(next), 'Продолжить маршрут <span aria-hidden="true">→</span>');
+  const extras = initial ? button(lessonLink(next), 'Открыть первый урок', 'light-outline') : '';
+
+  return `<section class="hero">
+    <div class="hero-copy">
+      <p class="eyebrow">Стартовый маршрут · N5</p>
+      <h1 tabindex="-1">Возвращаемся<br>к японскому</h1>
+      <p>Вспомните знакомые конструкции в трёх сценах: знакомство, заказ в кафе и договорённость о встрече.</p>
+      <div class="actions">${action}${extras}</div>
+    </div>
+    <div class="hero-art" aria-hidden="true">
+      <div class="art-frame"></div><div class="sun"></div>
+      <div class="hill hill-back"></div><div class="hill hill-front"></div>
+      <div class="horizon"></div>
+    </div>
+  </section>
+  <section class="route-section" aria-labelledby="route-title">
+    <div class="section-top">
+      <div><p class="eyebrow">От знакомства до новой встречи</p><h2 id="route-title">Уроки маршрута</h2></div>
+      <a class="text-link" href="#/progress">${state.completed.length} из ${course.lessons.length} пройдено <span aria-hidden="true">↗</span></a>
+    </div>
+    <div class="lesson-grid">
+      ${course.lessons.map((lesson, index) => {
+        const done = state.completed.includes(lesson.id);
+        const count = lesson.exercises.filter(question => state.attempted.includes(question.id)).length;
+        const lessonState = done ? 'Пройден' : count ? 'Начат' : `${lesson.minutes} мин`;
+        return `<a class="lesson-card" href="${lessonLink(lesson)}">
+          <div class="card-top"><span class="lesson-number">${String(index + 1).padStart(2, '0')}</span>
+          <span class="${done ? 'done-label' : 'meta'}">${lessonState}</span></div>
+          <h3>${escape(lesson.title)}</h3><p>${escape(lesson.goal)}</p>
+          <span class="card-link">${done ? 'Открыть урок' : count ? 'Продолжить' : 'Перейти к уроку'} <span aria-hidden="true">→</span></span>
+        </a>`;
+      }).join('')}
+    </div>
+  </section>`;
+}
+
+function lessonPage(lesson) {
+  const index = course.lessons.indexOf(lesson);
+  return `<a class="back text-link" href="#/"><span aria-hidden="true">←</span> Все уроки</a>
+  ${heading(`Урок ${index + 1} из ${course.lessons.length} · ${lesson.minutes} мин`, lesson.title, lesson.goal)}
+  <div class="lesson-layout">
+    <section class="reading" aria-labelledby="scene-title">
+      <div class="section-top"><div><p class="eyebrow">Прочитайте диалог</p><h2 id="scene-title">Ситуация</h2></div></div>
+      <p class="context">${escape(lesson.context)}</p>
+      <div class="dialogue">
+        ${lesson.examples.map(example => `<div class="utterance">
+          <p class="speaker">${escape(example.speaker)}</p>
+          <p class="utterance-ja" lang="ja">${escape(example.ja)}</p>
+          <p class="translation">${escape(example.ru)}</p>
+        </div>`).join('')}
+      </div>
+      <button class="button primary" type="button" data-action="practice">К упражнениям <span aria-hidden="true">↓</span></button>
+    </section>
+    <aside class="rules" aria-labelledby="rules-title">
+      <h2 id="rules-title">Языковая опора</h2>
+      ${lesson.points.map(point => `<div class="rule">
+        <p class="pattern" lang="ja">${escape(point.pattern)}</p><p>${escape(point.explanation)}</p>
+      </div>`).join('')}
+    </aside>
+  </div>
+  <section class="practice" id="practice" aria-label="Упражнения"></section>`;
+}
+
+function reviewPage() {
+  const { batch } = route;
+  const cards = `<section class="cards-section narrow" aria-labelledby="cards-title">
+    <h2 id="cards-title">Карточки для повторения</h2>
+    <div id="cards"></div>
+  </section>`;
+  const practice = '<section class="practice narrow" id="practice" aria-label="Повторение"></section>';
+  if (batch) {
+    const errors = batch.kind === 'errors';
+    return `${heading('Шаг плана', errors ? 'Повторение ошибок' : 'Повторение карточек',
+        `На этот шаг запланировано до ${format(batch.limit)} ${errors ? 'заданий' : 'карточек'}.`)}
+      <a class="text-link" href="#/review">Вся очередь повторения</a>
+      ${errors ? practice : cards}`;
+  }
+  return `${heading('Тренировка', 'Повторение ошибок',
+    'Здесь собраны задания после неверных ответов. Верный ответ закрывает задание в очереди.')}
+    ${practice}${cards}`;
+}
+
+function diagnosticPage() {
+  return `${heading('Стартовый маршрут · N5', 'Входная диагностика',
+    'Выполните короткую проверку знакомых тем. По первому пробелу подберём, с какого урока начать.')}
+    <section class="practice narrow" id="practice" aria-label="Диагностика"></section>`;
+}
+
+function planPage() {
+  return `${heading('Стартовый маршрут · N5', 'План занятия',
+    'Выберите время, которое у вас есть. План учитывает диагностику, очередь повторения и ваш прогресс в уроках.')}
+    <div class="plan narrow" id="plan"></div>`;
+}
+
+function planStepLink(step) {
+  if (step.kind === 'diagnostic') return button('#/diagnostic', 'Пройти диагностику', 'outline');
+  if (step.kind === 'errors') return button(`#/review?errors=${step.limit}`, 'Повторить ошибки', 'outline');
+  if (step.kind === 'cards') return button(`#/review?cards=${step.limit}`, 'Повторить карточки', 'outline');
+  const lesson = course.lessons.find(item => item.id === step.lessonId);
+  return lesson ? button(lessonLink(lesson), 'Открыть урок', 'outline') : '';
+}
+
+function planContent(active) {
+  if (!active.data) {
+    if (!active.retry) return '<p role="status">Загружаем план занятия…</p>';
+    return `<button type="button" class="button outline" data-action="plan-load"
+      ${active.busy ? 'aria-disabled="true"' : ''}>Загрузить план ещё раз</button>`;
+  }
+
+  const { durations, minutes, usedMinutes, remainingMinutes, steps, deferred, nextDueAt } = active.data;
+  return `<section class="plan-budget" aria-labelledby="plan-budget-title">
+    <h2 id="plan-budget-title">Время на занятие</h2>
+    <div class="plan-durations" role="group" aria-labelledby="plan-budget-title">
+      ${durations.map(duration => `<button class="button ${duration === minutes ? 'primary' : 'outline'}"
+        type="button" data-action="plan-duration" data-minutes="${duration}" aria-pressed="${duration === minutes}"
+        ${active.busy ? 'aria-disabled="true"' : ''}>${format(duration)} мин</button>`).join('')}
+    </div>
+    <p class="plan-timing">В плане <strong>${format(usedMinutes)} мин</strong>
+      <span>Свободно <strong>${format(remainingMinutes)} мин</strong></span></p>
+    <progress aria-label="Время, занятое шагами плана" value="${usedMinutes}" max="${minutes}"></progress>
+  </section>
+  <section class="plan-agenda" aria-labelledby="plan-steps-title">
+    <h2 id="plan-steps-title">Шаги занятия</h2>
+    ${steps.length ? `<ol id="plan-steps" class="plan-steps">${steps.map(step => `<li data-kind="${escape(step.kind)}">
+      <div class="plan-step-top"><h3>${escape(step.title)}</h3><span>${format(step.minutes)} мин</span></div>
+      <p>${escape(step.reason)}</p>
+      ${planStepLink(step)}
+    </li>`).join('')}</ol>` : '<p id="plan-steps">На сейчас шагов нет.</p>'}
+  </section>
+  <section class="plan-later" aria-labelledby="plan-later-title">
+    <h2 id="plan-later-title">На потом</h2>
+    <dl class="card-counts">
+      <div><dt>Задания с ошибками</dt><dd>${format(deferred.errors)}</dd></div>
+      <div><dt>Доступные карточки</dt><dd>${format(deferred.cards)}</dd></div>
+    </dl>
+    ${nextDueAt ? `<p>Ближайший срок повторения ${cardTime(nextDueAt)}.</p>` : ''}
+  </section>`;
+}
+
+function renderPlan(active) {
+  if (planView !== active) return;
+  const panel = main.querySelector('#plan');
+  const focused = document.activeElement;
+  const control = panel.contains(focused) ? focused.dataset.action : null;
+  const minutes = focused?.dataset.minutes;
+  panel.innerHTML = `${planContent(active)}
+    <p class="form-error" id="plan-error" role="alert">${escape(active.error)}</p>`;
+  if (control === 'plan-duration') panel.querySelector(`[data-minutes="${minutes}"]`)?.focus();
+  if (control === 'plan-load') panel.querySelector('[aria-pressed="true"], [data-action="plan-load"]')?.focus();
+}
+
+async function loadPlan(active, minutes) {
+  active.busy = true;
+  active.error = '';
+  renderPlan(active);
+  try {
+    active.data = await request('study-plan', minutes === undefined ? undefined : {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ minutes }),
+    });
+  } catch {
+    active.retry = !active.data;
+    active.error = active.retry ? 'Не удалось загрузить план. Попробуйте ещё раз.' :
+      'Не удалось сохранить время занятия. Попробуйте ещё раз.';
+  }
+  active.busy = false;
+  renderPlan(active);
+}
+
+function progressPage() {
+  const diagnostics = Object.keys(state.diagnostics).length;
+  const accuracy = state.attempts ? Math.round(state.correct / state.attempts * 100) + '%' : '—';
+  return `${heading('Стартовый маршрут · N5', 'Учебный прогресс',
+    'Урок считается пройденным, когда на каждое упражнение в нём хотя бы раз дан верный ответ.')}
+    <div class="stats">
+      <div class="stat"><strong>${state.completed.length} / ${course.lessons.length}</strong><span>Уроков пройдено</span></div>
+      <div class="stat"><strong>${format(state.attempts)}</strong><span>Попыток в уроках и их повторении</span></div>
+      <div class="stat"><strong>${accuracy}</strong><span>Верных ответов в этих попытках</span></div>
+    </div>
+    <section class="progress-list" aria-labelledby="your-lessons"><h2 id="your-lessons">Результаты по урокам</h2>
+      ${course.lessons.map(lesson => {
+        const solved = lesson.exercises.filter(question => state.solved.includes(question.id)).length;
+        return `<div class="progress-row">
+          <a class="text-link" href="${lessonLink(lesson)}">${escape(lesson.title)}</a>
+          <progress aria-label="${escape(lesson.title)}" value="${solved}" max="${lesson.exercises.length}"></progress>
+          <span>${solved} из ${lesson.exercises.length}</span>
+        </div>`;
+      }).join('')}
+    </section>
+    <div class="progress-summary">
+      <p>Диагностика <strong>${diagnostics} из ${course.diagnostic.length}</strong></p>
+      <p>В очереди повторения <strong>${state.pending.length}</strong></p>
+      ${button('#/review', 'Открыть повторение', 'outline')}
+      ${button('/api/progress/export', 'Скачать историю', 'outline')}
+    </div>`;
+}
+
+function readRoute() {
+  const [path, query] = location.hash.split('?');
+  const [, page, id] = path.split('/');
+  if (page === 'lesson') {
+    const lesson = course.lessons.find(item => item.id === id);
+    if (lesson) return { page, lesson };
+  }
+  if (page === 'review') {
+    const params = new URLSearchParams(query);
+    for (const kind of ['errors', 'cards']) {
+      const value = params.get(kind);
+      const limit = Number(value);
+      if (/^[1-9]\d*$/u.test(value) && Number.isSafeInteger(limit)) return { page, batch: { kind, limit } };
+    }
+  }
+  if (['progress', 'plan', 'review', 'diagnostic'].includes(page)) return { page };
+  return { page: 'home' };
+}
+
+function createRound(mode, lesson, restart = false) {
+  const { batch } = route;
+  let items;
+  if (mode === 'diagnostic') {
+    items = course.diagnostic.filter(question => !Object.hasOwn(state.diagnostics, question.id));
+  } else if (mode === 'review') {
+    const pending = batch ? state.pending.slice(0, batch.limit) : state.pending;
+    items = pending.map(id => questions.get(id));
+  } else {
+    const unattempted = lesson.exercises.filter(question => !state.attempted.includes(question.id));
+    items = restart ? lesson.exercises : unattempted.length ? unattempted :
+      lesson.exercises.filter(question => !state.solved.includes(question.id));
+  }
+  return { mode, lesson, batch, items, index: 0, feedback: null, request: null };
+}
+
+function render(focus = true) {
+  route = readRoute();
+  const { page, lesson, batch } = route;
+  const pages = { home, plan: planPage, review: reviewPage, lesson: lessonPage, diagnostic: diagnosticPage, progress: progressPage };
+  const exercises = page === 'review' ? batch?.kind !== 'cards' : ['lesson', 'diagnostic'].includes(page);
+  round = exercises ? createRound(page, lesson) : null;
+  cardsView = page === 'review' && batch?.kind !== 'errors'
+    ? { data: null, answer: null, review: null, notice: '', error: '', busy: true, batch, cardIds: null } : null;
+  planView = page === 'plan' ? { data: null, error: '', busy: true, retry: false } : null;
+  updateNav();
+  main.innerHTML = pages[page](lesson);
+  if (round) renderPractice();
+  if (cardsView) {
+    renderCards(cardsView);
+    void loadCards(cardsView);
+  }
+  if (planView) void loadPlan(planView);
+  document.title = main.querySelector('h1').textContent.trim().replace(/\s+/gu, ' ') + ' · NihongoAI';
+  window.scrollTo(0, 0);
+  if (focus) main.querySelector('h1').focus({ preventScroll: true });
+}
+
+function roundSummary(current) {
+  const { mode, lesson, batch, items } = current;
+  if (mode === 'diagnostic') {
+    const { lesson: target, gap } = diagnosticChoice();
+    return `<h2 tabindex="-1">Диагностика завершена</h2>
+      <p>${gap ? 'Начните с первой темы, в которой возникла ошибка.' :
+        'Ответы по трём темам верны. Начните со связанного задания последнего урока.'}</p>
+      <div class="actions">${button(lessonLink(target), escape(target.title) + ' →')}${button('#/', 'Все уроки', 'outline')}</div>`;
+  }
+  if (mode === 'review') {
+    if (batch) {
+      const remaining = items.filter(item => state.pending.includes(item.id)).length;
+      return `<h2 tabindex="-1">${items.length ? 'Шаг плана завершён' : 'Нет заданий для повторения'}</h2>
+        ${remaining ? `<p>Задания с ошибками остались в очереди. Всего из этого шага ${remaining}.</p>` : ''}
+        <div class="actions">${button('#/plan', 'К плану занятия')}</div>`;
+    }
+    const remaining = state.pending.length;
+    return `<h2 tabindex="-1">${remaining ? 'Круг повторения завершён' : 'Очередь повторения пуста'}</h2>
+      <p>${remaining ? `В очереди осталось заданий: ${remaining}. Можно попробовать ещё раз.` :
+        items.length ? 'Все ответы в очереди исправлены.' : 'Ошибки из уроков и диагностики появятся здесь.'}</p>
+      <div class="actions">
+        ${remaining ? '<button class="button primary" type="button" data-action="review-again">Повторить ещё раз</button>' : ''}
+        ${button('#/', 'К урокам', remaining ? 'outline' : 'primary')}
+      </div>`;
+  }
+  const done = state.completed.includes(lesson.id);
+  const next = course.lessons[course.lessons.indexOf(lesson) + 1];
+  return `<h2 tabindex="-1">${done ? 'Урок пройден' : 'Практика завершена'}</h2>
+    <p>${done ? 'Верные ответы сохранены в прогрессе.' : 'Ошибки сохранены. Вернитесь к ним в повторении.'}</p>
+    <div class="actions">${!done ? button('#/review', 'Повторить ошибки →') :
+      next ? button(lessonLink(next), 'Следующий урок →') : button('#/progress', 'Мой прогресс →')}
+      <button class="button outline" type="button" data-action="lesson-again">Пройти упражнения ещё раз</button>
+    </div>`;
+}
+
+function questionForm(question, current) {
+  const { feedback, items, index, mode } = current;
+  const isJapanese = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u;
+  const choice = option => isJapanese.test(option) ? jp(option) : escape(option);
+  const controls = question.kind === 'choice'
+    ? `<fieldset class="choices"><legend class="sr-only">Варианты ответа</legend>
+      ${question.options.map(option => `<label class="choice">
+        <input type="radio" name="answer" value="${escape(option)}" required>
+        <span>${choice(option)}</span></label>`).join('')}</fieldset>`
+    : `<label class="answer-label" for="answer">Ваш ответ</label>
+      <input id="answer" name="answer" type="text" maxlength="240" required
+        lang="ja" autocomplete="off" autocapitalize="off" spellcheck="false">`;
+  const feedbackLabel = feedback?.correct ? 'Верно' : 'Есть ошибка';
+  return `<div class="practice-top"><span class="eyebrow">Задание ${index + 1} из ${items.length}</span>
+    <progress aria-label="Ход тренировки" value="${index + Number(Boolean(feedback))}" max="${items.length}"></progress></div>
+    <h2 tabindex="-1" id="question-title">${escape(question.prompt)}</h2>
+    ${question.ja ? `<p class="prompt-ja" lang="ja">${escape(question.ja)}</p>` : ''}
+    ${feedback ? `<div class="feedback ${feedback.correct ? 'correct' : 'incorrect'}" tabindex="-1">
+      <p class="feedback-title">${feedbackLabel}</p>
+      <p>${feedback.correct ? 'Ответ' : 'Правильный ответ'} <strong>${choice(feedback.expected)}</strong></p>
+      <p>${escape(feedback.explanation)}</p>
+      ${feedback.correct && mode === 'review' ? '<p class="feedback-note">Задание закрыто в очереди.</p>' : ''}
+      ${!feedback.correct ? '<p class="feedback-note">Задание сохранено в очереди повторения.</p>' : ''}
+    </div>
+    <button class="button primary" type="button" data-action="next">${index + 1 < items.length ? 'Дальше' : 'К результату'} <span aria-hidden="true">→</span></button>`
+    : `<form id="answer-form" aria-labelledby="question-title">
+      ${controls}<p class="form-error" id="form-error" role="alert"></p>
+      <button class="button primary" type="submit">Проверить ответ</button>
+    </form>`}`;
+}
+
+function renderPractice(focus = false) {
+  const practice = main.querySelector('#practice');
+  const question = round.items[round.index];
+  practice.innerHTML = question ? questionForm(question, round) : roundSummary(round);
+  if (focus) practice.querySelector(round.feedback ? '.feedback' : 'h2')?.focus();
+}
+
+function openPractice() {
+  main.querySelector('#practice').scrollIntoView({ block: 'start' });
+  main.querySelector('#practice h2').focus({ preventScroll: true });
+}
+
+function cardTime(value) {
+  return `<time datetime="${escape(value)}">${escape(cardDate.format(new Date(value)))}</time>`;
+}
+
+function cardText(value) {
+  return value.split(/([\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}。、！？ー＿]+)/u)
+    .map((part, index) => index % 2 ? jp(part) : escape(part)).join('');
+}
+
+function availableCards(active) {
+  const cards = active.data.cards.filter(card => card.available);
+  if (!active.batch) return cards;
+  return active.cardIds.map(id => cards.find(card => card.id === id)).filter(Boolean);
+}
+
+function cardContent(active) {
+  if (!active.data) {
+    return active.busy
+      ? '<p role="status">Загружаем карточки…</p>'
+      : '<button class="button outline" type="button" data-action="cards-load">Обновить список карточек</button>';
+  }
+
+  const { summary } = active.data;
+  if (active.data.supported === false) return '<p>Карточки доступны в локальной версии.</p>';
+  const cards = availableCards(active);
+  const card = cards[0];
+  if (active.batch && !card) {
+    return `<p>Карточек для этого шага больше нет.</p>
+      <div class="actions">${button('#/plan', 'К плану занятия')}</div>`;
+  }
+  const overview = active.batch ? `<dl class="card-counts card-counts-single">
+    <div><dt>Осталось в этом шаге</dt><dd>${format(cards.length)}</dd></div>
+  </dl>` : `<dl class="card-counts">
+    <div><dt>К повторению</dt><dd>${format(summary.due)}</dd></div>
+    <div><dt>Новые</dt><dd>${format(summary.new)}</dd></div>
+    <div><dt>На будущее</dt><dd>${format(summary.future)}</dd></div>
+  </dl>`;
+  if (!card) {
+    return `${overview}
+      <p>${summary.nextDueAt ? `Ближайший срок <strong>${cardTime(summary.nextDueAt)}</strong>` :
+        'Карточки открываются после верных ответов в уроках.'}</p>
+      ${summary.nextDueAt ? '<button class="button outline card-refresh" type="button" data-action="cards-load">Обновить список карточек</button>' : ''}`;
+  }
+
+  const lesson = course.lessons.find(item => item.id === card.lessonId);
+  return `${overview}
+    <article class="memory-card" aria-labelledby="card-prompt">
+      ${lesson ? `<p class="meta">${escape(lesson.title)}</p>` : ''}
+      <h3 id="card-prompt">${cardText(card.prompt)}</h3>
+      ${active.answer === null
+        ? '<button class="button primary card-reveal" type="button" data-action="card-reveal">Показать ответ</button>'
+        : `<div class="feedback" id="card-answer" tabindex="-1">
+            <p class="feedback-title">Ответ</p>
+            <p>${cardText(active.answer)}</p>
+          </div>
+          ${active.review
+            ? `<button class="button primary" type="button" data-action="card-rate">
+                Повторить отправку оценки «${cardRatings[active.review.rating]}»</button>`
+            : `<fieldset class="card-rating">
+                <legend>Как удалось вспомнить?</legend>
+                <div class="card-rating-options">${Object.entries(cardRatings).map(([rating, label]) =>
+                  `<button class="button outline" type="button" data-action="card-rate" data-rating="${rating}">${label}</button>`
+                ).join('')}</div>
+              </fieldset>`}`}
+    </article>`;
+}
+
+function renderCards(active, focusSelector) {
+  if (cardsView !== active) return;
+  const panel = main.querySelector('#cards');
+  const restoreFocus = focusSelector && panel.contains(document.activeElement);
+  panel.innerHTML = `${active.notice ? `<p class="card-notice" id="card-notice" role="status" tabindex="-1">${active.notice}</p>` : ''}
+    ${active.error ? `<p class="form-error" id="card-error" role="alert" tabindex="-1">${escape(active.error)}</p>` : ''}
+    ${cardContent(active)}`;
+  if (restoreFocus) panel.querySelector(focusSelector)?.focus();
+}
+
+async function loadCards(active, focusSelector) {
+  active.data = null;
+  active.error = '';
+  active.refresh = false;
+  try {
+    active.data = await request('cards');
+    if (active.batch && active.cardIds === null) {
+      active.cardIds = active.data.cards.filter(card => card.available).slice(0, active.batch.limit).map(card => card.id);
+    }
+  } catch {
+    active.error = 'Не удалось загрузить список карточек. Проверьте связь с NihongoAI и попробуйте ещё раз.';
+  }
+  if (active.refresh && cardsView === active) return loadCards(active, focusSelector);
+  active.busy = false;
+  renderCards(active, active.error ? '#card-error' : focusSelector);
+}
+
+function refreshAfterPractice() {
+  const active = cardsView;
+  if (!active || active.answer !== null || active.data?.supported === false) return;
+  if (active.busy) {
+    active.refresh = true;
+    return;
+  }
+  active.busy = true;
+  void loadCards(active);
+}
+
+async function handleCards(control) {
+  const active = cardsView;
+  if (!active || active.busy) return;
+  const { action, rating } = control.dataset;
+  active.busy = true;
+  main.querySelectorAll('#cards button').forEach(button => button.setAttribute('aria-disabled', 'true'));
+  if (action === 'cards-load') {
+    await loadCards(active, 'button');
+    return;
+  }
+
+  const [card] = availableCards(active);
+  const revealing = action === 'card-reveal';
+  active.error = '';
+  active.notice = '';
+  if (!revealing && !active.review) {
+    active.review = {
+      requestId: crypto.randomUUID(),
+      cardId: card.id,
+      rating,
+      revision: card.revision,
+      contentVersion: card.contentVersion,
+    };
+  }
+
+  try {
+    const data = await request(revealing ? 'cards/reveal' : 'cards/review', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(revealing ? { cardId: card.id } : active.review),
+    });
+    if (revealing) {
+      active.answer = data.answer;
+    } else {
+      if (active.batch) active.cardIds = active.cardIds.filter(id => id !== card.id);
+      active.answer = null;
+      active.review = null;
+      active.notice = `Оценка сохранена. Следующий повтор этой карточки ${cardTime(data.card.dueAt)}.`;
+      await loadCards(active, '#card-notice');
+      return;
+    }
+  } catch (error) {
+    if (error.status === 409) {
+      active.answer = null;
+      active.review = null;
+      active.notice = 'Расписание или содержание карточки изменилось.';
+      await loadCards(active, '#card-notice');
+      return;
+    }
+    active.error = revealing ? 'Не удалось показать ответ. Попробуйте ещё раз.' :
+      'Не удалось подтвердить сохранение оценки. Повторите отправку.';
+  }
+  if (active.refresh && active.answer === null && cardsView === active) {
+    await loadCards(active, 'button');
+    return;
+  }
+  active.busy = false;
+  renderCards(active, active.error ? '#card-error' : '#card-answer');
+}
+
+main.addEventListener('click', event => {
+  const control = event.target.closest('[data-action]');
+  const action = control?.dataset.action;
+  if (control?.closest('#cards')) {
+    void handleCards(control);
+    return;
+  }
+  if (action === 'plan-load' || action === 'plan-duration') {
+    if (planView.busy || control.getAttribute('aria-pressed') === 'true') return;
+    void loadPlan(planView, action === 'plan-duration' ? Number(control.dataset.minutes) : undefined);
+    return;
+  }
+  if (action === 'practice') openPractice();
+  if (action === 'next') {
+    round.index++;
+    round.feedback = null;
+    round.request = null;
+    renderPractice(true);
+  }
+  if (action === 'lesson-again' || action === 'review-again') {
+    round = createRound(route.page, route.lesson, true);
+    renderPractice(true);
+  }
+});
+
+main.addEventListener('submit', async event => {
+  if (event.target.id !== 'answer-form') return;
+  event.preventDefault();
+  const form = event.target;
+  const submit = form.querySelector('button');
+  if (submit.disabled) return;
+  const active = round;
+  const answer = new FormData(form).get('answer');
+  if (active.request?.answer !== answer) active.request = { answer, id: crypto.randomUUID() };
+  const errorOutput = form.querySelector('#form-error');
+  submit.disabled = true;
+  errorOutput.textContent = '';
+  try {
+    const data = await request('attempts', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        requestId: active.request.id,
+        exerciseId: active.items[active.index].id,
+        mode: active.mode,
+        answer,
+      }),
+    });
+    state = data.state;
+    updateNav();
+    if (round === active) {
+      round.feedback = data.result;
+      renderPractice(true);
+      if (active.mode === 'review' && data.result.correct) refreshAfterPractice();
+    }
+  } catch (error) {
+    errorOutput.textContent = error instanceof TypeError
+      ? 'Связь с NihongoAI потеряна. Запустите сервер и отправьте ответ ещё раз.'
+      : error.message;
+    submit.disabled = false;
+  }
+});
+
+document.querySelector('.skip').addEventListener('click', event => {
+  event.preventDefault();
+  main.focus();
+});
+
+try {
+  ({ course, state } = await request('session'));
+  questions = new Map([
+    ...course.diagnostic,
+    ...course.lessons.flatMap(lesson => lesson.exercises),
+  ].map(question => [question.id, question]));
+  window.addEventListener('hashchange', () => render());
+  render(false);
+} catch {
+  main.innerHTML = '<h1>Не удалось загрузить NihongoAI</h1><p>Проверьте, что локальный сервер запущен, и обновите страницу.</p>';
+}

@@ -1,0 +1,10 @@
+{
+	default_sni {$NIHONGO_LAN_IP}
+	auto_https disable_redirects
+	skip_install_trust
+}
+
+{$NIHONGO_DOMAIN} {
+	tls internal
+	reverse_proxy app:4173
+}

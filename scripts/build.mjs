@@ -1,0 +1,33 @@
+import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { loadCourse } from '../lib/course.mjs';
+
+const root = resolve(import.meta.dirname, '..');
+const target = resolve(process.argv[2] ?? join(root, 'dist'));
+const files = [
+  'package.json', 'package-lock.json', 'server.mjs', 'lib/course.mjs', 'lib/progress.mjs', 'lib/progress-state.mjs',
+  'lib/cards.mjs', 'lib/fsrs.mjs', 'lib/postgres-progress.mjs', 'lib/study-plan.mjs',
+  'lib/profile.mjs', 'lib/backup.mjs', 'lib/schema.mjs', 'scripts/progress.mjs',
+  'public/index.html', 'public/style.css', 'public/app.js', 'public/mark.svg', 'public/course.json',
+];
+const course = loadCourse(join(root, 'public/course.json'));
+if (course.lessons.length < 3) throw new Error('В релизе должно быть не менее трёх уроков.');
+if (root === target) throw new Error('Выберите отдельную папку сборки.');
+for (const file of files) {
+  const destination = join(target, file);
+  mkdirSync(dirname(destination), { recursive: true });
+  copyFileSync(join(root, file), destination);
+}
+const { packages } = JSON.parse(readFileSync(join(root, 'package-lock.json'), 'utf8'));
+for (const [path, dependency] of Object.entries(packages)) {
+  if (!path.startsWith('node_modules/') || dependency.dev) continue;
+  const source = join(root, path);
+  const manifest = join(source, 'package.json');
+  if (!existsSync(manifest) && dependency.optional) continue;
+  if (!existsSync(manifest) || JSON.parse(readFileSync(manifest, 'utf8')).version !== dependency.version) {
+    throw new Error('Требуется установка зависимостей по lockfile: npm ci.');
+  }
+  cpSync(source, join(target, path), { recursive: true });
+}
+copyFileSync(join(root, 'RELEASE.md'), join(target, 'README.md'));
+console.log('Готова локальная сборка: ' + target);

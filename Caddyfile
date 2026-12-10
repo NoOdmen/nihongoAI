@@ -1,0 +1,3 @@
+{$NIHONGO_DOMAIN} {
+	reverse_proxy app:4173
+}

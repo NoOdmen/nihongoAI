@@ -1,0 +1,192 @@
+import assert from 'node:assert/strict';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { createHash, randomUUID } from 'node:crypto';
+import { copyFile, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { test } from 'node:test';
+import { launch } from '../scripts/qa-server.mjs';
+import { progressFilename } from '../lib/profile.mjs';
+import { progressSchemaVersion } from '../lib/schema.mjs';
+
+const root = resolve(import.meta.dirname, '..');
+const checksumFilename = progressFilename + '.sha256';
+
+function runProgress(profileDir, args, appDir = root) {
+  const result = spawnSync(process.execPath, [join(appDir, 'scripts', 'progress.mjs'), ...args], {
+    env: { SystemRoot: process.env.SystemRoot, NIHONGO_DATA_DIR: profileDir },
+    encoding: 'utf8',
+  });
+  if (result.error) throw result.error;
+  return result;
+}
+
+function readAttempts(directory) {
+  const database = new DatabaseSync(join(directory, progressFilename), { readOnly: true });
+  try {
+    assert.equal(database.prepare('PRAGMA integrity_check').get().integrity_check, 'ok');
+    assert.equal(database.prepare('PRAGMA user_version').get().user_version, progressSchemaVersion);
+    return database.prepare('SELECT * FROM attempts ORDER BY sequence').all();
+  } finally {
+    database.close();
+  }
+}
+
+async function submit(url, exerciseId, mode, answer) {
+  const response = await fetch(url + '/api/attempts', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ requestId: randomUUID(), exerciseId, mode, answer }),
+  });
+  const result = await response.json();
+  assert.equal(response.status, 200, JSON.stringify(result));
+  return result.state;
+}
+
+async function readState(url) {
+  const response = await fetch(url + '/api/session');
+  assert.equal(response.status, 200);
+  return (await response.json()).state;
+}
+
+test('онлайн-копия сохраняет WAL, историю, диагностику и очередь в чистой сборке', async context => {
+  const workspace = await mkdtemp(join(tmpdir(), 'nihongo-backup-'));
+  const source = join(workspace, 'source');
+  const snapshot = join(workspace, 'backups', 'snapshot');
+  const restored = join(workspace, 'restored');
+  const build = join(workspace, 'release');
+  let server;
+  let restoredServer;
+  try {
+    execFileSync(process.execPath, [join(root, 'scripts', 'build.mjs'), build]);
+    server = await launch(root, source);
+    const preference = await fetch(server.url + '/api/study-plan', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ minutes: 20 }),
+    });
+    assert.equal(preference.status, 200);
+    assert.equal((await preference.json()).minutes, 20);
+    await submit(server.url, 'diagnostic-introductions', 'diagnostic', 'は・です');
+    await submit(server.url, 'introductions-topic', 'lesson', 'は');
+    await submit(server.url, 'introductions-affirmative', 'lesson', '大学生です');
+    await submit(server.url, 'introductions-question', 'lesson', 'ですか');
+    const before = await submit(server.url, 'cafe-order-object', 'lesson', 'に');
+    assert.deepEqual(before.completed, ['introductions']);
+    assert.deepEqual(before.pending, ['cafe-order-object']);
+    assert.deepEqual(before.diagnostics, { 'diagnostic-introductions': true });
+    const attempts = readAttempts(source);
+    const currentCards = await (await fetch(server.url + '/api/cards')).json();
+    const firstCard = currentCards.cards.find(card => card.id === 'card-introductions-topic');
+    const reviewed = await fetch(server.url + '/api/cards/review', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        requestId: randomUUID(), cardId: firstCard.id, revision: firstCard.revision,
+        contentVersion: firstCard.contentVersion, rating: 'good',
+      }),
+    });
+    assert.equal(reviewed.status, 200);
+    const scheduled = await reviewed.json();
+    const exported = await (await fetch(server.url + '/api/progress/export')).json();
+    assert.equal(exported.memory.reviews.length, 1);
+    assert.equal(attempts.length, 5);
+    assert.ok((await readdir(source)).includes(progressFilename + '-wal'));
+    const onlyMainFile = join(workspace, 'without-wal.sqlite');
+    await copyFile(join(source, progressFilename), onlyMainFile);
+    const withoutJournal = new DatabaseSync(onlyMainFile, { readOnly: true });
+    try {
+      assert.equal(withoutJournal.prepare('SELECT count(*) AS count FROM attempts').get().count, 0);
+    } finally {
+      withoutJournal.close();
+    }
+
+    const saved = runProgress(source, ['backup', snapshot], build);
+    assert.equal(saved.status, 0, saved.stderr);
+    assert.deepEqual((await readdir(snapshot)).sort(), [progressFilename, checksumFilename]);
+    const snapshotBytes = await readFile(join(snapshot, progressFilename));
+    const checksum = createHash('sha256').update(snapshotBytes).digest('hex') + '\n';
+    const hashFile = join(snapshot, checksumFilename);
+    assert.equal(await readFile(hashFile, 'utf8'), checksum);
+    assert.deepEqual(readAttempts(snapshot), attempts);
+
+    // Changing only the fingerprint must reject even a structurally valid SQLite snapshot.
+    await writeFile(hashFile, '0'.repeat(64) + '\n');
+    const mismatch = runProgress(source, ['restore', snapshot, restored], build);
+    assert.equal(mismatch.status, 1);
+    assert.match(mismatch.stderr, /SHA-256 резервной копии не совпадает/u);
+    assert.ok(!(await readdir(workspace)).includes('restored'));
+    await writeFile(hashFile, checksum);
+
+    const changed = await submit(server.url, 'cafe-order-object', 'review', 'を');
+    assert.deepEqual(changed.pending, []);
+    assert.deepEqual(await readState(server.url), changed);
+    assert.equal(readAttempts(source).length, 6);
+
+    const restoreStarted = performance.now();
+    const recovery = runProgress(source, ['restore', snapshot, restored], build);
+    assert.equal(recovery.status, 0, recovery.stderr);
+    const restoreTime = performance.now() - restoreStarted;
+    assert.deepEqual(await readFile(join(restored, progressFilename)), snapshotBytes);
+    assert.deepEqual(readAttempts(restored), attempts);
+    const bytes = await readFile(join(restored, progressFilename));
+    const duplicate = runProgress(source, ['restore', snapshot, restored]);
+    assert.equal(duplicate.status, 1);
+    assert.match(duplicate.stderr, /новый каталог/u);
+    assert.deepEqual(await readFile(join(restored, progressFilename)), bytes);
+
+    const serverStarted = performance.now();
+    restoredServer = await launch(build, restored);
+    assert.deepEqual(await readState(restoredServer.url), before);
+    assert.deepEqual(await (await fetch(restoredServer.url + '/api/progress/export')).json(), exported);
+    assert.equal((await (await fetch(restoredServer.url + '/api/study-plan')).json()).minutes, 20);
+    assert.equal((await (await fetch(restoredServer.url + '/api/cards')).json()).summary.nextDueAt,
+      scheduled.card.dueAt);
+    context.diagnostic('Копирование в новый профиль: ' + Math.round(restoreTime) +
+      ' мс. Запуск и проверка API: ' + Math.round(performance.now() - serverStarted) + ' мс.');
+    await restoredServer.stop();
+    restoredServer = await launch(build, restored);
+    assert.deepEqual(await readState(restoredServer.url), before);
+    assert.deepEqual(await readState(server.url), changed);
+  } finally {
+    if (server) await server.stop();
+    if (restoredServer) await restoredServer.stop();
+    await rm(workspace, { recursive: true, force: true, maxRetries: 3 });
+  }
+});
+
+test('снимок без SHA-256, повреждённая или несовместимая копия не устанавливаются', async () => {
+  const workspace = await mkdtemp(join(tmpdir(), 'nihongo-invalid-'));
+  const invalid = join(workspace, 'invalid');
+  const restored = join(workspace, 'restored');
+  const file = join(invalid, progressFilename);
+  try {
+    await mkdir(invalid);
+    await writeFile(file, 'Повреждённая копия');
+    const args = ['restore', invalid, restored];
+    const checksum = join(invalid, checksumFilename);
+    const missing = runProgress(workspace, args);
+    assert.equal(missing.status, 1);
+    assert.match(missing.stderr, /отсутствует файл/u);
+    await writeFile(checksum, 'не SHA-256');
+    const malformed = runProgress(workspace, args);
+    assert.equal(malformed.status, 1);
+    assert.match(malformed.stderr, /Неверный формат SHA-256/u);
+    await writeFile(checksum, createHash('sha256').update(await readFile(file)).digest('hex') + '\n');
+    assert.equal(runProgress(workspace, args).status, 1);
+    assert.deepEqual(await readdir(workspace), ['invalid']);
+    await rm(file);
+
+    const database = new DatabaseSync(file);
+    database.exec('PRAGMA user_version = ' + (progressSchemaVersion + 1));
+    database.close();
+    await writeFile(checksum, createHash('sha256').update(await readFile(file)).digest('hex') + '\n');
+    const result = runProgress(workspace, args);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /Неподдерживаемая версия/u);
+    assert.deepEqual(await readdir(workspace), ['invalid']);
+  } finally {
+    await rm(workspace, { recursive: true, force: true, maxRetries: 3 });
+  }
+});
