@@ -52,7 +52,7 @@ async function readState(url) {
   return (await response.json()).state;
 }
 
-test('онлайн-копия сохраняет WAL, маршрут, тренажёр каны, историю и FSRS в чистой сборке', async context => {
+test('онлайн-копия сохраняет маршрут, начальные задания, перенос навыка и FSRS в чистой сборке', async context => {
   const workspace = await mkdtemp(join(tmpdir(), 'nihongo-backup-'));
   const source = join(workspace, 'source');
   const snapshot = join(workspace, 'backups', 'snapshot');
@@ -113,6 +113,16 @@ test('онлайн-копия сохраняет WAL, маршрут, трена
     assert.deepEqual(before.completed, ['introductions']);
     assert.deepEqual(before.pending, ['cafe-order-object']);
     assert.deepEqual(before.diagnostics, { 'diagnostic-introductions': true });
+    const transfer = { requestId: randomUUID(), lessonId: 'introductions', exerciseId: 'transfer-introductions-job',
+      contentVersion: 'transfers-v1', answer: 'ですか', correct: true };
+    const transferTime = new Date(Date.now() + 73 * 3_600_000);
+    const course = loadCourse(join(root, 'public', 'course.json'));
+    const activeProfile = openProgress(join(source, progressFilename), course);
+    try {
+      assert.equal(activeProfile.recordTransferAttempt(transfer, transferTime), true);
+    } finally {
+      activeProfile.close();
+    }
     const attempts = readAttempts(source);
     const currentCards = await (await fetch(server.url + '/api/cards')).json();
     const firstCard = currentCards.cards.find(card => card.id === 'card-introductions-topic');
@@ -143,6 +153,10 @@ test('онлайн-копия сохраняет WAL, маршрут, трена
     assert.deepEqual(exported.preferences.learningEntry, learningEntry);
     assert.deepEqual(exported.foundations.attempts.map(({ sequence, createdAt, ...attempt }) => attempt),
       foundationAttempts);
+    assert.deepEqual(exported.transfers.attempts.map(({ sequence, createdAt, ...attempt }) => attempt), [{
+      id: transfer.requestId, lessonId: transfer.lessonId, exerciseId: transfer.exerciseId,
+      contentVersion: transfer.contentVersion, correct: true,
+    }]);
     assert.equal(attempts.length, 5);
     assert.ok((await readdir(source)).includes(progressFilename + '-wal'));
     const onlyMainFile = join(workspace, 'without-wal.sqlite');
@@ -190,6 +204,13 @@ test('онлайн-копия сохраняет WAL, маршрут, трена
 
     const serverStarted = performance.now();
     restoredServer = await launch(build, restored);
+    const recoveredProfile = openProgress(join(restored, progressFilename), course);
+    try {
+      assert.equal(recoveredProfile.recordTransferAttempt(transfer, transferTime), true);
+      assert.equal(recoveredProfile.recordTransferAttempt({ ...transfer, answer: 'です', correct: false }, transferTime), false);
+    } finally {
+      recoveredProfile.close();
+    }
     assert.deepEqual(await readState(restoredServer.url), before);
     assert.deepEqual(await (await fetch(restoredServer.url + '/api/progress/export')).json(), exported);
     assert.deepEqual(await (await fetch(restoredServer.url + '/api/learning-entry')).json(), { profileId, learningEntry });
@@ -237,7 +258,12 @@ test('восстановление v11 сохраняет историю, а м�
     }
     {
       using database = new DatabaseSync(sourcePath);
-      database.exec('DROP TABLE foundation_attempts; DROP TABLE learning_entry; PRAGMA user_version = 11');
+      database.exec(`
+        DROP TABLE transfer_attempts;
+        DROP TABLE foundation_attempts;
+        DROP TABLE learning_entry;
+        PRAGMA user_version = 11;
+      `);
     }
     const attempts = readAttempts(source, 11);
     const saved = runProgress(source, ['backup', snapshot]);
@@ -262,8 +288,8 @@ test('восстановление v11 сохраняет историю, а м�
   }
 });
 
-test('снимки v12 и v13 без обязательной таблицы отклоняются при копировании и восстановлении', async t => {
-  for (const [version, requiredTable] of [[12, 'learning_entry'], [13, 'foundation_attempts']]) {
+test('снимки v12–v14 без обязательной таблицы отклоняются при копировании и восстановлении', async t => {
+  for (const [version, requiredTable] of [[12, 'learning_entry'], [13, 'foundation_attempts'], [14, 'transfer_attempts']]) {
     await t.test(`v${version} без ${requiredTable}`, async () => {
       const workspace = await mkdtemp(join(tmpdir(), 'nihongo-missing-table-'));
       const invalid = join(workspace, 'invalid');
@@ -275,7 +301,8 @@ test('снимки v12 и v13 без обязательной таблицы о�
         {
           using database = new DatabaseSync(file);
           migrateProgress(database);
-          if (version === 12) database.exec('DROP TABLE foundation_attempts');
+          if (version < 14) database.exec('DROP TABLE transfer_attempts');
+          if (version < 13) database.exec('DROP TABLE foundation_attempts');
           database.exec(`DROP TABLE ${requiredTable}; PRAGMA user_version = ${version}`);
         }
         const checksum = createHash('sha256').update(await readFile(file)).digest('hex') + '\n';

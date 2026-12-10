@@ -30,8 +30,14 @@ test('предложения из прежнего профиля сохраня
     const database = new DatabaseSync(join(directory, progressFilename));
     try {
       migrateProgress(database);
-      database.exec('DROP TABLE foundation_attempts; DROP TABLE learning_entry; DROP TABLE flashcard_candidates; ' +
-        'DROP TABLE flashcard_candidate_preferences; PRAGMA user_version = 10;');
+      database.exec(`
+        DROP TABLE transfer_attempts;
+        DROP TABLE foundation_attempts;
+        DROP TABLE learning_entry;
+        DROP TABLE flashcard_candidates;
+        DROP TABLE flashcard_candidate_preferences;
+        PRAGMA user_version = 10;
+      `);
       database.prepare(`INSERT INTO attempts
         (request_id, exercise_id, mode, correct, created_at, content_version, scope_id)
         VALUES (?, 'introductions-topic', 'lesson', 1, '2026-01-02T03:04:05.000Z', 'starter-v1', 'introductions')`).run(seed);

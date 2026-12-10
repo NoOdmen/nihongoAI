@@ -87,7 +87,12 @@ test('миграция v11 оставляет выбор пустым и сох�
   }
   {
     using legacy = new DatabaseSync(path);
-    legacy.exec('DROP TABLE foundation_attempts; DROP TABLE learning_entry; PRAGMA user_version = 11;');
+    legacy.exec(`
+      DROP TABLE transfer_attempts;
+      DROP TABLE foundation_attempts;
+      DROP TABLE learning_entry;
+      PRAGMA user_version = 11;
+    `);
   }
   const selected = { path: 'returning', previousLevel: 'N4' };
   {

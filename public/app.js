@@ -40,10 +40,11 @@ let annotationWorkspace;
 let glossaryView;
 let readingSelection;
 let planView;
+let planDurationRequest;
 let learningEntryView;
 let learningEntryGeneration = 0;
 let foundationsView;
-let foundationsWorkspace;
+const practiceWorkspaces = new Map();
 let coverageView;
 let lastCoverageLevel = coverageLevels[0];
 let sessionRequest;
@@ -90,6 +91,7 @@ function updateNav() {
   const offlineLink = ['offline', '#/offline', 'Офлайн'];
   nav.innerHTML = (course ? [
     ['home', '#/', 'Уроки'],
+    ['today', '#/today', 'Сегодня'],
     ['plan', '#/plan', 'План занятия'],
     ['review', '#/review', 'Повторение'],
     ['cards', '#/cards', 'Карточки'],
@@ -99,6 +101,7 @@ function updateNav() {
   ] : [offlineLink]).map(([page, href, label]) => {
     const active = page === route.page || (page === 'home' && ['lesson', 'diagnostic'].includes(route.page)) ||
       (page === 'plan' && route.page === 'coverage') ||
+      (page === 'today' && route.page === 'transfers') ||
       (page === 'cards' && route.page === 'candidates') ||
       (page === 'library' && ['library-notes', 'library-offline'].includes(route.page));
     const count = page === 'review' && state?.pending.length
@@ -429,12 +432,24 @@ function planPage() {
     <div class="plan narrow" id="plan"></div>`;
 }
 
-function planStepLink(step) {
-  if (step.kind === 'diagnostic') return button('#/diagnostic', 'Пройти диагностику', 'outline');
-  if (step.kind === 'errors') return button(`#/review?errors=${step.limit}`, 'Повторить ошибки', 'outline');
-  if (step.kind === 'cards') return button(`#/review?cards=${step.limit}`, 'Повторить карточки', 'outline');
+function todayPage() {
+  return `<header class="page-heading"><h1 tabindex="-1">Сегодня</h1></header>
+    <p class="plan-coverage-link">${button(coverageHref(), 'Карта программы', 'outline')}</p>
+    <div class="plan narrow" id="plan" data-mode="today"></div>`;
+}
+
+function planStepLink(step, primary = false) {
+  const style = primary ? 'primary' : 'outline';
+  const primaryAttr = primary ? ' data-today-primary' : '';
+  let action;
+  if (step.kind === 'diagnostic') action = ['#/diagnostic', 'Пройти диагностику'];
+  if (step.kind === 'errors') action = [`#/review?errors=${step.limit}`, 'Повторить ошибки'];
+  if (step.kind === 'cards') action = [`#/review?cards=${step.limit}`, 'Повторить карточки'];
+  if (step.kind === 'transfers') action = [`#/transfers?limit=${step.limit}`, 'Пройти отложенные проверки'];
+  if (step.kind === 'foundations') action = ['#/foundations', 'Кана и первые фразы'];
   const lesson = course.lessons.find(item => item.id === step.lessonId);
-  return lesson ? button(lessonLink(lesson), 'Открыть урок', 'outline') : '';
+  if (!action && lesson) action = [lessonLink(lesson), 'Открыть урок'];
+  return action ? `<a class="button ${style}" href="${escape(action[0])}"${primaryAttr}>${action[1]}</a>` : '';
 }
 
 function planContent(active) {
@@ -444,11 +459,12 @@ function planContent(active) {
       ${active.busy ? 'aria-disabled="true"' : ''}>Загрузить план ещё раз</button>`;
   }
 
-  const { durations, minutes, usedMinutes, remainingMinutes, steps, deferred, nextDueAt } = active.data;
+  const { durations, minutes, usedMinutes, remainingMinutes, steps, deferred, nextDueAt, transfers, nextLesson } = active.data;
+  const today = active.page === 'today';
   return `<section class="plan-budget" aria-labelledby="plan-budget-title">
     <h2 id="plan-budget-title">Время на занятие</h2>
     <div class="plan-durations" role="group" aria-labelledby="plan-budget-title">
-      ${durations.map(duration => `<button class="button ${duration === minutes ? 'primary' : 'outline'}"
+      ${durations.map(duration => `<button class="button ${duration === minutes && !today ? 'primary' : 'outline'}"
         type="button" data-action="plan-duration" data-minutes="${duration}" aria-pressed="${duration === minutes}"
         ${active.busy ? 'aria-disabled="true"' : ''}>${format(duration)} мин</button>`).join('')}
     </div>
@@ -458,22 +474,27 @@ function planContent(active) {
   </section>
   <section class="plan-agenda" aria-labelledby="plan-steps-title">
     <h2 id="plan-steps-title">Шаги занятия</h2>
-    ${steps.length ? `<ol id="plan-steps" class="plan-steps">${steps.map(step => `<li data-kind="${escape(step.kind)}">
+    ${steps.length ? `<ol id="plan-steps" class="plan-steps">${steps.map((step, index) => `<li data-kind="${escape(step.kind)}">
       <div class="plan-step-top"><h3>${escape(step.title)}</h3><div class="plan-step-meta">
         <span>${format(step.minutes)} мин</span>
-        ${step.limit ? `<span>${step.kind === 'errors' ? 'Заданий' : 'Карточек'} ${format(step.limit)}</span>` : ''}
+        ${step.limit ? `<span>${step.kind === 'cards' ? 'Карточек' : 'Заданий'} ${format(step.limit)}</span>` : ''}
       </div></div>
       <p>${escape(step.reason)}</p>
-      ${planStepLink(step)}
+      ${!today || index === 0 ? planStepLink(step, today) : ''}
     </li>`).join('')}</ol>` : '<p id="plan-steps">На сейчас шагов нет.</p>'}
   </section>
+  ${today && nextLesson ? `<p id="today-next-lesson">Следующая тема <a class="text-link" href="${escape(lessonLink(nextLesson))}">${cardText(nextLesson.title)}</a></p>` : ''}
   <section class="plan-later" aria-labelledby="plan-later-title">
     <h2 id="plan-later-title">На потом</h2>
     <dl class="card-counts">
       <div><dt>Задания с ошибками</dt><dd>${format(deferred.errors)}</dd></div>
       <div><dt>Доступные карточки</dt><dd>${format(deferred.cards)}</dd></div>
+      ${today && typeof deferred.transfers === 'number' ? `<div><dt>Отложенные проверки</dt><dd>${format(deferred.transfers)}</dd></div>` : ''}
     </dl>
     ${nextDueAt ? `<p>Ближайший срок повторения ${cardTime(nextDueAt)}.</p>` : ''}
+    ${today && transfers ? `<p>Отложенных проверок доступно ${format(transfers.due)}.${transfers.nextDueAt ?
+      ` Ближайшая откроется ${cardTime(transfers.nextDueAt)}.` : ''}</p>` : ''}
+    ${today && active.profileId ? button('#/transfers', 'Все отложенные проверки', 'outline') : ''}
   </section>`;
 }
 
@@ -499,11 +520,26 @@ async function loadPlan(active, minutes) {
   active.error = '';
   renderPlan(active);
   try {
-    active.data = await request('study-plan', minutes === undefined ? undefined : {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ minutes }),
-    });
+    const path = active.page === 'today' ? 'study-plan?mode=today' : 'study-plan';
+    const current = () => planView === active && offline.profileId === active.profileId && readRoute().page === active.page;
+    if (planDurationRequest) await planDurationRequest.catch(() => {});
+    if (!current()) return;
+    if (minutes === undefined) {
+      const data = await request(path);
+      if (current()) active.data = data;
+    } else {
+      const saving = planDurationRequest = request(path, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ minutes }),
+      });
+      try {
+        const data = await saving;
+        if (current()) active.data = data;
+      } finally {
+        if (planDurationRequest === saving) planDurationRequest = null;
+      }
+    }
   } catch {
     active.retry = !active.data;
     active.error = active.retry ? 'Не удалось загрузить план. Попробуйте ещё раз.' :
@@ -737,6 +773,11 @@ function readRoute() {
   if (page === 'library' && id === 'offline') return { page: 'library-offline', sourceId: documentId || '' };
   if (page === 'offline' || !course) return { page: 'offline' };
   if (page === 'foundations') return { page, unitId: id || '' };
+  if (page === 'transfers') {
+    const value = new URLSearchParams(query).get('limit');
+    const limit = Number(value);
+    return { page, unitId: id || '', limit: /^[1-9]\d*$/u.test(value) && Number.isSafeInteger(limit) ? limit : null };
+  }
   if (page === 'cards' && id === 'candidates') return { page: 'candidates' };
   if (page === 'coverage') {
     const level = new URLSearchParams(query).get('level');
@@ -768,7 +809,7 @@ function readRoute() {
       if (/^[1-9]\d*$/u.test(value) && Number.isSafeInteger(limit)) return { page, batch: { kind, limit } };
     }
   }
-  if (['progress', 'plan', 'review', 'cards'].includes(page)) return { page };
+  if (['progress', 'plan', 'today', 'review', 'cards'].includes(page)) return { page };
   return { page: 'home' };
 }
 
@@ -805,9 +846,10 @@ function render(focus = true) {
   if (route.page === 'offline') offline.revealed = null;
   route = readRoute();
   const { page, lesson, batch } = route;
-  const pages = { home, plan: planPage, coverage: coveragePage, review: reviewPage, lesson: lessonPage, diagnostic: diagnosticPage,
+  const pages = { home, plan: planPage, today: todayPage, coverage: coveragePage, review: reviewPage, lesson: lessonPage, diagnostic: diagnosticPage,
     progress: progressPage, cards: cardLibraryPage, candidates: candidatePage, offline: offlinePage,
-    library: knowledgeLibraryPage, 'library-notes': annotationsPage, 'library-offline': offlineReadingPage, foundations: foundationsPage };
+    library: knowledgeLibraryPage, 'library-notes': annotationsPage, 'library-offline': offlineReadingPage,
+    foundations: foundationsPage, transfers: foundationsPage };
   const exercises = page === 'review' ? batch?.kind !== 'cards' : ['lesson', 'diagnostic'].includes(page);
   round = exercises ? createRound(page, lesson) : null;
   cardsView = page === 'review' && batch?.kind !== 'errors'
@@ -820,8 +862,10 @@ function render(focus = true) {
   knowledgeLibrary = page === 'library' ? { ...route, profileId: offline.profileId, items: [], error: '', busy: true } : null;
   offlineReading = page === 'library-offline' ? { ...route, copies: [], offset: 0, busy: true, error: '', notice: '' } : null;
   annotationsView = page === 'library-notes' ? { records: [], profileId: offline.profileId, error: '', notice: '', busy: true } : null;
-  planView = page === 'plan' ? { data: null, error: '', busy: true, retry: false } : null;
-  foundationsView = page === 'foundations' ? { profileId: offline.profileId, unitId: route.unitId, error: '', busy: false } : null;
+  planView = ['plan', 'today'].includes(page) ?
+    { page, profileId: offline.profileId, data: null, error: '', busy: true, retry: false } : null;
+  foundationsView = ['foundations', 'transfers'].includes(page) ?
+    { page, profileId: offline.profileId, unitId: route.unitId, limit: route.limit, error: '', busy: false } : null;
   coverageView = page === 'coverage' ? { level: route.level, controller: new AbortController(), data: null, error: '', busy: false } : null;
   if (coverageView) lastCoverageLevel = coverageView.level;
   updateNav();
@@ -923,7 +967,8 @@ function feedbackSource(source) {
 
 function questionForm(question, current) {
   const { feedback, items, index, mode } = current;
-  const foundation = mode === 'foundation';
+  const foundation = mode === 'foundation' || mode === 'transfer';
+  const formId = mode === 'transfer' ? 'transfer-answer-form' : foundation ? 'foundation-answer-form' : 'answer-form';
   const attempt = foundation ? current.attempt : null;
   const locked = Boolean(attempt?.pending);
   const submitting = attempt?.pending?.busy;
@@ -953,7 +998,7 @@ function questionForm(question, current) {
       ${feedbackSource(feedback.source)}
     </div>
     <button class="button primary" type="button" data-action="${foundation ? 'foundation-next' : 'next'}">${index + 1 < items.length ? 'Дальше' : 'К результату'} <span aria-hidden="true">→</span></button>`
-    : `<form id="${foundation ? 'foundation-answer-form' : 'answer-form'}" aria-labelledby="question-title">
+    : `<form id="${formId}" aria-labelledby="question-title"${foundation ? ' data-supplemental-answer' : ''}>
       ${controls}<p class="form-error" id="form-error" role="alert"${foundation ? ' tabindex="-1"' : ''}>${escape(attempt?.error || '')}</p>
       ${locked ? submitting ? '<p role="status">Проверяем ответ…</p>' :
         '<button class="button outline" type="button" data-action="foundation-retry-answer">Повторить отправку</button>' :
@@ -977,16 +1022,24 @@ function renderPractice(focus = false) {
   if (focus) practice.querySelector(round.feedback ? '.feedback' : 'h2')?.focus();
 }
 
-function foundationHref(unitId) {
-  return '#/foundations' + (unitId ? '/' + encodeURIComponent(unitId) : '');
+function foundationHref(unitId, page = 'foundations') {
+  return '#/' + page + (unitId ? '/' + encodeURIComponent(unitId) : '');
+}
+
+function practicePanelId(active) {
+  return active.page === 'transfers' ? 'transfer-practice' : 'foundation-practice';
 }
 
 function foundationsPage() {
-  return `<a class="back text-link" href="${route.unitId ? foundationHref() : '#/'}">${route.unitId ? 'Все разделы' : 'К учебному маршруту'}</a>
-    <header class="page-heading"><h1 id="foundations-title" tabindex="-1">Кана и первые фразы</h1></header>
-    <div id="foundations">
-      <p class="form-error" id="foundations-error" role="alert" tabindex="-1"></p>
-      <div id="foundations-content"></div>
+  const transfer = route.page === 'transfers';
+  const back = route.unitId || route.limit ? foundationHref(null, route.page) : transfer ? '#/today' : '#/';
+  const backLabel = transfer ? (route.unitId || route.limit ? 'Все отложенные проверки' : 'К экрану «Сегодня»') :
+    route.unitId ? 'Все разделы' : 'К учебному маршруту';
+  return `<a class="back text-link" href="${back}">${backLabel}</a>
+    <header class="page-heading"><h1 id="${route.page}-title" data-supplemental-title tabindex="-1">${transfer ? 'Отложенные проверки' : 'Кана и первые фразы'}</h1></header>
+    <div id="${route.page}">
+      <p class="form-error" id="${route.page}-error" data-supplemental-error role="alert" tabindex="-1"></p>
+      <div id="${route.page}-content" data-supplemental-content></div>
     </div>`;
 }
 
@@ -1019,33 +1072,60 @@ function foundationUnitList(active) {
     </li>`).join('')}</ul>`;
 }
 
+function transferScheduleList(active) {
+  const { schedule, units } = active.data;
+  const available = new Set(units.map(unit => unit.id));
+  const solved = active.workspace.solved;
+  const due = schedule.some(item => item.status === 'due' && !solved.has(item.exerciseId));
+  return `${due ? '' : '<p role="status">На сегодня отложенных проверок нет.</p>'}
+    ${schedule.some(item => item.status === 'locked') ? '<p class="meta">Сначала пройдите урок. Проверка откроется через три дня.</p>' : ''}
+    <ul class="foundation-units" id="transfer-schedule">${schedule.map(item => {
+    const status = item.status === 'due' && solved.has(item.exerciseId) ? 'complete' : item.status;
+    const label = {
+      locked: 'Через три дня после урока',
+      waiting: item.dueAt ? 'Откроется ' + cardTime(item.dueAt) : 'Ожидает срока',
+      due: item.dueAt ? 'Доступна · С ' + cardTime(item.dueAt) : 'Доступна сейчас',
+      complete: 'Проверка пройдена',
+    }[status] ?? '';
+    const title = cardText(item.title);
+    return `<li class="memory-card" data-transfer-lesson="${escape(item.lessonId)}" data-status="${escape(status)}">
+      <h2>${status === 'due' && available.has(item.lessonId) ?
+        `<a class="text-link" href="${escape(foundationHref(item.lessonId, active.page))}">${title}</a>` : title}</h2>
+      <p>${label}</p>
+    </li>`;
+  }).join('')}</ul>`;
+}
+
 function foundationUnitContent(active) {
   const { unit, workspace } = active;
+  const prefix = active.page === 'transfers' ? 'transfer' : 'foundation';
   return `<section class="foundation-lesson narrow" aria-label="Материал раздела">
-      <p>${cardText(unit.intro)}</p>
-      <p id="foundation-unit-progress" class="foundation-progress">${foundationProgress([unit], workspace.solved)}</p>
-      <div id="foundation-examples"><h2>Примеры</h2>${foundationExamples(unit)}</div>
+      ${unit.intro ? `<p>${cardText(unit.intro)}</p>` : ''}
+      <p id="${prefix}-unit-progress" class="foundation-progress" data-supplemental-progress>${foundationProgress([unit], workspace.solved)}</p>
+      ${unit.examples?.length ? `<div id="${prefix}-examples"><h2>Примеры</h2>${foundationExamples(unit)}</div>` : ''}
+      ${active.page === 'transfers' && active.limit && !active.unitId ? '<div id="transfer-context"></div>' : ''}
     </section>
-    <section class="practice narrow" id="foundation-practice" aria-label="Практика раздела"></section>`;
+    <section class="practice narrow" id="${practicePanelId(active)}" aria-label="Практика раздела"></section>`;
 }
 
 function foundationsCurrent(active) {
   const currentRoute = readRoute();
   return foundationsView === active && offline.profileId === active.profileId &&
-    currentRoute.page === 'foundations' && currentRoute.unitId === active.unitId;
+    currentRoute.page === active.page && currentRoute.unitId === active.unitId && currentRoute.limit === active.limit;
 }
 
 function renderFoundations(active, focus) {
   if (!foundationsCurrent(active)) return;
-  const title = main.querySelector('#foundations-title');
-  title.textContent = active.unit?.title ?? 'Кана и первые фразы';
+  const title = main.querySelector('[data-supplemental-title]');
+  const transfer = active.page === 'transfers';
+  title.textContent = active.unit?.title ?? (transfer ? 'Отложенные проверки' : 'Кана и первые фразы');
   document.title = title.textContent + ' · NihongoAI';
-  main.querySelector('#foundations-error').textContent = active.error;
-  const content = main.querySelector('#foundations-content');
+  main.querySelector('[data-supplemental-error]').textContent = active.error;
+  const content = main.querySelector('[data-supplemental-content]');
   if (active.busy) {
     content.innerHTML = '<p role="status">Загружаем разделы…</p>';
   } else if (active.data) {
-    content.innerHTML = active.unit ? foundationUnitContent(active) : foundationUnitList(active);
+    content.innerHTML = active.unit ? foundationUnitContent(active) : transfer ? transferScheduleList(active) : foundationUnitList(active);
     if (active.unit) renderFoundationPractice(active);
   } else {
     content.innerHTML = active.profileId ?
@@ -1057,13 +1137,23 @@ function renderFoundations(active, focus) {
 function createFoundationRound(active) {
   const { unit, workspace } = active;
   const items = unit.exercises.filter(question => !workspace.solved.has(question.id) || workspace.attempts.get(question.id)?.pending);
-  return { mode: 'foundation', items, index: 0, feedback: null };
+  return { mode: active.page === 'transfers' ? 'transfer' : 'foundation', items, index: 0, feedback: null };
+}
+
+function dueTransferUnits(units, schedule, limit) {
+  const due = new Map(schedule.filter(item => item.status === 'due').map(item => [item.exerciseId, item.lessonId]));
+  let remaining = limit ?? Infinity;
+  return units.map(unit => {
+    const exercises = unit.exercises.filter(question => due.get(question.id) === unit.id).slice(0, remaining);
+    remaining -= exercises.length;
+    return { ...unit, exercises };
+  }).filter(unit => unit.exercises.length);
 }
 
 async function loadFoundations(active, focus = false) {
   if (active.busy) return;
   if (typeof active.profileId !== 'string') {
-    active.error = 'Тренажёр доступен в локальном профиле.';
+    active.error = active.page === 'transfers' ? 'Отложенные проверки доступны в локальном профиле.' : 'Тренажёр доступен в локальном профиле.';
     renderFoundations(active);
     return;
   }
@@ -1074,32 +1164,40 @@ async function loadFoundations(active, focus = false) {
   try {
     const profileId = await loadAppSession();
     if (!current() || profileId !== active.profileId) return;
-    const data = await request('foundations', { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]) });
+    const data = await request(active.page, { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]) });
     if (!current()) return;
     if (data?.profileId !== profileId) {
       active.error = 'Локальный профиль изменился. Откройте тренажёр ещё раз.';
       return;
     }
-    if (typeof data.version !== 'string' || !Array.isArray(data.units) || !Array.isArray(data.solvedIds)) {
+    const transfer = active.page === 'transfers';
+    if (typeof data.version !== 'string' || !Array.isArray(data.units) || !Array.isArray(data.solvedIds) ||
+        (transfer && !Array.isArray(data.schedule))) {
       active.error = 'Сервер вернул некорректный тренажёр.';
       return;
     }
-    if (foundationsWorkspace?.profileId !== profileId || foundationsWorkspace.version !== data.version) {
-      foundationsWorkspace = { profileId, version: data.version, attempts: new Map(), solved: new Set() };
+    const previous = practiceWorkspaces.get(active.page);
+    if (previous?.profileId !== profileId || previous.version !== data.version) {
+      practiceWorkspaces.set(active.page, { profileId, version: data.version, attempts: new Map(), solved: new Set() });
     }
-    active.workspace = foundationsWorkspace;
+    active.workspace = practiceWorkspaces.get(active.page);
     data.solvedIds.forEach(id => active.workspace.solved.add(id));
     active.data = data;
-    active.unit = data.units.find(unit => unit.id === active.unitId);
+    if (transfer) data.units = dueTransferUnits(data.units, data.schedule, active.limit);
+    active.unit = transfer && active.limit && !active.unitId && data.units.length ?
+      { title: 'Отложенные проверки', exercises: data.units.flatMap(unit => unit.exercises) } :
+      data.units.find(unit => unit.id === active.unitId);
     if (active.unit) active.round = createFoundationRound(active);
-    else if (active.unitId) active.error = 'Такого раздела нет. Выберите раздел из списка.';
+    else if (active.unitId && !(transfer && data.schedule.some(item => item.lessonId === active.unitId))) {
+      active.error = 'Такого раздела нет. Выберите раздел из списка.';
+    }
   } catch (error) {
     if (current()) active.error = error.status ? error.message : 'Не удалось загрузить тренажёр. Проверьте подключение к серверу.';
   } finally {
     if (current()) {
       active.busy = false;
       active.controller = null;
-      renderFoundations(active, focus && (active.data ? '#foundations-title' : '[data-action="foundation-reload"]'));
+      renderFoundations(active, focus && (active.data ? '[data-supplemental-title]' : '[data-action="foundation-reload"]'));
     }
   }
 }
@@ -1117,32 +1215,40 @@ function foundationAttempt(active) {
 
 function foundationSummary(active) {
   const { unit, data, workspace } = active;
+  const transfer = active.page === 'transfers';
   const { remaining } = foundationCounts([unit], workspace.solved);
-  const next = data.units[data.units.indexOf(unit) + 1];
-  return `<h2 tabindex="-1">${remaining ? 'Упражнения пройдены' : 'Раздел завершён'}</h2>
+  const next = transfer ? null : data.units[data.units.indexOf(unit) + 1];
+  return `<h2 tabindex="-1">${transfer ? (remaining ? 'Проверка завершена' : 'Проверка пройдена') :
+    remaining ? 'Упражнения пройдены' : 'Раздел завершён'}</h2>
     <p>${foundationProgress([unit], workspace.solved)}</p>
     <div class="actions">
       ${remaining ? '<button class="button primary" type="button" data-action="foundation-again">Повторить оставшиеся</button>' :
         next ? button(escape(foundationHref(next.id)), 'Следующий раздел') : ''}
-      ${button(foundationHref(), 'К разделам', 'outline')}
+      ${button(foundationHref(null, active.page), transfer ? 'К отложенным проверкам' : 'К разделам', 'outline')}
     </div>`;
 }
 
 function renderFoundationPractice(active, focus) {
   if (!foundationsCurrent(active) || !active.round) return;
   const { round, unit, workspace } = active;
-  const practice = main.querySelector('#foundation-practice');
+  const practice = main.querySelector('#' + practicePanelId(active));
   const question = round.items[round.index];
   round.attempt = foundationAttempt(active);
+  const context = main.querySelector('#transfer-context');
+  if (context) {
+    const scene = question && active.data.units.find(item => item.exercises.includes(question));
+    context.innerHTML = scene ? `<h2>${cardText(scene.title)}</h2><p>${cardText(scene.intro)}</p>
+      ${scene.examples?.length ? foundationExamples(scene) : ''}` : '';
+  }
   const keepFocus = focus && (document.activeElement === document.body || practice.contains(document.activeElement));
   practice.innerHTML = question ? questionForm(question, round) : foundationSummary(active);
-  main.querySelector('#foundation-unit-progress').innerHTML = foundationProgress([unit], workspace.solved);
+  main.querySelector('[data-supplemental-progress]').innerHTML = foundationProgress([unit], workspace.solved);
   if (keepFocus) practice.querySelector(focus)?.focus();
 }
 
 function recordFoundationDraft(control) {
   const active = foundationsView;
-  if (control.form?.id !== 'foundation-answer-form' || !active?.round || control.name !== 'answer') return;
+  if (!control.form?.hasAttribute('data-supplemental-answer') || !active?.round || control.name !== 'answer') return;
   if (control.type === 'radio' && !control.checked) return;
   const attempt = foundationAttempt(active);
   if (attempt && !attempt.pending) attempt.answer = control.value;
@@ -1167,11 +1273,11 @@ async function answerFoundation(active, answer) {
   pending.busy = true;
   attempt.error = '';
   const current = () => foundationsCurrent(active) && active.round === round && round.items[round.index] === question;
-  const sameWorkspace = () => foundationsWorkspace === workspace && offline.profileId === profileId;
+  const sameWorkspace = () => practiceWorkspaces.get(active.page) === workspace && offline.profileId === profileId;
   renderFoundationPractice(active);
   let focus = '#form-error';
   try {
-    const data = await request('foundations', {
+    const data = await request(active.page, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       signal: AbortSignal.timeout(8000),
@@ -1196,7 +1302,7 @@ async function answerFoundation(active, answer) {
       workspace.attempts.delete(question.id);
       if (current()) {
         Object.assign(active, { data: null, round: null, unit: null, error: error.message });
-        renderFoundations(active, '#foundations-error');
+        renderFoundations(active, '[data-supplemental-error]');
       }
     } else if (error.status === 400) {
       attempt.pending = null;
@@ -1208,8 +1314,9 @@ async function answerFoundation(active, answer) {
   } finally {
     pending.busy = false;
     if (current()) renderFoundationPractice(active, focus);
-    else if (sameWorkspace() && foundationsView?.workspace === workspace && foundationsView?.round) {
-      renderFoundationPractice(foundationsView);
+    else if (sameWorkspace() && foundationsView?.workspace === workspace && foundationsView?.data) {
+      if (foundationsView.round) renderFoundationPractice(foundationsView);
+      else renderFoundations(foundationsView);
     }
   }
 }
@@ -3612,9 +3719,10 @@ function loadAppSession() {
       libraryDraft = null;
       libraryExercisePending = null;
       annotationWorkspace = null;
-      foundationsWorkspace = null;
+      practiceWorkspaces.clear();
       if (knowledgeLibrary || cardLibrary?.screen?.fromLibrary || glossaryView || annotationsView ||
-          annotationEditor || offlineReading || coverageView || foundationsView || ['home', 'plan', 'progress'].includes(route.page)) {
+          annotationEditor || offlineReading || coverageView || foundationsView ||
+          ['home', 'plan', 'today', 'progress'].includes(route.page)) {
         render(Boolean(glossaryView || annotationEditor));
       }
     }
@@ -3897,7 +4005,7 @@ main.addEventListener('change', event => {
 });
 
 main.addEventListener('submit', async event => {
-  if (event.target.id === 'foundation-answer-form') {
+  if (event.target.hasAttribute('data-supplemental-answer')) {
     event.preventDefault();
     if (foundationsView) await answerFoundation(foundationsView, new FormData(event.target).get('answer'));
     return;

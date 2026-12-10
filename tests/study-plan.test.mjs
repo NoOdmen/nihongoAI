@@ -113,3 +113,30 @@ test('при пройденных уроках и отсутствии памя�
   });
   assert.deepEqual(buildStudyPlan({ course, state, memory: null, minutes: 120 }), plan);
 });
+
+test('Сегодня ставит ошибки и наступившие сроки перед переносом и уроком', () => {
+  const [intro, cafe] = course.lessons;
+  const rows = intro.exercises.map(question => [question, 'lesson', true]);
+  rows.push([cafe.exercises[0], 'lesson', false]);
+  const state = progress(rows);
+  const transfers = [{ status: 'due' }, { status: 'waiting', dueAt: nextDueAt }];
+  const full = buildStudyPlan({ course, state, memory: memory(4, 20, 1), minutes: 20, mode: 'today', transfers });
+  assert.deepEqual(full.steps.map(step => step.kind), ['errors', 'cards', 'transfers', 'lesson']);
+  assert.equal(full.steps[1].limit, 4);
+  assert.deepEqual(full.transfers, { due: 1, nextDueAt });
+
+  const short = buildStudyPlan({ course, state, memory: memory(10, 0, 0), minutes: 10, mode: 'today', transfers });
+  assert.deepEqual(short.steps.map(step => step.kind), ['errors', 'cards']);
+  assert.deepEqual(short.nextLesson, { id: cafe.id, title: cafe.title });
+  assert.deepEqual(short.deferred, { errors: 0, cards: 2, transfers: 1 });
+  assert.equal(short.remainingMinutes, 0);
+
+  const manual = buildStudyPlan({ course, state, memory: memory(10, 0, 0), minutes: 10, transfers });
+  assert.equal(manual.steps.at(-1).lessonId, cafe.id);
+});
+
+test('Сегодня предлагает начальные упражнения и учитывает уже наступивший срок карточки', () => {
+  const plan = buildStudyPlan({ course, state: progress(), memory: memory(1, 8, 0), minutes: 10,
+    mode: 'today', beginnerFoundations: 2 });
+  assert.deepEqual(plan.steps.map(({ kind, minutes }) => [kind, minutes]), [['cards', 1], ['foundations', 4]]);
+});

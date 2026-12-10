@@ -273,6 +273,76 @@
           ]
         }
       ]
+    },
+    {
+      "id": "nihongoai-transfer",
+      "title": "Задания на перенос NihongoAI",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "transfers-v1",
+          "locator": "knowledge/transfers.json",
+          "sha256": "188d399fbdd46de9bbe8d8bad3a6ddd63c327fd46a84cb9f9a301cbae06cc1f2",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские сцены и задания NihongoAI для переноса изученных конструкций.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "introductions",
+              "title": "Вопрос на волонтёрской встрече",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "transfer-introductions-job",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/0/exercises/0"
+                  },
+                  "sha256": "78510cc90581598a44048dccd6efd388066a6509d1219ae15baa3d7f2593bd8f"
+                }
+              ]
+            },
+            {
+              "id": "cafe-order",
+              "title": "Заказ в школьной столовой",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "transfer-cafe-soup",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/1/exercises/0"
+                  },
+                  "sha256": "9c25d6fef983c1ee3d7c292482e56a93efdfd7e2bd091f757725f88fa047f9bb"
+                }
+              ]
+            },
+            {
+              "id": "meeting-plans",
+              "title": "Встреча перед выставкой",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "transfer-meeting-exhibition",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/2/exercises/0"
+                  },
+                  "sha256": "b16732a4e136e4bf4fba9acb58a25f02b944621c9b5e963634d729bd925ef330"
+                }
+              ]
+            }
+          ]
+        }
+      ]
     }
   ]
 }

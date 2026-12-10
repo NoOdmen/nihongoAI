@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { loadCourse, grade, publicCourse } from './lib/course.mjs';
 import { verifyCourseAssessment } from './lib/course-assessment.mjs';
 import { coverageTopicSkills, loadCourseCoverage } from './lib/course-coverage.mjs';
-import { loadFoundations } from './lib/foundations-course.mjs';
+import { loadFoundations, loadTransfers } from './lib/foundations-course.mjs';
 import { normalizeGlossaryQuery, openCourseGlossary } from './lib/course-glossary.mjs';
 import { openProgress } from './lib/progress.mjs';
 import { defaultProfileDir, progressFilename } from './lib/profile.mjs';
@@ -23,6 +23,9 @@ const assessmentSources = verifyCourseAssessment(course, sourceRegistry);
 const coverage = loadCourseCoverage(join(import.meta.dirname, 'knowledge', 'coverage.json'), course, assessmentSources);
 const coverageTopicsByLevel = coverageTopicSkills(coverage);
 const foundations = loadFoundations(join(import.meta.dirname, 'knowledge', 'foundations.json'), sourceRegistry);
+const transferCourse = loadTransfers(join(import.meta.dirname, 'knowledge', 'transfers.json'), sourceRegistry, course);
+const transferMapping = transferCourse.units.map(unit => ({ lessonId: unit.id, exerciseId: unit.exercises[0].id }));
+const transferUnitByLesson = new Map(transferCourse.units.map(unit => [unit.id, unit]));
 const courseGlossary = openCourseGlossary(course);
 const lessonIds = new Set(course.lessons.map(lesson => lesson.id));
 const diagnostics = new Map(course.diagnostic.map(exercise => [exercise.id, exercise]));
@@ -328,6 +331,8 @@ async function cardCandidateAction(request) {
 }
 
 async function studyPlan(request) {
+  const { searchParams } = new URL(request.url, 'http://localhost');
+  const mode = searchParams.get('mode') === 'today' ? 'today' : undefined;
   let minutes;
   if (request.method === 'PUT') {
     ({ minutes } = (await readJson(request)) ?? {});
@@ -339,8 +344,14 @@ async function studyPlan(request) {
     minutes = await progress.studyMinutes();
   }
   const state = await progress.snapshot();
+  const transfers = mode === 'today' ? progress.transferStatus?.(transferCourse.version, transferMapping) : undefined;
+  let beginnerFoundations = 0;
+  if (mode === 'today' && progress.learningEntry?.()?.path === 'beginner') {
+    const solved = new Set(progress.foundationProgress(foundations.version));
+    beginnerFoundations = [...foundations.questions.keys()].filter(id => !solved.has(id)).length;
+  }
   return {
-    ...buildStudyPlan({ course, state, memory: progress.listCards?.() ?? null, minutes }),
+    ...buildStudyPlan({ course, state, memory: progress.listCards?.() ?? null, minutes, mode, transfers, beginnerFoundations }),
     durations: studyDurations,
   };
 }
@@ -359,11 +370,7 @@ async function localLearningEntry(request) {
   return { profileId, learningEntry };
 }
 
-async function localFoundations(request) {
-  if (!progress.foundationProgress) throw new RequestError(501, 'Тренажёр каны доступен в локальном профиле.');
-  const profileId = progress.profileId();
-  const { version, units, questions } = foundations;
-  if (request.method === 'GET') return { profileId, version, units, solvedIds: progress.foundationProgress(version) };
+async function readSupplementalAttempt(request, profileId, { version, questions }) {
   const input = await readJson(request, 4096);
   if (!isCardText(input?.profileId, 128) || !input.profileId || !isUuid(input.requestId) ||
       !isCardKey(input.exerciseId) || !isCardKey(input.version) || !isCardText(input.answer, 240) || !input.answer.trim()) {
@@ -373,17 +380,54 @@ async function localFoundations(request) {
   if (input.version !== version) throw new RequestError(409, 'Курс изменился. Откройте раздел ещё раз.');
   const question = questions.get(input.exerciseId);
   if (!question) throw new RequestError(404, 'Задание недоступно.');
-  const { exercise, source } = question;
-  const correct = grade(exercise, input.answer);
+  return { input, question };
+}
+
+function gradeSupplemental({ exercise, source }, answer) {
+  const correct = grade(exercise, answer);
   if (correct === null) throw new RequestError(400, 'Проверьте, что ответ заполнен полностью.');
+  return { correct, expected: exercise.answers[0], explanation: exercise.explanation, source };
+}
+
+async function localFoundations(request) {
+  if (!progress.foundationProgress) throw new RequestError(501, 'Тренажёр каны доступен в локальном профиле.');
+  const profileId = progress.profileId();
+  const { version, units } = foundations;
+  if (request.method === 'GET') return { profileId, version, units, solvedIds: progress.foundationProgress(version) };
+  const { input, question } = await readSupplementalAttempt(request, profileId, foundations);
+  const result = gradeSupplemental(question, input.answer);
   if (!progress.recordFoundationAttempt({
-    requestId: input.requestId, exerciseId: input.exerciseId, contentVersion: version, answer: input.answer, correct,
+    requestId: input.requestId, exerciseId: input.exerciseId, contentVersion: version, answer: input.answer, correct: result.correct,
   })) throw new RequestError(409, 'Попытка с этим идентификатором уже сохранена.');
-  return {
-    profileId,
-    result: { correct, expected: exercise.answers[0], explanation: exercise.explanation, source },
-    solvedIds: progress.foundationProgress(version),
-  };
+  return { profileId, result, solvedIds: progress.foundationProgress(version) };
+}
+
+async function localTransfers(request) {
+  if (!progress.transferStatus) throw new RequestError(501, 'Отложенные проверки доступны в локальном профиле.');
+  const profileId = progress.profileId();
+  const { version } = transferCourse;
+  const solvedIds = rows => rows.filter(item => item.status === 'complete').map(item => item.exerciseId);
+  if (request.method === 'GET') {
+    const rows = progress.transferStatus(version, transferMapping);
+    return {
+      profileId, version, solvedIds: solvedIds(rows),
+      schedule: rows.map(item => ({ ...item, title: transferUnitByLesson.get(item.lessonId).title })),
+      units: rows.filter(item => item.status === 'due').map(item => transferUnitByLesson.get(item.lessonId)),
+    };
+  }
+  const { input, question } = await readSupplementalAttempt(request, profileId, transferCourse);
+  const now = new Date();
+  const lessonId = question.source.chapterId;
+  const item = { lessonId, exerciseId: input.exerciseId };
+  const [check] = progress.transferStatus(version, [item], now);
+  if (check.status === 'locked' || check.status === 'waiting') {
+    throw new RequestError(409, 'Отложенная проверка ещё недоступна.');
+  }
+  const result = gradeSupplemental(question, input.answer);
+  if (!progress.recordTransferAttempt({
+    ...item, requestId: input.requestId, contentVersion: version, answer: input.answer, correct: result.correct,
+  }, now)) throw new RequestError(409, 'Проверка уже пройдена или такой запрос сохранён с другим ответом.');
+  return { profileId, result, solvedIds: solvedIds(progress.transferStatus(version, transferMapping, now)) };
 }
 
 const knowledgeSourceId = /^source-[0-9a-f]{64}$/u;
@@ -605,6 +649,8 @@ const server = createServer(async (request, response) => {
       json(response, 200, await localLearningEntry(request));
     } else if ((method === 'GET' || method === 'POST') && path === '/api/foundations') {
       json(response, 200, await localFoundations(request));
+    } else if ((method === 'GET' || method === 'POST') && path === '/api/transfers') {
+      json(response, 200, await localTransfers(request));
     } else if (method === 'GET' && path === '/api/coverage') {
       json(response, 200, coverage);
     } else if (method === 'GET' && path === '/api/coverage/local') {
