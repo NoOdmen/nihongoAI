@@ -218,7 +218,7 @@ function diagnosticPage() {
 
 function targetedPracticePage(title, label) {
   return `<header class="page-heading"><h1 tabindex="-1">${escape(title)}</h1></header>
-    <section class="practice narrow" id="practice" aria-label="${label}"></section>`;
+    <section class="practice narrow" id="practice" aria-label="${escape(label)}"></section>`;
 }
 
 function planPage() {
@@ -385,7 +385,9 @@ async function loadCoverage(active) {
   active.error = '';
   renderCoverage(active);
   try {
-    active.data = await request('coverage', { signal: AbortSignal.any([active.controller.signal, AbortSignal.timeout(8000)]) });
+    const data = await request('coverage', { signal: AbortSignal.any([active.controller.signal, AbortSignal.timeout(8000)]) });
+    if (!Array.isArray(data?.levels)) throw new Error('Некорректная карта программы.');
+    active.data = data;
   } catch (error) {
     if (!active.controller.signal.aborted) {
       active.error = error.status ? error.message : 'Не удалось загрузить карту программы. Попробуйте ещё раз.';

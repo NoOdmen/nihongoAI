@@ -84,6 +84,13 @@ try {
   await heading('Задание уже выполнено').waitFor();
   await link('Ко всем заданиям диагностики').click();
   await page.getByRole('heading', { name: /Катя хочет представиться/u }).waitFor();
+
+  await page.route('**/api/coverage', route => route.fulfill({ contentType: 'application/json', body: 'null' }));
+  await page.goto(server.url + '/#/coverage?level=N5');
+  await button('Загрузить карту ещё раз').waitFor();
+  await page.unroute('**/api/coverage');
+  await button('Загрузить карту ещё раз').click();
+  await exactLesson.waitFor();
   assert.deepEqual(errors, []);
   console.log('Карта программы проверена на 320 px. Прямые ссылки открывают точные задания и сохраняют обычный прогресс.');
 } finally {
