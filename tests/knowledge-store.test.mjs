@@ -569,7 +569,7 @@ test('миграция v2 сохраняет оригинал, извлечен�
   {
     using v2 = new DatabaseSync(path);
     v2.exec(`DROP TABLE knowledge_coverage_links; DROP TABLE knowledge_practice_attempts; DROP TABLE knowledge_practice_exercises;
-      DROP TABLE knowledge_annotations; PRAGMA user_version = 2;`);
+      DROP TABLE knowledge_annotations; ALTER TABLE knowledge_reviews DROP COLUMN scope_json; PRAGMA user_version = 2;`);
   }
 
   using reopened = open(path);
@@ -774,8 +774,8 @@ test('миграция v3 сохраняет личную запись и раз
   }
   {
     using v3 = new DatabaseSync(path);
-    v3.exec(`DROP TABLE knowledge_coverage_links; DROP TABLE knowledge_practice_attempts;
-      DROP TABLE knowledge_practice_exercises; PRAGMA user_version = 3;`);
+    v3.exec(`DROP TABLE knowledge_coverage_links; DROP TABLE knowledge_practice_attempts; DROP TABLE knowledge_practice_exercises;
+      ALTER TABLE knowledge_reviews DROP COLUMN scope_json; PRAGMA user_version = 3;`);
   }
   using migrated = open(path);
   using db = new DatabaseSync(path);
@@ -888,7 +888,7 @@ test('миграция v4 сохраняет проверенное задани
   }
   {
     using v4 = new DatabaseSync(path);
-    v4.exec('DROP TABLE knowledge_coverage_links; PRAGMA user_version = 4;');
+    v4.exec('DROP TABLE knowledge_coverage_links; ALTER TABLE knowledge_reviews DROP COLUMN scope_json; PRAGMA user_version = 4;');
   }
   using migrated = open(path);
   using db = new DatabaseSync(path);
@@ -897,5 +897,137 @@ test('миграция v4 сохраняет проверенное задани
   assert.deepEqual(migrated.coverageLinks(new Map([[link.topicId, new Set([link.skillId])]])),
     { links: [], hasMore: false });
   assert.equal(migrated.importCoverageLink(link, at(7)).status, 'imported');
+  assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
+});
+
+test('ограниченный допуск Word принимает только канонические непересекающиеся области с извлечённым текстом', t => {
+  const path = diskFixture(t);
+  using store = open(path);
+  using peer = open(path);
+  const { sourceId } = libraryFixture(store, 'Контроль областей.docx', [[2, '第一章'], [5, '未確認'], [9, '第二章'], [13, '未確認の節']]);
+  const inspected = store.inspect(sourceId);
+  const request = { sourceId, reviewToken: inspected.reviewToken, evidence: 'Явно подтверждены только две главы.' };
+  const first = { chapterTitle: 'Первая область', startParagraph: 1, endParagraph: 2 };
+  const second = { chapterTitle: 'Вторая область', startParagraph: 9, endParagraph: 10 };
+  for (const scope of [
+    null, [],
+    [{ ...first, startParagraph: 0 }],
+    [{ ...first, endParagraph: 1.5 }],
+    [{ ...first, startParagraph: 3, endParagraph: 4 }],
+    [{ ...first, endParagraph: 5 }, { ...second, startParagraph: 5 }],
+    [first, { ...second, chapterTitle: ' ' }],
+  ]) {
+    assert.equal(store.review({ ...request, scope }, at(3)), null);
+  }
+  assert.equal(store.libraryPage(sourceId), null);
+  const text = store.stage(payload, at(3));
+  assert.equal(store.finish(store.claim(at(4)), extracted, at(5)), true);
+  const textInspection = store.inspect(text.sourceId);
+  assert.equal(store.review({ ...request, sourceId: text.sourceId, reviewToken: textInspection.reviewToken,
+    scope: [first] }, at(6)), null);
+
+  const receipt = store.review({ ...request, scope: [second, { ...first, chapterTitle: ' Первая область ' }] }, at(7));
+  assert.deepEqual(receipt.scope, [first, second]);
+  assert.equal(receipt.alreadyReviewed, false);
+  assert.deepEqual(peer.review({ ...request, scope: [first, second] }, at(8)), { ...receipt, alreadyReviewed: true });
+  assert.equal(store.review({ ...request, scope: [first] }, at(9)), null);
+  assert.equal(store.review(request, at(9)), null);
+  assert.deepEqual(peer.inspect(sourceId), inspected);
+
+  const page = store.libraryPage(sourceId);
+  assert.deepEqual(page.fragments.map(({ position }) => position.index), [2, 9]);
+  assert.deepEqual(store.libraryPage(sourceId, { q: '未確認' }).fragments, []);
+  assert.doesNotMatch(JSON.stringify(store.list()), /Первая область|Вторая область|scope/u);
+  assert.doesNotMatch(JSON.stringify(store.libraryOfflineSnapshot(sourceId)), /Первая область|Вторая область|scope|未確認/u);
+  using db = new DatabaseSync(path);
+  const saved = db.prepare('SELECT review_token, scope_json FROM knowledge_reviews WHERE source_id = ?').get(sourceId);
+  assert.equal(saved.scope_json, JSON.stringify([first, second]));
+  assert.notEqual(saved.review_token, inspected.reviewToken);
+});
+
+test('сужение допуска ограничивает библиотеку, офлайн-чтение, заметки, задания и привязки к программе', t => {
+  const path = diskFixture(t);
+  using store = open(path);
+  const { sourceId, jobId } = libraryFixture(store, 'Одна проверенная глава.docx', [[2, '前章'], [7, '承認済み'], [10, '後章']]);
+  approveForLibrary(store, sourceId, at(3));
+  const [outside, inside] = store.libraryPage(sourceId).fragments;
+  const complete = store.libraryOfflineSnapshot(sourceId);
+  const draft = { sourceId, fragmentSha256: outside.sha256, position: outside.position };
+  const note = store.saveAnnotation({ ...draft, kind: 'note', revision: 0, text: 'Собственная заметка', requestId: 'private' }, at(4));
+  const outerExercise = store.importPracticeExercise(practiceExample(sourceId, outside), at(4));
+  const innerExercise = store.importPracticeExercise(practiceExample(sourceId, inside), at(5));
+  const given = store.practiceExercises(sourceId).exercises.find(({ id }) => id === outerExercise.exerciseId);
+  const outerLink = coverageExample(sourceId, outside);
+  const innerLink = coverageExample(sourceId, inside);
+  assert.equal(store.importCoverageLink(outerLink, at(6)).status, 'imported');
+  assert.equal(store.importCoverageLink(innerLink, at(6)).status, 'imported');
+  const allowedTopics = new Map([[outerLink.topicId, new Set([outerLink.skillId])]]);
+  assert.equal(store.coverageLinks(allowedTopics).links.length, 2);
+
+  store.quarantine(sourceId, at(7));
+  const scope = [{ chapterTitle: 'Разрешённая глава', startParagraph: 7, endParagraph: 9 }];
+  const token = store.inspect(sourceId).reviewToken;
+  assert.equal(store.review({ sourceId, reviewToken: token, evidence: 'Локально сверена глава.', scope }, at(3)).revision, 2);
+  const scoped = store.libraryOfflineSnapshot(sourceId);
+  assert.notEqual(scoped.version, complete.version);
+  assert.deepEqual(scoped.fragments, [inside]);
+  assert.deepEqual(store.libraryPage(sourceId).fragments, [inside]);
+  assert.deepEqual(store.libraryPage(sourceId, { offset: 1 }).fragments, []);
+  assert.deepEqual(store.librarySources().sources, [scoped.source]);
+  assert.equal(store.annotation(note.id).annotation.readable, false);
+  assert.equal(store.saveAnnotation({ ...draft, kind: 'bookmark', revision: 0, text: '', requestId: 'outside' }, at(8)), null);
+  const bookmark = store.saveAnnotation({ sourceId, fragmentSha256: inside.sha256, position: inside.position,
+    kind: 'bookmark', revision: 0, text: '', requestId: 'inside' }, at(8));
+  assert.equal(store.annotation(bookmark.id).annotation.offset, 0);
+  const exercises = store.practiceExercises(sourceId).exercises;
+  assert.deepEqual(exercises.map(({ id }) => id), [innerExercise.exerciseId]);
+  assert.equal(exercises[0].anchor.offset, 0);
+  assert.deepEqual(store.checkPracticeExercise({ exerciseId: given.id, version: given.version, requestId: 'forbidden',
+    answer: 'Танака' }, at(9)), { status: 'unavailable' });
+  assert.deepEqual(store.coverageLinks(allowedTopics), { links: [], hasMore: false });
+  assert.deepEqual(store.importCoverageLink(outerLink, at(9)), { status: 'unavailable' });
+  const newLink = store.importCoverageLink(innerLink, at(9));
+  assert.equal(newLink.status, 'imported');
+  assert.equal(store.coverageLinks(allowedTopics).links[0].anchor.offset, 0);
+
+  using db = new DatabaseSync(path);
+  const editScope = db.prepare('UPDATE knowledge_reviews SET scope_json = ? WHERE source_id = ? AND revision = 2');
+  for (const tampered of [null, JSON.stringify([{ ...scope[0], endParagraph: 10 }])]) {
+    editScope.run(tampered, sourceId);
+    assert.equal(store.libraryPage(sourceId), null);
+    assert.equal(store.libraryOfflineSnapshot(sourceId, { includeFragments: false }), null);
+    assert.equal(store.annotation(bookmark.id).annotation.readable, false);
+    assert.equal(store.practiceExercises(sourceId), null);
+    assert.deepEqual(store.coverageLinks(allowedTopics), { links: [], hasMore: false });
+  }
+  editScope.run(JSON.stringify(scope), sourceId);
+  assert.equal(store.libraryOfflineSnapshot(sourceId).version, scoped.version);
+  const changed = '変更された前章';
+  db.prepare('UPDATE knowledge_fragments SET text = ?, sha256 = ? WHERE job_id = ? AND fragment_index = 0')
+    .run(changed, digest(changed), jobId);
+  assert.equal(store.libraryPage(sourceId), null);
+  assert.equal(store.libraryOfflineSnapshot(sourceId), null);
+  assert.deepEqual(store.coverageLinks(allowedTopics), { links: [], hasMore: false });
+});
+
+test('миграция v5 оставляет прежний полный допуск и версию офлайн-снимка', t => {
+  const path = diskFixture(t);
+  let sourceId;
+  let original;
+  {
+    using store = open(path);
+    ({ sourceId } = libraryFixture(store, 'Полный допуск.docx', [[2, '最初'], [7, '続き']]));
+    approveForLibrary(store, sourceId);
+    original = store.libraryOfflineSnapshot(sourceId);
+  }
+  {
+    using v5 = new DatabaseSync(path);
+    v5.exec('ALTER TABLE knowledge_reviews DROP COLUMN scope_json; PRAGMA user_version = 5;');
+  }
+  using migrated = open(path);
+  using db = new DatabaseSync(path);
+  assert.equal(db.prepare('PRAGMA user_version').get().user_version, knowledgeSchemaVersion);
+  assert.equal(db.prepare('SELECT scope_json FROM knowledge_reviews').get().scope_json, null);
+  assert.deepEqual(migrated.libraryOfflineSnapshot(sourceId), original);
   assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
 });

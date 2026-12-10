@@ -140,7 +140,30 @@ class KnowledgeDocxCliTest(unittest.TestCase):
             self.assertEqual(solved['chapter']['source']['rights'], 'local')
             self.assertEqual(invoke('quarantine', source_id)['status'], 'quarantined')
             self.assertEqual(invoke('review', source_id, token, evidence, expected=1)['error'], 'source_state_conflict')
-            self.assertNotEqual(invoke('inspect', source_id)['reviewToken'], token)
+            inspected_again = invoke('inspect', source_id)
+            self.assertNotEqual(inspected_again['reviewToken'], token)
+            scope_file = workspace / 'chapter-review.json'
+            scope = [{'chapterTitle': 'Фраза из таблицы', 'startParagraph': 3, 'endParagraph': 3}]
+            scope_file.write_text(json.dumps({'evidence': evidence, 'chapters': scope}, ensure_ascii=False),
+                                  encoding='utf-8-sig')
+            scoped = invoke('review-chapters', source_id, inspected_again['reviewToken'], str(scope_file))
+            self.assertEqual(scoped['scope'], scope)
+            self.assertTrue(invoke('review-chapters', source_id, inspected_again['reviewToken'],
+                                   str(scope_file))['alreadyReviewed'])
+            visible = subprocess.run([
+                'node', '--disable-warning=ExperimentalWarning', '--input-type=module', '--eval', """
+                    import { openKnowledgeStore } from './lib/knowledge-store.mjs';
+                    const [, filename, sourceId] = process.argv;
+                    const store = openKnowledgeStore(filename);
+                    try {
+                      process.stdout.write(JSON.stringify(store.libraryOfflineSnapshot(sourceId).fragments));
+                    } finally {
+                      store.close();
+                    }
+                """, profile / 'knowledge.sqlite', source_id,
+            ], cwd=release, check=True, capture_output=True, encoding='utf-8', timeout=30)
+            self.assertEqual([(item['text'], item['position']) for item in json.loads(visible.stdout)],
+                             [('表の文', {'kind': 'docx-paragraph', 'index': 3})])
             self.assertEqual(source.read_bytes(), original)
 
 

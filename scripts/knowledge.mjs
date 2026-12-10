@@ -10,7 +10,8 @@ const maxSourceBytes = 16 * 1024 * 1024;
 const maxAuthorRecordBytes = 32 * 1024;
 const argumentCounts = new Map([
   ['formats', 0], ['stage', 1], ['list', 0], ['work', 0], ['cancel', 1], ['retry', 1],
-  ['inspect', 1], ['review', 3], ['quarantine', 1], ['exercise-import', 1], ['coverage-import', 1], ['backup', 1], ['restore', 2],
+  ['inspect', 1], ['review', 3], ['review-chapters', 3], ['quarantine', 1],
+  ['exercise-import', 1], ['coverage-import', 1], ['backup', 1], ['restore', 2],
 ]);
 
 class CommandError extends Error {
@@ -129,6 +130,11 @@ async function run([action, ...args]) {
   const exercise = action === 'exercise-import' ? await readAuthorRecord(args[0], 'exercise') : null;
   const coverageLink = action === 'coverage-import' ? await readAuthorRecord(args[0], 'coverage_link') : null;
   if (action === 'coverage-import') await checkCoverageTarget(coverageLink);
+  const chapterReview = action === 'review-chapters' ? await readAuthorRecord(args[2], 'chapters') : null;
+  if (action === 'review-chapters' && (typeof chapterReview?.evidence !== 'string' ||
+      !Array.isArray(chapterReview.chapters) || !chapterReview.chapters.length)) {
+    throw new CommandError('chapters_invalid', 'Укажите основание локального допуска и диапазоны глав Word.');
+  }
   const database = join(directory, 'knowledge.sqlite');
   if (original) {
     await mkdir(directory, { recursive: true });
@@ -139,7 +145,7 @@ async function run([action, ...args]) {
       if (action === 'work') return { status: 'idle' };
       if (action === 'exercise-import') throw exerciseSourceUnavailable();
       if (action === 'coverage-import') throw coverageSourceUnavailable();
-      if (action === 'inspect' || action === 'review' || action === 'quarantine') {
+      if (['inspect', 'review', 'review-chapters', 'quarantine'].includes(action)) {
         throw new CommandError('source_state_conflict', 'Источник отсутствует, не готов или изменился после просмотра.');
       }
       throw new CommandError('job_state_conflict', 'Задача отсутствует или её статус изменился.');
@@ -167,9 +173,11 @@ async function run([action, ...args]) {
       }
       return imported;
     }
-    if (action === 'inspect' || action === 'review' || action === 'quarantine') {
+    if (['inspect', 'review', 'review-chapters', 'quarantine'].includes(action)) {
       const [sourceId, reviewToken, evidence] = args;
-      const result = action === 'review' ? store.review({ sourceId, reviewToken, evidence }) : store[action](sourceId);
+      const result = chapterReview ? store.review({
+        sourceId, reviewToken, evidence: chapterReview.evidence, scope: chapterReview.chapters,
+      }) : action === 'review' ? store.review({ sourceId, reviewToken, evidence }) : store[action](sourceId);
       if (!result) throw new CommandError('source_state_conflict', 'Источник отсутствует, не готов или изменился после просмотра.');
       return result;
     }

@@ -142,3 +142,55 @@ test('Офлайн-копия привязана к профилю и к дей�
     await rm(profile, { recursive: true, force: true, maxRetries: 3 });
   }
 });
+
+test('Ограниченный допуск Word сохраняет исходные абзацы во всех локальных ответах', async () => {
+  const profile = await mkdtemp(join(tmpdir(), 'nihongo-library-chapters-http-'));
+  let server, store;
+  async function get(endpoint, query) {
+    const response = await fetch(`${server.url}/api/library${endpoint}?${new URLSearchParams(query)}`);
+    assert.equal(response.headers.get('cache-control'), 'no-store');
+    return { status: response.status, data: await response.json() };
+  }
+  try {
+    server = await launch(root, profile);
+    store = openKnowledgeStore(join(profile, 'knowledge.sqlite'));
+    const bytes = Buffer.from('Синтетический исходник Word.');
+    const sha256 = createHash('sha256').update(bytes).digest('hex');
+    const { sourceId } = store.stage({ displayName: 'Четыре главы.docx', bytes, sha256, format: 'docx' });
+    const fragments = [
+      [2, 'Пропустить — черновой раздел.'],
+      [5, 'Глава 自己紹介.'],
+      [8, 'Проверенная фраза こんにちは。'],
+      [12, 'Пропустить — отдельный ответ.'],
+    ].map(([index, text]) => ({ text, position: { kind: 'docx-paragraph', index } }));
+    assert.equal(store.finish(store.claim(), { extractorVersion: 'synthetic-v1', status: 'extracted', fragments, issues: [] }), true);
+    const { reviewToken } = store.inspect(sourceId);
+    const scope = [{ chapterTitle: 'Знакомство', startParagraph: 5, endParagraph: 8 }];
+    const approval = store.review({ sourceId, reviewToken, evidence: 'Авторская локальная сверка главы.', scope });
+    assert.equal(approval.status, 'reviewed');
+    assert.deepEqual(approval.scope, scope);
+
+    const online = await get('', { sourceId, limit: 1 });
+    assert.equal(online.status, 200);
+    assert.equal(online.data.total, 2);
+    assert.equal(online.data.hasMore, true);
+    assert.deepEqual(online.data.fragments[0].position, fragments[1].position);
+    assert.deepEqual((await get('', { sourceId, offset: 1, limit: 1 })).data.fragments[0].position, fragments[2].position);
+    const search = await get('', { sourceId, q: 'Пропустить' });
+    assert.equal(search.status, 200);
+    assert.deepEqual(search.data.fragments, []);
+    assert.equal(search.data.total, 0);
+
+    const cached = await get('/offline', { sourceId });
+    assert.equal(cached.status, 200);
+    assert.deepEqual(cached.data.fragments.map(({ position }) => position), [fragments[1].position, fragments[2].position]);
+    assert.equal(JSON.stringify(cached.data).includes('Пропустить'), false);
+    assert.equal((await get('/offline', { sourceId, version: cached.data.version })).status, 200);
+    assert.equal(store.quarantine(sourceId).status, 'quarantined');
+    assert.equal((await get('/offline', { sourceId, version: cached.data.version })).status, 404);
+  } finally {
+    store?.close();
+    await server?.stop();
+    await rm(profile, { recursive: true, force: true, maxRetries: 3 });
+  }
+});
