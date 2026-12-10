@@ -96,11 +96,10 @@ try {
   await listening.getByRole('link', { name: 'Аудирование', exact: true }).waitFor();
   await listening.getByText('Задания N5, N4, N3, N2, N1', { exact: true }).waitFor();
   const speaking = area().getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Говорение', exact: true }) });
-  await speaking.getByText('Проверяемые задания ещё готовятся.', { exact: true }).waitFor();
-  assert.equal(await speaking.getByRole('link').count(), 0);
+  await speaking.getByRole('link', { name: 'Говорение', exact: true }).waitFor();
+  await speaking.getByText('Задания N5, N4, N3, N2, N1', { exact: true }).waitFor();
   await page.goto(server.url + '/#/recovery/speaking');
-  await area().getByText('Проверяемые задания для этого навыка ещё готовятся.', { exact: true }).waitFor();
-  assert.equal(await button('Начать проверку').count(), 0);
+  await button('Начать проверку').waitFor();
   await assertNoOverflow();
 
   await page.goto(server.url + '/#/');

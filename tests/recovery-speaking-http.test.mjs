@@ -1,0 +1,72 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import test from 'node:test';
+import { launch } from '../scripts/qa-server.mjs';
+
+const root = resolve(import.meta.dirname, '..');
+
+async function api(server, path, body, status = 200) {
+  const response = await fetch(server.url + '/api/' + path, body === undefined ? undefined : {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  });
+  assert.equal(response.status, status);
+  return response.json();
+}
+
+test('Устный ответ требует подтверждённой записи, а отказ локального ASR сохраняет текущий вопрос', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'nihongo-recovery-speaking-'));
+  let server;
+  try {
+    server = await launch(root, directory);
+    const speaking = 'recovery?skill=speaking';
+    const intro = await api(server, speaking);
+    assert.deepEqual(intro.coveredLevels, ['N5', 'N4', 'N3', 'N2', 'N1']);
+    assert.equal(intro.voice.transcription, false);
+    const envelope = { profileId: intro.profileId, version: intro.version, skillId: 'speaking' };
+    const view = await api(server, 'recovery', { ...envelope, revision: intro.revision,
+      requestId: randomUUID(), level: 'N5', action: 'start' });
+    const { id: exerciseId } = view.question;
+    assert.equal(view.question.spoken, true);
+    for (const key of ['answers', 'missed', 'explanation']) assert.equal(Object.hasOwn(view.question, key), false);
+    const pending = { ...envelope, revision: view.revision, requestId: randomUUID(), exerciseId };
+    const before = await api(server, 'progress/export');
+    await api(server, 'recovery', { ...pending, action: 'answer', answer: 'おはようございます' }, 400);
+    await api(server, 'recovery', { ...pending, action: 'speak', ticket: randomUUID() }, 409);
+    await api(server, 'recovery', { ...pending, action: 'speak', ticket: randomUUID(), spokenCorrect: true }, 409);
+    const headers = {
+      'Content-Type': 'audio/wav', 'X-Nihongo-Profile-Id': intro.profileId, 'X-Nihongo-Exercise-Id': exerciseId,
+      'X-Nihongo-Version': intro.version, 'X-Nihongo-Revision': String(view.revision),
+    };
+    const upload = extra => fetch(server.url + '/api/recovery/speaking-preview', {
+      method: 'POST', headers: { ...headers, ...extra }, body: Buffer.alloc(60),
+    });
+    for (const [extra, expected] of [
+      [{ 'X-Nihongo-Profile-Id': randomUUID() }, 409],
+      [{ 'X-Nihongo-Revision': String(view.revision - 1) }, 409],
+      [{ 'Content-Type': 'application/json' }, 415],
+      [{}, 503],
+    ]) assert.equal((await upload(extra)).status, expected);
+
+    const { blocks } = JSON.parse(await readFile(join(root, 'knowledge', 'recovery-speaking.json'), 'utf8'));
+    const blockView = await api(server, 'recovery-practice?block=' + blocks[0].id);
+    assert.equal(blockView.block.exercise.spoken, true);
+    assert.equal(blockView.voice.transcription, false);
+    assert.equal(blockView.feedback, null);
+    const practice = { profileId: intro.profileId, version: blockView.block.version, blockId: blockView.block.id,
+      requestId: randomUUID(), exerciseId: blockView.block.exercise.id };
+    await api(server, 'recovery-practice', { ...practice, answer: '京都出身です' }, 400);
+    await api(server, 'recovery-practice', { ...practice, ticket: randomUUID() }, 409);
+    assert.deepEqual(await api(server, speaking), view);
+    assert.deepEqual(await api(server, 'progress/export'), before);
+
+    const skipped = await api(server, 'recovery', { ...pending, requestId: randomUUID(), action: 'skip' });
+    assert.equal(skipped.feedback.status, 'skipped');
+    assert.equal(Object.hasOwn(skipped.feedback, 'expected'), false);
+  } finally {
+    await server?.stop();
+    await rm(directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  }
+});

@@ -23,6 +23,7 @@ const files = [
   'lib/recovery-editions.mjs', 'knowledge/recovery-expansion-n5-core.json', 'knowledge/recovery-expansion-n5-n4.json',
   'knowledge/recovery-expansion-n3-n1.json',
   'knowledge/recovery-listening.json',
+  'knowledge/recovery-speaking.json', 'lib/recovery-speaking.mjs',
   'lib/recovery-practice.mjs', 'lib/recovery-practice-progress.mjs',
   'lib/sensei-cafe.mjs', 'lib/sensei-cafe-progress.mjs', 'lib/sensei-listening.mjs', 'lib/sensei-voice.mjs',
   'knowledge/sensei-cafe.json', 'knowledge/sensei-listening.json',

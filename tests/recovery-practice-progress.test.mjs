@@ -35,6 +35,9 @@ test('запись практики делает точный повтор и о
   assert.equal(progress.record(correct, new Date(NaN)), null);
   const initial = { status: 'correct', createdAt: now.toISOString() };
   assert.deepEqual(progress.record(correct, now), initial);
+  assert.deepEqual(progress.replay(correct), initial);
+  assert.equal(progress.replay({ ...correct, answer: 'другой билет' }), null);
+  assert.equal(progress.replay({ ...correct, blockId: 'other-block' }), null);
   const sentForReview = input('review', 'вариант ученика на разбор');
   const review = { status: 'review', createdAt: later.toISOString() };
   assert.deepEqual(progress.record(sentForReview, later), review);

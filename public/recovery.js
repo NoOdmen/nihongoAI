@@ -1,13 +1,16 @@
 import { mountRecoveryAudio, recoveryAudioTranscript } from './recovery-audio.js';
+import { mountRecoverySpeaking } from './sensei-voice.js';
 
 const levels = ['N5', 'N4', 'N3', 'N2', 'N1'];
 const timestamp = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium', timeStyle: 'short' });
+const speakingNote = '<p class="meta">Оценка содержания устного ответа. Произношение не оценивается.</p>';
 
 export function mountRecovery(root, { skillId, profileId, request, escape, feedbackSource, profileChanged }) {
   const path = skillId ? 'recovery?' + new URLSearchParams({ skill: skillId }) : 'recovery';
   const controller = new AbortController();
   const view = { data: null, busy: false, error: '', draft: '', pending: null, heard: false };
   let closeAudio;
+  let speaking;
   const current = () => !controller.signal.aborted && root.isConnected;
   const actButton = (action, label, style = 'primary') =>
     `<button class="button ${style}" type="button" data-recovery-action="${action}"${view.busy || view.pending ? ' disabled' : ''}>${label}</button>`;
@@ -22,13 +25,15 @@ export function mountRecovery(root, { skillId, profileId, request, escape, feedb
       : 'Пока мало подтверждённых ответов';
   }
 
-  function listSkills(skills) {
+  function listSkills({ skills, voice }) {
     return `<p class="subheading">Выберите навык для короткой проверки. Сложность подбирается для каждого навыка отдельно.</p>
       <ul class="recovery-skills">${skills.map(skill => `<li class="memory-card">
         <h2>${skill.levels.length
           ? `<a class="text-link" href="#/recovery/${encodeURIComponent(skill.id)}">${escape(skill.title)}</a>`
           : escape(skill.title)}</h2>
         <p>${skill.levels.length ? 'Задания ' + escape(skill.levels.join(', ')) : 'Проверяемые задания ещё готовятся.'}</p>
+        ${skill.id === 'speaking' && skill.levels.length && !voice?.transcription
+          ? '<p class="meta">Локальное распознавание речи недоступно.</p>' : ''}
         ${skill.latest ? `<p class="meta">${escape(status(skill.latest))}</p>` : ''}
         ${['question', 'feedback'].includes(skill.step) ? '<p class="meta">Есть незаконченная проверка</p>' : ''}
       </li>`).join('')}</ul>`;
@@ -49,6 +54,14 @@ export function mountRecovery(root, { skillId, profileId, request, escape, feedb
 
   function questionScreen(data) {
     const { question, progress } = data;
+    const prompt = `<p class="meta">${escape(question.level)} · Задание ${progress.answered + 1} из не более чем ${progress.limit}</p>
+      ${progress.answered === 0 && data.startLevel !== data.requestedLevel
+        ? `<p class="meta">По вашему выбору ${escape(data.requestedLevel)} первая доступная проба — ${escape(data.startLevel)}.</p>` : ''}
+      ${question.practice ? '<p class="meta">Повторная практика</p>' : ''}
+      <p class="question-prompt" id="recovery-prompt">${escape(question.prompt)}</p>`;
+    if (skillId === 'speaking' || question.spoken) return `${prompt}${speakingNote}
+      ${view.pending ? '' : '<div class="recovery-speaking"></div>'}
+      <div class="actions">${actButton('skip', 'Пропустить', 'outline')}</div>`;
     const requiresAudio = skillId === 'listening' || Boolean(question.audio);
     const options = question.kind === 'choice'
       ? `<fieldset class="choices"><legend class="sr-only">Вариант ответа</legend>${question.options.map(option =>
@@ -57,11 +70,7 @@ export function mountRecovery(root, { skillId, profileId, request, escape, feedb
       ).join('')}</fieldset>`
       : `<label class="answer-label" for="recovery-answer">Ваш ответ</label>
         <input id="recovery-answer" name="answer" autocomplete="off" maxlength="240" required value="${escape(view.draft)}">`;
-    return `<p class="meta">${escape(question.level)} · Задание ${progress.answered + 1} из не более чем ${progress.limit}</p>
-      ${progress.answered === 0 && data.startLevel !== data.requestedLevel
-        ? `<p class="meta">По вашему выбору ${escape(data.requestedLevel)} первая доступная проба — ${escape(data.startLevel)}.</p>` : ''}
-      ${question.practice ? '<p class="meta">Повторная практика</p>' : ''}
-      <p class="question-prompt" id="recovery-prompt">${escape(question.prompt)}</p>
+    return `${prompt}
       ${question.ja ? `<p class="prompt-ja" lang="ja">${escape(question.ja)}</p>` : ''}
       ${requiresAudio && !view.pending ? '<div class="recovery-audio"></div>' : ''}
       <form data-recovery-form="answer" aria-labelledby="recovery-prompt">
@@ -79,6 +88,7 @@ export function mountRecovery(root, { skillId, profileId, request, escape, feedb
     const label = { correct: 'Верно', incorrect: 'Разберём ответ', skipped: 'Задание пропущено' }[feedback.status];
     return `<div class="feedback${feedback.status === 'incorrect' ? ' incorrect' : ''}">
         <p class="feedback-title">${label}</p>
+        ${skillId === 'speaking' && feedback.status !== 'skipped' ? speakingNote : ''}
         ${feedback.practice ? '<p>Повторная практика.</p>' : ''}
         ${feedback.status !== 'skipped' && feedback.expected ? `<p class="prompt-ja" lang="${question?.audio ? 'ru' : 'ja'}">${escape(feedback.expected)}</p>` : ''}
         ${recoveryAudioTranscript(feedback, question?.audio, escape)}
@@ -153,8 +163,10 @@ export function mountRecovery(root, { skillId, profileId, request, escape, feedb
     if (!current()) return;
     closeAudio?.();
     closeAudio = null;
+    speaking?.close();
+    speaking = null;
     root.setAttribute('aria-busy', String(view.busy));
-    const main = view.data ? skillId ? skillScreen(view.data) : listSkills(view.data.skills) :
+    const main = view.data ? skillId ? skillScreen(view.data) : listSkills(view.data) :
       view.busy ? '<p role="status">Загружаем диагностику…</p>' : '';
     const error = view.error ? `<p class="form-error" id="recovery-error" role="alert" tabindex="-1">${escape(view.error)}</p>
       ${view.pending ? '<button class="button outline" type="button" data-recovery-action="retry">Повторить отправку</button>'
@@ -167,6 +179,18 @@ export function mountRecovery(root, { skillId, profileId, request, escape, feedb
         onHeard() {
           view.heard = true;
           root.querySelector('[data-recovery-form="answer"] button[type="submit"]').disabled = false;
+        },
+      });
+    }
+    const voice = root.querySelector('.recovery-speaking');
+    if (voice) {
+      const { version, revision, question, voice: limits } = view.data;
+      speaking = mountRecoverySpeaking(voice, {
+        profileId, request, limits, version, revision, exerciseId: question.id,
+        onConfirm: ticket => void send('speak', { exerciseId: question.id, ticket }),
+        onStale(message) {
+          Object.assign(view, { data: null, error: message, heard: false, draft: '' });
+          render('#recovery-error');
         },
       });
     }
@@ -204,6 +228,7 @@ export function mountRecovery(root, { skillId, profileId, request, escape, feedb
 
   async function send(action, fields = {}) {
     if (!current() || view.busy || !view.data) return;
+    if (action === 'answer' && (skillId === 'speaking' || view.data.question?.spoken)) return;
     if (action === 'answer' && (skillId === 'listening' || view.data.question?.audio) && !view.heard) return;
     view.pending ??= {
       profileId, skillId,
@@ -276,5 +301,6 @@ export function mountRecovery(root, { skillId, profileId, request, escape, feedb
   return () => {
     controller.abort();
     closeAudio?.();
+    speaking?.close();
   };
 }

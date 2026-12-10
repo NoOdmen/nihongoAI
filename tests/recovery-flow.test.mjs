@@ -119,6 +119,38 @@ test('Два независимых ответа повышают сложнос
   assert.equal(JSON.stringify(session.state).includes('private-unmatched-input'), false);
 });
 
+test('Диагностика говорения повышает уровень по двум подтверждённым репликам и отдельно учитывает пропуск', () => {
+  const spoken = { spoken: true, ja: '' };
+  const bank = bankFrom([
+    ['low-one', 'N5', 'basics', 'speaking', spoken], ['low-two', 'N5', 'basics', 'speaking', spoken],
+    ['low-three', 'N5', 'basics', 'speaking', spoken], ['upper-one', 'N4', 'extended', 'speaking', spoken],
+  ]);
+  const skillId = 'speaking';
+  let state = applyRecoveryAction(bank, null, { skillId, action: 'start', level: 'N5' }, initialTime).state;
+  const update = (action, confirmed) => {
+    const result = applyRecoveryAction(bank, state, { skillId, action, exerciseId: state.exerciseId }, nextTime, undefined, confirmed);
+    state = result.state;
+  };
+  assert.equal(applyRecoveryAction(bank, state, { skillId, action: 'speak', exerciseId: state.exerciseId,
+    spokenCorrect: true }, nextTime), null);
+  assert.equal(applyRecoveryAction(bank, state, { skillId, action: 'answer', exerciseId: state.exerciseId,
+    answer: key }, nextTime), null);
+  update('skip');
+  assert.deepEqual(state.evidence, []);
+  update('advance');
+  update('speak', true);
+  update('advance');
+  update('speak', true);
+  update('advance');
+  assert.equal(state.exerciseId, 'upper-one');
+  update('speak', false);
+  update('advance');
+  assert.equal(state.result.highestSupportedLevel, 'N5');
+  assert.deepEqual(state.result.evidenceBands, [
+    { level: 'N5', correct: 2, incorrect: 0 }, { level: 'N4', correct: 0, incorrect: 1 },
+  ]);
+});
+
 test('Пропуски не повышают, не понижают и не создают независимую оценку, а знакомые задания остаются практикой', () => {
   const bank = bankFrom([
     ['a', 'N5', 'low'], ['b', 'N5', 'low'],

@@ -135,6 +135,13 @@ test('границы размера и длительности, тишина, �
   decoded = wave(20);
   assert.equal(await voice.transcribe(Buffer.alloc(voiceLimits.maximumBytes), 'audio/wav'), phrase);
   assert.deepEqual(phases.splice(0), ['decode', 'recognize']);
+  decoded = wave(0.2, index => index % 20 < 10 ? -32768 : 32767);
+  await assert.rejects(voice.transcribe(input, 'audio/wav', { forAssessment: true }),
+    error => hasStatus(422)(error) && /перегружен/u.test(error.message));
+  assert.deepEqual(phases.splice(0), ['decode']);
+  await assertClean();
+  assert.equal(await voice.transcribe(input, 'audio/wav'), phrase);
+  assert.deepEqual(phases.splice(0), ['decode', 'recognize']);
   decoded = input;
 
   for (const result of ['', '[BLANK_AUDIO]\n（無音）', '...', Buffer.from([255]), 'あ'.repeat(241), 'あ'.repeat(3000)]) {

@@ -18,11 +18,12 @@ function openRecorder(stream) {
   throw new DOMException('Нет поддерживаемого формата аудио.', 'NotSupportedError');
 }
 
-export function mountSenseiVoice(root, { profileId, request, limits, onTranscript, beforeRecording, beforePlayback }) {
+export function mountSenseiVoice(root, { profileId, request, limits, onTranscript, beforeRecording, beforePlayback, speaking }) {
   const { maximumBytes, maximumSeconds, transcription } = limits ?? {};
   const supported = typeof navigator.mediaDevices?.getUserMedia === 'function' &&
     typeof globalThis.MediaRecorder === 'function' && Number.isSafeInteger(maximumBytes) && maximumBytes > 0 &&
     Number.isFinite(maximumSeconds) && maximumSeconds > 0;
+  const canRecord = supported && (!speaking || transcription === true);
   const events = new AbortController();
   let disabled = false;
   let opening = null;
@@ -30,6 +31,7 @@ export function mountSenseiVoice(root, { profileId, request, limits, onTranscrip
   let clip = null;
   let lookup = null;
   let transcript = '';
+  let reviewTicket = null;
   let status = '';
   let error = '';
 
@@ -38,17 +40,19 @@ export function mountSenseiVoice(root, { profileId, request, limits, onTranscrip
     <p class="sensei-voice-status" role="status" tabindex="-1"></p>
     <p class="sensei-voice-error form-error" role="alert" tabindex="-1"></p>
     <audio class="sensei-voice-audio" controls preload="metadata" aria-label="Локальная запись" hidden></audio>
-    <div class="sensei-voice-preview" hidden>
+    <div class="sensei-voice-preview" tabindex="-1" hidden>
       <p class="sensei-voice-title">Распознанный текст</p>
       <p class="sensei-voice-transcript" lang="ja"></p>
-      <button class="button outline" type="button" data-voice="insert">Вставить текст</button>
+      <p class="sensei-voice-unscored" hidden>Для этой формулировки пока нет автоматической оценки. Можно записать другой ответ или пропустить.</p>
+      <button class="button outline" type="button" data-voice="insert">${speaking ? 'Подтвердить распознавание' : 'Вставить текст'}</button>
     </div>
     <div class="sensei-voice-actions">
       <button class="button outline" type="button" data-voice="start">Начать запись</button>
       <button class="button outline" type="button" data-voice="stop" hidden>Остановить запись</button>
       <button class="button outline" type="button" data-voice="cancel" hidden>Отменить запись</button>
       <button class="button outline" type="button" data-voice="remove" hidden>Удалить запись</button>
-      <button class="button outline" type="button" data-voice="recognize" hidden>Распознать на этом устройстве</button>
+      ${speaking ? '<button class="button outline" type="button" data-voice="replace" hidden>Записать заново</button>' : ''}
+      <button class="button outline" type="button" data-voice="recognize" hidden>${speaking ? 'Распознать запись' : 'Распознать на этом устройстве'}</button>
     </div>
   </section>`;
   const panel = root.querySelector('.sensei-voice-panel');
@@ -57,6 +61,7 @@ export function mountSenseiVoice(root, { profileId, request, limits, onTranscrip
   const errorLine = root.querySelector('.sensei-voice-error');
   const preview = root.querySelector('.sensei-voice-preview');
   const previewText = root.querySelector('.sensei-voice-transcript');
+  const unscored = root.querySelector('.sensei-voice-unscored');
   const buttons = new Map([...root.querySelectorAll('[data-voice]')].map(button => [button.dataset.voice, button]));
   const current = () => !events.signal.aborted && root.isConnected;
 
@@ -64,16 +69,21 @@ export function mountSenseiVoice(root, { profileId, request, limits, onTranscrip
     if (events.signal.aborted) return;
     panel.hidden = disabled;
     const active = recording !== null && !recording.stopping;
-    buttons.get('start').hidden = !supported || opening !== null || recording !== null || clip !== null;
+    buttons.get('start').hidden = !canRecord || opening !== null || recording !== null || clip !== null;
     buttons.get('stop').hidden = !active;
     buttons.get('cancel').hidden = opening === null && (!recording || !recording.stopping);
     buttons.get('remove').hidden = clip === null;
+    if (speaking) buttons.get('replace').hidden = clip === null;
     buttons.get('recognize').hidden = !transcription || clip === null;
     buttons.get('recognize').disabled = lookup !== null;
     audio.hidden = clip === null;
     preview.hidden = !transcript;
     previewText.textContent = transcript;
-    statusLine.textContent = supported ? status : 'Запись голоса недоступна в этом браузере.';
+    unscored.hidden = !speaking || reviewTicket !== null;
+    buttons.get('insert').hidden = Boolean(speaking) && reviewTicket === null;
+    statusLine.textContent = speaking && transcription !== true
+      ? 'Локальное распознавание речи недоступно. Задание можно пропустить.'
+      : supported ? status : 'Запись голоса недоступна в этом браузере.';
     errorLine.textContent = error;
   }
 
@@ -104,6 +114,7 @@ export function mountSenseiVoice(root, { profileId, request, limits, onTranscrip
     lookup?.abort();
     lookup = null;
     transcript = '';
+    reviewTicket = null;
     if (clip) {
       audio.pause();
       audio.removeAttribute('src');
@@ -176,14 +187,13 @@ export function mountSenseiVoice(root, { profileId, request, limits, onTranscrip
     job.timer = setTimeout(() => stopRecording(job, true), maximumSeconds * 1000);
   }
 
-  async function startRecording() {
-    if (!supported || !current() || disabled || opening || recording || clip) return;
+  async function startRecording(focus = document.activeElement === buttons.get('start')) {
+    if (!canRecord || !current() || disabled || opening || recording || clip) return;
     beforeRecording?.();
     const ticket = {};
     opening = ticket;
     status = 'Ожидаем доступ к микрофону…';
     error = '';
-    const focus = document.activeElement === buttons.get('start');
     render();
     if (focus) statusLine.focus();
     let stream;
@@ -217,29 +227,42 @@ export function mountSenseiVoice(root, { profileId, request, limits, onTranscrip
     const focused = panel.contains(document.activeElement);
     lookup = task;
     transcript = '';
+    reviewTicket = null;
     status = 'Распознаём запись…';
     error = '';
     render();
     let focusError = false;
     try {
       const { blob } = clip;
-      const data = await request('sensei-cafe/transcribe', {
+      const signal = AbortSignal.any([task.signal, AbortSignal.timeout(60000)]);
+      const data = speaking ? await speaking.preview(blob, signal) : await request('sensei-cafe/transcribe', {
         method: 'POST',
         headers: { 'Content-Type': blob.type, 'X-Nihongo-Profile-Id': profileId },
         body: blob,
-        signal: AbortSignal.any([task.signal, AbortSignal.timeout(60000)]),
+        signal,
       });
       if (!current() || disabled || lookup !== task) return;
       if (data?.profileId !== profileId || typeof data.text !== 'string' || !data.text.isWellFormed() || !data.text.trim()) {
         throw new Error('Проверьте ответ распознавания.');
       }
+      if (speaking) {
+        if (data.ticket !== null && (typeof data.ticket !== 'string' || !data.ticket.trim())) {
+          throw new Error('Сервер не подтвердил возможность оценки.');
+        }
+        reviewTicket = data.ticket;
+      }
       transcript = data.text.trim();
       status = '';
     } catch (exception) {
       if (!current() || disabled || lookup !== task) return;
+      if (speaking && exception.status === 409) {
+        speaking.onStale(exception.message);
+        return;
+      }
       status = '';
-      error = exception.status && exception.message ? exception.message :
-        'Не удалось распознать запись. Попробуйте ещё раз или продолжите текстом.';
+      error = exception.status && exception.message ? exception.message : speaking
+        ? 'Не удалось распознать запись. Попробуйте ещё раз, запишите другой ответ или пропустите задание.'
+        : 'Не удалось распознать запись. Попробуйте ещё раз или продолжите текстом.';
       focusError = true;
     } finally {
       if (lookup === task) {
@@ -247,7 +270,7 @@ export function mountSenseiVoice(root, { profileId, request, limits, onTranscrip
         render();
         if (focused && (panel.contains(document.activeElement) || document.activeElement === document.body)) {
           if (focusError) errorLine.focus();
-          else if (transcript) buttons.get('insert').focus();
+          else if (transcript) (speaking && reviewTicket === null ? preview : buttons.get('insert')).focus();
         }
       }
     }
@@ -262,8 +285,15 @@ export function mountSenseiVoice(root, { profileId, request, limits, onTranscrip
     else if (action === 'cancel' || action === 'remove') {
       discard();
       buttons.get('start').focus();
+    } else if (action === 'replace') {
+      discard();
+      void startRecording(true);
     } else if (action === 'recognize') void recognize();
     else if (action === 'insert' && transcript) {
+      if (speaking) {
+        if (reviewTicket !== null) speaking.confirm(reviewTicket);
+        return;
+      }
       status = 'Текст вставлен в черновик. Его можно отредактировать.';
       onTranscript(transcript);
       render();
@@ -287,4 +317,29 @@ export function mountSenseiVoice(root, { profileId, request, limits, onTranscrip
       panel.remove();
     },
   };
+}
+
+export function mountRecoverySpeaking(root, { profileId, request, limits, version, exerciseId, revision, blockId, onConfirm, onStale }) {
+  const binding = blockId ? { 'X-Nihongo-Block-Id': blockId } : { 'X-Nihongo-Revision': String(revision) };
+  return mountSenseiVoice(root, {
+    profileId, limits,
+    speaking: {
+      preview(blob, signal) {
+        return request('recovery/speaking-preview', {
+          method: 'POST',
+          headers: {
+            'Content-Type': blob.type,
+            'X-Nihongo-Profile-Id': profileId,
+            'X-Nihongo-Version': version,
+            'X-Nihongo-Exercise-Id': exerciseId,
+            ...binding,
+          },
+          body: blob,
+          signal,
+        });
+      },
+      confirm: onConfirm,
+      onStale,
+    },
+  });
 }

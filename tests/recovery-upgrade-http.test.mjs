@@ -20,8 +20,6 @@ const course = loadCourse(join(root, 'public', 'course.json'));
 const registry = loadSourceRegistry(join(knowledge, 'sources.json'));
 const coverage = loadCourseCoverage(join(knowledge, 'coverage.json'), course, verifyCourseAssessment(course, registry));
 const { editions } = loadRecoveryEditions(knowledge, coverage, registry);
-const skillId = 'grammar';
-const urlPath = 'recovery?skill=' + skillId;
 
 async function request(server, path, input) {
   const response = await fetch(server.url + '/api/' + path, input === undefined ? {} : {
@@ -37,18 +35,18 @@ async function ok(server, path, input) {
 }
 
 const command = (view, action, changes) => ({
-  profileId: view.profileId, version: view.version, skillId, revision: view.revision,
+  profileId: view.profileId, version: view.version, skillId: view.skillId, revision: view.revision,
   requestId: randomUUID(), action, ...changes,
 });
 
-function seedPriorProfile(directory, oldBank) {
+function seedPriorProfile(directory, oldBank, skillId) {
   const progress = openProgress(join(directory, progressFilename), course);
   const store = progress.recoveryProgress;
   const profileId = progress.profileId();
   let state;
   try {
     const accept = (action, extra) => {
-      const request = command({ profileId, version: oldBank.version, revision: state?.revision ?? 0 }, action, extra);
+      const request = command({ profileId, skillId, version: oldBank.version, revision: state?.revision ?? 0 }, action, extra);
       const signature = JSON.stringify([action, action === 'start' ? request.level : request.exerciseId,
         action === 'answer' ? request.answer : null]);
       state = store.record(skillId, oldBank.version, { requestId: request.requestId, expectedRevision: request.revision, signature },
@@ -64,17 +62,19 @@ function seedPriorProfile(directory, oldBank) {
   }
 }
 
-for (const version of ['recovery-v1', 'recovery-v2']) test(`Открытая проверка ${version} сохраняется при переходе на v3`, async () => {
+for (const version of ['recovery-v1', 'recovery-v2', 'recovery-v3']) test(`Открытая проверка ${version} сохраняется при переходе на v4`, async () => {
   const oldBank = editions.get(version);
+  const skillId = version === 'recovery-v3' ? 'listening' : 'grammar';
+  const urlPath = 'recovery?skill=' + skillId;
   const workspace = await mkdtemp(join(tmpdir(), 'nihongo-recovery-upgrade-'));
   const profile = join(workspace, 'profile');
   await mkdir(profile);
-  const previous = seedPriorProfile(profile, oldBank);
+  const previous = seedPriorProfile(profile, oldBank, skillId);
   let server = await launch(root, profile);
   try {
     const overview = await ok(server, 'recovery');
     let view = await ok(server, urlPath);
-    assert.equal(overview.version, 'recovery-v3');
+    assert.equal(overview.version, 'recovery-v4');
     assert.equal(view.version, version);
     assert.equal(view.profileId, previous.profileId);
     assert.equal(view.step, 'feedback');
@@ -96,7 +96,7 @@ for (const version of ['recovery-v1', 'recovery-v2']) test(`Открытая п�
     const firstSession = view.history[0];
     const start = command(view, 'start', { version: view.startVersion, revision: view.startRevision, level: 'N5' });
     const [expanded, repeated] = await Promise.all([ok(server, 'recovery', start), ok(server, 'recovery', start)]);
-    assert.equal(expanded.version, 'recovery-v3');
+    assert.equal(expanded.version, 'recovery-v4');
     assert.equal(expanded.question.level, 'N5');
     assert.equal(expanded.question.practice, false);
     assert.ok(!firstSession.attempts.some(attempt => attempt.exerciseId === expanded.question.id));
@@ -120,7 +120,7 @@ for (const version of ['recovery-v1', 'recovery-v2']) test(`Открытая п�
     assert.deepEqual(view.history[1], firstSession);
     assert.deepEqual(view.result.evidenceBands, firstSession.evidenceBands);
     const exported = await ok(server, 'progress/export');
-    assert.deepEqual(exported.recovery.sessions.map(item => item.version), [version, 'recovery-v3']);
+    assert.deepEqual(exported.recovery.sessions.map(item => item.version), [version, 'recovery-v4']);
   } finally {
     await server.stop();
     await rm(workspace, { recursive: true, force: true, maxRetries: 3 });

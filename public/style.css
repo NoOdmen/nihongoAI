@@ -656,6 +656,8 @@ textarea#lesson-route-answer { resize: vertical; }
 }
 .sensei-voice-title { font-weight: 650; color: var(--sakura-ink); }
 .sensei-voice-preview { display: grid; justify-items: start; gap: .45rem; }
+.sensei-voice-unscored { color: var(--muted); }
+.recovery-speaking .sensei-voice-panel { margin-top: 0; }
 .sensei-voice-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
 .sensei-voice-actions:empty, .sensei-voice-status:empty, .sensei-voice-error:empty,
 .sensei-voice-panel[hidden], .sensei-voice-panel [hidden] { display: none; }

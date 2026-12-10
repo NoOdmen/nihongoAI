@@ -11,6 +11,7 @@ import { loadLessonRoutes } from './lib/lesson-routes.mjs';
 import { loadRecoveryEditions } from './lib/recovery-editions.mjs';
 import { applyRecoveryAction, recoveryView } from './lib/recovery-flow.mjs';
 import { gradeRecoveryPractice, publicRecoveryPractice, recoveryPracticeKey } from './lib/recovery-practice.mjs';
+import { gradeSpeaking, openSpeakingReviews } from './lib/recovery-speaking.mjs';
 import { gradeSenseiCafe, loadSenseiCafe } from './lib/sensei-cafe.mjs';
 import { loadSenseiListening } from './lib/sensei-listening.mjs';
 import { createSenseiVoice, VoiceError, voiceLimits, voiceMediaType } from './lib/sensei-voice.mjs';
@@ -65,6 +66,8 @@ if (!/^\d+$/u.test(portText) || !Number.isInteger(port) || port > 65535) {
 const databaseUrl = process.env.DATABASE_URL;
 const hosted = databaseUrl !== undefined;
 const localVoice = createSenseiVoice(hosted ? {} : process.env);
+const voiceAvailability = { transcription: localVoice.enabled, ...voiceLimits };
+const speakingReviews = openSpeakingReviews();
 let publicOrigin;
 let credentialsHash;
 if (hosted) {
@@ -464,7 +467,7 @@ async function localSenseiCafe(request) {
     profileId,
     scene: { id, version, title, opening, closing, exercise: { id: exercise.id, prompt: exercise.prompt } },
     playback: { opening: publicLessonAudio(senseiListening.opening), closing: publicLessonAudio(senseiListening.closing) },
-    voice: { transcription: localVoice.enabled, ...voiceLimits },
+    voice: voiceAvailability,
     feedback: latest ? { ...latest, expected: exercise.answers[0], explanation: exercise.explanation, source } : null,
     ...(hint ? { hint } : {}),
   };
@@ -515,12 +518,7 @@ async function localSenseiListening(request) {
   return { profileId, version, itemId: item.id, feedback: listeningFeedback(item, latest) };
 }
 
-async function transcribeSenseiCafe(request, response) {
-  if (!progress.senseiCafeProgress) throw new RequestError(501, 'Диалог с Sensei доступен в локальном профиле.');
-  const profileId = progress.profileId();
-  if (request.headers['x-nihongo-profile-id'] !== profileId) {
-    throw new RequestError(409, 'Открыт другой локальный профиль.');
-  }
+async function transcribeLocalVoice(request, response, presentResult, { forAssessment = false } = {}) {
   const mediaType = voiceMediaType(request.headers['content-type']);
   if (!mediaType) throw new RequestError(415, 'Формат записи не поддерживается.');
   if (!localVoice.enabled) throw new RequestError(503, 'Локальное распознавание сейчас недоступно.');
@@ -531,14 +529,62 @@ async function transcribeSenseiCafe(request, response) {
   if (response.destroyed) abort();
   try {
     const audio = await readBody(request, voiceLimits.maximumBytes);
-    const text = await localVoice.transcribe(audio, mediaType, { signal: controller.signal });
-    if (!controller.signal.aborted) json(response, 200, { profileId, text });
+    const text = await localVoice.transcribe(audio, mediaType, { signal: controller.signal, forAssessment });
+    if (!controller.signal.aborted) json(response, 200, presentResult(text));
   } catch (error) {
     if (error instanceof VoiceError) throw new RequestError(error.status, error.message);
     throw error;
   } finally {
     response.off('close', abort);
   }
+}
+
+async function transcribeSenseiCafe(request, response) {
+  if (!progress.senseiCafeProgress) throw new RequestError(501, 'Диалог с Sensei доступен в локальном профиле.');
+  const profileId = progress.profileId();
+  if (request.headers['x-nihongo-profile-id'] !== profileId) {
+    throw new RequestError(409, 'Открыт другой локальный профиль.');
+  }
+  await transcribeLocalVoice(request, response, text => ({ profileId, text }));
+}
+
+const speakingScope = ({ profileId, version, exerciseId, revision, blockId }) =>
+  JSON.stringify([profileId, version, exerciseId, blockId ?? null, blockId ? null : revision]);
+
+async function previewSpeaking(request, response) {
+  const store = progress.recoveryProgress;
+  if (!store) throw new RequestError(501, 'Говорение доступно в локальном профиле.');
+  const profileId = progress.profileId();
+  const { 'x-nihongo-profile-id': openedProfile, 'x-nihongo-exercise-id': exerciseId,
+    'x-nihongo-version': version, 'x-nihongo-revision': rawRevision, 'x-nihongo-block-id': blockId } = request.headers;
+  if (openedProfile !== profileId) throw new RequestError(409, 'Открыт другой локальный профиль.');
+  const revision = typeof rawRevision === 'string' && /^\d+$/u.test(rawRevision) ? Number(rawRevision) : NaN;
+  if (!isCardKey(exerciseId) || !isCardKey(version) ||
+      (blockId !== undefined ? !isCardKey(blockId) || rawRevision !== undefined : !isCardRevision(revision))) {
+    throw new RequestError(400, 'Запись должна относиться к открытому заданию.');
+  }
+
+  function currentExercise() {
+    if (blockId !== undefined) {
+      const block = recoveryPractice.blocks.get(blockId);
+      return block?.version === version && block.exercise.id === exerciseId && block.exercise.spoken ? block.exercise : null;
+    }
+    const head = store.getLatest('speaking');
+    if (head?.version !== version || head.state.revision !== revision || head.state.step !== 'question' ||
+        head.state.exerciseId !== exerciseId) return null;
+    const exercise = recoveryEditions.get(version)?.questions.get(exerciseId);
+    return exercise?.spoken ? exercise : null;
+  }
+
+  const exercise = currentExercise();
+  if (!exercise) throw new RequestError(409, 'Задание уже обновилось. Откройте текущий шаг.');
+  await transcribeLocalVoice(request, response, text => {
+    if (currentExercise() !== exercise) throw new RequestError(409, 'Задание уже обновилось. Откройте текущий шаг.');
+    const correct = gradeSpeaking(exercise, text);
+    const ticket = correct === null ? null :
+      speakingReviews.issue(speakingScope({ profileId, version, exerciseId, revision, blockId }), correct);
+    return { profileId, text, ticket };
+  }, { forAssessment: true });
 }
 
 async function localRecovery(request) {
@@ -561,7 +607,7 @@ async function localRecovery(request) {
       const { coveredLevels } = recoveryView(recoveryBank, null, id, previousLevel);
       return { id, title, step: view.step, levels: coveredLevels, latest: store.history(id, 1)[0] ?? null };
     });
-    return { profileId, version: recoveryBank.version, skills };
+    return { profileId, version: recoveryBank.version, skills, voice: voiceAvailability };
   }
   const title = recoverySkills.get(skillId);
   if (!title) throw new RequestError(404, 'Такого навыка нет в программе.');
@@ -569,28 +615,36 @@ async function localRecovery(request) {
   let bank = recoveryEditions.get(latest?.version) ?? recoveryBank;
   let state = latest?.state;
   if (saving) {
-    const { requestId, revision, level, action, exerciseId, answer } = input;
+    const { requestId, revision, level, action, exerciseId, answer, ticket } = input;
     bank = recoveryEditions.get(input.version);
     if (!bank) throw new RequestError(409, 'Банк заданий обновился. Откройте диагностику ещё раз.');
-    if (!isUuid(requestId) || !isCardRevision(revision) || !['start', 'answer', 'skip', 'advance'].includes(action) ||
+    const spoken = action === 'speak';
+    const exercise = bank.questions.get(exerciseId);
+    if (!isUuid(requestId) || !isCardRevision(revision) || !['start', 'answer', 'skip', 'advance', 'speak'].includes(action) ||
         (action === 'start' && level !== undefined && !coverageTopicsByLevel.has(level)) ||
-        (['answer', 'skip'].includes(action) && !isCardKey(exerciseId)) ||
-        (action === 'answer' && (!isCardText(answer, 240) || !answer.trim()))) {
+        (['answer', 'skip', 'speak'].includes(action) && !isCardKey(exerciseId)) ||
+        (action === 'answer' && (exercise?.spoken || !isCardText(answer, 240) || !answer.trim())) ||
+        (spoken && (skillId !== 'speaking' || !exercise?.spoken || !isUuid(ticket) || answer !== undefined))) {
       throw new RequestError(400, 'Проверьте действие и ответ.');
     }
-    const signature = JSON.stringify([action, action === 'start' ? level : exerciseId, action === 'answer' ? answer : null]);
+    const signature = JSON.stringify([action, action === 'start' ? level : exerciseId,
+      spoken ? ticket : action === 'answer' ? answer : null]);
     const outcome = store.record(skillId, bank.version, { requestId, expectedRevision: revision, signature },
       (saved, recordedAt) => {
         const head = store.getLatest(skillId);
         if (action !== 'start') {
           if (head?.version !== bank.version) return null;
-          return applyRecoveryAction(bank, saved, input, recordedAt, previousLevel);
+          const confirmed = spoken ? speakingReviews.get(ticket, speakingScope({
+            profileId, version: bank.version, exerciseId, revision,
+          })) : undefined;
+          return applyRecoveryAction(bank, saved, input, recordedAt, previousLevel, confirmed);
         }
         if (bank !== recoveryBank || (head?.version !== bank.version && head && head.state.step !== 'complete')) return null;
         const prior = saved ?? (head ? { ...head.state, revision: 0 } : null);
         return applyRecoveryAction(bank, prior, input, recordedAt, previousLevel);
       });
     if (!outcome) throw new RequestError(409, 'Задание уже обновилось. Откройте текущий шаг.');
+    if (spoken) speakingReviews.consume(ticket);
     state = outcome.state;
   }
   const view = recoveryView(bank, state, skillId, previousLevel);
@@ -605,6 +659,7 @@ async function localRecovery(request) {
   }
   return {
     profileId, version: bank.version, title, ...view, history: store.history(skillId),
+    ...(skillId === 'speaking' ? { voice: voiceAvailability } : {}),
     startVersion: recoveryBank.version,
     startRevision: bank === recoveryBank ? view.revision : (store.get(skillId, recoveryBank.version)?.revision ?? 0),
   };
@@ -634,15 +689,27 @@ async function localRecoveryPractice(request) {
   let latest;
   if (saving) {
     if (input.version !== block.version) throw new RequestError(409, 'Блок обновился. Откройте его ещё раз.');
-    if (!isUuid(input.requestId) || input.exerciseId !== block.exercise.id ||
-        !isCardText(input.answer, 240) || !input.answer.trim()) {
+    if (!isUuid(input.requestId) || input.exerciseId !== block.exercise.id) {
       throw new RequestError(400, 'Проверьте, что ответ заполнен полностью.');
     }
-    const status = gradeRecoveryPractice(block.exercise, input.answer);
-    if (status === null) throw new RequestError(400, 'Введите или выберите ответ в указанном формате.');
-    latest = store.record({
-      requestId: input.requestId, blockId: block.id, contentVersion: block.version, answer: input.answer, status,
-    });
+    const attempt = { requestId: input.requestId, blockId: block.id, contentVersion: block.version };
+    if (block.exercise.spoken) {
+      if (!isUuid(input.ticket) || input.answer !== undefined) throw new RequestError(400, 'Подтвердите распознанную реплику.');
+      attempt.answer = 'voice:' + input.ticket;
+      latest = store.replay(attempt);
+      if (!latest) {
+        const correct = speakingReviews.get(input.ticket, speakingScope({
+          profileId, version: block.version, exerciseId: block.exercise.id, blockId: block.id,
+        }));
+        if (typeof correct !== 'boolean') throw new RequestError(409, 'Распознайте запись ещё раз.');
+        latest = store.record({ ...attempt, status: correct ? 'correct' : 'incorrect' });
+      }
+      if (latest) speakingReviews.consume(input.ticket);
+    } else {
+      const status = isCardText(input.answer, 240) && input.answer.trim() ? gradeRecoveryPractice(block.exercise, input.answer) : null;
+      if (status === null) throw new RequestError(400, 'Введите или выберите ответ в указанном формате.');
+      latest = store.record({ ...attempt, answer: input.answer, status });
+    }
     if (!latest) throw new RequestError(409, 'Этот запрос уже сохранён с другим ответом.');
   } else {
     latest = store.latest(block.id, block.version);
@@ -650,6 +717,7 @@ async function localRecoveryPractice(request) {
   return {
     profileId, block: publicRecoveryPractice(block), feedback: practiceFeedback(block, latest),
     reviews: store.reviews(block.id, block.version),
+    ...(block.exercise.spoken ? { voice: voiceAvailability } : {}),
   };
 }
 
@@ -1062,6 +1130,8 @@ const server = createServer(async (request, response) => {
       json(response, 200, await localLessonRoute(request));
     } else if ((method === 'GET' || method === 'POST') && path === '/api/recovery') {
       json(response, 200, await localRecovery(request));
+    } else if (method === 'POST' && path === '/api/recovery/speaking-preview') {
+      await previewSpeaking(request, response);
     } else if ((method === 'GET' || method === 'POST') && path === '/api/recovery-practice') {
       json(response, 200, await localRecoveryPractice(request));
     } else if ((method === 'GET' || method === 'POST') && path === '/api/sensei-cafe') {

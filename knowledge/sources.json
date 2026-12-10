@@ -3383,6 +3383,441 @@
           ]
         }
       ]
+    },
+    {
+      "id": "nihongoai-recovery-speaking",
+      "title": "Авторские задания диагностики говорения NihongoAI",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-speaking-v1",
+          "locator": "knowledge/recovery-speaking.json",
+          "sha256": "ec652571f490137f5d3999a9b5b1308a3ec090605238fa36df157d49de4965ed",
+          "rights": {
+            "status": "approved",
+            "evidence": "Оригинальные задания, рубрики и примеры NihongoAI. Проверка содержания реплик по подтверждённой расшифровке.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n5",
+              "title": "Говорение N5",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "speak-introductions-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "d206cbdb90b4026dcbb3216dc7355d20d27ec5f1af2f9ec684f313ebd1b5883c"
+                },
+                {
+                  "id": "speak-introductions-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "11c2ecf898c53178be9df72125ebae806310de3db25ac89b8032c552f3982e87"
+                },
+                {
+                  "id": "speak-cafe-order-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "793c1fbe40492814434a1a29fe0f8e6060da48c9f3497ca2b70290d1361b1a00"
+                },
+                {
+                  "id": "speak-cafe-order-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "862ea139a68c77006b3e20ac4c2580c297f27a0fb465aa10067d2180ed1ff44c"
+                },
+                {
+                  "id": "speak-meeting-plans-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/4"
+                  },
+                  "sha256": "d06212488027b9b3cd1ac0bcb1bbb5dda1b442d723dbf70b294568a862dd7167"
+                },
+                {
+                  "id": "speak-meeting-plans-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/5"
+                  },
+                  "sha256": "a404be1e46f98043ebb1d5feed1b97d4e411e10c9d8b41f11b602f033c8657ee"
+                },
+                {
+                  "id": "speak-n5-message-and-dialogue-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/6"
+                  },
+                  "sha256": "3aeb2341e20e0607a53513aae3369f12d951699b81d4146588736ee8d7c08027"
+                },
+                {
+                  "id": "speak-n5-message-and-dialogue-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/7"
+                  },
+                  "sha256": "51223831e63451b87e2f979ae3360be845e49de9b0c7d2174483e9ff6dabc4d9"
+                },
+                {
+                  "id": "restore-speaking-introductions",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "8d07625c2df5353f1f806292c1803b830d9ec9bfbc42d78ab630855c8802cb24"
+                },
+                {
+                  "id": "restore-speaking-cafe-order",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/1"
+                  },
+                  "sha256": "8b931bb5a329c67ad9a7d83c8f3e501cf4983faea9036e069fcedfd85309bb1b"
+                },
+                {
+                  "id": "restore-speaking-meeting-plans",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/2"
+                  },
+                  "sha256": "97e10886df7bf31335b31841575b4eacc1fc2f5fd640f56a034c5c39c8f32e24"
+                },
+                {
+                  "id": "restore-speaking-n5-message-and-dialogue",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/3"
+                  },
+                  "sha256": "7f21a418040212f8c158428af12aa559d491e12b76a9897b8a634caec63184aa"
+                }
+              ]
+            },
+            {
+              "id": "n4",
+              "title": "Говорение N4",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "speak-n4-te-form-and-requests-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/8"
+                  },
+                  "sha256": "484d4146ab791d7aebb2f589ef8f8113525779880d401df5a541f324741a456b"
+                },
+                {
+                  "id": "speak-n4-te-form-and-requests-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/9"
+                  },
+                  "sha256": "3ad20ea7dd8bb796efa21a2fffe6abc1b56928e79558470927c7106c5250e667"
+                },
+                {
+                  "id": "speak-n4-plain-forms-and-plans-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/10"
+                  },
+                  "sha256": "799a6d79d038dd42ccb7a82b0720b23fc869d64cbf6dada563962ec1d071005c"
+                },
+                {
+                  "id": "speak-n4-plain-forms-and-plans-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/11"
+                  },
+                  "sha256": "eca5bfa2d5833659c98f647d19a546a299367554fc0ff9ad7c2074391bafb570"
+                },
+                {
+                  "id": "speak-n4-reasons-and-short-story-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/12"
+                  },
+                  "sha256": "63176d11981c4568038cfdefe7f51084ddf0d2a818f518c7b88a418f9cf281ae"
+                },
+                {
+                  "id": "speak-n4-reasons-and-short-story-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/13"
+                  },
+                  "sha256": "b7a7133e98f6da786ec02d83e990f7babfc7fb53544a55740d74c2eb8d56786c"
+                },
+                {
+                  "id": "restore-speaking-n4-te-form-and-requests",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/4"
+                  },
+                  "sha256": "3ee035ab64d6c9d58b5e08d3ab62a6de53b22b8dcbd8fe90d35efc177e7ae699"
+                },
+                {
+                  "id": "restore-speaking-n4-plain-forms-and-plans",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/5"
+                  },
+                  "sha256": "5aaa1ba726a3e6c159e94f79a51db9ac19501f5cb8a33a52ab3d93822831deb3"
+                },
+                {
+                  "id": "restore-speaking-n4-reasons-and-short-story",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/6"
+                  },
+                  "sha256": "577dd8f6a972b0631f9bb646fb85f8647cf0ae7546a8bad9251017a1e2392a6d"
+                }
+              ]
+            },
+            {
+              "id": "n3",
+              "title": "Говорение N3",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "speak-n3-conditions-and-assumptions-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/14"
+                  },
+                  "sha256": "6458d3dfcac2b825c8a2c71a275496ab35680d4f69e0f7c5ba67e82172b8f5e3"
+                },
+                {
+                  "id": "speak-n3-conditions-and-assumptions-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/15"
+                  },
+                  "sha256": "0ce6a859ff8280e2bfadfb912f5c6b996246efdf34630d76ed065063a80770da"
+                },
+                {
+                  "id": "speak-n3-reported-speech-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/16"
+                  },
+                  "sha256": "ee307e3e05db0bc2cee1c859224408a97f39ef56b95b6e8aaf7c1dc019414c1d"
+                },
+                {
+                  "id": "speak-n3-reported-speech-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/17"
+                  },
+                  "sha256": "7bb9714cc4d6e63f365a179f3e7438e01f33f41881f3263142f3b84322f6ddbe"
+                },
+                {
+                  "id": "speak-n3-study-and-work-registers-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/18"
+                  },
+                  "sha256": "59c8c29662b5d7cf18a0d1b413b866e5f8e067a439b86b27b4d3974099efe01c"
+                },
+                {
+                  "id": "speak-n3-study-and-work-registers-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/19"
+                  },
+                  "sha256": "9fccc860f77cfad4bb698cf0024bc868b8f9050381c6c0e50e21b6aba4ac04a8"
+                },
+                {
+                  "id": "restore-speaking-n3-conditions-and-assumptions",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/7"
+                  },
+                  "sha256": "081b876c1802ad797f50d0555acce686cc2d79e7802fac8831b1343130012009"
+                },
+                {
+                  "id": "restore-speaking-n3-reported-speech",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/8"
+                  },
+                  "sha256": "8085872b1f620229098429c383173e567cf0ed0bc7dec30b3e3fc98b95fe9595"
+                },
+                {
+                  "id": "restore-speaking-n3-study-and-work-registers",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/9"
+                  },
+                  "sha256": "e4b17529a6c75d612ced3fb346b52eb7704bb5b74b63cdf5fa596535ac87beae"
+                }
+              ]
+            },
+            {
+              "id": "n2",
+              "title": "Говорение N2",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "speak-n2-evaluation-and-formal-register-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/20"
+                  },
+                  "sha256": "e1a2e7de4d8ed922a635c1f52e1a09bf8b0be113062997e4352561c162a65d8a"
+                },
+                {
+                  "id": "speak-n2-evaluation-and-formal-register-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/21"
+                  },
+                  "sha256": "af4bd57364c642a03eb8d366d42a121e8acbf73e2ab95d5d1653fd7979b28f37"
+                },
+                {
+                  "id": "speak-n2-multiple-materials-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/22"
+                  },
+                  "sha256": "9c7fb44f2212bbd0b6e735cde43fe0182d5e35b9372094bffef1ad850386e15b"
+                },
+                {
+                  "id": "speak-n2-multiple-materials-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/23"
+                  },
+                  "sha256": "73195ca7d02b565535041b52e333973ff9d56be5f03cca52cd0b4712a71af40b"
+                },
+                {
+                  "id": "restore-speaking-n2-evaluation-and-formal-register",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/10"
+                  },
+                  "sha256": "89efd6423f452c1fdb9567c36cb4c6e868350bb3930388966102042ba3596643"
+                },
+                {
+                  "id": "restore-speaking-n2-multiple-materials",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/11"
+                  },
+                  "sha256": "884c568816f754cabac208f31f05004dc7d02dfb2fc9ea450dd6b74b75251812"
+                }
+              ]
+            },
+            {
+              "id": "n1",
+              "title": "Говорение N1",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "speak-n1-lectures-and-discussions-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/24"
+                  },
+                  "sha256": "60ca6092b88ae71313354d057c12d2255b887e1eacb4780403767957e90fbc94"
+                },
+                {
+                  "id": "speak-n1-lectures-and-discussions-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/25"
+                  },
+                  "sha256": "e6e4aeb0fae1b817db050dcdb0726ae0b43bfd9b40f8ae4fb83b73ee257f0172"
+                },
+                {
+                  "id": "speak-n1-source-synthesis-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/26"
+                  },
+                  "sha256": "2279045d0e5f791a316a079284c4ef22e13a4be39a40a869845a8ec673f72579"
+                },
+                {
+                  "id": "speak-n1-source-synthesis-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/27"
+                  },
+                  "sha256": "5657f8810e060a4425b555bf14c9cca9f14a7770d65acdba0d6aa149d07e8885"
+                },
+                {
+                  "id": "restore-speaking-n1-lectures-and-discussions",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/12"
+                  },
+                  "sha256": "7c4cbe0819873981855dee360cb5e34224ddea1e808f84805ef9651e2f063acb"
+                },
+                {
+                  "id": "restore-speaking-n1-source-synthesis",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/13"
+                  },
+                  "sha256": "d823b0151440aa498b181cf6ef95312dea508a957e6d1d0e9fe7d904ca7385c6"
+                }
+              ]
+            }
+          ]
+        }
+      ]
     }
   ]
 }

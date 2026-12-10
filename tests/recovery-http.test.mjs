@@ -56,10 +56,11 @@ test('Оценка разделяет навыки, учитывает слож�
     const overview = await ok(server, 'recovery');
     assert.equal(overview.skills.length, 8);
     assert.deepEqual(overview.skills.find(skill => skill.id === 'listening').levels, ['N5', 'N4', 'N3', 'N2', 'N1']);
-    assert.deepEqual(overview.skills.find(skill => skill.id === 'speaking').levels, []);
-    const waiting = await ok(server, recoveryPath + 'speaking');
-    assert.equal(waiting.step, 'unavailable');
-    assert.ok(waiting.uncoveredTopics.length > 0);
+    assert.deepEqual(overview.skills.find(skill => skill.id === 'speaking').levels, ['N5', 'N4', 'N3', 'N2', 'N1']);
+    const speaking = await ok(server, recoveryPath + 'speaking');
+    assert.equal(speaking.step, 'intro');
+    assert.deepEqual(speaking.uncoveredTopics, []);
+    assert.equal(speaking.voice.transcription, false);
 
     const intro = await ok(server, grammar);
     assert.equal(intro.revision, 0);
