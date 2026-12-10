@@ -18,7 +18,9 @@ function openRecorder(stream) {
   throw new DOMException('Нет поддерживаемого формата аудио.', 'NotSupportedError');
 }
 
-export function mountSenseiVoice(root, { profileId, request, limits, onTranscript, beforeRecording, beforePlayback, speaking, comparison }) {
+export function mountSenseiVoice(root, {
+  profileId, request, limits, onTranscript, beforeRecording, beforePlayback, speaking, comparison, capture,
+}) {
   const { maximumBytes, maximumSeconds, transcription } = limits ?? {};
   const canReview = comparison ? limits?.analysis === true : transcription;
   const canReplace = Boolean(speaking || comparison);
@@ -27,6 +29,8 @@ export function mountSenseiVoice(root, { profileId, request, limits, onTranscrip
     typeof globalThis.MediaRecorder === 'function' && Number.isSafeInteger(maximumBytes) && maximumBytes > 0 &&
     Number.isFinite(maximumSeconds) && maximumSeconds > 0;
   const canRecord = supported && (!speaking || transcription === true);
+  const simultaneous = capture?.requireEchoCancellation === true;
+  const noEchoCancellation = 'Не удалось включить эхоподавление. Попробуйте режим «После образца».';
   const events = new AbortController();
   let disabled = false;
   let opening = null;
@@ -50,7 +54,7 @@ export function mountSenseiVoice(root, { profileId, request, limits, onTranscrip
       <button class="button outline" type="button" data-voice="insert">${speaking ? 'Подтвердить распознавание' : 'Вставить текст'}</button>
     </div>
     <div class="sensei-voice-actions">
-      <button class="button outline" type="button" data-voice="start">Начать запись</button>
+      <button class="button outline" type="button" data-voice="start">${simultaneous ? 'Начать одновременную запись' : 'Начать запись'}</button>
       <button class="button outline" type="button" data-voice="stop" hidden>Остановить запись</button>
       <button class="button outline" type="button" data-voice="cancel" hidden>Отменить запись</button>
       <button class="button outline" type="button" data-voice="remove" hidden>Удалить запись</button>
@@ -108,6 +112,10 @@ export function mountSenseiVoice(root, { profileId, request, limits, onTranscrip
       return false;
     } finally {
       stopTracks(job.stream);
+      if (!job.stopped) {
+        job.stopped = true;
+        capture?.onStopped?.();
+      }
     }
   }
 
@@ -187,6 +195,17 @@ export function mountSenseiVoice(root, { profileId, request, limits, onTranscrip
     }, options);
     recorder.addEventListener('stop', () => finishRecording(job), options);
     recorder.addEventListener('error', () => failRecording('Не удалось закончить запись.'), options);
+    if (capture?.onStarted) {
+      recorder.addEventListener('start', () => {
+        if (recording !== job || job.stopping || !current()) return;
+        capture.onStarted({
+          stop: () => stopRecording(job),
+          fail(message) {
+            if (recording === job && !job.stopping) failRecording(message);
+          },
+        });
+      }, options);
+    }
     recorder.start(250);
     job.timer = setTimeout(() => stopRecording(job, true), maximumSeconds * 1000);
   }
@@ -201,12 +220,24 @@ export function mountSenseiVoice(root, { profileId, request, limits, onTranscrip
     render();
     if (focus) statusLine.focus();
     let stream;
+    let inputReady = false;
     try {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+      const constraints = simultaneous ? { echoCancellation: { exact: true } } : true;
+      stream = await navigator.mediaDevices.getUserMedia({ audio: constraints, video: false });
       if (opening !== ticket || disabled || !current()) {
         stopTracks(stream);
         return;
       }
+      if (simultaneous) {
+        const tracks = stream.getAudioTracks();
+        if (!tracks.length || !tracks.every(track => track.getSettings().echoCancellation === true)) {
+          opening = null;
+          stopTracks(stream);
+          failRecording(noEchoCancellation);
+          return;
+        }
+      }
+      inputReady = true;
       connectRecorder(stream);
       opening = null;
       status = 'Идёт запись.';
@@ -221,7 +252,7 @@ export function mountSenseiVoice(root, { profileId, request, limits, onTranscrip
         NotFoundError: 'Микрофон не найден.',
         NotSupportedError: 'Поддерживаемый формат аудио недоступен.',
       }[exception.name] ?? 'Не удалось начать запись.';
-      failRecording(message);
+      failRecording(simultaneous && !inputReady ? noEchoCancellation : message);
     }
   }
 

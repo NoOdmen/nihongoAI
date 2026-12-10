@@ -40,6 +40,12 @@ function validPair(pair) {
     new Set(pair.words.map(word => word.id)).size === pair.words.length;
 }
 
+function playbackAt(word, speed) {
+  const playback = word.playback?.[String(speed)];
+  return samplePath.test(playback?.url ?? '') && Number.isFinite(playback.durationMs) && playback.durationMs > 0
+    ? playback : null;
+}
+
 function readSegment(buffer, [startMs, endMs]) {
   const bytes = new Uint8Array(buffer);
   const input = new DataView(buffer);
@@ -96,6 +102,7 @@ const explanations = {
   'too-long': 'Запись слишком длинная для сравнения. ' + repeatPrompt,
   'invalid-references': 'Эталон для этой пары сейчас недоступен.',
   'unseparated-references': 'Для этой пары пока нет достаточно различимых эталонов.',
+  'reference-echo': 'В микрофоне слышен образец. Попробуйте в наушниках или в режиме «После образца».',
 };
 
 export function mountPhonetics(root, { profileId, request, escape }) {
@@ -106,8 +113,10 @@ export function mountPhonetics(root, { profileId, request, escape }) {
   let pairIndex = 0;
   let wordIndex = 0;
   let speed = readSpeed();
+  let mode = 'after';
   let heard = false;
   let reference;
+  let finishTail = null;
   let recorder;
   let controls;
   let error = '';
@@ -120,8 +129,12 @@ export function mountPhonetics(root, { profileId, request, escape }) {
     controls.whole.disabled = Boolean(reference);
     controls.segment.disabled = Boolean(reference);
     controls.stop.hidden = !reference;
-    controls.status.textContent = reference ? reference.text :
-      heard ? 'Можно записать своё произношение.' : 'Прослушайте слово целиком, затем повторите его.';
+    if (reference) controls.status.textContent = reference.text;
+    else if (finishTail !== null) controls.status.textContent = 'Образец закончился. Завершаем запись…';
+    else if (mode === 'simultaneous') {
+      controls.status.textContent = playbackAt(word(), speed) ? 'Запустите запись, чтобы произнести слово одновременно с образцом.'
+        : 'Для этой скорости нет подготовленного образца.';
+    } else controls.status.textContent = heard ? 'Можно записать своё произношение.' : 'Прослушайте слово целиком, затем повторите его.';
     controls.error.textContent = error;
   }
 
@@ -138,17 +151,28 @@ export function mountPhonetics(root, { profileId, request, escape }) {
     if (current()) updateReference();
   }
 
+  function stopFollowing() {
+    clearTimeout(finishTail);
+    finishTail = null;
+    stopSample();
+    if (current()) updateReference();
+  }
+
   function failSample(job) {
     if (!current() || reference !== job) return;
     const focus = document.activeElement === controls.stop;
+    if (job.capture) {
+      job.capture.fail('Не удалось воспроизвести образец. Одновременная запись отменена.');
+      return;
+    }
     error = 'Не удалось прослушать образец. Попробуйте ещё раз.';
     stopSample();
     if (focus) controls.error.focus();
   }
 
-  async function playSample(segment) {
+  async function playSample(segment, capture, recordingSpeed = speed) {
     if (!current() || !data || reference) return;
-    if (recorder.captureActive()) {
+    if (!capture && recorder.captureActive()) {
       error = 'Остановите запись, чтобы прослушать образец.';
       updateReference();
       return;
@@ -156,11 +180,21 @@ export function mountPhonetics(root, { profileId, request, escape }) {
     recorder.stopPlayback();
     error = '';
     const example = word();
+    const prepared = !segment && mode === 'simultaneous';
+    const choice = prepared ? playbackAt(example, recordingSpeed) : null;
+    if (prepared && !choice) {
+      if (capture) capture.fail('Для этой скорости нет подготовленного образца.');
+      else {
+        error = 'Для этой скорости нет подготовленного образца.';
+        updateReference();
+      }
+      return;
+    }
     const focused = document.activeElement === (segment ? controls.segment : controls.whole);
     const media = document.createElement('audio');
     media.preload = 'none';
     media.hidden = true;
-    const job = { media, segment, controller: new AbortController(),
+    const job = { media, segment, capture, controller: new AbortController(),
       text: segment ? 'Загружаем фрагмент…' : 'Воспроизводится слово.' };
     const options = { signal: job.controller.signal };
     reference = job;
@@ -168,7 +202,13 @@ export function mountPhonetics(root, { profileId, request, escape }) {
     media.addEventListener('ended', () => {
       if (!current() || reference !== job) return;
       const focus = document.activeElement === controls.stop;
-      if (!segment) {
+      if (capture) {
+        finishTail = setTimeout(() => {
+          finishTail = null;
+          capture.stop();
+          updateReference();
+        }, 300);
+      } else if (!segment && mode === 'after') {
         heard = true;
         recorder.setDisabled(false);
       }
@@ -188,9 +228,11 @@ export function mountPhonetics(root, { profileId, request, escape }) {
         job.url = URL.createObjectURL(readSegment(bytes, example.segment));
         job.text = 'Воспроизводится выделенный фрагмент.';
       }
-      media.src = job.url ?? example.audio.url;
-      media.defaultPlaybackRate = speed;
-      media.playbackRate = speed;
+      media.src = job.url ?? choice?.url ?? example.audio.url;
+      if (!prepared) {
+        media.defaultPlaybackRate = speed;
+        media.playbackRate = speed;
+      }
       updateReference();
       await media.play();
     } catch {
@@ -215,11 +257,13 @@ export function mountPhonetics(root, { profileId, request, escape }) {
   function renderSelection(focus) {
     recorder?.close();
     recorder = null;
-    stopSample();
+    stopFollowing();
     heard = false;
     error = '';
     const selectedPair = pair();
     const selectedWord = word();
+    const simultaneous = mode === 'simultaneous';
+    const recordingSpeed = speed;
     const range = selectedWord.segment.map(ms => timeText.format(ms / 1000)).join('–');
     root.innerHTML = `<section class="phonetics-panel narrow" aria-labelledby="phonetics-pair-title">
       <div class="phonetics-settings">
@@ -232,6 +276,11 @@ export function mountPhonetics(root, { profileId, request, escape }) {
         <label for="phonetics-speed">Скорость образца</label>
         <select id="phonetics-speed">${speeds.map(value =>
           `<option value="${value}"${value === speed ? ' selected' : ''}>${escape(speedText.format(value))}×</option>`).join('')}</select>
+        <label for="phonetics-mode">Режим повторения</label>
+        <select id="phonetics-mode">
+          <option value="after"${!simultaneous ? ' selected' : ''}>После образца</option>
+          <option value="simultaneous"${simultaneous ? ' selected' : ''}>Одновременно</option>
+        </select>
       </div>
       <h2 id="phonetics-pair-title">${escape(selectedPair.title)}</h2>
       <p>${escape(selectedPair.instructions)}</p>
@@ -259,7 +308,12 @@ export function mountPhonetics(root, { profileId, request, escape }) {
       status: find('.phonetics-reference-status'), error: find('.phonetics-reference-error'), result: find('.phonetics-result'),
     };
     recorder = mountSenseiVoice(find('.phonetics-recorder'), {
-      profileId, limits: data.voice, beforeRecording: stopSample, beforePlayback: stopSample,
+      profileId, limits: data.voice, beforeRecording: stopFollowing, beforePlayback: stopSample,
+      ...(simultaneous ? { capture: {
+        requireEchoCancellation: true,
+        onStarted: capture => void playSample(false, capture, recordingSpeed),
+        onStopped: stopFollowing,
+      } } : {}),
       comparison: {
         clear() { controls.result.replaceChildren(); },
         show(result) { showResult(result, selectedPair); },
@@ -269,6 +323,7 @@ export function mountPhonetics(root, { profileId, request, escape }) {
             headers: {
               'Content-Type': blob.type, 'X-Nihongo-Profile-Id': profileId, 'X-Nihongo-Version': data.version,
               'X-Nihongo-Pair-Id': selectedPair.id, 'X-Nihongo-Word-Id': selectedWord.id,
+              ...(simultaneous ? { 'X-Nihongo-Playback': 'simultaneous', 'X-Nihongo-Speed': String(recordingSpeed) } : {}),
             },
             body: blob,
             signal,
@@ -276,7 +331,7 @@ export function mountPhonetics(root, { profileId, request, escape }) {
         },
       },
     });
-    recorder.setDisabled(true);
+    recorder.setDisabled(!simultaneous || !playbackAt(selectedWord, recordingSpeed));
     updateReference();
     if (focus) find(focus)?.focus();
   }
@@ -315,10 +370,14 @@ export function mountPhonetics(root, { profileId, request, escape }) {
     } else if (event.target.id === 'phonetics-word' && pair().words[value]) {
       wordIndex = value;
       renderSelection('#phonetics-word');
+    } else if (event.target.id === 'phonetics-mode' && ['after', 'simultaneous'].includes(event.target.value)) {
+      mode = event.target.value;
+      renderSelection('#phonetics-mode');
     } else if (event.target.id === 'phonetics-speed' && speeds.includes(value)) {
       speed = value;
       saveSpeed(speed);
-      if (reference) reference.media.playbackRate = speed;
+      if (mode === 'simultaneous') renderSelection('#phonetics-speed');
+      else if (reference) reference.media.playbackRate = speed;
     }
   }, events);
   root.addEventListener('click', event => {
@@ -327,15 +386,16 @@ export function mountPhonetics(root, { profileId, request, escape }) {
     else if (action === 'whole') void playSample(false);
     else if (action === 'segment') void playSample(true);
     else if (action === 'stop') {
-      const wasSegment = reference?.segment;
-      stopSample();
-      (wasSegment ? controls.segment : controls.whole).focus();
+      const sample = reference;
+      if (sample?.capture) sample.capture.stop();
+      else stopSample();
+      (sample?.segment ? controls.segment : controls.whole).focus();
     }
   }, events);
   void load();
   return () => {
     lifecycle.abort();
-    stopSample();
+    stopFollowing();
     recorder?.close();
   };
 }

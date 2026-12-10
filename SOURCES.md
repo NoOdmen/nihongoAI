@@ -155,6 +155,8 @@
 
 В `knowledge/phonetics.json` зарегистрированы шесть записей **Fukujinzuke / Lingua Libre** с лицензией **CC BY 4.0**. Для каждого слова сохранены страница источника, SHA-256 и интервал целевого звука. Оригинальные файлы и официальные транскоды преобразованы в WAV PCM, 16 кГц, моно. При прослушивании фрагмент вырезается по размеченному интервалу. [Условия CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
+Для каждого из шести образцов подготовлены варианты темпа 0,75× и 1,15×. FFmpeg 9.0.2 применяет `atempo` с сохранением высоты тона. Манифест фиксирует SHA-256 и длительность каждого из двенадцати производных WAV. Тренажёр воспроизводит тот же вариант, с которым сервер ищет эхо.
+
 - Короткое и долгое «а». [おばさん](https://commons.wikimedia.org/wiki/File:LL-Q5287_(jpn)-Fukujinzuke-%E3%81%8A%E3%81%B0%E3%81%95%E3%82%93.wav) · [お婆さん](https://commons.wikimedia.org/wiki/File:LL-Q5287_(jpn)-Fukujinzuke-%E3%81%8A%E5%A9%86%E3%81%95%E3%82%93.wav).
 - Короткое и долгое «и». [おじさん](https://commons.wikimedia.org/wiki/File:LL-Q5287_(jpn)-Fukujinzuke-%E3%81%8A%E3%81%98%E3%81%95%E3%82%93.wav) · [おじいさん](https://commons.wikimedia.org/wiki/File:LL-Q5287_(jpn)-Fukujinzuke-%E3%81%8A%E3%81%98%E3%81%84%E3%81%95%E3%82%93.wav).
 - Короткая и долгая смычка перед «т». [音](https://commons.wikimedia.org/wiki/File:LL-Q5287_(jpn)-Fukujinzuke-%E9%9F%B3.wav) · [夫](https://commons.wikimedia.org/wiki/File:LL-Q5287_(jpn)-Fukujinzuke-%E5%A4%AB.wav).

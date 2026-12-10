@@ -18,6 +18,7 @@ import { createSenseiVoice, phoneticLimits, VoiceError, voiceLimits, voiceMediaT
 import { publicLessonAudio } from './lib/lesson-audio.mjs';
 import { loadPhonetics, publicPhonetics } from './lib/phonetics-content.mjs';
 import { comparePhoneticTiming } from './lib/phonetics.mjs';
+import { hasReferenceEcho } from './lib/phonetics-echo.mjs';
 import { applyLessonRouteAction, initialLessonRoute, lessonRouteStep, lessonRouteView, routeTransferStatus } from './lib/lesson-route-flow.mjs';
 import { normalizeGlossaryQuery, openCourseGlossary } from './lib/course-glossary.mjs';
 import { openProgress } from './lib/progress.mjs';
@@ -562,14 +563,23 @@ function phoneticsProfile() {
 async function comparePronunciation(request, response) {
   const profileId = phoneticsProfile();
   const { 'x-nihongo-profile-id': openedProfile, 'x-nihongo-version': version,
-    'x-nihongo-pair-id': pairId, 'x-nihongo-word-id': targetId } = request.headers;
+    'x-nihongo-pair-id': pairId, 'x-nihongo-word-id': targetId,
+    'x-nihongo-playback': playback, 'x-nihongo-speed': rate } = request.headers;
   if (openedProfile !== profileId) throw new RequestError(409, 'Открыт другой локальный профиль.');
   if (version !== phonetics.version) throw new RequestError(409, 'Упражнение обновилось. Откройте его ещё раз.');
   const pair = phonetics.pairs.get(pairId);
-  if (!pair?.words.some(word => word.id === targetId)) throw new RequestError(400, 'Выберите слово из открытой пары.');
+  const target = pair?.words.find(word => word.id === targetId);
+  if (!target) throw new RequestError(400, 'Выберите слово из открытой пары.');
+  const simultaneous = playback === 'simultaneous';
+  const reference = target.playback.get(simultaneous ? rate : '1');
+  if ((simultaneous && !reference) || (!simultaneous && (playback !== undefined || rate !== undefined))) {
+    throw new RequestError(400, 'Укажите режим и скорость открытого образца.');
+  }
   await respondToVoice(request, response, async (audio, mediaType, signal) => {
-    const result = await localVoice.inspectPronunciation(audio, mediaType,
-      samples => comparePhoneticTiming(samples, pair.words), { signal });
+    const result = await localVoice.inspectPronunciation(audio, mediaType, samples => {
+      if (hasReferenceEcho(samples, reference.samples)) return { status: 'unclear', reason: 'reference-echo' };
+      return comparePhoneticTiming(samples, pair.words);
+    }, { signal });
     return { profileId, ...result };
   }, { available: localVoice.analysis, limits: phoneticLimits, unavailable: 'Для сравнения нужен локальный FFmpeg.' });
 }

@@ -1,5 +1,5 @@
 {
-  "version": "phonetics-v1",
+  "version": "phonetics-v2",
   "pairs": [
     {
       "id": "a-length",
@@ -27,6 +27,18 @@
             "url": "https://commons.wikimedia.org/wiki/File:LL-Q5287_(jpn)-Fukujinzuke-%E3%81%8A%E3%81%B0%E3%81%95%E3%82%93.wav",
             "author": "Fukujinzuke",
             "license": "CC BY 4.0"
+          },
+          "playback": {
+            "0.75": {
+              "file": "phonetics-obasan-slow.wav",
+              "durationMs": 1549,
+              "sha256": "1057fe9ff7579c59fe92156314bd59e546e78a8d37422d09e45e383816897f2f"
+            },
+            "1.15": {
+              "file": "phonetics-obasan-fast.wav",
+              "durationMs": 985,
+              "sha256": "87abb6b8a66e9d3f98fb8865868bff4f86d82bf12d2b66ab0464299e41d5224f"
+            }
           }
         },
         {
@@ -49,6 +61,18 @@
             "url": "https://commons.wikimedia.org/wiki/File:LL-Q5287_(jpn)-Fukujinzuke-%E3%81%8A%E5%A9%86%E3%81%95%E3%82%93.wav",
             "author": "Fukujinzuke",
             "license": "CC BY 4.0"
+          },
+          "playback": {
+            "0.75": {
+              "file": "phonetics-obaasan-slow.wav",
+              "durationMs": 1792,
+              "sha256": "7b9babf57fa31752b1c8da4de35ccd58e882d863a7c4fbeaf72b07f47a3b17b5"
+            },
+            "1.15": {
+              "file": "phonetics-obaasan-fast.wav",
+              "durationMs": 1212,
+              "sha256": "0ba0e8cdb26c6c625b1f7cbf58060ec17eaeff4b812c12406a30898768c8da09"
+            }
           }
         }
       ]
@@ -79,6 +103,18 @@
             "url": "https://commons.wikimedia.org/wiki/File:LL-Q5287_(jpn)-Fukujinzuke-%E3%81%8A%E3%81%98%E3%81%95%E3%82%93.wav",
             "author": "Fukujinzuke",
             "license": "CC BY 4.0"
+          },
+          "playback": {
+            "0.75": {
+              "file": "phonetics-ojisan-slow.wav",
+              "durationMs": 1512,
+              "sha256": "a3032d43a3524357c7d6a4591e342aae7a5429aec4bda9fcc69f625437bb11a2"
+            },
+            "1.15": {
+              "file": "phonetics-ojisan-fast.wav",
+              "durationMs": 994,
+              "sha256": "dbb1f11b06b70d3895a9570af4692d66d6edc58b63f0ad92207c56f26f5d5776"
+            }
           }
         },
         {
@@ -101,6 +137,18 @@
             "url": "https://commons.wikimedia.org/wiki/File:LL-Q5287_(jpn)-Fukujinzuke-%E3%81%8A%E3%81%98%E3%81%84%E3%81%95%E3%82%93.wav",
             "author": "Fukujinzuke",
             "license": "CC BY 4.0"
+          },
+          "playback": {
+            "0.75": {
+              "file": "phonetics-ojiisan-slow.wav",
+              "durationMs": 1677,
+              "sha256": "146b57fca8c540e50986e9a7bafc1cbe9dcf651dbd9f9da75e8a24df91ed9a4f"
+            },
+            "1.15": {
+              "file": "phonetics-ojiisan-fast.wav",
+              "durationMs": 1102,
+              "sha256": "bb33c2a9aa68baeb148d0e7a63991dc2f24e89537cff1374eaae511a8a114b78"
+            }
           }
         }
       ]
@@ -131,6 +179,18 @@
             "url": "https://commons.wikimedia.org/wiki/File:LL-Q5287_(jpn)-Fukujinzuke-%E9%9F%B3.wav",
             "author": "Fukujinzuke",
             "license": "CC BY 4.0"
+          },
+          "playback": {
+            "0.75": {
+              "file": "phonetics-oto-slow.wav",
+              "durationMs": 1224,
+              "sha256": "82b1b8c5bf57bbcddbf2c7429726e1e289a28c94f5343eae7ab3a20405859473"
+            },
+            "1.15": {
+              "file": "phonetics-oto-fast.wav",
+              "durationMs": 789,
+              "sha256": "756376f122fd0ca7510344b8db01e12658fef9e8a55d43c3a1aea92e69d275f1"
+            }
           }
         },
         {
@@ -153,6 +213,18 @@
             "url": "https://commons.wikimedia.org/wiki/File:LL-Q5287_(jpn)-Fukujinzuke-%E5%A4%AB.wav",
             "author": "Fukujinzuke",
             "license": "CC BY 4.0"
+          },
+          "playback": {
+            "0.75": {
+              "file": "phonetics-otto-slow.wav",
+              "durationMs": 1430,
+              "sha256": "416b46eb61d79bb12110d18e82217fae08326a00037e76fe85afa8915a441390"
+            },
+            "1.15": {
+              "file": "phonetics-otto-fast.wav",
+              "durationMs": 971,
+              "sha256": "2bea58367d76e4ffe8afed6f98fac4fc5b9ebebe5c0b4c7e380ca84c930f9834"
+            }
           }
         }
       ]

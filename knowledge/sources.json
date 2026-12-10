@@ -3826,12 +3826,12 @@
       "format": "json",
       "editions": [
         {
-          "version": "phonetics-v1",
+          "version": "phonetics-v2",
           "locator": "knowledge/phonetics.json",
-          "sha256": "ff2ae4e976ed2bf423da0fce0f504f0803aa270aa8937d55725c58a5aabda16c",
+          "sha256": "c62849e1a5282bca873c82199a31e72afade4cd13104fb254e64dc5fa4c32ad3",
           "rights": {
             "status": "approved",
-            "evidence": "Разметка NihongoAI. Записи Fukujinzuke / Lingua Libre, CC BY 4.0. Ссылки на записи, кредит и изменения указаны в манифесте и SOURCES.md.",
+            "evidence": "Разметка NihongoAI. Записи Fukujinzuke / Lingua Libre, CC BY 4.0. Ссылки на записи, кредит и изменения указаны в манифесте и SOURCES.md. Для одновременного повтора подготовлены варианты темпа 0,75 и 1,15 с сохранением высоты.",
             "study": true,
             "assessment": true,
             "redistribution": true
@@ -3849,7 +3849,7 @@
                     "kind": "json-pointer",
                     "pointer": "/pairs/0"
                   },
-                  "sha256": "8272f7cc98964b68974dd55f523281e68fdeb14ffeffc58b2ac139f78d6c3f7d"
+                  "sha256": "a56adc5dcb30ff4739f6db3fd150691ec463ec1950183aac38c8bc6908562d53"
                 },
                 {
                   "id": "i-length",
@@ -3858,7 +3858,7 @@
                     "kind": "json-pointer",
                     "pointer": "/pairs/1"
                   },
-                  "sha256": "453946833634c0925cc0f27cc76d5becae7eaccdc161a6e8385352defed87a26"
+                  "sha256": "d4d434f659418ce4921ff897e3cb95ad85ba25d7fb54dfd279ed6298839442ac"
                 },
                 {
                   "id": "t-length",
@@ -3867,7 +3867,7 @@
                     "kind": "json-pointer",
                     "pointer": "/pairs/2"
                   },
-                  "sha256": "e6c8f58b116fc56565e292b2cbcf6382fd3287ec61a531d521653d86efb63c4d"
+                  "sha256": "de8b3f51438ae55b6f874eff83c21ea07c270577b4cafb3b49deb5efd3f5ccbe"
                 }
               ]
             }
