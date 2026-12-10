@@ -31,6 +31,7 @@ docker compose ps
 - `GET /api/session` возвращает открытые данные курса и текущее состояние профиля.
 - `POST /api/attempts` принимает JSON с полями `requestId`, `exerciseId`, `mode`, `answer`. При повторной отправке одной попытки используйте тот же UUID в `requestId`. Допустимые значения `mode` — `lesson`, `diagnostic`, `review`.
 - `GET /api/progress/export` скачивает историю профиля в JSON.
+- `POST /api/tutor` принимает UUID запроса, ID задания и намерение `hint` или `explain`. Обычный сервер отвечает материалами урока, а PostgreSQL хранит журнал условных лимитов и повторов запросов.
 
 ## Перенос локального профиля
 

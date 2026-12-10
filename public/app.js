@@ -317,7 +317,7 @@ function createRound(mode, lesson, restart = false) {
     items = restart ? lesson.exercises : unattempted.length ? unattempted :
       lesson.exercises.filter(question => !state.solved.includes(question.id));
   }
-  return { mode, lesson, batch, items, index: 0, feedback: null, request: null };
+  return { mode, lesson, batch, items, index: 0, feedback: null, request: null, tutor: null };
 }
 
 function render(focus = true) {
@@ -390,6 +390,7 @@ function questionForm(question, current) {
       <input id="answer" name="answer" type="text" maxlength="240" required
         lang="ja" autocomplete="off" autocapitalize="off" spellcheck="false">`;
   const feedbackLabel = feedback?.correct ? 'Верно' : 'Есть ошибка';
+  const canAskTutor = mode !== 'diagnostic' && !course.diagnostic.some(item => item.id === question.id);
   return `<div class="practice-top"><span class="eyebrow">Задание ${index + 1} из ${items.length}</span>
     <progress aria-label="Ход тренировки" value="${index + Number(Boolean(feedback))}" max="${items.length}"></progress></div>
     <h2 tabindex="-1" id="question-title">${escape(question.prompt)}</h2>
@@ -405,7 +406,15 @@ function questionForm(question, current) {
     : `<form id="answer-form" aria-labelledby="question-title">
       ${controls}<p class="form-error" id="form-error" role="alert"></p>
       <button class="button primary" type="submit">Проверить ответ</button>
-    </form>`}`;
+    </form>`}
+    ${canAskTutor ? `<div class="tutor">
+      <button class="button outline" type="button" data-action="tutor" data-intent="${feedback ? 'explain' : 'hint'}"
+        aria-controls="tutor-response">${feedback ? 'Объяснение преподавателя' : 'Подсказка преподавателя'}</button>
+      <div id="tutor-response" role="status" aria-atomic="true">
+        <p class="tutor-status" id="tutor-status"></p>
+        <p class="tutor-text" id="tutor-text"></p>
+      </div>
+    </div>` : ''}`;
 }
 
 function renderPractice(focus = false) {
@@ -418,6 +427,47 @@ function renderPractice(focus = false) {
 function openPractice() {
   main.querySelector('#practice').scrollIntoView({ block: 'start' });
   main.querySelector('#practice h2').focus({ preventScroll: true });
+}
+
+function tutorStatus({ source, reason }) {
+  if (source === 'simulated') return 'Ответ тестового преподавателя';
+  switch (reason) {
+    case 'budget': return 'Локальный разбор · лимит преподавателя исчерпан';
+    case 'timeout': return 'Локальный разбор · преподаватель не успел ответить';
+    case 'unavailable': return 'Локальный разбор · преподаватель временно недоступен';
+    case 'privacy': return 'Локальный разбор · по настройкам приватности';
+    default: return 'Локальный разбор';
+  }
+}
+
+async function handleTutor(control) {
+  if (control.getAttribute('aria-disabled') === 'true') return;
+  const active = round;
+  const exerciseId = active.items[active.index].id;
+  const intent = control.dataset.intent;
+  active.tutor ??= { requestId: crypto.randomUUID(), exerciseId, intent };
+  const status = main.querySelector('#tutor-status');
+  const output = main.querySelector('#tutor-text');
+  control.setAttribute('aria-disabled', 'true');
+  status.textContent = 'Готовим ответ…';
+  try {
+    const data = await request('tutor', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(active.tutor),
+    });
+    if (!control.isConnected) return;
+    if (data.exerciseId !== exerciseId || data.intent !== intent || typeof data.text !== 'string') {
+      throw new Error('Некорректный ответ преподавателя.');
+    }
+    status.textContent = tutorStatus(data);
+    output.textContent = data.text;
+  } catch (error) {
+    if (!control.isConnected) return;
+    status.textContent = error.status === 409 ? 'Ответ ещё готовится. Попробуйте чуть позже.' :
+      'Не удалось получить ответ. Нажмите кнопку ещё раз.';
+    control.removeAttribute('aria-disabled');
+  }
 }
 
 function cardTime(value) {
@@ -598,10 +648,12 @@ main.addEventListener('click', event => {
     return;
   }
   if (action === 'practice') openPractice();
+  if (action === 'tutor') void handleTutor(control);
   if (action === 'next') {
     round.index++;
     round.feedback = null;
     round.request = null;
+    round.tutor = null;
     renderPractice(true);
   }
   if (action === 'lesson-again' || action === 'review-again') {
@@ -637,6 +689,7 @@ main.addEventListener('submit', async event => {
     updateNav();
     if (round === active) {
       round.feedback = data.result;
+      round.tutor = null;
       renderPractice(true);
       if (active.mode === 'review' && data.result.correct) refreshAfterPractice();
     }

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -8,7 +9,6 @@ import { test } from 'node:test';
 import { loadCourse } from '../lib/course.mjs';
 import { openProgress } from '../lib/progress.mjs';
 import { progressFilename } from '../lib/profile.mjs';
-import { migrateProgress } from '../lib/schema.mjs';
 import { launch } from '../scripts/qa-server.mjs';
 
 const root = resolve(import.meta.dirname, '..');
@@ -92,9 +92,7 @@ test('переход с v2 открывает карточку по прежне
   try {
     {
       using database = new DatabaseSync(databaseFile);
-      migrateProgress(database);
-      database.exec('DROP TABLE flashcard_reviews; DROP TABLE flashcards; DROP TABLE fsrs_configs; ' +
-        'DROP TABLE study_preferences; PRAGMA user_version = 2;');
+      database.exec(readFileSync(new URL('./fixtures/profile-v2.sql', import.meta.url), 'utf8'));
       database.prepare('INSERT INTO attempts (request_id, exercise_id, mode, correct, created_at, content_version, scope_id) ' +
         "VALUES (?, ?, 'lesson', 1, ?, 'starter-v1', 'introductions')").run(oldAttempt, exerciseId, before);
     }

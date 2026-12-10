@@ -68,6 +68,15 @@ test('онлайн-копия сохраняет WAL, историю, диагн
     });
     assert.equal(preference.status, 200);
     assert.equal((await preference.json()).minutes, 20);
+    const tutorRequest = { requestId: randomUUID(), exerciseId: 'introductions-topic', intent: 'hint' };
+    const askTutor = (url, request) => fetch(url + '/api/tutor', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(request),
+    });
+    const hint = await askTutor(server.url, tutorRequest);
+    assert.equal(hint.status, 200);
+    const savedHint = await hint.json();
     await submit(server.url, 'diagnostic-introductions', 'diagnostic', 'は・です');
     await submit(server.url, 'introductions-topic', 'lesson', 'は');
     await submit(server.url, 'introductions-affirmative', 'lesson', '大学生です');
@@ -140,6 +149,8 @@ test('онлайн-копия сохраняет WAL, историю, диагн
     restoredServer = await launch(build, restored);
     assert.deepEqual(await readState(restoredServer.url), before);
     assert.deepEqual(await (await fetch(restoredServer.url + '/api/progress/export')).json(), exported);
+    assert.deepEqual(await (await askTutor(restoredServer.url, tutorRequest)).json(), savedHint);
+    assert.equal((await askTutor(restoredServer.url, { ...tutorRequest, intent: 'explain' })).status, 409);
     assert.equal((await (await fetch(restoredServer.url + '/api/study-plan')).json()).minutes, 20);
     assert.equal((await (await fetch(restoredServer.url + '/api/cards')).json()).summary.nextDueAt,
       scheduled.card.dueAt);

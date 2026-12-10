@@ -2,13 +2,14 @@ import { spawn } from 'node:child_process';
 import { resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 
-export async function launch(root, dataDir, port = '0') {
+export async function launch(root, dataDir, port = '0', tutorMode) {
   const child = spawn(process.execPath, [resolve(root, 'server.mjs')], {
     cwd: root,
     env: {
       SystemRoot: process.env.SystemRoot,
       NIHONGO_DATA_DIR: dataDir,
       NIHONGO_PORT: port,
+      ...(tutorMode ? { NIHONGO_TUTOR_MODE: tutorMode } : {}),
     },
     stdio: ['ignore', 'pipe', 'pipe'],
   });

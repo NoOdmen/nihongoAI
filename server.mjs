@@ -6,6 +6,7 @@ import { loadCourse, grade, publicCourse } from './lib/course.mjs';
 import { openProgress } from './lib/progress.mjs';
 import { defaultProfileDir, progressFilename } from './lib/profile.mjs';
 import { buildStudyPlan, studyDurations } from './lib/study-plan.mjs';
+import { createSimulatedTutorProvider, createTutor } from './lib/tutor.mjs';
 
 const publicDir = join(import.meta.dirname, 'public');
 const { version } = JSON.parse(readFileSync(join(import.meta.dirname, 'package.json'), 'utf8'));
@@ -47,6 +48,15 @@ if (hosted) {
   mkdirSync(dataDir, { recursive: true });
   progress = openProgress(progressPath, course);
 }
+const tutorMode = process.env.NIHONGO_TUTOR_MODE ?? 'local';
+if (!['local', 'simulated-ok', 'simulated-timeout', 'simulated-failure'].includes(tutorMode)) {
+  throw new Error('NIHONGO_TUTOR_MODE должен быть local, simulated-ok, simulated-timeout или simulated-failure.');
+}
+const askTutor = createTutor({
+  course,
+  ledger: progress.tutorLedger,
+  provider: tutorMode === 'local' ? null : createSimulatedTutorProvider(tutorMode.slice('simulated-'.length)),
+});
 const staticFiles = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
   ['/app.js', ['app.js', 'text/javascript; charset=utf-8']],
@@ -201,6 +211,9 @@ const server = createServer(async (request, response) => {
       json(response, 200, await progress.exportHistory());
     } else if (method === 'POST' && path === '/api/attempts') {
       json(response, 200, await recordAttempt(request));
+    } else if (method === 'POST' && path === '/api/tutor') {
+      const result = await askTutor(await readJson(request));
+      json(response, result.status, result.body);
     } else if (method === 'GET' && path === '/api/cards') {
       json(response, 200, progress.listCards?.() ?? {
         supported: false,

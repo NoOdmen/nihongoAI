@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import pg from 'pg';
 import { loadCourse } from '../lib/course.mjs';
 import { openPostgresProgress } from '../lib/postgres-progress.mjs';
+import { createTutor } from '../lib/tutor.mjs';
 
 const image = 'postgres:17-alpine';
 const password = randomBytes(24).toString('hex');
@@ -69,6 +70,34 @@ try {
   assert.equal(await first.studyMinutes(), 20);
   assert.equal(await second.importHistory(exported), 0);
   console.log('PostgreSQL: длительность изолирована между профилями, сохраняется после переподключения и переносится с историей.');
+
+  const provider = { type: 'simulated', units: 6, async answer() {
+    await delay(50);
+    return { text: 'Учебный пример из проверки.', units: 6 };
+  } };
+  const requests = Array.from({ length: 2 }, () => ({
+    requestId: randomUUID(), exerciseId: 'introductions-topic', intent: 'hint',
+  }));
+  const options = { course, provider, dailyLimit: 6, monthlyLimit: 6, timeoutMs: 2000 };
+  const otherConnection = await openPostgresProgress(address + '/study_a', course);
+  const results = await (async () => {
+    try {
+      const ledgers = [first.tutorLedger, otherConnection.tutorLedger];
+      return await Promise.all(requests.map((request, index) =>
+        createTutor({ ...options, ledger: ledgers[index] })(request)));
+    } finally {
+      await otherConnection.close();
+    }
+  })();
+  assert.deepEqual(results.map(({ body }) => body.reason).sort(), ['budget', 'provider']);
+  await first.close();
+  first = undefined;
+  first = await openPostgresProgress(address + '/study_a', course);
+  const replay = createTutor({ ...options, ledger: first.tutorLedger });
+  assert.deepEqual(await Promise.all(requests.map(replay)), results);
+  const isolated = createTutor({ ...options, ledger: second.tutorLedger });
+  assert.equal((await isolated({ ...requests[0], requestId: randomUUID() })).body.reason, 'provider');
+  console.log('PostgreSQL: атомарный резерв преподавателя из двух соединений, изоляция профилей и повтор после переподключения.');
 } finally {
   try {
     await Promise.all([first?.close(), second?.close()]);

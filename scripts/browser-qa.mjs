@@ -77,7 +77,14 @@ try {
   await wide.getByRole('link', { name: 'Открыть первый урок' }).click();
   await wide.getByText('はじめまして。ミラです。', { exact: true }).waitFor();
   await wide.getByRole('button', { name: 'К упражнениям' }).click();
+  const chosen = wide.getByRole('radio', { name: 'を', exact: true });
+  await chosen.check();
+  await wide.getByRole('button', { name: 'Подсказка преподавателя' }).click();
+  await wide.locator('#tutor-text').getByText(/частицу темы/u).waitFor();
+  assert.ok(await chosen.isChecked());
   await answer(wide, 'を', false);
+  await wide.getByRole('button', { name: 'Объяснение преподавателя' }).click();
+  await wide.locator('#tutor-text').getByText(/поставь は/u).waitFor();
   await wide.getByText('Задание сохранено в очереди повторения.').waitFor();
   await wide.locator('.feedback').getByText(/произносят/u).waitFor();
   await capture(wide, '02-lesson-feedback-wide.png');
