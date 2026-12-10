@@ -1,0 +1,146 @@
+import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
+import { createHash, randomUUID } from 'node:crypto';
+import { access, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import test from 'node:test';
+import { promisify } from 'node:util';
+import { extractSource } from '../lib/knowledge-extract.mjs';
+import { openKnowledgeStore } from '../lib/knowledge-store.mjs';
+import { launch } from '../scripts/qa-server.mjs';
+
+const root = resolve(import.meta.dirname, '..');
+const run = promisify(execFile);
+const digest = value => createHash('sha256').update(value).digest('hex');
+const endpoint = '/api/library/exercises';
+
+test('Локальные задания скрывают ключ до ответа и требуют действующую позицию при отправке и повторе', async () => {
+  const workspace = await mkdtemp(join(tmpdir(), 'nihongo-knowledge-practice-http-'));
+  const profile = join(workspace, 'student');
+  const database = join(profile, 'knowledge.sqlite');
+  let server, otherServer, store;
+  const profileId = instance => fetch(instance.url + '/api/session').then(response => response.json())
+    .then(session => session.profileId);
+  async function get(query = {}, instance = server) {
+    const response = await fetch(instance.url + endpoint + '?' + new URLSearchParams(query));
+    assert.equal(response.headers.get('cache-control'), 'no-store');
+    return { status: response.status, data: await response.json() };
+  }
+  async function send(body, instance = server) {
+    const response = await fetch(instance.url + endpoint, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+    });
+    assert.equal(response.headers.get('cache-control'), 'no-store');
+    return { status: response.status, data: await response.json() };
+  }
+  async function importExercise(file) {
+    const result = await run(process.execPath, ['--disable-warning=ExperimentalWarning',
+      join(root, 'scripts', 'knowledge.mjs'), 'exercise-import', file], {
+      cwd: root, encoding: 'utf8', windowsHide: true, timeout: 15_000,
+      env: { SystemRoot: process.env.SystemRoot, NIHONGO_DATA_DIR: profile },
+    });
+    return JSON.parse(result.stdout);
+  }
+  function attempts() {
+    using reader = new DatabaseSync(database, { readOnly: true });
+    return reader.prepare('SELECT count(*) AS count FROM knowledge_practice_attempts').get().count;
+  }
+  try {
+    server = await launch(root, profile);
+    const firstProfileId = await profileId(server);
+    assert.equal((await get()).status, 400);
+    assert.equal((await get({ sourceId: 'source-' + 'a'.repeat(64), limit: 101 })).status, 400);
+    assert.equal((await get({ sourceId: 'source-' + 'a'.repeat(64) })).status, 404);
+    assert.equal((await send({})).status, 400);
+    await assert.rejects(access(database), { code: 'ENOENT' });
+    store = openKnowledgeStore(database);
+    const bytes = Buffer.from('毎朝、駅まで歩きます。\n\n毎朝、駅まで歩きます。');
+    const { sourceId } = store.stage({ format: 'txt', displayName: 'Короткий рассказ.txt', sha256: digest(bytes), bytes });
+    assert.equal(store.finish(store.claim(), extractSource('txt', bytes)), true);
+    const reviewed = () => store.review({
+      sourceId, reviewToken: store.inspect(sourceId).reviewToken, evidence: 'Авторский синтетический текст.',
+    });
+    const { fragments } = store.inspect(sourceId);
+    assert.equal(fragments.length, 2);
+    assert.equal(fragments[0].sha256, fragments[1].sha256);
+    const [optionA, optionB] = ['Пешком', 'На автобусе'];
+    const definition = {
+      sourceId, fragmentSha256: fragments[1].sha256, position: fragments[1].position,
+      question: 'Как рассказчик добирается до станции?', options: [optionA, optionB], expected: optionA,
+      explanation: '歩きます означает «иду пешком».',
+    };
+    const file = join(workspace, 'exercise.json');
+    await writeFile(file, JSON.stringify(definition), 'utf8');
+    await assert.rejects(importExercise(file), error => JSON.parse(error.stderr).error === 'exercise_source_unavailable');
+    assert.equal((await get({ sourceId })).status, 404);
+    assert.equal(reviewed().status, 'reviewed');
+    assert.deepEqual(await get({ sourceId }), {
+      status: 200, data: { profileId: firstProfileId, exercises: [], hasMore: false },
+    });
+    const imported = await importExercise(file);
+    assert.equal(imported.status, 'imported');
+    assert.deepEqual(await importExercise(file), { status: 'unchanged', exerciseId: imported.exerciseId });
+
+    const lesson = await get({ sourceId, limit: 1 });
+    assert.equal(lesson.status, 200);
+    assert.equal(lesson.data.profileId, firstProfileId);
+    assert.equal(lesson.data.hasMore, false);
+    const [exercise] = lesson.data.exercises;
+    assert.deepEqual(Object.keys(exercise).sort(), ['anchor', 'id', 'options', 'question', 'version']);
+    assert.deepEqual(exercise.anchor, { fragmentSha256: fragments[1].sha256,
+      position: { kind: 'lines', startLine: 3, endLine: 3 }, offset: 1 });
+    assert.deepEqual(exercise.options, definition.options);
+    assert.equal(exercise.id, imported.exerciseId);
+    assert.match(exercise.version, /^[a-f0-9]{64}$/u);
+    assert.deepEqual((await get({ sourceId, offset: 1, limit: 1 })).data.exercises, []);
+
+    const body = { profileId: firstProfileId, exerciseId: exercise.id,
+      version: exercise.version, answer: optionB, requestId: randomUUID() };
+    assert.equal((await send({ ...body, answer: 'Неизвестный вариант' })).status, 400);
+    assert.equal((await send({ ...body, version: 'b'.repeat(64) })).status, 409);
+    assert.equal(attempts(), 0);
+    const [wrong, replay] = await Promise.all([send(body), send(body)]);
+    assert.equal(wrong.status, 200);
+    assert.deepEqual(replay, wrong);
+    assert.equal(wrong.data.profileId, firstProfileId);
+    assert.deepEqual(wrong.data.result, { exerciseId: exercise.id, version: exercise.version, correct: false,
+      expected: optionA, explanation: definition.explanation,
+      source: { id: sourceId, displayName: 'Короткий рассказ.txt', ...exercise.anchor } });
+    assert.equal(attempts(), 1);
+    assert.equal((await send({ ...body, answer: optionA })).status, 409);
+    const correct = await send({ ...body, requestId: randomUUID(), answer: optionA });
+    assert.equal(correct.status, 200);
+    assert.equal(correct.data.result.correct, true);
+    assert.equal(attempts(), 2);
+
+    otherServer = await launch(root, join(workspace, 'other'));
+    assert.notEqual(await profileId(otherServer), firstProfileId);
+    assert.equal((await get({ sourceId }, otherServer)).status, 404);
+    assert.equal((await send(body, otherServer)).status, 409);
+    const previousPort = new URL(server.url).port;
+    await server.stop();
+    server = await launch(root, profile, previousPort);
+    assert.equal(await profileId(server), firstProfileId);
+    assert.deepEqual(await send(body), wrong);
+
+    assert.equal(store.quarantine(sourceId).status, 'quarantined');
+    assert.equal((await get({ sourceId })).status, 404);
+    const revoked = await send(body);
+    assert.equal(revoked.status, 404);
+    assert.deepEqual(Object.keys(revoked.data), ['error']);
+    assert.equal(reviewed().status, 'reviewed');
+    const replacement = (await get({ sourceId })).data.exercises[0];
+    assert.equal(replacement.id, exercise.id);
+    assert.notEqual(replacement.version, exercise.version);
+    assert.equal((await send(body)).status, 409);
+    assert.equal(attempts(), 2);
+    assert.equal((await send({ ...body, version: replacement.version, requestId: randomUUID() })).status, 200);
+    assert.equal(attempts(), 3);
+  } finally {
+    store?.close();
+    await Promise.all([server?.stop(), otherServer?.stop()]);
+    await rm(workspace, { recursive: true, force: true, maxRetries: 3 });
+  }
+});

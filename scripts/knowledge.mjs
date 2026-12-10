@@ -7,9 +7,10 @@ import { extractSource, sourceFormats } from '../lib/knowledge-extract.mjs';
 import { docxAvailable, docxPythonCommand, extractDocx } from '../lib/knowledge-docx.mjs';
 
 const maxSourceBytes = 16 * 1024 * 1024;
+const maxExerciseBytes = 32 * 1024;
 const argumentCounts = new Map([
   ['formats', 0], ['stage', 1], ['list', 0], ['work', 0], ['cancel', 1], ['retry', 1],
-  ['inspect', 1], ['review', 3], ['quarantine', 1], ['backup', 1], ['restore', 2],
+  ['inspect', 1], ['review', 3], ['quarantine', 1], ['exercise-import', 1], ['backup', 1], ['restore', 2],
 ]);
 
 class CommandError extends Error {
@@ -19,13 +20,13 @@ class CommandError extends Error {
   }
 }
 
-async function readOriginal(path) {
+async function readBoundedFile(path, { kind, maxBytes, sizeMessage }) {
   let file;
   try {
     file = await open(path, constants.O_RDONLY | constants.O_NONBLOCK);
     const before = await file.stat({ bigint: true });
-    if (!before.isFile()) throw new CommandError('source_not_file', 'Укажите обычный файл.');
-    if (before.size > maxSourceBytes) throw new CommandError('source_size_limit', 'Размер файла превышает 16 МиБ.');
+    if (!before.isFile()) throw new CommandError(kind + '_not_file', 'Укажите обычный файл.');
+    if (before.size > maxBytes) throw new CommandError(kind + '_size_limit', sizeMessage);
 
     const buffer = Buffer.allocUnsafe(Number(before.size) + 1);
     let length = 0;
@@ -34,25 +35,46 @@ async function readOriginal(path) {
       if (bytesRead === 0) break;
       length += bytesRead;
     }
-    if (length > maxSourceBytes) throw new CommandError('source_size_limit', 'Размер файла превышает 16 МиБ.');
+    if (length > maxBytes) throw new CommandError(kind + '_size_limit', sizeMessage);
     const after = await file.stat({ bigint: true });
     if (BigInt(length) !== before.size || before.size !== after.size ||
         before.mtimeNs !== after.mtimeNs || before.ctimeNs !== after.ctimeNs) {
-      throw new CommandError('source_changed', 'Файл изменился во время чтения. Повторите приём после завершения записи.');
+      throw new CommandError(kind + '_changed', 'Файл изменился во время чтения. Повторите приём после завершения записи.');
     }
-    const bytes = buffer.subarray(0, length);
-    const sha256 = createHash('sha256').update(bytes).digest('hex');
-    const displayName = basename(path);
-    const extension = extname(displayName).slice(1).toLowerCase();
-    const format = Object.hasOwn(sourceFormats, extension) ? extension : 'unknown';
-    return { sha256, format, displayName, bytes };
+    return buffer.subarray(0, length);
   } catch (error) {
     if (error instanceof CommandError) throw error;
-    throw new CommandError('source_unreadable', 'Не удалось прочитать файл источника.');
+    throw new CommandError(kind + '_unreadable', 'Не удалось прочитать файл.');
   } finally {
     await file?.close();
   }
 }
+
+async function readOriginal(path) {
+  const bytes = await readBoundedFile(path, {
+    kind: 'source', maxBytes: maxSourceBytes, sizeMessage: 'Размер файла превышает 16 МиБ.',
+  });
+  const sha256 = createHash('sha256').update(bytes).digest('hex');
+  const displayName = basename(path);
+  const extension = extname(displayName).slice(1).toLowerCase();
+  const format = Object.hasOwn(sourceFormats, extension) ? extension : 'unknown';
+  return { sha256, format, displayName, bytes };
+}
+
+async function readExercise(path) {
+  const bytes = await readBoundedFile(path, {
+    kind: 'exercise', maxBytes: maxExerciseBytes, sizeMessage: 'Размер файла с заданием превышает 32 КиБ.',
+  });
+  try {
+    return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+  } catch {
+    throw new CommandError('exercise_invalid', 'Укажите файл задания в формате JSON UTF-8.');
+  }
+}
+
+const exerciseSourceUnavailable = () => new CommandError(
+  'exercise_source_unavailable', 'Фрагмент отсутствует, изменился или не допущен к чтению.',
+);
 
 async function runWork(store) {
   const claim = store.claim();
@@ -85,6 +107,7 @@ async function run([action, ...args]) {
     return { status: action === 'backup' ? 'backed_up' : 'restored' };
   }
   const original = action === 'stage' ? await readOriginal(args[0]) : null;
+  const exercise = action === 'exercise-import' ? await readExercise(args[0]) : null;
   const database = join(directory, 'knowledge.sqlite');
   if (original) {
     await mkdir(directory, { recursive: true });
@@ -93,6 +116,7 @@ async function run([action, ...args]) {
       if (error.code !== 'ENOENT') throw error;
       if (action === 'list') return { sources: [], jobs: [] };
       if (action === 'work') return { status: 'idle' };
+      if (action === 'exercise-import') throw exerciseSourceUnavailable();
       if (action === 'inspect' || action === 'review' || action === 'quarantine') {
         throw new CommandError('source_state_conflict', 'Источник отсутствует, не готов или изменился после просмотра.');
       }
@@ -105,6 +129,14 @@ async function run([action, ...args]) {
     if (action === 'stage') return store.stage(original);
     if (action === 'list') return store.list();
     if (action === 'work') return await runWork(store);
+    if (action === 'exercise-import') {
+      const imported = store.importPracticeExercise(exercise);
+      if (imported.status === 'unavailable') throw exerciseSourceUnavailable();
+      if (imported.status === 'invalid') {
+        throw new CommandError('exercise_invalid', 'Проверьте фрагмент, вопрос, варианты, правильный ответ и разбор.');
+      }
+      return imported;
+    }
     if (action === 'inspect' || action === 'review' || action === 'quarantine') {
       const [sourceId, reviewToken, evidence] = args;
       const result = action === 'review' ? store.review({ sourceId, reviewToken, evidence }) : store[action](sourceId);

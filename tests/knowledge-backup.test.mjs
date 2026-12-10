@@ -34,11 +34,11 @@ function result(text) {
   };
 }
 
-function reviewSource(store, name, text) {
+function reviewSource(store, name, text, extraction = result(text)) {
   const { sourceId, jobId } = stage(store, name, text, time(0));
   const claim = store.claim(time(1));
   assert.equal(claim.jobId, jobId);
-  assert.equal(store.finish(claim, result(text), time(2)), true);
+  assert.equal(store.finish(claim, extraction, time(2)), true);
   const snapshot = store.inspect(sourceId);
   assert.ok(snapshot.reviewToken);
   assert.equal(store.review({ sourceId, reviewToken: snapshot.reviewToken,
@@ -46,13 +46,14 @@ function reviewSource(store, name, text) {
   return sourceId;
 }
 
-function contents(path, version = 3) {
+function contents(path, version = 4) {
   using database = new DatabaseSync(path, { readOnly: true });
   assert.equal(database.prepare('PRAGMA application_id').get().application_id, 0x4e4b4e57);
   assert.equal(database.prepare('PRAGMA user_version').get().user_version, version);
   const tables = ['knowledge_originals', 'knowledge_sources', 'knowledge_jobs', 'knowledge_fragments'];
   if (version >= 2) tables.push('knowledge_reviews');
   if (version >= 3) tables.push('knowledge_annotations');
+  if (version >= 4) tables.push('knowledge_practice_exercises', 'knowledge_practice_attempts');
   return Object.fromEntries(tables.map(table => [table, database.prepare(`SELECT * FROM ${table} ORDER BY rowid`).all()]));
 }
 
@@ -128,8 +129,8 @@ test('онлайн-резерв знаний включает изменения
   }
 });
 
-test('схемы знаний v1 и v2 восстанавливаются побайтно и мигрируют при открытии', async t => {
-  for (const version of [1, 2]) {
+test('схемы знаний v1, v2 и v3 восстанавливаются побайтно и мигрируют при открытии', async t => {
+  for (const version of [1, 2, 3]) {
     await t.test('v' + version, async t => {
       const directory = await workspace(t);
       const source = join(directory, 'source');
@@ -138,13 +139,20 @@ test('схемы знаний v1 и v2 восстанавливаются поб
       await mkdir(source);
       const store = openKnowledgeStore(databasePath(source));
       try {
-        reviewSource(store, 'earlier', 'Материал старой базы');
+        const sourceId = reviewSource(store, 'earlier', 'Материал старой базы');
+        if (version === 3) {
+          const { sha256, position } = store.libraryPage(sourceId).fragments[0];
+          const note = store.saveAnnotation({ sourceId, kind: 'note', fragmentSha256: sha256, position,
+            revision: 0, text: 'Заметка в схеме v3', requestId: randomUUID() }, time(4));
+          assert.equal(note.revision, 1);
+        }
       } finally {
         store.close();
       }
       {
         using database = new DatabaseSync(databasePath(source));
-        database.exec('DROP TABLE knowledge_annotations');
+        database.exec('DROP TABLE knowledge_practice_attempts; DROP TABLE knowledge_practice_exercises');
+        if (version < 3) database.exec('DROP TABLE knowledge_annotations');
         if (version === 1) database.exec('DROP TABLE knowledge_reviews');
         database.exec(`PRAGMA user_version = ${version}`);
       }
@@ -157,8 +165,11 @@ test('схемы знаний v1 и v2 восстанавливаются поб
       const migrated = openKnowledgeStore(databasePath(restored));
       try {
         assert.equal(migrated.list().jobs.length, 1);
-        assert.deepEqual(contents(databasePath(restored)),
-          { ...before, knowledge_reviews: before.knowledge_reviews ?? [], knowledge_annotations: [] });
+        assert.deepEqual(contents(databasePath(restored)), {
+          ...before, knowledge_reviews: before.knowledge_reviews ?? [],
+          knowledge_annotations: before.knowledge_annotations ?? [],
+          knowledge_practice_exercises: [], knowledge_practice_attempts: [],
+        });
       } finally {
         migrated.close();
       }
@@ -166,7 +177,7 @@ test('схемы знаний v1 и v2 восстанавливаются поб
   }
 });
 
-test('резерв v3 сохраняет личную заметку и историю при отозванном источнике', async t => {
+test('резерв сохраняет личную заметку и историю при отозванном источнике', async t => {
   const directory = await workspace(t);
   const source = join(directory, 'source');
   const backup = join(directory, 'snapshot');
@@ -215,6 +226,78 @@ test('резерв v3 сохраняет личную заметку и исто
   }
 });
 
+test('резерв v4 сохраняет упражнение и результаты попыток для повтора после перезапуска', async t => {
+  const directory = await workspace(t);
+  const source = join(directory, 'source');
+  const backup = join(directory, 'snapshot');
+  const restored = join(directory, 'restored');
+  await mkdir(source);
+  const store = openKnowledgeStore(databasePath(source));
+  try {
+    const first = '赤い車です。';
+    const sentence = '猫は窓の前にいます。';
+    const extraction = result(first);
+    extraction.fragments.push({ text: sentence, position: { kind: 'lines', startLine: 3, endLine: 3 } });
+    const sourceId = reviewSource(store, 'practice', first + '\n\n' + sentence, extraction);
+    const { sha256: fragmentSha256, position } = store.libraryPage(sourceId).fragments[1];
+    const question = 'Где находится кошка?';
+    const expected = 'Перед окном';
+    const options = ['У двери', expected, 'На улице'];
+    const explanation = '窓の前 обозначает место перед окном.';
+    const imported = store.importPracticeExercise({ sourceId, fragmentSha256, position, question, options,
+      expected, explanation }, time(4));
+    assert.equal(imported.status, 'imported');
+    const exerciseId = imported.exerciseId;
+    const pagination = { offset: 0, limit: 10 };
+    const listed = store.practiceExercises(sourceId, pagination);
+    const [exercise] = listed.exercises;
+    const { version } = exercise;
+    const anchor = { fragmentSha256, position, offset: 1 };
+    assert.deepEqual(listed, { exercises: [{ id: exerciseId, version, question, options, anchor }], hasMore: false });
+
+    const attempts = [expected, options[0]].map((answer, index) => {
+      const request = { exerciseId, version, requestId: randomUUID(), answer };
+      const receipt = store.checkPracticeExercise(request, time(5 + index));
+      assert.deepEqual(receipt, {
+        status: 'ok',
+        result: {
+          exerciseId, version, correct: answer === expected, expected, explanation,
+          source: { id: sourceId, displayName: 'practice.txt', ...anchor },
+        },
+      });
+      return { request, receipt };
+    });
+    const snapshot = contents(databasePath(source));
+    assert.equal(snapshot.knowledge_practice_exercises.length, 1);
+    assert.equal(snapshot.knowledge_practice_attempts.length, 2);
+    await backupKnowledge(source, backup);
+    const later = { ...attempts[0].request, requestId: randomUUID(), answer: options[2] };
+    assert.equal(store.checkPracticeExercise(later, time(7)).status, 'ok');
+    await restoreKnowledge(backup, restored);
+    assert.deepEqual(contents(databasePath(restored)), snapshot);
+    assert.deepEqual(await readFile(databasePath(restored)), await readFile(databasePath(backup)));
+
+    const recovered = openKnowledgeStore(databasePath(restored));
+    try {
+      assert.deepEqual(recovered.practiceExercises(sourceId, pagination), listed);
+    } finally {
+      recovered.close();
+    }
+    const restarted = openKnowledgeStore(databasePath(restored));
+    try {
+      for (const { request, receipt } of attempts) {
+        assert.deepEqual(restarted.checkPracticeExercise(request, time(8)), receipt);
+      }
+    } finally {
+      restarted.close();
+    }
+    assert.deepEqual(contents(databasePath(restored)), snapshot);
+    assert.equal(contents(databasePath(source)).knowledge_practice_attempts.length, 3);
+  } finally {
+    store.close();
+  }
+});
+
 test('повреждённые или несовместимые копии знаний не публикуются', async t => {
   const directory = await workspace(t);
   const source = join(directory, 'source');
@@ -231,9 +314,11 @@ test('повреждённые или несовместимые копии зн
   const cases = [
     { key: 'hash', reason: /SHA-256 резервной копии не совпадает/u },
     { key: 'application-id', sql: 'PRAGMA application_id = 0', reason: /не является хранилищем знаний/u },
-    { key: 'version', sql: 'PRAGMA user_version = 4', reason: /Неподдерживаемая версия схемы хранилища знаний/u },
+    { key: 'version', sql: 'PRAGMA user_version = 5', reason: /Неподдерживаемая версия схемы хранилища знаний/u },
     { key: 'reviews', sql: 'DROP TABLE knowledge_reviews', reason: /knowledge_reviews/u },
     { key: 'annotations', sql: 'DROP TABLE knowledge_annotations', reason: /knowledge_annotations/u },
+    { key: 'exercises', sql: 'DROP TABLE knowledge_practice_exercises', reason: /knowledge_practice_exercises/u },
+    { key: 'practice-attempts', sql: 'DROP TABLE knowledge_practice_attempts', reason: /knowledge_practice_attempts/u },
     { key: 'foreign-key', sql: 'DELETE FROM knowledge_originals', reason: /повреждённые ссылки/u },
     { key: 'integrity', sql: 'PRAGMA ignore_check_constraints = ON; UPDATE knowledge_jobs SET attempts = -1',
       reason: /не прошла проверку целостности/u },
@@ -255,7 +340,7 @@ test('повреждённые или несовместимые копии зн
       await writeFile(join(candidate, checksumFilename), checksum);
       await assert.rejects(restoreKnowledge(candidate, restored), reason);
       await assert.rejects(access(restored), { code: 'ENOENT' });
-      if (key === 'application-id' || key === 'reviews' || key === 'annotations' || key === 'integrity') {
+      if (['application-id', 'reviews', 'annotations', 'exercises', 'practice-attempts', 'integrity'].includes(key)) {
         await assert.rejects(backupKnowledge(candidate, restored), reason);
         await assert.rejects(access(restored), { code: 'ENOENT' });
       }

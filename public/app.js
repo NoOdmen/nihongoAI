@@ -30,6 +30,7 @@ let cardsView;
 let cardLibrary;
 let candidateView;
 let knowledgeLibrary;
+let libraryExercisePending;
 let libraryDraft;
 let annotationsView;
 let annotationEditor;
@@ -376,6 +377,7 @@ function render(focus = true) {
   closeGlossary(false);
   closeAnnotationEditor(false);
   knowledgeLibrary?.annotationRequest?.abort();
+  knowledgeLibrary?.exercises?.controller?.abort();
   annotationsView?.controller?.abort();
   readingSelection = null;
   if (route.page === 'offline') offline.revealed = null;
@@ -1267,6 +1269,7 @@ function knowledgeLibraryPage() {
       <p class="form-error" id="library-annotation-error" role="alert" tabindex="-1"></p>
       <p class="card-notice" id="library-annotation-notice" role="status" tabindex="-1"></p>
       ${sourceId ? '<div id="library-offline-controls"></div>' : ''}
+      ${sourceId ? '<section id="library-exercises" aria-label="Задания по тексту" hidden></section>' : ''}
       ${sourceId ? `<form id="library-search-form" class="library-search-form" role="search" hidden>
         <label for="library-search">Поиск по документу</label>
         <div class="card-search-controls">
@@ -1644,6 +1647,7 @@ function renderKnowledgeLibrary(active, focus) {
   }
   if (!active.busy) panel.querySelectorAll('button[aria-disabled="true"]').forEach(button => button.removeAttribute('aria-disabled'));
   renderLibrarySaveControls(active);
+  renderLibraryExercises(active);
   if (keepFocus) {
     const target = panel.querySelector(focus) ?? (!searchForm?.hidden ? searchForm?.querySelector('#library-search') : null);
     (target ?? title).focus();
@@ -1662,6 +1666,10 @@ function knowledgeLibraryLoadError(active, error, fallback) {
     active.source = null;
     active.items = [];
     active.loaded = false;
+    if (active.exercises) {
+      resetLibraryExerciseView(active.exercises);
+      active.exercises.open = false;
+    }
   }
   active.error = error.status && error.message ? error.message : fallback;
 }
@@ -1776,6 +1784,239 @@ function handleKnowledgeLibrary(control, click) {
     void loadKnowledgeLibrary(active, { append: true, focus: next });
   } else if (action === 'library-reload') {
     void loadKnowledgeLibrary(active, { focus: active.sourceId ? '#library-search' : '#library-sources h2' });
+  }
+}
+
+function exercisePending(profileId) {
+  if (libraryExercisePending?.profileId !== profileId) {
+    libraryExercisePending = { profileId, requests: new Map() };
+  }
+  return libraryExercisePending.requests;
+}
+
+function exerciseRequestKey(active, exercise) {
+  return JSON.stringify([active.sourceId, exercise.id, exercise.version]);
+}
+
+function exerciseAnchorHref(sourceId, anchor) {
+  return libraryHref(sourceId, {
+    offset: anchor.offset,
+    exact: true,
+    paragraph: anchor.position?.kind === 'docx-paragraph' ? anchor.position.index : undefined,
+  });
+}
+
+function libraryExerciseResult(result) {
+  const { source } = result;
+  return `<div class="library-exercise-result" role="status" tabindex="-1">
+    <p><strong>${result.correct ? 'Верно' : 'Неверно'}</strong></p>
+    <p>Правильный ответ: ${cardText(result.expected)}</p>
+    <p class="library-fragment-text">${cardText(result.explanation)}</p>
+    <p class="library-exercise-source">Источник: ${cardText(source.displayName)} · ${escape(libraryPosition(source.position))}.
+      <a class="text-link" href="${escape(exerciseAnchorHref(source.id, source))}">Открыть источник</a>
+    </p>
+    <button type="button" class="button outline" data-action="library-exercise-again">Пройти ещё раз</button>
+  </div>`;
+}
+
+function libraryExerciseRow(active, exercise, index) {
+  const heading = 'library-exercise-question-' + index;
+  const errorId = 'library-exercise-error-' + index;
+  const request = exercisePending(active.profileId).get(exerciseRequestKey(active, exercise));
+  const chosen = request?.payload.answer ?? exercise.selected;
+  const fixed = Boolean(request || exercise.result);
+  const position = libraryPosition(exercise.anchor.position);
+  return `<li class="memory-card library-exercise" data-library-exercise="${escape(exercise.id)}" aria-labelledby="${heading}">
+    <h2 class="library-exercise-question" id="${heading}" tabindex="-1">${cardText(exercise.question)}</h2>
+    <p class="library-exercise-source">${escape(position)}
+      <a class="text-link" href="${escape(exerciseAnchorHref(active.sourceId, exercise.anchor))}">Открыть место</a>
+    </p>
+    <form data-library-exercise-form aria-describedby="${errorId}">
+      <fieldset${fixed ? ' disabled' : ''}>
+        <legend class="sr-only">Выберите один ответ</legend>
+        ${exercise.options.map((option, index) => `<label class="library-exercise-option">
+          <input type="radio" name="answer" value="${index}" required${chosen === option ? ' checked' : ''}>
+          <span>${cardText(option)}</span>
+        </label>`).join('')}
+      </fieldset>
+      ${fixed ? '' : '<button type="submit" class="button primary">Ответить</button>'}
+    </form>
+    <p class="form-error library-exercise-error" id="${errorId}" role="alert" tabindex="-1">${escape(exercise.error || (request && !request.busy
+      ? 'Подтверждение ответа потеряно. Можно повторить отправку.' : ''))}</p>
+    ${request ? request.busy ? '<p role="status">Проверяем ответ…</p>' :
+      '<button type="button" class="button outline" data-action="library-exercise-retry">Повторить отправку</button>' : ''}
+    ${exercise.result ? libraryExerciseResult(exercise.result) : ''}
+  </li>`;
+}
+
+function renderLibraryExercises(active, focus) {
+  if (knowledgeLibrary !== active) return;
+  const panel = main.querySelector('#library-exercises');
+  if (!panel) return;
+  const view = active.exercises;
+  const keepFocus = Boolean(focus) || panel.contains(document.activeElement);
+  panel.hidden = !active.source;
+  panel.innerHTML = active.source ? `<button class="button outline" type="button" data-action="library-exercises-toggle"
+    aria-expanded="${Boolean(view?.open)}" aria-controls="library-exercises-content">Задания по тексту</button>
+    <div id="library-exercises-content"${view?.open ? '' : ' hidden'}>
+      <p class="form-error" id="library-exercises-error" role="alert" tabindex="-1">${escape(view?.error || '')}</p>
+      ${view?.items.length ? `<ol id="library-exercise-list" class="library-fragments" aria-label="Задания по тексту">
+        ${view.items.map((exercise, index) => libraryExerciseRow(active, exercise, index)).join('')}
+      </ol>` : ''}
+      ${view?.loading ? '<p role="status">Загружаем задания…</p>' : ''}
+      ${view?.open && !view.loading && view.loaded && !view.items.length ? '<p role="status">Для этого материала пока нет заданий.</p>' : ''}
+      <div class="actions library-exercise-actions">
+        ${view?.error && navigator.onLine && !view.loading ? '<button type="button" class="button outline" data-action="library-exercises-reload">Обновить задания</button>' : ''}
+        ${view?.hasMore && !view.loading ? '<button type="button" class="button outline" data-action="library-exercises-more">Ещё задания</button>' : ''}
+      </div>
+    </div>` : '';
+  if (keepFocus) {
+    const target = focus ? panel.querySelector(focus) : null;
+    (target ?? panel.querySelector('[data-action="library-exercises-toggle"]'))?.focus();
+  }
+}
+
+function hideUnverifiedExercises(active, message, focus) {
+  resetLibraryExerciseView(active.exercises, message);
+  renderLibraryExercises(active, focus);
+}
+
+function resetLibraryExerciseView(view, error = '') {
+  view.controller?.abort();
+  Object.assign(view, { controller: null, items: [], loaded: false, loading: false, hasMore: false, error });
+}
+
+async function loadLibraryExercises(active, append = false) {
+  const { exercises: view, profileId, sourceId } = active;
+  if (!navigator.onLine) {
+    hideUnverifiedExercises(active, 'Задания доступны при подключении к серверу.');
+    return;
+  }
+  if (view.loading) return;
+  const controller = new AbortController();
+  const offset = append ? view.items.length : 0;
+  view.controller = controller;
+  view.loading = true;
+  view.error = '';
+  renderLibraryExercises(active);
+  const current = () => knowledgeLibrary === active && view.open && view.controller === controller && Boolean(active.source);
+  try {
+    const params = new URLSearchParams({ sourceId, offset, limit: 30 });
+    const [sessionProfile, data] = await Promise.all([
+      loadAppSession(), request('library/exercises?' + params, {
+        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]),
+      }),
+    ]);
+    if (!current()) return;
+    if (sessionProfile !== profileId || data.profileId !== profileId) {
+      hideUnverifiedExercises(active, 'Локальный профиль изменился. Откройте задания заново.', '#library-exercises-error');
+      return;
+    }
+    view.items = append ? [...view.items, ...data.exercises] : data.exercises;
+    view.loaded = true;
+    view.hasMore = data.hasMore;
+    view.loading = false;
+    renderLibraryExercises(active, append && data.exercises.length ? '#library-exercise-question-' + offset : undefined);
+  } catch (error) {
+    if (current()) hideUnverifiedExercises(active, error.status ? error.message :
+      'Не удалось загрузить задания. Проверьте подключение к серверу.', '#library-exercises-error');
+  } finally {
+    if (view.controller === controller) view.controller = null;
+  }
+}
+
+async function answerLibraryExercise(active, exercise, answer) {
+  if (!active.exercises.open || active.busy || !active.source || exercise.result) return;
+  const requests = exercisePending(active.profileId);
+  const key = exerciseRequestKey(active, exercise);
+  let pending = requests.get(key);
+  if (pending?.busy || (!pending && !exercise.options.includes(answer))) return;
+  const selector = `[data-library-exercise="${CSS.escape(exercise.id)}"]`;
+  if (!navigator.onLine) {
+    hideUnverifiedExercises(active, 'Задания доступны при подключении к серверу.', '#library-exercises-error');
+    return;
+  }
+  if (!pending) {
+    pending = { payload: { profileId: active.profileId, exerciseId: exercise.id, version: exercise.version,
+      answer, requestId: crypto.randomUUID() } };
+    requests.set(key, pending);
+    exercise.selected = answer;
+  }
+  pending.busy = true;
+  exercise.error = '';
+  renderLibraryExercises(active);
+  let focus = selector + ' .library-exercise-error';
+  const current = () => knowledgeLibrary === active && active.exercises.open && active.source &&
+    offline.profileId === active.profileId && active.exercises.items.includes(exercise);
+  try {
+    const data = await request('library/exercises', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      signal: AbortSignal.timeout(8000),
+      body: JSON.stringify(pending.payload),
+    });
+    const result = data?.result;
+    if (data?.profileId !== active.profileId || result?.exerciseId !== exercise.id || result.version !== exercise.version ||
+        result.source?.id !== active.sourceId || result.source?.fragmentSha256 !== exercise.anchor.fragmentSha256 ||
+        result.source.offset !== exercise.anchor.offset) {
+      if (current()) hideUnverifiedExercises(active, 'Не удалось подтвердить профиль или версию задания.', '#library-exercises-error');
+      return;
+    }
+    if (current()) {
+      requests.delete(key);
+      exercise.result = result;
+      focus = selector + ' .library-exercise-result';
+    }
+  } catch (error) {
+    if (error.status >= 400 && error.status < 500 && error.status !== 408) requests.delete(key);
+    if (current()) {
+      if ([401, 403, 404, 409].includes(error.status)) {
+        hideUnverifiedExercises(active, error.message, '#library-exercises-error');
+      } else {
+        exercise.error = requests.has(key) ? 'Подтверждение ответа потеряно. Можно повторить отправку.' :
+          error.message || 'Не удалось отправить ответ.';
+        if (requests.has(key)) focus = selector + ' [data-action="library-exercise-retry"]';
+      }
+    }
+  } finally {
+    pending.busy = false;
+    const latest = knowledgeLibrary;
+    if (current()) renderLibraryExercises(active, focus);
+    else if (latest?.sourceId === active.sourceId && latest.profileId === active.profileId && latest.exercises?.open) {
+      renderLibraryExercises(latest);
+    }
+  }
+}
+
+function libraryExerciseFor(active, control) {
+  const id = control.closest('[data-library-exercise]')?.dataset.libraryExercise;
+  return active.exercises?.items.find(exercise => exercise.id === id);
+}
+
+function handleLibraryExercises(active, control) {
+  if (!active?.source || active.busy) return;
+  const { action } = control.dataset;
+  if (action === 'library-exercises-toggle') {
+    const view = active.exercises ??= { open: false, items: [] };
+    view.open = !view.open;
+    if (view.open) void loadLibraryExercises(active);
+    else {
+      resetLibraryExerciseView(view);
+      renderLibraryExercises(active);
+    }
+    return;
+  }
+  if (action === 'library-exercises-more' || action === 'library-exercises-reload') {
+    void loadLibraryExercises(active, action === 'library-exercises-more');
+    return;
+  }
+  const exercise = libraryExerciseFor(active, control);
+  if (!exercise) return;
+  if (action === 'library-exercise-retry') void answerLibraryExercise(active, exercise);
+  else if (action === 'library-exercise-again') {
+    exercise.result = null;
+    exercise.selected = null;
+    renderLibraryExercises(active, `[data-library-exercise="${CSS.escape(exercise.id)}"] input`);
   }
 }
 
@@ -2665,6 +2906,7 @@ function loadAppSession() {
     offline.connected = true;
     if (profileChanged) {
       libraryDraft = null;
+      libraryExercisePending = null;
       annotationWorkspace = null;
       if (knowledgeLibrary || cardLibrary?.screen?.fromLibrary || glossaryView || annotationsView || annotationEditor || offlineReading) {
         render(Boolean(glossaryView || annotationEditor));
@@ -2818,6 +3060,10 @@ function handleOffline(control) {
 main.addEventListener('click', event => {
   const control = event.target.closest('[data-action]');
   const action = control?.dataset.action;
+  if (action?.startsWith('library-exercise')) {
+    handleLibraryExercises(knowledgeLibrary, control);
+    return;
+  }
   if (action === 'library-save-offline') {
     void saveLibraryCopy(knowledgeLibrary);
     return;
@@ -2897,6 +3143,11 @@ main.addEventListener('pointerdown', event => {
 
 main.addEventListener('change', event => {
   const radio = event.target;
+  if (radio.form?.hasAttribute('data-library-exercise-form') && knowledgeLibrary) {
+    const exercise = libraryExerciseFor(knowledgeLibrary, radio);
+    if (exercise && radio.checked) exercise.selected = exercise.options[radio.value];
+    return;
+  }
   if (radio.id === 'annotation-show-archived' && annotationsView) {
     annotationsView.includeArchived = radio.checked;
     annotationsView.records = [];
@@ -2914,6 +3165,13 @@ main.addEventListener('change', event => {
 });
 
 main.addEventListener('submit', async event => {
+  if (event.target.hasAttribute('data-library-exercise-form')) {
+    event.preventDefault();
+    const active = knowledgeLibrary;
+    const exercise = active && libraryExerciseFor(active, event.target);
+    if (exercise) await answerLibraryExercise(active, exercise, exercise.options[new FormData(event.target).get('answer')]);
+    return;
+  }
   if (event.target.id === 'annotation-note-form') {
     event.preventDefault();
     const editor = annotationEditor;
@@ -3039,6 +3297,7 @@ window.addEventListener('hashchange', () => render());
 window.addEventListener('online', () => {
   void updateOffline('online');
   renderLibrarySaveControls(knowledgeLibrary);
+  if (knowledgeLibrary?.source && knowledgeLibrary.exercises?.open) void loadLibraryExercises(knowledgeLibrary);
   if (offlineReading) void loadOfflineReading(offlineReading);
   else void checkOfflineLibrary().catch(() => {});
 });
@@ -3046,6 +3305,7 @@ window.addEventListener('offline', () => {
   offline.connected = false;
   renderOffline();
   renderLibrarySaveControls(knowledgeLibrary);
+  if (knowledgeLibrary?.exercises?.open) hideUnverifiedExercises(knowledgeLibrary, 'Задания доступны при подключении к серверу.');
   if (offlineReading) void loadOfflineReading(offlineReading);
 });
 navigator.serviceWorker?.addEventListener('controllerchange', () => {

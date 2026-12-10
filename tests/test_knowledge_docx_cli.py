@@ -82,10 +82,45 @@ class KnowledgeDocxCliTest(unittest.TestCase):
             reviewed = invoke('review', source_id, token, evidence)
             self.assertEqual((reviewed['status'], reviewed['rights']), ('reviewed', 'local'))
             self.assertTrue(invoke('review', source_id, token, evidence)['alreadyReviewed'])
+            table_fragment = inspection['fragments'][1]
+            exercise_file = workspace / 'exercise.json'
+            exercise_file.write_text(json.dumps({
+                'sourceId': source_id,
+                'fragmentSha256': table_fragment['sha256'],
+                'position': table_fragment['position'],
+                'question': 'Где находится фраза 表の文?',
+                'options': ['В таблице', 'В заголовке'],
+                'expected': 'В таблице',
+                'explanation': '表 означает «таблица».',
+            }, ensure_ascii=False), encoding='utf-8-sig')
+            exercise = invoke('exercise-import', str(exercise_file))
+            self.assertEqual(exercise['status'], 'imported')
             self.assertEqual(invoke('backup', str(backup))['status'], 'backed_up')
             self.assertEqual(invoke('restore', str(backup), str(restored))['status'], 'restored')
             self.assertEqual(invoke('list', data=restored), invoke('list'))
             self.assertFalse((restored / 'progress.sqlite').exists())
+            completed = subprocess.run([
+                'node', '--disable-warning=ExperimentalWarning', '--input-type=module', '--eval', """
+                    import { randomUUID } from 'node:crypto';
+                    import { openKnowledgeStore } from './lib/knowledge-store.mjs';
+                    const [, filename, sourceId] = process.argv;
+                    const store = openKnowledgeStore(filename);
+                    try {
+                      const [exercise] = store.practiceExercises(sourceId).exercises;
+                      const answer = store.checkPracticeExercise({ exerciseId: exercise.id,
+                        version: exercise.version, answer: exercise.options[0], requestId: randomUUID() });
+                      process.stdout.write(JSON.stringify({ exercise, answer }));
+                    } finally {
+                      store.close();
+                    }
+                """, restored / 'knowledge.sqlite', source_id,
+            ], cwd=release, check=True, capture_output=True, encoding='utf-8', timeout=30)
+            solved = json.loads(completed.stdout)
+            self.assertEqual(solved['exercise']['id'], exercise['exerciseId'])
+            self.assertEqual(solved['exercise']['anchor']['offset'], 1)
+            self.assertEqual(solved['exercise']['anchor']['position'], table_fragment['position'])
+            self.assertTrue(solved['answer']['result']['correct'])
+            self.assertEqual(solved['answer']['result']['source']['position'], table_fragment['position'])
             self.assertEqual(invoke('quarantine', source_id)['status'], 'quarantined')
             self.assertEqual(invoke('review', source_id, token, evidence, expected=1)['error'], 'source_state_conflict')
             self.assertNotEqual(invoke('inspect', source_id)['reviewToken'], token)

@@ -335,6 +335,17 @@ progress::-moz-progress-bar { background: var(--pine); border-radius: 1rem; }
 .library-sources .meta, .library-fragment-text { margin-top: .5rem; }
 .library-fragment-text { white-space: pre-wrap; }
 .library-fragment-actions { margin-top: .75rem; }
+#library-exercises { margin-bottom: .85rem; }
+#library-exercises-content, .library-exercise-actions { margin-top: .75rem; }
+#library-exercises-error:empty, .library-exercise-error:empty { margin: 0; padding: 0; border: 0; }
+.library-exercise-question, .library-exercise-source, .library-exercise-result, .library-exercise-option > span { overflow-wrap: anywhere; }
+.library-exercise-question { white-space: pre-wrap; font-size: clamp(1.2rem, 3vw, 1.55rem); }
+.library-exercise-source, .library-exercise fieldset, .library-exercise-result p + p { margin-block: .5rem; }
+.library-exercise fieldset { display: grid; min-width: 0; gap: .35rem; padding: 0; border: 0; }
+.library-exercise-option { display: flex; align-items: baseline; gap: .55rem; }
+.library-exercise-option input { width: auto; margin: 0; flex: none; }
+.library-exercise-option > span { white-space: pre-wrap; min-width: 0; }
+.library-exercise-result { margin-top: .65rem; }
 .library-annotation-actions { display: contents; }
 .library-more { margin-top: 1rem; }
 #knowledge-library button[aria-disabled="true"] { cursor: wait; opacity: .68; }

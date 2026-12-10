@@ -341,6 +341,7 @@ async function studyPlan(request) {
 
 const knowledgeSourceId = /^source-[0-9a-f]{64}$/u;
 const annotationId = /^note-[0-9a-f]{64}$/u;
+const exerciseIdPattern = /^exercise-[0-9a-f]{64}$/u;
 const fragmentDigest = /^[0-9a-f]{64}$/u;
 
 async function openLocalKnowledge() {
@@ -401,6 +402,43 @@ async function localLibraryOffline(request, response) {
       throw new RequestError(409, 'Сохранённая копия устарела. Скачайте материал заново.');
     }
     return { profileId, sourceId, version, checkedAt: now };
+  } finally {
+    store?.close();
+  }
+}
+
+async function localLibraryExercises(request) {
+  const unavailable = () => new RequestError(404, 'Источник или задание сейчас недоступны.');
+  if (request.method === 'GET') {
+    const { searchParams } = new URL(request.url, 'http://localhost');
+    const sourceId = searchParams.get('sourceId');
+    if (!knowledgeSourceId.test(sourceId ?? '')) throw new RequestError(400, 'Укажите проверяемый источник.');
+    const pagination = listPage(searchParams, 30);
+    const store = await openLocalKnowledge();
+    try {
+      const result = store?.practiceExercises(sourceId, pagination);
+      if (!result) throw unavailable();
+      return { profileId: progress.profileId(), ...result };
+    } finally {
+      store?.close();
+    }
+  }
+
+  const body = await readJson(request, 8 * 1024);
+  const { profileId, exerciseId, version, requestId, answer } = body ?? {};
+  if (!isCardText(profileId, 128) || !profileId || typeof exerciseId !== 'string' || !exerciseIdPattern.test(exerciseId) ||
+      typeof version !== 'string' || !fragmentDigest.test(version) || !isUuid(requestId) ||
+      !isCardText(answer, 240) || !answer.trim()) {
+    throw new RequestError(400, 'Проверьте задание, версию и выбранный ответ.');
+  }
+  const store = await openLocalKnowledge();
+  try {
+    if (profileId !== progress.profileId()) throw new RequestError(409, 'Открыт другой локальный профиль.');
+    const outcome = store?.checkPracticeExercise({ exerciseId, version, requestId, answer });
+    if (!outcome || outcome.status === 'unavailable') throw unavailable();
+    if (outcome.status === 'conflict') throw new RequestError(409, 'Задание или отправленный ответ изменились. Обновите список.');
+    if (outcome.status !== 'ok') throw new RequestError(400, 'Выберите один из вариантов ответа.');
+    return { profileId, result: outcome.result };
   } finally {
     store?.close();
   }
@@ -515,6 +553,8 @@ const server = createServer(async (request, response) => {
       json(response, 200, await localLibrary(request));
     } else if (method === 'GET' && path === '/api/library/offline') {
       json(response, 200, await localLibraryOffline(request, response));
+    } else if ((method === 'GET' || method === 'POST') && path === '/api/library/exercises') {
+      json(response, 200, await localLibraryExercises(request));
     } else if ((method === 'GET' || method === 'POST') && path === '/api/library/annotations') {
       json(response, 200, await localAnnotations(request));
     } else if (method === 'GET' && path === '/api/cards') {

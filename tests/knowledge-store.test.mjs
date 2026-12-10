@@ -221,7 +221,8 @@ test('миграция v1 сохраняет задания и позволяе�
   }
   {
     using legacy = new DatabaseSync(path);
-    legacy.exec('DROP TABLE knowledge_annotations; DROP TABLE knowledge_reviews; PRAGMA user_version = 1;');
+    legacy.exec(`DROP TABLE knowledge_practice_attempts; DROP TABLE knowledge_practice_exercises;
+      DROP TABLE knowledge_annotations; DROP TABLE knowledge_reviews; PRAGMA user_version = 1;`);
   }
 
   using store = open(path);
@@ -567,7 +568,8 @@ test('миграция v2 сохраняет оригинал, извлечен�
   }
   {
     using v2 = new DatabaseSync(path);
-    v2.exec('DROP TABLE knowledge_annotations; PRAGMA user_version = 2;');
+    v2.exec(`DROP TABLE knowledge_practice_attempts; DROP TABLE knowledge_practice_exercises;
+      DROP TABLE knowledge_annotations; PRAGMA user_version = 2;`);
   }
 
   using reopened = open(path);
@@ -647,4 +649,138 @@ test('офлайн-проверка блокирует отозванный ил
     .run(changedText, digest(changedText), jobId);
   assert.equal(store.libraryOfflineSnapshot(sourceId), null);
   assert.equal(store.libraryOfflineSnapshot(sourceId, { includeFragments: false }), null);
+});
+
+function practiceExample(sourceId, { sha256, position }) {
+  return {
+    sourceId, fragmentSha256: sha256, position, question: 'Кто пришёл?', options: ['Сато', 'Танака', 'Ямада'],
+    expected: 'Танака', explanation: 'В этом фрагменте действие выполняет Танака.',
+  };
+}
+
+test('задание появляется только для точного допущенного фрагмента и скрывает ключи до ответа', t => {
+  using store = open(diskFixture(t));
+  const { sourceId } = libraryFixture(store, 'Посетитель.docx', [[2, '田中さんが来た。'], [9, '田中さんが来た。']]);
+  const snapshot = store.inspect(sourceId);
+  const practice = practiceExample(sourceId, snapshot.fragments[1]);
+  assert.deepEqual(store.importPracticeExercise(practice, at(3)), { status: 'unavailable' });
+  assert.equal(store.practiceExercises(sourceId), null);
+  approveForLibrary(store, sourceId);
+  assert.deepEqual(store.practiceExercises(sourceId), { exercises: [], hasMore: false });
+  for (const invalid of [
+    { options: ['Сато'] }, { options: ['Танака', 'Танака'] }, { expected: ' Танака ' },
+    { question: '' }, { explanation: 'а'.repeat(2001) }, { options: ['Танака', 'а'.repeat(241)] },
+    { position: { kind: 'docx-paragraph', index: 0 } },
+  ]) {
+    assert.deepEqual(store.importPracticeExercise({ ...practice, ...invalid }, at(4)), { status: 'invalid' });
+  }
+  assert.deepEqual(store.importPracticeExercise({ ...practice, position: { kind: 'docx-paragraph', index: 5 } }, at(4)),
+    { status: 'unavailable' });
+  assert.deepEqual(store.importPracticeExercise({ ...practice, fragmentSha256: '0'.repeat(64) }, at(4)),
+    { status: 'unavailable' });
+  const imported = store.importPracticeExercise(practice, at(5));
+  assert.match(imported.exerciseId, /^exercise-[a-f0-9]{64}$/u);
+  assert.equal(imported.status, 'imported');
+  assert.deepEqual(store.importPracticeExercise({ ...practice,
+    position: { index: practice.position.index, kind: practice.position.kind } }, at(6)),
+    { ...imported, status: 'unchanged' });
+  const firstCopy = store.importPracticeExercise({ ...practice, position: snapshot.fragments[0].position }, at(7));
+  assert.notEqual(firstCopy.exerciseId, imported.exerciseId);
+
+  const { exercises, hasMore } = store.practiceExercises(sourceId, { limit: 1 });
+  assert.equal(hasMore, true);
+  const version = exercises[0].version;
+  assert.match(version, /^[a-f0-9]{64}$/u);
+  assert.deepEqual(exercises, [{
+    id: imported.exerciseId, version, question: practice.question, options: practice.options,
+    anchor: { fragmentSha256: practice.fragmentSha256, position: practice.position, offset: 1 },
+  }]);
+  const next = store.practiceExercises(sourceId, { offset: 1, limit: 1 });
+  assert.equal(next.hasMore, false);
+  assert.equal(next.exercises[0].id, firstCopy.exerciseId);
+  assert.equal(next.exercises[0].anchor.offset, 0);
+});
+
+test('ответ и повтор запроса доступны только для неизменённого задания в текущем допуске', t => {
+  const path = diskFixture(t);
+  using store = open(path);
+  using peer = open(path);
+  const { sourceId, jobId } = libraryFixture(store, 'Проверка чтения.docx', [[1, '田中さんが来た。'], [7, '第二文']]);
+  approveForLibrary(store, sourceId);
+  const fragments = store.libraryPage(sourceId).fragments;
+  const practice = practiceExample(sourceId, fragments[0]);
+  const { exerciseId } = store.importPracticeExercise(practice, at(4));
+  const { version } = peer.practiceExercises(sourceId).exercises[0];
+  const request = { exerciseId, version, requestId: 'practice-first', answer: 'サト' };
+  assert.deepEqual(store.checkPracticeExercise(request, at(5)), { status: 'invalid' });
+  const wrongAnswer = { ...request, answer: 'Сато' };
+  const response = store.checkPracticeExercise(wrongAnswer, at(6));
+  assert.deepEqual(response, { status: 'ok', result: {
+    exerciseId, version, correct: false, expected: practice.expected, explanation: practice.explanation,
+    source: { id: sourceId, displayName: 'Проверка чтения.docx', fragmentSha256: practice.fragmentSha256,
+      position: practice.position, offset: 0 },
+  } });
+  assert.deepEqual(peer.checkPracticeExercise(wrongAnswer, at(7)), response);
+  assert.deepEqual(peer.checkPracticeExercise({ ...wrongAnswer, answer: 'Танака' }, at(8)), { status: 'conflict' });
+  const rightAnswer = { ...request, requestId: 'practice-next', answer: 'Танака' };
+
+  using db = new DatabaseSync(path);
+  const attempts = db.prepare('SELECT count(*) AS total FROM knowledge_practice_attempts');
+  db.exec(`CREATE TRIGGER reject_practice_attempt BEFORE INSERT ON knowledge_practice_attempts
+    BEGIN SELECT RAISE(ABORT, 'synthetic attempt error'); END;`);
+  assert.throws(() => peer.checkPracticeExercise(rightAnswer, at(9)), /synthetic attempt error/u);
+  assert.equal(attempts.get().total, 1);
+  db.exec('DROP TRIGGER reject_practice_attempt');
+  assert.equal(peer.checkPracticeExercise(rightAnswer, at(9)).result.correct, true);
+  assert.equal(attempts.get().total, 2);
+  const position = db.prepare('UPDATE knowledge_fragments SET position_json = ? WHERE job_id = ? AND fragment_index = 1');
+  position.run(JSON.stringify({ kind: 'docx-paragraph', index: 10 }), jobId);
+  assert.equal(store.practiceExercises(sourceId), null);
+  assert.deepEqual(store.checkPracticeExercise(wrongAnswer, at(10)), { status: 'unavailable' });
+  position.run(JSON.stringify(fragments[1].position), jobId);
+  const changeExplanation = db.prepare('UPDATE knowledge_practice_exercises SET explanation = ? WHERE id = ?');
+  changeExplanation.run('Подменённое объяснение', exerciseId);
+  assert.deepEqual(store.practiceExercises(sourceId), { exercises: [], hasMore: false });
+  assert.deepEqual(store.checkPracticeExercise(wrongAnswer, at(11)), { status: 'unavailable' });
+  changeExplanation.run(practice.explanation, exerciseId);
+  peer.quarantine(sourceId, at(12));
+  assert.equal(store.practiceExercises(sourceId), null);
+  assert.deepEqual(store.importPracticeExercise(practice, at(13)), { status: 'unavailable' });
+  assert.deepEqual(store.checkPracticeExercise(wrongAnswer, at(13)), { status: 'unavailable' });
+  approveForLibrary(peer, sourceId, at(14));
+  const latest = store.practiceExercises(sourceId).exercises[0];
+  assert.equal(latest.id, exerciseId);
+  assert.notEqual(latest.version, version);
+  assert.deepEqual(store.checkPracticeExercise(wrongAnswer, at(15)), { status: 'conflict' });
+  assert.deepEqual(store.checkPracticeExercise({ ...wrongAnswer, version: latest.version }, at(15)), { status: 'conflict' });
+  assert.equal(attempts.get().total, 2);
+  assert.equal(store.checkPracticeExercise({ ...rightAnswer, version: latest.version,
+    requestId: 'practice-new-approval' }, at(16)).result.correct, true);
+  assert.equal(attempts.get().total, 3);
+});
+
+test('миграция v3 сохраняет личную запись и разрешает добавить задание к проверенному документу', t => {
+  const path = diskFixture(t);
+  let practice;
+  let recorded;
+  {
+    using store = open(path);
+    const { sourceId } = libraryFixture(store, 'Ранее проверенный урок.docx', [[1, '田中さんが来た。']]);
+    approveForLibrary(store, sourceId);
+    practice = practiceExample(sourceId, store.libraryPage(sourceId).fragments[0]);
+    const saved = store.saveAnnotation({ sourceId, kind: 'note', fragmentSha256: practice.fragmentSha256,
+      position: practice.position, revision: 0, text: 'Полезная строка', requestId: 'old-annotation' }, at(4));
+    recorded = store.annotation(saved.id);
+  }
+  {
+    using v3 = new DatabaseSync(path);
+    v3.exec('DROP TABLE knowledge_practice_attempts; DROP TABLE knowledge_practice_exercises; PRAGMA user_version = 3;');
+  }
+  using migrated = open(path);
+  using db = new DatabaseSync(path);
+  assert.equal(db.prepare('PRAGMA user_version').get().user_version, knowledgeSchemaVersion);
+  assert.deepEqual(migrated.annotation(recorded.annotation.id), recorded);
+  assert.deepEqual(migrated.practiceExercises(practice.sourceId), { exercises: [], hasMore: false });
+  assert.equal(migrated.importPracticeExercise(practice, at(5)).status, 'imported');
+  assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
 });
