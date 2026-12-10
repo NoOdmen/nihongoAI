@@ -218,6 +218,19 @@ async function offlineCardAction(request, path) {
 
 const editorActions = new Set(['create', 'edit', 'pause', 'resume', 'restore-version']);
 
+function cardListPage(params, defaultLimit) {
+  const index = (name, fallback) => {
+    const value = params.get(name);
+    return value === null ? fallback : /^\d+$/u.test(value) ? Number(value) : NaN;
+  };
+  const offset = index('offset', 0);
+  const limit = index('limit', defaultLimit);
+  if (!isCardRevision(offset) || !Number.isInteger(limit) || limit < 1 || limit > 100) {
+    throw new RequestError(400, 'Проверьте номер страницы и размер списка.');
+  }
+  return { offset, limit };
+}
+
 async function cardEditorAction(request) {
   const editor = progress.cardEditor;
   if (!editor) throw new RequestError(501, 'Редактор карточек доступен в локальном профиле.');
@@ -232,16 +245,8 @@ async function cardEditorAction(request) {
       return detail;
     }
     const q = params.get('q') ?? '';
-    const parseIndex = (key, fallback) => {
-      const value = params.get(key);
-      return value === null ? fallback : /^\d+$/u.test(value) ? Number(value) : NaN;
-    };
-    const offset = parseIndex('offset', 0);
-    const limit = parseIndex('limit', 100);
-    if (!isCardText(q, 200) || !isCardRevision(offset) || !Number.isInteger(limit) || limit < 1 || limit > 100) {
-      throw new RequestError(400, 'Проверьте строку поиска и номер страницы.');
-    }
-    return editor.list({ q, offset, limit });
+    if (!isCardText(q, 200)) throw new RequestError(400, 'Проверьте строку поиска.');
+    return editor.list({ q, ...cardListPage(params, 100) });
   }
 
   const body = await readJson(request, 64 * 1024);
@@ -272,6 +277,40 @@ async function cardEditorAction(request) {
   }
   const result = editor.mutate(action, data);
   if (!result) throw new RequestError(409, 'Карточка уже изменилась. Откройте её заново.');
+  return result;
+}
+
+const candidateConflicts = {
+  limit: 'Дневной лимит исчерпан. Завершите часть повторений или измените лимит.',
+  duplicate: 'Такая карточка уже есть в профиле. Можно скрыть это предложение.',
+  changed: 'Другой запрос уже изменил кандидата или занял этот идентификатор. Обновите список.',
+};
+
+async function cardCandidateAction(request) {
+  const candidates = progress.cardCandidates;
+  if (!candidates) throw new RequestError(501, 'Кандидаты в карточки доступны в локальном профиле.');
+  if (request.method === 'GET') {
+    const params = new URL(request.url, 'http://localhost').searchParams;
+    return candidates.list(cardListPage(params, 20));
+  }
+
+  const body = await readJson(request);
+  const action = body?.action;
+  if (!isUuid(body?.requestId)) throw new RequestError(400, 'Укажите идентификатор запроса.');
+  const data = { requestId: body.requestId };
+  if (action === 'set-limit') {
+    if (!Number.isInteger(body.dailyLimit) || body.dailyLimit < 0 || body.dailyLimit > 100) {
+      throw new RequestError(400, 'Укажите дневной лимит от 0 до 100.');
+    }
+    data.dailyLimit = body.dailyLimit;
+  } else {
+    if ((action !== 'approve' && action !== 'dismiss') || !isCardKey(body.candidateId)) {
+      throw new RequestError(400, 'Укажите действие и кандидата в карточки.');
+    }
+    data.candidateId = body.candidateId;
+  }
+  const result = candidates.mutate(action, data);
+  if (result.error) throw new RequestError(409, candidateConflicts[result.error]);
   return result;
 }
 
@@ -338,6 +377,8 @@ const server = createServer(async (request, response) => {
       });
     } else if ((method === 'GET' || method === 'POST') && path === '/api/cards/editor') {
       json(response, 200, await cardEditorAction(request));
+    } else if ((method === 'GET' || method === 'POST') && path === '/api/cards/candidates') {
+      json(response, 200, await cardCandidateAction(request));
     } else if (method === 'POST' && ['/api/cards/offline/prepare', '/api/cards/offline/review'].includes(path)) {
       json(response, 200, await offlineCardAction(request, path));
     } else if (method === 'POST' && ['/api/cards/reveal', '/api/cards/review', '/api/cards/correct', '/api/cards/undo'].includes(path)) {

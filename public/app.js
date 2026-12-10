@@ -11,6 +11,7 @@ const jp = value => '<span lang="ja">' + escape(value) + '</span>';
 const comma = new Intl.NumberFormat('ru-RU');
 const format = value => comma.format(value);
 const cardDate = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium', timeStyle: 'short' });
+const candidateDate = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 const cardRatings = {
   again: 'Не вспомнил',
   hard: 'С трудом',
@@ -25,6 +26,7 @@ let route = { page: 'home' };
 let round;
 let cardsView;
 let cardLibrary;
+let candidateView;
 let planView;
 let sessionRequest;
 const offline = { pack: null, events: [], loaded: false, connected: false, busy: false, notice: '', error: '' };
@@ -62,7 +64,8 @@ function updateNav() {
     offlineLink,
     ['progress', '#/progress', 'Прогресс'],
   ] : [offlineLink]).map(([page, href, label]) => {
-    const active = page === route.page || (page === 'home' && ['lesson', 'diagnostic'].includes(route.page));
+    const active = page === route.page || (page === 'home' && ['lesson', 'diagnostic'].includes(route.page)) ||
+      (page === 'cards' && route.page === 'candidates');
     const count = page === 'review' && state?.pending.length
       ? ` <span class="nav-count" aria-label="${state.pending.length} заданий">${state.pending.length}</span>`
       : '';
@@ -300,6 +303,7 @@ function readRoute() {
   const [path, query] = location.hash.split('?');
   const [, page, id] = path.split('/');
   if (page === 'offline' || !course) return { page: 'offline' };
+  if (page === 'cards' && id === 'candidates') return { page: 'candidates' };
   if (page === 'lesson') {
     const lesson = course.lessons.find(item => item.id === id);
     if (lesson) return { page, lesson };
@@ -337,7 +341,7 @@ function render(focus = true) {
   route = readRoute();
   const { page, lesson, batch } = route;
   const pages = { home, plan: planPage, review: reviewPage, lesson: lessonPage, diagnostic: diagnosticPage,
-    progress: progressPage, cards: cardLibraryPage, offline: offlinePage };
+    progress: progressPage, cards: cardLibraryPage, candidates: candidatePage, offline: offlinePage };
   const exercises = page === 'review' ? batch?.kind !== 'cards' : ['lesson', 'diagnostic'].includes(page);
   round = exercises ? createRound(page, lesson) : null;
   cardsView = page === 'review' && batch?.kind !== 'errors'
@@ -354,6 +358,13 @@ function render(focus = true) {
     void loadCards(cardsView);
   }
   if (cardLibrary) void loadCardLibrary(cardLibrary);
+  if (page === 'candidates') {
+    if (!candidateView || candidateView.profileId !== offline.profileId) {
+      candidateView = { profileId: offline.profileId, candidates: [], pending: null, notice: '', error: '' };
+    }
+    if (candidateView.busy) renderCandidates(candidateView);
+    else void loadCandidates(candidateView);
+  }
   if (planView) void loadPlan(planView);
   if (page === 'offline') {
     if (location.hash.split('?')[0] !== '#/offline') history.replaceState(null, '', '#/offline');
@@ -844,7 +855,10 @@ async function handleCards(control) {
 }
 
 function cardLibraryPage() {
-  return `<header class="page-heading"><h1 tabindex="-1">Карточки</h1></header>
+  return `<header class="page-heading card-library-heading">
+    <h1 tabindex="-1">Карточки</h1>
+    ${button('#/cards/candidates', 'Кандидаты', 'outline')}
+  </header>
   <div id="card-library">
     <p id="card-library-notice" class="card-notice" role="status" tabindex="-1"></p>
     <p id="card-library-error" class="form-error" role="alert" tabindex="-1"></p>
@@ -1133,6 +1147,174 @@ function handleCardLibrary(control) {
   }
 }
 
+function candidatePage() {
+  return `<a class="text-link back" href="#/cards">Все карточки</a>
+    <header class="page-heading"><h1 tabindex="-1">Кандидаты в карточки</h1></header>
+    <div id="card-candidates">
+      <p id="candidate-notice" class="card-notice" role="status" tabindex="-1"></p>
+      <p id="candidate-error" class="form-error" role="alert" tabindex="-1"></p>
+      <div id="candidate-panel"></div>
+    </div>`;
+}
+
+function candidateWorkload({ workload, limitDraft, stale, pending }) {
+  const { dailyLimit, activatedToday, dueToday, remaining, forecast } = workload;
+  const blocked = stale || pending;
+  return `<section id="candidate-workload" class="memory-card candidate-workload" aria-labelledby="candidate-workload-title">
+    <h2 id="candidate-workload-title">Дневная нагрузка</h2>
+    <dl class="card-counts">
+      <div><dt>К повторению сегодня</dt><dd>${format(dueToday)}</dd></div>
+      <div><dt>Добавлено сегодня</dt><dd>${format(activatedToday)}</dd></div>
+      <div><dt>Осталось сегодня</dt><dd id="candidate-remaining">${format(remaining)}</dd></div>
+    </dl>
+    <form id="candidate-limit-form" class="candidate-limit-form">
+      <label for="candidate-daily-limit">Дневной лимит</label>
+      <div class="candidate-limit-controls">
+        <input id="candidate-daily-limit" name="dailyLimit" type="number" min="0" max="100" step="1" required
+          value="${escape(limitDraft ?? dailyLimit)}"${blocked ? ' readonly' : ''}>
+        <button type="submit" class="button outline"${blocked ? ' disabled' : ''}>Сохранить лимит</button>
+      </div>
+    </form>
+    ${remaining === 0 ? '<p id="candidate-limit-note">Дневной лимит исчерпан. Добавление откроется, когда появятся свободные места.</p>' : ''}
+  </section>
+  <section id="candidate-forecast" class="memory-card candidate-forecast" aria-labelledby="candidate-forecast-title">
+    <h2 id="candidate-forecast-title">Прогноз на 7 дней</h2>
+    <p class="meta">Карточки по текущим срокам повторения, дни по UTC.</p>
+    <ol>${forecast.map(({ date, due }) => `<li>
+      <time datetime="${escape(date)}">${escape(candidateDate.format(new Date(date)))}</time>
+      <strong>${format(due)}</strong>
+    </li>`).join('')}</ol>
+  </section>`;
+}
+
+function candidateSource({ lessonId, sourceLabel }) {
+  const lesson = course.lessons.find(item => item.id === lessonId);
+  const label = sourceLabel || lesson?.title;
+  const source = lesson ? `<a class="text-link" href="${lessonLink(lesson)}">${cardText(label)}</a>` : label ? cardText(label) : '';
+  return `<p class="meta candidate-source">${source ? `Источник ${source}` : 'Источник не указан'}</p>`;
+}
+
+function candidateList(active) {
+  const full = active.workload.remaining === 0;
+  const blocked = active.stale || active.pending;
+  return `<section class="candidates-section" aria-labelledby="candidate-list-title">
+    <div class="card-library-heading">
+      <h2 id="candidate-list-title">Ожидают подтверждения</h2>
+      <button type="button" class="button outline" data-action="candidate-refresh">Обновить список</button>
+    </div>
+    ${active.candidates.length ? `<ul class="managed-cards">${active.candidates.map((candidate, index) => `<li class="memory-card"
+        data-candidate-id="${escape(candidate.id)}" aria-labelledby="candidate-prompt-${index}">
+      ${candidateSource(candidate)}
+      <p class="meta candidate-question-label">Вопрос</p>
+      <h3 id="candidate-prompt-${index}" class="managed-card-prompt" tabindex="-1">${cardText(candidate.prompt)}</h3>
+      <p class="candidate-answer managed-card-prompt"><strong>Ответ</strong> ${cardText(candidate.answer)}</p>
+      <div class="actions">
+        <button type="button" class="button primary" data-action="candidate-approve"${full ? ' aria-describedby="candidate-limit-note"' : ''}${full || blocked ? ' disabled' : ''}>Добавить в повторение</button>
+        <button type="button" class="button outline" data-action="candidate-dismiss"${blocked ? ' disabled' : ''}>Скрыть</button>
+      </div>
+    </li>`).join('')}</ul>` : '<p role="status">Кандидатов пока нет.</p>'}
+    ${active.hasMore ? `<button type="button" class="button outline card-library-more" data-action="candidate-more"${blocked ? ' disabled' : ''}>Ещё кандидаты</button>` : ''}
+  </section>`;
+}
+
+function renderCandidates(active, focus) {
+  const panel = main.querySelector('#card-candidates');
+  if (active !== candidateView || !panel) return;
+  const keepFocus = focus && panel.contains(document.activeElement);
+  panel.querySelector('#candidate-notice').textContent = active.notice;
+  panel.querySelector('#candidate-error').textContent = active.error;
+  const retry = active.pending ? `<div class="candidate-retry">
+    <p class="meta">Предыдущее действие ожидает подтверждения.</p>
+    <button type="button" class="button outline" data-action="candidate-retry">Повторить отправку</button>
+  </div>` : '';
+  const content = active.unsupported && !active.pending ? '' : active.workload && !active.unsupported
+    ? `${candidateWorkload(active)}${candidateList(active)}`
+    : active.busy ? '<p role="status">Загружаем кандидатов…</p>'
+      : '<button type="button" class="button outline" data-action="candidate-refresh">Обновить список</button>';
+  panel.querySelector('#candidate-panel').innerHTML = retry + content;
+  if (active.busy) setCandidateBusy(active);
+  if (keepFocus) {
+    (panel.querySelector(focus) ?? panel.querySelector('[data-action="candidate-refresh"]'))?.focus();
+  }
+}
+
+function setCandidateBusy(active) {
+  active.busy = true;
+  if (active !== candidateView) return;
+  main.querySelectorAll('#card-candidates button').forEach(button => button.setAttribute('aria-disabled', 'true'));
+  const input = main.querySelector('#candidate-daily-limit');
+  if (input) input.readOnly = true;
+}
+
+async function loadCandidates(active, { append = false, focus } = {}) {
+  const offset = append ? active.candidates.length : 0;
+  active.error = '';
+  setCandidateBusy(active);
+  if (!active.workload) renderCandidates(active);
+  try {
+    const params = new URLSearchParams({ offset, limit: 30 });
+    const { candidates, hasMore, workload } = await request('cards/candidates?' + params, { signal: AbortSignal.timeout(8000) });
+    active.candidates = append ? [...active.candidates, ...candidates] : candidates;
+    active.hasMore = hasMore;
+    active.workload = workload;
+    active.stale = false;
+    active.unsupported = false;
+  } catch (error) {
+    active.unsupported = error.status === 501;
+    active.error = error.status ? error.message : 'Не удалось загрузить кандидатов. Обновите список, чтобы повторить запрос.';
+    focus = '#candidate-error';
+  }
+  active.busy = false;
+  renderCandidates(active, focus);
+}
+
+const candidateNotices = {
+  approve: 'Карточка добавлена в повторение.', dismiss: 'Кандидат скрыт.', 'set-limit': 'Дневной лимит сохранён.',
+};
+
+async function saveCandidateAction(active, body) {
+  const pending = active.pending ??= { body, requestId: crypto.randomUUID() };
+  active.error = '';
+  active.notice = '';
+  setCandidateBusy(active);
+  try {
+    await postCard('cards/candidates', { ...pending.body, requestId: pending.requestId }, AbortSignal.timeout(8000));
+  } catch (error) {
+    if (!error.status || error.status >= 500 && error.status !== 501) {
+      active.error = 'Не удалось подтвердить действие. Повторите отправку.';
+    } else {
+      active.pending = null;
+      active.stale = error.status === 409;
+      active.unsupported = error.status === 501;
+      active.error = error.message;
+    }
+    active.busy = false;
+    renderCandidates(active, '#candidate-error');
+    return;
+  }
+  active.pending = null;
+  if (pending.body.action === 'set-limit') active.limitDraft = undefined;
+  active.notice = candidateNotices[pending.body.action];
+  await loadCandidates(active, { focus: '#candidate-notice' });
+}
+
+function handleCandidateAction(control) {
+  const active = candidateView;
+  if (!active || active.busy || control.disabled) return;
+  const action = control.dataset.action.slice('candidate-'.length);
+  if (action === 'refresh') {
+    active.notice = '';
+    void loadCandidates(active, { focus: '[data-action="candidate-refresh"]' });
+  } else if (action === 'more') {
+    void loadCandidates(active, { append: true, focus: `#candidate-prompt-${active.candidates.length}` });
+  } else if (action === 'retry' && active.pending) {
+    void saveCandidateAction(active);
+  } else if (!active.stale && !active.pending && (action === 'approve' || action === 'dismiss')) {
+    const { candidateId } = control.closest('[data-candidate-id]').dataset;
+    void saveCandidateAction(active, { action, candidateId });
+  }
+}
+
 function offlinePage() {
   return `<header class="page-heading"><h1 tabindex="-1">Офлайн-повторение</h1></header>
     <div id="offline-panel" class="offline-panel"></div>`;
@@ -1398,6 +1580,10 @@ function handleOffline(control) {
 main.addEventListener('click', event => {
   const control = event.target.closest('[data-action]');
   const action = control?.dataset.action;
+  if (control?.closest('#card-candidates')) {
+    handleCandidateAction(control);
+    return;
+  }
   if (control?.closest('#offline-panel')) {
     handleOffline(control);
     return;
@@ -1440,6 +1626,16 @@ main.addEventListener('change', event => {
 });
 
 main.addEventListener('submit', async event => {
+  if (event.target.id === 'candidate-limit-form') {
+    event.preventDefault();
+    const active = candidateView;
+    if (!active || active.busy || active.stale || active.pending) return;
+    const dailyLimit = event.target.elements.dailyLimit.valueAsNumber;
+    if (Number.isInteger(dailyLimit) && dailyLimit >= 0 && dailyLimit <= 100) {
+      await saveCandidateAction(active, { action: 'set-limit', dailyLimit });
+    }
+    return;
+  }
   if (event.target.id === 'card-search-form' || event.target.id === 'card-editor-form') {
     event.preventDefault();
     const active = cardLibrary;
@@ -1504,6 +1700,10 @@ main.addEventListener('submit', async event => {
       : error.message;
     submit.disabled = false;
   }
+});
+
+main.addEventListener('input', event => {
+  if (event.target.id === 'candidate-daily-limit') candidateView.limitDraft = event.target.value;
 });
 
 document.querySelector('.skip').addEventListener('click', event => {

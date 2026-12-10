@@ -248,6 +248,9 @@ progress::-moz-progress-bar { background: var(--pine); border-radius: 1rem; }
 .card-correction-option:has(input:checked) { border-color: var(--pine-dark); background: var(--mint); }
 .card-correction-option input { margin: 0; flex: none; accent-color: var(--pine-dark); }
 .card-correction-option:has(input:disabled), #card-correction-submit:disabled { cursor: default; }
+.card-library-heading {
+  display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .75rem;
+}
 .card-library-toolbar {
   display: flex; justify-content: space-between; align-items: end; gap: .75rem; margin-bottom: 1rem;
 }
@@ -281,8 +284,31 @@ progress::-moz-progress-bar { background: var(--pine); border-radius: 1rem; }
 .managed-card-form textarea { resize: vertical; }
 .managed-card-form select { width: 100%; }
 .managed-card-form .actions { margin-top: .7rem; }
-#card-library button[aria-disabled="true"] { cursor: wait; opacity: .68; }
+#card-library button[aria-disabled="true"], #card-candidates button[aria-disabled="true"] { cursor: wait; opacity: .68; }
 #card-library-notice:empty, #card-library-error:empty { margin: 0; padding: 0; border: 0; }
+.candidate-workload h2, .candidate-forecast h2 { margin-bottom: .7rem; }
+.candidate-limit-form label { display: block; font-weight: 650; }
+.candidate-limit-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; margin-top: .3rem; }
+.candidate-limit-controls input {
+  width: 5rem; min-height: 46px; padding: .5rem .65rem; border: 1px solid #a7b3a5;
+  border-radius: .6rem; color: var(--ink); background: white;
+}
+#candidate-limit-note { margin-top: .75rem; color: var(--muted); }
+.candidate-forecast, .candidates-section { margin-top: 1rem; }
+.candidate-forecast ol {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(5.5rem, 1fr)); gap: .45rem;
+  list-style: none; margin: .75rem 0 0; padding: 0;
+}
+.candidate-forecast li {
+  display: grid; gap: .1rem; padding: .45rem .65rem; border-radius: .55rem; background: var(--mint);
+}
+.candidate-forecast time { color: var(--muted); font-size: .85rem; }
+.candidate-forecast strong { color: var(--pine-dark); font-size: 1.15rem; }
+.candidates-section > .card-library-heading, .candidate-retry { margin-bottom: .75rem; }
+.candidate-retry .button { margin-top: .3rem; }
+.candidates-section button:disabled, .candidate-limit-form button:disabled { cursor: default; }
+.candidate-question-label, .candidate-answer { margin-top: .55rem; }
+#candidate-notice:empty, #candidate-error:empty { margin: 0; padding: 0; border: 0; }
 .offline-panel { max-width: 44rem; }
 .offline-preparation p + p { margin-top: .28rem; }
 .offline-storage-note { margin-top: .8rem; }

@@ -1,4 +1,6 @@
 PRAGMA foreign_keys = OFF;
+DROP TABLE flashcard_candidates;
+DROP TABLE flashcard_candidate_preferences;
 DROP TABLE flashcard_review_undos;
 DROP TABLE flashcard_offline_items;
 ALTER TABLE flashcard_reviews DROP COLUMN received_at;
