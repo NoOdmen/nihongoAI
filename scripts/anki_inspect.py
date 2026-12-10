@@ -21,7 +21,7 @@ def inspect_apkg(path, limits=None):
         return inspect_package(package, Path(tmp) / 'collection.sqlite')
 
 
-def inspect_package(package, target, save_media=None):
+def inspect_package(package, target, save_media=None, *, project_card=None):
     """Inspect an open snapshot, with optional delivery of verified media."""
     limits = package.limits
     content = package.read_member(package.collection_name, limit=limits.max_collection_bytes,
@@ -31,7 +31,7 @@ def inspect_package(package, target, save_media=None):
     with target.open('xb') as output:
         output.write(content)
     del content
-    collection, sound_names = inspect_collection(target, package.version)
+    collection, sound_names = inspect_collection(target, package.version, project_card=project_card)
     media = inspect_media(package, sound_names, limits, save_media)
     issues = dict(collection['projection']['reasons'])
     for key in ('missingSoundNames', 'ambiguousNames', 'ambiguousSoundNames'):

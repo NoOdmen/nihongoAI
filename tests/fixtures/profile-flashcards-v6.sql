@@ -1,0 +1,25 @@
+PRAGMA foreign_keys = OFF;
+DROP TABLE anki_import_cards;
+CREATE TABLE flashcards_v6 (
+  id TEXT PRIMARY KEY,
+  lesson_id TEXT NOT NULL,
+  exercise_id TEXT NOT NULL,
+  content_version TEXT NOT NULL,
+  prompt TEXT NOT NULL,
+  answer TEXT NOT NULL,
+  introduced_by_attempt TEXT NOT NULL REFERENCES attempts(request_id),
+  config_id TEXT NOT NULL REFERENCES fsrs_configs(id),
+  revision INTEGER NOT NULL CHECK (revision >= 0),
+  due_at TEXT NOT NULL,
+  state_json TEXT NOT NULL CHECK (json_valid(state_json))
+) STRICT;
+INSERT INTO flashcards_v6
+SELECT id, lesson_id, exercise_id, content_version, prompt, answer, introduced_by_attempt,
+  config_id, revision, due_at, state_json
+FROM flashcards;
+DROP TABLE flashcards;
+ALTER TABLE flashcards_v6 RENAME TO flashcards;
+CREATE INDEX flashcards_by_due ON flashcards (due_at, id);
+DROP TABLE anki_imports;
+PRAGMA user_version = 6;
+PRAGMA foreign_keys = ON;

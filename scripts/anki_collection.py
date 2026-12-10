@@ -265,7 +265,7 @@ def _modern_metadata(db, limits, metadata, relations):
     return decks, models
 
 
-def _notes(db, limits, models, counts, relations, sound_names):
+def _notes(db, limits, models, counts, relations, sound_names, projection_notes):
     notes = {}
     all_tags = set()
     guids = set()
@@ -287,6 +287,7 @@ def _notes(db, limits, models, counts, relations, sound_names):
         relations["notesWithoutTypes"] += model is None
         relations["fieldCountMismatches"] += field_mismatch
         value_reason = None
+        front = back = None
         if model is not None and not field_mismatch and len(model.fields) == 2:
             front, _, back = value.partition("\x1f")
             if not (front.strip() and back.strip()):
@@ -294,11 +295,13 @@ def _notes(db, limits, models, counts, relations, sound_names):
             elif NONPLAIN.search(front) or NONPLAIN.search(back):
                 value_reason = "unsupported_field_content"
         _record(ident, (model_id, field_mismatch, value_reason), notes)
+        if projection_notes is not None:
+            projection_notes[ident] = (guid, front, back) if value_reason is None else (guid, None, None)
     counts["uniqueTags"] = len(all_tags)
     return notes
 
 
-def _cards(db, limits, decks, models, notes, relations, reasons):
+def _cards(db, limits, decks, models, notes, relations, reasons, projection_notes, project_card):
     cards = {}
     basic = {ident for ident, model in models.items() if model.kind == 0 and model.is_basic()}
     for ident, note_id, deck_id, ordinal in _read_rows(
@@ -309,35 +312,42 @@ def _cards(db, limits, decks, models, notes, relations, reasons):
         relations["cardsWithoutNotes"] += note is None
         relations["cardsWithoutDecks"] += deck_missing
         if note is None:
-            reasons["card_without_note"] += 1
-            continue
-        model_id, field_mismatch, value_reason = note
-        model = models.get(model_id)
-        # A Cloze ordinal identifies the deletion, while the card uses the
-        # first template. A missing note/type prevents checking the relation.
-        missing_template = model is not None and (
-            (not model.templates or not 0 <= ordinal <= 65535)
-            if model.kind == 1 else ordinal not in model.templates
-        )
-        relations["cardsWithoutTemplates"] += missing_template
-        if deck_missing:
-            reason = "card_without_deck"
-        elif model is None:
-            reason = "note_without_type"
-        elif missing_template:
-            reason = "card_without_template"
-        elif field_mismatch:
-            reason = "field_count_mismatch"
-        elif model.kind == 1:
-            reason = "unsupported_cloze"
-        elif model.kind != 0:
-            reason = "unsupported_note_type"
-        elif model_id not in basic:
-            reason = "unsupported_template"
+            reason = "card_without_note"
         else:
-            reason = value_reason
+            model_id, field_mismatch, value_reason = note
+            model = models.get(model_id)
+            # A Cloze ordinal identifies the deletion, while the card uses the
+            # first template. A missing note/type prevents checking the relation.
+            missing_template = model is not None and (
+                (not model.templates or not 0 <= ordinal <= 65535)
+                if model.kind == 1 else ordinal not in model.templates
+            )
+            relations["cardsWithoutTemplates"] += missing_template
+            if deck_missing:
+                reason = "card_without_deck"
+            elif model is None:
+                reason = "note_without_type"
+            elif missing_template:
+                reason = "card_without_template"
+            elif field_mismatch:
+                reason = "field_count_mismatch"
+            elif model.kind == 1:
+                reason = "unsupported_cloze"
+            elif model.kind != 0:
+                reason = "unsupported_note_type"
+            elif model_id not in basic:
+                reason = "unsupported_template"
+            else:
+                reason = value_reason
         if reason is not None:
             reasons[reason] += 1
+        if project_card is not None:
+            guid, front, back = projection_notes.get(note_id, (None, None, None))
+            entry = {"cardId": str(ident), "noteId": str(note_id), "deckId": str(deck_id),
+                     "guid": guid, "reason": reason}
+            if reason is None:
+                entry.update(prompt=front, answer=back)
+            project_card(entry)
     return cards
 
 
@@ -359,7 +369,7 @@ def _history(db, limits, cards, relations):
             "orphanEvents": orphan_events}
 
 
-def _inspect(db, package_version, limits):
+def _inspect(db, package_version, limits, project_card):
     available = {name: kind for schema, name, kind, *_ in db.execute("PRAGMA main.table_list")
                  if schema == "main"}
     _require_tables(db, {"col": BASE_TABLES["col"]}, available)
@@ -402,8 +412,10 @@ def _inspect(db, package_version, limits):
     }
     sounds = set()
     reasons = Counter()
-    notes = _notes(db, limits, models, counts, relations, sounds)
-    cards = _cards(db, limits, decks, models, notes, relations, reasons)
+    projection_notes = {} if project_card is not None else None
+    notes = _notes(db, limits, models, counts, relations, sounds, projection_notes)
+    cards = _cards(db, limits, decks, models, notes, relations, reasons, projection_notes, project_card)
+    del projection_notes
     history = _history(db, limits, cards, relations)
     counts.update(notes=len(notes), cards=len(cards), reviews=history["events"])
     skipped = sum(reasons.values())
@@ -419,7 +431,7 @@ def _inspect(db, package_version, limits):
     return report, sounds
 
 
-def inspect_collection(db_file: Path, package_version: int) -> tuple[dict, set[str]]:
+def inspect_collection(db_file: Path, package_version: int, *, project_card=None) -> tuple[dict, set[str]]:
     limits = Limits()
     try:
         with db_file.open("rb") as source:
@@ -432,7 +444,7 @@ def inspect_collection(db_file: Path, package_version: int) -> tuple[dict, set[s
             db.execute("PRAGMA query_only=ON")
             db.execute("PRAGMA trusted_schema=OFF")
             db.execute("PRAGMA cell_size_check=ON")
-            report = _inspect(db, package_version, limits)
+            report = _inspect(db, package_version, limits, project_card)
             limits.check_time()
             return report
     except sqlite3.Error as error:

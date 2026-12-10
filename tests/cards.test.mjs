@@ -196,6 +196,7 @@ test('переход с v5 воспроизводит исходную исто�
     progress.close();
     progress = null;
     using legacy = new DatabaseSync(path);
+    legacy.exec(readFileSync(new URL('./fixtures/profile-flashcards-v6.sql', import.meta.url), 'utf8'));
     legacy.exec('DROP TABLE flashcard_review_corrections; DROP INDEX flashcard_reviews_by_card_sequence; ' +
       'ALTER TABLE flashcard_reviews DROP COLUMN state_before_json; PRAGMA user_version = 5;');
 

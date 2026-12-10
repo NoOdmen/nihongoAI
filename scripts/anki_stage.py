@@ -3,7 +3,6 @@
 import hashlib
 import json
 import os
-import re
 import sqlite3
 import sys
 import zipfile
@@ -15,28 +14,30 @@ if __name__ == '__main__':
 
 from anki_archive import ApkgError, Limits, open_package
 from anki_inspect import inspect_package
-from anki_stage_store import pending_snapshot, publish_snapshot
+from anki_stage_store import normalize_source_sha256, pending_snapshot, publish_snapshot
+
+
+def inspect_snapshot(package, candidate, *, project_card=None):
+    media_dir = candidate / 'media'
+    media_dir.mkdir(mode=0o700)
+
+    def save_media(name, content):
+        filename = 'index' if name == 'media' else hashlib.sha256(name.encode('ascii')).hexdigest()
+        with (media_dir / filename).open('xb') as output:
+            output.write(content)
+
+    return inspect_package(package, candidate / 'collection.sqlite', save_media=save_media,
+                           project_card=project_card)
 
 
 def stage_apkg(path, expected_sha256, profile_dir, limits=None):
-    if not isinstance(expected_sha256, str) or not re.fullmatch(r'[0-9a-fA-F]{64}', expected_sha256):
-        raise ApkgError('invalid_expected_sha256')
-    expected_sha256 = expected_sha256.lower()
-
+    expected_sha256 = normalize_source_sha256(expected_sha256)
     with ExitStack() as workspace:
         with open_package(path, limits or Limits()) as package:
             if package.sha256 != expected_sha256:
                 raise ApkgError('source_hash_mismatch')
             pending = workspace.enter_context(pending_snapshot(Path(profile_dir), expected_sha256))
-            media_dir = pending / 'media'
-            media_dir.mkdir(mode=0o700)
-
-            def save_media(name, content):
-                filename = 'index' if name == 'media' else hashlib.sha256(name.encode('ascii')).hexdigest()
-                with (media_dir / filename).open('xb') as output:
-                    output.write(content)
-
-            report = inspect_package(package, pending / 'collection.sqlite', save_media=save_media)
+            report = inspect_snapshot(package, pending)
             package.copy_original_to(pending / 'source.apkg')
         # open_package checks that the original still matches the isolated copy on exit.
         status = publish_snapshot(pending, expected_sha256, report)

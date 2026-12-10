@@ -510,14 +510,15 @@ function cardContent(active) {
   if (!card) {
     return `${overview}
       <p>${summary.nextDueAt ? `Ближайший срок <strong>${cardTime(summary.nextDueAt)}</strong>` :
-        'Карточки открываются после верных ответов в уроках.'}</p>
+        'Карточки уроков открываются после верных ответов.'}</p>
       ${summary.nextDueAt ? '<button class="button outline card-refresh" type="button" data-action="cards-load">Обновить список карточек</button>' : ''}`;
   }
 
   const lesson = course.lessons.find(item => item.id === card.lessonId);
   return `${overview}
     <article class="memory-card" aria-labelledby="card-prompt">
-      ${lesson ? `<p class="meta">${escape(lesson.title)}</p>` : ''}
+      ${lesson ? `<p class="meta">${escape(lesson.title)}</p>` :
+        card.source === 'anki' ? '<p class="meta">Из Anki</p>' : ''}
       <h3 id="card-prompt">${cardText(card.prompt)}</h3>
       ${active.answer === null
         ? '<button class="button primary card-reveal" type="button" data-action="card-reveal">Показать ответ</button>'

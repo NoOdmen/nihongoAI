@@ -21,6 +21,12 @@ _ROOT_FILES = frozenset(('source.apkg', 'collection.sqlite'))
 _REPARSE_POINT = getattr(stat, 'FILE_ATTRIBUTE_REPARSE_POINT', 0)
 
 
+def normalize_source_sha256(value):
+    if not isinstance(value, str) or not _DIGEST.fullmatch(value.lower()):
+        raise ApkgError('invalid_expected_sha256')
+    return value.lower()
+
+
 def _is_reparse_point(info):
     return bool(getattr(info, 'st_file_attributes', 0) & _REPARSE_POINT)
 
@@ -160,15 +166,19 @@ def _bounded_file(path, code, *, size=None):
             raise ApkgError(code)
 
 
-def _fingerprint(path, code, *, size=None, sync=False):
+def _fingerprint(path, code, *, size=None, sync=False, maximum=None, destination=None):
     digest = hashlib.sha256()
     with _bounded_file(path, code, size=size) as (source, size):
+        if maximum is not None and size > maximum:
+            raise ApkgError(code)
         remaining = size
         while remaining:
             chunk = source.read(min(remaining, CHUNK_SIZE))
             if not chunk:
                 raise ApkgError(code)
             digest.update(chunk)
+            if destination is not None:
+                destination.write(chunk)
             remaining -= len(chunk)
         if source.read(1):
             raise ApkgError(code)
@@ -188,7 +198,7 @@ def _entries(path, maximum, code):
     return names
 
 
-def _prepare_manifest(pending, source_sha256, report):
+def _prepare_manifest(pending, source_sha256, report, *, sync=False):
     code = 'staging_io_error'
     if report['status'] != 'inspected' or report['package']['sha256'] != source_sha256:
         raise ApkgError(code)
@@ -204,10 +214,14 @@ def _prepare_manifest(pending, source_sha256, report):
     if any(not _DIGEST.fullmatch(name) for name in members - {'index'}):
         raise ApkgError(code)
     names = _ROOT_FILES | {f'media/{name}' for name in members}
-    files = {name: _fingerprint(pending / name, code, sync=True) for name in sorted(names)}
+    files = {name: _fingerprint(pending / name, code, sync=sync) for name in sorted(names)}
     if files['source.apkg']['sha256'] != source_sha256:
         raise ApkgError('source_hash_mismatch')
     return {'formatVersion': 1, 'adapterVersion': 1, 'report': report, 'files': files}
+
+
+def _manifest_payload(manifest):
+    return (json.dumps(manifest, ensure_ascii=True, indent=2, sort_keys=True) + '\n').encode('ascii')
 
 
 def _verify_existing(final, manifest, payload):
@@ -228,6 +242,40 @@ def _verify_existing(final, manifest, payload):
     except OSError:
         raise ApkgError(code) from None
     return 'already_staged'
+
+
+def find_snapshot(profile_dir: Path, source_sha256: str) -> Path:
+    if not _DIGEST.fullmatch(source_sha256):
+        raise ApkgError('invalid_expected_sha256')
+    try:
+        profile = profile_dir.resolve(strict=True)
+        _directory_info(profile, 'staging_conflict')
+        path = profile
+        for name in ('anki-staging', 'v1', source_sha256):
+            path = path / name
+            _directory_info(path, 'staging_conflict', private=True)
+    except FileNotFoundError:
+        raise ApkgError('staging_missing') from None
+    except (OSError, RuntimeError):
+        raise ApkgError('staging_conflict') from None
+    return path
+
+
+def copy_staged_source(final: Path, target: Path, source_sha256: str, max_bytes: int):
+    code = 'staging_conflict'
+    with target.open('xb') as destination:
+        try:
+            source = _fingerprint(final / 'source.apkg', code, maximum=max_bytes, destination=destination)
+        except OSError:
+            raise ApkgError(code) from None
+        if source['sha256'] != source_sha256:
+            raise ApkgError(code)
+
+
+def verify_snapshot(final: Path, candidate: Path, source_sha256: str, report: dict) -> int:
+    manifest = _prepare_manifest(candidate, source_sha256, report)
+    _verify_existing(final, manifest, _manifest_payload(manifest))
+    return manifest['adapterVersion']
 
 
 def _rename_new_directory(pending, final):
@@ -256,8 +304,8 @@ def publish_snapshot(pending: Path, source_sha256: str, report: dict) -> str:
     try:
         _directory_info(pending.parent, 'staging_conflict', private=True)
         _directory_info(pending, 'staging_conflict', private=True)
-        manifest = _prepare_manifest(pending, source_sha256, report)
-        payload = (json.dumps(manifest, ensure_ascii=True, indent=2, sort_keys=True) + '\n').encode('ascii')
+        manifest = _prepare_manifest(pending, source_sha256, report, sync=True)
+        payload = _manifest_payload(manifest)
         with (pending / 'manifest.json').open('xb') as output:
             output.write(payload)
             output.flush()
