@@ -10,6 +10,7 @@ const files = [
   'package.json', 'package-lock.json', 'server.mjs', 'lib/course.mjs', 'lib/progress.mjs', 'lib/progress-state.mjs',
   'lib/course-assessment.mjs', 'lib/source-registry.mjs', 'knowledge/sources.json',
   'lib/knowledge-extract.mjs', 'lib/knowledge-store.mjs', 'scripts/knowledge.mjs',
+  'lib/knowledge-docx.mjs', 'scripts/knowledge_extract_docx.py',
   'lib/cards.mjs', 'lib/card-editor.mjs', 'lib/card-candidates.mjs', 'lib/fsrs.mjs', 'lib/postgres-progress.mjs', 'lib/study-plan.mjs',
   'lib/tutor.mjs', 'lib/tutor-ledger.mjs', 'lib/postgres-tutor-ledger.mjs',
   'lib/profile.mjs', 'lib/backup.mjs', 'lib/schema.mjs', 'lib/anki-activation.mjs', 'scripts/progress.mjs',

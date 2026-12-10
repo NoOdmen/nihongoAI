@@ -1,5 +1,24 @@
 # Источники и проверка материалов
 
+## Редактируемые оригиналы Word
+
+Проверены издательские записи и восемь файлов `.docx`. Локальные копии с проверяемыми SHA-256 находятся в `.local/reference-docx`. Статусы из прежней описи ниже относятся к её исходным путям, имена копий здесь приведены отдельно.
+
+- **Emiko Konomi, Beginning Japanese for Professionals.** Три книги для начинающих, уроки 0–10. Portland State University указывает редактируемое издание Word и лицензию CC BY-NC 4.0. Файлы получены из открытого репозитория eCampusOntario. Для использования по лицензии требуются некоммерческая цель, атрибуция и указание изменений при адаптации. [Издание Portland State University](https://pdxscholar.library.pdx.edu/pdxopen/6/) · [Книга 1](https://openlibrary-repo.ecampusontario.ca/jspui/handle/123456789/807) · [Книга 2](https://openlibrary-repo.ecampusontario.ca/jspui/handle/123456789/808) · [Книга 3](https://openlibrary-repo.ecampusontario.ca/jspui/handle/123456789/809) · [Лицензия](https://creativecommons.org/licenses/by-nc/4.0/).
+  - `Konomi_Book_1.docx` · `b2a64335b7044b230715fcd794fdb44121cc487a5c17dfc14d1820f536ea57a5`
+  - `Konomi_Book_2.docx` · `397b1e41df9216dccb6368b6757979a0b9023e9c6340015367845114362964b6`
+  - `Konomi_Book_3_2019.docx` · `1b370eb2eb23683ebda8e2dbf3de0ed8182ffd73be4ca53c6b5fd9d82b9703cf`
+- **The Japan Foundation, Irodori Grammar Worksheets.** Издатель публикует грамматические тетради от Starter до Pre-Intermediate и книгу с ответами в Word. Выбраны варианты тетрадей без фуриганы. Условия сайта разрешают личное хранение и учебное использование, а для публикации производных материалов устанавливают отдельные требования. Файлы подобраны для локальной сверки с курсом Irodori. [Файлы издателя](https://www.irodori.jpf.go.jp/resources.html) · [Условия использования](https://www.irodori.jpf.go.jp/en/privacy.html).
+  - `Irodori_Grammar_Worksheets_NoRuby_X.docx` · `a57ec24f8132e0d9bf9d1f07724341fff98dbbb65e5734813f3d982ec807d0a7`
+  - `Irodori_Grammar_Worksheets_NoRuby_Y.docx` · `b80dd123ea87d424c39cf54159f38752fb4a9f6b3237486a0a1a4df278ee167d`
+  - `Irodori_Grammar_Worksheets_NoRuby_Z.docx` · `ce6c5a30fdca9c40b4a979516527ad568791e1ee63f659b4f262074c66bb9fc4`
+  - `Irodori_Grammar_Worksheets_NoRuby_ZZ.docx` · `c5b2ac85947064efb1e94f2a4868721d43e7147b7fd76fd3597d5e6140e1df6a`
+  - `Irodori_Grammar_Worksheets_Answer.docx` · `229741f3b62b49dedba757ce958dd288df3ea70ad38c4e4f02a459bc0bf4f18d`
+
+Колоды Anki используются как дополнительный источник слов для карточек. Словарь, шаблон, медиа и история учитываются по данным конкретного пакета. Для локального импорта действует путь предпросмотра, снимка и явной активации. [Инструкция по импорту](RELEASE.md#как-активировать-карточки-anki).
+
+## Исходная проверка материалов
+
 Дата проверки: 10 декабря 2026 года. Проверка не заменяет разрешение правообладателя. «Принять» ниже означает принять для указанного исследования, а не для публикации. Подключённых в уроки источников в рамках этой проверки нет; подключение другими работами не проверено.
 
 ## Локальная сверка

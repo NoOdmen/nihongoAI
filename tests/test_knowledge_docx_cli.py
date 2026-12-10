@@ -1,0 +1,96 @@
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+import unittest
+from zipfile import ZipFile
+
+
+ROOT = Path(__file__).resolve().parents[1]
+OOXML = 'http://schemas.openxmlformats.org/'
+
+
+def write_docx(path):
+    with ZipFile(path, 'w') as package:
+        package.writestr('[Content_Types].xml', (
+            f'<Types xmlns="{OOXML}package/2006/content-types">'
+            '<Override PartName="/word/document.xml" '
+            'ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
+            '</Types>'
+        ))
+        package.writestr('_rels/.rels', (
+            f'<Relationships xmlns="{OOXML}package/2006/relationships">'
+            f'<Relationship Id="rId1" Type="{OOXML}officeDocument/2006/relationships/officeDocument" '
+            'Target="word/document.xml"/>'
+            '</Relationships>'
+        ))
+        package.writestr('word/document.xml', (
+            f'<w:document xmlns:w="{OOXML}wordprocessingml/2006/main"><w:body>'
+            '<w:p><w:r><w:t>日本語の例</w:t></w:r></w:p><w:p/>'
+            '<w:tbl><w:tr><w:tc><w:p><w:r><w:t>表の文</w:t></w:r></w:p></w:tc></w:tr></w:tbl>'
+            '</w:body></w:document>'
+        ))
+
+
+class KnowledgeDocxCliTest(unittest.TestCase):
+    def test_release_docx_review_and_restore(self):
+        with TemporaryDirectory(prefix='nihongo-docx-cli-') as folder:
+            workspace = Path(folder)
+            release = workspace / 'release'
+            profile = workspace / 'profile'
+            restored = workspace / 'restored'
+            backup = workspace / 'backup'
+            source = workspace / 'Учебный пример.docx'
+            write_docx(source)
+            original = source.read_bytes()
+            subprocess.run(['node', ROOT / 'scripts/build.mjs', release], cwd=ROOT, check=True,
+                           capture_output=True, timeout=30)
+
+            def invoke(*args, expected=0, python=sys.executable, data=profile):
+                result = subprocess.run(
+                    ['node', '--disable-warning=ExperimentalWarning', release / 'scripts/knowledge.mjs', *args],
+                    cwd=release, capture_output=True, encoding='utf-8', timeout=40,
+                    env={**os.environ, 'NIHONGO_DATA_DIR': str(data), 'NIHONGO_PYTHON': str(python)},
+                )
+                self.assertEqual(result.returncode, expected, result.stderr)
+                return json.loads(result.stdout if expected == 0 else result.stderr)
+
+            formats = invoke('formats')['formats']
+            self.assertEqual(formats['docx'], 'supported')
+            self.assertEqual(formats['pdf'], 'unsupported')
+            staged = invoke('stage', str(source))
+            source_id, job_id = staged['sourceId'], staged['jobId']
+            self.assertEqual(invoke('inspect', source_id, expected=1)['error'], 'source_state_conflict')
+
+            first = invoke('work', python=workspace / 'missing-python.exe')
+            self.assertEqual(first['report']['status'], 'unsupported')
+            self.assertEqual(first['report']['issues'], [{'code': 'docx_python_missing'}])
+            self.assertEqual(invoke('retry', job_id)['status'], 'queued')
+            work = invoke('work')
+            self.assertEqual(work['jobId'], job_id)
+            self.assertEqual(work['report']['extractorVersion'], 'knowledge-docx-v1')
+            self.assertEqual(work['report']['fragmentCount'], 2)
+            inspection = invoke('inspect', source_id)
+            self.assertEqual([(fragment['text'], fragment['position']) for fragment in inspection['fragments']], [
+                ('日本語の例', {'kind': 'docx-paragraph', 'index': 1}),
+                ('表の文', {'kind': 'docx-paragraph', 'index': 3}),
+            ])
+            token = inspection['reviewToken']
+            evidence = 'Синтетический DOCX. Текст и права на локальное использование проверены.'
+            reviewed = invoke('review', source_id, token, evidence)
+            self.assertEqual((reviewed['status'], reviewed['rights']), ('reviewed', 'local'))
+            self.assertTrue(invoke('review', source_id, token, evidence)['alreadyReviewed'])
+            self.assertEqual(invoke('backup', str(backup))['status'], 'backed_up')
+            self.assertEqual(invoke('restore', str(backup), str(restored))['status'], 'restored')
+            self.assertEqual(invoke('list', data=restored), invoke('list'))
+            self.assertFalse((restored / 'progress.sqlite').exists())
+            self.assertEqual(invoke('quarantine', source_id)['status'], 'quarantined')
+            self.assertEqual(invoke('review', source_id, token, evidence, expected=1)['error'], 'source_state_conflict')
+            self.assertNotEqual(invoke('inspect', source_id)['reviewToken'], token)
+            self.assertEqual(source.read_bytes(), original)
+
+
+if __name__ == '__main__':
+    unittest.main()

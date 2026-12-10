@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
-import { openKnowledgeStore } from '../lib/knowledge-store.mjs';
+import { knowledgeApplicationId, knowledgeSchemaVersion, openKnowledgeStore } from '../lib/knowledge-store.mjs';
 
 const start = Date.parse('2026-03-01T10:00:00.000Z');
 const at = ms => new Date(start + ms);
@@ -135,8 +135,10 @@ test('отмена, неудача и неподдерживаемый форм�
   assert.equal(unsupported.report.status, 'unsupported');
   assert.equal(unsupported.report.fragmentCount, 0);
   assert.equal(unsupported.attempts, 3);
-  assert.equal(reopened.retry(receipt.jobId, at(17)), false);
-  assert.equal(reopened.cancel(receipt.jobId, at(18)), false);
+  assert.equal(reopened.cancel(receipt.jobId, at(17)), false);
+  assert.equal(reopened.retry(receipt.jobId, at(18)), true);
+  assert.equal(reopened.finish(reopened.claim(at(19)), extracted, at(20)), true);
+  assert.equal(reopened.retry(receipt.jobId, at(21)), false);
 });
 
 test('сбой записи откатывает оригинал, задачу и частично сохранённые фрагменты', t => {
@@ -200,4 +202,156 @@ test('открытие чужой базы не меняет чужую схем
   assert.equal(original.prepare('PRAGMA application_id').get().application_id, 0);
   assert.deepEqual(original.prepare("SELECT name FROM sqlite_schema WHERE type = 'table'").all().map(row => row.name),
     ['other']);
+});
+
+test('миграция v1 сохраняет задания и позволяет повторить старый unsupported DOCX', t => {
+  const path = diskFixture(t);
+  const docxBytes = Buffer.from('synthetic Word input');
+  let docx;
+  let text;
+  let original;
+  {
+    using store = open(path);
+    docx = store.stage({ format: 'docx', bytes: docxBytes, sha256: digest(docxBytes), displayName: 'specimen.docx' }, at(0));
+    const claim = store.claim(at(1));
+    assert.equal(store.finish(claim, result('unsupported', 'unsupported_format'), at(2)), true);
+    text = store.stage(payload, at(3));
+    assert.equal(store.finish(store.claim(at(4)), extracted, at(5)), true);
+    original = store.list();
+  }
+  {
+    using legacy = new DatabaseSync(path);
+    legacy.exec('DROP TABLE knowledge_reviews; PRAGMA user_version = 1;');
+  }
+
+  using store = open(path);
+  using db = new DatabaseSync(path);
+  assert.equal(db.prepare('PRAGMA application_id').get().application_id, knowledgeApplicationId);
+  assert.equal(db.prepare('PRAGMA user_version').get().user_version, knowledgeSchemaVersion);
+  assert.deepEqual(store.list(), original);
+  assert.equal(store.inspect(docx.sourceId), null);
+  assert.equal(store.inspect(text.sourceId).fragments.length, 2);
+  assert.equal(store.retry(docx.jobId, at(6)), true);
+  const claimed = store.claim(at(7));
+  assert.equal(claimed.jobId, docx.jobId);
+  assert.equal(claimed.attempts, 2);
+  assert.deepEqual(claimed.bytes, docxBytes);
+  assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
+});
+
+test('токен подтверждает исходный текст, координаты и поколение локальной сверки', t => {
+  const path = diskFixture(t);
+  using store = open(path);
+  using peer = open(path);
+  const { sourceId, jobId } = store.stage(payload, at(0));
+  assert.equal(store.inspect(sourceId), null);
+  assert.equal(store.review({ sourceId, reviewToken: '0'.repeat(64), evidence: 'Авторское разрешение' }), null);
+  assert.equal(store.quarantine('missing', at(0)), null);
+  assert.equal(store.finish(store.claim(at(1)), extracted, at(2)), true);
+  const snapshot = store.inspect(sourceId);
+  assert.equal(snapshot.sha256, payload.sha256);
+  assert.match(snapshot.reviewToken, /^[a-f0-9]{64}$/u);
+  const request = { sourceId, reviewToken: snapshot.reviewToken, evidence: ' Ручная сверка и локальное разрешение ' };
+  assert.equal(store.review({ ...request, evidence: ' ' }), null);
+  assert.equal(store.review({ ...request, evidence: 'а'.repeat(2001) }), null);
+  assert.equal(store.review({ ...request, evidence: 'abc\u0000def' }), null);
+
+  using db = new DatabaseSync(path);
+  const changePosition = db.prepare('UPDATE knowledge_fragments SET position_json = ? WHERE job_id = ? AND fragment_index = 0');
+  changePosition.run(JSON.stringify({ kind: 'lines', startLine: 3, endLine: 3 }), jobId);
+  assert.equal(peer.review(request, at(3)), null);
+  assert.notEqual(peer.inspect(sourceId).reviewToken, request.reviewToken);
+  changePosition.run(JSON.stringify(extracted.fragments[0].position), jobId);
+
+  const changeText = db.prepare('UPDATE knowledge_fragments SET text = ? WHERE job_id = ? AND fragment_index = 0');
+  changeText.run('Изменённый текст', jobId);
+  assert.equal(peer.inspect(sourceId), null);
+  assert.equal(peer.review(request, at(4)), null);
+  changeText.run(extracted.fragments[0].text, jobId);
+  const changeBytes = db.prepare('UPDATE knowledge_originals SET bytes = ? WHERE sha256 = ?');
+  changeBytes.run(Buffer.from('Изменённый оригинал'), payload.sha256);
+  assert.equal(peer.inspect(sourceId), null);
+  assert.equal(peer.review(request, at(5)), null);
+  changeBytes.run(bytes, payload.sha256);
+
+  db.exec(`CREATE TRIGGER reject_review BEFORE INSERT ON knowledge_reviews
+    BEGIN SELECT RAISE(ABORT, 'synthetic review error'); END;`);
+  assert.throws(() => store.review(request, at(6)), /synthetic review error/u);
+  assert.equal(peer.list().sources[0].status, 'quarantined');
+  db.exec('DROP TRIGGER reject_review');
+  const receipt = store.review(request, at(7));
+  assert.deepEqual(receipt, {
+    sourceId, status: 'reviewed', rights: 'local', revision: 1, reviewedAt: at(7).toISOString(),
+    evidence: request.evidence.trim(), alreadyReviewed: false,
+  });
+  assert.deepEqual(peer.review(request, at(8)), { ...receipt, alreadyReviewed: true });
+  assert.equal(peer.review({ ...request, evidence: 'Другой текст основания' }, at(8)), null);
+  const active = peer.list().sources[0];
+  assert.equal(active.status, 'reviewed');
+  assert.equal(active.rights, 'local');
+  assert.equal(active.review.evidence, receipt.evidence);
+  assert.doesNotMatch(JSON.stringify(active), /架空の教材|reviewToken/u);
+
+  const revoked = peer.quarantine(sourceId, at(9));
+  assert.equal(revoked.quarantinedAt, at(9).toISOString());
+  assert.equal(revoked.alreadyQuarantined, false);
+  assert.deepEqual(store.quarantine(sourceId, at(10)), { ...revoked, alreadyQuarantined: true });
+  assert.equal(peer.list().sources[0].rights, 'unknown');
+  assert.equal(peer.list().sources[0].review.quarantinedAt, revoked.quarantinedAt);
+  assert.equal(store.review(request, at(11)), null);
+  const renewed = peer.inspect(sourceId);
+  assert.notEqual(renewed.reviewToken, request.reviewToken);
+  assert.equal(store.review({ ...request, reviewToken: renewed.reviewToken }, at(12)).revision, 2);
+  assert.equal(db.prepare('SELECT count(*) AS total FROM knowledge_reviews').get().total, 2);
+});
+
+test('частичная сверка PDF включает только извлечённые страницы и сохраняет причины пропуска', t => {
+  const path = diskFixture(t);
+  using store = open(path);
+  const { sourceId, jobId } = store.stage({ ...payload, format: 'pdf' }, at(0));
+  const pages = {
+    extractorVersion: 'knowledge-pdf-v1',
+    status: 'extracted',
+    fragments: [1, 3].map(page => ({ text: `Синтетическая страница ${page}`,
+      position: { kind: 'page', page, fragment: 'page-text' } })),
+    issues: [{ code: 'pdf_page_no_text', page: 2 }],
+  };
+  const claim = store.claim(at(1));
+  assert.throws(() => store.finish(claim, { ...pages, issues: [{ code: 'invalid', page: 1, line: 2 }] }, at(2)),
+    /координата в отчёте/u);
+  assert.throws(() => store.finish(claim, { ...pages, fragments: [pages.fragments[0], pages.fragments[0]] }, at(3)),
+    /уникальной для PDF или DOCX/u);
+  assert.equal(store.finish(claim, pages, at(4)), true);
+  assert.equal(store.retry(jobId, at(5)), false);
+  const snapshot = store.inspect(sourceId);
+  assert.deepEqual(snapshot.report.issues, pages.issues);
+  assert.deepEqual(snapshot.fragments.map(({ position }) => position.page), [1, 3]);
+  const receipt = store.review({ sourceId, reviewToken: snapshot.reviewToken,
+    evidence: 'Проверены только страницы 1 и 3. Есть право локального использования.' }, at(6));
+  assert.equal(receipt.rights, 'local');
+  assert.deepEqual(store.list().jobs[0].report.issues, pages.issues);
+});
+
+test('сверка DOCX сохраняет координаты абзацев и отчёт о пропусках', t => {
+  using store = open(diskFixture(t));
+  const { sourceId } = store.stage({ ...payload, format: 'docx' }, at(0));
+  const output = {
+    extractorVersion: 'knowledge-docx-v1',
+    status: 'extracted',
+    fragments: [1, 3].map(index => ({ text: `Синтетический абзац ${index}`,
+      position: { kind: 'docx-paragraph', index } })),
+    issues: [{ code: 'docx_paragraph_omitted', paragraph: 2 }],
+  };
+  const claim = store.claim(at(1));
+  for (const issue of [{ code: 'invalid', paragraph: 0 }, { code: 'invalid', page: 1, paragraph: 2 }]) {
+    assert.throws(() => store.finish(claim, { ...output, issues: [issue] }, at(2)), /координата в отчёте/u);
+  }
+  assert.throws(() => store.finish(claim, { ...output, fragments: [{ text: 'Текст',
+    position: { kind: 'docx-paragraph', index: 0 } }] }, at(3)), /допустимой позиции/u);
+  assert.equal(store.finish(claim, output, at(4)), true);
+  const snapshot = store.inspect(sourceId);
+  assert.deepEqual(snapshot.fragments.map(({ position }) => position.index), [1, 3]);
+  assert.deepEqual(snapshot.report.issues, output.issues);
+  assert.equal(store.review({ sourceId, reviewToken: snapshot.reviewToken,
+    evidence: 'Сверены извлечённые абзацы, локальное использование разрешено.' }, at(5)).status, 'reviewed');
 });

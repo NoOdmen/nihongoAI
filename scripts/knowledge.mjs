@@ -4,9 +4,13 @@ import { access, mkdir, open } from 'node:fs/promises';
 import { basename, extname, join } from 'node:path';
 import { defaultProfileDir } from '../lib/profile.mjs';
 import { extractSource, sourceFormats } from '../lib/knowledge-extract.mjs';
+import { docxAvailable, docxPythonCommand, extractDocx } from '../lib/knowledge-docx.mjs';
 
 const maxSourceBytes = 16 * 1024 * 1024;
-const argumentCounts = new Map([['formats', 0], ['stage', 1], ['list', 0], ['work', 0], ['cancel', 1], ['retry', 1]]);
+const argumentCounts = new Map([
+  ['formats', 0], ['stage', 1], ['list', 0], ['work', 0], ['cancel', 1], ['retry', 1],
+  ['inspect', 1], ['review', 3], ['quarantine', 1], ['backup', 1], ['restore', 2],
+]);
 
 class CommandError extends Error {
   constructor(code, message) {
@@ -50,12 +54,13 @@ async function readOriginal(path) {
   }
 }
 
-function runWork(store) {
+async function runWork(store) {
   const claim = store.claim();
   if (!claim) return { status: 'idle' };
   const { jobId, sourceId, format, bytes } = claim;
   if (claim.report) return { jobId, sourceId, status: 'failed', report: claim.report };
-  const output = extractSource(format, bytes);
+  const output = format === 'docx'
+    ? await extractDocx(docxPythonCommand(), bytes) : extractSource(format, bytes);
   if (!store.finish(claim, output)) return { jobId, sourceId, status: 'unchanged', report: null };
   const { extractorVersion, status, fragments, issues } = output;
   return {
@@ -66,11 +71,20 @@ function runWork(store) {
 
 async function run([action, ...args]) {
   if (argumentCounts.get(action) !== args.length || args.some(argument => !argument.trim())) {
-    throw new CommandError('usage', 'Укажите команду formats, stage <файл>, list, work, cancel <задача> или retry <задача>.');
+    throw new CommandError('usage', 'Выберите команду из списка ' + [...argumentCounts.keys()].join(', ') + '.');
   }
-  if (action === 'formats') return { formats: sourceFormats, maxSourceBytes };
-  const original = action === 'stage' ? await readOriginal(args[0]) : null;
+  if (action === 'formats') {
+    const docx = await docxAvailable(docxPythonCommand());
+    return { formats: docx ? { ...sourceFormats, docx: 'supported' } : sourceFormats, maxSourceBytes };
+  }
   const directory = defaultProfileDir();
+  if (action === 'backup' || action === 'restore') {
+    const { backupKnowledge, restoreKnowledge } = await import('../lib/backup.mjs');
+    if (action === 'backup') await backupKnowledge(directory, args[0]);
+    else await restoreKnowledge(...args);
+    return { status: action === 'backup' ? 'backed_up' : 'restored' };
+  }
+  const original = action === 'stage' ? await readOriginal(args[0]) : null;
   const database = join(directory, 'knowledge.sqlite');
   if (original) {
     await mkdir(directory, { recursive: true });
@@ -79,6 +93,9 @@ async function run([action, ...args]) {
       if (error.code !== 'ENOENT') throw error;
       if (action === 'list') return { sources: [], jobs: [] };
       if (action === 'work') return { status: 'idle' };
+      if (action === 'inspect' || action === 'review' || action === 'quarantine') {
+        throw new CommandError('source_state_conflict', 'Источник отсутствует, не готов или изменился после просмотра.');
+      }
       throw new CommandError('job_state_conflict', 'Задача отсутствует или её статус изменился.');
     }
   }
@@ -87,7 +104,13 @@ async function run([action, ...args]) {
   try {
     if (action === 'stage') return store.stage(original);
     if (action === 'list') return store.list();
-    if (action === 'work') return runWork(store);
+    if (action === 'work') return await runWork(store);
+    if (action === 'inspect' || action === 'review' || action === 'quarantine') {
+      const [sourceId, reviewToken, evidence] = args;
+      const result = action === 'review' ? store.review({ sourceId, reviewToken, evidence }) : store[action](sourceId);
+      if (!result) throw new CommandError('source_state_conflict', 'Источник отсутствует, не готов или изменился после просмотра.');
+      return result;
+    }
     const [jobId] = args;
     if (!store[action](jobId)) throw new CommandError('job_state_conflict', 'Задача отсутствует или её статус изменился.');
     return { jobId, status: action === 'cancel' ? 'cancelled' : 'queued' };
