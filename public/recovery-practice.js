@@ -1,0 +1,181 @@
+const feedbackLabels = {
+  correct: 'Верно',
+  incorrect: 'Разберём ответ',
+  review: 'Ответ сохранён для разбора',
+};
+const dateFormat = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium', timeStyle: 'short' });
+
+export function mountRecoveryPractice(root, { blockId, profileId, request, escape, feedbackSource, profileChanged }) {
+  const controller = new AbortController();
+  const path = 'recovery-practice?' + new URLSearchParams({ block: blockId });
+  const view = { data: null, stage: 'learn', busy: false, error: '', draft: '', pending: null };
+  const current = () => !controller.signal.aborted && root.isConnected;
+
+  function question(exercise) {
+    let field;
+    if (exercise.kind === 'choice') {
+      field = `<fieldset class="choices"><legend class="sr-only">Вариант ответа</legend>${exercise.options.map(option =>
+        `<label class="choice"><input type="radio" name="answer" value="${escape(option)}" required
+          ${option === view.draft ? ' checked' : ''}><span>${escape(option)}</span></label>`
+      ).join('')}</fieldset>`;
+    } else {
+      field = `<label class="answer-label" for="recovery-practice-answer">Ваш ответ</label>
+        ${exercise.reviewUnlisted
+          ? `<textarea id="recovery-practice-answer" name="answer" lang="ja" maxlength="240" rows="3" required>${escape(view.draft)}</textarea>`
+          : `<input id="recovery-practice-answer" name="answer" lang="ja" autocomplete="off" maxlength="240" required value="${escape(view.draft)}">`}`;
+    }
+    return `<h3 id="recovery-practice-focus" tabindex="-1">Новое задание</h3>
+      <p class="question-prompt" id="recovery-practice-prompt">${escape(exercise.prompt)}</p>
+      ${exercise.ja ? `<p class="prompt-ja" lang="ja">${escape(exercise.ja)}</p>` : ''}
+      <form data-recovery-practice-answer aria-labelledby="recovery-practice-prompt">
+        <fieldset class="lesson-route-fields"${view.pending ? ' disabled' : ''}>
+          ${field}
+          <div class="actions"><button type="submit" class="button primary">Проверить ответ</button></div>
+        </fieldset>
+      </form>`;
+  }
+
+  function learning(block) {
+    return `<p>${escape(block.explanation)}</p>
+      <div class="lesson-route-example">
+        <p class="utterance-ja" lang="ja">${escape(block.example.ja)}</p>
+        <p class="translation">${escape(block.example.ru)}</p>
+      </div>
+      <div class="actions"><button class="button primary" type="button" data-practice-action="start">Попробовать</button></div>`;
+  }
+
+  function result(data) {
+    const { feedback, reviews } = data;
+    return `<div class="feedback${feedback.status === 'incorrect' ? ' incorrect' : ''}" id="recovery-practice-focus" tabindex="-1">
+        <p class="feedback-title">${feedbackLabels[feedback.status]}</p>
+        ${feedback.expected ? `<p class="prompt-ja" lang="ja">${escape(feedback.expected)}</p>` : ''}
+        ${feedback.explanation ? `<p>${escape(feedback.explanation)}</p>` : ''}
+        ${feedbackSource(feedback.source)}
+      </div>
+      ${reviews.length ? `<details class="recovery-topics">
+        <summary>Ответы на разбор</summary>
+        <ul>${reviews.map(review => `<li><span lang="ja">${escape(review.answer)}</span>
+          <time class="meta" datetime="${escape(review.createdAt)}">${escape(dateFormat.format(new Date(review.createdAt)))}</time></li>`).join('')}</ul>
+      </details>` : ''}
+      <div class="actions">
+        <a class="button primary" href="#/recovery/${encodeURIComponent(data.block.skillId)}">К оценке навыка</a>
+        <button class="button outline" type="button" data-practice-action="start">Попробовать ещё раз</button>
+        <button class="button outline" type="button" data-practice-action="learn">К объяснению</button>
+      </div>`;
+  }
+
+  function render(focus) {
+    if (!current()) return;
+    root.setAttribute('aria-busy', String(view.busy));
+    const { data } = view;
+    const error = view.error ? `<p class="form-error" id="recovery-practice-error" role="alert" tabindex="-1">${escape(view.error)}</p>
+      ${view.pending ? '<button class="button outline" type="button" data-practice-action="retry">Повторить отправку</button>'
+        : !data && profileId ? '<button class="button outline" type="button" data-practice-action="reload">Загрузить ещё раз</button>' : ''}` : '';
+    if (data) {
+      const { block } = data;
+      const screen = view.stage === 'learn' ? learning(block) :
+        view.stage === 'question' ? question(block.exercise) : result(data);
+      root.innerHTML = `<section class="recovery-panel narrow" aria-labelledby="recovery-practice-title">
+        <p class="meta">${escape(block.level)} · ${escape(block.topicTitle)}</p>
+        <h2 tabindex="-1" id="recovery-practice-title">${escape(block.title)}</h2>
+        ${screen}${error}
+      </section>`;
+    } else {
+      root.innerHTML = view.busy ? '<p role="status">Загружаем учебный блок…</p>' : error;
+    }
+    if (focus) root.querySelector(focus)?.focus();
+  }
+
+  function checked(data) {
+    if (data?.profileId !== profileId) {
+      void profileChanged();
+      throw Object.assign(new Error('Открыт другой профиль.'), { status: 409 });
+    }
+    if (data.block?.id !== blockId || typeof data.block.version !== 'string' || !data.block.exercise ||
+        !Array.isArray(data.reviews) || (data.feedback && !Object.hasOwn(feedbackLabels, data.feedback.status))) {
+      throw new Error('Сервер вернул неполные данные блока.');
+    }
+    return data;
+  }
+
+  async function load(focus = false) {
+    if (!current() || view.busy) return;
+    Object.assign(view, { data: null, stage: 'learn', busy: true, error: '', draft: '', pending: null });
+    render();
+    try {
+      const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]);
+      const result = await request(path, { signal });
+      if (!current()) return;
+      view.data = checked(result);
+      if (view.data.feedback) view.stage = 'result';
+    } catch (error) {
+      view.error = error.status ? error.message : 'Не удалось загрузить учебный блок.';
+    } finally {
+      view.busy = false;
+      render(focus && (view.error ? '#recovery-practice-error' : '#recovery-practice-title'));
+    }
+  }
+
+  async function send(answer) {
+    if (!current() || view.busy || view.stage !== 'question') return;
+    const { version, exercise } = view.data.block;
+    view.pending ??= { profileId, blockId, version, exerciseId: exercise.id, answer, requestId: crypto.randomUUID() };
+    view.busy = true;
+    view.error = '';
+    render();
+    let focus = '#recovery-practice-focus';
+    try {
+      const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]);
+      const data = await request(path, {
+        signal, method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(view.pending),
+      });
+      if (!current()) return;
+      view.data = checked(data);
+      view.pending = null;
+      view.draft = '';
+      view.stage = 'result';
+    } catch (error) {
+      focus = '#recovery-practice-error';
+      if (error.status && error.status < 500) {
+        view.pending = null;
+        if (error.status !== 400) view.data = null;
+        view.error = error.message;
+      } else {
+        view.error = 'Подтверждение потеряно. Можно повторить отправку.';
+        focus = '[data-practice-action="retry"]';
+      }
+    } finally {
+      view.busy = false;
+      render(focus);
+    }
+  }
+
+  const events = { signal: controller.signal };
+  root.addEventListener('click', event => {
+    const action = event.target.closest('[data-practice-action]')?.dataset.practiceAction;
+    if (view.busy || !action) return;
+    if (action === 'reload') void load(true);
+    else if (action === 'retry') void send();
+    else if (view.data && !view.pending) {
+      view.stage = action === 'start' ? 'question' : 'learn';
+      view.error = '';
+      view.draft = '';
+      render(action === 'start' ? '#recovery-practice-focus' : '#recovery-practice-title');
+    }
+  }, events);
+  root.addEventListener('input', event => {
+    if (event.target.name === 'answer') view.draft = event.target.value;
+  }, events);
+  root.addEventListener('submit', event => {
+    if (!event.target.hasAttribute('data-recovery-practice-answer')) return;
+    event.preventDefault();
+    view.draft = String(new FormData(event.target).get('answer') ?? '');
+    void send(view.draft);
+  }, events);
+  if (profileId) void load();
+  else {
+    view.error = 'Практика восстановления доступна в локальном профиле.';
+    render();
+  }
+  return () => controller.abort();
+}

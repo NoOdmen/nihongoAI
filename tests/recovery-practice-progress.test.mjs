@@ -1,0 +1,132 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import test from 'node:test';
+import { backupProfile, restoreProfile } from '../lib/backup.mjs';
+import { progressFilename } from '../lib/profile.mjs';
+import { openRecoveryPracticeProgress } from '../lib/recovery-practice-progress.mjs';
+import { openRecoveryProgress } from '../lib/recovery-progress.mjs';
+import { migrateProgress, progressSchemaVersion } from '../lib/schema.mjs';
+
+const blockId = 'practice-meeting';
+const contentVersion = 'recovery-practice-v1';
+const now = new Date('2026-12-11T12:00:00.000Z');
+const later = new Date('2026-12-11T13:00:00.000Z');
+const input = (status, answer) => ({ requestId: randomUUID(), blockId, contentVersion, status, answer });
+
+test('запись практики делает точный повтор и отделяет варианты на разбор от общих результатов', () => {
+  using database = new DatabaseSync(':memory:');
+  migrateProgress(database);
+  const progress = openRecoveryPracticeProgress(database);
+  assert.equal(progress.latest(blockId, contentVersion), null);
+  assert.equal(progress.exportHistory(), null);
+  assert.deepEqual(progress.reviews(blockId, contentVersion), []);
+
+  const correct = input('correct', 'первый личный ответ');
+  for (const change of [
+    { requestId: 'invalid' }, { blockId: '' }, { contentVersion: 'invalid/version' }, { status: null },
+    { answer: ' ' }, { answer: 'あ'.repeat(241) }, { answer: '\0' }, { answer: '\ud800' },
+  ]) {
+    assert.equal(progress.record({ ...correct, ...change }, now), null);
+  }
+  assert.equal(progress.record(correct, new Date(NaN)), null);
+  const initial = { status: 'correct', createdAt: now.toISOString() };
+  assert.deepEqual(progress.record(correct, now), initial);
+  const sentForReview = input('review', 'вариант ученика на разбор');
+  const review = { status: 'review', createdAt: later.toISOString() };
+  assert.deepEqual(progress.record(sentForReview, later), review);
+  assert.deepEqual(progress.record(correct, later), initial);
+  assert.deepEqual(progress.record(sentForReview, now), review);
+  for (const change of [
+    { blockId: 'other-block' }, { contentVersion: 'recovery-practice-v2' },
+    { status: 'incorrect' }, { answer: sentForReview.answer + ' ' },
+  ]) {
+    assert.equal(progress.record({ ...sentForReview, ...change }, later), null);
+  }
+  assert.deepEqual(progress.latest(blockId, contentVersion), review);
+  assert.equal(progress.latest(blockId, 'recovery-practice-v2'), null);
+  assert.deepEqual(progress.reviews(blockId, contentVersion),
+    [{ answer: sentForReview.answer, createdAt: later.toISOString() }]);
+  assert.deepEqual(progress.reviews('other-block', contentVersion), []);
+
+  const previousDated = new Date('2026-12-11T09:00:00.000Z');
+  const incorrect = input('incorrect', 'другой личный ответ');
+  // The insertion sequence is authoritative when the wall clock changes.
+  const correction = { status: 'incorrect', createdAt: previousDated.toISOString() };
+  assert.deepEqual(progress.record(incorrect, previousDated), correction);
+  assert.deepEqual(progress.latest(blockId, contentVersion), correction);
+  assert.deepEqual(progress.exportHistory().attempts.map(row => row.status), ['correct', 'review', 'incorrect']);
+  assert.doesNotMatch(JSON.stringify(progress.exportHistory()), /личный|вариант ученика|hash/u);
+  const stored = database.prepare('SELECT review_answer AS answer, answer_sha256 AS fingerprint FROM recovery_practice_attempts ORDER BY sequence').all();
+  assert.deepEqual(stored.map(row => row.answer), [null, sentForReview.answer, null]);
+  assert.ok(stored.every(({ fingerprint }) => /^[a-f0-9]{64}$/u.test(fingerprint)));
+});
+
+test('откат записи оставляет запрос свободным для безопасного повтора', () => {
+  using database = new DatabaseSync(':memory:');
+  migrateProgress(database);
+  const progress = openRecoveryPracticeProgress(database);
+  const attempt = input('review', 'ответ для разбора');
+  database.exec(`
+    CREATE TRIGGER reject_test_practice BEFORE INSERT ON recovery_practice_attempts
+      BEGIN SELECT RAISE(ABORT, 'injected'); END;
+  `);
+  assert.throws(() => progress.record(attempt, now), /injected/u);
+  assert.equal(progress.latest(blockId, contentVersion), null);
+  assert.equal(progress.exportHistory(), null);
+  assert.equal(database.isTransaction, false);
+  database.exec('DROP TRIGGER reject_test_practice;');
+  assert.deepEqual(progress.record(attempt, later), { status: 'review', createdAt: later.toISOString() });
+});
+
+test('резерв v17 восстанавливает частный разбор, повторы и прежнюю оценку навыка', async () => {
+  const workspace = await mkdtemp(join(tmpdir(), 'nihongo-recovery-practice-progress-'));
+  const source = join(workspace, 'source');
+  const snapshot = join(workspace, 'snapshot');
+  const restored = join(workspace, 'restored');
+  const attempt = input('review', 'вариант для последующего разбора');
+  const skill = 'grammar';
+  const diagnosticVersion = 'recovery-v1';
+  const summary = { status: 'confirmed' };
+  try {
+    await mkdir(source);
+    {
+      using database = new DatabaseSync(join(source, progressFilename));
+      migrateProgress(database);
+      database.exec('DROP TABLE recovery_practice_attempts; PRAGMA user_version = 16;');
+      const diagnostic = openRecoveryProgress(database);
+      assert.ok(diagnostic.record(skill, diagnosticVersion,
+        { requestId: randomUUID(), expectedRevision: 0, signature: 'complete' },
+        () => ({ state: { phase: 'complete' }, summary }), now));
+    }
+
+    let history;
+    {
+      using database = new DatabaseSync(join(source, progressFilename));
+      migrateProgress(database);
+      assert.equal(database.prepare('PRAGMA user_version').get().user_version, progressSchemaVersion);
+      database.exec('PRAGMA journal_mode = WAL');
+      const progress = openRecoveryPracticeProgress(database);
+      using peerDatabase = new DatabaseSync(join(source, progressFilename));
+      const peer = openRecoveryPracticeProgress(peerDatabase);
+      assert.equal(peer.latest(blockId, contentVersion), null);
+      const result = peer.record(attempt, now);
+      assert.deepEqual(progress.record(attempt, later), result);
+      history = progress.exportHistory();
+      await backupProfile(source, snapshot);
+    }
+
+    await restoreProfile(snapshot, restored);
+    using database = new DatabaseSync(join(restored, progressFilename));
+    const progress = openRecoveryPracticeProgress(database);
+    assert.deepEqual(progress.exportHistory(), history);
+    assert.deepEqual(progress.record(attempt, later), { status: 'review', createdAt: now.toISOString() });
+    assert.deepEqual(progress.reviews(blockId, contentVersion), [{ answer: attempt.answer, createdAt: now.toISOString() }]);
+    assert.deepEqual(openRecoveryProgress(database).history(skill), [{ ...summary, version: diagnosticVersion }]);
+  } finally {
+    await rm(workspace, { recursive: true, force: true });
+  }
+});

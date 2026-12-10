@@ -106,6 +106,11 @@ test('Оценка разделяет навыки, учитывает слож�
     assert.equal(view.step, 'complete');
     assert.equal(view.result.highestSupportedLevel, 'N4');
     assert.ok(view.result.recommendedBlocks.length);
+    const blockLink = view.result.recommendedBlocks.find(block => block.practiceBlockId);
+    assert.ok(blockLink, 'Восстановление должно открывать готовый учебный блок');
+    const recommendedPractice = await ok(server, 'recovery-practice?block=' + blockLink.practiceBlockId);
+    assert.equal(recommendedPractice.block.topicId, blockLink.topicId);
+    assert.equal(recommendedPractice.block.skillId, 'grammar');
     assert.equal(view.result.checkedBands.find(band => band.level === 'N5').skipped, 1);
     assert.equal(view.history.length, 1);
 

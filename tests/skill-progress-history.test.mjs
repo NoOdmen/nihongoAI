@@ -49,6 +49,7 @@ test('основания и перенос берут последние при�
   {
     using v14 = new DatabaseSync(path);
     v14.exec(`
+      DROP TABLE recovery_practice_attempts;
       DROP TABLE recovery_events;
       DROP TABLE lesson_route_events;
       DROP TABLE lesson_route_preferences;

@@ -161,12 +161,14 @@ try {
   assert.equal(band.incorrect, 1);
   assert.equal(firstRun.recommendedBlocks.some(block => block.topicId === missed.topicId), true);
 
-  const recommendation = area().locator('.recovery-topics[open]').getByRole('link').first();
+  const recommendation = area().locator('.recovery-topics[open] a[href^="#/recovery-practice/"]').first();
   const recommendedHash = await recommendation.getAttribute('href');
-  assert.match(recommendedHash, /^#\/(lesson\/|coverage\?level=)/u);
+  assert.match(recommendedHash, /^#\/recovery-practice\//u);
   await recommendation.click();
   await page.waitForURL(url => url.hash === recommendedHash);
   await area().waitFor({ state: 'detached' });
+  await page.getByRole('heading', { name: 'Восстановление навыка', exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Попробовать', exact: true }).waitFor();
   await page.goBack();
   await step('Результаты проверки').waitFor();
   await history().getByText('История проверок', { exact: true }).click();

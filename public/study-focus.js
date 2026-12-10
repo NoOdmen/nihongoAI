@@ -1,4 +1,4 @@
-const studyPages = new Set(['today', 'lesson', 'diagnostic', 'review', 'foundations', 'transfers', 'recovery']);
+const studyPages = new Set(['today', 'lesson', 'diagnostic', 'review', 'foundations', 'transfers', 'recovery', 'recovery-practice']);
 const storageKey = 'nihongoai.study-focus';
 
 function storedFocus() {

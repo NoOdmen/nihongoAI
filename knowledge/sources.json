@@ -975,6 +975,535 @@
           ]
         }
       ]
+    },
+    {
+      "id": "nihongoai-recovery-practice-basics",
+      "title": "Учебные блоки восстановления N5–N3",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-practice-basics-v1",
+          "locator": "knowledge/recovery-practice-basics.json",
+          "sha256": "26be61b1c16b049ef10b20994fb86ac817f49617a46b9899fd4067d50ae61c3a",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские объяснения, примеры и упражнения проекта NihongoAI.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n5",
+              "title": "N5",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "practice-n5-past-negative",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "6c87fb8547903d18f80a0240e0d28c07fdc5b268a92739cb182c7ee4242c948b"
+                },
+                {
+                  "id": "practice-n5-presence",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/1"
+                  },
+                  "sha256": "55ee4847f62b6c14a94b5a91ab6c2a9f9b44e184fe588077271f48a9e0dd33a6"
+                },
+                {
+                  "id": "practice-n5-daily-frequency",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/2"
+                  },
+                  "sha256": "7ef9591bd2f8bff08d279d4ef3074fd0add1e59f77dcc5cbbb26d63b69331f35"
+                },
+                {
+                  "id": "practice-n5-position",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/3"
+                  },
+                  "sha256": "a80003fe66ae684212011a64f41b55486c05ada0f9deb0e062435e98b38cb185"
+                },
+                {
+                  "id": "practice-n5-reading-schedule",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/4"
+                  },
+                  "sha256": "4c83c6f6758d96a709dbc2b01e05d6ab652c4437403d9ba0ac04391736f364a4"
+                },
+                {
+                  "id": "practice-n5-reading-order",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/5"
+                  },
+                  "sha256": "56b64cfd0dcb5c1a218a98e65e31abcbee1b017c051648e76eec246f4cceb7b6"
+                },
+                {
+                  "id": "practice-n5-hiragana-no",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/6"
+                  },
+                  "sha256": "11f64d1ce134b49a6ae6b5eca371b901ea572562946546f0030cd04f33c19846"
+                },
+                {
+                  "id": "practice-n5-yen-reading",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/7"
+                  },
+                  "sha256": "498e19baf2ff773a4f0754ffd8d6229bbe43291ff985e78092f9791ecc84d032"
+                },
+                {
+                  "id": "practice-n5-shop-kanji",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/8"
+                  },
+                  "sha256": "0e82000068daa80417f96395a74e1b26ea8cfd84974eae2ba41ea46ce7cc8e47"
+                },
+                {
+                  "id": "practice-n5-write-time",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/9"
+                  },
+                  "sha256": "28f223bbe06bc4221512952004aeb024bf8f970d08a120a2f4f33e00251e1476"
+                },
+                {
+                  "id": "practice-n5-write-past-tense",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/10"
+                  },
+                  "sha256": "428cbd399d4f21c3aa61e912fbf6ace0bc6055f7eb0da8ef0f78ded6ef29f337"
+                }
+              ]
+            },
+            {
+              "id": "n4",
+              "title": "N4",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "practice-n4-te-request",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/11"
+                  },
+                  "sha256": "122d4bf452ac0cbb752996b6a301288c20527584dec5d2fa7187977a90b638a3"
+                },
+                {
+                  "id": "practice-n4-prohibition",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/12"
+                  },
+                  "sha256": "9dacdd786bb07d450c58c26f0750318b2892a07ae6c8bd2d14a6b0696e259182"
+                },
+                {
+                  "id": "practice-n4-reschedule",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/13"
+                  },
+                  "sha256": "7318053ce2eb8fbb6abff83ec092bfe07e6288505eee282d0cb2d8f6ff51e471"
+                },
+                {
+                  "id": "practice-n4-leave-behind",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/14"
+                  },
+                  "sha256": "97a8b0006f1c1da31d5c4a4e7877332b3c6591ea32f1e13901c44dcc4b6fe7f4"
+                },
+                {
+                  "id": "practice-n4-notice-actions",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/15"
+                  },
+                  "sha256": "b7d3f45d7e48f7a2d21006ed737801aba943a9338b7a39b1e4835733e21e71b5"
+                },
+                {
+                  "id": "practice-n4-story-cause",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/16"
+                  },
+                  "sha256": "928f7e96cc122e2d77608cb3ba75ef67d967c154d8b8aa4ee23384bc1de47281"
+                },
+                {
+                  "id": "practice-n4-small-tsu",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/17"
+                  },
+                  "sha256": "6920e86c4381657e4d3b0f0624a0876f7002c52b832aad31fa7649cf29910b9b"
+                },
+                {
+                  "id": "practice-n4-no-smoking-kanji",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/18"
+                  },
+                  "sha256": "c4f884aeea0ebf8ced9ed854cae54bd86162bf7753af5c561497373b61416857"
+                },
+                {
+                  "id": "practice-n4-write-request",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/19"
+                  },
+                  "sha256": "4c37183a14bd51e62803cd0727cfd524a37503791928cdaff81c06f7592aa05c"
+                },
+                {
+                  "id": "practice-n4-write-reason",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/20"
+                  },
+                  "sha256": "8c1155e5669de9995ee33b52c4706dab696c5bdd7a90c65a8bd9eb61f0c84231"
+                }
+              ]
+            },
+            {
+              "id": "n3",
+              "title": "N3",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "practice-n3-cause-tone",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/21"
+                  },
+                  "sha256": "d978aacf8c9fb5ee4b4e4128e074ec4a20be21720035d2de8401f1459daa0f01"
+                },
+                {
+                  "id": "practice-n3-negative-condition",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/22"
+                  },
+                  "sha256": "4701c0bfb4a615db483ef6bba52eac9f10c3ff02d1fb7e80b90472d73a6f367b"
+                },
+                {
+                  "id": "practice-n3-lexical-trigger",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/23"
+                  },
+                  "sha256": "340a1476d8fcf052c36711e845bc09de8ce7be748c921edc80612e9cc146aab7"
+                },
+                {
+                  "id": "practice-n3-business-acknowledgement",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/24"
+                  },
+                  "sha256": "239050148b95f1752e839cb4c91bd31ad15c825ebf7d04c410d21046f2473a76"
+                },
+                {
+                  "id": "practice-n3-meeting-handouts",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/25"
+                  },
+                  "sha256": "d254891536b8fa78d2670bc71d69112c6e650936b527d2b8c11a9fc664337563"
+                },
+                {
+                  "id": "practice-n3-reading-reported-deadlines",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/26"
+                  },
+                  "sha256": "c5d082e9f749c5e9346359228ced21dc11da266dbd4174b50f4bcd34576d0bd9"
+                },
+                {
+                  "id": "practice-n3-handover-reading",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/27"
+                  },
+                  "sha256": "47d9eaebcce4a53e4ff5f2905bac74755f73fbbcfd960afac9ac70ff9e6bcc5d"
+                },
+                {
+                  "id": "practice-n3-write-reported-speech",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/28"
+                  },
+                  "sha256": "0429541a4845c739d85d964401d1237666af0ead39139a6bb7c221a14a182491"
+                },
+                {
+                  "id": "practice-n3-write-business-reply",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/29"
+                  },
+                  "sha256": "56e04655d72a78d0cc303e0d14f1e4e83fbf1e4cef9ffade7918277ae93590c8"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-practice-advanced",
+      "title": "Учебные блоки восстановления N2–N1",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-practice-advanced-v1",
+          "locator": "knowledge/recovery-practice-advanced.json",
+          "sha256": "5d127510347ae9a25e9a9181ab91135a0ed9cbf5ce57f9588008da0fb34ae241",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские объяснения, примеры и упражнения проекта NihongoAI.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n2",
+              "title": "N2",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "practice-n2-conditions-grammar",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "dbb120af29e1aaa946d8d65cbfccd0b10c0a178ca56a73bfad6047fad4589c4d"
+                },
+                {
+                  "id": "practice-n2-contrasts-grammar",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/1"
+                  },
+                  "sha256": "b5d072dff7fd0d4d12d988524b5dbf66b53ecdf4fa88da5366296ca03cdc0d7e"
+                },
+                {
+                  "id": "practice-n2-conditions-vocabulary",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/2"
+                  },
+                  "sha256": "0d2d880b186964aff6665906dc79566b749b642fdc140ce4b5e35598d09fdd89"
+                },
+                {
+                  "id": "practice-n2-register-vocabulary",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/3"
+                  },
+                  "sha256": "988ac563a543c88ac1830937769d8a6127b411d96041fb46e8dd68985ed863ee"
+                },
+                {
+                  "id": "practice-n2-conditions-reading",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/4"
+                  },
+                  "sha256": "73f47ab7006933d618ca76169605cf5c84b482766b57af806d4bdc60c4df2ada"
+                },
+                {
+                  "id": "practice-n2-materials-reading",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/5"
+                  },
+                  "sha256": "100a67905cf8a5b0469142fa8d9196c735d49ac8362789d18c1de19282cc6ae9"
+                },
+                {
+                  "id": "practice-n2-conditions-kanji",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/6"
+                  },
+                  "sha256": "349c906acf76612cfee479ded17277a36fcef88189890eed3a201a6388390383"
+                },
+                {
+                  "id": "practice-n2-register-kanji",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/7"
+                  },
+                  "sha256": "85d18e1f93cd690589403554784f95f73576fea738cb65a0e6f636455fb3af91"
+                },
+                {
+                  "id": "practice-n2-register-writing",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/8"
+                  },
+                  "sha256": "6edd70763a53de474ae5c4d0833add6cce20abec137b313d164e46eacd1b168a"
+                },
+                {
+                  "id": "practice-n2-contrasts-writing",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/9"
+                  },
+                  "sha256": "4e3be3f26f19b651d256608273e52dcb36ff639e5ce9506a720b15d4a546d3a5"
+                }
+              ]
+            },
+            {
+              "id": "n1",
+              "title": "N1",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "practice-n1-argument-grammar",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/10"
+                  },
+                  "sha256": "887c88cdfc0a1cc3fca5c21c23cce02063bf7c62c9fb15358186abfebfb9f59c"
+                },
+                {
+                  "id": "practice-n1-style-grammar",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/11"
+                  },
+                  "sha256": "652775c5808caf1e09b2838b4138694e7390541ae5eb378af07f56dc7732221e"
+                },
+                {
+                  "id": "practice-n1-argument-vocabulary",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/12"
+                  },
+                  "sha256": "0ccf79e74f49b640fc21ee2a8749b7bcd3d2ca25056b6bef269f7f37277309ac"
+                },
+                {
+                  "id": "practice-n1-style-vocabulary",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/13"
+                  },
+                  "sha256": "950e4a1076b745d1bfe0022b2c4919abdfa2326c1fc4dbf91cb64e8a203dab87"
+                },
+                {
+                  "id": "practice-n1-argument-reading",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/14"
+                  },
+                  "sha256": "10b6b26149dcc912279f6b335c59db75354656f4c6cf90e2b11cfec7a60fa157"
+                },
+                {
+                  "id": "practice-n1-synthesis-reading",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/15"
+                  },
+                  "sha256": "6fc66b71a27204482c048304d1003017223b9f1e71e41db572cf28213f2ef4d0"
+                },
+                {
+                  "id": "practice-n1-style-kana",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/16"
+                  },
+                  "sha256": "e859eb5adcc8eb6a6942e470ed346cd901ddc80469717b2bcfa8ac17dcdd3dd1"
+                },
+                {
+                  "id": "practice-n1-style-kanji",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/17"
+                  },
+                  "sha256": "eb3054828b42856f8b9a2ca58abffc1febbd2823215d4a0a0dcd4515a1cb1d01"
+                },
+                {
+                  "id": "practice-n1-synthesis-writing",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/18"
+                  },
+                  "sha256": "107f7b14d9d4553befba81c5fe1b39421709e7be2e593ccd02e7f37be6b1ec1f"
+                },
+                {
+                  "id": "practice-n1-argument-writing",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/19"
+                  },
+                  "sha256": "5a171b262e4472b899343554ea278bedcacd1bac743329a18328fb057d594e24"
+                }
+              ]
+            }
+          ]
+        }
+      ]
     }
   ]
 }

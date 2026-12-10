@@ -88,8 +88,9 @@ export function mountRecovery(root, { skillId, profileId, request, escape, feedb
       <summary>${title}</summary>
       <ul>${blocks.map(block => {
         const label = escape(block.level + ' · ' + block.title);
-        const href = block.lessonId ? '#/lesson/' + encodeURIComponent(block.lessonId)
-          : '#/coverage?' + new URLSearchParams({ level: block.level, topic: block.topicId });
+        const href = block.practiceBlockId ? '#/recovery-practice/' + encodeURIComponent(block.practiceBlockId)
+          : block.lessonId ? '#/lesson/' + encodeURIComponent(block.lessonId)
+            : '#/coverage?' + new URLSearchParams({ level: block.level, topic: block.topicId });
         const reason = { gap: 'к разбору', prerequisite: 'предпосылка', 'further-check': 'следующая проверка' }[block.reason];
         return `<li>${link ? `<a class="text-link" href="${escape(href)}">${label}</a>` : label}
           ${link && reason ? `<span class="meta"> · ${reason}</span>` : ''}</li>`;

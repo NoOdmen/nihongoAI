@@ -7,6 +7,7 @@ import {
 import { lessonRouteStatus, mountLessonRoute } from './lesson-route.js';
 import { mountStudyFocus } from './study-focus.js';
 import { mountRecovery } from './recovery.js';
+import { mountRecoveryPractice } from './recovery-practice.js';
 
 const main = document.querySelector('#content');
 const nav = document.querySelector('#nav');
@@ -49,6 +50,7 @@ let learningEntryView;
 let learningEntryGeneration = 0;
 let foundationsView;
 let closeRecovery;
+let closeRecoveryPractice;
 let guidedLessonIds = new Set();
 let closeLessonRoute;
 const practiceWorkspaces = new Map();
@@ -114,7 +116,7 @@ function updateNav() {
   ] : [offlineLink]).map(([page, href, label]) => {
     const active = page === route.page || (page === 'home' && ['lesson', 'diagnostic'].includes(route.page)) ||
       (page === 'plan' && route.page === 'coverage') ||
-      (page === 'progress' && route.page === 'recovery') ||
+      (page === 'progress' && ['recovery', 'recovery-practice'].includes(route.page)) ||
       (page === 'today' && route.page === 'transfers') ||
       (page === 'cards' && route.page === 'candidates') ||
       (page === 'library' && ['library-notes', 'library-offline'].includes(route.page));
@@ -617,8 +619,9 @@ function coverageTopic(topic, index) {
       <h4>Навыки</h4>
       ${topic.skills.length ? `<ul class="coverage-skill-list">${topic.skills.map(skill => `<li data-coverage-skill="${escape(skill.id)}">
         <h5>${cardText(skill.title)}</h5>
-        ${skill.exercises.length ? `<ul class="coverage-evidence-list">${skill.exercises.map(coverageEvidence).join('')}</ul>` :
-          '<p class="coverage-gap">Проверенных заданий для навыка пока нет.</p>'}
+        ${skill.exercises.length ? `<ul class="coverage-evidence-list">${skill.exercises.map(coverageEvidence).join('')}</ul>` : ''}
+        ${skill.recoveryPracticeId ? `<p><a class="text-link" href="#/recovery-practice/${encodeURIComponent(skill.recoveryPracticeId)}">Открыть блок восстановления</a></p>`
+          : skill.exercises.length ? '' : '<p class="coverage-gap">Проверенных заданий для навыка пока нет.</p>'}
         <div class="coverage-local-slot" hidden></div>
       </li>`).join('')}</ul>` : '<p class="coverage-gap">Для темы пока нет проверенных навыков.</p>'}
     </div>
@@ -878,6 +881,12 @@ function recoveryPage() {
     <div id="recovery-workspace"><p role="status">Загружаем диагностику…</p></div>`;
 }
 
+function recoveryPracticePage() {
+  return `<a class="text-link back" href="#/recovery">Оценка по навыкам</a>
+    <header class="page-heading"><h1 tabindex="-1">Восстановление навыка</h1></header>
+    <div id="recovery-practice-workspace"><p role="status">Загружаем учебный блок…</p></div>`;
+}
+
 function readRoute() {
   const [path, query] = location.hash.split('?');
   const [, page, id, documentId] = path.split('/');
@@ -885,6 +894,7 @@ function readRoute() {
   if (page === 'offline' || !course) return { page: 'offline' };
   if (page === 'foundations') return { page, unitId: id || '' };
   if (page === 'recovery') return { page, skillId: /^[a-z]+$/u.test(id ?? '') ? id : '' };
+  if (page === 'recovery-practice') return { page, blockId: /^[a-z][a-z0-9-]+$/u.test(id ?? '') ? id : '' };
   if (page === 'transfers') {
     const value = new URLSearchParams(query).get('limit');
     const limit = Number(value);
@@ -965,6 +975,8 @@ function render(focus = true) {
   closeLessonRoute = null;
   closeRecovery?.();
   closeRecovery = null;
+  closeRecoveryPractice?.();
+  closeRecoveryPractice = null;
   readingSelection = null;
   if (route.page === 'offline') offline.revealed = null;
   route = readRoute();
@@ -972,7 +984,7 @@ function render(focus = true) {
   const pages = { home, plan: planPage, today: todayPage, coverage: coveragePage, review: reviewPage, lesson: lessonPage, diagnostic: diagnosticPage,
     progress: progressPage, cards: cardLibraryPage, candidates: candidatePage, offline: offlinePage,
     library: knowledgeLibraryPage, 'library-notes': annotationsPage, 'library-offline': offlineReadingPage,
-    foundations: foundationsPage, transfers: foundationsPage, recovery: recoveryPage };
+    foundations: foundationsPage, transfers: foundationsPage, recovery: recoveryPage, 'recovery-practice': recoveryPracticePage };
   const exercises = page === 'review' ? batch?.kind !== 'cards' : page === 'diagnostic' || (page === 'lesson' && !route.guided);
   round = exercises ? createRound(page, lesson) : null;
   cardsView = page === 'review' && batch?.kind !== 'errors'
@@ -1037,6 +1049,12 @@ function render(focus = true) {
   if (page === 'recovery') {
     closeRecovery = mountRecovery(main.querySelector('#recovery-workspace'), {
       skillId: route.skillId, profileId: offline.profileId, request, escape, feedbackSource,
+      profileChanged: () => loadAppSession().catch(() => {}),
+    });
+  }
+  if (page === 'recovery-practice') {
+    closeRecoveryPractice = mountRecoveryPractice(main.querySelector('#recovery-practice-workspace'), {
+      blockId: route.blockId, profileId: offline.profileId, request, escape, feedbackSource,
       profileChanged: () => loadAppSession().catch(() => {}),
     });
   }
@@ -3927,7 +3945,7 @@ function loadAppSession() {
       annotationWorkspace = null;
       practiceWorkspaces.clear();
       if (knowledgeLibrary || cardLibrary?.screen?.fromLibrary || glossaryView || annotationsView ||
-          annotationEditor || offlineReading || coverageView || foundationsView || closeLessonRoute || closeRecovery ||
+          annotationEditor || offlineReading || coverageView || foundationsView || closeLessonRoute || closeRecovery || closeRecoveryPractice ||
           ['home', 'plan', 'today', 'progress'].includes(route.page)) {
         render(Boolean(glossaryView || annotationEditor));
       }
