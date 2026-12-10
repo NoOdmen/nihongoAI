@@ -9,7 +9,8 @@ const files = [
   'lib/cards.mjs', 'lib/fsrs.mjs', 'lib/postgres-progress.mjs', 'lib/study-plan.mjs',
   'lib/tutor.mjs', 'lib/tutor-ledger.mjs', 'lib/postgres-tutor-ledger.mjs',
   'lib/profile.mjs', 'lib/backup.mjs', 'lib/schema.mjs', 'scripts/progress.mjs',
-  'scripts/anki_inspect.py', 'scripts/anki_archive.py', 'scripts/anki_collection.py',
+  'scripts/anki_inspect.py', 'scripts/anki_stage.py', 'scripts/anki_stage_store.py',
+  'scripts/anki_archive.py', 'scripts/anki_collection.py',
   'scripts/anki_media.py', 'scripts/anki_proto.py', 'scripts/anki-zstd.mjs',
   'public/index.html', 'public/style.css', 'public/app.js', 'public/mark.svg', 'public/course.json',
 ];

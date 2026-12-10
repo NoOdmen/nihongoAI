@@ -73,20 +73,24 @@ def _fold(name):
     return unicodedata.normalize('NFC', name).casefold()
 
 
-def inspect_media(package, sound_names, limits):
+def inspect_media(package, sound_names, limits, save_media=None):
     modern = package.version == 3
     members = {name for name in package.names if _is_media_id(name)}
     manifest = {}
+    index = None
     if 'media' not in package.names:
         if modern or members:
             raise ApkgError('missing_media_index')
         index_status = 'index_missing'
     else:
-        data = package.read_member('media', limit=limits.max_media_index_bytes, zstd=modern)
-        manifest = _modern_manifest(data, limits.max_members) if modern else _legacy_manifest(data)
+        index = package.read_member('media', limit=limits.max_media_index_bytes, zstd=modern)
+        manifest = _modern_manifest(index, limits.max_members) if modern else _legacy_manifest(index)
         index_status = 'present' if manifest else 'empty'
     if members != manifest.keys():
         raise ApkgError('media_members_mismatch')
+    if save_media is not None and index is not None:
+        save_media('media', index)
+    del index
 
     media_bytes = 0
     for member, (_, expected_size, expected_hash) in manifest.items():
@@ -98,6 +102,8 @@ def inspect_media(package, sound_names, limits):
         ):
             raise ApkgError('media_integrity_mismatch')
         media_bytes += len(content)
+        if save_media is not None:
+            save_media(member, content)
         del content
 
     names = Counter(_fold(name) for name, _, _ in manifest.values())

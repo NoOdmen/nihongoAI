@@ -18,30 +18,35 @@ from anki_media import inspect_media
 def inspect_apkg(path, limits=None):
     limits = limits or Limits()
     with open_package(path, limits) as package, tempfile.TemporaryDirectory(prefix='nihongo-anki-db-') as tmp:
-        target = Path(tmp) / 'collection.sqlite'
-        content = package.read_member(package.collection_name, limit=limits.max_collection_bytes,
-                                      zstd=package.version == 3)
-        if not content.startswith(b'SQLite format 3\0'):
-            raise ApkgError('invalid_collection_header')
-        with target.open('xb') as output:
-            output.write(content)
-        del content
-        collection, sound_names = inspect_collection(target, package.version)
-        media = inspect_media(package, sound_names, limits)
-        issues = dict(collection['projection']['reasons'])
-        for key in ('missingSoundNames', 'ambiguousNames', 'ambiguousSoundNames'):
-            if media[key]:
-                issues[key] = media[key]
-        if media['indexStatus'] == 'index_missing':
-            issues['mediaIndexMissing'] = 1
-        return {
-            'formatVersion': 1,
-            'status': 'inspected',
-            'package': {'version': package.version, 'collectionMember': package.collection_name, 'sha256': package.sha256},
-            **collection,
-            'media': media,
-            'issues': [{'code': code, 'count': count} for code, count in sorted(issues.items())],
-        }
+        return inspect_package(package, Path(tmp) / 'collection.sqlite')
+
+
+def inspect_package(package, target, save_media=None):
+    """Inspect an open snapshot, with optional delivery of verified media."""
+    limits = package.limits
+    content = package.read_member(package.collection_name, limit=limits.max_collection_bytes,
+                                  zstd=package.version == 3)
+    if not content.startswith(b'SQLite format 3\0'):
+        raise ApkgError('invalid_collection_header')
+    with target.open('xb') as output:
+        output.write(content)
+    del content
+    collection, sound_names = inspect_collection(target, package.version)
+    media = inspect_media(package, sound_names, limits, save_media)
+    issues = dict(collection['projection']['reasons'])
+    for key in ('missingSoundNames', 'ambiguousNames', 'ambiguousSoundNames'):
+        if media[key]:
+            issues[key] = media[key]
+    if media['indexStatus'] == 'index_missing':
+        issues['mediaIndexMissing'] = 1
+    return {
+        'formatVersion': 1,
+        'status': 'inspected',
+        'package': {'version': package.version, 'collectionMember': package.collection_name, 'sha256': package.sha256},
+        **collection,
+        'media': media,
+        'issues': [{'code': code, 'count': count} for code, count in sorted(issues.items())],
+    }
 
 
 def main(args):

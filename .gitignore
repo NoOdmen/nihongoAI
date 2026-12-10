@@ -1,4 +1,5 @@
 .local/
+anki-staging/
 dist/
 node_modules/
 materials/originals/

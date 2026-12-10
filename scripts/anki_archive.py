@@ -225,8 +225,9 @@ def _drain(source, sink, limit, deadline, error_code):
 
 
 class Package:
-    def __init__(self, archive, directory, names, sha256, limits, deadline):
+    def __init__(self, archive, snapshot, directory, names, sha256, limits, deadline):
         self._archive = archive
+        self._snapshot = snapshot
         self._directory = directory
         self._limits = limits
         self._deadline = deadline
@@ -239,6 +240,21 @@ class Package:
             raise ApkgError("missing_collection")
         if self.version == 3 and "media" not in names:
             raise ApkgError("missing_media_index")
+
+    @property
+    def limits(self):
+        return self._limits
+
+    def copy_original_to(self, target: Path) -> int:
+        """Copy the same source bytes that were hashed when opening the package."""
+        _remaining_time(self._deadline)
+        self._snapshot.seek(0)
+        with target.open("xb") as output:
+            size, digest = _copy_source(self._snapshot, output, self._limits.max_zip_bytes, self._deadline)
+            if digest != self.sha256:
+                raise ApkgError("source_changed")
+        _remaining_time(self._deadline)
+        return size
 
     def _read_version(self):
         if "meta" not in self.names:
@@ -374,7 +390,7 @@ def open_package(path, limits=Limits()):
                     if len(members) != len(names) or {member.orig_filename for member in members} != names:
                         raise ApkgError("invalid_zip")
                     _validate_local_headers(snapshot, members, offset, deadline)
-                    yield Package(archive, directory, names, sha256, limits, deadline)
+                    yield Package(archive, snapshot, directory, names, sha256, limits, deadline)
                     _check_source(source_path, source, expected)
                     source.seek(0)
                     final_size, final_hash = _copy_source(source, None, limits.max_zip_bytes, deadline)
