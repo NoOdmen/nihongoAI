@@ -1,4 +1,8 @@
 PRAGMA foreign_keys = OFF;
+DROP TRIGGER IF EXISTS flashcard_content_version_on_insert;
+DROP TABLE IF EXISTS flashcard_content_versions;
+DROP TABLE IF EXISTS card_mutation_requests;
+ALTER TABLE flashcard_reviews DROP COLUMN early;
 DROP TABLE IF EXISTS anki_memory_restorations;
 DROP TABLE anki_import_cards;
 CREATE TABLE flashcards_v6 (

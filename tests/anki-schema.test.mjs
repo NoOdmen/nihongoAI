@@ -34,7 +34,8 @@ function readHistory(database) {
       SELECT id, lesson_id, exercise_id, content_version, prompt, answer, introduced_by_attempt, config_id, revision, due_at, state_json
       FROM flashcards
     `).all(),
-    reviews: database.prepare('SELECT * FROM flashcard_reviews').all(),
+    reviews: database.prepare(`SELECT sequence, request_id, card_id, content_version, prior_revision, config_id,
+      rating, reviewed_at, log_json, result_json, state_before_json FROM flashcard_reviews`).all(),
     corrections: database.prepare('SELECT * FROM flashcard_review_corrections').all(),
   };
 }
@@ -63,6 +64,7 @@ test('резервная копия v6 восстанавливается и м�
     assert.equal(database.prepare('PRAGMA foreign_keys').get().foreign_keys, 1);
     assert.deepEqual(database.prepare('PRAGMA foreign_key_check').all(), []);
     assert.deepEqual(readHistory(database), before);
+    assert.equal(database.prepare('SELECT early FROM flashcard_reviews').get().early, 0);
     assert.equal(database.prepare('SELECT anki_source_sha256 FROM flashcards').get().anki_source_sha256, null);
     assert.throws(() => database.exec("DELETE FROM flashcards WHERE id = 'card'"), /FOREIGN KEY constraint failed/u);
   } finally {

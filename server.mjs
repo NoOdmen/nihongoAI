@@ -11,6 +11,7 @@ import { createSimulatedTutorProvider, createTutor } from './lib/tutor.mjs';
 const publicDir = join(import.meta.dirname, 'public');
 const { version } = JSON.parse(readFileSync(join(import.meta.dirname, 'package.json'), 'utf8'));
 const course = loadCourse(join(publicDir, 'course.json'));
+const lessonIds = new Set(course.lessons.map(lesson => lesson.id));
 const diagnostics = new Map(course.diagnostic.map(exercise => [exercise.id, exercise]));
 const lessonExercises = new Map(course.lessons.flatMap(lesson =>
   lesson.exercises.map(exercise => [exercise.id, exercise])));
@@ -92,7 +93,7 @@ async function reportReadiness(response) {
   json(response, 503, { status: 'unavailable', version });
 }
 
-async function readJson(request) {
+async function readJson(request, maxBytes = 4096) {
   if (request.headers['content-type']?.split(';')[0].trim() !== 'application/json') {
     throw new RequestError(415, 'Ожидается ответ в формате JSON.');
   }
@@ -100,7 +101,7 @@ async function readJson(request) {
   const chunks = [];
   for await (const chunk of request.iterator({ destroyOnReturn: false })) {
     bytes += chunk.length;
-    if (bytes > 4096) {
+    if (bytes > maxBytes) {
       request.resume();
       throw new RequestError(413, 'Слишком большой запрос.');
     }
@@ -136,29 +137,98 @@ async function recordAttempt(request) {
   };
 }
 
+const isUuid = value => typeof value === 'string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/u.test(value);
+const isCardKey = value => typeof value === 'string' && /^[a-z][a-z0-9-]{0,119}$/u.test(value);
+const isCardRevision = value => Number.isSafeInteger(value) && value >= 0;
+const isCardText = (value, limit) => typeof value === 'string' && value.length <= limit &&
+  value.isWellFormed() && !/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/u.test(value);
+
 async function cardAction(request, path) {
   if (!progress.revealCard) throw new RequestError(501, 'Карточки доступны в локальной версии.');
   const body = await readJson(request);
-  if (typeof body?.cardId !== 'string' || !/^[a-z][a-z0-9-]{0,119}$/u.test(body.cardId)) {
+  if (!isCardKey(body?.cardId)) {
     throw new RequestError(400, 'Укажите карточку.');
   }
+  if (body.early !== undefined && typeof body.early !== 'boolean') {
+    throw new RequestError(400, 'Проверьте режим повторения карточки.');
+  }
   if (path === '/api/cards/reveal') {
-    const revealed = progress.revealCard(body.cardId);
+    if (body.early && (!isCardRevision(body.revision) || !isCardKey(body.contentVersion))) {
+      throw new RequestError(400, 'Укажите версию карточки.');
+    }
+    const revealed = progress.revealCard(body.cardId, undefined, body);
     if (revealed === undefined) throw new RequestError(404, 'Карточка ещё не открыта.');
-    if (revealed === null) throw new RequestError(409, 'Время повторения карточки ещё не наступило.');
+    if (revealed === null) throw new RequestError(409, 'Карточка сейчас недоступна. Обновите список.');
     return revealed;
   }
-  const isUuid = value => typeof value === 'string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/u.test(value);
   const correcting = path === '/api/cards/correct';
-  if (!isUuid(body.requestId) || (correcting && !isUuid(body.reviewRequestId)) ||
+  if (!isUuid(body.requestId) || (correcting && (!isUuid(body.reviewRequestId) || body.early)) ||
       !['again', 'hard', 'good', 'easy'].includes(body.rating) ||
-      !Number.isSafeInteger(body.revision) || body.revision < 0 ||
-      typeof body.contentVersion !== 'string' || !/^[a-z][a-z0-9-]{0,119}$/u.test(body.contentVersion)) {
+      !isCardRevision(body.revision) || !isCardKey(body.contentVersion)) {
     throw new RequestError(400, 'Проверьте оценку и версию карточки.');
   }
   const reviewed = correcting ? progress.correctCard(body) : progress.reviewCard(body);
   if (!reviewed) throw new RequestError(409, 'Расписание изменилось. Обновите список карточек.');
   return reviewed;
+}
+
+const editorActions = new Set(['create', 'edit', 'pause', 'resume', 'restore-version']);
+
+async function cardEditorAction(request) {
+  const editor = progress.cardEditor;
+  if (!editor) throw new RequestError(501, 'Редактор карточек доступен в локальном профиле.');
+  if (request.method === 'GET') {
+    const delimiter = request.url.indexOf('?');
+    const params = new URLSearchParams(delimiter === -1 ? '' : request.url.slice(delimiter + 1));
+    const cardId = params.get('cardId');
+    if (cardId !== null) {
+      if (!isCardKey(cardId)) throw new RequestError(400, 'Укажите карточку.');
+      const detail = editor.detail(cardId);
+      if (!detail) throw new RequestError(404, 'Карточка не найдена.');
+      return detail;
+    }
+    const q = params.get('q') ?? '';
+    const parseIndex = (key, fallback) => {
+      const value = params.get(key);
+      return value === null ? fallback : /^\d+$/u.test(value) ? Number(value) : NaN;
+    };
+    const offset = parseIndex('offset', 0);
+    const limit = parseIndex('limit', 100);
+    if (!isCardText(q, 200) || !isCardRevision(offset) || !Number.isInteger(limit) || limit < 1 || limit > 100) {
+      throw new RequestError(400, 'Проверьте строку поиска и номер страницы.');
+    }
+    return editor.list({ q, offset, limit });
+  }
+
+  const body = await readJson(request, 64 * 1024);
+  const action = body?.action;
+  if (!editorActions.has(action) || !isUuid(body.requestId)) {
+    throw new RequestError(400, 'Укажите действие редактора и идентификатор запроса.');
+  }
+  const data = { requestId: body.requestId };
+  if (action !== 'create') {
+    if (!isCardKey(body.cardId) || !isCardRevision(body.revision) || !isCardKey(body.contentVersion)) {
+      throw new RequestError(400, 'Укажите карточку и её версию.');
+    }
+    Object.assign(data, { cardId: body.cardId, revision: body.revision, contentVersion: body.contentVersion });
+  }
+  if (action === 'create' || action === 'edit') {
+    const linkedLessonId = body.linkedLessonId ?? null;
+    const sourceLabel = body.sourceLabel ?? null;
+    if (!isCardText(body.prompt, 2000) || !body.prompt.trim() || !isCardText(body.answer, 6000) || !body.answer.trim() ||
+        (linkedLessonId !== null && !lessonIds.has(linkedLessonId)) ||
+        (sourceLabel !== null && !isCardText(sourceLabel, 300))) {
+      throw new RequestError(400, 'Проверьте текст карточки, связанный урок и источник.');
+    }
+    Object.assign(data, { prompt: body.prompt, answer: body.answer, linkedLessonId, sourceLabel: sourceLabel?.trim() || null });
+  }
+  if (action === 'restore-version') {
+    if (!isCardKey(body.restoreVersion)) throw new RequestError(400, 'Укажите версию для восстановления.');
+    data.restoreVersion = body.restoreVersion;
+  }
+  const result = editor.mutate(action, data);
+  if (!result) throw new RequestError(409, 'Карточка уже изменилась. Откройте её заново.');
+  return result;
 }
 
 async function studyPlan(request) {
@@ -221,6 +291,8 @@ const server = createServer(async (request, response) => {
         cards: [],
         summary: { due: 0, new: 0, future: 0, nextDueAt: null },
       });
+    } else if ((method === 'GET' || method === 'POST') && path === '/api/cards/editor') {
+      json(response, 200, await cardEditorAction(request));
     } else if (method === 'POST' && ['/api/cards/reveal', '/api/cards/review', '/api/cards/correct'].includes(path)) {
       json(response, 200, await cardAction(request, path));
     } else if ((method === 'GET' || method === 'HEAD') && staticFiles.has(path)) {

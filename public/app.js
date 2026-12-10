@@ -19,6 +19,7 @@ let questions;
 let route = { page: 'home' };
 let round;
 let cardsView;
+let cardLibrary;
 let planView;
 
 async function request(path, options) {
@@ -49,6 +50,7 @@ function updateNav() {
     ['home', '#/', 'Уроки'],
     ['plan', '#/plan', 'План занятия'],
     ['review', '#/review', 'Повторение'],
+    ['cards', '#/cards', 'Карточки'],
     ['progress', '#/progress', 'Прогресс'],
   ].map(([page, href, label]) => {
     const active = page === route.page || (page === 'home' && ['lesson', 'diagnostic'].includes(route.page));
@@ -300,7 +302,7 @@ function readRoute() {
       if (/^[1-9]\d*$/u.test(value) && Number.isSafeInteger(limit)) return { page, batch: { kind, limit } };
     }
   }
-  if (['progress', 'plan', 'review', 'diagnostic'].includes(page)) return { page };
+  if (['progress', 'plan', 'review', 'diagnostic', 'cards'].includes(page)) return { page };
   return { page: 'home' };
 }
 
@@ -323,11 +325,14 @@ function createRound(mode, lesson, restart = false) {
 function render(focus = true) {
   route = readRoute();
   const { page, lesson, batch } = route;
-  const pages = { home, plan: planPage, review: reviewPage, lesson: lessonPage, diagnostic: diagnosticPage, progress: progressPage };
+  const pages = { home, plan: planPage, review: reviewPage, lesson: lessonPage, diagnostic: diagnosticPage,
+    progress: progressPage, cards: cardLibraryPage };
   const exercises = page === 'review' ? batch?.kind !== 'cards' : ['lesson', 'diagnostic'].includes(page);
   round = exercises ? createRound(page, lesson) : null;
   cardsView = page === 'review' && batch?.kind !== 'errors'
     ? { data: null, answer: null, review: null, correction: null, notice: '', error: '', busy: true, batch, cardIds: null } : null;
+  cardLibrary = page === 'cards'
+    ? { cards: [], q: '', hasMore: false, loaded: false, busy: false, screen: null, notice: '', error: '' } : null;
   planView = page === 'plan' ? { data: null, error: '', busy: true, retry: false } : null;
   updateNav();
   main.innerHTML = pages[page](lesson);
@@ -336,6 +341,7 @@ function render(focus = true) {
     renderCards(cardsView);
     void loadCards(cardsView);
   }
+  if (cardLibrary) void loadCardLibrary(cardLibrary);
   if (planView) void loadPlan(planView);
   document.title = main.querySelector('h1').textContent.trim().replace(/\s+/gu, ' ') + ' · NihongoAI';
   window.scrollTo(0, 0);
@@ -479,6 +485,15 @@ function cardText(value) {
     .map((part, index) => index % 2 ? jp(part) : escape(part)).join('');
 }
 
+function ratingButtons(action) {
+  return `<fieldset class="card-rating">
+    <legend>Как удалось вспомнить?</legend>
+    <div class="card-rating-options">${Object.entries(cardRatings).map(([rating, label]) =>
+      `<button class="button outline" type="button" data-action="${action}" data-rating="${rating}">${label}</button>`
+    ).join('')}</div>
+  </fieldset>`;
+}
+
 function availableCards(active) {
   const cards = active.data.cards.filter(card => card.available);
   if (!active.batch) return cards;
@@ -529,12 +544,7 @@ function cardContent(active) {
           ${active.review
             ? `<button class="button primary" type="button" data-action="card-rate">
                 Повторить отправку оценки «${cardRatings[active.review.rating]}»</button>`
-            : `<fieldset class="card-rating">
-                <legend>Как удалось вспомнить?</legend>
-                <div class="card-rating-options">${Object.entries(cardRatings).map(([rating, label]) =>
-                  `<button class="button outline" type="button" data-action="card-rate" data-rating="${rating}">${label}</button>`
-                ).join('')}</div>
-              </fieldset>`}`}
+            : ratingButtons('card-rate')}`}
     </article>`;
 }
 
@@ -683,6 +693,7 @@ async function handleCards(control) {
   if (action === 'card-correct-open' || action === 'card-correct-cancel') {
     if (active.review) return;
     const cardId = control.closest('[data-review-card]').dataset.reviewCard;
+    if (!active.data.cards.some(card => card.id === cardId && card.lastReview)) return;
     active.correction = action === 'card-correct-open' ? { cardId, request: null } : null;
     renderCards(active, active.correction ? '#card-correction-form input:checked' :
       `[data-review-card="${CSS.escape(cardId)}"] [data-action="card-correct-open"]`);
@@ -747,9 +758,303 @@ async function handleCards(control) {
   renderCards(active, active.error ? '#card-error' : '#card-answer');
 }
 
+function cardLibraryPage() {
+  return `<header class="page-heading"><h1 tabindex="-1">Карточки</h1></header>
+  <div id="card-library">
+    <p id="card-library-notice" class="card-notice" role="status" tabindex="-1"></p>
+    <p id="card-library-error" class="form-error" role="alert" tabindex="-1"></p>
+    <section id="card-library-list" aria-label="Список карточек">
+      <div class="card-library-toolbar">
+        <form id="card-search-form" role="search">
+          <label for="card-search">Поиск карточек</label>
+          <div class="card-search-controls">
+            <input id="card-search" name="q" type="search" maxlength="200" placeholder="По-русски или по-японски">
+            <button type="submit" class="button outline">Найти</button>
+          </div>
+        </form>
+        <button type="button" class="button primary" data-action="card-library-create">Создать карточку</button>
+      </div>
+      <p id="card-library-count" class="sr-only" role="status"></p>
+      <div id="card-library-results"></div>
+    </section>
+    <div id="card-library-workflow" hidden></div>
+  </div>`;
+}
+
+function managedCardStatus(card) {
+  if (card.paused) return '<span class="card-state">На паузе</span>';
+  if (card.available) return '<span class="card-state ready">К повторению</span>';
+  return `<span class="card-state">Следующий повтор ${cardTime(card.dueAt)}</span>`;
+}
+
+function managedLessonTitle(lessonId) {
+  return course.lessons.find(lesson => lesson.id === lessonId)?.title;
+}
+
+function managedCardContext(card) {
+  const origin = { anki: 'Из Anki', course: 'Из урока', manual: 'Своя карточка' }[card.origin];
+  return [origin, managedLessonTitle(card.linkedLessonId ?? card.lessonId), card.sourceLabel]
+    .filter(Boolean).join(' · ');
+}
+
+function cardLibraryResults(active) {
+  if (!active.loaded) return active.busy ? '<p role="status">Загружаем карточки…</p>' : '';
+  if (!active.cards.length) return `<p role="status">${active.q ? 'По этому запросу ничего не найдено.' : 'Карточек пока нет.'}</p>`;
+  return `<ul class="managed-cards">${active.cards.map(card => {
+    const context = managedCardContext(card);
+    return `<li class="memory-card" data-managed-card="${escape(card.id)}">
+      ${managedCardStatus(card)}
+      <h2 class="managed-card-prompt" tabindex="-1">${cardText(card.prompt)}</h2>
+      ${context ? `<p class="meta">${escape(context)}</p>` : ''}
+      <div class="actions">
+        ${card.paused ? '' : '<button type="button" class="button primary" data-action="card-library-early">Повторить сейчас</button>'}
+        <button type="button" class="button outline" data-action="card-library-open">Редактировать</button>
+        <button type="button" class="button outline" data-action="card-library-${card.paused ? 'resume' : 'pause'}">
+          ${card.paused ? 'Возобновить' : 'Поставить на паузу'}</button>
+      </div>
+    </li>`;
+  }).join('')}</ul>${active.hasMore
+    ? '<button type="button" class="button outline card-library-more" data-action="card-library-more">Ещё карточки</button>' : ''}`;
+}
+
+function cardTextVersions(screen) {
+  const previous = screen.versions?.filter(version => version.contentVersion !== screen.card.contentVersion);
+  if (!previous?.length) return '';
+  return `<details class="card-history" id="card-text-versions"${screen.historyOpen ? ' open' : ''}>
+    <summary>Предыдущие версии</summary>
+    <ol class="card-history-list">${previous.map(version => {
+      const context = [managedLessonTitle(version.linkedLessonId), version.sourceLabel].filter(Boolean).join(' · ');
+      return `<li>
+        <p>${cardTime(version.createdAt)}${context ? ` · ${escape(context)}` : ''}</p>
+        <p class="managed-card-prompt"><strong>Вопрос</strong> ${cardText(version.prompt)}</p>
+        <p class="managed-card-prompt"><strong>Ответ</strong> ${cardText(version.answer)}</p>
+        ${screen.stale ? '' : `<button type="button" class="button outline" data-action="card-library-restore"
+          data-version="${escape(version.contentVersion)}">Восстановить как новую версию</button>`}
+      </li>`;
+    }).join('')}</ol>
+  </details>`;
+}
+
+function cardEditor(screen) {
+  const draft = screen.draft ?? screen.card ?? {};
+  return `<section class="memory-card managed-card-workflow" aria-labelledby="card-workflow-title">
+    <h2 id="card-workflow-title" tabindex="-1">${screen.card ? 'Редактировать карточку' : 'Создать карточку'}</h2>
+    ${screen.card ? `<p class="meta">${escape(managedCardContext(screen.card))}</p>` : ''}
+    <form id="card-editor-form" class="managed-card-form">
+      <label for="card-editor-prompt">Вопрос</label>
+      <textarea id="card-editor-prompt" name="prompt" rows="3" maxlength="2000" required>\n${escape(draft.prompt ?? '')}</textarea>
+      <label for="card-editor-answer">Ответ</label>
+      <textarea id="card-editor-answer" name="answer" rows="3" maxlength="6000" required>\n${escape(draft.answer ?? '')}</textarea>
+      <label for="card-editor-lesson">Связанный урок</label>
+      <select id="card-editor-lesson" name="linkedLessonId">
+        <option value="">Без урока</option>
+        ${course.lessons.map(lesson => `<option value="${escape(lesson.id)}"${draft.linkedLessonId === lesson.id ? ' selected' : ''}>
+          ${escape(lesson.title)}</option>`).join('')}
+      </select>
+      <label for="card-editor-source">Источник <span class="meta">(необязательно)</span></label>
+      <input id="card-editor-source" name="sourceLabel" type="text" maxlength="300" value="${escape(draft.sourceLabel ?? '')}">
+      <div class="actions">
+        ${screen.stale
+          ? '<button type="button" class="button primary" data-action="card-library-reload">Загрузить текущую версию</button>'
+          : '<button type="submit" class="button primary">Сохранить</button>'}
+        <button type="button" class="button outline" data-action="card-library-cancel">Отмена</button>
+      </div>
+    </form>
+    ${cardTextVersions(screen)}
+  </section>`;
+}
+
+function earlyCardReview(active) {
+  const { card, answer } = active.screen;
+  return `<section class="memory-card managed-card-workflow" aria-labelledby="card-workflow-title">
+    <h2 id="card-workflow-title">Повторение карточки</h2>
+    <h3 class="managed-card-prompt">${cardText(card.prompt)}</h3>
+    <div class="feedback" id="managed-card-answer" tabindex="-1">
+      <p class="feedback-title">Ответ</p>
+      <p class="managed-card-prompt">${cardText(answer)}</p>
+    </div>
+    ${active.pending ? `<button type="button" class="button primary" data-action="card-library-rate"
+      data-rating="${escape(active.pending.rating)}">Повторить отправку оценки «${cardRatings[active.pending.rating]}»</button>`
+      : ratingButtons('card-library-rate')}
+    <div class="actions"><button type="button" class="button outline" data-action="card-library-cancel">Отмена</button></div>
+  </section>`;
+}
+
+function renderCardLibrary(active, focus) {
+  if (cardLibrary !== active) return;
+  const panel = main.querySelector('#card-library');
+  const restoreFocus = focus && panel.contains(document.activeElement);
+  const workflow = panel.querySelector('#card-library-workflow');
+  panel.querySelector('#card-library-notice').innerHTML = active.notice;
+  panel.querySelector('#card-library-error').textContent = active.error;
+  panel.querySelector('#card-library-list').hidden = Boolean(active.screen) || active.unsupported === true;
+  panel.querySelector('#card-library-count').textContent = active.cards.length ? `Показано карточек ${format(active.cards.length)}.` : '';
+  panel.querySelector('#card-library-results').innerHTML = cardLibraryResults(active);
+  workflow.hidden = !active.screen;
+  workflow.innerHTML = !active.screen ? '' : active.screen.mode === 'review' ? earlyCardReview(active) : cardEditor(active.screen);
+  panel.querySelectorAll('button[aria-disabled="true"]').forEach(button => button.removeAttribute('aria-disabled'));
+  if (restoreFocus) (panel.querySelector(focus) ?? panel.querySelector('#card-search')).focus();
+}
+
+function setCardLibraryBusy(active) {
+  active.busy = true;
+  main.querySelectorAll('#card-library button').forEach(button => button.setAttribute('aria-disabled', 'true'));
+  main.querySelectorAll('#card-editor-form textarea, #card-editor-form input').forEach(input => { input.readOnly = true; });
+  const lesson = main.querySelector('#card-editor-lesson');
+  if (lesson) lesson.disabled = true;
+}
+
+async function loadCardLibrary(active, { append = false, focus } = {}) {
+  const offset = append ? active.cards.length : 0;
+  if (cardLibrary !== active) return;
+  setCardLibraryBusy(active);
+  if (!active.loaded) main.querySelector('#card-library-results').innerHTML = cardLibraryResults(active);
+  try {
+    const params = new URLSearchParams({ q: active.q, offset, limit: 30 });
+    const { cards, hasMore } = await request('cards/editor?' + params);
+    active.cards = append ? [...active.cards, ...cards] : cards;
+    active.hasMore = hasMore;
+    active.loaded = true;
+  } catch (error) {
+    active.unsupported = error.status === 501;
+    active.error = error.status ? error.message : 'Не удалось загрузить карточки. Попробуйте ещё раз.';
+    focus = '#card-library-error';
+  }
+  active.busy = false;
+  renderCardLibrary(active, focus);
+}
+
+function managedCardFocus(card) {
+  return card ? `[data-managed-card="${CSS.escape(card.id)}"] .managed-card-prompt`
+    : '[data-action="card-library-create"]';
+}
+
+function cardIdentity(card) {
+  return { cardId: card.id, revision: card.revision, contentVersion: card.contentVersion };
+}
+
+function postCard(path, body) {
+  return request(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+}
+
+function editorDraft(form) {
+  const values = new FormData(form);
+  return { prompt: values.get('prompt'), answer: values.get('answer'),
+    linkedLessonId: values.get('linkedLessonId') || null, sourceLabel: values.get('sourceLabel').trim() || null };
+}
+
+async function openManagedCard(active, card, early = false) {
+  setCardLibraryBusy(active);
+  active.error = '';
+  active.notice = '';
+  active.pending = null;
+  let focus = '#card-editor-prompt';
+  try {
+    if (early) {
+      const { answer } = await postCard('cards/reveal', { ...cardIdentity(card), early: true });
+      active.screen = { mode: 'review', card, answer };
+      focus = '#managed-card-answer';
+    } else {
+      const details = await request('cards/editor?' + new URLSearchParams({ cardId: card.id }));
+      active.screen = { mode: 'edit', ...details };
+    }
+  } catch (error) {
+    active.error = error.status ? error.message : 'Не удалось открыть карточку. Попробуйте ещё раз.';
+    if (error.status === 409 || error.status === 404) return loadCardLibrary(active, { focus: '#card-library-error' });
+    focus = '#card-library-error';
+  }
+  active.busy = false;
+  renderCardLibrary(active, focus);
+}
+
+const editorNotices = {
+  create: 'Карточка создана.', edit: 'Карточка сохранена.', pause: 'Карточка поставлена на паузу.',
+  resume: 'Повторение карточки возобновлено.', 'restore-version': 'Предыдущий текст сохранён как новая версия.',
+};
+
+async function saveManagedCard(active, body, review = false) {
+  const signature = JSON.stringify(body);
+  if (active.pending?.signature !== signature) active.pending = { signature, requestId: crypto.randomUUID(), rating: body.rating };
+  setCardLibraryBusy(active);
+  active.error = '';
+  active.notice = '';
+  try {
+    const { card } = await postCard(review ? 'cards/review' : 'cards/editor', { ...body, requestId: active.pending.requestId });
+    active.pending = null;
+    active.screen = null;
+    active.notice = review ? `Оценка сохранена. Следующий повтор ${cardTime(card.dueAt)}.` : editorNotices[body.action];
+    await loadCardLibrary(active, { focus: '#card-library-notice' });
+    return;
+  } catch (error) {
+    active.error = error.status ? error.message : 'Не удалось подтвердить сохранение. Попробуйте ещё раз.';
+    if (error.status === 409 || error.status === 404) {
+      active.pending = null;
+      if (active.screen?.mode === 'edit' && active.screen.card) {
+        active.screen.stale = true;
+        active.error = 'Карточка изменилась. Загрузите текущую версию перед сохранением.';
+      } else {
+        active.screen = null;
+        await loadCardLibrary(active, { focus: '#card-library-error' });
+        return;
+      }
+    }
+  }
+  active.busy = false;
+  renderCardLibrary(active, '#card-library-error');
+}
+
+function handleCardLibrary(control) {
+  const active = cardLibrary;
+  if (!active || active.busy) return;
+  const action = control.dataset.action.slice('card-library-'.length);
+  const id = control.closest('[data-managed-card]')?.dataset.managedCard;
+  const card = active.screen?.card ?? active.cards.find(item => item.id === id);
+  switch (action) {
+    case 'create':
+      active.screen = { mode: 'edit' };
+      active.pending = null;
+      active.error = '';
+      active.notice = '';
+      renderCardLibrary(active, '#card-editor-prompt');
+      break;
+    case 'cancel':
+      active.screen = null;
+      active.pending = null;
+      active.error = '';
+      renderCardLibrary(active, managedCardFocus(card));
+      break;
+    case 'more':
+      active.error = '';
+      void loadCardLibrary(active, { append: true, focus: `.managed-cards li:nth-child(${active.cards.length + 1}) h2` });
+      break;
+    case 'open':
+    case 'reload':
+    case 'early':
+      void openManagedCard(active, card, action === 'early');
+      break;
+    case 'pause':
+    case 'resume':
+      void saveManagedCard(active, { action, ...cardIdentity(card) });
+      break;
+    case 'restore': {
+      active.screen.draft = editorDraft(main.querySelector('#card-editor-form'));
+      active.screen.historyOpen = true;
+      void saveManagedCard(active, { action: 'restore-version', ...cardIdentity(card), restoreVersion: control.dataset.version });
+      break;
+    }
+    case 'rate':
+      void saveManagedCard(active, { ...cardIdentity(card), rating: control.dataset.rating, early: true }, true);
+      break;
+  }
+}
+
 main.addEventListener('click', event => {
   const control = event.target.closest('[data-action]');
   const action = control?.dataset.action;
+  if (control?.closest('#card-library')) {
+    handleCardLibrary(control);
+    return;
+  }
   if (control?.closest('#cards')) {
     void handleCards(control);
     return;
@@ -778,11 +1083,30 @@ main.addEventListener('change', event => {
   const radio = event.target;
   if (radio.form?.id !== 'card-correction-form') return;
   const active = cardsView;
-  const card = active.data.cards.find(item => item.id === active.correction.cardId);
+  const card = active?.data?.cards.find(item => item.id === active.correction?.cardId);
+  if (!card?.lastReview) return;
   radio.form.querySelector('#card-correction-submit').disabled = radio.value === card.lastReview.rating;
 });
 
 main.addEventListener('submit', async event => {
+  if (event.target.id === 'card-search-form' || event.target.id === 'card-editor-form') {
+    event.preventDefault();
+    const active = cardLibrary;
+    if (!active || active.busy) return;
+    if (event.target.id === 'card-search-form') {
+      active.q = new FormData(event.target).get('q').trim();
+      active.error = '';
+      active.notice = '';
+      active.pending = null;
+      await loadCardLibrary(active, { focus: '#card-search' });
+    } else if (active.screen && !active.screen.stale) {
+      const { card } = active.screen;
+      active.screen.draft = editorDraft(event.target);
+      active.screen.historyOpen = main.querySelector('#card-text-versions')?.open;
+      await saveManagedCard(active, { action: card ? 'edit' : 'create', ...(card ? cardIdentity(card) : {}), ...active.screen.draft });
+    }
+    return;
+  }
   if (event.target.id === 'card-correction-form') {
     event.preventDefault();
     await submitCardCorrection(event.target);
