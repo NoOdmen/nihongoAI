@@ -99,7 +99,7 @@ try {
     const shell = (await caches.keys()).find(key => key.startsWith('nihongoai-shell-'));
     return (await (await caches.open(shell)).keys()).map(request => new URL(request.url).pathname).sort();
   });
-  assert.deepEqual(cached, ['/', '/app.js', '/mark.svg', '/offline-store.js', '/style.css']);
+  assert.deepEqual(cached, ['/', '/app.js', '/lesson-route.js', '/mark.svg', '/offline-store.js', '/style.css']);
 
   let lostResponse = false;
   await page.route('**/api/cards/offline/review', async route => {

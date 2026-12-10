@@ -1,0 +1,224 @@
+{
+  "version": "lesson-routes-v1",
+  "routes": [
+    {
+      "lessonId": "meeting-plans",
+      "version": "meeting-route-v1",
+      "words": {
+        "cards": [
+          {
+            "id": "meeting-word-meet",
+            "term": "会う",
+            "reading": "あう",
+            "meaning": "Встретиться с кем-либо",
+            "example": [
+              { "text": "また" },
+              { "text": "会", "reading": "あ", "wordId": "meeting-word-meet" },
+              { "text": "いましょう。" }
+            ],
+            "translation": "Давайте снова встретимся."
+          },
+          {
+            "id": "meeting-word-what-time",
+            "term": "何時",
+            "reading": "なんじ",
+            "meaning": "Который час, во сколько в сочетании с に",
+            "example": [
+              { "text": "何時", "reading": "なんじ", "wordId": "meeting-word-what-time" },
+              { "text": "ですか。" }
+            ],
+            "translation": "Который час?"
+          },
+          {
+            "id": "meeting-word-library",
+            "term": "図書館",
+            "reading": "としょかん",
+            "meaning": "Библиотека",
+            "example": [
+              { "text": "ここは" },
+              { "text": "図書館", "reading": "としょかん", "wordId": "meeting-word-library" },
+              { "text": "です。" }
+            ],
+            "translation": "Здесь библиотека."
+          },
+          {
+            "id": "meeting-word-front",
+            "term": "前",
+            "reading": "まえ",
+            "meaning": "Место перед чем-либо",
+            "example": [
+              { "text": "図書館", "reading": "としょかん", "wordId": "meeting-word-library" },
+              { "text": "の" },
+              { "text": "前", "reading": "まえ", "wordId": "meeting-word-front" }
+            ],
+            "translation": "Перед библиотекой"
+          },
+          {
+            "id": "meeting-word-station",
+            "term": "駅",
+            "reading": "えき",
+            "meaning": "Железнодорожная станция, вокзал",
+            "example": [
+              { "text": "ここは" },
+              { "text": "駅", "reading": "えき", "wordId": "meeting-word-station" },
+              { "text": "です。" }
+            ],
+            "translation": "Здесь вокзал."
+          },
+          {
+            "id": "meeting-word-three",
+            "term": "三時",
+            "reading": "さんじ",
+            "meaning": "Три часа",
+            "example": [
+              { "text": "もう" },
+              { "text": "三時", "reading": "さんじ", "wordId": "meeting-word-three" },
+              { "text": "です。" }
+            ],
+            "translation": "Уже три часа."
+          },
+          {
+            "id": "meeting-word-four",
+            "term": "四時",
+            "reading": "よじ",
+            "meaning": "Четыре часа",
+            "example": [
+              { "text": "もう" },
+              { "text": "四時", "reading": "よじ", "wordId": "meeting-word-four" },
+              { "text": "です。" }
+            ],
+            "translation": "Уже четыре часа."
+          },
+          {
+            "id": "meeting-word-five",
+            "term": "五時",
+            "reading": "ごじ",
+            "meaning": "Пять часов",
+            "example": [
+              { "text": "もう" },
+              { "text": "五時", "reading": "ごじ", "wordId": "meeting-word-five" },
+              { "text": "です。" }
+            ],
+            "translation": "Уже пять часов."
+          }
+        ],
+        "checks": [
+          {
+            "id": "meeting-check-word-library",
+            "kind": "choice",
+            "prompt": "Как по-японски «библиотека»?",
+            "options": ["駅", "図書館", "前"],
+            "answers": ["図書館"],
+            "explanation": "図書館（としょかん） означает «библиотека».",
+            "wordId": "meeting-word-library"
+          },
+          {
+            "id": "meeting-check-word-four",
+            "kind": "choice",
+            "prompt": "Выбери запись для «четыре часа».",
+            "options": ["五時", "三時", "四時"],
+            "answers": ["四時"],
+            "explanation": "Четыре часа — 四時（よじ）.",
+            "wordId": "meeting-word-four"
+          }
+        ]
+      },
+      "kanji": {
+        "cards": [
+          { "id": "meeting-kanji-meet", "character": "会", "meaning": "Встречаться", "wordId": "meeting-word-meet", "reading": "あ" },
+          { "id": "meeting-kanji-what", "character": "何", "meaning": "Что, какой", "wordId": "meeting-word-what-time", "reading": "なん" },
+          { "id": "meeting-kanji-hour", "character": "時", "meaning": "Время, час", "wordId": "meeting-word-what-time", "reading": "じ" },
+          { "id": "meeting-kanji-diagram", "character": "図", "meaning": "Рисунок, схема", "wordId": "meeting-word-library", "reading": "と" },
+          { "id": "meeting-kanji-writing", "character": "書", "meaning": "Писать, книга", "wordId": "meeting-word-library", "reading": "しょ" },
+          { "id": "meeting-kanji-building", "character": "館", "meaning": "Здание, учреждение", "wordId": "meeting-word-library", "reading": "かん" },
+          { "id": "meeting-kanji-front", "character": "前", "meaning": "Передняя сторона, перед", "wordId": "meeting-word-front", "reading": "まえ" },
+          { "id": "meeting-kanji-station", "character": "駅", "meaning": "Железнодорожная станция", "wordId": "meeting-word-station", "reading": "えき" }
+        ],
+        "checks": [
+          {
+            "id": "meeting-check-reading-what-time",
+            "kind": "input",
+            "prompt": "Как в этой фразе читается 何時? Напиши только чтение этого слова хираганой.",
+            "ja": "何時に会いますか。",
+            "answers": ["なんじ"],
+            "explanation": "В вопросе о времени 何時 читается なんじ. Частица に стоит после слова отдельно.",
+            "hint": { "reading": "なんじ", "translation": "Во сколько встретимся?" }
+          },
+          {
+            "id": "meeting-check-reading-library",
+            "kind": "input",
+            "prompt": "Найди в реплике слово «библиотека» и напиши его чтение хираганой.",
+            "ja": "図書館の前で会います。",
+            "answers": ["としょかん"],
+            "explanation": "図書館 читается としょかん. の前 означает «перед», а で связывает это место с действием.",
+            "hint": { "reading": "としょかん", "translation": "Встретимся перед библиотекой." }
+          }
+        ]
+      },
+      "grammar": {
+        "explanation": "После точного времени поставь に, чтобы ответить на вопрос «во сколько?». После места встречи поставь で, чтобы ответить на вопрос «где?». の связывает 図書館 («библиотека») и 前 («перед»). 会いましょう — вежливое предложение встретиться.",
+        "example": [
+          { "text": "三時", "reading": "さんじ", "wordId": "meeting-word-three" },
+          { "text": "に、" },
+          { "text": "図書館", "reading": "としょかん", "wordId": "meeting-word-library" },
+          { "text": "の" },
+          { "text": "前", "reading": "まえ", "wordId": "meeting-word-front" },
+          { "text": "で" },
+          { "text": "会", "reading": "あ", "wordId": "meeting-word-meet" },
+          { "text": "いましょう。" }
+        ],
+        "translation": "Давайте встретимся перед библиотекой в три часа.",
+        "checks": [
+          {
+            "id": "meeting-check-grammar-place",
+            "kind": "choice",
+            "prompt": "«Давайте встретимся перед вокзалом». Какой частицей отметить место встречи?",
+            "ja": "駅の前＿＿会いましょう。",
+            "options": ["で", "に", "を"],
+            "answers": ["で"],
+            "explanation": "駅の前 — перед вокзалом. Встреча происходит в этом месте, значит, после него нужна частица で."
+          }
+        ]
+      },
+      "reinforcement": {
+        "id": "meeting-route-reinforcement",
+        "kind": "input",
+        "prompt": "Ты с другом отправляешься на прогулку. Предложи встретиться перед вокзалом в четыре часа. Напиши одну фразу по-японски.",
+        "answers": [
+          "四時に駅の前で会いましょう。",
+          "四時に、駅の前で会いましょう。",
+          "駅の前で四時に会いましょう。",
+          "駅の前で、四時に会いましょう。",
+          "4時に駅の前で会いましょう。",
+          "4時に、駅の前で会いましょう。",
+          "駅の前で4時に会いましょう。",
+          "駅の前で、4時に会いましょう。",
+          "よじにえきのまえであいましょう。",
+          "えきのまえでよじにあいましょう。"
+        ],
+        "explanation": "四時に задаёт точное время, а 駅の前で — место встречи. В японском в этой фразе можно поменять их порядок.",
+        "hint": { "text": "Начни со времени или места. После времени нужна частица に, после места — で. Закончи вежливым предложением встретиться." }
+      },
+      "delayed": {
+        "id": "meeting-route-delayed",
+        "title": "Встреча перед библиотекой",
+        "kind": "input",
+        "prompt": "Ведущая книжного клуба просит принести книгу к следующей встрече. Предложи встретиться перед библиотекой в пять часов. Напиши одну фразу по-японски.",
+        "answers": [
+          "五時に図書館の前で会いましょう。",
+          "五時に、図書館の前で会いましょう。",
+          "図書館の前で五時に会いましょう。",
+          "図書館の前で、五時に会いましょう。",
+          "5時に図書館の前で会いましょう。",
+          "5時に、図書館の前で会いましょう。",
+          "図書館の前で5時に会いましょう。",
+          "図書館の前で、5時に会いましょう。",
+          "ごじにとしょかんのまえであいましょう。",
+          "としょかんのまえでごじにあいましょう。"
+        ],
+        "explanation": "五時に задаёт точное время, 図書館の前で указывает место, а 会いましょう выражает предложение встретиться.",
+        "hint": { "text": "Пять часов — 五時（ごじ）, перед библиотекой — 図書館の前（としょかんのまえ）. Поставь に после времени и で после места." }
+      }
+    }
+  ]
+}

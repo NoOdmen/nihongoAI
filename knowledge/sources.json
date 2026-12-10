@@ -343,6 +343,77 @@
           ]
         }
       ]
+    },
+    {
+      "id": "nihongoai-lesson-routes",
+      "title": "Маршруты уроков NihongoAI",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "lesson-routes-v1",
+          "locator": "knowledge/lesson-routes.json",
+          "sha256": "a965421f495a64c93573a9203d728b83ec4403c583f9f19130081538dcfb5ce3",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторский урок NihongoAI на основе грамматики и словаря стартового курса.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "meeting-plans",
+              "title": "Время и место встречи",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "meeting-check-word-library",
+                  "status": "verified",
+                  "position": { "kind": "json-pointer", "pointer": "/routes/0/words/checks/0" },
+                  "sha256": "d177d790e4b7ff7022c00c8a723c5ca383fe4603e9a764cc6dd881214ec50384"
+                },
+                {
+                  "id": "meeting-check-word-four",
+                  "status": "verified",
+                  "position": { "kind": "json-pointer", "pointer": "/routes/0/words/checks/1" },
+                  "sha256": "549701cf8a4f7b0baf6381cdf6462a4c01757b848b24ad29c9443f001714d0df"
+                },
+                {
+                  "id": "meeting-check-reading-what-time",
+                  "status": "verified",
+                  "position": { "kind": "json-pointer", "pointer": "/routes/0/kanji/checks/0" },
+                  "sha256": "1ba5a09375186676ab2302d2c1d386f726afa6bdff01ad05e4358e69318e5f4f"
+                },
+                {
+                  "id": "meeting-check-reading-library",
+                  "status": "verified",
+                  "position": { "kind": "json-pointer", "pointer": "/routes/0/kanji/checks/1" },
+                  "sha256": "db0d4bc7b2b38198e2d64d37384a5eafb0c9816d8752005c7cc2a0791d7c2de0"
+                },
+                {
+                  "id": "meeting-check-grammar-place",
+                  "status": "verified",
+                  "position": { "kind": "json-pointer", "pointer": "/routes/0/grammar/checks/0" },
+                  "sha256": "62c7ffa03cc31bc224912a03e8965ac70244b0d123738130e14527813709e613"
+                },
+                {
+                  "id": "meeting-route-reinforcement",
+                  "status": "verified",
+                  "position": { "kind": "json-pointer", "pointer": "/routes/0/reinforcement" },
+                  "sha256": "53e6955241bda8488af98126ac78f3ea4c970ea4aeb97dd613581bdc39fa2159"
+                },
+                {
+                  "id": "meeting-route-delayed",
+                  "status": "verified",
+                  "position": { "kind": "json-pointer", "pointer": "/routes/0/delayed" },
+                  "sha256": "207a596cf78c129ff6c107403131e1b83e1e820b60e5fb2e84bc137b3205aab9"
+                }
+              ]
+            }
+          ]
+        }
+      ]
     }
   ]
 }

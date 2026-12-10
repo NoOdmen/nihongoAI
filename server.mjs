@@ -7,6 +7,8 @@ import { loadCourse, grade, publicCourse } from './lib/course.mjs';
 import { verifyCourseAssessment } from './lib/course-assessment.mjs';
 import { coverageTopicSkills, loadCourseCoverage } from './lib/course-coverage.mjs';
 import { loadFoundations, loadTransfers } from './lib/foundations-course.mjs';
+import { loadLessonRoutes } from './lib/lesson-routes.mjs';
+import { applyLessonRouteAction, initialLessonRoute, lessonRouteStep, lessonRouteView, routeTransferStatus } from './lib/lesson-route-flow.mjs';
 import { normalizeGlossaryQuery, openCourseGlossary } from './lib/course-glossary.mjs';
 import { openProgress } from './lib/progress.mjs';
 import { defaultProfileDir, progressFilename } from './lib/profile.mjs';
@@ -26,6 +28,8 @@ const foundations = loadFoundations(join(import.meta.dirname, 'knowledge', 'foun
 const transferCourse = loadTransfers(join(import.meta.dirname, 'knowledge', 'transfers.json'), sourceRegistry, course);
 const transferMapping = transferCourse.units.map(unit => ({ lessonId: unit.id, exerciseId: unit.exercises[0].id }));
 const transferUnitByLesson = new Map(transferCourse.units.map(unit => [unit.id, unit]));
+const lessonRoutes = loadLessonRoutes(join(import.meta.dirname, 'knowledge', 'lesson-routes.json'), course, sourceRegistry);
+const lessonsById = new Map(course.lessons.map(lesson => [lesson.id, lesson]));
 const courseGlossary = openCourseGlossary(course);
 const lessonIds = new Set(course.lessons.map(lesson => lesson.id));
 const diagnostics = new Map(course.diagnostic.map(exercise => [exercise.id, exercise]));
@@ -63,7 +67,7 @@ if (hosted) {
   progress = await openPostgresProgress(databaseUrl, course);
 } else {
   mkdirSync(dataDir, { recursive: true });
-  progress = openProgress(progressPath, course);
+  progress = openProgress(progressPath, course, lessonRoutes);
 }
 const tutorMode = process.env.NIHONGO_TUTOR_MODE ?? 'local';
 if (!['local', 'simulated-ok', 'simulated-timeout', 'simulated-failure'].includes(tutorMode)) {
@@ -77,6 +81,7 @@ const askTutor = createTutor({
 const staticFiles = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
   ['/app.js', ['app.js', 'text/javascript; charset=utf-8']],
+  ['/lesson-route.js', ['lesson-route.js', 'text/javascript; charset=utf-8']],
   ['/offline-store.js', ['offline-store.js', 'text/javascript; charset=utf-8']],
   ['/style.css', ['style.css', 'text/css; charset=utf-8']],
   ['/mark.svg', ['mark.svg', 'image/svg+xml']],
@@ -344,7 +349,7 @@ async function studyPlan(request) {
     minutes = await progress.studyMinutes();
   }
   const state = await progress.snapshot();
-  const transfers = mode === 'today' ? progress.transferStatus?.(transferCourse.version, transferMapping) : undefined;
+  const transfers = mode === 'today' && progress.transferStatus ? currentTransferSchedule() : undefined;
   let beginnerFoundations = 0;
   if (mode === 'today' && progress.learningEntry?.()?.path === 'beginner') {
     const solved = new Set(progress.foundationProgress(foundations.version));
@@ -402,17 +407,39 @@ async function localFoundations(request) {
   return { profileId, result, solvedIds: progress.foundationProgress(version) };
 }
 
+function guidedTransfer(lessonId, now) {
+  const guided = lessonRoutes.get(lessonId);
+  if (!guided) return null;
+  const state = progress.lessonRouteProgress.get(lessonId, guided.version);
+  const scheduled = routeTransferStatus(guided, state, now);
+  return scheduled && { ...scheduled, lessonRoute: true, ...(state.delayed ? { result: state.delayed } : {}) };
+}
+
+function currentTransferSchedule(now = new Date()) {
+  const legacy = progress.transferStatus(transferCourse.version, transferMapping, now);
+  const rows = new Map(legacy.map(item => [
+    item.lessonId, { ...item, title: transferUnitByLesson.get(item.lessonId).title },
+  ]));
+  for (const lessonId of lessonRoutes.keys()) {
+    const replacement = guidedTransfer(lessonId, now);
+    if (replacement) rows.set(lessonId, replacement);
+  }
+  return [...rows.values()];
+}
+
 async function localTransfers(request) {
   if (!progress.transferStatus) throw new RequestError(501, 'Отложенные проверки доступны в локальном профиле.');
   const profileId = progress.profileId();
   const { version } = transferCourse;
   const solvedIds = rows => rows.filter(item => item.status === 'complete').map(item => item.exerciseId);
   if (request.method === 'GET') {
-    const rows = progress.transferStatus(version, transferMapping);
+    const rows = currentTransferSchedule();
     return {
       profileId, version, solvedIds: solvedIds(rows),
-      schedule: rows.map(item => ({ ...item, title: transferUnitByLesson.get(item.lessonId).title })),
-      units: rows.filter(item => item.status === 'due').map(item => transferUnitByLesson.get(item.lessonId)),
+      schedule: rows,
+      units: rows.filter(item => item.status === 'due').map(item => item.lessonRoute
+        ? { id: item.lessonId, title: item.title, lessonRoute: true, exercises: [] }
+        : transferUnitByLesson.get(item.lessonId)),
     };
   }
   const { input, question } = await readSupplementalAttempt(request, profileId, transferCourse);
@@ -426,8 +453,61 @@ async function localTransfers(request) {
   const result = gradeSupplemental(question, input.answer);
   if (!progress.recordTransferAttempt({
     ...item, requestId: input.requestId, contentVersion: version, answer: input.answer, correct: result.correct,
-  }, now)) throw new RequestError(409, 'Проверка уже пройдена или такой запрос сохранён с другим ответом.');
-  return { profileId, result, solvedIds: solvedIds(progress.transferStatus(version, transferMapping, now)) };
+  }, now, () => !guidedTransfer(lessonId, now))) {
+    throw new RequestError(409, 'Проверка уже обновилась или такой запрос сохранён с другим ответом.');
+  }
+  return { profileId, result, solvedIds: solvedIds(currentTransferSchedule(now)) };
+}
+
+async function localLessonRoute(request) {
+  const store = progress.lessonRouteProgress;
+  if (!store) throw new RequestError(501, 'Этот маршрут доступен в локальном профиле.');
+  const profileId = progress.profileId();
+  const saving = request.method === 'POST';
+  const query = new URL(request.url, 'http://localhost').searchParams;
+  const input = saving ? await readJson(request) : null;
+  const lessonId = saving ? input?.lessonId : query.get('lesson');
+  const part = saving ? input?.part : (query.get('part') ?? 'main');
+  const route = lessonRoutes.get(lessonId);
+  if (!route) throw new RequestError(404, 'Маршрут урока недоступен.');
+  if (part !== 'main' && part !== 'delayed') throw new RequestError(400, 'Неизвестный раздел урока.');
+  const now = new Date();
+  let state;
+  if (saving) {
+    if (input.profileId !== profileId) throw new RequestError(409, 'Открыт другой локальный профиль.');
+    if (input.version !== route.version) throw new RequestError(409, 'Урок обновился. Откройте его ещё раз.');
+    const { requestId, revision, step, action, answer, value } = input;
+    if (!isUuid(requestId) || !isCardRevision(revision) || !isCardKey(step) ||
+        !['advance', 'answer', 'hint', 'preference'].includes(action)) {
+      throw new RequestError(400, 'Проверьте действие в уроке.');
+    }
+    if (action === 'answer' && (!isCardText(answer, 240) || !answer.trim() ||
+        ((step === 'reinforcement' || step === 'delayed') && !/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(answer)))) {
+      throw new RequestError(400, 'Введите ответ на вопрос урока.');
+    }
+    if (action === 'preference' && !['always', 'unfamiliar', 'on-demand'].includes(value)) {
+      throw new RequestError(400, 'Выберите режим фуриганы.');
+    }
+    const signature = JSON.stringify([part, step, action, action === 'answer' ? answer : value ?? null]);
+    const update = store.record(lessonId, route.version, { requestId, expectedRevision: revision, signature }, (saved, recordedAt) => {
+      if (action !== 'preference') return applyLessonRouteAction(route, saved, input, recordedAt);
+      const current = saved ?? initialLessonRoute();
+      if (lessonRouteStep(route, current, part, recordedAt) !== step) return null;
+      store.setFuriganaMode(value);
+      return { state: current };
+    }, now);
+    if (!update) throw new RequestError(409, 'Шаг уже обновился. Откройте текущий шаг.');
+    state = update.state;
+  }
+  state ??= store.get(lessonId, route.version);
+  const view = lessonRouteView(route, lessonsById.get(lessonId), state, part, now);
+  if (view.step === 'complete' || view.step === 'delayed-complete') {
+    view.progress.reviews = store.reviews(lessonId, route.version).filter(review => review.part === part);
+  }
+  return {
+    profileId, lessonId, version: route.version, part, mode: store.furiganaMode(), ...view,
+    ...(saving ? { state: progress.snapshot() } : {}),
+  };
 }
 
 const knowledgeSourceId = /^source-[0-9a-f]{64}$/u;
@@ -644,6 +724,7 @@ const server = createServer(async (request, response) => {
       json(response, 200, {
         course: publicCourse(course), state: await progress.snapshot(),
         ...(profileId ? { profileId, learningEntry: progress.learningEntry() } : {}),
+        ...(progress.lessonRouteProgress ? { guidedLessonIds: [...lessonRoutes.keys()] } : {}),
       });
     } else if ((method === 'GET' || method === 'PUT') && path === '/api/learning-entry') {
       json(response, 200, await localLearningEntry(request));
@@ -651,6 +732,8 @@ const server = createServer(async (request, response) => {
       json(response, 200, await localFoundations(request));
     } else if ((method === 'GET' || method === 'POST') && path === '/api/transfers') {
       json(response, 200, await localTransfers(request));
+    } else if ((method === 'GET' || method === 'POST') && path === '/api/lesson-route') {
+      json(response, 200, await localLessonRoute(request));
     } else if (method === 'GET' && path === '/api/coverage') {
       json(response, 200, coverage);
     } else if (method === 'GET' && path === '/api/coverage/local') {

@@ -97,7 +97,13 @@ test('миграция v12 оставляет историю основ пуст
   }
   {
     using v12 = new DatabaseSync(path);
-    v12.exec('DROP TABLE transfer_attempts; DROP TABLE foundation_attempts; PRAGMA user_version = 12;');
+    v12.exec(`
+      DROP TABLE lesson_route_events;
+      DROP TABLE lesson_route_preferences;
+      DROP TABLE transfer_attempts;
+      DROP TABLE foundation_attempts;
+      PRAGMA user_version = 12;
+    `);
   }
   using migrated = open(path);
   using db = new DatabaseSync(path);

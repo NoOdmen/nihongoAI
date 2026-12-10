@@ -259,6 +259,8 @@ test('восстановление v11 сохраняет историю, а м�
     {
       using database = new DatabaseSync(sourcePath);
       database.exec(`
+        DROP TABLE lesson_route_events;
+        DROP TABLE lesson_route_preferences;
         DROP TABLE transfer_attempts;
         DROP TABLE foundation_attempts;
         DROP TABLE learning_entry;
@@ -288,8 +290,9 @@ test('восстановление v11 сохраняет историю, а м�
   }
 });
 
-test('снимки v12–v14 без обязательной таблицы отклоняются при копировании и восстановлении', async t => {
-  for (const [version, requiredTable] of [[12, 'learning_entry'], [13, 'foundation_attempts'], [14, 'transfer_attempts']]) {
+test('снимки v12–v15 без обязательной таблицы отклоняются при копировании и восстановлении', async t => {
+  for (const [version, requiredTable] of [[12, 'learning_entry'], [13, 'foundation_attempts'],
+    [14, 'transfer_attempts'], [15, 'lesson_route_events'], [15, 'lesson_route_preferences']]) {
     await t.test(`v${version} без ${requiredTable}`, async () => {
       const workspace = await mkdtemp(join(tmpdir(), 'nihongo-missing-table-'));
       const invalid = join(workspace, 'invalid');
@@ -301,6 +304,7 @@ test('снимки v12–v14 без обязательной таблицы от
         {
           using database = new DatabaseSync(file);
           migrateProgress(database);
+          if (version < 15) database.exec('DROP TABLE lesson_route_events; DROP TABLE lesson_route_preferences;');
           if (version < 14) database.exec('DROP TABLE transfer_attempts');
           if (version < 13) database.exec('DROP TABLE foundation_attempts');
           database.exec(`DROP TABLE ${requiredTable}; PRAGMA user_version = ${version}`);

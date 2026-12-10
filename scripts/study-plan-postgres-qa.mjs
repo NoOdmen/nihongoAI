@@ -60,7 +60,12 @@ try {
   assert.equal(await second.studyMinutes(), 60);
   const exported = await first.exportHistory();
   assert.equal(exported.preferences.studyMinutes, 20);
-  assert.notEqual(exported.profile.id, (await second.exportHistory()).profile.id);
+  const secondBeforeImport = await second.exportHistory();
+  assert.notEqual(exported.profile.id, secondBeforeImport.profile.id);
+  assert.throws(() => second.importHistory({ ...exported, lessonRoutes: {
+    furiganaMode: 'always', routes: [], events: [],
+  } }), /четырёхэтапные уроки/u);
+  assert.deepEqual(await second.exportHistory(), secondBeforeImport);
   await second.importHistory(exported);
   assert.equal(await second.studyMinutes(), 20);
   assert.deepEqual(await second.exportHistory(), exported);

@@ -1,0 +1,375 @@
+const stages = [
+  { title: 'Слова', steps: ['words', 'words-check'] },
+  { title: 'Кандзи', steps: ['kanji', 'kanji-check'] },
+  { title: 'Грамматика', steps: ['grammar', 'grammar-check'] },
+  { title: 'Закрепление', steps: ['reinforcement'] },
+];
+
+const modes = {
+  always: 'Всегда',
+  unfamiliar: 'Только для незнакомых слов',
+  'on-demand': 'По нажатию',
+};
+
+const feedbackLabels = {
+  correct: 'Верно',
+  incorrect: 'Разберём ответ',
+  independent: 'Выполнено самостоятельно',
+  assisted: 'Выполнено с помощью',
+  review: 'Ответ сохранён для разбора',
+};
+
+const dateFormat = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium', timeStyle: 'short' });
+
+export function lessonRouteStatus(progress, part) {
+  const result = part === 'delayed' ? progress?.delayed : progress?.reinforcement;
+  if (part === 'delayed' && result === 'independent') return 'Справился самостоятельно позже';
+  return feedbackLabels[result] ?? '';
+}
+
+function termTokens(term, reading, wordId) {
+  const kanji = /^(\p{Script=Han}+)([\p{Script=Hiragana}\p{Script=Katakana}ー]*)$/u.exec(term);
+  if (!kanji || !reading?.endsWith(kanji[2])) return [{ text: term }];
+  const yomigana = reading.slice(0, reading.length - kanji[2].length);
+  return [{ text: kanji[1], reading: yomigana, wordId }, { text: kanji[2] }];
+}
+
+function showRuby(token, mode, known, revealed) {
+  return token.reading && token.reading !== token.text && /\p{Script=Han}/u.test(token.text) &&
+    (mode === 'always' ||
+      (mode === 'unfamiliar' && !token.known && !known.has(token.wordId)) ||
+      (mode === 'on-demand' && revealed));
+}
+
+function stepTitle(step) {
+  return {
+    intro: 'Маршрут урока',
+    words: 'Новые слова',
+    'words-check': 'Проверка слов',
+    kanji: 'Кандзи из этих слов',
+    'kanji-check': 'Проверка чтения',
+    grammar: 'Грамматика',
+    'grammar-check': 'Попробуйте применить правило',
+    reinforcement: 'Самостоятельное закрепление',
+    complete: 'Урок пройден',
+    delayed: 'Отложенная проверка',
+    'delayed-complete': 'Отложенная проверка завершена',
+    'delayed-locked': 'Отложенная проверка',
+  }[step];
+}
+
+function lessonStepList(step) {
+  const activeStage = stages.findIndex(stage => stage.steps.includes(step));
+  const current = step === 'complete' ? stages.length : activeStage;
+  return `<ol class="lesson-route-stages" aria-label="Шаги урока">${stages.map(({ title }, index) =>
+    `<li${index === current ? ' aria-current="step"' : ''}${index < current ? ' class="done"' : ''}>${title}</li>`
+  ).join('')}</ol>`;
+}
+
+export function mountLessonRoute(root, { lesson, part, profileId, request, escape, glossaryButton, feedbackSource,
+  profileChanged, updateState }) {
+  const params = new URLSearchParams({ lesson: lesson.id, part });
+  const path = 'lesson-route?' + params;
+  const controller = new AbortController();
+  const view = { data: null, busy: false, error: '', draft: '', pending: null, revealed: new Set() };
+  const current = () => !controller.signal.aborted && root.isConnected;
+  const action = (name, label, style = 'primary') =>
+    `<button class="button ${style}" type="button" data-route-action="${name}"${view.busy ||
+      (view.pending && name !== 'retry') ? ' disabled' : ''}>${label}</button>`;
+  const link = (href, label, style = 'outline') =>
+    `<a class="button ${style}" href="${href}">${label}</a>`;
+  const advance = label => `<div class="actions">${action('advance', label)}</div>`;
+  const lessonHref = '#/lesson/' + encodeURIComponent(lesson.id);
+  const date = value => value && Number.isFinite(Date.parse(value))
+    ? `<time datetime="${escape(value)}">${escape(dateFormat.format(new Date(value)))}</time>` : '';
+
+  function preferences() {
+    return `<div class="lesson-route-preference">
+      <label for="lesson-route-furigana">Фуригана</label>
+      <select id="lesson-route-furigana" data-route-preference${view.pending ? ' disabled' : ''}>
+        ${Object.entries(modes).map(([value, title]) =>
+          `<option value="${value}"${value === view.data.mode ? ' selected' : ''}>${title}</option>`).join('')}
+      </select>
+    </div>`;
+  }
+
+  function phrase(tokens, revealed, knownIds) {
+    return tokens.map(token => showRuby(token, view.data.mode, knownIds, revealed)
+      ? `<ruby>${escape(token.text)}<rt>${escape(token.reading)}</rt></ruby>` : escape(token.text)).join('');
+  }
+
+  function example(key, tokens, translation, knownIds, contextLabel = '') {
+    const demand = view.data.mode === 'on-demand';
+    const revealed = view.revealed.has(key);
+    return `<div class="lesson-route-example">
+      <p class="utterance-ja" lang="ja" data-glossary-text>${phrase(tokens, revealed, knownIds)}</p>
+      <p class="translation" id="lesson-route-translation-${escape(key)}" data-glossary-text${demand && !revealed ? ' hidden' : ''}>${escape(translation)}</p>
+      ${demand ? `<button class="lesson-route-reveal" type="button" data-route-reading="${escape(key)}"
+        aria-expanded="${revealed}" aria-controls="lesson-route-translation-${escape(key)}"${contextLabel ?
+          ` aria-label="${revealed ? 'Скрыть' : 'Показать'} чтение и перевод: ${escape(contextLabel)}"` : ''}>
+        ${revealed ? 'Скрыть' : 'Показать'} чтение и перевод
+      </button>` : ''}
+    </div>`;
+  }
+
+  function words(content, known) {
+    const cards = content.cards.map(card => {
+      const localKnown = new Set(known);
+      if (card.known) localKnown.add(card.id);
+      const demand = view.data.mode === 'on-demand';
+      const revealed = view.revealed.has(card.id);
+      const tokens = card.tokens ?? termTokens(card.term, card.reading, card.id);
+      return `<li class="lesson-route-card">
+        <h3 lang="ja" data-glossary-text>${phrase(tokens, revealed, localKnown)}</h3>
+        <p data-glossary-text>${escape(card.meaning)}</p>
+        ${(demand ? revealed : !localKnown.has(card.id) || view.data.mode === 'always') && card.term !== card.reading ?
+          `<p class="meta" lang="ja" data-glossary-text>${escape(card.reading)}</p>` : ''}
+        ${example(card.id, card.example, card.translation, localKnown, card.term)}
+      </li>`;
+    });
+    return `<ul class="lesson-route-cards">${cards.join('')}</ul>
+      <div class="actions">${action('advance', 'Проверить слова')}${glossaryButton()}</div>`;
+  }
+
+  function kanji(content, known) {
+    const cards = content.cards.map(card => {
+      const tokens = card.tokens ?? termTokens(card.term, card.wordReading, card.wordId);
+      const revealed = view.revealed.has(card.id);
+      const demand = view.data.mode === 'on-demand';
+      const character = { text: card.character, reading: card.reading, wordId: card.wordId, known: card.known };
+      const localKnown = new Set(known);
+      if (card.known) localKnown.add(card.wordId);
+      return `<li class="lesson-route-card">
+        <h3 lang="ja" data-glossary-text>${phrase([character], revealed, localKnown)}</h3>
+        <p>${escape(card.meaning)}</p>
+        ${!demand || revealed ? `<p class="meta">Чтение здесь <span lang="ja">${escape(card.reading)}</span></p>` : ''}
+        ${example(card.id, tokens, card.wordMeaning ?? card.meaning, localKnown, card.term)}
+      </li>`;
+    });
+    return `<ul class="lesson-route-cards">${cards.join('')}</ul>
+      <div class="actions">${action('advance', 'Проверить чтение')}${glossaryButton()}</div>`;
+  }
+
+  function readingQuestion(content) {
+    const { question, index, total, canHint, hint } = content;
+    const free = ['reinforcement', 'delayed'].includes(view.data.step);
+    const progress = Number.isInteger(index) && total > 1
+      ? `<p class="meta">Задание ${index + 1} из ${total}</p>` : '';
+    const options = question.kind === 'choice' ?
+      `<fieldset class="choices"><legend class="sr-only">Вариант ответа</legend>${question.options.map(option =>
+        `<label class="choice"><input type="radio" name="answer" value="${escape(option)}" required
+          ${option === view.draft ? ' checked' : ''}><span>${escape(option)}</span></label>`
+      ).join('')}</fieldset>` :
+      `<label class="answer-label" for="lesson-route-answer">${free ? 'Ваш ответ на японском' : 'Ваш ответ'}</label>
+      ${free ? `<textarea id="lesson-route-answer" name="answer" lang="ja" maxlength="240" rows="3" required>${escape(view.draft)}</textarea>` :
+        `<input id="lesson-route-answer" name="answer" lang="ja" maxlength="240" autocomplete="off" value="${escape(view.draft)}" required>`}`;
+    return `${progress}<p id="lesson-route-question">${escape(question.prompt)}</p>
+      ${question.ja ? `<p class="prompt-ja" lang="ja">${escape(question.ja)}</p>` : ''}
+      ${hint ? `<div class="lesson-route-hint" id="lesson-route-hint" tabindex="-1">
+        ${hint.reading ? `<p class="utterance-ja" lang="ja">${escape(hint.reading)}</p>` : ''}
+        ${hint.translation ? `<p>${escape(hint.translation)}</p>` : ''}
+        ${hint.text ? `<p>${escape(hint.text)}</p>` : ''}
+      </div>` : ''}
+      ${view.data.feedback ? advance('Продолжить') : `
+        <form data-route-answer aria-labelledby="lesson-route-question">
+          <fieldset class="lesson-route-fields"${view.pending ? ' disabled' : ''}>
+            ${options}
+            <div class="actions">
+              <button class="button primary" type="submit">Проверить ответ</button>
+              ${canHint && !hint ? action('hint', 'Подсказка', 'outline') : ''}
+            </div>
+          </fieldset>
+        </form>`}`;
+  }
+
+  function feedback() {
+    const result = view.data.feedback;
+    if (!result) return '';
+    const label = feedbackLabels[result.status];
+    return `<div class="feedback${result.status === 'incorrect' ? ' incorrect' : ''}" id="lesson-route-feedback" tabindex="-1">
+      <p class="feedback-title">${label}</p>
+      ${result.explanation ? `<p>${escape(result.explanation)}</p>` : ''}
+      ${feedbackSource(result.source)}
+    </div>`;
+  }
+
+  function completed(progress) {
+    const status = lessonRouteStatus(progress, part);
+    const schedule = progress.dueAt && !progress.delayed
+      ? `<p>Следующая проверка откроется ${date(progress.dueAt)}.</p>` : '';
+    return `${!view.data.feedback && status ? `<p>${status}.</p>` : ''}${schedule}
+      ${Array.isArray(progress.reviews) && progress.reviews.length ? `<details class="lesson-route-reviews">
+        <summary>Ответы на разбор</summary>
+        <ul>${progress.reviews.map(item => `<li><span lang="ja">${escape(item.answer)}</span> <small>${date(item.createdAt)}</small></li>`).join('')}</ul>
+      </details>` : ''}
+      <div class="actions">
+        ${link(part === 'main' ? '#/today' : '#/transfers', part === 'main' ? 'К экрану «Сегодня»' : 'К отложенным проверкам', 'primary')}
+        ${part === 'main' ? link('#/progress', 'К прогрессу') : link(lessonHref, 'К уроку')}
+      </div>`;
+  }
+
+  function screen() {
+    const { step, content, progress } = view.data;
+    const known = new Set(content?.knownWordIds ?? progress?.knownWordIds ?? []);
+    if (step === 'intro') return `<p>${escape(content.context)}</p>${advance('Начать урок')}`;
+    if (step === 'words') return words(content, known);
+    if (step === 'kanji') return kanji(content, known);
+    if (step === 'grammar') return `<p class="lesson-route-explanation">${escape(content.explanation)}</p>
+      ${example('grammar', content.example, content.translation, known)}
+      <div class="actions">${action('advance', 'Попробовать')}${glossaryButton()}</div>`;
+    if (step === 'complete' || step === 'delayed-complete') return completed(progress);
+    if (step === 'delayed-locked') return `<p>${progress.dueAt ? `Проверка откроется ${date(progress.dueAt)}.` :
+      'Проверка появится в дневном плане после завершения урока.'}</p>
+      <div class="actions">${link(lessonHref, 'К уроку', 'primary')}${link('#/today', 'К экрану «Сегодня»')}</div>`;
+    return readingQuestion(content);
+  }
+
+  function render(focus) {
+    if (!current()) return;
+    root.setAttribute('aria-busy', String(view.busy));
+    const error = `<p class="form-error" id="lesson-route-error" role="alert" tabindex="-1"${view.error ? '' : ' hidden'}>${escape(view.error)}</p>`;
+    const recovery = view.error ? `<div class="actions">${view.pending ? action('retry', 'Повторить отправку', 'outline') :
+      action('reload', 'Загрузить ещё раз', 'outline')}</div>` : '';
+    if (!view.data) {
+      root.innerHTML = view.busy ? '<p role="status">Загружаем урок…</p>' : error + recovery;
+    } else {
+      const { step } = view.data;
+      const teaching = ['words', 'kanji', 'grammar'].includes(step);
+      root.innerHTML = `${part === 'main' ? lessonStepList(step) : ''}
+        <section class="lesson-route-panel${teaching ? ' reading' : ''}" aria-labelledby="lesson-route-step">
+          <div class="lesson-route-header">
+            <h2 id="lesson-route-step" tabindex="-1">${stepTitle(step)}</h2>
+            ${teaching ? preferences() : ''}
+          </div>
+          ${feedback()}${screen()}${error}${recovery}
+          ${['intro', 'complete'].includes(step) ? `<a class="text-link lesson-route-classic" href="${lessonHref}?classic=1">Прежние упражнения урока</a>` : ''}
+        </section>`;
+    }
+    if (focus) root.querySelector(focus)?.focus();
+  }
+
+  function validated(data) {
+    if (data?.profileId !== profileId) {
+      void profileChanged();
+      throw Object.assign(new Error('Открыт другой профиль. Обновите урок.'), { status: 409, profileChanged: true });
+    }
+    if (data.lessonId !== lesson.id || data.part !== part || typeof data.version !== 'string' ||
+        !stepTitle(data.step) || !Number.isInteger(data.revision) || !Object.hasOwn(modes, data.mode) ||
+        !data.progress || (data.feedback && !Object.hasOwn(feedbackLabels, data.feedback.status))) {
+      throw new Error('Сервер вернул неполные данные урока.');
+    }
+    return data;
+  }
+
+  async function load(focus = false) {
+    if (!current() || view.busy) return;
+    Object.assign(view, { data: null, error: '', busy: true, draft: '', pending: null });
+    view.revealed.clear();
+    render();
+    let target = '#lesson-route-step';
+    try {
+      const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]);
+      const data = await request(path, { signal });
+      if (!current()) return;
+      view.data = validated(data);
+    } catch (error) {
+      if (!current()) return;
+      view.error = error instanceof TypeError || error.name === 'TimeoutError'
+        ? 'Не удалось загрузить урок. Проверьте подключение к серверу.' : error.message;
+      target = '#lesson-route-error';
+    } finally {
+      view.busy = false;
+      if (current()) render(focus && target);
+    }
+  }
+
+  async function act(name, supplied) {
+    if (!current() || view.busy || !view.data) return;
+    const { step, revision, version, mode, content } = view.data;
+    if (!view.pending && name === 'answer' && (typeof supplied.answer !== 'string' || !supplied.answer.trim() ||
+        supplied.answer.length > 240)) {
+      view.error = 'Введите или выберите ответ.';
+      render('#lesson-route-error');
+      return;
+    }
+    if (!view.pending) {
+      view.pending = { profileId, lessonId: lesson.id, version, part, step, revision, action: name,
+        requestId: crypto.randomUUID(), ...supplied };
+    }
+    view.busy = true;
+    view.error = '';
+    render();
+    let focus = '#lesson-route-error';
+    try {
+      const data = await request(path, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]), body: JSON.stringify(view.pending) });
+      if (!current()) return;
+      view.data = validated(data);
+      view.pending = null;
+      const changed = step !== data.step || content?.question?.id !== data.content?.question?.id;
+      if (changed) view.draft = '';
+      if (changed || mode !== data.mode) view.revealed.clear();
+      focus = data.feedback ? '#lesson-route-feedback' : name === 'preference' ? '#lesson-route-furigana' :
+        name === 'hint' ? '#lesson-route-hint' : '#lesson-route-step';
+      if (data.state) updateState(data.state);
+    } catch (error) {
+      if (!current()) return;
+      if ([401, 403, 404, 409].includes(error.status)) {
+        Object.assign(view, { data: null, draft: '', pending: null });
+        view.revealed.clear();
+        view.error = error.message;
+        if (error.status === 409 && !error.profileChanged) void profileChanged();
+      } else if (error.status === 400) {
+        view.pending = null;
+        view.error = error.message;
+      } else {
+        view.error = 'Подтверждение потеряно. Можно повторить отправку.';
+        focus = '[data-route-action="retry"]';
+      }
+    } finally {
+      view.busy = false;
+      if (current()) render(focus);
+    }
+  }
+
+  function click(event) {
+    const control = event.target.closest('[data-route-action], [data-route-reading]');
+    if (!control || view.busy) return;
+    const reading = control.dataset.routeReading;
+    if (reading) {
+      if (view.revealed.has(reading)) view.revealed.delete(reading);
+      else view.revealed.add(reading);
+      render(`[data-route-reading="${CSS.escape(reading)}"]`);
+    } else if (control.dataset.routeAction === 'reload') {
+      void load(true);
+    } else if (control.dataset.routeAction === 'retry') {
+      void act(view.pending.action);
+    } else if (!view.pending) {
+      void act(control.dataset.routeAction);
+    }
+  }
+
+  function change(event) {
+    const control = event.target;
+    if (control.hasAttribute('data-route-preference') && !view.pending && view.data?.mode !== control.value) {
+      void act('preference', { value: control.value });
+    } else if (control.name === 'answer' && control.form?.hasAttribute('data-route-answer') && !view.pending) {
+      view.draft = control.value;
+    }
+  }
+
+  root.addEventListener('click', click, { signal: controller.signal });
+  root.addEventListener('change', change, { signal: controller.signal });
+  root.addEventListener('input', change, { signal: controller.signal });
+  root.addEventListener('submit', event => {
+    if (!event.target.hasAttribute('data-route-answer')) return;
+    event.preventDefault();
+    if (!view.pending) {
+      const answer = new FormData(event.target).get('answer');
+      view.draft = answer ?? '';
+      void act('answer', { answer });
+    }
+  }, { signal: controller.signal });
+  void load();
+  return () => controller.abort();
+}

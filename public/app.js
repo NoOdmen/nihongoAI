@@ -4,6 +4,7 @@ import {
   rememberOfflineLibraryProfile, loadOfflineLibraryProfile, saveOfflineDocument,
   listOfflineDocuments, loadOfflineDocument, removeOfflineDocument,
 } from './offline-store.js';
+import { lessonRouteStatus, mountLessonRoute } from './lesson-route.js';
 
 const main = document.querySelector('#content');
 const nav = document.querySelector('#nav');
@@ -44,6 +45,8 @@ let planDurationRequest;
 let learningEntryView;
 let learningEntryGeneration = 0;
 let foundationsView;
+let guidedLessonIds = new Set();
+let closeLessonRoute;
 const practiceWorkspaces = new Map();
 let coverageView;
 let lastCoverageLevel = coverageLevels[0];
@@ -77,6 +80,10 @@ function button(href, label, style = 'primary') {
 
 function lessonLink(lesson) {
   return '#/lesson/' + lesson.id;
+}
+
+function guidedTransferLink(lessonId) {
+  return '#/lesson/' + encodeURIComponent(lessonId) + '?guided=delayed';
 }
 
 function heading(kicker, title, description) {
@@ -349,13 +356,14 @@ function home() {
     <div class="lesson-grid">
       ${course.lessons.map((lesson, index) => {
         const done = state.completed.includes(lesson.id);
-        const count = lesson.exercises.filter(question => state.attempted.includes(question.id)).length;
-        const lessonState = done ? 'Пройден' : count ? 'Начат' : `${lesson.minutes} мин`;
+        const step = state.guide?.[lesson.id]?.step;
+        const started = (step && step !== 'intro') || lesson.exercises.some(question => state.attempted.includes(question.id));
+        const lessonState = done ? 'Пройден' : started ? 'Начат' : `${lesson.minutes} мин`;
         return `<a class="lesson-card" href="${lessonLink(lesson)}">
           <div class="card-top"><span class="lesson-number">${String(index + 1).padStart(2, '0')}</span>
           <span class="${done ? 'done-label' : 'meta'}">${lessonState}</span></div>
           <h3>${escape(lesson.title)}</h3><p>${escape(lesson.goal)}</p>
-          <span class="card-link">${done ? 'Открыть урок' : count ? 'Продолжить' : 'Перейти к уроку'} <span aria-hidden="true">→</span></span>
+          <span class="card-link">${done ? 'Открыть урок' : started ? 'Продолжить' : 'Перейти к уроку'} <span aria-hidden="true">→</span></span>
         </a>`;
       }).join('')}
     </div>
@@ -365,7 +373,16 @@ function home() {
 function lessonPage(lesson) {
   if (route.exercise) return targetedPracticePage(lesson.title, 'Упражнение урока');
   const index = course.lessons.indexOf(lesson);
-  return `<a class="back text-link" href="#/"><span aria-hidden="true">←</span> Все уроки</a>
+  if (route.guided) {
+    const delayed = route.guided === 'delayed';
+    const back = delayed ? '#/transfers' : '#/';
+    return `<a class="back text-link" href="${back}"><span aria-hidden="true">←</span> ${delayed ? 'Отложенные проверки' : 'Все уроки'}</a>
+      ${delayed ? `<header class="page-heading"><h1 tabindex="-1">${escape(lesson.title)}</h1></header>` :
+        heading(`Урок ${index + 1} из ${course.lessons.length} · ${lesson.minutes} мин`, lesson.title, lesson.goal)}
+      <div id="lesson-route" class="lesson-route"></div>`;
+  }
+  const guided = guidedLessonIds.has(lesson.id);
+  return `<a class="back text-link" href="${guided ? lessonLink(lesson) : '#/'}"><span aria-hidden="true">←</span> ${guided ? 'К маршруту урока' : 'Все уроки'}</a>
   ${heading(`Урок ${index + 1} из ${course.lessons.length} · ${lesson.minutes} мин`, lesson.title, lesson.goal)}
   <div class="lesson-layout">
     <section class="reading" aria-labelledby="scene-title">
@@ -740,7 +757,7 @@ function progressPage() {
   const diagnostics = Object.keys(state.diagnostics).length;
   const accuracy = state.attempts ? Math.round(state.correct / state.attempts * 100) + '%' : '—';
   return `${heading('Стартовый маршрут · N5', 'Учебный прогресс',
-    'Урок считается пройденным, когда на каждое упражнение в нём хотя бы раз дан верный ответ.')}
+    'Здесь сохраняются пройденные уроки и результаты заданий.')}
     <div class="stats">
       <div class="stat"><strong>${state.completed.length} / ${course.lessons.length}</strong><span>Уроков пройдено</span></div>
       <div class="stat"><strong>${format(state.attempts)}</strong><span>Попыток в уроках и их повторении</span></div>
@@ -751,6 +768,19 @@ function progressPage() {
     </section>
     <section class="progress-list" aria-labelledby="your-lessons"><h2 id="your-lessons">Результаты по урокам</h2>
       ${course.lessons.map(lesson => {
+        const guided = state.guide?.[lesson.id];
+        if (guided?.step && guided.step !== 'intro') {
+          const reinforcement = lessonRouteStatus(guided, 'main');
+          const delayed = lessonRouteStatus(guided, 'delayed');
+          return `<div class="progress-row progress-row-guided">
+            <a class="text-link" href="${lessonLink(lesson)}">${escape(lesson.title)}</a>
+            <span>${guided.completedAt ? 'Урок пройден' : 'Урок в процессе'}</span>
+            ${reinforcement || delayed ? `<div>
+              ${reinforcement ? `<div>Закрепление — <span>${escape(reinforcement)}</span></div>` : ''}
+              ${delayed ? `<div>Через три дня или позже — <span>${escape(delayed)}</span></div>` : ''}
+            </div>` : ''}
+          </div>`;
+        }
         const solved = lesson.exercises.filter(question => state.solved.includes(question.id)).length;
         return `<div class="progress-row">
           <a class="text-link" href="${lessonLink(lesson)}">${escape(lesson.title)}</a>
@@ -793,8 +823,11 @@ function readRoute() {
   if (page === 'lesson') {
     const lesson = course.lessons.find(item => item.id === id);
     if (lesson) {
-      const exerciseId = new URLSearchParams(query).get('exercise');
-      return { page, lesson, exercise: lesson.exercises.find(item => item.id === exerciseId) };
+      const params = new URLSearchParams(query);
+      const exercise = lesson.exercises.find(item => item.id === params.get('exercise'));
+      const guided = !exercise && params.get('classic') !== '1' && guidedLessonIds.has(lesson.id)
+        ? params.get('guided') === 'delayed' ? 'delayed' : 'main' : null;
+      return { page, lesson, exercise, guided };
     }
   }
   if (page === 'diagnostic') {
@@ -842,6 +875,8 @@ function render(focus = true) {
   coverageView?.controller.abort();
   coverageView?.local?.controller?.abort();
   foundationsView?.controller?.abort();
+  closeLessonRoute?.();
+  closeLessonRoute = null;
   readingSelection = null;
   if (route.page === 'offline') offline.revealed = null;
   route = readRoute();
@@ -850,7 +885,7 @@ function render(focus = true) {
     progress: progressPage, cards: cardLibraryPage, candidates: candidatePage, offline: offlinePage,
     library: knowledgeLibraryPage, 'library-notes': annotationsPage, 'library-offline': offlineReadingPage,
     foundations: foundationsPage, transfers: foundationsPage };
-  const exercises = page === 'review' ? batch?.kind !== 'cards' : ['lesson', 'diagnostic'].includes(page);
+  const exercises = page === 'review' ? batch?.kind !== 'cards' : page === 'diagnostic' || (page === 'lesson' && !route.guided);
   round = exercises ? createRound(page, lesson) : null;
   cardsView = page === 'review' && batch?.kind !== 'errors'
     ? { data: null, answer: null, review: null, correction: null, undo: null, notice: '', error: '',
@@ -871,6 +906,16 @@ function render(focus = true) {
   updateNav();
   main.innerHTML = pages[page](lesson);
   if (round) renderPractice();
+  if (route.guided) {
+    closeLessonRoute = mountLessonRoute(main.querySelector('#lesson-route'), {
+      lesson, part: route.guided, profileId: offline.profileId, request, escape, glossaryButton, feedbackSource,
+      profileChanged: () => loadAppSession().catch(() => {}),
+      updateState(value) {
+        state = value;
+        updateNav();
+      },
+    });
+  }
   if (cardsView) {
     renderCards(cardsView);
     void loadCards(cardsView);
@@ -1074,7 +1119,7 @@ function foundationUnitList(active) {
 
 function transferScheduleList(active) {
   const { schedule, units } = active.data;
-  const available = new Set(units.map(unit => unit.id));
+  const available = new Map(units.map(unit => [unit.id, unit]));
   const solved = active.workspace.solved;
   const due = schedule.some(item => item.status === 'due' && !solved.has(item.exerciseId));
   return `${due ? '' : '<p role="status">На сегодня отложенных проверок нет.</p>'}
@@ -1085,12 +1130,14 @@ function transferScheduleList(active) {
       locked: 'Через три дня после урока',
       waiting: item.dueAt ? 'Откроется ' + cardTime(item.dueAt) : 'Ожидает срока',
       due: item.dueAt ? 'Доступна · С ' + cardTime(item.dueAt) : 'Доступна сейчас',
-      complete: 'Проверка пройдена',
+      complete: (item.lessonRoute && lessonRouteStatus({ delayed: item.result }, 'delayed')) || 'Проверка пройдена',
     }[status] ?? '';
     const title = cardText(item.title);
+    const unit = available.get(item.lessonId);
+    const href = item.lessonRoute ? guidedTransferLink(item.lessonId) : foundationHref(item.lessonId, active.page);
+    const open = (status === 'due' && unit) || (status === 'complete' && item.lessonRoute);
     return `<li class="memory-card" data-transfer-lesson="${escape(item.lessonId)}" data-status="${escape(status)}">
-      <h2>${status === 'due' && available.has(item.lessonId) ?
-        `<a class="text-link" href="${escape(foundationHref(item.lessonId, active.page))}">${title}</a>` : title}</h2>
+      <h2>${open ? `<a class="text-link" href="${escape(href)}">${title}</a>` : title}</h2>
       <p>${label}</p>
     </li>`;
   }).join('')}</ul>`;
@@ -1142,12 +1189,19 @@ function createFoundationRound(active) {
 
 function dueTransferUnits(units, schedule, limit) {
   const due = new Map(schedule.filter(item => item.status === 'due').map(item => [item.exerciseId, item.lessonId]));
+  const lessonsDue = new Set(due.values());
   let remaining = limit ?? Infinity;
-  return units.map(unit => {
+  return units.flatMap(unit => {
+    if (!remaining) return [];
+    if (unit.lessonRoute) {
+      if (!lessonsDue.has(unit.id)) return [];
+      remaining--;
+      return [unit];
+    }
     const exercises = unit.exercises.filter(question => due.get(question.id) === unit.id).slice(0, remaining);
     remaining -= exercises.length;
-    return { ...unit, exercises };
-  }).filter(unit => unit.exercises.length);
+    return exercises.length ? [{ ...unit, exercises }] : [];
+  });
 }
 
 async function loadFoundations(active, focus = false) {
@@ -1184,9 +1238,11 @@ async function loadFoundations(active, focus = false) {
     data.solvedIds.forEach(id => active.workspace.solved.add(id));
     active.data = data;
     if (transfer) data.units = dueTransferUnits(data.units, data.schedule, active.limit);
-    active.unit = transfer && active.limit && !active.unitId && data.units.length ?
-      { title: 'Отложенные проверки', exercises: data.units.flatMap(unit => unit.exercises) } :
-      data.units.find(unit => unit.id === active.unitId);
+    active.guidedUnits = data.units.filter(unit => unit.lessonRoute);
+    const exercises = data.units.filter(unit => !unit.lessonRoute).flatMap(unit => unit.exercises);
+    active.unit = transfer && active.limit && !active.unitId && exercises.length ?
+      { title: 'Отложенные проверки', exercises } :
+      data.units.find(unit => !unit.lessonRoute && unit.id === active.unitId);
     if (active.unit) active.round = createFoundationRound(active);
     else if (active.unitId && !(transfer && data.schedule.some(item => item.lessonId === active.unitId))) {
       active.error = 'Такого раздела нет. Выберите раздел из списка.';
@@ -1218,12 +1274,14 @@ function foundationSummary(active) {
   const transfer = active.page === 'transfers';
   const { remaining } = foundationCounts([unit], workspace.solved);
   const next = transfer ? null : data.units[data.units.indexOf(unit) + 1];
+  const guided = transfer && active.limit ? active.guidedUnits : [];
   return `<h2 tabindex="-1">${transfer ? (remaining ? 'Проверка завершена' : 'Проверка пройдена') :
     remaining ? 'Упражнения пройдены' : 'Раздел завершён'}</h2>
     <p>${foundationProgress([unit], workspace.solved)}</p>
     <div class="actions">
       ${remaining ? '<button class="button primary" type="button" data-action="foundation-again">Повторить оставшиеся</button>' :
         next ? button(escape(foundationHref(next.id)), 'Следующий раздел') : ''}
+      ${guided.map(item => button(guidedTransferLink(item.id), cardText(item.title), 'outline')).join('')}
       ${button(foundationHref(null, active.page), transfer ? 'К отложенным проверкам' : 'К разделам', 'outline')}
     </div>`;
 }
@@ -2522,7 +2580,13 @@ function selectedReadingText(control) {
   const range = selection.getRangeAt(0);
   const inside = [...scope.querySelectorAll('[data-glossary-text]')].some(text =>
     text.contains(range.startContainer) && text.contains(range.endContainer));
-  return inside ? range.toString() : '';
+  if (!inside) return '';
+  if (scope.classList.contains('lesson-route-panel')) {
+    const text = range.cloneContents();
+    text.querySelectorAll('rt').forEach(reading => reading.remove());
+    return text.textContent;
+  }
+  return range.toString();
 }
 
 function readingTextForClick(control, click) {
@@ -3692,6 +3756,7 @@ function loadAppSession() {
     }
     const profileId = data.profileId ?? null;
     const profileChanged = Boolean(course) && offline.profileId !== profileId;
+    guidedLessonIds = new Set(Array.isArray(data.guidedLessonIds) ? data.guidedLessonIds : []);
     try {
       await rememberOfflineLibraryProfile(profileId);
       libraryMarkerError = false;
@@ -3721,7 +3786,7 @@ function loadAppSession() {
       annotationWorkspace = null;
       practiceWorkspaces.clear();
       if (knowledgeLibrary || cardLibrary?.screen?.fromLibrary || glossaryView || annotationsView ||
-          annotationEditor || offlineReading || coverageView || foundationsView ||
+          annotationEditor || offlineReading || coverageView || foundationsView || closeLessonRoute ||
           ['home', 'plan', 'today', 'progress'].includes(route.page)) {
         render(Boolean(glossaryView || annotationEditor));
       }

@@ -203,6 +203,60 @@ progress::-moz-progress-bar { background: var(--pine); border-radius: 1rem; }
 .feedback-source dl div { display: flex; flex-wrap: wrap; gap: 0 .45rem; }
 .feedback-source dt { color: var(--muted); }
 .feedback-source dd { min-width: 0; margin: 0; }
+.lesson-route { max-width: 52rem; }
+.lesson-route-stages {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .45rem;
+  list-style: none; margin: 0 0 .85rem; padding: 0;
+}
+.lesson-route-stages li {
+  min-width: 0; padding: .53rem .65rem; border: 1px solid var(--line); border-radius: .55rem;
+  background: var(--surface); color: var(--muted); font-size: .88rem; font-weight: 650;
+  text-align: center; overflow-wrap: anywhere;
+}
+.lesson-route-stages .done { color: var(--pine-dark); background: var(--mint); }
+.lesson-route-stages [aria-current="step"] { border-color: #9c726e; color: #522b2a; background: #f3e5e3; }
+.lesson-route-panel {
+  min-width: 0; padding: clamp(1rem, 3.5vw, 2rem); background: var(--surface);
+  border: 1px solid var(--line); border-radius: 1rem; overflow-wrap: anywhere;
+}
+.lesson-route-header {
+  display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between;
+  gap: .9rem; margin-bottom: 1rem;
+}
+.lesson-route-preference { display: grid; gap: .25rem; max-width: 100%; color: var(--muted); font-size: .85rem; font-weight: 650; }
+.lesson-route-preference select {
+  max-width: 100%; min-height: 2.65rem; padding: .35rem .5rem; border: 1px solid #a7b3a5;
+  border-radius: .5rem; color: var(--ink); background: white; font: inherit;
+}
+.lesson-route-cards {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem;
+  list-style: none; padding: 0; margin: 0;
+}
+.lesson-route-card { padding: .85rem; border: 1px solid var(--line); border-radius: .7rem; }
+.lesson-route-card h3 { margin-bottom: .35rem; padding-top: .13rem; }
+.lesson-route-example { margin-top: .7rem; padding: .6rem .75rem; border-radius: .55rem; background: #f5f2e9; }
+.lesson-route rt { font-size: .58em; }
+.lesson-route-reveal {
+  min-height: 2.7rem; padding: .2rem 0; border: 0; background: none; color: var(--pine-dark);
+  font: inherit; font-size: .85rem; text-decoration: underline; text-underline-offset: .2em;
+}
+.lesson-route-fields { min-width: 0; margin: 0; padding: 0; border: 0; }
+#lesson-route-answer {
+  display: block; width: min(100%, 35rem); min-height: 46px; margin-top: .35rem; padding: .45rem .7rem;
+  border: 1px solid #a7b3a5; border-radius: .6rem; color: var(--ink); background: white; font: inherit;
+}
+textarea#lesson-route-answer { resize: vertical; }
+.lesson-route-hint { margin-top: .7rem; padding: .65rem .8rem; border-radius: .55rem; background: var(--mint); }
+.lesson-route-classic { display: inline-block; margin-top: 1rem; }
+.lesson-route-reviews { margin-top: .75rem; }
+.lesson-route-reviews summary { cursor: pointer; font-weight: 650; }
+.lesson-route-reviews ul { padding-inline-start: 1.4rem; }
+
+@media (max-width: 43rem) {
+  .lesson-route-stages { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lesson-route-cards { grid-template-columns: 1fr; }
+}
+
 .tutor { margin-top: .85rem; }
 .tutor button[aria-disabled="true"] { cursor: default; }
 .tutor-status, .tutor-text { overflow-wrap: anywhere; }
@@ -544,6 +598,7 @@ progress::-moz-progress-bar { background: var(--pine); border-radius: 1rem; }
   .stats { gap: .35rem; }
   .stat { overflow-wrap: anywhere; }
   .progress-row { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) auto; }
+  .progress-row-guided { grid-template-columns: 1fr; gap: .25rem; }
 }
 
 @media (max-width: 380px) {

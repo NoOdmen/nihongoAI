@@ -163,7 +163,12 @@ test('миграция v13 сохраняет учебный вход, осно�
   }
   {
     using v13 = new DatabaseSync(path);
-    v13.exec('DROP TABLE transfer_attempts; PRAGMA user_version = 13;');
+    v13.exec(`
+      DROP TABLE lesson_route_events;
+      DROP TABLE lesson_route_preferences;
+      DROP TABLE transfer_attempts;
+      PRAGMA user_version = 13;
+    `);
   }
   using migrated = open(path);
   using db = new DatabaseSync(path);

@@ -1,0 +1,180 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import test from 'node:test';
+import { progressFilename } from '../lib/profile.mjs';
+import { launch } from '../scripts/qa-server.mjs';
+
+const root = resolve(import.meta.dirname, '..');
+const lessonId = 'meeting-plans';
+const hour = 3600000;
+
+async function call(server, path, body) {
+  const response = await fetch(server.url + '/api/' + path, body === undefined ? {} : {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  });
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+  return { status: response.status, data: await response.json() };
+}
+
+async function ok(server, path, body) {
+  const response = await call(server, path, body);
+  assert.equal(response.status, 200, JSON.stringify(response.data));
+  return response.data;
+}
+
+function command(view, action, fields = {}) {
+  const { profileId, lessonId, version, part, step, revision } = view;
+  return { profileId, lessonId, version, part, step, revision, requestId: randomUUID(), action, ...fields };
+}
+
+const lessonPath = part => 'lesson-route?lesson=' + lessonId + '&part=' + part;
+const stepAction = (server, view, action, fields) => ok(server, 'lesson-route', command(view, action, fields));
+
+async function finishPreparation(server, view) {
+  for (const [step, action, answer] of [
+    ['words', 'advance'], ['words-check', 'answer', '図書館'], ['words-check', 'advance'],
+    ['words-check', 'answer', '四時'], ['words-check', 'advance'], ['kanji', 'advance'],
+    ['kanji-check', 'hint'], ['kanji-check', 'answer', 'なんじ'], ['kanji-check', 'advance'],
+    ['kanji-check', 'answer', 'としょかん'], ['kanji-check', 'advance'], ['grammar', 'advance'],
+    ['grammar-check', 'answer', 'で'], ['grammar-check', 'advance'],
+  ]) {
+    assert.equal(view.step, step);
+    if (action === 'answer') assert.equal(Object.hasOwn(view.content.question, 'answers'), false);
+    view = await stepAction(server, view, action, answer ? { answer } : {});
+    if (step === 'kanji-check' && action === 'hint') assert.equal(view.content.hint.reading, 'なんじ');
+    if (step === 'kanji-check' && answer === 'なんじ') assert.equal(view.feedback.status, 'assisted');
+    if (view.step === 'kanji') assert.equal(view.content.cards.find(card => card.term === '図書館').known, true);
+  }
+  assert.equal(view.step, 'reinforcement');
+  assert.equal(Object.hasOwn(view.content.question, 'ja'), false);
+  assert.equal(Object.hasOwn(view.content, 'hint'), false);
+  return view;
+}
+
+function advanceClock(profile, completedAt) {
+  using database = new DatabaseSync(join(profile, progressFilename));
+  // Change this synthetic profile's completion time without changing any real clock or attempts.
+  const query = database.prepare(`UPDATE lesson_route_events
+    SET state_json = json_set(state_json, '$.completedAt', ?)
+    WHERE lesson_id = ? AND revision = (
+      SELECT max(revision) FROM lesson_route_events WHERE lesson_id = ?
+    )`);
+  assert.equal(query.run(completedAt, lessonId, lessonId).changes, 1);
+}
+
+test('Четыре шага, сохранение места, повтор запроса и замена прежней проверки одним новым заданием', async () => {
+  const workspace = await mkdtemp(join(tmpdir(), 'nihongo-lesson-route-http-'));
+  const profile = join(workspace, 'profile');
+  let server = await launch(root, profile);
+  try {
+    const session = await ok(server, 'session');
+    assert.deepEqual(session.guidedLessonIds, [lessonId]);
+    assert.equal((await call(server, 'lesson-route?lesson=cafe-order')).status, 404);
+    assert.equal((await ok(server, lessonPath('delayed'))).step, 'delayed-locked');
+    for (const [exerciseId, answer] of [
+      ['meeting-plans-time', 'に'], ['meeting-plans-place', 'で'], ['meeting-plans-combine', 'にで'],
+    ]) {
+      const { result } = await ok(server, 'attempts', { exerciseId, answer, mode: 'lesson', requestId: randomUUID() });
+      assert.equal(result.correct, true);
+    }
+    assert.equal((await ok(server, 'transfers')).schedule.find(item => item.lessonId === lessonId).exerciseId, 'transfer-meeting-exhibition');
+    const before = await ok(server, 'progress/export');
+    const intro = await ok(server, lessonPath('main'));
+    assert.equal(intro.step, 'intro');
+    assert.equal(intro.mode, 'unfamiliar');
+    assert.equal((await call(server, 'lesson-route', command(intro, 'advance', { profileId: randomUUID() }))).status, 409);
+
+    const always = command(intro, 'preference', { value: 'always' });
+    const selected = await ok(server, 'lesson-route', always);
+    assert.equal(selected.mode, 'always');
+    const start = command(selected, 'advance');
+    const [first, repeated] = await Promise.all([ok(server, 'lesson-route', start), ok(server, 'lesson-route', start)]);
+    assert.equal(first.step, 'words');
+    assert.equal(repeated.revision, first.revision);
+    assert.ok(first.content.cards.every(card => !card.known));
+    const onDemand = await stepAction(server, first, 'preference', { value: 'on-demand' });
+    assert.equal(onDemand.mode, 'on-demand');
+    assert.equal((await ok(server, 'lesson-route', always)).mode, 'on-demand');
+    assert.equal((await call(server, 'lesson-route', command(first, 'advance'))).status, 409);
+    await server.stop();
+    server = await launch(root, profile);
+    const resumed = await ok(server, lessonPath('main'));
+    assert.equal(resumed.step, 'words');
+    assert.equal(resumed.mode, 'on-demand');
+
+    const ready = await finishPreparation(server, resumed);
+    const finish = command(ready, 'answer', { answer: '４時に 駅の前で 会いましょう。' });
+    const result = await ok(server, 'lesson-route', finish);
+    assert.equal(result.step, 'complete');
+    assert.equal(result.progress.reinforcement, 'independent');
+    assert.equal(result.feedback.source.chapterId, lessonId);
+    assert.equal(Date.parse(result.progress.dueAt) - Date.parse(result.progress.completedAt), 72 * hour);
+    assert.ok(result.state.completed.includes(lessonId));
+    assert.equal((await ok(server, 'lesson-route', finish)).revision, result.revision);
+    const schedule = (await ok(server, 'transfers')).schedule.filter(item => item.lessonId === lessonId);
+    assert.equal(schedule.length, 1);
+    assert.equal(schedule[0].status, 'waiting');
+    assert.equal(schedule[0].lessonRoute, true);
+
+    await server.stop();
+    advanceClock(profile, new Date(Date.now() - 73 * hour).toISOString());
+    server = await launch(root, profile);
+    const today = await ok(server, 'study-plan?mode=today');
+    assert.equal(today.steps.find(step => step.kind === 'transfers').limit, 1);
+    const due = await ok(server, 'transfers');
+    assert.deepEqual(due.units.map(unit => [unit.id, unit.lessonRoute]), [[lessonId, true]]);
+    const delayed = await ok(server, lessonPath('delayed'));
+    assert.equal(delayed.step, 'delayed');
+    assert.equal(Object.hasOwn(delayed.content.question, 'ja'), false);
+    const aided = await stepAction(server, delayed, 'hint');
+    assert.ok(aided.content.hint);
+    const final = await stepAction(server, aided, 'answer', { answer: '図書館の前で五時に会いましょう。' });
+    assert.equal(final.progress.delayed, 'assisted');
+    assert.equal(final.step, 'delayed-complete');
+    assert.ok(!(await ok(server, 'study-plan?mode=today')).steps.some(step => step.kind === 'transfers'));
+    const after = await ok(server, 'progress/export');
+    assert.deepEqual(after.attempts, before.attempts);
+    assert.deepEqual(after.memory, before.memory);
+    assert.deepEqual(after.preferences, before.preferences);
+  } finally {
+    await server.stop();
+    await rm(workspace, { recursive: true, force: true, maxRetries: 3 });
+  }
+});
+
+test('Незнакомый вариант сохраняется на разбор без штрафа, а поздний правильный ответ подтверждает самостоятельность', async () => {
+  const workspace = await mkdtemp(join(tmpdir(), 'nihongo-lesson-route-review-'));
+  const profile = join(workspace, 'profile');
+  let server = await launch(root, profile);
+  try {
+    const start = await stepAction(server, await ok(server, lessonPath('main')), 'advance');
+    const ready = await finishPreparation(server, start);
+    const alternative = '駅の前で午後四時に待ち合わせましょう。';
+    const pending = await stepAction(server, ready, 'answer', { answer: alternative });
+    assert.equal(pending.progress.reinforcement, 'review');
+    assert.equal(pending.progress.reviews[0].answer, alternative);
+    assert.equal(pending.feedback.status, 'review');
+    assert.ok(pending.state.completed.includes(lessonId));
+    assert.equal(pending.state.attempts, 0);
+    const history = await ok(server, 'progress/export');
+    assert.doesNotMatch(JSON.stringify(history), new RegExp(alternative, 'u'));
+    assert.ok(history.lessonRoutes.events.some(event => event.needsReview));
+
+    await server.stop();
+    advanceClock(profile, new Date(Date.now() - 73 * hour).toISOString());
+    server = await launch(root, profile);
+    assert.equal((await ok(server, lessonPath('main'))).progress.reviews[0].answer, alternative);
+    const delayed = await ok(server, lessonPath('delayed'));
+    const final = await stepAction(server, delayed, 'answer', { answer: '５時に図書館の前で会いましょう' });
+    assert.equal(final.progress.delayed, 'independent');
+    assert.equal(final.progress.reinforcement, 'review');
+    assert.equal((await ok(server, 'session')).state.guide[lessonId].delayed, 'independent');
+  } finally {
+    await server.stop();
+    await rm(workspace, { recursive: true, force: true, maxRetries: 3 });
+  }
+});

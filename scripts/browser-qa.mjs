@@ -123,6 +123,8 @@ try {
   }
   await narrow.getByRole('link', { name: /Следующий урок/u }).click();
   await narrow.getByRole('heading', { level: 1, name: 'Время и место встречи' }).waitFor();
+  await narrow.getByRole('button', { name: 'Начать урок' }).waitFor();
+  await narrow.getByRole('link', { name: 'Прежние упражнения урока' }).click();
   for (const value of ['に', 'で', 'にで']) {
     await answer(narrow, value, true);
     await advance(narrow);
