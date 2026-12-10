@@ -1,3 +1,8 @@
+import {
+  saveOfflinePack, loadOfflinePack, listOfflineEvents, queueOfflineReview,
+  finishOfflineReview, markOfflineConflict, discardOfflineConflict,
+} from './offline-store.js';
+
 const main = document.querySelector('#content');
 const nav = document.querySelector('#nav');
 const escape = value => String(value).replace(/[&<>"']/g, character =>
@@ -21,6 +26,8 @@ let round;
 let cardsView;
 let cardLibrary;
 let planView;
+let sessionRequest;
+const offline = { pack: null, events: [], loaded: false, connected: false, busy: false, notice: '', error: '' };
 
 async function request(path, options) {
   const response = await fetch('/api/' + path, options);
@@ -46,15 +53,17 @@ function heading(kicker, title, description) {
 }
 
 function updateNav() {
-  nav.innerHTML = [
+  const offlineLink = ['offline', '#/offline', 'Офлайн'];
+  nav.innerHTML = (course ? [
     ['home', '#/', 'Уроки'],
     ['plan', '#/plan', 'План занятия'],
     ['review', '#/review', 'Повторение'],
     ['cards', '#/cards', 'Карточки'],
+    offlineLink,
     ['progress', '#/progress', 'Прогресс'],
-  ].map(([page, href, label]) => {
+  ] : [offlineLink]).map(([page, href, label]) => {
     const active = page === route.page || (page === 'home' && ['lesson', 'diagnostic'].includes(route.page));
-    const count = page === 'review' && state.pending.length
+    const count = page === 'review' && state?.pending.length
       ? ` <span class="nav-count" aria-label="${state.pending.length} заданий">${state.pending.length}</span>`
       : '';
     return `<a href="${href}"${active ? ' aria-current="page"' : ''}>${label}${count}</a>`;
@@ -290,6 +299,7 @@ function progressPage() {
 function readRoute() {
   const [path, query] = location.hash.split('?');
   const [, page, id] = path.split('/');
+  if (page === 'offline' || !course) return { page: 'offline' };
   if (page === 'lesson') {
     const lesson = course.lessons.find(item => item.id === id);
     if (lesson) return { page, lesson };
@@ -323,14 +333,16 @@ function createRound(mode, lesson, restart = false) {
 }
 
 function render(focus = true) {
+  if (route.page === 'offline') offline.revealed = null;
   route = readRoute();
   const { page, lesson, batch } = route;
   const pages = { home, plan: planPage, review: reviewPage, lesson: lessonPage, diagnostic: diagnosticPage,
-    progress: progressPage, cards: cardLibraryPage };
+    progress: progressPage, cards: cardLibraryPage, offline: offlinePage };
   const exercises = page === 'review' ? batch?.kind !== 'cards' : ['lesson', 'diagnostic'].includes(page);
   round = exercises ? createRound(page, lesson) : null;
   cardsView = page === 'review' && batch?.kind !== 'errors'
-    ? { data: null, answer: null, review: null, correction: null, notice: '', error: '', busy: true, batch, cardIds: null } : null;
+    ? { data: null, answer: null, review: null, correction: null, undo: null, notice: '', error: '',
+        busy: true, batch, cardIds: null, ratedInBatch: new Set() } : null;
   cardLibrary = page === 'cards'
     ? { cards: [], q: '', hasMore: false, loaded: false, busy: false, screen: null, notice: '', error: '' } : null;
   planView = page === 'plan' ? { data: null, error: '', busy: true, retry: false } : null;
@@ -343,6 +355,11 @@ function render(focus = true) {
   }
   if (cardLibrary) void loadCardLibrary(cardLibrary);
   if (planView) void loadPlan(planView);
+  if (page === 'offline') {
+    if (location.hash.split('?')[0] !== '#/offline') history.replaceState(null, '', '#/offline');
+    renderOffline();
+    void updateOffline('open');
+  }
   document.title = main.querySelector('h1').textContent.trim().replace(/\s+/gu, ' ') + ' · NihongoAI';
   window.scrollTo(0, 0);
   if (focus) main.querySelector('h1').focus({ preventScroll: true });
@@ -569,6 +586,28 @@ function cardCorrectionForm(card, pending) {
   </form>`;
 }
 
+function cardUndoForm(card, pending) {
+  return `<form id="card-undo-form" class="card-correction-form" aria-labelledby="card-undo-question">
+    <p id="card-undo-question">Отменить оценку «${escape(cardRatings[card.lastReview.rating])}»? Восстановится прежнее расписание карточки.</p>
+    <div class="actions">
+      <button class="button primary" id="card-undo-submit" type="submit">
+        ${pending ? 'Повторить отправку отмены' : 'Подтвердить отмену оценки'}
+      </button>
+      ${pending ? '' : '<button class="button outline" type="button" data-action="card-undo-cancel">Оставить оценку</button>'}
+    </div>
+  </form>`;
+}
+
+function cardHistoryActions(active, card) {
+  if (active.correction?.cardId === card.id) return cardCorrectionForm(card, active.correction.request);
+  if (active.undo?.cardId === card.id && card.lastReview.canUndo) return cardUndoForm(card, active.undo.request);
+  const disabled = active.review || active.correction?.request || active.undo?.request ? ' disabled' : '';
+  return `<div class="actions">
+    <button class="button outline" type="button" data-action="card-correct-open"${disabled}>Исправить оценку</button>
+    ${card.lastReview.canUndo ? `<button class="button outline" type="button" data-action="card-undo-open"${disabled}>Отменить оценку</button>` : ''}
+  </div>`;
+}
+
 function cardReviewHistory(active, open) {
   const reviewed = active.data?.cards.filter(card => card.lastReview)
     .sort((left, right) => Date.parse(right.lastReview.reviewedAt) - Date.parse(left.lastReview.reviewedAt));
@@ -580,8 +619,7 @@ function cardReviewHistory(active, open) {
         <p><strong>${cardText(card.prompt)}</strong></p>
         <p>Последняя оценка «${escape(cardRatings[card.lastReview.rating])}» · ${cardTime(card.lastReview.reviewedAt)}</p>
         <p>${card.available ? 'Повтор доступен с' : 'Следующий повтор'} ${cardTime(card.dueAt)}</p>
-        ${active.correction?.cardId === card.id ? cardCorrectionForm(card, active.correction.request) :
-          `<button class="button outline" type="button" data-action="card-correct-open"${active.review || active.correction?.request ? ' disabled' : ''}>Исправить оценку</button>`}
+        ${cardHistoryActions(active, card)}
       </li>`).join('')}
     </ul>
   </details>`;
@@ -595,7 +633,7 @@ function renderCards(active, focusSelector) {
   panel.innerHTML = `${active.notice ? `<p class="card-notice" id="card-notice" role="status" tabindex="-1">${active.notice}</p>` : ''}
     ${active.error ? `<p class="form-error" id="card-error" role="alert" tabindex="-1">${escape(active.error)}</p>` : ''}
     ${cardContent(active)}${cardReviewHistory(active, historyOpen)}`;
-  if (active.correction?.request) {
+  if (active.correction?.request || active.undo?.request) {
     panel.querySelectorAll('[data-action="card-rate"], [data-action="card-reveal"], [data-action="cards-load"]')
       .forEach(button => button.setAttribute('aria-disabled', 'true'));
   }
@@ -633,7 +671,7 @@ async function loadCards(active, focusSelector) {
 
 function refreshAfterPractice() {
   const active = cardsView;
-  if (!active || active.answer !== null || active.correction?.request || active.data?.supported === false) return;
+  if (!active || active.answer !== null || active.correction?.request || active.undo?.request || active.data?.supported === false) return;
   if (active.busy) {
     active.refresh = true;
     return;
@@ -644,7 +682,7 @@ function refreshAfterPractice() {
 
 async function submitCardCorrection(form) {
   const active = cardsView;
-  if (!active?.correction || active.busy || active.review) return;
+  if (!active?.correction || active.busy || active.review || active.undo?.request) return;
   const card = active.data.cards.find(item => item.id === active.correction.cardId);
   if (!card?.lastReview) return;
   const rating = new FormData(form).get('rating');
@@ -686,14 +724,55 @@ async function submitCardCorrection(form) {
   await loadCards(active, '#card-notice');
 }
 
+async function submitCardUndo() {
+  const active = cardsView;
+  if (!active?.undo || active.busy || active.review || active.correction?.request) return;
+  const card = active.data.cards.find(item => item.id === active.undo.cardId);
+  if (!card?.lastReview?.canUndo) return;
+  active.undo.request ??= {
+    ...cardIdentity(card), reviewRequestId: card.lastReview.requestId, requestId: crypto.randomUUID(),
+  };
+  active.busy = true;
+  active.error = '';
+  active.notice = '';
+  main.querySelectorAll('#cards button').forEach(button => button.setAttribute('aria-disabled', 'true'));
+  try {
+    await postCard('cards/undo', active.undo.request);
+    if (active.ratedInBatch.delete(card.id)) active.cardIds.unshift(card.id);
+    active.answer = null;
+    active.notice = 'Оценка отменена. Прежнее расписание восстановлено.';
+  } catch (error) {
+    if (error.status !== 409) {
+      active.busy = false;
+      active.error = 'Не удалось подтвердить отмену оценки. Повторите отправку.';
+      renderCards(active, '#card-error');
+      return;
+    }
+    active.notice = 'Оценка, расписание или содержание карточки изменились. Проверьте текущий срок.';
+  }
+  active.undo = null;
+  await loadCards(active, '#card-notice');
+}
+
 async function handleCards(control) {
   const active = cardsView;
-  if (!active || active.busy || active.correction?.request) return;
+  if (!active || active.busy || active.correction?.request || active.undo?.request) return;
   const { action, rating } = control.dataset;
+  if (action === 'card-undo-open' || action === 'card-undo-cancel') {
+    if (active.review) return;
+    const cardId = control.closest('[data-review-card]').dataset.reviewCard;
+    if (!active.data.cards.some(card => card.id === cardId && card.lastReview?.canUndo)) return;
+    active.correction = null;
+    active.undo = action === 'card-undo-open' ? { cardId, request: null } : null;
+    renderCards(active, active.undo ? '#card-undo-submit' :
+      `[data-review-card="${CSS.escape(cardId)}"] [data-action="card-undo-open"]`);
+    return;
+  }
   if (action === 'card-correct-open' || action === 'card-correct-cancel') {
     if (active.review) return;
     const cardId = control.closest('[data-review-card]').dataset.reviewCard;
     if (!active.data.cards.some(card => card.id === cardId && card.lastReview)) return;
+    active.undo = null;
     active.correction = action === 'card-correct-open' ? { cardId, request: null } : null;
     renderCards(active, active.correction ? '#card-correction-form input:checked' :
       `[data-review-card="${CSS.escape(cardId)}"] [data-action="card-correct-open"]`);
@@ -712,6 +791,7 @@ async function handleCards(control) {
   active.notice = '';
   if (!revealing && !active.review) {
     active.correction = null;
+    active.undo = null;
     active.review = {
       requestId: crypto.randomUUID(),
       cardId: card.id,
@@ -730,10 +810,14 @@ async function handleCards(control) {
     if (revealing) {
       active.answer = data.answer;
     } else {
-      if (active.batch) active.cardIds = active.cardIds.filter(id => id !== card.id);
+      if (active.batch) {
+        active.ratedInBatch.add(card.id);
+        active.cardIds = active.cardIds.filter(id => id !== card.id);
+      }
       active.answer = null;
       active.review = null;
       active.correction = null;
+      active.undo = null;
       active.notice = `Оценка сохранена. Следующий повтор этой карточки ${cardTime(data.card.dueAt)}.`;
       await loadCards(active, '#card-notice');
       return;
@@ -743,6 +827,7 @@ async function handleCards(control) {
       active.answer = null;
       active.review = null;
       active.correction = null;
+      active.undo = null;
       active.notice = 'Расписание или содержание карточки изменилось.';
       await loadCards(active, '#card-notice');
       return;
@@ -933,8 +1018,8 @@ function cardIdentity(card) {
   return { cardId: card.id, revision: card.revision, contentVersion: card.contentVersion };
 }
 
-function postCard(path, body) {
-  return request(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+function postCard(path, body, signal) {
+  return request(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal });
 }
 
 function editorDraft(form) {
@@ -1048,9 +1133,275 @@ function handleCardLibrary(control) {
   }
 }
 
+function offlinePage() {
+  return `<header class="page-heading"><h1 tabindex="-1">Офлайн-повторение</h1></header>
+    <div id="offline-panel" class="offline-panel"></div>`;
+}
+
+function offlineCandidate() {
+  const outstanding = new Set(offline.events.map(event => event.cardId));
+  return offline.pack?.cards.find(card => !outstanding.has(card.id) && Date.parse(card.dueAt) <= Date.now());
+}
+
+function offlineAnswerRevealed(card) {
+  return offline.revealed?.id === card.id && offline.revealed.revision === card.revision &&
+    offline.revealed.contentVersion === card.contentVersion;
+}
+
+function offlinePractice() {
+  if (!offline.pack) return '';
+  const card = offlineCandidate();
+  if (!card) return '<p>В этом наборе сейчас нет карточек к повторению.</p>';
+  return `<article class="memory-card offline-practice" aria-labelledby="offline-question">
+    <h2 id="offline-question" class="managed-card-prompt" tabindex="-1">${cardText(card.prompt)}</h2>
+    ${offlineAnswerRevealed(card) ? `<div class="feedback" id="offline-answer" tabindex="-1">
+      <p class="feedback-title">Ответ</p>
+      <p class="managed-card-prompt">${cardText(card.answer)}</p>
+    </div>${ratingButtons('offline-rate')}` :
+      '<button class="button primary card-reveal" type="button" data-action="offline-reveal">Показать ответ</button>'}
+  </article>`;
+}
+
+function offlineEventHistory() {
+  if (!offline.events.length) return '';
+  const prompts = new Map(offline.pack?.cards.map(card => [card.id, card.prompt]));
+  return `<section class="card-history" aria-labelledby="offline-events-title">
+    <h2 id="offline-events-title">Локальная очередь оценок</h2>
+    <ol class="card-history-list">${offline.events.map(event => {
+      const conflicted = event.status === 'conflict';
+      const prompt = prompts.get(event.cardId);
+      return `<li data-offline-event="${escape(event.requestId)}">
+        ${prompt ? `<p class="managed-card-prompt">${cardText(prompt)}</p>` : `<p>Карточка <code>${escape(event.cardId)}</code></p>`}
+        <p>${conflicted ? 'Конфликт' : 'Ожидает отправки'} · «${escape(cardRatings[event.rating])}» · ${cardTime(event.reviewedAt)}</p>
+        ${conflicted ? `<p>${escape(event.reason)}</p>
+          <button type="button" class="button outline" data-action="offline-discard">Удалить конфликтную оценку</button>` : ''}
+      </li>`;
+    }).join('')}</ol>
+  </section>`;
+}
+
+function renderOffline(focus) {
+  const panel = main.querySelector('#offline-panel');
+  if (!panel) return;
+  const focused = document.activeElement;
+  const keepFocus = panel.contains(focused);
+  const previous = keepFocus && (focused.id ? `#${CSS.escape(focused.id)}` : focused.dataset.action
+    ? `[data-action="${CSS.escape(focused.dataset.action)}"]${focused.dataset.rating ? `[data-rating="${CSS.escape(focused.dataset.rating)}"]` : ''}` : null);
+  const local = offline.connected && typeof offline.profileId === 'string';
+  const controlled = Boolean(navigator.serviceWorker?.controller);
+  const label = offline.pack?.profileId ?? offline.profileId;
+  const connected = offline.connected ? 'Сервер доступен' : 'Связи с сервером нет';
+  const profile = label ? `<p><strong>Локальный профиль</strong> <code title="${escape(label)}">${escape(label.slice(0, 8))}</code></p>` : '';
+  panel.innerHTML = `
+    <p id="offline-notice" class="card-notice" role="status" tabindex="-1">${escape(offline.notice)}</p>
+    <p id="offline-error" class="form-error" role="alert" tabindex="-1">${escape(offline.error)}</p>
+    <section class="memory-card offline-preparation" aria-label="Подготовка офлайн-набора">
+      <p><strong>${connected}</strong></p>
+      ${profile}
+      ${offline.pack ? `<p>Набор подготовлен ${cardTime(offline.pack.preparedAt)}</p>` : '<p>Офлайн-набор ещё не подготовлен.</p>'}
+      ${offline.profileId === null && offline.connected ? '<p>Подготовка набора доступна в локальном профиле.</p>' : ''}
+      ${offline.otherProfile ? '<p>На этом устройстве есть набор другого профиля. Его оценки сохраняются отдельно.</p>' : ''}
+      ${local && !controlled ? `<p>${escape(offline.workerError || (offline.workerReady
+        ? 'Обновите страницу, чтобы включить загрузку приложения без сети.' : 'Готовим приложение к работе без сети…'))}</p>` : ''}
+      ${!offline.connected && !offline.pack ? '<p>Подключитесь к серверу и подготовьте набор карточек.</p>' : ''}
+      <div class="actions">
+        ${local ? `<button type="button" class="button primary" data-action="offline-prepare"${controlled && offline.loaded ? '' : ' disabled'}>Подготовить офлайн-набор</button>` : ''}
+        ${local && !controlled && offline.workerReady ? '<button type="button" class="button outline" data-action="offline-reload">Перезагрузить страницу</button>' : ''}
+        <button type="button" class="button outline" data-action="offline-sync">Отправить оценки</button>
+      </div>
+      <p class="meta offline-storage-note">Оценки отправляются, пока приложение открыто. Браузер может удалить локальные данные.</p>
+    </section>
+    ${offlinePractice()}${offlineEventHistory()}`;
+  if (offline.busy) panel.querySelectorAll('button').forEach(button => button.setAttribute('aria-disabled', 'true'));
+  const next = focus || previous;
+  if (keepFocus && next) (panel.querySelector(next) ?? panel.querySelector('[data-action="offline-sync"]'))?.focus();
+}
+
+function registerOfflineWorker() {
+  if (!navigator.serviceWorker) {
+    offline.workerError = 'Этот браузер не может включить офлайн-загрузку. Откройте приложение по HTTPS или на localhost.';
+    return;
+  }
+  if (offline.workerRegistration) return;
+  offline.workerRegistration = navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' })
+    .then(() => navigator.serviceWorker.ready)
+    .then(() => {
+      offline.workerReady = true;
+      offline.workerError = '';
+    }).catch(() => {
+      offline.workerRegistration = null;
+      offline.workerError = 'Не удалось включить офлайн-загрузку. Проверьте связь и перезагрузите страницу.';
+    }).finally(() => renderOffline());
+}
+
+function loadAppSession() {
+  if (!sessionRequest) sessionRequest = request('session', { signal: AbortSignal.timeout(6000) }).then(data => {
+    const profileId = data.profileId ?? null;
+    if (!course || offline.profileId !== profileId) {
+      ({ course, state } = data);
+      questions = new Map([
+        ...course.diagnostic,
+        ...course.lessons.flatMap(lesson => lesson.exercises),
+      ].map(question => [question.id, question]));
+      offline.revealed = null;
+      if (offline.pack?.profileId !== profileId) {
+        offline.pack = null;
+        offline.events = [];
+      }
+      updateNav();
+    }
+    offline.profileId = profileId;
+    offline.connected = true;
+    if (profileId) registerOfflineWorker();
+    return profileId;
+  }).catch(error => {
+    offline.connected = false;
+    throw error;
+  }).finally(() => { sessionRequest = null; });
+  return sessionRequest;
+}
+
+async function refreshOfflineState() {
+  const { profileId } = offline;
+  const pack = profileId === null ? null : await loadOfflinePack(profileId);
+  const knownProfile = profileId ?? pack?.profileId;
+  const events = knownProfile ? await listOfflineEvents(knownProfile) : [];
+  const last = !pack && profileId ? await loadOfflinePack() : null;
+  offline.otherProfile = Boolean(last && last.profileId !== profileId);
+  offline.pack = pack;
+  offline.events = events;
+  offline.loaded = true;
+}
+
+function offlinePayload(event) {
+  const { requestId, batchId, profileId, cardId, rating, revision, contentVersion, reviewedAt } = event;
+  return { requestId, batchId, profileId, cardId, rating, revision, contentVersion, reviewedAt };
+}
+
+async function syncOfflineEvents(manual) {
+  let profileId;
+  try {
+    if (!navigator.onLine) throw new Error('offline');
+    profileId = await loadAppSession();
+  } catch {
+    offline.connected = false;
+    if (manual) offline.error = 'Не удалось подключиться к серверу. Оценки остались в браузере.';
+    return;
+  }
+  if (!profileId) return;
+  const pending = (await listOfflineEvents(profileId)).filter(event => event.status === 'pending')
+    .sort((left, right) => left.sequence - right.sequence);
+  let sent = 0;
+  let conflicts = 0;
+  for (const event of pending) {
+    let receipt;
+    try {
+      receipt = await postCard('cards/offline/review', offlinePayload(event), AbortSignal.timeout(8000));
+    } catch (error) {
+      if (error.status === 409) {
+        if (await markOfflineConflict(event, error.message || 'Карточка или её расписание изменились.')) conflicts++;
+        continue;
+      }
+      if (!error.status) offline.connected = false;
+      offline.error = 'Отправка остановлена. Неподтверждённые оценки остались в браузере.';
+      break;
+    }
+    if (receipt?.card?.id !== event.cardId || receipt.card.lastReview?.requestId !== event.requestId) {
+      offline.error = 'Сервер не подтвердил оценку. Она осталась в браузере.';
+      break;
+    }
+    if (await finishOfflineReview(event, receipt)) sent++;
+  }
+  if (sent || conflicts) offline.notice = `Подтверждено оценок ${format(sent)}. Конфликтов ${format(conflicts)}.`;
+  else if (manual && !offline.error) offline.notice = 'Оценок к отправке нет.';
+  if (sent) refreshAfterPractice();
+}
+
+async function prepareOfflinePack() {
+  const profileId = await loadAppSession();
+  if (!profileId || !navigator.serviceWorker?.controller) return;
+  const pack = await postCard('cards/offline/prepare', { limit: 40 }, AbortSignal.timeout(8000));
+  if (pack.profileId !== profileId) {
+    offline.error = 'Профиль изменился. Обновите страницу и подготовьте набор заново.';
+    return;
+  }
+  const saved = await saveOfflinePack(pack);
+  offline.revealed = null;
+  offline.notice = `Офлайн-набор сохранён. Карточек в наборе ${format(saved.cards.length)}.`;
+}
+
+async function rateOfflineCard(rating) {
+  const card = offlineCandidate();
+  if (!card || !offlineAnswerRevealed(card) || !Object.hasOwn(cardRatings, rating)) return;
+  const stored = await queueOfflineReview({
+    ...cardIdentity(card), profileId: offline.pack.profileId, batchId: offline.pack.batchId,
+    requestId: crypto.randomUUID(), rating, reviewedAt: new Date().toISOString(),
+  });
+  offline.revealed = null;
+  if (stored) offline.notice = 'Оценка сохранена в браузере и ожидает отправки.';
+  else offline.error = 'В этом наборе карточка уже оценена или изменилась.';
+}
+
+async function updateOffline(action, value) {
+  const auto = action === 'open' || action === 'online';
+  if (offline.busy) {
+    if (auto) offline.retry = true;
+    return;
+  }
+  offline.busy = true;
+  offline.error = '';
+  offline.notice = '';
+  renderOffline();
+  try {
+    if (action === 'prepare') await prepareOfflinePack();
+    else if (action === 'rate') await rateOfflineCard(value);
+    else if (action === 'discard') {
+      if (await discardOfflineConflict(value)) offline.notice = 'Конфликтная оценка удалена из браузера.';
+    } else await syncOfflineEvents(!auto);
+  } catch (error) {
+    offline.error = error.name === 'QuotaExceededError' ? 'В браузере нет места для хранения офлайн-данных.' :
+      error.status ? error.message : 'Не удалось сохранить или прочитать офлайн-данные. Проверьте связь и настройки хранилища браузера.';
+  }
+  try {
+    await refreshOfflineState();
+  } catch {
+    offline.loaded = false;
+    offline.error ||= 'Локальное хранилище недоступно. Разрешите хранение данных для этого сайта.';
+  }
+  offline.busy = false;
+  renderOffline(offline.error ? '#offline-error' : action === 'rate' ? '#offline-question' :
+    !auto && offline.notice ? '#offline-notice' : undefined);
+  if (offline.retry) {
+    offline.retry = false;
+    void updateOffline('online');
+  }
+}
+
+function handleOffline(control) {
+  if (offline.busy || control.disabled) return;
+  const { action, rating } = control.dataset;
+  if (action === 'offline-reload') location.reload();
+  if (action === 'offline-reveal') {
+    offline.revealed = offlineCandidate();
+    renderOffline('#offline-answer');
+  }
+  if (action === 'offline-sync') void updateOffline('sync');
+  if (action === 'offline-prepare') void updateOffline('prepare');
+  if (action === 'offline-rate') void updateOffline('rate', rating);
+  if (action === 'offline-discard') {
+    const { offlineEvent } = control.closest('[data-offline-event]').dataset;
+    const event = offline.events.find(item => item.requestId === offlineEvent && item.status === 'conflict');
+    if (event) void updateOffline('discard', event);
+  }
+}
+
 main.addEventListener('click', event => {
   const control = event.target.closest('[data-action]');
   const action = control?.dataset.action;
+  if (control?.closest('#offline-panel')) {
+    handleOffline(control);
+    return;
+  }
   if (control?.closest('#card-library')) {
     handleCardLibrary(control);
     return;
@@ -1112,6 +1463,11 @@ main.addEventListener('submit', async event => {
     await submitCardCorrection(event.target);
     return;
   }
+  if (event.target.id === 'card-undo-form') {
+    event.preventDefault();
+    await submitCardUndo();
+    return;
+  }
   if (event.target.id !== 'answer-form') return;
   event.preventDefault();
   const form = event.target;
@@ -1155,14 +1511,19 @@ document.querySelector('.skip').addEventListener('click', event => {
   main.focus();
 });
 
-try {
-  ({ course, state } = await request('session'));
-  questions = new Map([
-    ...course.diagnostic,
-    ...course.lessons.flatMap(lesson => lesson.exercises),
-  ].map(question => [question.id, question]));
-  window.addEventListener('hashchange', () => render());
+window.addEventListener('hashchange', () => render());
+window.addEventListener('online', () => void updateOffline('online'));
+window.addEventListener('offline', () => {
+  offline.connected = false;
+  renderOffline();
+});
+navigator.serviceWorker?.addEventListener('controllerchange', () => renderOffline());
+
+if (location.hash.split('?')[0] === '#/offline') render(false);
+if (navigator.onLine) {
+  try { await loadAppSession(); } catch { /* The offline panel can load without a session. */ }
+}
+if (route.page !== 'offline') {
   render(false);
-} catch {
-  main.innerHTML = '<h1>Не удалось загрузить NihongoAI</h1><p>Проверьте, что локальный сервер запущен, и обновите страницу.</p>';
+  if (route.page !== 'offline' && typeof offline.profileId === 'string') void updateOffline('online');
 }

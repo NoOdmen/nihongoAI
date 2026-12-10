@@ -238,7 +238,7 @@ progress::-moz-progress-bar { background: var(--pine); border-radius: 1rem; }
 .card-history-list > li { padding-block: .8rem; border-top: 1px solid var(--line); }
 .card-history-list > li:last-child { padding-bottom: 0; }
 .card-history-list p + p { margin-top: .15rem; color: var(--muted); font-size: .89rem; }
-.card-history-list > li > .button, .card-correction-form { margin-top: .65rem; }
+.card-history-list > li > .button, .card-history-list > li > .actions, .card-correction-form { margin-top: .65rem; }
 .card-correction-form .actions { margin-top: .65rem; }
 .card-correction-option {
   display: flex; align-items: center; gap: .4rem; min-height: 46px; padding: .45rem;
@@ -283,6 +283,13 @@ progress::-moz-progress-bar { background: var(--pine); border-radius: 1rem; }
 .managed-card-form .actions { margin-top: .7rem; }
 #card-library button[aria-disabled="true"] { cursor: wait; opacity: .68; }
 #card-library-notice:empty, #card-library-error:empty { margin: 0; padding: 0; border: 0; }
+.offline-panel { max-width: 44rem; }
+.offline-preparation p + p { margin-top: .28rem; }
+.offline-storage-note { margin-top: .8rem; }
+.offline-practice { margin-top: 1rem; }
+.offline-practice h2, #offline-events-title { font-size: clamp(1.45rem, 3vw, 2rem); line-height: 1.18; }
+.offline-panel button[aria-disabled="true"] { cursor: wait; opacity: .68; }
+#offline-notice:empty, #offline-error:empty { margin: 0; padding: 0; border: 0; }
 .plan-budget { padding: clamp(1rem, 3vw, 1.5rem); }
 .plan h2 { font-size: clamp(1.5rem, 3vw, 2rem); }
 .plan-durations {

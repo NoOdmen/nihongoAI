@@ -1,0 +1,38 @@
+const prefix = 'nihongoai-shell-';
+const cacheName = prefix + '__NIHONGO_SHELL_VERSION__';
+const paths = new Set(['/', '/app.js', '/style.css', '/mark.svg', '/offline-store.js']);
+
+self.addEventListener('install', event => {
+  event.waitUntil((async () => {
+    const cache = await caches.open(cacheName);
+    await cache.addAll([...paths].map(path => new Request(path, { cache: 'reload' })));
+    await self.skipWaiting();
+  })());
+});
+
+self.addEventListener('activate', event => {
+  event.waitUntil((async () => {
+    const obsolete = (await caches.keys()).filter(name => name.startsWith(prefix) && name !== cacheName);
+    await Promise.all(obsolete.map(name => caches.delete(name)));
+    await self.clients.claim();
+  })());
+});
+
+self.addEventListener('fetch', event => {
+  const url = new URL(event.request.url);
+  if (event.request.method !== 'GET' || url.origin !== self.location.origin || !paths.has(url.pathname)) return;
+  if (url.pathname !== '/' && url.search) return;
+  event.respondWith((async () => {
+    const cache = await caches.open(cacheName);
+    const saved = await cache.match(url.pathname);
+    if (saved) return saved;
+    try {
+      return await fetch(event.request);
+    } catch (error) {
+      if (event.request.mode !== 'navigate') throw error;
+      return new Response('Офлайн-копия приложения недоступна. Откройте NihongoAI после подключения.', {
+        status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+      });
+    }
+  })());
+});

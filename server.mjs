@@ -61,9 +61,17 @@ const askTutor = createTutor({
 const staticFiles = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
   ['/app.js', ['app.js', 'text/javascript; charset=utf-8']],
+  ['/offline-store.js', ['offline-store.js', 'text/javascript; charset=utf-8']],
   ['/style.css', ['style.css', 'text/css; charset=utf-8']],
   ['/mark.svg', ['mark.svg', 'image/svg+xml']],
 ].map(([path, [file, type]]) => [path, { type, body: readFileSync(join(publicDir, file)) }]));
+const shellWorker = readFileSync(join(publicDir, 'sw.js'), 'utf8');
+const shellHash = createHash('sha256').update(shellWorker);
+for (const [path, { body }] of staticFiles) shellHash.update(path).update(body);
+staticFiles.set('/sw.js', {
+  type: 'text/javascript; charset=utf-8',
+  body: Buffer.from(shellWorker.replace('__NIHONGO_SHELL_VERSION__', shellHash.digest('hex')), 'utf8'),
+});
 
 class RequestError extends Error {
   constructor(status, message) {
@@ -140,6 +148,7 @@ async function recordAttempt(request) {
 const isUuid = value => typeof value === 'string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/u.test(value);
 const isCardKey = value => typeof value === 'string' && /^[a-z][a-z0-9-]{0,119}$/u.test(value);
 const isCardRevision = value => Number.isSafeInteger(value) && value >= 0;
+const isRating = value => ['again', 'hard', 'good', 'easy'].includes(value);
 const isCardText = (value, limit) => typeof value === 'string' && value.length <= limit &&
   value.isWellFormed() && !/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/u.test(value);
 
@@ -148,6 +157,15 @@ async function cardAction(request, path) {
   const body = await readJson(request);
   if (!isCardKey(body?.cardId)) {
     throw new RequestError(400, 'Укажите карточку.');
+  }
+  if (path === '/api/cards/undo') {
+    if (!isUuid(body.requestId) || !isUuid(body.reviewRequestId) ||
+        !isCardRevision(body.revision) || !isCardKey(body.contentVersion)) {
+      throw new RequestError(400, 'Укажите оценку и текущую версию карточки.');
+    }
+    const receipt = progress.undoCardReview(body);
+    if (!receipt) throw new RequestError(409, 'Эту оценку нельзя отменить в текущей версии карточки.');
+    return receipt;
   }
   if (body.early !== undefined && typeof body.early !== 'boolean') {
     throw new RequestError(400, 'Проверьте режим повторения карточки.');
@@ -163,13 +181,39 @@ async function cardAction(request, path) {
   }
   const correcting = path === '/api/cards/correct';
   if (!isUuid(body.requestId) || (correcting && (!isUuid(body.reviewRequestId) || body.early)) ||
-      !['again', 'hard', 'good', 'easy'].includes(body.rating) ||
+      !isRating(body.rating) ||
       !isCardRevision(body.revision) || !isCardKey(body.contentVersion)) {
     throw new RequestError(400, 'Проверьте оценку и версию карточки.');
   }
   const reviewed = correcting ? progress.correctCard(body) : progress.reviewCard(body);
   if (!reviewed) throw new RequestError(409, 'Расписание изменилось. Обновите список карточек.');
   return reviewed;
+}
+
+async function offlineCardAction(request, path) {
+  if (!progress.prepareOfflineCards) throw new RequestError(501, 'Офлайн-карточки доступны в локальном профиле.');
+  const body = await readJson(request);
+  if (!body || typeof body !== 'object' || Array.isArray(body)) throw new RequestError(400, 'Проверьте запрос.');
+  if (path.endsWith('/prepare')) {
+    const limit = body.limit ?? 40;
+    if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw new RequestError(400, 'Выберите от 1 до 100 карточек.');
+    return progress.prepareOfflineCards(limit);
+  }
+
+  const { requestId, batchId, profileId, cardId, rating, revision, contentVersion, reviewedAt } = body;
+  if (!isUuid(requestId) || !isUuid(batchId) || !isCardKey(cardId) || !isRating(rating) ||
+      !isCardRevision(revision) || !isCardKey(contentVersion) || typeof profileId !== 'string' ||
+      !profileId || profileId.length > 128 || typeof reviewedAt !== 'string' || reviewedAt.length !== 24) {
+    throw new RequestError(400, 'Проверьте карточку, оценку и время офлайн-ответа.');
+  }
+  const date = new Date(reviewedAt);
+  if (!Number.isFinite(date.getTime()) || date.toISOString() !== reviewedAt) {
+    throw new RequestError(400, 'Укажите время офлайн-ответа в UTC.');
+  }
+  if (progress.profileId() !== profileId) throw new RequestError(409, 'Офлайн-ответ относится к другому профилю.');
+  const receipt = progress.reviewOfflineCard({ requestId, batchId, profileId, cardId, rating, revision, contentVersion, reviewedAt });
+  if (!receipt) throw new RequestError(409, 'Версия карточки, время ответа или подготовленный набор изменились.');
+  return receipt;
 }
 
 const editorActions = new Set(['create', 'edit', 'pause', 'resume', 'restore-version']);
@@ -274,7 +318,8 @@ const server = createServer(async (request, response) => {
     if (method === 'GET' && path === '/api/health') {
       await reportReadiness(response);
     } else if (method === 'GET' && path === '/api/session') {
-      json(response, 200, { course: publicCourse(course), state: await progress.snapshot() });
+      const profileId = progress.profileId?.();
+      json(response, 200, { course: publicCourse(course), state: await progress.snapshot(), ...(profileId ? { profileId } : {}) });
     } else if ((method === 'GET' || method === 'PUT') && path === '/api/study-plan') {
       json(response, 200, await studyPlan(request));
     } else if (method === 'GET' && path === '/api/progress/export') {
@@ -293,7 +338,9 @@ const server = createServer(async (request, response) => {
       });
     } else if ((method === 'GET' || method === 'POST') && path === '/api/cards/editor') {
       json(response, 200, await cardEditorAction(request));
-    } else if (method === 'POST' && ['/api/cards/reveal', '/api/cards/review', '/api/cards/correct'].includes(path)) {
+    } else if (method === 'POST' && ['/api/cards/offline/prepare', '/api/cards/offline/review'].includes(path)) {
+      json(response, 200, await offlineCardAction(request, path));
+    } else if (method === 'POST' && ['/api/cards/reveal', '/api/cards/review', '/api/cards/correct', '/api/cards/undo'].includes(path)) {
       json(response, 200, await cardAction(request, path));
     } else if ((method === 'GET' || method === 'HEAD') && staticFiles.has(path)) {
       const { type, body } = staticFiles.get(path);

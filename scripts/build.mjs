@@ -17,6 +17,7 @@ const files = [
   'scripts/anki_archive.py', 'scripts/anki_collection.py',
   'scripts/anki_media.py', 'scripts/anki_proto.py', 'scripts/anki-zstd.mjs',
   'public/index.html', 'public/style.css', 'public/app.js', 'public/mark.svg', 'public/course.json',
+  'public/offline-store.js', 'public/sw.js',
 ];
 const course = loadCourse(join(root, 'public/course.json'));
 if (course.lessons.length < 3) throw new Error('В релизе должно быть не менее трёх уроков.');

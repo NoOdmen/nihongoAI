@@ -7,6 +7,8 @@
 !public/
 !public/index.html
 !public/app.js
+!public/offline-store.js
+!public/sw.js
 !public/style.css
 !public/mark.svg
 !public/course.json

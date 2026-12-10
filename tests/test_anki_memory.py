@@ -135,6 +135,7 @@ class AnkiMemoryTests(unittest.TestCase):
         staged = tree_bytes(snapshot(profile, sha))
         raw_reviews = rows(snapshot(profile, sha) / 'collection.sqlite')
         with closing(sqlite3.connect(profile / 'progress.sqlite')) as db:
+            latest_version = db.execute('PRAGMA user_version').fetchone()[0]
             db.executescript((ROOT / 'tests' / 'fixtures' / 'profile-flashcards-v8.sql').read_text(encoding='utf-8'))
             db.execute('DROP TABLE IF EXISTS anki_memory_restorations')
             db.execute('PRAGMA user_version=7')
@@ -165,7 +166,7 @@ class AnkiMemoryTests(unittest.TestCase):
             self.assertEqual(json.loads(card['state_json'])['reps'], 2)
             self.assertNotEqual(card['state_json'], old_cards[outcome['cardId']]['state_json'])
         with closing(sqlite3.connect(profile / 'progress.sqlite')) as db:
-            self.assertEqual(db.execute('PRAGMA user_version').fetchone()[0], 9)
+            self.assertEqual(db.execute('PRAGMA user_version').fetchone()[0], latest_version)
             self.assertEqual(db.execute('SELECT count(*) FROM flashcard_reviews').fetchone()[0], 0)
             self.assertEqual(db.execute('SELECT count(*) FROM anki_memory_restorations').fetchone()[0], 2)
         backup = self.root / 'backup'

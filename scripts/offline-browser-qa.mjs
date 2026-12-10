@@ -1,0 +1,173 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { launch } from './qa-server.mjs';
+
+const root = resolve(import.meta.dirname, '..');
+const externalPackage = process.env.NIHONGO_PLAYWRIGHT_PATH;
+const { chromium } = await import(externalPackage
+  ? pathToFileURL(resolve(externalPackage, 'index.mjs')).href : 'playwright-core');
+const workspace = await mkdtemp(join(tmpdir(), 'nihongo-offline-browser-'));
+const build = join(workspace, 'release');
+const errors = [];
+let server, first, second;
+
+function beginBrowser(name) {
+  return chromium.launchPersistentContext(join(workspace, name), {
+    executablePath: process.env.NIHONGO_BROWSER, headless: true, viewport: { width: 390, height: 844 },
+  });
+}
+
+function watch(page) {
+  page.on('pageerror', error => errors.push(error.message));
+  return page;
+}
+
+async function api(path, body) {
+  const response = await fetch(`${server.url}/api/${path}`, body === undefined ? undefined : {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  });
+  assert.equal(response.status, 200, path);
+  return response.json();
+}
+
+const button = (page, name) => page.getByRole('button', { name, exact: true });
+const notice = (page, text) => page.locator('#offline-notice').getByText(text).waitFor();
+const events = (page, profileId) => page.evaluate(async id => (await import('/offline-store.js')).listOfflineEvents(id), profileId);
+
+async function openOffline(page) {
+  await page.goto(server.url + '/#/offline');
+  await page.getByRole('heading', { name: 'Офлайн-повторение', exact: true }).waitFor();
+}
+
+async function prepare(page) {
+  await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
+  await button(page, 'Подготовить офлайн-набор').click();
+  await notice(page, /Офлайн-набор сохранён/u);
+}
+
+async function answerOffline(page) {
+  await button(page, 'Показать ответ').click();
+  await page.locator('#offline-answer').getByText('答え', { exact: true }).waitFor();
+  await button(page, 'Вспомнил').click();
+  await notice(page, 'Оценка сохранена в браузере и ожидает отправки.');
+}
+
+try {
+  execFileSync(process.execPath, [join(root, 'scripts', 'build.mjs'), build], { stdio: 'inherit' });
+  server = await launch(build, join(workspace, 'profile'));
+  const profileId = (await api('session')).profileId;
+  for (const prompt of ['一つ目', '二つ目', '三つ目']) {
+    await api('cards/editor', { action: 'create', requestId: randomUUID(), prompt, answer: '答え' });
+  }
+
+  first = await beginBrowser('device-a');
+  second = await beginBrowser('device-b');
+  let page = watch(first.pages()[0]);
+  const peer = watch(second.pages()[0]);
+  await openOffline(page);
+  await prepare(page);
+  await openOffline(peer);
+  await prepare(peer);
+  await first.setOffline(true);
+  await openOffline(page);
+  await answerOffline(page);
+  await answerOffline(page);
+  const stored = await events(page, profileId);
+  assert.equal(stored.length, 2);
+  assert.deepEqual(stored.map(item => item.status), ['pending', 'pending']);
+  assert.equal((await api('progress/export')).memory.reviews.length, 0);
+
+  await second.setOffline(true);
+  await openOffline(peer);
+  await answerOffline(peer);
+  assert.equal((await events(peer, profileId))[0].cardId, stored[0].cardId);
+  await first.close();
+  first = await beginBrowser('device-a');
+  page = watch(first.pages()[0]);
+  await first.setOffline(true);
+  await page.goto(`${server.url}/#/review`);
+  await page.getByRole('heading', { name: 'Офлайн-повторение', exact: true }).waitFor();
+  assert.equal(new URL(page.url()).hash, '#/offline');
+  assert.deepEqual(await events(page, profileId), stored);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true);
+  const cached = await page.evaluate(async () => {
+    const shell = (await caches.keys()).find(key => key.startsWith('nihongoai-shell-'));
+    return (await (await caches.open(shell)).keys()).map(request => new URL(request.url).pathname).sort();
+  });
+  assert.deepEqual(cached, ['/', '/app.js', '/mark.svg', '/offline-store.js', '/style.css']);
+
+  let lostResponse = false;
+  await page.route('**/api/cards/offline/review', async route => {
+    if (lostResponse) return route.continue();
+    const response = await route.fetch();
+    assert.equal(response.status(), 200);
+    lostResponse = true;
+    await route.abort('connectionreset');
+  });
+  await first.setOffline(false);
+  await page.locator('#offline-error').getByText(/Отправка остановлена/u).waitFor();
+  assert.equal((await api('progress/export')).memory.reviews.length, 1);
+  assert.deepEqual(await events(page, profileId), stored);
+  await button(page, 'Отправить оценки').click();
+  await notice(page, /Подтверждено оценок 2/u);
+  assert.deepEqual(await events(page, profileId), []);
+  const reviews = (await api('progress/export')).memory.reviews;
+  assert.deepEqual(reviews.map(row => [row.request_id, row.reviewed_at]),
+    stored.map(row => [row.requestId, row.reviewedAt]));
+
+  await second.setOffline(false);
+  await peer.getByText(/^Конфликт ·/u).waitFor();
+  assert.equal((await events(peer, profileId))[0].status, 'conflict');
+  assert.equal((await api('progress/export')).memory.reviews.length, 2);
+  await button(peer, 'Удалить конфликтную оценку').click();
+  await notice(peer, /Конфликтная оценка удалена/u);
+  assert.deepEqual(await events(peer, profileId), []);
+
+  await page.getByRole('navigation').getByRole('link', { name: 'Повторение', exact: true }).click();
+  const history = page.locator('#card-review-history');
+  await history.waitFor();
+  if (await history.getAttribute('open') === null) await history.locator('summary').click();
+  await page.locator(`[data-review-card="${stored[0].cardId}"]`).getByRole('button', { name: 'Отменить оценку' }).click();
+  await button(page, 'Подтвердить отмену оценки').click();
+  await page.locator('#card-notice').getByText(/Оценка отменена/u).waitFor();
+  const afterUndo = (await api('progress/export')).memory;
+  assert.equal(afterUndo.reviews.length, 2);
+  assert.equal(afterUndo.undos.length, 1);
+
+  await openOffline(page);
+  await prepare(page);
+  await first.setOffline(true);
+  await answerOffline(page);
+  const previousProfileQueue = await events(page, profileId);
+  assert.equal(previousProfileQueue.length, 1);
+  const port = new URL(server.url).port;
+  await server.stop();
+  server = await launch(build, join(workspace, 'different-profile'), port);
+  await first.setOffline(false);
+  await page.getByText(/набор другого профиля/u).waitFor();
+  assert.deepEqual(await events(page, profileId), previousProfileQueue);
+  assert.equal((await api('progress/export')).memory.reviews.length, 0);
+
+  await page.evaluate(() => new Promise((resolve, reject) => {
+    const request = indexedDB.deleteDatabase('nihongoai-offline');
+    request.onsuccess = () => resolve();
+    request.onerror = () => reject(request.error);
+    request.onblocked = () => reject(new Error('IndexedDB ещё используется'));
+  }));
+  await first.setOffline(true);
+  await openOffline(page);
+  await page.getByText('Офлайн-набор ещё не подготовлен.', { exact: true }).waitFor();
+  await page.getByText('Подключитесь к серверу и подготовьте набор карточек.', { exact: true }).waitFor();
+  assert.deepEqual(errors, []);
+  console.log('Офлайн: перезапуск, потеря подтверждения, конфликт второго браузера, отмена, смена профиля и очистка хранилища.');
+} finally {
+  if (first) await first.close();
+  if (second) await second.close();
+  if (server) await server.stop();
+  await rm(workspace, { recursive: true, force: true, maxRetries: 3 });
+}

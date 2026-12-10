@@ -1,4 +1,10 @@
 PRAGMA foreign_keys = OFF;
+DROP TABLE flashcard_review_undos;
+DROP TABLE flashcard_offline_items;
+ALTER TABLE flashcard_reviews DROP COLUMN received_at;
+ALTER TABLE flashcard_reviews DROP COLUMN offline_batch_id;
+ALTER TABLE flashcard_reviews DROP COLUMN prior_due_at;
+DROP TABLE flashcard_offline_batches;
 DROP TRIGGER IF EXISTS flashcard_content_version_on_insert;
 DROP TABLE IF EXISTS flashcard_content_versions;
 DROP TABLE IF EXISTS card_mutation_requests;

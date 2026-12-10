@@ -6,7 +6,7 @@ import { defaultProfileDir } from '../lib/profile.mjs';
 
 const omittedFields = [
   'original_card_ids', 'card_content_versions', 'paused_status', 'editor_provenance',
-  'fsrs_state', 'review_history', 'review_corrections',
+  'fsrs_state', 'review_history', 'review_corrections', 'review_undos',
   'lesson_exercise_links', 'anki_source_links', 'anki_memory_restorations', 'source_snapshots', 'source_scheduling', 'source_decks',
   'source_tags', 'source_note_models', 'source_note_fields', 'source_media',
 ];
