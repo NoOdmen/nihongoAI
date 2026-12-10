@@ -5,6 +5,7 @@ import { access } from 'node:fs/promises';
 import { join } from 'node:path';
 import { loadCourse, grade, publicCourse } from './lib/course.mjs';
 import { verifyCourseAssessment } from './lib/course-assessment.mjs';
+import { loadCourseCoverage } from './lib/course-coverage.mjs';
 import { normalizeGlossaryQuery, openCourseGlossary } from './lib/course-glossary.mjs';
 import { openProgress } from './lib/progress.mjs';
 import { defaultProfileDir, progressFilename } from './lib/profile.mjs';
@@ -17,6 +18,7 @@ const publicDir = join(import.meta.dirname, 'public');
 const { version } = JSON.parse(readFileSync(join(import.meta.dirname, 'package.json'), 'utf8'));
 const course = loadCourse(join(publicDir, 'course.json'));
 const assessmentSources = verifyCourseAssessment(course, loadSourceRegistry(join(import.meta.dirname, 'knowledge', 'sources.json')));
+const coverage = loadCourseCoverage(join(import.meta.dirname, 'knowledge', 'coverage.json'), course, assessmentSources);
 const courseGlossary = openCourseGlossary(course);
 const lessonIds = new Set(course.lessons.map(lesson => lesson.id));
 const diagnostics = new Map(course.diagnostic.map(exercise => [exercise.id, exercise]));
@@ -537,6 +539,8 @@ const server = createServer(async (request, response) => {
     } else if (method === 'GET' && path === '/api/session') {
       const profileId = progress.profileId?.();
       json(response, 200, { course: publicCourse(course), state: await progress.snapshot(), ...(profileId ? { profileId } : {}) });
+    } else if (method === 'GET' && path === '/api/coverage') {
+      json(response, 200, coverage);
     } else if ((method === 'GET' || method === 'PUT') && path === '/api/study-plan') {
       json(response, 200, await studyPlan(request));
     } else if (method === 'GET' && path === '/api/progress/export') {

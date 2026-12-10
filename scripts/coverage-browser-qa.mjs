@@ -1,0 +1,93 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { launch } from './qa-server.mjs';
+
+const root = resolve(import.meta.dirname, '..');
+const externalPackage = process.env.NIHONGO_PLAYWRIGHT_PATH;
+const { chromium } = await import(externalPackage
+  ? pathToFileURL(resolve(externalPackage, 'index.mjs')).href : 'playwright-core');
+const workspace = await mkdtemp(join(tmpdir(), 'nihongo-coverage-browser-'));
+const build = join(workspace, 'release');
+const errors = [];
+let server, browser, page;
+
+const heading = name => page.getByRole('heading', { name, exact: true });
+const button = name => page.getByRole('button', { name, exact: true });
+const link = name => page.getByRole('link', { name, exact: true });
+const coverage = () => page.locator('#coverage');
+const evidence = () => coverage().locator('.coverage-evidence');
+const levels = () => page.locator('#coverage-levels');
+
+async function submit(answer) {
+  await page.locator('#answer').fill(answer);
+  await button('Проверить ответ').click();
+  await button('К результату').click();
+  await heading('Задание завершено').waitFor();
+}
+
+async function session() {
+  const response = await fetch(server.url + '/api/session');
+  assert.equal(response.status, 200);
+  return response.json();
+}
+
+try {
+  execFileSync(process.execPath, [join(root, 'scripts', 'build.mjs'), build], { stdio: 'inherit' });
+  server = await launch(build, join(workspace, 'profile'));
+  browser = await chromium.launch({ executablePath: process.env.NIHONGO_BROWSER, headless: true });
+  page = await browser.newPage({ viewport: { width: 320, height: 844 } });
+  page.on('pageerror', error => errors.push(error.stack ?? error.message));
+
+  await page.goto(server.url + '/#/plan');
+  await link('Карта программы').click();
+  await heading('Карта программы').waitFor();
+  await levels().getByRole('link', { name: 'N5', exact: true }).waitFor();
+  assert.deepEqual(await levels().getByRole('link').allTextContents(), ['N5', 'N4', 'N3', 'N2', 'N1']);
+  const lessonQuestion = '#/lesson/meeting-plans?exercise=meeting-plans-combine';
+  const diagnosticQuestion = '#/diagnostic?exercise=diagnostic-cafe-order';
+  await evidence().locator('a[href="' + lessonQuestion + '"]').first().waitFor();
+  await evidence().locator('a[href="' + diagnosticQuestion + '"]').first().waitFor();
+  assert.ok(await coverage().locator('.coverage-gap').count() > 0);
+  await coverage().locator('.coverage-source-position').getByText('/lessons/2/exercises/2', { exact: true }).first().waitFor();
+
+  await levels().getByRole('link', { name: 'N4', exact: true }).click();
+  await page.waitForFunction(() => new URLSearchParams(location.hash.split('?')[1]).get('level') === 'N4');
+  await coverage().locator('.coverage-gap').first().waitFor();
+  assert.equal(await evidence().count(), 0);
+  await levels().getByRole('link', { name: 'N1', exact: true }).click();
+  await coverage().locator('.coverage-gap').first().waitFor();
+  assert.equal(await evidence().count(), 0);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true);
+
+  await levels().getByRole('link', { name: 'N5', exact: true }).click();
+  const exactLesson = evidence().locator('a[href="' + lessonQuestion + '"]').first();
+  const lessonPrompt = (await exactLesson.textContent()).trim();
+  await exactLesson.click();
+  await heading(lessonPrompt).waitFor();
+  await submit('にで');
+  const afterLesson = (await session()).state;
+  assert.deepEqual(afterLesson.attempted, ['meeting-plans-combine']);
+  assert.deepEqual(afterLesson.completed, []);
+
+  await link('К карте программы').click();
+  const exactDiagnostic = evidence().locator('a[href="' + diagnosticQuestion + '"]').first();
+  const diagnosticPrompt = (await exactDiagnostic.textContent()).trim();
+  await exactDiagnostic.click();
+  await heading(diagnosticPrompt).waitFor();
+  await submit('を');
+  assert.deepEqual((await session()).state.diagnostics, { 'diagnostic-cafe-order': true });
+  await page.reload();
+  await heading('Задание уже выполнено').waitFor();
+  await link('Ко всем заданиям диагностики').click();
+  await page.getByRole('heading', { name: /Катя хочет представиться/u }).waitFor();
+  assert.deepEqual(errors, []);
+  console.log('Карта программы проверена на 320 px. Прямые ссылки открывают точные задания и сохраняют обычный прогресс.');
+} finally {
+  await browser?.close();
+  await server?.stop();
+  await rm(workspace, { recursive: true, force: true, maxRetries: 3 });
+}

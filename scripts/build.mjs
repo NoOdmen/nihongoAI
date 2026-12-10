@@ -2,6 +2,7 @@ import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync } from 'node:
 import { dirname, join, resolve } from 'node:path';
 import { loadCourse } from '../lib/course.mjs';
 import { verifyCourseAssessment } from '../lib/course-assessment.mjs';
+import { loadCourseCoverage } from '../lib/course-coverage.mjs';
 import { openCourseGlossary } from '../lib/course-glossary.mjs';
 import { loadSourceRegistry } from '../lib/source-registry.mjs';
 
@@ -9,7 +10,7 @@ const root = resolve(import.meta.dirname, '..');
 const target = resolve(process.argv[2] ?? join(root, 'dist'));
 const files = [
   'package.json', 'package-lock.json', 'server.mjs', 'lib/course.mjs', 'lib/progress.mjs', 'lib/progress-state.mjs',
-  'lib/course-assessment.mjs', 'lib/source-registry.mjs', 'knowledge/sources.json',
+  'lib/course-assessment.mjs', 'lib/course-coverage.mjs', 'lib/source-registry.mjs', 'knowledge/sources.json', 'knowledge/coverage.json',
   'lib/course-glossary.mjs', 'lib/anki-glossary.mjs',
   'lib/knowledge-extract.mjs', 'lib/knowledge-store.mjs', 'scripts/knowledge.mjs',
   'lib/knowledge-docx.mjs', 'scripts/knowledge_extract_docx.py',
@@ -27,7 +28,8 @@ const files = [
   'public/offline-store.js', 'public/sw.js',
 ];
 const course = loadCourse(join(root, 'public/course.json'));
-verifyCourseAssessment(course, loadSourceRegistry(join(root, 'knowledge/sources.json')));
+const assessmentSources = verifyCourseAssessment(course, loadSourceRegistry(join(root, 'knowledge/sources.json')));
+loadCourseCoverage(join(root, 'knowledge/coverage.json'), course, assessmentSources);
 openCourseGlossary(course);
 if (course.lessons.length < 3) throw new Error('В релизе должно быть не менее трёх уроков.');
 if (root === target) throw new Error('Выберите отдельную папку сборки.');

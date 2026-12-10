@@ -14,6 +14,7 @@ const comma = new Intl.NumberFormat('ru-RU');
 const format = value => comma.format(value);
 const cardDate = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium', timeStyle: 'short' });
 const candidateDate = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+const coverageLevels = ['N5', 'N4', 'N3', 'N2', 'N1'];
 const cardRatings = {
   again: 'Не вспомнил',
   hard: 'С трудом',
@@ -38,6 +39,8 @@ let annotationWorkspace;
 let glossaryView;
 let readingSelection;
 let planView;
+let coverageView;
+let lastCoverageLevel = coverageLevels[0];
 let sessionRequest;
 let offlineReading;
 let offlineLibraryCheck;
@@ -90,6 +93,7 @@ function updateNav() {
     ['progress', '#/progress', 'Прогресс'],
   ] : [offlineLink]).map(([page, href, label]) => {
     const active = page === route.page || (page === 'home' && ['lesson', 'diagnostic'].includes(route.page)) ||
+      (page === 'plan' && route.page === 'coverage') ||
       (page === 'cards' && route.page === 'candidates') ||
       (page === 'library' && ['library-notes', 'library-offline'].includes(route.page));
     const count = page === 'review' && state?.pending.length
@@ -156,6 +160,7 @@ function home() {
 }
 
 function lessonPage(lesson) {
+  if (route.exercise) return targetedPracticePage(lesson.title, 'Упражнение урока');
   const index = course.lessons.indexOf(lesson);
   return `<a class="back text-link" href="#/"><span aria-hidden="true">←</span> Все уроки</a>
   ${heading(`Урок ${index + 1} из ${course.lessons.length} · ${lesson.minutes} мин`, lesson.title, lesson.goal)}
@@ -205,14 +210,21 @@ function reviewPage() {
 }
 
 function diagnosticPage() {
+  if (route.exercise) return targetedPracticePage('Входная диагностика', 'Диагностическое задание');
   return `${heading('Стартовый маршрут · N5', 'Входная диагностика',
     'Выполните короткую проверку знакомых тем. По первому пробелу подберём, с какого урока начать.')}
     <section class="practice narrow" id="practice" aria-label="Диагностика"></section>`;
 }
 
+function targetedPracticePage(title, label) {
+  return `<header class="page-heading"><h1 tabindex="-1">${escape(title)}</h1></header>
+    <section class="practice narrow" id="practice" aria-label="${label}"></section>`;
+}
+
 function planPage() {
   return `${heading('Стартовый маршрут · N5', 'План занятия',
     'Выберите время, которое у вас есть. План учитывает диагностику, очередь повторения и ваш прогресс в уроках.')}
+    <p class="plan-coverage-link">${button(coverageHref(), 'Карта программы', 'outline')}</p>
     <div class="plan narrow" id="plan"></div>`;
 }
 
@@ -300,6 +312,90 @@ async function loadPlan(active, minutes) {
   renderPlan(active);
 }
 
+function coverageHref(level = coverageLevels[0]) {
+  return '#/coverage?' + new URLSearchParams({ level });
+}
+
+function coveragePage() {
+  return `<a class="back text-link" href="#/plan"><span aria-hidden="true">←</span> К плану занятия</a>
+    <header class="page-heading"><h1 tabindex="-1">Карта программы</h1></header>
+    <div id="coverage">
+      <nav id="coverage-levels" aria-label="Уровни программы">
+        ${coverageLevels.map(level => `<a href="${coverageHref(level)}"${level === route.level ? ' aria-current="page"' : ''}>${level}</a>`).join('')}
+      </nav>
+      <p class="form-error" id="coverage-error" role="alert"></p>
+      <div id="coverage-results"></div>
+    </div>`;
+}
+
+function coverageEvidence(exercise) {
+  const { source } = exercise;
+  const path = exercise.scope === 'diagnostic' ? '#/diagnostic' : '#/lesson/' + encodeURIComponent(exercise.lessonId);
+  const href = path + '?' + new URLSearchParams({ exercise: exercise.id });
+  return `<li class="coverage-evidence">
+    <a class="text-link" href="${escape(href)}">${cardText(exercise.prompt)}</a>
+    <dl class="coverage-source">
+      <div><dt>Источник</dt><dd>${cardText(source.title)}</dd></div>
+      <div><dt>Версия источника</dt><dd>${escape(source.version)}</dd></div>
+      <div class="coverage-source-position"><dt>Позиция в источнике (JSON Pointer)</dt><dd><code>${escape(source.position.pointer)}</code></dd></div>
+    </dl>
+  </li>`;
+}
+
+function coverageTopic(topic, index) {
+  return `<li class="memory-card coverage-topic" data-coverage-topic="${escape(topic.id)}" aria-labelledby="coverage-topic-${index}">
+    <h3 id="coverage-topic-${index}">${cardText(topic.title)}</h3>
+    <div class="coverage-prerequisites">
+      <h4>Предпосылки</h4>
+      ${topic.prerequisites.length ? `<ul>${topic.prerequisites.map(item => `<li>${cardText(item.title)} · ${escape(item.level)}</li>`).join('')}</ul>` :
+        '<p>Предпосылок нет.</p>'}
+    </div>
+    <div class="coverage-skills">
+      <h4>Навыки</h4>
+      ${topic.skills.length ? `<ul class="coverage-skill-list">${topic.skills.map(skill => `<li data-coverage-skill="${escape(skill.id)}">
+        <h5>${cardText(skill.title)}</h5>
+        ${skill.exercises.length ? `<ul class="coverage-evidence-list">${skill.exercises.map(coverageEvidence).join('')}</ul>` :
+          '<p class="coverage-gap">Проверенных заданий для навыка пока нет.</p>'}
+      </li>`).join('')}</ul>` : '<p class="coverage-gap">Для темы пока нет проверенных навыков.</p>'}
+    </div>
+  </li>`;
+}
+
+function renderCoverage(active) {
+  if (coverageView !== active) return;
+  const output = main.querySelector('#coverage-results');
+  const error = main.querySelector('#coverage-error');
+  error.textContent = active.error;
+  if (active.busy) {
+    output.innerHTML = '<p role="status">Загружаем карту программы…</p>';
+  } else if (active.data) {
+    const level = active.data.levels.find(item => item.id === active.level);
+    output.innerHTML = `<p class="meta">Версия программы ${escape(active.data.courseVersion)}</p>
+      <h2 tabindex="-1">${cardText(level?.title || active.level)}</h2>
+      ${level?.topics.length ? `<ul id="coverage-topics" class="coverage-topic-list">${level.topics.map(coverageTopic).join('')}</ul>` :
+        `<p class="coverage-gap">Для уровня ${active.level} пока нет проверенных тем.</p>`}`;
+  } else {
+    output.innerHTML = '<button class="button outline" type="button" data-action="coverage-retry">Загрузить карту ещё раз</button>';
+  }
+}
+
+async function loadCoverage(active) {
+  if (active.busy) return;
+  active.busy = true;
+  active.error = '';
+  renderCoverage(active);
+  try {
+    active.data = await request('coverage', { signal: AbortSignal.any([active.controller.signal, AbortSignal.timeout(8000)]) });
+  } catch (error) {
+    if (!active.controller.signal.aborted) {
+      active.error = error.status ? error.message : 'Не удалось загрузить карту программы. Попробуйте ещё раз.';
+    }
+  } finally {
+    active.busy = false;
+    renderCoverage(active);
+  }
+}
+
 function progressPage() {
   const diagnostics = Object.keys(state.diagnostics).length;
   const accuracy = state.attempts ? Math.round(state.correct / state.attempts * 100) + '%' : '—';
@@ -334,6 +430,10 @@ function readRoute() {
   if (page === 'library' && id === 'offline') return { page: 'library-offline', sourceId: documentId || '' };
   if (page === 'offline' || !course) return { page: 'offline' };
   if (page === 'cards' && id === 'candidates') return { page: 'candidates' };
+  if (page === 'coverage') {
+    const level = new URLSearchParams(query).get('level');
+    return { page, level: coverageLevels.includes(level) ? level : coverageLevels[0] };
+  }
   if (page === 'library' && id === 'notes') return { page: 'library-notes' };
   if (page === 'library') {
     const params = new URLSearchParams(query);
@@ -343,7 +443,14 @@ function readRoute() {
   }
   if (page === 'lesson') {
     const lesson = course.lessons.find(item => item.id === id);
-    if (lesson) return { page, lesson };
+    if (lesson) {
+      const exerciseId = new URLSearchParams(query).get('exercise');
+      return { page, lesson, exercise: lesson.exercises.find(item => item.id === exerciseId) };
+    }
+  }
+  if (page === 'diagnostic') {
+    const exerciseId = new URLSearchParams(query).get('exercise');
+    return { page, exercise: course.diagnostic.find(item => item.id === exerciseId) };
   }
   if (page === 'review') {
     const params = new URLSearchParams(query);
@@ -353,14 +460,17 @@ function readRoute() {
       if (/^[1-9]\d*$/u.test(value) && Number.isSafeInteger(limit)) return { page, batch: { kind, limit } };
     }
   }
-  if (['progress', 'plan', 'review', 'diagnostic', 'cards'].includes(page)) return { page };
+  if (['progress', 'plan', 'review', 'cards'].includes(page)) return { page };
   return { page: 'home' };
 }
 
 function createRound(mode, lesson, restart = false) {
-  const { batch } = route;
+  const { batch, exercise } = route;
+  const alreadyCompleted = Boolean(exercise && mode === 'diagnostic' && Object.hasOwn(state.diagnostics, exercise.id));
   let items;
-  if (mode === 'diagnostic') {
+  if (exercise) {
+    items = alreadyCompleted ? [] : [exercise];
+  } else if (mode === 'diagnostic') {
     items = course.diagnostic.filter(question => !Object.hasOwn(state.diagnostics, question.id));
   } else if (mode === 'review') {
     const pending = batch ? state.pending.slice(0, batch.limit) : state.pending;
@@ -370,7 +480,8 @@ function createRound(mode, lesson, restart = false) {
     items = restart ? lesson.exercises : unattempted.length ? unattempted :
       lesson.exercises.filter(question => !state.solved.includes(question.id));
   }
-  return { mode, lesson, batch, items, index: 0, feedback: null, request: null, tutor: null };
+  return { mode, lesson, batch, items, targeted: Boolean(exercise), alreadyCompleted,
+    index: 0, feedback: null, request: null, tutor: null };
 }
 
 function render(focus = true) {
@@ -379,11 +490,12 @@ function render(focus = true) {
   knowledgeLibrary?.annotationRequest?.abort();
   knowledgeLibrary?.exercises?.controller?.abort();
   annotationsView?.controller?.abort();
+  coverageView?.controller.abort();
   readingSelection = null;
   if (route.page === 'offline') offline.revealed = null;
   route = readRoute();
   const { page, lesson, batch } = route;
-  const pages = { home, plan: planPage, review: reviewPage, lesson: lessonPage, diagnostic: diagnosticPage,
+  const pages = { home, plan: planPage, coverage: coveragePage, review: reviewPage, lesson: lessonPage, diagnostic: diagnosticPage,
     progress: progressPage, cards: cardLibraryPage, candidates: candidatePage, offline: offlinePage,
     library: knowledgeLibraryPage, 'library-notes': annotationsPage, 'library-offline': offlineReadingPage };
   const exercises = page === 'review' ? batch?.kind !== 'cards' : ['lesson', 'diagnostic'].includes(page);
@@ -399,6 +511,8 @@ function render(focus = true) {
   offlineReading = page === 'library-offline' ? { ...route, copies: [], offset: 0, busy: true, error: '', notice: '' } : null;
   annotationsView = page === 'library-notes' ? { records: [], profileId: offline.profileId, error: '', notice: '', busy: true } : null;
   planView = page === 'plan' ? { data: null, error: '', busy: true, retry: false } : null;
+  coverageView = page === 'coverage' ? { level: route.level, controller: new AbortController(), data: null, error: '', busy: false } : null;
+  if (coverageView) lastCoverageLevel = coverageView.level;
   updateNav();
   main.innerHTML = pages[page](lesson);
   if (round) renderPractice();
@@ -423,6 +537,7 @@ function render(focus = true) {
     else void loadCandidates(candidateView);
   }
   if (planView) void loadPlan(planView);
+  if (coverageView) void loadCoverage(coverageView);
   if (page === 'offline') {
     if (location.hash.split('?')[0] !== '#/offline') history.replaceState(null, '', '#/offline');
     renderOffline();
@@ -430,12 +545,21 @@ function render(focus = true) {
   }
   document.title = main.querySelector('h1').textContent.trim().replace(/\s+/gu, ' ') + ' · NihongoAI';
   window.scrollTo(0, 0);
-  if (focus) main.querySelector(draft ? cardLibrary.error ? '#card-editor-prompt' : '#card-editor-answer' : 'h1')
-    .focus({ preventScroll: true });
+  if (focus) {
+    const target = draft ? cardLibrary.error ? '#card-editor-prompt' : '#card-editor-answer' :
+      round?.targeted ? '#practice h2' : 'h1';
+    main.querySelector(target).focus({ preventScroll: true });
+  }
 }
 
 function roundSummary(current) {
   const { mode, lesson, batch, items } = current;
+  if (current.targeted) {
+    const ordinary = mode === 'diagnostic' ? button('#/diagnostic', 'Ко всем заданиям диагностики', 'outline') :
+      button(lessonLink(lesson), 'К уроку', 'outline');
+    return `<h2 tabindex="-1">${current.alreadyCompleted ? 'Задание уже выполнено' : 'Задание завершено'}</h2>
+      <div class="actions">${button(coverageHref(lastCoverageLevel), 'К карте программы')}${ordinary}</div>`;
+  }
   if (mode === 'diagnostic') {
     const { lesson: target, gap } = diagnosticChoice();
     return `<h2 tabindex="-1">Диагностика завершена</h2>
@@ -519,7 +643,8 @@ function questionForm(question, current) {
         <p class="tutor-status" id="tutor-status"></p>
         <p class="tutor-text" id="tutor-text"></p>
       </div>
-    </div>` : ''}`;
+    </div>` : ''}
+    ${current.targeted ? `<p class="targeted-practice-back"><a class="text-link" href="${coverageHref(lastCoverageLevel)}">К карте программы</a></p>` : ''}`;
 }
 
 function renderPractice(focus = false) {
@@ -3060,6 +3185,15 @@ function handleOffline(control) {
 main.addEventListener('click', event => {
   const control = event.target.closest('[data-action]');
   const action = control?.dataset.action;
+  if (action === 'coverage-retry') {
+    const active = coverageView;
+    if (active) void loadCoverage(active).then(() => {
+      if (coverageView === active && document.activeElement === document.body) {
+        main.querySelector('#coverage-results h2, [data-action="coverage-retry"]')?.focus();
+      }
+    });
+    return;
+  }
   if (action?.startsWith('library-exercise')) {
     handleLibraryExercises(knowledgeLibrary, control);
     return;
