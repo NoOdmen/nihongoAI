@@ -355,3 +355,109 @@ test('сверка DOCX сохраняет координаты абзацев �
   assert.equal(store.review({ sourceId, reviewToken: snapshot.reviewToken,
     evidence: 'Сверены извлечённые абзацы, локальное использование разрешено.' }, at(5)).status, 'reviewed');
 });
+
+function libraryFixture(store, displayName, paragraphs) {
+  const original = Buffer.from(JSON.stringify([displayName, paragraphs]));
+  const staged = store.stage({ format: 'docx', displayName, bytes: original, sha256: digest(original) }, at(0));
+  assert.equal(store.finish(store.claim(at(1)), {
+    extractorVersion: 'knowledge-docx-v1',
+    status: 'extracted',
+    fragments: paragraphs.map(([index, text]) => ({ text, position: { kind: 'docx-paragraph', index } })),
+    issues: [],
+  }, at(2)), true);
+  return staged;
+}
+
+function approveForLibrary(store, sourceId, when = at(3)) {
+  const snapshot = store.inspect(sourceId);
+  const approved = store.review({ sourceId, reviewToken: snapshot.reviewToken, evidence: 'Локальная сверка владельцем.' }, when);
+  assert.equal(approved.status, 'reviewed');
+}
+
+test('локальная библиотека перечисляет только действующие допуски и скрывает сведения о решении', t => {
+  const path = diskFixture(t);
+  using store = open(path);
+  using peer = open(path);
+  const last = libraryFixture(store, 'Букварь.docx', [[1, '第二文']]);
+  const pending = libraryFixture(store, 'Черновик.docx', [[3, '非公開']]);
+  const first = libraryFixture(store, 'Азбука.docx', [[7, '最初の文']]);
+  assert.deepEqual(store.librarySources(), { sources: [], hasMore: false });
+  assert.equal(store.libraryPage(pending.sourceId), null);
+  approveForLibrary(store, last.sourceId);
+  approveForLibrary(store, first.sourceId, at(4));
+
+  const metadata = {
+    id: first.sourceId, format: 'docx', displayName: 'Азбука.docx', sha256: store.inspect(first.sourceId).sha256,
+    reviewedAt: at(4).toISOString(),
+  };
+  assert.deepEqual(store.librarySources({ limit: 1 }), { sources: [metadata], hasMore: true });
+  const secondPage = peer.librarySources({ offset: 1, limit: 1 });
+  assert.equal(secondPage.hasMore, false);
+  assert.deepEqual(secondPage.sources.map(({ id }) => id), [last.sourceId]);
+  assert.equal(store.libraryPage('missing'), null);
+  assert.deepEqual(store.libraryPage(first.sourceId), {
+    source: metadata,
+    fragments: [{ text: '最初の文', position: { kind: 'docx-paragraph', index: 7 }, sha256: digest('最初の文') }],
+    hasMore: false,
+    total: 1,
+  });
+  peer.quarantine(first.sourceId, at(5));
+  assert.equal(store.libraryPage(first.sourceId), null);
+  assert.deepEqual(store.librarySources().sources.map(({ id }) => id), [last.sourceId]);
+  assert.ok(store.inspect(first.sourceId));
+});
+
+test('локальный поиск сопоставляет японский и русский в одном абзаце и сохраняет исходные номера', t => {
+  using store = open(diskFixture(t));
+  const { sourceId } = libraryFixture(store, 'Два языка.docx', [
+    [1, 'ｶﾀｶﾅ: КОШКА'],
+    [3, '猫 — кошка [пояснение]'],
+    [7, 'カタカナ [пример]'],
+    [9, 'カタカナ и КоШкА'],
+  ]);
+  approveForLibrary(store, sourceId);
+  const search = { q: '  カタカナ\u3000кошка ', limit: 1 };
+  const first = store.libraryPage(sourceId, search);
+  assert.equal(first.total, 2);
+  assert.equal(first.hasMore, true);
+  assert.deepEqual(first.fragments.map(({ position }) => position.index), [1]);
+  const last = store.libraryPage(sourceId, { ...search, offset: 1 });
+  assert.equal(last.total, 2);
+  assert.equal(last.hasMore, false);
+  assert.deepEqual(last.fragments.map(({ position }) => position.index), [9]);
+  const exhausted = store.libraryPage(sourceId, { ...search, offset: 2 });
+  assert.equal(exhausted.hasMore, false);
+  assert.deepEqual(exhausted.fragments, []);
+  assert.equal(exhausted.total, 2);
+  assert.equal(store.libraryPage(sourceId, { q: 'кошка [пример]' }).total, 0);
+  assert.deepEqual(store.libraryPage(sourceId, { q: '[пример]' }).fragments.map(({ position }) => position.index), [7]);
+  assert.equal(store.libraryPage(sourceId, { q: '  ' }).total, 4);
+});
+
+test('библиотека скрывает весь источник при изменении текста, координаты или оригинала после сверки', t => {
+  const path = diskFixture(t);
+  using store = open(path);
+  const { sourceId, jobId } = libraryFixture(store, 'Проверяемый документ.docx', [[1, '一番'], [5, '第二文']]);
+  approveForLibrary(store, sourceId);
+  const captured = store.inspect(sourceId);
+  const page = { limit: 1 };
+  assert.equal(store.libraryPage(sourceId, page).fragments[0].text, '一番');
+
+  using db = new DatabaseSync(path);
+  const changeText = db.prepare('UPDATE knowledge_fragments SET text = ?, sha256 = ? WHERE job_id = ? AND fragment_index = 1');
+  const replacement = '変更内容';
+  changeText.run(replacement, digest(replacement), jobId);
+  assert.notEqual(store.inspect(sourceId).reviewToken, captured.reviewToken);
+  assert.equal(store.libraryPage(sourceId, page), null);
+  changeText.run(captured.fragments[1].text, captured.fragments[1].sha256, jobId);
+  assert.equal(store.libraryPage(sourceId, page).total, 2);
+
+  db.prepare('UPDATE knowledge_fragments SET position_json = ? WHERE job_id = ? AND fragment_index = 1')
+    .run(JSON.stringify({ kind: 'docx-paragraph', index: 8 }), jobId);
+  assert.notEqual(store.inspect(sourceId).reviewToken, captured.reviewToken);
+  assert.equal(store.libraryPage(sourceId, page), null);
+  db.prepare('UPDATE knowledge_fragments SET position_json = ? WHERE job_id = ? AND fragment_index = 1')
+    .run(JSON.stringify(captured.fragments[1].position), jobId);
+  db.prepare('UPDATE knowledge_originals SET bytes = ? WHERE sha256 = ?').run(Buffer.from('corrupt'), captured.sha256);
+  assert.equal(store.libraryPage(sourceId, page), null);
+});

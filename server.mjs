@@ -1,11 +1,13 @@
 import { createServer } from 'node:http';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { readFileSync, mkdirSync } from 'node:fs';
+import { access } from 'node:fs/promises';
 import { join } from 'node:path';
 import { loadCourse, grade, publicCourse } from './lib/course.mjs';
 import { verifyCourseAssessment } from './lib/course-assessment.mjs';
 import { openProgress } from './lib/progress.mjs';
 import { defaultProfileDir, progressFilename } from './lib/profile.mjs';
+import { openKnowledgeStore } from './lib/knowledge-store.mjs';
 import { loadSourceRegistry } from './lib/source-registry.mjs';
 import { buildStudyPlan, studyDurations } from './lib/study-plan.mjs';
 import { createSimulatedTutorProvider, createTutor } from './lib/tutor.mjs';
@@ -221,7 +223,7 @@ async function offlineCardAction(request, path) {
 
 const editorActions = new Set(['create', 'edit', 'pause', 'resume', 'restore-version']);
 
-function cardListPage(params, defaultLimit) {
+function listPage(params, defaultLimit) {
   const index = (name, fallback) => {
     const value = params.get(name);
     return value === null ? fallback : /^\d+$/u.test(value) ? Number(value) : NaN;
@@ -249,7 +251,7 @@ async function cardEditorAction(request) {
     }
     const q = params.get('q') ?? '';
     if (!isCardText(q, 200)) throw new RequestError(400, 'Проверьте строку поиска.');
-    return editor.list({ q, ...cardListPage(params, 100) });
+    return editor.list({ q, ...listPage(params, 100) });
   }
 
   const body = await readJson(request, 64 * 1024);
@@ -294,7 +296,7 @@ async function cardCandidateAction(request) {
   if (!candidates) throw new RequestError(501, 'Кандидаты в карточки доступны в локальном профиле.');
   if (request.method === 'GET') {
     const params = new URL(request.url, 'http://localhost').searchParams;
-    return candidates.list(cardListPage(params, 20));
+    return candidates.list(listPage(params, 20));
   }
 
   const body = await readJson(request);
@@ -335,6 +337,37 @@ async function studyPlan(request) {
   };
 }
 
+async function localLibrary(request) {
+  if (hosted) throw new RequestError(501, 'Библиотека доступна в локальном профиле.');
+  const { searchParams } = new URL(request.url, 'http://localhost');
+  const sourceId = searchParams.get('sourceId');
+  const q = searchParams.get('q') ?? '';
+  if ((sourceId !== null && !/^source-[0-9a-f]{64}$/u.test(sourceId)) ||
+      !isCardText(q, 200) || (sourceId === null && q.trim())) {
+    throw new RequestError(400, 'Проверьте источник и поисковый запрос.');
+  }
+  const pagination = listPage(searchParams, 30);
+  const database = join(dataDir, 'knowledge.sqlite');
+  const unavailable = () => new RequestError(404, 'Источник сейчас недоступен для чтения.');
+  try {
+    await access(database);
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+    if (sourceId !== null) throw unavailable();
+    return { sources: [], hasMore: false };
+  }
+
+  const store = openKnowledgeStore(database);
+  try {
+    if (sourceId === null) return store.librarySources(pagination);
+    const result = store.libraryPage(sourceId, { ...pagination, q });
+    if (!result) throw unavailable();
+    return result;
+  } finally {
+    store.close();
+  }
+}
+
 const server = createServer(async (request, response) => {
   response.setHeader('Cache-Control', 'no-store');
   response.setHeader('X-Content-Type-Options', 'nosniff');
@@ -372,6 +405,8 @@ const server = createServer(async (request, response) => {
     } else if (method === 'POST' && path === '/api/tutor') {
       const result = await askTutor(await readJson(request));
       json(response, result.status, result.body);
+    } else if (method === 'GET' && path === '/api/library') {
+      json(response, 200, await localLibrary(request));
     } else if (method === 'GET' && path === '/api/cards') {
       json(response, 200, progress.listCards?.() ?? {
         supported: false,

@@ -50,7 +50,7 @@ h1:focus, h2:focus, .feedback:focus, main:focus { outline: none; }
 .brand { display: inline-flex; gap: .63rem; align-items: center; text-decoration: none; white-space: nowrap; }
 .brand > span { font-size: 1.26rem; font-weight: 700; letter-spacing: -.05em; }
 .brand > span > span { color: #526d55; }
-nav { display: flex; gap: .3rem; align-items: center; }
+nav { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .3rem; align-items: center; }
 nav a {
   display: inline-flex; align-items: center; gap: .3rem; justify-content: center;
   min-height: 40px; padding: .42rem .88rem; border-radius: .65rem;
@@ -319,6 +319,20 @@ progress::-moz-progress-bar { background: var(--pine); border-radius: 1rem; }
 .candidates-section button:disabled, .candidate-limit-form button:disabled { cursor: default; }
 .candidate-question-label, .candidate-answer { margin-top: .55rem; }
 #candidate-notice:empty, #candidate-error:empty { margin: 0; padding: 0; border: 0; }
+#knowledge-library { max-width: 52rem; }
+#library-title, .library-fragment-text { overflow-wrap: anywhere; }
+#library-error:empty { margin: 0; }
+.library-search-form { width: min(100%, 32rem); margin-bottom: .85rem; }
+.library-search-form label { font-weight: 650; }
+.library-selection-help { margin-bottom: .85rem; }
+.library-sources, .library-fragments { display: grid; gap: .7rem; list-style: none; margin: .55rem 0 0; padding: 0; }
+.library-sources h2, .library-fragment-position { font-size: clamp(1.35rem, 3vw, 1.8rem); line-height: 1.18; }
+.library-sources .meta, .library-fragment-text { margin-top: .5rem; }
+.library-fragment-text { white-space: pre-wrap; }
+.library-fragment .button { margin-top: .75rem; }
+.library-more { margin-top: 1rem; }
+#knowledge-library button[aria-disabled="true"] { cursor: wait; opacity: .68; }
+.library-fragment-position:focus-visible { outline: 3px solid #aa5a26; outline-offset: 4px; }
 .offline-panel { max-width: 44rem; }
 .offline-preparation p + p { margin-top: .28rem; }
 .offline-storage-note { margin-top: .8rem; }

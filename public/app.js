@@ -27,6 +27,8 @@ let round;
 let cardsView;
 let cardLibrary;
 let candidateView;
+let knowledgeLibrary;
+let libraryDraft;
 let planView;
 let sessionRequest;
 const offline = { pack: null, events: [], loaded: false, connected: false, busy: false, notice: '', error: '' };
@@ -61,6 +63,7 @@ function updateNav() {
     ['plan', '#/plan', 'План занятия'],
     ['review', '#/review', 'Повторение'],
     ['cards', '#/cards', 'Карточки'],
+    ['library', '#/library', 'Библиотека'],
     offlineLink,
     ['progress', '#/progress', 'Прогресс'],
   ] : [offlineLink]).map(([page, href, label]) => {
@@ -304,6 +307,12 @@ function readRoute() {
   const [, page, id] = path.split('/');
   if (page === 'offline' || !course) return { page: 'offline' };
   if (page === 'cards' && id === 'candidates') return { page: 'candidates' };
+  if (page === 'library') {
+    const params = new URLSearchParams(query);
+    return { page, sourceId: id || '', q: id ? params.get('q') ?? '' : '',
+      offset: id ? libraryIndex(params.get('offset')) ?? 0 : 0,
+      paragraph: id ? libraryIndex(params.get('paragraph'), 1) : undefined };
+  }
   if (page === 'lesson') {
     const lesson = course.lessons.find(item => item.id === id);
     if (lesson) return { page, lesson };
@@ -341,7 +350,8 @@ function render(focus = true) {
   route = readRoute();
   const { page, lesson, batch } = route;
   const pages = { home, plan: planPage, review: reviewPage, lesson: lessonPage, diagnostic: diagnosticPage,
-    progress: progressPage, cards: cardLibraryPage, candidates: candidatePage, offline: offlinePage };
+    progress: progressPage, cards: cardLibraryPage, candidates: candidatePage, offline: offlinePage,
+    library: knowledgeLibraryPage };
   const exercises = page === 'review' ? batch?.kind !== 'cards' : ['lesson', 'diagnostic'].includes(page);
   round = exercises ? createRound(page, lesson) : null;
   cardsView = page === 'review' && batch?.kind !== 'errors'
@@ -349,6 +359,9 @@ function render(focus = true) {
         busy: true, batch, cardIds: null, ratedInBatch: new Set() } : null;
   cardLibrary = page === 'cards'
     ? { cards: [], q: '', hasMore: false, loaded: false, busy: false, screen: null, notice: '', error: '' } : null;
+  const draft = cardLibrary && libraryDraft?.profileId === offline.profileId ? libraryDraft : null;
+  libraryDraft = null;
+  knowledgeLibrary = page === 'library' ? { ...route, profileId: offline.profileId, items: [], error: '', busy: true } : null;
   planView = page === 'plan' ? { data: null, error: '', busy: true, retry: false } : null;
   updateNav();
   main.innerHTML = pages[page](lesson);
@@ -357,7 +370,13 @@ function render(focus = true) {
     renderCards(cardsView);
     void loadCards(cardsView);
   }
-  if (cardLibrary) void loadCardLibrary(cardLibrary);
+  if (draft) {
+    cardLibrary.screen = { mode: 'edit', draft: draft.values, fromLibrary: draft.origin };
+    if (draft.values.prompt.length > 2000) cardLibrary.error = libraryPromptLimit;
+    renderCardLibrary(cardLibrary);
+  } else if (cardLibrary) void loadCardLibrary(cardLibrary);
+  if (knowledgeLibrary) void loadKnowledgeLibrary(knowledgeLibrary,
+    { focus: route.paragraph ? `#library-paragraph-${route.paragraph}` : route.q ? '#library-search' : undefined });
   if (page === 'candidates') {
     if (!candidateView || candidateView.profileId !== offline.profileId) {
       candidateView = { profileId: offline.profileId, candidates: [], pending: null, notice: '', error: '' };
@@ -373,7 +392,8 @@ function render(focus = true) {
   }
   document.title = main.querySelector('h1').textContent.trim().replace(/\s+/gu, ' ') + ' · NihongoAI';
   window.scrollTo(0, 0);
-  if (focus) main.querySelector('h1').focus({ preventScroll: true });
+  if (focus) main.querySelector(draft ? cardLibrary.error ? '#card-editor-prompt' : '#card-editor-answer' : 'h1')
+    .focus({ preventScroll: true });
 }
 
 function roundSummary(current) {
@@ -1085,6 +1105,23 @@ const editorNotices = {
 };
 
 async function saveManagedCard(active, body, review = false) {
+  if (active.screen?.fromLibrary) {
+    if (body.prompt.length > 2000) {
+      active.error = libraryPromptLimit;
+      renderCardLibrary(active, '#card-editor-prompt');
+      return;
+    }
+    const { profileId } = active.screen.fromLibrary;
+    setCardLibraryBusy(active);
+    try {
+      if (await loadAppSession() !== profileId || cardLibrary !== active) return;
+    } catch {
+      active.busy = false;
+      active.error = 'Не удалось проверить локальный профиль. Черновик остался в редакторе.';
+      renderCardLibrary(active, '#card-library-error');
+      return;
+    }
+  }
   const signature = JSON.stringify(body);
   if (active.pending?.signature !== signature) active.pending = { signature, requestId: crypto.randomUUID(), rating: body.rating };
   setCardLibraryBusy(active);
@@ -1130,6 +1167,10 @@ function handleCardLibrary(control) {
       renderCardLibrary(active, '#card-editor-prompt');
       break;
     case 'cancel':
+      if (active.screen?.fromLibrary) {
+        location.hash = active.screen.fromLibrary.href;
+        break;
+      }
       active.screen = null;
       active.pending = null;
       active.error = '';
@@ -1157,6 +1198,244 @@ function handleCardLibrary(control) {
     case 'rate':
       void saveManagedCard(active, { ...cardIdentity(card), rating: control.dataset.rating, early: true }, true);
       break;
+  }
+}
+
+const libraryPromptLimit = 'Сократите вопрос до 2000 знаков, чтобы сохранить карточку.';
+
+function libraryIndex(value, minimum = 0) {
+  if (typeof value !== 'number' && !/^\d+$/u.test(value)) return undefined;
+  const number = Number(value);
+  return Number.isSafeInteger(number) && number >= minimum ? number : undefined;
+}
+
+function libraryHref(sourceId, { q = '', offset = 0, paragraph } = {}) {
+  const params = new URLSearchParams();
+  if (q) params.set('q', q);
+  if (offset) params.set('offset', offset);
+  if (paragraph) params.set('paragraph', paragraph);
+  return '#/library/' + encodeURIComponent(sourceId) + (params.size ? '?' + params : '');
+}
+
+function knowledgeLibraryPage() {
+  const { sourceId, q } = route;
+  return `${sourceId ? '<a class="text-link back" href="#/library">Все материалы</a>' : ''}
+    <header class="page-heading"><h1 id="library-title" tabindex="-1">${sourceId ? 'Материал' : 'Библиотека'}</h1></header>
+    <div id="knowledge-library">
+      <p class="form-error" id="library-error" role="alert" tabindex="-1"></p>
+      ${sourceId ? `<form id="library-search-form" class="library-search-form" role="search" hidden>
+        <label for="library-search">Поиск по документу</label>
+        <div class="card-search-controls">
+          <input id="library-search" name="q" type="search" maxlength="200" value="${escape(q)}" placeholder="По-русски или по-японски">
+          <button type="submit" class="button outline">Найти</button>
+        </div>
+      </form>` : ''}
+      <p class="sr-only" id="library-count" role="status"></p>
+      <div id="library-results"></div>
+    </div>`;
+}
+
+function libraryTime(milliseconds) {
+  const millis = String(milliseconds % 1000).padStart(3, '0');
+  const seconds = Math.floor(milliseconds / 1000);
+  const units = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60];
+  return units.map(value => String(value).padStart(2, '0')).join(':') + '.' + millis;
+}
+
+function libraryPosition(position) {
+  if (position?.kind === 'docx-paragraph' && libraryIndex(position.index, 1)) return `Абзац ${position.index}`;
+  if (position?.kind === 'lines' && libraryIndex(position.startLine, 1) &&
+      libraryIndex(position.endLine, position.startLine)) {
+    return position.startLine === position.endLine ? `Строка ${position.startLine}` :
+      `Строки ${position.startLine}–${position.endLine}`;
+  }
+  if (position?.kind === 'time' && libraryIndex(position.startMs) !== undefined &&
+      libraryIndex(position.endMs, position.startMs) !== undefined) {
+    return `Время ${libraryTime(position.startMs)}–${libraryTime(position.endMs)}`;
+  }
+  return '';
+}
+
+function librarySourceList(active) {
+  if (!active.items.length) return '<p>Проверенных материалов пока нет.</p>';
+  return `<ul id="library-sources" class="library-sources">${active.items.map(source => `<li class="memory-card">
+    <h2 tabindex="-1"><a class="text-link" href="${escape(libraryHref(source.id))}">${cardText(source.displayName)}</a></h2>
+    <p class="meta">${escape(source.format.toUpperCase())} · Проверен ${cardTime(source.reviewedAt)}</p>
+  </li>`).join('')}</ul>`;
+}
+
+function libraryFragmentList(active) {
+  if (!active.items.length) return active.q ? '<p>По этому запросу ничего не найдено.</p>' :
+    '<p>В этом разделе документа нет фрагментов.</p>';
+  return `<ol id="library-fragments" class="library-fragments" aria-label="Фрагменты документа">${active.items.map((fragment, index) => {
+    const position = libraryPosition(fragment.position);
+    const paragraph = fragment.position?.kind === 'docx-paragraph' && libraryIndex(fragment.position.index, 1);
+    const headingId = paragraph ? `library-paragraph-${paragraph}` : `library-position-${index}`;
+    const target = paragraph ? libraryHref(active.sourceId, { q: active.q, offset: active.offset + index, paragraph }) : '';
+    const label = target ? `<a class="text-link" href="${escape(target)}">${escape(position)}</a>` : escape(position || 'Фрагмент');
+    return `<li class="memory-card library-fragment" data-library-fragment="${index}" aria-labelledby="${headingId}">
+      <h2 class="library-fragment-position" id="${headingId}" tabindex="-1">${label}</h2>
+      <p class="library-fragment-text">${cardText(fragment.text)}</p>
+      ${position ? '<button class="button outline" type="button" data-action="library-draft" aria-describedby="library-selection-help">В карточку</button>' : ''}
+    </li>`;
+  }).join('')}</ol>`;
+}
+
+function renderKnowledgeLibrary(active, focus) {
+  if (knowledgeLibrary !== active) return;
+  const panel = main.querySelector('#knowledge-library');
+  const title = main.querySelector('#library-title');
+  const keepFocus = focus && (panel.contains(document.activeElement) || title === document.activeElement ||
+    (active.paragraph && document.activeElement === document.body));
+  const searchForm = panel.querySelector('#library-search-form');
+  if (searchForm) {
+    title.textContent = active.source?.displayName ?? (active.unavailable ? 'Материал недоступен' : 'Материал');
+    document.title = title.textContent + ' · NihongoAI';
+    searchForm.hidden = !active.source;
+  }
+  const error = panel.querySelector('#library-error');
+  error.textContent = active.error;
+  panel.querySelector('#library-count').textContent = active.loaded ? (active.sourceId
+    ? `Фрагментов ${format(active.total)}.` : `Показано материалов ${format(active.items.length)}.`) : '';
+  const results = panel.querySelector('#library-results');
+  if (!active.loaded) {
+    results.innerHTML = active.busy ? '<p role="status">Загружаем библиотеку…</p>' : active.unsupported ? '' :
+      '<button class="button outline" type="button" data-action="library-reload">Обновить</button>';
+  } else {
+    const topLink = active.offset ? `<a class="text-link" href="${escape(libraryHref(active.sourceId, { q: active.q }))}">
+      ${active.q ? 'К началу результатов' : 'К началу документа'}</a>` : '';
+    results.innerHTML = `${active.source ? `<p class="meta library-selection-help" id="library-selection-help">
+      Выделите текст, чтобы перенести его в карточку. Без выделения переносится весь фрагмент.</p>${topLink}` : ''}
+      ${active.sourceId ? libraryFragmentList(active) : librarySourceList(active)}
+      ${active.hasMore ? `<button type="button" class="button outline library-more" data-action="library-more">${active.sourceId ? 'Ещё фрагменты' : 'Ещё материалы'}</button>` : ''}
+      ${active.error ? '<button type="button" class="button outline library-more" data-action="library-reload">Обновить</button>' : ''}`;
+  }
+  if (!active.busy) panel.querySelectorAll('button[aria-disabled="true"]').forEach(button => button.removeAttribute('aria-disabled'));
+  if (keepFocus) {
+    const target = panel.querySelector(focus) ?? (!searchForm?.hidden ? searchForm?.querySelector('#library-search') : null);
+    (target ?? title).focus();
+  }
+}
+
+function setKnowledgeLibraryBusy(active) {
+  active.busy = true;
+  main.querySelectorAll('#knowledge-library button').forEach(button => button.setAttribute('aria-disabled', 'true'));
+}
+
+function knowledgeLibraryLoadError(active, error, fallback) {
+  active.unavailable = error.status === 404;
+  active.unsupported = error.status === 501;
+  if (active.unavailable || active.unsupported) {
+    active.source = null;
+    active.items = [];
+    active.loaded = false;
+  }
+  active.error = error.status && error.message ? error.message : fallback;
+}
+
+async function loadKnowledgeLibrary(active, { append = false, focus } = {}) {
+  const offset = active.offset + (append ? active.items.length : 0);
+  const params = new URLSearchParams({ offset, limit: 30 });
+  active.error = '';
+  setKnowledgeLibraryBusy(active);
+  if (!active.loaded) renderKnowledgeLibrary(active);
+  try {
+    if (active.sourceId) {
+      params.set('sourceId', active.sourceId);
+      if (active.q) params.set('q', active.q);
+      const { source, fragments, hasMore, total } = await request('library?' + params, { signal: AbortSignal.timeout(8000) });
+      active.source = source;
+      active.items = append ? [...active.items, ...fragments] : fragments;
+      active.hasMore = hasMore;
+      active.total = total;
+    } else {
+      const { sources, hasMore } = await request('library?' + params, { signal: AbortSignal.timeout(8000) });
+      active.items = append ? [...active.items, ...sources] : sources;
+      active.hasMore = hasMore;
+    }
+    active.loaded = true;
+    active.unavailable = false;
+    active.unsupported = false;
+  } catch (error) {
+    knowledgeLibraryLoadError(active, error, 'Не удалось загрузить библиотеку. Попробуйте ещё раз.');
+    focus = '#library-error';
+  }
+  active.busy = false;
+  renderKnowledgeLibrary(active, focus);
+}
+
+function selectedLibraryText(control) {
+  const text = control.closest('[data-library-fragment]').querySelector('.library-fragment-text');
+  const selection = document.getSelection();
+  if (!selection || selection.isCollapsed || selection.rangeCount !== 1) return '';
+  const range = selection.getRangeAt(0);
+  return text.contains(range.startContainer) && text.contains(range.endContainer) ? range.toString() : '';
+}
+
+function librarySourceLabel(source, position) {
+  const suffix = ' · ' + position;
+  const available = 300 - suffix.length;
+  const name = source.displayName.length > available
+    ? source.displayName.slice(0, available - 1).replace(/[\uD800-\uDBFF]$/u, '') + '…' : source.displayName;
+  return name + suffix;
+}
+
+async function openLibraryDraft(active, index, selected) {
+  const fragment = active.items[index];
+  const position = libraryPosition(fragment?.position);
+  if (!position || !active.source || typeof active.profileId !== 'string') return;
+  const offset = active.offset + index;
+  const params = new URLSearchParams({ sourceId: active.sourceId, q: active.q, offset, limit: 1 });
+  setKnowledgeLibraryBusy(active);
+  try {
+    const [profileId, latest] = await Promise.all([
+      loadAppSession(), request('library?' + params, { signal: AbortSignal.timeout(8000) }),
+    ]);
+    if (knowledgeLibrary !== active) return;
+    if (profileId !== active.profileId) {
+      render(false);
+      return;
+    }
+    const current = latest.fragments[0];
+    if (latest.source.id !== active.sourceId || latest.source.sha256 !== active.source.sha256 ||
+        current?.sha256 !== fragment.sha256 || libraryPosition(current?.position) !== position) {
+      active.items = [];
+      active.loaded = false;
+      active.busy = false;
+      active.error = 'Фрагмент изменился. Обновите документ, чтобы открыть его заново.';
+      renderKnowledgeLibrary(active, '#library-error');
+      return;
+    }
+    const origin = { profileId: active.profileId, href: libraryHref(active.sourceId, {
+      q: active.q, offset,
+      paragraph: fragment.position.kind === 'docx-paragraph' ? fragment.position.index : undefined,
+    }) };
+    libraryDraft = { profileId: active.profileId, origin, values: {
+      prompt: selected.trim() ? selected : current.text, answer: '', sourceLabel: librarySourceLabel(latest.source, position),
+    } };
+    location.hash = '#/cards';
+  } catch (error) {
+    active.busy = false;
+    knowledgeLibraryLoadError(active, error, 'Не удалось проверить материал и локальный профиль. Черновик не создан.');
+    renderKnowledgeLibrary(active, '#library-error');
+  }
+}
+
+function handleKnowledgeLibrary(control, click) {
+  const active = knowledgeLibrary;
+  if (!active || active.busy) return;
+  const { action } = control.dataset;
+  if (action === 'library-draft') {
+    const index = Number(control.closest('[data-library-fragment]').dataset.libraryFragment);
+    const selected = click.detail && active.pointerSelection?.control === control
+      ? active.pointerSelection.text : selectedLibraryText(control);
+    active.pointerSelection = null;
+    void openLibraryDraft(active, index, selected);
+  } else if (action === 'library-more') {
+    const next = `li:nth-child(${active.items.length + 1}) h2`;
+    void loadKnowledgeLibrary(active, { append: true, focus: next });
+  } else if (action === 'library-reload') {
+    void loadKnowledgeLibrary(active, { focus: active.sourceId ? '#library-search' : '#library-sources h2' });
   }
 }
 
@@ -1432,6 +1711,7 @@ function registerOfflineWorker() {
 function loadAppSession() {
   if (!sessionRequest) sessionRequest = request('session', { signal: AbortSignal.timeout(6000) }).then(data => {
     const profileId = data.profileId ?? null;
+    const profileChanged = Boolean(course) && offline.profileId !== profileId;
     if (!course || offline.profileId !== profileId) {
       ({ course, state } = data);
       questions = new Map([
@@ -1447,6 +1727,10 @@ function loadAppSession() {
     }
     offline.profileId = profileId;
     offline.connected = true;
+    if (profileChanged) {
+      libraryDraft = null;
+      if (knowledgeLibrary || cardLibrary?.screen?.fromLibrary) render(false);
+    }
     if (profileId) registerOfflineWorker();
     return profileId;
   }).catch(error => {
@@ -1593,6 +1877,10 @@ function handleOffline(control) {
 main.addEventListener('click', event => {
   const control = event.target.closest('[data-action]');
   const action = control?.dataset.action;
+  if (control?.closest('#knowledge-library')) {
+    handleKnowledgeLibrary(control, event);
+    return;
+  }
   if (control?.closest('#card-candidates')) {
     handleCandidateAction(control);
     return;
@@ -1629,6 +1917,14 @@ main.addEventListener('click', event => {
   }
 });
 
+main.addEventListener('pointerdown', event => {
+  const control = event.target.closest('[data-action="library-draft"]');
+  if (control && knowledgeLibrary && !knowledgeLibrary.busy) {
+    // The browser may collapse the selection when it moves focus to the button.
+    knowledgeLibrary.pointerSelection = { control, text: selectedLibraryText(control) };
+  }
+});
+
 main.addEventListener('change', event => {
   const radio = event.target;
   if (radio.form?.id !== 'card-correction-form') return;
@@ -1639,6 +1935,16 @@ main.addEventListener('change', event => {
 });
 
 main.addEventListener('submit', async event => {
+  if (event.target.id === 'library-search-form') {
+    event.preventDefault();
+    const active = knowledgeLibrary;
+    if (!active?.source || active.busy) return;
+    const q = new FormData(event.target).get('q').trim();
+    const href = libraryHref(active.sourceId, { q });
+    if (href === location.hash) await loadKnowledgeLibrary(active, { focus: '#library-search' });
+    else location.hash = href;
+    return;
+  }
   if (event.target.id === 'candidate-limit-form') {
     event.preventDefault();
     const active = candidateView;

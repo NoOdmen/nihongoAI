@@ -1,0 +1,227 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { launch } from './qa-server.mjs';
+
+const root = resolve(import.meta.dirname, '..');
+const externalPackage = process.env.NIHONGO_PLAYWRIGHT_PATH;
+const { chromium } = await import(externalPackage
+  ? pathToFileURL(resolve(externalPackage, 'index.mjs')).href : 'playwright-core');
+const workspace = await mkdtemp(join(tmpdir(), 'nihongo-knowledge-library-browser-'));
+const build = join(workspace, 'release');
+const profile = join(workspace, 'profile');
+const reviewedName = 'Проверенные фразы 日本語.TXT';
+const quarantinedName = 'Фразы в карантине.txt';
+const firstFragment = '風の音を聞く。';
+const selected = '学校から駅へ';
+const literalTag = '<b data-library-probe="synthetic">буквальный тег</b>';
+const sourceLabel = reviewedName + ' · Строки 4–5';
+const answer = 'От школы до станции';
+const errors = [];
+let server, browser;
+
+const button = (page, name) => page.getByRole('button', { name, exact: true });
+const heading = (page, name) => page.getByRole('heading', { name, exact: true });
+const link = (page, name) => page.getByRole('link', { name, exact: true });
+const fragments = page => page.locator('#library-fragments [data-library-fragment]');
+
+function knowledge(...args) {
+  const stdout = execFileSync(process.execPath, [
+    '--disable-warning=ExperimentalWarning', join(build, 'scripts', 'knowledge.mjs'), ...args,
+  ], {
+    cwd: build, encoding: 'utf8', windowsHide: true, timeout: 15_000,
+    env: { SystemRoot: process.env.SystemRoot, NIHONGO_DATA_DIR: profile },
+  });
+  return JSON.parse(stdout);
+}
+
+async function assertNoOverflow(page, width) {
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth),
+    true, `Горизонтальная прокрутка при ширине ${width} px.`);
+}
+
+async function openLibrary(page) {
+  await page.getByRole('navigation').getByRole('link', { name: 'Библиотека', exact: true }).click();
+  await heading(page, 'Библиотека').waitFor();
+}
+
+function isLibraryRead(response, sourceId, q) {
+  const url = new URL(response.url());
+  return response.request().method() === 'GET' && url.pathname === '/api/library' &&
+    url.searchParams.get('sourceId') === sourceId && (q === undefined || url.searchParams.get('q') === q);
+}
+
+async function search(page, sourceId, q) {
+  await page.getByLabel('Поиск по документу', { exact: true }).fill(q);
+  const searchButton = button(page, 'Найти');
+  assert.equal(await searchButton.isEnabled(), true, 'Поиск должен быть доступен после загрузки документа.');
+  const [response] = await Promise.all([
+    page.waitForResponse(response => isLibraryRead(response, sourceId, q)),
+    searchButton.click(),
+  ]);
+  assert.equal(response.status(), 200);
+  return response.json();
+}
+
+async function selectFragmentText(text, phrase) {
+  const selection = await text.evaluate((element, value) => {
+    const start = element.textContent.indexOf(value);
+    if (start < 0) return null;
+    const end = start + value.length;
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    const range = document.createRange();
+    let offset = 0;
+    let started = false;
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const next = offset + node.length;
+      if (!started && start < next) {
+        range.setStart(node, start - offset);
+        started = true;
+      }
+      if (started && end <= next) {
+        range.setEnd(node, end - offset);
+        const selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+        return selection.toString();
+      }
+      offset = next;
+    }
+    return null;
+  }, phrase);
+  assert.equal(selection, phrase, 'В документе должно выделяться нужное японское выражение.');
+}
+
+try {
+  execFileSync(process.execPath, [join(root, 'scripts', 'build.mjs'), build], { stdio: 'inherit' });
+  const reviewedPath = join(workspace, reviewedName);
+  const quarantinedPath = join(workspace, quarantinedName);
+  await Promise.all([
+    writeFile(reviewedPath, [
+      firstFragment,
+      'Русский пример о ветре. ' + 'syntheticword'.repeat(14),
+      '',
+      selected + '。 Затем поверните направо.',
+      literalTag,
+      '',
+    ].join('\n'), 'utf8'),
+    writeFile(quarantinedPath, '秘密の文章。 Этот текст остаётся в карантине.\n', 'utf8'),
+  ]);
+  const reviewed = knowledge('stage', reviewedPath);
+  const parsed = knowledge('work');
+  assert.equal(parsed.sourceId, reviewed.sourceId);
+  assert.equal(parsed.report.status, 'extracted');
+  assert.equal(parsed.report.fragmentCount, 2);
+  const inspected = knowledge('inspect', reviewed.sourceId);
+  assert.ok(inspected.reviewToken);
+  assert.equal(knowledge('review', reviewed.sourceId, inspected.reviewToken, 'Авторская синтетика для проверки').status,
+    'reviewed');
+  const quarantined = knowledge('stage', quarantinedPath);
+  assert.equal(knowledge('work').sourceId, quarantined.sourceId);
+  assert.equal(knowledge('list').sources.find(source => source.id === quarantined.sourceId).status, 'quarantined');
+
+  server = await launch(build, profile);
+  browser = await chromium.launch({ executablePath: process.env.NIHONGO_BROWSER, headless: true });
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  page.on('pageerror', error => errors.push(error.message));
+  const listResponse = await page.request.get(server.url + '/api/library');
+  assert.equal(listResponse.status(), 200);
+  const { sources: listed } = await listResponse.json();
+  assert.deepEqual(listed.map(source => [source.id, source.displayName]), [[reviewed.sourceId, reviewedName]]);
+  const privateSource = await page.request.get(server.url + '/api/library?sourceId=' + quarantined.sourceId);
+  assert.equal(privateSource.status(), 404);
+  await page.goto(server.url);
+  await openLibrary(page);
+  const sources = page.locator('#library-sources');
+  await link(sources, reviewedName).waitFor();
+  assert.equal(await link(sources, quarantinedName).count(), 0);
+  await assertNoOverflow(page, 390);
+  await link(sources, reviewedName).click();
+  await heading(page, reviewedName).waitFor();
+  await fragments(page).nth(1).waitFor();
+  assert.equal(await fragments(page).count(), 2);
+  await assertNoOverflow(page, 390);
+
+  await page.setViewportSize({ width: 320, height: 800 });
+  await assertNoOverflow(page, 320);
+  assert.equal((await search(page, reviewed.sourceId, '不在館')).total, 0);
+  await page.getByText('По этому запросу ничего не найдено.', { exact: true }).waitFor();
+  const found = await search(page, reviewed.sourceId, 'БУКВАЛЬНЫЙ 駅へ');
+  assert.equal(found.total, 1);
+  assert.deepEqual(found.fragments[0].position, { kind: 'lines', startLine: 4, endLine: 5 });
+  const matching = fragments(page).filter({ hasText: selected });
+  await matching.waitFor();
+  assert.equal(await fragments(page).count(), 1);
+  assert.ok(!(await page.locator('#library-fragments').textContent()).includes(firstFragment));
+  assert.equal((await matching.locator('.library-fragment-position').textContent()).trim(), 'Строки 4–5');
+  const text = matching.locator('.library-fragment-text');
+  assert.ok((await text.textContent()).includes(literalTag));
+  assert.equal(await page.locator('[data-library-probe="synthetic"]').count(), 0);
+  await assertNoOverflow(page, 320);
+
+  await selectFragmentText(text, selected);
+  await button(matching, 'В карточку').click();
+  const editor = page.locator('#card-editor-form');
+  await editor.waitFor();
+  assert.equal(await editor.getByLabel('Вопрос', { exact: true }).inputValue(), selected);
+  assert.equal(await editor.getByLabel('Ответ', { exact: true }).inputValue(), '');
+  assert.equal(await editor.locator('#card-editor-source').inputValue(), sourceLabel);
+  const beforeSave = await page.request.get(server.url + '/api/cards/editor');
+  assert.equal(beforeSave.status(), 200);
+  assert.equal((await beforeSave.json()).cards.length, 0);
+  await assertNoOverflow(page, 320);
+  await editor.getByLabel('Ответ', { exact: true }).fill(answer);
+  const [saved] = await Promise.all([
+    page.waitForResponse(response => new URL(response.url()).pathname === '/api/cards/editor' &&
+      response.request().method() === 'POST'),
+    button(editor, 'Сохранить').click(),
+  ]);
+  assert.equal(saved.status(), 200);
+  await heading(page, selected).waitFor();
+  const entries = await page.request.get(server.url + '/api/cards/editor');
+  assert.equal(entries.status(), 200);
+  const { cards } = await entries.json();
+  assert.equal(cards.length, 1);
+  assert.equal(cards[0].origin, 'manual');
+  assert.equal(cards[0].prompt, selected);
+  assert.equal(cards[0].answer, answer);
+  assert.equal(cards[0].sourceLabel, sourceLabel);
+
+  await openLibrary(page);
+  await link(sources, reviewedName).click();
+  await heading(page, reviewedName).waitFor();
+  const staleFragment = fragments(page).filter({ hasText: selected });
+  await staleFragment.waitFor();
+  assert.equal(knowledge('quarantine', reviewed.sourceId).status, 'quarantined');
+  const [unavailableDraft] = await Promise.all([
+    page.waitForResponse(response => isLibraryRead(response, reviewed.sourceId)),
+    button(staleFragment, 'В карточку').click(),
+  ]);
+  assert.equal(unavailableDraft.status(), 404);
+  await heading(page, 'Материал недоступен').waitFor();
+  assert.equal(await editor.count(), 0);
+
+  const [missing] = await Promise.all([
+    page.waitForResponse(response => isLibraryRead(response, reviewed.sourceId)),
+    page.reload(),
+  ]);
+  assert.equal(missing.status(), 404);
+  await heading(page, 'Материал недоступен').waitFor();
+  await page.locator('#library-error').waitFor();
+  await link(page, 'Все материалы').click();
+  await heading(page, 'Библиотека').waitFor();
+  await page.getByText('Проверенных материалов пока нет.', { exact: true }).waitFor();
+  const emptyList = await page.request.get(server.url + '/api/library');
+  assert.equal(emptyList.status(), 200);
+  assert.deepEqual(await emptyList.json(), { sources: [], hasMore: false });
+  await assertNoOverflow(page, 320);
+  assert.deepEqual(errors, []);
+  console.log('Библиотека: карантин, поиск, точная позиция, перенос в карточку, отзыв допуска, 390 и 320 px.');
+} finally {
+  if (browser) await browser.close();
+  if (server) await server.stop();
+  await rm(workspace, { recursive: true, force: true, maxRetries: 3 });
+}
