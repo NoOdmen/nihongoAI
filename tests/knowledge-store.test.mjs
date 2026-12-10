@@ -221,7 +221,7 @@ test('миграция v1 сохраняет задания и позволяе�
   }
   {
     using legacy = new DatabaseSync(path);
-    legacy.exec('DROP TABLE knowledge_reviews; PRAGMA user_version = 1;');
+    legacy.exec('DROP TABLE knowledge_annotations; DROP TABLE knowledge_reviews; PRAGMA user_version = 1;');
   }
 
   using store = open(path);
@@ -460,4 +460,126 @@ test('библиотека скрывает весь источник при и�
     .run(JSON.stringify(captured.fragments[1].position), jobId);
   db.prepare('UPDATE knowledge_originals SET bytes = ? WHERE sha256 = ?').run(Buffer.from('corrupt'), captured.sha256);
   assert.equal(store.libraryPage(sourceId, page), null);
+});
+
+test('новая аннотация требует действующий допуск и точную пару хеша и координаты', t => {
+  const path = diskFixture(t);
+  using store = open(path);
+  const { sourceId, jobId } = libraryFixture(store, 'Два одинаковых абзаца.docx', [[1, '同じ文'], [7, '同じ文']]);
+  const position = { kind: 'docx-paragraph', index: 7 };
+  const request = {
+    sourceId, kind: 'note', fragmentSha256: digest('同じ文'), position, revision: 0,
+    text: ' Личная заметка ', requestId: 'original-note',
+  };
+  assert.equal(store.saveAnnotation(request, at(3)), null);
+  assert.deepEqual(store.annotationList(), { annotations: [], hasMore: false });
+  approveForLibrary(store, sourceId);
+  assert.equal(store.saveAnnotation({ ...request, position: { ...position, index: 2 } }, at(4)), null);
+  assert.equal(store.saveAnnotation({ ...request, fragmentSha256: '0'.repeat(64) }, at(4)), null);
+  assert.equal(store.saveAnnotation({ ...request, text: '  ' }, at(4)), null);
+  assert.equal(store.saveAnnotation({ ...request, text: 'а'.repeat(2001) }, at(4)), null);
+  assert.equal(store.saveAnnotation({ ...request, kind: 'bookmark' }, at(4)), null);
+  const saved = store.saveAnnotation(request, at(5));
+  assert.equal(saved.id, 'note-' + digest(JSON.stringify([sourceId, 'note', request.fragmentSha256, position])));
+  assert.deepEqual(saved, { id: saved.id, revision: 1, archived: false });
+  assert.equal(store.saveAnnotation({ ...request, requestId: 'alternate-request' }, at(6)), null);
+  const bookmark = store.saveAnnotation({ ...request, kind: 'bookmark', text: '', requestId: 'bookmark' }, at(7));
+  assert.notEqual(bookmark.id, saved.id);
+  const second = store.annotationList({ sourceId, offset: 1, limit: 1 });
+  assert.equal(second.hasMore, false);
+  assert.deepEqual(second.annotations, [{
+    id: saved.id, kind: 'note', sourceId, displayName: 'Два одинаковых абзаца.docx',
+    fragmentSha256: request.fragmentSha256, position, offset: 1, text: 'Личная заметка',
+    revision: 1, archived: false, changedAt: at(5).toISOString(), readable: true,
+  }]);
+  const top = store.annotationList({ limit: 1 });
+  assert.equal(top.hasMore, true);
+  assert.equal(top.annotations[0].id, bookmark.id);
+  assert.equal(top.annotations[0].text, '');
+  assert.doesNotMatch(JSON.stringify(top), /同じ文/u);
+
+  using db = new DatabaseSync(path);
+  const replacement = '更新済み';
+  db.prepare('UPDATE knowledge_fragments SET text = ?, sha256 = ? WHERE job_id = ? AND fragment_index = 0')
+    .run(replacement, digest(replacement), jobId);
+  assert.equal(store.saveAnnotation({ ...request, position: { ...position, index: 1 },
+    fragmentSha256: digest(replacement), requestId: 'tampered-anchor' }, at(8)), null);
+  assert.equal(store.annotation(saved.id).annotation.readable, false);
+});
+
+test('личные изменения, архив и история сохраняются при отзыве, повторе запроса и конфликте вкладок', t => {
+  const path = diskFixture(t);
+  using store = open(path);
+  using peer = open(path);
+  const { sourceId } = libraryFixture(store, 'История.docx', [[1, '私の文']]);
+  approveForLibrary(store, sourceId);
+  const { sha256: fragmentSha256, position } = store.libraryPage(sourceId).fragments[0];
+  const first = { sourceId, kind: 'note', fragmentSha256, position, revision: 0, text: 'Первая', requestId: 'first' };
+  const { id } = store.saveAnnotation(first, at(4));
+  const second = { ...first, revision: 1, text: 'Вторая', requestId: 'second' };
+  assert.deepEqual(store.saveAnnotation(second, at(5)), { id, revision: 2, archived: false });
+  assert.equal(peer.saveAnnotation({ ...second, text: 'Устаревшая', requestId: 'other-tab' }, at(6)), null);
+  peer.quarantine(sourceId, at(7));
+  assert.equal(store.libraryPage(sourceId), null);
+  assert.equal(store.annotation(id).annotation.readable, false);
+  const third = { ...second, revision: 2, text: 'Третья', requestId: 'third' };
+  assert.deepEqual(peer.saveAnnotation(third, at(8)), { id, revision: 3, archived: false });
+  assert.deepEqual(store.saveAnnotation(second, at(9)), { id, revision: 2, archived: false });
+  assert.equal(store.saveAnnotation({ ...second, text: 'Другая' }, at(9)), null);
+  assert.equal(store.archiveAnnotation({ id, revision: 1, requestId: second.requestId }, at(9)), null);
+
+  const archive = { id, revision: 3, requestId: 'archive' };
+  const archived = peer.archiveAnnotation(archive, at(10));
+  assert.deepEqual(archived, { id, revision: 4, archived: true });
+  assert.equal(store.archiveAnnotation({ ...archive, requestId: 'again' }, at(11)), null);
+  assert.deepEqual(store.annotationList(), { annotations: [], hasMore: false });
+  assert.deepEqual(store.annotationList({ sourceId }), { annotations: [], hasMore: false });
+  const scoped = store.annotationList({ sourceId, includeArchived: true });
+  assert.equal(scoped.annotations[0].archived, true);
+  assert.equal(scoped.annotations[0].revision, 4);
+  assert.equal(scoped.annotations[0].readable, false);
+  assert.deepEqual(store.annotationList({ includeArchived: true }), scoped);
+  const archivedDetail = store.annotation(id, { limit: 2 });
+  assert.equal(archivedDetail.hasMore, true);
+  assert.deepEqual(archivedDetail.history.map(({ revision, archived, text }) => [revision, archived, text]), [
+    [4, true, 'Третья'], [3, false, 'Третья'],
+  ]);
+  const earlier = store.annotation(id, { offset: 2, limit: 2 });
+  assert.equal(earlier.hasMore, false);
+  assert.deepEqual(earlier.history.map(({ revision, text }) => [revision, text]), [[2, 'Вторая'], [1, 'Первая']]);
+  const restored = store.saveAnnotation({ ...third, revision: 4, requestId: 'restore' }, at(12));
+  assert.deepEqual(restored, { id, revision: 5, archived: false });
+  assert.deepEqual(peer.archiveAnnotation(archive, at(13)), archived);
+  assert.equal(peer.annotation(id).annotation.readable, false);
+  approveForLibrary(peer, sourceId, at(14));
+  assert.equal(store.annotation(id).annotation.readable, true);
+});
+
+test('миграция v2 сохраняет оригинал, извлечение и действующий допуск для новой аннотации', t => {
+  const path = diskFixture(t);
+  let sourceId;
+  let before;
+  {
+    using store = open(path);
+    ({ sourceId } = libraryFixture(store, 'Ранее проверенный.docx', [[2, '承認済み']]));
+    approveForLibrary(store, sourceId);
+    before = { info: store.list(), snapshot: store.inspect(sourceId), page: store.libraryPage(sourceId) };
+  }
+  {
+    using v2 = new DatabaseSync(path);
+    v2.exec('DROP TABLE knowledge_annotations; PRAGMA user_version = 2;');
+  }
+
+  using reopened = open(path);
+  using db = new DatabaseSync(path);
+  assert.equal(db.prepare('PRAGMA user_version').get().user_version, knowledgeSchemaVersion);
+  assert.deepEqual(reopened.list(), before.info);
+  assert.deepEqual(reopened.inspect(sourceId), before.snapshot);
+  assert.deepEqual(reopened.libraryPage(sourceId), before.page);
+  assert.deepEqual(reopened.annotationList(), { annotations: [], hasMore: false });
+  const fragment = before.page.fragments[0];
+  const saved = reopened.saveAnnotation({ sourceId, kind: 'bookmark', fragmentSha256: fragment.sha256,
+    position: fragment.position, revision: 0, text: '', requestId: 'migration-bookmark' }, at(10));
+  assert.equal(reopened.annotation(saved.id).annotation.readable, true);
+  assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
 });

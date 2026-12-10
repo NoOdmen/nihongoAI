@@ -29,6 +29,9 @@ let cardLibrary;
 let candidateView;
 let knowledgeLibrary;
 let libraryDraft;
+let annotationsView;
+let annotationEditor;
+let annotationWorkspace;
 let glossaryView;
 let readingSelection;
 let planView;
@@ -70,7 +73,7 @@ function updateNav() {
     ['progress', '#/progress', 'Прогресс'],
   ] : [offlineLink]).map(([page, href, label]) => {
     const active = page === route.page || (page === 'home' && ['lesson', 'diagnostic'].includes(route.page)) ||
-      (page === 'cards' && route.page === 'candidates');
+      (page === 'cards' && route.page === 'candidates') || (page === 'library' && route.page === 'library-notes');
     const count = page === 'review' && state?.pending.length
       ? ` <span class="nav-count" aria-label="${state.pending.length} заданий">${state.pending.length}</span>`
       : '';
@@ -312,10 +315,11 @@ function readRoute() {
   const [, page, id] = path.split('/');
   if (page === 'offline' || !course) return { page: 'offline' };
   if (page === 'cards' && id === 'candidates') return { page: 'candidates' };
+  if (page === 'library' && id === 'notes') return { page: 'library-notes' };
   if (page === 'library') {
     const params = new URLSearchParams(query);
     return { page, sourceId: id || '', q: id ? params.get('q') ?? '' : '',
-      offset: id ? libraryIndex(params.get('offset')) ?? 0 : 0,
+      offset: id ? libraryIndex(params.get('offset')) ?? 0 : 0, exact: Boolean(id && params.has('offset')),
       paragraph: id ? libraryIndex(params.get('paragraph'), 1) : undefined };
   }
   if (page === 'lesson') {
@@ -352,13 +356,16 @@ function createRound(mode, lesson, restart = false) {
 
 function render(focus = true) {
   closeGlossary(false);
+  closeAnnotationEditor(false);
+  knowledgeLibrary?.annotationRequest?.abort();
+  annotationsView?.controller?.abort();
   readingSelection = null;
   if (route.page === 'offline') offline.revealed = null;
   route = readRoute();
   const { page, lesson, batch } = route;
   const pages = { home, plan: planPage, review: reviewPage, lesson: lessonPage, diagnostic: diagnosticPage,
     progress: progressPage, cards: cardLibraryPage, candidates: candidatePage, offline: offlinePage,
-    library: knowledgeLibraryPage };
+    library: knowledgeLibraryPage, 'library-notes': annotationsPage };
   const exercises = page === 'review' ? batch?.kind !== 'cards' : ['lesson', 'diagnostic'].includes(page);
   round = exercises ? createRound(page, lesson) : null;
   cardsView = page === 'review' && batch?.kind !== 'errors'
@@ -369,6 +376,7 @@ function render(focus = true) {
   const draft = cardLibrary && libraryDraft?.profileId === offline.profileId ? libraryDraft : null;
   libraryDraft = null;
   knowledgeLibrary = page === 'library' ? { ...route, profileId: offline.profileId, items: [], error: '', busy: true } : null;
+  annotationsView = page === 'library-notes' ? { records: [], profileId: offline.profileId, error: '', notice: '', busy: true } : null;
   planView = page === 'plan' ? { data: null, error: '', busy: true, retry: false } : null;
   updateNav();
   main.innerHTML = pages[page](lesson);
@@ -383,7 +391,8 @@ function render(focus = true) {
     renderCardLibrary(cardLibrary);
   } else if (cardLibrary) void loadCardLibrary(cardLibrary);
   if (knowledgeLibrary) void loadKnowledgeLibrary(knowledgeLibrary,
-    { focus: route.paragraph ? `#library-paragraph-${route.paragraph}` : route.q ? '#library-search' : undefined });
+    { focus: route.paragraph ? `#library-paragraph-${route.paragraph}` : route.exact ? '#library-position-0' : route.q ? '#library-search' : undefined });
+  if (annotationsView) void loadAnnotationsPage(annotationsView);
   if (page === 'candidates') {
     if (!candidateView || candidateView.profileId !== offline.profileId) {
       candidateView = { profileId: offline.profileId, candidates: [], pending: null, notice: '', error: '' };
@@ -1216,10 +1225,10 @@ function libraryIndex(value, minimum = 0) {
   return Number.isSafeInteger(number) && number >= minimum ? number : undefined;
 }
 
-function libraryHref(sourceId, { q = '', offset = 0, paragraph } = {}) {
+function libraryHref(sourceId, { q = '', offset = 0, paragraph, exact = false } = {}) {
   const params = new URLSearchParams();
   if (q) params.set('q', q);
-  if (offset) params.set('offset', offset);
+  if (offset || exact) params.set('offset', offset);
   if (paragraph) params.set('paragraph', paragraph);
   return '#/library/' + encodeURIComponent(sourceId) + (params.size ? '?' + params : '');
 }
@@ -1227,9 +1236,13 @@ function libraryHref(sourceId, { q = '', offset = 0, paragraph } = {}) {
 function knowledgeLibraryPage() {
   const { sourceId, q } = route;
   return `${sourceId ? '<a class="text-link back" href="#/library">Все материалы</a>' : ''}
-    <header class="page-heading"><h1 id="library-title" tabindex="-1">${sourceId ? 'Материал' : 'Библиотека'}</h1></header>
+    <header class="page-heading card-library-heading"><h1 id="library-title" tabindex="-1">${sourceId ? 'Материал' : 'Библиотека'}</h1>
+      ${sourceId ? '' : button('#/library/notes', 'Заметки и закладки', 'outline')}
+    </header>
     <div id="knowledge-library">
       <p class="form-error" id="library-error" role="alert" tabindex="-1"></p>
+      <p class="form-error" id="library-annotation-error" role="alert" tabindex="-1"></p>
+      <p class="card-notice" id="library-annotation-notice" role="status" tabindex="-1"></p>
       ${sourceId ? `<form id="library-search-form" class="library-search-form" role="search" hidden>
         <label for="library-search">Поиск по документу</label>
         <div class="card-search-controls">
@@ -1286,6 +1299,7 @@ function libraryFragmentList(active) {
       <div class="actions library-fragment-actions">
         ${glossaryButton()}
         ${position ? '<button class="button outline" type="button" data-action="library-draft" aria-describedby="library-selection-help">В карточку</button>' : ''}
+        ${position ? `<span class="library-annotation-actions" data-annotation-controls>${fragmentAnnotationControls(active, fragment)}</span>` : ''}
       </div>
     </li>`;
   }).join('')}</ol>`;
@@ -1296,7 +1310,7 @@ function renderKnowledgeLibrary(active, focus) {
   const panel = main.querySelector('#knowledge-library');
   const title = main.querySelector('#library-title');
   const keepFocus = focus && (panel.contains(document.activeElement) || title === document.activeElement ||
-    (active.paragraph && document.activeElement === document.body));
+    ((active.paragraph || active.exact) && document.activeElement === document.body));
   const searchForm = panel.querySelector('#library-search-form');
   if (searchForm) {
     title.textContent = active.source?.displayName ?? (active.unavailable ? 'Материал недоступен' : 'Материал');
@@ -1372,6 +1386,7 @@ async function loadKnowledgeLibrary(active, { append = false, focus } = {}) {
   }
   active.busy = false;
   renderKnowledgeLibrary(active, focus);
+  if (knowledgeLibrary === active && active.source && !active.annotations && !active.annotationRequest) void loadSourceAnnotations(active);
 }
 
 function selectedReadingText(control) {
@@ -1455,6 +1470,454 @@ function handleKnowledgeLibrary(control, click) {
   }
 }
 
+function getAnnotationWorkspace() {
+  if (!annotationWorkspace || annotationWorkspace.profileId !== offline.profileId) {
+    annotationWorkspace = { profileId: offline.profileId, drafts: new Map(), pending: new Map(), busy: new Set() };
+  }
+  return annotationWorkspace;
+}
+
+function annotationKey({ sourceId, kind, fragmentSha256, position }) {
+  return JSON.stringify([sourceId, kind, fragmentSha256, position.kind, position.index,
+    position.startLine, position.endLine, position.startMs, position.endMs]);
+}
+
+function annotationTarget(active, fragment, kind, index) {
+  const anchor = { sourceId: active.sourceId, kind, fragmentSha256: fragment.sha256, position: fragment.position };
+  return active.annotations?.get(annotationKey(anchor)) ?? { ...anchor,
+    displayName: active.source.displayName, revision: 0, text: '', offset: active.offset + index, readable: true };
+}
+
+function fragmentAnnotationControls(active, fragment) {
+  const workspace = getAnnotationWorkspace();
+  const bookmark = annotationTarget(active, fragment, 'bookmark', 0);
+  const key = annotationKey(bookmark);
+  const pending = workspace.pending.has(key);
+  const disabled = !active.annotations || active.busy;
+  return `<button type="button" class="button outline" data-action="annotation-note" aria-haspopup="dialog"${disabled ? ' disabled' : ''}>Заметка</button>
+    <button type="button" class="button outline" data-action="annotation-bookmark"${disabled || workspace.busy.has(key) ? ' disabled' : ''}>${
+      pending ? 'Повторить отправку' : bookmark.id && !bookmark.archived ? 'Убрать закладку' : 'В закладки'}</button>`;
+}
+
+function refreshFragmentAnnotationControls(active, focusIndex) {
+  if (knowledgeLibrary !== active) return;
+  const panel = main.querySelector('#knowledge-library');
+  const restoreFocus = focusIndex !== undefined && panel.contains(document.activeElement);
+  for (const row of panel.querySelectorAll('[data-library-fragment]')) {
+    const controls = row.querySelector('[data-annotation-controls]');
+    if (controls) controls.innerHTML = fragmentAnnotationControls(active, active.items[Number(row.dataset.libraryFragment)]);
+  }
+  const error = panel.querySelector('#library-annotation-error');
+  error.textContent = active.annotationError ?? '';
+  if (active.annotationLoadFailed) error.insertAdjacentHTML('beforeend',
+    ' <button type="button" class="button outline" data-action="annotation-reload-source">Повторить загрузку</button>');
+  panel.querySelector('#library-annotation-notice').textContent = active.annotationNotice ?? '';
+  if (restoreFocus) (active.annotationError ? error : panel.querySelector(
+    `[data-library-fragment="${focusIndex}"] [data-action="annotation-bookmark"]`))?.focus();
+}
+
+async function sourceAnnotationIndex(sourceId, signal) {
+  const found = new Map();
+  let offset = 0;
+  while (true) {
+    const params = new URLSearchParams({ sourceId, includeArchived: 1, offset, limit: 100 });
+    const { annotations, hasMore } = await request('library/annotations?' + params,
+      { signal: AbortSignal.any([signal, AbortSignal.timeout(8000)]) });
+    for (const entry of annotations) found.set(annotationKey(entry), entry);
+    if (!hasMore) return found;
+    if (!annotations.length) throw new Error('Пустая страница заметок.');
+    offset += annotations.length;
+  }
+}
+
+async function loadSourceAnnotations(active) {
+  active.annotationRequest?.abort();
+  const controller = new AbortController();
+  active.annotationRequest = controller;
+  active.annotationLoadFailed = false;
+  const current = () => knowledgeLibrary === active && active.annotationRequest === controller;
+  try {
+    const index = await sourceAnnotationIndex(active.sourceId, controller.signal);
+    if (!current() || await loadAppSession() !== active.profileId || !current()) return;
+    active.annotations = index;
+  } catch (error) {
+    if (controller.signal.aborted || knowledgeLibrary !== active) return;
+    active.annotationLoadFailed = error.status !== 501;
+    active.annotationError = error.status && error.message ? error.message : 'Не удалось загрузить заметки и закладки.';
+  } finally {
+    if (active.annotationRequest === controller) active.annotationRequest = null;
+  }
+  refreshFragmentAnnotationControls(active);
+}
+
+function annotationsPage() {
+  return `<a class="text-link back" href="#/library">Все материалы</a>
+    <header class="page-heading"><h1 id="annotations-title" tabindex="-1">Заметки и закладки</h1></header>
+    <section id="library-annotations" aria-labelledby="annotations-title">
+      <p class="card-notice" id="annotations-notice" role="status" tabindex="-1"></p>
+      <p class="form-error" id="annotations-error" role="alert" tabindex="-1"></p>
+      <label class="annotation-archive-filter"><input type="checkbox" id="annotation-show-archived"> Показать архивные</label>
+      <div id="annotations-results"></div>
+    </section>`;
+}
+
+function annotationPlace(entry) {
+  const paragraph = entry.position.kind === 'docx-paragraph' ? entry.position.index : undefined;
+  const offset = libraryIndex(entry.offset);
+  if (!entry.readable || offset === undefined) {
+    return '<button class="button outline" type="button" disabled>Открыть место</button>';
+  }
+  return button(escape(libraryHref(entry.sourceId, { offset, paragraph, exact: true })), 'Открыть место', 'outline');
+}
+
+function annotationsList(active) {
+  if (!active.records.length) return active.loaded ? '<p>Заметок и закладок пока нет.</p>' : '';
+  const workspace = getAnnotationWorkspace();
+  return `<ul id="annotation-list" class="annotation-list">${active.records.map(entry => {
+    const key = annotationKey(entry);
+    const note = entry.kind === 'note';
+    return `<li class="memory-card annotation-card" data-annotation-id="${escape(entry.id)}">
+      <h2 tabindex="-1">${cardText(entry.displayName)}</h2>
+      <p class="meta">${note ? 'Заметка' : 'Закладка'} · ${escape(libraryPosition(entry.position))}${entry.archived ? ' · <span>В архиве</span>' : ''}</p>
+      ${entry.text ? `<p class="annotation-text">${cardText(entry.text)}</p>` : ''}
+      ${entry.readable ? '' : '<p class="meta">Материал недоступен для чтения.</p>'}
+      <div class="actions">
+        ${annotationPlace(entry)}
+        ${note ? '<button type="button" class="button outline" data-action="annotation-note" aria-haspopup="dialog">Редактировать заметку</button>' :
+          `<button type="button" class="button outline" data-action="annotation-bookmark"${workspace.busy.has(key) ? ' disabled' : ''}>${
+            workspace.pending.has(key) ? 'Повторить отправку' : entry.archived ? 'Восстановить закладку' : 'Убрать закладку'}</button>`}
+      </div>
+    </li>`;
+  }).join('')}</ul>`;
+}
+
+function renderAnnotationsPage(active, focus) {
+  if (annotationsView !== active) return;
+  const panel = main.querySelector('#library-annotations');
+  const restoreFocus = focus && panel.contains(document.activeElement);
+  panel.querySelector('#annotations-error').textContent = active.error;
+  panel.querySelector('#annotations-notice').textContent = active.notice;
+  panel.querySelector('#annotation-show-archived').disabled = Boolean(active.unsupported);
+  panel.querySelector('#annotations-results').innerHTML = `${annotationsList(active)}
+    ${active.busy ? '<p role="status">Загружаем заметки и закладки…</p>' : ''}
+    ${!active.busy && active.hasMore ? '<button type="button" class="button outline library-more" data-action="annotation-more">Ещё заметки и закладки</button>' : ''}
+    ${!active.busy && active.error && !active.unsupported ? '<button type="button" class="button outline library-more" data-action="annotation-reload">Обновить список</button>' : ''}`;
+  if (restoreFocus) (panel.querySelector(focus) ?? main.querySelector('#annotations-title')).focus();
+}
+
+async function loadAnnotationsPage(active, { append = false, focus } = {}) {
+  active.controller?.abort();
+  const controller = new AbortController();
+  active.controller = controller;
+  const current = () => annotationsView === active && active.controller === controller;
+  const offset = append ? active.records.length : 0;
+  active.busy = true;
+  active.error = '';
+  if (!active.loaded) renderAnnotationsPage(active);
+  try {
+    const params = new URLSearchParams({ offset, limit: 30 });
+    if (active.includeArchived) params.set('includeArchived', 1);
+    const { annotations, hasMore } = await request('library/annotations?' + params,
+      { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]) });
+    if (!current() || await loadAppSession() !== active.profileId || !current()) return;
+    active.records = append ? [...active.records, ...annotations] : annotations;
+    active.hasMore = hasMore;
+    active.loaded = true;
+  } catch (error) {
+    if (annotationsView !== active || active.controller !== controller) return;
+    active.unsupported = error.status === 501;
+    active.error = error.status && error.message ? error.message : 'Не удалось загрузить заметки и закладки.';
+    focus = '#annotations-error';
+  }
+  active.controller = null;
+  active.busy = false;
+  renderAnnotationsPage(active, focus);
+}
+
+function showAnnotationEditor(target, trigger) {
+  if (annotationEditor || glossaryView) return;
+  const workspace = getAnnotationWorkspace();
+  const key = annotationKey(target);
+  const row = trigger.closest('[data-annotation-id], [data-library-fragment]');
+  const focusSelector = row.dataset.annotationId
+    ? `[data-annotation-id="${CSS.escape(row.dataset.annotationId)}"] [data-action="annotation-note"]`
+    : `[data-library-fragment="${row.dataset.libraryFragment}"] [data-action="annotation-note"]`;
+  main.insertAdjacentHTML('beforeend', `<dialog id="annotation-dialog" class="glossary-dialog annotation-dialog" aria-labelledby="annotation-title">
+    <header class="glossary-header">
+      <h2 id="annotation-title">Заметка к фрагменту</h2>
+      <button type="button" class="button outline" data-action="annotation-close">Закрыть</button>
+    </header>
+    <p id="annotation-context" class="meta"></p>
+    <p id="annotation-dialog-notice" class="card-notice" role="status" tabindex="-1"></p>
+    <p id="annotation-dialog-error" class="form-error" role="alert" tabindex="-1"></p>
+    <form id="annotation-note-form" class="managed-card-form">
+      <label for="annotation-text">Текст заметки</label>
+      <textarea id="annotation-text" name="text" rows="5" maxlength="2000" required autofocus></textarea>
+      <div id="annotation-editor-controls" class="actions"></div>
+    </form>
+    <div id="annotation-dialog-history"></div>
+  </dialog>`);
+  const dialog = main.querySelector('#annotation-dialog');
+  const remembered = workspace.drafts.get(key);
+  const editor = { dialog, trigger, focusSelector, workspace, key, target,
+    draft: remembered ?? { text: target.text, revision: target.revision }, history: [], notice: '', error: '',
+    loading: Boolean(target.id), stale: Boolean(remembered && remembered.revision !== target.revision) };
+  annotationEditor = editor;
+  dialog.addEventListener('cancel', event => {
+    event.preventDefault();
+    closeAnnotationEditor();
+  });
+  renderAnnotationEditor(editor);
+  dialog.showModal();
+  dialog.querySelector('#annotation-text').focus();
+  if (target.id) void loadAnnotationDetail(editor);
+}
+
+function closeAnnotationEditor(restoreFocus = true) {
+  const editor = annotationEditor;
+  if (!editor) return;
+  annotationEditor = null;
+  editor.controller?.abort();
+  editor.dialog.close();
+  editor.dialog.remove();
+  if (restoreFocus) (editor.trigger.isConnected ? editor.trigger :
+    main.querySelector(editor.focusSelector) ?? main.querySelector('h1'))?.focus();
+}
+
+function annotationHistory(editor, open) {
+  if (!editor.history.length) return '';
+  return `<details class="card-history" id="annotation-history"${open ? ' open' : ''}>
+    <summary>История изменений</summary>
+    <ol class="card-history-list">${editor.history.map(item => `<li>
+      <p>Версия ${format(item.revision)} · ${cardTime(item.changedAt)}${item.archived ? ' · В архиве' : ''}</p>
+      ${item.text ? `<p class="annotation-text">${cardText(item.text)}</p>` : ''}
+    </li>`).join('')}</ol>
+    ${editor.historyHasMore ? '<button type="button" class="button outline library-more" data-action="annotation-history-more">Ещё версии</button>' : ''}
+  </details>`;
+}
+
+function renderAnnotationEditor(editor, focus) {
+  if (annotationEditor !== editor) return;
+  const { dialog, target, draft, workspace, key } = editor;
+  const pending = workspace.pending.has(key);
+  const busy = workspace.busy.has(key);
+  const history = dialog.querySelector('#annotation-dialog-history');
+  const historyOpen = history.querySelector('details')?.open;
+  dialog.querySelector('#annotation-context').textContent = `${target.displayName} · ${libraryPosition(target.position)}${
+    target.readable ? '' : ' · Материал недоступен для чтения.'}${target.archived ? ' · В архиве.' : ''}`;
+  dialog.querySelector('#annotation-dialog-error').textContent = editor.error;
+  dialog.querySelector('#annotation-dialog-notice').textContent = editor.notice;
+  const input = dialog.querySelector('#annotation-text');
+  input.readOnly = Boolean(editor.loading || busy);
+  if (input.value !== draft.text) input.value = draft.text;
+  const blocked = editor.loading || busy || editor.stale;
+  dialog.querySelector('#annotation-editor-controls').innerHTML = `${pending ?
+    `<button type="button" class="button primary" data-action="annotation-retry"${busy ? ' disabled' : ''}>Повторить отправку</button>` :
+    `<button type="submit" class="button primary"${blocked ? ' disabled' : ''}>${target.archived ? 'Восстановить заметку' : 'Сохранить заметку'}</button>`}
+    ${target.id && !target.archived && !pending ? `<button type="button" class="button outline" data-action="annotation-archive"${blocked ? ' disabled' : ''}>Архивировать заметку</button>` : ''}
+    ${editor.stale || editor.loadFailed ? `<button type="button" class="button outline" data-action="annotation-refresh-version"${
+      editor.loading || busy ? ' disabled' : ''}>Обновить версию</button>` : ''}`;
+  history.innerHTML = annotationHistory(editor, historyOpen);
+  if (focus) dialog.querySelector(focus)?.focus();
+}
+
+async function loadAnnotationDetail(editor, { refresh = false, append = false, focus } = {}) {
+  editor.controller?.abort();
+  const controller = new AbortController();
+  editor.controller = controller;
+  const current = () => annotationEditor === editor && editor.controller === controller;
+  editor.loading = true;
+  editor.loadFailed = false;
+  if (refresh) editor.error = '';
+  renderAnnotationEditor(editor);
+  try {
+    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]);
+    const offset = append ? editor.history.length : 0;
+    let id = editor.target.id;
+    if (!id) id = (await sourceAnnotationIndex(editor.target.sourceId, controller.signal)).get(editor.key)?.id;
+    const latest = id ? await request('library/annotations?' + new URLSearchParams({ id, offset, limit: 30 }), { signal }) : null;
+    if (!current() || await loadAppSession() !== editor.workspace.profileId || !current()) return;
+    if (latest) {
+      editor.target = latest.annotation;
+      editor.history = append ? [...editor.history, ...latest.history] : latest.history;
+      editor.historyHasMore = latest.hasMore;
+    }
+    const localDraft = editor.workspace.drafts.get(editor.key);
+    if (refresh) {
+      editor.draft.revision = editor.target.revision;
+      editor.stale = false;
+      editor.notice = localDraft ? 'Версия обновлена. Ваш текст остался в поле.' : 'Версия обновлена.';
+    } else if (localDraft) {
+      editor.stale = editor.draft.revision !== editor.target.revision;
+      if (editor.stale) editor.error = 'У заметки есть более свежая версия. Обновите версию перед сохранением.';
+    } else {
+      editor.draft = { text: editor.target.text, revision: editor.target.revision };
+    }
+  } catch (error) {
+    if (annotationEditor !== editor || editor.controller !== controller) return;
+    editor.loadFailed = true;
+    editor.stale = editor.stale || refresh || !editor.history.length;
+    editor.error = error.status && error.message ? error.message : 'Не удалось прочитать версию заметки.';
+    focus = '#annotation-dialog-error';
+  }
+  editor.controller = null;
+  editor.loading = false;
+  renderAnnotationEditor(editor, focus);
+}
+
+function annotationBody(entry, action, text = '', revision = entry.revision) {
+  if (action === 'archive') return { action, id: entry.id, revision };
+  const { sourceId, kind, fragmentSha256, position } = entry;
+  return { action, sourceId, kind, fragmentSha256, position, revision, text };
+}
+
+function displayAnnotationMutation(entry, notice, error, sourceIndex) {
+  const active = knowledgeLibrary;
+  if (active?.sourceId === entry.sourceId) {
+    active.annotationNotice = notice;
+    active.annotationError = error;
+    refreshFragmentAnnotationControls(active, sourceIndex);
+  }
+  if (annotationsView) {
+    annotationsView.notice = notice;
+    annotationsView.error = error;
+    renderAnnotationsPage(annotationsView, error ? '#annotations-error' : '#annotations-notice');
+  }
+}
+
+function applyAnnotationReceipt(workspace, key, entry, sent, receipt) {
+  const text = sent.action === 'save' ? sent.text : entry.text;
+  const current = { ...entry, ...receipt, text };
+  const draft = workspace.drafts.get(key);
+  if (sent.action === 'save' && draft?.text === sent.text) workspace.drafts.delete(key);
+  else if (draft) draft.revision = receipt.revision;
+
+  const reader = knowledgeLibrary;
+  if (reader?.sourceId === current.sourceId) reader.annotations?.set(key, current);
+  if (annotationsView) annotationsView.records = annotationsView.records.flatMap(record => record.id !== current.id ? [record] :
+    !current.archived || annotationsView.includeArchived ? [current] : []);
+  return current;
+}
+
+async function mutateAnnotation(entry, nextBody, sourceIndex) {
+  const workspace = getAnnotationWorkspace();
+  const key = annotationKey(entry);
+  if (workspace.busy.has(key)) return;
+  let pending = workspace.pending.get(key);
+  if (!pending) {
+    if (!nextBody) return;
+    pending = { body: { ...nextBody, requestId: crypto.randomUUID() }, entry };
+    workspace.pending.set(key, pending);
+  }
+  workspace.busy.add(key);
+  const editor = annotationEditor?.key === key ? annotationEditor : null;
+  if (editor) {
+    editor.error = '';
+    editor.notice = 'Сохраняем…';
+    renderAnnotationEditor(editor);
+  }
+
+  let receipt;
+  let error = '';
+  let conflict = false;
+  try {
+    if (await loadAppSession() !== workspace.profileId || annotationWorkspace !== workspace) return;
+    receipt = await postCard('library/annotations', pending.body, AbortSignal.timeout(8000));
+    workspace.pending.delete(key);
+  } catch (failure) {
+    conflict = failure.status === 409;
+    if (!failure.status || (failure.status >= 500 && failure.status !== 501)) {
+      error = 'Не удалось подтвердить действие. Повторите отправку.';
+    } else {
+      workspace.pending.delete(key);
+      error = failure.message || 'Не удалось сохранить изменение.';
+    }
+  } finally {
+    workspace.busy.delete(key);
+  }
+  if (annotationWorkspace !== workspace) return;
+
+  if (receipt) {
+    const updated = applyAnnotationReceipt(workspace, key, pending.entry, pending.body, receipt);
+    const notice = updated.kind === 'note' ? updated.archived ? 'Заметка в архиве.' : 'Заметка сохранена.' :
+      updated.archived ? 'Закладка убрана.' : 'Закладка добавлена.';
+    if (annotationEditor?.key === key) {
+      const current = annotationEditor;
+      current.target = updated;
+      current.draft = workspace.drafts.get(key) ?? { text: updated.text, revision: updated.revision };
+      current.stale = false;
+      current.error = '';
+      current.notice = notice;
+      void loadAnnotationDetail(current, { focus: '#annotation-dialog-notice' });
+    } else {
+      displayAnnotationMutation(updated, notice, '', sourceIndex);
+    }
+    if (annotationsView) void loadAnnotationsPage(annotationsView);
+  } else if (annotationEditor?.key === key) {
+    const current = annotationEditor;
+    current.error = error;
+    current.notice = '';
+    if (conflict) current.stale = true;
+    renderAnnotationEditor(current, '#annotation-dialog-error');
+  } else {
+    displayAnnotationMutation(entry, '', error, sourceIndex);
+    if (conflict) {
+      if (knowledgeLibrary?.sourceId === entry.sourceId) void loadSourceAnnotations(knowledgeLibrary);
+      if (annotationsView) {
+        const view = annotationsView;
+        void loadAnnotationsPage(view).then(() => {
+          if (annotationsView !== view || view.error) return;
+          view.error = error;
+          renderAnnotationsPage(view);
+        });
+      }
+    }
+  }
+}
+
+function annotationFromControl(control) {
+  const entryRow = control.closest('[data-annotation-id]');
+  if (entryRow) return { entry: annotationsView?.records.find(item => item.id === entryRow.dataset.annotationId) };
+  const fragmentRow = control.closest('[data-library-fragment]');
+  const active = knowledgeLibrary;
+  if (!fragmentRow || !active?.annotations || active.busy) return {};
+  const index = Number(fragmentRow.dataset.libraryFragment);
+  const fragment = active.items[index];
+  const kind = control.dataset.action === 'annotation-note' ? 'note' : 'bookmark';
+  return { entry: annotationTarget(active, fragment, kind, index), index };
+}
+
+function handleAnnotation(control) {
+  if (control.disabled || control.getAttribute('aria-disabled') === 'true') return;
+  const { action } = control.dataset;
+  if (action === 'annotation-note' || action === 'annotation-bookmark') {
+    const { entry, index } = annotationFromControl(control);
+    if (!entry) return;
+    if (action === 'annotation-note') showAnnotationEditor(entry, control);
+    else {
+      const body = annotationBody(entry, entry.id && !entry.archived ? 'archive' : 'save');
+      void mutateAnnotation(entry, body, index);
+    }
+  } else if (action === 'annotation-more' || action === 'annotation-reload') {
+    if (annotationsView && !annotationsView.busy) void loadAnnotationsPage(annotationsView,
+      { append: action === 'annotation-more', focus: '#annotation-list h2' });
+  } else if (action === 'annotation-reload-source' && knowledgeLibrary) {
+    knowledgeLibrary.annotationError = '';
+    void loadSourceAnnotations(knowledgeLibrary);
+  } else if (action === 'annotation-close') {
+    closeAnnotationEditor();
+  } else if (annotationEditor) {
+    const editor = annotationEditor;
+    if (editor.loading || editor.workspace.busy.has(editor.key)) return;
+    if (action === 'annotation-refresh-version') void loadAnnotationDetail(editor, { refresh: true, focus: '#annotation-text' });
+    else if (action === 'annotation-history-more') void loadAnnotationDetail(editor, { append: true, focus: '#annotation-history summary' });
+    else if (action === 'annotation-retry') void mutateAnnotation(editor.target);
+    else if (action === 'annotation-archive' && !editor.stale && !editor.workspace.pending.has(editor.key)) {
+      void mutateAnnotation(editor.target, annotationBody(editor.target, 'archive'));
+    }
+  }
+}
+
 function glossaryButton() {
   return '<button class="button outline" type="button" data-action="glossary-open" aria-haspopup="dialog">Словарь</button>';
 }
@@ -1498,7 +1961,7 @@ function glossaryEntry(entry) {
 }
 
 function openGlossary(trigger, selected) {
-  if (trigger.getAttribute('aria-disabled') === 'true' || glossaryView) return;
+  if (trigger.getAttribute('aria-disabled') === 'true' || glossaryView || annotationEditor) return;
   main.insertAdjacentHTML('beforeend', `<dialog id="glossary-dialog" class="glossary-dialog" aria-labelledby="glossary-title">
     <header class="glossary-header">
       <h2 id="glossary-title">Словарь</h2>
@@ -1878,7 +2341,10 @@ function loadAppSession() {
     offline.connected = true;
     if (profileChanged) {
       libraryDraft = null;
-      if (knowledgeLibrary || cardLibrary?.screen?.fromLibrary || glossaryView) render(Boolean(glossaryView));
+      annotationWorkspace = null;
+      if (knowledgeLibrary || cardLibrary?.screen?.fromLibrary || glossaryView || annotationsView || annotationEditor) {
+        render(Boolean(glossaryView || annotationEditor));
+      }
     }
     if (profileId) registerOfflineWorker();
     return profileId;
@@ -2026,6 +2492,10 @@ function handleOffline(control) {
 main.addEventListener('click', event => {
   const control = event.target.closest('[data-action]');
   const action = control?.dataset.action;
+  if (action?.startsWith('annotation-')) {
+    handleAnnotation(control);
+    return;
+  }
   if (action === 'glossary-open') {
     openGlossary(control, readingTextForClick(control, event));
     return;
@@ -2093,6 +2563,15 @@ main.addEventListener('pointerdown', event => {
 
 main.addEventListener('change', event => {
   const radio = event.target;
+  if (radio.id === 'annotation-show-archived' && annotationsView) {
+    annotationsView.includeArchived = radio.checked;
+    annotationsView.records = [];
+    annotationsView.loaded = false;
+    annotationsView.hasMore = false;
+    annotationsView.notice = '';
+    void loadAnnotationsPage(annotationsView);
+    return;
+  }
   if (radio.form?.id !== 'card-correction-form') return;
   const active = cardsView;
   const card = active?.data?.cards.find(item => item.id === active.correction?.cardId);
@@ -2101,6 +2580,21 @@ main.addEventListener('change', event => {
 });
 
 main.addEventListener('submit', async event => {
+  if (event.target.id === 'annotation-note-form') {
+    event.preventDefault();
+    const editor = annotationEditor;
+    if (!editor || editor.loading || editor.stale || editor.workspace.busy.has(editor.key) || editor.workspace.pending.has(editor.key)) return;
+    const text = new FormData(event.target).get('text');
+    if (!text.trim() || text.length > 2000) {
+      editor.error = 'Введите текст заметки длиной до 2000 знаков.';
+      renderAnnotationEditor(editor, '#annotation-text');
+      return;
+    }
+    editor.draft.text = text;
+    editor.workspace.drafts.set(editor.key, editor.draft);
+    await mutateAnnotation(editor.target, annotationBody(editor.target, 'save', text, editor.draft.revision));
+    return;
+  }
   if (event.target.id === 'glossary-form') {
     event.preventDefault();
     if (glossaryView) await lookupGlossary(glossaryView, new FormData(event.target).get('q').trim());
@@ -2195,6 +2689,11 @@ main.addEventListener('submit', async event => {
 main.addEventListener('input', event => {
   if (event.target.id === 'candidate-daily-limit') candidateView.limitDraft = event.target.value;
   if (event.target.id === 'glossary-query' && glossaryView) resetGlossaryOutput(glossaryView);
+  if (event.target.id === 'annotation-text' && annotationEditor) {
+    const editor = annotationEditor;
+    editor.draft.text = event.target.value;
+    editor.workspace.drafts.set(editor.key, editor.draft);
+  }
 });
 
 document.querySelector('.skip').addEventListener('click', event => {

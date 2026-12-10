@@ -339,27 +339,38 @@ async function studyPlan(request) {
   };
 }
 
-async function localLibrary(request) {
+const knowledgeSourceId = /^source-[0-9a-f]{64}$/u;
+const annotationId = /^note-[0-9a-f]{64}$/u;
+const fragmentDigest = /^[0-9a-f]{64}$/u;
+
+async function openLocalKnowledge() {
   if (hosted) throw new RequestError(501, 'Библиотека доступна в локальном профиле.');
+  const database = join(dataDir, 'knowledge.sqlite');
+  try {
+    await access(database);
+  } catch (error) {
+    if (error.code === 'ENOENT') return null;
+    throw error;
+  }
+  return openKnowledgeStore(database);
+}
+
+async function localLibrary(request) {
   const { searchParams } = new URL(request.url, 'http://localhost');
   const sourceId = searchParams.get('sourceId');
   const q = searchParams.get('q') ?? '';
-  if ((sourceId !== null && !/^source-[0-9a-f]{64}$/u.test(sourceId)) ||
+  if ((sourceId !== null && !knowledgeSourceId.test(sourceId)) ||
       !isCardText(q, 200) || (sourceId === null && q.trim())) {
     throw new RequestError(400, 'Проверьте источник и поисковый запрос.');
   }
   const pagination = listPage(searchParams, 30);
-  const database = join(dataDir, 'knowledge.sqlite');
   const unavailable = () => new RequestError(404, 'Источник сейчас недоступен для чтения.');
-  try {
-    await access(database);
-  } catch (error) {
-    if (error.code !== 'ENOENT') throw error;
+  const store = await openLocalKnowledge();
+  if (!store) {
     if (sourceId !== null) throw unavailable();
     return { sources: [], hasMore: false };
   }
 
-  const store = openKnowledgeStore(database);
   try {
     if (sourceId === null) return store.librarySources(pagination);
     const result = store.libraryPage(sourceId, { ...pagination, q });
@@ -367,6 +378,60 @@ async function localLibrary(request) {
     return result;
   } finally {
     store.close();
+  }
+}
+
+async function localAnnotations(request) {
+  if (request.method === 'GET') {
+    const { searchParams } = new URL(request.url, 'http://localhost');
+    const sourceId = searchParams.get('sourceId');
+    const id = searchParams.get('id');
+    const archived = searchParams.get('includeArchived');
+    if ((id !== null && !annotationId.test(id)) || (sourceId !== null && !knowledgeSourceId.test(sourceId)) ||
+        (id !== null && sourceId !== null) || (archived !== null && archived !== '1')) {
+      throw new RequestError(400, 'Укажите источник или идентификатор записи.');
+    }
+    const pagination = listPage(searchParams, 30);
+    const store = await openLocalKnowledge();
+    try {
+      if (id === null) return store?.annotationList({ ...pagination, sourceId: sourceId ?? undefined, includeArchived: archived === '1' }) ??
+        { annotations: [], hasMore: false };
+      const result = store?.annotation(id, pagination);
+      if (!result) throw new RequestError(404, 'Запись не найдена.');
+      return result;
+    } finally {
+      store?.close();
+    }
+  }
+
+  const body = await readJson(request, 16 * 1024);
+  const { action, requestId, revision } = body ?? {};
+  if (!isUuid(requestId) || !isCardRevision(revision) || (action !== 'save' && action !== 'archive')) {
+    throw new RequestError(400, 'Проверьте действие, версию записи и идентификатор запроса.');
+  }
+  let payload;
+  if (action === 'archive') {
+    if (typeof body.id !== 'string' || !annotationId.test(body.id)) throw new RequestError(400, 'Укажите запись.');
+    payload = { id: body.id, revision, requestId };
+  } else {
+    const { sourceId, kind, fragmentSha256, position, text } = body;
+    if (typeof sourceId !== 'string' || !knowledgeSourceId.test(sourceId) ||
+        typeof fragmentSha256 !== 'string' || !fragmentDigest.test(fragmentSha256) ||
+        !position || typeof position !== 'object' || Array.isArray(position) ||
+        (kind !== 'note' && kind !== 'bookmark') || !isCardText(text, 2000) ||
+        (kind === 'note' ? !text.trim() : text !== '')) {
+      throw new RequestError(400, 'Проверьте фрагмент, тип записи и текст заметки.');
+    }
+    payload = { sourceId, kind, fragmentSha256, position, revision, text, requestId };
+  }
+
+  const store = await openLocalKnowledge();
+  try {
+    const receipt = action === 'save' ? store?.saveAnnotation(payload) : store?.archiveAnnotation(payload);
+    if (!receipt) throw new RequestError(409, 'Запись или фрагмент изменились. Обновите страницу.');
+    return receipt;
+  } finally {
+    store?.close();
   }
 }
 
@@ -423,6 +488,8 @@ const server = createServer(async (request, response) => {
       json(response, 200, lookupGlossary(request));
     } else if (method === 'GET' && path === '/api/library') {
       json(response, 200, await localLibrary(request));
+    } else if ((method === 'GET' || method === 'POST') && path === '/api/library/annotations') {
+      json(response, 200, await localAnnotations(request));
     } else if (method === 'GET' && path === '/api/cards') {
       json(response, 200, progress.listCards?.() ?? {
         supported: false,

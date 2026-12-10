@@ -331,9 +331,21 @@ progress::-moz-progress-bar { background: var(--pine); border-radius: 1rem; }
 .library-sources .meta, .library-fragment-text { margin-top: .5rem; }
 .library-fragment-text { white-space: pre-wrap; }
 .library-fragment-actions { margin-top: .75rem; }
+.library-annotation-actions { display: contents; }
 .library-more { margin-top: 1rem; }
 #knowledge-library button[aria-disabled="true"] { cursor: wait; opacity: .68; }
 .library-fragment-position:focus-visible { outline: 3px solid #aa5a26; outline-offset: 4px; }
+#library-annotation-error:empty, #library-annotation-notice:empty, #annotations-error:empty, #annotations-notice:empty,
+#annotation-dialog-error:empty, #annotation-dialog-notice:empty { margin: 0; border: 0; padding: 0; }
+.annotation-archive-filter { display: inline-flex; gap: .45rem; align-items: center; min-height: 44px; margin-bottom: .65rem; }
+.annotation-archive-filter input { accent-color: var(--pine-dark); }
+.annotation-list { display: grid; gap: .7rem; max-width: 52rem; list-style: none; margin: 0; padding: 0; }
+.annotation-card h2 { font-size: clamp(1.35rem, 3vw, 1.8rem); line-height: 1.18; }
+.annotation-card p, #annotation-context { margin-top: .45rem; }
+.annotation-card .actions { margin-top: .75rem; }
+.annotation-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.annotation-dialog .card-notice { margin-top: .7rem; }
+.annotation-dialog button:disabled, .annotation-card button:disabled { cursor: default; }
 .glossary-dialog {
   width: min(37rem, calc(100% - 1.5rem)); max-height: calc(100dvh - 1.5rem); overflow: auto;
   padding: clamp(.85rem, 3vw, 1.45rem); border: 1px solid var(--line); border-radius: 1rem;
