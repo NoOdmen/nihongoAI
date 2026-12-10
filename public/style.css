@@ -641,6 +641,16 @@ textarea#lesson-route-answer { resize: vertical; }
 .sensei-cafe-hint-status:empty, .sensei-cafe-hint-error:empty,
 .sensei-cafe-sending:empty, .sensei-cafe-closing:empty { display: none; }
 .sensei-cafe-feedback .feedback { margin: 0; }
+.sensei-voice-panel {
+  display: grid; gap: .55rem; margin-top: .75rem; padding: .8rem .85rem;
+  background: #f8f2ed; border: 1px solid var(--sakura-border); border-radius: .65rem;
+}
+.sensei-voice-title { font-weight: 650; color: var(--sakura-ink); }
+.sensei-voice-preview { display: grid; justify-items: start; gap: .45rem; }
+.sensei-voice-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.sensei-voice-actions:empty, .sensei-voice-status:empty, .sensei-voice-error:empty,
+.sensei-voice-panel[hidden], .sensei-voice-panel [hidden] { display: none; }
+.sensei-voice-audio { width: 100%; min-width: 0; }
 .progress-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; margin-top: 1rem; }
 .progress-summary strong { margin-left: .22rem; }
 

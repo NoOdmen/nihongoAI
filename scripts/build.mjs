@@ -22,7 +22,7 @@ const files = [
   'lib/recovery-editions.mjs', 'knowledge/recovery-expansion-n5-core.json', 'knowledge/recovery-expansion-n5-n4.json',
   'knowledge/recovery-expansion-n3-n1.json',
   'lib/recovery-practice.mjs', 'lib/recovery-practice-progress.mjs',
-  'lib/sensei-cafe.mjs', 'lib/sensei-cafe-progress.mjs', 'knowledge/sensei-cafe.json',
+  'lib/sensei-cafe.mjs', 'lib/sensei-cafe-progress.mjs', 'lib/sensei-voice.mjs', 'knowledge/sensei-cafe.json',
   'knowledge/recovery-practice-basics.json', 'knowledge/recovery-practice-advanced.json',
   'lib/course-glossary.mjs', 'lib/anki-glossary.mjs',
   'lib/knowledge-extract.mjs', 'lib/knowledge-store.mjs', 'scripts/knowledge.mjs',
@@ -39,7 +39,7 @@ const files = [
   'scripts/anki_media.py', 'scripts/anki_proto.py', 'scripts/anki-zstd.mjs',
   'public/index.html', 'public/style.css', 'public/app.js', 'public/mark.svg', 'public/course.json',
   'public/offline-store.js', 'public/lesson-route.js', 'public/study-focus.js', 'public/recovery.js',
-  'public/recovery-practice.js', 'public/sensei-cafe.js', 'public/sw.js',
+  'public/recovery-practice.js', 'public/sensei-cafe.js', 'public/sensei-voice.js', 'public/sw.js',
 ];
 const course = loadCourse(join(root, 'public/course.json'));
 const registry = loadSourceRegistry(join(root, 'knowledge/sources.json'));

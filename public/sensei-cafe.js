@@ -1,3 +1,5 @@
+import { mountSenseiVoice } from './sensei-voice.js';
+
 const path = 'sensei-cafe';
 const timeoutMs = 8000;
 
@@ -8,6 +10,8 @@ export function mountSenseiCafe(root, { profileId, request, escape, feedbackSour
   const networkOptions = () => ({ signal: AbortSignal.any([controller.signal, AbortSignal.timeout(timeoutMs)]) });
   let scene;
   let feedback;
+  let voiceLimits;
+  let voice;
   let controls;
   let paused = false;
   let hint = '';
@@ -57,6 +61,7 @@ export function mountSenseiCafe(root, { profileId, request, escape, feedbackSour
     controls.pausePanel.hidden = !paused || complete;
     controls.hintButton.disabled = askingHint;
     controls.sending.textContent = sending ? 'Проверяем ответ…' : '';
+    voice?.setDisabled(paused || complete || pending !== null);
   }
 
   function setPaused(next, focus) {
@@ -80,6 +85,7 @@ export function mountSenseiCafe(root, { profileId, request, escape, feedbackSour
   }
 
   function renderScene(focus) {
+    voice?.close();
     root.innerHTML = `<section class="sensei-cafe-scene" aria-labelledby="sensei-cafe-title">
       <h2 id="sensei-cafe-title" tabindex="-1">${escape(scene.title)}</h2>
       ${line(scene.opening, 'sensei-cafe-opening')}
@@ -87,6 +93,7 @@ export function mountSenseiCafe(root, { profileId, request, escape, feedbackSour
         <p id="sensei-cafe-prompt" tabindex="-1">${escape(scene.exercise.prompt)}</p>
         <label for="sensei-cafe-answer">Ваш ответ на японском</label>
         <textarea id="sensei-cafe-answer" lang="ja" maxlength="240" rows="3" required></textarea>
+        <div class="sensei-cafe-voice"></div>
         <div class="actions sensei-cafe-actions">
           <button type="submit" class="button primary">Отправить ответ</button>
           ${button('pause', 'Дай подумать')}
@@ -121,12 +128,22 @@ export function mountSenseiCafe(root, { profileId, request, escape, feedbackSour
       error: find('.sensei-cafe-error'), retry: find('.sensei-cafe-retry'),
       feedback: find('.sensei-cafe-feedback'), closing: find('.sensei-cafe-closing'),
     };
+    voice = mountSenseiVoice(find('.sensei-cafe-voice'), {
+      profileId, request, limits: voiceLimits,
+      onTranscript(text) {
+        if (!current() || paused || pending || feedback?.correct) return;
+        controls.answer.value = text;
+        controls.answer.focus();
+      },
+    });
     showFeedback();
     updateControls();
     if (focus) find('#sensei-cafe-title').focus();
   }
 
   function loadError(message, focus) {
+    voice?.close();
+    voice = null;
     root.innerHTML = `<p class="form-error" id="sensei-cafe-load-error" role="alert" tabindex="-1">${escape(message)}</p>
       ${profileId ? button('reload', 'Загрузить ещё раз') : ''}`;
     if (focus) root.querySelector('#sensei-cafe-load-error').focus();
@@ -143,7 +160,7 @@ export function mountSenseiCafe(root, { profileId, request, escape, feedbackSour
     try {
       const data = await request(path, networkOptions());
       if (!current()) return;
-      ({ scene, feedback } = verify(data));
+      ({ scene, feedback, voice: voiceLimits } = verify(data));
       paused = false;
       hint = '';
       askingHint = false;
@@ -261,5 +278,8 @@ export function mountSenseiCafe(root, { profileId, request, escape, feedbackSour
     if (!pending) void send();
   }, events);
   void load();
-  return () => controller.abort();
+  return () => {
+    controller.abort();
+    voice?.close();
+  };
 }

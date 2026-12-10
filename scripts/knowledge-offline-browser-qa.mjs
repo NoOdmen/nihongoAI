@@ -188,7 +188,7 @@ try {
     return (await (await caches.open(shell)).keys()).map(request => new URL(request.url).pathname).sort();
   });
   assert.deepEqual(cachePaths, ['/', '/app.js', '/lesson-route.js', '/mark.svg', '/offline-store.js', '/recovery-practice.js',
-    '/recovery.js', '/sensei-cafe.js', '/study-focus.js', '/style.css']);
+    '/recovery.js', '/sensei-cafe.js', '/sensei-voice.js', '/study-focus.js', '/style.css']);
 
   await browser.close();
   await beginBrowser();

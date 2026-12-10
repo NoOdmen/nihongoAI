@@ -12,6 +12,7 @@ import { loadRecoveryEditions } from './lib/recovery-editions.mjs';
 import { applyRecoveryAction, recoveryView } from './lib/recovery-flow.mjs';
 import { gradeRecoveryPractice, publicRecoveryPractice, recoveryPracticeKey } from './lib/recovery-practice.mjs';
 import { gradeSenseiCafe, loadSenseiCafe } from './lib/sensei-cafe.mjs';
+import { createSenseiVoice, VoiceError, voiceLimits, voiceMediaType } from './lib/sensei-voice.mjs';
 import { applyLessonRouteAction, initialLessonRoute, lessonRouteStep, lessonRouteView, routeTransferStatus } from './lib/lesson-route-flow.mjs';
 import { normalizeGlossaryQuery, openCourseGlossary } from './lib/course-glossary.mjs';
 import { openProgress } from './lib/progress.mjs';
@@ -59,6 +60,7 @@ if (!/^\d+$/u.test(portText) || !Number.isInteger(port) || port > 65535) {
 }
 const databaseUrl = process.env.DATABASE_URL;
 const hosted = databaseUrl !== undefined;
+const localVoice = createSenseiVoice(hosted ? {} : process.env);
 let publicOrigin;
 let credentialsHash;
 if (hosted) {
@@ -102,6 +104,7 @@ const staticFiles = new Map([
   ['/recovery.js', ['recovery.js', 'text/javascript; charset=utf-8']],
   ['/recovery-practice.js', ['recovery-practice.js', 'text/javascript; charset=utf-8']],
   ['/sensei-cafe.js', ['sensei-cafe.js', 'text/javascript; charset=utf-8']],
+  ['/sensei-voice.js', ['sensei-voice.js', 'text/javascript; charset=utf-8']],
   ['/study-focus.js', ['study-focus.js', 'text/javascript; charset=utf-8']],
   ['/offline-store.js', ['offline-store.js', 'text/javascript; charset=utf-8']],
   ['/style.css', ['style.css', 'text/css; charset=utf-8']],
@@ -143,9 +146,10 @@ async function reportReadiness(response) {
   json(response, 503, { status: 'unavailable', version });
 }
 
-async function readJson(request, maxBytes = 4096) {
-  if (request.headers['content-type']?.split(';')[0].trim() !== 'application/json') {
-    throw new RequestError(415, 'Ожидается ответ в формате JSON.');
+async function readBody(request, maxBytes) {
+  if (Number(request.headers['content-length']) > maxBytes) {
+    request.resume();
+    throw new RequestError(413, 'Слишком большой запрос.');
   }
   let bytes = 0;
   const chunks = [];
@@ -157,8 +161,16 @@ async function readJson(request, maxBytes = 4096) {
     }
     chunks.push(chunk);
   }
+  return Buffer.concat(chunks, bytes);
+}
+
+async function readJson(request, maxBytes = 4096) {
+  if (request.headers['content-type']?.split(';')[0].trim() !== 'application/json') {
+    throw new RequestError(415, 'Ожидается ответ в формате JSON.');
+  }
+  const body = await readBody(request, maxBytes);
   try {
-    return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+    return JSON.parse(body.toString('utf8'));
   } catch {
     throw new RequestError(400, 'Не удалось прочитать ответ.');
   }
@@ -442,9 +454,36 @@ async function localSenseiCafe(request) {
   return {
     profileId,
     scene: { id, version, title, opening, closing, exercise: { id: exercise.id, prompt: exercise.prompt } },
+    voice: { transcription: localVoice.enabled, ...voiceLimits },
     feedback: latest ? { ...latest, expected: exercise.answers[0], explanation: exercise.explanation, source } : null,
     ...(hint ? { hint } : {}),
   };
+}
+
+async function transcribeSenseiCafe(request, response) {
+  if (!progress.senseiCafeProgress) throw new RequestError(501, 'Диалог с Sensei доступен в локальном профиле.');
+  const profileId = progress.profileId();
+  if (request.headers['x-nihongo-profile-id'] !== profileId) {
+    throw new RequestError(409, 'Открыт другой локальный профиль.');
+  }
+  const mediaType = voiceMediaType(request.headers['content-type']);
+  if (!mediaType) throw new RequestError(415, 'Формат записи не поддерживается.');
+  if (!localVoice.enabled) throw new RequestError(503, 'Локальное распознавание сейчас недоступно.');
+
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  response.once('close', abort);
+  if (response.destroyed) abort();
+  try {
+    const audio = await readBody(request, voiceLimits.maximumBytes);
+    const text = await localVoice.transcribe(audio, mediaType, { signal: controller.signal });
+    if (!controller.signal.aborted) json(response, 200, { profileId, text });
+  } catch (error) {
+    if (error instanceof VoiceError) throw new RequestError(error.status, error.message);
+    throw error;
+  } finally {
+    response.off('close', abort);
+  }
 }
 
 async function localRecovery(request) {
@@ -930,7 +969,7 @@ const server = createServer(async (request, response) => {
   response.setHeader('Cache-Control', 'no-store');
   response.setHeader('X-Content-Type-Options', 'nosniff');
   response.setHeader('Content-Security-Policy',
-    "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
+    "default-src 'self'; media-src 'self' blob:; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
   const method = request.method;
   const path = request.url.split('?')[0];
   try {
@@ -971,6 +1010,8 @@ const server = createServer(async (request, response) => {
       json(response, 200, await localRecoveryPractice(request));
     } else if ((method === 'GET' || method === 'POST') && path === '/api/sensei-cafe') {
       json(response, 200, await localSenseiCafe(request));
+    } else if (method === 'POST' && path === '/api/sensei-cafe/transcribe') {
+      await transcribeSenseiCafe(request, response);
     } else if (method === 'GET' && path === '/api/coverage') {
       json(response, 200, coverageWithPractice());
     } else if (method === 'GET' && path === '/api/skill-progress') {
@@ -1019,6 +1060,7 @@ const server = createServer(async (request, response) => {
       throw new RequestError(404, 'Страница не найдена.');
     }
   } catch (error) {
+    if (response.destroyed) return;
     if (error instanceof RequestError) {
       json(response, error.status, { error: error.message });
     } else {

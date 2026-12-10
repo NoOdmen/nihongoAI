@@ -1,7 +1,7 @@
 const prefix = 'nihongoai-shell-';
 const cacheName = prefix + '__NIHONGO_SHELL_VERSION__';
 const paths = new Set(['/', '/app.js', '/style.css', '/mark.svg', '/offline-store.js', '/lesson-route.js', '/study-focus.js',
-  '/recovery.js', '/recovery-practice.js', '/sensei-cafe.js']);
+  '/recovery.js', '/recovery-practice.js', '/sensei-cafe.js', '/sensei-voice.js']);
 
 self.addEventListener('install', event => {
   event.waitUntil((async () => {

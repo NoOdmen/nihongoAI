@@ -1,0 +1,286 @@
+const audioTypes = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/ogg', 'audio/mp4'];
+const acceptedTypes = new Set(audioTypes.map(type => type.split(';')[0]));
+function stopTracks(stream) {
+  for (const track of stream.getTracks()) {
+    if (track.readyState !== 'ended') track.stop();
+  }
+}
+
+function openRecorder(stream) {
+  for (const mimeType of audioTypes) {
+    if (typeof MediaRecorder.isTypeSupported === 'function' && !MediaRecorder.isTypeSupported(mimeType)) continue;
+    try {
+      return new MediaRecorder(stream, { mimeType });
+    } catch (error) {
+      if (error.name !== 'NotSupportedError') throw error;
+    }
+  }
+  throw new DOMException('Нет поддерживаемого формата аудио.', 'NotSupportedError');
+}
+
+export function mountSenseiVoice(root, { profileId, request, limits, onTranscript }) {
+  const { maximumBytes, maximumSeconds, transcription } = limits ?? {};
+  const supported = typeof navigator.mediaDevices?.getUserMedia === 'function' &&
+    typeof globalThis.MediaRecorder === 'function' && Number.isSafeInteger(maximumBytes) && maximumBytes > 0 &&
+    Number.isFinite(maximumSeconds) && maximumSeconds > 0;
+  const events = new AbortController();
+  let disabled = false;
+  let opening = null;
+  let recording = null;
+  let clip = null;
+  let lookup = null;
+  let transcript = '';
+  let status = '';
+  let error = '';
+
+  root.innerHTML = `<section class="sensei-voice-panel" aria-label="Запись голоса">
+    <p class="sensei-voice-title">Запись голоса</p>
+    <p class="sensei-voice-status" role="status" tabindex="-1"></p>
+    <p class="sensei-voice-error form-error" role="alert" tabindex="-1"></p>
+    <audio class="sensei-voice-audio" controls preload="metadata" aria-label="Локальная запись" hidden></audio>
+    <div class="sensei-voice-preview" hidden>
+      <p class="sensei-voice-title">Распознанный текст</p>
+      <p class="sensei-voice-transcript" lang="ja"></p>
+      <button class="button outline" type="button" data-voice="insert">Вставить текст</button>
+    </div>
+    <div class="sensei-voice-actions">
+      <button class="button outline" type="button" data-voice="start">Начать запись</button>
+      <button class="button outline" type="button" data-voice="stop" hidden>Остановить запись</button>
+      <button class="button outline" type="button" data-voice="cancel" hidden>Отменить запись</button>
+      <button class="button outline" type="button" data-voice="remove" hidden>Удалить запись</button>
+      <button class="button outline" type="button" data-voice="recognize" hidden>Распознать на этом устройстве</button>
+    </div>
+  </section>`;
+  const panel = root.querySelector('.sensei-voice-panel');
+  const audio = root.querySelector('audio');
+  const statusLine = root.querySelector('.sensei-voice-status');
+  const errorLine = root.querySelector('.sensei-voice-error');
+  const preview = root.querySelector('.sensei-voice-preview');
+  const previewText = root.querySelector('.sensei-voice-transcript');
+  const buttons = new Map([...root.querySelectorAll('[data-voice]')].map(button => [button.dataset.voice, button]));
+  const current = () => !events.signal.aborted && root.isConnected;
+
+  function render() {
+    if (events.signal.aborted) return;
+    panel.hidden = disabled;
+    const active = recording !== null && !recording.stopping;
+    buttons.get('start').hidden = !supported || opening !== null || recording !== null || clip !== null;
+    buttons.get('stop').hidden = !active;
+    buttons.get('cancel').hidden = opening === null && (!recording || !recording.stopping);
+    buttons.get('remove').hidden = clip === null;
+    buttons.get('recognize').hidden = !transcription || clip === null;
+    buttons.get('recognize').disabled = lookup !== null;
+    audio.hidden = clip === null;
+    preview.hidden = !transcript;
+    previewText.textContent = transcript;
+    statusLine.textContent = supported ? status : 'Запись голоса недоступна в этом браузере.';
+    errorLine.textContent = error;
+  }
+
+  function disposeRecording() {
+    if (!recording) return;
+    const job = recording;
+    recording = null;
+    clearTimeout(job.timer);
+    job.events.abort();
+    job.chunks.length = 0;
+    halt(job);
+  }
+
+  function halt(job) {
+    try {
+      if (job.recorder.state !== 'inactive') job.recorder.stop();
+      return true;
+    } catch {
+      return false;
+    } finally {
+      stopTracks(job.stream);
+    }
+  }
+
+  function discard() {
+    opening = null;
+    disposeRecording();
+    lookup?.abort();
+    lookup = null;
+    transcript = '';
+    if (clip) {
+      audio.pause();
+      audio.removeAttribute('src');
+      audio.load();
+      URL.revokeObjectURL(clip.url);
+      clip = null;
+    }
+    status = '';
+    error = '';
+    render();
+  }
+
+  function failRecording(message) {
+    disposeRecording();
+    error = message;
+    status = '';
+    render();
+    if (panel.contains(document.activeElement) || document.activeElement === document.body) errorLine.focus();
+  }
+
+  function stopRecording(job, limited = false) {
+    if (recording !== job || job.stopping) return;
+    job.stopping = true;
+    job.limited = limited;
+    clearTimeout(job.timer);
+    if (!halt(job)) {
+      failRecording('Не удалось закончить запись.');
+      return;
+    }
+    status = 'Подготавливаем запись…';
+    const focus = document.activeElement === buttons.get('stop');
+    render();
+    if (focus) statusLine.focus();
+  }
+
+  function finishRecording(job) {
+    if (recording !== job) return;
+    const focus = panel.contains(document.activeElement);
+    const type = job.chunks.find(chunk => chunk.type)?.type || job.recorder.mimeType;
+    if (!job.bytes || job.bytes > maximumBytes || !acceptedTypes.has(type.toLowerCase().split(';')[0])) {
+      failRecording(job.bytes > maximumBytes ? 'Запись превышает допустимый размер.' : 'Запись пуста или её формат не поддержан.');
+      return;
+    }
+    const blob = new Blob(job.chunks, { type });
+    disposeRecording();
+    clip = { blob, url: URL.createObjectURL(blob) };
+    audio.src = clip.url;
+    status = job.limited ? 'Достигнут предел времени. Запись можно прослушать.' : 'Запись можно прослушать.';
+    render();
+    if (focus) audio.focus();
+  }
+
+  function connectRecorder(stream) {
+    const recorder = openRecorder(stream);
+    const job = { stream, recorder, events: new AbortController(), chunks: [], bytes: 0 };
+    const options = { signal: job.events.signal };
+    recording = job;
+    recorder.addEventListener('dataavailable', event => {
+      if (recording !== job || !event.data.size) return;
+      job.bytes += event.data.size;
+      if (job.bytes > maximumBytes) {
+        failRecording('Запись превышает допустимый размер.');
+      } else {
+        job.chunks.push(event.data);
+      }
+    }, options);
+    recorder.addEventListener('stop', () => finishRecording(job), options);
+    recorder.addEventListener('error', () => failRecording('Не удалось закончить запись.'), options);
+    recorder.start(250);
+    job.timer = setTimeout(() => stopRecording(job, true), maximumSeconds * 1000);
+  }
+
+  async function startRecording() {
+    if (!supported || !current() || disabled || opening || recording || clip) return;
+    const ticket = {};
+    opening = ticket;
+    status = 'Ожидаем доступ к микрофону…';
+    error = '';
+    const focus = document.activeElement === buttons.get('start');
+    render();
+    if (focus) statusLine.focus();
+    let stream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+      if (opening !== ticket || disabled || !current()) {
+        stopTracks(stream);
+        return;
+      }
+      connectRecorder(stream);
+      opening = null;
+      status = 'Идёт запись.';
+      render();
+      if (document.activeElement === statusLine) buttons.get('stop').focus();
+    } catch (exception) {
+      if (stream) stopTracks(stream);
+      if (opening !== ticket) return;
+      opening = null;
+      const message = {
+        NotAllowedError: 'Не удалось получить разрешение на микрофон.',
+        NotFoundError: 'Микрофон не найден.',
+        NotSupportedError: 'Поддерживаемый формат аудио недоступен.',
+      }[exception.name] ?? 'Не удалось начать запись.';
+      failRecording(message);
+    }
+  }
+
+  async function recognize() {
+    if (!current() || disabled || !transcription || !clip || lookup) return;
+    const task = new AbortController();
+    const focused = panel.contains(document.activeElement);
+    lookup = task;
+    transcript = '';
+    status = 'Распознаём запись…';
+    error = '';
+    render();
+    let focusError = false;
+    try {
+      const { blob } = clip;
+      const data = await request('sensei-cafe/transcribe', {
+        method: 'POST',
+        headers: { 'Content-Type': blob.type, 'X-Nihongo-Profile-Id': profileId },
+        body: blob,
+        signal: AbortSignal.any([task.signal, AbortSignal.timeout(60000)]),
+      });
+      if (!current() || disabled || lookup !== task) return;
+      if (data?.profileId !== profileId || typeof data.text !== 'string' || !data.text.isWellFormed() || !data.text.trim()) {
+        throw new Error('Проверьте ответ распознавания.');
+      }
+      transcript = data.text.trim();
+      status = '';
+    } catch (exception) {
+      if (!current() || disabled || lookup !== task) return;
+      status = '';
+      error = exception.status && exception.message ? exception.message :
+        'Не удалось распознать запись. Попробуйте ещё раз или продолжите текстом.';
+      focusError = true;
+    } finally {
+      if (lookup === task) {
+        lookup = null;
+        render();
+        if (focused && (panel.contains(document.activeElement) || document.activeElement === document.body)) {
+          if (focusError) errorLine.focus();
+          else if (transcript) buttons.get('insert').focus();
+        }
+      }
+    }
+  }
+
+  panel.addEventListener('click', event => {
+    const action = event.target.closest('[data-voice]')?.dataset.voice;
+    if (disabled) return;
+    if (action === 'start') void startRecording();
+    else if (action === 'stop' && recording) stopRecording(recording);
+    else if (action === 'cancel' || action === 'remove') {
+      discard();
+      buttons.get('start').focus();
+    } else if (action === 'recognize') void recognize();
+    else if (action === 'insert' && transcript) {
+      status = 'Текст вставлен в черновик. Его можно отредактировать.';
+      onTranscript(transcript);
+      render();
+    }
+  }, { signal: events.signal });
+  render();
+  return {
+    setDisabled(next) {
+      const value = Boolean(next);
+      if (disabled === value) return;
+      disabled = value;
+      if (disabled) discard();
+      else render();
+    },
+    discard,
+    close() {
+      discard();
+      events.abort();
+      panel.remove();
+    },
+  };
+}
