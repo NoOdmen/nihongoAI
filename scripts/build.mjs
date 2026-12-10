@@ -5,6 +5,7 @@ import { verifyCourseAssessment } from '../lib/course-assessment.mjs';
 import { loadCourseCoverage } from '../lib/course-coverage.mjs';
 import { loadFoundations, loadTransfers } from '../lib/foundations-course.mjs';
 import { loadLessonRoutes } from '../lib/lesson-routes.mjs';
+import { loadRecoveryBank } from '../lib/recovery-bank.mjs';
 import { openCourseGlossary } from '../lib/course-glossary.mjs';
 import { loadSourceRegistry } from '../lib/source-registry.mjs';
 
@@ -16,6 +17,7 @@ const files = [
   'lib/skill-progress.mjs',
   'lib/foundations-course.mjs', 'knowledge/foundations.json', 'knowledge/transfers.json',
   'lib/lesson-route-flow.mjs', 'lib/lesson-routes.mjs', 'lib/lesson-route-progress.mjs', 'knowledge/lesson-routes.json',
+  'lib/recovery-bank.mjs', 'lib/recovery-flow.mjs', 'lib/recovery-progress.mjs', 'knowledge/recovery.json',
   'lib/course-glossary.mjs', 'lib/anki-glossary.mjs',
   'lib/knowledge-extract.mjs', 'lib/knowledge-store.mjs', 'scripts/knowledge.mjs',
   'lib/knowledge-docx.mjs', 'scripts/knowledge_extract_docx.py',
@@ -30,15 +32,16 @@ const files = [
   'scripts/anki_archive.py', 'scripts/anki_collection.py',
   'scripts/anki_media.py', 'scripts/anki_proto.py', 'scripts/anki-zstd.mjs',
   'public/index.html', 'public/style.css', 'public/app.js', 'public/mark.svg', 'public/course.json',
-  'public/offline-store.js', 'public/lesson-route.js', 'public/study-focus.js', 'public/sw.js',
+  'public/offline-store.js', 'public/lesson-route.js', 'public/study-focus.js', 'public/recovery.js', 'public/sw.js',
 ];
 const course = loadCourse(join(root, 'public/course.json'));
 const registry = loadSourceRegistry(join(root, 'knowledge/sources.json'));
 const assessmentSources = verifyCourseAssessment(course, registry);
-loadCourseCoverage(join(root, 'knowledge/coverage.json'), course, assessmentSources);
+const coverage = loadCourseCoverage(join(root, 'knowledge/coverage.json'), course, assessmentSources);
 loadFoundations(join(root, 'knowledge/foundations.json'), registry);
 loadTransfers(join(root, 'knowledge/transfers.json'), registry, course);
 loadLessonRoutes(join(root, 'knowledge/lesson-routes.json'), course, registry);
+loadRecoveryBank(join(root, 'knowledge/recovery.json'), coverage, registry);
 openCourseGlossary(course);
 if (course.lessons.length < 3) throw new Error('В релизе должно быть не менее трёх уроков.');
 if (root === target) throw new Error('Выберите отдельную папку сборки.');

@@ -130,7 +130,7 @@ try {
   await level.selectOption('N1');
   await page.locator('#skill-progress-map').waitFor();
   assert.match(await page.locator('#skill-progress-map').getAttribute('href'), /N1/iu);
-  assert.match(await page.locator('.skill-progress-row').first().innerText(), /Проверяемые задания ещё готовятся/u);
+  await page.locator('[data-progress-skill="listening"]').getByText('Проверяемые задания ещё готовятся.').waitFor();
   assert.equal(await level.evaluate(element => document.activeElement === element), true);
   assert.equal(await page.locator('.study-focus-button').count(), 0);
   await assertNoOverflow();

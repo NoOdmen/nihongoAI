@@ -8,6 +8,8 @@ import { verifyCourseAssessment } from './lib/course-assessment.mjs';
 import { coverageTopicSkills, loadCourseCoverage } from './lib/course-coverage.mjs';
 import { loadFoundations, loadTransfers } from './lib/foundations-course.mjs';
 import { loadLessonRoutes } from './lib/lesson-routes.mjs';
+import { loadRecoveryBank } from './lib/recovery-bank.mjs';
+import { applyRecoveryAction, recoveryView } from './lib/recovery-flow.mjs';
 import { applyLessonRouteAction, initialLessonRoute, lessonRouteStep, lessonRouteView, routeTransferStatus } from './lib/lesson-route-flow.mjs';
 import { normalizeGlossaryQuery, openCourseGlossary } from './lib/course-glossary.mjs';
 import { openProgress } from './lib/progress.mjs';
@@ -25,6 +27,9 @@ const sourceRegistry = loadSourceRegistry(join(import.meta.dirname, 'knowledge',
 const assessmentSources = verifyCourseAssessment(course, sourceRegistry);
 const coverage = loadCourseCoverage(join(import.meta.dirname, 'knowledge', 'coverage.json'), course, assessmentSources);
 const coverageTopicsByLevel = coverageTopicSkills(coverage);
+const recoveryBank = loadRecoveryBank(join(import.meta.dirname, 'knowledge', 'recovery.json'), coverage, sourceRegistry);
+const recoverySkills = new Map(coverage.levels.flatMap(level =>
+  level.topics.flatMap(topic => topic.skills.map(({ id, title }) => [id, title]))));
 const coverageTopicsByLesson = new Map();
 for (const { topics } of coverage.levels) {
   for (const { id, lessonId } of topics) {
@@ -90,6 +95,7 @@ const staticFiles = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
   ['/app.js', ['app.js', 'text/javascript; charset=utf-8']],
   ['/lesson-route.js', ['lesson-route.js', 'text/javascript; charset=utf-8']],
+  ['/recovery.js', ['recovery.js', 'text/javascript; charset=utf-8']],
   ['/study-focus.js', ['study-focus.js', 'text/javascript; charset=utf-8']],
   ['/offline-store.js', ['offline-store.js', 'text/javascript; charset=utf-8']],
   ['/style.css', ['style.css', 'text/css; charset=utf-8']],
@@ -403,6 +409,51 @@ function gradeSupplemental({ exercise, source }, answer) {
   return { correct, expected: exercise.answers[0], explanation: exercise.explanation, source };
 }
 
+async function localRecovery(request) {
+  const store = progress.recoveryProgress;
+  if (!store) throw new RequestError(501, 'Оценка навыков доступна в локальном профиле.');
+  const profileId = progress.profileId();
+  const { version } = recoveryBank;
+  const previousLevel = progress.learningEntry()?.previousLevel;
+  const saving = request.method === 'POST';
+  const params = new URL(request.url, 'http://localhost').searchParams;
+  const input = saving ? await readJson(request) : null;
+  const skillId = saving ? input?.skillId : params.get('skill');
+  if (saving && input?.profileId !== profileId) {
+    throw new RequestError(409, 'Открыт другой локальный профиль.');
+  }
+  if (skillId == null && !saving) {
+    const skills = [...recoverySkills].map(([id, title]) => {
+      const view = recoveryView(recoveryBank, store.get(id, version), id, previousLevel);
+      return { id, title, step: view.step, levels: view.coveredLevels, latest: store.history(id, 1)[0] ?? null };
+    });
+    return { profileId, version, skills };
+  }
+  const title = recoverySkills.get(skillId);
+  if (!title) throw new RequestError(404, 'Такого навыка нет в программе.');
+  let state;
+  if (saving) {
+    const { requestId, revision, level, action, exerciseId, answer } = input;
+    if (input.version !== version) throw new RequestError(409, 'Банк заданий обновился. Откройте диагностику ещё раз.');
+    if (!isUuid(requestId) || !isCardRevision(revision) || !['start', 'answer', 'skip', 'advance'].includes(action) ||
+        (action === 'start' && level !== undefined && !coverageTopicsByLevel.has(level)) ||
+        (['answer', 'skip'].includes(action) && !isCardKey(exerciseId)) ||
+        (action === 'answer' && (!isCardText(answer, 240) || !answer.trim()))) {
+      throw new RequestError(400, 'Проверьте действие и ответ.');
+    }
+    const signature = JSON.stringify([action, action === 'start' ? level : exerciseId, action === 'answer' ? answer : null]);
+    const outcome = store.record(skillId, version, { requestId, expectedRevision: revision, signature },
+      (saved, recordedAt) => applyRecoveryAction(recoveryBank, saved, input, recordedAt, previousLevel));
+    if (!outcome) throw new RequestError(409, 'Задание уже обновилось. Откройте текущий шаг.');
+    state = outcome.state;
+  }
+  state ??= store.get(skillId, version);
+  return {
+    profileId, version, title, ...recoveryView(recoveryBank, state, skillId, previousLevel),
+    history: store.history(skillId),
+  };
+}
+
 async function localSkillProgress() {
   const supplements = [];
   function add(topicId, skills, questions, evidence) {
@@ -439,6 +490,15 @@ async function localSkillProgress() {
       add(topic, ['kanji', 'reading'], route.kanji.checks, evidence);
       add(topic, ['grammar'], route.grammar.checks, evidence);
       add(topic, ['grammar', 'writing'], [route.reinforcement, route.delayed], evidence);
+    }
+  }
+  if (progress.recoveryProgress) {
+    const outcomesBySkill = new Map([...recoverySkills.keys()].map(skillId => {
+      const state = progress.recoveryProgress.get(skillId, recoveryBank.version);
+      return [skillId, new Map(state?.evidence.map(item => [item.exerciseId, item.status]) ?? [])];
+    }));
+    for (const question of recoveryBank.questions.values()) {
+      add(question.topicId, [question.skillId], [question], outcomesBySkill.get(question.skillId));
     }
   }
   return { profileId: progress.profileId?.() ?? null, ...buildSkillProgress(coverage, await progress.snapshot(), supplements) };
@@ -784,6 +844,8 @@ const server = createServer(async (request, response) => {
       json(response, 200, await localTransfers(request));
     } else if ((method === 'GET' || method === 'POST') && path === '/api/lesson-route') {
       json(response, 200, await localLessonRoute(request));
+    } else if ((method === 'GET' || method === 'POST') && path === '/api/recovery') {
+      json(response, 200, await localRecovery(request));
     } else if (method === 'GET' && path === '/api/coverage') {
       json(response, 200, coverage);
     } else if (method === 'GET' && path === '/api/skill-progress') {

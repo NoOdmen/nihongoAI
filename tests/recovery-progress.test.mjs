@@ -1,0 +1,139 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import test from 'node:test';
+import { backupProfile, restoreProfile } from '../lib/backup.mjs';
+import { openLessonRouteProgress } from '../lib/lesson-route-progress.mjs';
+import { progressFilename } from '../lib/profile.mjs';
+import { openRecoveryProgress } from '../lib/recovery-progress.mjs';
+import { migrateProgress, progressSchemaVersion } from '../lib/schema.mjs';
+
+const skill = 'grammar';
+const version = 'recovery-v1';
+const now = new Date('2026-12-11T12:00:00.000Z');
+const request = (expectedRevision, signature = 'assessment') => ({ requestId: randomUUID(), expectedRevision, signature });
+
+test('журнал оценки возобновляет ревизию, возвращает исходный результат повтора и откатывает неудачную запись', () => {
+  using database = new DatabaseSync(':memory:');
+  migrateProgress(database);
+  const progress = openRecoveryProgress(database);
+  assert.equal(progress.get(skill, version), null);
+  assert.equal(progress.exportHistory(), null);
+  assert.deepEqual(progress.history(skill), []);
+
+  const start = request(0, 'start');
+  const begun = progress.record(skill, version, start, previous => {
+    assert.equal(previous, null);
+    return { state: { phase: 'active', index: 0 } };
+  }, now);
+  assert.deepEqual(begun, { state: { phase: 'active', index: 0, revision: 1 } });
+  const submit = request(1, 'ответ ученика');
+  assert.throws(() => progress.record(skill, version, submit, () => {
+    throw new Error('injected');
+  }, now), /injected/u);
+  assert.deepEqual(progress.get(skill, version), begun.state);
+
+  const outcome = progress.record(skill, version, submit, (previous, clock) => {
+    assert.deepEqual(previous, begun.state);
+    return { state: { phase: 'complete' }, summary: { completedAt: clock.toISOString(), correct: 1 } };
+  }, now);
+  assert.deepEqual(outcome, { state: { phase: 'complete', revision: 2 } });
+  const noUpdate = () => assert.fail('Повтор и конфликт не меняют состояние.');
+  assert.deepEqual(progress.record(skill, version, start, noUpdate, new Date()), begun);
+  assert.deepEqual(progress.record(skill, version, submit, noUpdate, new Date()), outcome);
+  assert.equal(progress.record(skill, version, { ...submit, signature: 'другой ответ' }, noUpdate, now), null);
+  assert.equal(progress.record(skill, version, { ...submit, expectedRevision: 2 }, noUpdate, now), null);
+  assert.equal(progress.record(skill, version, request(1), noUpdate, now), null);
+  assert.equal(progress.record('reading', version, submit, noUpdate, now), null);
+  assert.equal(progress.record(skill, 'recovery-v2', submit, noUpdate, now), null);
+  assert.deepEqual(progress.get(skill, version), outcome.state);
+  assert.deepEqual(progress.history(skill), [{ version, completedAt: now.toISOString(), correct: 1 }]);
+
+  const exported = progress.exportHistory();
+  assert.deepEqual(exported, {
+    sessions: [{ skillId: skill, version, completedAt: now.toISOString(), correct: 1 }],
+    events: [
+      { skillId: skill, version, revision: 1, createdAt: now.toISOString(), completed: false },
+      { skillId: skill, version, revision: 2, createdAt: now.toISOString(), completed: true },
+    ],
+  });
+  const stored = database.prepare('SELECT signature_sha256, state_json, summary_json FROM recovery_events').all();
+  assert.match(stored[1].signature_sha256, /^[a-f0-9]{64}$/u);
+  assert.doesNotMatch(JSON.stringify(stored), /ответ ученика/u);
+});
+
+test('завершённые переоценки всех версий сохраняются отдельно, выдача по навыку ограничена', () => {
+  using database = new DatabaseSync(':memory:');
+  migrateProgress(database);
+  const progress = openRecoveryProgress(database);
+  for (let index = 0; index < 52; index++) {
+    assert.ok(progress.record(skill, version, request(index), () => ({
+      state: { phase: 'complete' }, summary: { session: index },
+    }), now));
+  }
+  assert.ok(progress.record(skill, 'recovery-v2', request(0), () => ({
+    state: { phase: 'complete' }, summary: { session: 52 },
+  }), now));
+  assert.ok(progress.record('reading', version, request(0), () => ({
+    state: { phase: 'complete' }, summary: { session: 0 },
+  }), now));
+  assert.deepEqual(progress.history(skill, 2), [{ version: 'recovery-v2', session: 52 }, { version, session: 51 }]);
+  assert.equal(progress.history(skill).length, 10);
+  assert.equal(progress.history(skill, 100000).length, 50);
+  assert.deepEqual(progress.history(skill, 0), []);
+  assert.deepEqual(progress.history(skill, '10'), []);
+  assert.deepEqual(progress.history(null), []);
+  assert.deepEqual(progress.history('reading'), [{ version, session: 0 }]);
+  assert.equal(progress.exportHistory().sessions.length, 54);
+});
+
+test('миграция v15 сохраняет прежний профиль, а резерв v16 восстанавливает оценки и незаконченный сеанс', async () => {
+  const workspace = await mkdtemp(join(tmpdir(), 'nihongo-recovery-progress-'));
+  const source = join(workspace, 'source');
+  const snapshot = join(workspace, 'snapshot');
+  const restored = join(workspace, 'restored');
+  const pendingRequest = request(1);
+  try {
+    await mkdir(source);
+    {
+      using database = new DatabaseSync(join(source, progressFilename));
+      migrateProgress(database);
+      database.exec('DROP TABLE recovery_events; PRAGMA user_version = 15;');
+      const routes = openLessonRouteProgress(database);
+      routes.setFuriganaMode('on-demand');
+      routes.record('meeting-plans', 'lesson-routes-v1', request(0), () => ({ state: { step: 'kanji' } }), now);
+    }
+
+    let history;
+    {
+      using database = new DatabaseSync(join(source, progressFilename));
+      migrateProgress(database);
+      assert.equal(database.prepare('PRAGMA user_version').get().user_version, progressSchemaVersion);
+      database.exec('PRAGMA journal_mode = WAL');
+      const progress = openRecoveryProgress(database);
+      assert.equal(progress.exportHistory(), null);
+      progress.record(skill, version, request(0), () => ({
+        state: { phase: 'complete' }, summary: { correct: 1 },
+      }), now);
+      progress.record(skill, version, pendingRequest, () => ({ state: { phase: 'active' } }), now);
+      history = progress.exportHistory();
+      await backupProfile(source, snapshot);
+    }
+
+    await restoreProfile(snapshot, restored);
+    using database = new DatabaseSync(join(restored, progressFilename));
+    const restoredProgress = openRecoveryProgress(database);
+    assert.deepEqual(restoredProgress.get(skill, version), { phase: 'active', revision: 2 });
+    assert.deepEqual(restoredProgress.exportHistory(), history);
+    assert.deepEqual(restoredProgress.record(skill, version, pendingRequest, () => assert.fail(), now),
+      { state: { phase: 'active', revision: 2 } });
+    const routes = openLessonRouteProgress(database);
+    assert.equal(routes.furiganaMode(), 'on-demand');
+    assert.deepEqual(routes.get('meeting-plans', 'lesson-routes-v1'), { step: 'kanji', revision: 1 });
+  } finally {
+    await rm(workspace, { recursive: true, force: true });
+  }
+});

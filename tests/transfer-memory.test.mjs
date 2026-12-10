@@ -164,6 +164,7 @@ test('миграция v13 сохраняет учебный вход, осно�
   {
     using v13 = new DatabaseSync(path);
     v13.exec(`
+      DROP TABLE recovery_events;
       DROP TABLE lesson_route_events;
       DROP TABLE lesson_route_preferences;
       DROP TABLE transfer_attempts;

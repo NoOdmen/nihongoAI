@@ -1,0 +1,253 @@
+const levels = ['N5', 'N4', 'N3', 'N2', 'N1'];
+const timestamp = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium', timeStyle: 'short' });
+
+export function mountRecovery(root, { skillId, profileId, request, escape, feedbackSource, profileChanged }) {
+  const path = skillId ? 'recovery?' + new URLSearchParams({ skill: skillId }) : 'recovery';
+  const controller = new AbortController();
+  const view = { data: null, busy: false, error: '', draft: '', pending: null };
+  const current = () => !controller.signal.aborted && root.isConnected;
+  const actButton = (action, label, style = 'primary') =>
+    `<button class="button ${style}" type="button" data-recovery-action="${action}"${view.busy || view.pending ? ' disabled' : ''}>${label}</button>`;
+
+  function date(value) {
+    return value && Number.isFinite(Date.parse(value))
+      ? `<time datetime="${escape(value)}">${escape(timestamp.format(new Date(value)))}</time>` : '';
+  }
+
+  function status(result) {
+    return result?.highestSupportedLevel ? 'Есть два независимых верных ответа в диапазоне ' + result.highestSupportedLevel
+      : 'Пока мало подтверждённых ответов';
+  }
+
+  function listSkills(skills) {
+    return `<p class="subheading">Выберите навык для короткой проверки. Сложность подбирается для каждого навыка отдельно.</p>
+      <ul class="recovery-skills">${skills.map(skill => `<li class="memory-card">
+        <h2>${skill.levels.length
+          ? `<a class="text-link" href="#/recovery/${encodeURIComponent(skill.id)}">${escape(skill.title)}</a>`
+          : escape(skill.title)}</h2>
+        <p>${skill.levels.length ? 'Задания ' + escape(skill.levels.join(', ')) : 'Проверяемые задания ещё готовятся.'}</p>
+        ${skill.latest ? `<p class="meta">${escape(status(skill.latest))}</p>` : ''}
+        ${['question', 'feedback'].includes(skill.step) ? '<p class="meta">Есть незаконченная проверка</p>' : ''}
+      </li>`).join('')}</ul>`;
+  }
+
+  function startForm(data, label) {
+    if (!data.coveredLevels?.length) return '';
+    const choices = levels.slice(levels.indexOf(data.coveredLevels[0]));
+    const selected = choices.includes(data.requestedLevel) ? data.requestedLevel : choices[0];
+    return `<form class="recovery-start" data-recovery-form="start">
+      <label for="recovery-start-level">Уровень для первого задания</label>
+      <select id="recovery-start-level" name="level"${view.pending ? ' disabled' : ''}>
+        ${choices.map(level => `<option value="${level}"${level === selected ? ' selected' : ''}>${level}</option>`).join('')}
+      </select>
+      <button class="button primary" type="submit"${view.pending ? ' disabled' : ''}>${label}</button>
+    </form>`;
+  }
+
+  function questionScreen(data) {
+    const { question, progress } = data;
+    const options = question.kind === 'choice'
+      ? `<fieldset class="choices"><legend class="sr-only">Вариант ответа</legend>${question.options.map(option =>
+        `<label class="choice"><input type="radio" name="answer" value="${escape(option)}" required
+          ${option === view.draft ? ' checked' : ''}><span>${escape(option)}</span></label>`
+      ).join('')}</fieldset>`
+      : `<label class="answer-label" for="recovery-answer">Ваш ответ</label>
+        <input id="recovery-answer" name="answer" autocomplete="off" maxlength="240" required value="${escape(view.draft)}">`;
+    return `<p class="meta">${escape(question.level)} · Задание ${progress.answered + 1} из не более чем ${progress.limit}</p>
+      ${progress.answered === 0 && data.startLevel !== data.requestedLevel
+        ? `<p class="meta">По вашему выбору ${escape(data.requestedLevel)} первая доступная проба — ${escape(data.startLevel)}.</p>` : ''}
+      ${question.practice ? '<p class="meta">Повторная практика</p>' : ''}
+      <p class="question-prompt" id="recovery-prompt">${escape(question.prompt)}</p>
+      ${question.ja ? `<p class="prompt-ja" lang="ja">${escape(question.ja)}</p>` : ''}
+      <form data-recovery-form="answer" aria-labelledby="recovery-prompt">
+        <fieldset class="lesson-route-fields"${view.pending ? ' disabled' : ''}>
+          ${options}
+          <div class="actions">
+            <button type="submit" class="button primary">Проверить ответ</button>
+            ${actButton('skip', 'Пропустить', 'outline')}
+          </div>
+        </fieldset>
+      </form>`;
+  }
+
+  function feedbackScreen({ feedback }) {
+    const label = { correct: 'Верно', incorrect: 'Разберём ответ', skipped: 'Задание пропущено' }[feedback.status];
+    return `<div class="feedback${feedback.status === 'incorrect' ? ' incorrect' : ''}">
+        <p class="feedback-title">${label}</p>
+        ${feedback.practice ? '<p>Повторная практика.</p>' : ''}
+        ${feedback.expected ? `<p class="prompt-ja" lang="ja">${escape(feedback.expected)}</p>` : ''}
+        ${feedback.explanation ? `<p>${escape(feedback.explanation)}</p>` : ''}
+        ${feedbackSource(feedback.source)}
+      </div>
+      <div class="actions">${actButton('advance', 'Продолжить')}</div>`;
+  }
+
+  function topics(title, blocks, link = false) {
+    if (!blocks?.length) return '';
+    return `<details class="recovery-topics"${link ? ' open' : ''}>
+      <summary>${title}</summary>
+      <ul>${blocks.map(block => {
+        const label = escape(block.level + ' · ' + block.title);
+        const href = block.lessonId ? '#/lesson/' + encodeURIComponent(block.lessonId)
+          : '#/coverage?' + new URLSearchParams({ level: block.level, topic: block.topicId });
+        const reason = { gap: 'к разбору', prerequisite: 'предпосылка', 'further-check': 'следующая проверка' }[block.reason];
+        return `<li>${link ? `<a class="text-link" href="${escape(href)}">${label}</a>` : label}
+          ${link && reason ? `<span class="meta"> · ${reason}</span>` : ''}</li>`;
+      }).join('')}</ul>
+    </details>`;
+  }
+
+  function resultScreen(data) {
+    const result = data.result;
+    return `<p><strong>${escape(status(result))}</strong></p>
+      <p class="meta">Оценка относится к проверенным заданиям этого навыка.</p>
+      ${result.checkedBands?.length ? `<ul class="recovery-bands">${result.checkedBands.map(band => `<li>
+        <strong>${escape(band.level)}</strong>
+        · верно ${band.correct} · к разбору ${band.incorrect} · пропущено ${band.skipped}
+        ${band.practiceCorrect || band.practiceIncorrect ? `· повторная практика ${band.practiceCorrect + band.practiceIncorrect}` : ''}
+      </li>`).join('')}</ul>` : ''}
+      ${topics('Темы для восстановления', result.recommendedBlocks, true)}
+      ${topics('Предпосылки, которые стоит проверить', result.prerequisiteTopics)}
+      ${topics('Темы без результата', result.uncheckedTopics)}
+      ${topics('Темы без диагностических заданий', result.uncoveredTopics)}
+      ${startForm(data, 'Проверить ещё раз')}`;
+  }
+
+  function skillScreen(data) {
+    const title = {
+      intro: 'Начать проверку', unavailable: 'Доступность заданий', question: 'Проверочное задание',
+      feedback: 'Результат задания', complete: 'Результаты проверки',
+    }[data.step];
+    let panel;
+    if (data.step === 'question') panel = questionScreen(data);
+    else if (data.step === 'feedback') panel = feedbackScreen(data);
+    else if (data.step === 'complete') panel = resultScreen(data);
+    else panel = `${data.coveredLevels.length
+      ? `<p>Для этого навыка есть задания ${escape(data.coveredLevels.join(', '))}.</p>`
+      : '<p>Проверяемые задания для этого навыка ещё готовятся.</p>'}
+      ${data.step === 'unavailable' && data.coveredLevels.length ? '<p>Выберите уровень с доступными заданиями.</p>' : ''}
+      ${topics('Темы без диагностических заданий', data.uncoveredTopics)}
+      ${startForm(data, 'Начать проверку')}`;
+    return `<a class="text-link back" href="#/recovery">Все навыки</a>
+      <section class="recovery-panel narrow" aria-labelledby="recovery-step">
+        <h2 id="recovery-step" tabindex="-1">${escape(title)} · ${escape(data.title)}</h2>
+        ${panel}
+        ${data.uncoveredLevels?.length && ['intro', 'complete'].includes(data.step)
+          ? `<p class="meta">Задания ещё готовятся для ${escape(data.uncoveredLevels.join(', '))}.</p>` : ''}
+      </section>
+      ${data.history?.length ? `<details class="recovery-history narrow">
+        <summary>История проверок</summary>
+        <ol>${data.history.map(result =>
+          `<li>${date(result.completedAt)} · ${escape(status(result))}</li>`).join('')}</ol>
+      </details>` : ''}`;
+  }
+
+  function render(focus) {
+    if (!current()) return;
+    root.setAttribute('aria-busy', String(view.busy));
+    const main = view.data ? skillId ? skillScreen(view.data) : listSkills(view.data.skills) :
+      view.busy ? '<p role="status">Загружаем диагностику…</p>' : '';
+    const error = view.error ? `<p class="form-error" id="recovery-error" role="alert" tabindex="-1">${escape(view.error)}</p>
+      ${view.pending ? '<button class="button outline" type="button" data-recovery-action="retry">Повторить отправку</button>'
+        : '<button class="button outline" type="button" data-recovery-action="reload">Загрузить ещё раз</button>'}` : '';
+    root.innerHTML = main + error;
+    if (focus) root.querySelector(focus)?.focus();
+  }
+
+  function validate(data) {
+    if (data?.profileId !== profileId) {
+      void profileChanged();
+      throw Object.assign(new Error('Открыт другой профиль.'), { status: 409 });
+    }
+    if (typeof data.version !== 'string' || (skillId
+      ? data.skillId !== skillId || !Array.isArray(data.coveredLevels) || !Number.isSafeInteger(data.revision)
+      : !Array.isArray(data.skills))) {
+      throw new Error('Сервер вернул неполные данные диагностики.');
+    }
+    return data;
+  }
+
+  async function load(focus = false) {
+    if (!current() || view.busy) return;
+    Object.assign(view, { data: null, busy: true, error: '', pending: null, draft: '' });
+    render();
+    try {
+      const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]);
+      const data = await request(path, { signal });
+      if (current()) view.data = validate(data);
+    } catch (error) {
+      view.error = error.status ? error.message : 'Не удалось загрузить диагностику. Проверьте подключение.';
+    } finally {
+      view.busy = false;
+      render(focus && (view.error ? '#recovery-error' : '#recovery-step'));
+    }
+  }
+
+  async function send(action, fields = {}) {
+    if (!current() || view.busy || !view.data) return;
+    view.pending ??= {
+      profileId, skillId, version: view.data.version, revision: view.data.revision,
+      action, requestId: crypto.randomUUID(), ...fields,
+    };
+    view.busy = true;
+    view.error = '';
+    render();
+    let focus = '#recovery-step';
+    try {
+      const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]);
+      const data = await request(path, {
+        signal, method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(view.pending),
+      });
+      if (!current()) return;
+      view.data = validate(data);
+      view.pending = null;
+      view.draft = '';
+    } catch (error) {
+      focus = '#recovery-error';
+      if (error.status && error.status < 500) {
+        if (error.status !== 400) {
+          view.data = null;
+          view.draft = '';
+        }
+        view.pending = null;
+        view.error = error.message;
+      } else {
+        view.error = 'Подтверждение потеряно. Можно повторить отправку.';
+        focus = '[data-recovery-action="retry"]';
+      }
+    } finally {
+      view.busy = false;
+      render(focus);
+    }
+  }
+
+  const eventOptions = { signal: controller.signal };
+  root.addEventListener('click', event => {
+    const action = event.target.closest('[data-recovery-action]')?.dataset.recoveryAction;
+    if (!action) return;
+    if (action === 'reload') void load(true);
+    else if (action === 'retry') void send();
+    else if (action === 'skip') void send('skip', { exerciseId: view.data.question.id });
+    else if (action === 'advance') void send('advance');
+  }, eventOptions);
+  root.addEventListener('input', event => {
+    if (event.target.name === 'answer') view.draft = event.target.value;
+  }, eventOptions);
+  root.addEventListener('submit', event => {
+    const form = event.target.dataset.recoveryForm;
+    if (!form) return;
+    event.preventDefault();
+    const values = new FormData(event.target);
+    if (form === 'start') void send('start', { level: values.get('level') });
+    else {
+      view.draft = String(values.get('answer') ?? '');
+      void send('answer', { exerciseId: view.data.question.id, answer: view.draft });
+    }
+  }, eventOptions);
+  if (profileId) void load();
+  else {
+    view.error = 'Оценка навыков доступна в локальном профиле.';
+    render();
+  }
+  return () => controller.abort();
+}

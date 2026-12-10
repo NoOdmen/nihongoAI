@@ -65,6 +65,7 @@ try {
   assert.throws(() => second.importHistory({ ...exported, lessonRoutes: {
     furiganaMode: 'always', routes: [], events: [],
   } }), /четырёхэтапные уроки/u);
+  assert.throws(() => second.importHistory({ ...exported, recovery: { sessions: [], events: [] } }), /оценку навыков/u);
   assert.deepEqual(await second.exportHistory(), secondBeforeImport);
   await second.importHistory(exported);
   assert.equal(await second.studyMinutes(), 20);

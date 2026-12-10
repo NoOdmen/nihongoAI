@@ -48,7 +48,12 @@ test('основания и перенос берут последние при�
   }
   {
     using v14 = new DatabaseSync(path);
-    v14.exec('DROP TABLE lesson_route_events; DROP TABLE lesson_route_preferences; PRAGMA user_version = 14;');
+    v14.exec(`
+      DROP TABLE recovery_events;
+      DROP TABLE lesson_route_events;
+      DROP TABLE lesson_route_preferences;
+      PRAGMA user_version = 14;
+    `);
   }
   using profile = open(path);
   assert.deepEqual(profile.foundationEvidence('foundations-v1'), new Map([['kana-a', 'incorrect']]));

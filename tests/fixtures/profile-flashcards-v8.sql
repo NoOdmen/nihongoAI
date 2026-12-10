@@ -1,4 +1,5 @@
 PRAGMA foreign_keys = OFF;
+DROP TABLE recovery_events;
 DROP TABLE lesson_route_events;
 DROP TABLE lesson_route_preferences;
 DROP TABLE transfer_attempts;

@@ -98,6 +98,7 @@ test('миграция v12 оставляет историю основ пуст
   {
     using v12 = new DatabaseSync(path);
     v12.exec(`
+      DROP TABLE recovery_events;
       DROP TABLE lesson_route_events;
       DROP TABLE lesson_route_preferences;
       DROP TABLE transfer_attempts;

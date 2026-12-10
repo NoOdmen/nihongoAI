@@ -600,6 +600,22 @@ textarea#lesson-route-answer { resize: vertical; }
 }
 .progress-row progress { width: 100%; }
 .progress-row span { color: var(--muted); font-size: .86rem; }
+.recovery-skills {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: .75rem; list-style: none; padding: 0; margin: 1rem 0;
+}
+.recovery-skills h2 { font-size: 1.4rem; margin-bottom: .45rem; }
+.recovery-skills .memory-card { min-width: 0; }
+.recovery-panel {
+  display: grid; gap: .85rem; padding: 1rem; background: var(--surface);
+  border: 1px solid var(--sakura-border); border-radius: 1rem;
+}
+.recovery-panel .prompt-ja { white-space: pre-wrap; }
+.recovery-start { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; }
+.recovery-start select { min-height: 46px; }
+.recovery-bands, .recovery-topics ul, .recovery-history ol { margin-block: .4rem; padding-inline-start: 1.3rem; }
+.recovery-topics summary, .recovery-history summary { cursor: pointer; font-weight: 650; }
+.recovery-history { margin-top: .9rem; }
 .progress-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; margin-top: 1rem; }
 .progress-summary strong { margin-left: .22rem; }
 

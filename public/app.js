@@ -6,6 +6,7 @@ import {
 } from './offline-store.js';
 import { lessonRouteStatus, mountLessonRoute } from './lesson-route.js';
 import { mountStudyFocus } from './study-focus.js';
+import { mountRecovery } from './recovery.js';
 
 const main = document.querySelector('#content');
 const nav = document.querySelector('#nav');
@@ -47,6 +48,7 @@ let planDurationRequest;
 let learningEntryView;
 let learningEntryGeneration = 0;
 let foundationsView;
+let closeRecovery;
 let guidedLessonIds = new Set();
 let closeLessonRoute;
 const practiceWorkspaces = new Map();
@@ -112,6 +114,7 @@ function updateNav() {
   ] : [offlineLink]).map(([page, href, label]) => {
     const active = page === route.page || (page === 'home' && ['lesson', 'diagnostic'].includes(route.page)) ||
       (page === 'plan' && route.page === 'coverage') ||
+      (page === 'progress' && route.page === 'recovery') ||
       (page === 'today' && route.page === 'transfers') ||
       (page === 'cards' && route.page === 'candidates') ||
       (page === 'library' && ['library-notes', 'library-offline'].includes(route.page));
@@ -181,6 +184,7 @@ function learningEntryContent(active) {
         ${beginner ? button('#/foundations', 'Начать с каны') + button(lessonLink(first), 'Первые фразы', 'outline') +
           (complete ? diagnostic : button('#/diagnostic', 'К диагностике', 'outline')) : diagnostic}
         ${!beginner && complete ? button(lessonLink(diagnosticChoice().lesson), 'К рекомендованному уроку') : ''}
+        ${!beginner && offline.profileId ? button('#/recovery', 'Проверить навыки', 'outline') : ''}
         <button class="button outline" type="button" data-action="learning-entry-change">Сменить маршрут</button>
       </div>${notice}${error}`;
   }
@@ -603,7 +607,7 @@ function coverageEvidence(exercise) {
 
 function coverageTopic(topic, index) {
   return `<li class="memory-card coverage-topic" data-coverage-topic="${escape(topic.id)}" aria-labelledby="coverage-topic-${index}">
-    <h3 id="coverage-topic-${index}">${cardText(topic.title)}</h3>
+    <h3 id="coverage-topic-${index}" tabindex="-1">${cardText(topic.title)}</h3>
     <div class="coverage-prerequisites">
       <h4>Предпосылки</h4>
       ${topic.prerequisites.length ? `<ul>${topic.prerequisites.map(item => `<li>${cardText(item.title)} · ${escape(item.level)}</li>`).join('')}</ul>` :
@@ -658,6 +662,9 @@ async function loadCoverage(active) {
     if (!controller.signal.aborted) {
       active.busy = false;
       renderCoverage(active);
+      if (active.topic && coverageView === active) {
+        main.querySelector(`[data-coverage-topic="${CSS.escape(active.topic)}"] h3`)?.focus();
+      }
     }
   }
 }
@@ -768,7 +775,10 @@ function skillProgressPanel() {
         `<option value="${id}"${level === id ? ' selected' : ''}>${id}</option>`).join('')}</select>
     </div>
     <div id="skill-progress-results" aria-live="polite"><p role="status">Загружаем результаты…</p></div>
-    <a class="text-link" id="skill-progress-map" href="${coverageHref(level)}">Карта программы</a>
+    <div class="actions">
+      <a class="text-link" id="skill-progress-map" href="${coverageHref(level)}">Карта программы</a>
+      ${offline.profileId ? button('#/recovery', 'Оценка по навыкам', 'outline') : ''}
+    </div>
   </section>`;
 }
 
@@ -862,12 +872,19 @@ function progressPage() {
     </div>`;
 }
 
+function recoveryPage() {
+  return `<a class="text-link back" href="#/progress">Учебный прогресс</a>
+    <header class="page-heading"><h1 tabindex="-1">Оценка по навыкам</h1></header>
+    <div id="recovery-workspace"><p role="status">Загружаем диагностику…</p></div>`;
+}
+
 function readRoute() {
   const [path, query] = location.hash.split('?');
   const [, page, id, documentId] = path.split('/');
   if (page === 'library' && id === 'offline') return { page: 'library-offline', sourceId: documentId || '' };
   if (page === 'offline' || !course) return { page: 'offline' };
   if (page === 'foundations') return { page, unitId: id || '' };
+  if (page === 'recovery') return { page, skillId: /^[a-z]+$/u.test(id ?? '') ? id : '' };
   if (page === 'transfers') {
     const value = new URLSearchParams(query).get('limit');
     const limit = Number(value);
@@ -875,8 +892,11 @@ function readRoute() {
   }
   if (page === 'cards' && id === 'candidates') return { page: 'candidates' };
   if (page === 'coverage') {
-    const level = new URLSearchParams(query).get('level');
-    return { page, level: coverageLevels.includes(level) ? level : coverageLevels[0] };
+    const params = new URLSearchParams(query);
+    const level = params.get('level');
+    const topic = params.get('topic');
+    return { page, level: coverageLevels.includes(level) ? level : coverageLevels[0],
+      topic: /^[a-z][a-z0-9-]*$/u.test(topic ?? '') ? topic : null };
   }
   if (page === 'library' && id === 'notes') return { page: 'library-notes' };
   if (page === 'library') {
@@ -943,6 +963,8 @@ function render(focus = true) {
   foundationsView?.controller?.abort();
   closeLessonRoute?.();
   closeLessonRoute = null;
+  closeRecovery?.();
+  closeRecovery = null;
   readingSelection = null;
   if (route.page === 'offline') offline.revealed = null;
   route = readRoute();
@@ -950,7 +972,7 @@ function render(focus = true) {
   const pages = { home, plan: planPage, today: todayPage, coverage: coveragePage, review: reviewPage, lesson: lessonPage, diagnostic: diagnosticPage,
     progress: progressPage, cards: cardLibraryPage, candidates: candidatePage, offline: offlinePage,
     library: knowledgeLibraryPage, 'library-notes': annotationsPage, 'library-offline': offlineReadingPage,
-    foundations: foundationsPage, transfers: foundationsPage };
+    foundations: foundationsPage, transfers: foundationsPage, recovery: recoveryPage };
   const exercises = page === 'review' ? batch?.kind !== 'cards' : page === 'diagnostic' || (page === 'lesson' && !route.guided);
   round = exercises ? createRound(page, lesson) : null;
   cardsView = page === 'review' && batch?.kind !== 'errors'
@@ -967,7 +989,9 @@ function render(focus = true) {
     { page, profileId: offline.profileId, data: null, error: '', busy: true, retry: false } : null;
   foundationsView = ['foundations', 'transfers'].includes(page) ?
     { page, profileId: offline.profileId, unitId: route.unitId, limit: route.limit, error: '', busy: false } : null;
-  coverageView = page === 'coverage' ? { level: route.level, controller: new AbortController(), data: null, error: '', busy: false } : null;
+  coverageView = page === 'coverage' ? {
+    level: route.level, topic: route.topic, controller: new AbortController(), data: null, error: '', busy: false,
+  } : null;
   const previousLevel = learningEntryView?.saved?.previousLevel;
   skillProgressView = page === 'progress' ? {
     level: lastSkillProgressLevel ?? (coverageLevels.includes(previousLevel) ? previousLevel : 'N5'),
@@ -1010,6 +1034,12 @@ function render(focus = true) {
   }
   if (planView) void loadPlan(planView);
   if (skillProgressView) void loadSkillProgress(skillProgressView);
+  if (page === 'recovery') {
+    closeRecovery = mountRecovery(main.querySelector('#recovery-workspace'), {
+      skillId: route.skillId, profileId: offline.profileId, request, escape, feedbackSource,
+      profileChanged: () => loadAppSession().catch(() => {}),
+    });
+  }
   if (foundationsView) void loadFoundations(foundationsView);
   if (coverageView) {
     resetCoverageLocal(coverageView);
@@ -3897,7 +3927,7 @@ function loadAppSession() {
       annotationWorkspace = null;
       practiceWorkspaces.clear();
       if (knowledgeLibrary || cardLibrary?.screen?.fromLibrary || glossaryView || annotationsView ||
-          annotationEditor || offlineReading || coverageView || foundationsView || closeLessonRoute ||
+          annotationEditor || offlineReading || coverageView || foundationsView || closeLessonRoute || closeRecovery ||
           ['home', 'plan', 'today', 'progress'].includes(route.page)) {
         render(Boolean(glossaryView || annotationEditor));
       }
