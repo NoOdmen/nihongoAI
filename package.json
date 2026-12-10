@@ -1,6 +1,6 @@
 {
   "name": "nihongoai",
-  "version": "0.2.26",
+  "version": "0.2.27",
   "private": true,
   "type": "module",
   "engines": {
@@ -28,6 +28,7 @@
     "test:foundations": "node scripts/foundations-browser-qa.mjs",
     "test:transfers": "node scripts/transfers-browser-qa.mjs",
     "test:lesson-route": "node scripts/lesson-route-browser-qa.mjs",
+    "test:study-focus": "node scripts/study-focus-browser-qa.mjs",
     "test:coverage": "node scripts/coverage-browser-qa.mjs",
     "test:plan:postgres": "node scripts/study-plan-postgres-qa.mjs",
     "test:anki": "python -m unittest discover -s tests -p test_anki_*.py -v"

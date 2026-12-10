@@ -14,6 +14,7 @@ import { openProgress } from './lib/progress.mjs';
 import { defaultProfileDir, progressFilename } from './lib/profile.mjs';
 import { openKnowledgeStore } from './lib/knowledge-store.mjs';
 import { loadSourceRegistry } from './lib/source-registry.mjs';
+import { buildSkillProgress } from './lib/skill-progress.mjs';
 import { buildStudyPlan, studyDurations } from './lib/study-plan.mjs';
 import { createSimulatedTutorProvider, createTutor } from './lib/tutor.mjs';
 
@@ -24,6 +25,13 @@ const sourceRegistry = loadSourceRegistry(join(import.meta.dirname, 'knowledge',
 const assessmentSources = verifyCourseAssessment(course, sourceRegistry);
 const coverage = loadCourseCoverage(join(import.meta.dirname, 'knowledge', 'coverage.json'), course, assessmentSources);
 const coverageTopicsByLevel = coverageTopicSkills(coverage);
+const coverageTopicsByLesson = new Map();
+for (const { topics } of coverage.levels) {
+  for (const { id, lessonId } of topics) {
+    if (!lessonId) continue;
+    coverageTopicsByLesson.set(lessonId, coverageTopicsByLesson.has(lessonId) ? null : id);
+  }
+}
 const foundations = loadFoundations(join(import.meta.dirname, 'knowledge', 'foundations.json'), sourceRegistry);
 const transferCourse = loadTransfers(join(import.meta.dirname, 'knowledge', 'transfers.json'), sourceRegistry, course);
 const transferMapping = transferCourse.units.map(unit => ({ lessonId: unit.id, exerciseId: unit.exercises[0].id }));
@@ -82,6 +90,7 @@ const staticFiles = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
   ['/app.js', ['app.js', 'text/javascript; charset=utf-8']],
   ['/lesson-route.js', ['lesson-route.js', 'text/javascript; charset=utf-8']],
+  ['/study-focus.js', ['study-focus.js', 'text/javascript; charset=utf-8']],
   ['/offline-store.js', ['offline-store.js', 'text/javascript; charset=utf-8']],
   ['/style.css', ['style.css', 'text/css; charset=utf-8']],
   ['/mark.svg', ['mark.svg', 'image/svg+xml']],
@@ -392,6 +401,47 @@ function gradeSupplemental({ exercise, source }, answer) {
   const correct = grade(exercise, answer);
   if (correct === null) throw new RequestError(400, 'Проверьте, что ответ заполнен полностью.');
   return { correct, expected: exercise.answers[0], explanation: exercise.explanation, source };
+}
+
+async function localSkillProgress() {
+  const supplements = [];
+  function add(topicId, skills, questions, evidence) {
+    if (!topicId) return;
+    for (const { id } of questions) {
+      for (const skillId of skills) {
+        supplements.push({ topicId, skillId, exerciseId: id, status: evidence.get(id) ?? 'unseen' });
+      }
+    }
+  }
+  if (progress.foundationEvidence) {
+    const evidence = progress.foundationEvidence(foundations.version);
+    for (const unit of foundations.units) {
+      if (unit.id === 'hiragana-vowels' || unit.id === 'katakana-vowels') {
+        add('n5-kana-and-input', ['kana'], unit.exercises, evidence);
+        add('n5-kana-and-input', ['writing'], unit.exercises.filter(question => question.kind === 'input'), evidence);
+      } else if (unit.id === 'first-phrases') {
+        add(coverageTopicsByLesson.get('introductions'), ['vocabulary'], unit.exercises, evidence);
+      }
+    }
+  }
+  if (progress.transferEvidence) {
+    const evidence = progress.transferEvidence(transferCourse.version);
+    const now = new Date();
+    for (const unit of transferCourse.units) {
+      if (!guidedTransfer(unit.id, now)) add(coverageTopicsByLesson.get(unit.id), ['grammar'], unit.exercises, evidence);
+    }
+  }
+  if (progress.lessonRouteProgress) {
+    for (const [lessonId, route] of lessonRoutes) {
+      const evidence = progress.lessonRouteProgress.evidence(lessonId, route.version);
+      const topic = coverageTopicsByLesson.get(lessonId);
+      add(topic, ['vocabulary'], route.words.checks, evidence);
+      add(topic, ['kanji', 'reading'], route.kanji.checks, evidence);
+      add(topic, ['grammar'], route.grammar.checks, evidence);
+      add(topic, ['grammar', 'writing'], [route.reinforcement, route.delayed], evidence);
+    }
+  }
+  return { profileId: progress.profileId?.() ?? null, ...buildSkillProgress(coverage, await progress.snapshot(), supplements) };
 }
 
 async function localFoundations(request) {
@@ -736,6 +786,8 @@ const server = createServer(async (request, response) => {
       json(response, 200, await localLessonRoute(request));
     } else if (method === 'GET' && path === '/api/coverage') {
       json(response, 200, coverage);
+    } else if (method === 'GET' && path === '/api/skill-progress') {
+      json(response, 200, await localSkillProgress());
     } else if (method === 'GET' && path === '/api/coverage/local') {
       json(response, 200, await localCoverage(request));
     } else if ((method === 'GET' || method === 'PUT') && path === '/api/study-plan') {

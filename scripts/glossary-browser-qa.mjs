@@ -93,6 +93,20 @@ try {
   await dialog.waitFor({ state: 'hidden' });
   assert.equal(await lessonButton.evaluate(element => document.activeElement === element), true);
 
+  const exportedHistory = async () => (await fetch(server.url + '/api/progress/export')).json();
+  const beforeDraft = await exportedHistory();
+  assert.equal(await selectText(utterance, '大学生'), true);
+  await lessonButton.click();
+  await entries.first().getByRole('button', { name: 'В карточку', exact: true }).click();
+  await page.locator('#card-editor-form').waitFor();
+  assert.equal(await page.locator('#card-editor-prompt').inputValue(), '大学生');
+  assert.match(await page.locator('#card-editor-answer').inputValue(), /だいがくせい[\s\S]*大学生/u);
+  assert.equal(await page.locator('#card-editor-lesson').inputValue(), 'introductions');
+  assert.match(await page.locator('#card-editor-source').inputValue(), /Знакомство.*реплика/u);
+  assert.deepEqual((await exportedHistory()).memory, beforeDraft.memory);
+  await page.goto(server.url + '/#/lesson/introductions');
+  await lessonButton.waitFor();
+
   await page.evaluate(() => document.getSelection().removeAllRanges());
   await lessonButton.click();
   await field.fill('合成未登録語');

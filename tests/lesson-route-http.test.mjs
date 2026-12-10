@@ -33,6 +33,7 @@ function command(view, action, fields = {}) {
 
 const lessonPath = part => 'lesson-route?lesson=' + lessonId + '&part=' + part;
 const stepAction = (server, view, action, fields) => ok(server, 'lesson-route', command(view, action, fields));
+const skill = (profile, id) => profile.levels.find(level => level.id === 'N5').skills.find(item => item.id === id);
 
 async function finishPreparation(server, view) {
   for (const [step, action, answer] of [
@@ -73,6 +74,20 @@ test('Четыре шага, сохранение места, повтор за�
   try {
     const session = await ok(server, 'session');
     assert.deepEqual(session.guidedLessonIds, [lessonId]);
+    const coverage = await ok(server, 'skill-progress');
+    assert.equal(coverage.profileId, session.profileId);
+    assert.equal(skill(coverage, 'kana').attempted, 0);
+    assert.equal(skill(coverage, 'listening').available, 0);
+    assert.equal(skill(coverage, 'speaking').available, 0);
+    assert.ok(coverage.levels.find(level => level.id === 'N1').skills.every(item => item.available === 0));
+    const { version: foundationVersion } = await ok(server, 'foundations');
+    await ok(server, 'foundations', {
+      profileId: session.profileId, version: foundationVersion, exerciseId: 'hiragana-letter-a',
+      answer: 'い', requestId: randomUUID(),
+    });
+    const practiced = await ok(server, 'skill-progress');
+    assert.equal(skill(practiced, 'kana').attempted, 1);
+    assert.equal(skill(practiced, 'kana').needsReview, 1);
     assert.equal((await call(server, 'lesson-route?lesson=cafe-order')).status, 404);
     assert.equal((await ok(server, lessonPath('delayed'))).step, 'delayed-locked');
     for (const [exerciseId, answer] of [
@@ -173,6 +188,16 @@ test('Незнакомый вариант сохраняется на разбо
     assert.equal(final.progress.delayed, 'independent');
     assert.equal(final.progress.reinforcement, 'review');
     assert.equal((await ok(server, 'session')).state.guide[lessonId].delayed, 'independent');
+    const evidence = await ok(server, 'skill-progress');
+    const kanji = skill(evidence, 'kanji');
+    assert.equal(kanji.attempted, 2);
+    assert.equal(kanji.correct, 1);
+    assert.equal(kanji.assisted, 1);
+    const writing = skill(evidence, 'writing');
+    assert.equal(writing.attempted, 2);
+    assert.equal(writing.correct, 1);
+    assert.equal(writing.needsReview, 1);
+    assert.doesNotMatch(JSON.stringify(evidence), new RegExp(alternative, 'u'));
   } finally {
     await server.stop();
     await rm(workspace, { recursive: true, force: true, maxRetries: 3 });

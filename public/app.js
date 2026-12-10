@@ -5,9 +5,11 @@ import {
   listOfflineDocuments, loadOfflineDocument, removeOfflineDocument,
 } from './offline-store.js';
 import { lessonRouteStatus, mountLessonRoute } from './lesson-route.js';
+import { mountStudyFocus } from './study-focus.js';
 
 const main = document.querySelector('#content');
 const nav = document.querySelector('#nav');
+const studyFocus = mountStudyFocus(main);
 const escape = value => String(value).replace(/[&<>"']/g, character =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
 const jp = value => '<span lang="ja">' + escape(value) + '</span>';
@@ -34,7 +36,7 @@ let cardLibrary;
 let candidateView;
 let knowledgeLibrary;
 let libraryExercisePending;
-let libraryDraft;
+let pendingCardDraft;
 let annotationsView;
 let annotationEditor;
 let annotationWorkspace;
@@ -50,6 +52,8 @@ let closeLessonRoute;
 const practiceWorkspaces = new Map();
 let coverageView;
 let lastCoverageLevel = coverageLevels[0];
+let skillProgressView;
+let lastSkillProgressLevel;
 let sessionRequest;
 let offlineReading;
 let offlineLibraryCheck;
@@ -753,6 +757,66 @@ async function loadCoverageLocal(active, { append = false, focus = false } = {})
   }
 }
 
+function skillProgressPanel() {
+  const level = skillProgressView.level;
+  return `<section class="progress-list skill-progress" aria-labelledby="skill-progress-heading">
+    <h2 id="skill-progress-heading">Навыки и покрытие курса</h2>
+    <p class="meta">Здесь учитываются ответы на задания NihongoAI и темы, для которых задания уже готовы.</p>
+    <div class="section-top">
+      <label for="skill-progress-level">Уровень программы</label>
+      <select id="skill-progress-level">${coverageLevels.map(id =>
+        `<option value="${id}"${level === id ? ' selected' : ''}>${id}</option>`).join('')}</select>
+    </div>
+    <div id="skill-progress-results" aria-live="polite"><p role="status">Загружаем результаты…</p></div>
+    <a class="text-link" id="skill-progress-map" href="${coverageHref(level)}">Карта программы</a>
+  </section>`;
+}
+
+function renderSkillProgress(active) {
+  const target = main.querySelector('#skill-progress-results');
+  if (!target || skillProgressView !== active || readRoute().page !== 'progress') return;
+  main.querySelector('#skill-progress-map').href = coverageHref(active.level);
+  if (active.error) {
+    target.innerHTML = `<p class="form-error" role="alert">${escape(active.error)}</p>
+      <button class="button outline" type="button" data-action="skill-progress-reload">Загрузить ещё раз</button>`;
+    return;
+  }
+  const level = active.levels?.find(item => item.id === active.level);
+  if (!level) {
+    target.innerHTML = '<p role="status">Загружаем результаты…</p>';
+    return;
+  }
+  target.innerHTML = `<ul class="coverage-topic-list">${level.skills.map(skill =>
+    `<li class="coverage-topic skill-progress-row" data-progress-skill="${escape(skill.id)}">
+      <h3>${escape(skill.title)}</h3>
+      <p class="meta">Тем с заданиями: ${format(skill.coveredTopics)} из ${format(skill.topics)}</p>
+      <p>${skill.available ? `Опробовано ${format(skill.attempted)} из ${format(skill.available)} заданий · Верных ${format(skill.correct)}
+        ${skill.needsReview ? ` · К разбору ${format(skill.needsReview)}` : ''}
+        ${skill.assisted ? ` · С помощью ${format(skill.assisted)}` : ''}` : 'Проверяемые задания ещё готовятся.'}</p>
+    </li>`).join('')}</ul>`;
+}
+
+async function loadSkillProgress(active) {
+  if (active.busy || skillProgressView !== active) return;
+  active.busy = true;
+  active.error = '';
+  renderSkillProgress(active);
+  try {
+    const data = await request('skill-progress', { signal: AbortSignal.any([active.controller.signal, AbortSignal.timeout(8000)]) });
+    if (skillProgressView !== active || active.controller.signal.aborted) return;
+    if (data?.profileId !== active.profileId || !Array.isArray(data.levels) ||
+        !data.levels.every(level => coverageLevels.includes(level.id) && Array.isArray(level.skills))) {
+      throw new Error('Сервер вернул недоступные результаты.');
+    }
+    active.levels = data.levels;
+  } catch (error) {
+    if (!active.controller.signal.aborted) active.error = error.status ? error.message : 'Не удалось загрузить результаты по навыкам.';
+  } finally {
+    active.busy = false;
+    renderSkillProgress(active);
+  }
+}
+
 function progressPage() {
   const diagnostics = Object.keys(state.diagnostics).length;
   const accuracy = state.attempts ? Math.round(state.correct / state.attempts * 100) + '%' : '—';
@@ -766,6 +830,7 @@ function progressPage() {
     <section class="learning-entry-progress" id="learning-entry-progress"${learningEntryView?.saved ? '' : ' hidden'}>
       ${learningEntryProfileContent()}
     </section>
+    ${skillProgressPanel()}
     <section class="progress-list" aria-labelledby="your-lessons"><h2 id="your-lessons">Результаты по урокам</h2>
       ${course.lessons.map(lesson => {
         const guided = state.guide?.[lesson.id];
@@ -874,6 +939,7 @@ function render(focus = true) {
   annotationsView?.controller?.abort();
   coverageView?.controller.abort();
   coverageView?.local?.controller?.abort();
+  skillProgressView?.controller.abort();
   foundationsView?.controller?.abort();
   closeLessonRoute?.();
   closeLessonRoute = null;
@@ -892,8 +958,8 @@ function render(focus = true) {
         busy: true, batch, cardIds: null, ratedInBatch: new Set() } : null;
   cardLibrary = page === 'cards'
     ? { cards: [], q: '', hasMore: false, loaded: false, busy: false, screen: null, notice: '', error: '' } : null;
-  const draft = cardLibrary && libraryDraft?.profileId === offline.profileId ? libraryDraft : null;
-  libraryDraft = null;
+  const draft = cardLibrary && pendingCardDraft?.profileId === offline.profileId ? pendingCardDraft : null;
+  pendingCardDraft = null;
   knowledgeLibrary = page === 'library' ? { ...route, profileId: offline.profileId, items: [], error: '', busy: true } : null;
   offlineReading = page === 'library-offline' ? { ...route, copies: [], offset: 0, busy: true, error: '', notice: '' } : null;
   annotationsView = page === 'library-notes' ? { records: [], profileId: offline.profileId, error: '', notice: '', busy: true } : null;
@@ -902,9 +968,15 @@ function render(focus = true) {
   foundationsView = ['foundations', 'transfers'].includes(page) ?
     { page, profileId: offline.profileId, unitId: route.unitId, limit: route.limit, error: '', busy: false } : null;
   coverageView = page === 'coverage' ? { level: route.level, controller: new AbortController(), data: null, error: '', busy: false } : null;
+  const previousLevel = learningEntryView?.saved?.previousLevel;
+  skillProgressView = page === 'progress' ? {
+    level: lastSkillProgressLevel ?? (coverageLevels.includes(previousLevel) ? previousLevel : 'N5'),
+    profileId: offline.profileId, controller: new AbortController(), levels: null, busy: false, error: '',
+  } : null;
   if (coverageView) lastCoverageLevel = coverageView.level;
   updateNav();
   main.innerHTML = pages[page](lesson);
+  studyFocus.sync(page);
   if (round) renderPractice();
   if (route.guided) {
     closeLessonRoute = mountLessonRoute(main.querySelector('#lesson-route'), {
@@ -937,6 +1009,7 @@ function render(focus = true) {
     else void loadCandidates(candidateView);
   }
   if (planView) void loadPlan(planView);
+  if (skillProgressView) void loadSkillProgress(skillProgressView);
   if (foundationsView) void loadFoundations(foundationsView);
   if (coverageView) {
     resetCoverageLocal(coverageView);
@@ -2634,7 +2707,7 @@ async function openLibraryDraft(active, index, selected) {
       q: active.q, offset,
       paragraph: fragment.position.kind === 'docx-paragraph' ? fragment.position.index : undefined,
     }) };
-    libraryDraft = { profileId: active.profileId, origin, values: {
+    pendingCardDraft = { profileId: active.profileId, origin, values: {
       prompt: selected.trim() ? selected : current.text, answer: '', sourceLabel: librarySourceLabel(latest.source, position),
     } };
     location.hash = '#/cards';
@@ -3366,7 +3439,22 @@ function glossarySource(source) {
   return '';
 }
 
-function glossaryEntry(entry) {
+function lessonGlossaryDraft(entry) {
+  const lesson = route.page === 'lesson' ? route.lesson : null;
+  if (!lesson || !offline.profileId || entry.source?.kind !== 'course' || entry.source.lessonId !== lesson.id) return null;
+  const forms = [entry.matchedForm, entry.term, ...(entry.forms ?? []).map(form => form.text)].filter(Boolean);
+  const index = lesson.examples.findIndex(example => forms.some(form => example.ja.includes(form)));
+  if (index < 0) return null;
+  const example = lesson.examples[index];
+  return {
+    prompt: entry.matchedForm || entry.term,
+    answer: [entry.matchedReading || entry.reading, entry.meaning, '', example.ja, example.ru].join('\n').trim(),
+    linkedLessonId: lesson.id,
+    sourceLabel: `Урок «${lesson.title}» · реплика ${index + 1}`,
+  };
+}
+
+function glossaryEntry(entry, draftIndex) {
   const reading = entry.reading && entry.reading !== entry.term ? ` <span class="glossary-reading">${jp(entry.reading)}</span>` : '';
   const matched = entry.matchedForm && (entry.matchedForm !== entry.term || (entry.matchedReading && entry.matchedReading !== entry.reading))
     ? `<p class="meta">Найденная форма ${cardText(entry.matchedForm)}${entry.matchedReading && entry.matchedReading !== entry.matchedForm
@@ -3380,6 +3468,7 @@ function glossaryEntry(entry) {
     ${entry.partOfSpeech ? `<p class="meta">${escape(entry.partOfSpeech)}</p>` : ''}
     ${matched}${typeof entry.analysis === 'string' && entry.analysis ? `<p class="meta">${cardText(entry.analysis)}</p>` : ''}
     ${forms}${glossarySource(entry.source)}
+    ${draftIndex !== undefined ? `<button class="button outline" type="button" data-action="glossary-draft" data-index="${draftIndex}">В карточку</button>` : ''}
   </li>`;
 }
 
@@ -3439,6 +3528,7 @@ function closeGlossary(restoreFocus = true) {
 function resetGlossaryOutput(active) {
   active.request?.abort();
   active.request = null;
+  active.drafts = [];
   active.dialog.querySelector('#glossary-error').textContent = '';
   active.dialog.querySelector('#glossary-status').textContent = '';
   active.dialog.querySelector('#glossary-results').replaceChildren();
@@ -3462,7 +3552,9 @@ async function lookupGlossary(active, query) {
   try {
     const { entries } = await request('glossary?' + new URLSearchParams({ q: query }), { signal: controller.signal });
     if (!current() || await loadAppSession() !== active.profileId || !current()) return;
-    active.dialog.querySelector('#glossary-results').innerHTML = entries.map(glossaryEntry).join('');
+    active.drafts = entries.map(lessonGlossaryDraft);
+    active.dialog.querySelector('#glossary-results').innerHTML = entries.map((entry, index) =>
+      glossaryEntry(entry, active.drafts[index] ? index : undefined)).join('');
     status.textContent = entries.length ? `Найдено статей ${format(entries.length)}.` : 'По этому запросу ничего не найдено.';
   } catch (error) {
     if (!current()) return;
@@ -3471,6 +3563,24 @@ async function lookupGlossary(active, query) {
   } finally {
     clearTimeout(timeout);
     if (active.request === controller) active.request = null;
+  }
+}
+
+async function openGlossaryDraft(control) {
+  const active = glossaryView;
+  const values = active?.drafts?.[Number(control.dataset.index)];
+  if (!values || control.disabled) return;
+  control.disabled = true;
+  try {
+    if (await loadAppSession() !== active.profileId || glossaryView !== active || location.hash !== active.hash) return;
+    pendingCardDraft = { profileId: active.profileId, values };
+    location.hash = '#/cards';
+  } catch {
+    if (glossaryView === active) {
+      active.dialog.querySelector('#glossary-error').textContent = 'Не удалось проверить профиль для карточки.';
+    }
+  } finally {
+    control.disabled = false;
   }
 }
 
@@ -3781,7 +3891,8 @@ function loadAppSession() {
     offline.connected = true;
     readLearningEntry(profileId, data.learningEntry, entryGeneration);
     if (profileChanged) {
-      libraryDraft = null;
+      lastSkillProgressLevel = null;
+      pendingCardDraft = null;
       libraryExercisePending = null;
       annotationWorkspace = null;
       practiceWorkspaces.clear();
@@ -3939,6 +4050,10 @@ function handleOffline(control) {
 main.addEventListener('click', event => {
   const control = event.target.closest('[data-action]');
   const action = control?.dataset.action;
+  if (action === 'skill-progress-reload' && skillProgressView) {
+    void loadSkillProgress(skillProgressView);
+    return;
+  }
   if (action?.startsWith('foundation-')) {
     handleFoundationAction(action);
     return;
@@ -3982,6 +4097,10 @@ main.addEventListener('click', event => {
   }
   if (action === 'glossary-close') {
     closeGlossary();
+    return;
+  }
+  if (action === 'glossary-draft') {
+    void openGlossaryDraft(control);
     return;
   }
   if (action === 'glossary-source') {
@@ -4044,6 +4163,11 @@ main.addEventListener('pointerdown', event => {
 main.addEventListener('change', event => {
   const radio = event.target;
   recordFoundationDraft(radio);
+  if (radio.id === 'skill-progress-level' && skillProgressView && coverageLevels.includes(radio.value)) {
+    lastSkillProgressLevel = skillProgressView.level = radio.value;
+    renderSkillProgress(skillProgressView);
+    return;
+  }
   if (radio.id === 'learning-entry-level' && learningEntryView && !learningEntryView.pending) {
     learningEntryView.level = radio.value;
     return;
