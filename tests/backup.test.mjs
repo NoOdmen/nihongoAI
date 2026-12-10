@@ -7,8 +7,10 @@ import { join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { launch } from '../scripts/qa-server.mjs';
+import { loadCourse } from '../lib/course.mjs';
+import { openProgress } from '../lib/progress.mjs';
 import { progressFilename } from '../lib/profile.mjs';
-import { progressSchemaVersion } from '../lib/schema.mjs';
+import { migrateProgress, progressSchemaVersion } from '../lib/schema.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const checksumFilename = progressFilename + '.sha256';
@@ -22,11 +24,11 @@ function runProgress(profileDir, args, appDir = root) {
   return result;
 }
 
-function readAttempts(directory) {
+function readAttempts(directory, version = progressSchemaVersion) {
   const database = new DatabaseSync(join(directory, progressFilename), { readOnly: true });
   try {
     assert.equal(database.prepare('PRAGMA integrity_check').get().integrity_check, 'ok');
-    assert.equal(database.prepare('PRAGMA user_version').get().user_version, progressSchemaVersion);
+    assert.equal(database.prepare('PRAGMA user_version').get().user_version, version);
     return database.prepare('SELECT * FROM attempts ORDER BY sequence').all();
   } finally {
     database.close();
@@ -50,7 +52,7 @@ async function readState(url) {
   return (await response.json()).state;
 }
 
-test('онлайн-копия сохраняет WAL, историю, диагностику и очередь в чистой сборке', async context => {
+test('онлайн-копия сохраняет WAL, учебный маршрут, историю и FSRS в чистой сборке', async context => {
   const workspace = await mkdtemp(join(tmpdir(), 'nihongo-backup-'));
   const source = join(workspace, 'source');
   const snapshot = join(workspace, 'backups', 'snapshot');
@@ -61,6 +63,16 @@ test('онлайн-копия сохраняет WAL, историю, диагн
   try {
     execFileSync(process.execPath, [join(root, 'scripts', 'build.mjs'), build]);
     server = await launch(root, source);
+    const { profileId } = await (await fetch(server.url + '/api/session')).json();
+    assert.ok(profileId);
+    const learningEntry = { path: 'returning', previousLevel: 'N4' };
+    const entry = await fetch(server.url + '/api/learning-entry', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ profileId, ...learningEntry }),
+    });
+    assert.equal(entry.status, 200);
+    assert.deepEqual(await entry.json(), { profileId, learningEntry });
     const preference = await fetch(server.url + '/api/study-plan', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
@@ -112,6 +124,7 @@ test('онлайн-копия сохраняет WAL, историю, диагн
     assert.equal(exported.memory.reviews.length, 1);
     assert.equal(exported.memory.corrections[0].previous_rating, 'good');
     assert.equal(exported.memory.corrections[0].rating, 'easy');
+    assert.deepEqual(exported.preferences.learningEntry, learningEntry);
     assert.equal(attempts.length, 5);
     assert.ok((await readdir(source)).includes(progressFilename + '-wal'));
     const onlyMainFile = join(workspace, 'without-wal.sqlite');
@@ -161,6 +174,7 @@ test('онлайн-копия сохраняет WAL, историю, диагн
     restoredServer = await launch(build, restored);
     assert.deepEqual(await readState(restoredServer.url), before);
     assert.deepEqual(await (await fetch(restoredServer.url + '/api/progress/export')).json(), exported);
+    assert.deepEqual(await (await fetch(restoredServer.url + '/api/learning-entry')).json(), { profileId, learningEntry });
     assert.deepEqual(await (await askTutor(restoredServer.url, tutorRequest)).json(), savedHint);
     assert.equal((await askTutor(restoredServer.url, { ...tutorRequest, intent: 'explain' })).status, 409);
     assert.equal((await (await fetch(restoredServer.url + '/api/study-plan')).json()).minutes, 20);
@@ -171,10 +185,87 @@ test('онлайн-копия сохраняет WAL, историю, диагн
     await restoredServer.stop();
     restoredServer = await launch(build, restored);
     assert.deepEqual(await readState(restoredServer.url), before);
+    assert.deepEqual((await (await fetch(restoredServer.url + '/api/session')).json()).learningEntry, learningEntry);
     assert.deepEqual(await readState(server.url), changed);
   } finally {
     if (server) await server.stop();
     if (restoredServer) await restoredServer.stop();
+    await rm(workspace, { recursive: true, force: true, maxRetries: 3 });
+  }
+});
+
+test('восстановление v11 сохраняет историю, а миграция оставляет учебный маршрут без выбора', async () => {
+  const workspace = await mkdtemp(join(tmpdir(), 'nihongo-entry-v11-'));
+  const source = join(workspace, 'source');
+  const snapshot = join(workspace, 'snapshot');
+  const restored = join(workspace, 'restored');
+  try {
+    await mkdir(source);
+    const course = loadCourse(join(root, 'public', 'course.json'));
+    const sourcePath = join(source, progressFilename);
+    const profile = openProgress(sourcePath, course);
+    let history;
+    try {
+      assert.equal(profile.record({ requestId: randomUUID(), exerciseId: 'diagnostic-introductions',
+        mode: 'diagnostic', correct: true }), true);
+      assert.equal(profile.record({ requestId: randomUUID(), exerciseId: 'introductions-topic',
+        mode: 'lesson', correct: true }), true);
+      history = profile.exportHistory();
+      assert.equal(history.attempts.length, 2);
+      assert.equal(history.memory.cards.length, 1);
+    } finally {
+      profile.close();
+    }
+    {
+      using database = new DatabaseSync(sourcePath);
+      database.exec('DROP TABLE learning_entry; PRAGMA user_version = 11');
+    }
+    const attempts = readAttempts(source, 11);
+    const saved = runProgress(source, ['backup', snapshot]);
+    assert.equal(saved.status, 0, saved.stderr);
+    const recovery = runProgress(source, ['restore', snapshot, restored]);
+    assert.equal(recovery.status, 0, recovery.stderr);
+    assert.deepEqual(readAttempts(restored, 11), attempts);
+
+    const restoredPath = join(restored, progressFilename);
+    const migrated = openProgress(restoredPath, course);
+    try {
+      assert.equal(migrated.learningEntry(), null);
+      assert.deepEqual(migrated.exportHistory(), history);
+    } finally {
+      migrated.close();
+    }
+    assert.deepEqual(readAttempts(restored), attempts);
+    using database = new DatabaseSync(restoredPath, { readOnly: true });
+    assert.equal(database.prepare('SELECT count(*) AS total FROM learning_entry').get().total, 0);
+  } finally {
+    await rm(workspace, { recursive: true, force: true, maxRetries: 3 });
+  }
+});
+
+test('снимок v12 без таблицы выбора маршрута отклоняется при копировании и восстановлении', async () => {
+  const workspace = await mkdtemp(join(tmpdir(), 'nihongo-entry-invalid-'));
+  const invalid = join(workspace, 'invalid');
+  const restored = join(workspace, 'restored');
+  const snapshot = join(workspace, 'snapshot');
+  try {
+    await mkdir(invalid);
+    const file = join(invalid, progressFilename);
+    {
+      using database = new DatabaseSync(file);
+      migrateProgress(database);
+      database.exec('DROP TABLE learning_entry; PRAGMA user_version = 12');
+    }
+    const checksum = createHash('sha256').update(await readFile(file)).digest('hex') + '\n';
+    await writeFile(join(invalid, checksumFilename), checksum);
+    const saved = runProgress(invalid, ['backup', snapshot]);
+    assert.equal(saved.status, 1);
+    assert.match(saved.stderr, /learning_entry/u);
+    const recovery = runProgress(invalid, ['restore', invalid, restored]);
+    assert.equal(recovery.status, 1);
+    assert.match(recovery.stderr, /learning_entry/u);
+    assert.deepEqual(await readdir(workspace), ['invalid']);
+  } finally {
     await rm(workspace, { recursive: true, force: true, maxRetries: 3 });
   }
 });

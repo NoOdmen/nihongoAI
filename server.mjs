@@ -342,6 +342,20 @@ async function studyPlan(request) {
   };
 }
 
+async function localLearningEntry(request) {
+  if (!progress.learningEntry) throw new RequestError(501, 'Выбор учебного маршрута доступен в локальном профиле.');
+  const profileId = progress.profileId();
+  if (request.method === 'GET') return { profileId, learningEntry: progress.learningEntry() };
+  const input = await readJson(request, 2048);
+  if (!isCardText(input?.profileId, 128) || !input.profileId) {
+    throw new RequestError(400, 'Укажите открытый локальный профиль.');
+  }
+  if (input.profileId !== profileId) throw new RequestError(409, 'Открыт другой локальный профиль.');
+  const learningEntry = progress.setLearningEntry(input);
+  if (!learningEntry) throw new RequestError(400, 'Проверьте маршрут и указанный прежний уровень.');
+  return { profileId, learningEntry };
+}
+
 const knowledgeSourceId = /^source-[0-9a-f]{64}$/u;
 const annotationId = /^note-[0-9a-f]{64}$/u;
 const exerciseIdPattern = /^exercise-[0-9a-f]{64}$/u;
@@ -553,7 +567,12 @@ const server = createServer(async (request, response) => {
       await reportReadiness(response);
     } else if (method === 'GET' && path === '/api/session') {
       const profileId = progress.profileId?.();
-      json(response, 200, { course: publicCourse(course), state: await progress.snapshot(), ...(profileId ? { profileId } : {}) });
+      json(response, 200, {
+        course: publicCourse(course), state: await progress.snapshot(),
+        ...(profileId ? { profileId, learningEntry: progress.learningEntry() } : {}),
+      });
+    } else if ((method === 'GET' || method === 'PUT') && path === '/api/learning-entry') {
+      json(response, 200, await localLearningEntry(request));
     } else if (method === 'GET' && path === '/api/coverage') {
       json(response, 200, coverage);
     } else if (method === 'GET' && path === '/api/coverage/local') {

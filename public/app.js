@@ -15,6 +15,7 @@ const format = value => comma.format(value);
 const cardDate = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium', timeStyle: 'short' });
 const candidateDate = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 const coverageLevels = ['N5', 'N4', 'N3', 'N2', 'N1'];
+const learningEntryLevels = ['unknown', ...coverageLevels];
 const cardRatings = {
   again: 'Не вспомнил',
   hard: 'С трудом',
@@ -39,6 +40,8 @@ let annotationWorkspace;
 let glossaryView;
 let readingSelection;
 let planView;
+let learningEntryView;
+let learningEntryGeneration = 0;
 let coverageView;
 let lastCoverageLevel = coverageLevels[0];
 let sessionRequest;
@@ -110,6 +113,199 @@ function diagnosticChoice() {
     : { lesson: course.lessons[gap], gap: true };
 }
 
+function diagnosticStatus() {
+  const total = course.diagnostic.length;
+  const answered = course.diagnostic.filter(item => Object.hasOwn(state.diagnostics, item.id));
+  const correct = answered.filter(item => state.diagnostics[item.id]).length;
+  return { total, count: answered.length, correct, complete: total === answered.length };
+}
+
+function normalizeLearningEntry(value) {
+  if (value?.path === 'beginner' && value.previousLevel === null) return { path: 'beginner', previousLevel: null };
+  if (value?.path === 'returning' && learningEntryLevels.includes(value.previousLevel)) {
+    return { path: 'returning', previousLevel: value.previousLevel };
+  }
+  return null;
+}
+
+function sameLearningEntry(left, right) {
+  return left?.path === right?.path && left?.previousLevel === right?.previousLevel;
+}
+
+function learningEntryProfileContent() {
+  const saved = learningEntryView?.saved;
+  if (!saved) return '';
+  const { count, correct, complete } = diagnosticStatus();
+  return `<h2>Учебный маршрут</h2>
+    <dl>
+      <div><dt>Выбранный маршрут</dt><dd>${saved.path === 'beginner' ? 'Первые шаги с нуля' : 'Возвращение к японскому'}</dd></div>
+      ${saved.path === 'returning' ? `<div><dt>Прошлый уровень (самооценка)</dt><dd>${saved.previousLevel === 'unknown'
+        ? 'Не помню свой уровень' : escape(saved.previousLevel)}</dd></div>` : ''}
+      <div><dt>Входная диагностика</dt><dd>${complete ? 'Завершена' : count ? 'Начата' : 'Не начата'}
+        ${count ? `<span>· Верных ответов ${correct} из ${count} проверенных</span>` : ''}</dd></div>
+    </dl>`;
+}
+
+function learningEntryContent(active) {
+  const heading = '<h2 id="learning-entry-title" tabindex="-1">Учебный маршрут</h2>';
+  const error = `<p class="form-error" id="learning-entry-error" role="alert" tabindex="-1">${escape(active.error)}</p>`;
+  const notice = `<p class="card-notice" id="learning-entry-notice" role="status">${escape(active.notice)}</p>`;
+  const disabled = active.busy ? ' aria-disabled="true"' : '';
+  if (active.saved && !active.editing) {
+    const { count, complete } = diagnosticStatus();
+    const diagnostic = complete ? button('#/progress', 'Результаты диагностики', 'outline') :
+      button('#/diagnostic', count ? 'Продолжить диагностику' : 'Начать диагностику');
+    const beginner = active.saved.path === 'beginner';
+    const first = course.lessons[0];
+    return `${heading}
+      <p>${beginner ? 'Начните с первых фраз в уроке «' + escape(first.title) + '».' : 'Входная диагностика поможет выбрать, с какого урока продолжить.'}</p>
+      ${beginner && !complete ? '<p class="meta">Диагностику можно пройти позже.</p>' : ''}
+      <div class="actions">
+        ${beginner ? button(lessonLink(first), 'Первые фразы') +
+          (complete ? diagnostic : button('#/diagnostic', 'К диагностике', 'outline')) : diagnostic}
+        ${!beginner && complete ? button(lessonLink(diagnosticChoice().lesson), 'К рекомендованному уроку') : ''}
+        <button class="button outline" type="button" data-action="learning-entry-change">Сменить маршрут</button>
+      </div>${notice}${error}`;
+  }
+
+  const retry = active.pending && !active.busy ? '<button class="button outline" type="button" data-action="learning-entry-retry">Повторить сохранение</button>' : '';
+  const locked = active.pending || active.busy;
+  return `${heading}
+    <div class="actions learning-entry-options" role="group" aria-labelledby="learning-entry-title">
+      <button id="learning-entry-beginner" class="button outline" type="button" data-action="learning-entry-beginner"${locked ? ' aria-disabled="true"' : ''}>
+        Я не знаю японский вообще</button>
+      <button id="learning-entry-returning" class="button outline" type="button" data-action="learning-entry-returning"
+        aria-expanded="${active.returning}" aria-controls="learning-entry-form"${locked ? ' aria-disabled="true"' : ''}>
+        Я уже изучал японский</button>
+    </div>
+    <form id="learning-entry-form"${active.returning ? '' : ' hidden'}>
+      <label for="learning-entry-level">Прошлый уровень</label>
+      <select id="learning-entry-level" name="previousLevel" required${locked ? ' disabled' : ''}>
+        ${learningEntryLevels.map(level => `<option value="${level}"${active.level === level ? ' selected' : ''}>
+          ${level === 'unknown' ? 'Не помню свой уровень' : level}</option>`).join('')}
+      </select>
+      <button class="button primary" type="submit"${locked ? ' aria-disabled="true"' : ''}>Сохранить маршрут</button>
+    </form>
+    ${active.busy ? '<p role="status">Сохраняем учебный маршрут…</p>' : ''}
+    ${notice}${error}
+    ${retry || (active.saved ? `<button class="button outline" type="button" data-action="learning-entry-cancel"${disabled}>Отмена</button>` : '')}`;
+}
+
+function learningEntryPanel() {
+  return learningEntryView ? `<section class="learning-entry" id="learning-entry" aria-labelledby="learning-entry-title">
+    ${learningEntryContent(learningEntryView)}
+  </section>` : '';
+}
+
+function renderLearningEntry(active, focus) {
+  if (learningEntryView !== active) return;
+  const panel = main.querySelector('#learning-entry');
+  if (panel) {
+    const keepFocus = focus && (document.activeElement === document.body || panel.contains(document.activeElement));
+    panel.innerHTML = learningEntryContent(active);
+    if (keepFocus) panel.querySelector(focus)?.focus();
+  }
+  const profile = main.querySelector('#learning-entry-progress');
+  if (profile) {
+    profile.hidden = !active.saved;
+    profile.innerHTML = learningEntryProfileContent();
+  }
+}
+
+function resetLearningEntryForm(active) {
+  Object.assign(active, { returning: false, level: active.saved?.previousLevel ?? 'unknown', error: '', notice: '', pending: null });
+}
+
+function readLearningEntry(profileId, value, generation) {
+  const saved = normalizeLearningEntry(value);
+  if (learningEntryView?.profileId !== profileId) {
+    learningEntryView?.controller?.abort();
+    learningEntryView = profileId ? { profileId, saved, editing: false, busy: false } : null;
+    if (learningEntryView) resetLearningEntryForm(learningEntryView);
+    return;
+  }
+  const active = learningEntryView;
+  if (!active || active.busy || active.pending || generation !== learningEntryGeneration || sameLearningEntry(active.saved, saved)) return;
+  active.saved = saved;
+  renderLearningEntry(active);
+}
+
+async function saveLearningEntry(active, selection, focus) {
+  if (active.busy || learningEntryView !== active || offline.profileId !== active.profileId) return;
+  const pending = active.pending ?? normalizeLearningEntry(selection);
+  if (!pending) return;
+  const origin = main.querySelector('#learning-entry');
+  const originFocus = origin?.contains(document.activeElement);
+  const controller = new AbortController();
+  const current = () => learningEntryView === active && offline.profileId === active.profileId && !controller.signal.aborted;
+  const panelFocus = selector => originFocus && main.querySelector('#learning-entry') === origin ? selector : undefined;
+  Object.assign(active, { pending, controller, busy: true, error: '', notice: '' });
+  learningEntryGeneration++;
+  renderLearningEntry(active, panelFocus(focus));
+  try {
+    const profileId = await loadAppSession();
+    if (!current() || profileId !== active.profileId) return;
+    const response = await request('learning-entry', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]),
+      body: JSON.stringify({ profileId, ...pending }),
+    });
+    if (!current()) return;
+    const saved = normalizeLearningEntry(response?.learningEntry);
+    if (response?.profileId !== profileId || !sameLearningEntry(saved, pending)) {
+      throw Object.assign(new Error('Сервер вернул данные другого профиля или маршрута. Проверьте сессию.'), { status: 409 });
+    }
+    active.saved = saved;
+    active.editing = false;
+    resetLearningEntryForm(active);
+    active.notice = 'Учебный маршрут сохранён.';
+    focus = '.actions a';
+  } catch (error) {
+    if (!current()) return;
+    const retry = !error.status || error.status >= 500 || error.status === 408 || error.status === 200;
+    if (!retry) active.pending = null;
+    active.error = retry ? 'Не удалось подтвердить сохранение. Попробуйте ещё раз.' : error.message;
+    focus = retry ? '[data-action="learning-entry-retry"]' : '#learning-entry-error';
+    if (error.status === 409) void loadAppSession().catch(() => {});
+  } finally {
+    learningEntryGeneration++;
+    if (current()) {
+      active.busy = false;
+      active.controller = null;
+      renderLearningEntry(active, panelFocus(focus));
+    }
+  }
+}
+
+function handleLearningEntry(control) {
+  const active = learningEntryView;
+  if (!active || active.busy || (active.pending && control.dataset.action !== 'learning-entry-retry')) return;
+  switch (control.dataset.action) {
+    case 'learning-entry-beginner':
+      void saveLearningEntry(active, { path: 'beginner', previousLevel: null }, '#learning-entry-beginner');
+      break;
+    case 'learning-entry-returning':
+      active.returning = true;
+      active.error = '';
+      renderLearningEntry(active, '#learning-entry-level');
+      break;
+    case 'learning-entry-change':
+      active.editing = true;
+      resetLearningEntryForm(active);
+      renderLearningEntry(active, '#learning-entry-beginner');
+      break;
+    case 'learning-entry-cancel':
+      active.editing = false;
+      resetLearningEntryForm(active);
+      renderLearningEntry(active, '[data-action="learning-entry-change"]');
+      break;
+    case 'learning-entry-retry':
+      void saveLearningEntry(active, undefined, '#learning-entry-title');
+      break;
+  }
+}
+
 function home() {
   const initial = !state.lastLesson && Object.keys(state.diagnostics).length < course.diagnostic.length;
   const current = course.lessons.find(lesson => lesson.id === state.lastLesson && !state.completed.includes(lesson.id));
@@ -138,6 +334,7 @@ function home() {
       <div class="horizon"></div>
     </div>
   </section>
+  ${learningEntryPanel()}
   <section class="route-section" aria-labelledby="route-title">
     <div class="section-top">
       <div><p class="eyebrow">От знакомства до новой встречи</p><h2 id="route-title">Уроки маршрута</h2></div>
@@ -225,6 +422,7 @@ function planPage() {
   return `${heading('Стартовый маршрут · N5', 'План занятия',
     'Выберите время, которое у вас есть. План учитывает диагностику, очередь повторения и ваш прогресс в уроках.')}
     <p class="plan-coverage-link">${button(coverageHref(), 'Карта программы', 'outline')}</p>
+    ${learningEntryPanel()}
     <div class="plan narrow" id="plan"></div>`;
 }
 
@@ -509,6 +707,9 @@ function progressPage() {
       <div class="stat"><strong>${format(state.attempts)}</strong><span>Попыток в уроках и их повторении</span></div>
       <div class="stat"><strong>${accuracy}</strong><span>Верных ответов в этих попытках</span></div>
     </div>
+    <section class="learning-entry-progress" id="learning-entry-progress"${learningEntryView?.saved ? '' : ' hidden'}>
+      ${learningEntryProfileContent()}
+    </section>
     <section class="progress-list" aria-labelledby="your-lessons"><h2 id="your-lessons">Результаты по урокам</h2>
       ${course.lessons.map(lesson => {
         const solved = lesson.exercises.filter(question => state.solved.includes(question.id)).length;
@@ -3108,6 +3309,7 @@ function registerOfflineWorker() {
 }
 
 function loadAppSession() {
+  const entryGeneration = learningEntryGeneration;
   if (!sessionRequest) sessionRequest = request('session', { signal: AbortSignal.timeout(6000) }).then(async data => {
     if (!Array.isArray(data?.course?.lessons) || !Array.isArray(data.course.diagnostic) ||
         (data.profileId != null && typeof data.profileId !== 'string')) {
@@ -3137,12 +3339,13 @@ function loadAppSession() {
     }
     offline.profileId = profileId;
     offline.connected = true;
+    readLearningEntry(profileId, data.learningEntry, entryGeneration);
     if (profileChanged) {
       libraryDraft = null;
       libraryExercisePending = null;
       annotationWorkspace = null;
       if (knowledgeLibrary || cardLibrary?.screen?.fromLibrary || glossaryView || annotationsView ||
-          annotationEditor || offlineReading || coverageView) {
+          annotationEditor || offlineReading || coverageView || ['home', 'plan', 'progress'].includes(route.page)) {
         render(Boolean(glossaryView || annotationEditor));
       }
     }
@@ -3294,6 +3497,10 @@ function handleOffline(control) {
 main.addEventListener('click', event => {
   const control = event.target.closest('[data-action]');
   const action = control?.dataset.action;
+  if (action?.startsWith('learning-entry-')) {
+    handleLearningEntry(control);
+    return;
+  }
   if (action === 'coverage-retry') {
     const active = coverageView;
     if (active) void loadCoverage(active).then(() => {
@@ -3390,6 +3597,10 @@ main.addEventListener('pointerdown', event => {
 
 main.addEventListener('change', event => {
   const radio = event.target;
+  if (radio.id === 'learning-entry-level' && learningEntryView && !learningEntryView.pending) {
+    learningEntryView.level = radio.value;
+    return;
+  }
   if (radio.form?.hasAttribute('data-library-exercise-form') && knowledgeLibrary) {
     const exercise = libraryExerciseFor(knowledgeLibrary, radio);
     if (exercise && radio.checked) exercise.selected = exercise.options[radio.value];
@@ -3412,6 +3623,15 @@ main.addEventListener('change', event => {
 });
 
 main.addEventListener('submit', async event => {
+  if (event.target.id === 'learning-entry-form') {
+    event.preventDefault();
+    const active = learningEntryView;
+    if (active?.returning && !active.pending) {
+      const previousLevel = new FormData(event.target).get('previousLevel');
+      await saveLearningEntry(active, { path: 'returning', previousLevel }, '#learning-entry-form button');
+    }
+    return;
+  }
   if (event.target.hasAttribute('data-library-exercise-form')) {
     event.preventDefault();
     const active = knowledgeLibrary;

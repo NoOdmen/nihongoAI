@@ -418,6 +418,39 @@ progress::-moz-progress-bar { background: var(--pine); border-radius: 1rem; }
 .plan-later .card-counts { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: .85rem; }
 .plan-later time { font-weight: 650; }
 .plan-coverage-link { margin-bottom: 1rem; }
+.learning-entry, .learning-entry-progress {
+  border: 1px solid #eadbd2; border-radius: 1.05rem; background: #fff9f3;
+  padding: clamp(1rem, 3vw, 1.45rem); overflow-wrap: anywhere;
+}
+.learning-entry { position: relative; isolation: isolate; margin: 1rem 0 1.25rem; }
+.learning-entry::before {
+  content: ""; pointer-events: none; position: absolute; z-index: -1;
+  inset: .6rem .65rem auto auto; width: 4.65rem; height: 3.65rem;
+  background:
+    radial-gradient(ellipse at 70% 45%, #e8b8b2 0 5%, transparent 6%),
+    radial-gradient(ellipse at 70% 23%, #f2d5cf 0 12%, transparent 13%),
+    radial-gradient(ellipse at 88% 40%, #f2d5cf 0 12%, transparent 13%),
+    radial-gradient(ellipse at 81% 65%, #f2d5cf 0 12%, transparent 13%),
+    radial-gradient(ellipse at 59% 65%, #f2d5cf 0 12%, transparent 13%),
+    radial-gradient(ellipse at 52% 40%, #f2d5cf 0 12%, transparent 13%),
+    radial-gradient(ellipse at 21% 68%, #f6e1d8 0 8%, transparent 9%),
+    radial-gradient(ellipse at 7% 84%, #f6e1d8 0 5%, transparent 6%);
+}
+.learning-entry h2, .learning-entry-progress h2 { font-size: clamp(1.45rem, 3vw, 1.85rem); }
+.learning-entry p, .learning-entry .actions { margin-top: .65rem; }
+.learning-entry .form-error:empty, .learning-entry .card-notice:empty { margin: 0; padding: 0; border: 0; }
+.learning-entry .button { max-width: 100%; text-align: center; }
+.learning-entry [aria-disabled="true"] { cursor: wait; opacity: .68; }
+#learning-entry-form { margin-top: .75rem; }
+#learning-entry-form label { display: block; font-weight: 650; }
+#learning-entry-level {
+  font: inherit; max-width: 100%; min-height: 46px; margin: .25rem .4rem .35rem 0; padding: .5rem;
+  color: var(--ink); background: var(--surface); border: 1px solid #a7b3a5; border-radius: .55rem;
+}
+.learning-entry-progress { margin: 1rem 0; }
+.learning-entry-progress dl { display: grid; gap: .55rem; margin: .65rem 0 0; }
+.learning-entry-progress dt { color: var(--muted); font-size: .85rem; }
+.learning-entry-progress dd { margin: 0; }
 #coverage { overflow-wrap: anywhere; }
 #coverage-levels { justify-content: flex-start; margin-bottom: 1.15rem; }
 #coverage-levels a { min-width: 2.65rem; padding-inline: .5rem; border: 1px solid var(--line); }
