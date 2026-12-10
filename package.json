@@ -1,6 +1,6 @@
 {
   "name": "nihongoai",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "type": "module",
   "engines": {
@@ -12,7 +12,9 @@
     "build": "node scripts/build.mjs",
     "verify": "node scripts/verify.mjs",
     "test:browser": "node scripts/browser-qa.mjs",
-    "test:cards": "node scripts/fsrs-browser-qa.mjs"
+    "test:cards": "node scripts/fsrs-browser-qa.mjs",
+    "test:plan": "node scripts/study-plan-browser-qa.mjs",
+    "test:plan:postgres": "node scripts/study-plan-postgres-qa.mjs"
   },
   "dependencies": {
     "pg": "^8.23.1",

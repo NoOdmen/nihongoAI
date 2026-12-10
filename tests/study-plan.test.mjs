@@ -83,6 +83,8 @@ test('во все бюджеты укладываются ограничения
   }
   const shortest = buildStudyPlan({ course, state, memory: memory(3, 5, 50), minutes: 10 });
   assert.deepEqual(shortest.steps.map(step => step.kind), ['errors', 'cards', 'lesson']);
+  assert.match(shortest.steps[1].reason, /наступившим сроком/u);
+  assert.doesNotMatch(shortest.steps[1].reason, /новые/u);
   assert.deepEqual(shortest.deferred, { errors: 8, cards: 7 });
 });
 
@@ -95,6 +97,7 @@ test('исправления и повтор карточек обновляют
   const after = buildStudyPlan({ course, state: repaired, memory: memory(0, 1, 0), minutes: 20 });
   assert.equal(after.steps[0].kind, 'cards');
   assert.equal(after.steps[0].limit, 1);
+  assert.match(after.steps[0].reason, /новые карточки/u);
   const reviewed = buildStudyPlan({ course, state: repaired, memory: memory(0, 0, 1), minutes: 20 });
   assert.ok(reviewed.steps.every(step => step.kind === 'lesson'));
   assert.deepEqual(reviewed.deferred, { errors: 0, cards: 0 });

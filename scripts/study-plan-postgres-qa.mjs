@@ -1,0 +1,78 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import { join } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
+import pg from 'pg';
+import { loadCourse } from '../lib/course.mjs';
+import { openPostgresProgress } from '../lib/postgres-progress.mjs';
+
+const image = 'postgres:17-alpine';
+const password = randomBytes(24).toString('hex');
+const dockerEnv = { ...process.env };
+delete dockerEnv.DOCKER_HOST;
+const docker = (args, env = dockerEnv) => execFileSync('docker', args, {
+  env,
+  encoding: 'utf8',
+  stdio: ['ignore', 'pipe', 'pipe'],
+  timeout: 15_000,
+}).trim();
+
+const endpoint = docker(['context', 'inspect', '--format', '{{.Endpoints.docker.Host}}']);
+if (!endpoint.startsWith('npipe:////./pipe/') && !endpoint.startsWith('unix:///')) {
+  throw new Error('Для этой проверки нужен локальный Docker.');
+}
+
+const container = docker(['run', '--detach', '--rm', '--pull', 'never',
+  '--publish', '127.0.0.1::5432', '--env', 'POSTGRES_PASSWORD', image],
+{ ...dockerEnv, POSTGRES_PASSWORD: password });
+let first;
+let second;
+try {
+  const mapped = docker(['port', container, '5432/tcp']);
+  const match = /^127\.0\.0\.1:(\d+)$/u.exec(mapped);
+  assert.ok(match, 'PostgreSQL должен быть привязан к временному loopback-порту.');
+  const address = 'postgresql://postgres:' + password + '@127.0.0.1:' + match[1];
+  const readiness = new pg.Pool({ connectionString: address + '/postgres', connectionTimeoutMillis: 1000 });
+  try {
+    const deadline = Date.now() + 15_000;
+    for (;;) {
+      try {
+        await readiness.query('SELECT 1');
+        break;
+      } catch (error) {
+        if (Date.now() >= deadline) throw error;
+        await delay(250);
+      }
+    }
+    await readiness.query('CREATE DATABASE study_a');
+    await readiness.query('CREATE DATABASE study_b');
+  } finally {
+    await readiness.end();
+  }
+
+  const course = loadCourse(join(import.meta.dirname, '..', 'public', 'course.json'));
+  first = await openPostgresProgress(address + '/study_a', course);
+  second = await openPostgresProgress(address + '/study_b', course);
+  assert.equal(await first.studyMinutes(), 60);
+  await first.setStudyMinutes(20);
+  assert.equal(await second.studyMinutes(), 60);
+  const exported = await first.exportHistory();
+  assert.equal(exported.preferences.studyMinutes, 20);
+  assert.notEqual(exported.profile.id, (await second.exportHistory()).profile.id);
+  await second.importHistory(exported);
+  assert.equal(await second.studyMinutes(), 20);
+  assert.deepEqual(await second.exportHistory(), exported);
+  await first.close();
+  first = undefined;
+  first = await openPostgresProgress(address + '/study_a', course);
+  assert.equal(await first.studyMinutes(), 20);
+  assert.equal(await second.importHistory(exported), 0);
+  console.log('PostgreSQL: длительность изолирована между профилями, сохраняется после переподключения и переносится с историей.');
+} finally {
+  try {
+    await Promise.all([first?.close(), second?.close()]);
+  } finally {
+    docker(['rm', '--force', container]);
+  }
+}

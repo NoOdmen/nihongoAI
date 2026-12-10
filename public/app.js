@@ -152,7 +152,7 @@ function reviewPage() {
   if (batch) {
     const errors = batch.kind === 'errors';
     return `${heading('Шаг плана', errors ? 'Повторение ошибок' : 'Повторение карточек',
-        `На этот шаг запланировано до ${format(batch.limit)} ${errors ? 'заданий' : 'карточек'}.`)}
+        `${errors ? 'Заданий' : 'Карточек'} в этом шаге по плану: ${format(batch.limit)}.`)}
       <a class="text-link" href="#/review">Вся очередь повторения</a>
       ${errors ? practice : cards}`;
   }
@@ -203,7 +203,10 @@ function planContent(active) {
   <section class="plan-agenda" aria-labelledby="plan-steps-title">
     <h2 id="plan-steps-title">Шаги занятия</h2>
     ${steps.length ? `<ol id="plan-steps" class="plan-steps">${steps.map(step => `<li data-kind="${escape(step.kind)}">
-      <div class="plan-step-top"><h3>${escape(step.title)}</h3><span>${format(step.minutes)} мин</span></div>
+      <div class="plan-step-top"><h3>${escape(step.title)}</h3><div class="plan-step-meta">
+        <span>${format(step.minutes)} мин</span>
+        ${step.limit ? `<span>${step.kind === 'errors' ? 'Заданий' : 'Карточек'} ${format(step.limit)}</span>` : ''}
+      </div></div>
       <p>${escape(step.reason)}</p>
       ${planStepLink(step)}
     </li>`).join('')}</ol>` : '<p id="plan-steps">На сейчас шагов нет.</p>'}
@@ -224,10 +227,15 @@ function renderPlan(active) {
   const focused = document.activeElement;
   const control = panel.contains(focused) ? focused.dataset.action : null;
   const minutes = focused?.dataset.minutes;
+  const href = panel.contains(focused) ? focused.getAttribute('href') : null;
   panel.innerHTML = `${planContent(active)}
     <p class="form-error" id="plan-error" role="alert">${escape(active.error)}</p>`;
   if (control === 'plan-duration') panel.querySelector(`[data-minutes="${minutes}"]`)?.focus();
   if (control === 'plan-load') panel.querySelector('[aria-pressed="true"], [data-action="plan-load"]')?.focus();
+  if (href) {
+    const step = [...panel.querySelectorAll('a')].find(link => link.getAttribute('href') === href);
+    (step ?? panel.querySelector('[aria-pressed="true"]'))?.focus();
+  }
 }
 
 async function loadPlan(active, minutes) {

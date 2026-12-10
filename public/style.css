@@ -146,7 +146,7 @@ nav a:hover, nav a[aria-current] { color: var(--pine-dark); background: var(--mi
 .page-heading { margin-bottom: 1.8rem; }
 .subheading { max-width: 45rem; margin-top: .8rem; font-size: 1.08rem; }
 .lesson-layout { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); align-items: start; gap: 1rem; }
-.reading, .rules, .practice, .stat, .progress-list {
+.reading, .rules, .practice, .stat, .progress-list, .plan-budget, .plan-steps li {
   background: var(--surface); border: 1px solid var(--line); border-radius: 1rem;
 }
 .reading, .rules { padding: clamp(1rem, 3vw, 2rem); }
@@ -220,6 +220,31 @@ progress::-moz-progress-bar { background: var(--pine); border-radius: 1rem; }
   border-radius: .65rem; color: var(--pine-dark); background: var(--surface);
 }
 .card-notice time { font-weight: 650; white-space: nowrap; }
+.plan-budget { padding: clamp(1rem, 3vw, 1.5rem); }
+.plan h2 { font-size: clamp(1.5rem, 3vw, 2rem); }
+.plan-durations {
+  display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .45rem;
+  margin-block: .9rem 1rem;
+}
+.plan-durations .button { padding-inline: .35rem; white-space: nowrap; }
+.plan button[aria-disabled="true"] { cursor: wait; opacity: .68; }
+.plan-timing { display: flex; flex-wrap: wrap; column-gap: 1.15rem; color: var(--muted); font-size: .9rem; }
+.plan-timing strong { color: var(--pine-dark); }
+.plan-budget progress { display: block; width: 100%; margin-top: .55rem; }
+.plan-agenda, .plan-later { margin-top: 1.5rem; }
+.plan-steps {
+  display: grid; gap: .65rem; list-style: none; padding: 0; margin-block: .85rem 0;
+}
+.plan-steps li { padding: clamp(.85rem, 2.5vw, 1.25rem); }
+.plan-step-top { display: flex; align-items: baseline; justify-content: space-between; gap: .7rem; }
+.plan-step-top h3 { font-size: clamp(1.35rem, 2.7vw, 1.75rem); overflow-wrap: anywhere; }
+.plan-step-meta { display: grid; text-align: end; color: var(--muted); font-size: .85rem; white-space: nowrap; }
+.plan-step-meta span:first-child { color: var(--pine-dark); font-weight: 700; }
+.plan-agenda p { margin-top: .5rem; color: var(--muted); }
+.plan-steps .button { margin-top: .85rem; }
+.plan-later .card-counts { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: .85rem; }
+.plan-later time { font-weight: 650; }
+.card-counts-single { grid-template-columns: minmax(0, max-content); }
 .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .8rem; margin-bottom: 1rem; }
 .stat { padding: clamp(.85rem, 3vw, 1.5rem); }
 .stat strong { display: block; font-size: clamp(1.7rem, 4vw, 2.6rem); color: var(--pine); line-height: 1.22; }
@@ -245,10 +270,14 @@ progress::-moz-progress-bar { background: var(--pine); border-radius: 1rem; }
   .route-section { margin-top: 2.3rem; }
 }
 
-@media (max-width: 470px) {
+@media (max-width: 550px) {
   .topbar-inner { flex-direction: column; align-items: start; padding-block: .6rem; gap: .35rem; }
-  nav { width: 100%; justify-content: space-between; gap: .2rem; }
-  nav a { min-height: 43px; padding-inline: .49rem; font-size: .86rem; }
+  nav { width: 100%; justify-content: space-between; gap: .2rem; flex-wrap: wrap; }
+  nav a { min-height: 43px; padding-inline: .35rem; font-size: .86rem; }
+  .plan-durations { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@media (max-width: 470px) {
   .hero { border-radius: 1rem; }
   .hero h1 { font-size: clamp(2rem, 9.1vw, 2.8rem); }
   .hero-art { opacity: .32; }
@@ -259,4 +288,9 @@ progress::-moz-progress-bar { background: var(--pine); border-radius: 1rem; }
   .stats { gap: .35rem; }
   .stat { overflow-wrap: anywhere; }
   .progress-row { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) auto; }
+}
+
+@media (max-width: 380px) {
+  nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  nav a { justify-content: start; padding-inline: .49rem; }
 }
