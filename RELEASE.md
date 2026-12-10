@@ -1,4 +1,4 @@
-# Локальный релиз NihongoAI v0.2.20
+# Локальный релиз NihongoAI v0.2.21
 
 ## Запуск
 
@@ -109,6 +109,23 @@ node scripts/knowledge.mjs exercise-import exercise.json
 ```
 
 Откройте «Задания по тексту» в документе. После отправки ответа появятся результат, объяснение и ссылка на исходную позицию. Импорт прежнего JSON оставляет одно задание. Правильный ответ в файле должен дословно совпадать с одним из вариантов.
+
+После сверки документа можно добавить его главу к навыку в карте программы. Для примера используется навык чтения темы «Знакомство» и фрагмент из вывода `inspect`.
+
+```powershell
+@{
+    sourceId = $source.sourceId
+    fragmentSha256 = $fragment.sha256
+    position = $fragment.position
+    topicId = 'introductions'
+    skillId = 'reading'
+    chapterTitle = 'Название главы'
+    attribution = 'Автор, издание и условия локального использования'
+} | ConvertTo-Json -Depth 6 | Set-Content -Encoding utf8 chapter.json
+node scripts/knowledge.mjs coverage-import chapter.json
+```
+
+В «Карте программы» рядом с навыком появится ссылка на фрагмент с атрибуцией и отметкой локального допуска. При отзыве допуска ссылка скрывается. После новой сверки выполните импорт заново для действующей версии источника.
 
 ```powershell
 node scripts/knowledge.mjs backup 'backups/knowledge'

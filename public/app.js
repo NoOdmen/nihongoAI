@@ -325,6 +325,7 @@ function coveragePage() {
       </nav>
       <p class="form-error" id="coverage-error" role="alert"></p>
       <div id="coverage-results"></div>
+      <div id="coverage-local-controls" hidden></div>
     </div>`;
 }
 
@@ -356,6 +357,7 @@ function coverageTopic(topic, index) {
         <h5>${cardText(skill.title)}</h5>
         ${skill.exercises.length ? `<ul class="coverage-evidence-list">${skill.exercises.map(coverageEvidence).join('')}</ul>` :
           '<p class="coverage-gap">Проверенных заданий для навыка пока нет.</p>'}
+        <div class="coverage-local-slot" hidden></div>
       </li>`).join('')}</ul>` : '<p class="coverage-gap">Для темы пока нет проверенных навыков.</p>'}
     </div>
   </li>`;
@@ -366,7 +368,7 @@ function renderCoverage(active) {
   const output = main.querySelector('#coverage-results');
   const error = main.querySelector('#coverage-error');
   error.textContent = active.error;
-  if (active.busy) {
+  if (active.busy && !active.data) {
     output.innerHTML = '<p role="status">Загружаем карту программы…</p>';
   } else if (active.data) {
     const level = active.data.levels.find(item => item.id === active.level);
@@ -377,24 +379,123 @@ function renderCoverage(active) {
   } else {
     output.innerHTML = '<button class="button outline" type="button" data-action="coverage-retry">Загрузить карту ещё раз</button>';
   }
+  renderCoverageLocal(active);
 }
 
 async function loadCoverage(active) {
   if (active.busy) return;
+  const { controller } = active;
   active.busy = true;
   active.error = '';
   renderCoverage(active);
   try {
-    const data = await request('coverage', { signal: AbortSignal.any([active.controller.signal, AbortSignal.timeout(8000)]) });
+    const data = await request('coverage', { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]) });
     if (!Array.isArray(data?.levels)) throw new Error('Некорректная карта программы.');
-    active.data = data;
+    if (!controller.signal.aborted) active.data = data;
   } catch (error) {
-    if (!active.controller.signal.aborted) {
+    if (!controller.signal.aborted) {
       active.error = error.status ? error.message : 'Не удалось загрузить карту программы. Попробуйте ещё раз.';
     }
   } finally {
-    active.busy = false;
-    renderCoverage(active);
+    if (!controller.signal.aborted) {
+      active.busy = false;
+      renderCoverage(active);
+    }
+  }
+}
+
+function coverageLocalMaterial(link) {
+  const { source, anchor } = link;
+  const href = libraryHref(source.id, {
+    offset: anchor.offset,
+    exact: true,
+    paragraph: anchor.position.kind === 'docx-paragraph' ? anchor.position.index : undefined,
+  });
+  return `<li class="coverage-local-material" data-coverage-local="${escape(link.id)}">
+    <h6>${cardText(link.chapterTitle)}</h6>
+    <p class="coverage-local-position">${cardText(source.displayName)} · ${escape(libraryPosition(anchor.position))}
+      <a class="text-link" href="${escape(href)}">Открыть место</a>
+    </p>
+    <p class="coverage-local-rights">Локальный допуск</p>
+    <p class="coverage-local-attribution">Атрибуция: ${cardText(link.attribution)}</p>
+  </li>`;
+}
+
+function renderCoverageLocal(active) {
+  if (coverageView !== active) return;
+  const { local } = active;
+  const scoped = navigator.onLine && typeof local?.profileId === 'string' && offline.profileId === local.profileId;
+  const groups = new Map();
+  if (scoped && offline.connected) {
+    for (const link of local.links) {
+      const key = JSON.stringify([link.topicId, link.skillId]);
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(link);
+    }
+  }
+  main.querySelectorAll('#coverage .coverage-local-slot').forEach(slot => {
+    const skill = slot.closest('[data-coverage-skill]').dataset.coverageSkill;
+    const topic = slot.closest('[data-coverage-topic]').dataset.coverageTopic;
+    const links = groups.get(JSON.stringify([topic, skill]));
+    slot.hidden = !links?.length;
+    slot.innerHTML = links?.length ? `<ul class="coverage-local-list" aria-label="Локальные материалы">
+      ${links.map(coverageLocalMaterial).join('')}
+    </ul>` : '';
+  });
+
+  const controls = main.querySelector('#coverage-local-controls');
+  controls.hidden = !scoped;
+  controls.innerHTML = scoped ? `<p class="form-error" id="coverage-local-error" role="alert">${escape(local.error)}</p>
+    ${local.busy ? '<p role="status">Проверяем локальные материалы…</p>' : ''}
+    ${local.error && !local.busy ? '<button class="button outline" type="button" data-action="coverage-local-retry">Обновить материалы</button>' : ''}
+    ${local.hasMore && !local.busy ? '<button class="button outline" type="button" data-action="coverage-local-more">Ещё материалы</button>' : ''}` : '';
+}
+
+function resetCoverageLocal(active) {
+  active.local?.controller?.abort();
+  active.local = { profileId: offline.profileId, links: [], hasMore: false, error: '', busy: false };
+  renderCoverageLocal(active);
+}
+
+async function loadCoverageLocal(active, { append = false, focus = false } = {}) {
+  const { local } = active;
+  if (!navigator.onLine || local.busy || typeof local.profileId !== 'string') return;
+  const controller = new AbortController();
+  const offset = append ? local.links.length : 0;
+  const { profileId } = local;
+  const current = () => coverageView === active && active.local === local && readRoute().level === active.level &&
+    offline.profileId === profileId && navigator.onLine && !controller.signal.aborted;
+  Object.assign(local, { controller, error: '', busy: true });
+  renderCoverageLocal(active);
+  let firstNewLink;
+  try {
+    const confirmedProfile = await loadAppSession();
+    if (!current() || confirmedProfile !== profileId) return;
+    const params = new URLSearchParams({ level: active.level, offset, limit: 30 });
+    const result = await request('coverage/local?' + params, {
+      signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]), cache: 'no-store',
+    });
+    if (!current()) return;
+    if (result?.profileId !== profileId) throw new Error('Локальный профиль изменился. Обновите материалы.');
+    if (!Array.isArray(result.links) || result.links.some(link => link.source?.rights !== 'local' || !libraryPosition(link.anchor?.position))) {
+      throw new Error('Сервер вернул некорректный список локальных материалов.');
+    }
+    local.links = append ? [...local.links, ...result.links] : result.links;
+    local.hasMore = result.hasMore;
+    firstNewLink = result.links[0]?.id;
+  } catch (error) {
+    if (!current()) return;
+    Object.assign(local, { links: [], hasMore: false, error: error instanceof TypeError || error instanceof DOMException ?
+      'Не удалось сверить локальные материалы. Попробуйте ещё раз.' : error.message });
+  } finally {
+    if (current()) {
+      local.busy = false;
+      renderCoverageLocal(active);
+      if (focus && document.activeElement === document.body) {
+        const material = firstNewLink && main.querySelector(`[data-coverage-local="${CSS.escape(firstNewLink)}"] a`);
+        (material || main.querySelector('#coverage-local-controls button, #coverage-results h2'))?.focus();
+      }
+    }
   }
 }
 
@@ -493,6 +594,7 @@ function render(focus = true) {
   knowledgeLibrary?.exercises?.controller?.abort();
   annotationsView?.controller?.abort();
   coverageView?.controller.abort();
+  coverageView?.local?.controller?.abort();
   readingSelection = null;
   if (route.page === 'offline') offline.revealed = null;
   route = readRoute();
@@ -539,7 +641,11 @@ function render(focus = true) {
     else void loadCandidates(candidateView);
   }
   if (planView) void loadPlan(planView);
-  if (coverageView) void loadCoverage(coverageView);
+  if (coverageView) {
+    resetCoverageLocal(coverageView);
+    void loadCoverage(coverageView);
+    void loadCoverageLocal(coverageView);
+  }
   if (page === 'offline') {
     if (location.hash.split('?')[0] !== '#/offline') history.replaceState(null, '', '#/offline');
     renderOffline();
@@ -3035,7 +3141,8 @@ function loadAppSession() {
       libraryDraft = null;
       libraryExercisePending = null;
       annotationWorkspace = null;
-      if (knowledgeLibrary || cardLibrary?.screen?.fromLibrary || glossaryView || annotationsView || annotationEditor || offlineReading) {
+      if (knowledgeLibrary || cardLibrary?.screen?.fromLibrary || glossaryView || annotationsView ||
+          annotationEditor || offlineReading || coverageView) {
         render(Boolean(glossaryView || annotationEditor));
       }
     }
@@ -3194,6 +3301,10 @@ main.addEventListener('click', event => {
         main.querySelector('#coverage-results h2, [data-action="coverage-retry"]')?.focus();
       }
     });
+    return;
+  }
+  if (action === 'coverage-local-retry' || action === 'coverage-local-more') {
+    if (coverageView) void loadCoverageLocal(coverageView, { append: action === 'coverage-local-more', focus: true });
     return;
   }
   if (action?.startsWith('library-exercise')) {
@@ -3436,6 +3547,15 @@ window.addEventListener('online', () => {
   if (knowledgeLibrary?.source && knowledgeLibrary.exercises?.open) void loadLibraryExercises(knowledgeLibrary);
   if (offlineReading) void loadOfflineReading(offlineReading);
   else void checkOfflineLibrary().catch(() => {});
+  if (coverageView) {
+    const active = coverageView;
+    resetCoverageLocal(active);
+    active.controller.abort();
+    active.controller = new AbortController();
+    active.busy = false;
+    void loadCoverage(active);
+    void loadCoverageLocal(active);
+  }
 });
 window.addEventListener('offline', () => {
   offline.connected = false;
@@ -3443,6 +3563,7 @@ window.addEventListener('offline', () => {
   renderLibrarySaveControls(knowledgeLibrary);
   if (knowledgeLibrary?.exercises?.open) hideUnverifiedExercises(knowledgeLibrary, 'Задания доступны при подключении к серверу.');
   if (offlineReading) void loadOfflineReading(offlineReading);
+  if (coverageView) resetCoverageLocal(coverageView);
 });
 navigator.serviceWorker?.addEventListener('controllerchange', () => {
   renderOffline();

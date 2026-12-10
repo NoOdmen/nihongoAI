@@ -5,7 +5,7 @@ import { access } from 'node:fs/promises';
 import { join } from 'node:path';
 import { loadCourse, grade, publicCourse } from './lib/course.mjs';
 import { verifyCourseAssessment } from './lib/course-assessment.mjs';
-import { loadCourseCoverage } from './lib/course-coverage.mjs';
+import { coverageTopicSkills, loadCourseCoverage } from './lib/course-coverage.mjs';
 import { normalizeGlossaryQuery, openCourseGlossary } from './lib/course-glossary.mjs';
 import { openProgress } from './lib/progress.mjs';
 import { defaultProfileDir, progressFilename } from './lib/profile.mjs';
@@ -19,6 +19,7 @@ const { version } = JSON.parse(readFileSync(join(import.meta.dirname, 'package.j
 const course = loadCourse(join(publicDir, 'course.json'));
 const assessmentSources = verifyCourseAssessment(course, loadSourceRegistry(join(import.meta.dirname, 'knowledge', 'sources.json')));
 const coverage = loadCourseCoverage(join(import.meta.dirname, 'knowledge', 'coverage.json'), course, assessmentSources);
+const coverageTopicsByLevel = coverageTopicSkills(coverage);
 const courseGlossary = openCourseGlossary(course);
 const lessonIds = new Set(course.lessons.map(lesson => lesson.id));
 const diagnostics = new Map(course.diagnostic.map(exercise => [exercise.id, exercise]));
@@ -446,6 +447,20 @@ async function localLibraryExercises(request) {
   }
 }
 
+async function localCoverage(request) {
+  const { searchParams } = new URL(request.url, 'http://localhost');
+  const topics = coverageTopicsByLevel.get(searchParams.get('level'));
+  if (!topics) throw new RequestError(400, 'Укажите уровень программы от N5 до N1.');
+  const pagination = listPage(searchParams, 30);
+  const store = await openLocalKnowledge();
+  try {
+    const result = store?.coverageLinks(topics, pagination) ?? { links: [], hasMore: false };
+    return { profileId: progress.profileId(), ...result };
+  } finally {
+    store?.close();
+  }
+}
+
 async function localAnnotations(request) {
   if (request.method === 'GET') {
     const { searchParams } = new URL(request.url, 'http://localhost');
@@ -541,6 +556,8 @@ const server = createServer(async (request, response) => {
       json(response, 200, { course: publicCourse(course), state: await progress.snapshot(), ...(profileId ? { profileId } : {}) });
     } else if (method === 'GET' && path === '/api/coverage') {
       json(response, 200, coverage);
+    } else if (method === 'GET' && path === '/api/coverage/local') {
+      json(response, 200, await localCoverage(request));
     } else if ((method === 'GET' || method === 'PUT') && path === '/api/study-plan') {
       json(response, 200, await studyPlan(request));
     } else if (method === 'GET' && path === '/api/progress/export') {

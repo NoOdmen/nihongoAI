@@ -221,7 +221,7 @@ test('миграция v1 сохраняет задания и позволяе�
   }
   {
     using legacy = new DatabaseSync(path);
-    legacy.exec(`DROP TABLE knowledge_practice_attempts; DROP TABLE knowledge_practice_exercises;
+    legacy.exec(`DROP TABLE knowledge_coverage_links; DROP TABLE knowledge_practice_attempts; DROP TABLE knowledge_practice_exercises;
       DROP TABLE knowledge_annotations; DROP TABLE knowledge_reviews; PRAGMA user_version = 1;`);
   }
 
@@ -568,7 +568,7 @@ test('миграция v2 сохраняет оригинал, извлечен�
   }
   {
     using v2 = new DatabaseSync(path);
-    v2.exec(`DROP TABLE knowledge_practice_attempts; DROP TABLE knowledge_practice_exercises;
+    v2.exec(`DROP TABLE knowledge_coverage_links; DROP TABLE knowledge_practice_attempts; DROP TABLE knowledge_practice_exercises;
       DROP TABLE knowledge_annotations; PRAGMA user_version = 2;`);
   }
 
@@ -774,7 +774,8 @@ test('миграция v3 сохраняет личную запись и раз
   }
   {
     using v3 = new DatabaseSync(path);
-    v3.exec('DROP TABLE knowledge_practice_attempts; DROP TABLE knowledge_practice_exercises; PRAGMA user_version = 3;');
+    v3.exec(`DROP TABLE knowledge_coverage_links; DROP TABLE knowledge_practice_attempts;
+      DROP TABLE knowledge_practice_exercises; PRAGMA user_version = 3;`);
   }
   using migrated = open(path);
   using db = new DatabaseSync(path);
@@ -782,5 +783,119 @@ test('миграция v3 сохраняет личную запись и раз
   assert.deepEqual(migrated.annotation(recorded.annotation.id), recorded);
   assert.deepEqual(migrated.practiceExercises(practice.sourceId), { exercises: [], hasMore: false });
   assert.equal(migrated.importPracticeExercise(practice, at(5)).status, 'imported');
+  assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
+});
+
+function coverageExample(sourceId, { sha256, position }) {
+  return {
+    sourceId, topicId: 'topic-one', skillId: 'reading', chapterTitle: 'Глава для чтения',
+    fragmentSha256: sha256, position, attribution: 'Автор синтетического материала',
+  };
+}
+
+test('локальные привязки различают одинаковый текст по позиции и показывают только разрешённые темы и навыки', t => {
+  using store = open(diskFixture(t));
+  const { sourceId } = libraryFixture(store, 'Главы.docx', [[2, '同じ文'], [9, '同じ文']]);
+  const snapshot = store.inspect(sourceId);
+  const link = coverageExample(sourceId, snapshot.fragments[1]);
+  const reading = new Map([['topic-one', new Set(['reading'])]]);
+  assert.deepEqual(store.importCoverageLink(link, at(3)), { status: 'unavailable' });
+  assert.deepEqual(store.coverageLinks(reading), { links: [], hasMore: false });
+  approveForLibrary(store, sourceId, at(4));
+  for (const invalid of [
+    { sourceId: 'bad-source-id' }, { topicId: 'TopicOne' }, { skillId: 'read ing' },
+    { chapterTitle: ' ' }, { attribution: 'а'.repeat(401) }, { position: { kind: 'docx-paragraph', index: 0 } },
+  ]) {
+    assert.deepEqual(store.importCoverageLink({ ...link, ...invalid }, at(5)), { status: 'invalid' });
+  }
+  assert.deepEqual(store.importCoverageLink({ ...link, fragmentSha256: '0'.repeat(64) }, at(5)), { status: 'unavailable' });
+  assert.deepEqual(store.importCoverageLink({ ...link, position: { kind: 'docx-paragraph', index: 6 } }, at(5)),
+    { status: 'unavailable' });
+  const first = store.importCoverageLink(link, at(6));
+  assert.equal(first.status, 'imported');
+  assert.match(first.linkId, /^coverage-[0-9a-f]{64}$/u);
+  assert.deepEqual(store.importCoverageLink({ ...link, position: { index: 9, kind: 'docx-paragraph' } }, at(7)),
+    { ...first, status: 'unchanged' });
+  const earlier = store.importCoverageLink({ ...link, position: snapshot.fragments[0].position }, at(8));
+  assert.notEqual(earlier.linkId, first.linkId);
+  assert.equal(store.importCoverageLink({ ...link, skillId: 'grammar' }, at(9)).status, 'imported');
+  assert.equal(store.importCoverageLink({ ...link, topicId: 'different-level' }, at(10)).status, 'imported');
+
+  const page = store.coverageLinks(reading, { limit: 1 });
+  const rest = store.coverageLinks(reading, { offset: 1, limit: 1 });
+  assert.equal(page.hasMore, true);
+  assert.equal(rest.hasMore, false);
+  const both = [...page.links, ...rest.links];
+  assert.deepEqual(new Set(both.map(row => row.id)), new Set([first.linkId, earlier.linkId]));
+  assert.deepEqual(both.find(row => row.id === first.linkId), {
+    id: first.linkId, topicId: link.topicId, skillId: link.skillId, chapterTitle: link.chapterTitle,
+    attribution: link.attribution,
+    source: { id: sourceId, displayName: 'Главы.docx', format: 'docx', sha256: snapshot.sha256,
+      rights: 'local', reviewedAt: at(4).toISOString() },
+    anchor: { fragmentSha256: link.fragmentSha256, position: link.position, offset: 1 },
+  });
+  assert.deepEqual(store.coverageLinks(reading, { offset: 2 }), { links: [], hasMore: false });
+  assert.doesNotMatch(JSON.stringify(both), /同じ文|Локальная сверка владельцем|reviewToken|reviewVersion/u);
+});
+
+test('подмена снимка или новое поколение допуска скрывают старую локальную привязку', t => {
+  const path = diskFixture(t);
+  using store = open(path);
+  using peer = open(path);
+  const { sourceId, jobId } = libraryFixture(store, 'Проверенная ссылка.docx', [[1, '最初'], [7, '続き']]);
+  approveForLibrary(store, sourceId, at(3));
+  const fragments = store.libraryPage(sourceId).fragments;
+  const link = coverageExample(sourceId, fragments[0]);
+  const selection = new Map([['topic-one', new Set(['reading'])]]);
+  const imported = store.importCoverageLink(link, at(4));
+  assert.deepEqual(peer.coverageLinks(selection).links.map(({ id }) => id), [imported.linkId]);
+
+  using db = new DatabaseSync(path);
+  const changePosition = db.prepare('UPDATE knowledge_fragments SET position_json = ? WHERE job_id = ? AND fragment_index = 1');
+  changePosition.run(JSON.stringify({ kind: 'docx-paragraph', index: 10 }), jobId);
+  assert.deepEqual(store.coverageLinks(selection), { links: [], hasMore: false });
+  assert.deepEqual(store.importCoverageLink(link, at(5)), { status: 'unavailable' });
+  changePosition.run(JSON.stringify(fragments[1].position), jobId);
+  assert.equal(peer.coverageLinks(selection).links[0].id, imported.linkId);
+  peer.quarantine(sourceId, at(6));
+  assert.deepEqual(store.coverageLinks(selection), { links: [], hasMore: false });
+  assert.deepEqual(store.importCoverageLink(link, at(6)), { status: 'unavailable' });
+  approveForLibrary(peer, sourceId, at(3));
+  assert.deepEqual(store.coverageLinks(selection), { links: [], hasMore: false });
+  const renewed = peer.importCoverageLink(link, at(7));
+  assert.equal(renewed.status, 'imported');
+  assert.notEqual(renewed.linkId, imported.linkId);
+  assert.deepEqual(store.coverageLinks(selection).links.map(({ id }) => id), [renewed.linkId]);
+  assert.equal(db.prepare('SELECT count(*) AS total FROM knowledge_coverage_links').get().total, 2);
+});
+
+test('миграция v4 сохраняет проверенное задание и принятый ответ для источника новой привязки', t => {
+  const path = diskFixture(t);
+  let link;
+  let request;
+  let checked;
+  {
+    using store = open(path);
+    const { sourceId } = libraryFixture(store, 'Связь с программой.docx', [[1, '田中さんが来た。']]);
+    approveForLibrary(store, sourceId);
+    const fragment = store.libraryPage(sourceId).fragments[0];
+    link = coverageExample(sourceId, fragment);
+    const practice = practiceExample(sourceId, fragment);
+    const { exerciseId } = store.importPracticeExercise(practice, at(4));
+    const { version } = store.practiceExercises(sourceId).exercises[0];
+    request = { exerciseId, version, requestId: 'v4-answer', answer: practice.expected };
+    checked = store.checkPracticeExercise(request, at(5));
+  }
+  {
+    using v4 = new DatabaseSync(path);
+    v4.exec('DROP TABLE knowledge_coverage_links; PRAGMA user_version = 4;');
+  }
+  using migrated = open(path);
+  using db = new DatabaseSync(path);
+  assert.equal(db.prepare('PRAGMA user_version').get().user_version, knowledgeSchemaVersion);
+  assert.deepEqual(migrated.checkPracticeExercise(request, at(6)), checked);
+  assert.deepEqual(migrated.coverageLinks(new Map([[link.topicId, new Set([link.skillId])]])),
+    { links: [], hasMore: false });
+  assert.equal(migrated.importCoverageLink(link, at(7)).status, 'imported');
   assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
 });

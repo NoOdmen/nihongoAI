@@ -1,16 +1,16 @@
 import { createHash } from 'node:crypto';
 import { constants } from 'node:fs';
 import { access, mkdir, open } from 'node:fs/promises';
-import { basename, extname, join } from 'node:path';
+import { basename, extname, join, resolve } from 'node:path';
 import { defaultProfileDir } from '../lib/profile.mjs';
 import { extractSource, sourceFormats } from '../lib/knowledge-extract.mjs';
 import { docxAvailable, docxPythonCommand, extractDocx } from '../lib/knowledge-docx.mjs';
 
 const maxSourceBytes = 16 * 1024 * 1024;
-const maxExerciseBytes = 32 * 1024;
+const maxAuthorRecordBytes = 32 * 1024;
 const argumentCounts = new Map([
   ['formats', 0], ['stage', 1], ['list', 0], ['work', 0], ['cancel', 1], ['retry', 1],
-  ['inspect', 1], ['review', 3], ['quarantine', 1], ['exercise-import', 1], ['backup', 1], ['restore', 2],
+  ['inspect', 1], ['review', 3], ['quarantine', 1], ['exercise-import', 1], ['coverage-import', 1], ['backup', 1], ['restore', 2],
 ]);
 
 class CommandError extends Error {
@@ -61,20 +61,39 @@ async function readOriginal(path) {
   return { sha256, format, displayName, bytes };
 }
 
-async function readExercise(path) {
+async function readAuthorRecord(path, kind) {
   const bytes = await readBoundedFile(path, {
-    kind: 'exercise', maxBytes: maxExerciseBytes, sizeMessage: 'Размер файла с заданием превышает 32 КиБ.',
+    kind, maxBytes: maxAuthorRecordBytes, sizeMessage: 'Размер файла превышает 32 КиБ.',
   });
   try {
     return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
   } catch {
-    throw new CommandError('exercise_invalid', 'Укажите файл задания в формате JSON UTF-8.');
+    throw new CommandError(kind + '_invalid', 'Укажите файл в формате JSON UTF-8.');
   }
 }
 
 const exerciseSourceUnavailable = () => new CommandError(
   'exercise_source_unavailable', 'Фрагмент отсутствует, изменился или не допущен к чтению.',
 );
+
+const coverageSourceUnavailable = () => new CommandError(
+  'coverage_link_source_unavailable', 'Фрагмент материала отсутствует, изменился или не допущен к чтению.',
+);
+
+async function checkCoverageTarget(input) {
+  const { topicId, skillId } = input ?? {};
+  const [{ loadCourse }, { verifyCourseAssessment }, { coverageTopicSkills, loadCourseCoverage }, { loadSourceRegistry }] =
+    await Promise.all([
+      import('../lib/course.mjs'), import('../lib/course-assessment.mjs'),
+      import('../lib/course-coverage.mjs'), import('../lib/source-registry.mjs'),
+    ]);
+  const root = resolve(import.meta.dirname, '..');
+  const course = loadCourse(join(root, 'public', 'course.json'));
+  const sources = verifyCourseAssessment(course, loadSourceRegistry(join(root, 'knowledge', 'sources.json')));
+  const coverage = loadCourseCoverage(join(root, 'knowledge', 'coverage.json'), course, sources);
+  const matches = [...coverageTopicSkills(coverage).values()].some(topics => topics.get(topicId)?.has(skillId));
+  if (!matches) throw new CommandError('coverage_link_target', 'Укажите тему и навык из текущей карты программы.');
+}
 
 async function runWork(store) {
   const claim = store.claim();
@@ -107,7 +126,9 @@ async function run([action, ...args]) {
     return { status: action === 'backup' ? 'backed_up' : 'restored' };
   }
   const original = action === 'stage' ? await readOriginal(args[0]) : null;
-  const exercise = action === 'exercise-import' ? await readExercise(args[0]) : null;
+  const exercise = action === 'exercise-import' ? await readAuthorRecord(args[0], 'exercise') : null;
+  const coverageLink = action === 'coverage-import' ? await readAuthorRecord(args[0], 'coverage_link') : null;
+  if (action === 'coverage-import') await checkCoverageTarget(coverageLink);
   const database = join(directory, 'knowledge.sqlite');
   if (original) {
     await mkdir(directory, { recursive: true });
@@ -117,6 +138,7 @@ async function run([action, ...args]) {
       if (action === 'list') return { sources: [], jobs: [] };
       if (action === 'work') return { status: 'idle' };
       if (action === 'exercise-import') throw exerciseSourceUnavailable();
+      if (action === 'coverage-import') throw coverageSourceUnavailable();
       if (action === 'inspect' || action === 'review' || action === 'quarantine') {
         throw new CommandError('source_state_conflict', 'Источник отсутствует, не готов или изменился после просмотра.');
       }
@@ -134,6 +156,14 @@ async function run([action, ...args]) {
       if (imported.status === 'unavailable') throw exerciseSourceUnavailable();
       if (imported.status === 'invalid') {
         throw new CommandError('exercise_invalid', 'Проверьте фрагмент, вопрос, варианты, правильный ответ и разбор.');
+      }
+      return imported;
+    }
+    if (action === 'coverage-import') {
+      const imported = store.importCoverageLink(coverageLink);
+      if (imported.status === 'unavailable') throw coverageSourceUnavailable();
+      if (imported.status === 'invalid') {
+        throw new CommandError('coverage_link_invalid', 'Проверьте главу, точную позицию фрагмента и атрибуцию.');
       }
       return imported;
     }

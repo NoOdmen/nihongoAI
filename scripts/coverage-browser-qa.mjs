@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -12,6 +12,10 @@ const { chromium } = await import(externalPackage
   ? pathToFileURL(resolve(externalPackage, 'index.mjs')).href : 'playwright-core');
 const workspace = await mkdtemp(join(tmpdir(), 'nihongo-coverage-browser-'));
 const build = join(workspace, 'release');
+const profile = join(workspace, 'profile');
+const sourceName = 'Частное чтение.txt';
+const chapterTitle = 'Глава для чтения';
+const attribution = 'Авторский синтетический текст <b data-coverage-probe>для проверки</b>.';
 const errors = [];
 let server, browser, page;
 
@@ -21,6 +25,34 @@ const link = name => page.getByRole('link', { name, exact: true });
 const coverage = () => page.locator('#coverage');
 const evidence = () => coverage().locator('.coverage-evidence');
 const levels = () => page.locator('#coverage-levels');
+const localChapter = () => coverage().locator('[data-coverage-local]');
+
+function knowledge(...args) {
+  const stdout = execFileSync(process.execPath, [
+    '--disable-warning=ExperimentalWarning', join(build, 'scripts', 'knowledge.mjs'), ...args,
+  ], {
+    cwd: build, encoding: 'utf8', windowsHide: true, timeout: 15_000,
+    env: { SystemRoot: process.env.SystemRoot, NIHONGO_DATA_DIR: profile },
+  });
+  return JSON.parse(stdout);
+}
+
+async function prepareLocalChapter() {
+  const filename = join(workspace, sourceName);
+  const phrase = '田中と申します。';
+  await writeFile(filename, phrase + '\n\n' + phrase, 'utf8');
+  const { sourceId } = knowledge('stage', filename);
+  assert.equal(knowledge('work').sourceId, sourceId);
+  const { reviewToken, fragments } = knowledge('inspect', sourceId);
+  assert.equal(knowledge('review', sourceId, reviewToken, 'Авторская локальная проверка.').status, 'reviewed');
+  const file = join(workspace, 'local-chapter.json');
+  await writeFile(file, JSON.stringify({
+    sourceId, topicId: 'introductions', skillId: 'reading', chapterTitle, attribution,
+    fragmentSha256: fragments[1].sha256, position: fragments[1].position,
+  }), 'utf8');
+  assert.equal(knowledge('coverage-import', file).status, 'imported');
+  return sourceId;
+}
 
 async function submit(answer) {
   await page.locator('#answer').fill(answer);
@@ -37,7 +69,8 @@ async function session() {
 
 try {
   execFileSync(process.execPath, [join(root, 'scripts', 'build.mjs'), build], { stdio: 'inherit' });
-  server = await launch(build, join(workspace, 'profile'));
+  const sourceId = await prepareLocalChapter();
+  server = await launch(build, profile);
   browser = await chromium.launch({ executablePath: process.env.NIHONGO_BROWSER, headless: true });
   page = await browser.newPage({ viewport: { width: 320, height: 844 } });
   page.on('pageerror', error => errors.push(error.stack ?? error.message));
@@ -53,6 +86,19 @@ try {
   await evidence().locator('a[href="' + diagnosticQuestion + '"]').first().waitFor();
   assert.ok(await coverage().locator('.coverage-gap').count() > 0);
   await coverage().locator('.coverage-source-position').getByText('/lessons/2/exercises/2', { exact: true }).first().waitFor();
+  await localChapter().getByRole('heading', { name: chapterTitle, exact: true }).waitFor();
+  await localChapter().getByText('Атрибуция: ' + attribution, { exact: true }).waitFor();
+  await localChapter().getByText('Локальный допуск', { exact: true }).waitFor();
+  await localChapter().locator('.coverage-local-position').filter({ hasText: 'Строка 3' }).waitFor();
+  assert.equal(await page.locator('[data-coverage-probe]').count(), 0);
+  const localSkill = coverage().locator('[data-coverage-skill="reading"]').filter({ has: page.locator('[data-coverage-local]') });
+  assert.equal(await localSkill.locator('.coverage-gap').isVisible(), true);
+  await localChapter().getByRole('link', { name: 'Открыть место', exact: true }).click();
+  await heading(sourceName).waitFor();
+  assert.equal(new URL(page.url()).hash, '#/library/' + sourceId + '?offset=1');
+  await page.locator('#library-fragments').getByText('Строка 3', { exact: true }).waitFor();
+  await page.goto(server.url + '/#/coverage?level=N5');
+  await localChapter().waitFor();
 
   await levels().getByRole('link', { name: 'N4', exact: true }).click();
   await page.waitForFunction(() => new URLSearchParams(location.hash.split('?')[1]).get('level') === 'N4');
@@ -91,6 +137,19 @@ try {
   await page.unroute('**/api/coverage');
   await button('Загрузить карту ещё раз').click();
   await exactLesson.waitFor();
+  await localChapter().waitFor();
+  await page.context().setOffline(true);
+  await localChapter().waitFor({ state: 'detached' });
+  assert.equal(await exactLesson.isVisible(), true);
+  assert.equal(knowledge('quarantine', sourceId).status, 'quarantined');
+  const [checked] = await Promise.all([
+    page.waitForResponse(item => new URL(item.url()).pathname === '/api/coverage/local'),
+    page.context().setOffline(false),
+  ]);
+  assert.equal(checked.status(), 200);
+  assert.deepEqual((await checked.json()).links, []);
+  await exactLesson.waitFor();
+  assert.equal(await localChapter().count(), 0);
   assert.deepEqual(errors, []);
   console.log('Карта программы проверена на 320 px. Прямые ссылки открывают точные задания и сохраняют обычный прогресс.');
 } finally {

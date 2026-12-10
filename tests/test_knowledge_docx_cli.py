@@ -95,6 +95,18 @@ class KnowledgeDocxCliTest(unittest.TestCase):
             }, ensure_ascii=False), encoding='utf-8-sig')
             exercise = invoke('exercise-import', str(exercise_file))
             self.assertEqual(exercise['status'], 'imported')
+            chapter_file = workspace / 'chapter.json'
+            chapter_file.write_text(json.dumps({
+                'sourceId': source_id,
+                'fragmentSha256': table_fragment['sha256'],
+                'position': table_fragment['position'],
+                'topicId': 'introductions',
+                'skillId': 'reading',
+                'chapterTitle': 'Авторская глава',
+                'attribution': 'Авторский синтетический DOCX.',
+            }, ensure_ascii=False), encoding='utf-8-sig')
+            chapter = invoke('coverage-import', str(chapter_file))
+            self.assertEqual(chapter['status'], 'imported')
             self.assertEqual(invoke('backup', str(backup))['status'], 'backed_up')
             self.assertEqual(invoke('restore', str(backup), str(restored))['status'], 'restored')
             self.assertEqual(invoke('list', data=restored), invoke('list'))
@@ -109,7 +121,8 @@ class KnowledgeDocxCliTest(unittest.TestCase):
                       const [exercise] = store.practiceExercises(sourceId).exercises;
                       const answer = store.checkPracticeExercise({ exerciseId: exercise.id,
                         version: exercise.version, answer: exercise.options[0], requestId: randomUUID() });
-                      process.stdout.write(JSON.stringify({ exercise, answer }));
+                      const [chapter] = store.coverageLinks(new Map([['introductions', new Set(['reading'])]])).links;
+                      process.stdout.write(JSON.stringify({ exercise, answer, chapter }));
                     } finally {
                       store.close();
                     }
@@ -121,6 +134,10 @@ class KnowledgeDocxCliTest(unittest.TestCase):
             self.assertEqual(solved['exercise']['anchor']['position'], table_fragment['position'])
             self.assertTrue(solved['answer']['result']['correct'])
             self.assertEqual(solved['answer']['result']['source']['position'], table_fragment['position'])
+            self.assertEqual(solved['chapter']['id'], chapter['linkId'])
+            self.assertEqual(solved['chapter']['anchor']['offset'], 1)
+            self.assertEqual(solved['chapter']['anchor']['position'], table_fragment['position'])
+            self.assertEqual(solved['chapter']['source']['rights'], 'local')
             self.assertEqual(invoke('quarantine', source_id)['status'], 'quarantined')
             self.assertEqual(invoke('review', source_id, token, evidence, expected=1)['error'], 'source_state_conflict')
             self.assertNotEqual(invoke('inspect', source_id)['reviewToken'], token)
