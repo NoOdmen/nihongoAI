@@ -42,6 +42,8 @@ let readingSelection;
 let planView;
 let learningEntryView;
 let learningEntryGeneration = 0;
+let foundationsView;
+let foundationsWorkspace;
 let coverageView;
 let lastCoverageLevel = coverageLevels[0];
 let sessionRequest;
@@ -158,10 +160,11 @@ function learningEntryContent(active) {
     const beginner = active.saved.path === 'beginner';
     const first = course.lessons[0];
     return `${heading}
-      <p>${beginner ? 'Начните с первых фраз в уроке «' + escape(first.title) + '».' : 'Входная диагностика поможет выбрать, с какого урока продолжить.'}</p>
+      <p>${beginner ? 'Начните с гласных хираганы и катаканы или откройте урок «' + escape(first.title) + '».' :
+        'Входная диагностика поможет выбрать, с какого урока продолжить.'}</p>
       ${beginner && !complete ? '<p class="meta">Диагностику можно пройти позже.</p>' : ''}
       <div class="actions">
-        ${beginner ? button(lessonLink(first), 'Первые фразы') +
+        ${beginner ? button('#/foundations', 'Начать с каны') + button(lessonLink(first), 'Первые фразы', 'outline') +
           (complete ? diagnostic : button('#/diagnostic', 'К диагностике', 'outline')) : diagnostic}
         ${!beginner && complete ? button(lessonLink(diagnosticChoice().lesson), 'К рекомендованному уроку') : ''}
         <button class="button outline" type="button" data-action="learning-entry-change">Сменить маршрут</button>
@@ -733,6 +736,7 @@ function readRoute() {
   const [, page, id, documentId] = path.split('/');
   if (page === 'library' && id === 'offline') return { page: 'library-offline', sourceId: documentId || '' };
   if (page === 'offline' || !course) return { page: 'offline' };
+  if (page === 'foundations') return { page, unitId: id || '' };
   if (page === 'cards' && id === 'candidates') return { page: 'candidates' };
   if (page === 'coverage') {
     const level = new URLSearchParams(query).get('level');
@@ -796,13 +800,14 @@ function render(focus = true) {
   annotationsView?.controller?.abort();
   coverageView?.controller.abort();
   coverageView?.local?.controller?.abort();
+  foundationsView?.controller?.abort();
   readingSelection = null;
   if (route.page === 'offline') offline.revealed = null;
   route = readRoute();
   const { page, lesson, batch } = route;
   const pages = { home, plan: planPage, coverage: coveragePage, review: reviewPage, lesson: lessonPage, diagnostic: diagnosticPage,
     progress: progressPage, cards: cardLibraryPage, candidates: candidatePage, offline: offlinePage,
-    library: knowledgeLibraryPage, 'library-notes': annotationsPage, 'library-offline': offlineReadingPage };
+    library: knowledgeLibraryPage, 'library-notes': annotationsPage, 'library-offline': offlineReadingPage, foundations: foundationsPage };
   const exercises = page === 'review' ? batch?.kind !== 'cards' : ['lesson', 'diagnostic'].includes(page);
   round = exercises ? createRound(page, lesson) : null;
   cardsView = page === 'review' && batch?.kind !== 'errors'
@@ -816,6 +821,7 @@ function render(focus = true) {
   offlineReading = page === 'library-offline' ? { ...route, copies: [], offset: 0, busy: true, error: '', notice: '' } : null;
   annotationsView = page === 'library-notes' ? { records: [], profileId: offline.profileId, error: '', notice: '', busy: true } : null;
   planView = page === 'plan' ? { data: null, error: '', busy: true, retry: false } : null;
+  foundationsView = page === 'foundations' ? { profileId: offline.profileId, unitId: route.unitId, error: '', busy: false } : null;
   coverageView = page === 'coverage' ? { level: route.level, controller: new AbortController(), data: null, error: '', busy: false } : null;
   if (coverageView) lastCoverageLevel = coverageView.level;
   updateNav();
@@ -842,6 +848,7 @@ function render(focus = true) {
     else void loadCandidates(candidateView);
   }
   if (planView) void loadPlan(planView);
+  if (foundationsView) void loadFoundations(foundationsView);
   if (coverageView) {
     resetCoverageLocal(coverageView);
     void loadCoverage(coverageView);
@@ -916,18 +923,23 @@ function feedbackSource(source) {
 
 function questionForm(question, current) {
   const { feedback, items, index, mode } = current;
+  const foundation = mode === 'foundation';
+  const attempt = foundation ? current.attempt : null;
+  const locked = Boolean(attempt?.pending);
+  const submitting = attempt?.pending?.busy;
   const isJapanese = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u;
   const choice = option => isJapanese.test(option) ? jp(option) : escape(option);
   const controls = question.kind === 'choice'
-    ? `<fieldset class="choices"><legend class="sr-only">Варианты ответа</legend>
+    ? `<fieldset class="choices"${locked ? ' disabled' : ''}><legend class="sr-only">Варианты ответа</legend>
       ${question.options.map(option => `<label class="choice">
-        <input type="radio" name="answer" value="${escape(option)}" required>
+        <input type="radio" name="answer" value="${escape(option)}" required${attempt?.answer === option ? ' checked' : ''}>
         <span>${choice(option)}</span></label>`).join('')}</fieldset>`
     : `<label class="answer-label" for="answer">Ваш ответ</label>
       <input id="answer" name="answer" type="text" maxlength="240" required
-        lang="ja" autocomplete="off" autocapitalize="off" spellcheck="false">`;
+        lang="ja" autocomplete="off" autocapitalize="off" spellcheck="false"${attempt ? ` value="${escape(attempt.answer)}"` : ''}
+        ${locked ? ' readonly' : ''}>`;
   const feedbackLabel = feedback?.correct ? 'Верно' : 'Есть ошибка';
-  const canAskTutor = mode !== 'diagnostic' && !course.diagnostic.some(item => item.id === question.id);
+  const canAskTutor = !foundation && mode !== 'diagnostic' && !course.diagnostic.some(item => item.id === question.id);
   return `<div class="practice-top"><span class="eyebrow">Задание ${index + 1} из ${items.length}</span>
     <progress aria-label="Ход тренировки" value="${index + Number(Boolean(feedback))}" max="${items.length}"></progress></div>
     <h2 tabindex="-1" id="question-title">${escape(question.prompt)}</h2>
@@ -937,13 +949,15 @@ function questionForm(question, current) {
       <p>${feedback.correct ? 'Ответ' : 'Правильный ответ'} <strong>${choice(feedback.expected)}</strong></p>
       <p>${escape(feedback.explanation)}</p>
       ${feedback.correct && mode === 'review' ? '<p class="feedback-note">Задание закрыто в очереди.</p>' : ''}
-      ${!feedback.correct ? '<p class="feedback-note">Задание сохранено в очереди повторения.</p>' : ''}
+      ${!foundation && !feedback.correct ? '<p class="feedback-note">Задание сохранено в очереди повторения.</p>' : ''}
       ${feedbackSource(feedback.source)}
     </div>
-    <button class="button primary" type="button" data-action="next">${index + 1 < items.length ? 'Дальше' : 'К результату'} <span aria-hidden="true">→</span></button>`
-    : `<form id="answer-form" aria-labelledby="question-title">
-      ${controls}<p class="form-error" id="form-error" role="alert"></p>
-      <button class="button primary" type="submit">Проверить ответ</button>
+    <button class="button primary" type="button" data-action="${foundation ? 'foundation-next' : 'next'}">${index + 1 < items.length ? 'Дальше' : 'К результату'} <span aria-hidden="true">→</span></button>`
+    : `<form id="${foundation ? 'foundation-answer-form' : 'answer-form'}" aria-labelledby="question-title">
+      ${controls}<p class="form-error" id="form-error" role="alert"${foundation ? ' tabindex="-1"' : ''}>${escape(attempt?.error || '')}</p>
+      ${locked ? submitting ? '<p role="status">Проверяем ответ…</p>' :
+        '<button class="button outline" type="button" data-action="foundation-retry-answer">Повторить отправку</button>' :
+        '<button class="button primary" type="submit">Проверить ответ</button>'}
     </form>`}
     ${canAskTutor ? `<div class="tutor">
       <button class="button outline" type="button" data-action="tutor" data-intent="${feedback ? 'explain' : 'hint'}"
@@ -961,6 +975,260 @@ function renderPractice(focus = false) {
   const question = round.items[round.index];
   practice.innerHTML = question ? questionForm(question, round) : roundSummary(round);
   if (focus) practice.querySelector(round.feedback ? '.feedback' : 'h2')?.focus();
+}
+
+function foundationHref(unitId) {
+  return '#/foundations' + (unitId ? '/' + encodeURIComponent(unitId) : '');
+}
+
+function foundationsPage() {
+  return `<a class="back text-link" href="${route.unitId ? foundationHref() : '#/'}">${route.unitId ? 'Все разделы' : 'К учебному маршруту'}</a>
+    <header class="page-heading"><h1 id="foundations-title" tabindex="-1">Кана и первые фразы</h1></header>
+    <div id="foundations">
+      <p class="form-error" id="foundations-error" role="alert" tabindex="-1"></p>
+      <div id="foundations-content"></div>
+    </div>`;
+}
+
+function foundationCounts(units, solved) {
+  const items = units.flatMap(unit => unit.exercises);
+  const count = items.filter(item => solved.has(item.id)).length;
+  return { count, total: items.length, remaining: items.length - count };
+}
+
+function foundationProgress(units, solved) {
+  const { count, total, remaining } = foundationCounts(units, solved);
+  return `Решено <strong>${count} из ${total}</strong> · Осталось <strong>${remaining}</strong>`;
+}
+
+function foundationExamples(unit) {
+  return `<ul class="foundation-examples">${unit.examples.map(item => `<li>
+    <span class="foundation-glyph" lang="ja">${escape(item.ja)}</span>
+    <span>${cardText(item.reading)}</span>
+    <span class="meta">${cardText(item.meaning)}</span>
+  </li>`).join('')}</ul>`;
+}
+
+function foundationUnitList(active) {
+  const { units } = active.data;
+  return `<p id="foundation-progress" class="foundation-progress">${foundationProgress(units, active.workspace.solved)}</p>
+    <ul id="foundation-units" class="foundation-units">${units.map(unit => `<li class="memory-card" data-foundation-unit="${escape(unit.id)}">
+      <h2><a class="text-link" href="${escape(foundationHref(unit.id))}">${cardText(unit.title)}</a></h2>
+      <p>${cardText(unit.intro)}</p>
+      <p class="meta">${foundationProgress([unit], active.workspace.solved)}</p>
+    </li>`).join('')}</ul>`;
+}
+
+function foundationUnitContent(active) {
+  const { unit, workspace } = active;
+  return `<section class="foundation-lesson narrow" aria-label="Материал раздела">
+      <p>${cardText(unit.intro)}</p>
+      <p id="foundation-unit-progress" class="foundation-progress">${foundationProgress([unit], workspace.solved)}</p>
+      <div id="foundation-examples"><h2>Примеры</h2>${foundationExamples(unit)}</div>
+    </section>
+    <section class="practice narrow" id="foundation-practice" aria-label="Практика раздела"></section>`;
+}
+
+function foundationsCurrent(active) {
+  const currentRoute = readRoute();
+  return foundationsView === active && offline.profileId === active.profileId &&
+    currentRoute.page === 'foundations' && currentRoute.unitId === active.unitId;
+}
+
+function renderFoundations(active, focus) {
+  if (!foundationsCurrent(active)) return;
+  const title = main.querySelector('#foundations-title');
+  title.textContent = active.unit?.title ?? 'Кана и первые фразы';
+  document.title = title.textContent + ' · NihongoAI';
+  main.querySelector('#foundations-error').textContent = active.error;
+  const content = main.querySelector('#foundations-content');
+  if (active.busy) {
+    content.innerHTML = '<p role="status">Загружаем разделы…</p>';
+  } else if (active.data) {
+    content.innerHTML = active.unit ? foundationUnitContent(active) : foundationUnitList(active);
+    if (active.unit) renderFoundationPractice(active);
+  } else {
+    content.innerHTML = active.profileId ?
+      '<button class="button outline" type="button" data-action="foundation-reload">Загрузить ещё раз</button>' : '';
+  }
+  if (focus && document.activeElement === document.body) main.querySelector(focus)?.focus();
+}
+
+function createFoundationRound(active) {
+  const { unit, workspace } = active;
+  const items = unit.exercises.filter(question => !workspace.solved.has(question.id) || workspace.attempts.get(question.id)?.pending);
+  return { mode: 'foundation', items, index: 0, feedback: null };
+}
+
+async function loadFoundations(active, focus = false) {
+  if (active.busy) return;
+  if (typeof active.profileId !== 'string') {
+    active.error = 'Тренажёр доступен в локальном профиле.';
+    renderFoundations(active);
+    return;
+  }
+  const controller = new AbortController();
+  Object.assign(active, { data: null, unit: null, round: null, error: '', busy: true, controller });
+  renderFoundations(active);
+  const current = () => foundationsCurrent(active) && active.controller === controller && !controller.signal.aborted;
+  try {
+    const profileId = await loadAppSession();
+    if (!current() || profileId !== active.profileId) return;
+    const data = await request('foundations', { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]) });
+    if (!current()) return;
+    if (data?.profileId !== profileId) {
+      active.error = 'Локальный профиль изменился. Откройте тренажёр ещё раз.';
+      return;
+    }
+    if (typeof data.version !== 'string' || !Array.isArray(data.units) || !Array.isArray(data.solvedIds)) {
+      active.error = 'Сервер вернул некорректный тренажёр.';
+      return;
+    }
+    if (foundationsWorkspace?.profileId !== profileId || foundationsWorkspace.version !== data.version) {
+      foundationsWorkspace = { profileId, version: data.version, attempts: new Map(), solved: new Set() };
+    }
+    active.workspace = foundationsWorkspace;
+    data.solvedIds.forEach(id => active.workspace.solved.add(id));
+    active.data = data;
+    active.unit = data.units.find(unit => unit.id === active.unitId);
+    if (active.unit) active.round = createFoundationRound(active);
+    else if (active.unitId) active.error = 'Такого раздела нет. Выберите раздел из списка.';
+  } catch (error) {
+    if (current()) active.error = error.status ? error.message : 'Не удалось загрузить тренажёр. Проверьте подключение к серверу.';
+  } finally {
+    if (current()) {
+      active.busy = false;
+      active.controller = null;
+      renderFoundations(active, focus && (active.data ? '#foundations-title' : '[data-action="foundation-reload"]'));
+    }
+  }
+}
+
+function foundationAttempt(active) {
+  const question = active.round.items[active.round.index];
+  if (!question) return null;
+  let attempt = active.workspace.attempts.get(question.id);
+  if (!attempt) {
+    attempt = { answer: '', pending: null, error: '' };
+    active.workspace.attempts.set(question.id, attempt);
+  }
+  return attempt;
+}
+
+function foundationSummary(active) {
+  const { unit, data, workspace } = active;
+  const { remaining } = foundationCounts([unit], workspace.solved);
+  const next = data.units[data.units.indexOf(unit) + 1];
+  return `<h2 tabindex="-1">${remaining ? 'Упражнения пройдены' : 'Раздел завершён'}</h2>
+    <p>${foundationProgress([unit], workspace.solved)}</p>
+    <div class="actions">
+      ${remaining ? '<button class="button primary" type="button" data-action="foundation-again">Повторить оставшиеся</button>' :
+        next ? button(escape(foundationHref(next.id)), 'Следующий раздел') : ''}
+      ${button(foundationHref(), 'К разделам', 'outline')}
+    </div>`;
+}
+
+function renderFoundationPractice(active, focus) {
+  if (!foundationsCurrent(active) || !active.round) return;
+  const { round, unit, workspace } = active;
+  const practice = main.querySelector('#foundation-practice');
+  const question = round.items[round.index];
+  round.attempt = foundationAttempt(active);
+  const keepFocus = focus && (document.activeElement === document.body || practice.contains(document.activeElement));
+  practice.innerHTML = question ? questionForm(question, round) : foundationSummary(active);
+  main.querySelector('#foundation-unit-progress').innerHTML = foundationProgress([unit], workspace.solved);
+  if (keepFocus) practice.querySelector(focus)?.focus();
+}
+
+function recordFoundationDraft(control) {
+  const active = foundationsView;
+  if (control.form?.id !== 'foundation-answer-form' || !active?.round || control.name !== 'answer') return;
+  if (control.type === 'radio' && !control.checked) return;
+  const attempt = foundationAttempt(active);
+  if (attempt && !attempt.pending) attempt.answer = control.value;
+}
+
+async function answerFoundation(active, answer) {
+  if (!active?.round || !foundationsCurrent(active) || active.round.feedback) return;
+  const { round, workspace, profileId } = active;
+  const question = round.items[round.index];
+  const attempt = foundationAttempt(active);
+  if (!question || attempt.pending?.busy) return;
+  if (!attempt.pending && (typeof answer !== 'string' || !answer.trim() || answer.length > 240)) {
+    attempt.error = 'Введите или выберите ответ.';
+    renderFoundationPractice(active, '#form-error');
+    return;
+  }
+  if (!attempt.pending) {
+    attempt.answer = answer;
+    attempt.pending = { requestId: crypto.randomUUID(), answer };
+  }
+  const pending = attempt.pending;
+  pending.busy = true;
+  attempt.error = '';
+  const current = () => foundationsCurrent(active) && active.round === round && round.items[round.index] === question;
+  const sameWorkspace = () => foundationsWorkspace === workspace && offline.profileId === profileId;
+  renderFoundationPractice(active);
+  let focus = '#form-error';
+  try {
+    const data = await request('foundations', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      signal: AbortSignal.timeout(8000),
+      body: JSON.stringify({ profileId, version: workspace.version, exerciseId: question.id, answer: pending.answer, requestId: pending.requestId }),
+    });
+    if (!sameWorkspace()) return;
+    if (data?.profileId !== profileId) {
+      throw Object.assign(new Error('Локальный профиль изменился. Обновите тренажёр.'), { status: 409 });
+    }
+    if (typeof data.result?.correct !== 'boolean' || !Array.isArray(data.solvedIds)) {
+      throw new Error('Сервер не подтвердил результат.');
+    }
+    data.solvedIds.forEach(id => workspace.solved.add(id));
+    if (current()) {
+      attempt.pending = null;
+      round.feedback = data.result;
+      focus = '.feedback';
+    }
+  } catch (error) {
+    if (!sameWorkspace()) return;
+    if ([401, 403, 404, 409].includes(error.status)) {
+      workspace.attempts.delete(question.id);
+      if (current()) {
+        Object.assign(active, { data: null, round: null, unit: null, error: error.message });
+        renderFoundations(active, '#foundations-error');
+      }
+    } else if (error.status === 400) {
+      attempt.pending = null;
+      attempt.error = error.message;
+    } else {
+      attempt.error = 'Подтверждение ответа потеряно. Можно повторить отправку.';
+      focus = '[data-action="foundation-retry-answer"]';
+    }
+  } finally {
+    pending.busy = false;
+    if (current()) renderFoundationPractice(active, focus);
+    else if (sameWorkspace() && foundationsView?.workspace === workspace && foundationsView?.round) {
+      renderFoundationPractice(foundationsView);
+    }
+  }
+}
+
+function handleFoundationAction(action) {
+  const active = foundationsView;
+  if (!active || !foundationsCurrent(active)) return;
+  const { round } = active;
+  if (action === 'foundation-reload') void loadFoundations(active, true);
+  else if (action === 'foundation-retry-answer') void answerFoundation(active);
+  else if (action === 'foundation-next' && round?.feedback) {
+    active.workspace.attempts.delete(round.items[round.index].id);
+    round.index++;
+    round.feedback = null;
+    renderFoundationPractice(active, 'h2');
+  } else if (action === 'foundation-again') {
+    active.round = createFoundationRound(active);
+    renderFoundationPractice(active, 'h2');
+  }
 }
 
 function openPractice() {
@@ -3344,8 +3612,9 @@ function loadAppSession() {
       libraryDraft = null;
       libraryExercisePending = null;
       annotationWorkspace = null;
+      foundationsWorkspace = null;
       if (knowledgeLibrary || cardLibrary?.screen?.fromLibrary || glossaryView || annotationsView ||
-          annotationEditor || offlineReading || coverageView || ['home', 'plan', 'progress'].includes(route.page)) {
+          annotationEditor || offlineReading || coverageView || foundationsView || ['home', 'plan', 'progress'].includes(route.page)) {
         render(Boolean(glossaryView || annotationEditor));
       }
     }
@@ -3497,6 +3766,10 @@ function handleOffline(control) {
 main.addEventListener('click', event => {
   const control = event.target.closest('[data-action]');
   const action = control?.dataset.action;
+  if (action?.startsWith('foundation-')) {
+    handleFoundationAction(action);
+    return;
+  }
   if (action?.startsWith('learning-entry-')) {
     handleLearningEntry(control);
     return;
@@ -3597,6 +3870,7 @@ main.addEventListener('pointerdown', event => {
 
 main.addEventListener('change', event => {
   const radio = event.target;
+  recordFoundationDraft(radio);
   if (radio.id === 'learning-entry-level' && learningEntryView && !learningEntryView.pending) {
     learningEntryView.level = radio.value;
     return;
@@ -3623,6 +3897,11 @@ main.addEventListener('change', event => {
 });
 
 main.addEventListener('submit', async event => {
+  if (event.target.id === 'foundation-answer-form') {
+    event.preventDefault();
+    if (foundationsView) await answerFoundation(foundationsView, new FormData(event.target).get('answer'));
+    return;
+  }
   if (event.target.id === 'learning-entry-form') {
     event.preventDefault();
     const active = learningEntryView;
@@ -3746,6 +4025,7 @@ main.addEventListener('submit', async event => {
 });
 
 main.addEventListener('input', event => {
+  recordFoundationDraft(event.target);
   if (event.target.id === 'candidate-daily-limit') candidateView.limitDraft = event.target.value;
   if (event.target.id === 'glossary-query' && glossaryView) resetGlossaryOutput(glossaryView);
   if (event.target.id === 'annotation-text' && annotationEditor) {

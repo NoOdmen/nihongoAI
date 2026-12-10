@@ -158,6 +158,121 @@
           ]
         }
       ]
+    },
+    {
+      "id": "nihongoai-foundations",
+      "title": "Первые знаки и фразы NihongoAI",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "foundations-v1",
+          "locator": "knowledge/foundations.json",
+          "sha256": "739815c23a344979881397e7ee5294d036bd3b9fa033f47b26e2a65525a12281",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторский вводный модуль NihongoAI с оригинальными примерами и заданиями.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "hiragana-vowels",
+              "title": "Пять гласных хираганы",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "hiragana-letter-a",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/0/exercises/0"
+                  },
+                  "sha256": "526fe5520321575295d7aa9b63c09ccde3b2d9adceb833e1502f6aa1876538e1"
+                },
+                {
+                  "id": "hiragana-pair-ue",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/0/exercises/1"
+                  },
+                  "sha256": "1da9f4ec4d80d80953a5a2ef9d6b28735250c27c2b1d695aa6ba5ac44e1ce1c1"
+                },
+                {
+                  "id": "hiragana-pair-io",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/0/exercises/2"
+                  },
+                  "sha256": "05fc8ffaf421cc1ac1f67ecf33816f45e3b6696ba5d8c973f2ff3cab9bef7048"
+                }
+              ]
+            },
+            {
+              "id": "katakana-vowels",
+              "title": "Пять гласных катаканы",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "katakana-letter-e",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/1/exercises/0"
+                  },
+                  "sha256": "8a889bd8782c5b59d5ff10784ead3a361fe60097c9054be12ba88f027e148c8c"
+                },
+                {
+                  "id": "katakana-pair-ai",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/1/exercises/1"
+                  },
+                  "sha256": "e9781828caccf6b3f5653f5dd1223f10f268c46cc7cc958b0bc8f4e7562a525b"
+                },
+                {
+                  "id": "katakana-pair-uo",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/1/exercises/2"
+                  },
+                  "sha256": "6e386795d0a1194bbc2984ad4c99502755cf995b6359cad70a1ffc3e60956af3"
+                }
+              ]
+            },
+            {
+              "id": "first-phrases",
+              "title": "Поздороваться и назвать имя",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "first-phrases-day-greeting",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/2/exercises/0"
+                  },
+                  "sha256": "859872465eb1516393971c27c0ff2336892f702d74180f0fc45ed746af6d10dd"
+                },
+                {
+                  "id": "first-phrases-name-ending",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/2/exercises/1"
+                  },
+                  "sha256": "dcb6b86451b8ba156f080fa755526d29f397fd194e5f02267e5394059b82c17a"
+                }
+              ]
+            }
+          ]
+        }
+      ]
     }
   ]
 }

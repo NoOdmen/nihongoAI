@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { loadCourse, grade, publicCourse } from './lib/course.mjs';
 import { verifyCourseAssessment } from './lib/course-assessment.mjs';
 import { coverageTopicSkills, loadCourseCoverage } from './lib/course-coverage.mjs';
+import { loadFoundations } from './lib/foundations-course.mjs';
 import { normalizeGlossaryQuery, openCourseGlossary } from './lib/course-glossary.mjs';
 import { openProgress } from './lib/progress.mjs';
 import { defaultProfileDir, progressFilename } from './lib/profile.mjs';
@@ -17,9 +18,11 @@ import { createSimulatedTutorProvider, createTutor } from './lib/tutor.mjs';
 const publicDir = join(import.meta.dirname, 'public');
 const { version } = JSON.parse(readFileSync(join(import.meta.dirname, 'package.json'), 'utf8'));
 const course = loadCourse(join(publicDir, 'course.json'));
-const assessmentSources = verifyCourseAssessment(course, loadSourceRegistry(join(import.meta.dirname, 'knowledge', 'sources.json')));
+const sourceRegistry = loadSourceRegistry(join(import.meta.dirname, 'knowledge', 'sources.json'));
+const assessmentSources = verifyCourseAssessment(course, sourceRegistry);
 const coverage = loadCourseCoverage(join(import.meta.dirname, 'knowledge', 'coverage.json'), course, assessmentSources);
 const coverageTopicsByLevel = coverageTopicSkills(coverage);
+const foundations = loadFoundations(join(import.meta.dirname, 'knowledge', 'foundations.json'), sourceRegistry);
 const courseGlossary = openCourseGlossary(course);
 const lessonIds = new Set(course.lessons.map(lesson => lesson.id));
 const diagnostics = new Map(course.diagnostic.map(exercise => [exercise.id, exercise]));
@@ -356,6 +359,33 @@ async function localLearningEntry(request) {
   return { profileId, learningEntry };
 }
 
+async function localFoundations(request) {
+  if (!progress.foundationProgress) throw new RequestError(501, 'Тренажёр каны доступен в локальном профиле.');
+  const profileId = progress.profileId();
+  const { version, units, questions } = foundations;
+  if (request.method === 'GET') return { profileId, version, units, solvedIds: progress.foundationProgress(version) };
+  const input = await readJson(request, 4096);
+  if (!isCardText(input?.profileId, 128) || !input.profileId || !isUuid(input.requestId) ||
+      !isCardKey(input.exerciseId) || !isCardKey(input.version) || !isCardText(input.answer, 240) || !input.answer.trim()) {
+    throw new RequestError(400, 'Проверьте задание и ответ.');
+  }
+  if (input.profileId !== profileId) throw new RequestError(409, 'Открыт другой локальный профиль.');
+  if (input.version !== version) throw new RequestError(409, 'Курс изменился. Откройте раздел ещё раз.');
+  const question = questions.get(input.exerciseId);
+  if (!question) throw new RequestError(404, 'Задание недоступно.');
+  const { exercise, source } = question;
+  const correct = grade(exercise, input.answer);
+  if (correct === null) throw new RequestError(400, 'Проверьте, что ответ заполнен полностью.');
+  if (!progress.recordFoundationAttempt({
+    requestId: input.requestId, exerciseId: input.exerciseId, contentVersion: version, answer: input.answer, correct,
+  })) throw new RequestError(409, 'Попытка с этим идентификатором уже сохранена.');
+  return {
+    profileId,
+    result: { correct, expected: exercise.answers[0], explanation: exercise.explanation, source },
+    solvedIds: progress.foundationProgress(version),
+  };
+}
+
 const knowledgeSourceId = /^source-[0-9a-f]{64}$/u;
 const annotationId = /^note-[0-9a-f]{64}$/u;
 const exerciseIdPattern = /^exercise-[0-9a-f]{64}$/u;
@@ -573,6 +603,8 @@ const server = createServer(async (request, response) => {
       });
     } else if ((method === 'GET' || method === 'PUT') && path === '/api/learning-entry') {
       json(response, 200, await localLearningEntry(request));
+    } else if ((method === 'GET' || method === 'POST') && path === '/api/foundations') {
+      json(response, 200, await localFoundations(request));
     } else if (method === 'GET' && path === '/api/coverage') {
       json(response, 200, coverage);
     } else if (method === 'GET' && path === '/api/coverage/local') {

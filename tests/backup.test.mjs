@@ -52,7 +52,7 @@ async function readState(url) {
   return (await response.json()).state;
 }
 
-test('онлайн-копия сохраняет WAL, учебный маршрут, историю и FSRS в чистой сборке', async context => {
+test('онлайн-копия сохраняет WAL, маршрут, тренажёр каны, историю и FSRS в чистой сборке', async context => {
   const workspace = await mkdtemp(join(tmpdir(), 'nihongo-backup-'));
   const source = join(workspace, 'source');
   const snapshot = join(workspace, 'backups', 'snapshot');
@@ -73,6 +73,22 @@ test('онлайн-копия сохраняет WAL, учебный маршр�
     });
     assert.equal(entry.status, 200);
     assert.deepEqual(await entry.json(), { profileId, learningEntry });
+    const foundationVersion = 'foundations-v1';
+    const foundationExerciseId = 'hiragana-letter-a';
+    const foundationAttempts = [];
+    for (const [answer, correct] of [['い', false], ['あ', true]]) {
+      const requestId = randomUUID();
+      const response = await fetch(server.url + '/api/foundations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ profileId, version: foundationVersion, exerciseId: foundationExerciseId, answer, requestId }),
+      });
+      assert.equal(response.status, 200);
+      const { result, solvedIds } = await response.json();
+      assert.equal(result.correct, correct);
+      assert.deepEqual(solvedIds, correct ? [foundationExerciseId] : []);
+      foundationAttempts.push({ id: requestId, exerciseId: foundationExerciseId, contentVersion: foundationVersion, correct });
+    }
     const preference = await fetch(server.url + '/api/study-plan', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
@@ -125,6 +141,8 @@ test('онлайн-копия сохраняет WAL, учебный маршр�
     assert.equal(exported.memory.corrections[0].previous_rating, 'good');
     assert.equal(exported.memory.corrections[0].rating, 'easy');
     assert.deepEqual(exported.preferences.learningEntry, learningEntry);
+    assert.deepEqual(exported.foundations.attempts.map(({ sequence, createdAt, ...attempt }) => attempt),
+      foundationAttempts);
     assert.equal(attempts.length, 5);
     assert.ok((await readdir(source)).includes(progressFilename + '-wal'));
     const onlyMainFile = join(workspace, 'without-wal.sqlite');
@@ -175,6 +193,7 @@ test('онлайн-копия сохраняет WAL, учебный маршр�
     assert.deepEqual(await readState(restoredServer.url), before);
     assert.deepEqual(await (await fetch(restoredServer.url + '/api/progress/export')).json(), exported);
     assert.deepEqual(await (await fetch(restoredServer.url + '/api/learning-entry')).json(), { profileId, learningEntry });
+    assert.deepEqual((await (await fetch(restoredServer.url + '/api/foundations')).json()).solvedIds, [foundationExerciseId]);
     assert.deepEqual(await (await askTutor(restoredServer.url, tutorRequest)).json(), savedHint);
     assert.equal((await askTutor(restoredServer.url, { ...tutorRequest, intent: 'explain' })).status, 409);
     assert.equal((await (await fetch(restoredServer.url + '/api/study-plan')).json()).minutes, 20);
@@ -218,7 +237,7 @@ test('восстановление v11 сохраняет историю, а м�
     }
     {
       using database = new DatabaseSync(sourcePath);
-      database.exec('DROP TABLE learning_entry; PRAGMA user_version = 11');
+      database.exec('DROP TABLE foundation_attempts; DROP TABLE learning_entry; PRAGMA user_version = 11');
     }
     const attempts = readAttempts(source, 11);
     const saved = runProgress(source, ['backup', snapshot]);
@@ -243,30 +262,36 @@ test('восстановление v11 сохраняет историю, а м�
   }
 });
 
-test('снимок v12 без таблицы выбора маршрута отклоняется при копировании и восстановлении', async () => {
-  const workspace = await mkdtemp(join(tmpdir(), 'nihongo-entry-invalid-'));
-  const invalid = join(workspace, 'invalid');
-  const restored = join(workspace, 'restored');
-  const snapshot = join(workspace, 'snapshot');
-  try {
-    await mkdir(invalid);
-    const file = join(invalid, progressFilename);
-    {
-      using database = new DatabaseSync(file);
-      migrateProgress(database);
-      database.exec('DROP TABLE learning_entry; PRAGMA user_version = 12');
-    }
-    const checksum = createHash('sha256').update(await readFile(file)).digest('hex') + '\n';
-    await writeFile(join(invalid, checksumFilename), checksum);
-    const saved = runProgress(invalid, ['backup', snapshot]);
-    assert.equal(saved.status, 1);
-    assert.match(saved.stderr, /learning_entry/u);
-    const recovery = runProgress(invalid, ['restore', invalid, restored]);
-    assert.equal(recovery.status, 1);
-    assert.match(recovery.stderr, /learning_entry/u);
-    assert.deepEqual(await readdir(workspace), ['invalid']);
-  } finally {
-    await rm(workspace, { recursive: true, force: true, maxRetries: 3 });
+test('снимки v12 и v13 без обязательной таблицы отклоняются при копировании и восстановлении', async t => {
+  for (const [version, requiredTable] of [[12, 'learning_entry'], [13, 'foundation_attempts']]) {
+    await t.test(`v${version} без ${requiredTable}`, async () => {
+      const workspace = await mkdtemp(join(tmpdir(), 'nihongo-missing-table-'));
+      const invalid = join(workspace, 'invalid');
+      const restored = join(workspace, 'restored');
+      const snapshot = join(workspace, 'snapshot');
+      try {
+        await mkdir(invalid);
+        const file = join(invalid, progressFilename);
+        {
+          using database = new DatabaseSync(file);
+          migrateProgress(database);
+          if (version === 12) database.exec('DROP TABLE foundation_attempts');
+          database.exec(`DROP TABLE ${requiredTable}; PRAGMA user_version = ${version}`);
+        }
+        const checksum = createHash('sha256').update(await readFile(file)).digest('hex') + '\n';
+        await writeFile(join(invalid, checksumFilename), checksum);
+        const reason = new RegExp(requiredTable, 'u');
+        const saved = runProgress(invalid, ['backup', snapshot]);
+        assert.equal(saved.status, 1);
+        assert.match(saved.stderr, reason);
+        const recovery = runProgress(invalid, ['restore', invalid, restored]);
+        assert.equal(recovery.status, 1);
+        assert.match(recovery.stderr, reason);
+        assert.deepEqual(await readdir(workspace), ['invalid']);
+      } finally {
+        await rm(workspace, { recursive: true, force: true, maxRetries: 3 });
+      }
+    });
   }
 });
 
