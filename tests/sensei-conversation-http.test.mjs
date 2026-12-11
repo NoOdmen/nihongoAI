@@ -25,6 +25,105 @@ async function ok(server, route, input) {
   return data;
 }
 
+test('Свободный заказ сохраняет исправленные детали, проясняет вопросы и изолирует обычный разговор', async () => {
+  const workspace = await mkdtemp(join(tmpdir(), 'nihongo-free-order-http-'));
+  const directory = join(workspace, 'profile');
+  const route = path + '?mode=free';
+  let server;
+  try {
+    server = await launch(root, directory);
+    const baseline = await ok(server, 'progress/export');
+    const guided = await ok(server, path);
+    const initial = await ok(server, route);
+    assert.equal(initial.scene.id, 'tea-free-order');
+    assert.equal(initial.scene.version, 'sensei-conversation-free-v1');
+    assert.equal(initial.scene.stepCount, 3);
+    assert.deepEqual(initial.context, []);
+    assert.equal(initial.session, null);
+    assert.equal((await call(server, path + '?mode=other')).status, 400);
+
+    async function start(state) {
+      const { profileId, scene: { version } } = state;
+      return ok(server, path, { profileId, version, action: 'start', requestId: randomUUID(),
+        previousId: state.session?.id ?? null });
+    }
+    const guidedOpening = await start(guided);
+    const opening = await start(initial);
+    assert.notEqual(opening.session.id, guidedOpening.session.id);
+    assert.equal(opening.step.id, 'order-tea');
+    assert.equal(opening.step.line.voices.alternate.url, guidedOpening.step.line.voices.alternate.url);
+    assert.deepEqual(await ok(server, path), guidedOpening);
+    const envelope = { profileId: opening.profileId, version: opening.scene.version, sessionId: opening.session.id };
+    const hint = stepId => new URLSearchParams({ hint: '1', sessionId: envelope.sessionId, stepId });
+    assert.equal(typeof (await ok(server, route + '&' + hint('order-tea'))).hint, 'string');
+    assert.equal((await call(server, path + '?' + hint('order-tea'))).status, 409);
+    assert.equal((await call(server, route + '&' + hint('takeaway'))).status, 409);
+
+    function submission(stepId, answer) {
+      return { ...envelope, action: 'submit', requestId: randomUUID(), stepId, answer, assisted: false };
+    }
+    const asking = submission('order-tea', '何がありますか。');
+    const menu = await ok(server, path, asking);
+    assert.equal(menu.feedback.outcome, 'review');
+    assert.match(menu.feedback.reply.ja, /アイスコーヒー/u);
+    assert.match(menu.feedback.reply.ru, /кофе/u);
+    assert.equal(menu.step.id, 'order-tea');
+    assert.deepEqual(menu.context, []);
+    assert.deepEqual(await ok(server, path, asking), menu);
+
+    const order = submission('order-tea', '温かい紅茶を二杯お願いします。');
+    const openingVoice = { ...envelope, stepId: 'order-tea', streamId: randomUUID(), action: 'start', language: 'ja' };
+    assert.equal((await call(server, path + '/stream', openingVoice)).status, 503);
+    assert.equal((await call(server, path + '/stream', { ...openingVoice, version: guided.scene.version })).status, 409);
+    const first = await ok(server, path, { ...order, facts: { drink: 'hot-coffee' } });
+    assert.equal(first.step.id, 'takeaway');
+    assert.match(first.context[0].label, /Горячий чай|Горячий чёрный чай/u);
+    assert.match(first.context[0].label, /2/u);
+    assert.equal((await call(server, path + '/stream', openingVoice)).status, 409);
+    assert.equal((await call(server, route + '&' + hint('order-tea'))).status, 409);
+
+    const forHere = await ok(server, path, submission('takeaway', '店内でお願いします。'));
+    assert.equal(forHere.step.id, 'no-sugar');
+    assert.ok(forHere.context.some(entry => entry.label === 'В кафе'));
+    const clarify = await ok(server, path, submission('no-sugar', '砂糖について詳しく教えていただけませんか。'));
+    assert.equal(clarify.feedback.outcome, 'review');
+    assert.equal(clarify.step.id, 'no-sugar');
+    assert.deepEqual(clarify.context, forHere.context);
+
+    await server.stop();
+    server = await launch(root, directory);
+    const restored = await ok(server, route);
+    assert.equal(restored.profileId, opening.profileId);
+    assert.deepEqual(restored.context, forHere.context);
+    assert.deepEqual(restored.session, forHere.session);
+    assert.deepEqual(await ok(server, path), guidedOpening);
+
+    const last = submission('no-sugar', 'やっぱりアイスコーヒーにしてください。砂糖なしでお願いします。');
+    const [closed, replay] = await Promise.all([ok(server, path, last), ok(server, path, last)]);
+    assert.deepEqual(closed, replay);
+    assert.equal(closed.session.status, 'completed');
+    assert.deepEqual(closed.context.map(entry => entry.label), ['Холодный кофе × 2', 'В кафе', 'Без сахара']);
+    assert.deepEqual((await ok(server, path, order)).context, closed.context);
+    assert.equal((await call(server, path, { ...last, answer: '砂糖を入れてください。' })).status, 409);
+
+    const history = await ok(server, 'progress/export');
+    assert.deepEqual(history.attempts, baseline.attempts);
+    assert.deepEqual(history.memory, baseline.memory);
+    const [guidedSession, freeSession] = history.senseiConversation.sessions;
+    assert.equal(Object.hasOwn(guidedSession, 'facts'), false);
+    assert.deepEqual(freeSession.facts, { drink: 'iced-coffee', quantity: 2, service: 'here', sugar: 'without' });
+    assert.equal(history.senseiConversation.attempts.length, 5);
+    for (const raw of [asking.answer, order.answer, last.answer]) assert.ok(!JSON.stringify(history).includes(raw));
+
+    const restart = await start(closed);
+    assert.notEqual(restart.session.id, closed.session.id);
+    assert.deepEqual(restart.context, []);
+  } finally {
+    await server?.stop();
+    await rm(workspace, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  }
+});
+
 test('Разговор проходит три реплики, переживает перезапуск и хранит границы голосового шага', async () => {
   const workspace = await mkdtemp(join(tmpdir(), 'nihongo-conversation-http-'));
   const directory = join(workspace, 'profile');

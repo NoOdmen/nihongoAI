@@ -386,19 +386,28 @@ function home() {
   </section>`;
 }
 
+function conversationLinks(lesson, current) {
+  const base = lessonLink(lesson) + '?conversation=';
+  return `<nav class="actions sensei-conversation-link" aria-label="Режим разговора">
+    ${[['standard', '1', 'Разговор с Sensei'], ['free', 'free', 'Свободный заказ']].map(([mode, parameter, label]) => {
+      const selected = mode === current;
+      return `<a class="button ${selected ? 'primary' : 'outline'}" href="${base + parameter}"${selected ? ' aria-current="page"' : ''}>${label}</a>`;
+    }).join('')}
+  </nav>`;
+}
+
 function lessonPage(lesson) {
   if (route.exercise) return targetedPracticePage(lesson.title, 'Упражнение урока');
   if (route.conversation) {
     return `<a class="text-link back" href="${lessonLink(lesson)}?dialogue=1">Диалог с Sensei</a>
-      <header class="page-heading"><h1 tabindex="-1">Разговор с Sensei</h1></header>
+      <header class="page-heading"><h1 tabindex="-1">${route.conversation === 'free' ? 'Свободный заказ' : 'Разговор с Sensei'}</h1></header>
+      ${conversationLinks(lesson, route.conversation)}
       <div id="sensei-conversation" class="sensei-conversation"><p role="status">Загружаем разговор…</p></div>`;
   }
   if (route.dialogue) {
     return `<a class="text-link back" href="${lessonLink(lesson)}">К уроку «Заказ в кафе»</a>
       <header class="page-heading"><h1 tabindex="-1">Диалог с Sensei</h1></header>
-      <div class="actions sensei-conversation-link">
-        ${button(lessonLink(lesson) + '?conversation=1', 'Разговор с Sensei', 'outline')}
-      </div>
+      ${conversationLinks(lesson)}
       <div id="sensei-cafe" class="sensei-cafe"><p role="status">Загружаем диалог…</p></div>`;
   }
   const index = course.lessons.indexOf(lesson);
@@ -428,6 +437,7 @@ function lessonPage(lesson) {
         <button class="button primary" type="button" data-action="practice">К упражнениям <span aria-hidden="true">↓</span></button>
         ${lesson.id === 'cafe-order' && offline.profileId ? button(lessonLink(lesson) + '?dialogue=1', 'Диалог с Sensei', 'outline') : ''}
         ${lesson.id === 'cafe-order' && offline.profileId ? button(lessonLink(lesson) + '?conversation=1', 'Разговор с Sensei', 'outline') : ''}
+        ${lesson.id === 'cafe-order' && offline.profileId ? button(lessonLink(lesson) + '?conversation=free', 'Свободный заказ', 'outline') : ''}
         ${glossaryButton()}
       </div>
     </section>
@@ -950,7 +960,8 @@ function readRoute() {
       const params = new URLSearchParams(query);
       const exercise = lesson.exercises.find(item => item.id === params.get('exercise'));
       const cafe = !exercise && lesson.id === 'cafe-order' && Boolean(offline.profileId);
-      const conversation = cafe && params.get('conversation') === '1';
+      const conversationValue = params.get('conversation');
+      const conversation = cafe && (conversationValue === 'free' ? 'free' : conversationValue === '1' ? 'standard' : null);
       const dialogue = cafe && !conversation && params.get('dialogue') === '1';
       const guided = !exercise && !conversation && !dialogue && params.get('classic') !== '1' && guidedLessonIds.has(lesson.id)
         ? params.get('guided') === 'delayed' ? 'delayed' : 'main' : null;
@@ -1072,7 +1083,7 @@ function render(focus = true) {
   }
   if (route.conversation) {
     closeSenseiConversation = mountSenseiConversation(main.querySelector('#sensei-conversation'), {
-      profileId: offline.profileId, request, escape,
+      profileId: offline.profileId, request, escape, mode: route.conversation,
       profileChanged: () => loadAppSession().catch(() => {}),
     });
   }

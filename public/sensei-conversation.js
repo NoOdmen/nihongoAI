@@ -29,7 +29,7 @@ function readPreferences(profileId) {
   }
 }
 
-function readDraft() {
+function readDraftStore() {
   try {
     return JSON.parse(sessionStorage.getItem(draftKey));
   } catch {
@@ -37,9 +37,17 @@ function readDraft() {
   }
 }
 
-function writeDraft(draft) {
+function readDrafts(profileId) {
+  const saved = readDraftStore();
+  if (!saved || saved.profileId !== profileId) return [];
+  return Array.isArray(saved.drafts) ? saved.drafts : [saved];
+}
+
+function writeDraft(profileId, version, draft) {
   try {
-    if (draft) sessionStorage.setItem(draftKey, JSON.stringify(draft));
+    const drafts = readDrafts(profileId).filter(item => item?.version !== version);
+    if (draft) drafts.push(draft);
+    if (drafts.length) sessionStorage.setItem(draftKey, JSON.stringify({ profileId, drafts }));
     else sessionStorage.removeItem(draftKey);
   } catch {
     // The form still holds the draft when the browser blocks storage.
@@ -47,8 +55,14 @@ function writeDraft(draft) {
 }
 
 export function syncConversationDraftProfile(profileId) {
-  const saved = readDraft();
-  if (saved && saved.profileId !== profileId) writeDraft(null);
+  const saved = readDraftStore();
+  if (saved && saved.profileId !== profileId) {
+    try {
+      sessionStorage.removeItem(draftKey);
+    } catch {
+      // Drafts from another profile are excluded from reads.
+    }
+  }
 }
 
 function validLine(line) {
@@ -63,7 +77,7 @@ function control(action, label, style = 'outline') {
   return `<button class="button ${style}" type="button" data-conversation-action="${action}">${label}</button>`;
 }
 
-export function mountSenseiConversation(root, { profileId, request, escape, profileChanged }) {
+export function mountSenseiConversation(root, { profileId, request, escape, profileChanged, mode }) {
   const lifecycle = new AbortController();
   const events = { signal: lifecycle.signal };
   const current = () => !lifecycle.signal.aborted && root.isConnected;
@@ -85,6 +99,13 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
   let pending = null;
   let needsReload = false;
   let command = null;
+  const free = mode === 'free';
+
+  function readPath(parameters) {
+    const query = new URLSearchParams(parameters);
+    if (free) query.set('mode', 'free');
+    return query.size ? endpoint + '?' + query : endpoint;
+  }
 
   function languages() {
     const limits = state?.voice;
@@ -130,6 +151,7 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
     }
     const { scene, session, step, context, voice: limits } = data ?? {};
     if (data?.profileId !== profileId || !isText(scene?.id) || !isText(scene.version) || !isText(scene.title) ||
+        (scene.id === 'tea-free-order') !== free ||
         !Number.isSafeInteger(scene.stepCount) || scene.stepCount < 1 || !validLine(scene.closing) ||
         (session !== null && (!isText(session?.id) || !['active', 'completed'].includes(session.status) ||
           !Number.isSafeInteger(session.stepIndex) || session.stepIndex < 0)) ||
@@ -150,15 +172,17 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
     if (!controls?.answer || !state.step) return;
     const text = controls.answer.value;
     const requestId = pending?.action === 'submit' ? pending.requestId : undefined;
-    draft = text || assisted ? { ...scope(), text, assisted, requestId } : null;
-    writeDraft(draft);
+    const binding = scope();
+    draft = text || assisted ? { ...binding, text, assisted, requestId } : null;
+    writeDraft(profileId, binding.version, draft);
   }
 
   function restoreDraft() {
-    const saved = draft ?? readDraft();
     const binding = scope();
+    const saved = draft?.version === binding.version ? draft
+      : readDrafts(profileId).find(item => item?.version === binding.version);
     if (!state.step || !saved || !Object.keys(binding).every(key => saved[key] === binding[key])) {
-      if (saved) writeDraft(null);
+      if (saved) writeDraft(profileId, binding.version, null);
       draft = null;
       return;
     }
@@ -258,16 +282,24 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
     </div>`;
   }
 
-  function renderFeedback(feedback) {
+  function clarification(feedback) {
+    return free && feedback?.outcome === 'review' && isText(feedback.reply?.ja) && isText(feedback.reply.ru)
+      ? feedback.reply : null;
+  }
+
+  function renderFeedback(feedback, reply) {
     if (!feedback) return '';
-    const title = { accepted: 'Ответ принят', retry: 'Попробуйте ещё раз', review: 'Ответ требует разбора' }[feedback.outcome];
+    const title = reply ? 'Sensei уточняет'
+      : { accepted: 'Ответ принят', retry: 'Попробуйте ещё раз', review: 'Ответ требует разбора' }[feedback.outcome];
     if (!title) return '';
     const style = { accepted: '', retry: 'incorrect', review: 'sensei-conversation-review' }[feedback.outcome];
     return `<section class="sensei-cafe-feedback" aria-label="Результат ответа" tabindex="-1">
       <div class="feedback ${style}">
         <p class="feedback-title">${title}</p>
-        ${feedback.explanation ? `<p>${escape(feedback.explanation)}</p>` : ''}
-        ${feedback.assisted ? '<p class="meta">Ответ с подсказкой</p>' : ''}
+        ${reply
+          ? `<p class="utterance-ja" lang="ja">${escape(reply.ja)}</p><p class="translation" lang="ru">${escape(reply.ru)}</p>`
+          : `${feedback.explanation ? `<p>${escape(feedback.explanation)}</p>` : ''}
+            ${feedback.assisted ? '<p class="meta">Ответ с подсказкой</p>' : ''}`}
       </div>
     </section>`;
   }
@@ -390,6 +422,8 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
     command = null;
     const { scene, session, step, context, feedback } = state;
     const completed = session?.status === 'completed';
+    const reply = clarification(feedback);
+    const result = renderFeedback(feedback, reply);
     root.innerHTML = `<section class="sensei-cafe-scene" aria-labelledby="sensei-conversation-title">
       <h2 id="sensei-conversation-title" tabindex="-1">${escape(scene.title)}</h2>
       ${renderSettings()}
@@ -398,8 +432,8 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
         <h3>Что уже обсудили</h3>
         <ul class="sensei-conversation-context">${context.map(item => `<li>${escape(item.label)}</li>`).join('')}</ul>
       </section>` : ''}
-      ${renderFeedback(feedback)}
-      ${step ? renderLine(step.line) + renderForm(step.instruction) : completed
+      ${reply && step ? '' : result}
+      ${step ? renderLine(step.line) + (reply ? result : '') + renderForm(step.instruction) : completed
         ? '<h3 id="sensei-conversation-complete" tabindex="-1">Разговор завершён</h3>' + renderLine(scene.closing) +
           '<div class="actions">' + control('start', 'Начать заново', 'primary') + '</div>'
         : '<p>Ответьте на реплики Sensei голосом или текстом. Во время ответа можно сделать паузу.</p>' +
@@ -516,7 +550,7 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
     needsReload = true;
     if (discardDraft) {
       draft = null;
-      writeDraft(null);
+      writeDraft(profileId, state.scene.version, null);
       if (controls.answer) controls.answer.value = '';
     } else {
       persistDraft();
@@ -533,7 +567,7 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
     root.innerHTML = '<p role="status">Загружаем разговор…</p>';
     try {
       if (!profileId) throw Object.assign(new Error('Разговор доступен в локальном профиле.'), { status: 403 });
-      const data = await request(endpoint, network());
+      const data = await request(readPath(), network());
       if (!current()) return;
       state = verify(data);
       pending = null;
@@ -590,9 +624,8 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
     controls.hintError.textContent = '';
     updateControls();
     try {
-      const query = new URLSearchParams({ hint: '1', sessionId, stepId });
       const settings = network();
-      const response = await request(endpoint + '?' + query, {
+      const response = await request(readPath({ hint: '1', sessionId, stepId }), {
         ...settings, signal: AbortSignal.any([settings.signal, task.signal]),
       });
       if (!active()) return;

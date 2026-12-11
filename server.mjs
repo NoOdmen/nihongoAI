@@ -15,6 +15,7 @@ import { gradeSpeaking, openSpeakingReviews } from './lib/recovery-speaking.mjs'
 import { gradeSenseiCafe, loadSenseiCafe } from './lib/sensei-cafe.mjs';
 import { gradeSenseiConversation, loadSenseiConversation } from './lib/sensei-conversation.mjs';
 import { loadSenseiConversationVoices } from './lib/sensei-conversation-voices.mjs';
+import { freeOrderContext, freeOrderSteps, freeOrderVersion, interpretFreeOrder } from './lib/sensei-free-order.mjs';
 import { loadSenseiListening } from './lib/sensei-listening.mjs';
 import { createSenseiVoice, phoneticLimits, VoiceError, voiceLimits, voiceMediaType } from './lib/sensei-voice.mjs';
 import { senseiRecognitionLanguages } from './lib/sensei-voice-language.mjs';
@@ -48,6 +49,14 @@ const senseiListening = loadSenseiListening(join(import.meta.dirname, 'knowledge
   senseiCafe, sourceRegistry, join(publicDir, 'audio'));
 const senseiConversation = loadSenseiConversation(join(import.meta.dirname, 'knowledge', 'sensei-conversation.json'),
   senseiCafe, senseiListening, sourceRegistry, join(publicDir, 'audio'));
+const senseiFreeOrder = {
+  id: 'tea-free-order', version: freeOrderVersion, title: 'Свободный заказ в кафе', closing: senseiConversation.closing,
+  steps: senseiConversation.steps.map(({ id, line }) => ({ id,
+    line: id === 'takeaway' ? { ...line, ru: 'Будете здесь или возьмёте с собой?' } : line,
+    ...freeOrderSteps[id],
+  })),
+};
+const senseiConversations = new Map([senseiConversation, senseiFreeOrder].map(scene => [scene.version, scene]));
 const conversationVoices = loadSenseiConversationVoices(join(import.meta.dirname, 'knowledge', 'sensei-conversation-voices.json'),
   senseiConversation, sourceRegistry, join(publicDir, 'audio'));
 const conversationVoiceChoices = [{ id: 'standard', label: 'Женский голос' },
@@ -510,16 +519,18 @@ function publicConversationLine({ audio, ...line }, stepId) {
     .map(voice => [voice.id, publicLessonAudio(voice.lines.get(stepId))])) };
 }
 
-function conversationView(session) {
-  const { id, version, title, steps, closing } = senseiConversation;
+function conversationView(scene, { session, facts }) {
+  const { id, version, title, steps, closing } = scene;
   const step = session?.status === 'active' ? steps[session.stepIndex] : null;
+  const context = version === freeOrderVersion
+    ? freeOrderContext(facts)
+    : steps.slice(0, session?.stepIndex ?? 0).map(({ id: stepId, acceptedContext: label }) => ({ stepId, label }));
   return {
     profileId: progress.profileId(),
     scene: { id, version, title, stepCount: steps.length, closing: publicConversationLine(closing, 'closing') },
     session,
     step: step ? { id: step.id, line: publicConversationLine(step.line, step.id), instruction: step.instruction } : null,
-    context: steps.slice(0, session?.stepIndex ?? 0)
-      .map(({ id: stepId, acceptedContext: label }) => ({ stepId, label })),
+    context,
     voice: { ...voiceAvailability, streaming: localVoice.enabled, languages: senseiRecognitionLanguages,
       voices: conversationVoiceChoices },
   };
@@ -527,19 +538,23 @@ function conversationView(session) {
 
 function conversationStep(store, version, sessionId, stepId) {
   if (!isUuid(sessionId) || !isCardKey(stepId)) throw new RequestError(400, 'Откройте реплику разговора.');
-  const session = store.current(senseiConversation.version);
-  const step = senseiConversation.steps[session?.stepIndex];
-  if (version !== senseiConversation.version || session?.id !== sessionId || session.status !== 'active' ||
+  const scene = senseiConversations.get(version);
+  const session = scene ? store.current(version) : null;
+  const step = scene?.steps[session?.stepIndex];
+  if (session?.id !== sessionId || session.status !== 'active' ||
       step?.id !== stepId) throw new RequestError(409, 'Реплика уже обновилась. Откройте текущий шаг.');
   return step;
 }
 
 async function localSenseiConversation(request) {
   const store = conversationStore();
-  const { version, steps } = senseiConversation;
   if (request.method === 'GET') {
-    const view = conversationView(store.current(version));
     const params = new URL(request.url, 'http://localhost').searchParams;
+    const mode = params.get('mode');
+    if (mode !== null && mode !== 'free') throw new RequestError(400, 'Выберите режим разговора.');
+    const scene = mode === 'free' ? senseiFreeOrder : senseiConversation;
+    const { version } = scene;
+    const view = conversationView(scene, store.snapshot(version));
     if (params.get('hint') !== '1') return view;
     const step = conversationStep(store, version, params.get('sessionId'), params.get('stepId'));
     return { ...view, hint: step.hint };
@@ -547,13 +562,15 @@ async function localSenseiConversation(request) {
 
   const input = await readJson(request);
   if (input?.profileId !== progress.profileId()) throw new RequestError(409, 'Открыт другой локальный профиль.');
-  if (input.version !== version) throw new RequestError(409, 'Разговор обновился. Откройте его ещё раз.');
+  const scene = senseiConversations.get(input.version);
+  if (!scene) throw new RequestError(409, 'Разговор обновился. Откройте его ещё раз.');
+  const { version, steps } = scene;
   if (!isUuid(input.requestId)) throw new RequestError(400, 'Проверьте действие и повторите.');
   if (input.action === 'start') {
     if (input.previousId !== null && !isUuid(input.previousId)) throw new RequestError(400, 'Откройте разговор ещё раз.');
     const session = store.start({ version, requestId: input.requestId, previousId: input.previousId });
     if (!session) throw new RequestError(409, 'Разговор уже начат. Откройте текущий шаг.');
-    return conversationView(session);
+    return conversationView(scene, version === freeOrderVersion ? store.snapshot(version) : { session });
   }
   const stepIndex = steps.findIndex(step => step.id === input.stepId);
   if (input.action !== 'submit' || !isUuid(input.sessionId) || stepIndex < 0 ||
@@ -561,19 +578,23 @@ async function localSenseiConversation(request) {
     throw new RequestError(400, 'Проверьте ответ на открытую реплику.');
   }
   const step = steps[stepIndex];
-  const result = gradeSenseiConversation(step, input.answer);
-  if (result === null) throw new RequestError(400, 'Введите реплику на японском.');
+  const feedback = version === freeOrderVersion ? interpretFreeOrder(step.id, input.answer) : null;
+  const result = version === freeOrderVersion ? feedback?.outcome : gradeSenseiConversation(step, input.answer);
+  if (!result) throw new RequestError(400, 'Введите реплику на японском.');
   const saved = store.submit({
     version, sessionId: input.sessionId, stepId: step.id, stepIndex, stepCount: steps.length,
     requestId: input.requestId, answer: input.answer, assisted: input.assisted, result,
+    ...(result === 'accepted' && feedback?.facts ? { facts: feedback.facts } : {}),
   });
   if (!saved) throw new RequestError(409, 'Разговор уже изменился. Откройте текущий шаг.');
   if (result === 'accepted') {
     conversationStreams.dropScope(conversationStreamScope(input.profileId, version, input.sessionId, step.id));
   }
-  return { ...conversationView(saved.session), feedback: { ...saved.feedback,
-    explanation: result === 'review' ? 'Этот вариант требует разбора. Можно попробовать другую формулировку.'
-      : step.explanation } };
+  const explanation = feedback?.explanation ?? (result === 'review'
+    ? 'Этот вариант требует разбора. Можно попробовать другую формулировку.' : step.explanation);
+  return { ...conversationView(scene, saved), feedback: { ...saved.feedback, explanation,
+    ...(feedback?.reply ? { reply: feedback.reply } : {}),
+  } };
 }
 
 async function transcribeSenseiConversation(request, response) {
