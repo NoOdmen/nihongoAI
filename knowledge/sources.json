@@ -353,7 +353,7 @@
         {
           "version": "lesson-routes-v1",
           "locator": "knowledge/lesson-routes.json",
-          "sha256": "a965421f495a64c93573a9203d728b83ec4403c583f9f19130081538dcfb5ce3",
+          "sha256": "90e15bbcdc37edec57b6772b7120321be5dc8734d63ff959f19e48706c6ca006",
           "rights": {
             "status": "approved",
             "evidence": "Авторский урок NihongoAI на основе грамматики и словаря стартового курса.",
@@ -392,7 +392,7 @@
                     "kind": "json-pointer",
                     "pointer": "/routes/0/kanji/checks/0"
                   },
-                  "sha256": "1ba5a09375186676ab2302d2c1d386f726afa6bdff01ad05e4358e69318e5f4f"
+                  "sha256": "04fa9f44f2003a0b1abc2cbbde8a875550754d91a40073c37c8c524aa2f63a08"
                 },
                 {
                   "id": "meeting-check-reading-library",
@@ -401,7 +401,7 @@
                     "kind": "json-pointer",
                     "pointer": "/routes/0/kanji/checks/1"
                   },
-                  "sha256": "db0d4bc7b2b38198e2d64d37384a5eafb0c9816d8752005c7cc2a0791d7c2de0"
+                  "sha256": "6d1f48e14813c14ff46183f06fc47ff902f36d9f4c207c40075bf96eb8faaa35"
                 },
                 {
                   "id": "meeting-check-grammar-place",
@@ -413,13 +413,31 @@
                   "sha256": "62c7ffa03cc31bc224912a03e8965ac70244b0d123738130e14527813709e613"
                 },
                 {
+                  "id": "meeting-check-grammar-time",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/routes/0/grammar/checks/1"
+                  },
+                  "sha256": "47ff3acc05d2f85445533d88bc986bf2107f2996a32fd92a664211b64463db52"
+                },
+                {
+                  "id": "meeting-check-grammar-place-question",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/routes/0/grammar/checks/2"
+                  },
+                  "sha256": "a0fece6fdacaf9c0c7d7186cbdbec13d0e5af1d64a553ca7c2fac22c8e2daf34"
+                },
+                {
                   "id": "meeting-route-reinforcement",
                   "status": "verified",
                   "position": {
                     "kind": "json-pointer",
                     "pointer": "/routes/0/reinforcement"
                   },
-                  "sha256": "53e6955241bda8488af98126ac78f3ea4c970ea4aeb97dd613581bdc39fa2159"
+                  "sha256": "0bf6092deaf47f2a9dfee2e554afd933383553b6a3dd6f99272513bdfb23c0d4"
                 },
                 {
                   "id": "meeting-route-delayed",
@@ -428,7 +446,7 @@
                     "kind": "json-pointer",
                     "pointer": "/routes/0/delayed"
                   },
-                  "sha256": "207a596cf78c129ff6c107403131e1b83e1e820b60e5fb2e84bc137b3205aab9"
+                  "sha256": "f221b30242a6feeaf888c6059f92e7ae0ee9cc8778bd1563bbb82e4ec5422b42"
                 }
               ]
             }

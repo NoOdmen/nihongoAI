@@ -153,6 +153,7 @@ export function mountLessonRoute(root, { lesson, part, profileId, request, escap
   function readingQuestion(content) {
     const { question, index, total, canHint, hint } = content;
     const free = ['reinforcement', 'delayed'].includes(view.data.step);
+    const showContinue = view.data.feedback && !(free && view.data.feedback.status === 'incorrect');
     const progress = Number.isInteger(index) && total > 1
       ? `<p class="meta">Задание ${index + 1} из ${total}</p>` : '';
     const options = question.kind === 'choice' ?
@@ -170,7 +171,7 @@ export function mountLessonRoute(root, { lesson, part, profileId, request, escap
         ${hint.translation ? `<p>${escape(hint.translation)}</p>` : ''}
         ${hint.text ? `<p>${escape(hint.text)}</p>` : ''}
       </div>` : ''}
-      ${view.data.feedback ? advance('Продолжить') : `
+      ${showContinue ? advance('Продолжить') : `
         <form data-route-answer aria-labelledby="lesson-route-question">
           <fieldset class="lesson-route-fields"${view.pending ? ' disabled' : ''}>
             ${options}
@@ -309,8 +310,8 @@ export function mountLessonRoute(root, { lesson, part, profileId, request, escap
       const changed = step !== data.step || content?.question?.id !== data.content?.question?.id;
       if (changed) view.draft = '';
       if (changed || mode !== data.mode) view.revealed.clear();
-      focus = data.feedback ? '#lesson-route-feedback' : name === 'preference' ? '#lesson-route-furigana' :
-        name === 'hint' ? '#lesson-route-hint' : '#lesson-route-step';
+      focus = name === 'hint' ? '#lesson-route-hint' : data.feedback ? '#lesson-route-feedback' :
+        name === 'preference' ? '#lesson-route-furigana' : '#lesson-route-step';
       if (data.state) updateState(data.state);
     } catch (error) {
       if (!current()) return;

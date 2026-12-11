@@ -134,13 +134,13 @@ try {
   await button('Проверить слова').click();
   await heading('Проверка слов').waitFor();
   await lesson().getByText('Задание 1 из 2', { exact: true }).waitFor();
-  await choice('図書館');
+  await choice('駅', 'Разберём ответ');
   await lesson().getByText('Задание 2 из 2', { exact: true }).waitFor();
   await choice('五時', 'Разберём ответ');
   await heading('Кандзи из этих слов').waitFor();
   assert.equal(await stage().innerText(), 'Кандзи');
   await selectMode('unfamiliar');
-  assert.equal(await lesson().locator('ruby rt').filter({ hasText: /^としょかん$/u }).count(), 0);
+  assert.ok(await lesson().locator('ruby rt').filter({ hasText: /^としょかん$/u }).count() > 0);
   assert.ok(await lesson().locator('ruby rt').filter({ hasText: /^なんじ$/u }).count() > 0);
 
   await button('Проверить чтение').click();
@@ -161,9 +161,18 @@ try {
   await lesson().locator('ruby rt').filter({ hasText: /^としょかん$/u }).waitFor();
   await button('Попробовать').click();
   await choice('で');
+  await textAnswer('に');
+  await button('Продолжить').click();
+  await textAnswer('どこで');
+  await button('Продолжить').click();
   await heading('Самостоятельное закрепление').waitFor();
   assert.equal(await stage().innerText(), 'Закрепление');
   assert.equal(await lesson().locator('.prompt-ja').count(), 0);
+  await textAnswer('こんにちは。', 'Разберём ответ');
+  assert.equal(await stage().innerText(), 'Закрепление');
+  await page.reload();
+  await feedback().getByText('Разберём ответ', { exact: true }).waitFor();
+  await lesson().getByRole('textbox').waitFor();
 
   const submissions = [];
   await page.route('**/api/lesson-route?**', async interception => {
@@ -175,13 +184,13 @@ try {
     assert.equal(accepted.status(), 200);
     await interception.abort('connectionreset');
   });
-  await lesson().getByRole('textbox').fill('駅の前で四時に会いましょう。');
+  await lesson().getByRole('textbox').fill('えきの前で四時に会いましょう。');
   await button('Проверить ответ').click();
   await button('Повторить отправку').waitFor();
-  assert.equal(await lesson().getByRole('textbox').inputValue(), '駅の前で四時に会いましょう。');
+  assert.equal(await lesson().getByRole('textbox').inputValue(), 'えきの前で四時に会いましょう。');
   await button('Повторить отправку').click();
   await heading('Урок пройден').waitFor();
-  await feedback().getByText('Выполнено самостоятельно', { exact: true }).waitFor();
+  await feedback().getByText('Выполнено с помощью', { exact: true }).waitFor();
   await feedback().getByText('Источник задания', { exact: true }).click();
   await feedback().getByText('Версия', { exact: true }).waitFor();
   assert.deepEqual(submissions[0], submissions[1]);
@@ -205,7 +214,7 @@ try {
   await heading('Отложенная проверка завершена').waitFor();
   await page.goto(server.url + '/#/progress');
   await page.getByText('Справился самостоятельно позже', { exact: true }).waitFor();
-  await page.getByText('Выполнено самостоятельно', { exact: true }).waitFor();
+  await page.getByText('Выполнено с помощью', { exact: true }).waitFor();
   await assertNoOverflow();
   await page.goto(server.url + '/#/transfers');
   await transfer().and(page.locator('[data-status="complete"]')).waitFor();

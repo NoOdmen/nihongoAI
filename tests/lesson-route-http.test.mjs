@@ -41,7 +41,8 @@ async function finishPreparation(server, view) {
     ['words-check', 'answer', '四時'], ['words-check', 'advance'], ['kanji', 'advance'],
     ['kanji-check', 'hint'], ['kanji-check', 'answer', 'なんじ'], ['kanji-check', 'advance'],
     ['kanji-check', 'answer', 'としょかん'], ['kanji-check', 'advance'], ['grammar', 'advance'],
-    ['grammar-check', 'answer', 'で'], ['grammar-check', 'advance'],
+    ['grammar-check', 'answer', 'で'], ['grammar-check', 'advance'], ['grammar-check', 'answer', 'に'],
+    ['grammar-check', 'advance'], ['grammar-check', 'answer', 'どこで'], ['grammar-check', 'advance'],
   ]) {
     assert.equal(view.step, step);
     if (action === 'answer') assert.equal(Object.hasOwn(view.content.question, 'answers'), false);
@@ -149,9 +150,21 @@ test('Четыре шага, сохранение места, повтор за�
     const delayed = await ok(server, lessonPath('delayed'));
     assert.equal(delayed.step, 'delayed');
     assert.equal(Object.hasOwn(delayed.content.question, 'ja'), false);
-    const aided = await stepAction(server, delayed, 'hint');
-    assert.ok(aided.content.hint);
-    const final = await stepAction(server, aided, 'answer', { answer: '図書館の前で五時に会いましょう。' });
+    assert.equal(Object.hasOwn(delayed.content.question, 'mistakes'), false);
+    const wrongTime = command(delayed, 'answer', { answer: '４時に 図書館の前で 会いましょう。' });
+    const retry = await ok(server, 'lesson-route', wrongTime);
+    assert.equal(retry.step, 'delayed');
+    assert.equal(retry.progress.delayed, null);
+    assert.equal(retry.feedback.status, 'incorrect');
+    assert.equal(Object.hasOwn(retry.content, 'hint'), false);
+    assert.equal((await ok(server, 'lesson-route', wrongTime)).revision, retry.revision);
+    assert.equal((await ok(server, 'transfers')).schedule.filter(item => item.lessonId === lessonId && item.status === 'due').length, 1);
+    await server.stop();
+    server = await launch(root, profile);
+    const retryAfterRestart = await ok(server, lessonPath('delayed'));
+    assert.equal(retryAfterRestart.revision, retry.revision);
+    assert.equal(retryAfterRestart.feedback.status, 'incorrect');
+    const final = await stepAction(server, retryAfterRestart, 'answer', { answer: '図書館の前で五時に会いましょう。' });
     assert.equal(final.progress.delayed, 'assisted');
     assert.equal(final.step, 'delayed-complete');
     assert.ok(!(await ok(server, 'study-plan?mode=today')).steps.some(step => step.kind === 'transfers'));
@@ -188,7 +201,7 @@ test('Незнакомый вариант сохраняется на разбо
     server = await launch(root, profile);
     assert.equal((await ok(server, lessonPath('main'))).progress.reviews[0].answer, alternative);
     const delayed = await ok(server, lessonPath('delayed'));
-    const final = await stepAction(server, delayed, 'answer', { answer: '５時に図書館の前で会いましょう' });
+    const final = await stepAction(server, delayed, 'answer', { answer: '５時に図書館のまえで会いましょう' });
     assert.equal(final.progress.delayed, 'independent');
     assert.equal(final.progress.reinforcement, 'review');
     assert.equal((await ok(server, 'session')).state.guide[lessonId].delayed, 'independent');
