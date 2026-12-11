@@ -2,6 +2,48 @@
   "formatVersion": 1,
   "practices": [
     {
+      "id": "konomi-negative-requests",
+      "topicId": "n4-te-form-and-requests",
+      "skillId": "grammar",
+      "title": "Просьба в двух регистрах",
+      "sources": [
+        {
+          "title": "Emiko Konomi · Beginning Japanese for Professionals, Book 3",
+          "url": "https://pdx.pressbooks.pub/beginningjapanese3/chapter/lesson-10-%E5%BF%83%E5%BE%97-can-dos-and-cannot-do/",
+          "locator": "Lesson 10.1 · Grammar Notes 10-1-2, Negative Requests"
+        }
+      ],
+      "prompt": "Попросите по-японски оставить коробку закрытой до прихода техника. Сначала обратитесь к приятелю, затем к незнакомому сотруднику. Сформулируйте обе просьбы и объясните, что меняется в обращении.",
+      "selfCheck": [
+        "В обеих репликах просьба относится к открыванию коробки, а приход техника задаёт, до какого момента нужно подождать.",
+        "В просьбе с ないで приятелю подходит короткая форма, а незнакомому сотруднику уместно вежливое завершение вроде ください или いただけませんか."
+      ]
+    },
+    {
+      "id": "konomi-permission-and-prohibition",
+      "topicId": "n4-permission-and-prohibition",
+      "skillId": "reading",
+      "title": "Когда можно фотографировать",
+      "sources": [
+        {
+          "title": "Emiko Konomi · Beginning Japanese for Professionals, Book 3 · Lesson 10.2",
+          "url": "https://pdx.pressbooks.pub/beginningjapanese3/chapter/dialogue-10-2/",
+          "locator": "Dialogue 2 и Grammar Notes 10-2-1"
+        },
+        {
+          "title": "Emiko Konomi · Beginning Japanese for Professionals, Book 3 · Lesson 10.3",
+          "url": "https://pdx.pressbooks.pub/beginningjapanese3/chapter/lesson-10-3/",
+          "locator": "Dialogue 3 и Grammar Notes 10-3-1"
+        }
+      ],
+      "prompt": "Прочитайте оба диалога и найдите разрешение с ограничением и запрет. Затем прочитайте новое объявление мастерской и перескажите правила посетителю по-японски. «フラッシュを使わなければ、作品を撮影してもいいです。試験エリアでは撮影してはいけません。」",
+      "selfCheck": [
+        "Во втором диалоге разрешение связано с ограничением. В третьем действуют запреты, в том числе в более мягкой по звучанию формулировке.",
+        "Посетителю ясно, что без вспышки изделие фотографировать можно, но в зоне испытаний фотографировать нельзя даже без вспышки.",
+        "В ответе разрешение и запрет выражены разными конструкциями, например てもいいです и てはいけません."
+      ]
+    },
+    {
       "id": "ndl-library-visit",
       "topicId": "n2-conditions-and-exceptions",
       "skillId": "reading",
