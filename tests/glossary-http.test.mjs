@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import test from 'node:test';
@@ -44,6 +44,38 @@ test('словарная справка объединяет авторские 
     assert.equal(builtIn.entries[0].source.kind, 'course');
     assert.equal(builtIn.entries[0].source.lessonId, 'introductions');
     assert.match(builtIn.entries[0].source.position, /^\/lessons\/0\//u);
+
+    const sceneSpecs = [
+      { file: 'sensei-conversation.json', lessonId: 'cafe-order', words: [
+        ['店内', 'てんない', 1], ['お召し上がり', 'おめしあがり', 1, '召し上がる'],
+        ['お持ち帰り', 'おもちかえり', 1, '持ち帰り'], ['お砂糖', 'おさとう', 2, '砂糖'],
+      ] },
+      { file: 'sensei-meeting.json', lessonId: 'meeting-plans', words: [
+        ['待ち合わせ', 'まちあわせ', 0], ['東口', 'ひがしぐち', 0],
+        ['午後', 'ごご', 1], ['大丈夫ですか', 'だいじょうぶですか', 2, '大丈夫'],
+      ] },
+    ];
+    for (const { file, lessonId, words } of sceneSpecs) {
+      const scene = JSON.parse(await readFile(join(root, 'knowledge', file), 'utf8'));
+      for (const [query, reading, stepIndex, base] of words) {
+        const { status, data } = await lookup(second, query);
+        assert.equal(status, 200);
+        const [entry] = data.entries;
+        assert.equal(entry.term, base ?? query);
+        assert.equal(entry.matchedReading ?? entry.reading, reading);
+        if (base) {
+          assert.equal(entry.matchedForm, query);
+          assert.ok(entry.analysis);
+        }
+        const { ja, ru } = scene.steps[stepIndex].line;
+        assert.ok(ja.includes(query));
+        assert.deepEqual(entry.source, {
+          kind: 'course', title: scene.title, version: scene.version, conversationId: scene.id, lessonId,
+          lessonTitle: course.lessons.find(lesson => lesson.id === lessonId).title,
+          position: `/steps/${stepIndex}/line/ja`, example: { ja, ru },
+        });
+      }
+    }
 
     const anki = (await lookup(first, 'БЕРЕГ　ОЗЕРА')).data.entries[0];
     assert.equal(anki.term, '湖畔');

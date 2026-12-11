@@ -118,7 +118,7 @@ for (const file of [...listening.assets.keys(), ...dictation.assets.keys(), ...c
   ...phonetics.assets.keys(), ...senseiPronunciation.assets.keys()]) {
   files.push('public/audio/' + file);
 }
-openCourseGlossary(course);
+openCourseGlossary(course, [conversation, meeting]);
 if (course.lessons.length < 3) throw new Error('В релизе должно быть не менее трёх уроков.');
 if (root === target) throw new Error('Выберите отдельную папку сборки.');
 for (const file of files) {

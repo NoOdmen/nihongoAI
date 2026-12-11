@@ -1640,7 +1640,7 @@ function render(focus = true) {
   }
   if (route.conversation) {
     closeSenseiConversation = mountSenseiConversation(main.querySelector('#sensei-conversation'), {
-      profileId: offline.profileId, request, escape, mode: route.conversation,
+      profileId: offline.profileId, request, escape, mode: route.conversation, glossaryButton,
       openReview: route.openReview, pronunciationHref,
       profileChanged: () => loadAppSession().catch(() => {}),
     });
@@ -3637,7 +3637,7 @@ async function loadKnowledgeLibrary(active, { append = false, focus } = {}) {
 }
 
 function selectedReadingText(control) {
-  const scope = control.closest('[data-library-fragment], .reading');
+  const scope = control.closest('[data-library-fragment], .reading, [data-conversation-glossary]');
   const selection = document.getSelection();
   if (!scope || !selection || selection.isCollapsed || selection.rangeCount !== 1) return '';
   const range = selection.getRangeAt(0);
@@ -4408,14 +4408,25 @@ function glossaryButton() {
   return '<button class="button outline" type="button" data-action="glossary-open" aria-haspopup="dialog">Словарь</button>';
 }
 
+function glossaryPosition(source) {
+  return typeof source?.position === 'string' ? source.position : source?.position?.pointer;
+}
+
+function glossaryConversationExample(source) {
+  const example = source?.example;
+  return source?.conversationId && typeof example?.ja === 'string' && example.ja.trim() &&
+    typeof example.ru === 'string' && example.ru.trim() ? example : null;
+}
+
 function glossarySource(source) {
   if (source?.kind === 'course') {
     const lesson = course.lessons.find(item => item.id === source.lessonId);
     const title = source.lessonTitle || lesson?.title;
     const link = lesson && title ? `<a class="text-link" href="${escape(lessonLink(lesson))}" data-action="glossary-source">${cardText(title)}</a>` :
       title ? cardText(title) : '';
-    const position = typeof source.position === 'string' ? source.position : source.position?.pointer;
-    const sourceDetails = [source.title ? cardText(source.title) : 'Курс NihongoAI', source.version && `версия ${escape(source.version)}`, link]
+    const position = glossaryPosition(source);
+    const sourceTitle = source.title ? cardText(source.conversationId ? `Сцена «${source.title}»` : source.title) : 'Курс NihongoAI';
+    const sourceDetails = [sourceTitle, source.version && `версия ${escape(source.version)}`, link]
       .filter(Boolean).join(' · ');
     return `<p class="meta glossary-source">${sourceDetails}${position ?
       ` <code>${escape(position)}</code>` : ''}</p>`;
@@ -4431,16 +4442,25 @@ function glossarySource(source) {
 
 function lessonGlossaryDraft(entry) {
   const lesson = route.page === 'lesson' ? route.lesson : null;
-  if (!lesson || !offline.profileId || entry.source?.kind !== 'course' || entry.source.lessonId !== lesson.id) return null;
-  const forms = [entry.matchedForm, entry.term, ...(entry.forms ?? []).map(form => form.text)].filter(Boolean);
-  const index = lesson.examples.findIndex(example => forms.some(form => example.ja.includes(form)));
-  if (index < 0) return null;
-  const example = lesson.examples[index];
+  const { source } = entry;
+  if (!lesson || !offline.profileId || source?.kind !== 'course' || source.lessonId !== lesson.id) return null;
+  let example = glossaryConversationExample(source);
+  let sourceLabel;
+  if (example) {
+    const position = glossaryPosition(source);
+    sourceLabel = position ? `Сцена «${source.title}» · ${position}` : `Сцена «${source.title}»`;
+  } else {
+    const forms = [entry.matchedForm, entry.term, ...(entry.forms ?? []).map(form => form.text)].filter(Boolean);
+    const index = lesson.examples.findIndex(example => forms.some(form => example.ja.includes(form)));
+    if (index < 0) return null;
+    example = lesson.examples[index];
+    sourceLabel = `Урок «${lesson.title}» · реплика ${index + 1}`;
+  }
   return {
     prompt: entry.matchedForm || entry.term,
     answer: [entry.matchedReading || entry.reading, entry.meaning, '', example.ja, example.ru].join('\n').trim(),
     linkedLessonId: lesson.id,
-    sourceLabel: `Урок «${lesson.title}» · реплика ${index + 1}`,
+    sourceLabel,
   };
 }
 
@@ -4452,12 +4472,14 @@ function glossaryEntry(entry, draftIndex) {
   const forms = entry.forms?.length ? `<ul class="glossary-forms" aria-label="Другие формы">${entry.forms.map(form => `<li>
     ${cardText(form.text)}${form.reading && form.reading !== form.text ? ` ${jp(form.reading)}` : ''}
     ${form.label ? `<span class="meta">${escape(form.label)}</span>` : ''}</li>`).join('')}</ul>` : '';
+  const example = glossaryConversationExample(entry.source);
   return `<li class="glossary-entry">
     <h3>${cardText(entry.term)}${reading}</h3>
     <p class="glossary-meaning">${cardText(entry.meaning)}</p>
     ${entry.partOfSpeech ? `<p class="meta">${escape(entry.partOfSpeech)}</p>` : ''}
     ${matched}${typeof entry.analysis === 'string' && entry.analysis ? `<p class="meta">${cardText(entry.analysis)}</p>` : ''}
-    ${forms}${glossarySource(entry.source)}
+    ${forms}${example ? `<p lang="ja">${cardText(example.ja)}</p><p class="translation" lang="ru">${cardText(example.ru)}</p>` : ''}
+    ${glossarySource(entry.source)}
     ${draftIndex !== undefined ? `<button class="button outline" type="button" data-action="glossary-draft" data-index="${draftIndex}">В карточку</button>` : ''}
   </li>`;
 }
@@ -4481,7 +4503,8 @@ function openGlossary(trigger, selected) {
     <ul id="glossary-results" class="glossary-results"></ul>
   </dialog>`);
   const dialog = main.querySelector('#glossary-dialog');
-  const active = { dialog, trigger, profileId: offline.profileId, hash: location.hash, request: null };
+  const active = { dialog, trigger, profileId: offline.profileId, hash: location.hash, request: null,
+    scene: trigger.closest('[data-conversation-glossary]')?.parentElement };
   glossaryView = active;
   dialog.addEventListener('cancel', event => {
     event.preventDefault();
@@ -4512,7 +4535,11 @@ function closeGlossary(restoreFocus = true) {
   active.request?.abort();
   active.dialog.close();
   active.dialog.remove();
-  if (restoreFocus && active.trigger.isConnected) active.trigger.focus();
+  if (restoreFocus) {
+    const trigger = active.trigger.isConnected ? active.trigger
+      : active.scene?.querySelector('[data-conversation-glossary] [data-action="glossary-open"]');
+    trigger?.focus();
+  }
 }
 
 function resetGlossaryOutput(active) {

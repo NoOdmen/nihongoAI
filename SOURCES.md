@@ -59,6 +59,8 @@
 
 Статьи написаны для авторского курса NihongoAI и ссылаются на видимые японские реплики, правила или текст задания. Чтение и формы `会う` сверены с OJAD Токийского университета. Употребление вежливых форм и формул обслуживания сверено по веб-примерам Japan Foundation. [OJAD](https://www.gavo.t.u-tokyo.ac.jp/ojad/search/index/display:print/textbook:8/section:4/order:name) · [Заказ в кафе](https://www.kyozai.jpf.go.jp/kyozai/material/KTS00140/ja/render.do) · [Примеры вежливых форм](https://www.kyozai.jpf.go.jp/kyozai/material/BMA00088/ja/render.do) · [Подтверждение просьбы](https://www.kyozai.jpf.go.jp/kyozai/material/BMA00018/ja/render.do).
 
+Восемь статей для тренировочных разговоров используют авторские реплики `sensei-conversation-v1` и `sensei-meeting-v1`. В каждой указаны выпуск и позиция реплики. Для `召し上がる`, `持ち帰り`, `待ち合わせ` и `東口` использованы словарные ориентиры. [NINJAL · 召し上がる](https://mmsrv.ninjal.ac.jp/kamus/data/item2111.html) · [Kotobank · 持ち帰り](https://kotobank.jp/word/%E6%8C%81%E5%B8%B0-2087809) · [Kotobank · 待ち合わせる](https://kotobank.jp/word/%E5%BE%85%E5%90%88%E3%81%9B%E3%82%8B-634567) · [NDL · 東口](https://ndlsearch.ndl.go.jp/books/R100000076-I2002037ea9613Zvvo09E).
+
 ## Начальные упражнения по кане
 
 Пять гласных каждой азбуки сверены с таблицей хираганы и катаканы Japan Foundation. Тренировочные сочетания и объяснения написаны для NihongoAI. Версия `foundations-v1` и позиции восьми заданий закреплены в реестре `knowledge/sources.json`. [Таблица Japan Foundation](https://www.erin.jpf.go.jp/en/extra/syllabary/).

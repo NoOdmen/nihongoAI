@@ -131,11 +131,73 @@ try {
   assert.equal(await entries.locator('[data-glossary-fixture]').count(), 0);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true);
   await page.keyboard.press('Escape');
+
+  const sceneChecks = [
+    { path: '/#/lesson/cafe-order?conversation=1', word: 'いらっしゃいませ', meaning: /Добро пожаловать/u, draft: '冷たい紅茶を' },
+    { path: '/#/lesson/meeting-plans?conversation=meeting', word: '東口', meaning: 'ひがしぐち', draft: '東口で会いましょう' },
+  ];
+  for (const scene of sceneChecks) {
+    await page.goto(server.url + scene.path);
+    const conversation = page.locator('#sensei-conversation');
+    await button(conversation, 'Начать разговор').click();
+    const draft = conversation.getByLabel('Ваш ответ на японском');
+    await draft.fill(scene.draft);
+    await button(conversation, 'Дай подумать').press('Enter');
+    const pause = conversation.getByRole('heading', { name: 'Пауза', exact: true });
+    await pause.waitFor();
+    const beforeGlossary = await exportedHistory();
+    const glossary = button(conversation, 'Словарь');
+    const line = conversation.locator('.sensei-cafe-line .utterance-ja').filter({ hasText: scene.word }).first();
+    assert.equal(await selectText(line, scene.word), true);
+    const [lookup] = await Promise.all([glossaryResponse(scene.word), glossary.click()]);
+    assert.equal(lookup.status(), 200);
+    assert.equal(await field.inputValue(), scene.word);
+    await entries.getByText(scene.meaning, { exact: typeof scene.meaning === 'string' }).first().waitFor();
+    if (scene.word === '東口') {
+      const { entries: found } = await lookup.json();
+      const entry = found.find(item => item.term === scene.word);
+      assert.equal(entry.reading, 'ひがしぐち');
+      assert.equal(entry.source.position, '/steps/0/line/ja');
+      assert.equal(entry.source.example.ja, await line.innerText());
+      await entries.getByText('/steps/0/line/ja', { exact: true }).waitFor();
+      await field.fill('会いましょう');
+      const [manual] = await Promise.all([glossaryResponse('会いましょう'), field.press('Enter')]);
+      assert.equal(manual.status(), 200);
+      await entries.getByText(/предлагает встретиться/u).waitFor();
+      await button(dialog, 'Закрыть').press('Enter');
+    } else await page.keyboard.press('Escape');
+    await dialog.waitFor({ state: 'hidden' });
+    assert.equal(await glossary.evaluate(element => element === document.activeElement), true);
+    assert.equal(await pause.isVisible(), true);
+    await button(conversation, 'Ответить текстом').press('Enter');
+    assert.equal(await draft.inputValue(), scene.draft);
+    assert.equal(await draft.evaluate(element => element === document.activeElement), true);
+    assert.deepEqual(await exportedHistory(), beforeGlossary);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true);
+
+    if (scene.word === '東口') {
+      assert.equal(await selectText(line, scene.word), true);
+      await glossary.click();
+      await button(entries.first(), 'В карточку').press('Enter');
+      const cardDraft = page.locator('#card-editor-form');
+      await cardDraft.waitFor();
+      assert.equal(await cardDraft.locator('#card-editor-prompt').inputValue(), '東口');
+      const cardAnswer = await cardDraft.locator('#card-editor-answer').inputValue();
+      assert.match(cardAnswer, /^ひがしぐち\n/u);
+      assert.match(cardAnswer, /待ち合わせ場所は、駅の前と東口のどちらがいいですか。/u);
+      assert.equal(await cardDraft.locator('#card-editor-lesson').inputValue(), 'meeting-plans');
+      assert.match(await cardDraft.locator('#card-editor-source').inputValue(), /Сцена.*\/steps\/0\/line\/ja/u);
+      await button(cardDraft, 'Отмена').press('Enter');
+      await cardDraft.waitFor({ state: 'hidden' });
+      assert.deepEqual(await exportedHistory(), beforeGlossary);
+    }
+  }
+
   assert.deepEqual(errors, []);
   const history = await (await fetch(server.url + '/api/progress/export')).json();
   assert.deepEqual(history.attempts, []);
   assert.deepEqual(history.memory.reviews, []);
-  console.log('Словарь: выделение в уроке и библиотеке, чтение, Anki, безопасный текст и клавиатура на 320 px.');
+  console.log('Словарь: выделение в уроке, библиотеке и разговорах Sensei, Anki, безопасный текст, черновик, пауза и клавиатура на 320 px.');
 } finally {
   if (browser) await browser.close();
   if (server) await server.stop();

@@ -143,7 +143,7 @@ const senseiRepairPrefix = 'sensei-repair-';
 const repairLessonNames = new Map(course.lessons.flatMap(lesson => lesson.exercises.map(exercise => [exercise.id, lesson.title])));
 const lessonRoutes = loadLessonRoutes(join(import.meta.dirname, 'knowledge', 'lesson-routes.json'), course, sourceRegistry);
 const lessonsById = new Map(course.lessons.map(lesson => [lesson.id, lesson]));
-const courseGlossary = openCourseGlossary(course);
+const courseGlossary = openCourseGlossary(course, [senseiConversation, senseiMeeting]);
 const lessonIds = new Set(course.lessons.map(lesson => lesson.id));
 const diagnostics = new Map(course.diagnostic.map(exercise => [exercise.id, exercise]));
 const lessonExercises = new Map(course.lessons.flatMap(lesson =>

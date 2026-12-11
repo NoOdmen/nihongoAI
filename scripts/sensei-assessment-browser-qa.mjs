@@ -238,6 +238,7 @@ try {
     assert.equal(new URL(page.url()).hash, checkHash);
     await use(button('Начать проверку'));
     const first = await assertActive(scene, 0);
+    assert.equal(await button('Словарь').count(), 0);
     assert.notEqual(first.session.id, practice.session.id);
     const sessionId = first.session.id;
     await assertNoServerHelp(first);
@@ -250,6 +251,7 @@ try {
     assert.equal(await heading('Пауза', 3).evaluate(node => document.activeElement === node), true);
     assert.equal(await button('Подсказка').count(), 0);
     assert.equal(await button('Ещё подсказка').count(), 0);
+    assert.equal(await button('Словарь').count(), 0);
     assert.equal(await textbox().inputValue(), scene.draft);
     await use(button('Ответить текстом'));
     assert.equal(await textbox().evaluate(node => document.activeElement === node), true);

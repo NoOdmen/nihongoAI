@@ -338,7 +338,8 @@ function control(action, label, style = 'outline') {
   return `<button class="button ${style}" type="button" data-conversation-action="${action}">${label}</button>`;
 }
 
-export function mountSenseiConversation(root, { profileId, request, escape, profileChanged, mode, openReview, pronunciationHref }) {
+export function mountSenseiConversation(root, { profileId, request, escape, profileChanged, mode, openReview, pronunciationHref,
+  glossaryButton }) {
   const lifecycle = new AbortController();
   const events = { signal: lifecycle.signal };
   const current = () => !lifecycle.signal.aborted && root.isConnected;
@@ -363,6 +364,7 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
   const alternateMode = Object.hasOwn(alternateSceneIds, mode) ? mode : null;
   const expectedSceneId = alternateMode ? alternateSceneIds[alternateMode] : null;
   const assessment = Object.hasOwn(assessmentSceneIds, mode);
+  const useGlossary = !assessment && typeof glossaryButton === 'function';
 
   function readPath() {
     return alternateMode ? endpoint + '?' + new URLSearchParams({ mode: alternateMode }) : endpoint;
@@ -606,7 +608,7 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
 
   function renderClarification(reply) {
     const recording = clarificationAudio(reply);
-    return `<p class="utterance-ja" lang="ja">${escape(reply.ja)}</p><p class="translation" lang="ru">${escape(reply.ru)}</p>
+    return `<p class="utterance-ja" lang="ja"${useGlossary ? ' data-glossary-text' : ''}>${escape(reply.ja)}</p><p class="translation" lang="ru">${escape(reply.ru)}</p>
       ${recording ? `<div class="actions">
         ${control('play-clarification', 'Прослушать уточнение')}
         ${control('play-clarification-slow', 'Прослушать уточнение медленнее')}
@@ -649,9 +651,9 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
   function renderLine(line) {
     return `<article class="sensei-cafe-line" aria-label="Реплика Sensei">
       <p class="meta">Sensei</p>
-      ${assessment ? '' : `<p class="utterance-ja" lang="ja">${escape(line.ja)}</p>
+      ${assessment ? '' : `<p class="utterance-ja" lang="ja"${useGlossary ? ' data-glossary-text' : ''}>${escape(line.ja)}</p>
         <p class="translation">${escape(line.ru)}</p>`}
-      <div class="actions">${control('play', 'Прослушать Sensei')}</div>
+      <div class="actions">${control('play', 'Прослушать Sensei')}${useGlossary ? glossaryButton() : ''}</div>
       <p class="meta" data-conversation-credit>${escape(lineAudio(line).label)}</p>
       ${assessment ? '' : renderParts(line)}
       <audio preload="none" hidden></audio>
@@ -792,7 +794,7 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
     const feedback = assessment ? null : state.feedback;
     const reply = clarification(feedback);
     const result = renderFeedback(feedback, reply);
-    root.innerHTML = `<section class="sensei-cafe-scene" aria-labelledby="sensei-conversation-title">
+    root.innerHTML = `<section class="sensei-cafe-scene" aria-labelledby="sensei-conversation-title"${useGlossary ? ' data-conversation-glossary' : ''}>
       <h2 id="sensei-conversation-title" tabindex="-1">${escape(scene.title)}</h2>
       ${renderSettings()}
       ${step ? `<p class="meta">Шаг ${session.stepIndex + 1} из ${scene.stepCount}</p>` : ''}
