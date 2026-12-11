@@ -45,6 +45,15 @@
 | Irodori Starter | `n5-preferences-understanding-and-reasons` / `reading` | 984 | `18c7123c7dfc6a48398b5f43540e358e8c0ab4b6ef8e523037532d0c9e6ef07c` |
 | Irodori Starter | `n5-preferences-understanding-and-reasons` / `reading` | 987 | `7deed437a934b250c9be8337760d0efe31c0a695e7bc2110b858f91e834ab1fe` |
 
+В накопительной копии `.local/reference-docx-minna-10-12` 32 ссылки. Четыре новые используют допуск Konomi Book 2 и Irodori Elementary 1. Для остальных форм тем 10–12 в карте указаны внешние справки. [Запуск профиля](MINNA_RECOVERY.md#материалы-для-тем-1012) · [Реестр Word](knowledge/reference-docx-coverage.json).
+
+| Источник | Тема и навык | Абзац | SHA-256 фрагмента |
+|---|---|---:|---|
+| Konomi Book 2 | `n5-quantity-duration-frequency` / `reading` | 1931 | `5741349a3f9584057ccd0cfeca62e702ffcf2a04fd6de7eb33860b1cbe0612e4` |
+| Irodori Elementary 1 | `n5-past-descriptions-and-comparison` / `grammar` | 491 | `532ea2b9e3d711ee2ed2a6c1796e9745facd8c0410761de6d5256cca76ee808e` |
+| Konomi Book 2 | `n5-past-descriptions-and-comparison` / `reading` | 4799 | `231097ea36d9f5db64a36637a442d5da43bec245998a3dc77a52939a7e923b89` |
+| Konomi Book 2 | `n5-past-descriptions-and-comparison` / `reading` | 4800 | `73678ba8edc78c00f1dd84c9e70c8ba79c62d7b7838b0bde60a2f68daec72729` |
+
 | Word-файл | Ссылки из действующей карты N5 | Справочное чтение в библиотеке |
 |---|---|---|
 | Konomi Book 1 | Две серии указательных, абзацы 753 и 1537. Принадлежность с の, 1405. Модель знакомства, 1417. | Разбор двух серий в полных диапазонах 753–761 и 1535–1541. |
