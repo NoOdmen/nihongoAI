@@ -10,7 +10,7 @@ import { mountRecovery } from './recovery.js';
 import { mountRecoveryPractice } from './recovery-practice.js';
 import { mountSenseiCafe } from './sensei-cafe.js';
 import { mountSenseiConversation, syncConversationDraftProfile } from './sensei-conversation.js';
-import { mountPhonetics } from './phonetics.js';
+import { mountPhonetics, validPhoneticsId } from './phonetics.js';
 
 const main = document.querySelector('#content');
 const nav = document.querySelector('#nav');
@@ -29,6 +29,11 @@ const cardRatings = {
   hard: 'С трудом',
   good: 'Вспомнил',
   easy: 'Легко',
+};
+const conversationReviewLinks = {
+  standard: '#/lesson/cafe-order?conversation=1&review=1',
+  free: '#/lesson/cafe-order?conversation=free&review=1',
+  meeting: '#/lesson/meeting-plans?conversation=meeting&review=1',
 };
 
 let course;
@@ -933,9 +938,16 @@ function recoveryPracticePage() {
 }
 
 function phoneticsPage() {
-  return `<a class="text-link back" href="#/progress">Учебный прогресс</a>
+  const back = route.from ? conversationReviewLinks[route.from] : '#/progress';
+  return `<a class="text-link back" href="${back}">${route.from ? 'К разбору разговора' : 'Учебный прогресс'}</a>
     <header class="page-heading"><h1 tabindex="-1">Практика произношения</h1></header>
     <div id="phonetics-workspace"><p role="status">Загружаем образцы…</p></div>`;
+}
+
+function pronunciationHref(pronunciation, from) {
+  if (!validPhoneticsId(pronunciation?.exerciseId) || !validPhoneticsId(pronunciation.wordId) ||
+      !Object.hasOwn(conversationReviewLinks, from)) return '';
+  return '#/phonetics/' + pronunciation.exerciseId + '?' + new URLSearchParams({ sample: pronunciation.wordId, from });
 }
 
 function readRoute() {
@@ -946,7 +958,17 @@ function readRoute() {
   if (page === 'foundations') return { page, unitId: id || '' };
   if (page === 'recovery') return { page, skillId: /^[a-z]+$/u.test(id ?? '') ? id : '' };
   if (page === 'recovery-practice') return { page, blockId: /^[a-z][a-z0-9-]+$/u.test(id ?? '') ? id : '' };
-  if (page === 'phonetics') return { page };
+  if (page === 'phonetics') {
+    const params = new URLSearchParams(query);
+    const sample = params.get('sample');
+    const from = params.get('from');
+    const requested = id !== undefined || params.has('sample');
+    return { page, from: requested && Object.hasOwn(conversationReviewLinks, from) ? from : null,
+      selection: requested ? {
+        exerciseId: documentId === undefined && validPhoneticsId(id) ? id : null,
+        wordId: validPhoneticsId(sample) ? sample : null,
+      } : null };
+  }
   if (page === 'transfers') {
     const value = new URLSearchParams(query).get('limit');
     const limit = Number(value);
@@ -981,7 +1003,8 @@ function readRoute() {
       const dialogue = cafe && !conversation && params.get('dialogue') === '1';
       const guided = !exercise && !conversation && !dialogue && params.get('classic') !== '1' && guidedLessonIds.has(lesson.id)
         ? params.get('guided') === 'delayed' ? 'delayed' : 'main' : null;
-      return { page, lesson, exercise, guided, dialogue, conversation };
+      return { page, lesson, exercise, guided, dialogue, conversation,
+        openReview: Boolean(conversation) && params.get('review') === '1' };
     }
   }
   if (page === 'diagnostic') {
@@ -1100,6 +1123,7 @@ function render(focus = true) {
   if (route.conversation) {
     closeSenseiConversation = mountSenseiConversation(main.querySelector('#sensei-conversation'), {
       profileId: offline.profileId, request, escape, mode: route.conversation,
+      openReview: route.openReview, pronunciationHref,
       profileChanged: () => loadAppSession().catch(() => {}),
     });
   }
@@ -1138,7 +1162,7 @@ function render(focus = true) {
     });
   }
   if (page === 'phonetics') closePhonetics = mountPhonetics(main.querySelector('#phonetics-workspace'), {
-    profileId: offline.profileId, request, escape,
+    profileId: offline.profileId, request, escape, selection: route.selection,
   });
   if (foundationsView) void loadFoundations(foundationsView);
   if (coverageView) {

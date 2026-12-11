@@ -41,11 +41,13 @@ function validReport(report) {
       item.options.every(option => isText(option?.id) && isText(option.text)));
 }
 
-function mountConversationReview(root, { profileId, escape, request, network, readPath, events, profileChanged }) {
+function mountConversationReview(root, { profileId, escape, request, network, readPath, events, profileChanged,
+  openReview, pronunciationHref, mode }) {
   const pane = () => root.querySelector('[data-conversation-report]');
   let workspace;
   let conversation;
   let version;
+  let openOnReturn = openReview;
 
   function applyReport(report) {
     if (report === null) {
@@ -89,6 +91,18 @@ function mountConversationReview(root, { profileId, escape, request, network, re
     </form>`;
   }
 
+  function renderStep(step) {
+    const pronunciation = step.pronunciation;
+    const href = isText(pronunciation?.ja) ? pronunciationHref?.(pronunciation, mode) : '';
+    return `<li>
+      <h3>${escape(step.title)}</h3>
+      <p>${confirmationLabels[step.confirmed]}</p>
+      <dl><dt>Повторные попытки</dt><dd>${step.retries}</dd><dt>Ответы без оценки</dt><dd>${step.unassessed}</dd></dl>
+      ${href ? `<p lang="ja">${escape(pronunciation.ja)}</p>
+        <a class="text-link" href="${escape(href)}">Повторить фразу</a>` : ''}
+    </li>`;
+  }
+
   function render(itemId) {
     const mount = pane();
     if (!mount) return;
@@ -109,11 +123,7 @@ function mountConversationReview(root, { profileId, escape, request, network, re
           <h3>Итог прошлого разговора</h3>
           <ul class="sensei-conversation-context">${report.context.map(item => `<li>${escape(item.label)}</li>`).join('')}</ul>
         </section>` : ''}
-        <ul class="sensei-review-steps">${report.steps.map(step => `<li>
-          <h3>${escape(step.title)}</h3>
-          <p>${confirmationLabels[step.confirmed]}</p>
-          <dl><dt>Повторные попытки</dt><dd>${step.retries}</dd><dt>Ответы без оценки</dt><dd>${step.unassessed}</dd></dl>
-        </li>`).join('')}</ul>
+        <ul class="sensei-review-steps">${report.steps.map(renderStep).join('')}</ul>
         ${active.refreshNeeded ? `<p class="form-error" role="alert">${escape(active.refreshNeeded)}</p>
           <button class="button outline" type="button" data-review-action="refresh"${active.refreshing ? ' disabled' : ''}>Обновить разбор</button>` : ''}
         ${report.practice.length ? `<section class="sensei-review-practice" aria-labelledby="sensei-review-practice">
@@ -243,7 +253,12 @@ function mountConversationReview(root, { profileId, escape, request, network, re
     version = data.scene.version;
     applyReport(data.report);
     if (startedAgain && workspace) workspace.open = false;
+    const focusReport = openOnReturn && Boolean(workspace);
+    openOnReturn = false;
+    if (focusReport) workspace.open = true;
     render();
+    if (focusReport) pane()?.querySelector('summary')?.focus();
+    return focusReport;
   };
 }
 
@@ -308,7 +323,7 @@ function control(action, label, style = 'outline') {
   return `<button class="button ${style}" type="button" data-conversation-action="${action}">${label}</button>`;
 }
 
-export function mountSenseiConversation(root, { profileId, request, escape, profileChanged, mode }) {
+export function mountSenseiConversation(root, { profileId, request, escape, profileChanged, mode, openReview, pronunciationHref }) {
   const lifecycle = new AbortController();
   const events = { signal: lifecycle.signal };
   const current = () => !lifecycle.signal.aborted && root.isConnected;
@@ -339,7 +354,7 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
     return query.size ? endpoint + '?' + query : endpoint;
   }
   const syncReview = mountConversationReview(root, {
-    profileId, escape, request, network, readPath, events, profileChanged,
+    profileId, escape, request, network, readPath, events, profileChanged, openReview, pronunciationHref, mode,
   });
 
   function languages() {
@@ -825,9 +840,9 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
     }
     updateAnswerLanguage();
     updateControls();
-    syncReview(state);
+    const reviewFocused = syncReview(state);
     if (pending) showError('Можно повторить отправку сохранённого ответа.', 'retry');
-    else if (focus) find(focus)?.focus();
+    else if (focus && !reviewFocused) find(focus)?.focus();
   }
 
   function showError(message, recovery) {

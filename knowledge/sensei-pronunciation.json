@@ -1,0 +1,333 @@
+{
+  "version": "sensei-pronunciation-v1",
+  "exercises": [
+    {
+      "id": "cafe-drink",
+      "title": "Заказать напиток",
+      "focus": "Долгие гласные в названии напитка",
+      "instructions": "Послушай образец и повтори просьбу целиком. Сохрани долготу гласных в названии напитка.",
+      "words": [
+        {
+          "id": "cafe-drink-iced-tea",
+          "key": "iced-tea",
+          "surface": "アイスティーをお願いします。",
+          "reading": "アイスティーをおねがいします。",
+          "meaning": "Холодный чёрный чай, пожалуйста.",
+          "source": {
+            "title": "Локальный синтез VOICEVOX Nemo, 女声1（ノーマル）",
+            "url": "https://voicevox.hiroshiba.jp/nemo/term/",
+            "author": "VOICEVOX Nemo",
+            "license": "Условия использования"
+          },
+          "audio": {
+            "file": "phonetics-sensei-cafe-drink-iced-tea.wav",
+            "durationMs": 1728,
+            "sha256": "2f2cc23673ed0fa3f04ef14b3d4f8d7c972b7d6c604ef645bd3a48ca08fbfc5f",
+            "transcript": "アイスティーをお願いします。",
+            "label": "VOICEVOX Nemo · Условия использования"
+          }
+        },
+        {
+          "id": "cafe-drink-hot-tea",
+          "key": "hot-tea",
+          "surface": "ホットティーをお願いします。",
+          "reading": "ホットティーをおねがいします。",
+          "meaning": "Горячий чёрный чай, пожалуйста.",
+          "source": {
+            "title": "Локальный синтез VOICEVOX Nemo, 女声1（ノーマル）",
+            "url": "https://voicevox.hiroshiba.jp/nemo/term/",
+            "author": "VOICEVOX Nemo",
+            "license": "Условия использования"
+          },
+          "audio": {
+            "file": "phonetics-sensei-cafe-drink-hot-tea.wav",
+            "durationMs": 1760,
+            "sha256": "1b8185b0cae925d00cac53ca48e4407d0138f18d2572581459b63daa7332feac",
+            "transcript": "ホットティーをお願いします。",
+            "label": "VOICEVOX Nemo · Условия использования"
+          }
+        },
+        {
+          "id": "cafe-drink-iced-coffee",
+          "key": "iced-coffee",
+          "surface": "アイスコーヒーをお願いします。",
+          "reading": "アイスコーヒーをおねがいします。",
+          "meaning": "Холодный кофе, пожалуйста.",
+          "source": {
+            "title": "Локальный синтез VOICEVOX Nemo, 女声1（ノーマル）",
+            "url": "https://voicevox.hiroshiba.jp/nemo/term/",
+            "author": "VOICEVOX Nemo",
+            "license": "Условия использования"
+          },
+          "audio": {
+            "file": "phonetics-sensei-cafe-drink-iced-coffee.wav",
+            "durationMs": 1920,
+            "sha256": "c4cd7979efa9f0e2936a5f2dea923dca9d1f801455ce07f768ab2ae1bd39f99f",
+            "transcript": "アイスコーヒーをお願いします。",
+            "label": "VOICEVOX Nemo · Условия использования"
+          }
+        },
+        {
+          "id": "cafe-drink-hot-coffee",
+          "key": "hot-coffee",
+          "surface": "ホットコーヒーをお願いします。",
+          "reading": "ホットコーヒーをおねがいします。",
+          "meaning": "Горячий кофе, пожалуйста.",
+          "source": {
+            "title": "Локальный синтез VOICEVOX Nemo, 女声1（ノーマル）",
+            "url": "https://voicevox.hiroshiba.jp/nemo/term/",
+            "author": "VOICEVOX Nemo",
+            "license": "Условия использования"
+          },
+          "audio": {
+            "file": "phonetics-sensei-cafe-drink-hot-coffee.wav",
+            "durationMs": 1995,
+            "sha256": "d411d5358b9d6faffa8ffc7889181aa33bd5a8e10f58a9506be605fb7a5ef478",
+            "transcript": "ホットコーヒーをお願いします。",
+            "label": "VOICEVOX Nemo · Условия использования"
+          }
+        }
+      ]
+    },
+    {
+      "id": "cafe-service",
+      "title": "На месте или с собой",
+      "focus": "Ритм короткого ответа",
+      "instructions": "Послушай реплику и повтори её целиком в удобном темпе.",
+      "words": [
+        {
+          "id": "cafe-service-here",
+          "key": "here",
+          "surface": "ここで飲みます。",
+          "reading": "ここでのみます。",
+          "meaning": "Я выпью здесь.",
+          "source": {
+            "title": "Локальный синтез VOICEVOX Nemo, 女声1（ノーマル）",
+            "url": "https://voicevox.hiroshiba.jp/nemo/term/",
+            "author": "VOICEVOX Nemo",
+            "license": "Условия использования"
+          },
+          "audio": {
+            "file": "phonetics-sensei-cafe-service-here.wav",
+            "durationMs": 1120,
+            "sha256": "a9ebc99c0924961f4f943774c15d9827114d2e07cff9a33665772f1d633259f2",
+            "transcript": "ここで飲みます。",
+            "label": "VOICEVOX Nemo · Условия использования"
+          }
+        },
+        {
+          "id": "cafe-service-takeaway",
+          "key": "takeaway",
+          "surface": "持ち帰りでお願いします。",
+          "reading": "もちかえりでおねがいします。",
+          "meaning": "С собой, пожалуйста.",
+          "source": {
+            "title": "Локальный синтез VOICEVOX Nemo, 女声1（ノーマル）",
+            "url": "https://voicevox.hiroshiba.jp/nemo/term/",
+            "author": "VOICEVOX Nemo",
+            "license": "Условия использования"
+          },
+          "audio": {
+            "file": "phonetics-sensei-cafe-service-takeaway.wav",
+            "durationMs": 1835,
+            "sha256": "853060f9f438d0c710022e217792348857d9953e889ec6bb732685cc5c82d204",
+            "transcript": "持ち帰りでお願いします。",
+            "label": "VOICEVOX Nemo · Условия использования"
+          }
+        }
+      ]
+    },
+    {
+      "id": "cafe-sugar",
+      "title": "С сахаром или без",
+      "focus": "Просьба о сахаре",
+      "instructions": "Послушай образец и повтори весь ответ о сахаре.",
+      "words": [
+        {
+          "id": "cafe-sugar-with",
+          "key": "with",
+          "surface": "砂糖を入れてください。",
+          "reading": "さとうをいれてください。",
+          "meaning": "Добавьте сахар, пожалуйста.",
+          "source": {
+            "title": "Локальный синтез VOICEVOX Nemo, 女声1（ノーマル）",
+            "url": "https://voicevox.hiroshiba.jp/nemo/term/",
+            "author": "VOICEVOX Nemo",
+            "license": "Условия использования"
+          },
+          "audio": {
+            "file": "phonetics-sensei-cafe-sugar-with.wav",
+            "durationMs": 1547,
+            "sha256": "3478f3eabfc17acb17a8251b387d8c06bb028d95a11d2662290513985b743b54",
+            "transcript": "砂糖を入れてください。",
+            "label": "VOICEVOX Nemo · Условия использования"
+          }
+        },
+        {
+          "id": "cafe-sugar-without",
+          "key": "without",
+          "surface": "砂糖なしでお願いします。",
+          "reading": "さとうなしでおねがいします。",
+          "meaning": "Без сахара, пожалуйста.",
+          "source": {
+            "title": "Локальный синтез VOICEVOX Nemo, 女声1（ノーマル）",
+            "url": "https://voicevox.hiroshiba.jp/nemo/term/",
+            "author": "VOICEVOX Nemo",
+            "license": "Условия использования"
+          },
+          "audio": {
+            "file": "phonetics-sensei-cafe-sugar-without.wav",
+            "durationMs": 1877,
+            "sha256": "a5310eed08d1f0ad6ceef4ab91ac8cecbe3776f9a713211ae76a6c5247413307",
+            "transcript": "砂糖なしでお願いします。",
+            "label": "VOICEVOX Nemo · Условия использования"
+          }
+        }
+      ]
+    },
+    {
+      "id": "station-place",
+      "title": "Назвать место встречи",
+      "focus": "Название места и частица で",
+      "instructions": "Послушай, как название места звучит рядом с で, и повтори предложение.",
+      "words": [
+        {
+          "id": "station-place-station-front",
+          "key": "station-front",
+          "surface": "駅の前で会いましょう。",
+          "reading": "えきのまえであいましょう。",
+          "meaning": "Давай встретимся перед станцией.",
+          "source": {
+            "title": "Локальный синтез VOICEVOX Nemo, 女声1（ノーマル）",
+            "url": "https://voicevox.hiroshiba.jp/nemo/term/",
+            "author": "VOICEVOX Nemo",
+            "license": "Условия использования"
+          },
+          "audio": {
+            "file": "phonetics-sensei-station-place-station-front.wav",
+            "durationMs": 1461,
+            "sha256": "ffb243f0c316e5ff80ffc2b5f6f978429e349821fbce659c82ed38aea9b4eba3",
+            "transcript": "駅の前で会いましょう。",
+            "label": "VOICEVOX Nemo · Условия использования"
+          }
+        },
+        {
+          "id": "station-place-east-exit",
+          "key": "east-exit",
+          "surface": "東口で会いましょう。",
+          "reading": "ひがしぐちであいましょう。",
+          "meaning": "Давай встретимся у восточного выхода.",
+          "source": {
+            "title": "Локальный синтез VOICEVOX Nemo, 女声1（ノーマル）",
+            "url": "https://voicevox.hiroshiba.jp/nemo/term/",
+            "author": "VOICEVOX Nemo",
+            "license": "Условия использования"
+          },
+          "audio": {
+            "file": "phonetics-sensei-station-place-east-exit.wav",
+            "durationMs": 1557,
+            "sha256": "476a6e526a28aa409f30add136ff71fa6f89c8a85c6ec0df4ce98cb998e1d533",
+            "transcript": "東口で会いましょう。",
+            "label": "VOICEVOX Nemo · Условия использования"
+          }
+        }
+      ]
+    },
+    {
+      "id": "station-time",
+      "title": "Назвать время встречи",
+      "focus": "Чтение часов после полудня",
+      "instructions": "Повтори реплику целиком. Прислушайся к чтению часа после 午後.",
+      "words": [
+        {
+          "id": "station-time-3",
+          "key": "3",
+          "surface": "午後三時に会いましょう。",
+          "reading": "ごごさんじにあいましょう。",
+          "meaning": "Давай встретимся в три часа дня.",
+          "source": {
+            "title": "Локальный синтез VOICEVOX Nemo, 女声1（ノーマル）",
+            "url": "https://voicevox.hiroshiba.jp/nemo/term/",
+            "author": "VOICEVOX Nemo",
+            "license": "Условия использования"
+          },
+          "audio": {
+            "file": "phonetics-sensei-station-time-3.wav",
+            "durationMs": 1504,
+            "sha256": "6807b9a8649e562bb4db3207c0020acf0cdd1ae1e44219a1b198603e2302d722",
+            "transcript": "午後三時に会いましょう。",
+            "label": "VOICEVOX Nemo · Условия использования"
+          }
+        },
+        {
+          "id": "station-time-4",
+          "key": "4",
+          "surface": "午後四時に会いましょう。",
+          "reading": "ごごよじにあいましょう。",
+          "meaning": "Давай встретимся в четыре часа дня.",
+          "source": {
+            "title": "Локальный синтез VOICEVOX Nemo, 女声1（ノーマル）",
+            "url": "https://voicevox.hiroshiba.jp/nemo/term/",
+            "author": "VOICEVOX Nemo",
+            "license": "Условия использования"
+          },
+          "audio": {
+            "file": "phonetics-sensei-station-time-4.wav",
+            "durationMs": 1387,
+            "sha256": "0b0bf52c61e6b52fd8d72db610f7088707df5a5545880e803c5e3db42c93d699",
+            "transcript": "午後四時に会いましょう。",
+            "label": "VOICEVOX Nemo · Условия использования"
+          }
+        },
+        {
+          "id": "station-time-5",
+          "key": "5",
+          "surface": "午後五時に会いましょう。",
+          "reading": "ごごごじにあいましょう。",
+          "meaning": "Давай встретимся в пять часов дня.",
+          "source": {
+            "title": "Локальный синтез VOICEVOX Nemo, 女声1（ノーマル）",
+            "url": "https://voicevox.hiroshiba.jp/nemo/term/",
+            "author": "VOICEVOX Nemo",
+            "license": "Условия использования"
+          },
+          "audio": {
+            "file": "phonetics-sensei-station-time-5.wav",
+            "durationMs": 1387,
+            "sha256": "a971670b2156c410a2a5a0e3a840a5a6a1e0e267ee99b856956c697c610dc92d",
+            "transcript": "午後五時に会いましょう。",
+            "label": "VOICEVOX Nemo · Условия использования"
+          }
+        }
+      ]
+    },
+    {
+      "id": "station-confirmation",
+      "title": "Подтвердить встречу",
+      "focus": "Ритм согласия",
+      "instructions": "Послушай короткое подтверждение и повтори его целиком.",
+      "words": [
+        {
+          "id": "station-confirmation-confirmed",
+          "key": "confirmed",
+          "surface": "はい、大丈夫です。",
+          "reading": "はい、だいじょうぶです。",
+          "meaning": "Да, меня устраивает.",
+          "source": {
+            "title": "Локальный синтез VOICEVOX Nemo, 女声1（ノーマル）",
+            "url": "https://voicevox.hiroshiba.jp/nemo/term/",
+            "author": "VOICEVOX Nemo",
+            "license": "Условия использования"
+          },
+          "audio": {
+            "file": "phonetics-sensei-station-confirmation-confirmed.wav",
+            "durationMs": 1675,
+            "sha256": "3d8d0673933c4e036a2ff4298a38f2f2e238e68901dbc2cac58d8aa5aa249892",
+            "transcript": "はい、大丈夫です。",
+            "label": "VOICEVOX Nemo · Условия использования"
+          }
+        }
+      ]
+    }
+  ]
+}

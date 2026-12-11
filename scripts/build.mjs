@@ -11,6 +11,7 @@ import { loadSenseiConversation } from '../lib/sensei-conversation.mjs';
 import { loadSenseiConversationVoices } from '../lib/sensei-conversation-voices.mjs';
 import { loadSenseiClarificationAudio } from '../lib/sensei-clarification-audio.mjs';
 import { loadSenseiPhraseParts } from '../lib/sensei-phrase-parts.mjs';
+import { loadSenseiPronunciation } from '../lib/sensei-pronunciation.mjs';
 import { loadSenseiMeeting } from '../lib/sensei-meeting.mjs';
 import { loadSenseiListening } from '../lib/sensei-listening.mjs';
 import { loadPhonetics } from '../lib/phonetics-content.mjs';
@@ -38,6 +39,7 @@ const files = [
   'lib/sensei-conversation-voices.mjs', 'lib/sensei-free-order.mjs', 'lib/sensei-conversation-review.mjs',
   'lib/sensei-clarification-audio.mjs', 'knowledge/sensei-clarification-audio.json',
   'lib/sensei-phrase-parts.mjs', 'knowledge/sensei-phrase-parts.json',
+  'lib/sensei-pronunciation.mjs', 'knowledge/sensei-pronunciation.json',
   'lib/sensei-conversation-transfer.mjs', 'lib/sensei-meeting.mjs', 'knowledge/sensei-meeting.json',
   'knowledge/sensei-conversation-voices.json',
   'knowledge/phonetics.json', 'lib/phonetics-content.mjs', 'lib/phonetics.mjs', 'lib/phonetics-echo.mjs', 'lib/phonetics-pitch.mjs',
@@ -81,8 +83,10 @@ const meeting = loadSenseiMeeting(join(root, 'knowledge/sensei-meeting.json'), r
 const phraseParts = loadSenseiPhraseParts(join(root, 'knowledge/sensei-phrase-parts.json'), registry,
   { conversation, conversationVoices, meeting, clarificationAudio }, join(root, 'public/audio'));
 const phonetics = loadPhonetics(join(root, 'knowledge/phonetics.json'), registry, join(root, 'public/audio'));
+const senseiPronunciation = loadSenseiPronunciation(join(root, 'knowledge/sensei-pronunciation.json'), registry, join(root, 'public/audio'));
 for (const file of [...listening.assets.keys(), ...conversation.assets.keys(), ...conversationVoices.assets.keys(),
-  ...meeting.assets.keys(), ...clarificationAudio.assets.keys(), ...phraseParts.assets.keys(), ...recoveryAudio.keys(), ...phonetics.assets.keys()]) {
+  ...meeting.assets.keys(), ...clarificationAudio.assets.keys(), ...phraseParts.assets.keys(), ...recoveryAudio.keys(),
+  ...phonetics.assets.keys(), ...senseiPronunciation.assets.keys()]) {
   files.push('public/audio/' + file);
 }
 openCourseGlossary(course);

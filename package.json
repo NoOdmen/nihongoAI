@@ -1,6 +1,6 @@
 {
   "name": "nihongoai",
-  "version": "0.2.49",
+  "version": "0.2.50",
   "private": true,
   "type": "module",
   "engines": {
@@ -45,6 +45,7 @@
     "test:sensei-language": "node scripts/sensei-language-browser-qa.mjs",
     "test:sensei-free-order": "node scripts/sensei-free-order-browser-qa.mjs",
     "test:sensei-review": "node scripts/sensei-conversation-review-browser-qa.mjs",
+    "test:sensei-pronunciation": "node scripts/sensei-pronunciation-browser-qa.mjs",
     "test:sensei-transfer": "node scripts/sensei-conversation-transfer-browser-qa.mjs",
     "test:sensei-meeting": "node scripts/sensei-meeting-browser-qa.mjs",
     "test:sensei-meeting-transfer": "node scripts/sensei-meeting-transfer-browser-qa.mjs",

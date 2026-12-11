@@ -18,6 +18,7 @@ import { buildSenseiConversationReview, gradeSenseiConversationPractice } from '
 import { gradeSenseiConversationTransfer, senseiTransferItems } from './lib/sensei-conversation-transfer.mjs';
 import { loadSenseiClarificationAudio } from './lib/sensei-clarification-audio.mjs';
 import { loadSenseiPhraseParts } from './lib/sensei-phrase-parts.mjs';
+import { loadSenseiPronunciation, publicSenseiPronunciation, senseiPronunciationTargets } from './lib/sensei-pronunciation.mjs';
 import { loadSenseiConversationVoices } from './lib/sensei-conversation-voices.mjs';
 import { freeOrderContext, freeOrderSteps, freeOrderVersion, interpretFreeOrder } from './lib/sensei-free-order.mjs';
 import { interpretSenseiMeeting, loadSenseiMeeting, meetingVersion, senseiMeetingContext } from './lib/sensei-meeting.mjs';
@@ -27,7 +28,7 @@ import { senseiRecognitionLanguages } from './lib/sensei-voice-language.mjs';
 import { createSenseiVoiceStreams, VoiceStreamError, voiceStreamChunkBytes } from './lib/sensei-voice-stream.mjs';
 import { publicLessonAudio } from './lib/lesson-audio.mjs';
 import { loadPhonetics, publicPhonetics } from './lib/phonetics-content.mjs';
-import { alignPhoneticWindows, comparePhoneticPhrase, comparePhoneticTiming } from './lib/phonetics.mjs';
+import { alignPhoneticWindows, comparePhoneticPhrase, comparePhoneticRhythm, comparePhoneticTiming } from './lib/phonetics.mjs';
 import { hasReferenceEcho } from './lib/phonetics-echo.mjs';
 import { measurePitchDirection } from './lib/phonetics-pitch.mjs';
 import { applyLessonRouteAction, initialLessonRoute, lessonRouteStep, lessonRouteView, routeTransferStatus } from './lib/lesson-route-flow.mjs';
@@ -74,6 +75,9 @@ const phraseParts = loadSenseiPhraseParts(join(import.meta.dirname, 'knowledge',
 const conversationVoiceChoices = [{ id: 'standard', label: 'Женский голос' },
   ...conversationVoices.voices.map(({ id, label }) => ({ id, label }))];
 const phonetics = loadPhonetics(join(import.meta.dirname, 'knowledge', 'phonetics.json'), sourceRegistry, join(publicDir, 'audio'));
+const senseiPronunciation = loadSenseiPronunciation(join(import.meta.dirname, 'knowledge', 'sensei-pronunciation.json'),
+  sourceRegistry, join(publicDir, 'audio'));
+const dialoguePronunciationWords = [...senseiPronunciation.exercises.values()].flatMap(exercise => exercise.words);
 const recoverySkills = new Map(coverage.levels.flatMap(level =>
   level.topics.flatMap(topic => topic.skills.map(({ id, title }) => [id, title]))));
 const coverageTopicsByLesson = new Map();
@@ -167,7 +171,7 @@ for (const [file, body] of [...senseiListening.assets, ...senseiConversation.ass
   ...conversationVoices.assets, ...senseiMeeting.assets, ...clarificationAudio.assets, ...phraseParts.assets, ...recoveryAudioAssets]) {
   staticFiles.set('/audio/' + file, { type: 'audio/mpeg', body });
 }
-for (const [file, body] of phonetics.assets) {
+for (const [file, body] of [...phonetics.assets, ...senseiPronunciation.assets]) {
   staticFiles.set('/audio/' + file, { type: 'audio/wav', body });
 }
 const shellWorker = readFileSync(join(publicDir, 'sw.js'), 'utf8');
@@ -548,7 +552,13 @@ function conversationContext(scene, stepIndex, facts) {
 
 function reviewFromEvidence(scene, evidence) {
   const context = evidence ? conversationContext(scene, scene.steps.length, evidence.facts) : [];
-  return buildSenseiConversationReview(evidence, context, scene.id);
+  const report = buildSenseiConversationReview(evidence, context, scene.id);
+  if (!report) return null;
+  const targets = senseiPronunciationTargets(senseiPronunciation, scene.id, evidence.facts);
+  return { ...report, steps: report.steps.map(step => {
+    const pronunciation = targets.get(step.stepId);
+    return pronunciation ? { ...step, pronunciation } : step;
+  }) };
 }
 
 function conversationView(store, scene, { session, facts }) {
@@ -816,10 +826,12 @@ async function comparePronunciation(request, response) {
     'x-nihongo-pair-id': pairId, 'x-nihongo-word-id': targetId,
     'x-nihongo-playback': playback, 'x-nihongo-speed': rate } = request.headers;
   if (openedProfile !== profileId) throw new RequestError(409, 'Открыт другой локальный профиль.');
-  if (version !== phonetics.version) throw new RequestError(409, 'Упражнение обновилось. Откройте его ещё раз.');
+  const dialogueExercise = senseiPronunciation.exercises.get(pairId);
+  const openedVersion = dialogueExercise ? senseiPronunciation.version : phonetics.version;
+  if (version !== openedVersion) throw new RequestError(409, 'Упражнение обновилось. Откройте его ещё раз.');
   const pair = phonetics.pairs.get(pairId);
-  const pitch = phonetics.pitchExercises.get(pairId);
-  const target = (pair ?? pitch)?.words.find(word => word.id === targetId);
+  const exercise = phonetics.pitchExercises.get(pairId) ?? dialogueExercise;
+  const target = (pair ?? exercise)?.words.find(word => word.id === targetId);
   if (!target) throw new RequestError(400, 'Выберите образец из открытого упражнения.');
   const simultaneous = playback === 'simultaneous';
   const reference = simultaneous ? target.playback?.get(rate) : target;
@@ -830,22 +842,25 @@ async function comparePronunciation(request, response) {
     const result = await localVoice.inspectPronunciation(audio, mediaType, samples => {
       if (hasReferenceEcho(samples, reference.samples)) return { status: 'unclear', reason: 'reference-echo' };
       if (pair) return comparePhoneticTiming(samples, pair.words);
-      if (pitch.words.some(word => word !== target && hasReferenceEcho(samples, word.samples))) {
+      const competingWords = dialogueExercise ? dialoguePronunciationWords : exercise.words;
+      const alternatives = competingWords.filter(word => word !== target).map(word => word.samples);
+      if (alternatives.some(alternative => hasReferenceEcho(samples, alternative))) {
         return { status: 'unclear', reason: 'reference-echo' };
       }
-      if (pitch.kind === 'phrase-intonation') {
+      if (dialogueExercise) return comparePhoneticRhythm(samples, target.samples, alternatives);
+      if (exercise.kind === 'phrase-intonation') {
         const { pitch: intonation, rhythm } = comparePhoneticPhrase(samples, target.samples, target.windows);
         return { ...intonation, rhythm };
       }
-      return measureWordAccent(samples, pitch, target);
+      return measureWordAccent(samples, exercise, target);
     }, { signal });
-    if (pitch) {
-      const identity = { profileId, targetId, ...(result.rhythm ? { rhythm: result.rhythm } : {}) };
-      if (result.status === 'unclear') return { ...identity, status: 'unclear', reason: result.reason };
-      return { ...identity, status: 'measured', kind: pitch.kind, targetSurface: target.surface,
-        targetDirection: target.direction, direction: result.direction, matchesTarget: result.direction === target.direction };
-    }
-    return { profileId, ...result };
+    if (pair) return { profileId, ...result };
+    const identity = { profileId, targetId, ...(result.rhythm ? { rhythm: result.rhythm } : {}) };
+    if (result.status === 'unclear') return { ...identity, status: 'unclear', reason: result.reason };
+    const measured = { ...identity, status: 'measured', kind: exercise.kind, targetSurface: target.surface };
+    if (dialogueExercise) return measured;
+    return { ...measured, targetDirection: target.direction, direction: result.direction,
+      matchesTarget: result.direction === target.direction };
   }, { available: localVoice.analysis, limits: phoneticLimits, unavailable: 'Для сравнения нужен локальный FFmpeg.' });
 }
 
@@ -1480,6 +1495,7 @@ const server = createServer(async (request, response) => {
       await previewSpeaking(request, response);
     } else if (method === 'GET' && path === '/api/phonetics') {
       json(response, 200, { profileId: phoneticsProfile(), ...publicPhonetics(phonetics),
+        rhythmVersion: senseiPronunciation.version, rhythmExercises: publicSenseiPronunciation(senseiPronunciation),
         voice: { analysis: localVoice.analysis, ...phoneticLimits } });
     } else if (method === 'POST' && path === '/api/phonetics/compare') {
       await comparePronunciation(request, response);

@@ -12,8 +12,13 @@ const sections = [
   ['duration', 'Долгота звуков'],
   ['word-accent', 'Словесное ударение'],
   ['phrase-intonation', 'Интонация'],
+  ['phrase-rhythm', 'Фразы из диалогов'],
 ];
 const directions = { rise: 'повышение', fall: 'понижение' };
+
+export function validPhoneticsId(value) {
+  return typeof value === 'string' && value.length <= 120 && /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/u.test(value);
+}
 
 function readSpeed() {
   try {
@@ -47,14 +52,30 @@ function validPair(pair) {
     new Set(pair.words.map(word => word.id)).size === pair.words.length;
 }
 
+function validSpokenSample(word) {
+  return isText(word?.id) && isText(word.surface) && isText(word.reading) &&
+    isText(word.meaning) && isText(word.source?.title) &&
+    samplePath.test(word.audio?.url ?? '') && isText(word.audio.label) &&
+    Number.isFinite(word.audio.durationMs) && word.audio.durationMs > 0;
+}
+
 function validPitchExercise(exercise) {
   return isText(exercise?.id) && isText(exercise.title) && isText(exercise.description) &&
     Array.isArray(exercise.words) && exercise.words.length > 0 &&
-    exercise.words.every(word => isText(word?.id) && isText(word.surface) && isText(word.reading) &&
-      isText(word.meaning) && isText(word.source?.title) && ['rise', 'fall'].includes(word.direction) &&
-      samplePath.test(word.audio?.url ?? '') && isText(word.audio.label) &&
-      Number.isFinite(word.audio.durationMs) && word.audio.durationMs > 0) &&
+    exercise.words.every(word => validSpokenSample(word) && ['rise', 'fall'].includes(word.direction)) &&
     new Set(exercise.words.map(word => word.id)).size === exercise.words.length;
+}
+
+function validRhythmExercise(exercise) {
+  return exercise?.kind === 'phrase-rhythm' && validPhoneticsId(exercise.id) && isText(exercise.title) &&
+    isText(exercise.focus) && isText(exercise.instructions) && Array.isArray(exercise.words) && exercise.words.length > 0 &&
+    exercise.words.every(word => validSpokenSample(word) && validPhoneticsId(word.id) &&
+      word.audio.url === '/audio/phonetics-sensei-' + word.id + '.wav') &&
+    new Set(exercise.words.map(word => word.id)).size === exercise.words.length;
+}
+
+function normalizeSpokenSamples(exercise, instructions) {
+  return { ...exercise, instructions, words: exercise.words.map(word => ({ ...word, ja: word.surface, ru: word.meaning })) };
 }
 
 function playbackAt(word, speed) {
@@ -161,7 +182,13 @@ function phraseRhythm(result) {
     Number.isFinite(rhythm.relativePace) && rhythm.relativePace > 0 ? rhythm : null;
 }
 
-export function mountPhonetics(root, { profileId, request, escape }) {
+function unclearRhythmFeedback(reason) {
+  if (reason === 'reference-echo') return 'В записи слышен образец. Попробуйте в наушниках.';
+  if (reason === 'ambiguous-phrase' || reason === 'unaligned') return 'Не удалось надёжно сопоставить фразы. Повторите выбранный образец.';
+  return 'Не удалось надёжно сравнить темп и паузы. Попробуйте произнести всю фразу ещё раз.';
+}
+
+export function mountPhonetics(root, { profileId, request, escape, selection }) {
   const lifecycle = new AbortController();
   const events = { signal: lifecycle.signal };
   const current = () => !lifecycle.signal.aborted && root.isConnected;
@@ -178,12 +205,13 @@ export function mountPhonetics(root, { profileId, request, escape }) {
   let recorder;
   let controls;
   let error = '';
+  let unavailableSelection = false;
 
   const pair = () => groups.get(section)[pairIndex];
   const word = () => pair().words[wordIndex];
-  const pitch = () => section !== 'duration';
-  const phrase = () => section === 'phrase-intonation';
-  const simultaneousMode = () => !pitch() && mode === 'simultaneous';
+  const durationPractice = () => section === 'duration';
+  const phrase = () => section === 'phrase-intonation' || section === 'phrase-rhythm';
+  const simultaneousMode = () => durationPractice() && mode === 'simultaneous';
 
   function updateReference() {
     if (!controls) return;
@@ -291,7 +319,7 @@ export function mountPhonetics(root, { profileId, request, escape }) {
         job.text = 'Воспроизводится выделенный фрагмент.';
       }
       media.src = job.url ?? choice?.url ?? example.audio.url;
-      if (!prepared && !pitch()) {
+      if (!prepared && durationPractice()) {
         media.defaultPlaybackRate = speed;
         media.playbackRate = speed;
       }
@@ -305,6 +333,19 @@ export function mountPhonetics(root, { profileId, request, escape }) {
   function showResult(result, selectedPair, selectedWord) {
     if (result?.profileId !== profileId) {
       throw new Error('Сервер не подтвердил сравнение.');
+    }
+    if (selectedPair.kind === 'phrase-rhythm') {
+      if (result.targetId !== selectedWord.id) throw new Error('Образец не найден.');
+      if (result.status === 'unclear') {
+        controls.result.innerHTML = `<p><strong>${escape(unclearRhythmFeedback(result.reason))}</strong></p>`;
+        return;
+      }
+      const rhythm = phraseRhythm(result);
+      if (result.status !== 'measured' || result.kind !== selectedPair.kind || result.targetSurface !== selectedWord.ja || !rhythm) {
+        throw new Error('Сервер не подтвердил сравнение.');
+      }
+      showRhythm(rhythm);
+      return;
     }
     if (selectedPair.kind) {
       const [message, detail] = pitchFeedback(result, selectedPair.kind, selectedWord);
@@ -349,7 +390,8 @@ export function mountPhonetics(root, { profileId, request, escape }) {
     const selectedPair = pair();
     const selectedWord = word();
     const simultaneous = simultaneousMode();
-    const isPitch = pitch();
+    const isDuration = durationPractice();
+    const isPitch = section === 'word-accent' || section === 'phrase-intonation';
     const isPhrase = phrase();
     const recordingSpeed = speed;
     const range = selectedWord.segment?.map(ms => timeText.format(ms / 1000)).join('–');
@@ -361,6 +403,7 @@ export function mountPhonetics(root, { profileId, request, escape }) {
           aria-pressed="${section === key}" data-phonetics-section="${key}">${label}</button>`).join('')}
       </div>` : ''}
       <h2 id="phonetics-section-title">${title}</h2>
+      ${unavailableSelection ? '<p role="status">Этот образец недоступен. Выберите упражнение в тренажёре.</p>' : ''}
       <div class="phonetics-settings">
         <label for="phonetics-pair">Упражнение</label>
         <select id="phonetics-pair">${groups.get(section).map((item, index) =>
@@ -368,7 +411,7 @@ export function mountPhonetics(root, { profileId, request, escape }) {
         <label for="phonetics-word">${isPhrase ? 'Фраза-образец' : 'Слово-образец'}</label>
         <select id="phonetics-word">${selectedPair.words.map((item, index) =>
           `<option value="${index}"${index === wordIndex ? ' selected' : ''}>${escape(item.ja)} · ${escape(item.ru)}</option>`).join('')}</select>
-        ${isPitch ? '' : `<label for="phonetics-speed">Скорость образца</label>
+        ${!isDuration ? '' : `<label for="phonetics-speed">Скорость образца</label>
         <select id="phonetics-speed">${speeds.map(value =>
           `<option value="${value}"${value === speed ? ' selected' : ''}>${escape(speedText.format(value))}×</option>`).join('')}</select>
         <label for="phonetics-mode">Режим повторения</label>
@@ -381,14 +424,14 @@ export function mountPhonetics(root, { profileId, request, escape }) {
       <p>${escape(selectedPair.instructions)}</p>
       <article class="phonetics-sample" aria-label="Образец произношения">
         <p class="utterance-ja" lang="ja">${escape(selectedWord.ja)}</p>
-        ${isPitch && selectedWord.reading !== selectedWord.ja ? `<p lang="ja">${escape(selectedWord.reading)}</p>` : ''}
+        ${!isDuration && selectedWord.reading !== selectedWord.ja ? `<p lang="ja">${escape(selectedWord.reading)}</p>` : ''}
         <p>${escape(selectedWord.ru)}</p>
-        ${isPitch && isText(selectedPair.focus) ? `<p class="meta">${escape(selectedPair.focus)}</p>` : ''}
-        <p class="meta">${isPitch ? `Направление в образце — ${directions[selectedWord.direction]}.`
-          : `${escape(selectedPair.focus)} · ${escape(range)} с`}</p>
+        ${!isDuration && isText(selectedPair.focus) ? `<p class="meta">${escape(selectedPair.focus)}</p>` : ''}
+        ${isPitch ? `<p class="meta">Направление в образце — ${directions[selectedWord.direction]}.</p>` : ''}
+        ${isDuration ? `<p class="meta">${escape(selectedPair.focus)} · ${escape(range)} с</p>` : ''}
         <div class="phonetics-actions">
           <button class="button outline" type="button" data-phonetics-action="whole">${isPhrase ? 'Прослушать фразу' : 'Прослушать слово'}</button>
-          ${isPitch ? '' : '<button class="button outline" type="button" data-phonetics-action="segment">Прослушать фрагмент</button>'}
+          ${isDuration ? '<button class="button outline" type="button" data-phonetics-action="segment">Прослушать фрагмент</button>' : ''}
           <button class="button outline" type="button" data-phonetics-action="stop" hidden>Остановить образец</button>
         </div>
         <p class="meta phonetics-source">${escape(selectedWord.audio.label)} · ${safeSourceLink(selectedWord.source, escape)}</p>
@@ -422,10 +465,11 @@ export function mountPhonetics(root, { profileId, request, escape }) {
         },
         show(result) { showResult(result, selectedPair, selectedWord); },
         compare(blob, signal) {
+          const version = selectedPair.kind === 'phrase-rhythm' ? data.rhythmVersion : data.version;
           return request('phonetics/compare', {
             method: 'POST',
             headers: {
-              'Content-Type': blob.type, 'X-Nihongo-Profile-Id': profileId, 'X-Nihongo-Version': data.version,
+              'Content-Type': blob.type, 'X-Nihongo-Profile-Id': profileId, 'X-Nihongo-Version': version,
               'X-Nihongo-Pair-Id': selectedPair.id, 'X-Nihongo-Word-Id': selectedWord.id,
               ...(simultaneous ? { 'X-Nihongo-Playback': 'simultaneous', 'X-Nihongo-Speed': String(recordingSpeed) } : {}),
             },
@@ -456,16 +500,30 @@ export function mountPhonetics(root, { profileId, request, escape }) {
       groups = new Map();
       if (response.pairs.length) groups.set('duration', response.pairs);
       const exercises = Array.isArray(response.pitchExercises) ? response.pitchExercises.filter(validPitchExercise) : [];
-      for (const [kind] of sections.slice(1)) {
-        const matching = exercises.filter(exercise => exercise.kind === kind).map(exercise => ({
-          ...exercise,
-          instructions: exercise.description,
-          words: exercise.words.map(word => ({ ...word, ja: word.surface, ru: word.meaning })),
-        }));
+      for (const kind of ['word-accent', 'phrase-intonation']) {
+        const matching = exercises.filter(exercise => exercise.kind === kind)
+          .map(exercise => normalizeSpokenSamples(exercise, exercise.description));
         if (matching.length) groups.set(kind, matching);
       }
+      const rhythms = Array.isArray(response.rhythmExercises) && isText(response.rhythmVersion)
+        ? response.rhythmExercises.filter(validRhythmExercise).map(exercise => normalizeSpokenSamples(exercise, exercise.instructions)) : [];
+      if (rhythms.length) groups.set('phrase-rhythm', rhythms);
       if (!groups.size) throw new Error('Пока нет доступных образцов произношения.');
       section = groups.keys().next().value;
+      pairIndex = 0;
+      wordIndex = 0;
+      unavailableSelection = false;
+      if (selection) {
+        const exercise = rhythms.findIndex(item => item.id === selection.exerciseId);
+        const sample = rhythms[exercise]?.words.findIndex(item => item.id === selection.wordId);
+        if (sample >= 0) {
+          section = 'phrase-rhythm';
+          pairIndex = exercise;
+          wordIndex = sample;
+        } else {
+          unavailableSelection = true;
+        }
+      }
       renderSelection();
     } catch (exception) {
       if (current()) {
@@ -481,10 +539,12 @@ export function mountPhonetics(root, { profileId, request, escape }) {
     if (!data) return;
     const value = Number(event.target.value);
     if (event.target.id === 'phonetics-pair' && groups.get(section)[value]) {
+      unavailableSelection = false;
       pairIndex = value;
       wordIndex = 0;
       renderSelection('#phonetics-pair');
     } else if (event.target.id === 'phonetics-word' && pair().words[value]) {
+      unavailableSelection = false;
       wordIndex = value;
       renderSelection('#phonetics-word');
     } else if (event.target.id === 'phonetics-mode' && ['after', 'simultaneous'].includes(event.target.value)) {
@@ -500,6 +560,7 @@ export function mountPhonetics(root, { profileId, request, escape }) {
   root.addEventListener('click', event => {
     const selectedSection = event.target.closest('[data-phonetics-section]')?.dataset.phoneticsSection;
     if (selectedSection && groups.has(selectedSection) && selectedSection !== section) {
+      unavailableSelection = false;
       section = selectedSection;
       pairIndex = 0;
       wordIndex = 0;

@@ -41,6 +41,11 @@ try {
   const paused = Buffer.concat([Buffer.alloc(270 * 32), phrase.subarray(0, mid),
     Buffer.alloc(pause * 32), phrase.subarray(mid), Buffer.alloc(370 * 32)]);
   const [cleanClip, pausedClip, unrelatedClip] = [phrase, paused, changedRecording(otherSource)].map(asOpus);
+  const stationSource = join(assets, 'phonetics-sensei-station-place-east-exit.wav');
+  const otherStationSource = join(assets, 'phonetics-sensei-station-place-station-front.wav');
+  const stationClip = asOpus(changedRecording(stationSource));
+  const otherStationClip = asOpus(changedRecording(otherStationSource));
+  const cafeClip = asOpus(changedRecording(join(assets, 'phonetics-sensei-cafe-drink-iced-coffee.wav')));
 
   server = await launch(build, join(workspace, 'profile'), '0', undefined, { NIHONGO_VOICE_FFMPEG: ffmpeg });
   async function get(path) {
@@ -55,12 +60,13 @@ try {
   const [word] = exercise.words;
   assert.equal(word.audio.url, '/audio/phonetics-chocolate-question.wav');
 
-  async function compare(audio, contentType = 'audio/ogg') {
+  async function compare(audio, contentType = 'audio/ogg', selected = exercise, sample = word) {
+    const version = selected.kind === 'phrase-rhythm' ? catalog.rhythmVersion : catalog.version;
     const response = await fetch(server.url + '/api/phonetics/compare', {
       method: 'POST',
       headers: {
-        'Content-Type': contentType, 'X-Nihongo-Profile-Id': catalog.profileId, 'X-Nihongo-Version': catalog.version,
-        'X-Nihongo-Pair-Id': exercise.id, 'X-Nihongo-Word-Id': word.id,
+        'Content-Type': contentType, 'X-Nihongo-Profile-Id': catalog.profileId, 'X-Nihongo-Version': version,
+        'X-Nihongo-Pair-Id': selected.id, 'X-Nihongo-Word-Id': sample.id,
       },
       body: audio,
     });
@@ -96,9 +102,31 @@ try {
   const quiet = await compare(writePcmWave(Buffer.alloc(16000)), 'audio/wav');
   assert.equal(quiet.status, 422);
   assert.equal(Object.hasOwn(quiet.result, 'rhythm'), false);
+
+  const station = catalog.rhythmExercises.find(item => item.id === 'station-place');
+  const eastExit = station.words.find(sample => sample.id === 'station-place-east-exit');
+  const contextMeasure = await compare(stationClip, 'audio/ogg', station, eastExit);
+  assert.equal(contextMeasure.status, 200);
+  assert.equal(contextMeasure.result.status, 'measured', JSON.stringify(contextMeasure.result));
+  assert.equal(contextMeasure.result.targetId, eastExit.id);
+  assert.equal(contextMeasure.result.targetSurface, eastExit.surface);
+  assert.equal(contextMeasure.result.kind, 'phrase-rhythm');
+  assert.ok(contextMeasure.result.rhythm.relativePace > 0);
+  assert.equal(Object.hasOwn(contextMeasure.result, 'direction'), false);
+  const competing = await compare(otherStationClip, 'audio/ogg', station, eastExit);
+  assert.equal(competing.status, 200);
+  assert.equal(competing.result.status, 'unclear');
+  assert.equal(Object.hasOwn(competing.result, 'rhythm'), false);
+  const otherScene = await compare(cafeClip, 'audio/ogg', station, eastExit);
+  assert.equal(otherScene.status, 200);
+  assert.equal(otherScene.result.status, 'unclear');
+  assert.equal(Object.hasOwn(otherScene.result, 'rhythm'), false);
+  const otherEcho = await compare(await readFile(otherStationSource), 'audio/wav', station, eastExit);
+  assert.equal(otherEcho.status, 200);
+  assert.equal(otherEcho.result.reason, 'reference-echo');
   assert.deepEqual(await get('progress/export'), initial);
 
-  console.log('Реальный FFmpeg и HTTP проверили темп, паузу в Opus, исключение тишины по краям, эхо и неизменный прогресс.');
+  console.log('Реальный FFmpeg и HTTP проверили темп, паузу в Opus, образец встречи, другой вариант, эхо и неизменный прогресс.');
 } finally {
   await server?.stop();
   await rm(workspace, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });

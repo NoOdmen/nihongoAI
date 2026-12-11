@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 import { readPcmWave } from '../lib/lesson-audio.mjs';
-import { comparePhoneticIntonation, comparePhoneticPhrase } from '../lib/phonetics.mjs';
+import { comparePhoneticIntonation, comparePhoneticPhrase, comparePhoneticRhythm } from '../lib/phonetics.mjs';
 
 const root = join(import.meta.dirname, '..');
 const manifest = JSON.parse(readFileSync(join(root, 'knowledge', 'phonetics.json'), 'utf8'));
@@ -106,4 +106,35 @@ test('записи других реплик и тишина не возвращ
     assert.deepEqual(comparePhoneticPhrase(Buffer.alloc(32000), reference.samples, reference.windows),
       { pitch: { status: 'unclear', reason: 'quiet' } });
   }
+});
+
+test('выбранная реплика отличается от остальных образцов диалогов при изменении темпа', () => {
+  const { exercises } = JSON.parse(readFileSync(join(root, 'knowledge', 'sensei-pronunciation.json'), 'utf8'));
+  const words = exercises.flatMap(exercise => exercise.words.map(word => ({
+    id: word.id, exerciseId: exercise.id,
+    samples: readPcmWave(readFileSync(join(root, 'public', 'audio', word.audio.file))),
+  })));
+  let matched = 0;
+  let rejected = 0;
+  for (const reference of words) {
+    const alternatives = words.filter(word => word !== reference).map(word => word.samples);
+    for (const word of words) {
+      const speeds = word.exerciseId === reference.exerciseId ? [0.85, 1.15] : [0.85];
+      for (const speed of speeds) {
+        const label = word.id + ' / ' + reference.id + ' / ' + speed;
+        const result = comparePhoneticRhythm(resample(word.samples, speed), reference.samples, alternatives);
+        if (word !== reference) {
+          assert.equal(result.status, 'unclear', label);
+          assert.equal(Object.hasOwn(result, 'rhythm'), false, label);
+          rejected++;
+        } else {
+          assert.equal(result.status, 'measured', label + ' / ' + result.reason);
+          assert.equal(Math.sign(result.rhythm.relativePace - 1), Math.sign(speed - 1), label);
+          matched++;
+        }
+      }
+    }
+  }
+  assert.equal(matched, 28);
+  assert.equal(rejected, 206);
 });

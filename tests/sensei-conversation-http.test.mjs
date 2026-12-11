@@ -25,6 +25,106 @@ async function ok(server, route, input) {
   return data;
 }
 
+test('Разбор открывает проверенные фразы для окончательных вариантов заказа и встречи', async () => {
+  const workspace = await mkdtemp(join(tmpdir(), 'nihongo-sensei-pronunciation-http-'));
+  const profile = join(workspace, 'profile');
+  const manifest = JSON.parse(await readFile(join(root, 'knowledge', 'sensei-pronunciation.json'), 'utf8'));
+  const scenarios = [
+    { mode: '', steps: [
+      ['order-tea', 'アイスティーをください。', 'cafe-drink', 'iced-tea'],
+      ['takeaway', '持ち帰りでお願いします。', 'cafe-service', 'takeaway'],
+      ['no-sugar', '砂糖なしでお願いします。', 'cafe-sugar', 'without'],
+    ] },
+    { mode: 'free', steps: [
+      ['order-tea', 'アイスティーをください。', 'cafe-drink', 'hot-coffee'],
+      ['takeaway', '持ち帰りでお願いします。', 'cafe-service', 'here'],
+      ['no-sugar', 'やっぱりホットコーヒーをお願いします。ここで飲みます。砂糖を入れてください。', 'cafe-sugar', 'with'],
+    ] },
+    { mode: 'meeting', steps: [
+      ['meeting-place', '駅の前で会いましょう。', 'station-place', 'east-exit'],
+      ['meeting-time', '午後四時に会いましょう。', 'station-time', '5'],
+      ['meeting-confirmation', 'やっぱり東口で会いましょう。午後五時にしましょう。それで大丈夫です。', 'station-confirmation', 'confirmed'],
+    ] },
+  ];
+  let server;
+  try {
+    server = await launch(root, profile);
+    const pronunciation = await ok(server, 'phonetics');
+    assert.equal(pronunciation.rhythmVersion, manifest.version);
+    assert.deepEqual(pronunciation.rhythmExercises.map(item => item.id), manifest.exercises.map(item => item.id));
+    const groups = new Map(pronunciation.rhythmExercises.map(group => [group.id, group]));
+    for (const { id, words } of manifest.exercises) {
+      const actual = groups.get(id);
+      assert.equal(actual.kind, 'phrase-rhythm');
+      assert.deepEqual(actual.words.map(word => word.id), words.map(word => word.id));
+      for (const [index, word] of actual.words.entries()) {
+        const source = words[index];
+        assert.deepEqual(Object.keys(word).sort(), ['audio', 'id', 'meaning', 'reading', 'source', 'surface']);
+        assert.equal(word.surface, source.surface);
+        const response = await fetch(server.url + word.audio.url);
+        assert.equal(response.status, 200);
+        assert.equal(response.headers.get('content-type'), 'audio/wav');
+        assert.equal(createHash('sha256').update(Buffer.from(await response.arrayBuffer())).digest('hex'), source.audio.sha256);
+      }
+    }
+
+    const reports = new Map();
+    for (const { mode, steps } of scenarios) {
+      const route = mode ? path + '?mode=' + mode : path;
+      const initial = await ok(server, route);
+      assert.equal(initial.report, null);
+      const envelope = { profileId: initial.profileId, version: initial.scene.version };
+      let state = await ok(server, path, { ...envelope, action: 'start', requestId: randomUUID(), previousId: null });
+      for (const [index, [stepId, answer]] of steps.entries()) {
+        assert.equal(state.step.id, stepId);
+        assert.equal(state.report, null);
+        state = await ok(server, path, { ...envelope, action: 'submit', requestId: randomUUID(),
+          sessionId: state.session.id, stepId, answer, assisted: index === 1 });
+        assert.equal(state.feedback.outcome, 'accepted', JSON.stringify(state.feedback));
+      }
+      assert.equal(state.session.status, 'completed');
+      assert.deepEqual(state.report.steps.map(step => [step.stepId, step.pronunciation]),
+        steps.map(([stepId, , exerciseId, key]) => {
+          const wordId = exerciseId + '-' + key;
+          return [stepId, { exerciseId, wordId, ja: groups.get(exerciseId).words.find(word => word.id === wordId).surface }];
+        }));
+      reports.set(route, state.report);
+    }
+
+    await server.stop();
+    server = await launch(root, profile);
+    for (const [route, report] of reports) assert.deepEqual((await ok(server, route)).report, report);
+    const freeRoute = path + '?mode=free';
+    const free = await ok(server, freeRoute);
+    const next = await ok(server, path, { profileId: free.profileId, version: free.scene.version, action: 'start',
+      previousId: free.session.id, requestId: randomUUID() });
+    assert.equal(next.session.status, 'active');
+    assert.deepEqual(next.report, reports.get(freeRoute));
+
+    const before = await ok(server, 'progress/export');
+    const sample = free.report.steps[0].pronunciation;
+    const headers = { 'Content-Type': 'audio/wav', 'X-Nihongo-Profile-Id': free.profileId,
+      'X-Nihongo-Version': pronunciation.rhythmVersion, 'X-Nihongo-Pair-Id': sample.exerciseId,
+      'X-Nihongo-Word-Id': sample.wordId };
+    for (const [extra, expected] of [
+      [{ 'X-Nihongo-Version': pronunciation.version }, 409],
+      [{ 'X-Nihongo-Word-Id': 'station-time-5' }, 400],
+      [{ 'X-Nihongo-Playback': 'simultaneous', 'X-Nihongo-Speed': '1' }, 400],
+      [{ 'X-Nihongo-Profile-Id': randomUUID() }, 409],
+      [{}, 503],
+    ]) {
+      const response = await fetch(server.url + '/api/phonetics/compare', {
+        method: 'POST', headers: { ...headers, ...extra }, body: Buffer.alloc(60),
+      });
+      assert.equal(response.status, expected);
+    }
+    assert.deepEqual(await ok(server, 'progress/export'), before);
+  } finally {
+    await server?.stop();
+    await rm(workspace, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  }
+});
+
 test('Длинные реплики раскрывают две проверенные части для каждого голоса', async () => {
   const workspace = await mkdtemp(join(tmpdir(), 'nihongo-phrase-parts-http-'));
   const directory = join(workspace, 'profile');
