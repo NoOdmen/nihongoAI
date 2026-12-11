@@ -1231,9 +1231,16 @@ async function localRecovery(request) {
     const skills = [...recoverySkills].map(([id, title]) => {
       const current = store.getLatest(id);
       const bank = recoveryEditions.get(current?.version) ?? recoveryBank;
-      const view = recoveryView(bank, current?.state, id, previousLevel);
+      const { step, targetTopic } = recoveryView(bank, current?.state, id, previousLevel);
       const { coveredLevels } = recoveryView(recoveryBank, null, id, previousLevel);
-      return { id, title, step: view.step, levels: coveredLevels, latest: store.history(id, 1)[0] ?? null };
+      const latest = store.history(id, 1)[0] ?? null;
+      const targeted = Boolean(latest?.targetTopic);
+      return {
+        id, title, step, levels: coveredLevels, latest,
+        latestGeneral: targeted ? store.latestSummary(id, { targeted: false }) : latest,
+        latestTopic: targeted ? latest : latest && store.latestSummary(id, { targeted: true }),
+        activeTopic: ['question', 'feedback'].includes(step) ? targetTopic ?? null : null,
+      };
     });
     return { profileId, version: recoveryBank.version, skills, voice: voiceAvailability };
   }

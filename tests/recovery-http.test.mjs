@@ -175,3 +175,62 @@ test('Оценка разделяет навыки, учитывает слож�
     await rm(workspace, { recursive: true, force: true, maxRetries: 3 });
   }
 });
+
+for (const [previousLevel, initial, confirmed, kanaStart] of [
+  ['N5', 'N5', 'N5', 'N5'],
+  ['N4', 'N4', 'N5', 'N4'],
+  ['N3', 'N3', 'N3', 'N4'],
+  ['N2', 'N2', 'N2', 'N4'],
+  ['N1', 'N1', 'N1', 'N1'],
+  ['unknown', 'N5', 'N5', 'N5'],
+]) test(`Восстановление с самооценки ${previousLevel} уточняет диапазон ответами на задания`, async () => {
+  const profile = await mkdtemp(join(tmpdir(), 'nihongo-recovery-placement-'));
+  let server;
+  try {
+    server = await launch(root, profile);
+    const { profileId } = await ok(server, 'session');
+    await ok(server, 'learning-entry', { profileId, path: 'returning', previousLevel }, 'PUT');
+    const grammar = await ok(server, recoveryPath + 'grammar');
+    const kana = await ok(server, recoveryPath + 'kana');
+    assert.equal(grammar.requestedLevel, initial);
+    assert.equal(kana.requestedLevel, initial);
+    assert.equal(kana.startLevel, kanaStart);
+    assert.deepEqual(kana.uncoveredLevels, ['N3', 'N2']);
+
+    let view = await apply(server, grammar, 'start');
+    assert.equal(view.question.level, initial);
+    if (previousLevel === 'N4') {
+      assert.equal(view.question.topicId, 'n4-te-form-and-requests');
+      const gap = await answer(server, view, false);
+      assert.equal(gap.feedback.status, 'incorrect');
+      view = await apply(server, gap, 'advance');
+      assert.equal(view.question.topicId, 'n5-message-and-dialogue');
+      assert.equal(view.question.level, 'N5');
+    }
+
+    const evidence = new Set();
+    for (let index = 0; index < 2; index++) {
+      assert.equal(view.question.level, confirmed);
+      assert.equal(view.question.practice, false);
+      evidence.add(view.question.id);
+      const feedback = await answer(server, view, true);
+      assert.equal(feedback.feedback.status, 'correct');
+      view = await apply(server, feedback, 'advance');
+    }
+    assert.equal(evidence.size, 2);
+    for (let index = 0; index < view.progress.limit && view.step !== 'complete'; index++) {
+      const skipped = await apply(server, view, 'skip', { exerciseId: view.question.id });
+      assert.equal(skipped.feedback.status, 'skipped');
+      assert.equal(Object.hasOwn(skipped.feedback, 'expected'), false);
+      view = await apply(server, skipped, 'advance');
+    }
+    assert.equal(view.step, 'complete');
+    assert.equal(view.result.highestSupportedLevel, confirmed);
+    assert.equal(view.nextStartLevel, confirmed);
+    assert.equal(view.result.attempts.filter(attempt => attempt.status === 'correct').length, 2);
+    assert.deepEqual(await ok(server, recoveryPath + 'kana'), kana);
+  } finally {
+    await server?.stop();
+    await rm(profile, { recursive: true, force: true, maxRetries: 3 });
+  }
+});

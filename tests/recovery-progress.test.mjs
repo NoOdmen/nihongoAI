@@ -90,6 +90,34 @@ test('завершённые переоценки всех версий сохр
   assert.equal(progress.exportHistory().sessions.length, 54);
 });
 
+test('последняя сводка навыка выбирается по типу за пределами окна истории', () => {
+  using database = new DatabaseSync(':memory:');
+  migrateProgress(database);
+  const progress = openRecoveryProgress(database);
+  const latestVersion = 'recovery-v2';
+  const save = (skillId, edition, revision, summary) =>
+    assert.ok(progress.record(skillId, edition, request(revision), () => ({
+      state: { step: summary ? 'complete' : 'question' }, summary,
+    }), now));
+  const olderGeneral = { highestSupportedLevel: 'N5', completedAt: now.toISOString() };
+  const targetTopic = { id: 'travel', title: 'Путешествие', level: 'N5' };
+  save(skill, version, 0, olderGeneral);
+  for (let index = 0; index < 52; index++) {
+    save(skill, latestVersion, index, { targetTopic, index });
+  }
+  save(skill, latestVersion, 52);
+  save('reading', latestVersion, 0, { highestSupportedLevel: 'N4', targetTopic: null });
+  assert.equal(progress.history(skill, 50).some(entry => entry.highestSupportedLevel), false);
+  assert.deepEqual(progress.latestSummary(skill, { targeted: false }), { ...olderGeneral, version });
+  assert.deepEqual(progress.latestSummary(skill, { targeted: true }), { targetTopic, index: 51, version: latestVersion });
+  assert.deepEqual(progress.latestSummary('reading', { targeted: false }),
+    { highestSupportedLevel: 'N4', targetTopic: null, version: latestVersion });
+  assert.equal(progress.latestSummary('reading', { targeted: true }), null);
+  assert.equal(progress.latestSummary('writing', { targeted: false }), null);
+  assert.equal(progress.latestSummary(skill), null);
+  assert.equal(progress.latestSummary(skill, { targeted: 0 }), null);
+});
+
 test('раскрытые задания учитываются по завершённым оценкам всех выпусков отдельно для каждого навыка', () => {
   using database = new DatabaseSync(':memory:');
   migrateProgress(database);

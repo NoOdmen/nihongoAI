@@ -35,6 +35,25 @@ export function mountRecovery(root, { skillId, preferredLevel, preferredTopic, p
       : 'Пока мало подтверждённых ответов';
   }
 
+  function skillOverview(skill) {
+    const active = ['question', 'feedback'].includes(skill.step);
+    const latestGeneral = Object.hasOwn(skill, 'latestGeneral') ? skill.latestGeneral :
+      skill.latest?.targetTopic ? null : skill.latest;
+    const latestTopic = Object.hasOwn(skill, 'latestTopic') ? skill.latestTopic :
+      skill.latest?.targetTopic ? skill.latest : null;
+    const bands = latestTopic?.checkedBands ?? [];
+    const total = field => bands.reduce((sum, band) => sum + (band[field] ?? 0), 0);
+    return `${latestGeneral ? `<p class="meta" data-recovery-general>Последняя общая оценка · ${escape(status(latestGeneral))}</p>` :
+      latestTopic ? '<p class="meta" data-recovery-general>Общей оценки навыка пока нет.</p>' :
+      skill.levels.length && !active ? '<p class="meta">Проверка ещё не проводилась.</p>' : ''}
+      ${latestTopic ? `<p class="meta" data-recovery-topic>${escape(status(latestTopic))}
+        ${bands.length ? ` · верно ${total('correct')} · к разбору ${total('incorrect')} · пропущено ${total('skipped')}` : ''}
+      </p>` : ''}
+      ${active ? skill.activeTopic
+        ? `<p class="meta" data-recovery-active>Не завершена проверка темы «${escape(skill.activeTopic.title)}» · ${escape(skill.activeTopic.level)}</p>`
+        : '<p class="meta" data-recovery-active>Не завершена общая проверка навыка.</p>' : ''}`;
+  }
+
   function listSkills({ skills, voice }) {
     return `<p class="subheading">Выберите навык для короткой проверки. Сложность подбирается для каждого навыка отдельно.</p>
       <ul class="recovery-skills">${skills.map(skill => `<li class="memory-card">
@@ -44,10 +63,7 @@ export function mountRecovery(root, { skillId, preferredLevel, preferredTopic, p
         <p>${skill.levels.length ? 'Задания ' + escape(skill.levels.join(', ')) : 'Проверяемые задания ещё готовятся.'}</p>
         ${skill.id === 'speaking' && skill.levels.length && !voice?.transcription
           ? '<p class="meta">Локальное распознавание речи недоступно.</p>' : ''}
-        ${skill.latest ? `<p class="meta">${escape(status(skill.latest))}</p>` :
-          skill.levels.length && !['question', 'feedback'].includes(skill.step) ?
-            '<p class="meta">Проверка ещё не проводилась.</p>' : ''}
-        ${['question', 'feedback'].includes(skill.step) ? '<p class="meta">Есть незаконченная проверка</p>' : ''}
+        ${skillOverview(skill)}
       </li>`).join('')}</ul>`;
   }
 

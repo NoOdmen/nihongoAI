@@ -245,6 +245,48 @@ try {
   await assertNoOverflow();
 
   await page.setViewportSize({ width: 320, height: 844 });
+  const grammarCard = area().getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Грамматика', exact: true }) });
+  const topicRoute = '#/recovery/grammar?level=N5&topic=introductions';
+  await page.goto(server.url + '/' + topicRoute);
+  await button('Проверить эту тему').press('Enter');
+  const scoped = await currentQuestion();
+  assert.equal(scoped.topicId, 'introductions');
+  await page.goto(server.url + '/#/recovery');
+  await grammarCard.locator('[data-recovery-active]').filter({ hasText: /Не завершена проверка темы «Знакомство» · N5/u }).waitFor();
+  await grammarCard.locator('[data-recovery-general]').filter({ hasText: /Последняя общая оценка.*N5/u }).waitFor();
+  await grammar().click();
+  assert.deepEqual(await currentQuestion(), scoped);
+  while (await step('Проверочное задание').isVisible()) {
+    await skip();
+    await advance();
+  }
+  await step('Результаты проверки').waitFor();
+  await page.goto(server.url + '/#/recovery');
+  const topicSummary = grammarCard.locator('[data-recovery-topic]');
+  await topicSummary.waitFor();
+  assert.match(await topicSummary.textContent(), /Проверка темы «Знакомство».*верно 0.*пропущено [1-9]/su);
+  await grammarCard.locator('[data-recovery-general]').filter({ hasText: /Последняя общая оценка.*N5/u }).waitFor();
+  assert.equal(await grammarCard.locator('[data-recovery-active]').count(), 0);
+  await assertNoOverflow();
+  await grammar().click();
+  await level().selectOption('N5');
+  await button('Проверить ещё раз').press('Enter');
+  await currentQuestion();
+  await page.goto(server.url + '/#/recovery');
+  await grammarCard.locator('[data-recovery-active]').filter({ hasText: 'Не завершена общая проверка навыка.' }).waitFor();
+  await grammar().click();
+  await currentQuestion();
+  while (await step('Проверочное задание').isVisible()) {
+    await skip();
+    await advance();
+  }
+  await step('Результаты проверки').waitFor();
+  await page.goto(server.url + '/#/recovery');
+  await topicSummary.waitFor();
+  assert.match(await topicSummary.textContent(), /Проверка темы «Знакомство».*верно 0.*пропущено [1-9]/su);
+  await grammarCard.locator('[data-recovery-general]').filter({ hasText: /Последняя общая оценка.*N5/u }).waitFor();
+  await assertNoOverflow();
+
   await page.goto(server.url + '/#/recovery/reading');
   await step('Начать проверку', 'reading').waitFor();
   assert.equal(await level().inputValue(), 'N3');
@@ -331,7 +373,7 @@ try {
   const exported = await api('progress/export');
   assert.deepEqual(exported.attempts, []);
   assert.deepEqual(errors, []);
-  console.log('На 320 px проверены старт сильного навыка, практика, история и явный переход к проверке темы. На 1440 px проверено возвращение к пропущенной пробе.');
+  console.log('На 320 px проверены общая оценка и проверка темы в обоих порядках, возобновление обеих сессий, практика и история. На 1440 px проверено возвращение к пропущенной пробе.');
 } finally {
   await browser?.close();
   await server?.stop();
