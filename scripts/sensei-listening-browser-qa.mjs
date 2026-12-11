@@ -11,6 +11,7 @@ const externalPackage = process.env.NIHONGO_PLAYWRIGHT_PATH;
 const { chromium } = await import(externalPackage
   ? pathToFileURL(resolve(externalPackage, 'index.mjs')).href : 'playwright-core');
 const { items: authored } = JSON.parse(await readFile(join(root, 'knowledge', 'sensei-listening.json'), 'utf8'));
+const dictationManifest = JSON.parse(await readFile(join(root, 'knowledge', 'sensei-dictation.json'), 'utf8'));
 const workspace = await mkdtemp(join(tmpdir(), 'nihongo-sensei-listen-browser-'));
 const build = join(workspace, 'release');
 const errors = [];
@@ -25,6 +26,10 @@ const button = name => area().getByRole('button', { name, exact: true });
 const textbox = () => scene().getByRole('textbox', { name: 'Ваш ответ на японском', exact: true });
 const playback = () => area().locator('audio');
 const submit = () => button('Отправить вариант');
+const dictation = () => area().getByLabel('Запишите услышанное по-японски', { exact: true });
+const dictationSubmit = () => button('Отправить диктант');
+const exercisePicker = () => area().getByLabel('Задание', { exact: true });
+const dictationRate = () => area().getByLabel('Темп диктанта', { exact: true });
 
 async function api(path) {
   const response = await fetch(server.url + '/api/' + path);
@@ -90,6 +95,18 @@ try {
   assert.equal(first.feedback, null);
   assert.equal(Object.hasOwn(first, 'answerId'), false);
   assert.equal(Object.hasOwn(first, 'transcript'), false);
+  assert.equal(listening.dictation.version, dictationManifest.version);
+  assert.equal(listening.dictation.items.length, dictationManifest.items.length);
+  assert.ok(listening.dictation.items.length > 1);
+  const [firstDictation] = listening.dictation.items;
+  const dictationSource = dictationManifest.items.find(item => item.id === firstDictation.id);
+  assert.ok(dictationSource?.audio.transcript);
+  for (const item of listening.dictation.items) {
+    assert.equal(item.feedback, null);
+    assert.equal(Object.hasOwn(item, 'options'), false);
+    assert.equal(Object.hasOwn(item, 'accepted'), false);
+    assert.equal(Object.hasOwn(item.audio, 'transcript'), false);
+  }
 
   await page.goto(server.url + '/#/lesson/cafe-order?dialogue=1');
   await textbox().fill('手入力の下書き');
@@ -147,9 +164,16 @@ try {
   assert.equal(await page.evaluate(() => globalThis.listeningQa.ended), 2);
   assert.deepEqual(await api('progress/export'), baseline);
 
+  let loseDictationRequest = true;
   await page.route('**/api/sensei-cafe/listening', async interception => {
     if (interception.request().method() !== 'POST') return interception.continue();
-    posts.push(interception.request().postDataJSON());
+    const body = interception.request().postDataJSON();
+    posts.push(body);
+    if (body.itemId === firstDictation.id && loseDictationRequest) {
+      loseDictationRequest = false;
+      await interception.abort('connectionreset');
+      return;
+    }
     if (posts.length > 1) return interception.continue();
     const accepted = await interception.fetch();
     assert.equal(accepted.status(), 200);
@@ -192,16 +216,110 @@ try {
   await activate(trigger());
   await play(true);
   await scene().getByText('Верно', { exact: true }).waitFor();
+
+  await activate(button('Диктант'));
+  assert.equal(await button('Диктант').getAttribute('aria-pressed'), 'true');
+  assert.equal(await button('Диктант').evaluate(control => control === document.activeElement), true);
+  assert.equal(await playback().count(), 0);
+  assert.equal(await area().locator('.sensei-listening-transcript').count(), 0);
+  assert.equal(await area().getByRole('radio').count(), 0);
+  assert.equal(await dictation().getAttribute('lang'), 'ja');
+  assert.equal(await dictation().getAttribute('maxlength'), '240');
+  assert.equal(await dictationSubmit().isDisabled(), true);
+  await activate(button('Пропустить'));
+  assert.equal(await exercisePicker().inputValue(), '1');
+  await dictation().fill('途中の答え');
+  await exercisePicker().selectOption('0');
+  await dictation().fill('聞いた言葉');
+  await dictationRate().selectOption('0.8');
+  assert.equal(await dictationSubmit().isDisabled(), true);
+  await play();
+  assert.equal(await playback().evaluate(audio => audio.playbackRate === 0.8 && audio.preservesPitch), true);
+  assert.ok(audioRequests.includes(firstDictation.audio.url));
+  await activate(button('Понимание'));
+  assert.equal(await exercisePicker().inputValue(), '0');
+  assert.equal(await area().locator('.sensei-listening-transcript').innerText(), firstSource.audio.transcript);
+  assert.equal(await playback().count(), 0);
+  await play(true);
+  assert.equal(await playback().evaluate(audio => audio.playbackRate), 1);
+  await activate(button('Диктант'));
+  assert.equal(await playback().count(), 0);
+  assert.equal(await dictationRate().inputValue(), '0.8');
+  assert.equal(await dictation().inputValue(), '聞いた言葉');
+  assert.equal(await dictationSubmit().isDisabled(), true);
+  await exercisePicker().selectOption('1');
+  assert.equal(await dictation().inputValue(), '途中の答え');
+  await exercisePicker().selectOption('0');
+  assert.deepEqual(await api('progress/export'), saved);
+  await noOverflow();
+
+  await play();
+  await button('Прослушать ещё раз').waitFor();
+  await dictation().fill(dictationSource.audio.transcript);
+  assert.equal(await dictationSubmit().isEnabled(), true);
+  await dictation().evaluate(control => {
+    control.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
+    control.form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+  });
+  assert.equal(await dictationSubmit().isDisabled(), true);
+  assert.equal(posts.length, 2);
+  await dictation().evaluate(control => control.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true })));
+  assert.equal(await dictationSubmit().isEnabled(), true);
+
+  await activate(dictationSubmit());
+  await button('Повторить отправку').waitFor();
+  assert.equal(await area().locator('.sensei-listening-transcript').count(), 0);
+  assert.deepEqual(await api('progress/export'), saved);
+  await page.reload();
+  await trigger().waitFor();
+  assert.equal(await area().evaluate(details => details.open), false);
+  await activate(trigger());
+  await button('Повторить отправку').waitFor();
+  assert.equal(await button('Диктант').getAttribute('aria-pressed'), 'true');
+  assert.equal(await dictation().inputValue(), dictationSource.audio.transcript);
+  assert.equal(await dictationRate().inputValue(), '0.8');
+  assert.equal(await playback().count(), 0);
+  assert.equal(await area().locator('.sensei-listening-transcript').count(), 0);
+  await activate(button('Повторить отправку'));
+  await area().getByText('Верно', { exact: true }).waitFor();
+  assert.equal(await area().locator('.sensei-listening-transcript').innerText(), dictationSource.audio.transcript);
+  assert.equal(await area().getByText(dictationSource.explanation, { exact: true }).count(), 1);
+  assert.deepEqual(posts[2], posts[3]);
+  assert.equal(posts[2].answer, dictationSource.audio.transcript);
+  assert.equal(posts[2].version, dictationManifest.version);
+  assert.equal(Object.hasOwn(posts[2], 'optionId'), false);
+  assert.equal(await page.evaluate(({ profileId, itemId }) => {
+    const saved = JSON.parse(sessionStorage.getItem('nihongo-sensei-listening:' + profileId));
+    const state = saved.catalogs.dictation;
+    return !state.pending && !state.drafts.some(([id]) => id === itemId) &&
+      state.drafts.some(([, answer]) => answer === '途中の答え');
+  }, { profileId: listening.profileId, itemId: firstDictation.id }), true);
+  const afterDictation = await api('progress/export');
+  const dictationAttempts = afterDictation.senseiCafe.attempts.filter(attempt => attempt.sceneId === firstDictation.id);
+  assert.equal(dictationAttempts.length, 1);
+  assert.equal(dictationAttempts[0].contentVersion, dictationManifest.version);
+  assert.equal(dictationAttempts[0].correct, true);
+  assert.equal(Object.hasOwn(dictationAttempts[0], 'answer'), false);
+
+  await activate(button('Понимание'));
+  assert.equal(await exercisePicker().inputValue(), '0');
+  await play(true);
   await page.getByRole('link', { name: 'К уроку «Заказ в кафе»', exact: true }).click();
   await area().waitFor({ state: 'detached' });
   assert.equal(await page.evaluate(() => globalThis.listeningQa.lastAudio.paused && !globalThis.listeningQa.lastAudio.isConnected), true);
+  await page.goto(server.url + '/#/lesson/cafe-order?dialogue=1&listen=dictation');
+  await button('Диктант').waitFor();
+  assert.equal(await button('Диктант').getAttribute('aria-pressed'), 'true');
+  assert.equal(await area().evaluate(details => details.open), true);
+  assert.equal(await playback().count(), 0);
+  assert.equal(await area().locator('.sensei-listening-transcript').innerText(), dictationSource.audio.transcript);
   const done = await api('progress/export');
-  assert.deepEqual(done, saved);
+  assert.deepEqual(done, afterDictation);
   assert.deepEqual(done.attempts, baseline.attempts);
   assert.deepEqual(done.memory, baseline.memory);
   assert.deepEqual(done.preferences, baseline.preferences);
   assert.deepEqual(errors, []);
-  console.log('На 320 px проверены клавиатура, встроенное аудио без микрофона, пауза, пропуск, сбой, поздний транскрипт и одна сохранённая попытка после повтора.');
+  console.log('На 320 px проверены понимание и диктант, реальный звук, IME, пропуск, черновики, обрывы HTTP и поздняя расшифровка.');
 } catch (error) {
   if (page) {
     const state = await area().evaluate(panel => {

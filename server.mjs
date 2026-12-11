@@ -27,7 +27,7 @@ import { loadSenseiPronunciation, publicSenseiPronunciation, senseiPronunciation
 import { loadSenseiConversationVoices } from './lib/sensei-conversation-voices.mjs';
 import { freeOrderContext, freeOrderSteps, freeOrderVersion, interpretFreeOrder } from './lib/sensei-free-order.mjs';
 import { interpretSenseiMeeting, loadSenseiMeeting, meetingVersion, senseiMeetingContext } from './lib/sensei-meeting.mjs';
-import { loadSenseiListening } from './lib/sensei-listening.mjs';
+import { gradeSenseiDictation, loadSenseiDictation, loadSenseiListening } from './lib/sensei-listening.mjs';
 import { createSenseiVoice, phoneticLimits, VoiceError, voiceLimits, voiceMediaType } from './lib/sensei-voice.mjs';
 import { senseiRecognitionLanguages } from './lib/sensei-voice-language.mjs';
 import { createSenseiVoiceStreams, VoiceStreamError, voiceStreamChunkBytes } from './lib/sensei-voice-stream.mjs';
@@ -58,6 +58,8 @@ const { current: recoveryBank, editions: recoveryEditions, practice: recoveryPra
 const senseiCafe = loadSenseiCafe(join(import.meta.dirname, 'knowledge', 'sensei-cafe.json'), course, sourceRegistry);
 const senseiListening = loadSenseiListening(join(import.meta.dirname, 'knowledge', 'sensei-listening.json'),
   senseiCafe, sourceRegistry, join(publicDir, 'audio'));
+const senseiDictation = loadSenseiDictation(join(import.meta.dirname, 'knowledge', 'sensei-dictation.json'),
+  sourceRegistry, join(publicDir, 'audio'));
 const senseiConversation = loadSenseiConversation(join(import.meta.dirname, 'knowledge', 'sensei-conversation.json'),
   senseiCafe, senseiListening, sourceRegistry, join(publicDir, 'audio'));
 const senseiFreeOrder = {
@@ -190,7 +192,7 @@ const staticFiles = new Map([
   ['/style.css', ['style.css', 'text/css; charset=utf-8']],
   ['/mark.svg', ['mark.svg', 'image/svg+xml']],
 ].map(([path, [file, type]]) => [path, { type, body: readFileSync(join(publicDir, file)) }]));
-for (const [file, body] of [...senseiListening.assets, ...senseiConversation.assets,
+for (const [file, body] of [...senseiListening.assets, ...senseiDictation.assets, ...senseiConversation.assets,
   ...conversationVoices.assets, ...senseiMeeting.assets, ...clarificationAudio.assets, ...phraseParts.assets, ...recoveryAudioAssets]) {
   staticFiles.set('/audio/' + file, { type: 'audio/mpeg', body });
 }
@@ -894,7 +896,7 @@ function listeningFeedback(item, result) {
   if (!result) return null;
   return {
     ...result,
-    expected: item.options.find(option => option.id === item.answerId).label,
+    ...(item.options ? { expected: item.options.find(option => option.id === item.answerId).label } : {}),
     transcript: item.audio.transcript,
     explanation: item.explanation,
     source: item.source,
@@ -905,31 +907,49 @@ async function localSenseiListening(request) {
   const store = progress.senseiCafeProgress;
   if (!store) throw new RequestError(501, 'Аудирование с Sensei доступно в локальном профиле.');
   const profileId = progress.profileId();
-  const { version, items } = senseiListening;
   if (request.method === 'GET') {
     return {
-      profileId, version,
-      items: items.map(item => ({
+      profileId, version: senseiListening.version,
+      items: senseiListening.items.map(item => ({
         id: item.id,
         prompt: item.prompt,
         audio: publicLessonAudio(item.audio),
         options: item.options,
-        feedback: listeningFeedback(item, store.latest(item.id, version)),
+        feedback: listeningFeedback(item, store.latest(item.id, senseiListening.version)),
       })),
+      dictation: { version: senseiDictation.version, items: senseiDictation.items.map(item => ({
+        id: item.id,
+        prompt: item.prompt,
+        audio: publicLessonAudio(item.audio),
+        feedback: listeningFeedback(item, store.latest(item.id, senseiDictation.version)),
+      })) },
     };
   }
 
   const input = await readJson(request);
   if (input?.profileId !== profileId) throw new RequestError(409, 'Открыт другой локальный профиль.');
+  const dictation = input.version === senseiDictation.version;
+  const { version, items } = dictation ? senseiDictation : senseiListening;
   if (input.version !== version) throw new RequestError(409, 'Задание обновилось. Откройте его ещё раз.');
   const item = items.find(candidate => candidate.id === input.itemId);
   if (!item) throw new RequestError(404, 'Задание на слух недоступно.');
-  if (!isUuid(input.requestId) || !item.options.some(option => option.id === input.optionId)) {
-    throw new RequestError(400, 'Выберите один из вариантов ответа.');
+  let answer, correct;
+  if (dictation) {
+    correct = gradeSenseiDictation(item, input.answer);
+    if (!isUuid(input.requestId) || Object.hasOwn(input, 'optionId') || correct === null) {
+      throw new RequestError(400, 'Введите ответ диктанта на японском, от 1 до 240 символов.');
+    }
+    answer = input.answer.trim();
+  } else {
+    if (!isUuid(input.requestId) || !item.options.some(option => option.id === input.optionId)) {
+      throw new RequestError(400, 'Выберите один из вариантов ответа.');
+    }
+    answer = input.optionId;
+    correct = input.optionId === item.answerId;
   }
   const latest = store.record({
     requestId: input.requestId, sceneId: item.id, contentVersion: version,
-    answer: input.optionId, correct: input.optionId === item.answerId,
+    answer, correct,
   });
   if (!latest) throw new RequestError(409, 'Этот запрос уже сохранён с другим ответом.');
   return { profileId, version, itemId: item.id, feedback: listeningFeedback(item, latest) };

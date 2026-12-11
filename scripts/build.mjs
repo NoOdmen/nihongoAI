@@ -13,7 +13,7 @@ import { loadSenseiClarificationAudio } from '../lib/sensei-clarification-audio.
 import { loadSenseiPhraseParts } from '../lib/sensei-phrase-parts.mjs';
 import { loadSenseiPronunciation } from '../lib/sensei-pronunciation.mjs';
 import { loadSenseiMeeting } from '../lib/sensei-meeting.mjs';
-import { loadSenseiListening } from '../lib/sensei-listening.mjs';
+import { loadSenseiDictation, loadSenseiListening } from '../lib/sensei-listening.mjs';
 import { loadPhonetics } from '../lib/phonetics-content.mjs';
 import { openCourseGlossary } from '../lib/course-glossary.mjs';
 import { loadSourceRegistry } from '../lib/source-registry.mjs';
@@ -35,7 +35,7 @@ const files = [
   'lib/sensei-cafe.mjs', 'lib/sensei-cafe-progress.mjs', 'lib/sensei-listening.mjs', 'lib/sensei-voice.mjs', 'lib/speech-observations.mjs',
   'lib/sensei-voice-stream.mjs', 'lib/sensei-voice-language.mjs',
   'lib/sensei-preferences.mjs', 'lib/sensei-workspace.mjs', 'lib/sensei-repair.mjs', 'lib/sensei-repair-progress.mjs',
-  'knowledge/sensei-cafe.json', 'knowledge/sensei-listening.json',
+  'knowledge/sensei-cafe.json', 'knowledge/sensei-listening.json', 'knowledge/sensei-dictation.json',
   'lib/sensei-conversation.mjs', 'lib/sensei-conversation-progress.mjs', 'lib/sensei-conversation-hints.mjs', 'lib/sensei-assessment.mjs',
   'knowledge/sensei-conversation.json',
   'lib/sensei-conversation-voices.mjs', 'lib/sensei-free-order.mjs', 'lib/sensei-conversation-review.mjs',
@@ -77,6 +77,7 @@ loadLessonRoutes(join(root, 'knowledge/lesson-routes.json'), course, registry);
 const { assets: recoveryAudio } = loadRecoveryEditions(join(root, 'knowledge'), coverage, registry);
 const cafe = loadSenseiCafe(join(root, 'knowledge/sensei-cafe.json'), course, registry);
 const listening = loadSenseiListening(join(root, 'knowledge/sensei-listening.json'), cafe, registry, join(root, 'public/audio'));
+const dictation = loadSenseiDictation(join(root, 'knowledge/sensei-dictation.json'), registry, join(root, 'public/audio'));
 const conversation = loadSenseiConversation(join(root, 'knowledge/sensei-conversation.json'),
   cafe, listening, registry, join(root, 'public/audio'));
 const conversationVoices = loadSenseiConversationVoices(join(root, 'knowledge/sensei-conversation-voices.json'),
@@ -88,7 +89,7 @@ const phraseParts = loadSenseiPhraseParts(join(root, 'knowledge/sensei-phrase-pa
   { conversation, conversationVoices, meeting, clarificationAudio }, join(root, 'public/audio'));
 const phonetics = loadPhonetics(join(root, 'knowledge/phonetics.json'), registry, join(root, 'public/audio'));
 const senseiPronunciation = loadSenseiPronunciation(join(root, 'knowledge/sensei-pronunciation.json'), registry, join(root, 'public/audio'));
-for (const file of [...listening.assets.keys(), ...conversation.assets.keys(), ...conversationVoices.assets.keys(),
+for (const file of [...listening.assets.keys(), ...dictation.assets.keys(), ...conversation.assets.keys(), ...conversationVoices.assets.keys(),
   ...meeting.assets.keys(), ...clarificationAudio.assets.keys(), ...phraseParts.assets.keys(), ...recoveryAudio.keys(),
   ...phonetics.assets.keys(), ...senseiPronunciation.assets.keys()]) {
   files.push('public/audio/' + file);

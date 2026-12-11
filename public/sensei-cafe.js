@@ -4,7 +4,7 @@ import { mountSenseiVoice } from './sensei-voice.js';
 const path = 'sensei-cafe';
 const timeoutMs = 8000;
 
-export function mountSenseiCafe(root, { profileId, request, escape, feedbackSource, profileChanged }) {
+export function mountSenseiCafe(root, { profileId, request, escape, feedbackSource, profileChanged, listeningMode }) {
   const controller = new AbortController();
   const events = { signal: controller.signal };
   const current = () => !controller.signal.aborted && root.isConnected;
@@ -16,6 +16,7 @@ export function mountSenseiCafe(root, { profileId, request, escape, feedbackSour
   let voiceLimits;
   let voice;
   let listening;
+  let initialListeningMode = listeningMode;
   let controls;
   let paused = false;
   let hint = '';
@@ -214,7 +215,7 @@ export function mountSenseiCafe(root, { profileId, request, escape, feedbackSour
     });
     if (playback) {
       listening = mountSenseiListening(controls.listening, {
-        profileId, request, escape, profileChanged, feedbackSource,
+        profileId, request, escape, profileChanged, feedbackSource, initialMode: initialListeningMode,
         beforePlayback() {
           if (paused || voice?.captureActive()) return false;
           stopReply();
@@ -222,6 +223,7 @@ export function mountSenseiCafe(root, { profileId, request, escape, feedbackSour
           return true;
         },
       });
+      initialListeningMode = undefined;
     }
     showFeedback();
     updateControls();

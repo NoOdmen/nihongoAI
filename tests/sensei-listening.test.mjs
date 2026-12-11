@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { assessmentContentHash } from '../lib/course-assessment.mjs';
-import { loadSenseiListening, verifySenseiListening } from '../lib/sensei-listening.mjs';
+import { gradeSenseiDictation, loadSenseiDictation, loadSenseiListening, verifySenseiDictation, verifySenseiListening } from '../lib/sensei-listening.mjs';
 import { validateSourceRegistry } from '../lib/source-registry.mjs';
 
 const cafe = { id: 'tea-order', opening: { ja: 'いらっしゃいませ。' }, closing: { ja: 'はい、かしこまりました。' } };
@@ -13,15 +13,18 @@ const sha256 = contents => createHash('sha256').update(contents).digest('hex');
 const version = 'sensei-listening-v1';
 
 function register(raw) {
+  const dictation = raw.version === 'sensei-dictation-v1';
   const rights = { status: 'approved', evidence: 'Авторские материалы для теста.', study: true, assessment: true, redistribution: true };
   return validateSourceRegistry({
     formatVersion: 1,
     sources: [{
-      id: 'nihongoai-sensei-listening', title: 'Аудирование в чайной', owner: 'NihongoAI', format: 'json',
+      id: dictation ? 'nihongoai-sensei-dictation' : 'nihongoai-sensei-listening',
+      title: 'Аудирование в чайной', owner: 'NihongoAI', format: 'json',
       editions: [{
-        version: raw.version, locator: 'knowledge/sensei-listening.json', rights, sha256: assessmentContentHash(raw),
+        version: raw.version, locator: dictation ? 'knowledge/sensei-dictation.json' : 'knowledge/sensei-listening.json',
+        rights, sha256: assessmentContentHash(raw),
         chapters: [{
-          id: 'cafe-listening', title: 'Чайная', status: 'reviewed',
+          id: dictation ? 'sensei-dictation' : 'cafe-listening', title: 'Чайная', status: 'reviewed',
           fragments: raw.items.map((item, index) => ({
             id: item.id, status: 'verified', sha256: assessmentContentHash(item),
             position: { kind: 'json-pointer', pointer: '/items/' + index },
@@ -31,6 +34,61 @@ function register(raw) {
     }],
   });
 }
+
+async function dictationFixture(t) {
+  const directory = await mkdtemp(join(tmpdir(), 'nihongo-sensei-dictation-'));
+  t.after(() => rm(directory, { recursive: true, force: true, maxRetries: 3 }));
+  const filename = join(directory, 'sensei-dictation.json');
+  const id = 'sensei-dictation-01';
+  const file = id + '.mp3';
+  const bytes = Buffer.from('synthetic MP3 bytes for dictation');
+  const raw = { version: 'sensei-dictation-v1', items: [{ id, prompt: 'Запишите фразу на японском.',
+    audio: { file, durationMs: 1800, sha256: sha256(bytes), transcript: 'コーヒーをください。', label: 'Диктант' },
+    accepted: ['コーヒーをください。', 'こーひーをください'], explanation: 'Частица を ставится после названия напитка.',
+  }] };
+  await writeFile(join(directory, file), bytes);
+  await writeFile(filename, '\uFEFF' + JSON.stringify(raw));
+  return { filename, mediaDir: directory, raw, bytes };
+}
+
+test('диктант нормализует NFKC и пунктуацию, но принимает только зарегистрированные варианты', async t => {
+  const { filename, mediaDir, raw, bytes } = await dictationFixture(t);
+  const dictation = loadSenseiDictation(filename, register(raw), mediaDir);
+  const [item] = dictation.items;
+  assert.equal(dictation.version, raw.version);
+  assert.deepEqual(dictation.assets, new Map([[item.audio.file, bytes]]));
+  assert.equal(item.source.sourceId, 'nihongoai-sensei-dictation');
+  assert.deepEqual(item.source.position, { kind: 'json-pointer', pointer: '/items/0' });
+  for (const answer of [' 「ｺｰﾋｰ　をください｡」 ', 'コーヒーをください!', 'こーひー を ください！？']) {
+    assert.equal(gradeSenseiDictation(item, answer), true);
+  }
+  for (const answer of ['コーヒをください。', 'コーヒーください。', '紅茶をください。', 'コーヒーをくださいextra']) {
+    assert.equal(gradeSenseiDictation(item, answer), false);
+  }
+  for (const answer of [' ', '！？', 'Coffee, please.', 'кофе', 'あ\u0000', 'あ\n', 'あ\u202e', 'あ\u200b', 'あ\u0085',
+    'あ\ud800', 'あ'.repeat(241), null]) {
+    assert.equal(gradeSenseiDictation(item, answer), null);
+  }
+  assert.equal(gradeSenseiDictation(item, 'あ'.repeat(240)), false);
+});
+
+test('диктант отклоняет несовместимую расшифровку, дубли вариантов и повреждённое аудио', async t => {
+  const { mediaDir, raw } = await dictationFixture(t);
+  for (const [change, reason] of [
+    [copy => { copy.items[0].accepted = ['紅茶をください。']; }, /соответствие расшифровке/u],
+    [copy => { copy.items[0].accepted.push('　ｺｰﾋｰをください｡'); }, /соответствие расшифровке/u],
+    [copy => { copy.items[0].accepted.push('coffee'); }, /соответствие расшифровке/u],
+    [copy => { copy.items[0].audio.file = '../sensei-dictation-01.mp3'; }, /имя файла/u],
+    [copy => { copy.items[0].audio.sha256 = '0'.repeat(64); }, /Контрольная сумма аудио/u],
+  ]) {
+    const copy = structuredClone(raw);
+    change(copy);
+    assert.throws(() => verifySenseiDictation(copy, register(copy), mediaDir), reason);
+  }
+  const registry = register(raw);
+  registry.sources[0].editions[0].chapters[0].fragments[0].position.pointer = '/items/9';
+  assert.throws(() => verifySenseiDictation(raw, registry, mediaDir), /зарегистрированным фрагментом/u);
+});
 
 async function fixture(t) {
   const directory = await mkdtemp(join(tmpdir(), 'nihongo-sensei-listening-'));

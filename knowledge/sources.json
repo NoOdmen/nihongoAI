@@ -4436,6 +4436,89 @@
           ]
         }
       ]
+    },
+    {
+      "id": "nihongoai-sensei-dictation",
+      "title": "Авторские диктанты Sensei",
+      "owner": "NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "sensei-dictation-v1",
+          "locator": "knowledge/sensei-dictation.json",
+          "sha256": "a1cb35dbe54a2feebf8711c5f62cad1048c15bfe4a6d6d2e1d541d7bfe4fd0d6",
+          "rights": {
+            "status": "approved",
+            "study": true,
+            "assessment": true,
+            "redistribution": true,
+            "evidence": "Авторские диктанты NihongoAI для кафе и встречи. Локальный синтез VOICEVOX Nemo 0.26.0, стили 女声1（ノーマル） 10005 и 男声1（ノーマル） 10001. Озвучка используется с атрибуцией VOICEVOX Nemo. Использование в машинном обучении запрещено. https://voicevox.hiroshiba.jp/nemo/term/"
+          },
+          "chapters": [
+            {
+              "id": "sensei-dictation",
+              "title": "Диктанты Sensei по двум знакомым темам",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "sensei-dictation-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/0"
+                  },
+                  "sha256": "83086ceefd8c3b3f1d53134acf20b8b4d4f9d2b49eb190db4f68f4f641bc5f6f"
+                },
+                {
+                  "id": "sensei-dictation-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/1"
+                  },
+                  "sha256": "f7d0c4cd284c7f2cee2b2d8c629ac039ac8542eb9c1780600b539663d5a36be4"
+                },
+                {
+                  "id": "sensei-dictation-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/2"
+                  },
+                  "sha256": "b05c65632f71e14e08a14149833678bda90c3b6fd0ca618319cb2cfaa696c75b"
+                },
+                {
+                  "id": "sensei-dictation-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/3"
+                  },
+                  "sha256": "2165f504ac9917a079a9845d6ed133e052563127335b8e5c35e3bf2cac6dcdb1"
+                },
+                {
+                  "id": "sensei-dictation-05",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/4"
+                  },
+                  "sha256": "f99aec64869cfef38dff8c2f240a4436c37e81a20067721ea8450aaf7b303393"
+                },
+                {
+                  "id": "sensei-dictation-06",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/5"
+                  },
+                  "sha256": "67e077ba1bf54384065c9cc348d29fd2b995d68f24e4f8113f70da0ae045808a"
+                }
+              ]
+            }
+          ]
+        }
+      ]
     }
   ]
 }
