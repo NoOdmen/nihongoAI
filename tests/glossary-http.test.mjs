@@ -20,7 +20,8 @@ test('словарная справка объединяет авторские 
     try {
       assert.equal(seed.activateAnki({ sourceSha256, adapterVersion: 1, cards: [
         { cardId: '51', noteId: '52', deckId: '53', guid: 'synthetic-word', reason: null, prompt: '湖畔', answer: 'берег озера' },
-      ] }).activatedCards, 1);
+        { cardId: '54', noteId: '55', deckId: '53', guid: 'synthetic-homophone', reason: null, prompt: '雨', answer: 'личная заметка' },
+      ] }).activatedCards, 2);
     } finally {
       seed.close();
     }
@@ -59,8 +60,37 @@ test('словарная справка объединяет авторские 
     const particle = (await lookup(second, 'を')).data.entries[0];
     assert.equal(particle.pronunciation.kind, 'example');
     assert.equal(particle.pronunciation.transcript, course.lessons.find(lesson => lesson.id === 'cafe-order').examples[1].ja);
+    assert.equal(particle.accent, undefined);
+    assert.equal((await lookup(second, 'なんじ')).data.entries[0].accent, undefined);
+
+    for (const [q, expected] of [['あめ', [['雨', 1], ['飴', 0]]], ['はし', [['箸', 1], ['橋', 2], ['端', 0]]]]) {
+      const { entries } = (await lookup(second, q)).data;
+      assert.deepEqual(entries.map(entry => [entry.term, ...entry.accent.drops]), expected);
+      for (const entry of entries) {
+        assert.deepEqual(entry.accent.morae, [...q]);
+        assert.equal(entry.source.title, 'UniDic CWJ 2025.12');
+        assert.match(entry.source.position, /^lex\.csv, строка [1-9][0-9]+$/u);
+        assert.equal(typeof entry.source.lexiconId, 'string');
+        assert.equal(new URL(entry.source.url).hostname, 'clrd.ninjal.ac.jp');
+      }
+    }
+    const bridge = (await lookup(second, 'мост')).data.entries[0];
+    assert.equal(bridge.term, '橋');
+    assert.equal(bridge.pronunciation.url, '/audio/phonetics-hashi-bridge.wav');
+    assert.match(bridge.pronunciation.attributionUrl, /^https:\/\/commons\.wikimedia\.org\/wiki\/File:/u);
+    const rainEntries = (await lookup(first, '雨')).data.entries;
+    assert.deepEqual(rainEntries.map(entry => entry.source.kind), ['dictionary', 'anki']);
+    assert.deepEqual(rainEntries[0].accent.drops, [1]);
+    assert.equal(rainEntries[1].accent, undefined);
+    assert.equal(rainEntries[1].pronunciation, undefined);
+
+    const polite = (await lookup(second, '召し上がる')).data.entries[0];
+    assert.deepEqual(polite.accent.drops, [0, 4]);
+    const longVowel = (await lookup(second, '来週')).data.entries[0];
+    assert.deepEqual(longVowel.accent.morae, ['ら', 'い', 'しゅ', 'ー']);
 
     const base = (await lookup(second, '会う')).data.entries[0];
+    assert.deepEqual(base.accent.drops, [1]);
     const attested = (await lookup(second, '会います')).data.entries[0];
     assert.equal(attested.term, '会う');
     assert.equal(attested.matchedForm, '会います');
@@ -74,6 +104,7 @@ test('словарная справка объединяет авторские 
       assert.equal(result.pronunciation.kind, 'form');
       assert.equal(result.pronunciation.transcript, '会いました');
       assert.notEqual(result.pronunciation.url, base.pronunciation.url);
+      assert.equal(result.accent, undefined);
       assert.match(result.analysis, /過去|прошедш|произош|завершил/iu);
       assert.deepEqual(result.source, base.source);
       assert.equal(result.morphology.label, 'Вежливая прошедшая форма');
@@ -124,6 +155,10 @@ test('словарная справка объединяет авторские 
         if (base) {
           assert.equal(entry.matchedForm, query);
           assert.ok(entry.analysis);
+        }
+        if (query === '東口') {
+          assert.deepEqual(entry.accent.drops, [0]);
+          assert.equal(entry.accent.source.lexiconId, '27195878980854272');
         }
         const { ja, ru, audio } = scene.steps[stepIndex].line;
         assert.ok(ja.includes(query));

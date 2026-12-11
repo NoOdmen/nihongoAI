@@ -5141,14 +5141,43 @@ function lessonGlossaryDraft(entry) {
   };
 }
 
-const glossaryAudioPath = /^\/audio\/[a-z][a-z0-9-]*\.mp3$/u;
+const glossaryAudioPath = /^\/audio\/[a-z][a-z0-9-]*\.(?:mp3|wav)$/u;
 
 function glossaryPlaybackControl(audio, label) {
   if (!glossaryAudioPath.test(audio?.url ?? '')) return '';
+  const credit = typeof audio.attributionUrl === 'string' && audio.attributionUrl.startsWith('https://commons.wikimedia.org/wiki/File:')
+    ? `<a class="text-link meta" href="${escape(audio.attributionUrl)}" target="_blank" rel="noopener noreferrer">${escape(audio.label)}</a>`
+    : `<span class="meta">${escape(audio.label)}</span>`;
   return `<div class="glossary-audio">
     <button class="button outline" type="button" data-glossary-audio="${escape(audio.url)}">${escape(label)}</button>
-    <span class="meta">${escape(audio.label)}</span>
+    ${credit}
     <p class="meta" role="status" data-glossary-audio-status></p>
+  </div>`;
+}
+
+function glossaryAccent(accent) {
+  if (!accent) return '';
+  const { morae, drops, source } = accent;
+  const patterns = drops.map(drop => {
+    const description = drop === 0 ? 'Ровный тип' : drop === morae.length
+      ? 'Падение после последней моры' : `Падение после ${drop}-й моры`;
+    const positions = morae.map((mora, index) => ({ mora, high: drop === 1 ? index === 0 :
+      index > 0 && (drop === 0 || index < drop) }));
+    const spoken = positions.map(({ mora, high }) => `${mora} ${high ? 'выше' : 'ниже'}`).join(', ');
+    return `<div class="glossary-accent-pattern" data-glossary-accent-drop="${escape(drop)}" role="img"
+      aria-label="${escape(`${description}. ${spoken}.`)}">
+      <p class="meta" aria-hidden="true">${escape(description)}</p>
+      <div class="glossary-accent-track" aria-hidden="true">${positions.map(({ mora, high }) =>
+        `<span class="glossary-accent-mora${high ? ' high' : ''}" lang="ja">${escape(mora)}</span>`).join('')}</div>
+    </div>`;
+  }).join('');
+  return `<div class="glossary-accent">
+    <p class="meta">Токийское тональное ударение</p>
+    ${patterns}
+    <p class="meta glossary-source">
+      <a class="text-link" href="${escape(source.url)}" target="_blank" rel="noopener noreferrer">${escape(source.title)}</a>
+      · <abbr title="${escape(source.owner)}">NINJAL</abbr> · модифицированная BSD · ${escape(source.position)}
+    </p>
   </div>`;
 }
 
@@ -5169,6 +5198,7 @@ function glossaryEntry(entry, draftIndex) {
     ${entry.partOfSpeech ? `<p class="meta">${escape(entry.partOfSpeech)}</p>` : ''}
     ${matched}${typeof entry.analysis === 'string' && entry.analysis ? `<p class="meta">${cardText(entry.analysis)}</p>` : ''}
     ${forms}
+    ${glossaryAccent(entry.accent)}
     ${audioLabel ? `${pronunciation.kind === 'example' ? `<p lang="ja">${cardText(pronunciation.transcript)}</p>` : ''}
       ${glossaryPlaybackControl(pronunciation, audioLabel)}` : ''}
     ${example ? `<p lang="ja">${cardText(example.ja)}</p><p class="translation" lang="ru">${cardText(example.ru)}</p>

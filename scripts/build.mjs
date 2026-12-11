@@ -21,6 +21,7 @@ import {
 } from '../lib/sensei-listening.mjs';
 import { loadPhonetics } from '../lib/phonetics-content.mjs';
 import { loadGlossaryAudio, openCourseGlossary } from '../lib/course-glossary.mjs';
+import { loadGlossaryAccent } from '../lib/glossary-accent.mjs';
 import { loadSourceRegistry } from '../lib/source-registry.mjs';
 
 const root = resolve(import.meta.dirname, '..');
@@ -28,7 +29,8 @@ const target = resolve(process.argv[2] ?? join(root, 'dist'));
 const files = [
   'package.json', 'package-lock.json', 'server.mjs', 'Caddyfile.sqlite-lan', 'HOSTING.md', 'lib/course.mjs', 'lib/progress.mjs', 'lib/progress-state.mjs',
   'lib/course-assessment.mjs', 'lib/course-coverage.mjs', 'lib/source-registry.mjs', 'knowledge/sources.json', 'knowledge/coverage.json',
-  'knowledge/glossary-audio.json',
+  'knowledge/glossary-audio.json', 'knowledge/glossary-accent.json', 'lib/glossary-accent.mjs',
+  'knowledge/unidic-cwj-BSD.txt', 'knowledge/unidic-cwj-COPYING.txt', 'knowledge/unidic-cwj-README.md',
   'lib/coverage-external-practice.mjs', 'knowledge/external-practice.json',
   'lib/skill-progress.mjs', 'lib/study-activity.mjs', 'lib/study-pace.mjs', 'lib/n5-workload.mjs',
   'lib/foundations-course.mjs', 'knowledge/foundations.json', 'knowledge/transfers.json',
@@ -112,8 +114,9 @@ const phraseParts = loadSenseiPhraseParts(join(root, 'knowledge/sensei-phrase-pa
   { conversation, conversationVoices, meeting, clarificationAudio }, join(root, 'public/audio'));
 const phonetics = loadPhonetics(join(root, 'knowledge/phonetics.json'), registry, join(root, 'public/audio'));
 const senseiPronunciation = loadSenseiPronunciation(join(root, 'knowledge/sensei-pronunciation.json'), registry, join(root, 'public/audio'));
-const glossaryAudio = loadGlossaryAudio(join(root, 'knowledge/glossary-audio.json'), join(root, 'public/audio'),
-  course, openCourseGlossary(course, [conversation, meeting]), registry);
+const glossary = openCourseGlossary(course, [conversation, meeting]);
+const glossaryAudio = loadGlossaryAudio(join(root, 'knowledge/glossary-audio.json'), join(root, 'public/audio'), course, glossary, registry);
+loadGlossaryAccent(join(root, 'knowledge/glossary-accent.json'), registry, glossary, phonetics);
 for (const file of [...listening.assets.keys(), ...dictation.assets.keys(), ...comprehension.assets.keys(), ...retell.assets.keys(),
   ...colloquial.assets.keys(), ...noise.assets.keys(),
   ...conversation.assets.keys(), ...conversationVoices.assets.keys(),

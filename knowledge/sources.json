@@ -4373,6 +4373,44 @@
       ]
     },
     {
+      "id": "unidic-cwj-accent",
+      "title": "UniDic CWJ 2025.12. Выборка словарного ударения",
+      "owner": "National Institute for Japanese Language and Linguistics",
+      "format": "json",
+      "editions": [
+        {
+          "version": "unidic-cwj-accent-v1",
+          "locator": "knowledge/glossary-accent.json",
+          "sha256": "52d33d8943096536b91556c80b56b5bc6c94e32d515250e9ceefd02469840248",
+          "rights": {
+            "status": "approved",
+            "study": true,
+            "assessment": false,
+            "redistribution": true,
+            "evidence": "Компактное извлечение из официального lex.csv по модифицированной BSD. Тексты BSD, COPYING и README из выпуска сопровождают поставку. Сопоставление по написанию, чтению, лемме, части речи и смыслу. https://clrd.ninjal.ac.jp/unidic/back_number.html"
+          },
+          "chapters": [
+            {
+              "id": "word-accent",
+              "title": "Токийское тональное ударение в выбранных словах",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "entries",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/entries"
+                  },
+                  "sha256": "ca59e58311a15a968b4cfeac759e445019f25f84c1318135566e84fecf903577"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
       "id": "nihongoai-glossary-audio",
       "title": "Произношение в словаре NihongoAI",
       "owner": "NihongoAI",
@@ -4381,7 +4419,7 @@
         {
           "version": "glossary-audio-v1",
           "locator": "knowledge/glossary-audio.json",
-          "sha256": "104c2a70b8fb3f8272db1b66685c031936010157233aca64d76437ac587ccc48",
+          "sha256": "0b38280c2a203c68a54ea678b41fc932fcc14555775283c02040037d06637d48",
           "rights": {
             "status": "approved",
             "study": true,
@@ -4402,7 +4440,7 @@
                     "kind": "json-pointer",
                     "pointer": "/recordings"
                   },
-                  "sha256": "b0111b01009b06f0544b6386664cae4dfef10bff60c0e21b9ec7929dd8b38895"
+                  "sha256": "0161d6ac5a5f65b41fc24a02ea53be8e6a95076c4199b6d306bada3420c2db60"
                 }
               ]
             }

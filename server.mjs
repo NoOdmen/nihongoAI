@@ -47,6 +47,7 @@ import { hasAnyReferenceEcho } from './lib/phonetics-echo.mjs';
 import { measurePitchDirection } from './lib/phonetics-pitch.mjs';
 import { applyLessonRouteAction, initialLessonRoute, lessonRouteStep, lessonRouteView, routeTransferStatus } from './lib/lesson-route-flow.mjs';
 import { loadGlossaryAudio, normalizeGlossaryQuery, openCourseGlossary } from './lib/course-glossary.mjs';
+import { loadGlossaryAccent } from './lib/glossary-accent.mjs';
 import { openProgress } from './lib/progress.mjs';
 import { defaultProfileDir, progressFilename } from './lib/profile.mjs';
 import { openKnowledgeStore } from './lib/knowledge-store.mjs';
@@ -147,6 +148,8 @@ const lessonsById = new Map(course.lessons.map(lesson => [lesson.id, lesson]));
 const courseGlossary = openCourseGlossary(course, [senseiConversation, senseiMeeting]);
 const glossaryAudio = loadGlossaryAudio(join(import.meta.dirname, 'knowledge', 'glossary-audio.json'),
   join(publicDir, 'audio'), course, courseGlossary, sourceRegistry);
+const glossaryAccent = loadGlossaryAccent(join(import.meta.dirname, 'knowledge', 'glossary-accent.json'),
+  sourceRegistry, courseGlossary, phonetics);
 const lessonIds = new Set(course.lessons.map(lesson => lesson.id));
 const diagnostics = new Map(course.diagnostic.map(exercise => [exercise.id, exercise]));
 const lessonExercises = new Map(course.lessons.flatMap(lesson =>
@@ -2235,10 +2238,12 @@ function lookupGlossary(request) {
   if (!isCardText(text, 80)) throw new RequestError(400, 'Введите слово или короткое выражение до 80 знаков.');
   const query = normalizeGlossaryQuery(text);
   if (!query || query.length > 80) throw new RequestError(400, 'Введите слово или короткое выражение до 80 знаков.');
-  const builtIn = courseGlossary(query, 8).map(entry => {
+  const teaching = courseGlossary(query, 8).map(entry => {
     const pronunciation = glossaryAudio.forEntry(entry);
-    return pronunciation ? { ...entry, pronunciation } : entry;
+    const accent = glossaryAccent.forEntry(entry);
+    return { ...entry, ...(pronunciation ? { pronunciation } : {}), ...(accent ? { accent } : {}) };
   });
+  const builtIn = [...teaching, ...glossaryAccent.lookup(query, 8 - teaching.length)];
   const remaining = 8 - builtIn.length;
   const personal = remaining > 0 ? progress.ankiGlossary?.(query, remaining) ?? [] : [];
   return { query: text.trim(), entries: [...builtIn, ...personal] };

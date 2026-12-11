@@ -1,0 +1,456 @@
+{
+  "version": "unidic-cwj-accent-v1",
+  "dictionary": {
+    "version": "2025.12",
+    "name": "UniDic for Contemporary Written Japanese",
+    "owner": "National Institute for Japanese Language and Linguistics",
+    "archive": "https://clrd.ninjal.ac.jp/unidic_archive/2512/unidic-cwj-202512_full.zip",
+    "lexicon": "lex.csv",
+    "lexiconSha256": "bd00a695ba897a3250965257341e1929ae062dfa2e63b223a05bcc02f22e74a2",
+    "license": "Modified BSD"
+  },
+  "entries": [
+    {
+      "term": "私",
+      "reading": "わたし",
+      "partOfSpeech": "Местоимение",
+      "courseMeaning": "Я",
+      "row": {
+        "line": 1021259,
+        "lexiconId": "11346152612045312",
+        "lemmaId": "41277",
+        "lemma": "私",
+        "written": "私",
+        "pos": "代名詞",
+        "kana": "ワタシ",
+        "pronunciation": "ワタシ",
+        "accent": "0"
+      }
+    },
+    {
+      "term": "はい",
+      "reading": "はい",
+      "partOfSpeech": "Междометие",
+      "courseMeaning": "Да, в подтверждение сказанного",
+      "row": {
+        "line": 720885,
+        "lexiconId": "8063277145924096",
+        "lemmaId": "29334",
+        "lemma": "はい",
+        "written": "はい",
+        "pos": "感動詞・一般",
+        "kana": "ハイ",
+        "pronunciation": "ハイ",
+        "accent": "1"
+      }
+    },
+    {
+      "term": "ください",
+      "reading": "ください",
+      "partOfSpeech": "Глагольная форма в просьбе",
+      "courseMeaning": "Пожалуйста, дайте. Ставится после названия того, что просят.",
+      "row": {
+        "line": 301432,
+        "lexiconId": "2799914983760674",
+        "lemmaId": "10186",
+        "lemma": "下さる",
+        "written": "ください",
+        "pos": "動詞・非自立可能",
+        "form": "命令形",
+        "kana": "クダサイ",
+        "pronunciation": "クダサイ",
+        "accent": "3"
+      }
+    },
+    {
+      "term": "会う",
+      "reading": "あう",
+      "partOfSpeech": "Глагол I группы",
+      "courseMeaning": "Встретиться с кем-либо",
+      "row": {
+        "line": 4978,
+        "lexiconId": "66254199202475",
+        "lemmaId": "241",
+        "lemma": "会う",
+        "written": "会う",
+        "pos": "動詞・一般",
+        "form": "終止形-一般",
+        "kana": "アウ",
+        "pronunciation": "アウ",
+        "accent": "1"
+      }
+    },
+    {
+      "term": "どこ",
+      "reading": "どこ",
+      "partOfSpeech": "Вопросительное местоимение",
+      "courseMeaning": "Где, какое место",
+      "row": {
+        "line": 645608,
+        "lexiconId": "7490706465759744",
+        "lemmaId": "27251",
+        "lemma": "何処",
+        "written": "どこ",
+        "pos": "代名詞",
+        "kana": "ドコ",
+        "pronunciation": "ドコ",
+        "accent": "1"
+      }
+    },
+    {
+      "term": "前",
+      "reading": "まえ",
+      "partOfSpeech": "Существительное",
+      "courseMeaning": "Пространство перед чем-либо, здесь перед библиотекой",
+      "row": {
+        "line": 874048,
+        "lexiconId": "9748553593397760",
+        "lemmaId": "35465",
+        "lemma": "前",
+        "written": "前",
+        "pos": "名詞・普通名詞・副詞可能",
+        "kana": "マエ",
+        "pronunciation": "マエ",
+        "accent": "1"
+      }
+    },
+    {
+      "term": "来週",
+      "reading": "らいしゅう",
+      "partOfSpeech": "Существительное",
+      "courseMeaning": "Следующая неделя",
+      "row": {
+        "line": 999458,
+        "lexiconId": "10886548128145920",
+        "lemmaId": "39605",
+        "lemma": "来週",
+        "written": "来週",
+        "pos": "名詞・普通名詞・副詞可能",
+        "kana": "ライシュウ",
+        "pronunciation": "ライシュー",
+        "accent": "0"
+      }
+    },
+    {
+      "term": "駅",
+      "reading": "えき",
+      "partOfSpeech": "Существительное",
+      "courseMeaning": "Железнодорожная станция",
+      "row": {
+        "line": 127956,
+        "lexiconId": "1030800774668800",
+        "lemmaId": "3750",
+        "lemma": "駅",
+        "written": "駅",
+        "pos": "名詞・普通名詞・一般",
+        "kana": "エキ",
+        "pronunciation": "エキ",
+        "accent": "1"
+      }
+    },
+    {
+      "term": "店内",
+      "reading": "てんない",
+      "partOfSpeech": "Существительное",
+      "courseMeaning": "Внутри заведения. В кафе 店内で значит «здесь, в зале».",
+      "row": {
+        "line": 598992,
+        "lexiconId": "6997575500702208",
+        "lemmaId": "25457",
+        "lemma": "店内",
+        "written": "店内",
+        "pos": "名詞・普通名詞・一般",
+        "kana": "テンナイ",
+        "pronunciation": "テンナイ",
+        "accent": "1"
+      }
+    },
+    {
+      "term": "召し上がる",
+      "reading": "めしあがる",
+      "partOfSpeech": "Глагол I группы",
+      "courseMeaning": "Есть или пить. Уважительная форма о действии собеседника или другого человека.",
+      "row": {
+        "line": 931098,
+        "lexiconId": "18550144173744811",
+        "lemmaId": "67485",
+        "lemma": "召し上がる",
+        "written": "召し上がる",
+        "pos": "動詞・一般",
+        "form": "終止形-一般",
+        "kana": "メシアガル",
+        "pronunciation": "メシアガル",
+        "accent": "0,4"
+      }
+    },
+    {
+      "term": "持ち帰り",
+      "reading": "もちかえり",
+      "partOfSpeech": "Существительное",
+      "courseMeaning": "Заказ с собой, навынос.",
+      "row": {
+        "line": 943361,
+        "lexiconId": "10376374732857856",
+        "lemmaId": "37749",
+        "lemma": "持ち帰り",
+        "written": "持ち帰り",
+        "pos": "名詞・普通名詞・一般",
+        "kana": "モチカエリ",
+        "pronunciation": "モチカエリ",
+        "accent": "0"
+      }
+    },
+    {
+      "term": "砂糖",
+      "reading": "さとう",
+      "partOfSpeech": "Существительное",
+      "courseMeaning": "Сахар.",
+      "row": {
+        "line": 385841,
+        "lexiconId": "3927189313692160",
+        "lemmaId": "14287",
+        "lemma": "砂糖",
+        "written": "砂糖",
+        "pos": "名詞・普通名詞・一般",
+        "kana": "サトウ",
+        "pronunciation": "サトー",
+        "accent": "2"
+      }
+    },
+    {
+      "term": "持ち帰る",
+      "reading": "もちかえる",
+      "partOfSpeech": "Глагол I группы",
+      "courseMeaning": "Забрать с собой, унести домой",
+      "row": {
+        "line": 943547,
+        "lexiconId": "10376649610764971",
+        "lemmaId": "37750",
+        "lemma": "持ち帰る",
+        "written": "持ち帰る",
+        "pos": "動詞・一般",
+        "form": "終止形-一般",
+        "kana": "モチカエル",
+        "pronunciation": "モチカエル",
+        "accent": "0,3"
+      }
+    },
+    {
+      "term": "付ける",
+      "reading": "つける",
+      "partOfSpeech": "Глагол II группы",
+      "courseMeaning": "Прикрепить или добавить. В сцене сотрудник предлагает добавить сахар.",
+      "row": {
+        "line": 572899,
+        "lexiconId": "6757881999401643",
+        "lemmaId": "24585",
+        "lemma": "付ける",
+        "written": "付ける",
+        "pos": "動詞・非自立可能",
+        "form": "終止形-一般",
+        "kana": "ツケル",
+        "pronunciation": "ツケル",
+        "accent": "2"
+      }
+    },
+    {
+      "term": "待ち合わせ",
+      "reading": "まちあわせ",
+      "partOfSpeech": "Существительное",
+      "courseMeaning": "Встреча в заранее согласованном месте и в согласованное время.",
+      "row": {
+        "line": 886390,
+        "lexiconId": "9828268186411520",
+        "lemmaId": "35755",
+        "lemma": "待ち合わせ",
+        "written": "待ち合わせ",
+        "pos": "名詞・普通名詞・サ変可能",
+        "kana": "マチアワセ",
+        "pronunciation": "マチアワセ",
+        "accent": "0"
+      }
+    },
+    {
+      "term": "東口",
+      "reading": "ひがしぐち",
+      "partOfSpeech": "Существительное",
+      "courseMeaning": "Восточный выход, здесь выход со станции.",
+      "row": {
+        "line": 768362,
+        "lexiconId": "27195878980854272",
+        "lemmaId": "98938",
+        "lemma": "東口",
+        "written": "東口",
+        "pos": "名詞・普通名詞・一般",
+        "kana": "ヒガシグチ",
+        "pronunciation": "ヒガシグチ",
+        "accent": "0"
+      }
+    },
+    {
+      "term": "午後",
+      "reading": "ごご",
+      "partOfSpeech": "Существительное",
+      "courseMeaning": "После полудня. Перед названием часа указывает на вторую половину суток.",
+      "row": {
+        "line": 364353,
+        "lexiconId": "3695192326676992",
+        "lemmaId": "13443",
+        "lemma": "午後",
+        "written": "午後",
+        "pos": "名詞・普通名詞・副詞可能",
+        "kana": "ゴゴ",
+        "pronunciation": "ゴゴ",
+        "accent": "1"
+      }
+    },
+    {
+      "term": "大丈夫",
+      "reading": "だいじょうぶ",
+      "partOfSpeech": "Прилагательное с な",
+      "courseMeaning": "Всё в порядке. В этой реплике собеседник спрашивает, подходят ли согласованные место и время.",
+      "row": {
+        "line": 537285,
+        "lexiconId": "6325773896131072",
+        "lemmaId": "23013",
+        "lemma": "大丈夫",
+        "written": "大丈夫",
+        "pos": "形状詞・一般",
+        "kana": "ダイジョウブ",
+        "pronunciation": "ダイジョーブ",
+        "accent": "3"
+      }
+    },
+    {
+      "term": "雨",
+      "reading": "あめ",
+      "partOfSpeech": "Существительное",
+      "article": {
+        "meaning": "дождь",
+        "aliases": [
+          "дождь"
+        ],
+        "sample": {
+          "exerciseId": "ame-accent",
+          "wordId": "ame-rain"
+        }
+      },
+      "row": {
+        "line": 33721,
+        "lexiconId": "289729937547776",
+        "lemmaId": "1054",
+        "lemma": "雨",
+        "written": "雨",
+        "pos": "名詞・普通名詞・一般",
+        "kana": "アメ",
+        "pronunciation": "アメ",
+        "accent": "1"
+      }
+    },
+    {
+      "term": "飴",
+      "reading": "あめ",
+      "partOfSpeech": "Существительное",
+      "article": {
+        "meaning": "конфета",
+        "aliases": [
+          "конфета",
+          "леденец"
+        ],
+        "sample": {
+          "exerciseId": "ame-accent",
+          "wordId": "ame-candy"
+        }
+      },
+      "row": {
+        "line": 33724,
+        "lexiconId": "290004849009152",
+        "lemmaId": "1055",
+        "lemma": "飴",
+        "written": "飴",
+        "pos": "名詞・普通名詞・一般",
+        "kana": "アメ",
+        "pronunciation": "アメ",
+        "accent": "0"
+      }
+    },
+    {
+      "term": "箸",
+      "reading": "はし",
+      "partOfSpeech": "Существительное",
+      "article": {
+        "meaning": "палочки для еды",
+        "aliases": [
+          "палочки для еды",
+          "палочки",
+          "японские палочки"
+        ],
+        "sample": {
+          "exerciseId": "hashi-accent",
+          "wordId": "hashi-chopsticks"
+        }
+      },
+      "row": {
+        "line": 733570,
+        "lexiconId": "8158110090928640",
+        "lemmaId": "29679",
+        "lemma": "箸",
+        "written": "箸",
+        "pos": "名詞・普通名詞・一般",
+        "kana": "ハシ",
+        "pronunciation": "ハシ",
+        "accent": "1"
+      }
+    },
+    {
+      "term": "橋",
+      "reading": "はし",
+      "partOfSpeech": "Существительное",
+      "article": {
+        "meaning": "мост",
+        "aliases": [
+          "мост"
+        ],
+        "sample": {
+          "exerciseId": "hashi-accent",
+          "wordId": "hashi-bridge"
+        }
+      },
+      "row": {
+        "line": 733557,
+        "lexiconId": "8157560301560320",
+        "lemmaId": "29677",
+        "lemma": "橋",
+        "written": "橋",
+        "pos": "名詞・普通名詞・一般",
+        "kana": "ハシ",
+        "pronunciation": "ハシ",
+        "accent": "2"
+      }
+    },
+    {
+      "term": "端",
+      "reading": "はし",
+      "partOfSpeech": "Существительное",
+      "article": {
+        "meaning": "край, конец предмета",
+        "aliases": [
+          "край, конец предмета",
+          "край",
+          "конец предмета"
+        ]
+      },
+      "row": {
+        "line": 733564,
+        "lexiconId": "8157835145912832",
+        "lemmaId": "29678",
+        "lemma": "端",
+        "written": "端",
+        "pos": "名詞・普通名詞・一般",
+        "kana": "ハシ",
+        "pronunciation": "ハシ",
+        "accent": "0"
+      }
+    }
+  ]
+}
