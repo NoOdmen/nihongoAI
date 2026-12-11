@@ -88,6 +88,7 @@ test('профиль v14 сохраняет прежний перенос и х�
         DROP TABLE recovery_events;
         DROP TABLE lesson_route_events;
         DROP TABLE lesson_route_preferences;
+        ALTER TABLE attempts DROP COLUMN active_answer_ms;
         PRAGMA user_version = 14;
       `);
       database.prepare(`

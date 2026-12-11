@@ -1,4 +1,5 @@
 PRAGMA foreign_keys = OFF;
+ALTER TABLE attempts DROP COLUMN active_answer_ms;
 DROP TABLE sensei_listening_preferences;
 DROP TABLE sensei_preferences;
 DROP TABLE sensei_conversation_hints;

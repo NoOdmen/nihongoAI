@@ -108,6 +108,7 @@ test('резерв v17 восстанавливает частный разбо�
         DROP TABLE sensei_conversation_sessions;
         DROP TABLE sensei_cafe_attempts;
         DROP TABLE recovery_practice_attempts;
+        ALTER TABLE attempts DROP COLUMN active_answer_ms;
         PRAGMA user_version = 16;
       `);
       const diagnostic = openRecoveryProgress(database);

@@ -51,7 +51,9 @@ async function activity(server, profileId, timeZone) {
   assert.ok([localDate(expectedTimeZone, start), localDate(expectedTimeZone, end)].includes(last), last);
   assert.deepEqual(result.days.map(day => day.date), Array.from({ length: 30 }, (_, index) => shiftDay(last, index - 29)));
   for (const day of result.days) {
-    assert.deepEqual(Object.keys(day).sort(), ['cards', 'date', 'diagnostic', 'practice']);
+    const fields = ['cards', 'date', 'diagnostic', 'practice'];
+    if (day.answerTime !== undefined) fields.unshift('answerTime');
+    assert.deepEqual(Object.keys(day).sort(), fields);
     for (const field of Object.keys(zero)) assert.ok(Number.isSafeInteger(day[field]) && day[field] >= 0);
   }
   return result.days;
@@ -178,6 +180,42 @@ test('Повторная доставка и отмена оценки карт�
     assert.deepEqual(await request(server, 'cards/undo', undo), undone);
     assert.deepEqual(await request(server, 'cards/review', rating), saved);
     assert.deepEqual(totals(await activity(server, profileId, homeTimeZone)), { practice: 1, diagnostic: 0, cards: 0 });
+  } finally {
+    await server?.stop();
+    await rm(workspace, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  }
+});
+
+test('Принятый ответ сохраняет первый замер и передаёт его в сводку и экспорт после перезапуска', async () => {
+  const workspace = await mkdtemp(join(tmpdir(), 'nihongo-activity-answer-time-'));
+  const timed = attempt('introductions-topic', 'lesson', 'を');
+  const withoutTiming = attempt('diagnostic-introductions', 'diagnostic', 'を・です');
+  let server;
+  try {
+    server = await launch(root, workspace);
+    const { profileId } = await request(server, 'session');
+    for (const activeAnswerMs of [null, 0, -1, 1.5, '2000', 900_001]) {
+      await request(server, 'attempts', { ...timed, activeAnswerMs }, { status: 400 });
+    }
+    assertActivity(await activity(server, profileId, homeTimeZone), {});
+    await request(server, 'attempts', withoutTiming);
+    const receipt = await request(server, 'attempts', { ...timed, activeAnswerMs: 12_500 });
+    assert.deepEqual(await request(server, 'attempts', { ...timed, activeAnswerMs: 25_000 }), receipt);
+    await request(server, 'attempts', { ...withoutTiming, activeAnswerMs: 1 });
+    await request(server, 'attempts', { ...timed, answer: 'は', activeAnswerMs: 500 }, { status: 409 });
+
+    const history = await request(server, 'progress/export');
+    assert.equal(history.attempts[1].activeAnswerMs, 12_500);
+    assert.equal(Object.hasOwn(history.attempts[0], 'activeAnswerMs'), false);
+
+    await server.stop();
+    server = await launch(root, workspace);
+    assert.deepEqual(await request(server, 'progress/export'), history);
+    const days = await activity(server, profileId, homeTimeZone);
+    const expectedDate = localDate(homeTimeZone, new Date(history.attempts[1].createdAt));
+    const measured = days.filter(day => day.answerTime).map(({ date, answerTime }) => ({ date, answerTime }));
+    assert.deepEqual(measured, [{ date: expectedDate, answerTime: { attempts: 1, activeMs: 12_500 } }]);
+    assert.deepEqual(totals(days), { practice: 1, diagnostic: 1, cards: 0 });
   } finally {
     await server?.stop();
     await rm(workspace, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });

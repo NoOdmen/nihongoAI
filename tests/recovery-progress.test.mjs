@@ -149,6 +149,7 @@ test('миграция v15 сохраняет прежний профиль, а 
         DROP TABLE sensei_cafe_attempts;
         DROP TABLE recovery_practice_attempts;
         DROP TABLE recovery_events;
+        ALTER TABLE attempts DROP COLUMN active_answer_ms;
         PRAGMA user_version = 15;
       `);
       const routes = openLessonRouteProgress(database);

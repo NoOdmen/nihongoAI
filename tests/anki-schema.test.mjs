@@ -28,7 +28,8 @@ function seedV6(database) {
 
 function readHistory(database) {
   return {
-    attempts: database.prepare('SELECT * FROM attempts').all(),
+    attempts: database.prepare(`SELECT sequence, request_id, exercise_id, mode, correct, created_at, content_version, scope_id
+      FROM attempts`).all(),
     configs: database.prepare('SELECT * FROM fsrs_configs').all(),
     cards: database.prepare(`
       SELECT id, lesson_id, exercise_id, content_version, prompt, answer, introduced_by_attempt, config_id, revision, due_at, state_json
@@ -64,6 +65,7 @@ test('резервная копия v6 восстанавливается и м�
     assert.equal(database.prepare('PRAGMA foreign_keys').get().foreign_keys, 1);
     assert.deepEqual(database.prepare('PRAGMA foreign_key_check').all(), []);
     assert.deepEqual(readHistory(database), before);
+    assert.equal(database.prepare('SELECT active_answer_ms FROM attempts').get().active_answer_ms, null);
     assert.equal(database.prepare('SELECT early FROM flashcard_reviews').get().early, 0);
     assert.equal(database.prepare('SELECT anki_source_sha256 FROM flashcards').get().anki_source_sha256, null);
     assert.throws(() => database.exec("DELETE FROM flashcards WHERE id = 'card'"), /FOREIGN KEY constraint failed/u);

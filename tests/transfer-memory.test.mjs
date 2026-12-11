@@ -176,6 +176,7 @@ test('миграция v13 сохраняет учебный вход, осно�
       DROP TABLE lesson_route_events;
       DROP TABLE lesson_route_preferences;
       DROP TABLE transfer_attempts;
+      ALTER TABLE attempts DROP COLUMN active_answer_ms;
       PRAGMA user_version = 13;
     `);
   }

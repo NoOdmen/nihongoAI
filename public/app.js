@@ -6,6 +6,7 @@ import {
 } from './offline-store.js';
 import { lessonRouteStatus, mountLessonRoute } from './lesson-route.js';
 import { mountStudyFocus } from './study-focus.js';
+import { mountAnswerTimer } from './answer-timer.js';
 import { mountRecovery } from './recovery.js';
 import { mountRecoveryPractice } from './recovery-practice.js';
 import { mountSenseiCafe } from './sensei-cafe.js';
@@ -45,6 +46,7 @@ let state;
 let questions;
 let route = { page: 'home' };
 let round;
+let answerTimer;
 let cardsView;
 let cardLibrary;
 let candidateView;
@@ -938,8 +940,21 @@ function validStudyActivity(data, active) {
     if (!Number.isFinite(time) || new Date(time).toISOString().slice(0, 10) !== day.date ||
         priorDate !== undefined && time - priorDate !== 86400000) return false;
     priorDate = time;
-    return [day.practice, day.diagnostic, day.cards].every(count => Number.isSafeInteger(count) && count >= 0);
+    const { answerTime } = day;
+    const counts = [day.practice, day.diagnostic, day.cards];
+    if (answerTime !== undefined) counts.push(answerTime?.attempts, answerTime?.activeMs);
+    return counts.every(count => Number.isSafeInteger(count) && count >= 0);
   });
+}
+
+function formatAnswerDuration(milliseconds) {
+  const totalSeconds = Math.floor(milliseconds / 1000);
+  if (!totalSeconds) return 'меньше 1 с';
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor(totalSeconds / 60) % 60;
+  const seconds = totalSeconds % 60;
+  return [[hours, 'ч'], [minutes, 'мин'], [seconds, 'с']]
+    .filter(([value]) => value > 0).map(([value, unit]) => format(value) + '\u00a0' + unit).join(' ');
 }
 
 function studyActivityContent(active, detailsOpen) {
@@ -949,10 +964,20 @@ function studyActivityContent(active, detailsOpen) {
   const categories = [['practice', 'Практика'], ['diagnostic', 'Диагностика']];
   if (local) categories.push(['cards', 'Карточки']);
   const activeDays = days.filter(day => categories.some(([key]) => day[key] > 0)).length;
+  const answerTime = days.reduce((total, { answerTime }) => {
+    if (answerTime?.attempts) {
+      total.attempts += answerTime.attempts;
+      total.activeMs += answerTime.activeMs;
+    }
+    return total;
+  }, { attempts: 0, activeMs: 0 });
   return `<p class="study-activity-count" data-study-activity-count tabindex="-1">
       Дней занятий: <strong>${format(activeDays)} из ${format(active.period)}</strong>
     </p>
     ${activeDays ? '' : '<p class="meta">В этом периоде пока нет сохранённых действий.</p>'}
+    ${answerTime.attempts ? `<p data-study-activity-answer-time>
+      Время на ответы: <strong>${formatAnswerDuration(answerTime.activeMs)}</strong> · Замеров: ${format(answerTime.attempts)}
+    </p>` : ''}
     <details class="study-activity-details"${detailsOpen ? ' open' : ''}>
       <summary>Подробности по дням</summary>
       <p class="meta">День считается учебным, если в нём сохранено хотя бы одно действие из списка. Даты показаны
@@ -960,6 +985,7 @@ function studyActivityContent(active, detailsOpen) {
       <p class="meta">${local
         ? 'Практика включает ответы в обычных уроках, повторении, основах, пошаговых уроках, отложенных проверках и практике по навыкам. Диагностика включает ответы стартовой проверки и завершённые проверки навыков. Для карточек учитываются сохранённые оценки повторений. Отменённые оценки исключаются.'
         : 'В этом профиле учитываются ответы в обычных уроках и стартовой диагностике.'}</p>
+      ${answerTime.attempts ? '<p class="meta">Время измеряется для открытых заданий обычных уроков, повторения ошибок и стартовой диагностики. В скрытом или неактивном окне замер останавливается. Минута без учебных действий останавливает отсчёт. Ожидание сети не учитывается.</p>' : ''}
       <ul class="study-activity-days">${days.slice().reverse().map(day =>
         `<li data-study-activity-date="${day.date}">
           <time datetime="${day.date}">${escape(activityDate.format(new Date(day.date + 'T00:00:00Z')))}</time>
@@ -1202,6 +1228,8 @@ function createRound(mode, lesson, restart = false) {
 }
 
 function render(focus = true) {
+  answerTimer?.close();
+  answerTimer = null;
   closeGlossary(false);
   closeAnnotationEditor(false);
   knowledgeLibrary?.annotationRequest?.abort();
@@ -1485,9 +1513,12 @@ function questionForm(question, current) {
 }
 
 function renderPractice(focus = false) {
+  answerTimer?.close();
   const practice = main.querySelector('#practice');
   const question = round.items[round.index];
   practice.innerHTML = question ? questionForm(question, round) : roundSummary(round);
+  const form = practice.querySelector('#answer-form');
+  answerTimer = form ? mountAnswerTimer(practice, form) : null;
   if (focus) practice.querySelector(round.feedback ? '.feedback' : 'h2')?.focus();
 }
 
@@ -4680,7 +4711,9 @@ main.addEventListener('submit', async event => {
   if (submit.disabled) return;
   const active = round;
   const answer = new FormData(form).get('answer');
-  if (active.request?.answer !== answer) active.request = { answer, id: crypto.randomUUID() };
+  const timer = answerTimer;
+  if (active.request?.answer === answer) timer?.pause();
+  else active.request = { answer, id: crypto.randomUUID(), activeAnswerMs: timer?.take() };
   const errorOutput = form.querySelector('#form-error');
   submit.disabled = true;
   errorOutput.textContent = '';
@@ -4693,6 +4726,7 @@ main.addEventListener('submit', async event => {
         exerciseId: active.items[active.index].id,
         mode: active.mode,
         answer,
+        activeAnswerMs: active.request.activeAnswerMs,
       }),
     });
     state = data.state;
@@ -4704,10 +4738,12 @@ main.addEventListener('submit', async event => {
       if (active.mode === 'review' && data.result.correct) refreshAfterPractice();
     }
   } catch (error) {
+    if (round !== active) return;
     errorOutput.textContent = error instanceof TypeError
       ? 'Связь с NihongoAI потеряна. Запустите сервер и отправьте ответ ещё раз.'
       : error.message;
     submit.disabled = false;
+    timer?.resume();
   }
 });
 

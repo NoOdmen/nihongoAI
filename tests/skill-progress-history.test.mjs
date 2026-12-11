@@ -60,6 +60,7 @@ test('основания и перенос берут последние при�
       DROP TABLE recovery_events;
       DROP TABLE lesson_route_events;
       DROP TABLE lesson_route_preferences;
+      ALTER TABLE attempts DROP COLUMN active_answer_ms;
       PRAGMA user_version = 14;
     `);
   }

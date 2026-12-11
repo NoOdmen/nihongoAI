@@ -90,9 +90,9 @@ try {
 
   const exerciseId = course.lessons[0].exercises[0].id;
   const requestId = randomUUID();
-  const attempt = { requestId, exerciseId, mode: 'lesson', correct: true };
+  const attempt = { requestId, exerciseId, mode: 'lesson', correct: true, activeAnswerMs: 6_200 };
   assert.equal(await first.record(attempt), true);
-  assert.equal(await first.record(attempt), true);
+  assert.equal(await first.record({ ...attempt, activeAnswerMs: 9_000 }), true);
   assert.equal(await first.record({
     requestId: randomUUID(), exerciseId: course.diagnostic[0].id, mode: 'diagnostic', correct: true,
   }), true);
@@ -104,7 +104,19 @@ try {
     assert.equal(activity.days.reduce((total, day) => total + day[kind], 0), expected);
     assert.ok(period.summarize(await second.studyActivity(period)).days.every(day => day[kind] === 0));
   }
-  console.log('PostgreSQL: сводка охватывает классические задания, повтор запроса не удваивает учёт.');
+  assert.deepEqual(activity.days.flatMap(day => day.answerTime ?? []), [{ attempts: 1, activeMs: 6_200 }]);
+  const timedHistory = await first.exportHistory();
+  assert.equal(timedHistory.attempts[0].activeAnswerMs, 6_200);
+  assert.equal(Object.hasOwn(timedHistory.attempts[1], 'activeAnswerMs'), false);
+  const invalidHistory = {
+    ...timedHistory, attempts: [{ ...timedHistory.attempts[0], activeAnswerMs: -1 }, timedHistory.attempts[1]],
+  };
+  assert.throws(() => second.importHistory(invalidHistory), /несовместимая запись попытки/u);
+  assert.equal(await second.importHistory(timedHistory), 2);
+  assert.deepEqual(await second.exportHistory(), timedHistory);
+  assert.equal(await second.importHistory(timedHistory), 0);
+  assert.deepEqual(period.summarize(await second.studyActivity(period)), activity);
+  console.log('PostgreSQL: замер классического задания входит в сводку и переносится с историей. Повтор сохраняет первый замер.');
 
   const provider = { type: 'simulated', units: 6, async answer() {
     await delay(50);

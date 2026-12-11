@@ -102,6 +102,7 @@ test('миграция v11 оставляет выбор пустым и сох�
       DROP TABLE transfer_attempts;
       DROP TABLE foundation_attempts;
       DROP TABLE learning_entry;
+      ALTER TABLE attempts DROP COLUMN active_answer_ms;
       PRAGMA user_version = 11;
     `);
   }

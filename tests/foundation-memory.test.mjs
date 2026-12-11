@@ -111,6 +111,7 @@ test('миграция v12 оставляет историю основ пуст
       DROP TABLE lesson_route_preferences;
       DROP TABLE transfer_attempts;
       DROP TABLE foundation_attempts;
+      ALTER TABLE attempts DROP COLUMN active_answer_ms;
       PRAGMA user_version = 12;
     `);
   }

@@ -48,7 +48,7 @@ import { defaultProfileDir, progressFilename } from './lib/profile.mjs';
 import { openKnowledgeStore } from './lib/knowledge-store.mjs';
 import { loadSourceRegistry } from './lib/source-registry.mjs';
 import { buildSkillProgress } from './lib/skill-progress.mjs';
-import { studyActivityPeriod } from './lib/study-activity.mjs';
+import { isActiveAnswerMs, studyActivityPeriod } from './lib/study-activity.mjs';
 import { buildStudyPlan, senseiSessionDurations, studyDurations } from './lib/study-plan.mjs';
 import { createSimulatedTutorProvider, createTutor } from './lib/tutor.mjs';
 
@@ -216,6 +216,7 @@ const staticFiles = new Map([
   ['/sensei-voice.js', ['sensei-voice.js', 'text/javascript; charset=utf-8']],
   ['/speech-observations.js', ['speech-observations.js', 'text/javascript; charset=utf-8']],
   ['/study-focus.js', ['study-focus.js', 'text/javascript; charset=utf-8']],
+  ['/answer-timer.js', ['answer-timer.js', 'text/javascript; charset=utf-8']],
   ['/offline-store.js', ['offline-store.js', 'text/javascript; charset=utf-8']],
   ['/style.css', ['style.css', 'text/css; charset=utf-8']],
   ['/mark.svg', ['mark.svg', 'image/svg+xml']],
@@ -302,7 +303,10 @@ async function recordAttempt(request) {
       typeof body.requestId !== 'string' || !/^[a-f0-9-]{36}$/u.test(body.requestId)) {
     throw new RequestError(400, 'Некорректный идентификатор попытки.');
   }
-  const { requestId, exerciseId, mode, answer } = body;
+  const { requestId, exerciseId, mode, answer, activeAnswerMs } = body;
+  if (activeAnswerMs !== undefined && !isActiveAnswerMs(activeAnswerMs)) {
+    throw new RequestError(400, 'Не удалось прочитать замер времени ответа.');
+  }
   const isDiagnostic = diagnostics.has(exerciseId);
   const exercise = diagnostics.get(exerciseId) ?? lessonExercises.get(exerciseId);
   if (!exercise || (mode !== 'review' && mode !== (isDiagnostic ? 'diagnostic' : 'lesson'))) {
@@ -310,7 +314,7 @@ async function recordAttempt(request) {
   }
   const correct = grade(exercise, answer);
   if (correct === null) throw new RequestError(400, 'Проверьте, что ответ заполнен полностью.');
-  if (!await progress.record({ requestId, exerciseId, mode, correct })) {
+  if (!await progress.record({ requestId, exerciseId, mode, correct, activeAnswerMs })) {
     throw new RequestError(409, 'Это задание уже обновилось. Перезагрузите страницу.');
   }
   return {

@@ -31,6 +31,7 @@ const transferMeetingTime = 'sensei-transfer-meeting-time';
 const transferMeetingConfirmation = 'sensei-transfer-meeting-confirmation';
 const addHours = (date, hours) => new Date(date.getTime() + hours * 3600000);
 const dropHintSchema = `
+  ALTER TABLE attempts DROP COLUMN active_answer_ms;
   ALTER TABLE sensei_cafe_attempts DROP COLUMN criteria_json;
   ALTER TABLE sensei_cafe_attempts DROP COLUMN needs_review;
   DROP TABLE sensei_listening_preferences;
@@ -607,6 +608,7 @@ test('миграция с v18, второе соединение, перезап
         DROP TABLE sensei_conversation_practice_attempts;
         DROP TABLE sensei_conversation_attempts;
         DROP TABLE sensei_conversation_sessions;
+        ALTER TABLE attempts DROP COLUMN active_answer_ms;
         PRAGMA user_version = 18;
       `);
     }

@@ -273,6 +273,7 @@ test('восстановление v11 сохраняет историю, а м�
         DROP TABLE transfer_attempts;
         DROP TABLE foundation_attempts;
         DROP TABLE learning_entry;
+        ALTER TABLE attempts DROP COLUMN active_answer_ms;
         PRAGMA user_version = 11;
       `);
     }
@@ -291,7 +292,12 @@ test('восстановление v11 сохраняет историю, а м�
     } finally {
       migrated.close();
     }
-    assert.deepEqual(readAttempts(restored), attempts);
+    const migratedAttempts = readAttempts(restored);
+    for (const row of migratedAttempts) {
+      assert.equal(row.active_answer_ms, null);
+      delete row.active_answer_ms;
+    }
+    assert.deepEqual(migratedAttempts, attempts);
     using database = new DatabaseSync(restoredPath, { readOnly: true });
     assert.equal(database.prepare('SELECT count(*) AS total FROM learning_entry').get().total, 0);
   } finally {

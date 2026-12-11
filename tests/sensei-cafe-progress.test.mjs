@@ -108,6 +108,7 @@ test('миграция v24 сохраняет прежнюю оценку и о�
     DROP TABLE sensei_listening_preferences;
     ALTER TABLE sensei_cafe_attempts DROP COLUMN criteria_json;
     ALTER TABLE sensei_cafe_attempts DROP COLUMN needs_review;
+    ALTER TABLE attempts DROP COLUMN active_answer_ms;
     PRAGMA user_version = 24;
   `);
   migrateProgress(database);
@@ -136,6 +137,7 @@ test('миграция v25 и повтор пересказа сохраняют
   database.exec(`
     DROP TABLE sensei_listening_preferences;
     ALTER TABLE sensei_cafe_attempts DROP COLUMN criteria_json;
+    ALTER TABLE attempts DROP COLUMN active_answer_ms;
     PRAGMA user_version = 25;
   `);
   migrateProgress(database);
@@ -200,6 +202,7 @@ test('миграция v17 и резерв сохраняют FSRS, прежни
         DROP TABLE sensei_conversation_attempts;
         DROP TABLE sensei_conversation_sessions;
         DROP TABLE sensei_cafe_attempts;
+        ALTER TABLE attempts DROP COLUMN active_answer_ms;
         PRAGMA user_version = 17;
       `);
       const recoveryPractice = openRecoveryPracticeProgress(database);

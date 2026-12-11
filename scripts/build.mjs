@@ -68,6 +68,7 @@ const files = [
   'scripts/anki_media.py', 'scripts/anki_proto.py', 'scripts/anki-zstd.mjs',
   'public/index.html', 'public/style.css', 'public/app.js', 'public/mark.svg', 'public/course.json',
   'public/offline-store.js', 'public/lesson-route.js', 'public/study-focus.js', 'public/recovery.js',
+  'public/answer-timer.js',
   'public/recovery-audio.js', 'public/recovery-practice.js', 'public/sensei-cafe.js', 'public/sensei-listening.js',
   'public/sensei-voice.js', 'public/sensei-conversation.js', 'public/phonetics.js', 'public/speech-observations.js', 'public/sw.js',
   'public/sensei-workspace.js', 'public/sensei-repair.js', 'public/sensei-session.js',

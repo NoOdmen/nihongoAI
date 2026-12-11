@@ -47,6 +47,7 @@ test('предложения из прежнего профиля сохраня
         DROP TABLE learning_entry;
         DROP TABLE flashcard_candidates;
         DROP TABLE flashcard_candidate_preferences;
+        ALTER TABLE attempts DROP COLUMN active_answer_ms;
         PRAGMA user_version = 10;
       `);
       database.prepare(`INSERT INTO attempts

@@ -139,6 +139,7 @@ test('изменение настроек после миграции v23 пер
         ALTER TABLE sensei_cafe_attempts DROP COLUMN needs_review;
         DROP TABLE sensei_listening_preferences;
         DROP TABLE sensei_preferences;
+        ALTER TABLE attempts DROP COLUMN active_answer_ms;
         PRAGMA user_version = 23;
       `);
     }
@@ -214,7 +215,11 @@ test('миграция v26 и резерв сохраняют настройки
     } finally { original.close(); }
     {
       using database = new DatabaseSync(file);
-      database.exec('DROP TABLE sensei_listening_preferences; PRAGMA user_version = 26;');
+      database.exec(`
+        DROP TABLE sensei_listening_preferences;
+        ALTER TABLE attempts DROP COLUMN active_answer_ms;
+        PRAGMA user_version = 26;
+      `);
     }
 
     const upgraded = openProgress(file, course);
