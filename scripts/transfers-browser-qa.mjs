@@ -255,9 +255,39 @@ try {
   await link('К отложенным проверкам').press('Enter');
   await status(target, 'complete').getByText('Самостоятельная проверка пройдена', { exact: true }).waitFor();
   assert.equal((await api('study-plan?mode=today')).steps.filter(step => step.kind === 'transfers').length, 0);
+
+  const { version: placeVersion, units: [place] } = JSON.parse(await readFile(
+    join(root, 'knowledge', 'recovery-transfer-place.json'), 'utf8'));
+  const placePracticeIds = [];
+  for (const skill of ['grammar', 'reading', 'writing']) {
+    const catalog = JSON.parse(await readFile(join(root, 'knowledge', 'recovery-n5-place-' + skill + '.json'), 'utf8'));
+    const [block] = catalog.blocks;
+    const requestId = randomUUID();
+    placePracticeIds.push(requestId);
+    await api('recovery-practice', 'POST', { profileId, version: catalog.version, blockId: block.id,
+      exerciseId: block.exercise.id, answer: block.exercise.answers[0], requestId });
+  }
+  {
+    using database = new DatabaseSync(join(profile, progressFilename));
+    const update = database.prepare('UPDATE recovery_practice_attempts SET created_at = ? WHERE request_id = ?');
+    for (const id of placePracticeIds) assert.equal(update.run(old, id).changes, 1);
+  }
+  await link('Сегодня').press('Enter');
+  await page.locator('#plan [data-today-primary][href="#/transfers?limit=1"]').press('Enter');
+  await heading(place.exercise.prompt).waitFor();
+  await practice().getByRole('textbox', { name: 'Ваш ответ' }).fill(place.exercise.answers[9]);
+  await button('Проверить ответ').press('Enter');
+  await practice().getByText('Самостоятельная проверка пройдена', { exact: true }).waitFor();
+  assert.equal(pending.at(-1).checkVersion, placeVersion);
+  await button('К результату').press('Enter');
+  await link('К отложенным проверкам').press('Enter');
+  for (const topic of [target, place.topicId]) {
+    await status(topic, 'complete').getByText('Самостоятельная проверка пройдена', { exact: true }).waitFor();
+  }
+  assert.equal((await api('study-plan?mode=today')).steps.filter(step => step.kind === 'transfers').length, 0);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true);
   assert.deepEqual(errors, []);
-  console.log('Отложенные проверки уроков и темы N5, «Сегодня», очередь разбора и повтор отправки проверены на 320 px.');
+  console.log('Отложенные проверки уроков и двух тем N5, «Сегодня», очередь разбора и повтор отправки проверены на 320 px.');
 } finally {
   await browser?.close();
   await server?.stop();

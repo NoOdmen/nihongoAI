@@ -243,9 +243,8 @@ for (const [previousLevel, initial, confirmed, kanaStart] of [
   }
 });
 
-test('Предметы и принадлежность открываются из карты, дают свежие пробы и сохраняют сеанс v10', async () => {
-  const profile = await mkdtemp(join(tmpdir(), 'nihongo-reference-http-'));
-  const topicId = 'n5-reference-and-possession';
+async function checkTopicRecovery({ topicId, oldVersion, oldTopicId, unlistedAnswer }) {
+  const profile = await mkdtemp(join(tmpdir(), 'nihongo-topic-recovery-http-'));
   const knowledge = join(root, 'knowledge');
   const skills = ['grammar', 'reading', 'writing'];
   const checks = skill => recoveryPath + skill + '&' + new URLSearchParams({ level: 'N5', topic: topicId });
@@ -256,24 +255,24 @@ test('Предметы и принадлежность открываются и
     const course = loadCourse(join(root, 'public', 'course.json'));
     const registry = loadSourceRegistry(join(knowledge, 'sources.json'));
     const program = loadCourseCoverage(join(knowledge, 'coverage.json'), course, verifyCourseAssessment(course, registry));
-    const archived = loadRecoveryEditions(knowledge, program, registry).editions.get('recovery-v10');
-    const oldInput = { skillId: 'grammar', action: 'start', level: 'N5', topicId: 'introductions' };
+    const archived = loadRecoveryEditions(knowledge, program, registry).editions.get(oldVersion);
+    const oldInput = { skillId: 'grammar', action: 'start', level: 'N5', topicId: oldTopicId };
     let activeQuestion;
     {
       using database = new DatabaseSync(join(profile, progressFilename));
       const store = openRecoveryProgress(database);
       const out = store.record('grammar', archived.version, {
-        requestId: randomUUID(), expectedRevision: 0, signature: JSON.stringify(['start', 'N5', null, 'introductions']),
+        requestId: randomUUID(), expectedRevision: 0, signature: JSON.stringify(['start', 'N5', null, oldTopicId]),
       }, (state, now) => applyRecoveryAction(archived, state, oldInput, now));
       activeQuestion = out.state.exerciseId;
     }
 
     server = await launch(root, profile);
     let resumed = await ok(server, checks('grammar'));
-    assert.equal(resumed.version, 'recovery-v10');
-    assert.equal(resumed.startVersion, 'recovery-v11');
+    assert.equal(resumed.version, oldVersion);
+    assert.equal(resumed.startVersion, 'recovery-v12');
     assert.equal(resumed.question.id, activeQuestion);
-    assert.equal(resumed.question.topicId, 'introductions');
+    assert.equal(resumed.question.topicId, oldTopicId);
     assert.equal(resumed.target.remaining, 4);
     assert.equal((await call(server, 'recovery', command(resumed, 'start', {
       version: resumed.startVersion, revision: resumed.startRevision, level: 'N5', topicId,
@@ -282,9 +281,9 @@ test('Предметы и принадлежность открываются и
       resumed = await apply(server, await answer(server, resumed, true), 'advance');
     }
     assert.equal(resumed.step, 'complete');
-    assert.equal(resumed.result.targetTopic.id, 'introductions');
+    assert.equal(resumed.result.targetTopic.id, oldTopicId);
     const previous = (await ok(server, 'progress/export')).recovery.sessions[0];
-    assert.equal(previous.version, 'recovery-v10');
+    assert.equal(previous.version, oldVersion);
 
     const coverage = await ok(server, 'coverage');
     const topic = coverage.levels.find(level => level.id === 'N5').topics.find(item => item.id === topicId);
@@ -300,7 +299,7 @@ test('Предметы и принадлежность открываются и
       const savePractice = { blockId: block.id, version: block.version, exerciseId: block.exercise.id, profileId };
       if (id === 'writing') {
         const unlisted = await ok(server, 'recovery-practice', { ...savePractice, requestId: randomUUID(),
-          answer: 'あれはナナさんのギターだと思います。' });
+          answer: unlistedAnswer });
         assert.equal(unlisted.feedback.status, 'review');
         assert.equal(Object.hasOwn(unlisted.feedback, 'expected'), false);
       }
@@ -315,7 +314,7 @@ test('Предметы и принадлежность открываются и
         let view = await apply(server, preview, 'start', {
           version: preview.startVersion, revision: preview.startRevision, level: 'N5', topicId,
         });
-        assert.equal(view.version, 'recovery-v11');
+        assert.equal(view.version, 'recovery-v12');
         for (let question = 0; question < 2; question++) {
           assert.equal(view.question.topicId, topicId);
           assert.equal(view.question.practice, false);
@@ -333,11 +332,19 @@ test('Предметы и принадлежность открываются и
     server = await launch(root, profile);
     const after = await ok(server, 'progress/export');
     assert.deepEqual(after.recovery.sessions[0], previous);
-    assert.deepEqual(after.recovery.sessions.slice(1).map(item => item.version), Array(6).fill('recovery-v11'));
+    assert.deepEqual(after.recovery.sessions.slice(1).map(item => item.version), Array(6).fill('recovery-v12'));
     assert.deepEqual(after.memory, before.memory);
     assert.deepEqual(after.attempts, before.attempts);
   } finally {
     await server?.stop();
     await rm(profile, { recursive: true, force: true, maxRetries: 3 });
   }
-});
+}
+
+test('Предметы и принадлежность открываются из карты, дают свежие пробы и сохраняют сеанс v10', () =>
+  checkTopicRecovery({ topicId: 'n5-reference-and-possession', oldVersion: 'recovery-v10', oldTopicId: 'introductions',
+    unlistedAnswer: 'あれはナナさんのギターだと思います。' }));
+
+test('Место, происхождение и цена открываются из карты, дают свежие пробы и сохраняют сеанс v11', () =>
+  checkTopicRecovery({ topicId: 'n5-place-origin-and-price', oldVersion: 'recovery-v11', oldTopicId: 'n5-reference-and-possession',
+    unlistedAnswer: 'チケット売り場を教えていただけませんか。' }));

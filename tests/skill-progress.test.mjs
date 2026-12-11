@@ -19,7 +19,7 @@ test('Охват включает доступные задания и темы 
   const result = buildSkillProgress(coverage, initialState);
   assert.deepEqual(result.levels.map(({ id }) => id), ['N5', 'N4', 'N3', 'N2', 'N1']);
   assert.deepEqual(findSkill(result, 'N5', 'grammar'), {
-    id: 'grammar', title: 'Грамматика', topics: 7, coveredTopics: 3,
+    id: 'grammar', title: 'Грамматика', topics: 8, coveredTopics: 3,
     available: 12, attempted: 0, correct: 0, needsReview: 0, assisted: 0,
   });
   assert.deepEqual(findSkill(result, 'N5', 'kanji'), {
@@ -37,7 +37,7 @@ test('Результаты учитывают верные решения, от�
     diagnostics: { 'diagnostic-introductions': false, 'diagnostic-cafe-order': false, 'diagnostic-meeting-plans': true },
   });
   assert.deepEqual(findSkill(result, 'N5', 'grammar'), {
-    id: 'grammar', title: 'Грамматика', topics: 7, coveredTopics: 3,
+    id: 'grammar', title: 'Грамматика', topics: 8, coveredTopics: 3,
     available: 12, attempted: 5, correct: 4, needsReview: 2, assisted: 0,
   });
   assert.equal(findSkill(result, 'N5', 'vocabulary').correct, 1);

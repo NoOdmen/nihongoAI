@@ -65,7 +65,7 @@ const coverageTopicsByLevel = coverageTopicSkills(coverage);
 const { current: recoveryBank, editions: recoveryEditions, practice: recoveryPractice,
   prerequisites: recoveryPrerequisites, assets: recoveryAudioAssets } =
   loadRecoveryEditions(join(import.meta.dirname, 'knowledge'), coverage, sourceRegistry);
-const recoveryTransfers = loadRecoveryTransfers(join(import.meta.dirname, 'knowledge', 'recovery-transfer.json'),
+const recoveryTransfers = loadRecoveryTransfers(join(import.meta.dirname, 'knowledge'),
   sourceRegistry, recoveryBank, recoveryPractice);
 const senseiCafe = loadSenseiCafe(join(import.meta.dirname, 'knowledge', 'sensei-cafe.json'), course, sourceRegistry);
 const senseiListening = loadSenseiListening(join(import.meta.dirname, 'knowledge', 'sensei-listening.json'),

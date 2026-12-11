@@ -39,6 +39,18 @@
       ]
     },
     {
+      "id": "n5-place-origin-and-price",
+      "level": "N5",
+      "title": "Место, происхождение и цена",
+      "lessonId": null,
+      "prerequisites": ["n5-reference-and-possession"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] }
+      ]
+    },
+    {
       "id": "cafe-order",
       "level": "N5",
       "title": "Заказ в кафе",

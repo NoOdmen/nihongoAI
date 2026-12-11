@@ -7881,6 +7881,266 @@
           ]
         }
       ]
+    },
+    {
+      "id": "nihongoai-recovery-n5-place-grammar",
+      "title": "Грамматика N5. Место, происхождение и цена",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n5-place-grammar-v1",
+          "locator": "knowledge/recovery-n5-place-grammar.json",
+          "sha256": "e64b6ce63498a9caaa704207b1a1f60c5abc0d48644dc13975120b6d6bfae284",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские задания, созданные для NihongoAI. Допущены для обучения, оценки и поставки с приложением.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n5",
+              "title": "Место, происхождение и цена",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-n5-place-grammar-position",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "41dd3db21e1a3f6cb4e2261fead8798fbeb97b71f8fc74406757b6f46386c57c"
+                },
+                {
+                  "id": "recovery-n5-place-grammar-polite-location",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "4b05777762bc827610850686d5e182ceba1d47442caf83e1c29b932d70288d07"
+                },
+                {
+                  "id": "recovery-n5-place-grammar-origin",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "0e973601c94965b4f203af8f628410d88b467fb1b8edf9689c8ca00c47a269f3"
+                },
+                {
+                  "id": "recovery-n5-place-grammar-price",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "6dccbc6e4a729911f088c2d366edac3d95a3a0e5e5ab2d047b3d1acd14b2af44"
+                },
+                {
+                  "id": "practice-n5-place-grammar",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "5468fa5a7c8225a00905bec80c99596c791da7455581a10151e96b2ccf2ef675"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n5-place-reading",
+      "title": "Чтение N5. Место, происхождение и цена",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n5-place-reading-v1",
+          "locator": "knowledge/recovery-n5-place-reading.json",
+          "sha256": "fd630146f2c8fe0cd4d4eea686cddd05fc037cbd7d5ce08b524bc2232ad669c2",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские задания, созданные для NihongoAI. Допущены для обучения, оценки и поставки с приложением.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n5",
+              "title": "Место, происхождение и цена",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-n5-place-reading-library",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "4255c2c61844f4334b2baf441614c8260b2a5b5bac84bddf45abca8b83d53062"
+                },
+                {
+                  "id": "recovery-n5-place-reading-clinic",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "f51851ee6b9947e40612f1cd9a379a4e61e2f58c55228b7bb7a0acaf65add3e2"
+                },
+                {
+                  "id": "recovery-n5-place-reading-tea",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "7781852effe45bd22229d34858059f582a19e46a72ba5e0065228c0e2c14d870"
+                },
+                {
+                  "id": "recovery-n5-place-reading-cup",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "3ef1fa97078164227c0492a5412eb1a8e4dd10870ac57b88a3261afde642b54e"
+                },
+                {
+                  "id": "practice-n5-place-reading",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "b9eac95ebf56d60920f716a872835db8f0c56c80173ad58004edc897be783671"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n5-place-writing",
+      "title": "Письмо N5. Место, происхождение и цена",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n5-place-writing-v1",
+          "locator": "knowledge/recovery-n5-place-writing.json",
+          "sha256": "a5c78c3f0d5966f63064fe866b9a37c6e87accc065017aa36eb179322d29379e",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские задания, созданные для NihongoAI. Допущены для обучения, оценки и поставки с приложением.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n5",
+              "title": "Место, происхождение и цена",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-n5-place-writing-key",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "a404731b90f39f73eedee53b983803596c98dc7d45ac22be4aa1cc67de3bbf50"
+                },
+                {
+                  "id": "recovery-n5-place-writing-post-office",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "550f8fb69fc8590725d585ea09f773f6a0c6ef508abd4d8e990e5742ceb23fe0"
+                },
+                {
+                  "id": "recovery-n5-place-writing-tea-origin",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "0f715b7762f4caba7006a4e23db1f6bfa2ca478888ecdc664834d69b767551e2"
+                },
+                {
+                  "id": "recovery-n5-place-writing-hat-price",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "2bb354009e07458a140fd765fb929b3a4d1a0d588019d3538aed5cae0c1112e1"
+                },
+                {
+                  "id": "practice-n5-place-writing",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "fb4b6978f7b6ead323e81cdd7d1cd72ceb2bbf3a6f5fec085c2af10f25d0051d"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-transfer-place",
+      "title": "Самостоятельная проверка N5. Место, происхождение и цена",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-transfer-place-v1",
+          "locator": "knowledge/recovery-transfer-place.json",
+          "sha256": "b597f09332d1a1c351703637804082c90c7b0b38fd5894f7831e9e6a228cf7e3",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские задания, созданные для NihongoAI. Допущены для обучения, оценки и поставки с приложением.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n5",
+              "title": "Место, происхождение и цена",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-transfer-n5-place",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/0/exercise"
+                  },
+                  "sha256": "332d6f83e582b4c8485e0d68be683a75c63e4007472e077536ef80aa35625d47"
+                }
+              ]
+            }
+          ]
+        }
+      ]
     }
   ]
 }
