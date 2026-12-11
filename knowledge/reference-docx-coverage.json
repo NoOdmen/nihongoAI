@@ -1,0 +1,241 @@
+{
+  "formatVersion": 1,
+  "scope": "local-study",
+  "sources": [
+    {
+      "file": "Konomi_Book_1.docx",
+      "sha256": "b2a64335b7044b230715fcd794fdb44121cc487a5c17dfc14d1820f536ea57a5",
+      "sourceUrl": "https://pdxscholar.library.pdx.edu/pdxopen/6/",
+      "termsUrl": "https://creativecommons.org/licenses/by-nc/4.0/",
+      "attribution": "Emiko Konomi. Beginning Japanese for Professionals: Book 1. Portland State University Library. CC BY-NC 4.0. Текст извлечён из Word. https://pdxscholar.library.pdx.edu/pdxopen/6/ https://creativecommons.org/licenses/by-nc/4.0/",
+      "chapters": [
+        {
+          "chapterTitle": "1-2-2. Предметные указательные слова",
+          "startParagraph": 753,
+          "endParagraph": 761
+        },
+        {
+          "chapterTitle": "2-2-1. Принадлежность и связь имён с の",
+          "startParagraph": 1392,
+          "endParagraph": 1409,
+          "link": {
+            "topicId": "introductions",
+            "skillId": "grammar",
+            "position": {
+              "kind": "docx-paragraph",
+              "index": 1405
+            },
+            "fragmentSha256": "fb9a71c749938680ab99ae1c8a0f070aee6c28e20441d1e2649d1dab1ee36934"
+          }
+        },
+        {
+          "chapterTitle": "2-2-3. Знакомство и обмен визитками",
+          "startParagraph": 1415,
+          "endParagraph": 1418,
+          "link": {
+            "topicId": "introductions",
+            "skillId": "speaking",
+            "position": {
+              "kind": "docx-paragraph",
+              "index": 1417
+            },
+            "fragmentSha256": "f00cbc96f2af4f613ce2ad8e8b2e9d8194385783720b8a445539c7ab45417e92"
+          }
+        },
+        {
+          "chapterTitle": "2-3-2. Указательные слова при существительном",
+          "startParagraph": 1535,
+          "endParagraph": 1541
+        }
+      ]
+    },
+    {
+      "file": "Irodori_Grammar_Worksheets_NoRuby_X.docx",
+      "sha256": "a57ec24f8132e0d9bf9d1f07724341fff98dbbb65e5734813f3d982ec807d0a7",
+      "sourceUrl": "https://www.irodori.jpf.go.jp/en/resources.html",
+      "termsUrl": "https://www.irodori.jpf.go.jp/en/privacy.html",
+      "attribution": "The Japan Foundation Japanese-Language Institute, Urawa. Irodori: Japanese for Life in Japan. Grammar Worksheets Starter без фуриганы. Индивидуальное использование. https://www.irodori.jpf.go.jp/en/resources.html https://www.irodori.jpf.go.jp/en/privacy.html",
+      "chapters": [
+        {
+          "chapterTitle": "Урок 3. Именные предложения",
+          "startParagraph": 14,
+          "endParagraph": 29,
+          "link": {
+            "topicId": "introductions",
+            "skillId": "grammar",
+            "position": {
+              "kind": "docx-paragraph",
+              "index": 15
+            },
+            "fragmentSha256": "ef29615678eef62f8c0ea097a8d372df2f1badbed588e1b059f7a6c5570f885b"
+          }
+        },
+        {
+          "chapterTitle": "Урок 11. Реплики о предпочтениях",
+          "startParagraph": 984,
+          "endParagraph": 989,
+          "link": {
+            "topicId": "introductions",
+            "skillId": "vocabulary",
+            "position": {
+              "kind": "docx-paragraph",
+              "index": 984
+            },
+            "fragmentSha256": "18c7123c7dfc6a48398b5f43540e358e8c0ab4b6ef8e523037532d0c9e6ef07c"
+          }
+        },
+        {
+          "chapterTitle": "Урок 12. Приглашение и предложение",
+          "startParagraph": 1115,
+          "endParagraph": 1116,
+          "link": {
+            "topicId": "meeting-plans",
+            "skillId": "grammar",
+            "position": {
+              "kind": "docx-paragraph",
+              "index": 1115
+            },
+            "fragmentSha256": "e012d99ea6da66cff8c3cc84b6421faa596ed313056d4592c04b1be5c0db85e3"
+          }
+        },
+        {
+          "chapterTitle": "Урок 13. Назначение автобуса",
+          "startParagraph": 1166,
+          "endParagraph": 1166,
+          "link": {
+            "topicId": "n5-movement-and-existence",
+            "skillId": "grammar",
+            "position": {
+              "kind": "docx-paragraph",
+              "index": 1166
+            },
+            "fragmentSha256": "6fc38ff2875356e1d2f0c62268e1d1396dc965e76cb07efe2853f2e6436e513b"
+          }
+        },
+        {
+          "chapterTitle": "Урок 13. Текущая и следующая остановки",
+          "startParagraph": 1200,
+          "endParagraph": 1203,
+          "link": {
+            "topicId": "n5-movement-and-existence",
+            "skillId": "reading",
+            "position": {
+              "kind": "docx-paragraph",
+              "index": 1200
+            },
+            "fragmentSha256": "b3e4e0cb4ae0eaba4a34d16d99db29e9b69ca839efd267254a8f0c6054f09808"
+          }
+        },
+        {
+          "chapterTitle": "Урок 14. Модели い- и な-прилагательных",
+          "startParagraph": 1423,
+          "endParagraph": 1434,
+          "link": {
+            "topicId": "n5-movement-and-existence",
+            "skillId": "grammar",
+            "position": {
+              "kind": "docx-paragraph",
+              "index": 1423
+            },
+            "fragmentSha256": "3b16a0376314f64a8e12a8fc9f3776f9010f8e4f442797eac5cb684772f188b2"
+          }
+        },
+        {
+          "chapterTitle": "Урок 16. Вопрос о цене",
+          "startParagraph": 1558,
+          "endParagraph": 1559,
+          "link": {
+            "topicId": "n5-menus-and-schedules",
+            "skillId": "vocabulary",
+            "position": {
+              "kind": "docx-paragraph",
+              "index": 1558
+            },
+            "fragmentSha256": "d3c61ab06e2260341593a26a7284a59e989f3d6da232762e3934f5ef06060be0"
+          }
+        }
+      ]
+    },
+    {
+      "file": "Konomi_Book_2.docx",
+      "sha256": "397b1e41df9216dccb6368b6757979a0b9023e9c6340015367845114362964b6",
+      "sourceUrl": "https://pdxscholar.library.pdx.edu/pdxopen/17/",
+      "termsUrl": "https://creativecommons.org/licenses/by-nc/4.0/",
+      "attribution": "Emiko Konomi. Beginning Japanese for Professionals: Book 2. Portland State University Library. CC BY-NC 4.0. Текст извлечён из Word. https://pdxscholar.library.pdx.edu/pdxopen/17/ https://creativecommons.org/licenses/by-nc/4.0/",
+      "chapters": [
+        {
+          "chapterTitle": "6-1-3. Частица に при обозначении времени",
+          "startParagraph": 1553,
+          "endParagraph": 1569,
+          "link": {
+            "topicId": "meeting-plans",
+            "skillId": "grammar",
+            "position": {
+              "kind": "docx-paragraph",
+              "index": 1554
+            },
+            "fragmentSha256": "3a0431d87c70d19a2900494f205bbf1708514353d645294497e2b64b7421d2ec"
+          }
+        },
+        {
+          "chapterTitle": "6-2-1. Часы и длительность",
+          "startParagraph": 1805,
+          "endParagraph": 1816
+        },
+        {
+          "chapterTitle": "6-2. Диалоги о длительности",
+          "startParagraph": 1927,
+          "endParagraph": 1934
+        },
+        {
+          "chapterTitle": "Сравнение и превосходная степень",
+          "startParagraph": 4792,
+          "endParagraph": 4807
+        }
+      ]
+    },
+    {
+      "file": "Irodori_Grammar_Worksheets_NoRuby_Y.docx",
+      "sha256": "b80dd123ea87d424c39cf54159f38752fb4a9f6b3237486a0a1a4df278ee167d",
+      "sourceUrl": "https://www.irodori.jpf.go.jp/en/resources.html",
+      "termsUrl": "https://www.irodori.jpf.go.jp/en/privacy.html",
+      "attribution": "The Japan Foundation Japanese-Language Institute, Urawa. Irodori: Japanese for Life in Japan. Grammar Worksheets Elementary 1 без фуриганы. Индивидуальное использование. https://www.irodori.jpf.go.jp/en/resources.html https://www.irodori.jpf.go.jp/en/privacy.html",
+      "chapters": [
+        {
+          "chapterTitle": "Урок 4. Текущее описание и прошедшее именное сказуемое",
+          "startParagraph": 490,
+          "endParagraph": 491
+        },
+        {
+          "chapterTitle": "Урок 7. Причина с существительным и で",
+          "startParagraph": 765,
+          "endParagraph": 765
+        },
+        {
+          "chapterTitle": "Урок 13. Примерная оценка оставшегося времени",
+          "startParagraph": 1491,
+          "endParagraph": 1492,
+          "link": {
+            "topicId": "n5-message-and-dialogue",
+            "skillId": "reading",
+            "position": {
+              "kind": "docx-paragraph",
+              "index": 1491
+            },
+            "fragmentSha256": "78fc6386ce6389eb5acd5222516b8d76880e427005980e25c4e4c534339b8166"
+          }
+        },
+        {
+          "chapterTitle": "Урок 17. Получение предмета в диалоге",
+          "startParagraph": 1948,
+          "endParagraph": 1949
+        },
+        {
+          "chapterTitle": "Урок 17. Передача предмета говорящему",
+          "startParagraph": 1983,
+          "endParagraph": 1984
+        }
+      ]
+    }
+  ]
+}
