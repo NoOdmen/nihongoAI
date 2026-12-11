@@ -233,6 +233,8 @@ try {
       content: '#sensei-cafe details summary', text: 'Аудирование' },
     { id: 'colloquial', hash: '#/lesson/cafe-order?dialogue=1&listen=colloquial', heading: 'Диалог с Sensei',
       content: '#sensei-cafe details[open] #sensei-listening-prompt', text: 'Что сейчас делает говорящий?' },
+    { id: 'noise', hash: '#/lesson/cafe-order?dialogue=1&listen=noise', heading: 'Диалог с Sensei',
+      content: '#sensei-cafe details[open] #sensei-listening-prompt', text: 'Как в этом кафе можно получить воду?' },
     { id: 'dictation', hash: '#/lesson/cafe-order?dialogue=1&listen=dictation', heading: 'Диалог с Sensei',
       content: '#sensei-cafe details[open] #sensei-listening-dictation' },
     { id: 'comprehension', hash: '#/lesson/cafe-order?dialogue=1&listen=comprehension', heading: 'Диалог с Sensei',

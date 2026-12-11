@@ -157,6 +157,8 @@
 
 В `knowledge/sensei-colloquial.json` зарегистрированы шесть авторских упражнений на разговорные сокращения. Для каждого сопоставления озвучены сокращённая реплика и её полная форма. Манифест хранит расшифровки, длительность и SHA-256 всех 12 MP3. Грамматические соответствия сверены по учебным материалам. [The Japan Forum, «Звуковые изменения»](https://www.tjf.or.jp/hidamari/9_jugyou/jugyou20_1.html) · [Japanavi, урок 10](https://japanavi-talk.com/material/bunpo_chukyu10/) · [Условия VOICEVOX Nemo](https://voicevox.hiroshiba.jp/nemo/term/).
 
+В `knowledge/sensei-noise.json` зарегистрированы шесть авторских заданий с синтетическим фоном кафе, станции и улицы. Для каждой пары используется одна исходная реплика VOICEVOX Nemo. Фоновый слой собран из синтетических сигналов. Манифест содержит расшифровки, целевое отношение речи к шуму, длительность и SHA-256 всех 12 MP3. [Условия VOICEVOX Nemo](https://voicevox.hiroshiba.jp/nemo/term/).
+
 В `knowledge/sensei-listening.json` перечислены точные расшифровки, длительность и SHA-256 пяти файлов `public/audio/cafe-*.mp3`. Записи преобразованы из моно PCM 24 кГц в моно MP3 48 кбит/с. Задания зарегистрированы по точным позициям в `knowledge/sources.json`.
 
 В `knowledge/sensei-conversation.json` зарегистрированы три авторских шага разговора. Начало и завершение используют прежние записи. Два уточнения о заказе навынос и сахаре озвучены тем же локальным VOICEVOX Nemo, стиль 10005. В манифесте указаны тексты, длительности и SHA-256 новых MP3. [Условия VOICEVOX Nemo](https://voicevox.hiroshiba.jp/nemo/term/).

@@ -16,7 +16,12 @@ const modeSettings = {
   retell: { title: 'Пересказ', label: 'Перескажите услышанное двумя короткими предложениями по-русски', lang: 'ru',
     submit: 'Отправить пересказ', rate: 'Темп прослушивания' },
 };
-const choiceSets = { choice: 'Базовые задания', colloquial: 'Разговорные сокращения' };
+const choiceSets = { choice: 'Базовые задания', colloquial: 'Разговорные сокращения', noise: 'С фоновым шумом' };
+const catalogKeys = [...new Set([...Object.keys(modeSettings), ...Object.keys(choiceSets)])];
+const comparisonLabels = {
+  form: { play: 'Прослушать полную форму', stop: 'Остановить полную форму' },
+  clean: { play: 'Прослушать без шума', stop: 'Остановить запись без шума' },
+};
 const isChoice = key => Object.hasOwn(choiceSets, key);
 const preferenceMode = key => isChoice(key) ? 'choice' : key;
 const preferenceFlags = { showJapanese: 'Показывать японскую расшифровку', showRussian: 'Показывать русский перевод' };
@@ -40,7 +45,8 @@ const validFeedback = (value, key) => Boolean(value) &&
   isText(value.transcript) && isText(value.explanation) &&
   (!hasExplanation(key) || isText(expectedLabel(value)) && isText(value.translation)) &&
   (key !== 'retell' || validCriteria(value.criteria)) &&
-  (key !== 'colloquial' || isText(value.form?.short) && isText(value.form.full) && validAudio(value.form.audio));
+  (key !== 'colloquial' || isText(value.form?.short) && isText(value.form.full) && validAudio(value.form.audio)) &&
+  (key !== 'noise' || validAudio(value.cleanAudio));
 const validChoice = options => Array.isArray(options) && options.length >= 2 &&
   options.every(option => isText(option?.id) && isText(option.label)) &&
   new Set(options.map(option => option.id)).size === options.length;
@@ -64,7 +70,7 @@ export function mountSenseiListening(root, { profileId, request, escape, feedbac
   const current = () => !controller.signal.aborted && root.isConnected;
   const network = () => ({ signal: AbortSignal.any([controller.signal, AbortSignal.timeout(timeoutMs)]) });
   const modes = new Map();
-  const directMode = ['colloquial', 'dictation', 'comprehension', 'retell'].includes(initialMode) ? initialMode : null;
+  const directMode = initialMode !== 'choice' && catalogKeys.includes(initialMode) ? initialMode : null;
   let mode = directMode ?? 'choice';
   let choiceMode = isChoice(mode) ? mode : 'choice';
   const legacyPreferences = { showJapanese: false, showRussian: false, rates: { choice: 1, dictation: 1, comprehension: 1, retell: 1 } };
@@ -291,6 +297,7 @@ export function mountSenseiListening(root, { profileId, request, escape, feedbac
     const expected = expectedLabel(value);
     const style = value.correct === null ? ' sensei-listening-neutral' : value.correct ? '' : ' incorrect';
     const heading = value.correct === null ? 'Сверьте с разбором' : value.correct ? 'Верно' : 'Разберём ответ';
+    const comparisonAction = mode === 'colloquial' ? 'form' : mode === 'noise' ? 'clean' : null;
     return `<div id="sensei-listening-result" class="feedback${style}" tabindex="-1">
       <p class="feedback-title">${heading}</p>
       ${isChoice(mode) && expected ? `<p>${escape(expected)}</p>` : ''}
@@ -303,9 +310,10 @@ export function mountSenseiListening(root, { profileId, request, escape, feedbac
       </fieldset>
       <p class="sensei-listening-transcript" data-listening-japanese lang="ja" hidden>${escape(value.transcript)}</p>
       ${mode === 'colloquial' ? `<p data-listening-japanese hidden>Сокращённая форма <span lang="ja">${escape(value.form.short)}</span><br>
-        Полная форма <span lang="ja">${escape(value.form.full)}</span></p>
-        <div class="sensei-listening-actions">${button('form', 'Прослушать полную форму')}</div>` : ''}
+        Полная форма <span lang="ja">${escape(value.form.full)}</span></p>` : ''}
       ${isText(value.translation) ? `<p data-listening-translation lang="ru" hidden><strong>Перевод</strong> ${escape(value.translation)}</p>` : ''}
+      ${comparisonAction ? `<div class="sensei-listening-actions">
+        ${button(comparisonAction, comparisonLabels[comparisonAction].play)}</div>` : ''}
       ${mode === 'retell' ? `<h4 id="sensei-listening-criteria-title">Детали пересказа</h4>
         <ul class="sensei-listening-criteria" data-listening-criteria aria-labelledby="sensei-listening-criteria-title">
           ${value.criteria.map((criterion, index) => `<li data-listening-criterion-status="${criterion.status}">
@@ -342,9 +350,10 @@ export function mountSenseiListening(root, { profileId, request, escape, feedbac
       control.textContent = label;
       control.setAttribute('aria-label', `${label} «${criterion.label}»`);
     }
-    const formPlayback = outlet.querySelector('[data-listening-action="form"]');
-    if (formPlayback) formPlayback.textContent = playback?.trigger === formPlayback
-      ? 'Остановить полную форму' : 'Прослушать полную форму';
+    for (const [action, labels] of Object.entries(comparisonLabels)) {
+      const comparison = outlet.querySelector(`[data-listening-action="${action}"]`);
+      if (comparison) comparison.textContent = playback?.trigger === comparison ? labels.stop : labels.play;
+    }
     const status = outlet.querySelector('.sensei-listening-status');
     status.textContent = playing ? playback.kind === 'segment' ? 'Воспроизводится фрагмент.' : 'Воспроизводится аудио.' :
       item.feedback || catalog.heard.has(item.id) ? '' : 'Прослушайте запись до конца, чтобы отправить ответ.';
@@ -386,16 +395,17 @@ export function mountSenseiListening(root, { profileId, request, escape, feedbac
       const { items, index, pending } = catalog;
       const afterFeedback = index + 1 < items.length ? 'Следующее задание' : 'Закрыть';
       const currentMode = preferenceMode(mode);
-      const availableModes = Object.entries(modeSettings).filter(([key]) => modes.has(key) || key === 'choice' && modes.has('colloquial'));
+      const availableSets = Object.entries(choiceSets).filter(([key]) => modes.has(key));
+      const availableModes = Object.entries(modeSettings).filter(([key]) => key === 'choice' ? availableSets.length : modes.has(key));
       const modeChoice = availableModes.length > 1 ? `<div class="sensei-listening-actions" role="group" aria-label="Режим аудирования">
         ${availableModes.map(([key, settings]) =>
           `<button type="button" class="button ${key === currentMode ? 'primary' : 'outline'}" aria-pressed="${key === currentMode}"
             data-listening-mode="${key}"${busy ? ' disabled' : ''}>${settings.title}</button>`).join('')}
       </div>` : '';
-      const setControl = isChoice(mode) && modes.has('choice') && modes.has('colloquial') ? `<div class="sensei-listening-select">
+      const setControl = isChoice(mode) && availableSets.length > 1 ? `<div class="sensei-listening-select">
         <label for="sensei-listening-set">Набор заданий</label>
         <select id="sensei-listening-set"${busy ? ' disabled' : ''}>
-          ${Object.entries(choiceSets).map(([key, label]) => `<option value="${key}"${key === mode ? ' selected' : ''}>${label}</option>`).join('')}
+          ${availableSets.map(([key, label]) => `<option value="${key}"${key === mode ? ' selected' : ''}>${label}</option>`).join('')}
         </select>
       </div>` : '';
       const rate = playbackRate();
@@ -453,7 +463,7 @@ export function mountSenseiListening(root, { profileId, request, escape, feedbac
       verifyProfile(data);
       if (!validCatalog(data, 'choice')) throw new Error('Сервер вернул неполные задания.');
       if (validPreferences(data.preferences)) savedPreferences = data.preferences;
-      for (const key of [...Object.keys(modeSettings), 'colloquial']) {
+      for (const key of catalogKeys) {
         const catalog = key === 'choice' ? data : data[key];
         if (catalog?.items?.length && (key === 'choice' || validCatalog(catalog, key))) {
           const { version, items } = catalog;
@@ -461,7 +471,8 @@ export function mountSenseiListening(root, { profileId, request, escape, feedbac
         }
       }
       if (modes.size) {
-        if (!modes.has(mode)) mode = modes.keys().next().value;
+        if (!modes.has(mode)) mode = modes.has('choice') ? 'choice' : modes.keys().next().value;
+        if (!modes.has(choiceMode)) choiceMode = [...modes.keys()].find(isChoice) ?? 'choice';
         restore();
         remember();
       } else {
@@ -496,6 +507,7 @@ export function mountSenseiListening(root, { profileId, request, escape, feedbac
     const failureMessages = {
       segment: 'Не удалось воспроизвести фрагмент. Попробуйте ещё раз.',
       form: 'Не удалось воспроизвести полную форму. Попробуйте ещё раз.',
+      clean: 'Не удалось воспроизвести запись без шума. Попробуйте ещё раз.',
       sample: 'Не удалось воспроизвести запись. Попробуйте ещё раз или пропустите задание.',
     };
     mediaError = failureMessages[job.kind];
@@ -509,8 +521,13 @@ export function mountSenseiListening(root, { profileId, request, escape, feedbac
     if (!current() || !item || !panel.open || busy) return;
     const action = trigger.dataset.listeningAction;
     const kind = action === 'play' ? 'sample' : action;
-    const clip = kind === 'sample' ? item.audio : kind === 'form'
-      ? item.feedback?.form?.audio : item.feedback?.criteria?.[Number(trigger.dataset.listeningCriterion)]?.audio;
+    const clips = {
+      sample: item.audio,
+      form: item.feedback?.form?.audio,
+      clean: item.feedback?.cleanAudio,
+      segment: item.feedback?.criteria?.[Number(trigger.dataset.listeningCriterion)]?.audio,
+    };
+    const clip = clips[kind];
     if (!clip) return;
     if (playback?.trigger === trigger) {
       stopPlayback();
@@ -692,7 +709,7 @@ export function mountSenseiListening(root, { profileId, request, escape, feedbac
     }
     const control = event.target.closest('[data-listening-action]');
     const action = control?.dataset.listeningAction;
-    if (action === 'play' || action === 'segment' || action === 'form') void play(control);
+    if (action === 'play' || action === 'segment' || Object.hasOwn(comparisonLabels, action)) void play(control);
     else if (action === 'stop') {
       stopPlayback();
       outlet.querySelector('[data-listening-action="play"]').focus();

@@ -1064,7 +1064,7 @@ function readRoute() {
       const guided = !exercise && !conversation && !dialogue && params.get('classic') !== '1' && guidedLessonIds.has(lesson.id)
         ? params.get('guided') === 'delayed' ? 'delayed' : 'main' : null;
       return { page, lesson, exercise, guided, dialogue, conversation,
-        listeningMode: dialogue && ['colloquial', 'dictation', 'comprehension', 'retell'].includes(listening) ? listening : undefined,
+        listeningMode: dialogue && ['colloquial', 'noise', 'dictation', 'comprehension', 'retell'].includes(listening) ? listening : undefined,
         openReview: Boolean(conversation) && params.get('review') === '1' };
     }
   }

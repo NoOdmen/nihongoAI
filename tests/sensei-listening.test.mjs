@@ -7,8 +7,9 @@ import test from 'node:test';
 import { assessmentContentHash } from '../lib/course-assessment.mjs';
 import {
   gradeSenseiComprehension, gradeSenseiDictation, gradeSenseiRetell, loadSenseiColloquial, loadSenseiComprehension,
-  loadSenseiDictation, loadSenseiListening, loadSenseiListeningTranslations, loadSenseiRetell, verifySenseiColloquial,
-  verifySenseiComprehension, verifySenseiDictation, verifySenseiListening, verifySenseiListeningTranslations, verifySenseiRetell,
+  loadSenseiDictation, loadSenseiListening, loadSenseiListeningTranslations, loadSenseiNoise, loadSenseiRetell, verifySenseiColloquial,
+  verifySenseiComprehension, verifySenseiDictation, verifySenseiListening, verifySenseiListeningTranslations,
+  verifySenseiNoise, verifySenseiRetell,
 } from '../lib/sensei-listening.mjs';
 import { validateSourceRegistry } from '../lib/source-registry.mjs';
 
@@ -314,6 +315,74 @@ test('Банк разговорных форм отклоняет неодноз
   const registry = register(raw);
   registry.sources[0].editions[0].chapters[0].fragments[0].sha256 = '0'.repeat(64);
   assert.throws(() => verifySenseiColloquial(raw, registry, mediaDir), /зарегистрированным фрагментом/u);
+});
+
+async function noiseFixture(t) {
+  const mediaDir = await mkdtemp(join(tmpdir(), 'nihongo-sensei-noise-'));
+  t.after(() => rm(mediaDir, { recursive: true, force: true, maxRetries: 3 }));
+  const filename = join(mediaDir, 'sensei-noise.json');
+  const id = 'sensei-noise-01';
+  const files = new Map();
+  function audio(name, label) {
+    const file = name + '.mp3';
+    const bytes = Buffer.from('synthetic MP3 bytes for ' + name);
+    files.set(file, bytes);
+    return { file, label, durationMs: 1800, sha256: sha256(bytes), transcript: 'お水はセルフサービスです。' };
+  }
+  const raw = { version: 'sensei-noise-v1', items: [{ id, prompt: 'Как здесь можно получить воду?',
+    audio: audio(id, 'Запись с фоновым шумом'),
+    options: [{ id: 'variant-1', label: 'Попросить официанта принести воду' },
+      { id: 'variant-2', label: 'Налить воду самостоятельно' }],
+    answerId: 'variant-2', translation: 'Воду здесь наливают самостоятельно.',
+    explanation: 'セルフサービス означает самообслуживание.', noise: { kind: 'cafe', snrDb: 12.5 },
+    cleanAudio: audio(id + '-clean', 'Запись без фонового шума'),
+  }] };
+  await Promise.all([...files].map(([file, bytes]) => writeFile(join(mediaDir, file), bytes)));
+  await writeFile(filename, JSON.stringify(raw));
+  return { filename, mediaDir, raw, files };
+}
+
+test('Банк заданий с шумом сверяет обе записи и допускает только известные фоны в заданном интервале', async t => {
+  const { filename, mediaDir, raw, files } = await noiseFixture(t);
+  const bank = loadSenseiNoise(filename, register(raw), mediaDir);
+  const [item] = bank.items;
+  assert.equal(bank.version, raw.version);
+  assert.deepEqual(bank.assets, files);
+  assert.equal(item.source.sourceId, 'nihongoai-sensei-noise');
+  assert.equal(item.source.position.pointer, '/items/0');
+  assert.equal(item.answerId, raw.items[0].answerId);
+  assert.deepEqual(item.noise, raw.items[0].noise);
+  assert.deepEqual(item.cleanAudio, { ...raw.items[0].cleanAudio, url: '/audio/sensei-noise-01-clean.mp3' });
+
+  for (const noise of [{ kind: 'station', snrDb: 10 }, { kind: 'street', snrDb: 18 }]) {
+    const copy = structuredClone(raw);
+    copy.items[0].noise = noise;
+    assert.deepEqual(verifySenseiNoise(copy, register(copy), mediaDir).items[0].noise, noise);
+  }
+});
+
+test('Банк заданий с шумом отклоняет несовпадающие записи, параметры шума, повреждённые подписи и варианты', async t => {
+  const { mediaDir, raw } = await noiseFixture(t);
+  for (const [change, reason] of [
+    [copy => { copy.items = []; }, /число заданий/u],
+    [copy => { copy.items[0].id = 'sensei-noise-02'; }, /Некорректное задание/u],
+    [copy => { copy.items[0].options[0].label = 'Налить воду самостоятельно'; }, /Повтор/u],
+    [copy => { copy.items[0].answerId = 'unknown'; }, /отсутствующий ключ/u],
+    [copy => { copy.items[0].noise.kind = 'music'; }, /вид или уровень/u],
+    ...[9.9, 18.1, '12', null, Infinity, NaN].map(snrDb => [copy => { copy.items[0].noise.snrDb = snrDb; }, /вид или уровень/u]),
+    [copy => { copy.items[0].cleanAudio.transcript = 'お茶はセルフサービスです。'; }, /должны совпадать/u],
+    [copy => { copy.items[0].cleanAudio.durationMs += 1; }, /должны совпадать/u],
+    [copy => { copy.items[0].cleanAudio.file = '../sensei-noise-01-clean.mp3'; }, /имя файла/u],
+    [copy => { copy.items[0].cleanAudio.sha256 = copy.items[0].audio.sha256; }, /отдельная запись/u],
+    [copy => { copy.items[0].cleanAudio.sha256 = '0'.repeat(64); }, /Контрольная сумма аудио/u],
+  ]) {
+    const copy = structuredClone(raw);
+    change(copy);
+    assert.throws(() => verifySenseiNoise(copy, register(copy), mediaDir), reason);
+  }
+  const registry = register(raw);
+  registry.sources[0].editions[0].sha256 = '0'.repeat(64);
+  assert.throws(() => verifySenseiNoise(raw, registry, mediaDir), /манифеста фонового шума/u);
 });
 
 function translationFixture() {

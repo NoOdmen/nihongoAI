@@ -4878,6 +4878,89 @@
           ]
         }
       ]
+    },
+    {
+      "id": "nihongoai-sensei-noise",
+      "title": "Авторские задания Sensei на понимание речи при фоновом шуме",
+      "owner": "NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "sensei-noise-v1",
+          "locator": "knowledge/sensei-noise.json",
+          "sha256": "d24c0f8f9f9b73ecc52bc3087fbe86d37418ad67c23a811599cdb00e1809ab35",
+          "rights": {
+            "status": "approved",
+            "study": true,
+            "assessment": true,
+            "redistribution": true,
+            "evidence": "Авторские реплики, переводы и варианты ответа NihongoAI. Авторские фоновые слои кафе, станции и улицы получены процедурным синтезом из сигналов и фильтрованного шума, без внешних записей и чужой речи. Локальный синтез VOICEVOX Nemo 0.26.0, стили 女声1（ノーマル） 10005 и 男声1（ノーマル） 10001, с обязательной атрибуцией. Использование в машинном обучении запрещено. https://voicevox.hiroshiba.jp/nemo/term/"
+          },
+          "chapters": [
+            {
+              "id": "sensei-noise",
+              "title": "Авторские задания Sensei на понимание речи при фоновом шуме",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "sensei-noise-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/0"
+                  },
+                  "sha256": "913994016bb5de122042272748128295fb02d823ab2f0bfa533dfe7f79a42f82"
+                },
+                {
+                  "id": "sensei-noise-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/1"
+                  },
+                  "sha256": "d3faca5f31bbd106e7cf44a92f6c2e4681b981b07b02ba9a4f476e206c19c04b"
+                },
+                {
+                  "id": "sensei-noise-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/2"
+                  },
+                  "sha256": "6eb40802bfa68d27d27cf6171c637f55bfb4a8c78a6a60ecfcea15bb9b474158"
+                },
+                {
+                  "id": "sensei-noise-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/3"
+                  },
+                  "sha256": "f21b1fb6b42a7af3d3694d0ac5bd02a237a0b85a993f7cf73007a8e27c3010f4"
+                },
+                {
+                  "id": "sensei-noise-05",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/4"
+                  },
+                  "sha256": "2ff2cd1f4c676c9a218edd37ac7a8b4fd19147dd5b706badf715af446e25a3eb"
+                },
+                {
+                  "id": "sensei-noise-06",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/5"
+                  },
+                  "sha256": "b466bbb88f8ba0dd52d53b9b0c7c78f4ea3de21914abeaf4e0cfe3a3b3911dad"
+                }
+              ]
+            }
+          ]
+        }
+      ]
     }
   ]
 }
