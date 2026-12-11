@@ -3447,8 +3447,8 @@ function libraryReadingKey(text, reading) {
 
 function setLibraryReadingPreference(active, preference) {
   active.readingMode = preference?.mode ?? 'unfamiliar';
-  active.knownReadings = new Set((preference?.knownWords ?? []).map(({ text, reading }) =>
-    libraryReadingKey(text, reading)));
+  active.knownReadings = Array.isArray(preference?.knownWords)
+    ? new Set(preference.knownWords.map(({ text, reading }) => libraryReadingKey(text, reading))) : null;
 }
 
 async function loadLibraryReadingPreference(active, online) {
@@ -3485,6 +3485,39 @@ function libraryReadingControls(active, fragments, label = 'Фуригана') {
   </div>`;
 }
 
+function* libraryReadingSpans({ text, readings }) {
+  let offset = 0;
+  for (const { start, end, reading } of readings?.spans ?? []) {
+    if (!Number.isInteger(start) || !Number.isInteger(end) || start < offset || start >= end ||
+        end > text.length || typeof reading !== 'string' || !reading) continue;
+    yield { start, end, reading, word: text.slice(start, end) };
+    offset = end;
+  }
+}
+
+function libraryReadingVocabulary(active, edition, cached, open = false) {
+  const entries = new Map();
+  for (const { word, reading } of libraryReadingSpans(edition)) {
+    const key = libraryReadingKey(word, reading);
+    if (!entries.has(key)) entries.set(key, { word, reading, known: active.knownReadings?.has(key) });
+  }
+  if (!entries.size) return '';
+  const known = [...entries.values()].filter(entry => entry.known).length;
+  const status = active.knownReadings ? `По прогрессу уроков подтверждено ${format(known)} из ${format(entries.size)}.` :
+    'Прогресс уроков для этого профиля сейчас недоступен.';
+  return `<details class="library-vocabulary" data-library-vocabulary${open ? ' open' : ''}>
+    <summary>Чтения к фрагменту</summary>
+    <p class="meta">${status} Здесь только написания с проверенным чтением. Повторы с тем же чтением собраны в одну строку.</p>
+    <ul>${[...entries.values()].map(({ word, reading, known }) => `<li>
+      ${cached ? `<span lang="ja">${escape(word)}</span>` : `<button class="library-vocabulary-word" type="button"
+        data-action="glossary-open" data-glossary-query="${escape(word)}" data-glossary-reading="${escape(reading)}" aria-haspopup="dialog"
+        aria-label="Словарь · ${escape(word)} · ${escape(reading)}"><span lang="ja">${escape(word)}</span></button>`}
+      <span lang="ja">${escape(reading)}</span>
+      ${known === undefined ? '' : `<span class="meta">${known ? 'Подтверждено в уроке' : 'Пока без подтверждения'}</span>`}
+    </li>`).join('')}</ul>
+  </details>`;
+}
+
 function libraryReadingView(active, fragment, side) {
   const adaptation = libraryAdaptationFor(active, fragment, side);
   const edition = adaptation ?? fragment;
@@ -3500,10 +3533,7 @@ function libraryReadingView(active, fragment, side) {
   if (!readingKey || (canReveal && !revealed)) return { readingKey, canReveal, revealed, html: cardText(text) };
   let html = '';
   let offset = 0;
-  for (const { start, end, reading } of spans) {
-    if (!Number.isInteger(start) || !Number.isInteger(end) || start < offset || start >= end ||
-        end > text.length || typeof reading !== 'string' || !reading) continue;
-    const word = text.slice(start, end);
+  for (const { start, end, reading, word } of libraryReadingSpans(edition)) {
     const known = active.knownReadings?.has(libraryReadingKey(word, reading));
     html += cardText(text.slice(offset, start)) + (mode === 'unfamiliar' && known
       ? cardText(word) : `<ruby lang="ja">${escape(word)}<rt>${escape(reading)}</rt></ruby>`);
@@ -3512,12 +3542,18 @@ function libraryReadingView(active, fragment, side) {
   return { readingKey, canReveal, revealed, html: html + cardText(text.slice(offset)) };
 }
 
-function updateLibraryFragmentReading(active, fragment, container) {
-  const { canReveal, revealed, html } = libraryReadingView(active, fragment, container.dataset.libraryEditionPanel);
+function updateLibraryFragmentReading(active, fragment, container, refreshVocabulary = false) {
+  const side = container.dataset.libraryEditionPanel;
+  const { canReveal, revealed, html } = libraryReadingView(active, fragment, side);
   container.querySelector('[data-glossary-text]').innerHTML = html;
   const button = container.querySelector('[data-action="library-furigana-toggle"]');
   button.hidden = !canReveal;
   button.setAttribute('aria-pressed', String(revealed));
+  if (refreshVocabulary) {
+    const vocabulary = container.querySelector('[data-library-vocabulary]');
+    if (vocabulary) vocabulary.outerHTML = libraryReadingVocabulary(active,
+      libraryAdaptationFor(active, fragment, side) ?? fragment, active === offlineReading, vocabulary.open);
+  }
   readingSelection = null;
 }
 
@@ -3578,8 +3614,8 @@ async function changeLibraryReadingPreference(active, select) {
     const fragment = fragments[Number(container.dataset.libraryFragment)];
     if (!fragment) return;
     if (libraryIsComparing(active, fragment)) {
-      container.querySelectorAll('[data-library-edition-panel]').forEach(panel => updateLibraryFragmentReading(active, fragment, panel));
-    } else updateLibraryFragmentReading(active, fragment, container);
+      container.querySelectorAll('[data-library-edition-panel]').forEach(panel => updateLibraryFragmentReading(active, fragment, panel, true));
+    } else updateLibraryFragmentReading(active, fragment, container, true);
   });
 }
 
@@ -3597,6 +3633,7 @@ function libraryEditionText(active, fragment, { side, cached, position }) {
   const furigana = `
     <button class="button outline library-furigana-toggle" type="button" data-action="library-furigana-toggle"
       aria-pressed="${revealed}"${canReveal ? '' : ' hidden'}>Фуригана</button>`;
+  const vocabulary = libraryReadingVocabulary(active, adaptation ?? fragment, cached);
   if (side) {
     const label = side === 'adaptation' ? 'Адаптация' : 'Оригинал';
     return `<section class="library-edition-panel" data-library-edition-panel="${side}" aria-label="${label}">
@@ -3606,12 +3643,14 @@ function libraryEditionText(active, fragment, { side, cached, position }) {
       <div class="actions library-edition-actions">
         ${furigana}${cached ? '' : libraryStudyActions(active, position)}
       </div>
+      ${vocabulary}
     </section>`;
   }
   const action = cached ? 'offline-library-edition' : 'library-edition';
   return `${text}${furigana}
     ${fragment.adaptation ? `<p class="meta" data-library-edition-credit${adaptation ? '' : ' hidden'}>${escape(libraryEditionCredit(adaptation))}</p>
-    <button class="button outline" type="button" data-action="${action}">${adaptation ? 'Оригинал' : 'Адаптация'}</button>` : ''}`;
+    <button class="button outline" type="button" data-action="${action}">${adaptation ? 'Оригинал' : 'Адаптация'}</button>` : ''}
+    ${vocabulary}`;
 }
 
 function libraryFragmentBody(active, fragment, cached) {
@@ -5272,7 +5311,7 @@ function openGlossary(trigger, selected) {
   if (query.length > 80) dialog.querySelector('#glossary-error').textContent = 'Выделите до 80 знаков или введите слово.';
   else if (query) {
     input.value = query;
-    void lookupGlossary(active, query);
+    void lookupGlossary(active, query, trigger.dataset.glossaryReading);
   }
 }
 
@@ -5341,7 +5380,7 @@ async function playGlossaryAudio(active, control) {
   try { await media.play(); } catch { onError(); }
 }
 
-async function lookupGlossary(active, query) {
+async function lookupGlossary(active, query, reading) {
   resetGlossaryOutput(active);
   if (!query) return;
   const errorOutput = active.dialog.querySelector('#glossary-error');
@@ -5359,10 +5398,13 @@ async function lookupGlossary(active, query) {
   try {
     const { entries } = await request('glossary?' + new URLSearchParams({ q: query }), { signal: controller.signal });
     if (!current() || await loadAppSession() !== active.profileId || !current()) return;
-    active.drafts = entries.map(glossaryDraft);
-    active.dialog.querySelector('#glossary-results').innerHTML = entries.map((entry, index) =>
+    const matches = reading ? entries.filter(entry => (entry.term === query && entry.reading === reading) ||
+      (entry.matchedForm === query && entry.matchedReading === reading)) : entries;
+    active.drafts = matches.map(glossaryDraft);
+    active.dialog.querySelector('#glossary-results').innerHTML = matches.map((entry, index) =>
       glossaryEntry(entry, active.drafts[index] ? index : undefined)).join('');
-    status.textContent = entries.length ? `Найдено статей ${format(entries.length)}.` : 'По этому запросу ничего не найдено.';
+    status.textContent = matches.length ? `Найдено статей ${format(matches.length)}.` : reading
+      ? `Статья с чтением ${reading} не найдена. Можно изменить запрос.` : 'По этому запросу ничего не найдено.';
   } catch (error) {
     if (!current()) return;
     status.textContent = '';

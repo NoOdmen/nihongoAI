@@ -25,7 +25,8 @@ try {
   const { profileId } = await fetch(server.url + '/api/session').then(response => response.json());
   store = openKnowledgeStore(join(profile, 'knowledge.sqlite'));
   const text = '😀猫が庭にいます。';
-  const bytes = Buffer.from(`${text}\n\n${text}`);
+  const vocabularyText = '何時に会いますか。図書館は何時に開きますか。これは何時（いつ）の話だっただろう。';
+  const bytes = Buffer.from(`${text}\n\n${text}\n\n${vocabularyText}`);
   const sourceSha256 = digest(bytes);
   const { sourceId } = store.stage({ format: 'txt', displayName: 'Чтение.txt', bytes, sha256: sourceSha256 });
   assert.equal(store.finish(store.claim(), extractSource('txt', bytes)), true);
@@ -42,6 +43,27 @@ try {
   assert.equal(store.publishReadings({ ...anchor, edition: 'adaptation', adaptationRevision: 1,
     adaptationSha256: digest(adaptationText), expectedRevision: 0, requestId: randomUUID(), evidence: 'Сверено автором.',
     spans: [{ start: 2, end: 3, reading: 'いぬ' }] }).status, 'ok');
+  const vocabularyFragment = inspected.fragments[2];
+  assert.equal(store.publishReadings({ ...original, requestId: randomUUID(),
+    fragmentSha256: vocabularyFragment.sha256, position: vocabularyFragment.position,
+    spans: [...vocabularyText.matchAll(/何時|図書館/gu)].map(({ 0: word, index }) => ({
+      start: index, end: index + word.length,
+      reading: word === '図書館' ? 'としょかん' : index === vocabularyText.lastIndexOf('何時') ? 'いつ' : 'なんじ',
+    })),
+  }).status, 'ok');
+
+  const lessonUrl = server.url + '/api/lesson-route';
+  const readLesson = () => fetch(lessonUrl + '?lesson=meeting-plans&part=main').then(response => response.json());
+  let lesson = await readLesson();
+  for (const [action, answer] of [['advance'], ['advance'], ['answer', '図書館'], ['advance'], ['answer', '四時'],
+    ['advance'], ['advance'], ['answer', 'なんじ']]) {
+    const { lessonId, version, part, step, revision } = lesson;
+    const response = await fetch(lessonUrl, { method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ profileId, lessonId, version, part, step, revision, requestId: randomUUID(), action, answer }) });
+    assert.equal(response.status, 200);
+    lesson = await response.json();
+  }
+  const beforeReading = await readLesson();
   browser = await chromium.launchPersistentContext(join(workspace, 'browser'), {
     executablePath: process.env.NIHONGO_BROWSER, headless: true, viewport: { width: 390, height: 844 },
   });
@@ -51,11 +73,45 @@ try {
   await page.goto(server.url + '/#/library');
   try { await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller), null, { timeout: 10000 }); }
   catch (error) { throw new Error(`Service worker не запущен: ${errors.join('; ')}`, { cause: error }); }
+  await page.route('**/api/reading/preferences', async route => {
+    const response = await route.fetch();
+    const { knownWords, ...data } = await response.json();
+    await route.fulfill({ response, json: data });
+  });
   await link(page, 'Чтение.txt').click();
   const rows = page.locator('#library-fragments [data-library-fragment]');
   const second = rows.nth(1);
+  const vocabulary = rows.nth(2).locator('[data-library-vocabulary]');
+  const vocabularyRows = vocabulary.locator('li');
+  const vocabularySummary = vocabulary.locator('summary');
+  await vocabularySummary.press('Enter');
+  await vocabulary.getByText('Прогресс уроков для этого профиля сейчас недоступен.', { exact: false }).waitFor();
+  assert.equal(await vocabulary.getByText('Пока без подтверждения', { exact: true }).count(), 0);
+  assert.equal(await rows.first().locator('[data-library-vocabulary]').count(), 0);
+  await page.unroute('**/api/reading/preferences');
   const mode = page.getByLabel('Фуригана', { exact: true });
   await mode.selectOption('always');
+  await vocabulary.getByText('По прогрессу уроков подтверждено 2 из 3.', { exact: false }).waitFor();
+  assert.equal(await vocabularyRows.count(), 3);
+  const clockTime = vocabularyRows.filter({ has: button(page, 'Словарь · 何時 · なんじ') });
+  const unspecifiedTime = vocabularyRows.filter({ has: button(page, 'Словарь · 何時 · いつ') });
+  await clockTime.getByText('Подтверждено в уроке', { exact: true }).waitFor();
+  await unspecifiedTime.getByText('Пока без подтверждения', { exact: true }).waitFor();
+  const vocabularyWord = button(vocabulary, 'Словарь · 図書館 · としょかん');
+  const dialog = page.getByRole('dialog', { name: 'Словарь' });
+  await vocabularyWord.press('Enter');
+  assert.equal(await dialog.getByLabel('Слово или форма').inputValue(), '図書館');
+  await dialog.getByText('Библиотека', { exact: true }).waitFor();
+  await button(dialog, 'Закрыть').click();
+  assert.equal(await vocabularyWord.evaluate(element => element === document.activeElement), true);
+  await button(unspecifiedTime, 'Словарь · 何時 · いつ').press('Enter');
+  await dialog.getByText('Статья с чтением いつ не найдена. Можно изменить запрос.', { exact: true }).waitFor();
+  assert.equal(await dialog.locator('#glossary-results li').count(), 0);
+  await button(dialog, 'Найти').click();
+  await dialog.getByText('Который час, в сочетании с に — во сколько', { exact: true }).waitFor();
+  await button(dialog, 'Закрыть').click();
+  assert.deepEqual((await readLesson()).progress, beforeReading.progress);
+  assert.equal((await readLesson()).revision, beforeReading.revision);
   await second.locator('ruby rt').getByText('ねこ', { exact: true }).waitFor();
   assert.equal(await rows.first().locator('ruby').count(), 0);
   await page.route('**/api/reading/preferences', async route => {
@@ -88,7 +144,6 @@ try {
   });
   assert.equal(copied, '猫');
   await button(second, 'Словарь').click();
-  const dialog = page.getByRole('dialog', { name: 'Словарь' });
   assert.equal(await dialog.getByLabel('Слово или форма').inputValue(), '猫');
   await button(dialog, 'Закрыть').click();
   await second.locator('ruby').evaluate(selectWord);
@@ -113,6 +168,11 @@ try {
   await adaptedPanel.getByRole('heading', { name: 'Адаптация', exact: true }).waitFor();
   await originalPanel.locator('ruby rt').getByText('ねこ', { exact: true }).waitFor();
   await adaptedPanel.locator('ruby rt').getByText('いぬ', { exact: true }).waitFor();
+  await originalPanel.locator('[data-library-vocabulary] summary').press('Enter');
+  await adaptedPanel.locator('[data-library-vocabulary] summary').press('Enter');
+  assert.equal(await originalPanel.getByRole('button', { name: 'Словарь · 猫 · ねこ' }).count(), 1);
+  assert.equal(await originalPanel.getByRole('button', { name: 'Словарь · 犬 · いぬ' }).count(), 0);
+  assert.equal(await adaptedPanel.getByRole('button', { name: 'Словарь · 犬 · いぬ' }).count(), 1);
   for (const width of [320, 1440]) {
     await page.setViewportSize({ width, height: 844 });
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true);
@@ -169,6 +229,11 @@ try {
   await page.reload();
   const offlineRows = page.locator('#offline-library-fragments [data-library-fragment]');
   const offlineSecond = offlineRows.nth(1);
+  const offlineVocabulary = offlineRows.nth(2).locator('[data-library-vocabulary]');
+  await offlineVocabulary.locator('summary').press('Enter');
+  await offlineVocabulary.getByText('По прогрессу уроков подтверждено 2 из 3.', { exact: false }).waitFor();
+  assert.equal(await offlineVocabulary.locator('li').count(), 3);
+  assert.equal(await offlineVocabulary.locator('button').count(), 0);
   await page.getByLabel('Фуригана в сохранённой копии', { exact: true }).selectOption('always');
   await offlineSecond.locator('ruby rt').getByText('ねこ', { exact: true }).waitFor();
   await button(offlineSecond, 'Адаптация').click();
@@ -201,8 +266,9 @@ try {
   await page.getByText('Адаптация больше недоступна. Сохранён оригинал.', { exact: true }).waitFor();
   await offlineSecond.locator('.library-fragment-text').getByText(/猫/u).waitFor();
   assert.equal(await offlineSecond.getByRole('button', { name: 'Сравнить версии', exact: true }).count(), 0);
+  assert.equal(await offlineSecond.locator('[data-library-vocabulary]').count(), 0);
   assert.deepEqual(errors, []);
-  console.log('Чтения и сравнение: клавиатура, обе версии, словарь, карточки, 320/1440 px, офлайн и отзыв.');
+  console.log('Чтения, знакомые написания и сравнение: клавиатура, обе версии, словарь, карточки, 320/1440 px, офлайн и отзыв.');
 } finally {
   store?.close();
   if (browser) await browser.close();

@@ -476,6 +476,22 @@ textarea#lesson-route-answer { resize: vertical; }
 .library-reading-preference { margin-block: .75rem; }
 .library-reading-preference label { margin-inline-end: .5rem; }
 .library-furigana-toggle[hidden], .library-reading-preference .form-error:empty { display: none; }
+.library-vocabulary { margin-block-start: .75rem; padding-block-start: .55rem; border-block-start: 1px solid var(--line); }
+.library-vocabulary summary { cursor: pointer; color: var(--pine-dark); font-weight: 650; }
+.library-vocabulary ul { display: grid; gap: .25rem; margin-block: .4rem 0; padding: 0; list-style: none; }
+.library-vocabulary li { display: flex; flex-wrap: wrap; align-items: baseline; gap: .15rem .6rem; }
+.library-vocabulary li .meta { margin: 0; }
+.library-vocabulary-word {
+  border: 0;
+  padding: .2rem .15rem;
+  background: transparent;
+  color: var(--pine-dark);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: .2em;
+  cursor: pointer;
+}
+.library-vocabulary-word:hover { color: var(--rust); }
 .library-fragment-actions { margin-top: .75rem; }
 #library-exercises { margin-bottom: .85rem; }
 #library-exercises-content, .library-exercise-actions { margin-top: .75rem; }
