@@ -30,7 +30,7 @@ function report(options = {}) {
     level,
     questions: probes.values(),
     practice: blocks,
-    getEvidence: () => [],
+    getEvidence: () => ({ evidence: [], reviewedIds: [] }),
     getPractice: () => null,
     voiceAvailable: true,
     dueCards: 0,
@@ -68,9 +68,12 @@ test('подтверждение требует два разных актуал
     answer('grammar-2', 'correct', { level: 'N4' }), answer('old-grammar'),
     answer('listening-1'),
   ];
-  const getEvidence = () => answers;
+  const getEvidence = () => ({ evidence: answers, reviewedIds: [] });
   assert.equal(skill(report({ getEvidence }), 'grammar').status, 'check');
   assert.equal(skill(report({ getEvidence }), 'grammar').freshProbes, 1);
+  const exposed = report({ getEvidence: () => ({ evidence: answers, reviewedIds: ['grammar-2'] }) });
+  assert.equal(skill(exposed, 'grammar').status, 'check');
+  assert.equal(skill(exposed, 'grammar').freshProbes, 0);
   answers.push(answer('grammar-2'));
   assert.equal(skill(report({ getEvidence }), 'grammar').status, 'confirmed');
   assert.equal(skill(report({ getEvidence }), 'grammar').freshProbes, 0);
@@ -82,7 +85,7 @@ test('подтверждение требует два разных актуал
 
 test('подходящая практика закрывает очередь ошибок и оставляет повторную проверку', () => {
   const answers = [answer('grammar-1'), answer('grammar-2', 'incorrect')];
-  const getEvidence = () => answers;
+  const getEvidence = () => ({ evidence: answers, reviewedIds: [] });
   for (const practice of [
     { status: 'incorrect', createdAt: wrongAt },
     { status: 'correct', createdAt: '2026-12-11T11:59:59.999Z' },
@@ -105,9 +108,10 @@ test('нагрузка разделяет режимы и применяет т�
     practice: new Map([...blocks, [recoveryPracticeKey(secondTopic.id, 'grammar'), {
       id: 'block-arrival', title: 'Практика прибытия',
     }]]),
-    getEvidence: skillId => [
-      answer(skillId + '-1', 'incorrect'), answer(second.id, 'incorrect', { topicId: secondTopic.id }),
-    ],
+    getEvidence: skillId => ({
+      evidence: [answer(skillId + '-1', 'incorrect'), answer(second.id, 'incorrect', { topicId: secondTopic.id })],
+      reviewedIds: [],
+    }),
     dueCards: 4,
     pace: [
       { kind: 'skillPractice', samples: 6, days: 3, estimate: { medianMs: 2000, lowerMs: 1400, upperMs: 2600 } },

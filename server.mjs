@@ -1360,7 +1360,14 @@ function localN5Workload(request) {
     profileId: history.profileId,
     ...buildN5Workload({
       level, questions: recoveryBank.questions.values(), practice: recoveryPractice.byTopicSkill,
-      getEvidence: skillId => diagnostics.getLatest(skillId)?.state.evidence ?? [],
+      getEvidence: skillId => {
+        const state = diagnostics.getLatest(skillId)?.state;
+        const reviewedIds = diagnostics.reviewedExerciseIds(skillId);
+        for (const attempt of state?.attempts ?? []) {
+          if (attempt.status === 'correct' || attempt.status === 'incorrect') reviewedIds.push(attempt.exerciseId);
+        }
+        return { evidence: state?.evidence ?? [], reviewedIds };
+      },
       getPractice: block => practice.latest(block.id, block.version),
       voiceAvailable: voiceAvailability.transcription,
       dueCards: progress.listCards().summary.due,
