@@ -25,7 +25,7 @@ function closeContext(context) {
   return context && context.state !== 'closed' ? context.close().catch(() => {}) : Promise.resolve();
 }
 
-export async function openSenseiStreamCapture({ signal, onChunk, onError = () => {} }) {
+export async function openSenseiStreamCapture({ signal, audioConstraints, onChunk, onError = () => {} }) {
   if (signal?.aborted) throw abortError();
   if (!supportsSenseiStreamCapture()) throw new Error('Потоковая запись недоступна.');
   if (typeof onChunk !== 'function' || typeof onError !== 'function') {
@@ -150,7 +150,7 @@ export async function openSenseiStreamCapture({ signal, onChunk, onError = () =>
       openContext();
     }
     const permission = navigator.mediaDevices.getUserMedia({
-      audio: { channelCount: { ideal: 1 }, echoCancellation: true },
+      audio: audioConstraints ?? { channelCount: { ideal: 1 }, echoCancellation: true },
       video: false,
     }).then(opened => {
       if (state === 'closed') stopTracks(opened);

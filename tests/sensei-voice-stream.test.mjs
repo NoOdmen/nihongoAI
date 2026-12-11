@@ -151,6 +151,66 @@ test('наблюдения в финале потока учитывают ис�
   assert.throws(() => stream.status(scope, id), statusCode(404));
 });
 
+test('финал смешанной записи сохраняет внутренние паузы и обрезает края, а preview остаётся компактным', async t => {
+  const { stream, calls } = fixture(t);
+  const id = randomUUID();
+  const language = 'mixed';
+  stream.open(scope, id, language);
+  const gap = Buffer.alloc(32 * 620);
+  const voicedTail = speech.subarray(0, 320);
+  const input = Buffer.concat([silence, speech, gap, speech, silence, voicedTail]);
+  let sequence = 0;
+  for (let offset = 0; offset < input.length; offset += 8122) {
+    stream.push(scope, id, sequence++, input.subarray(offset, offset + 8122), language);
+  }
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].final, false);
+  const preRoll = Buffer.alloc(32 * 140);
+  assert.deepEqual(calls[0].source, Buffer.concat([preRoll, speech, Buffer.alloc(32 * 160), speech]));
+  calls[0].resolve('проба');
+  await setImmediate();
+  stream.finish(scope, id, sequence, language);
+  assert.equal(calls.length, 2);
+  assert.equal(calls[1].final, true);
+  assert.deepEqual(calls[1].source, Buffer.concat([preRoll, speech, gap, speech, silence, voicedTail]));
+  assert.equal(stream.cancel(scope, id), true);
+  assert.equal(calls[1].signal.aborted, true);
+  assert.ok(calls[1].pcm.every(byte => byte === 0));
+  calls[1].resolve('ответ после отмены');
+  await setImmediate();
+  assert.throws(() => stream.status(scope, id, language), statusCode(404));
+});
+
+test('смешанный финал сохраняет паузу внутри лимита и сжимает её, если речь возобновилась позже 20 секунд', async t => {
+  const { stream, calls } = fixture(t);
+  const language = 'mixed';
+  for (const resume of [false, true]) {
+    const id = randomUUID();
+    stream.open(scope, id, language);
+    let sequence = 0;
+    stream.push(scope, id, sequence++, speech, language);
+    stream.push(scope, id, sequence++, silence, language);
+    stream.push(scope, id, sequence++, speech, language);
+    const preview = calls.at(-1);
+    assert.equal(preview.final, false);
+    preview.resolve('проба');
+    await setImmediate();
+    for (let index = 0; index < 42; index++) stream.push(scope, id, sequence++, silence, language);
+    if (resume) stream.push(scope, id, sequence++, speech, language);
+    stream.finish(scope, id, sequence, language);
+    const final = calls.at(-1);
+    assert.equal(final.final, true);
+    const expected = resume
+      ? Buffer.concat([speech, Buffer.alloc(32 * 160), speech, Buffer.alloc(32 * 160), speech])
+      : Buffer.concat([speech, silence, speech]);
+    assert.deepEqual(final.source, expected);
+    final.resolve(phrase);
+    await setImmediate();
+    assert.equal(stream.status(scope, id, language).text, phrase);
+    assert.equal(stream.cancel(scope, id), true);
+  }
+});
+
 test('пустая запись остаётся открытой до явного завершения и не вызывает распознаватель', t => {
   const { stream, calls } = fixture(t);
   const id = randomUUID();

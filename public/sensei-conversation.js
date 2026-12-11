@@ -17,6 +17,11 @@ const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/u;
 const isText = value => typeof value === 'string' && Boolean(value.trim());
 const answerLimit = 240;
 const languageLabels = { ja: 'Японский', ru: 'Русский', mixed: 'Смешанный' };
+// Sensei stops playback before recording. Preserve the mixed utterance for local decoding.
+const mixedAudioConstraints = {
+  channelCount: { ideal: 1 }, sampleRate: { ideal: 48000 },
+  echoCancellation: false, noiseSuppression: false, autoGainControl: false,
+};
 const assessmentSceneIds = { 'check-cafe': 'cafe-assessment', 'check-meeting': 'meeting-assessment' };
 const alternateSceneIds = { free: 'tea-free-order', meeting: 'station-meeting', ...assessmentSceneIds };
 const commandLabels = {
@@ -383,6 +388,10 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
 
   function recognitionLanguage() {
     return languages().includes(preferences.language) ? preferences.language : 'ja';
+  }
+
+  function recognitionAudioConstraints(language = recognitionLanguage()) {
+    return language === 'mixed' ? mixedAudioConstraints : undefined;
   }
 
   function playbackVoice() {
@@ -829,6 +838,7 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
       voice = mountSenseiVoice(find('.sensei-conversation-voice'), {
         profileId,
         limits: state.voice,
+        capture: { audioConstraints: recognitionAudioConstraints },
         recognitionTimeout: () => recognitionLanguage() === 'mixed' ? 90000 : 60000,
         beforeRecording() {
           clearCommand();
@@ -871,7 +881,7 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
     }
     if (step && state.voice.streaming === true) {
       stream = mountSenseiStream(find('.sensei-conversation-stream'), {
-        request, binding: scope(), recognitionLanguage,
+        request, binding: scope(), recognitionLanguage, recognitionAudioConstraints,
         beforeStart() {
           if (!current() || paused || pending || needsReload || voice?.captureActive()) return false;
           clearCommand();

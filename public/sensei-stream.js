@@ -35,7 +35,9 @@ function writeCleanup(value) {
   }
 }
 
-export function mountSenseiStream(root, { request, binding, recognitionLanguage, beforeStart, onActive, onText, onStale }) {
+export function mountSenseiStream(root, {
+  request, binding, recognitionLanguage, recognitionAudioConstraints, beforeStart, onActive, onText, onStale,
+}) {
   const lifecycle = new AbortController();
   const supported = supportsSenseiStreamCapture();
   let disabled = false;
@@ -349,6 +351,7 @@ export function mountSenseiStream(root, { request, binding, recognitionLanguage,
       });
       const microphone = openSenseiStreamCapture({
         signal: active.controller.signal,
+        audioConstraints: recognitionAudioConstraints?.(active.language),
         onChunk: chunk => receiveChunk(active, chunk),
         onError: () => fail(active, localError('Запись прервалась. Попробуйте ещё раз или ответьте текстом.')),
       }).then(capture => {

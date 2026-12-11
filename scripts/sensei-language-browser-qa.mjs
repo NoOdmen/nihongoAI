@@ -34,6 +34,8 @@ try {
   const mixedBatch = 'Повторите медленнее. ' + japaneseAnswer;
   const mixedStream = japaneseAnswer + ' Дайте подсказку.';
   const streamPartial = japaneseAnswer + ' Дайте';
+  const mixedMicrophone = { audio: { channelCount: { ideal: 1 }, sampleRate: { ideal: 48000 },
+    echoCancellation: false, noiseSuppression: false, autoGainControl: false }, video: false };
   const observation = { durationMs: 3200, pauseCount: 2, pauseMs: 900, longestPauseMs: 500 };
   let canTranscribe = false;
   let batchCalls = 0;
@@ -41,10 +43,10 @@ try {
   let stream;
   page.on('pageerror', error => errors.push(error.message));
   await page.addInitScript(() => {
-    globalThis.languageQa = { sounds: [], microphones: 0 };
+    globalThis.languageQa = { sounds: [], microphones: [] };
     const original = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
     navigator.mediaDevices.getUserMedia = options => {
-      globalThis.languageQa.microphones += 1;
+      globalThis.languageQa.microphones.push(options);
       return original(options);
     };
     document.addEventListener('play', event => {
@@ -131,6 +133,7 @@ try {
   const panel = () => page.locator('.sensei-stream-panel');
   const observations = target => target.locator('[data-speech-observation]');
   const sounds = () => page.evaluate(() => globalThis.languageQa.sounds);
+  const microphones = () => page.evaluate(() => globalThis.languageQa.microphones);
   async function use(control) {
     await control.focus();
     await page.keyboard.press('Enter');
@@ -177,7 +180,7 @@ try {
   assert.equal(await language().count(), 0);
   await voice().getByRole('option', { name: 'Мужской голос' }).count().then(count => assert.equal(count, 1));
   assert.equal(await voice().inputValue(), 'standard');
-  assert.equal(await page.evaluate(() => globalThis.languageQa.microphones), 0);
+  assert.deepEqual(await microphones(), []);
 
   canTranscribe = true;
   await page.reload();
@@ -200,6 +203,7 @@ try {
   assert.equal(played.preservesPitch, true);
 
   await requestRussianCommand();
+  assert.deepEqual(await microphones(), [{ audio: true, video: false }, { audio: true, video: false }]);
   assert.equal(hintCalls, 0);
   assert.equal(await draft().inputValue(), 'すみません、');
   await use(button('Выполнить команду'));
@@ -213,11 +217,12 @@ try {
   assert.equal(await language().inputValue(), 'ru');
   assert.equal(await voice().inputValue(), 'alternate');
   assert.equal(await draft().inputValue(), 'すみません、');
-  assert.equal(await page.evaluate(() => globalThis.languageQa.microphones), 0);
+  assert.deepEqual(await microphones(), []);
 
   await language().selectOption('mixed');
   const beforeMixed = await api('progress/export');
   const batchInsert = await requestBatchPreview();
+  assert.deepEqual(await microphones(), [mixedMicrophone]);
   assert.equal(await batch().locator('.sensei-voice-transcript').innerText(), mixedBatch);
   await checkFinalObservation(batch());
   assert.equal(await draft().inputValue(), 'すみません、');
@@ -229,6 +234,7 @@ try {
 
   await use(button('Говорить в потоке'));
   await panel().getByText(streamPartial, { exact: true }).waitFor();
+  assert.deepEqual(await microphones(), [mixedMicrophone, mixedMicrophone]);
   assert.equal(await observations(panel()).count(), 0);
   assert.equal(await draft().inputValue(), mixedBatch);
   assert.equal(await language().isEnabled(), false);

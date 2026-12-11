@@ -240,7 +240,7 @@ export function mountSenseiVoice(root, {
     let stream;
     let inputReady = false;
     try {
-      let constraints = true;
+      let constraints = capture?.audioConstraints?.() ?? true;
       if (simultaneous) constraints = { echoCancellation: { exact: true } };
       else if (capture?.unprocessedAudio) constraints = { echoCancellation: false, noiseSuppression: false, autoGainControl: false };
       stream = await navigator.mediaDevices.getUserMedia({ audio: constraints, video: false });
