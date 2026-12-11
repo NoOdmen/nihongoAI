@@ -17,6 +17,7 @@ import { gradeSenseiConversation, loadSenseiConversation } from './lib/sensei-co
 import { buildSenseiConversationReview, gradeSenseiConversationPractice } from './lib/sensei-conversation-review.mjs';
 import { gradeSenseiConversationTransfer, senseiTransferItems } from './lib/sensei-conversation-transfer.mjs';
 import { loadSenseiClarificationAudio } from './lib/sensei-clarification-audio.mjs';
+import { loadSenseiPhraseParts } from './lib/sensei-phrase-parts.mjs';
 import { loadSenseiConversationVoices } from './lib/sensei-conversation-voices.mjs';
 import { freeOrderContext, freeOrderSteps, freeOrderVersion, interpretFreeOrder } from './lib/sensei-free-order.mjs';
 import { interpretSenseiMeeting, loadSenseiMeeting, meetingVersion, senseiMeetingContext } from './lib/sensei-meeting.mjs';
@@ -68,6 +69,8 @@ const conversationVoices = loadSenseiConversationVoices(join(import.meta.dirname
   senseiConversation, sourceRegistry, join(publicDir, 'audio'));
 const clarificationAudio = loadSenseiClarificationAudio(join(import.meta.dirname, 'knowledge', 'sensei-clarification-audio.json'),
   sourceRegistry, join(publicDir, 'audio'));
+const phraseParts = loadSenseiPhraseParts(join(import.meta.dirname, 'knowledge', 'sensei-phrase-parts.json'), sourceRegistry,
+  { conversation: senseiConversation, conversationVoices, meeting: senseiMeeting, clarificationAudio }, join(publicDir, 'audio'));
 const conversationVoiceChoices = [{ id: 'standard', label: 'Женский голос' },
   ...conversationVoices.voices.map(({ id, label }) => ({ id, label }))];
 const phonetics = loadPhonetics(join(import.meta.dirname, 'knowledge', 'phonetics.json'), sourceRegistry, join(publicDir, 'audio'));
@@ -161,7 +164,7 @@ const staticFiles = new Map([
   ['/mark.svg', ['mark.svg', 'image/svg+xml']],
 ].map(([path, [file, type]]) => [path, { type, body: readFileSync(join(publicDir, file)) }]));
 for (const [file, body] of [...senseiListening.assets, ...senseiConversation.assets,
-  ...conversationVoices.assets, ...senseiMeeting.assets, ...clarificationAudio.assets, ...recoveryAudioAssets]) {
+  ...conversationVoices.assets, ...senseiMeeting.assets, ...clarificationAudio.assets, ...phraseParts.assets, ...recoveryAudioAssets]) {
   staticFiles.set('/audio/' + file, { type: 'audio/mpeg', body });
 }
 for (const [file, body] of phonetics.assets) {
@@ -532,7 +535,9 @@ function conversationStore() {
 function publicConversationLine({ audio, alternateAudio, ...line }, stepId) {
   const voices = alternateAudio ? { alternate: publicLessonAudio(alternateAudio) }
     : Object.fromEntries(conversationVoices.voices.map(voice => [voice.id, publicLessonAudio(voice.lines.get(stepId))]));
-  return { ...line, audio: publicLessonAudio(audio), voices };
+  const parts = phraseParts.lines.get(audio.file)?.map(part => ({ id: part.id, ja: part.ja,
+    audio: publicLessonAudio(part.audio), voices: { alternate: publicLessonAudio(part.alternateAudio) } }));
+  return { ...line, audio: publicLessonAudio(audio), voices, ...(parts ? { parts } : {}) };
 }
 
 function conversationContext(scene, stepIndex, facts) {

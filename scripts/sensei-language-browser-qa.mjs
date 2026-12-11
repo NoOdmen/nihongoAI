@@ -188,7 +188,8 @@ try {
   assert.equal(attempts.length, 0);
   await draft().fill(japaneseAnswer);
   await use(button('Отправить ответ'));
-  await byText('店内でお召し上がりですか、お持ち帰りですか。').waitFor();
+  await page.locator('.sensei-conversation p.utterance-ja')
+    .filter({ hasText: /^店内でお召し上がりですか、お持ち帰りですか。$/u }).waitFor();
   assert.equal(attempts.length, 1);
   assert.equal(attempts[0].assisted, true);
   const after = await api('progress/export');

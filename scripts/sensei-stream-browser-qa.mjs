@@ -193,7 +193,8 @@ try {
   assert.equal(await draft().inputValue(), phrase);
   assert.equal(submissions.length, 0);
   await use(button('Отправить ответ'));
-  await byText('店内でお召し上がりですか、お持ち帰りですか。').waitFor();
+  await page.locator('.sensei-conversation p.utterance-ja')
+    .filter({ hasText: /^店内でお召し上がりですか、お持ち帰りですか。$/u }).waitFor();
   const after = await api('progress/export');
   assert.equal(after.senseiConversation.attempts.length, 1);
   assert.deepEqual(after.attempts, baseline.attempts);

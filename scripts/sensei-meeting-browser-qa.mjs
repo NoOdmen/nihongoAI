@@ -55,7 +55,7 @@ async function answer(text) {
 
 async function step(number, text) {
   await page.getByText('Шаг ' + number + ' из 3', { exact: true }).waitFor();
-  await page.getByText(text, { exact: true }).waitFor();
+  assert.equal(await page.locator('.sensei-conversation .sensei-cafe-line p.utterance-ja').innerText(), text);
 }
 
 async function assertSmallLayout() {
@@ -158,7 +158,8 @@ try {
   assert.deepEqual(await context().allTextContents(), ['Перед станцией', '16:00']);
   await press(button('Отправить ответ'));
   await heading('Разговор завершён').waitFor();
-  await page.getByText('わかりました。楽しみにしています。', { exact: true }).waitFor();
+  assert.equal(await page.locator('.sensei-conversation .sensei-cafe-line p.utterance-ja').innerText(),
+    'わかりました。楽しみにしています。');
   const after = await api(sceneApi);
   assert.equal(after.session.id, opened.session.id);
   assert.equal(after.session.status, 'completed');

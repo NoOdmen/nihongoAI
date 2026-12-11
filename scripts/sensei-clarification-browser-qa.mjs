@@ -74,7 +74,7 @@ async function play(label, filename, rate) {
 
 async function checkReply(scene) {
   await replyPanel().getByText('Sensei уточняет', { exact: true }).waitFor();
-  assert.equal(await replyPanel().locator('[lang="ja"]').innerText(), scene.reply.ja);
+  assert.equal(await replyPanel().locator('p[lang="ja"]').innerText(), scene.reply.ja);
   assert.equal(await replyPanel().locator('[lang="ru"]').innerText(), scene.reply.ru);
   assert.equal(await draft().inputValue(), scene.question);
 }

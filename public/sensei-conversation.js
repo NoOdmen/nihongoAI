@@ -8,6 +8,11 @@ const audioPath = /^\/audio\/(?:cafe-(?:opening|closing|conversation-[a-z0-9][a-
 const alternateAudioPath = /^\/audio\/(?:cafe-conversation-voice-[a-z0-9][a-z0-9-]*|sensei-meeting-voice-alternate-(?:place|time|confirmation|closing))\.mp3$/u;
 const clarificationAudioPath = /^\/audio\/sensei-clarification-(?!voice-alternate-)[a-z0-9][a-z0-9-]*\.mp3$/u;
 const clarificationAlternateAudioPath = /^\/audio\/sensei-clarification-voice-alternate-[a-z0-9][a-z0-9-]*\.mp3$/u;
+const phrasePartAudioPath = /^\/audio\/sensei-phrase-part-(?!voice-alternate-)[a-z0-9][a-z0-9-]*-([12])\.mp3$/u;
+const phrasePartAlternateAudioPath = /^\/audio\/sensei-phrase-part-voice-alternate-[a-z0-9][a-z0-9-]*-([12])\.mp3$/u;
+const phrasePartIds = ['part-1', 'part-2'];
+const playbackRates = [0.6, 0.8, 1, 1.2];
+const rateLabel = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 1 });
 const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/u;
 const isText = value => typeof value === 'string' && Boolean(value.trim());
 const answerLimit = 240;
@@ -248,9 +253,10 @@ function readPreferences(profileId) {
     return {
       language: Object.hasOwn(languageLabels, saved?.language) ? saved.language : 'ja',
       voice: saved?.voice === 'alternate' ? 'alternate' : 'standard',
+      rate: playbackRates.includes(saved?.rate) ? saved.rate : 1,
     };
   } catch {
-    return { language: 'ja', voice: 'standard' };
+    return { language: 'ja', voice: 'standard', rate: 1 };
   }
 }
 
@@ -364,10 +370,30 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
     return playbackVoice() === 'alternate' && validRecording(alternate, alternateAudioPath) ? alternate : line.audio;
   }
 
+  function preferredRecording(base, alternate) {
+    return playbackVoice() === 'alternate' ? alternate ?? base : base ?? alternate;
+  }
+
   function clarificationAudio(reply) {
     const base = validRecording(reply?.audio, clarificationAudioPath) ? reply.audio : null;
     const alternate = validRecording(reply?.voices?.alternate, clarificationAlternateAudioPath) ? reply.voices.alternate : null;
-    return playbackVoice() === 'alternate' ? alternate ?? base : base ?? alternate;
+    return preferredRecording(base, alternate);
+  }
+
+  function partAudio(part) {
+    if (!part || !phrasePartIds.includes(part.id)) return null;
+    const number = part.id.slice(-1);
+    const clip = (audio, path) => validRecording(audio, path) && path.exec(audio.url)?.[1] === number ? audio : null;
+    return preferredRecording(clip(part.audio, phrasePartAudioPath), clip(part.voices?.alternate, phrasePartAlternateAudioPath));
+  }
+
+  function availableParts(line) {
+    if (!Array.isArray(line?.parts)) return [];
+    return phrasePartIds.map(id => line.parts.find(part => part?.id === id && isText(part.ja) && partAudio(part))).filter(Boolean);
+  }
+
+  function slowerRate() {
+    return Math.min(0.8, Math.round(preferences.rate * 0.8 * 100) / 100);
   }
 
   function savePreferences() {
@@ -434,6 +460,7 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
     const job = playback;
     playback = null;
     job.button.textContent = job.label;
+    if (job.language) job.button.lang = job.language;
     job.audio.pause();
     job.audio.removeAttribute('src');
     job.audio.load();
@@ -451,9 +478,11 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
     hintRequest = null;
   }
 
-  async function playReply({ button = controls?.play, rate = 1, restart = false, reply = false } = {}) {
+  async function playReply({ button = controls?.play, rate = preferences.rate, restart = false, reply = false, partId } = {}) {
     if (!button || paused || pending || needsReload || streamBusy) return;
-    const recording = reply ? clarificationAudio(clarification(state.feedback)) : lineAudio(state.step?.line ?? state.scene.closing);
+    const line = reply ? clarification(state.feedback) : state.step?.line ?? state.scene.closing;
+    const recording = partId ? partAudio(availableParts(line).find(part => part.id === partId))
+      : reply ? clarificationAudio(line) : lineAudio(line);
     if (!recording) return;
     if (playback) {
       const sameControl = playback.button === button;
@@ -466,14 +495,15 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
     }
     voice?.stopPlayback();
     controls.replyStatus.textContent = '';
-    const job = { button, audio: controls.audio, label: button.textContent };
+    const job = { button, audio: controls.audio, label: button.textContent, language: button.lang };
     playback = job;
     job.button.textContent = 'Остановить озвучивание';
-    job.audio.src = recording.url;
-    job.audio.defaultPlaybackRate = rate;
-    job.audio.playbackRate = rate;
-    job.audio.preservesPitch = true;
+    if (job.language) job.button.lang = 'ru';
     try {
+      job.audio.src = recording.url;
+      job.audio.defaultPlaybackRate = rate;
+      job.audio.playbackRate = rate;
+      job.audio.preservesPitch = true;
       await job.audio.play();
     } catch {
       if (current() && playback === job) {
@@ -489,6 +519,7 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
     for (const button of controls.playbackButtons) button.disabled = paused || locked || streamBusy;
     if (controls.language) controls.language.disabled = locked || streamBusy;
     if (controls.voice) controls.voice.disabled = locked || streamBusy;
+    if (controls.rate) controls.rate.disabled = locked || streamBusy;
     if (controls.start) controls.start.disabled = locked;
     if (controls.form) {
       controls.answer.readOnly = paused || locked;
@@ -506,7 +537,6 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
   function renderSettings() {
     const availableLanguages = languages();
     const availableVoices = voices();
-    if (availableLanguages.length < 2 && availableVoices.length < 2) return '';
     const select = (name, label, options, selected) => `<div>
       <label for="sensei-conversation-${name}">${label}</label>
       <select id="sensei-conversation-${name}" data-conversation-setting="${name}">${options.map(({ id, label: title }) =>
@@ -516,6 +546,7 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
       ${availableLanguages.length > 1 ? select('language', 'Язык распознавания',
         availableLanguages.map(id => ({ id, label: languageLabels[id] })), recognitionLanguage()) : ''}
       ${availableVoices.length > 1 ? select('voice', 'Голос Sensei', availableVoices, playbackVoice()) : ''}
+      ${select('rate', 'Темп Sensei', playbackRates.map(id => ({ id, label: rateLabel.format(id) + '×' })), preferences.rate)}
     </div>`;
   }
 
@@ -531,7 +562,22 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
         ${control('play-clarification', 'Прослушать уточнение')}
         ${control('play-clarification-slow', 'Прослушать уточнение медленнее')}
       </div>
-      <p class="meta" data-conversation-clarification-credit>${escape(recording.label)}</p>` : ''}`;
+      <p class="meta" data-conversation-clarification-credit>${escape(recording.label)}</p>` : ''}
+      ${renderParts(reply, true)}`;
+  }
+
+  function renderParts(line, reply = false) {
+    const parts = availableParts(line);
+    if (!parts.length) return '';
+    const action = reply ? 'play-clarification-part' : 'play-part';
+    const titleId = reply ? 'sensei-clarification-parts-title' : 'sensei-line-parts-title';
+    return `<div class="sensei-phrase-parts" role="group" aria-labelledby="${titleId}">
+      <p class="meta" id="${titleId}">По частям</p>
+      <div class="sensei-phrase-part-buttons">
+        ${parts.map(part => `<button class="button outline" type="button" lang="ja"
+          data-conversation-action="${action}" data-conversation-part="${part.id}">${escape(part.ja)}</button>`).join('')}
+      </div>
+    </div>`;
   }
 
   function renderFeedback(feedback, reply) {
@@ -558,6 +604,7 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
       <p class="translation">${escape(line.ru)}</p>
       <div class="actions">${control('play', 'Прослушать Sensei')}</div>
       <p class="meta" data-conversation-credit>${escape(lineAudio(line).label)}</p>
+      ${renderParts(line)}
       <audio preload="none" hidden></audio>
       <p class="sensei-cafe-reply-status" role="status"></p>
     </article>`;
@@ -644,7 +691,7 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
     else if (choice === 'cancel-command') controls.answer.focus();
     else if (action === 'repeat' || action === 'slow-repeat') {
       controls.play.focus();
-      void playReply({ rate: action === 'slow-repeat' ? 0.8 : 1, restart: true });
+      void playReply({ rate: action === 'slow-repeat' ? slowerRate() : preferences.rate, restart: true });
     } else {
       setPaused(true, '#sensei-conversation-pause');
       if (action === 'hint') void showHint();
@@ -703,6 +750,7 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
       hintButton: find('[data-conversation-action="hint"]'), status: find('.sensei-cafe-sending'),
       error: find('.sensei-conversation-error'), retry: find('[data-conversation-retry]'), reload: find('[data-conversation-reload]'),
       language: find('[data-conversation-setting="language"]'), voice: find('[data-conversation-setting="voice"]'),
+      rate: find('[data-conversation-setting="rate"]'),
       credit: find('[data-conversation-credit]'), command: find('[data-conversation-command]'),
       commandText: find('[data-conversation-command-text]'), commandAction: find('[data-conversation-command-action]'),
       commandConfirm: find('[data-conversation-action="execute-command"]'),
@@ -965,7 +1013,9 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
     else if (action === 'retry' && pending) void send(pending.action);
     else if (action === 'play') void playReply();
     else if (action === 'play-clarification' || action === 'play-clarification-slow') {
-      void playReply({ button, reply: true, rate: action === 'play-clarification-slow' ? 0.8 : 1 });
+      void playReply({ button, reply: true, rate: action === 'play-clarification-slow' ? slowerRate() : preferences.rate });
+    } else if (action === 'play-part' || action === 'play-clarification-part') {
+      void playReply({ button, reply: action === 'play-clarification-part', partId: button.dataset.conversationPart });
     }
     else if (action === 'pause') setPaused(true, '#sensei-conversation-pause');
     else if (action === 'continue') setPaused(false, '#sensei-conversation-prompt');
@@ -989,6 +1039,10 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
       if (controls.clarificationCredit) {
         controls.clarificationCredit.textContent = clarificationAudio(clarification(state.feedback))?.label ?? '';
       }
+      if (controls.replyStatus) controls.replyStatus.textContent = '';
+    } else if (input === controls.rate && playbackRates.includes(Number(input.value))) {
+      stopReply();
+      preferences.rate = Number(input.value);
       if (controls.replyStatus) controls.replyStatus.textContent = '';
     } else {
       return;

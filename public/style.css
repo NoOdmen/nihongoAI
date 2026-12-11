@@ -683,6 +683,9 @@ textarea#lesson-route-answer { resize: vertical; }
 .sensei-conversation [data-conversation-command] { margin-block-start: .7rem; }
 .sensei-conversation .sensei-cafe-line .actions { margin-block-start: .55rem; }
 .sensei-conversation .sensei-cafe-reply-status:empty { display: none; }
+.sensei-phrase-parts { margin-block-start: .55rem; }
+.sensei-phrase-part-buttons { display: flex; flex-wrap: wrap; gap: .45rem; margin-block-start: .25rem; }
+.sensei-phrase-part-buttons .button { max-width: 100%; padding-inline: .65rem; overflow-wrap: anywhere; }
 .sensei-conversation-review { background: var(--sakura); border-left-color: var(--sakura-border); }
 .sensei-conversation-report {
   max-width: 45rem; margin-block-start: 1rem; padding: clamp(1rem, 3.5vw, 2rem);

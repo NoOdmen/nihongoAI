@@ -4252,6 +4252,107 @@
           ]
         }
       ]
+    },
+    {
+      "id": "nihongoai-sensei-phrase-parts",
+      "title": "Озвученные фрагменты реплик Sensei",
+      "owner": "NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "sensei-phrase-parts-v1",
+          "locator": "knowledge/sensei-phrase-parts.json",
+          "sha256": "4bb53619d16751d2fa48af49d4c8c41b3124c1bb23c7471836ea3ab540a5dbdf",
+          "rights": {
+            "status": "approved",
+            "study": true,
+            "assessment": true,
+            "redistribution": true,
+            "evidence": "Производные фрагменты поставленных авторских реплик NihongoAI. Исходная озвучка VOICEVOX Nemo 0.26.0, стили 女声1（ノーマル） 10005 и 男声1（ノーマル） 10001. Записи разделены на естественной паузе и перекодированы в MP3. Озвучку разрешено использовать с атрибуцией VOICEVOX Nemo. Использование в машинном обучении запрещено. https://voicevox.hiroshiba.jp/nemo/term/"
+          },
+          "chapters": [
+            {
+              "id": "phrase-parts",
+              "title": "Фрагменты реплик Sensei",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "cafe-takeaway",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/lines/0"
+                  },
+                  "sha256": "cac817cb3bb0de26f0316207b81eeb6a6095d8281c04cb12c091cbd415c2fa0e"
+                },
+                {
+                  "id": "meeting-place",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/lines/1"
+                  },
+                  "sha256": "804b530f65aa3d9be9ea0b34a7fff1279415c605fdad7ce552c753a3a808d011"
+                },
+                {
+                  "id": "meeting-time",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/lines/2"
+                  },
+                  "sha256": "8d6020784b1b9049c796feca48e4f0b007fdf9e99752e9d9be263ca79f5bc98e"
+                },
+                {
+                  "id": "meeting-closing",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/lines/3"
+                  },
+                  "sha256": "f22081810d3c5a0bbce1f1122200994ea21268479350ca263015649e3fba39aa"
+                },
+                {
+                  "id": "clarification-cafe-menu",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/lines/4"
+                  },
+                  "sha256": "dbad6d4f48c44cc0b66a58f3e1afa82de583ff2809281b596e56213afc67bca6"
+                },
+                {
+                  "id": "clarification-cafe-price",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/lines/5"
+                  },
+                  "sha256": "9719c7dd22321fd93c7e26ffce1f5159a9099a0ee4abec7ecbd4566bfaa0c3d7"
+                },
+                {
+                  "id": "clarification-meeting-station-info",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/lines/6"
+                  },
+                  "sha256": "e0f474f00a04be88326f654696cb10f0fe2ec874565a9416312f7209668b9262"
+                },
+                {
+                  "id": "clarification-meeting-time-options",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/lines/7"
+                  },
+                  "sha256": "6a5ffdb29805fd77f2e3d55f4fba68360acbefec8d6d75174750cb3220b2ad6d"
+                }
+              ]
+            }
+          ]
+        }
+      ]
     }
   ]
 }

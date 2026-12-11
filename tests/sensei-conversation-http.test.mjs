@@ -25,6 +25,87 @@ async function ok(server, route, input) {
   return data;
 }
 
+test('Длинные реплики раскрывают две проверенные части для каждого голоса', async () => {
+  const workspace = await mkdtemp(join(tmpdir(), 'nihongo-phrase-parts-http-'));
+  const directory = join(workspace, 'profile');
+  const manifest = JSON.parse(await readFile(join(root, 'knowledge', 'sensei-phrase-parts.json'), 'utf8'));
+  const registered = new Map(manifest.lines.map(line => [line.id, line]));
+  const checked = new Set();
+  let server;
+  try {
+    server = await launch(root, directory);
+    const baseline = await ok(server, 'progress/export');
+    async function start(mode) {
+      const currentPath = path + (mode ? '?mode=' + mode : '');
+      const current = await ok(server, currentPath);
+      const envelope = { profileId: current.profileId, version: current.scene.version };
+      const state = await ok(server, path, { ...envelope, action: 'start', requestId: randomUUID(), previousId: null });
+      const turn = (stepId, answer) => ok(server, path, { ...envelope, sessionId: state.session.id, stepId,
+        action: 'submit', requestId: randomUUID(), answer, assisted: false });
+      return { state, turn };
+    }
+    async function compare(id, line) {
+      const expected = registered.get(id);
+      assert.equal(line.audio.url, '/audio/' + expected.baseFile);
+      assert.equal(line.voices.alternate.url, '/audio/' + expected.alternateFile);
+      assert.equal(line.parts.length, 2);
+      assert.equal(line.parts.map(part => part.ja).join(''), line.ja);
+      assert.deepEqual(line.parts.map(part => part.id), ['part-1', 'part-2']);
+      const before = await ok(server, 'progress/export');
+      for (const [index, part] of line.parts.entries()) {
+        assert.deepEqual(Object.keys(part).sort(), ['audio', 'id', 'ja', 'voices']);
+        const source = expected.parts[index];
+        assert.equal(part.ja, source.ja);
+        for (const [recording, spec] of [[part.audio, source.audio], [part.voices.alternate, source.alternateAudio]]) {
+          assert.deepEqual(recording, { url: '/audio/' + spec.file, durationMs: spec.durationMs, label: spec.label });
+          const response = await fetch(server.url + recording.url);
+          assert.equal(response.status, 200);
+          assert.equal(response.headers.get('content-type'), 'audio/mpeg');
+          assert.equal(createHash('sha256').update(Buffer.from(await response.arrayBuffer())).digest('hex'), spec.sha256);
+        }
+      }
+      assert.deepEqual(await ok(server, 'progress/export'), before);
+      checked.add(id);
+    }
+
+    const guided = await start();
+    assert.equal(Object.hasOwn(guided.state.step.line, 'parts'), false);
+    const guidedChoice = await guided.turn('order-tea', 'アイスティーをください。');
+    await compare('cafe-takeaway', guidedChoice.step.line);
+
+    const free = await start('free');
+    const menu = await free.turn('order-tea', '何がありますか。');
+    await compare('clarification-cafe-menu', menu.feedback.reply);
+    const price = await free.turn('order-tea', 'いくらですか？');
+    await compare('clarification-cafe-price', price.feedback.reply);
+    const shortReply = await free.turn('order-tea', '持ち帰りできますか？');
+    assert.equal(Object.hasOwn(shortReply.feedback.reply, 'parts'), false);
+    const freeChoice = await free.turn('order-tea', 'アイスティーをください。');
+    assert.deepEqual(freeChoice.step.line.parts, guidedChoice.step.line.parts);
+
+    const meeting = await start('meeting');
+    await compare('meeting-place', meeting.state.step.line);
+    await compare('meeting-closing', meeting.state.scene.closing);
+    const station = await meeting.turn('meeting-place', '終電は何時ですか？');
+    await compare('clarification-meeting-station-info', station.feedback.reply);
+    const meetingTime = await meeting.turn('meeting-place', '何時がいいですか？');
+    await compare('clarification-meeting-time-options', meetingTime.feedback.reply);
+    const chosenPlace = await meeting.turn('meeting-place', '駅の前で会いましょう。');
+    await compare('meeting-time', chosenPlace.step.line);
+    assert.deepEqual([...checked].sort(), [...registered.keys()].sort());
+
+    const history = await ok(server, 'progress/export');
+    assert.deepEqual(history.attempts, baseline.attempts);
+    assert.deepEqual(history.memory, baseline.memory);
+    const meetingState = await ok(server, path + '?mode=meeting');
+    assert.equal(meetingState.step.id, 'meeting-time');
+    assert.deepEqual(meetingState.context, [{ stepId: 'meeting-place', label: 'Перед станцией' }]);
+  } finally {
+    await server?.stop();
+    await rm(workspace, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  }
+});
+
 test('Каждое уточнение даёт обе локальные записи, не продвигая текущую реплику', async () => {
   const workspace = await mkdtemp(join(tmpdir(), 'nihongo-clarification-audio-http-'));
   const directory = join(workspace, 'profile');

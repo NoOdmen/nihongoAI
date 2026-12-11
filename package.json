@@ -1,6 +1,6 @@
 {
   "name": "nihongoai",
-  "version": "0.2.47",
+  "version": "0.2.48",
   "private": true,
   "type": "module",
   "engines": {
@@ -48,6 +48,7 @@
     "test:sensei-meeting": "node scripts/sensei-meeting-browser-qa.mjs",
     "test:sensei-meeting-transfer": "node scripts/sensei-meeting-transfer-browser-qa.mjs",
     "test:sensei-clarification": "node scripts/sensei-clarification-browser-qa.mjs",
+    "test:sensei-phrase-parts": "node scripts/sensei-phrase-parts-browser-qa.mjs",
     "test:coverage": "node scripts/coverage-browser-qa.mjs",
     "test:plan:postgres": "node scripts/study-plan-postgres-qa.mjs",
     "test:anki": "python -m unittest discover -s tests -p test_anki_*.py -v"

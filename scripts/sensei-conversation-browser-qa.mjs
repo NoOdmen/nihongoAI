@@ -130,13 +130,15 @@ try {
   await button('Повторить отправку').waitFor();
   assert.equal((await api('sensei-conversation')).step.id, 'takeaway');
   await use(button('Повторить отправку'));
-  await visible('店内でお召し上がりですか、お持ち帰りですか。');
+  const takeawayLine = page.locator('.sensei-conversation p.utterance-ja')
+    .filter({ hasText: /^店内でお召し上がりですか、お持ち帰りですか。$/u });
+  await takeawayLine.waitFor();
   assert.deepEqual(posts[1], posts[2]);
   assert.equal(posts[1].assisted, true);
   assert.equal(await draft().inputValue(), '');
   await draft().fill('持ち帰りでお願いします。');
   await page.reload();
-  await visible('店内でお召し上がりですか、お持ち帰りですか。');
+  await takeawayLine.waitFor();
   await visible('Гость заказывает холодный чёрный чай.');
   assert.equal(await draft().inputValue(), '持ち帰りでお願いします。');
   assert.deepEqual(await mediaCounts(), [0, 0]);
