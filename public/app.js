@@ -5092,7 +5092,7 @@ function glossarySource(source, fromMorphology) {
       title ? cardText(title) : '';
     const position = glossaryPosition(source);
     const sourceTitle = source.title ? cardText(source.conversationId ? `Сцена «${source.title}»` : source.title) : 'Курс NihongoAI';
-    const sourceDetails = [sourceTitle, source.version && `версия ${escape(source.version)}`, link]
+    const sourceDetails = [fromMorphology ? '' : 'Сверено по примеру курса', sourceTitle, source.version && `версия ${escape(source.version)}`, link]
       .filter(Boolean).join(' · ');
     return `<p class="meta glossary-source">${fromMorphology ? 'Источник словарного слова · ' : ''}${sourceDetails}${position ?
       ` <code>${escape(position)}</code>` : ''}</p>`;
@@ -5101,7 +5101,7 @@ function glossarySource(source, fromMorphology) {
     const card = source.sourceCardId ? ` · Карточка <code>${escape(source.sourceCardId)}</code>` : '';
     const digest = typeof source.sourceSha256 === 'string' && /^[a-f0-9]{64}$/iu.test(source.sourceSha256)
       ? ` · Пакет <code title="${escape(source.sourceSha256)}">${escape(source.sourceSha256.slice(0, 12))}</code>` : '';
-    return `<p class="meta glossary-source">Из Anki${card}${digest}</p>`;
+    return `<p class="meta glossary-source">Из Anki · Совпадение текста личной карточки${card}${digest}</p>`;
   }
   return '';
 }
@@ -5113,7 +5113,7 @@ function glossaryMorphology(morphology) {
   let url;
   try { url = new URL(reference.url); } catch { return ''; }
   if (url.protocol !== 'https:' || url.host !== 'www.coelang.tufs.ac.jp' || url.username || url.password) return '';
-  return `<p class="meta glossary-source">Правило образования · ${cardText(label)} ·
+  return `<p class="meta glossary-source">Правило образования · Форма построена по проверенному правилу · ${cardText(label)} ·
     <a class="text-link" href="${escape(url.href)}" target="_blank" rel="noopener noreferrer">${cardText(reference.title)}</a></p>`;
 }
 

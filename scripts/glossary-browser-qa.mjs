@@ -88,6 +88,7 @@ try {
   const [selected] = await Promise.all([glossaryResponse('大学生'), lessonButton.click()]);
   assert.equal(selected.status(), 200);
   await dialog.getByText('だいがくせい', { exact: true }).waitFor();
+  await entries.first().getByText(/Сверено по примеру курса/u).waitFor();
   assert.ok((await entries.first().getByRole('link').getAttribute('href')).includes('introductions'));
   await page.keyboard.press('Escape');
   await dialog.waitFor({ state: 'hidden' });
@@ -127,7 +128,7 @@ try {
   const [anki] = await Promise.all([glossaryResponse('湖畔'), button(fragment, 'Словарь').click()]);
   assert.equal(anki.status(), 200);
   await entries.getByText(literal, { exact: true }).waitFor();
-  await entries.getByText(/Anki/u).first().waitFor();
+  await entries.getByText(/Из Anki · Совпадение текста личной карточки/u).waitFor();
   assert.equal(await entries.locator('[data-glossary-fixture]').count(), 0);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true);
   await page.keyboard.press('Escape');
@@ -142,6 +143,7 @@ try {
   const ruleSource = entries.locator('.glossary-source').filter({ hasText: 'Правило образования' });
   await wordSource.waitFor();
   await ruleSource.waitFor();
+  assert.match(await ruleSource.innerText(), /Форма построена по проверенному правилу/u);
   assert.ok((await wordSource.getByRole('link').getAttribute('href')).includes('meeting-plans'));
   assert.equal(new URL(await ruleSource.getByRole('link').getAttribute('href')).hostname, 'www.coelang.tufs.ac.jp');
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true);
@@ -184,6 +186,7 @@ try {
     assert.equal(lookup.status(), 200);
     assert.equal(await field.inputValue(), scene.word);
     await entries.getByText(scene.meaning, { exact: typeof scene.meaning === 'string' }).first().waitFor();
+    await entries.first().getByText(/Сверено по примеру курса/u).waitFor();
     if (scene.word === '東口') {
       const { entries: found } = await lookup.json();
       const entry = found.find(item => item.term === scene.word);
