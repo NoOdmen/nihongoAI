@@ -64,7 +64,7 @@ export function mountRecoveryPractice(root, { blockId, profileId, request, escap
   function delayedCheckNotice(check, feedback) {
     if (!check) return '';
     if (check.status === 'locked' && feedback.status === 'correct') {
-      return '<p class="meta" data-recovery-delayed-check>Проверка откроется через три дня после выполнения всех блоков темы.</p>';
+      return '<p class="meta" data-recovery-delayed-check>Письменная проверка откроется через три дня после успешной практики грамматики, чтения и письма по теме.</p>';
     }
     if (check.status === 'waiting' && Number.isFinite(Date.parse(check.dueAt))) {
       return `<p class="meta" data-recovery-delayed-check>Проверка откроется

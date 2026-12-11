@@ -1,0 +1,493 @@
+{
+  "version": "recovery-minna-listening-foundations-v1",
+  "questions": [
+    {
+      "topicId": "n5-nominal-identity",
+      "skillId": "listening",
+      "id": "listen-minna-identity-speaker",
+      "kind": "choice",
+      "prompt": "Как говорящая описывает себя?",
+      "ja": "",
+      "options": [
+        "Она преподаватель",
+        "Она студентка",
+        "Она сотрудница магазина"
+      ],
+      "answers": [
+        "Она сотрудница магазина"
+      ],
+      "explanation": "店の人です называет её сотрудницей магазина. 先生じゃありません отрицает, что она преподаватель.",
+      "audio": {
+        "file": "recovery-listen-minna-identity-speaker.mp3",
+        "durationMs": 4331,
+        "sha256": "8a6b77df0424474a70110ca3d6e22c0f6f9c5151cffd8cf6f46bf2073fd167d4",
+        "transcript": "私はアヤです。先生じゃありません。店の人です。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo"
+      }
+    },
+    {
+      "topicId": "n5-nominal-identity",
+      "skillId": "listening",
+      "id": "listen-minna-identity-also",
+      "kind": "choice",
+      "prompt": "Что верно и для Мао, и для Соры?",
+      "ja": "",
+      "options": [
+        "Они студенты",
+        "Они врачи",
+        "Они сотрудники банка"
+      ],
+      "answers": [
+        "Они студенты"
+      ],
+      "explanation": "После имени Соры も означает «тоже». Роль у обоих одна и та же — 学生.",
+      "audio": {
+        "file": "recovery-listen-minna-identity-also.mp3",
+        "durationMs": 5675,
+        "sha256": "c7613aa5f4bb23454469686d2d561597f1aa6350057941eb08dd2680d06c6af9",
+        "transcript": "マオさんは学生です。ソラさんも学生です。ナオさんは銀行の人です。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo"
+      }
+    },
+    {
+      "topicId": "n5-reference-and-possession",
+      "skillId": "listening",
+      "id": "listen-minna-reference-gloves",
+      "kind": "choice",
+      "prompt": "О каком предмете спрашивает первый собеседник?",
+      "ja": "",
+      "options": [
+        "О шарфе у себя",
+        "О перчатках у собеседника",
+        "О шапке вдали от обоих"
+      ],
+      "answers": [
+        "О перчатках у собеседника"
+      ],
+      "explanation": "その手袋 указывает на перчатки рядом с собеседником. В реплике говорится о них.",
+      "audio": {
+        "file": "recovery-listen-minna-reference-gloves.mp3",
+        "durationMs": 2914,
+        "sha256": "78f2a79be61e3329250230b7d74bc35ed07e08bc6ca23b81021599a97456663b",
+        "transcript": "その手袋はだれのですか。 姉のです。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo"
+      }
+    },
+    {
+      "topicId": "n5-reference-and-possession",
+      "skillId": "listening",
+      "id": "listen-minna-reference-bags",
+      "kind": "choice",
+      "prompt": "Чья сумка находится вдали от обоих?",
+      "ja": "",
+      "options": [
+        "Старшего брата говорящего",
+        "Самого говорящего",
+        "Младшей сестры говорящего"
+      ],
+      "answers": [
+        "Старшего брата говорящего"
+      ],
+      "explanation": "Дальнюю сумку говорящий обозначает あのかばん. 兄のです указывает на его старшего брата.",
+      "audio": {
+        "file": "recovery-listen-minna-reference-bags.mp3",
+        "durationMs": 3723,
+        "sha256": "0a5abdcaa86ceb5603ac08b31eabdf8c7ae66ee6f1592835c4b73ec588c24b29",
+        "transcript": "このかばんは私のです。あのかばんは兄のです。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo"
+      }
+    },
+    {
+      "topicId": "n5-place-origin-and-price",
+      "skillId": "listening",
+      "id": "listen-minna-place-reception",
+      "kind": "choice",
+      "prompt": "О местоположении чего спрашивает первый собеседник?",
+      "ja": "",
+      "options": [
+        "Лифта",
+        "Туалета",
+        "Стойки регистрации"
+      ],
+      "answers": [
+        "Стойки регистрации"
+      ],
+      "explanation": "受付はどちらですか — вопрос о местоположении стойки регистрации.",
+      "audio": {
+        "file": "recovery-listen-minna-place-reception.mp3",
+        "durationMs": 3831,
+        "sha256": "c78fc43efc2b9f1357a452d13d65f2e14d663d8b073f0590b3e942b560f31d02",
+        "transcript": "すみません、受付はどちらですか。 あそこです。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo"
+      }
+    },
+    {
+      "topicId": "n5-place-origin-and-price",
+      "skillId": "listening",
+      "id": "listen-minna-place-cups",
+      "kind": "choice",
+      "prompt": "Что первый собеседник хочет узнать о чашке?",
+      "ja": "",
+      "options": [
+        "Где она сделана",
+        "Сколько она стоит",
+        "Кому она принадлежит"
+      ],
+      "answers": [
+        "Где она сделана"
+      ],
+      "explanation": "どこのカップ спрашивает о происхождении чашки. Ответ 岐阜のカップ указывает на Гифу.",
+      "audio": {
+        "file": "recovery-listen-minna-place-cups.mp3",
+        "durationMs": 3053,
+        "sha256": "cb546d9633a16c6835821e1f84e4ba9a85becd57949496ef75636bfce49d1cac",
+        "transcript": "これはどこのカップですか。 岐阜のカップです。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo"
+      }
+    },
+    {
+      "topicId": "n5-time-and-polite-verbs",
+      "skillId": "listening",
+      "id": "listen-minna-routine-library-hours",
+      "kind": "choice",
+      "prompt": "Когда библиотека открыта сегодня?",
+      "ja": "",
+      "options": [
+        "С девяти утра до четырёх дня",
+        "С десяти утра до четырёх дня",
+        "С девяти утра до пяти вечера"
+      ],
+      "answers": [
+        "С девяти утра до четырёх дня"
+      ],
+      "explanation": "午前九時から указывает начало в девять утра, а 午後四時まで — конец в четыре часа дня.",
+      "audio": {
+        "file": "recovery-listen-minna-routine-library-hours.mp3",
+        "durationMs": 3573,
+        "sha256": "941c3df1d3f3b253b583634e36b16a4249e1cc50b515272d29b5361ec09f677f",
+        "transcript": "今日、図書館は午前九時から午後四時までです。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo"
+      }
+    },
+    {
+      "topicId": "n5-time-and-polite-verbs",
+      "skillId": "listening",
+      "id": "listen-minna-routine-yesterday",
+      "kind": "choice",
+      "prompt": "Когда говорящий действительно учился?",
+      "ja": "",
+      "options": [
+        "Вчера вечером в восемь",
+        "Сегодня утром в восемь",
+        "Ни вчера, ни сегодня"
+      ],
+      "answers": [
+        "Сегодня утром в восемь"
+      ],
+      "explanation": "Сегодня в восемь утра он учился. О вчерашнем дне сказано 勉強しませんでした.",
+      "audio": {
+        "file": "recovery-listen-minna-routine-yesterday.mp3",
+        "durationMs": 4331,
+        "sha256": "0427511730d8bac2cc064c85a70540438b5585c20d996c52e8c0c62f61478d8b",
+        "transcript": "昨日は勉強しませんでした。今朝は八時に勉強しました。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo"
+      }
+    },
+    {
+      "topicId": "n5-travel-and-companions",
+      "skillId": "listening",
+      "id": "listen-minna-journey-aquarium",
+      "kind": "choice",
+      "prompt": "Куда и с кем говорящая поедет в субботу?",
+      "ja": "",
+      "options": [
+        "В зоопарк с отцом",
+        "В океанариум с отцом",
+        "В океанариум с другом"
+      ],
+      "answers": [
+        "В океанариум с отцом"
+      ],
+      "explanation": "父と обозначает отца как спутника, а 水族館へ — океанариум как пункт назначения.",
+      "audio": {
+        "file": "recovery-listen-minna-journey-aquarium.mp3",
+        "durationMs": 3360,
+        "sha256": "65f954bc1c639b00b9367a3522a355f1d7a38dcab5d766da9aaed94e3153e053",
+        "transcript": "土曜日、父と電車で水族館へ行きます。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo"
+      }
+    },
+    {
+      "topicId": "n5-travel-and-companions",
+      "skillId": "listening",
+      "id": "listen-minna-journey-market",
+      "kind": "choice",
+      "prompt": "На чём и куда поедет говорящий завтра?",
+      "ja": "",
+      "options": [
+        "На автобусе в магазин",
+        "На поезде на рынок",
+        "На велосипеде на рынок"
+      ],
+      "answers": [
+        "На велосипеде на рынок"
+      ],
+      "explanation": "自転車で указывает на велосипед, а 市場に — на рынок.",
+      "audio": {
+        "file": "recovery-listen-minna-journey-market.mp3",
+        "durationMs": 2389,
+        "sha256": "706ddf8d394e8aeac2d7ab9dfa88b3c3d7f1354f46ac85e55db756863d332832",
+        "transcript": "明日は自転車で市場に行きます。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo"
+      }
+    },
+    {
+      "topicId": "n5-actions-and-invitations",
+      "skillId": "listening",
+      "id": "listen-minna-invitation-read",
+      "kind": "choice",
+      "prompt": "Где говорящий будет читать журнал?",
+      "ja": "",
+      "options": [
+        "В кафе",
+        "В парке",
+        "В поезде"
+      ],
+      "answers": [
+        "В поезде"
+      ],
+      "explanation": "電車の中で называет место чтения. 公園 — место, куда он поедет.",
+      "audio": {
+        "file": "recovery-listen-minna-invitation-read.mp3",
+        "durationMs": 3691,
+        "sha256": "579b42751b2804ed89f5bde77cc9aae639bcd694c892a5f988bf09de50423b20",
+        "transcript": "公園に行きます。電車の中で雑誌を読みます。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo"
+      }
+    },
+    {
+      "topicId": "n5-actions-and-invitations",
+      "skillId": "listening",
+      "id": "listen-minna-invitation-drawing",
+      "kind": "choice",
+      "prompt": "Как второй собеседник отвечает на приглашение порисовать вместе?",
+      "ja": "",
+      "options": [
+        "Соглашается",
+        "Отказывается",
+        "Просит перенести на завтра"
+      ],
+      "answers": [
+        "Соглашается"
+      ],
+      "explanation": "いいですね и かきましょう выражают согласие рисовать вместе.",
+      "audio": {
+        "file": "recovery-listen-minna-invitation-drawing.mp3",
+        "durationMs": 4333,
+        "sha256": "9b86c461430c83954f78695925acb02708bd8c0c23a0d87154e1ba1f64b06d58",
+        "transcript": "今日、一緒に絵をかきませんか。 いいですね。かきましょう。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo"
+      }
+    }
+  ],
+  "blocks": [
+    {
+      "id": "practice-minna-listen-identity",
+      "topicId": "n5-nominal-identity",
+      "skillId": "listening",
+      "title": "Аудирование · Кто есть кто",
+      "explanation": "Обрати внимание на форму после названия роли. じゃありません передаёт отрицание, а も добавляет ещё одного человека с той же ролью.",
+      "example": {
+        "ja": "アキさんは会社員です。ミナさんも会社員です。",
+        "ru": "Аки работает в компании. Мина тоже работает в компании."
+      },
+      "exercise": {
+        "id": "practice-minna-listen-identity-exercise",
+        "kind": "choice",
+        "prompt": "Кто из троих не работает в больнице?",
+        "ja": "",
+        "options": [
+          "Эми",
+          "Рэн",
+          "Юки"
+        ],
+        "answers": [
+          "Рэн"
+        ],
+        "explanation": "Для Рэна звучит 病院の人ではありません. Эми и Юки работают в больнице.",
+        "audio": {
+          "file": "recovery-practice-minna-listen-identity-exercise.mp3",
+          "durationMs": 6731,
+          "sha256": "fa7e5753a0b34907b59cc62b4e0640bb23546d45e2d694dda1f127b083aac851",
+          "transcript": "エミさんは病院の人です。レンさんは病院の人ではありません。ユキさんも病院の人です。",
+          "label": "Синтезированная озвучка: VOICEVOX Nemo"
+        }
+      }
+    },
+    {
+      "id": "practice-minna-listen-reference",
+      "topicId": "n5-reference-and-possession",
+      "skillId": "listening",
+      "title": "Аудирование · Предметы и их владельцы",
+      "explanation": "この／その／あの стоят перед названием предмета. Слова これ／それ／あれ могут звучать сами, а だれの помогает узнать владельца.",
+      "example": {
+        "ja": "このノートはだれのですか。",
+        "ru": "Чья эта тетрадь?"
+      },
+      "exercise": {
+        "id": "practice-minna-listen-reference-exercise",
+        "kind": "choice",
+        "prompt": "Что первый собеседник хочет узнать о зонте?",
+        "ja": "",
+        "options": [
+          "Где он лежит",
+          "Сколько он стоит",
+          "Кому он принадлежит"
+        ],
+        "answers": [
+          "Кому он принадлежит"
+        ],
+        "explanation": "だれの спрашивает, чей зонт. Ответ указывает на Мику.",
+        "audio": {
+          "file": "recovery-practice-minna-listen-reference-exercise.mp3",
+          "durationMs": 4013,
+          "sha256": "43dc1c747766c38a8b22aa511b3c1d5384df95c7fe91c2035ea8ade172763f44",
+          "transcript": "すみません。それはだれのかさですか。 ミカさんのです。",
+          "label": "Синтезированная озвучка: VOICEVOX Nemo"
+        }
+      }
+    },
+    {
+      "id": "practice-minna-listen-place",
+      "topicId": "n5-place-origin-and-price",
+      "skillId": "listening",
+      "title": "Аудирование · Место, происхождение и цена",
+      "explanation": "どちら может вежливо спрашивать о месте или направлении. どこの перед названием предмета может уточнять происхождение, а いくら спрашивает цену.",
+      "example": {
+        "ja": "このパンはいくらですか。二百円です。",
+        "ru": "Сколько стоит этот хлеб? Двести иен."
+      },
+      "exercise": {
+        "id": "practice-minna-listen-place-exercise",
+        "kind": "choice",
+        "prompt": "Сколько стоит синяя тарелка?",
+        "ja": "",
+        "options": [
+          "300 иен",
+          "500 иен",
+          "800 иен"
+        ],
+        "answers": [
+          "500 иен"
+        ],
+        "explanation": "Синяя тарелка обозначена 青いお皿. Её цена — 五百円.",
+        "audio": {
+          "file": "recovery-practice-minna-listen-place-exercise.mp3",
+          "durationMs": 5495,
+          "sha256": "97600b57f1345962ab3b39db85921801661665576d1bc618bd496883a8f631f0",
+          "transcript": "青いお皿はいくらですか。 青いお皿は五百円です。白いお皿は三百円です。",
+          "label": "Синтезированная озвучка: VOICEVOX Nemo"
+        }
+      }
+    },
+    {
+      "id": "practice-minna-listen-routine",
+      "topicId": "n5-time-and-polite-verbs",
+      "skillId": "listening",
+      "title": "Аудирование · Время и завершённые действия",
+      "explanation": "から обозначает начало интервала, まで — конец. Частица に может отмечать точный час, а ませんでした отрицает действие в прошлом.",
+      "example": {
+        "ja": "午後三時に電話をしました。",
+        "ru": "Я позвонил в три часа дня."
+      },
+      "exercise": {
+        "id": "practice-minna-listen-routine-exercise",
+        "kind": "choice",
+        "prompt": "Во сколько говорящая вчера вернулась домой?",
+        "ja": "",
+        "options": [
+          "В шесть вечера",
+          "В девять вечера",
+          "В восемь вечера"
+        ],
+        "answers": [
+          "В восемь вечера"
+        ],
+        "explanation": "昨日は午後八時に家に帰りました сообщает о возвращении вчера в восемь вечера. Шесть — обычное время.",
+        "audio": {
+          "file": "recovery-practice-minna-listen-routine-exercise.mp3",
+          "durationMs": 5152,
+          "sha256": "2bc7a7f1a012acab9ffcef6b48840a536446d280aa15137c49266a40350af858",
+          "transcript": "いつも午後六時に家に帰ります。昨日は午後八時に家に帰りました。",
+          "label": "Синтезированная озвучка: VOICEVOX Nemo"
+        }
+      }
+    },
+    {
+      "id": "practice-minna-listen-journey",
+      "topicId": "n5-travel-and-companions",
+      "skillId": "listening",
+      "title": "Аудирование · Куда, как и с кем едут",
+      "explanation": "に или へ после места могут отмечать, куда едут. で обозначает транспорт, а と — спутника.",
+      "example": {
+        "ja": "弟と車で海へ行きます。",
+        "ru": "Поеду к морю на машине с младшим братом."
+      },
+      "exercise": {
+        "id": "practice-minna-listen-journey-exercise",
+        "kind": "choice",
+        "prompt": "С кем и на чём говорящий доберётся до вокзала?",
+        "ja": "",
+        "options": [
+          "С другом на метро",
+          "Один на метро",
+          "С другом на такси"
+        ],
+        "answers": [
+          "С другом на метро"
+        ],
+        "explanation": "友だちと указывает на спутника, а 地下鉄で — на метро. В реплике о вокзале назван именно этот способ поездки.",
+        "audio": {
+          "file": "recovery-practice-minna-listen-journey-exercise.mp3",
+          "durationMs": 3936,
+          "sha256": "f6abe35ac5838aa89d6c3e5b9aa670d55280d079895c2b8ec4f3641dc4c8d825",
+          "transcript": "友だちと駅へ行きます。駅までは地下鉄で行きます。",
+          "label": "Синтезированная озвучка: VOICEVOX Nemo"
+        }
+      }
+    },
+    {
+      "id": "practice-minna-listen-invitation",
+      "topicId": "n5-actions-and-invitations",
+      "skillId": "listening",
+      "title": "Аудирование · Где действуют и как приглашают",
+      "explanation": "Место действия часто стоит перед で. ませんか может приглашать, а ましょう после согласия подтверждает совместный план.",
+      "example": {
+        "ja": "外でお茶を飲みませんか。",
+        "ru": "Не выпить ли нам чаю на улице?"
+      },
+      "exercise": {
+        "id": "practice-minna-listen-invitation-exercise",
+        "kind": "choice",
+        "prompt": "Что собеседники договорились сделать вместе?",
+        "ja": "",
+        "options": [
+          "Пообедать в кафе",
+          "Заниматься японским в библиотеке",
+          "Заниматься японским дома"
+        ],
+        "answers": [
+          "Заниматься японским в библиотеке"
+        ],
+        "explanation": "一緒に日本語を勉強しませんか — приглашение позаниматься японским. 図書館で勉強しましょう подтверждает план и называет библиотеку.",
+        "audio": {
+          "file": "recovery-practice-minna-listen-invitation-exercise.mp3",
+          "durationMs": 5058,
+          "sha256": "51a26e8dacea47eab154d7fd75bdc6f206cea1d6ee85b8871ac58ed5b084fbc9",
+          "transcript": "一緒に日本語を勉強しませんか。 いいですね。図書館で勉強しましょう。",
+          "label": "Синтезированная озвучка: VOICEVOX Nemo"
+        }
+      }
+    }
+  ]
+}

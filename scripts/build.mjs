@@ -5,7 +5,7 @@ import { verifyCourseAssessment } from '../lib/course-assessment.mjs';
 import { loadCourseCoverage } from '../lib/course-coverage.mjs';
 import { loadFoundations, loadTransfers } from '../lib/foundations-course.mjs';
 import { loadLessonRoutes } from '../lib/lesson-routes.mjs';
-import { loadRecoveryEditions, recoveryTextFiles } from '../lib/recovery-editions.mjs';
+import { loadRecoveryEditions, recoveryTextFiles, recoveryVoiceFiles } from '../lib/recovery-editions.mjs';
 import { loadRecoveryTransfers, recoveryTransferFiles } from '../lib/recovery-transfer.mjs';
 import { loadSenseiCafe } from '../lib/sensei-cafe.mjs';
 import { loadSenseiConversation } from '../lib/sensei-conversation.mjs';
@@ -32,8 +32,8 @@ const files = [
   'lib/lesson-route-flow.mjs', 'lib/lesson-routes.mjs', 'lib/lesson-route-progress.mjs', 'knowledge/lesson-routes.json',
   'lib/recovery-bank.mjs', 'lib/recovery-flow.mjs', 'lib/recovery-progress.mjs', 'lib/lesson-audio.mjs', 'lib/recovery-editions.mjs',
   ...recoveryTextFiles.map(file => 'knowledge/' + file),
-  'knowledge/recovery-listening.json',
-  'knowledge/recovery-speaking.json', 'lib/recovery-speaking.mjs',
+  ...recoveryVoiceFiles.map(file => 'knowledge/' + file),
+  'lib/recovery-speaking.mjs',
   'lib/recovery-practice.mjs', 'lib/recovery-practice-progress.mjs',
   'lib/recovery-transfer.mjs', 'lib/recovery-transfer-progress.mjs',
   ...recoveryTransferFiles.map(file => 'knowledge/' + file),

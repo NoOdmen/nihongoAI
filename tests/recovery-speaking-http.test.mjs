@@ -21,16 +21,20 @@ test('Устный ответ требует подтверждённой зап
   let server;
   try {
     server = await launch(root, directory);
-    const speaking = 'recovery?skill=speaking';
+    const topicId = 'n5-presence-and-location';
+    const speaking = 'recovery?skill=speaking&level=N5&topic=' + topicId;
     const intro = await api(server, speaking);
     assert.deepEqual(intro.coveredLevels, ['N5', 'N4', 'N3', 'N2', 'N1']);
     assert.equal(intro.voice.transcription, false);
     const envelope = { profileId: intro.profileId, version: intro.version, skillId: 'speaking' };
     const view = await api(server, 'recovery', { ...envelope, revision: intro.revision,
-      requestId: randomUUID(), level: 'N5', action: 'start' });
+      requestId: randomUUID(), level: 'N5', topicId, action: 'start' });
     const { id: exerciseId } = view.question;
     assert.equal(view.question.spoken, true);
+    assert.equal(view.question.topicId, topicId);
     for (const key of ['answers', 'missed', 'explanation']) assert.equal(Object.hasOwn(view.question, key), false);
+    const activeBefore = await api(server, speaking);
+    assert.deepEqual(activeBefore.question, view.question);
     const pending = { ...envelope, revision: view.revision, requestId: randomUUID(), exerciseId };
     const before = await api(server, 'progress/export');
     await api(server, 'recovery', { ...pending, action: 'answer', answer: 'おはようございます' }, 400);
@@ -50,8 +54,9 @@ test('Устный ответ требует подтверждённой зап
       [{}, 503],
     ]) assert.equal((await upload(extra)).status, expected);
 
-    const { blocks } = JSON.parse(await readFile(join(root, 'knowledge', 'recovery-speaking.json'), 'utf8'));
-    const blockView = await api(server, 'recovery-practice?block=' + blocks[0].id);
+    const { blocks } = JSON.parse(await readFile(join(root, 'knowledge', 'recovery-minna-speaking.json'), 'utf8'));
+    const authored = blocks.find(block => block.topicId === topicId);
+    const blockView = await api(server, 'recovery-practice?block=' + authored.id);
     assert.equal(blockView.block.exercise.spoken, true);
     assert.equal(blockView.voice.transcription, false);
     assert.equal(blockView.feedback, null);
@@ -59,7 +64,7 @@ test('Устный ответ требует подтверждённой зап
       requestId: randomUUID(), exerciseId: blockView.block.exercise.id };
     await api(server, 'recovery-practice', { ...practice, answer: '京都出身です' }, 400);
     await api(server, 'recovery-practice', { ...practice, ticket: randomUUID() }, 409);
-    assert.deepEqual(await api(server, speaking), view);
+    assert.deepEqual(await api(server, speaking), activeBefore);
     assert.deepEqual(await api(server, 'progress/export'), before);
 
     const skipped = await api(server, 'recovery', { ...pending, requestId: randomUUID(), action: 'skip' });
@@ -84,7 +89,7 @@ test('Устный ответ требует подтверждённой зап
     const resumed = await api(server, speaking);
     assert.deepEqual(resumed.history, active.history);
     const retry = await api(server, 'recovery', { ...envelope, revision: resumed.revision,
-      requestId: randomUUID(), action: 'start' });
+      requestId: randomUUID(), level: 'N5', topicId, action: 'start' });
     assert.equal(retry.question.id, exerciseId);
     assert.equal(retry.question.practice, false);
   } finally {

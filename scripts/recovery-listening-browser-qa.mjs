@@ -4,15 +4,17 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { recoveryVoiceFiles } from '../lib/recovery-editions.mjs';
 import { launch } from './qa-server.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const externalPackage = process.env.NIHONGO_PLAYWRIGHT_PATH;
 const { chromium } = await import(externalPackage
   ? pathToFileURL(resolve(externalPackage, 'index.mjs')).href : 'playwright-core');
-const { questions, blocks } = JSON.parse(await readFile(join(root, 'knowledge', 'recovery-listening.json'), 'utf8'));
-const byId = new Map(questions.map(question => [question.id, question]));
-const practiceById = new Map(blocks.map(block => [block.id, block]));
+const catalogs = await Promise.all(recoveryVoiceFiles.filter(file => file.includes('listening'))
+  .map(async file => JSON.parse(await readFile(join(root, 'knowledge', file), 'utf8'))));
+const byId = new Map(catalogs.flatMap(({ questions }) => questions.map(question => [question.id, question])));
+const practiceById = new Map(catalogs.flatMap(({ blocks }) => blocks.map(block => [block.id, block])));
 const workspace = await mkdtemp(join(tmpdir(), 'nihongo-recovery-listen-browser-'));
 const build = join(workspace, 'release');
 const errors = [];
@@ -298,8 +300,24 @@ try {
   await heading('Результаты проверки').waitFor();
   assert.equal(await supporting.count(), 0);
   await assessment().locator('a[href="#/recovery-practice/restore-listening-n4-permission-and-prohibition"]').waitFor();
+
+  const minnaBlock = practiceById.get('practice-minna-listen-location');
+  await page.goto(server.url + '/#/coverage?level=N5&topic=' + minnaBlock.topicId);
+  const listeningSkill = page.locator(`[data-coverage-topic="${minnaBlock.topicId}"] [data-coverage-skill="listening"]`);
+  await activate(listeningSkill.getByRole('link', { name: 'Открыть блок восстановления', exact: true }));
+  await activate(practice().getByRole('button', { name: 'Попробовать', exact: true }));
+  await checkChoice(minnaBlock.exercise.answers[0]);
+  assert.equal(await submit().isDisabled(), true);
+  assert.equal(await transcript().count(), 0);
+  await finishPlaying();
+  await activate(submit());
+  await feedback().getByText('Верно', { exact: true }).waitFor();
+  assert.equal(await transcript().innerText(), minnaBlock.exercise.audio.transcript);
+  assert.ok(mediaRequests.includes('/audio/' + minnaBlock.exercise.audio.file));
+  assert.equal(await page.evaluate(() => globalThis.recoveryListeningQa.mediaAttempts), 0);
+  await noOverflow();
   assert.deepEqual(errors, []);
-  console.log('На 320 px проверены аудио, повтор и пропуск, переход N5 → N4, отдельные рекомендации по аудированию и грамматике.');
+  console.log('На 320 px проверены локальное аудио Minna из карты N5, повтор и пропуск, переход N5 → N4 и рекомендации по смежным навыкам.');
 } finally {
   await browser?.close();
   await server?.stop();

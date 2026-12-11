@@ -35,7 +35,9 @@
       "skills": [
         { "id": "grammar", "exerciseIds": [] },
         { "id": "reading", "exerciseIds": [] },
-        { "id": "writing", "exerciseIds": [] }
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
       ]
     },
     {
@@ -47,7 +49,9 @@
       "skills": [
         { "id": "grammar", "exerciseIds": [] },
         { "id": "reading", "exerciseIds": [] },
-        { "id": "writing", "exerciseIds": [] }
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
       ]
     },
     {
@@ -59,7 +63,9 @@
       "skills": [
         { "id": "grammar", "exerciseIds": [] },
         { "id": "reading", "exerciseIds": [] },
-        { "id": "writing", "exerciseIds": [] }
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
       ]
     },
     {
@@ -129,7 +135,9 @@
       "skills": [
         { "id": "grammar", "exerciseIds": [] },
         { "id": "reading", "exerciseIds": [] },
-        { "id": "writing", "exerciseIds": [] }
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
       ]
     },
     {
@@ -141,7 +149,9 @@
       "skills": [
         { "id": "grammar", "exerciseIds": [] },
         { "id": "reading", "exerciseIds": [] },
-        { "id": "writing", "exerciseIds": [] }
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
       ]
     },
     {
@@ -153,7 +163,9 @@
       "skills": [
         { "id": "grammar", "exerciseIds": [] },
         { "id": "reading", "exerciseIds": [] },
-        { "id": "writing", "exerciseIds": [] }
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
       ]
     },
     {
@@ -165,7 +177,9 @@
       "skills": [
         { "id": "grammar", "exerciseIds": [] },
         { "id": "reading", "exerciseIds": [] },
-        { "id": "writing", "exerciseIds": [] }
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
       ]
     },
     {
@@ -177,7 +191,9 @@
       "skills": [
         { "id": "grammar", "exerciseIds": [] },
         { "id": "reading", "exerciseIds": [] },
-        { "id": "writing", "exerciseIds": [] }
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
       ]
     },
     {
@@ -189,7 +205,9 @@
       "skills": [
         { "id": "grammar", "exerciseIds": [] },
         { "id": "reading", "exerciseIds": [] },
-        { "id": "writing", "exerciseIds": [] }
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
       ]
     },
     {
@@ -214,7 +232,9 @@
       "skills": [
         { "id": "grammar", "exerciseIds": [] },
         { "id": "reading", "exerciseIds": [] },
-        { "id": "writing", "exerciseIds": [] }
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
       ]
     },
     {
@@ -239,7 +259,9 @@
       "skills": [
         { "id": "grammar", "exerciseIds": [] },
         { "id": "reading", "exerciseIds": [] },
-        { "id": "writing", "exerciseIds": [] }
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
       ]
     },
     {
@@ -251,7 +273,9 @@
       "skills": [
         { "id": "grammar", "exerciseIds": [] },
         { "id": "reading", "exerciseIds": [] },
-        { "id": "writing", "exerciseIds": [] }
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
       ]
     },
     {

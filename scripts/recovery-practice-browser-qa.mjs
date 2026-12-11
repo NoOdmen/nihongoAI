@@ -185,7 +185,7 @@ try {
   await page.goto(server.url + '/#/coverage?level=N5&topic=' + targetTopic);
   const topic = page.locator(`[data-coverage-topic="${targetTopic}"]`);
   await topic.waitFor();
-  assert.equal(await topic.getByRole('link', { name: 'Открыть блок восстановления', exact: true }).count(), 3);
+  assert.equal(await topic.getByRole('link', { name: 'Открыть блок восстановления', exact: true }).count(), 5);
   await topic.locator('[data-coverage-skill="writing"]').getByRole('link', {
     name: 'Открыть блок восстановления', exact: true,
   }).press('Enter');

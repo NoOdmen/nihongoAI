@@ -10741,6 +10741,741 @@
           ]
         }
       ]
+    },
+    {
+      "id": "nihongoai-recovery-minna-listening-foundations",
+      "title": "Аудирование N5. Темы Minna 1–6",
+      "owner": "Проект NihongoAI, синтез VOICEVOX Nemo",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-minna-listening-foundations-v1",
+          "locator": "knowledge/recovery-minna-listening-foundations.json",
+          "sha256": "b4bea16e9608f727820485cd594ab5cebd8aae0087100ebae5d3a53799a358ac",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские задания NihongoAI. Озвучка VOICEVOX Nemo, стили 10005 и 10001, воспроизведение и распространяемая поставка с кредитом VOICEVOX Nemo. Записи предназначены для прослушивания. Условия: https://voicevox.hiroshiba.jp/nemo/term/",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n5",
+              "title": "Аудирование N5. Темы Minna 1–6",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "listen-minna-identity-speaker",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "d57b014b5cbb35b1f0a3ec06a93a36048b978efaca7d0333415f79338114f910"
+                },
+                {
+                  "id": "listen-minna-identity-also",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "8191725907daecb299f24e3184f26cf8bc9fc0f3151dfd36694474537e1aeafd"
+                },
+                {
+                  "id": "listen-minna-reference-gloves",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "e810bcd1d7d2962c0a884e244556e670c8c920587a98f77e3c594278d60b3d4f"
+                },
+                {
+                  "id": "listen-minna-reference-bags",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "f6fe89f1ba3fdf207ae2af2b813c4b263cb537497069fdd835319deecf7f137d"
+                },
+                {
+                  "id": "listen-minna-place-reception",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/4"
+                  },
+                  "sha256": "5ab83233e376551f22038bf9fd8487d4818ccd053d6f2b263a68d291a8368551"
+                },
+                {
+                  "id": "listen-minna-place-cups",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/5"
+                  },
+                  "sha256": "39a5956e8dffaa8b033cf4733eed32101fbe602f38a223012d6edd4ed212bc88"
+                },
+                {
+                  "id": "listen-minna-routine-library-hours",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/6"
+                  },
+                  "sha256": "88a1c4b5d354611f839198444c699b0c45828b47f8d6941fd272e5657b68b298"
+                },
+                {
+                  "id": "listen-minna-routine-yesterday",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/7"
+                  },
+                  "sha256": "4b63540d4ab9ac75e545452040d3d5fa5723b2dbb37c457cf472b086294d8f7d"
+                },
+                {
+                  "id": "listen-minna-journey-aquarium",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/8"
+                  },
+                  "sha256": "28991b292a15ca2c7d72290a5c413ed9e539e43ad135c49c45696adc46d10b3b"
+                },
+                {
+                  "id": "listen-minna-journey-market",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/9"
+                  },
+                  "sha256": "8e379039fe09c84699e7ac2386e9cb220f8b32a209c8ed4fddbf90169eced953"
+                },
+                {
+                  "id": "listen-minna-invitation-read",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/10"
+                  },
+                  "sha256": "cf301330928250394981635995bba8016a7160e38191392f56c167e1250771c0"
+                },
+                {
+                  "id": "listen-minna-invitation-drawing",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/11"
+                  },
+                  "sha256": "af19f05c67b730004992b6c847294b6583eed9358f0418fcfd31ccab504a48f8"
+                },
+                {
+                  "id": "practice-minna-listen-identity",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "e774efa585aed132144355503271f94d7c91c8d5c2851bf3b5fcb2db6b473f9c"
+                },
+                {
+                  "id": "practice-minna-listen-reference",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/1"
+                  },
+                  "sha256": "28053ef5332205a5e8a6f04e7dd8be1061a7767bba0f9ce9898482e8cd7533cf"
+                },
+                {
+                  "id": "practice-minna-listen-place",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/2"
+                  },
+                  "sha256": "b1b5a5891c8837a8683d99b6485b30691d6ac35a22ca19e013306300322c6e12"
+                },
+                {
+                  "id": "practice-minna-listen-routine",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/3"
+                  },
+                  "sha256": "8c206d439ef68c7e9da5089c050f0b390ba3f12e74cbaa0269cbe2804290cc0f"
+                },
+                {
+                  "id": "practice-minna-listen-journey",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/4"
+                  },
+                  "sha256": "1c46384602d2b577068857e840efa376dc3a6d9ae8a5fa1f8161929db61a294e"
+                },
+                {
+                  "id": "practice-minna-listen-invitation",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/5"
+                  },
+                  "sha256": "299dda643fada56e45eedbd7636a5c045d3f7a378fd40edea4357ea5ccbddb02"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-minna-listening-everyday",
+      "title": "Аудирование N5. Темы Minna 7–12",
+      "owner": "Проект NihongoAI, синтез VOICEVOX Nemo",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-minna-listening-everyday-v1",
+          "locator": "knowledge/recovery-minna-listening-everyday.json",
+          "sha256": "a4aa37b060882e03668ab8818069a87b9adb0442fe913bb2a506005c87c611db",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские задания NihongoAI. Озвучка VOICEVOX Nemo, стили 10005 и 10001, воспроизведение и распространяемая поставка с кредитом VOICEVOX Nemo. Записи предназначены для прослушивания. Условия: https://voicevox.hiroshiba.jp/nemo/term/",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n5",
+              "title": "Аудирование N5. Темы Minna 7–12",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "listen-minna-means-badge",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "0e78b83ce8bd285ba764b84ef572c6e772ad8b8cd37647c360d60804276ab712"
+                },
+                {
+                  "id": "listen-minna-means-gloves",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "c5bd43358a9ce9430d8fa6f1c60fdfbda6331b95ae1ad8d915c95f2314114ad0"
+                },
+                {
+                  "id": "listen-minna-adjective-jacket",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "b723d91262a1f5efceeaab180f48fda6fd21b27153238d845b2fa1139549fe1a"
+                },
+                {
+                  "id": "listen-minna-adjective-river",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "9862e0734ec02e8c79ba3910d96462501b3d2c25470509263a2807ef33f30337"
+                },
+                {
+                  "id": "listen-minna-preference-seasons",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/4"
+                  },
+                  "sha256": "baa03c63b590707b63ffdea56d7e27fee1f3b9242e8041573a366748d0f55286"
+                },
+                {
+                  "id": "listen-minna-preference-register",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/5"
+                  },
+                  "sha256": "5f6c18d58aab6cb18f37571b6ba9660de8dd316a3ad9d7d3a0983f352e1e2724"
+                },
+                {
+                  "id": "listen-minna-location-station",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/6"
+                  },
+                  "sha256": "dedc337574430af612791662d16b58e54ce67cd5a24613f17c3167e6da6106c9"
+                },
+                {
+                  "id": "listen-minna-location-hall",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/7"
+                  },
+                  "sha256": "79814d58ea4e6418db408751274d4ef5605f27eac856baf8d468cf8239de7791"
+                },
+                {
+                  "id": "listen-minna-quantity-supplies",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/8"
+                  },
+                  "sha256": "b53ba9b131004f915aac080b1342aefee6b87bfe03066623b9e76d5369abd585"
+                },
+                {
+                  "id": "listen-minna-quantity-repair",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/9"
+                  },
+                  "sha256": "d9eaa0b8ac223eac367d3ab1724b78b50191e5d5e8408849ea2c9d5554f5bbef"
+                },
+                {
+                  "id": "listen-minna-comparison-trip",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/10"
+                  },
+                  "sha256": "848a882fb7d40fb05cd61d921c08826058fc86ae55151f8d5761c67795a4e3ae"
+                },
+                {
+                  "id": "listen-minna-comparison-backpacks",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/11"
+                  },
+                  "sha256": "efe404ee7da9b2677f6a8f3aa603c30f032d1dc8a913d2562e5eaa9dd8246d1a"
+                },
+                {
+                  "id": "practice-minna-listen-means",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "92d1a26e74aebc3e25a0a66a2bfd9d5367f70ad52ca6ec2935057a5656ced285"
+                },
+                {
+                  "id": "practice-minna-listen-adjective",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/1"
+                  },
+                  "sha256": "03946a9478bef4e614fb53970c8b4abf4efe89b8ade1e9b56b4816945f7e09f6"
+                },
+                {
+                  "id": "practice-minna-listen-preference",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/2"
+                  },
+                  "sha256": "1bbde8af7a4eb4c8883c9b1e00bee82a23e3854a2ebbb531a3ac79a5a7ae2554"
+                },
+                {
+                  "id": "practice-minna-listen-location",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/3"
+                  },
+                  "sha256": "ba8bf27d2f795e44fe0d347474ac1bf43ab83c93a37071bc2e599eb261fb3f31"
+                },
+                {
+                  "id": "practice-minna-listen-quantity",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/4"
+                  },
+                  "sha256": "07d6e4a0e6ab09e6a647772c175f41d1908a9c669d7d0e76d17350675d5c05b4"
+                },
+                {
+                  "id": "practice-minna-listen-comparison",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/5"
+                  },
+                  "sha256": "9121f9fcd4edea6670a489af36d93a89abb00ca7c152cf1f0e4c80cd17475c29"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-minna-speaking",
+      "title": "Говорение N5. Темы Minna 1–12",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-minna-speaking-v1",
+          "locator": "knowledge/recovery-minna-speaking.json",
+          "sha256": "928ab8be0217c657e551e76c7cddc880cd83867d5100b86fddc51167bfdcc63f",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские задания, проверенные варианты и учебные примеры NihongoAI. Смысл реплики оценивается по подтверждённой расшифровке.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n5",
+              "title": "Говорение N5. Темы Minna 1–12",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "speak-minna-identity-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "500820d104eff9d27eb38691d981bb5fa9ad3294b7debf6347c0410a0d0e5681"
+                },
+                {
+                  "id": "speak-minna-identity-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "5efca24a7af437dd1030228409b06168faceff38ea4a36df448d5173a7716989"
+                },
+                {
+                  "id": "speak-minna-reference-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "689b9555c66084216e9d4c84cd7f1b1f41f70912676490e3e10a371ff75b5db9"
+                },
+                {
+                  "id": "speak-minna-reference-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "5ab7fd25d6fcf4cd945ccde1ec014c8430bb19f698121fc143fd8d4a5542df30"
+                },
+                {
+                  "id": "speak-minna-place-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/4"
+                  },
+                  "sha256": "38b3bab76962eb1ea29e25d3e9c077d246191d6689a417d8606aef8c6d6bf89c"
+                },
+                {
+                  "id": "speak-minna-place-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/5"
+                  },
+                  "sha256": "d44b5c1c7922e6bc42be8d0154262da13d38e3e0e0157c48ca31134d0cee03ff"
+                },
+                {
+                  "id": "speak-minna-time-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/6"
+                  },
+                  "sha256": "93b585ec2b0a5c1199da03cbd3dcb80604e7277915362404a1d477d6cbd61213"
+                },
+                {
+                  "id": "speak-minna-time-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/7"
+                  },
+                  "sha256": "77898119693a43263781bfc5aafe3ac705a9e18f904c8c6f01785c1222d9371a"
+                },
+                {
+                  "id": "speak-minna-travel-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/8"
+                  },
+                  "sha256": "0edcb5457bf8b622cc9e9b227ed8eb10341913c1507ef1de923eac9bf1002c22"
+                },
+                {
+                  "id": "speak-minna-travel-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/9"
+                  },
+                  "sha256": "9445fcac5d3c7fe0d187971ba39a43514628447b9d229f397cd9173a3e59591f"
+                },
+                {
+                  "id": "speak-minna-actions-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/10"
+                  },
+                  "sha256": "a61024b27aa62e67f3e9d60feb68c5b3bc285853bc7c2987e0ec38e23ce80695"
+                },
+                {
+                  "id": "speak-minna-actions-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/11"
+                  },
+                  "sha256": "7eea6ace680b4ef3789e9436ea9ab6166e795145c9f82b2663d713c867bfa78b"
+                },
+                {
+                  "id": "speak-minna-means-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/12"
+                  },
+                  "sha256": "88bb94f430b9d9c137bb7f8ec12f952479266e89b54e16caeb2aa6962206940b"
+                },
+                {
+                  "id": "speak-minna-means-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/13"
+                  },
+                  "sha256": "d7a4f2c4f6ea95740769d76340d8271f60b91d05778ad88cb95d60b5fd317c92"
+                },
+                {
+                  "id": "speak-minna-adjective-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/14"
+                  },
+                  "sha256": "a0ddc1bc6b4b378416f2dca98296f97db5f2ff3a766da4ad933918d6856f8086"
+                },
+                {
+                  "id": "speak-minna-adjective-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/15"
+                  },
+                  "sha256": "2dbd8a2be682cc264083cf4c2770c0a6f9a5504f2a5888ec59fe68c2d900dc4b"
+                },
+                {
+                  "id": "speak-minna-preference-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/16"
+                  },
+                  "sha256": "cc64c0807130abd77e47070937fcc7c5b0468da9ada8518b120106145bfb72f8"
+                },
+                {
+                  "id": "speak-minna-preference-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/17"
+                  },
+                  "sha256": "6896cbdb90c5570c8a30fa5ada08d9aaa769387167252240c7eb89b3df4f5bd7"
+                },
+                {
+                  "id": "speak-minna-location-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/18"
+                  },
+                  "sha256": "4e7a7d960003448fc733fb762128dd5c99c1e972de36de1a902f70d552ae1d57"
+                },
+                {
+                  "id": "speak-minna-location-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/19"
+                  },
+                  "sha256": "faa6113ab43b5548a9b2ddf6957a8abf46266d4d2d1fe8a3a4f049ce62896ac1"
+                },
+                {
+                  "id": "speak-minna-quantity-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/20"
+                  },
+                  "sha256": "222d0b9e9dbc032e6e8a57cb1a219c8ddaa09c80f07e57297fbc3cdd73a64ba5"
+                },
+                {
+                  "id": "speak-minna-quantity-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/21"
+                  },
+                  "sha256": "2354d960ba50605ee92959a574a214a8af87e12e385c290ef260c8755271c952"
+                },
+                {
+                  "id": "speak-minna-comparison-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/22"
+                  },
+                  "sha256": "6e60d24ae971af4ef99fa092008b839b3099fe205206444327c3ad4443d7f1ef"
+                },
+                {
+                  "id": "speak-minna-comparison-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/23"
+                  },
+                  "sha256": "6792e3020191935efef62b71843cc72d0394441fa1fbf9f2637fc1db395986e7"
+                },
+                {
+                  "id": "practice-minna-speak-identity",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "d082badff3dd3d3a61e7f8a22b63dd8393e1979fd6041fbb4221fe1ab13b2fc7"
+                },
+                {
+                  "id": "practice-minna-speak-reference",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/1"
+                  },
+                  "sha256": "12b879a76392a201ac1400d8cb70aee60e4ed9112de3da9954322923d688ba60"
+                },
+                {
+                  "id": "practice-minna-speak-place",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/2"
+                  },
+                  "sha256": "5ac6d08593fc45bf3f855b1f4e367bbea2938d8b8284aff6625a2b9eb388c36c"
+                },
+                {
+                  "id": "practice-minna-speak-time",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/3"
+                  },
+                  "sha256": "75a7cb1b43dbb7119caadb358f67cdc065c3b769f1563139fa4338f78d888cfa"
+                },
+                {
+                  "id": "practice-minna-speak-travel",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/4"
+                  },
+                  "sha256": "939483b965d076facde8f68d93bfb5d5479da4863bda68fb69ee3a69579dd003"
+                },
+                {
+                  "id": "practice-minna-speak-actions",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/5"
+                  },
+                  "sha256": "14982bdf445d63499bd2474ed26dacafb2229bc9c6671deac1fdc4645fd1735f"
+                },
+                {
+                  "id": "practice-minna-speak-means",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/6"
+                  },
+                  "sha256": "509612f05a6fb543bac8c9fd9f6bf19c385c3e53ddb7c4d36584b7ace5d552ea"
+                },
+                {
+                  "id": "practice-minna-speak-adjective",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/7"
+                  },
+                  "sha256": "a1e59a7737981dd145a35c562bb50ae759f811816368e1abf7444731e2ea68e3"
+                },
+                {
+                  "id": "practice-minna-speak-preference",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/8"
+                  },
+                  "sha256": "25dfc5449f594f95936beaf619f2882a96d5d254f079fda2976326c03be7c812"
+                },
+                {
+                  "id": "practice-minna-speak-location",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/9"
+                  },
+                  "sha256": "1bc8bee8d449ced9364687913290110e2da418e7d4c628bcad639f40e172e3e3"
+                },
+                {
+                  "id": "practice-minna-speak-quantity",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/10"
+                  },
+                  "sha256": "4bf9d4070e4a45604e4b5dd9c4f63fc387c7fb0cead95feb03b47cfc888297ab"
+                },
+                {
+                  "id": "practice-minna-speak-comparison",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/11"
+                  },
+                  "sha256": "3807e0298d44790717a419c77ea63142eef78e4f3c22744f02c9a0c202e39600"
+                }
+              ]
+            }
+          ]
+        }
+      ]
     }
   ]
 }

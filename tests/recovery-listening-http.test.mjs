@@ -4,11 +4,13 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import test from 'node:test';
-import { recoveryTextFiles } from '../lib/recovery-editions.mjs';
+import { recoveryTextFiles, recoveryVoiceFiles } from '../lib/recovery-editions.mjs';
 import { launch } from '../scripts/qa-server.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const listening = 'recovery?skill=listening';
+const catalogs = await Promise.all(recoveryVoiceFiles.filter(file => file.includes('listening'))
+  .map(async file => JSON.parse(await readFile(join(root, 'knowledge', file), 'utf8'))));
 
 async function call(server, path, body) {
   const response = await fetch(server.url + '/api/' + path, body === undefined ? {} : {
@@ -76,10 +78,8 @@ function prerequisiteTopics(coverage, id) {
 }
 
 test('Аудирование адаптируется по независимым ответам, сохраняет пропуск и предлагает отдельное аудио для практики', async () => {
-  const manifest = await readFile(join(root, 'knowledge', 'recovery-listening.json'), 'utf8');
-  const catalog = JSON.parse(manifest.replace(/^\uFEFF/u, ''));
-  const questions = new Map(catalog.questions.map(question => [question.id, question]));
-  const blocks = new Map(catalog.blocks.map(block => [block.id, block]));
+  const questions = new Map(catalogs.flatMap(({ questions }) => questions.map(question => [question.id, question])));
+  const blocks = new Map(catalogs.flatMap(({ blocks }) => blocks.map(block => [block.id, block])));
   const readingQuestions = new Map((await Promise.all(recoveryTextFiles
     .map(async file => JSON.parse(await readFile(join(root, 'knowledge', file), 'utf8')))))
     .flatMap(bank => bank.questions.map(question => [question.id, question])));
@@ -251,5 +251,49 @@ test('Аудирование адаптируется по независимы�
   } finally {
     await server?.stop();
     await rm(workspace, { recursive: true, force: true, maxRetries: 3 });
+  }
+});
+
+test('Все записи Minna доступны локально, а новая точечная проверка не раскрывает расшифровку заранее', async () => {
+  const profile = await mkdtemp(join(tmpdir(), 'nihongo-minna-listening-http-'));
+  let server;
+  try {
+    server = await launch(root, profile);
+    const newQuestions = catalogs.slice(1).flatMap(({ questions }) => questions);
+    const newBlocks = catalogs.slice(1).flatMap(({ blocks }) => blocks);
+    assert.equal(newQuestions.length, 24);
+    assert.equal(newBlocks.length, 12);
+    for (const { audio } of [...newQuestions, ...newBlocks.map(block => block.exercise)]) {
+      await assertMp3(server, { url: '/audio/' + audio.file, durationMs: audio.durationMs, label: audio.label }, audio);
+    }
+
+    const topicId = 'n5-presence-and-location';
+    const scopedPath = listening + '&level=N5&topic=' + topicId;
+    const intro = await ok(server, scopedPath);
+    assert.equal(intro.target.remaining, 2);
+    let active = await apply(server, intro, 'start', { level: 'N5', topicId });
+    for (let count = 0; count < 2; count++) {
+      const authored = newQuestions.find(question => question.id === active.question.id);
+      assert.equal(authored.topicId, topicId);
+      assertHidden(active.question, ['answers', 'explanation', 'transcript']);
+      assertPublicAudio(active.question.audio, authored.audio);
+      const answered = await apply(server, active, 'answer', { exerciseId: authored.id, answer: authored.answers[0] });
+      assert.equal(answered.feedback.status, 'correct');
+      assert.equal(answered.feedback.transcript, authored.audio.transcript);
+      active = await apply(server, answered, 'advance');
+    }
+    assert.equal(active.step, 'complete');
+    assert.equal(active.result.targetTopic.id, topicId);
+    assert.equal(active.result.highestSupportedLevel, null);
+    assert.equal((await ok(server, scopedPath)).target.remaining, 0);
+
+    const practiceBlock = newBlocks.find(block => block.topicId === topicId);
+    const { block } = await ok(server, 'recovery-practice?block=' + practiceBlock.id);
+    assertHidden(block.exercise, ['answers', 'explanation', 'transcript']);
+    assertPublicAudio(block.exercise.audio, practiceBlock.exercise.audio);
+    assert.ok(newQuestions.every(({ audio }) => audio.sha256 !== practiceBlock.exercise.audio.sha256));
+  } finally {
+    await server?.stop();
+    await rm(profile, { recursive: true, force: true, maxRetries: 3 });
   }
 });

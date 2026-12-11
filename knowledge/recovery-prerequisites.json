@@ -4,6 +4,90 @@
     {
       "topicId": "n5-time-and-polite-verbs",
       "prerequisiteId": "n5-daily-actions",
+      "skillId": "listening",
+      "prerequisiteSkillId": "grammar",
+      "explanation": "Повторите вежливое прошедшее и отрицание. Услышав их в сообщении о работе, вы сможете отличить уже завершившуюся смену от плана на сегодня."
+    },
+    {
+      "topicId": "n5-time-and-polite-verbs",
+      "prerequisiteId": "n5-daily-actions",
+      "skillId": "speaking",
+      "prerequisiteSkillId": "writing",
+      "explanation": "Составьте короткую фразу в прошедшем письменно. Ту же форму пригодится произнести, когда нужно рассказать, во сколько вчера началась работа."
+    },
+    {
+      "topicId": "n5-time-and-polite-verbs",
+      "prerequisiteId": "n5-menus-and-schedules",
+      "skillId": "listening",
+      "prerequisiteSkillId": "reading",
+      "explanation": "Найдите часы начала и окончания в объявлении. Слова から и まで служат теми же ориентирами в устном расписании."
+    },
+    {
+      "topicId": "n5-time-and-polite-verbs",
+      "prerequisiteId": "n5-menus-and-schedules",
+      "skillId": "speaking",
+      "prerequisiteSkillId": "reading",
+      "explanation": "Прочитайте часы работы, затем попробуйте произнести время начала и окончания со знакомыми から и まで."
+    },
+    {
+      "topicId": "n5-means-and-giving",
+      "prerequisiteId": "n5-daily-actions",
+      "skillId": "listening",
+      "prerequisiteSkillId": "grammar",
+      "explanation": "Повторите прошедшее и отрицание. Эти формы помогают на слух различить завершённое и ещё ожидаемое действие."
+    },
+    {
+      "topicId": "n5-means-and-giving",
+      "prerequisiteId": "n5-daily-actions",
+      "skillId": "speaking",
+      "prerequisiteSkillId": "writing",
+      "explanation": "Запишите одно завершённое действие в прошедшем. После этого проще произнести короткое сообщение о том, что уже отдали или получили."
+    },
+    {
+      "topicId": "n5-presence-and-location",
+      "prerequisiteId": "n5-movement-and-existence",
+      "skillId": "listening",
+      "prerequisiteSkillId": "reading",
+      "explanation": "Найдите известный ориентир в коротком сообщении. Затем прислушайтесь к словам, указывающим место относительно него."
+    },
+    {
+      "topicId": "n5-presence-and-location",
+      "prerequisiteId": "n5-movement-and-existence",
+      "skillId": "speaking",
+      "prerequisiteSkillId": "vocabulary",
+      "explanation": "Повторите, как назвать сторону относительно ориентира через の. Затем попробуйте самостоятельно сказать, где находится предмет или человек."
+    },
+    {
+      "topicId": "n5-quantity-duration-frequency",
+      "prerequisiteId": "n5-daily-actions",
+      "skillId": "listening",
+      "prerequisiteSkillId": "vocabulary",
+      "explanation": "Повторите слова о регулярных действиях. Это поможет на слух отделить частоту от разового события."
+    },
+    {
+      "topicId": "n5-quantity-duration-frequency",
+      "prerequisiteId": "n5-daily-actions",
+      "skillId": "speaking",
+      "prerequisiteSkillId": "vocabulary",
+      "explanation": "Вспомните выражения для ежедневных действий. Затем попробуйте сказать, сколько раз за неделю или месяц вы выполняете выбранное действие."
+    },
+    {
+      "topicId": "n5-quantity-duration-frequency",
+      "prerequisiteId": "n5-menus-and-schedules",
+      "skillId": "listening",
+      "prerequisiteSkillId": "reading",
+      "explanation": "Прочитайте часы начала и конца в расписании. Сравните их с длительностью, которую услышите в другом сообщении."
+    },
+    {
+      "topicId": "n5-quantity-duration-frequency",
+      "prerequisiteId": "n5-menus-and-schedules",
+      "skillId": "speaking",
+      "prerequisiteSkillId": "reading",
+      "explanation": "Выпишите начало и конец занятия из расписания. Затем устно назовите, во сколько оно начинается и сколько времени занимает."
+    },
+    {
+      "topicId": "n5-time-and-polite-verbs",
+      "prerequisiteId": "n5-daily-actions",
       "skillId": "reading",
       "prerequisiteSkillId": "grammar",
       "explanation": "Повторите вежливое прошедшее и отрицание. В объявлении эти формы помогут отличить вчерашние действия от сегодняшнего распорядка."

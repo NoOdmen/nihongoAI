@@ -204,7 +204,7 @@ try {
   await page.getByRole('textbox', { name: 'Ваш ответ' }).fill(written.exercise.answers[1]);
   await button('Проверить ответ').press('Enter');
   const delayed = page.locator('[data-recovery-delayed-check]');
-  await delayed.getByText('Проверка откроется через три дня после выполнения всех блоков темы.').waitFor();
+  await delayed.getByText('Письменная проверка откроется через три дня после успешной практики грамматики, чтения и письма по теме.').waitFor();
   const { profileId } = await api('session');
   for (const skill of ['grammar', 'reading']) {
     const catalog = JSON.parse(await readFile(join(root, 'knowledge', 'recovery-n5-reference-' + skill + '.json'), 'utf8'));

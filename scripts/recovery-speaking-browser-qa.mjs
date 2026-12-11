@@ -11,9 +11,10 @@ const root = resolve(import.meta.dirname, '..');
 const externalPackage = process.env.NIHONGO_PLAYWRIGHT_PATH;
 const { chromium } = await import(externalPackage
   ? pathToFileURL(resolve(externalPackage, 'index.mjs')).href : 'playwright-core');
-const { questions, blocks } = JSON.parse(await readFile(join(root, 'knowledge', 'recovery-speaking.json'), 'utf8'));
-const byId = new Map(questions.map(question => [question.id, question]));
-const practiceBlock = blocks[0];
+const previous = JSON.parse(await readFile(join(root, 'knowledge', 'recovery-speaking.json'), 'utf8'));
+const minna = JSON.parse(await readFile(join(root, 'knowledge', 'recovery-minna-speaking.json'), 'utf8'));
+const byId = new Map([...previous.questions, ...minna.questions].map(question => [question.id, question]));
+const practiceBlock = minna.blocks.find(block => block.id === 'practice-minna-speak-location');
 const workspace = await mkdtemp(join(tmpdir(), 'nihongo-recovery-speaking-browser-'));
 const build = join(workspace, 'release');
 const path = 'recovery?skill=speaking';
@@ -242,7 +243,9 @@ try {
   await assessment().getByText('Задание пропущено', { exact: true }).waitFor();
   assert.equal((await api()).feedback.status, 'skipped');
   enabled = true;
-  await page.goto(server.url + '/#/recovery-practice/' + practiceBlock.id);
+  await page.goto(server.url + '/#/coverage?level=N5&topic=' + practiceBlock.topicId);
+  const speakingSkill = page.locator(`[data-coverage-topic="${practiceBlock.topicId}"] [data-coverage-skill="speaking"]`);
+  await activate(speakingSkill.getByRole('link', { name: 'Открыть блок восстановления', exact: true }));
   await activate(practice().getByRole('button', { name: 'Попробовать', exact: true }));
   ticket = practiceTicket;
   await record();
@@ -256,7 +259,7 @@ try {
   assert.equal(previews.length, 4);
   await assertNoOverflow();
   assert.deepEqual(errors, []);
-  console.log('На 320 px проверены запись с тестовым микрофоном, локальное аудио, пропуск, нетекстовый черновик, устаревший билет и точный повтор подтверждения.');
+  console.log('На 320 px проверены переход из карты к говорению Minna, запись с тестовым микрофоном, пропуск и повтор подтверждения.');
 } finally {
   await browser?.close();
   await server?.stop();

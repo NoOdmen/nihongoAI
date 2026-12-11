@@ -19,7 +19,7 @@ const root = resolve(import.meta.dirname, '..');
 const catalogs = await Promise.all(recoveryTextFiles.map(async file => JSON.parse(await readFile(join(root, 'knowledge', file), 'utf8'))));
 const questions = new Map(catalogs.flatMap(({ questions }) => questions.map(question => [question.id, question])));
 const recoveryPath = 'recovery?skill=';
-const currentVersion = 'recovery-v15';
+const currentVersion = 'recovery-v16';
 
 async function call(server, path, body, method = body === undefined ? 'GET' : 'POST') {
   const response = await fetch(server.url + '/api/' + path, {
@@ -288,8 +288,8 @@ async function checkTopicRecovery({ topicId, oldVersion, oldTopicId, unlistedAns
 
     const coverage = await ok(server, 'coverage');
     const topic = coverage.levels.find(level => level.id === 'N5').topics.find(item => item.id === topicId);
-    assert.deepEqual(topic.skills.map(({ id }) => id), skills);
-    for (const { id, recoveryPracticeId } of topic.skills) {
+    assert.deepEqual(topic.skills.map(({ id }) => id), [...skills, 'listening', 'speaking']);
+    for (const { id, recoveryPracticeId } of topic.skills.filter(skill => skills.includes(skill.id))) {
       const practiceFile = catalogs.find(catalog => catalog.blocks?.some(block => block.id === recoveryPracticeId));
       const authored = practiceFile.blocks.find(block => block.id === recoveryPracticeId);
       const { block, profileId, feedback } = await ok(server, 'recovery-practice?block=' + recoveryPracticeId);
