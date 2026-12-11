@@ -403,11 +403,17 @@ function conversationLinks(lesson, current) {
 
 function meetingConversationLink(lesson) {
   return lesson.id === 'meeting-plans' && offline.profileId
-    ? button(lessonLink(lesson) + '?conversation=meeting', 'Встреча с Sensei', 'outline') : '';
+    ? button(lessonLink(lesson) + '?conversation=meeting', 'Встреча с Sensei', 'outline') +
+      button(lessonLink(lesson) + '?conversation=check-meeting', 'Проверка без подсказок', 'outline') : '';
 }
 
 function lessonPage(lesson) {
   if (route.exercise) return targetedPracticePage(lesson.title, 'Упражнение урока');
+  if (route.conversation === 'check-cafe' || route.conversation === 'check-meeting') {
+    return `<a class="text-link back" href="${lessonLink(lesson)}">К уроку «${escape(lesson.title)}»</a>
+      <header class="page-heading"><h1 tabindex="-1">Проверка без подсказок</h1></header>
+      <div id="sensei-conversation" class="sensei-conversation"><p role="status">Загружаем проверку…</p></div>`;
+  }
   if (route.conversation === 'meeting') {
     return `<a class="text-link back" href="${lessonLink(lesson)}">К уроку «Время и место встречи»</a>
       <header class="page-heading"><h1 tabindex="-1">Встреча с Sensei</h1></header>
@@ -455,6 +461,7 @@ function lessonPage(lesson) {
         ${lesson.id === 'cafe-order' && offline.profileId ? button(lessonLink(lesson) + '?dialogue=1', 'Диалог с Sensei', 'outline') : ''}
         ${lesson.id === 'cafe-order' && offline.profileId ? button(lessonLink(lesson) + '?conversation=1', 'Разговор с Sensei', 'outline') : ''}
         ${lesson.id === 'cafe-order' && offline.profileId ? button(lessonLink(lesson) + '?conversation=free', 'Свободный заказ', 'outline') : ''}
+        ${lesson.id === 'cafe-order' && offline.profileId ? button(lessonLink(lesson) + '?conversation=check-cafe', 'Проверка без подсказок', 'outline') : ''}
         ${meetingConversationLink(lesson)}
         ${glossaryButton()}
       </div>
@@ -997,9 +1004,10 @@ function readRoute() {
       const localConversation = !exercise && Boolean(offline.profileId);
       const cafe = localConversation && lesson.id === 'cafe-order';
       const conversationValue = params.get('conversation');
-      const meeting = localConversation && lesson.id === 'meeting-plans' && conversationValue === 'meeting';
-      const conversation = meeting ? 'meeting'
-        : cafe && (conversationValue === 'free' ? 'free' : conversationValue === '1' ? 'standard' : null);
+      const meeting = localConversation && lesson.id === 'meeting-plans';
+      const conversation = meeting && ['meeting', 'check-meeting'].includes(conversationValue) ? conversationValue
+        : cafe && ['free', 'check-cafe', '1'].includes(conversationValue)
+          ? conversationValue === '1' ? 'standard' : conversationValue : null;
       const dialogue = cafe && !conversation && params.get('dialogue') === '1';
       const guided = !exercise && !conversation && !dialogue && params.get('classic') !== '1' && guidedLessonIds.has(lesson.id)
         ? params.get('guided') === 'delayed' ? 'delayed' : 'main' : null;

@@ -17,7 +17,8 @@ const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/u;
 const isText = value => typeof value === 'string' && Boolean(value.trim());
 const answerLimit = 240;
 const languageLabels = { ja: 'Японский', ru: 'Русский', mixed: 'Смешанный' };
-const alternateSceneIds = { free: 'tea-free-order', meeting: 'station-meeting' };
+const assessmentSceneIds = { 'check-cafe': 'cafe-assessment', 'check-meeting': 'meeting-assessment' };
+const alternateSceneIds = { free: 'tea-free-order', meeting: 'station-meeting', ...assessmentSceneIds };
 const commandLabels = {
   repeat: 'Повторить реплику Sensei',
   'slow-repeat': 'Повторить реплику Sensei медленнее',
@@ -27,8 +28,17 @@ const commandLabels = {
 const confirmationLabels = {
   independent: 'Самостоятельно', assisted: 'С подсказкой', unconfirmed: 'Пока не подтверждено',
 };
+const assessmentLabels = { confirmed: 'Подтверждено', mismatch: 'Ответ не подошёл', review: 'Требует разбора' };
 const reportDate = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium', timeStyle: 'short' });
 const isCount = value => Number.isSafeInteger(value) && value >= 0;
+
+function validAssessmentReport(report, sessionId, stepCount) {
+  return report?.sessionId === sessionId && isText(report.completedAt) && Number.isFinite(Date.parse(report.completedAt)) &&
+    Array.isArray(report.steps) && report.steps.length === stepCount &&
+    new Set(report.steps.map(step => step?.stepId)).size === stepCount &&
+    report.steps.every(step => isText(step?.stepId) && isText(step.title) &&
+      Object.hasOwn(assessmentLabels, step.status) && isText(step.explanation));
+}
 
 function validReport(report) {
   return isText(report?.sessionId) && isText(report.completedAt) && Number.isFinite(Date.parse(report.completedAt)) &&
@@ -347,11 +357,12 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
   let command = null;
   const alternateMode = Object.hasOwn(alternateSceneIds, mode) ? mode : null;
   const expectedSceneId = alternateMode ? alternateSceneIds[alternateMode] : null;
+  const assessment = Object.hasOwn(assessmentSceneIds, mode);
 
   function readPath() {
     return alternateMode ? endpoint + '?' + new URLSearchParams({ mode: alternateMode }) : endpoint;
   }
-  const syncReview = mountConversationReview(root, {
+  const syncReview = assessment ? null : mountConversationReview(root, {
     profileId, escape, request, network, readPath, events, profileChanged, openReview, pronunciationHref, mode,
   });
 
@@ -423,15 +434,19 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
       void profileChanged();
       throw Object.assign(new Error('Открыт другой профиль.'), { status: 409, profileMismatch: true });
     }
-    const { scene, session, step, context, voice: limits } = data ?? {};
+    const { scene, session, step, context, voice: limits, assessmentReport } = data ?? {};
+    const validClosing = assessment ? scene?.closing === null : validLine(scene?.closing);
+    const validStepLine = assessment ? validRecording(step?.line?.audio, audioPath) : validLine(step?.line);
+    const validAssessment = !assessment || scene?.assessment === true &&
+      (session?.status !== 'completed' || validAssessmentReport(assessmentReport, session.id, scene.stepCount));
     if (data?.profileId !== profileId || !isText(scene?.id) || !isText(scene.version) || !isText(scene.title) ||
         (expectedSceneId ? scene.id !== expectedSceneId : Object.values(alternateSceneIds).includes(scene.id)) ||
-        !Number.isSafeInteger(scene.stepCount) || scene.stepCount < 1 || !validLine(scene.closing) ||
+        !Number.isSafeInteger(scene.stepCount) || scene.stepCount < 1 || !validClosing || !validAssessment ||
         (session !== null && (!isText(session?.id) || !['active', 'completed'].includes(session.status) ||
           !Number.isSafeInteger(session.stepIndex) || session.stepIndex < 0)) ||
         (session?.status === 'active' ? session.stepIndex >= scene.stepCount ||
-          !isText(step?.id) || !validLine(step.line) || !isText(step.instruction) ||
-          (step.hintLevel !== undefined && ![0, 1, 2].includes(step.hintLevel)) : step !== null) ||
+          !isText(step?.id) || !validStepLine || !isText(step.instruction) ||
+          (!assessment && step.hintLevel !== undefined && ![0, 1, 2].includes(step.hintLevel)) : step !== null) ||
         !Array.isArray(context) || !context.every(item => isText(item?.stepId) && isText(item.label)) ||
         typeof limits?.transcription !== 'boolean') {
       throw new Error('Сервер вернул неполные данные разговора.');
@@ -455,7 +470,7 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
   }
 
   function restoreDraft() {
-    assisted = state.step?.hintLevel > 0;
+    assisted = !assessment && state.step?.hintLevel > 0;
     const binding = scope();
     const saved = draft?.version === binding.version ? draft
       : readDrafts(profileId).find(item => item?.version === binding.version);
@@ -465,10 +480,11 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
       return;
     }
     if (typeof saved.text === 'string' && saved.text.length <= answerLimit) controls.answer.value = saved.text;
-    assisted ||= saved.assisted === true;
+    assisted ||= !assessment && saved.assisted === true;
     const answer = controls.answer.value;
     if (answer.trim() && typeof saved.requestId === 'string' && uuid.test(saved.requestId)) {
-      pending = { ...binding, action: 'submit', requestId: saved.requestId, answer, assisted: saved.assisted === true };
+      pending = { ...binding, action: 'submit', requestId: saved.requestId, answer,
+        assisted: !assessment && saved.assisted === true };
     }
   }
 
@@ -544,14 +560,18 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
       controls.submit.disabled = locked || paused || streamBusy;
       controls.pause.disabled = locked;
       controls.pausePanel.hidden = !paused;
-      controls.firstHint.hidden = shownHintLevel !== 0;
-      controls.nextHint.hidden = shownHintLevel !== 1;
-      controls.hintButton.disabled = Boolean(hintRequest);
-      controls.nextHintButton.disabled = Boolean(hintRequest);
+      if (!assessment) {
+        controls.firstHint.hidden = shownHintLevel !== 0;
+        controls.nextHint.hidden = shownHintLevel !== 1;
+        controls.hintButton.disabled = Boolean(hintRequest);
+        controls.nextHintButton.disabled = Boolean(hintRequest);
+      }
       voice?.setDisabled(paused || locked || streamBusy);
       stream?.setDisabled(paused || locked);
     }
-    controls.status.textContent = sending ? pending?.action === 'start' ? 'Открываем разговор…' : 'Проверяем ответ…' : '';
+    controls.status.textContent = sending ? pending?.action === 'start'
+      ? assessment ? 'Открываем проверку…' : 'Открываем разговор…'
+      : assessment ? 'Сохраняем ответ…' : 'Проверяем ответ…' : '';
   }
 
   function renderSettings() {
@@ -620,11 +640,11 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
   function renderLine(line) {
     return `<article class="sensei-cafe-line" aria-label="Реплика Sensei">
       <p class="meta">Sensei</p>
-      <p class="utterance-ja" lang="ja">${escape(line.ja)}</p>
-      <p class="translation">${escape(line.ru)}</p>
+      ${assessment ? '' : `<p class="utterance-ja" lang="ja">${escape(line.ja)}</p>
+        <p class="translation">${escape(line.ru)}</p>`}
       <div class="actions">${control('play', 'Прослушать Sensei')}</div>
       <p class="meta" data-conversation-credit>${escape(lineAudio(line).label)}</p>
-      ${renderParts(line)}
+      ${assessment ? '' : renderParts(line)}
       <audio preload="none" hidden></audio>
       <p class="sensei-cafe-reply-status" role="status"></p>
     </article>`;
@@ -662,12 +682,12 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
       <div class="actions">
         ${control('continue', 'Продолжить', 'primary')}
         ${control('text', 'Ответить текстом')}
-        <span data-conversation-first-hint>${control('hint', 'Подсказка')}</span>
+        ${assessment ? '' : `<span data-conversation-first-hint>${control('hint', 'Подсказка')}</span>`}
       </div>
-      <p class="sensei-cafe-hint-status" role="status"></p>
-      <p class="sensei-cafe-hint" tabindex="-1" hidden></p>
-      <div class="actions sensei-cafe-actions" data-conversation-next-hint hidden>${control('next-hint', 'Ещё подсказка')}</div>
-      <p class="form-error sensei-cafe-hint-error" role="alert" tabindex="-1"></p>
+      ${assessment ? '' : `<p class="sensei-cafe-hint-status" role="status"></p>
+        <p class="sensei-cafe-hint" tabindex="-1" hidden></p>
+        <div class="actions sensei-cafe-actions" data-conversation-next-hint hidden>${control('next-hint', 'Ещё подсказка')}</div>
+        <p class="form-error sensei-cafe-hint-error" role="alert" tabindex="-1"></p>`}
     </section>`;
   }
 
@@ -690,6 +710,11 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
   function receiveTranscript(text) {
     if (!current() || paused || pending || needsReload || streamBusy) return;
     const action = recognitionLanguage() === 'ja' ? null : conversationVoiceCommand(text);
+    if (assessment && action === 'hint') {
+      voice?.discard();
+      controls.answer.focus();
+      return;
+    }
     if (!Object.hasOwn(commandLabels, action)) {
       clearCommand();
       insertTranscript(text);
@@ -729,28 +754,48 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
     if (transcript) transcript.lang = readingLanguage;
   }
 
+  function renderCompletion(scene, report) {
+    if (!assessment) {
+      return '<h3 id="sensei-conversation-complete" tabindex="-1">Разговор завершён</h3>' + renderLine(scene.closing) +
+        '<div class="actions">' + control('start', 'Начать заново', 'primary') + '</div>';
+    }
+    return `<h3 id="sensei-conversation-complete" tabindex="-1">Проверка завершена</h3>
+      <section class="sensei-review-content" data-assessment-report aria-labelledby="sensei-assessment-report-title">
+        <h4 id="sensei-assessment-report-title">Итог проверки</h4>
+        <p>Проверено содержание ответов в этой сцене.</p>
+        <ol class="sensei-review-steps">${report.steps.map(step => `<li data-assessment-step="${escape(step.stepId)}">
+          <strong>${escape(step.title)}</strong>
+          <p>${assessmentLabels[step.status]}</p>
+          <p>${escape(step.explanation)}</p>
+        </li>`).join('')}</ol>
+      </section>
+      <div class="actions">${control('start', 'Начать заново', 'primary')}</div>`;
+  }
+
   function render(focus) {
     closeMedia();
     paused = false;
     assisted = false;
     shownHintLevel = 0;
     command = null;
-    const { scene, session, step, context, feedback } = state;
+    const { scene, session, step, context, assessmentReport } = state;
     const completed = session?.status === 'completed';
+    const feedback = assessment ? null : state.feedback;
     const reply = clarification(feedback);
     const result = renderFeedback(feedback, reply);
     root.innerHTML = `<section class="sensei-cafe-scene" aria-labelledby="sensei-conversation-title">
       <h2 id="sensei-conversation-title" tabindex="-1">${escape(scene.title)}</h2>
       ${renderSettings()}
       ${step ? `<p class="meta">Шаг ${session.stepIndex + 1} из ${scene.stepCount}</p>` : ''}
-      ${context.length ? `<section aria-label="Что уже обсудили">
+      ${!assessment && context.length ? `<section aria-label="Что уже обсудили">
         <h3>Что уже обсудили</h3>
         <ul class="sensei-conversation-context">${context.map(item => `<li>${escape(item.label)}</li>`).join('')}</ul>
       </section>` : ''}
       ${reply && step ? '' : result}
-      ${step ? renderLine(step.line) + (reply ? result : '') + renderForm(step.instruction) : completed
-        ? '<h3 id="sensei-conversation-complete" tabindex="-1">Разговор завершён</h3>' + renderLine(scene.closing) +
-          '<div class="actions">' + control('start', 'Начать заново', 'primary') + '</div>'
+      ${step ? renderLine(step.line) + (reply ? result : '') + renderForm(step.instruction)
+        : completed ? renderCompletion(scene, assessmentReport)
+        : assessment ? '<p>Прослушайте реплики Sensei и отвечайте голосом или текстом. Итог появится после всех ответов.</p>' +
+          '<div class="actions">' + control('start', 'Начать проверку', 'primary') + '</div>'
         : '<p>Ответьте на реплики Sensei голосом или текстом. Во время ответа можно сделать паузу.</p>' +
           '<div class="actions">' + control('start', 'Начать разговор', 'primary') + '</div>'}
       <p class="sensei-cafe-sending" role="status"></p>
@@ -848,7 +893,7 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
     }
     updateAnswerLanguage();
     updateControls();
-    const reviewFocused = syncReview(state);
+    const reviewFocused = syncReview?.(state);
     if (pending) showError('Можно повторить отправку сохранённого ответа.', 'retry');
     else if (focus && !reviewFocused) find(focus)?.focus();
   }
@@ -932,7 +977,7 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
   }
 
   async function showHint(level = shownHintLevel + 1) {
-    if (!paused || hintRequest || pending || needsReload || level !== shownHintLevel + 1 || level > 2) return;
+    if (assessment || !paused || hintRequest || pending || needsReload || level !== shownHintLevel + 1 || level > 2) return;
     const task = new AbortController();
     const binding = scope();
     hintRequest = task;
@@ -994,6 +1039,7 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
       }
     }
     const submitted = pending;
+    const submittedIndex = state.session?.stepIndex;
     clearCommand();
     if (submitted.action === 'submit') persistDraft();
     sending = true;
@@ -1005,17 +1051,20 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
         headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(submitted) });
       if (!current()) return;
       const data = verify(response);
+      const submittedAnswerConfirmed = assessment
+        ? data.session?.stepIndex > submittedIndex
+        : data.feedback?.stepId === submitted.stepId && ['accepted', 'retry', 'review'].includes(data.feedback?.outcome);
       if (data.scene.version !== submitted.version || (submitted.action === 'start'
         ? data.session?.id !== submitted.requestId
-        : data.session?.id !== submitted.sessionId || data.feedback?.stepId !== submitted.stepId ||
-          !['accepted', 'retry', 'review'].includes(data.feedback.outcome))) {
+        : data.session?.id !== submitted.sessionId || !submittedAnswerConfirmed)) {
         throw new Error('Сервер не подтвердил действие.');
       }
       pending = null;
       if (submitted.action === 'submit') persistDraft();
       state = data;
       const next = data.session.status === 'completed' ? '#sensei-conversation-complete'
-        : ['retry', 'review'].includes(data.feedback?.outcome) ? '.sensei-cafe-feedback' : '#sensei-conversation-prompt';
+        : !assessment && ['retry', 'review'].includes(data.feedback?.outcome)
+          ? '.sensei-cafe-feedback' : '#sensei-conversation-prompt';
       render(next);
     } catch (error) {
       if (!current()) return;

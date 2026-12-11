@@ -18,6 +18,8 @@ import { meetingVersion } from '../lib/sensei-meeting.mjs';
 const version = 'sensei-conversation-v1';
 const anotherVersion = 'sensei-conversation-v2';
 const freeVersion = 'sensei-conversation-free-v1';
+const cafeAssessment = 'sensei-assessment-cafe-v1';
+const meetingAssessment = 'sensei-assessment-meeting-v1';
 const now = new Date('2026-12-11T12:00:00.000Z');
 const later = new Date('2026-12-11T13:00:00.000Z');
 const privateAnswer = '合成テスト用の返事 5ee07b1f';
@@ -235,6 +237,138 @@ test('параллельное открытие пишет один уровен
     assert.equal(progress.exportHistory().hints.length, opened === 1 ? 2 : 1);
     assert.equal(progress.submit(next, later).feedback.assisted, accepted.feedback.assisted);
     assert.equal(progress.recordHint(nextHint, later), null);
+  } finally {
+    await rm(workspace, { recursive: true, force: true, maxRetries: 3 });
+  }
+});
+
+test('итоговая проверка сохраняет каждый исход один раз и разделяет итоги двух сцен и обучения', () => {
+  using database = new DatabaseSync(':memory:');
+  migrateProgress(database);
+  const progress = openSenseiConversationProgress(database);
+  const learning = progress.start(sessionRequest(), now);
+  progress.submit(attempt(learning.id, 0, { result: 'retry' }), now);
+  const cases = [
+    [cafeAssessment, ['order-tea', 'takeaway', 'no-sugar']],
+    [meetingAssessment, ['meeting-place', 'meeting-time', 'meeting-confirmation']],
+  ];
+  for (const [assessment, steps] of cases) {
+    const active = progress.start(sessionRequest(null, assessment), now);
+    const submissions = ['retry', 'review', 'accepted'].map((result, index) => attempt(active.id, index, {
+      version: assessment, stepId: steps[index], stepCount: 3, result,
+    }));
+    const [first, second, third] = submissions;
+    assert.equal(progress.recordHint({ ...first, level: 1 }, now), null);
+    assert.equal(progress.submit({ ...first, assisted: true }, now), null);
+    assert.equal(progress.submit({ ...first, stepCount: 2 }, now), null);
+    assert.equal(progress.submit({ ...first, version }, now), null);
+    assert.equal(progress.submit({ ...first, result: 'accepted', facts: { quantity: 1 } }, now), null);
+    assert.deepEqual(progress.current(assessment), active);
+    assert.equal(progress.submit(first, now).session.stepIndex, 1);
+    assert.equal(progress.submit({ ...first, requestId: randomUUID() }, now), null);
+    assert.equal(progress.submit({ ...first, answer: '別の返事' }, now), null);
+    assert.equal(progress.submit({ ...first, result: 'accepted' }, now), null);
+    assert.equal(progress.submit(first, later).feedback.outcome, 'retry');
+    assert.equal(progress.submit(second, now).session.stepIndex, 2);
+    assert.equal(progress.report(assessment), null);
+    assert.equal(progress.report(assessment, active.id), null);
+    const exportedDuring = progress.exportHistory().attempts;
+    assert.equal(exportedDuring.find(row => row.sessionId === learning.id).outcome, 'retry');
+    assert.deepEqual(exportedDuring.filter(row => row.sessionId === active.id).map(row => row.id), [first.requestId, second.requestId]);
+    assert.ok(exportedDuring.filter(row => row.sessionId === active.id).every(row => !Object.hasOwn(row, 'outcome')));
+    assert.equal(progress.submit({ ...second, requestId: randomUUID() }, now), null);
+    const completed = progress.submit(third, later);
+    assert.deepEqual(completed, {
+      session: { id: active.id, status: 'completed', stepIndex: 3 },
+      feedback: { outcome: 'accepted', stepId: third.stepId, assisted: false },
+    });
+    assert.deepEqual(progress.submit(third, later), completed);
+    assert.deepEqual(progress.submit(first, later), {
+      session: completed.session, feedback: { outcome: 'retry', stepId: first.stepId, assisted: false },
+    });
+    assert.deepEqual(progress.report(assessment), {
+      sessionId: active.id, completedAt: later.toISOString(), facts: {}, practice: [],
+      attempts: submissions.map(({ stepId, result }) => ({ stepId, outcome: result, assisted: false })),
+    });
+    assert.equal(progress.submitPractice(practiceAttempt(active.id, { version: assessment }), later), null);
+    assert.equal(progress.submitTransfer(transferAttempt(active.id), addHours(later, 72)), null);
+    const next = progress.start(sessionRequest(active.id, assessment), later);
+    assert.equal(progress.submit(third, later), null);
+    assert.deepEqual(progress.current(assessment), next);
+    assert.equal(progress.report(assessment, active.id).sessionId, active.id);
+    assert.equal(progress.report(version, active.id), null);
+  }
+  assert.deepEqual(progress.current(version), learning);
+  assert.deepEqual(progress.transferSchedule(addHours(later, 72)), []);
+  const exported = progress.exportHistory();
+  assert.equal(exported.attempts.length, 7);
+  assert.ok(exported.attempts.every(row => Object.hasOwn(row, 'outcome')));
+  assert.equal(Object.hasOwn(exported, 'hints'), false);
+  assert.equal(Object.hasOwn(exported, 'practiceAttempts'), false);
+  assert.equal(JSON.stringify(exported).includes(privateAnswer), false);
+});
+
+test('при наличии зарегистрированной подсказки проверка отклоняет ответ', () => {
+  using database = new DatabaseSync(':memory:');
+  migrateProgress(database);
+  const progress = openSenseiConversationProgress(database);
+  const active = progress.start(sessionRequest(null, cafeAssessment), now);
+  const first = attempt(active.id, 0, { version: cafeAssessment, stepCount: 3 });
+  database.prepare(`INSERT INTO sensei_conversation_hints (session_id, step_id, step_index, level, created_at)
+    VALUES (?, ?, 0, 1, ?)`).run(active.id, first.stepId, now.toISOString());
+  assert.equal(progress.submit(first, now), null);
+  assert.deepEqual(progress.current(cafeAssessment), active);
+  assert.deepEqual(progress.exportHistory().attempts, []);
+});
+
+test('итоговая проверка возобновляется с прежнего шага после гонки запросов, резерва и перезапуска', async () => {
+  const workspace = await mkdtemp(join(tmpdir(), 'nihongo-sensei-assessment-'));
+  const source = join(workspace, 'source');
+  const snapshot = join(workspace, 'snapshot');
+  const restored = join(workspace, 'restored');
+  const file = join(source, progressFilename);
+  const course = loadCourse(join(import.meta.dirname, '..', 'public', 'course.json'));
+  try {
+    await mkdir(source);
+    let active;
+    let first;
+    let middle;
+    const profile = openProgress(file, course);
+    try {
+      const progress = profile.senseiConversationProgress;
+      active = progress.start(sessionRequest(null, cafeAssessment), now);
+      first = attempt(active.id, 0, { version: cafeAssessment, stepCount: 3, result: 'retry' });
+      const [delivery, replay] = await submitInParallel(file, [first, first]);
+      assert.deepEqual(replay, delivery);
+      assert.equal(delivery.session.stepIndex, 1);
+      middle = attempt(active.id, 1, { version: cafeAssessment, stepCount: 3, result: 'review' });
+      const rival = { ...middle, requestId: randomUUID(), result: 'accepted' };
+      const receipts = await submitInParallel(file, [middle, rival]);
+      assert.equal(receipts.filter(Boolean).length, 1);
+      if (!receipts[0]) middle = rival;
+      assert.equal(progress.current(cafeAssessment).stepIndex, 2);
+      assert.equal(profile.exportHistory().senseiConversation.attempts.length, 2);
+      await backupProfile(source, snapshot);
+    } finally {
+      profile.close();
+    }
+    await restoreProfile(snapshot, restored);
+    for (const directory of [source, restored]) {
+      const reloaded = openProgress(join(directory, progressFilename), course);
+      try {
+        const progress = reloaded.senseiConversationProgress;
+        assert.deepEqual(progress.current(cafeAssessment), { ...active, stepIndex: 2 });
+        assert.equal(progress.report(cafeAssessment), null);
+        assert.equal(progress.submit(first, later).feedback.outcome, 'retry');
+        assert.equal(progress.submit(middle, later).feedback.outcome, middle.result);
+        const final = attempt(active.id, 2, { version: cafeAssessment, stepCount: 3, result: 'review' });
+        assert.equal(progress.submit(final, later).session.status, 'completed');
+        assert.deepEqual(progress.report(cafeAssessment).attempts.map(item => item.outcome),
+          ['retry', middle.result, 'review']);
+      } finally {
+        reloaded.close();
+      }
+    }
   } finally {
     await rm(workspace, { recursive: true, force: true, maxRetries: 3 });
   }

@@ -26,6 +26,113 @@ async function ok(server, route, input) {
   return data;
 }
 
+test('Проверки общения скрывают подсказки и результаты до окончания каждого сценария', async () => {
+  const workspace = await mkdtemp(join(tmpdir(), 'nihongo-sensei-assessment-http-'));
+  const profile = join(workspace, 'profile');
+  const cafeRoute = path + '?mode=check-cafe';
+  const meetingRoute = path + '?mode=check-meeting';
+  const practiceRoute = path + '?mode=free';
+  let server;
+  const envelope = state => ({ profileId: state.profileId, version: state.scene.version, sessionId: state.session.id,
+    stepId: state.step.id });
+  const submit = (state, answer) => ({ ...envelope(state), action: 'submit', requestId: randomUUID(), answer, assisted: false });
+  const assertBlind = state => {
+    assert.equal(state.scene.assessment, true);
+    assert.equal(state.scene.closing, null);
+    assert.deepEqual(Object.keys(state.step.line).sort(), ['audio', 'voices']);
+    assert.equal(Object.hasOwn(state.step.line.audio, 'transcript'), false);
+    assert.equal(Object.hasOwn(state.step, 'hintLevel'), false);
+    assert.equal(Object.hasOwn(state, 'feedback'), false);
+    assert.equal(Object.hasOwn(state, 'assessmentReport'), false);
+    assert.deepEqual(state.context, []);
+    assert.equal(state.report, null);
+  };
+  try {
+    server = await launch(root, profile);
+    async function start(route) {
+      const state = await ok(server, route);
+      return ok(server, path, { profileId: state.profileId, version: state.scene.version, action: 'start',
+        previousId: state.session?.id ?? null, requestId: randomUUID() });
+    }
+    const cafe = await start(cafeRoute);
+    const meeting = await start(meetingRoute);
+    const practice = await start(practiceRoute);
+    assert.deepEqual([cafe.scene.id, meeting.scene.id], ['cafe-assessment', 'meeting-assessment']);
+    assertBlind(cafe);
+    assertBlind(meeting);
+    assert.equal((await fetch(server.url + cafe.step.line.audio.url)).status, 200);
+    const hints = { ...envelope(cafe), action: 'hint', level: 1 };
+    assert.equal((await call(server, path, hints)).status, 403);
+    assert.equal((await call(server, cafeRoute + '&' + new URLSearchParams({ hint: '1',
+      sessionId: cafe.session.id, stepId: cafe.step.id }))).status, 403);
+    assert.equal((await call(server, path, { ...hints, version: practice.scene.version })).status, 409);
+    assert.equal((await call(server, path, { ...hints, action: 'practice', requestId: randomUUID() })).status, 403);
+    const practiceHint = await ok(server, path, { ...envelope(practice), action: 'hint', level: 1 });
+    assert.equal(practiceHint.step.hintLevel, 1);
+    const practiceAfterHint = await ok(server, practiceRoute);
+    const openingExport = await ok(server, 'progress/export');
+    const ordinaryProjection = await ok(server, 'transfers');
+    assert.deepEqual(openingExport.senseiConversation.attempts, []);
+
+    const unavailable = await fetch(server.url + '/api/' + path + '/transcribe', { method: 'POST', headers: {
+      'Content-Type': 'audio/wav', 'X-Nihongo-Profile-Id': cafe.profileId, 'X-Nihongo-Version': cafe.scene.version,
+      'X-Nihongo-Session-Id': cafe.session.id, 'X-Nihongo-Step-Id': cafe.step.id,
+    }, body: 'sample' });
+    assert.equal(unavailable.status, 503);
+    const first = submit(cafe, 'ホットコーヒーを二杯お願いします。');
+    assert.equal((await call(server, path, { ...first, assisted: true })).status, 400);
+    assert.equal((await call(server, path, { ...first, answer: '   ' })).status, 400);
+    assert.deepEqual(await ok(server, 'progress/export'), openingExport);
+    const [openedCafe, replay] = await Promise.all([ok(server, path, first), ok(server, path, first)]);
+    assert.deepEqual(openedCafe, replay);
+    assert.equal(openedCafe.step.id, 'takeaway');
+    assertBlind(openedCafe);
+    assert.equal((await call(server, path, { ...first, requestId: randomUUID() })).status, 409);
+
+    const openedMeeting = await ok(server, path, submit(meeting, '東口で会いましょう。'));
+    assertBlind(openedMeeting);
+    const partial = (await ok(server, 'progress/export')).senseiConversation;
+    assert.equal(partial.attempts.length, 2);
+    assert.ok(partial.attempts.every(attempt => !Object.hasOwn(attempt, 'outcome')));
+    await server.stop();
+    server = await launch(root, profile);
+    assert.deepEqual(await ok(server, cafeRoute), openedCafe);
+    assert.deepEqual(await ok(server, meetingRoute), openedMeeting);
+
+    const third = await ok(server, path, submit(openedCafe, '持ち帰りでお願いします。'));
+    assertBlind(third);
+    assert.equal(third.step.id, 'no-sugar');
+    const cafeDone = await ok(server, path, submit(third, '昼ご飯について少し考えています。'));
+    assert.equal(cafeDone.step, null);
+    assert.equal(cafeDone.session.status, 'completed');
+    assert.deepEqual(cafeDone.assessmentReport.steps.map(({ status }) => status), ['confirmed', 'mismatch', 'review']);
+    assert.equal(cafeDone.assessmentReport.sessionId, cafe.session.id);
+    assert.ok(cafeDone.assessmentReport.steps.every(({ explanation }) => explanation));
+
+    const confirm = await ok(server, path, submit(openedMeeting, '午後五時にしましょう。'));
+    assertBlind(confirm);
+    const meetingDone = await ok(server, path, submit(confirm, 'やっぱり午後四時にしましょう。それで大丈夫です。'));
+    assert.deepEqual(meetingDone.assessmentReport.steps.map(({ status }) => status), ['confirmed', 'confirmed', 'mismatch']);
+    assert.deepEqual(await ok(server, practiceRoute), practiceAfterHint);
+    assert.deepEqual(await ok(server, 'transfers'), ordinaryProjection);
+    const archived = await ok(server, 'progress/export');
+    assert.deepEqual(archived.attempts, openingExport.attempts);
+    assert.deepEqual(archived.memory, openingExport.memory);
+    assert.deepEqual(archived.senseiConversation.hints, openingExport.senseiConversation.hints);
+    assert.deepEqual(archived.senseiConversation.attempts.map(({ outcome }) => outcome),
+      ['accepted', 'accepted', 'retry', 'review', 'accepted', 'retry']);
+    assert.deepEqual(await ok(server, cafeRoute), cafeDone);
+
+    const next = await start(cafeRoute);
+    assert.notEqual(next.session.id, cafeDone.session.id);
+    assertBlind(next);
+    assert.deepEqual(await ok(server, meetingRoute), meetingDone);
+  } finally {
+    await server?.stop();
+    await rm(workspace, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  }
+});
+
 test('Разбор открывает проверенные фразы для окончательных вариантов заказа и встречи', async () => {
   const workspace = await mkdtemp(join(tmpdir(), 'nihongo-sensei-pronunciation-http-'));
   const profile = join(workspace, 'profile');

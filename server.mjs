@@ -15,6 +15,8 @@ import { gradeSpeaking, openSpeakingReviews } from './lib/recovery-speaking.mjs'
 import { gradeSenseiCafe, loadSenseiCafe } from './lib/sensei-cafe.mjs';
 import { gradeSenseiConversation, loadSenseiConversation } from './lib/sensei-conversation.mjs';
 import { senseiConversationHint } from './lib/sensei-conversation-hints.mjs';
+import { buildSenseiAssessmentReport, buildSenseiAssessments, gradeSenseiAssessment,
+  isSenseiAssessmentVersion } from './lib/sensei-assessment.mjs';
 import { buildSenseiConversationReview, gradeSenseiConversationPractice } from './lib/sensei-conversation-review.mjs';
 import { gradeSenseiConversationTransfer, senseiTransferItems } from './lib/sensei-conversation-transfer.mjs';
 import { loadSenseiClarificationAudio } from './lib/sensei-clarification-audio.mjs';
@@ -64,7 +66,9 @@ const senseiFreeOrder = {
   })),
 };
 const senseiMeeting = loadSenseiMeeting(join(import.meta.dirname, 'knowledge', 'sensei-meeting.json'), sourceRegistry, join(publicDir, 'audio'));
-const conversationModes = new Map([[null, senseiConversation], ['free', senseiFreeOrder], ['meeting', senseiMeeting]]);
+const senseiAssessments = buildSenseiAssessments(senseiFreeOrder, senseiMeeting);
+const conversationModes = new Map([[null, senseiConversation], ['free', senseiFreeOrder], ['meeting', senseiMeeting],
+  ['check-cafe', senseiAssessments.cafe], ['check-meeting', senseiAssessments.meeting]]);
 const senseiConversations = new Map([...conversationModes.values()].map(scene => [scene.version, scene]));
 const conversationInterpreters = new Map([[freeOrderVersion, interpretFreeOrder], [meetingVersion, interpretSenseiMeeting]]);
 const conversationVoices = loadSenseiConversationVoices(join(import.meta.dirname, 'knowledge', 'sensei-conversation-voices.json'),
@@ -109,6 +113,8 @@ const databaseUrl = process.env.DATABASE_URL;
 const hosted = databaseUrl !== undefined;
 const localVoice = createSenseiVoice(hosted ? {} : process.env);
 const voiceAvailability = { transcription: localVoice.enabled, ...voiceLimits };
+const conversationVoiceAvailability = { ...voiceAvailability, streaming: localVoice.enabled,
+  languages: senseiRecognitionLanguages, voices: conversationVoiceChoices };
 const conversationStreams = createSenseiVoiceStreams({ transcribe: localVoice.transcribePcm });
 const speakingReviews = openSpeakingReviews();
 let publicOrigin;
@@ -538,12 +544,16 @@ function conversationStore() {
   return store;
 }
 
-function publicConversationLine({ audio, alternateAudio, ...line }, stepId) {
+function publicConversationPlayback({ audio, alternateAudio }, stepId) {
   const voices = alternateAudio ? { alternate: publicLessonAudio(alternateAudio) }
     : Object.fromEntries(conversationVoices.voices.map(voice => [voice.id, publicLessonAudio(voice.lines.get(stepId))]));
+  return { audio: publicLessonAudio(audio), voices };
+}
+
+function publicConversationLine({ audio, alternateAudio, ...line }, stepId) {
   const parts = phraseParts.lines.get(audio.file)?.map(part => ({ id: part.id, ja: part.ja,
     audio: publicLessonAudio(part.audio), voices: { alternate: publicLessonAudio(part.alternateAudio) } }));
-  return { ...line, audio: publicLessonAudio(audio), voices, ...(parts ? { parts } : {}) };
+  return { ...line, ...publicConversationPlayback({ audio, alternateAudio }, stepId), ...(parts ? { parts } : {}) };
 }
 
 function conversationContext(scene, stepIndex, facts) {
@@ -567,6 +577,18 @@ function conversationView(store, scene, { session, facts }) {
   const { id, version, title, steps, closing } = scene;
   const step = session?.status === 'active' ? steps[session.stepIndex] : null;
   const completedId = session?.status === 'completed' ? session.id : undefined;
+  if (isSenseiAssessmentVersion(version)) {
+    return {
+      profileId: progress.profileId(),
+      scene: { id, version, title, stepCount: steps.length, closing: null, assessment: true },
+      session,
+      step: step ? { id: step.id, line: publicConversationPlayback(step.line, step.id), instruction: step.instruction } : null,
+      context: [],
+      report: null,
+      ...(completedId ? { assessmentReport: buildSenseiAssessmentReport(version, store.report(version, completedId)) } : {}),
+      voice: conversationVoiceAvailability,
+    };
+  }
   return {
     profileId: progress.profileId(),
     scene: { id, version, title, stepCount: steps.length, closing: publicConversationLine(closing, 'closing') },
@@ -575,8 +597,7 @@ function conversationView(store, scene, { session, facts }) {
       hintLevel: store.hintLevel(session.id, step.id) } : null,
     context: conversationContext(scene, session?.stepIndex ?? 0, facts),
     report: reviewFromEvidence(scene, store.report(version, completedId)),
-    voice: { ...voiceAvailability, streaming: localVoice.enabled, languages: senseiRecognitionLanguages,
-      voices: conversationVoiceChoices },
+    voice: conversationVoiceAvailability,
   };
 }
 
@@ -591,6 +612,7 @@ function conversationStep(store, version, sessionId, stepId) {
 }
 
 function showConversationHint(store, scene, { sessionId, stepId, level }) {
+  if (isSenseiAssessmentVersion(scene.version)) throw new RequestError(403, 'Подсказки доступны в тренировочных разговорах.');
   if (level !== 1 && level !== 2) throw new RequestError(400, 'Выберите уровень подсказки.');
   const step = conversationStep(store, scene.version, sessionId, stepId);
   const hint = senseiConversationHint(scene, step, level);
@@ -641,9 +663,13 @@ async function localSenseiConversation(request) {
   const scene = senseiConversations.get(input.version);
   if (!scene) throw new RequestError(409, 'Разговор обновился. Откройте его ещё раз.');
   const { version, steps } = scene;
+  const assessment = isSenseiAssessmentVersion(version);
   if (input.action === 'hint') return showConversationHint(store, scene, input);
   if (!isUuid(input.requestId)) throw new RequestError(400, 'Проверьте действие и повторите.');
-  if (input.action === 'practice') return submitConversationPractice(store, scene, input);
+  if (input.action === 'practice') {
+    if (assessment) throw new RequestError(403, 'Упражнения доступны в тренировочных разговорах.');
+    return submitConversationPractice(store, scene, input);
+  }
   if (input.action === 'start') {
     if (input.previousId !== null && !isUuid(input.previousId)) throw new RequestError(400, 'Откройте разговор ещё раз.');
     const session = store.start({ version, requestId: input.requestId, previousId: input.previousId });
@@ -652,13 +678,15 @@ async function localSenseiConversation(request) {
   }
   const stepIndex = steps.findIndex(step => step.id === input.stepId);
   if (input.action !== 'submit' || !isUuid(input.sessionId) || stepIndex < 0 ||
-      typeof input.assisted !== 'boolean' || !isCardText(input.answer, 240) || !input.answer.trim()) {
+      typeof input.assisted !== 'boolean' || (assessment && input.assisted) ||
+      !isCardText(input.answer, 240) || !input.answer.trim()) {
     throw new RequestError(400, 'Проверьте ответ на открытую реплику.');
   }
   const step = steps[stepIndex];
   const interpret = conversationInterpreters.get(version);
   const feedback = interpret?.(step.id, input.answer);
-  const result = interpret ? feedback?.outcome : gradeSenseiConversation(step, input.answer);
+  const result = assessment ? gradeSenseiAssessment(version, step.id, input.answer)
+    : interpret ? feedback?.outcome : gradeSenseiConversation(step, input.answer);
   if (!result) throw new RequestError(400, 'Введите реплику на японском.');
   const saved = store.submit({
     version, sessionId: input.sessionId, stepId: step.id, stepIndex, stepCount: steps.length,
@@ -666,9 +694,10 @@ async function localSenseiConversation(request) {
     ...(result === 'accepted' && feedback?.facts ? { facts: feedback.facts } : {}),
   });
   if (!saved) throw new RequestError(409, 'Разговор уже изменился. Откройте текущий шаг.');
-  if (result === 'accepted') {
+  if (assessment || result === 'accepted') {
     conversationStreams.dropScope(conversationStreamScope(input.profileId, version, input.sessionId, step.id));
   }
+  if (assessment) return conversationView(store, scene, saved);
   const explanation = feedback?.explanation ?? (result === 'review'
     ? 'Этот вариант требует разбора. Можно попробовать другую формулировку.' : step.explanation);
   const currentReply = saved.session.status === 'active' && saved.session.stepIndex === stepIndex;
