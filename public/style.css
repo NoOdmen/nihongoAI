@@ -345,6 +345,21 @@ textarea#lesson-route-answer { resize: vertical; }
 .card-library-toolbar form { width: min(100%, 32rem); }
 .card-search-controls { display: flex; gap: .45rem; margin-top: .3rem; }
 .card-library-toolbar label, .managed-card-form label { font-weight: 650; }
+.card-filter-panel { margin-block: .6rem; }
+.card-filter-panel summary { cursor: pointer; }
+.card-filter-fields, .card-collection-form {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: .55rem;
+  margin-block: .65rem;
+}
+.card-collection-form {
+  grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 32rem; align-items: center;
+}
+.card-collection-form .actions { grid-column: 1 / -1; margin: 0; }
+.card-filter-fields label { display: grid; align-content: start; gap: .25rem; }
+.card-filter-fields :is(select, input), .card-collection-form :is(select, input) {
+  width: 100%; min-width: 0; min-height: 2.45rem; padding: .35rem .5rem;
+  border: 1px solid var(--line); border-radius: .4rem; color: inherit; background: var(--surface);
+}
 .card-search-controls input, .managed-card-form :is(textarea, select, input) {
   min-width: 0; min-height: 46px; padding: .5rem .7rem; border: 1px solid #a7b3a5;
   border-radius: .6rem; color: var(--ink); background: white; font: inherit;
@@ -372,6 +387,11 @@ textarea#lesson-route-answer { resize: vertical; }
 .managed-card-form textarea { resize: vertical; }
 .managed-card-form select { width: 100%; }
 .managed-card-form .actions { margin-top: .7rem; }
+#card-editor-details { margin-top: .65rem; }
+#card-editor-details summary { cursor: pointer; font-weight: 650; }
+.card-details { display: grid; gap: .45rem; margin-top: .65rem; }
+.card-details dt { font-weight: 650; }
+.card-details dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 #card-library button[aria-disabled="true"], #card-candidates button[aria-disabled="true"] { cursor: wait; opacity: .68; }
 #card-library-notice:empty, #card-library-error:empty { margin: 0; padding: 0; border: 0; }
 .candidate-workload h2, .candidate-forecast h2 { margin-bottom: .7rem; }

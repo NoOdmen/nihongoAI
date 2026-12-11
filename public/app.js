@@ -15,6 +15,8 @@ import { mountSenseiWorkspace } from './sensei-workspace.js';
 import { mountSenseiRepair } from './sensei-repair.js';
 import { mountSenseiSession, readSenseiBudget, senseiSessionHref, withSenseiBudget } from './sensei-session.js';
 import { mountPhonetics, validPhoneticsId } from './phonetics.js';
+import { cardTypes, cardDirections, cardDetailFields, cardLevels } from './card-format.js';
+import { applyCardFilter, cardFilterControls, collectionControls, readCardFilter } from './card-collection-view.js';
 
 const main = document.querySelector('#content');
 const nav = document.querySelector('#nav');
@@ -509,6 +511,10 @@ function reviewPage() {
     <div id="cards"></div>
   </section>`;
   const practice = '<section class="practice narrow" id="practice" aria-label="Повторение"></section>';
+  if (batch?.collectionId) {
+    return `${heading('Карточки', 'Повторение подборки', 'Карточки из подборки, срок повторения которых уже наступил.')}
+      <a class="text-link" href="#/cards">К подборкам</a>${cards}`;
+  }
   if (batch) {
     const errors = batch.kind === 'errors';
     return `${heading('Шаг плана', errors ? 'Повторение ошибок' : 'Повторение карточек',
@@ -1435,7 +1441,10 @@ function readRoute() {
     for (const kind of ['errors', 'cards']) {
       const value = params.get(kind);
       const limit = Number(value);
-      if (/^[1-9]\d*$/u.test(value) && Number.isSafeInteger(limit)) return { page, batch: { kind, limit } };
+      if (/^[1-9]\d*$/u.test(value) && Number.isSafeInteger(limit)) {
+        const collectionId = kind === 'cards' ? params.get('collection') : null;
+        return { page, batch: { kind, limit, ...(collectionId ? { collectionId } : {}) } };
+      }
     }
   }
   if (['progress', 'plan', 'today', 'review', 'cards', 'sensei'].includes(page)) return { page };
@@ -1516,7 +1525,8 @@ function render(focus = true) {
     ? { data: null, answer: null, review: null, correction: null, undo: null, notice: '', error: '',
         busy: true, batch, cardIds: null, ratedInBatch: new Set() } : null;
   cardLibrary = page === 'cards'
-    ? { cards: [], q: '', hasMore: false, loaded: false, busy: false, screen: null, notice: '', error: '' } : null;
+    ? { cards: [], filter: {}, collections: null, collectionId: '', hasMore: false,
+        loaded: false, busy: false, screen: null, notice: '', error: '' } : null;
   const draft = cardLibrary && pendingCardDraft?.profileId === offline.profileId ? pendingCardDraft : null;
   pendingCardDraft = null;
   knowledgeLibrary = page === 'library' ? { ...route, profileId: offline.profileId, items: [], error: '', busy: true } : null;
@@ -2169,6 +2179,20 @@ function cardText(value) {
     .map((part, index) => index % 2 ? jp(part) : escape(part)).join('');
 }
 
+function cardDetails(details) {
+  const entries = cardDetailFields.filter(({ key }) => typeof details?.[key] === 'string' && details[key].trim());
+  return entries.length ? `<dl class="card-details" data-card-details>${entries.map(({ key, label }) =>
+    `<div><dt>${escape(label)}</dt><dd>${cardText(details[key])}</dd></div>`).join('')}</dl>` : '';
+}
+
+function cardReviewFormat(card) {
+  const type = card.cardType && card.cardType !== 'text' ? cardTypes.find(({ key }) => key === card.cardType)?.label : null;
+  const direction = card.direction && card.direction !== 'custom' ?
+    cardDirections.find(({ key }) => key === card.direction)?.label : null;
+  const label = [type, direction].filter(Boolean).join(' · ');
+  return label ? `<p class="meta" data-card-review-format>${escape(label)}</p>` : '';
+}
+
 function ratingButtons(action) {
   return `<fieldset class="card-rating">
     <legend>Как удалось вспомнить?</legend>
@@ -2196,6 +2220,7 @@ function cardContent(active) {
   const cards = availableCards(active);
   const card = cards[0];
   if (active.batch && !card) {
+    if (active.batch.collectionId) return '<p>В подборке больше нет карточек к повторению.</p>';
     return `<p>Карточек для этого шага больше нет.</p>
       <div class="actions">${button('#/plan', 'К плану занятия')}</div>`;
   }
@@ -2218,12 +2243,14 @@ function cardContent(active) {
     <article class="memory-card" aria-labelledby="card-prompt">
       ${lesson ? `<p class="meta">${escape(lesson.title)}</p>` :
         card.source === 'anki' ? '<p class="meta">Из Anki</p>' : ''}
+      ${cardReviewFormat(card)}
       <h3 id="card-prompt">${cardText(card.prompt)}</h3>
       ${active.answer === null
         ? '<button class="button primary card-reveal" type="button" data-action="card-reveal">Показать ответ</button>'
         : `<div class="feedback" id="card-answer" tabindex="-1">
             <p class="feedback-title">Ответ</p>
             <p>${cardText(active.answer)}</p>
+            ${cardDetails(active.answerDetails)}
           </div>
           ${active.review
             ? `<button class="button primary" type="button" data-action="card-rate">
@@ -2326,7 +2353,8 @@ async function loadCards(active, focusSelector) {
   active.error = '';
   active.refresh = false;
   try {
-    active.data = await request('cards');
+    const collection = active.batch?.collectionId;
+    active.data = await request(collection ? 'cards?' + new URLSearchParams({ collectionId: collection }) : 'cards');
     if (active.batch) {
       if (active.cardIds === null) {
         active.cardIds = active.data.cards.filter(card => card.available).slice(0, active.batch.limit).map(card => card.id);
@@ -2334,9 +2362,10 @@ async function loadCards(active, focusSelector) {
         active.cardIds = [];
       }
     }
-  } catch {
+  } catch (error) {
     active.data = null;
-    active.error = 'Не удалось загрузить список карточек. Проверьте связь с NihongoAI и попробуйте ещё раз.';
+    active.error = error.status === 404 && active.batch?.collectionId ? 'Подборка карточек не найдена.'
+      : 'Не удалось загрузить список карточек. Проверьте связь с NihongoAI и попробуйте ещё раз.';
   }
   if (revealed) {
     const current = active.data && availableCards(active)[0];
@@ -2492,6 +2521,7 @@ async function handleCards(control) {
     });
     if (revealing) {
       active.answer = data.answer;
+      active.answerDetails = data.details;
     } else {
       if (active.batch) {
         active.ratedInBatch.add(card.id);
@@ -2542,9 +2572,11 @@ function cardLibraryPage() {
             <input id="card-search" name="q" type="search" maxlength="200" placeholder="По-русски или по-японски">
             <button type="submit" class="button outline">Найти</button>
           </div>
+          ${cardFilterControls(course.lessons, escape)}
         </form>
         <button type="button" class="button primary" data-action="card-library-create">Создать карточку</button>
       </div>
+      <div id="card-collection-controls"></div>
       <p id="card-library-count" class="sr-only" role="status"></p>
       <div id="card-library-results"></div>
     </section>
@@ -2570,7 +2602,9 @@ function managedCardContext(card) {
 
 function cardLibraryResults(active) {
   if (!active.loaded) return active.busy ? '<p role="status">Загружаем карточки…</p>' : '';
-  if (!active.cards.length) return `<p role="status">${active.q ? 'По этому запросу ничего не найдено.' : 'Карточек пока нет.'}</p>`;
+  if (!active.cards.length) {
+    return `<p role="status">${Object.keys(active.filter).length ? 'По этому запросу ничего не найдено.' : 'Карточек пока нет.'}</p>`;
+  }
   return `<ul class="managed-cards">${active.cards.map(card => {
     const context = managedCardContext(card);
     return `<li class="memory-card" data-managed-card="${escape(card.id)}">
@@ -2595,10 +2629,15 @@ function cardTextVersions(screen) {
     <summary>Предыдущие версии</summary>
     <ol class="card-history-list">${previous.map(version => {
       const context = [managedLessonTitle(version.linkedLessonId), version.sourceLabel].filter(Boolean).join(' · ');
+      const { prompt, answer } = cardEditorFaces(version);
+      const metadata = [cardTypes.find(({ key }) => key === version.cardType)?.label,
+        version.direction !== 'custom' && cardDirections.find(({ key }) => key === version.direction)?.label].filter(Boolean);
       return `<li>
         <p>${cardTime(version.createdAt)}${context ? ` · ${escape(context)}` : ''}</p>
-        <p class="managed-card-prompt"><strong>Вопрос</strong> ${cardText(version.prompt)}</p>
-        <p class="managed-card-prompt"><strong>Ответ</strong> ${cardText(version.answer)}</p>
+        ${metadata.length ? `<p class="meta">${escape(metadata.join(' · '))}</p>` : ''}
+        <p class="managed-card-prompt"><strong>${escape(prompt)}</strong> ${cardText(version.prompt)}</p>
+        <p class="managed-card-prompt"><strong>${escape(answer)}</strong> ${cardText(version.answer)}</p>
+        ${cardDetails(version.details)}
         ${screen.stale ? '' : `<button type="button" class="button outline" data-action="card-library-restore"
           data-version="${escape(version.contentVersion)}">Восстановить как новую версию</button>`}
       </li>`;
@@ -2606,15 +2645,72 @@ function cardTextVersions(screen) {
   </details>`;
 }
 
+const directionalCardType = type => type === 'text' || type === 'sentence-translation';
+const reversibleCard = card => directionalCardType(card?.cardType ?? 'text') &&
+  ['ja-ru', 'ru-ja'].includes(card?.direction);
+const clozeEditorHint = 'Обозначьте пропуск, например ＿＿. В ответе укажите, чем его заполнить.';
+const cardTypeFaces = {
+  'kanji-reading': ['Кандзи', 'Чтение', 'Запишите знак или слово с кандзи.'],
+  'kanji-meaning': ['Кандзи', 'Значение', 'Запишите знак, значение которого нужно вспомнить.'],
+  'kanji-writing': ['Подсказка к записи', 'Кандзи', 'Укажите значение и, если нужно, чтение.'],
+  cloze: ['Фраза с пропуском', 'Ответ для пропуска'],
+  grammar: ['Условие', 'Грамматическая форма', 'Опишите задачу или дайте фразу с пропуском.'],
+  'sentence-translation': ['Исходное предложение', 'Перевод', 'Укажите фразу для перевода.'],
+  error: ['Фраза с ошибкой', 'Исправленная фраза', 'Предложите найти и исправить ошибку.'],
+  'similar-words': ['Слова для сравнения', 'Различие между словами', 'Укажите слова и ситуацию, если она важна.'],
+  naturalness: ['Фраза для оценки', 'Естественный вариант', 'Укажите исходную фразу и контекст.'],
+};
+
+function cardEditorFaces({ cardType = 'text', direction = 'custom' } = {}) {
+  const [prompt, answer, hint = ''] = cardTypeFaces[cardType] ?? ['Вопрос', 'Ответ'];
+  if (!directionalCardType(cardType)) return { prompt, answer, hint };
+  if (direction === 'ja-ru') return { prompt: 'Японский текст', answer: 'Русский перевод', hint };
+  if (direction === 'ru-ja') return { prompt: 'Русский текст', answer: 'Японский перевод', hint };
+  return { prompt, answer, hint };
+}
+
+function cardEditorDetails(screen, details) {
+  const open = screen.detailsOpen ?? cardDetailFields.some(({ key }) => details[key]);
+  return `<details id="card-editor-details"${open ? ' open' : ''}>
+    <summary>Дополнительные поля</summary>
+    <div class="managed-card-form">${cardDetailFields.map(({ key, label, maxLength }) => {
+      const id = 'card-editor-detail-' + key;
+      const name = 'detail-' + key;
+      const value = details[key] ?? '';
+      const control = key === 'level'
+        ? `<select id="${id}" name="${name}"><option value="">Не указан</option>
+          ${cardLevels.map(level => `<option value="${level}"${value === level ? ' selected' : ''}>${level}</option>`).join('')}</select>`
+        : maxLength > 300
+          ? `<textarea id="${id}" name="${name}" rows="2" maxlength="${maxLength}">\n${escape(value)}</textarea>`
+          : `<input id="${id}" name="${name}" type="text" maxlength="${maxLength}" value="${escape(value)}">`;
+      return `<label for="${id}">${escape(label)}</label>${control}`;
+    }).join('')}</div>
+  </details>`;
+}
+
 function cardEditor(screen) {
   const draft = screen.draft ?? screen.card ?? {};
+  const { cardType = 'text', direction = 'custom', details = {} } = draft;
+  const { prompt, answer, hint } = cardEditorFaces(draft);
   return `<section class="memory-card managed-card-workflow" aria-labelledby="card-workflow-title">
-    <h2 id="card-workflow-title" tabindex="-1">${screen.card ? 'Редактировать карточку' : 'Создать карточку'}</h2>
+    <h2 id="card-workflow-title" tabindex="-1">${screen.card ? 'Редактировать карточку' : screen.reverseOf ? 'Новая обратная карточка' : 'Создать карточку'}</h2>
     ${screen.card ? `<p class="meta">${escape(managedCardContext(screen.card))}</p>` : ''}
+    ${screen.reverseOf ? '<p class="meta">У обратной карточки будет своё расписание повторений.</p>' : ''}
     <form id="card-editor-form" class="managed-card-form">
-      <label for="card-editor-prompt">Вопрос</label>
-      <textarea id="card-editor-prompt" name="prompt" rows="3" maxlength="2000" required>\n${escape(draft.prompt ?? '')}</textarea>
-      <label for="card-editor-answer">Ответ</label>
+      <label for="card-editor-type">Тип карточки</label>
+      <select id="card-editor-type" name="cardType">
+        ${cardTypes.filter(({ key }) => !screen.card || direction === 'custom' || directionalCardType(key))
+          .map(({ key, label }) => `<option value="${key}"${key === cardType ? ' selected' : ''}>${escape(label)}</option>`).join('')}
+      </select>
+      <label for="card-editor-direction">Направление</label>
+      <select id="card-editor-direction" name="direction"${screen.card || !directionalCardType(cardType) ? ' disabled' : ''}>
+        ${cardDirections.map(({ key, label }) => `<option value="${key}"${key === direction ? ' selected' : ''}>${escape(label)}</option>`).join('')}
+      </select>
+      <label for="card-editor-prompt" data-card-face-label="prompt">${escape(prompt)}</label>
+      <p class="meta" id="card-editor-prompt-hint"${cardType === 'cloze' ? '' : ' hidden'}>${cardType === 'cloze' ? clozeEditorHint : ''}</p>
+      <textarea id="card-editor-prompt" name="prompt" rows="3" maxlength="2000" placeholder="${escape(hint)}"
+        aria-describedby="card-editor-prompt-hint" required>\n${escape(draft.prompt ?? '')}</textarea>
+      <label for="card-editor-answer" data-card-face-label="answer">${escape(answer)}</label>
       <textarea id="card-editor-answer" name="answer" rows="3" maxlength="6000" required>\n${escape(draft.answer ?? '')}</textarea>
       <label for="card-editor-lesson">Связанный урок</label>
       <select id="card-editor-lesson" name="linkedLessonId">
@@ -2624,10 +2720,13 @@ function cardEditor(screen) {
       </select>
       <label for="card-editor-source">Источник <span class="meta">(необязательно)</span></label>
       <input id="card-editor-source" name="sourceLabel" type="text" maxlength="300" value="${escape(draft.sourceLabel ?? '')}">
+      ${cardEditorDetails(screen, details)}
       <div class="actions">
         ${screen.stale
           ? '<button type="button" class="button primary" data-action="card-library-reload">Загрузить текущую версию</button>'
           : '<button type="submit" class="button primary">Сохранить</button>'}
+        ${!screen.stale && reversibleCard(screen.card) ?
+          '<button type="button" class="button outline" data-action="card-library-reverse">Создать обратную карточку</button>' : ''}
         <button type="button" class="button outline" data-action="card-library-cancel">Отмена</button>
       </div>
     </form>
@@ -2636,13 +2735,15 @@ function cardEditor(screen) {
 }
 
 function earlyCardReview(active) {
-  const { card, answer } = active.screen;
+  const { card, answer, details } = active.screen;
   return `<section class="memory-card managed-card-workflow" aria-labelledby="card-workflow-title">
     <h2 id="card-workflow-title">Повторение карточки</h2>
+    ${cardReviewFormat(card)}
     <h3 class="managed-card-prompt">${cardText(card.prompt)}</h3>
     <div class="feedback" id="managed-card-answer" tabindex="-1">
       <p class="feedback-title">Ответ</p>
       <p class="managed-card-prompt">${cardText(answer)}</p>
+      ${cardDetails(details)}
     </div>
     ${active.pending ? `<button type="button" class="button primary" data-action="card-library-rate"
       data-rating="${escape(active.pending.rating)}">Повторить отправку оценки «${cardRatings[active.pending.rating]}»</button>`
@@ -2664,6 +2765,8 @@ function renderCardLibrary(active, focus) {
   workflow.hidden = !active.screen;
   workflow.innerHTML = !active.screen ? '' : active.screen.mode === 'review' ? earlyCardReview(active) : cardEditor(active.screen);
   panel.querySelectorAll('button[aria-disabled="true"]').forEach(button => button.removeAttribute('aria-disabled'));
+  const collectionSelect = panel.querySelector('#card-collection-select');
+  collectionSelect?.removeAttribute('aria-disabled');
   if (restoreFocus) (panel.querySelector(focus) ?? panel.querySelector('#card-search')).focus();
 }
 
@@ -2671,8 +2774,8 @@ function setCardLibraryBusy(active) {
   active.busy = true;
   main.querySelectorAll('#card-library button').forEach(button => button.setAttribute('aria-disabled', 'true'));
   main.querySelectorAll('#card-editor-form textarea, #card-editor-form input').forEach(input => { input.readOnly = true; });
-  const lesson = main.querySelector('#card-editor-lesson');
-  if (lesson) lesson.disabled = true;
+  main.querySelectorAll('#card-editor-form select').forEach(select => { select.disabled = true; });
+  main.querySelector('#card-collection-select')?.setAttribute('aria-disabled', 'true');
 }
 
 async function loadCardLibrary(active, { append = false, focus } = {}) {
@@ -2681,7 +2784,8 @@ async function loadCardLibrary(active, { append = false, focus } = {}) {
   setCardLibraryBusy(active);
   if (!active.loaded) main.querySelector('#card-library-results').innerHTML = cardLibraryResults(active);
   try {
-    const params = new URLSearchParams({ q: active.q, offset, limit: 30 });
+    const params = new URLSearchParams({ ...active.filter, offset, limit: 30 });
+    if (!active.collections) void loadCardCollections(active);
     const { cards, hasMore } = await request('cards/editor?' + params);
     active.cards = append ? [...active.cards, ...cards] : cards;
     active.hasMore = hasMore;
@@ -2693,6 +2797,83 @@ async function loadCardLibrary(active, { append = false, focus } = {}) {
   }
   active.busy = false;
   renderCardLibrary(active, focus);
+}
+
+function renderCardCollections(active, focus) {
+  if (cardLibrary !== active) return;
+  const controls = main.querySelector('#card-collection-controls');
+  controls.innerHTML = collectionControls(active, escape);
+  if (focus) controls.querySelector(focus)?.focus();
+}
+
+async function loadCardCollections(active) {
+  try {
+    const { collections } = await request('cards/collections');
+    if (cardLibrary !== active) return;
+    active.collections = collections;
+    if (!collections.some(item => item.id === active.collectionId)) active.collectionId = '';
+    renderCardCollections(active);
+  } catch { /* The existing library and its ad hoc search are available independently. */ }
+}
+
+function chooseCardCollection(active, id) {
+  if (active.busy) return;
+  const collection = active.collections.find(item => item.id === id);
+  active.collectionId = collection?.id ?? '';
+  active.pendingCollection = null;
+  renderCardCollections(active, '#card-collection-select');
+  if (!collection) return;
+  active.filter = collection.filter;
+  active.notice = '';
+  active.error = '';
+  applyCardFilter(main.querySelector('#card-search-form'), active.filter);
+  void loadCardLibrary(active, { focus: '#card-collection-select' });
+}
+
+async function saveCardCollection(active, action, form) {
+  if (!active?.collections || active.busy) return;
+  const selected = active.collections.find(item => item.id === active.collectionId);
+  if (action === 'remove' && !selected) return;
+  const filter = readCardFilter(main.querySelector('#card-search-form'));
+  const name = form.elements.name.value.trim();
+  if (action === 'save' && !name) {
+    form.elements.name.focus();
+    return;
+  }
+  const id = selected?.id ?? active.pendingCollection?.id ?? crypto.randomUUID();
+  const data = action === 'remove' ? { action, id, revision: selected.revision }
+    : { action, id, revision: selected?.revision, name, filter };
+  active.pendingCollection = selected ? null : data;
+  active.notice = '';
+  active.error = '';
+  setCardLibraryBusy(active);
+  try {
+    const { collection, removed } = await postCard('cards/collections', data);
+    if (cardLibrary !== active) return;
+    active.pendingCollection = null;
+    if (collection) {
+      active.collectionId = collection.id;
+      active.collections = selected ? active.collections.map(item => item.id === collection.id ? collection : item)
+        : [...active.collections, collection];
+      active.filter = collection.filter;
+      active.notice = 'Подборка сохранена.';
+    } else {
+      active.collectionId = '';
+      active.collections = active.collections.filter(item => item.id !== removed);
+      active.notice = 'Подборка удалена.';
+    }
+    renderCardCollections(active, '#card-collection-select');
+    await loadCardLibrary(active, { focus: '#card-collection-select' });
+  } catch (error) {
+    if (cardLibrary !== active) return;
+    if (error.status === 409) {
+      active.pendingCollection = null;
+      await loadCardCollections(active);
+    }
+    active.busy = false;
+    active.error = error.status ? error.message : 'Не удалось сохранить изменение подборки. Попробуйте ещё раз.';
+    renderCardLibrary(active, '#card-library-error');
+  }
 }
 
 function managedCardFocus(card) {
@@ -2710,8 +2891,34 @@ function postCard(path, body, signal) {
 
 function editorDraft(form) {
   const values = new FormData(form);
+  const cardType = values.get('cardType');
+  const direction = directionalCardType(cardType) ? form.elements.direction.value : 'custom';
+  const details = Object.fromEntries(cardDetailFields.flatMap(({ key }) => {
+    const value = values.get('detail-' + key)?.trim();
+    return value ? [[key, value]] : [];
+  }));
   return { prompt: values.get('prompt'), answer: values.get('answer'),
-    linkedLessonId: values.get('linkedLessonId') || null, sourceLabel: values.get('sourceLabel').trim() || null };
+    linkedLessonId: values.get('linkedLessonId') || null, sourceLabel: values.get('sourceLabel').trim() || null,
+    cardType, direction, details };
+}
+
+function syncCardEditorFaces(form, screen) {
+  const { cardType, direction } = form.elements;
+  const directional = directionalCardType(cardType.value);
+  if (!directional) direction.value = 'custom';
+  direction.disabled = Boolean(screen.card) || !directional;
+  const { prompt, answer, hint } = cardEditorFaces({ cardType: cardType.value, direction: direction.value });
+  form.querySelector('[data-card-face-label="prompt"]').textContent = prompt;
+  form.querySelector('[data-card-face-label="answer"]').textContent = answer;
+  form.elements.prompt.placeholder = hint;
+  const note = form.querySelector('#card-editor-prompt-hint');
+  note.hidden = cardType.value !== 'cloze';
+  note.textContent = note.hidden ? '' : clozeEditorHint;
+}
+
+function captureCardEditor(screen, form) {
+  screen.draft = editorDraft(form);
+  screen.detailsOpen = form.querySelector('#card-editor-details').open;
 }
 
 async function openManagedCard(active, card, early = false) {
@@ -2722,8 +2929,8 @@ async function openManagedCard(active, card, early = false) {
   let focus = '#card-editor-prompt';
   try {
     if (early) {
-      const { answer } = await postCard('cards/reveal', { ...cardIdentity(card), early: true });
-      active.screen = { mode: 'review', card, answer };
+      const { answer, details } = await postCard('cards/reveal', { ...cardIdentity(card), early: true });
+      active.screen = { mode: 'review', card, answer, details };
       focus = '#managed-card-answer';
     } else {
       const details = await request('cards/editor?' + new URLSearchParams({ cardId: card.id }));
@@ -2810,6 +3017,13 @@ function handleCardLibrary(control) {
         location.hash = active.screen.fromLibrary.href;
         break;
       }
+      if (active.screen?.reverseOf) {
+        active.screen = active.screen.reverseOf;
+        active.pending = null;
+        active.error = '';
+        renderCardLibrary(active, '[data-action="card-library-reverse"]');
+        break;
+      }
       active.screen = null;
       active.pending = null;
       active.error = '';
@@ -2829,9 +3043,23 @@ function handleCardLibrary(control) {
       void saveManagedCard(active, { action, ...cardIdentity(card) });
       break;
     case 'restore': {
-      active.screen.draft = editorDraft(main.querySelector('#card-editor-form'));
+      captureCardEditor(active.screen, main.querySelector('#card-editor-form'));
       active.screen.historyOpen = true;
       void saveManagedCard(active, { action: 'restore-version', ...cardIdentity(card), restoreVersion: control.dataset.version });
+      break;
+    }
+    case 'reverse': {
+      const source = active.screen;
+      if (!reversibleCard(source?.card) || source.stale) break;
+      captureCardEditor(source, main.querySelector('#card-editor-form'));
+      source.historyOpen = main.querySelector('#card-text-versions')?.open;
+      const { prompt, answer, direction } = source.draft;
+      active.screen = { mode: 'edit', reverseOf: source, detailsOpen: source.detailsOpen,
+        draft: { ...source.draft, prompt: answer, answer: prompt, direction: direction === 'ja-ru' ? 'ru-ja' : 'ja-ru' } };
+      active.pending = null;
+      active.error = '';
+      active.notice = '';
+      renderCardLibrary(active, '#card-editor-prompt');
       break;
     }
     case 'rate':
@@ -4433,10 +4661,12 @@ function offlinePractice() {
   const card = offlineCandidate();
   if (!card) return '<p>В этом наборе сейчас нет карточек к повторению.</p>';
   return `<article class="memory-card offline-practice" aria-labelledby="offline-question">
+    ${cardReviewFormat(card)}
     <h2 id="offline-question" class="managed-card-prompt" tabindex="-1">${cardText(card.prompt)}</h2>
     ${offlineAnswerRevealed(card) ? `<div class="feedback" id="offline-answer" tabindex="-1">
       <p class="feedback-title">Ответ</p>
       <p class="managed-card-prompt">${cardText(card.answer)}</p>
+      ${cardDetails(card.details)}
     </div>${ratingButtons('offline-rate')}` :
       '<button class="button primary card-reveal" type="button" data-action="offline-reveal">Показать ответ</button>'}
   </article>`;
@@ -4719,6 +4949,10 @@ function handleOffline(control) {
 main.addEventListener('click', event => {
   const control = event.target.closest('[data-action]');
   const action = control?.dataset.action;
+  if (action === 'card-collection-remove') {
+    void saveCardCollection(cardLibrary, 'remove', control.form);
+    return;
+  }
   if (action === 'skill-progress-reload' && skillProgressView) {
     void loadSkillProgress(skillProgressView);
     return;
@@ -4853,6 +5087,15 @@ main.addEventListener('pointerdown', event => {
 main.addEventListener('change', event => {
   const radio = event.target;
   recordFoundationDraft(radio);
+  if (radio.id === 'card-collection-select' && cardLibrary) {
+    if (cardLibrary.busy) radio.value = cardLibrary.collectionId;
+    else chooseCardCollection(cardLibrary, radio.value);
+    return;
+  }
+  if (radio.form?.id === 'card-editor-form' && ['cardType', 'direction'].includes(radio.name) && cardLibrary?.screen) {
+    syncCardEditorFaces(radio.form, cardLibrary.screen);
+    return;
+  }
   if (radio.id === 'skill-progress-level' && skillProgressView && coverageLevels.includes(radio.value)) {
     lastSkillProgressLevel = skillProgressView.level = radio.value;
     renderSkillProgress(skillProgressView);
@@ -4884,6 +5127,11 @@ main.addEventListener('change', event => {
 });
 
 main.addEventListener('submit', async event => {
+  if (event.target.id === 'card-collection-form') {
+    event.preventDefault();
+    await saveCardCollection(cardLibrary, 'save', event.target);
+    return;
+  }
   if (event.target.hasAttribute('data-supplemental-answer')) {
     event.preventDefault();
     if (foundationsView) await answerFoundation(foundationsView, new FormData(event.target).get('answer'));
@@ -4950,15 +5198,20 @@ main.addEventListener('submit', async event => {
     const active = cardLibrary;
     if (!active || active.busy) return;
     if (event.target.id === 'card-search-form') {
-      active.q = new FormData(event.target).get('q').trim();
+      active.filter = readCardFilter(event.target);
       active.error = '';
       active.notice = '';
       active.pending = null;
       await loadCardLibrary(active, { focus: '#card-search' });
     } else if (active.screen && !active.screen.stale) {
       const { card } = active.screen;
-      active.screen.draft = editorDraft(event.target);
+      captureCardEditor(active.screen, event.target);
       active.screen.historyOpen = main.querySelector('#card-text-versions')?.open;
+      if (active.screen.reverseOf && active.screen.draft.prompt.length > 2000) {
+        active.error = libraryPromptLimit;
+        renderCardLibrary(active, '#card-editor-prompt');
+        return;
+      }
       await saveManagedCard(active, { action: card ? 'edit' : 'create', ...(card ? cardIdentity(card) : {}), ...active.screen.draft });
     }
     return;

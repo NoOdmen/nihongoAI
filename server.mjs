@@ -3,6 +3,7 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import { readFileSync, mkdirSync } from 'node:fs';
 import { access } from 'node:fs/promises';
 import { join } from 'node:path';
+import { cardDetailFields, cardDirections, cardLevels, cardTypes } from './public/card-format.js';
 import { loadCourse, grade, publicCourse } from './lib/course.mjs';
 import { verifyCourseAssessment } from './lib/course-assessment.mjs';
 import { coverageTopicSkills, loadCourseCoverage } from './lib/course-coverage.mjs';
@@ -199,6 +200,8 @@ const askTutor = createTutor({
 const staticFiles = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
   ['/app.js', ['app.js', 'text/javascript; charset=utf-8']],
+  ['/card-format.js', ['card-format.js', 'text/javascript; charset=utf-8']],
+  ['/card-collection-view.js', ['card-collection-view.js', 'text/javascript; charset=utf-8']],
   ['/lesson-route.js', ['lesson-route.js', 'text/javascript; charset=utf-8']],
   ['/recovery.js', ['recovery.js', 'text/javascript; charset=utf-8']],
   ['/recovery-audio.js', ['recovery-audio.js', 'text/javascript; charset=utf-8']],
@@ -400,6 +403,91 @@ async function offlineCardAction(request, path) {
 }
 
 const editorActions = new Set(['create', 'edit', 'pause', 'resume', 'restore-version']);
+const cardTypeKeys = new Set(cardTypes.map(type => type.key));
+const cardDirectionKeys = new Set(cardDirections.map(direction => direction.key));
+const cardOrigins = new Set(['course', 'anki', 'manual']);
+const detailKeys = new Set(cardDetailFields.map(field => field.key));
+const filterKeys = ['q', 'cardType', 'direction', 'origin', 'level', 'lessonId', 'chapter'];
+
+function cardFormatInput(body) {
+  const { cardType, direction, details } = body;
+  if ((cardType !== undefined && !cardTypeKeys.has(cardType)) ||
+      (direction !== undefined && !cardDirectionKeys.has(direction)) ||
+      (cardType !== undefined && !['text', 'sentence-translation'].includes(cardType) &&
+        direction !== undefined && direction !== 'custom')) {
+    throw new RequestError(400, 'Проверьте тип карточки и направление.');
+  }
+  const format = {};
+  if (cardType !== undefined) format.cardType = cardType;
+  if (direction !== undefined) format.direction = direction;
+  if (details === undefined) return format;
+  if (!details || typeof details !== 'object' || Array.isArray(details) ||
+      Object.keys(details).some(key => !detailKeys.has(key))) {
+    throw new RequestError(400, 'Проверьте дополнительные поля карточки.');
+  }
+  format.details = {};
+  for (const { key, maxLength } of cardDetailFields) {
+    if (!Object.hasOwn(details, key)) continue;
+    if (!isCardText(details[key], maxLength)) throw new RequestError(400, 'Проверьте дополнительные поля карточки.');
+    const value = details[key].trim();
+    if (!value) continue;
+    if (key === 'level' && !cardLevels.includes(value)) throw new RequestError(400, 'Выберите уровень JLPT.');
+    format.details[key] = value;
+  }
+  return format;
+}
+
+function cardFilter(source) {
+  if (!source || typeof source !== 'object' || Array.isArray(source) ||
+      Object.keys(source).some(key => !filterKeys.includes(key))) {
+    throw new RequestError(400, 'Проверьте фильтры карточек.');
+  }
+  const filter = {};
+  for (const key of filterKeys) {
+    if (!Object.hasOwn(source, key)) continue;
+    if (!isCardText(source[key], 200)) throw new RequestError(400, 'Проверьте фильтры карточек.');
+    const value = source[key].trim();
+    if (value) filter[key] = value;
+  }
+  if ((filter.cardType && !cardTypeKeys.has(filter.cardType)) ||
+      (filter.direction && !cardDirectionKeys.has(filter.direction)) ||
+      (filter.origin && !cardOrigins.has(filter.origin)) ||
+      (filter.level && !cardLevels.includes(filter.level)) ||
+      (filter.lessonId && !lessonIds.has(filter.lessonId))) {
+    throw new RequestError(400, 'Проверьте фильтры карточек.');
+  }
+  return filter;
+}
+
+function cardCollectionFor(request) {
+  const id = new URL(request.url, 'http://localhost').searchParams.get('collectionId');
+  if (id === null) return null;
+  if (!isUuid(id)) throw new RequestError(400, 'Укажите подборку карточек.');
+  const collection = progress.cardCollections?.get(id.toLowerCase());
+  if (!collection) throw new RequestError(404, 'Подборка карточек не найдена.');
+  return collection;
+}
+
+async function cardCollectionAction(request) {
+  const collections = progress.cardCollections;
+  if (!collections) throw new RequestError(501, 'Подборки карточек доступны в локальном профиле.');
+  if (request.method === 'GET') return { collections: collections.list() };
+  const body = await readJson(request);
+  if (!isUuid(body?.id) || !['save', 'remove'].includes(body.action) ||
+      (body.revision !== undefined && (!isCardRevision(body.revision) || body.revision < 1))) {
+    throw new RequestError(400, 'Проверьте запрос к подборке.');
+  }
+  const id = body.id.toLowerCase();
+  if (body.action === 'remove') {
+    if (body.revision === undefined) throw new RequestError(400, 'Укажите версию подборки.');
+    if (!collections.remove(id, body.revision)) throw new RequestError(409, 'Подборка уже изменилась.');
+    return { removed: id };
+  }
+  if (!isCardText(body.name, 80) || !body.name.trim()) throw new RequestError(400, 'Введите название подборки.');
+  const collection = collections.save({ id, revision: body.revision, name: body.name.trim(), filter: cardFilter(body.filter) });
+  if (!collection) throw new RequestError(409, 'Подборка уже изменилась.');
+  return { collection };
+}
 
 function listPage(params, defaultLimit) {
   const index = (name, fallback) => {
@@ -427,9 +515,8 @@ async function cardEditorAction(request) {
       if (!detail) throw new RequestError(404, 'Карточка не найдена.');
       return detail;
     }
-    const q = params.get('q') ?? '';
-    if (!isCardText(q, 200)) throw new RequestError(400, 'Проверьте строку поиска.');
-    return editor.list({ q, ...listPage(params, 100) });
+    const filter = cardFilter(Object.fromEntries(filterKeys.filter(key => params.has(key)).map(key => [key, params.get(key)])));
+    return editor.list({ ...filter, ...listPage(params, 100) });
   }
 
   const body = await readJson(request, 64 * 1024);
@@ -452,7 +539,8 @@ async function cardEditorAction(request) {
         (sourceLabel !== null && !isCardText(sourceLabel, 300))) {
       throw new RequestError(400, 'Проверьте текст карточки, связанный урок и источник.');
     }
-    Object.assign(data, { prompt: body.prompt, answer: body.answer, linkedLessonId, sourceLabel: sourceLabel?.trim() || null });
+    Object.assign(data, { prompt: body.prompt, answer: body.answer, linkedLessonId, sourceLabel: sourceLabel?.trim() || null },
+      cardFormatInput(body));
   }
   if (action === 'restore-version') {
     if (!isCardKey(body.restoreVersion)) throw new RequestError(400, 'Укажите версию для восстановления.');
@@ -2011,13 +2099,16 @@ const server = createServer(async (request, response) => {
     } else if ((method === 'GET' || method === 'POST') && path === '/api/library/annotations') {
       json(response, 200, await localAnnotations(request));
     } else if (method === 'GET' && path === '/api/cards') {
-      json(response, 200, progress.listCards?.() ?? {
+      const collection = cardCollectionFor(request);
+      json(response, 200, progress.listCards?.(undefined, collection?.filter) ?? {
         supported: false,
         cards: [],
         summary: { due: 0, new: 0, future: 0, nextDueAt: null },
       });
     } else if ((method === 'GET' || method === 'POST') && path === '/api/cards/editor') {
       json(response, 200, await cardEditorAction(request));
+    } else if ((method === 'GET' || method === 'POST') && path === '/api/cards/collections') {
+      json(response, 200, await cardCollectionAction(request));
     } else if ((method === 'GET' || method === 'POST') && path === '/api/cards/candidates') {
       json(response, 200, await cardCandidateAction(request));
     } else if (method === 'POST' && ['/api/cards/offline/prepare', '/api/cards/offline/review'].includes(path)) {

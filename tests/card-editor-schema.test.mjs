@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
+import { openCardEditor } from '../lib/card-editor.mjs';
 import { migrateProgress, progressSchemaVersion } from '../lib/schema.mjs';
 
 function seedV8(database) {
@@ -40,12 +42,12 @@ test('миграция v8 сохраняет восстановленную па
   const origins = database.prepare('SELECT id, origin_kind, linked_lesson_id FROM flashcards ORDER BY id').all();
   assert.deepEqual(origins.map(Object.values), [['anki-card', 'anki', null], ['course-card', 'course', null]]);
   const versions = database.prepare(`
-    SELECT card_id, content_version, prompt, answer, created_at
+    SELECT card_id, content_version, prompt, answer, created_at, card_type, direction, details_json
     FROM flashcard_content_versions ORDER BY card_id
   `);
   assert.deepEqual(versions.all().map(Object.values), [
-    ['anki-card', 'anki-1', '例', '答', '2026-01-02T10:00:00.000Z'],
-    ['course-card', 'course-1', '問', '答', '2026-01-01T10:00:00.000Z'],
+    ['anki-card', 'anki-1', '例', '答', '2026-01-02T10:00:00.000Z', 'text', 'custom', null],
+    ['course-card', 'course-1', '問', '答', '2026-01-01T10:00:00.000Z', 'text', 'custom', null],
   ]);
   assert.throws(() => database.exec("DELETE FROM flashcards WHERE id = 'anki-card'"), /FOREIGN KEY constraint failed/u);
   assert.throws(() => database.exec("UPDATE flashcards SET origin_kind = 'manual' WHERE id = 'anki-card'"),
@@ -64,4 +66,65 @@ test('миграция v8 сохраняет восстановленную па
   assert.deepEqual(Object.values(manual), [
     'manual-1', '言葉', 'слово', 'linked-lesson', 'Личная заметка', '2026-01-04T10:00:00.000Z',
   ]);
+});
+
+test('редактор сохраняет метаданные в версиях и не меняет направление и расписание карточки', () => {
+  using database = new DatabaseSync(':memory:');
+  migrateProgress(database);
+  const editor = openCardEditor(database);
+  const request = {
+    requestId: 'original', prompt: '申し込みます', answer: 'подам заявку',
+    cardType: 'sentence-translation', direction: 'ja-ru', details: { level: 'N4', reading: 'もうしこみます' },
+  };
+  const initial = editor.mutate('create', request);
+  const { id, revision, contentVersion } = initial.card;
+  assert.deepEqual(editor.mutate('create', { ...request, details: { reading: 'もうしこみます', level: 'N4' } }), initial);
+  assert.equal(editor.detail(id).versions[0].cardType, 'sentence-translation');
+  assert.equal(editor.list({ level: 'N4' }).cards[0].id, id);
+  const schedulingState = database.prepare('SELECT config_id, due_at, state_json FROM flashcards WHERE id = ?');
+  const originalSchedule = schedulingState.get(id);
+
+  const edit = { requestId: 'update', cardId: id, revision, contentVersion, prompt: request.prompt, answer: 'запишусь' };
+  assert.equal(editor.mutate('edit', { ...edit, direction: 'ru-ja' }), null);
+  assert.equal(editor.mutate('edit', { ...edit, cardType: 'grammar' }), null);
+  const changed = editor.mutate('edit', edit).card;
+  assert.deepEqual(changed.details, request.details);
+  assert.equal(changed.direction, 'ja-ru');
+  assert.notEqual(changed.contentVersion, contentVersion);
+  const cleared = editor.mutate('edit', {
+    ...edit, requestId: 'clear', revision: changed.revision, contentVersion: changed.contentVersion,
+    cardType: 'text', details: null,
+  }).card;
+  assert.equal(cleared.details, undefined);
+  assert.deepEqual(editor.mutate('edit', edit), { card: changed });
+  const restored = editor.mutate('restore-version', {
+    requestId: 'restore', cardId: id, revision: cleared.revision, contentVersion: cleared.contentVersion,
+    restoreVersion: contentVersion,
+  }).card;
+  assert.deepEqual(restored.details, request.details);
+  assert.equal(restored.cardType, 'sentence-translation');
+  assert.equal(restored.direction, 'ja-ru');
+  assert.equal(restored.answer, 'подам заявку');
+  assert.deepEqual(schedulingState.get(id), originalSchedule);
+  assert.equal(editor.exportEditor().versions.filter(version => version.cardId === id).length, 4);
+  assert.throws(() => database.exec("UPDATE flashcards SET details_json = '[]'"), /CHECK constraint failed/u);
+
+  const reverse = editor.mutate('create', {
+    ...request, requestId: 'reverse', prompt: request.answer, answer: request.prompt, direction: 'ru-ja',
+  }).card;
+  assert.notEqual(reverse.id, id);
+  assert.equal(reverse.direction, 'ru-ja');
+  assert.notEqual(schedulingState.get(reverse.id).state_json, originalSchedule.state_json);
+});
+
+test('старый формат квитанции совпадает с явными значениями формата по умолчанию', () => {
+  using database = new DatabaseSync(':memory:');
+  migrateProgress(database);
+  const editor = openCardEditor(database);
+  const body = { requestId: 'legacy', prompt: '鳥', answer: 'птица' };
+  const created = editor.mutate('create', body);
+  const legacyFingerprint = createHash('sha256').update(JSON.stringify(['鳥', 'птица', null, null])).digest('hex');
+  const row = database.prepare('SELECT fingerprint FROM card_mutation_requests').get();
+  assert.equal(row.fingerprint, legacyFingerprint);
+  assert.deepEqual(editor.mutate('create', { ...body, cardType: 'text', direction: 'custom', details: null }), created);
 });

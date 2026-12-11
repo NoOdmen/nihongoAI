@@ -75,6 +75,69 @@ def snapshot(db):
     return list(db.iterdump())
 
 
+def export_id(profile_id, native_id):
+    key = json.dumps([profile_id, native_id], ensure_ascii=False, separators=(',', ':'))
+    return hashlib.sha256(key.encode()).hexdigest()
+
+
+def csv_cards(path):
+    with path.open(encoding='utf-8-sig', newline='') as source:
+        for _ in range(4):
+            assert source.readline().startswith('#')
+        return {row[0]: tuple(row[1:]) for row in csv.reader(source)}
+
+
+def add_typed_cards(profile):
+    details = [
+        ('reading', 'Чтение', 'なんじ'),
+        ('example', 'Примеры', '何時ですか。\nКоторый час?'),
+        ('pitchAccent', 'Тональный акцент', '0'),
+        ('level', 'Ориентир JLPT', 'N5'),
+        ('partOfSpeech', 'Часть речи', 'Вопросительное слово'),
+        ('forms', 'Формы', '何時に'),
+        ('synonyms', 'Синонимы', '何時ごろ'),
+        ('antonyms', 'Антонимы', 'Синтетическое противопоставление'),
+        ('nuance', 'Оттенки значения', 'Вопрос о точном времени'),
+        ('frequency', 'Частотность', 'Частотное'),
+        ('register', 'Регистр', 'Нейтральный'),
+        ('mnemonic', 'Мнемоника', 'Час 時 и вопрос 何'),
+        ('chapter', 'Глава источника', 'Учебный пример, "глава 4"'),
+    ]
+    cards = {
+        'typed-text': ('text', 'custom', '何時', 'Который час', {key: value for key, _, value in details}),
+        'typed-kanji-reading': ('kanji-reading', 'custom', '山', 'やま', None),
+        'typed-kanji-meaning': ('kanji-meaning', 'custom', '川', 'Река', {'reading': '   '}),
+        'typed-kanji-writing': ('kanji-writing', 'custom', 'Река', '川', {}),
+        'typed-cloze': ('cloze', 'custom', '十時＿行きます。', 'に', None),
+        'typed-grammar': ('grammar', 'custom', '〜から〜まで', 'Начало и конец интервала', None),
+        'typed-sentence-ja-ru': ('sentence-translation', 'ja-ru', '公園で会います。', 'Встретимся в парке.', None),
+        'typed-sentence-ru-ja': ('sentence-translation', 'ru-ja', 'Встретимся в парке.', '公園で会います。', None),
+        'typed-error': ('error', 'custom', '× 私を学生です', '○ 私は学生です', None),
+        'typed-similar-words': ('similar-words', 'custom', '聞く ／ 聴く', 'Различие в способе слушать', None),
+        'typed-naturalness': ('naturalness', 'custom', 'Нейтральная просьба подождать', '少し待ってください。', None),
+    }
+    augmented = cards['typed-text'][3] + '\n\n' + '\n'.join(label + ' — ' + value for _, label, value in details)
+    with closing(sqlite3.connect(profile / 'progress.sqlite')) as db:
+        db.execute('PRAGMA foreign_keys=ON')
+        profile_id = db.execute('SELECT id FROM profile_metadata').fetchone()[0]
+        config = db.execute('SELECT id FROM fsrs_configs LIMIT 1').fetchone()[0]
+        db.executemany("""
+            INSERT INTO flashcards
+              (id, origin_kind, content_version, prompt, answer, config_id, revision, due_at, state_json,
+               card_type, direction, details_json)
+            VALUES (?, 'manual', 'typed-v1', ?, ?, ?, 0, '2026-01-01T00:00:00.000Z', '{}', ?, ?, ?)
+        """, [
+            (native_id, front, back, config, card_type, direction,
+             None if optional is None else json.dumps(optional, ensure_ascii=False))
+            for native_id, (card_type, direction, front, back, optional) in cards.items()
+        ])
+        db.commit()
+    return {
+        export_id(profile_id, native_id): (front, augmented if native_id == 'typed-text' else back)
+        for native_id, (_, _, front, back, _) in cards.items()
+    }
+
+
 class ExportTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -84,7 +147,7 @@ class ExportTests(unittest.TestCase):
         fixture(self.profile)
         with closing(sqlite3.connect(self.profile / 'progress.sqlite')) as db:
             profile_id = db.execute('SELECT id FROM profile_metadata').fetchone()[0]
-        self.expected = {hashlib.sha256(json.dumps([profile_id, key], ensure_ascii=False, separators=(',', ':')).encode()).hexdigest(): value for key, value in CARDS.items()}
+        self.expected = {export_id(profile_id, key): value for key, value in CARDS.items()}
 
     def assert_exported(self, kind, output):
         result, report = run_export(self.profile, kind, output)
@@ -147,13 +210,77 @@ class ExportTests(unittest.TestCase):
         self.assertEqual((result.returncode, rejected['code']), (1, 'no_cards'))
         self.assertFalse(missing.exists())
 
+    def test_csv_typed_cards_preserve_directions_and_append_only_filled_details(self):
+        expected = {**self.expected, **add_typed_cards(self.profile)}
+        output = self.root / 'typed.csv'
+        database = self.profile / 'progress.sqlite'
+        with closing(sqlite3.connect(database.as_uri() + '?mode=ro', uri=True)) as db:
+            before = snapshot(db)
+        result, report = run_export(self.profile, 'csv', output)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(report['exportedCards'], len(expected))
+        self.assertEqual(csv_cards(output), expected)
+        with closing(sqlite3.connect(database.as_uri() + '?mode=ro', uri=True)) as db:
+            self.assertEqual(snapshot(db), before)
+
+    def test_csv_reads_old_schema_without_upgrading_it(self):
+        database = self.profile / 'progress.sqlite'
+        downgrade = ROOT / 'tests' / 'fixtures' / 'profile-flashcards-v6.sql'
+        with closing(sqlite3.connect(database)) as db:
+            db.executescript(downgrade.read_text(encoding='utf-8-sig'))
+            self.assertEqual(db.execute('PRAGMA user_version').fetchone()[0], 6)
+            self.assertNotIn('details_json', [column[1] for column in db.execute('PRAGMA table_info(flashcards)')])
+            before = snapshot(db)
+        output = self.root / 'legacy.csv'
+        result, report = run_export(self.profile, 'csv', output)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(report['exportedCards'], len(self.expected))
+        self.assertEqual(csv_cards(output), self.expected)
+        with closing(sqlite3.connect(database.as_uri() + '?mode=ro', uri=True)) as db:
+            self.assertEqual(snapshot(db), before)
+
+    @unittest.skipUnless(ANKI_2611, 'Anki 26.11 is not installed in this Python environment')
+    def test_apkg_preserves_flattened_details_and_independent_directions(self):
+        from anki.collection import Collection
+        from anki.import_export_pb2 import ImportAnkiPackageRequest
+
+        expected = {**self.expected, **add_typed_cards(self.profile)}
+        packages = [self.root / 'typed.apkg', self.root / 'typed-again.apkg']
+        collection = Collection(str(self.root / 'typed-collection.anki2'))
+        try:
+            identities = None
+            for package in packages:
+                result, report = run_export(self.profile, 'apkg', package)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertEqual(report['exportedCards'], len(expected))
+                request = ImportAnkiPackageRequest(package_path=str(package))
+                request.options.with_scheduling = False
+                collection.import_anki_package(request)
+                notes = [collection.get_note(note_id) for note_id in collection.find_notes('')]
+                self.assertEqual(len(notes), len(expected))
+                self.assertTrue(all(note.note_type()['name'] == 'NihongoAI Text' for note in notes))
+                content = {
+                    note['ID']: tuple(html.unescape(note[field].replace('<br>', '\n')) for field in ('Front', 'Back'))
+                    for note in notes
+                }
+                self.assertEqual(content, expected)
+                imported = {note['ID']: (note.id, note.guid) for note in notes}
+                if identities is not None:
+                    self.assertEqual(imported, identities)
+                identities = imported
+        finally:
+            collection.close()
+
     @unittest.skipUnless(ANKI_2611, 'Anki 26.11 is not installed in this Python environment')
     def test_csv_import_to_anki(self):
         from anki.collection import Collection
         from anki.import_export_pb2 import ImportCsvRequest
 
+        expected = {**self.expected, **add_typed_cards(self.profile)}
         path = self.root / 'cards.csv'
-        self.assert_exported('csv', path)
+        result, report = run_export(self.profile, 'csv', path)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(report['exportedCards'], len(expected))
         collection = Collection(str(self.root / 'csv-collection.anki2'))
         try:
             models = collection.models
@@ -168,12 +295,12 @@ class ExportTests(unittest.TestCase):
             request = ImportCsvRequest(path=str(path), metadata=metadata)
             collection.import_csv(request)
             notes = [collection.get_note(note_id) for note_id in collection.find_notes('')]
-            self.assertEqual(len(notes), 2)
-            self.assertEqual({note['ID']: tuple(html.unescape(note[field].replace('<br>', '\n')) for field in ('Front', 'Back')) for note in notes}, self.expected)
+            self.assertEqual(len(notes), len(expected))
+            self.assertEqual({note['ID']: tuple(html.unescape(note[field].replace('<br>', '\n')) for field in ('Front', 'Back')) for note in notes}, expected)
             identities = {note['ID']: (note.id, note.guid) for note in notes}
             collection.import_csv(request)
             notes = [collection.get_note(note_id) for note_id in collection.find_notes('')]
-            self.assertEqual(len(notes), 2)
+            self.assertEqual(len(notes), len(expected))
             self.assertEqual({note['ID']: (note.id, note.guid) for note in notes}, identities)
         finally:
             collection.close()

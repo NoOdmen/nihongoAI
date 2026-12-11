@@ -9,6 +9,7 @@ const omittedFields = [
   'fsrs_state', 'review_history', 'review_corrections', 'review_undos',
   'lesson_exercise_links', 'anki_source_links', 'anki_memory_restorations', 'source_snapshots', 'source_scheduling', 'source_decks',
   'source_tags', 'source_note_models', 'source_note_fields', 'source_media',
+  'card_type', 'card_direction', 'structured_card_details', 'card_collections',
 ];
 const reject = code => ({ formatVersion: 1, status: 'rejected', code });
 const knownCodes = new Set([

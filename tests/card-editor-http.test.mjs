@@ -6,6 +6,7 @@ import { join, resolve } from 'node:path';
 import { test } from 'node:test';
 import { launch } from '../scripts/qa-server.mjs';
 import { backupProfile, restoreProfile } from '../lib/backup.mjs';
+import { cardTypes } from '../public/card-format.js';
 
 const root = resolve(import.meta.dirname, '..');
 
@@ -181,5 +182,118 @@ test('конкурирующие изменения одной версии до
   } finally {
     if (server) await server.stop();
     await rm(data, { recursive: true, force: true, maxRetries: 3 });
+  }
+});
+
+test('типы, направления и подборки используют общий профиль и независимые расписания', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'nihongo-typed-cards-'));
+  const profile = join(directory, 'profile');
+  let server, peer;
+  try {
+    server = await launch(root, profile);
+    peer = await launch(root, join(directory, 'peer'));
+    const name = 'Встреча и время';
+    const details = { reading: 'あう', chapter: 'Урок 4', level: 'N5', example: ' 金曜に会います。 ' };
+    const fixture = { prompt: '会う', answer: 'встретиться', details, linkedLessonId: 'meeting-plans' };
+    for (const fields of [{ details: { accidental: 'значение' } }, { details: { level: 'A1' } },
+      { cardType: 'audio' }, { cardType: 'kanji-reading', direction: 'ru-ja' }]) {
+      assert.equal((await mutate(server, 'create', { ...fixture, ...fields })).status, 400);
+    }
+
+    const cards = [];
+    for (const { key } of cardTypes) {
+      const direction = key === 'text' ? 'ja-ru' : 'custom';
+      const result = await mutate(server, 'create', { ...fixture, cardType: key, direction });
+      assert.equal(result.status, 200);
+      assert.equal(result.body.card.cardType ?? 'text', key);
+      assert.equal(result.body.card.direction ?? 'custom', direction);
+      cards.push(result.body.card);
+    }
+    const forward = cards[0];
+    const reverse = (await mutate(server, 'create', { ...fixture, prompt: fixture.answer, answer: fixture.prompt,
+      direction: 'ru-ja' })).body.card;
+    assert.notEqual(forward.id, reverse.id);
+    assert.equal((await mutate(server, 'edit', { ...fixture, ...proof(forward), direction: 'ru-ja' })).status, 409);
+
+    const chapter = new URLSearchParams({ q: 'ＡＵ', chapter: 'урок' });
+    assert.deepEqual((await get(server, 'cards/editor?' + chapter)).body.cards, []);
+    chapter.set('q', 'あう 会う');
+    chapter.set('limit', '1');
+    const page = (await get(server, 'cards/editor?' + chapter)).body;
+    assert.equal(page.cards.length, 1);
+    assert.equal(page.hasMore, true);
+    chapter.set('offset', '1');
+    assert.notEqual((await get(server, 'cards/editor?' + chapter)).body.cards[0].id, page.cards[0].id);
+
+    const selected = { q: '会う', cardType: 'text', direction: 'ru-ja', origin: 'manual',
+      lessonId: 'meeting-plans', level: 'N5', chapter: 'урок 4' };
+    const id = randomUUID();
+    const save = { action: 'save', id, name, filter: selected };
+    const saved = await post(server, 'cards/collections', save);
+    assert.deepEqual(saved, { status: 200, body: { collection: { id, name, filter: selected, revision: 1 } } });
+    assert.deepEqual(await post(server, 'cards/collections', save), saved);
+    assert.equal((await post(server, 'cards/collections', { ...save, name: 'Чужая правка' })).status, 409);
+    assert.equal((await post(server, 'cards/collections', { ...save, filter: { level: 'N6' } })).status, 400);
+    assert.equal((await get(peer, 'cards?collectionId=' + id)).status, 404);
+    assert.deepEqual((await get(peer, 'cards/collections')).body.collections, []);
+
+    const queue = (await get(server, 'cards?collectionId=' + id)).body;
+    assert.deepEqual(queue.cards.map(card => card.id), [reverse.id]);
+    assert.equal(queue.cards[0].prompt, fixture.answer);
+    assert.equal(queue.cards[0].direction, 'ru-ja');
+    assert.equal('answer' in queue.cards[0] || 'details' in queue.cards[0], false);
+    const revealed = (await post(server, 'cards/reveal', { cardId: reverse.id })).body;
+    assert.equal(revealed.answer, fixture.prompt);
+    assert.deepEqual(revealed.details, { ...details, example: details.example.trim() });
+    const offline = (await post(server, 'cards/offline/prepare', { limit: 30 })).body.cards;
+    assert.deepEqual(offline.find(item => item.id === reverse.id).details, revealed.details);
+    for (const card of [...cards, reverse]) {
+      const rated = await post(server, 'cards/review', { ...proof(card), requestId: randomUUID(), rating: 'good' });
+      assert.equal(rated.status, 200, card.cardType);
+      if (card.id === forward.id) {
+        assert.equal((await get(server, 'cards?collectionId=' + id)).body.cards[0].revision, 0);
+      }
+      const current = rated.body.card;
+      const edit = (await mutate(server, 'edit', { ...proof(current), prompt: card.prompt, answer: card.answer,
+        linkedLessonId: 'meeting-plans', details: { ...details, reading: 'さがす' } })).body.card;
+      assert.equal(edit.dueAt, current.dueAt);
+      assert.equal(edit.cardType, card.cardType);
+      const restored = (await mutate(server, 'restore-version', { ...proof(edit), restoreVersion: card.contentVersion })).body.card;
+      assert.deepEqual(restored.details, revealed.details);
+      assert.equal(restored.dueAt, current.dueAt);
+    }
+    assert.equal((await get(server, 'cards?collectionId=' + id)).body.cards[0].available, false);
+
+    const revision = saved.body.collection.revision;
+    const changedName = 'Повтор встречи';
+    const updates = await Promise.all([changedName, 'Старая вкладка'].map(name =>
+      post(server, 'cards/collections', { ...save, revision, name })));
+    assert.deepEqual(updates.map(item => item.status).sort(), [200, 409]);
+    const updated = updates.find(item => item.status === 200).body.collection;
+    assert.equal(updated.revision, 2);
+    assert.equal((await post(server, 'cards/collections', { action: 'remove', id, revision })).status, 409);
+    await server.stop();
+    server = await launch(root, profile);
+    assert.deepEqual((await get(server, 'cards/collections')).body.collections, [updated]);
+    const history = (await get(server, 'progress/export')).body.memory;
+    assert.deepEqual(history.collections, [updated]);
+    assert.equal(history.reviews.length, cardTypes.length + 1);
+    const backup = join(directory, 'backup');
+    const restored = join(directory, 'restored');
+    await backupProfile(profile, backup);
+    await restoreProfile(backup, restored);
+    await server.stop();
+    server = await launch(root, restored);
+    assert.deepEqual((await get(server, 'progress/export')).body.memory, history);
+    const remove = { action: 'remove', id, revision: updated.revision };
+    assert.equal((await post(server, 'cards/collections', remove)).status, 200);
+    assert.equal((await post(server, 'cards/collections', remove)).status, 200);
+    assert.equal((await post(server, 'cards/collections', save)).status, 409);
+    assert.equal((await get(server, 'cards?collectionId=' + id)).status, 404);
+    assert.equal((await get(server, 'cards')).body.cards.length, cardTypes.length + 1);
+  } finally {
+    if (server) await server.stop();
+    if (peer) await peer.stop();
+    await rm(directory, { recursive: true, force: true, maxRetries: 3 });
   }
 });

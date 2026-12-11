@@ -51,8 +51,11 @@ async function prepare(page) {
 }
 
 async function answerOffline(page) {
+  await page.locator('[data-card-review-format]').getByText('Кандзи → чтение').waitFor();
+  assert.equal(await page.locator('[data-card-details]').count(), 0);
   await button(page, 'Показать ответ').click();
   await page.locator('#offline-answer').getByText('答え', { exact: true }).waitFor();
+  await page.locator('[data-card-details]').getByText('こたえ', { exact: true }).waitFor();
   await button(page, 'Вспомнил').click();
   await notice(page, 'Оценка сохранена в браузере и ожидает отправки.');
 }
@@ -62,7 +65,8 @@ try {
   server = await launch(build, join(workspace, 'profile'));
   const profileId = (await api('session')).profileId;
   for (const prompt of ['一つ目', '二つ目', '三つ目']) {
-    await api('cards/editor', { action: 'create', requestId: randomUUID(), prompt, answer: '答え' });
+    await api('cards/editor', { action: 'create', requestId: randomUUID(), prompt, answer: '答え',
+      cardType: 'kanji-reading', details: { reading: 'こたえ' } });
   }
 
   first = await beginBrowser('device-a');
@@ -99,7 +103,8 @@ try {
     const shell = (await caches.keys()).find(key => key.startsWith('nihongoai-shell-'));
     return (await (await caches.open(shell)).keys()).map(request => new URL(request.url).pathname).sort();
   });
-  assert.deepEqual(cached, ['/', '/answer-timer.js', '/app.js', '/lesson-route.js', '/mark.svg', '/offline-store.js', '/phonetics.js', '/recovery-audio.js', '/recovery-practice.js',
+  assert.deepEqual(cached, ['/', '/answer-timer.js', '/app.js', '/card-collection-view.js', '/card-format.js',
+    '/lesson-route.js', '/mark.svg', '/offline-store.js', '/phonetics.js', '/recovery-audio.js', '/recovery-practice.js',
     '/recovery.js', '/sensei-cafe.js', '/sensei-conversation.js', '/sensei-listening.js', '/sensei-repair.js', '/sensei-session.js',
     '/sensei-stream-capture.js', '/sensei-stream-worklet.js', '/sensei-stream.js', '/sensei-voice-controls.js', '/sensei-voice.js',
     '/sensei-workspace.js', '/speech-observations.js', '/study-focus.js', '/style.css']);
