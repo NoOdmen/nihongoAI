@@ -12,6 +12,7 @@ const { chromium } = await import(externalPackage
   ? pathToFileURL(resolve(externalPackage, 'index.mjs')).href : 'playwright-core');
 const contents = await readFile(join(root, 'knowledge', 'recovery-practice-basics.json'), 'utf8');
 const block = JSON.parse(contents.replace(/^\uFEFF/u, '')).blocks.find(item => item.id === 'practice-n5-write-time');
+const referenceCatalogue = JSON.parse(await readFile(join(root, 'knowledge', 'recovery-n5-reference-writing.json'), 'utf8'));
 assert.equal(block?.exercise.reviewUnlisted, true);
 assert.ok(block.exercise.answers.length > 1);
 const unlisted = '私は八時に学校に行きます。';
@@ -177,8 +178,36 @@ try {
   await page.waitForURL(url => url.hash === '#/recovery/writing');
   await page.locator('#recovery-step').filter({ hasText: diagnosticsBefore.title }).waitFor();
   assert.deepEqual(await api('recovery?skill=writing'), diagnosticsBefore);
+
+  await page.setViewportSize({ width: 320, height: 844 });
+  const referenceBlock = referenceCatalogue.blocks[0];
+  const targetTopic = referenceBlock.topicId;
+  await page.goto(server.url + '/#/coverage?level=N5&topic=' + targetTopic);
+  const topic = page.locator(`[data-coverage-topic="${targetTopic}"]`);
+  await topic.waitFor();
+  assert.equal(await topic.getByRole('link', { name: 'Открыть блок восстановления', exact: true }).count(), 3);
+  await topic.locator('[data-coverage-skill="writing"]').getByRole('link', {
+    name: 'Открыть блок восстановления', exact: true,
+  }).press('Enter');
+  await area().getByRole('heading', { name: referenceBlock.title, exact: true }).waitFor();
+  await button('Попробовать').press('Enter');
+  await submit(referenceBlock.exercise.answers.at(-1));
+  await feedback().getByText('Верно', { exact: true }).waitFor();
+  await area().getByRole('link', { name: 'Проверить тему самостоятельно', exact: true }).press('Enter');
+  const recovery = page.locator('.recovery-panel');
+  await recovery.getByRole('button', { name: 'Проверить эту тему', exact: true }).press('Enter');
+  await recovery.locator('#recovery-prompt').waitFor();
+  const view = await api('recovery?skill=writing');
+  const firstProbe = referenceCatalogue.questions.find(question => question.id === view.question.id);
+  assert.ok(firstProbe);
+  await page.reload();
+  await recovery.getByText(firstProbe.prompt, { exact: true }).waitFor();
+  await recovery.getByRole('textbox', { name: 'Ваш ответ' }).fill(firstProbe.answers[0]);
+  await recovery.getByRole('button', { name: 'Проверить ответ', exact: true }).press('Enter');
+  await recovery.getByText('Верно', { exact: true }).waitFor();
+  await assertNoOverflow();
   assert.deepEqual(errors, []);
-  console.log('Практика из карты тем, проверенные варианты и точный повтор прошли на 320 px. После перезапуска на 1440 px ответ доступен для разбора, оценка навыка сохранилась.');
+  console.log('Практика из карты тем и точечная проверка «Предметы и принадлежность» прошли на 320 px. После перезапуска на 1440 px ответ доступен для разбора, оценка навыка сохранилась.');
 } finally {
   await browser?.close();
   await server?.stop();

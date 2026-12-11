@@ -3,8 +3,16 @@ import { randomUUID } from 'node:crypto';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
-import { recoveryTextFiles } from '../lib/recovery-editions.mjs';
+import { loadCourse } from '../lib/course.mjs';
+import { verifyCourseAssessment } from '../lib/course-assessment.mjs';
+import { loadCourseCoverage } from '../lib/course-coverage.mjs';
+import { progressFilename } from '../lib/profile.mjs';
+import { loadRecoveryEditions, recoveryTextFiles } from '../lib/recovery-editions.mjs';
+import { applyRecoveryAction } from '../lib/recovery-flow.mjs';
+import { openRecoveryProgress } from '../lib/recovery-progress.mjs';
+import { loadSourceRegistry } from '../lib/source-registry.mjs';
 import { launch } from '../scripts/qa-server.mjs';
 
 const root = resolve(import.meta.dirname, '..');
@@ -229,6 +237,105 @@ for (const [previousLevel, initial, confirmed, kanaStart] of [
     assert.equal(view.nextStartLevel, confirmed);
     assert.equal(view.result.attempts.filter(attempt => attempt.status === 'correct').length, 2);
     assert.deepEqual(await ok(server, recoveryPath + 'kana'), kana);
+  } finally {
+    await server?.stop();
+    await rm(profile, { recursive: true, force: true, maxRetries: 3 });
+  }
+});
+
+test('Предметы и принадлежность открываются из карты, дают свежие пробы и сохраняют сеанс v10', async () => {
+  const profile = await mkdtemp(join(tmpdir(), 'nihongo-reference-http-'));
+  const topicId = 'n5-reference-and-possession';
+  const knowledge = join(root, 'knowledge');
+  const skills = ['grammar', 'reading', 'writing'];
+  const checks = skill => recoveryPath + skill + '&' + new URLSearchParams({ level: 'N5', topic: topicId });
+  let server = await launch(root, profile);
+  try {
+    const before = await ok(server, 'progress/export');
+    await server.stop();
+    const course = loadCourse(join(root, 'public', 'course.json'));
+    const registry = loadSourceRegistry(join(knowledge, 'sources.json'));
+    const program = loadCourseCoverage(join(knowledge, 'coverage.json'), course, verifyCourseAssessment(course, registry));
+    const archived = loadRecoveryEditions(knowledge, program, registry).editions.get('recovery-v10');
+    const oldInput = { skillId: 'grammar', action: 'start', level: 'N5', topicId: 'introductions' };
+    let activeQuestion;
+    {
+      using database = new DatabaseSync(join(profile, progressFilename));
+      const store = openRecoveryProgress(database);
+      const out = store.record('grammar', archived.version, {
+        requestId: randomUUID(), expectedRevision: 0, signature: JSON.stringify(['start', 'N5', null, 'introductions']),
+      }, (state, now) => applyRecoveryAction(archived, state, oldInput, now));
+      activeQuestion = out.state.exerciseId;
+    }
+
+    server = await launch(root, profile);
+    let resumed = await ok(server, checks('grammar'));
+    assert.equal(resumed.version, 'recovery-v10');
+    assert.equal(resumed.startVersion, 'recovery-v11');
+    assert.equal(resumed.question.id, activeQuestion);
+    assert.equal(resumed.question.topicId, 'introductions');
+    assert.equal(resumed.target.remaining, 4);
+    assert.equal((await call(server, 'recovery', command(resumed, 'start', {
+      version: resumed.startVersion, revision: resumed.startRevision, level: 'N5', topicId,
+    }))).status, 409);
+    for (let index = 0; index < 2; index++) {
+      resumed = await apply(server, await answer(server, resumed, true), 'advance');
+    }
+    assert.equal(resumed.step, 'complete');
+    assert.equal(resumed.result.targetTopic.id, 'introductions');
+    const previous = (await ok(server, 'progress/export')).recovery.sessions[0];
+    assert.equal(previous.version, 'recovery-v10');
+
+    const coverage = await ok(server, 'coverage');
+    const topic = coverage.levels.find(level => level.id === 'N5').topics.find(item => item.id === topicId);
+    assert.deepEqual(topic.skills.map(({ id }) => id), skills);
+    for (const { id, recoveryPracticeId } of topic.skills) {
+      const practiceFile = catalogs.find(catalog => catalog.blocks?.some(block => block.id === recoveryPracticeId));
+      const authored = practiceFile.blocks.find(block => block.id === recoveryPracticeId);
+      const { block, profileId, feedback } = await ok(server, 'recovery-practice?block=' + recoveryPracticeId);
+      assert.equal(feedback, null);
+      assert.equal(block.skillId, id);
+      assert.equal(block.topicId, topicId);
+      assert.equal(Object.hasOwn(block.exercise, 'answers'), false);
+      const savePractice = { blockId: block.id, version: block.version, exerciseId: block.exercise.id, profileId };
+      if (id === 'writing') {
+        const unlisted = await ok(server, 'recovery-practice', { ...savePractice, requestId: randomUUID(),
+          answer: 'あれはナナさんのギターだと思います。' });
+        assert.equal(unlisted.feedback.status, 'review');
+        assert.equal(Object.hasOwn(unlisted.feedback, 'expected'), false);
+      }
+      const saved = await ok(server, 'recovery-practice', { ...savePractice, requestId: randomUUID(),
+        answer: authored.exercise.answers.at(-1) });
+      assert.equal(saved.feedback.status, 'correct');
+      assert.equal(saved.recheck.remaining, 4);
+      const used = new Set([authored.exercise.id]);
+      for (let visit = 0; visit < 2; visit++) {
+        const preview = await ok(server, checks(id));
+        assert.equal(preview.target.remaining, 4 - visit * 2);
+        let view = await apply(server, preview, 'start', {
+          version: preview.startVersion, revision: preview.startRevision, level: 'N5', topicId,
+        });
+        assert.equal(view.version, 'recovery-v11');
+        for (let question = 0; question < 2; question++) {
+          assert.equal(view.question.topicId, topicId);
+          assert.equal(view.question.practice, false);
+          assert.equal(used.has(view.question.id), false);
+          used.add(view.question.id);
+          view = await apply(server, await answer(server, view, true), 'advance');
+        }
+        assert.equal(view.step, 'complete');
+        assert.equal(view.result.targetTopic.id, topicId);
+        assert.equal(view.result.highestSupportedLevel, null);
+      }
+      assert.equal((await ok(server, checks(id))).target.remaining, 0);
+    }
+    await server.stop();
+    server = await launch(root, profile);
+    const after = await ok(server, 'progress/export');
+    assert.deepEqual(after.recovery.sessions[0], previous);
+    assert.deepEqual(after.recovery.sessions.slice(1).map(item => item.version), Array(6).fill('recovery-v11'));
+    assert.deepEqual(after.memory, before.memory);
+    assert.deepEqual(after.attempts, before.attempts);
   } finally {
     await server?.stop();
     await rm(profile, { recursive: true, force: true, maxRetries: 3 });

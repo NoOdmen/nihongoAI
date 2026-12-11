@@ -27,6 +27,18 @@
       ]
     },
     {
+      "id": "n5-reference-and-possession",
+      "level": "N5",
+      "title": "Предметы и принадлежность",
+      "lessonId": null,
+      "prerequisites": ["introductions"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] }
+      ]
+    },
+    {
       "id": "cafe-order",
       "level": "N5",
       "title": "Заказ в кафе",

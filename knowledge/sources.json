@@ -7621,6 +7621,228 @@
           ]
         }
       ]
+    },
+    {
+      "id": "nihongoai-recovery-n5-reference-grammar",
+      "title": "Предметы и принадлежность N5. Грамматика",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n5-reference-grammar-v1",
+          "locator": "knowledge/recovery-n5-reference-grammar.json",
+          "sha256": "b48e767f2b15a5d240cdfc668b76e3da260b2e48096c8a3f5fc897926cbad355",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские сцены, объяснения и ответы NihongoAI для практики и независимой проверки.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n5",
+              "title": "Предметы и принадлежность",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-n5-reference-grammar-standalone",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "04e0ffb56b42b98eea3d95d26bc2f659160172b044a797f04dbe9969eae2cf05"
+                },
+                {
+                  "id": "recovery-n5-reference-grammar-before-noun",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "91576442e4490fbe8e8c44df7a1dd86ca55b7fd29eb13d59c2adf7a1bdafb2e1"
+                },
+                {
+                  "id": "recovery-n5-reference-grammar-owner-order",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "91431513a2d8c78142924f941a587ae820c68503dd7071ad77dbcc26c4021e5d"
+                },
+                {
+                  "id": "recovery-n5-reference-grammar-whose",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "b9d5f592809397e3295071a004e0f2481d217822e2f2eae0b958185dacbae584"
+                },
+                {
+                  "id": "practice-n5-reference-grammar",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "81c58798ec4b67cd2e94d6fd3af843547cf737cb126d0edc850b22b46fc1ebc5"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n5-reference-reading",
+      "title": "Предметы и принадлежность N5. Чтение",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n5-reference-reading-v1",
+          "locator": "knowledge/recovery-n5-reference-reading.json",
+          "sha256": "fef1a93475f686c258382be2ffec96c8e289f943b8f7b9d9b72fafb8d6e39cf2",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские сцены, объяснения и ответы NihongoAI для практики и независимой проверки.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n5",
+              "title": "Предметы и принадлежность",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-n5-reference-reading-box",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "beb81e7ba76a5a3580f1949262c7bfacc58b8ad606e5f093a877cb1e31b13c2d"
+                },
+                {
+                  "id": "recovery-n5-reference-reading-umbrella",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "713d5a2e5eb228eae97e0e575a5bd20e7d3a02e3b956288df05832be8e76fbf6"
+                },
+                {
+                  "id": "recovery-n5-reference-reading-bottle",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "d46faa0038c88eb1d6cb7cb1792a2ea8c38fd5bbf6b9611663af85a4bef9499c"
+                },
+                {
+                  "id": "recovery-n5-reference-reading-key",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "01385b7ef5df7faa2f56255fa2a5ff9a9618a4fdb6227d60c169542ae9bf1314"
+                },
+                {
+                  "id": "practice-n5-reference-reading",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "fad8ffa0ec36e6f8f4d146f81f478650422a8080079e4f7424a572d91bea0f25"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n5-reference-writing",
+      "title": "Предметы и принадлежность N5. Письмо",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n5-reference-writing-v1",
+          "locator": "knowledge/recovery-n5-reference-writing.json",
+          "sha256": "ba22591d0606f4278797830f6d198cc40cd7ad6294d2d809b8c53c47762275ff",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские сцены, объяснения и ответы NihongoAI для практики и независимой проверки.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n5",
+              "title": "Предметы и принадлежность",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-n5-reference-writing-ruler",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "f202e0a755f045e6bf2c9efd79f8a1e1b2c670771e3bf8b6addb3db757228ce9"
+                },
+                {
+                  "id": "recovery-n5-reference-writing-notebook-owner",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "fbc1bb340ad6c8ada5eec59a79210af0f2ec8c464774818a60d5bae28b86a74f"
+                },
+                {
+                  "id": "recovery-n5-reference-writing-bicycle",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "c7c4d26f19439e8f9f1e1ac20c753aae8f1ce5129c9c35b3fffc648d9e7c0fc3"
+                },
+                {
+                  "id": "recovery-n5-reference-writing-eraser",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "dd6940df39b59cf0e738ae9c3a9a4647c7867fa0b558320fb361de7195a2b63b"
+                },
+                {
+                  "id": "practice-n5-reference-writing",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "1696c8ca75e55dd36a9084a0e45bdfd46a3519654e6e91fea7956e7c182ccd1c"
+                }
+              ]
+            }
+          ]
+        }
+      ]
     }
   ]
 }
