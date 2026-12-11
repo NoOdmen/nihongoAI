@@ -123,7 +123,7 @@ try {
     page.waitForResponse(response => response.url().includes('/api/n5-workload?') && response.ok()),
     page.getByText('Практика по темам N5', { exact: true }).click(),
   ]);
-  const { summary, workload: { checks, audioChecks, audioPractice } } = await workloadResponse.json();
+  const { summary, workload: { checks, audioChecks, audioPractice, unavailableSpeakingChecks } } = await workloadResponse.json();
   const number = new Intl.NumberFormat('ru-RU');
   const workload = page.locator('#n5-workload-results');
   await workload.getByText(new RegExp(`Проверить — ${number.format(summary.check)} ·`, 'u')).waitFor();
@@ -132,6 +132,11 @@ try {
   await workload.getByText(new RegExp(`Слуховые блоки для практики — ${number.format(audioPractice.count)}`, 'u')).waitFor();
   await workload.getByText(/Аудиозадания для проверки навыков.*\(только ответы\)/u).waitFor();
   await workload.getByText('Замеров «прослушивание и ответ» — 0, дней с замерами — 0.', { exact: true }).waitFor();
+  assert.ok(unavailableSpeakingChecks > 0);
+  await workload.getByText(new RegExp(`Устных заданий сейчас недоступно — ${number.format(unavailableSpeakingChecks)}`, 'u')).waitFor();
+  const speakingSkill = workload.locator('li').filter({ hasText: /^Говорение · Нужна проверка/u }).first();
+  await speakingSkill.getByText('Локальное распознавание речи сейчас недоступно.', { exact: true }).waitFor();
+  assert.equal(await workload.locator('a[href^="#/recovery/speaking"]').count(), 0);
   await workload.getByText(/Ответы в обычных уроках/u).waitFor();
   await workload.getByText(/Ответы в пошаговых уроках/u).waitFor();
   const introLesson = workload.locator('[data-n5-lesson]').filter({ has: page.locator('a[href="#/lesson/introductions?classic=1"]') });
@@ -142,7 +147,7 @@ try {
   await page.getByRole('heading', { level: 1, name: 'Знакомство' }).waitFor();
   await openPlan(page);
   assert.equal((await plan(page)).minutes, 10);
-  // Keep the real plan and give the browser a sufficiently large paired sample.
+  // Keep the real plan and check estimates with enough listening data and sparse speaking data.
   await page.route('**/api/n5-workload?*', async route => {
     const response = await route.fetch();
     const snapshot = await response.json();
@@ -150,12 +155,24 @@ try {
       count: snapshot.workload.audioChecks.count, samples: 5, days: 3,
       estimate: { medianMs: 180000, lowerMs: 120000, upperMs: 240000 },
     };
+    snapshot.workload.speakingChecks = {
+      count: snapshot.workload.unavailableSpeakingChecks, samples: 1, days: 1, estimate: null,
+    };
+    snapshot.workload.unavailableSpeakingChecks = 0;
+    for (const topic of snapshot.topics) {
+      const speaking = topic.skills.find(skill => skill.id === 'speaking');
+      if (speaking) speaking.checkAvailable = true;
+    }
     await route.fulfill({ response, json: snapshot });
   }, { times: 1 });
   await page.getByText('Практика по темам N5', { exact: true }).click();
   await workload.getByText(/Аудиозадания для проверки навыков.*Ориентир.*\(прослушивание и ответ\)/u).waitFor();
   await workload.getByText('Замеров «прослушивание и ответ» — 5, дней с замерами — 3.', { exact: true }).waitFor();
   assert.equal(await workload.getByText(/Аудиозадания для проверки навыков.*\(только ответы\)/u).count(), 0);
+  await workload.getByText(/Устные задания для проверки навыков.*Длительность реплик.*Пока мало замеров/u).waitFor();
+  await workload.getByText('Реплик с замером — 1, дней с замерами — 1.', { exact: true }).waitFor();
+  await workload.getByText(/Подготовка и ожидание распознавания остаются за пределами оценки/u).waitFor();
+  await workload.locator('a[href="#/recovery/speaking?level=N5&topic=introductions"]').waitFor();
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true);
   await workload.locator('a[href="#/recovery/grammar?level=N5&topic=introductions"]').click();
   await level.waitFor();
@@ -274,7 +291,14 @@ try {
   await topicDelayed.getByText('0', { exact: true }).waitFor();
   await topicTime.filter({ hasText: 'Измеренных проверок — 1, дней с замерами — 1.' }).waitFor();
   assert.equal((await plan(page)).minutes, 10);
+  await page.route('**/api/study-activity?*', async route => {
+    const response = await route.fetch();
+    const snapshot = await response.json();
+    snapshot.days.at(-1).speakingTime = { attempts: 2, speechMs: 12000 };
+    await route.fulfill({ response, json: snapshot });
+  }, { times: 1 });
   await page.getByRole('navigation').getByRole('link', { name: 'Прогресс', exact: true }).click();
+  await page.locator('[data-study-activity-speaking-time]').filter({ hasText: /Длительность реплик.*Замеров: 2/u }).waitFor();
   await page.getByText('Темп по видам работы', { exact: true }).click();
   await page.locator('[data-study-activity-pace-kind="topicDelayed"]')
     .filter({ hasText: 'Отложенные проверки по темам' })

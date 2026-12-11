@@ -1302,7 +1302,7 @@ async function previewSpeaking(request, response) {
     if (currentExercise() !== exercise) throw new RequestError(409, 'Задание уже обновилось. Откройте текущий шаг.');
     const correct = gradeSpeaking(exercise, text);
     const ticket = correct === null ? null :
-      speakingReviews.issue(speakingScope({ profileId, version, exerciseId, revision, blockId }), correct);
+      speakingReviews.issue(speakingScope({ profileId, version, exerciseId, revision, blockId }), correct, observation?.durationMs);
     return { profileId, text, ticket, observation };
   }, { forAssessment: true });
 }
@@ -1410,7 +1410,9 @@ async function localRecovery(request) {
           const confirmed = spoken ? speakingReviews.get(ticket, speakingScope({
             profileId, version: bank.version, exerciseId, revision,
           })) : undefined;
-          return applyRecoveryAction(bank, saved, input, recordedAt, previousLevel, confirmed);
+          const result = applyRecoveryAction(bank, saved, input, recordedAt, previousLevel, confirmed?.correct);
+          if (result && confirmed?.speechDurationMs !== undefined) return { ...result, speechDurationMs: confirmed.speechDurationMs };
+          return result;
         }
         if (bank !== recoveryBank || (head?.version !== bank.version && head && head.state.step !== 'complete')) return null;
         const prior = saved ?? (head ? { ...head.state, revision: 0 } : null);
@@ -1494,11 +1496,13 @@ async function localRecoveryPractice(request) {
       attempt.answer = 'voice:' + input.ticket;
       latest = store.replay(attempt);
       if (!latest) {
-        const correct = speakingReviews.get(input.ticket, speakingScope({
+        const confirmed = speakingReviews.get(input.ticket, speakingScope({
           profileId, version: block.version, exerciseId: block.exercise.id, blockId: block.id,
         }));
-        if (typeof correct !== 'boolean') throw new RequestError(409, 'Распознайте запись ещё раз.');
-        latest = store.record({ ...attempt, status: correct ? 'correct' : 'incorrect' });
+        if (!confirmed) throw new RequestError(409, 'Распознайте запись ещё раз.');
+        latest = store.record({
+          ...attempt, status: confirmed.correct ? 'correct' : 'incorrect', speechDurationMs: confirmed.speechDurationMs,
+        });
       }
       if (latest) speakingReviews.consume(input.ticket);
     } else {
@@ -1565,21 +1569,20 @@ function localN5Workload(request) {
   const level = coverage.levels.find(item => item.id === 'N5');
   const history = progress.studyActivity(period);
   const lessonPaceItems = n5LessonPaceItems(level);
-  const checkKinds = new Set(['recoveryCheck', 'listeningCheck']);
-  const practiceKinds = new Set(['skillPractice', 'listeningPractice']);
+  const checkKinds = new Map([['recoveryCheck', 'text'], ['listeningCheck', 'listening'], ['speakingCheck', 'speaking']]);
+  const practiceKinds = new Map([['skillPractice', 'text'], ['listeningPractice', 'listening'], ['speakingPractice', 'speaking']]);
+  const exerciseMode = exercise => exercise.spoken ? 'speaking' : exercise.audio ? 'listening' : 'text';
   const events = history.events.filter(event => {
     if (event.paceKind === 'cards') return true;
     if (checkKinds.has(event.paceKind)) {
       const current = recoveryBank.questions.get(event.paceItem);
       const recorded = recoveryEditions.get(event.paceVersion)?.questions.get(event.paceItem);
       // Appended editions share the same question objects for unchanged items.
-      return current?.level === 'N5' && recorded === current &&
-        (event.paceKind === 'listeningCheck') === (current.skillId === 'listening' && Boolean(current.audio));
+      return current?.level === 'N5' && recorded === current && checkKinds.get(event.paceKind) === exerciseMode(current);
     }
     if (practiceKinds.has(event.paceKind)) {
       const block = recoveryPractice.blocks.get(event.paceItem);
-      return block?.level === 'N5' && event.paceVersion === block.version &&
-        (event.paceKind === 'listeningPractice') === (block.skillId === 'listening' && Boolean(block.exercise.audio));
+      return block?.level === 'N5' && event.paceVersion === block.version && practiceKinds.get(event.paceKind) === exerciseMode(block.exercise);
     }
     if (event.paceKind === 'topicDelayed') {
       const check = recoveryTransfers.byExercise.get(event.paceItem);
@@ -1601,12 +1604,23 @@ function localN5Workload(request) {
     guidedStates: new Map([...lessonRoutes].map(([id, route]) => [id, progress.lessonRouteProgress.get(id, route.version)])),
     transfers, topicTransfers,
   };
+  function getEvidence(skillId) {
+    const head = diagnostics.getLatest(skillId);
+    const result = recoveryProbeHistory(diagnostics, skillId, head?.state);
+    const { step, practice, exerciseId } = head?.state ?? {};
+    if (step === 'question' && practice === false) {
+      const current = recoveryBank.questions.get(exerciseId);
+      const recorded = recoveryEditions.get(head.version)?.questions.get(exerciseId);
+      if (current && recorded === current) return { ...result, activeExerciseId: exerciseId };
+    }
+    return result;
+  }
   return {
     formatVersion: 1,
     profileId: history.profileId,
     ...buildN5Workload({
       level, questions: recoveryBank.questions.values(), practice: recoveryPractice.byTopicSkill,
-      getEvidence: skillId => recoveryProbeHistory(diagnostics, skillId, diagnostics.getLatest(skillId)?.state),
+      getEvidence,
       getPractice: block => practice.latest(block.id, block.version),
       voiceAvailable: voiceAvailability.transcription,
       dueCards: progress.listCards().summary.due,

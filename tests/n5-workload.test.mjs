@@ -17,7 +17,7 @@ const level = {
 const audioExercise = { kind: 'choice', audio: { url: '/audio/fixture.mp3', durationMs: 2000 } };
 const probes = ['grammar', 'listening', 'speaking', 'writing'].flatMap(skillId =>
   [1, 2].map(n => ({ id: skillId + '-' + n, topicId, skillId, level: 'N5',
-    ...(skillId === 'listening' ? audioExercise : {}) })));
+    ...(skillId === 'listening' ? audioExercise : {}), ...(skillId === 'speaking' ? { spoken: true } : {}) })));
 const blocks = new Map(['grammar', 'listening', 'speaking'].map(skillId => [
   recoveryPracticeKey(topicId, skillId), { id: 'block-' + skillId, title: 'Практика ' + skillId,
     ...(skillId === 'listening' ? { exercise: audioExercise } : {}) },
@@ -116,6 +116,7 @@ test('первая оценка отличает ещё не проверенн�
     checks: { count: 4, samples: 0, days: 0, estimate: null },
     audioChecks: unmeasured(2), audioPractice: unmeasured(0),
     audioChecksTotal: unmeasured(2), audioPracticeTotal: unmeasured(0),
+    speakingChecks: unmeasured(2), speakingPractice: unmeasured(0), unavailableSpeakingChecks: 0,
     cards: { count: 6, samples: 0, days: 0, estimate: null },
     audio: 0, speaking: 0, unavailable: 0,
   });
@@ -185,6 +186,7 @@ test('нагрузка разделяет режимы и применяет т�
     checks: { count: 0, samples: 0, days: 0, estimate: null },
     audioChecks: unmeasured(0), audioPractice: unmeasured(1),
     audioChecksTotal: unmeasured(0), audioPracticeTotal: unmeasured(1),
+    speakingChecks: unmeasured(0), speakingPractice: unmeasured(1), unavailableSpeakingChecks: 0,
     cards: { count: 4, samples: 14, days: 6, estimate: { medianMs: 4000, lowerMs: 2800, upperMs: 4400 } },
     audio: 1, speaking: 1, unavailable: 1,
   });
@@ -199,6 +201,7 @@ test('нагрузка разделяет режимы и применяет т�
     checks: { count: 0, samples: 0, days: 0, estimate: null },
     audioChecks: unmeasured(0), audioPractice: unmeasured(1),
     audioChecksTotal: unmeasured(0), audioPracticeTotal: unmeasured(1),
+    speakingChecks: unmeasured(0), speakingPractice: unmeasured(0), unavailableSpeakingChecks: 0,
     cards: { count: 4, samples: 0, days: 0, estimate: null },
     audio: 1, speaking: 0, unavailable: 2,
   });
@@ -248,4 +251,45 @@ test('остаток аудирования учитывает свежие де
   const exhausted = report({ ...options, getPractice: () => ({ status: 'correct', createdAt: wrongAt }),
     getEvidence: () => ({ evidence, reviewedIds: ['listening-2', 'listening-3', 'listening-4'] }) });
   assert.equal(exhausted.workload.audioChecks.count, 0);
+});
+
+test('устные пробы учитывают доступность и текущий вопрос один раз', () => {
+  const questions = [...probes,
+    { id: 'not-spoken', topicId, skillId: 'speaking', level: 'N5' },
+    { id: 'old-spoken', topicId, skillId: 'speaking', level: 'N4', spoken: true },
+  ];
+  const evidence = [answer('speaking-1')];
+  const options = { questions, getEvidence: () => ({ evidence, reviewedIds: ['speaking-2'], activeExerciseId: 'speaking-2' }) };
+  const available = report(options);
+  assert.equal(skill(available, 'speaking').freshProbes, 0);
+  assert.equal(skill(available, 'speaking').activeCheck, true);
+  assert.equal(skill(available, 'speaking').checkAvailable, true);
+  assert.deepEqual(available.workload.speakingChecks, unmeasured(1));
+  const withoutReviewedActive = report({ ...options, getEvidence: () => ({ evidence, reviewedIds: [], activeExerciseId: 'speaking-2' }) });
+  assert.deepEqual(withoutReviewedActive.workload.speakingChecks, unmeasured(1));
+
+  const unavailable = report({ ...options, voiceAvailable: false });
+  assert.equal(skill(unavailable, 'speaking').checkAvailable, false);
+  assert.deepEqual(unavailable.workload.speakingChecks, unmeasured(0));
+  assert.equal(unavailable.workload.unavailableSpeakingChecks, 1);
+  assert.equal(unavailable.workload.unavailable, 0);
+
+  const bothFresh = report({ questions, voiceAvailable: false });
+  assert.equal(bothFresh.workload.unavailableSpeakingChecks, 2);
+});
+
+test('оценка длительности реплик опирается на выборки речевых проб и практики отдельно', () => {
+  const pace = [
+    { kind: 'speakingCheck', samples: 5, days: 3, estimate: { medianMs: 2000, lowerMs: 1500, upperMs: 3000 } },
+    { kind: 'speakingPractice', samples: 2, days: 1, estimate: null },
+  ];
+  const initial = report({ pace });
+  assert.deepEqual(initial.workload.speakingChecks, {
+    count: 2, samples: 5, days: 3, estimate: { medianMs: 4000, lowerMs: 3000, upperMs: 6000 },
+  });
+  assert.deepEqual(initial.workload.checks, unmeasured(4));
+  const practice = report({ pace, getEvidence: () => ({ evidence: [answer('speaking-2', 'incorrect')], reviewedIds: [] }) });
+  assert.equal(practice.workload.speaking, 1);
+  assert.deepEqual(practice.workload.speakingPractice, { count: 1, samples: 2, days: 1, estimate: null });
+  assert.equal(practice.workload.speakingChecks.count, 0);
 });

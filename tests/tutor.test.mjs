@@ -218,7 +218,7 @@ test('Все сценарии встроенного имитатора рабо
   ]) {
     const ledger = makeLedger();
     const provider = createSimulatedTutorProvider(scenario);
-    const ask = createTutor({ course, ledger, provider, timeoutMs: 30 });
+    const ask = createTutor({ course, ledger, provider, timeoutMs: scenario === 'timeout' ? 30 : 1000 });
     const { body } = await ask(request({ intent: 'explain' }));
     assert.equal(body.source, source);
     assert.equal(body.reason, reason);

@@ -586,6 +586,9 @@ function validN5Workload(data, profileId) {
     (data.workload.audioPractice === undefined || amount(data.workload.audioPractice)) &&
     (data.workload.audioChecksTotal === undefined || amount(data.workload.audioChecksTotal)) &&
     (data.workload.audioPracticeTotal === undefined || amount(data.workload.audioPracticeTotal)) &&
+    (data.workload.speakingChecks === undefined || amount(data.workload.speakingChecks)) &&
+    (data.workload.speakingPractice === undefined || amount(data.workload.speakingPractice)) &&
+    (data.workload.unavailableSpeakingChecks === undefined || count(data.workload.unavailableSpeakingChecks)) &&
     (lessons === undefined || lessons && amount(lessons.ordinary) && amount(lessons.guided) &&
       amount(lessons.delayed) && count(lessons.legacyDelayed) &&
       (lessons.topicDelayed === undefined || count(lessons.topicDelayed)) &&
@@ -595,6 +598,7 @@ function validN5Workload(data, profileId) {
       lesson(topic.lesson) && transfer(topic.transfer, ['ordinary', 'guided']) && transfer(topic.topicTransfer, ['recovery']) &&
       Array.isArray(topic.skills) && topic.skills.every(skill => typeof skill?.id === 'string' &&
         typeof skill.title === 'string' && n5WorkloadStatus.has(skill.status) && count(skill.freshProbes) &&
+        (skill.checkAvailable === undefined || typeof skill.checkAvailable === 'boolean') &&
         (skill.practice === null || typeof skill.practice?.id === 'string' &&
           typeof skill.practice.title === 'string' && typeof skill.practice.available === 'boolean')));
 }
@@ -622,23 +626,31 @@ function n5ListeningWorkloadAmount(title, answers, total) {
     ${count && !complete && answers ? `<p class="meta">Замеров ответа — ${format(answers.samples)}, дней с замерами — ${format(answers.days)}.</p>` : ''}`;
 }
 
+function n5SpeakingWorkloadAmount(title, value) {
+  return `<p>${title} — <strong>${format(value.count)}</strong>${value.count
+    ? ` · Длительность реплик · ${n5WorkloadEstimate(value)}` : ''}</p>
+    ${value.count ? `<p class="meta">Реплик с замером — ${format(value.samples)}, дней с замерами — ${format(value.days)}.</p>` : ''}`;
+}
+
 function n5WorkloadSkill(skill, topicId) {
   const checkLink = `#/recovery/${encodeURIComponent(skill.id)}?level=N5&amp;topic=${encodeURIComponent(topicId)}`;
+  const unavailable = 'Локальное распознавание речи сейчас недоступно.';
   let next = '';
   if (skill.activeCheck === true) {
-    next = `<a class="text-link" href="${checkLink}">Продолжить проверку</a>`;
+    next = skill.checkAvailable === false ? unavailable :
+      `<a class="text-link" href="${checkLink}">Продолжить проверку</a>`;
   } else if (skill.status === 'practice') {
     if (skill.practice) {
       next = skill.practice.available
         ? `<a class="text-link" href="#/recovery-practice/${encodeURIComponent(skill.practice.id)}">${escape(skill.practice.title)}</a>`
-        : `${escape(skill.practice.title)} · сейчас недоступно`;
+        : `${escape(skill.practice.title)} · ${skill.practice.mode === 'speaking' ? unavailable : 'сейчас недоступно'}`;
     } else {
       next = 'Для этой темы и навыка пока нет блока практики.';
     }
   } else if (skill.status === 'check' || skill.status === 'recheck') {
-    next = skill.freshProbes
-      ? `<a class="text-link" href="${checkLink}">Проверка навыка «${escape(skill.title)}» (N5)</a>`
-      : 'Для проверки нужны новые независимые задания.';
+    if (!skill.freshProbes) next = 'Для проверки нужны новые независимые задания.';
+    else next = skill.checkAvailable === false ? unavailable :
+      `<a class="text-link" href="${checkLink}">Проверка навыка «${escape(skill.title)}» (N5)</a>`;
   }
   return `<li><strong>${escape(skill.title)}</strong> · ${n5WorkloadStatus.get(skill.status)}
     ${next ? `<p>${next}</p>` : ''}</li>`;
@@ -707,12 +719,17 @@ function renderN5Workload(active) {
       ${workload.checks ? n5WorkloadAmount('Текстовые задания для проверки навыков', workload.checks) : ''}
       ${workload.audioChecks || workload.audioChecksTotal ? n5ListeningWorkloadAmount('Аудиозадания для проверки навыков', workload.audioChecks, workload.audioChecksTotal) : ''}
       ${workload.audioPractice || workload.audioPracticeTotal ? n5ListeningWorkloadAmount('Слуховые блоки для практики', workload.audioPractice, workload.audioPracticeTotal) : ''}
+      ${workload.speakingChecks ? n5SpeakingWorkloadAmount('Устные задания для проверки навыков', workload.speakingChecks) : ''}
+      ${workload.speakingPractice ? n5SpeakingWorkloadAmount('Речевые блоки для практики', workload.speakingPractice) : ''}
+      ${workload.unavailableSpeakingChecks ? `<p>Устных заданий сейчас недоступно — <strong>${format(workload.unavailableSpeakingChecks)}</strong> · Локальное распознавание речи сейчас недоступно.</p>` : ''}
+      ${workload.speakingChecks?.count || workload.speakingPractice?.count ? '<p class="meta">Длительность реплик охватывает запись от начала до конца речи вместе с паузами внутри реплики. Подготовка и ожидание распознавания остаются за пределами оценки.</p>' : ''}
       ${n5WorkloadLessonAmounts(workload.lessons)}
       ${workload.lessons ? '<p class="meta">Показаны уроки, связанные с темами этой карты. Ориентиры по ним охватывают время ответов.</p>' : ''}
       ${n5WorkloadAmount('Общие повторения карточек в вашем профиле', workload.cards)}
       <p class="meta">Ориентир учитывает по одному ответу на доступный текстовый блок, ${workload.checks ?
         'оставшиеся свежие задания для проверки навыков и ' : ''}по одной оценке на карточку к повторению.</p>
-      <p class="meta">${workload.audioPractice || workload.audioPracticeTotal ? '' : `Слуховых блоков — ${format(workload.audio)} · `}Речевых — ${format(workload.speaking)} ·
+      <p class="meta">${workload.audioPractice || workload.audioPracticeTotal ? '' : `Слуховых блоков — ${format(workload.audio)} · `}
+        ${workload.speakingPractice ? '' : `Речевых — ${format(workload.speaking)} · `}
         Сейчас недоступно — ${format(workload.unavailable)}</p>
       <ul class="study-activity-days">${topics.map(topic => `<li><h3>${escape(topic.title)}</h3>
         ${n5WorkloadLesson(topic)}
@@ -1173,6 +1190,8 @@ const activityPaceLabels = new Map([
   ['listeningCheck', 'Проверка аудирования · только ответы'], ['listeningPractice', 'Практика аудирования · только ответы'],
   ['listeningCheckTotal', 'Проверка аудирования · прослушивание и ответ'],
   ['listeningPracticeTotal', 'Практика аудирования · прослушивание и ответ'],
+  ['speakingCheck', 'Устная проверка · длительность реплик'],
+  ['speakingPractice', 'Практика речи · длительность реплик'],
   ['cards', 'Карточки по расписанию'],
 ]);
 
@@ -1207,10 +1226,11 @@ function validStudyActivity(data, active) {
     if (!Number.isFinite(time) || new Date(time).toISOString().slice(0, 10) !== day.date ||
         priorDate !== undefined && time - priorDate !== 86400000) return false;
     priorDate = time;
-    const { answerTime, listeningTime, cardTime, delayedChecks } = day;
+    const { answerTime, listeningTime, speakingTime, cardTime, delayedChecks } = day;
     const counts = [day.practice, day.diagnostic, day.cards];
     if (answerTime !== undefined) counts.push(answerTime?.attempts, answerTime?.activeMs);
     if (listeningTime !== undefined) counts.push(listeningTime?.attempts, listeningTime?.activeMs);
+    if (speakingTime !== undefined) counts.push(speakingTime?.attempts, speakingTime?.speechMs);
     if (listeningTime?.playedAttempts !== undefined || listeningTime?.playbackMs !== undefined) {
       counts.push(listeningTime.playedAttempts, listeningTime.playbackMs);
       if (listeningTime.playedAttempts > listeningTime.attempts) return false;
@@ -1260,7 +1280,7 @@ function studyActivityContent(active, detailsOpen, paceOpen) {
   const local = scope === 'local';
   const categories = [['practice', 'Практика'], ['diagnostic', 'Диагностика']];
   if (local) categories.push(['cards', 'Карточки']);
-  const activeDays = days.filter(day => day.answerTime?.attempts > 0 || day.listeningTime?.attempts > 0 ||
+  const activeDays = days.filter(day => day.answerTime?.attempts > 0 || day.listeningTime?.attempts > 0 || day.speakingTime?.attempts > 0 ||
     categories.some(([key]) => day[key] > 0)).length;
   const answerTime = days.reduce((total, { answerTime }) => {
     if (answerTime?.attempts) {
@@ -1278,6 +1298,13 @@ function studyActivityContent(active, detailsOpen, paceOpen) {
     }
     return total;
   }, { attempts: 0, activeMs: 0, playedAttempts: 0, playbackMs: 0 });
+  const speakingTime = days.reduce((total, { speakingTime }) => {
+    if (speakingTime?.attempts) {
+      total.attempts += speakingTime.attempts;
+      total.speechMs += speakingTime.speechMs;
+    }
+    return total;
+  }, { attempts: 0, speechMs: 0 });
   const cardTime = days.reduce((total, { cardTime }) => {
     if (cardTime?.reviews) {
       total.reviews += cardTime.reviews;
@@ -1304,6 +1331,9 @@ function studyActivityContent(active, detailsOpen, paceOpen) {
     ${listeningTime.playedAttempts ? `<p data-study-activity-listening-playback>
       Время воспроизведения: <strong>${formatStudyDuration(listeningTime.playbackMs)}</strong> · Совместных замеров воспроизведения и ответа: ${format(listeningTime.playedAttempts)}
     </p>` : ''}
+    ${speakingTime.attempts ? `<p data-study-activity-speaking-time>
+      Длительность реплик: <strong>${formatStudyDuration(speakingTime.speechMs)}</strong> · Замеров: ${format(speakingTime.attempts)}
+    </p>` : ''}
     ${cardTime.reviews ? `<p data-study-activity-card-time>
       Время на карточки: <strong>${formatStudyDuration(cardTime.activeMs)}</strong> · Замеров: ${format(cardTime.reviews)}
     </p>` : ''}
@@ -1322,6 +1352,7 @@ function studyActivityContent(active, detailsOpen, paceOpen) {
         : 'В этом профиле учитываются ответы в обычных уроках и стартовой диагностике.'}</p>
       ${answerTime.attempts ? `<p class="meta">Время ответов измеряется в обычных уроках, повторении ошибок и стартовой диагностике${local ?
         ', а также в пошаговых уроках, отложенных проверках, текстовой практике и самостоятельной текстовой проверке навыков' : ''}.</p>` : ''}
+      ${speakingTime.attempts ? '<p class="meta">Длительность реплик включает паузы внутри записанной речи. Подготовка и ожидание распознавания остаются за пределами замера.</p>' : ''}
       ${delayedCount ? '<p class="meta">Для каждой отложенной проверки показан последний сохранённый результат за выбранный период. Время берётся из этой же попытки.</p>' : ''}
       ${cardTime.reviews ? '<p class="meta">Время карточек измеряется при повторении по расписанию с подключением к серверу. Отмена оценки исключает её замер из сводки.</p>' : ''}
       ${answerTime.attempts || listeningTime.attempts || cardTime.reviews ? '<p class="meta">Отсчёт приостанавливается в скрытом или неактивном окне, после минуты без учебных действий и на время ожидания сети.</p>' : ''}
@@ -1333,6 +1364,7 @@ function studyActivityContent(active, detailsOpen, paceOpen) {
           ${day.answerTime?.attempts ? `<span class="meta">Время на ответы — ${formatStudyDuration(day.answerTime.activeMs)}</span>` : ''}
           ${day.listeningTime?.attempts ? `<span class="meta">Активное время ответа после прослушивания — ${formatStudyDuration(day.listeningTime.activeMs)}</span>` : ''}
           ${day.listeningTime?.playedAttempts ? `<span class="meta">Время воспроизведения — ${formatStudyDuration(day.listeningTime.playbackMs)}</span>` : ''}
+          ${day.speakingTime?.attempts ? `<span class="meta">Длительность реплик — ${formatStudyDuration(day.speakingTime.speechMs)}</span>` : ''}
         </li>`).join('')}</ul>
     </details>`;
 }

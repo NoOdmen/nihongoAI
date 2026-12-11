@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { writePcmWave } from '../lib/lesson-audio.mjs';
+import { measureSpeechRecording } from '../lib/speech-observations.mjs';
 import { launch } from './qa-server.mjs';
 
 const root = resolve(import.meta.dirname, '..');
@@ -19,16 +21,16 @@ const workspace = await mkdtemp(join(tmpdir(), 'nihongo-recovery-speaking-browse
 const build = join(workspace, 'release');
 const path = 'recovery?skill=speaking';
 const practicePath = 'recovery-practice?block=' + encodeURIComponent(practiceBlock.id);
-const expired = randomUUID();
-const assessmentTicket = randomUUID();
-const practiceTicket = randomUUID();
+const invalidTicket = randomUUID();
 const unlisted = '別の表現を使いました。';
+const transcriptFile = join(workspace, 'voice-text.txt');
 const previews = [];
 const confirms = [];
 const errors = [];
 let server, browser, page;
 let profileId, assessmentKey;
 let ticket = null;
+let previewMode = 'unlisted';
 let enabled = false;
 
 const assessment = () => page.locator('#recovery-workspace');
@@ -78,8 +80,66 @@ async function assertNoOverflow() {
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true);
 }
 
-function feedback(exercise) {
-  return { status: 'correct', expected: exercise.answers[0], explanation: exercise.explanation };
+async function assertSpeechHistory(durationMs, checks, practices) {
+  const history = await api('progress/export');
+  for (const [entries, count] of [[history.recovery?.events, checks], [history.recoveryPractice?.attempts, practices]]) {
+    const measured = (entries ?? []).filter(entry => Object.hasOwn(entry, 'speechDurationMs'));
+    assert.equal(measured.length, count);
+    for (const entry of measured) {
+      assert.equal(entry.speechDurationMs, durationMs);
+      for (const field of ['activeAnswerMs', 'playbackMs', 'answer', 'text', 'observation']) assert.equal(Object.hasOwn(entry, field), false);
+    }
+  }
+  const activity = await api('study-activity?timeZone=UTC');
+  assert.equal(activity.days.reduce((total, day) => total + (day.speakingTime?.attempts ?? 0), 0), checks + practices);
+  assert.equal(activity.days.reduce((total, day) => total + (day.speakingTime?.speechMs ?? 0), 0), (checks + practices) * durationMs);
+  for (const days of [7, 30]) {
+    for (const [kind, count] of [['speakingCheck', checks], ['speakingPractice', practices]]) {
+      const { periods } = activity.pace;
+      assert.deepEqual(periods[days].find(row => row.kind === kind), {
+        kind, samples: count, days: count ? 1 : 0, estimate: null,
+      });
+    }
+  }
+}
+
+async function voiceFixture() {
+  const wave = join(workspace, 'voice.wav');
+  const preload = join(workspace, 'voice-preload.mjs');
+  const tool = join(workspace, 'voice-tool.mjs');
+  const model = join(workspace, 'voice-model.bin');
+  const samples = Buffer.alloc(32 * 2160);
+  for (let index = 0; index < samples.length / 2; index++) {
+    const ms = index / 16;
+    if (ms < 200 || ms >= 1920 || (ms >= 720 && ms < 1240)) continue;
+    const frequency = ms < 720 ? 145 : 190;
+    const phase = 2 * Math.PI * frequency * index / 16000;
+    const envelope = 0.55 + (Math.floor(index / 320) % 9) * 0.055;
+    samples.writeInt16LE(Math.round(2400 * envelope * (0.86 * Math.sin(phase) + 0.24 * Math.sin(2 * phase + 0.2))), index * 2);
+  }
+  const observation = measureSpeechRecording(samples);
+  assert(observation?.durationMs > 0 && observation.pauseMs > 0);
+  await Promise.all([
+    writeFile(wave, writePcmWave(samples)),
+    writeFile(model, 'speaking browser QA model fixture'),
+    writeFile(preload, `import childProcess from 'node:child_process';
+      import { syncBuiltinESMExports } from 'node:module';
+      const { spawn } = childProcess;
+      childProcess.spawn = (command, args, options) => {
+        const voiceTool = command === process.execPath && ['-hide_banner', '-m'].includes(args[0]);
+        return spawn(command, voiceTool ? [${JSON.stringify(tool)}, ...args] : args, options);
+      };
+      syncBuiltinESMExports();`),
+    writeFile(tool, `import { copyFile } from 'node:fs/promises';
+      const args = process.argv.slice(2);
+      if (args[0] === '-hide_banner') await copyFile(${JSON.stringify(wave)}, args.at(-1));
+      else if (args[0] === '-m') await copyFile(${JSON.stringify(transcriptFile)}, args[args.indexOf('-of') + 1] + '.txt');
+      else throw new Error('Unsupported voice command');`),
+  ]);
+  return { observation, environment: {
+    NODE_OPTIONS: '--import=' + pathToFileURL(preload).href,
+    NIHONGO_VOICE_FFMPEG: process.execPath, NIHONGO_VOICE_WHISPER: process.execPath, NIHONGO_VOICE_MODEL: model,
+  } };
 }
 
 function verifiedConfirm(data, expected) {
@@ -87,13 +147,16 @@ function verifiedConfirm(data, expected) {
   assert.equal(data.ticket, expected);
   assert.equal(Object.hasOwn(data, 'answer'), false);
   assert.equal(Object.hasOwn(data, 'text'), false);
+  for (const field of ['activeAnswerMs', 'playbackMs', 'speechDurationMs', 'observation']) assert.equal(Object.hasOwn(data, field), false);
   assert.match(data.requestId, /^[0-9a-f-]{36}$/u);
 }
 
 try {
   execFileSync(process.execPath, [join(root, 'scripts', 'build.mjs'), build], { stdio: 'inherit' });
-  server = await launch(build, join(workspace, 'profile'));
+  const { observation, environment } = await voiceFixture();
+  server = await launch(build, join(workspace, 'profile'), '0', undefined, environment);
   profileId = (await api('session')).profileId;
+  assert.equal((await api()).voice.transcription, true);
   browser = await chromium.launch({ executablePath: process.env.NIHONGO_BROWSER, headless: true,
     args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
   page = await browser.newPage({ viewport: { width: 320, height: 844 } });
@@ -123,16 +186,13 @@ try {
     assert.equal(body.exerciseId, assessmentKey.id);
     assert.equal(body.skillId, 'speaking');
     confirms.push(body);
-    if (ticket === expired) {
-      await interception.fulfill({ status: 409, json: { error: 'Срок подтверждения распознавания истёк.' } });
-      return;
-    }
-    if (confirms.filter(item => item.ticket === assessmentTicket).length === 1) {
+    const response = await interception.fetch();
+    assert.equal(response.status(), ticket === invalidTicket ? 409 : 200);
+    if (ticket !== invalidTicket && confirms.filter(item => item.ticket === ticket).length === 1) {
       await interception.abort('connectionreset');
       return;
     }
-    const actual = await api();
-    await interception.fulfill({ json: { ...actual, step: 'feedback', feedback: feedback(assessmentKey), voice: limits() } });
+    await interception.fulfill({ response });
   });
   await page.route('**/api/recovery-practice?block=' + encodeURIComponent(practiceBlock.id), async interception => {
     const request = interception.request();
@@ -142,17 +202,18 @@ try {
       return;
     }
     const body = request.postDataJSON();
-    verifiedConfirm(body, practiceTicket);
+    verifiedConfirm(body, ticket);
     assert.equal(body.blockId, practiceBlock.id);
     assert.equal(body.exerciseId, practiceBlock.exercise.id);
     assert.equal(Object.hasOwn(body, 'revision'), false);
     confirms.push(body);
-    if (confirms.filter(item => item.ticket === practiceTicket).length === 1) {
+    const response = await interception.fetch();
+    assert.equal(response.status(), 200);
+    if (confirms.filter(item => item.ticket === ticket).length === 1) {
       await interception.abort('connectionreset');
       return;
     }
-    const actual = await api(practicePath);
-    await interception.fulfill({ json: { ...actual, feedback: feedback(practiceBlock.exercise), voice: limits() } });
+    await interception.fulfill({ response });
   });
   await page.route('**/api/recovery/speaking-preview', async interception => {
     const request = interception.request();
@@ -163,21 +224,31 @@ try {
     assert.equal(headers['x-nihongo-profile-id'], profileId);
     assert.ok(body && body.length > 0 && body.length <= limits().maximumBytes);
     previews.push({ headers });
-    if (ticket === practiceTicket) {
+    if (previewMode === 'practice') {
       const actual = await api(practicePath);
       assert.equal(headers['x-nihongo-version'], actual.block.version);
       assert.equal(headers['x-nihongo-exercise-id'], practiceBlock.exercise.id);
       assert.equal(headers['x-nihongo-block-id'], practiceBlock.id);
       assert.equal(headers['x-nihongo-revision'], undefined);
-      await interception.fulfill({ json: { profileId, text: practiceBlock.exercise.answers[0], ticket } });
     } else {
       const actual = await api();
       assert.equal(headers['x-nihongo-version'], actual.version);
       assert.equal(headers['x-nihongo-exercise-id'], actual.question.id);
       assert.equal(headers['x-nihongo-revision'], String(actual.revision));
       assert.equal(headers['x-nihongo-block-id'], undefined);
-      await interception.fulfill({ json: { profileId, text: ticket ? assessmentKey.answers[0] : unlisted, ticket } });
     }
+    const expected = previewMode === 'practice' ? practiceBlock.exercise.answers[0]
+      : previewMode === 'unlisted' ? unlisted : assessmentKey.answers[0];
+    await writeFile(transcriptFile, expected, 'utf8');
+    const response = await interception.fetch();
+    assert.equal(response.status(), 200, await response.text());
+    const data = await response.json();
+    assert.equal(data.text, expected);
+    assert.deepEqual(data.observation, observation);
+    if (previewMode === 'unlisted') assert.equal(data.ticket, null);
+    else assert.match(data.ticket, /^[0-9a-f-]{36}$/u);
+    ticket = previewMode === 'invalid' ? invalidTicket : data.ticket;
+    await interception.fulfill({ response, json: { ...data, ticket } });
   });
 
   await page.goto(server.url + '/#/recovery/speaking');
@@ -198,6 +269,7 @@ try {
   assert.equal(Object.hasOwn(started.question, 'answers'), false);
   assessmentKey = byId.get(started.question.id);
   assert.ok(assessmentKey);
+  assert.equal(await panel().locator('#recovery-prompt').textContent(), assessmentKey.prompt);
   await panel().getByText('Оценка содержания устного ответа. Произношение не оценивается.', { exact: true }).waitFor();
   assert.equal(await panel().getByRole('textbox').count(), 0);
   await record();
@@ -209,57 +281,71 @@ try {
   await preview().getByText('Для этой формулировки пока нет автоматической оценки. Можно записать другой ответ или пропустить.', { exact: true }).waitFor();
   assert.equal(await confirm().count(), 0);
   assert.deepEqual(await api(), started);
+  await assertSpeechHistory(observation.durationMs, 0, 0);
   assert.equal(confirms.length, 0);
   await assertNoOverflow();
 
-  ticket = expired;
+  previewMode = 'invalid';
   await record('Записать заново');
   await recognize(assessmentKey.answers[0]);
   assert.equal(confirms.length, 0);
+  assert.deepEqual(await api(), started);
+  await assertSpeechHistory(observation.durationMs, 0, 0);
   await activate(confirm());
-  await assessment().getByText('Срок подтверждения распознавания истёк.', { exact: true }).waitFor();
+  await assessment().getByText('Задание уже обновилось. Откройте текущий шаг.', { exact: true }).waitFor();
   await activate(button('Загрузить ещё раз'));
   await button('Начать запись').waitFor();
   assert.equal(await preview().isVisible(), false);
   assert.deepEqual(await api(), started);
   assert.equal((await api()).progress.answered, 0);
+  await assertSpeechHistory(observation.durationMs, 0, 0);
 
-  ticket = assessmentTicket;
+  previewMode = 'assessment';
   await record();
   await recognize(assessmentKey.answers[0]);
   assert.equal(confirms.length, 1);
   assert.equal((await api()).progress.answered, 0);
+  await assertSpeechHistory(observation.durationMs, 0, 0);
   await activate(confirm());
+  await button('Повторить отправку').waitFor();
+  await assertSpeechHistory(observation.durationMs, 1, 0);
   await activate(button('Повторить отправку'));
   await assessment().getByText('Верно', { exact: true }).waitFor();
   assert.deepEqual(confirms[1], confirms[2]);
+  await assertSpeechHistory(observation.durationMs, 1, 0);
   await assessment().getByText('Оценка содержания устного ответа. Произношение не оценивается.', { exact: true }).waitFor();
 
   enabled = false;
   await page.reload();
+  await activate(button('Продолжить'));
   await button('Пропустить').waitFor();
   await assessment().getByText('Локальное распознавание речи недоступно. Задание можно пропустить.', { exact: true }).waitFor();
   await activate(button('Пропустить'));
   await assessment().getByText('Задание пропущено', { exact: true }).waitFor();
   assert.equal((await api()).feedback.status, 'skipped');
+  await assertSpeechHistory(observation.durationMs, 1, 0);
   enabled = true;
   await page.goto(server.url + '/#/coverage?level=N5&topic=' + practiceBlock.topicId);
   const speakingSkill = page.locator(`[data-coverage-topic="${practiceBlock.topicId}"] [data-coverage-skill="speaking"]`);
   await activate(speakingSkill.getByRole('link', { name: 'Открыть блок восстановления', exact: true }));
   await activate(practice().getByRole('button', { name: 'Попробовать', exact: true }));
-  ticket = practiceTicket;
+  previewMode = 'practice';
   await record();
   await recognize(practiceBlock.exercise.answers[0]);
   assert.equal((await api(practicePath)).feedback, null);
+  await assertSpeechHistory(observation.durationMs, 1, 0);
   assert.equal(confirms.length, 3);
   await activate(confirm());
+  await button('Повторить отправку').waitFor();
+  await assertSpeechHistory(observation.durationMs, 1, 1);
   await activate(button('Повторить отправку'));
   await practice().getByText('Верно', { exact: true }).waitFor();
   assert.deepEqual(confirms[3], confirms[4]);
+  await assertSpeechHistory(observation.durationMs, 1, 1);
   assert.equal(previews.length, 4);
   await assertNoOverflow();
   assert.deepEqual(errors, []);
-  console.log('На 320 px проверены переход из карты к говорению Minna, запись с тестовым микрофоном, пропуск и повтор подтверждения.');
+  console.log('На 320 px проверены говорение Minna, измеренная запись, отказ и пропуск, сохранение и повтор подтверждения.');
 } finally {
   await browser?.close();
   await server?.stop();
