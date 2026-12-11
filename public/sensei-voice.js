@@ -223,7 +223,9 @@ export function mountSenseiVoice(root, {
     let stream;
     let inputReady = false;
     try {
-      const constraints = simultaneous ? { echoCancellation: { exact: true } } : true;
+      let constraints = true;
+      if (simultaneous) constraints = { echoCancellation: { exact: true } };
+      else if (capture?.unprocessedAudio) constraints = { echoCancellation: false, noiseSuppression: false, autoGainControl: false };
       stream = await navigator.mediaDevices.getUserMedia({ audio: constraints, video: false });
       if (opening !== ticket || disabled || !current()) {
         stopTracks(stream);

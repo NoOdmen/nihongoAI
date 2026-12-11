@@ -4,6 +4,7 @@ const speedKey = 'nihongo-phonetics-speed';
 const speeds = [0.75, 1, 1.15];
 const speedText = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 });
 const timeText = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 3 });
+const paceText = new Intl.NumberFormat('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const percentage = new Intl.NumberFormat('ru-RU', { style: 'percent', maximumFractionDigits: 1 });
 const isText = value => typeof value === 'string' && Boolean(value.trim());
 const samplePath = /^\/audio\/phonetics-[a-z0-9][a-z0-9-]*\.wav$/u;
@@ -144,6 +145,20 @@ function pitchFeedback(result, kind, example) {
   }
   const message = result.matchesTarget ? 'Направление совпало с образцом.' : 'Направление отличается от образца.';
   return [message, `Образец — ${directions[result.targetDirection]}. Ваша запись — ${directions[result.direction]}.`];
+}
+
+function validRhythmLine(line) {
+  return Number.isFinite(line?.durationMs) && line.durationMs > 0 &&
+    Number.isSafeInteger(line.pauseCount) && line.pauseCount >= 0 &&
+    Number.isFinite(line.pauseMs) && line.pauseMs >= 0 && line.pauseMs <= line.durationMs &&
+    (line.pauseCount === 0) === (line.pauseMs === 0);
+}
+
+function phraseRhythm(result) {
+  const rhythm = result.rhythm;
+  return !['reference-echo', 'unaligned'].includes(result.reason) &&
+    validRhythmLine(rhythm?.recorded) && validRhythmLine(rhythm?.reference) &&
+    Number.isFinite(rhythm.relativePace) && rhythm.relativePace > 0 ? rhythm : null;
 }
 
 export function mountPhonetics(root, { profileId, request, escape }) {
@@ -294,6 +309,7 @@ export function mountPhonetics(root, { profileId, request, escape }) {
     if (selectedPair.kind) {
       const [message, detail] = pitchFeedback(result, selectedPair.kind, selectedWord);
       controls.result.innerHTML = `<p><strong>${escape(message)}</strong></p>${detail ? `<p>${escape(detail)}</p>` : ''}`;
+      if (selectedPair.kind === 'phrase-intonation') showRhythm(phraseRhythm(result));
       return;
     }
     if (!['matched', 'unclear'].includes(result.status)) throw new Error('Сервер не подтвердил сравнение.');
@@ -305,6 +321,23 @@ export function mountPhonetics(root, { profileId, request, escape }) {
     const ratio = Number.isFinite(result.ratio) && result.ratio >= 0 && result.ratio <= 1
       ? `<p class="meta">Доля фрагмента в активной части слова ${escape(percentage.format(result.ratio))}.</p>` : '';
     controls.result.innerHTML = `<p><strong>${escape(message)}</strong></p><p class="meta">${escape(selectedPair.focus)}</p>${ratio}`;
+  }
+
+  function showRhythm(rhythm) {
+    if (!rhythm) {
+      controls.rhythm.hidden = true;
+      controls.rhythm.replaceChildren();
+      return;
+    }
+    const seconds = value => escape(timeText.format(value / 1000)) + ' с';
+    const summary = ({ durationMs, pauseCount, pauseMs }) =>
+      `${seconds(durationMs)}. Пауз — ${pauseCount}, всего ${seconds(pauseMs)}.`;
+    controls.rhythm.innerHTML = `<h3 id="phonetics-rhythm-title">Темп и паузы</h3>
+      <p><strong>Ваша запись</strong> — ${summary(rhythm.recorded)}</p>
+      <p><strong>Образец</strong> — ${summary(rhythm.reference)}</p>
+      <p>Темп относительно образца — ${escape(paceText.format(rhythm.relativePace))}×.</p>
+      <p class="meta">Темп рассчитывается по звучащим участкам. 1,00× означает одинаковый темп. Тихие паузы внутри фразы от 250 мс показаны отдельно.</p>`;
+    controls.rhythm.hidden = false;
   }
 
   function renderSelection(focus) {
@@ -365,22 +398,28 @@ export function mountPhonetics(root, { profileId, request, escape }) {
       ${data.voice.analysis ? '' : '<p class="meta">Сравнение записи сейчас недоступно. Записать и прослушать себя можно локально.</p>'}
       <div class="phonetics-recorder"></div>
       <div class="phonetics-result" role="status"></div>
+      <section aria-labelledby="phonetics-rhythm-title" data-phonetics-rhythm hidden></section>
     </section>`;
     const find = selector => root.querySelector(selector);
     controls = {
       whole: find('[data-phonetics-action="whole"]'), segment: find('[data-phonetics-action="segment"]'),
       stop: find('[data-phonetics-action="stop"]'), sample: find('.phonetics-sample'),
       status: find('.phonetics-reference-status'), error: find('.phonetics-reference-error'), result: find('.phonetics-result'),
+      rhythm: find('[data-phonetics-rhythm]'),
     };
     recorder = mountSenseiVoice(find('.phonetics-recorder'), {
       profileId, limits: data.voice, beforeRecording: stopFollowing, beforePlayback: stopSample,
+      ...(isPhrase ? { capture: { unprocessedAudio: true } } : {}),
       ...(simultaneous ? { capture: {
         requireEchoCancellation: true,
         onStarted: capture => void playSample(false, capture, recordingSpeed),
         onStopped: stopFollowing,
       } } : {}),
       comparison: {
-        clear() { controls.result.replaceChildren(); },
+        clear() {
+          controls.result.replaceChildren();
+          showRhythm(null);
+        },
         show(result) { showResult(result, selectedPair, selectedWord); },
         compare(blob, signal) {
           return request('phonetics/compare', {

@@ -27,7 +27,7 @@ import { senseiRecognitionLanguages } from './lib/sensei-voice-language.mjs';
 import { createSenseiVoiceStreams, VoiceStreamError, voiceStreamChunkBytes } from './lib/sensei-voice-stream.mjs';
 import { publicLessonAudio } from './lib/lesson-audio.mjs';
 import { loadPhonetics, publicPhonetics } from './lib/phonetics-content.mjs';
-import { alignPhoneticWindows, comparePhoneticIntonation, comparePhoneticTiming } from './lib/phonetics.mjs';
+import { alignPhoneticWindows, comparePhoneticPhrase, comparePhoneticTiming } from './lib/phonetics.mjs';
 import { hasReferenceEcho } from './lib/phonetics-echo.mjs';
 import { measurePitchDirection } from './lib/phonetics-pitch.mjs';
 import { applyLessonRouteAction, initialLessonRoute, lessonRouteStep, lessonRouteView, routeTransferStatus } from './lib/lesson-route-flow.mjs';
@@ -797,8 +797,7 @@ function phoneticsProfile() {
   return profileId;
 }
 
-function measurePitchExercise(samples, exercise, target) {
-  if (exercise.kind === 'phrase-intonation') return comparePhoneticIntonation(samples, target.samples, target.windows);
+function measureWordAccent(samples, exercise, target) {
   const alignAndMeasure = reference => {
     const aligned = alignPhoneticWindows(samples, reference.samples, reference.windows);
     if (aligned.reason) return { status: 'unclear', reason: aligned.reason };
@@ -834,11 +833,16 @@ async function comparePronunciation(request, response) {
       if (pitch.words.some(word => word !== target && hasReferenceEcho(samples, word.samples))) {
         return { status: 'unclear', reason: 'reference-echo' };
       }
-      return measurePitchExercise(samples, pitch, target);
+      if (pitch.kind === 'phrase-intonation') {
+        const { pitch: intonation, rhythm } = comparePhoneticPhrase(samples, target.samples, target.windows);
+        return { ...intonation, rhythm };
+      }
+      return measureWordAccent(samples, pitch, target);
     }, { signal });
     if (pitch) {
-      if (result.status === 'unclear') return { profileId, targetId, status: 'unclear', reason: result.reason };
-      return { profileId, targetId, status: 'measured', kind: pitch.kind, targetSurface: target.surface,
+      const identity = { profileId, targetId, ...(result.rhythm ? { rhythm: result.rhythm } : {}) };
+      if (result.status === 'unclear') return { ...identity, status: 'unclear', reason: result.reason };
+      return { ...identity, status: 'measured', kind: pitch.kind, targetSurface: target.surface,
         targetDirection: target.direction, direction: result.direction, matchesTarget: result.direction === target.direction };
     }
     return { profileId, ...result };

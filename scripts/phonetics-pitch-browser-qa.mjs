@@ -19,6 +19,7 @@ let server, browser, page;
 
 const panel = () => page.locator('.phonetics-panel');
 const result = () => panel().locator('.phonetics-result');
+const rhythm = () => panel().getByRole('region', { name: 'Темп и паузы', exact: true });
 const player = () => panel().locator('.phonetics-recorder audio');
 const button = name => panel().getByRole('button', { name, exact: true });
 
@@ -79,7 +80,22 @@ try {
   const [accentWord] = accent.words;
   const [phrase] = intonation.words;
   const opposite = phrase.direction === 'rise' ? 'fall' : 'rise';
-  const directions = [accentWord.direction, opposite];
+  const phraseRhythm = {
+    recorded: { durationMs: 2500, pauseCount: 2, pauseMs: 700 },
+    reference: { durationMs: 1800, pauseCount: 1, pauseMs: 300 },
+    relativePace: 5 / 6,
+  };
+  const sameRhythm = {
+    recorded: { durationMs: 1800, pauseCount: 0, pauseMs: 0 },
+    reference: { durationMs: 1800, pauseCount: 0, pauseMs: 0 },
+    relativePace: 1,
+  };
+  const unclearResults = new Map([
+    [3, { reason: 'flat', rhythm: sameRhythm }],
+    [4, { reason: 'insufficient-voicing' }],
+    [5, { reason: 'reference-echo', rhythm: phraseRhythm }],
+    [6, { reason: 'unaligned', rhythm: phraseRhythm }],
+  ]);
   let restrictCatalog = false;
 
   browser = await chromium.launch({ executablePath: process.env.NIHONGO_BROWSER, headless: true,
@@ -88,12 +104,13 @@ try {
   page.setDefaultTimeout(15000);
   page.on('pageerror', error => errors.push(error.stack ?? error.message));
   await page.addInitScript(() => {
-    const qa = { streams: [], played: [] };
+    const qa = { streams: [], played: [], constraints: [] };
     globalThis.pitchQa = qa;
     const capture = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
     navigator.mediaDevices.getUserMedia = async constraints => {
-      if (constraints.audio !== true || constraints.video !== false) throw new Error('Включён лишний источник записи.');
+      if (constraints.video !== false) throw new Error('Включён лишний источник записи.');
       const stream = await capture(constraints);
+      qa.constraints.push(constraints.audio);
       qa.streams.push(stream);
       return stream;
     };
@@ -131,15 +148,16 @@ try {
     assert.ok(clip && clip.length > 0 && clip.length <= catalog.voice.maximumBytes);
     requests.push(clip);
     const response = { profileId: catalog.profileId, targetId: word.id };
-    if (requests.length >= 3) {
-      await interception.fulfill({ json: { ...response, status: 'unclear',
-        reason: requests.length === 3 ? 'flat' : 'insufficient-voicing' } });
+    const unclear = unclearResults.get(requests.length);
+    if (unclear) {
+      await interception.fulfill({ json: { ...response, status: 'unclear', ...unclear } });
       return;
     }
-    const direction = directions[requests.length - 1];
+    const direction = first ? accentWord.direction : opposite;
     await interception.fulfill({ json: {
       ...response, status: 'measured', kind: exercise.kind, targetSurface: word.surface,
       targetDirection: word.direction, direction, matchesTarget: direction === word.direction,
+      ...(first ? {} : { rhythm: phraseRhythm }),
     } });
   });
 
@@ -161,6 +179,7 @@ try {
   await activate(button('Сравнить произношение'));
   await result().getByText('Направление совпало с образцом.', { exact: true }).waitFor();
   await result().getByText(`Образец — ${localized[accentWord.direction]}. Ваша запись — ${localized[accentWord.direction]}.`, { exact: true }).waitFor();
+  assert.equal(await rhythm().count(), 0);
 
   const oldClip = await player().getAttribute('src');
   await choose('Интонация');
@@ -178,15 +197,42 @@ try {
   await activate(button('Сравнить произношение'));
   await result().getByText('Направление отличается от образца.', { exact: true }).waitFor();
   await result().getByText(`Образец — ${localized[phrase.direction]}. Ваша запись — ${localized[opposite]}.`, { exact: true }).waitFor();
+  await rhythm().getByText('Ваша запись — 2,5 с. Пауз — 2, всего 0,7 с.', { exact: true }).waitFor();
+  await rhythm().getByText('Образец — 1,8 с. Пауз — 1, всего 0,3 с.', { exact: true }).waitFor();
+  await rhythm().getByText('Темп относительно образца — 0,83×.', { exact: true }).waitFor();
+  await rhythm().getByText(/Темп рассчитывается по звучащим участкам.*Тихие паузы внутри фразы от 250 мс показаны отдельно/u).waitFor();
+  assert.equal(await result().getByRole('heading', { name: 'Темп и паузы' }).count(), 0);
   await activate(button('Сравнить произношение'));
   await result().getByText('В записи не различилось изменение высоты.', { exact: true }).waitFor();
   await result().getByText(`Образец — ${localized[phrase.direction]}.`, { exact: true }).waitFor();
+  await rhythm().getByText('Темп относительно образца — 1,00×.', { exact: true }).waitFor();
+  await rhythm().getByText('Ваша запись — 1,8 с. Пауз — 0, всего 0 с.', { exact: true }).waitFor();
   await activate(button('Сравнить произношение'));
   await result().getByText('Не удалось надёжно определить направление высоты. Повторите фразу после образца.', { exact: true }).waitFor();
-  assert.equal(requests.length, 4);
+  assert.equal(await rhythm().count(), 0);
+  await activate(button('Сравнить произношение'));
+  await result().getByText(/В записи слышен образец/u).waitFor();
+  assert.equal(await rhythm().count(), 0);
+  await activate(button('Сравнить произношение'));
+  await result().getByText('Не удалось надёжно определить направление высоты. Повторите фразу после образца.', { exact: true }).waitFor();
+  assert.equal(await rhythm().count(), 0);
+  assert.equal(requests.length, 6);
   assert.equal(await player().isVisible(), true);
 
+  await activate(button('Сравнить произношение'));
+  await rhythm().waitFor();
+  await choose('Долгота звуков');
+  assert.equal(await rhythm().count(), 0);
+  assert.equal(await result().innerText(), '');
+  await choose('Интонация');
+  await hearSample('Прослушать фразу', phrase.audio);
+  await startCapture();
+  await stopCapture();
+  await activate(button('Сравнить произношение'));
+  await rhythm().waitFor();
   await activate(button('Удалить запись'));
+  assert.equal(await rhythm().count(), 0);
+  assert.equal(await result().innerText(), '');
   await startCapture();
   await choose('Долгота звуков');
   await page.waitForFunction(() => globalThis.pitchQa.streams.every(stream =>
@@ -200,14 +246,17 @@ try {
   await choose('Долгота звуков');
   assert.equal(await mode.inputValue(), 'simultaneous');
 
+  const phraseCapture = { echoCancellation: false, noiseSuppression: false, autoGainControl: false };
+  assert.deepEqual(await page.evaluate(() => globalThis.pitchQa.constraints),
+    [true, phraseCapture, phraseCapture, phraseCapture]);
   restrictCatalog = true;
   await page.reload();
   await button('Словесное ударение').waitFor();
   assert.equal(await button('Интонация').count(), 0);
-  assert.equal(requests.length, 4);
+  assert.equal(requests.length, 8);
   assert.deepEqual(await api('progress/export'), baseline);
   assert.deepEqual(errors, []);
-  console.log('На 320 px проверены клавиатура, раздельные разделы, реальные эталоны, ручная запись, неопределённость и сохранение режима долготы.');
+  console.log('На 320 px проверены клавиатура, реальные эталоны, ручная запись, раздельные высота и темп, паузы, неопределённость и очистка результата.');
 } finally {
   await browser?.close();
   await server?.stop();
