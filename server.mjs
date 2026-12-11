@@ -49,6 +49,7 @@ import { openKnowledgeStore } from './lib/knowledge-store.mjs';
 import { loadSourceRegistry } from './lib/source-registry.mjs';
 import { buildSkillProgress } from './lib/skill-progress.mjs';
 import { isActiveAnswerMs, studyActivityPeriod } from './lib/study-activity.mjs';
+import { buildN5Workload } from './lib/n5-workload.mjs';
 import { buildStudyPlan, senseiSessionDurations, studyDurations } from './lib/study-plan.mjs';
 import { createSimulatedTutorProvider, createTutor } from './lib/tutor.mjs';
 
@@ -1328,11 +1329,44 @@ async function localRecoveryPractice(request) {
   };
 }
 
-async function localStudyActivity(request) {
+function activityPeriod(request) {
   const { searchParams } = new URL(request.url, 'http://localhost');
   const period = studyActivityPeriod(searchParams.get('timeZone') ?? 'UTC');
   if (!period) throw new RequestError(400, 'Не удалось определить часовой пояс.');
+  return period;
+}
+
+async function localStudyActivity(request) {
+  const period = activityPeriod(request);
   return period.summarize(await progress.studyActivity(period));
+}
+
+function localN5Workload(request) {
+  const diagnostics = progress.recoveryProgress;
+  const practice = progress.recoveryPracticeProgress;
+  if (!diagnostics || !practice) throw new RequestError(501, 'Практика по темам N5 доступна в локальном профиле.');
+  const period = activityPeriod(request);
+  const level = coverage.levels.find(item => item.id === 'N5');
+  const history = progress.studyActivity(period);
+  const events = history.events.filter(event => {
+    if (event.paceKind === 'cards') return true;
+    if (event.paceKind !== 'skillPractice') return false;
+    const block = recoveryPractice.blocks.get(event.paceItem);
+    return block?.level === 'N5' && event.paceVersion === block.version;
+  });
+  const { pace } = period.summarize({ ...history, events, delayedResults: [] });
+  return {
+    formatVersion: 1,
+    profileId: history.profileId,
+    ...buildN5Workload({
+      level, questions: recoveryBank.questions.values(), practice: recoveryPractice.byTopicSkill,
+      getEvidence: skillId => diagnostics.getLatest(skillId)?.state.evidence ?? [],
+      getPractice: block => practice.latest(block.id, block.version),
+      voiceAvailable: voiceAvailability.transcription,
+      dueCards: progress.listCards().summary.due,
+      pace: pace.periods[30],
+    }),
+  };
 }
 
 async function localSkillProgress() {
@@ -1850,6 +1884,8 @@ const server = createServer(async (request, response) => {
       json(response, 200, await localSkillProgress());
     } else if (method === 'GET' && path === '/api/study-activity') {
       json(response, 200, await localStudyActivity(request));
+    } else if (method === 'GET' && path === '/api/n5-workload') {
+      json(response, 200, localN5Workload(request));
     } else if (method === 'GET' && path === '/api/coverage/local') {
       json(response, 200, await localCoverage(request));
     } else if ((method === 'GET' || method === 'PUT') && path === '/api/study-plan') {

@@ -97,8 +97,31 @@ try {
   assert.deepEqual(restored.steps, updated.steps);
   assert.equal(await page.locator('[data-action="plan-duration"][data-minutes="10"]').getAttribute('aria-pressed'), 'true');
   assert.deepEqual(await page.locator('#plan-steps a[href^="#/review"], #plan-steps a[href^="#/lesson/"]').evaluateAll(links => links.map(link => link.getAttribute('href'))), hrefs);
+  const entryStatus = await page.evaluate(async () => {
+    const { profileId } = await (await fetch('/api/session')).json();
+    const response = await fetch('/api/learning-entry', {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ profileId, path: 'returning', previousLevel: 'N4' }),
+    });
+    return response.status;
+  });
+  assert.equal(entryStatus, 200);
+  await page.goto(server.url + '/#/recovery/grammar');
+  const level = page.getByLabel('Уровень для первого задания');
+  await level.waitFor();
+  assert.equal(await level.inputValue(), 'N4');
+  await page.setViewportSize({ width: 320, height: 844 });
+  await openPlan(page);
+  await page.getByText('Практика по темам N5', { exact: true }).click();
+  const workload = page.locator('#n5-workload-results');
+  await workload.getByText(/Проверить — 44/u).waitFor();
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true);
+  await workload.locator('a[href="#/recovery/grammar?level=N5"]').first().click();
+  await level.waitFor();
+  assert.equal(await level.inputValue(), 'N5');
+  assert.equal((await plan(page)).minutes, 10);
   assert.deepEqual(errors, []);
-  console.log('План: новый профиль, 10 минут, диагностика, ошибка, ссылки и сохранение после перезапуска проверены.');
+  console.log('План: ручные 10 минут сохранены после перезапуска, практика по темам открывает проверку N5.');
 } finally {
   if (browser) await browser.close();
   if (server) await server.stop();

@@ -540,13 +540,115 @@ function planPage() {
     'Выберите время, которое у вас есть. План учитывает диагностику, очередь повторения и ваш прогресс в уроках.')}
     <p class="plan-coverage-link">${button(coverageHref(), 'Карта программы', 'outline')}</p>
     ${learningEntryPanel()}
-    <div class="plan narrow" id="plan"></div>`;
+    <div class="plan narrow" id="plan"></div>
+    ${planView.n5 ? `<details class="progress-list narrow study-activity-details" id="n5-workload">
+      <summary>Практика по темам N5</summary>
+      <div id="n5-workload-results" aria-live="polite"></div>
+    </details>` : ''}`;
 }
 
 function todayPage() {
   return `<header class="page-heading"><h1 tabindex="-1">Сегодня</h1></header>
     <p class="plan-coverage-link">${button(coverageHref(), 'Карта программы', 'outline')}</p>
     <div class="plan narrow" id="plan" data-mode="today"></div>`;
+}
+
+const n5WorkloadStatus = new Map([
+  ['confirmed', 'Подтверждён'], ['check', 'Нужна проверка'], ['practice', 'Нужна практика'],
+  ['recheck', 'Нужна повторная проверка'], ['uncovered', 'Пока нет проверенных заданий'],
+]);
+
+function validN5Workload(data, profileId) {
+  const count = value => Number.isSafeInteger(value) && value >= 0;
+  const amount = value => value && [value.count, value.samples, value.days].every(count) &&
+    (value.estimate === null || [value.estimate?.lowerMs, value.estimate?.medianMs, value.estimate?.upperMs]
+      .every(ms => Number.isFinite(ms) && ms > 0) &&
+      value.estimate.lowerMs <= value.estimate.medianMs && value.estimate.medianMs <= value.estimate.upperMs);
+  return data?.formatVersion === 1 && data.profileId === profileId && data.level === 'N5' &&
+    [...n5WorkloadStatus.keys()].every(status => count(data.summary?.[status])) &&
+    amount(data.workload?.text) && amount(data.workload?.cards) &&
+    [data.workload.audio, data.workload.speaking, data.workload.unavailable].every(count) &&
+    Array.isArray(data.topics) && data.topics.every(topic => typeof topic?.title === 'string' &&
+      Array.isArray(topic.skills) && topic.skills.every(skill => typeof skill?.id === 'string' &&
+        typeof skill.title === 'string' && n5WorkloadStatus.has(skill.status) && count(skill.freshProbes) &&
+        (skill.practice === null || typeof skill.practice?.id === 'string' &&
+          typeof skill.practice.title === 'string' && typeof skill.practice.available === 'boolean')));
+}
+
+function n5WorkloadAmount(title, value) {
+  const estimate = value.estimate;
+  return `<p>${title} — <strong>${format(value.count)}</strong>${value.count
+    ? estimate
+      ? ` · Ориентир ${formatStudyDuration(estimate.medianMs)}, от ${formatStudyDuration(estimate.lowerMs)} до ${formatStudyDuration(estimate.upperMs)}`
+      : ' · Пока мало замеров для оценки времени'
+    : ''}</p>
+    ${value.count ? `<p class="meta">Измеренных заданий или карточек — ${format(value.samples)}, дней с замерами — ${format(value.days)}.</p>` : ''}`;
+}
+
+function n5WorkloadSkill(skill) {
+  let next = '';
+  if (skill.status === 'practice') {
+    if (skill.practice) {
+      next = skill.practice.available
+        ? `<a class="text-link" href="#/recovery-practice/${encodeURIComponent(skill.practice.id)}">${escape(skill.practice.title)}</a>`
+        : `${escape(skill.practice.title)} · сейчас недоступно`;
+    } else {
+      next = 'Для этой темы и навыка пока нет блока практики.';
+    }
+  } else if (skill.status === 'check' || skill.status === 'recheck') {
+    next = skill.freshProbes
+      ? `<a class="text-link" href="#/recovery/${encodeURIComponent(skill.id)}?level=N5">Проверка навыка «${escape(skill.title)}» (N5)</a>`
+      : 'Для проверки нужны новые независимые задания.';
+  }
+  return `<li><strong>${escape(skill.title)}</strong> · ${n5WorkloadStatus.get(skill.status)}
+    ${next ? `<p>${next}</p>` : ''}</li>`;
+}
+
+function renderN5Workload(active) {
+  if (planView !== active || offline.profileId !== active.profileId || readRoute().page !== 'plan') return;
+  const panel = main.querySelector('#n5-workload-results');
+  if (!panel) return;
+  const restoreFocus = panel.contains(document.activeElement);
+  const { busy, error, data } = active.n5;
+  if (busy) panel.innerHTML = '<p role="status" tabindex="-1">Загружаем практику по темам…</p>';
+  else if (error) panel.innerHTML = `<p class="form-error" role="alert">${escape(error)}</p>
+    <button class="button outline" type="button" data-action="n5-workload-retry">Загрузить ещё раз</button>`;
+  else if (data) {
+    const { summary, workload, topics } = data;
+    panel.innerHTML = `<p class="meta" tabindex="-1">Оценка охватывает текущую карту N5. Срок подготовки к JLPT требует отдельной оценки.</p>
+      <p>Подтверждено — ${format(summary.confirmed)} · Проверить — ${format(summary.check)} ·
+        Практиковать — ${format(summary.practice)} · Проверить повторно — ${format(summary.recheck)} ·
+        Без проверенных заданий — ${format(summary.uncovered)}</p>
+      ${n5WorkloadAmount('Текстовые ответы', workload.text)}
+      ${n5WorkloadAmount('Общие повторения карточек в вашем профиле', workload.cards)}
+      <p class="meta">Ориентир учитывает по одному ответу на доступный текстовый блок и по одной оценке на карточку к повторению.</p>
+      <p class="meta">Слуховых блоков — ${format(workload.audio)} · Речевых — ${format(workload.speaking)} ·
+        Сейчас недоступно — ${format(workload.unavailable)}</p>
+      <ul class="study-activity-days">${topics.map(topic => `<li><h3>${escape(topic.title)}</h3>
+        <ul class="coverage-skill-list">${topic.skills.map(n5WorkloadSkill).join('')}</ul></li>`).join('')}</ul>`;
+  }
+  if (restoreFocus) panel.querySelector('button, [tabindex="-1"]')?.focus();
+}
+
+async function loadN5Workload(active) {
+  const view = active?.n5;
+  if (!view || view.busy || planView !== active || active.profileId !== offline.profileId) return;
+  view.busy = true;
+  view.error = '';
+  renderN5Workload(active);
+  try {
+    const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+    const data = await request('n5-workload?' + new URLSearchParams({ timeZone }), {
+      signal: AbortSignal.any([view.controller.signal, AbortSignal.timeout(8000)]),
+    });
+    if (!validN5Workload(data, active.profileId)) throw new Error('Сервер вернул неполные данные практики.');
+    view.data = data;
+  } catch (error) {
+    if (!view.controller.signal.aborted) view.error = error.status ? error.message : 'Не удалось загрузить практику по темам N5.';
+  } finally {
+    view.busy = false;
+    renderN5Workload(active);
+  }
 }
 
 function planStepLink(step, primary = false) {
@@ -1230,7 +1332,7 @@ function readRoute() {
   }
   if (page === 'sensei' && id === 'session') return { page: 'sensei-session', budget: readSenseiBudget(params) };
   if (page === 'foundations') return { page, unitId: id || '', limit: id ? null : limit };
-  if (page === 'recovery') return { page, skillId: /^[a-z]+$/u.test(id ?? '') ? id : '' };
+  if (page === 'recovery') return { page, skillId: /^[a-z]+$/u.test(id ?? '') ? id : '', preferredLevel: params.get('level') };
   if (page === 'recovery-practice') return { page, blockId: /^[a-z][a-z0-9-]+$/u.test(id ?? '') ? id : '' };
   if (page === 'phonetics') {
     const sample = params.get('sample');
@@ -1326,6 +1428,7 @@ function render(focus = true) {
   coverageView?.local?.controller?.abort();
   skillProgressView?.controller.abort();
   studyActivityView?.controller.abort();
+  planView?.n5?.controller.abort();
   foundationsView?.controller?.abort();
   closeLessonRoute?.();
   closeLessonRoute = null;
@@ -1372,7 +1475,10 @@ function render(focus = true) {
   offlineReading = page === 'library-offline' ? { ...route, copies: [], offset: 0, busy: true, error: '', notice: '' } : null;
   annotationsView = page === 'library-notes' ? { records: [], profileId: offline.profileId, error: '', notice: '', busy: true } : null;
   planView = ['plan', 'today'].includes(page) ?
-    { page, profileId: offline.profileId, data: null, error: '', busy: true, retry: false } : null;
+    { page, profileId: offline.profileId, data: null, error: '', busy: true, retry: false,
+      n5: page === 'plan' && offline.profileId
+        ? { controller: new AbortController(), data: null, error: '', busy: false }
+        : null } : null;
   foundationsView = ['foundations', 'transfers'].includes(page) ?
     { page, profileId: offline.profileId, unitId: route.unitId, limit: route.limit, error: '', busy: false } : null;
   coverageView = page === 'coverage' ? {
@@ -1452,11 +1558,18 @@ function render(focus = true) {
     else void loadCandidates(candidateView);
   }
   if (planView) void loadPlan(planView);
+  if (planView?.n5) {
+    const active = planView;
+    const details = main.querySelector('#n5-workload');
+    details.addEventListener('toggle', () => {
+      if (details.open && !active.n5.data && !active.n5.error) void loadN5Workload(active);
+    }, { signal: active.n5.controller.signal });
+  }
   if (skillProgressView) void loadSkillProgress(skillProgressView);
   if (studyActivityView) void loadStudyActivity(studyActivityView);
   if (page === 'recovery') {
     closeRecovery = mountRecovery(main.querySelector('#recovery-workspace'), {
-      skillId: route.skillId, profileId: offline.profileId, request, escape, feedbackSource,
+      skillId: route.skillId, preferredLevel: route.preferredLevel, profileId: offline.profileId, request, escape, feedbackSource,
       profileChanged: () => loadAppSession().catch(() => {}),
     });
   }
@@ -4659,6 +4772,10 @@ main.addEventListener('click', event => {
   if (action === 'plan-load' || action === 'plan-duration') {
     if (planView.busy || control.getAttribute('aria-pressed') === 'true') return;
     void loadPlan(planView, action === 'plan-duration' ? Number(control.dataset.minutes) : undefined);
+    return;
+  }
+  if (action === 'n5-workload-retry') {
+    void loadN5Workload(planView);
     return;
   }
   if (action === 'practice') openPractice();

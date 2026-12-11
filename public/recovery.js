@@ -5,12 +5,13 @@ const levels = ['N5', 'N4', 'N3', 'N2', 'N1'];
 const timestamp = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium', timeStyle: 'short' });
 const speakingNote = '<p class="meta">Оценка содержания устного ответа. Произношение не оценивается.</p>';
 
-export function mountRecovery(root, { skillId, profileId, request, escape, feedbackSource, profileChanged }) {
+export function mountRecovery(root, { skillId, preferredLevel, profileId, request, escape, feedbackSource, profileChanged }) {
   const path = skillId ? 'recovery?' + new URLSearchParams({ skill: skillId }) : 'recovery';
   const controller = new AbortController();
   const view = { data: null, busy: false, error: '', draft: '', pending: null, heard: false };
   let closeAudio;
   let speaking;
+  let nextPreferredLevel = preferredLevel;
   const current = () => !controller.signal.aborted && root.isConnected;
   const actButton = (action, label, style = 'primary') =>
     `<button class="button ${style}" type="button" data-recovery-action="${action}"${view.busy || view.pending ? ' disabled' : ''}>${label}</button>`;
@@ -45,7 +46,7 @@ export function mountRecovery(root, { skillId, profileId, request, escape, feedb
     if (!data.coveredLevels?.length) return '';
     const choices = levels.slice(levels.indexOf(data.coveredLevels[0]));
     const suggested = data.step === 'complete' ? data.nextStartLevel : null;
-    const selected = [suggested, data.requestedLevel].find(level => choices.includes(level)) ?? choices[0];
+    const selected = [nextPreferredLevel, suggested, data.requestedLevel].find(level => choices.includes(level)) ?? choices[0];
     return `<form class="recovery-start" data-recovery-form="start">
       <label for="recovery-start-level">Уровень для первого задания</label>
       <select id="recovery-start-level" name="level"${view.pending ? ' disabled' : ''}>
@@ -273,6 +274,7 @@ export function mountRecovery(root, { skillId, profileId, request, escape, feedb
       });
       if (!current()) return;
       view.data = validate(data);
+      if (view.pending.action === 'start') nextPreferredLevel = null;
       view.pending = null;
       view.draft = '';
       view.heard = false;
