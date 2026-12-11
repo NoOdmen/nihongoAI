@@ -1304,7 +1304,10 @@ async function localRecovery(request) {
       ...view.result,
       recommendedBlocks: view.result.recommendedBlocks.map(item => {
         const block = recoveryPractice.byTopicSkill.get(recoveryPracticeKey(item.topicId, skillId));
-        return block ? { ...item, practiceBlockId: block.id } : item;
+        const topic = item.reason === 'further-check' && recoveryBank.topics.get(item.topicId);
+        const check = topic ? recoveryTargetPreview(topic, skillId,
+          recoveryProbeHistory(store, skillId, store.getLatest(skillId)?.state).reviewedIds) : null;
+        return { ...item, ...(block ? { practiceBlockId: block.id } : {}), ...(check ? { check } : {}) };
       }),
       supportingPractice: supportingPractice.map(item => ({ ...item, skillTitle: recoverySkills.get(item.skillId) })),
     };
@@ -1373,9 +1376,18 @@ async function localRecoveryPractice(request) {
   } else {
     latest = store.latest(block.id, block.version);
   }
+  let recheck;
+  if (latest?.status === 'correct') {
+    const diagnostics = progress.recoveryProgress;
+    const topic = recoveryBank.topics.get(block.topicId);
+    const { reviewedIds, activeTopicId } = recoveryProbeHistory(diagnostics, block.skillId,
+      diagnostics.getLatest(block.skillId)?.state);
+    recheck = { ...recoveryTargetPreview(topic, block.skillId, reviewedIds), active: activeTopicId === topic.id };
+  }
   return {
     profileId, block: publicRecoveryPractice(block), feedback: practiceFeedback(block, latest),
     reviews: store.reviews(block.id, block.version),
+    ...(recheck ? { recheck } : {}),
     ...(block.exercise.spoken ? { voice: voiceAvailability } : {}),
   };
 }

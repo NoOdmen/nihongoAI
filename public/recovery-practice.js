@@ -64,6 +64,10 @@ export function mountRecoveryPractice(root, { blockId, profileId, request, escap
   function result(data) {
     const { feedback, reviews } = data;
     const { audio } = data.block.exercise;
+    const recheck = feedback.status === 'correct' ? data.recheck : null;
+    const canCheck = recheck && (recheck.active || recheck.remaining > 0);
+    const skillHref = '#/recovery/' + encodeURIComponent(data.block.skillId);
+    const topicHref = canCheck ? skillHref + '?' + new URLSearchParams({ level: recheck.level, topic: recheck.id }) : null;
     return `<div class="feedback${feedback.status === 'incorrect' ? ' incorrect' : ''}" id="recovery-practice-focus" tabindex="-1">
         <p class="feedback-title">${feedbackLabels[feedback.status]}</p>
         ${data.block.skillId === 'speaking' ? speakingNote : ''}
@@ -77,8 +81,10 @@ export function mountRecoveryPractice(root, { blockId, profileId, request, escap
         <ul>${reviews.map(review => `<li><span lang="ja">${escape(review.answer)}</span>
           <time class="meta" datetime="${escape(review.createdAt)}">${escape(dateFormat.format(new Date(review.createdAt)))}</time></li>`).join('')}</ul>
       </details>` : ''}
+      ${recheck && !canCheck ? '<p class="meta">Свежие задания по этой теме закончились.</p>' : ''}
       <div class="actions">
-        <a class="button primary" href="#/recovery/${encodeURIComponent(data.block.skillId)}">К оценке навыка</a>
+        ${topicHref ? `<a class="button primary" href="${escape(topicHref)}">${recheck.active ? 'Продолжить проверку темы' : 'Проверить тему самостоятельно'}</a>` : ''}
+        <a class="button ${topicHref ? 'outline' : 'primary'}" href="${skillHref}">К оценке навыка</a>
         <button class="button outline" type="button" data-practice-action="start">Попробовать ещё раз</button>
         <button class="button outline" type="button" data-practice-action="learn">К объяснению</button>
       </div>`;
@@ -146,6 +152,12 @@ export function mountRecoveryPractice(root, { blockId, profileId, request, escap
     if (data.block?.id !== blockId || typeof data.block.version !== 'string' || !data.block.exercise ||
         !Array.isArray(data.reviews) || (data.feedback && !Object.hasOwn(feedbackLabels, data.feedback.status))) {
       throw new Error('Сервер вернул неполные данные блока.');
+    }
+    const { recheck } = data;
+    if (recheck != null && (recheck.id !== data.block.topicId || recheck.level !== data.block.level ||
+        typeof recheck.title !== 'string' || !Number.isSafeInteger(recheck.remaining) ||
+        recheck.remaining < 0 || typeof recheck.active !== 'boolean')) {
+      throw new Error('Сервер вернул неполные данные проверки темы.');
     }
     return data;
   }

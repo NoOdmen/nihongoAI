@@ -21,7 +21,7 @@ let server, browser, page;
 
 const area = () => page.locator('#recovery-workspace');
 const button = name => area().getByRole('button', { name, exact: true });
-const skillNames = { grammar: 'Грамматика', reading: 'Чтение' };
+const skillNames = { grammar: 'Грамматика', reading: 'Чтение', writing: 'Письмо' };
 const step = (title, skill = 'grammar') => area().getByRole('heading', { name: title + ' · ' + skillNames[skill], exact: true });
 const grammar = () => area().getByRole('link', { name: 'Грамматика', exact: true });
 const level = () => area().getByLabel('Уровень для первого задания', { exact: true });
@@ -282,10 +282,56 @@ try {
   await button('Проверить ещё раз').press('Enter');
   assert.equal((await currentQuestion('reading')).level, 'N3');
 
+  await page.goto(server.url + '/#/recovery/writing');
+  await step('Начать проверку', 'writing').waitFor();
+  await level().selectOption('N5');
+  await button('Начать проверку').click();
+  await step('Проверочное задание', 'writing').waitFor();
+  while (await step('Проверочное задание', 'writing').isVisible()) {
+    await skip();
+    await advance('writing');
+  }
+  await step('Результаты проверки', 'writing').waitFor();
+  const completedWriting = await api('recovery?skill=writing');
+  const writingCheck = completedWriting.result.recommendedBlocks.find(block => block.reason === 'further-check');
+  assert.ok(writingCheck?.check?.remaining > 0);
+  const { id: topic, title, level: checkLevel } = writingCheck.check;
+  const href = '#/recovery/writing?' + new URLSearchParams({ level: checkLevel, topic });
+  const checkLink = area().getByRole('link', { name: checkLevel + ' · ' + title, exact: true });
+
+  const writingPreview = url => url.pathname === '/api/recovery' && url.searchParams.get('skill') === 'writing';
+  await page.route(writingPreview, async route => {
+    const response = await route.fetch();
+    const json = await response.json();
+    json.result.recommendedBlocks.find(block => block.reason === 'further-check').check.remaining = 0;
+    await route.fulfill({ response, json });
+  });
+  await page.reload();
+  await area().getByText(/свежих заданий для проверки пока нет/u).waitFor();
+  assert.ok(writingCheck.practiceBlockId);
+  assert.equal(await checkLink.getAttribute('href'), '#/recovery-practice/' + writingCheck.practiceBlockId);
+  await page.unroute(writingPreview);
+  await page.reload();
+  await checkLink.waitFor();
+  assert.equal(await checkLink.getAttribute('href'), href);
+  await checkLink.press('Enter');
+  await button('Проверить эту тему').waitFor();
+  assert.equal(new URL(page.url()).hash, href);
+  const afterPreview = await api('recovery?skill=writing');
+  assert.equal(afterPreview.revision, completedWriting.revision);
+  assert.deepEqual(afterPreview.history, completedWriting.history);
+  await button('Проверить эту тему').press('Enter');
+  const writingQuestion = await currentQuestion('writing');
+  assert.equal(writingQuestion.topicId, topic);
+  assert.equal(writingQuestion.level, checkLevel);
+  assert.equal(writingQuestion.practice, false);
+  assert.deepEqual((await api('recovery?skill=writing')).history, completedWriting.history);
+  await assertNoOverflow();
+
   const exported = await api('progress/export');
   assert.deepEqual(exported.attempts, []);
   assert.deepEqual(errors, []);
-  console.log('На 320 px проверены старт сильного навыка, ручной выбор, практика и история. На 1440 px проверено возвращение к пропущенной пробе.');
+  console.log('На 320 px проверены старт сильного навыка, практика, история и явный переход к проверке темы. На 1440 px проверено возвращение к пропущенной пробе.');
 } finally {
   await browser?.close();
   await server?.stop();

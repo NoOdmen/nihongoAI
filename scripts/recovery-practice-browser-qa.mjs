@@ -105,6 +105,17 @@ try {
   await feedback().getByText('Верно', { exact: true }).waitFor();
   await feedback().getByText(block.exercise.answers[0], { exact: true }).waitFor();
   await feedback().getByText(block.exercise.explanation, { exact: true }).waitFor();
+  const topicCheck = area().getByRole('link', { name: 'Проверить тему самостоятельно', exact: true });
+  const topicHash = '#/recovery/writing?level=N5&topic=' + block.topicId;
+  assert.equal(await topicCheck.getAttribute('href'), topicHash);
+  await area().getByRole('link', { name: 'К оценке навыка', exact: true }).waitFor();
+  await topicCheck.click();
+  await page.waitForURL(url => url.hash === topicHash);
+  await page.getByRole('button', { name: 'Проверить эту тему', exact: true }).waitFor();
+  assert.deepEqual(await api('recovery?skill=writing'), diagnosticsBefore);
+  await page.goBack();
+  await feedback().getByText('Верно', { exact: true }).waitFor();
+  await topicCheck.waitFor();
   await button('Попробовать ещё раз').click();
   await assertQuestion();
   await submit(block.exercise.answers[0]);
@@ -133,6 +144,7 @@ try {
   assert.equal((await api('progress/export')).recoveryPractice.attempts.length, 3);
   await retry.click();
   await assertReview();
+  assert.equal(await topicCheck.count(), 0);
   assert.equal(sent.length, 2);
   assert.deepEqual(sent[0], sent[1]);
   await page.unroute(endpoint);

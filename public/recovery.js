@@ -125,10 +125,15 @@ export function mountRecovery(root, { skillId, preferredLevel, preferredTopic, p
       <summary>${title}</summary>
       <ul>${blocks.map(block => {
         const label = escape(block.level + ' · ' + block.title);
-        const href = block.practiceBlockId ? '#/recovery-practice/' + encodeURIComponent(block.practiceBlockId)
+        const check = block.reason === 'further-check' ? block.check : null;
+        const fallbackHref = block.practiceBlockId ? '#/recovery-practice/' + encodeURIComponent(block.practiceBlockId)
           : block.lessonId ? '#/lesson/' + encodeURIComponent(block.lessonId)
             : '#/coverage?' + new URLSearchParams({ level: block.level, topic: block.topicId });
-        const reason = { gap: 'к разбору', prerequisite: 'предпосылка', 'further-check': 'следующая проверка',
+        const href = check?.remaining > 0
+          ? '#/recovery/' + encodeURIComponent(skillId) + '?' + new URLSearchParams({ level: check.level, topic: check.id })
+          : fallbackHref;
+        const reason = { gap: 'к разбору', prerequisite: 'предпосылка',
+          'further-check': check?.remaining === 0 ? 'свежих заданий для проверки пока нет' : 'следующая проверка',
           continue: 'подтверждённый диапазон', 'uncovered-prerequisite': 'для этого навыка нет отдельной пробы' }[block.reason];
         return `<li>${link ? `<a class="text-link" href="${escape(href)}">${label}</a>` : label}
           ${reason && (link || block.reason === 'uncovered-prerequisite') ? `<span class="meta"> · ${reason}</span>` : ''}</li>`;
