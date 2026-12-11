@@ -3653,9 +3653,27 @@ const libraryEditorialEffort = {
   advanced: 'Повышенная сложность',
 };
 
-function libraryReadingGuide(edition, grammar, knownReadings, { cached = false, open = false } = {}) {
+function libraryPreparationExercises(sourceId, exercises) {
+  if (!exercises?.length) return '';
+  const link = (entry, question = false) => {
+    const { anchor } = entry;
+    const href = libraryHref(sourceId, {
+      anchor, exact: true,
+      paragraph: anchor.position.kind === 'docx-paragraph' ? anchor.position.index : undefined,
+      exercise: { exerciseId: entry.id, exerciseVersion: entry.version },
+    });
+    return `<a class="text-link" data-preparation-exercise="${escape(entry.id)}" href="${escape(href)}">${question
+      ? cardText(entry.question) : 'Проверить понимание'}</a>`;
+  };
+  return `<div class="library-preparation-exercises">${exercises.length === 1 ? link(exercises[0]) :
+    `<p>Проверить понимание</p><ul>${exercises.map(entry => `<li>${link(entry, true)}</li>`).join('')}</ul>`}</div>`;
+}
+
+function libraryReadingGuide(active, edition, grammar, { preparationExercises, cached = false, open = false } = {}) {
+  const preparation = libraryPreparationExercises(active.sourceId, preparationExercises);
+  const { knownReadings } = active;
   const guide = describeLibraryReading(edition, grammar, knownReadings);
-  if (!guide) return '';
+  if (!guide) return preparation;
   const { japaneseCount, kanjiCount, markedKanji, uniqueReadings, unconfirmedReadings, editorial, grammarCount } = guide;
   const hasReadings = Boolean(edition.readings?.spans?.length);
   return `<details class="library-reading-guide" data-library-reading-guide${open ? ' open' : ''}>
@@ -3678,6 +3696,7 @@ function libraryReadingGuide(edition, grammar, knownReadings, { cached = false, 
       ${hasReadings ? '<button class="button outline" type="button" data-action="library-guide-readings">К проверенным чтениям</button>' : ''}
       ${grammarCount ? '<button class="button outline" type="button" data-action="library-guide-grammar">К грамматике</button>' : ''}
     </div>
+    ${preparation}
   </details>`;
 }
 
@@ -3729,11 +3748,16 @@ function updateLibraryFragmentReading(active, fragment, container, refreshVocabu
       edition, active === offlineReading, vocabulary.open);
     const guide = container.querySelector('[data-library-reading-guide]');
     if (guide) {
-      const focused = guide.contains(document.activeElement) ? document.activeElement.dataset.action || 'summary' : null;
-      guide.outerHTML = libraryReadingGuide(edition, adaptation ? undefined : fragment.grammar, active.knownReadings,
-        { cached: active === offlineReading, open: guide.open });
-      if (focused) container.querySelector(focused === 'summary' ? '[data-library-reading-guide] summary' :
-        `[data-library-reading-guide] [data-action="${focused}"]`)?.focus({ preventScroll: true });
+      const focused = guide.contains(document.activeElement) ? document.activeElement : null;
+      guide.outerHTML = libraryReadingGuide(active, edition, adaptation ? undefined : fragment.grammar,
+        { cached: active === offlineReading, open: guide.open,
+          preparationExercises: active === offlineReading || adaptation ? undefined : fragment.preparationExercises });
+      if (focused) {
+        const { action, preparationExercise } = focused.dataset;
+        const selector = preparationExercise ? `[data-preparation-exercise="${CSS.escape(preparationExercise)}"]` :
+          action ? `[data-action="${CSS.escape(action)}"]` : '[data-library-reading-guide] summary';
+        container.querySelector(selector)?.focus({ preventScroll: true });
+      }
     }
   }
   readingSelection = null;
@@ -3840,7 +3864,9 @@ function libraryEditionText(active, fragment, { side, cached, position }) {
       aria-pressed="${revealed}"${canReveal ? '' : ' hidden'}>Фуригана</button>`;
   const vocabulary = libraryReadingVocabulary(active, adaptation ?? fragment, cached);
   const grammar = adaptation ? '' : libraryGrammar(fragment.grammar, cached, active.grammar);
-  const guide = libraryReadingGuide(adaptation ?? fragment, adaptation ? undefined : fragment.grammar, active.knownReadings, { cached });
+  const guide = libraryReadingGuide(active, adaptation ?? fragment, adaptation ? undefined : fragment.grammar, {
+    cached, preparationExercises: cached || adaptation ? undefined : fragment.preparationExercises,
+  });
   if (side) {
     const label = side === 'adaptation' ? 'Адаптация' : 'Оригинал';
     return `<section class="library-edition-panel" data-library-edition-panel="${side}" aria-label="${label}">
@@ -4528,15 +4554,18 @@ function exerciseRequestKey(active, exercise) {
   return JSON.stringify([active.sourceId, exercise.id, exercise.version]);
 }
 
-function exerciseAnchorHref(sourceId, anchor) {
-  return libraryHref(sourceId, {
+function exerciseAnchorHref(active, anchor) {
+  const reviewRevision = anchor.reviewRevision ?? (active.anchorSha256 === anchor.fragmentSha256 ?
+    libraryIndex(active.reviewRevision, 1) : undefined);
+  return libraryHref(active.sourceId, {
     offset: anchor.offset,
     exact: true,
+    anchor: reviewRevision ? { ...anchor, reviewRevision } : undefined,
     paragraph: anchor.position?.kind === 'docx-paragraph' ? anchor.position.index : undefined,
   });
 }
 
-function libraryExerciseResult(result) {
+function libraryExerciseResult(active, result) {
   const { source } = result;
   const written = result.kind === 'input';
   const review = written && result.status === 'review';
@@ -4545,7 +4574,7 @@ function libraryExerciseResult(result) {
     ${written ? `<p>Пример ответа: ${cardText(result.example)}</p>` : `<p>Правильный ответ: ${cardText(result.expected)}</p>`}
     <p class="library-fragment-text">${cardText(result.explanation)}</p>
     <p class="library-exercise-source">Источник: ${cardText(source.displayName)} · ${escape(libraryPosition(source.position))}.
-      <a class="text-link" href="${escape(exerciseAnchorHref(source.id, source))}">Открыть источник</a>
+      <a class="text-link" href="${escape(exerciseAnchorHref(active, source))}">Открыть источник</a>
     </p>
     <div class="actions library-exercise-actions">
       <button type="button" class="button outline" data-action="library-exercise-again">Пройти ещё раз</button>
@@ -4567,7 +4596,7 @@ function libraryExerciseRow(active, exercise, index) {
   return `<li class="memory-card library-exercise" data-library-exercise="${escape(exercise.id)}" aria-labelledby="${heading}">
     <h2 class="library-exercise-question" id="${heading}" tabindex="-1">${cardText(exercise.question)}</h2>
     <p class="library-exercise-source">${escape(position)}
-      <a class="text-link" href="${escape(exerciseAnchorHref(active.sourceId, exercise.anchor))}">Открыть место</a>
+      <a class="text-link" href="${escape(exerciseAnchorHref(active, exercise.anchor))}">Открыть место</a>
     </p>
     ${personalLessonControl(active, 'library-exercise-personal-add')}
     <form data-library-exercise-form aria-describedby="${errorId}">
@@ -4586,7 +4615,7 @@ function libraryExerciseRow(active, exercise, index) {
       ? 'Подтверждение ответа потеряно. Можно повторить отправку.' : ''))}</p>
     ${request ? request.busy ? '<p role="status">Проверяем ответ…</p>' :
       '<button type="button" class="button outline" data-action="library-exercise-retry">Повторить отправку</button>' : ''}
-    ${exercise.result ? libraryExerciseResult(exercise.result) : ''}
+    ${exercise.result ? libraryExerciseResult(active, exercise.result) : ''}
   </li>`;
 }
 
@@ -4660,6 +4689,19 @@ async function loadLibraryExercises(active, append = false) {
     if (sessionProfile !== profileId || data.profileId !== profileId) {
       hideUnverifiedExercises(active, 'Локальный профиль изменился. Откройте задания заново.', '#library-exercises-error');
       return;
+    }
+    if (active.exerciseId && active.anchorSha256 !== undefined) {
+      const [exercise] = data.exercises;
+      const [fragment] = active.items;
+      if (data.exercises.length !== 1 || exercise?.id !== active.exerciseId ||
+          (active.exerciseVersion && exercise.version !== active.exerciseVersion) ||
+          !fragment || exercise.anchor?.fragmentSha256 !== fragment.sha256 ||
+          JSON.stringify(exercise.anchor.position) !== JSON.stringify(fragment.position) ||
+          exercise.anchor.offset !== active.offset ||
+          (exercise.anchor.reviewRevision !== undefined && exercise.anchor.reviewRevision !== Number(active.reviewRevision))) {
+        hideUnverifiedExercises(active, 'Задание недоступно для этого фрагмента.', '#library-exercises-error');
+        return;
+      }
     }
     view.items = append ? [...view.items, ...data.exercises] : data.exercises;
     view.loaded = true;

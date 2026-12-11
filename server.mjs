@@ -50,6 +50,7 @@ import { loadGlossaryAudio, normalizeGlossaryQuery, openCourseGlossary } from '.
 import { loadGlossaryAccent } from './lib/glossary-accent.mjs';
 import { loadRecoveryGlossary } from './lib/glossary-recovery.mjs';
 import { loadLibraryGrammar } from './lib/library-grammar.mjs';
+import { loadLibraryReadingPractice } from './lib/library-reading-practice.mjs';
 import { openProgress } from './lib/progress.mjs';
 import { defaultProfileDir, progressFilename } from './lib/profile.mjs';
 import { openKnowledgeStore } from './lib/knowledge-store.mjs';
@@ -69,6 +70,8 @@ const assessmentSources = verifyCourseAssessment(course, sourceRegistry);
 const coverage = loadCourseCoverage(join(import.meta.dirname, 'knowledge', 'coverage.json'), course, assessmentSources);
 const libraryGrammar = loadLibraryGrammar(join(import.meta.dirname, 'knowledge', 'library-grammar.json'),
   join(import.meta.dirname, 'knowledge', 'reference-docx-coverage.json'), coverage, sourceRegistry);
+const libraryReadingPractice = loadLibraryReadingPractice(
+  join(import.meta.dirname, 'knowledge', 'library-reading-practice.json'), libraryGrammar, sourceRegistry);
 const publishedCoverage = loadCoverageExternalPractice(join(import.meta.dirname, 'knowledge', 'external-practice.json'), coverage);
 const coverageTopicsByLevel = coverageTopicSkills(coverage);
 const { current: recoveryBank, editions: recoveryEditions, practice: recoveryPractice,
@@ -1944,7 +1947,7 @@ async function openLocalKnowledge() {
     if (error.code === 'ENOENT') return null;
     throw error;
   }
-  return openKnowledgeStore(database);
+  return openKnowledgeStore(database, { bundledPractice: libraryReadingPractice });
 }
 
 async function localLibrary(request) {
@@ -1984,7 +1987,7 @@ async function localLibrary(request) {
 
   try {
     if (sourceId === null) return store.librarySources(pagination);
-    const result = store.libraryPage(sourceId, { ...pagination, q, anchor });
+    const result = store.libraryPage(sourceId, { ...pagination, q, anchor, includePractice: true });
     if (!result) throw unavailable();
     return { ...result, fragments: libraryGrammar.annotate(result.source, result.fragments) };
   } finally {

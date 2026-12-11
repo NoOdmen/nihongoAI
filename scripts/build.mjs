@@ -24,6 +24,7 @@ import { loadGlossaryAudio, openCourseGlossary } from '../lib/course-glossary.mj
 import { loadGlossaryAccent } from '../lib/glossary-accent.mjs';
 import { loadRecoveryGlossary } from '../lib/glossary-recovery.mjs';
 import { loadLibraryGrammar } from '../lib/library-grammar.mjs';
+import { loadLibraryReadingPractice } from '../lib/library-reading-practice.mjs';
 import { loadSourceRegistry } from '../lib/source-registry.mjs';
 
 const root = resolve(import.meta.dirname, '..');
@@ -34,6 +35,7 @@ const files = [
   'knowledge/glossary-audio.json', 'knowledge/glossary-accent.json', 'lib/glossary-accent.mjs',
   'knowledge/glossary-recovery.json', 'lib/glossary-recovery.mjs',
   'knowledge/library-grammar.json', 'knowledge/reference-docx-coverage.json', 'lib/library-grammar.mjs',
+  'knowledge/library-reading-practice.json', 'lib/library-reading-practice.mjs',
   'knowledge/unidic-cwj-BSD.txt', 'knowledge/unidic-cwj-COPYING.txt', 'knowledge/unidic-cwj-README.md',
   'lib/coverage-external-practice.mjs', 'knowledge/external-practice.json',
   'lib/skill-progress.mjs', 'lib/study-activity.mjs', 'lib/study-pace.mjs', 'lib/n5-workload.mjs',
@@ -93,7 +95,9 @@ const course = loadCourse(join(root, 'public/course.json'));
 const registry = loadSourceRegistry(join(root, 'knowledge/sources.json'));
 const assessmentSources = verifyCourseAssessment(course, registry);
 const coverage = loadCourseCoverage(join(root, 'knowledge/coverage.json'), course, assessmentSources);
-loadLibraryGrammar(join(root, 'knowledge/library-grammar.json'), join(root, 'knowledge/reference-docx-coverage.json'), coverage, registry);
+const libraryGrammar = loadLibraryGrammar(join(root, 'knowledge/library-grammar.json'),
+  join(root, 'knowledge/reference-docx-coverage.json'), coverage, registry);
+loadLibraryReadingPractice(join(root, 'knowledge/library-reading-practice.json'), libraryGrammar, registry);
 loadCoverageExternalPractice(join(root, 'knowledge/external-practice.json'), coverage);
 loadFoundations(join(root, 'knowledge/foundations.json'), registry);
 loadTransfers(join(root, 'knowledge/transfers.json'), registry, course);

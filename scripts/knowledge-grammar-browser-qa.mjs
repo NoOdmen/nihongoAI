@@ -23,6 +23,9 @@ const prohibitionTitle = 'Запрет с ～てはいけません';
 const prohibitionText = 'この部屋で食べてはいけません。';
 const prohibitionTopic = 'n4-permission-and-prohibition';
 const readingGuide = { effort: 'basic', reason: 'Короткая фраза с указанием места.', range: { start: 0, end: 12 } };
+const understanding = { noteId: 'synthetic-library-5', range: readingGuide.range, question: 'Где находится школа?',
+  options: ['Рядом со станцией', 'Рядом с парком', 'Далеко от станции'], expected: 'Рядом со станцией',
+  explanation: '駅の近く означает «около станции».' };
 const digest = value => createHash('sha256').update(value).digest('hex');
 const button = (page, name) => page.getByRole('button', { name, exact: true });
 const grammar = scope => scope.locator('.library-grammar');
@@ -68,8 +71,8 @@ try {
     rightsEvidence: 'Авторская синтетика.', offlineAllowed: true }).status, 'ok');
   assert.equal(store.publishReadings({ ...anchor, edition: 'original', expectedRevision: 0, requestId: randomUUID(),
     evidence: 'Авторская сверка.', spans: [{ start: 2, end: 4, reading: 'がっこう' }] }).status, 'ok');
-  const [manifest, registry, catalog] = await Promise.all(
-    ['library-grammar.json', 'sources.json', 'reference-docx-coverage.json'].map(read));
+  const [manifest, registry, catalog, practiceManifest] = await Promise.all(
+    ['library-grammar.json', 'sources.json', 'reference-docx-coverage.json', 'library-reading-practice.json'].map(read));
   const notes = [5, 2].map(paragraph => ({ id: 'synthetic-library-' + paragraph, sourceSha256, paragraph, fragmentSha256,
     topicId, title, explanation: 'После この назови предмет.', example: { ja: 'この花は黄色いです。', ru: 'Этот цветок жёлтый.' } }));
   notes[0].readingGuide = readingGuide;
@@ -80,7 +83,12 @@ try {
     link: { topicId, position: { kind: 'docx-paragraph', index: paragraph }, fragmentSha256 },
   })) });
   manifest.notes.push(...notes);
-  await Promise.all([write('reference-docx-coverage.json', catalog), writeNotes(manifest, registry)]);
+  practiceManifest.exercises.push(understanding);
+  const practiceEdition = registry.sources.find(source => source.id === 'nihongoai-library-reading-practice').editions[0];
+  practiceEdition.sha256 = assessmentContentHash(practiceManifest);
+  practiceEdition.chapters[0].fragments[0].sha256 = assessmentContentHash(practiceManifest.exercises);
+  await Promise.all([write('reference-docx-coverage.json', catalog), write('library-reading-practice.json', practiceManifest),
+    writeNotes(manifest, registry)]);
 
   server = await launch(build, profile);
   const { url } = server;
@@ -99,6 +107,11 @@ try {
   assert.deepEqual(initial.fragments.map(({ position, grammar: notes }) => [position.index, Boolean(notes)]),
     [[5, true], [6, false], [7, true]]);
   assert.deepEqual(initial.fragments[0].grammar[0].readingGuide, readingGuide);
+  const [prepared] = initial.fragments[0].preparationExercises;
+  assert.equal(prepared.question, understanding.question);
+  assert.deepEqual(prepared.anchor, { fragmentSha256, position, reviewRevision: source.reviewRevision });
+  assert.equal(initial.fragments[1].preparationExercises, undefined);
+  assert.equal(Object.hasOwn(prepared, 'expected'), false);
   assert.equal((await readSource(other.sourceId)).fragments.some(fragment => fragment.grammar), false);
   const anchorQuery = new URLSearchParams({ sourceId, anchorSha256: fragmentSha256,
     anchorPosition: JSON.stringify({ ...position, index: 2 }), reviewRevision: source.reviewRevision });
@@ -234,6 +247,31 @@ try {
   assert.equal(await grammar(adapted).count(), 0);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true);
 
+  const exerciseLink = preparation(original).getByRole('link', { name: 'Проверить понимание', exact: true });
+  assert.equal(await adapted.locator('[data-preparation-exercise]').count(), 0);
+  await exerciseLink.press('Enter');
+  const exercisePanel = page.locator('#library-exercise-list');
+  const exerciseHeading = exercisePanel.getByRole('heading', { name: understanding.question, exact: true });
+  await exerciseHeading.waitFor();
+  await page.waitForFunction(() => document.activeElement?.id === 'library-exercise-question-0');
+  const exerciseHref = page.url();
+  const request = page.waitForRequest(request => request.method() === 'POST' && request.url().endsWith('/api/library/exercises'));
+  await exercisePanel.getByRole('radio', { name: understanding.expected }).check();
+  await button(exercisePanel, 'Ответить').press('Enter');
+  const exerciseAttempt = (await request).postDataJSON();
+  await exercisePanel.getByText('Верно', { exact: true }).waitFor();
+  const backToText = exercisePanel.getByRole('link', { name: 'Открыть источник', exact: true });
+  assert.match(await backToText.getAttribute('href'), /reviewRevision=1/u);
+  await backToText.press('Enter');
+  await first.locator('.library-grammar').waitFor();
+  const mismatched = new URLSearchParams(new URL(exerciseHref).hash.split('?')[1]);
+  mismatched.set('anchorPosition', JSON.stringify({ ...position, index: 6 }));
+  mismatched.set('paragraph', '6');
+  await page.goto(url + '/#/library/' + sourceId + '?' + mismatched);
+  await page.getByText('Задание недоступно для этого фрагмента.', { exact: true }).waitFor();
+  assert.equal(await exercisePanel.count(), 0);
+  await page.goto(materialHref);
+
   await button(page, 'Сохранить для чтения без сети').click();
   await page.getByText('Копия сохранена для чтения без сети.', { exact: true }).waitFor();
   const copy = () => page.evaluate(async ({ profileId, sourceId }) =>
@@ -251,6 +289,7 @@ try {
   await button(preparation(offlineFirst), 'К грамматике').press('Enter');
   await grammar(offlineFirst).getByText(title, { exact: true }).waitFor();
   assert.equal(await grammar(offlineFirst).getByRole('link').count(), 0);
+  assert.equal(await offlineFirst.locator('[data-preparation-exercise]').count(), 0);
 
   await server.stop();
   server = null;
@@ -277,6 +316,9 @@ try {
   assert.equal(store.quarantine(sourceId).status, 'quarantined');
   assert.equal((await fetch(url + '/api/library?' + new URLSearchParams({ sourceId }))).status, 404);
   assert.deepEqual((await searchResults({})).items, []);
+  const denied = await fetch(url + '/api/library/exercises', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(exerciseAttempt) });
+  assert.equal(denied.status, 404);
   await page.goto(offlineHref);
   await page.waitForFunction(async ({ profileId, sourceId }) =>
     !(await (await import('/offline-store.js')).loadOfflineDocument(profileId, sourceId)), { profileId, sourceId });

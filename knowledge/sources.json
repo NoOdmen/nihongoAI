@@ -12791,6 +12791,44 @@
           ]
         }
       ]
+    },
+    {
+      "id": "nihongoai-library-reading-practice",
+      "title": "Вопросы NihongoAI на понимание примеров Word",
+      "owner": "NihongoAI",
+      "format": "JSON",
+      "editions": [
+        {
+          "version": "library-reading-practice-v1",
+          "locator": "knowledge/library-reading-practice.json",
+          "sha256": "b3e79104b870a8f823aa3fe387873edd8ddbb49bfb69a22c7944d22da25528f1",
+          "rights": {
+            "status": "approved",
+            "study": true,
+            "assessment": true,
+            "redistribution": true,
+            "evidence": "Авторские вопросы, варианты ответов и пояснения NihongoAI. Японские отрывки доступны из проверенной локальной копии Word."
+          },
+          "chapters": [
+            {
+              "id": "reading",
+              "title": "Понимание смысла японского примера",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "questions",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/exercises"
+                  },
+                  "sha256": "85b3429d0095b400c6ad47009aad2510f01b1e157c8602ba505e501b7293b433"
+                }
+              ]
+            }
+          ]
+        }
+      ]
     }
   ]
 }

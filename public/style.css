@@ -494,6 +494,9 @@ textarea#lesson-route-answer { resize: vertical; }
 .library-reading-counts dd { margin: 0; text-align: end; font-variant-numeric: tabular-nums; }
 .library-reading-guide .meta + .meta { margin-top: .35rem; }
 .library-reading-guide-actions { margin-top: .6rem; }
+.library-preparation-exercises { margin-top: .6rem; overflow-wrap: anywhere; }
+.library-preparation-exercises ul { padding-inline-start: 1.15rem; margin-block: .2rem 0; }
+.library-preparation-exercises li + li { margin-top: .3rem; }
 .library-grammar ul { display: grid; gap: .75rem; margin-block: .45rem 0; padding: 0; list-style: none; }
 .library-grammar li { display: grid; min-width: 0; gap: .35rem; }
 .library-grammar-example { padding: .35rem .65rem; border-inline-start: 2px solid var(--pine); overflow-wrap: anywhere; }
