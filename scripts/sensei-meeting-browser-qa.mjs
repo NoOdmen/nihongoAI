@@ -166,7 +166,7 @@ try {
   assert.deepEqual(after.report.steps.map(item => item.stepId), ['meeting-place', 'meeting-time', 'meeting-confirmation']);
   const review = page.locator('[data-conversation-report]');
   await review.getByRole('heading', { name: 'Практика по разговору' }).waitFor();
-  assert.equal(await review.getByRole('link', { name: 'Отложенные проверки', exact: true }).count(), 0);
+  assert.equal(await review.getByRole('link', { name: 'Отложенные проверки', exact: true }).getAttribute('href'), '#/transfers');
   assert.deepEqual(posts.filter(input => input.version === version && input.action === 'submit')
     .map(({ stepId, answer: text }) => [stepId, text]), [
     ['meeting-place', '東口はありますか？'], ['meeting-place', locationAnswer],

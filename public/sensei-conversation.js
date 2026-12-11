@@ -34,7 +34,7 @@ function validReport(report) {
       item.options.every(option => isText(option?.id) && isText(option.text)));
 }
 
-function mountConversationReview(root, { profileId, escape, request, network, readPath, events, profileChanged, offerTransfers }) {
+function mountConversationReview(root, { profileId, escape, request, network, readPath, events, profileChanged }) {
   const pane = () => root.querySelector('[data-conversation-report]');
   let workspace;
   let conversation;
@@ -111,7 +111,7 @@ function mountConversationReview(root, { profileId, escape, request, network, re
           <button class="button outline" type="button" data-review-action="refresh"${active.refreshing ? ' disabled' : ''}>Обновить разбор</button>` : ''}
         ${report.practice.length ? `<section class="sensei-review-practice" aria-labelledby="sensei-review-practice">
           <h3 id="sensei-review-practice">Практика по разговору</h3>
-          ${offerTransfers ? '<a class="text-link" href="#/transfers">Отложенные проверки</a>' : ''}
+          <a class="text-link" href="#/transfers">Отложенные проверки</a>
           ${report.practice.map(renderItem).join('')}
         </section>` : ''}
       </div>
@@ -331,7 +331,7 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
     return query.size ? endpoint + '?' + query : endpoint;
   }
   const syncReview = mountConversationReview(root, {
-    profileId, escape, request, network, readPath, events, profileChanged, offerTransfers: mode !== 'meeting',
+    profileId, escape, request, network, readPath, events, profileChanged,
   });
 
   function languages() {

@@ -24,6 +24,9 @@ const privateAnswer = '合成テスト用の返事 5ee07b1f';
 const transferDrink = 'sensei-transfer-drink';
 const transferService = 'sensei-transfer-service';
 const transferSugar = 'sensei-transfer-sugar';
+const transferMeetingPlace = 'sensei-transfer-meeting-place';
+const transferMeetingTime = 'sensei-transfer-meeting-time';
+const transferMeetingConfirmation = 'sensei-transfer-meeting-confirmation';
 const addHours = (date, hours) => new Date(date.getTime() + hours * 3600000);
 const dropMeetingColumns = `
   ALTER TABLE sensei_conversation_sessions DROP COLUMN meeting_place;
@@ -816,7 +819,7 @@ test('факты встречи отделены от заказа, сохран
   });
   const correction = { meetingPlace: 'east-exit', meetingTime: 4 };
   const second = attempt(meeting.id, 1, {
-    version: meetingVersion, stepId: 'meeting-time', stepCount: 3, facts: correction,
+    version: meetingVersion, stepId: 'meeting-time', stepCount: 3, assisted: true, facts: correction,
   });
   const next = { ...meeting, stepIndex: 2 };
   assert.deepEqual(progress.submit(second, later).facts, correction);
@@ -842,12 +845,117 @@ test('факты встречи отделены от заказа, сохран
   assert.equal(progress.report(freeVersion, meeting.id), null);
   assert.deepEqual(progress.snapshot(freeVersion), { session: free, facts: {} });
   assert.deepEqual(progress.snapshot(version), { session: guided, facts: {} });
-  assert.deepEqual(progress.transferSchedule(addHours(later, 72)), []);
+  const due = addHours(later, 72);
+  assert.deepEqual(progress.transferSchedule(due), [{
+    sessionId: meeting.id, itemId: transferMeetingTime, status: 'due', dueAt: due.toISOString(),
+  }]);
   const history = progress.exportHistory();
   assert.deepEqual(history.sessions[0].facts, all);
   assert.equal(Object.hasOwn(history.sessions[1], 'facts'), false);
   assert.equal(Object.hasOwn(history.sessions[2], 'facts'), false);
   assert.doesNotMatch(JSON.stringify(history), /5ee07b1f|hash/u);
+});
+
+test('перенос кафе и встречи сохраняет отдельные сроки, зачёты и новые циклы', () => {
+  using database = new DatabaseSync(':memory:');
+  migrateProgress(database);
+  const progress = openSenseiConversationProgress(database);
+  const cafe = progress.start(sessionRequest(null, freeVersion), now);
+  const meeting = progress.start(sessionRequest(null, meetingVersion), now);
+  const cafeStep = { version: freeVersion, stepId: 'order-tea', stepCount: 2 };
+  progress.submit(attempt(cafe.id, 0, { ...cafeStep, result: 'retry' }), now);
+  progress.submit(attempt(cafe.id, 0, cafeStep), now);
+  progress.submit(attempt(cafe.id, 1, { ...cafeStep, stepId: 'meeting-place', assisted: true }), now);
+
+  const meetingCompleted = addHours(now, 3);
+  const meetingStep = { version: meetingVersion, stepCount: 3 };
+  progress.submit(attempt(meeting.id, 0, { ...meetingStep, stepId: 'meeting-place', result: 'retry' }), now);
+  progress.submit(attempt(meeting.id, 0, { ...meetingStep, stepId: 'meeting-place' }), now);
+  progress.submit(attempt(meeting.id, 1, { ...meetingStep, stepId: 'meeting-time', assisted: true }), later);
+  progress.submit(attempt(meeting.id, 2, {
+    ...meetingStep, stepId: 'meeting-confirmation', assisted: true,
+  }), meetingCompleted);
+
+  const cafeDue = addHours(now, 72);
+  const meetingDue = addHours(meetingCompleted, 72);
+  const schedule = clock => Object.fromEntries(progress.transferSchedule(clock).map(row => [row.itemId, row]));
+  const cafeDueRow = { sessionId: cafe.id, itemId: transferDrink, status: 'due', dueAt: cafeDue.toISOString() };
+  const meetingDueRow = itemId => ({ sessionId: meeting.id, itemId, status: 'due', dueAt: meetingDue.toISOString() });
+  assert.deepEqual(schedule(cafeDue), {
+    [transferDrink]: cafeDueRow,
+    [transferMeetingPlace]: { ...meetingDueRow(transferMeetingPlace), status: 'waiting' },
+    [transferMeetingTime]: { ...meetingDueRow(transferMeetingTime), status: 'waiting' },
+    [transferMeetingConfirmation]: { ...meetingDueRow(transferMeetingConfirmation), status: 'waiting' },
+  });
+  const cafeAnswer = transferAttempt(cafe.id, { correct: true });
+  const meetingAnswer = transferAttempt(meeting.id, { itemId: transferMeetingPlace, correct: true });
+  assert.equal(progress.canSubmitTransfer(meetingAnswer, cafeDue), false);
+  assert.equal(progress.submitTransfer(meetingAnswer, cafeDue), null);
+  for (const swapped of [{ ...cafeAnswer, sessionId: meeting.id }, { ...meetingAnswer, sessionId: cafe.id }]) {
+    assert.equal(progress.canSubmitTransfer(swapped, meetingDue), false);
+    assert.equal(progress.submitTransfer(swapped, meetingDue), null);
+  }
+  assert.equal(Object.hasOwn(progress.exportHistory(), 'practiceAttempts'), false);
+
+  const meetingPass = { itemId: transferMeetingPlace, correct: true, attempts: 1, passed: true };
+  const cafePass = { itemId: transferDrink, correct: true, attempts: 1, passed: true };
+  assert.deepEqual(progress.submitTransfer(meetingAnswer, meetingDue), meetingPass);
+  assert.deepEqual(schedule(meetingDue), {
+    [transferDrink]: cafeDueRow,
+    [transferMeetingPlace]: { ...meetingDueRow(transferMeetingPlace), status: 'complete' },
+    [transferMeetingTime]: meetingDueRow(transferMeetingTime),
+    [transferMeetingConfirmation]: meetingDueRow(transferMeetingConfirmation),
+  });
+  assert.deepEqual(progress.submitTransfer(cafeAnswer, meetingDue), cafePass);
+  assert.deepEqual(schedule(meetingDue)[transferMeetingTime], meetingDueRow(transferMeetingTime));
+  assert.deepEqual(schedule(meetingDue)[transferMeetingConfirmation], meetingDueRow(transferMeetingConfirmation));
+
+  const reopenedAt = addHours(meetingDue, 1);
+  const repeated = progress.start(sessionRequest(meeting.id, meetingVersion), reopenedAt);
+  progress.submit(attempt(repeated.id, 0, {
+    ...meetingStep, stepId: 'meeting-place', stepCount: 1, assisted: true,
+  }), reopenedAt);
+  const expected = schedule(reopenedAt);
+  assert.deepEqual(expected[transferMeetingPlace], {
+    sessionId: repeated.id, itemId: transferMeetingPlace, status: 'waiting', dueAt: addHours(reopenedAt, 72).toISOString(),
+  });
+  assert.deepEqual(expected[transferDrink], { ...cafeDueRow, status: 'complete' });
+  assert.equal(progress.canSubmitTransfer(meetingAnswer, reopenedAt), true);
+  assert.deepEqual(progress.submitTransfer(meetingAnswer, reopenedAt), meetingPass);
+  assert.deepEqual(progress.submitTransfer(cafeAnswer, reopenedAt), cafePass);
+  assert.deepEqual(schedule(reopenedAt), expected);
+  assert.equal(progress.submitTransfer({ ...meetingAnswer, sessionId: repeated.id }, reopenedAt), null);
+  assert.deepEqual(progress.exportHistory().practiceAttempts.map(row => row.itemId).sort(),
+    [transferDrink, transferMeetingPlace]);
+});
+
+test('квитанция из неподходящей сцены не закрывает перенос и не принимается повторно', () => {
+  using database = new DatabaseSync(':memory:');
+  migrateProgress(database);
+  const progress = openSenseiConversationProgress(database);
+  const cafe = progress.start(sessionRequest(), now);
+  progress.submit(attempt(cafe.id, 0, { stepCount: 1, stepId: 'meeting-place', assisted: true }), now);
+  const meeting = progress.start(sessionRequest(null, meetingVersion), now);
+  progress.submit(attempt(meeting.id, 0, {
+    version: meetingVersion, stepCount: 1, stepId: 'meeting-place', assisted: true,
+  }), now);
+  const due = addHours(now, 72);
+  const wrongScene = transferAttempt(cafe.id, { itemId: transferMeetingPlace, correct: true });
+  database.prepare(`
+    INSERT INTO sensei_conversation_practice_attempts (request_id, session_id, item_id, option_sha256, correct, created_at)
+    VALUES (?, ?, ?, ?, 1, ?)
+  `).run(wrongScene.requestId, cafe.id, wrongScene.itemId, createHash('sha256').update(wrongScene.answer).digest('hex'),
+    due.toISOString());
+
+  assert.deepEqual(progress.transferSchedule(due), [{
+    sessionId: meeting.id, itemId: transferMeetingPlace, status: 'due', dueAt: due.toISOString(),
+  }]);
+  assert.equal(progress.canSubmitTransfer(wrongScene, due), false);
+  assert.equal(progress.submitTransfer(wrongScene, due), null);
+  const receipt = progress.submitTransfer(transferAttempt(meeting.id, {
+    itemId: transferMeetingPlace, correct: true,
+  }), due);
+  assert.deepEqual(receipt, { itemId: transferMeetingPlace, correct: true, attempts: 1, passed: true });
 });
 
 test('миграция v21 и резерв v22 сохраняют детали кафе, текущую встречу и её завершение', async () => {

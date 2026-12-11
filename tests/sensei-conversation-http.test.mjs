@@ -113,7 +113,9 @@ test('Встреча сохраняет место, время и исправл
     const practice = { ...envelope, action: 'practice', requestId: randomUUID(), itemId: 'meeting-review-time', optionId: 'option-1' };
     assert.equal((await call(server, path, { ...practice, itemId: 'cafe-review-service' })).status, 409);
     assert.equal((await ok(server, path, practice)).practiceFeedback.correct, true);
-    assert.ok(!(await ok(server, 'transfers')).schedule.some(item => item.senseiTransfer));
+    const scheduled = (await ok(server, 'transfers')).schedule.filter(item => item.senseiTransfer);
+    assert.deepEqual(scheduled.map(item => [item.senseiTransfer, item.status]), [['sensei-transfer-meeting-time', 'waiting']]);
+    assert.equal(scheduled[0].exerciseId, 'sensei-transfer-meeting-time-' + opening.session.id);
 
     const history = await ok(server, 'progress/export');
     assert.deepEqual(history.attempts, baseline.attempts);
