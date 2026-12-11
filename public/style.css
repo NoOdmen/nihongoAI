@@ -431,6 +431,10 @@ textarea#lesson-route-answer { resize: vertical; }
 .library-sources h2, .library-fragment-position { font-size: clamp(1.35rem, 3vw, 1.8rem); line-height: 1.18; }
 .library-sources .meta, .library-fragment-text { margin-top: .5rem; }
 .library-fragment-text { white-space: pre-wrap; }
+.library-fragment-text rt { user-select: none; }
+.library-reading-preference { margin-block: .75rem; }
+.library-reading-preference label { margin-inline-end: .5rem; }
+.library-furigana-toggle[hidden], .library-reading-preference .form-error:empty { display: none; }
 .library-fragment-actions { margin-top: .75rem; }
 #library-exercises { margin-bottom: .85rem; }
 #library-exercises-content, .library-exercise-actions { margin-top: .75rem; }

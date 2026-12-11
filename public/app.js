@@ -2,7 +2,8 @@ import {
   saveOfflinePack, loadOfflinePack, listOfflineEvents, queueOfflineReview,
   finishOfflineReview, markOfflineConflict, discardOfflineConflict,
   rememberOfflineLibraryProfile, loadOfflineLibraryProfile, saveOfflineDocument,
-  listOfflineDocuments, loadOfflineDocument, removeOfflineDocument, stripOfflineDocumentAdaptations,
+  listOfflineDocuments, loadOfflineDocument, removeOfflineDocument, stripOfflineDocumentExtras,
+  loadOfflineReadingPreferences, saveOfflineReadingPreferences,
 } from './offline-store.js';
 import { lessonRouteStatus, mountLessonRoute } from './lesson-route.js';
 import { mountStudyFocus } from './study-focus.js';
@@ -3415,9 +3416,156 @@ function libraryEditionCredit(adaptation) {
   return adaptation ? `Адаптация, редакция ${adaptation.revision} · ${adaptation.author}` : '';
 }
 
+const libraryReadingModes = {
+  always: 'Показывать всегда',
+  unfamiliar: 'Только для незнакомых слов',
+  'on-demand': 'Показывать по нажатию',
+};
+
+function libraryReadingKey(text, reading) {
+  return JSON.stringify([text, reading]);
+}
+
+function setLibraryReadingPreference(active, preference) {
+  active.readingMode = preference?.mode ?? 'unfamiliar';
+  active.knownReadings = new Set((preference?.knownWords ?? []).map(({ text, reading }) =>
+    libraryReadingKey(text, reading)));
+}
+
+async function loadLibraryReadingPreference(active, online) {
+  const { profileId } = active;
+  if (!profileId) return;
+  if (online) {
+    try {
+      const { profileId: owner, ...preference } = await request('reading/preferences', {
+        cache: 'no-store', signal: AbortSignal.timeout(8000),
+      });
+      if (profileId !== owner) throw new Error('Локальный профиль изменился.');
+      setLibraryReadingPreference(active, preference);
+      active.readingError = '';
+      try { await saveOfflineReadingPreferences(profileId, preference); } catch { /* Online reading still works. */ }
+      return;
+    } catch {
+      active.readingError = 'Не удалось загрузить настройку фуриганы. Попробуйте открыть материал ещё раз.';
+    }
+  }
+  try { setLibraryReadingPreference(active, await loadOfflineReadingPreferences(profileId)); } catch {
+    setLibraryReadingPreference(active);
+  }
+}
+
+function libraryReadingControls(active, fragments, label = 'Фуригана') {
+  if (!fragments.some(fragment => fragment.readings || fragment.adaptation?.readings)) return '';
+  return `<div class="library-reading-preference">
+    <label for="library-furigana-mode">${label}</label>
+    <select id="library-furigana-mode"${active.readingPending ? ' aria-disabled="true"' : ''}>
+      ${Object.entries(libraryReadingModes).map(([mode, title]) =>
+        `<option value="${mode}"${mode === (active.readingMode ?? 'unfamiliar') ? ' selected' : ''}>${title}</option>`).join('')}
+    </select>
+    <p class="form-error" id="library-furigana-error" role="alert">${escape(active.readingError ?? '')}</p>
+  </div>`;
+}
+
+function libraryReadingView(active, fragment) {
+  const adaptation = libraryActiveAdaptation(active, fragment);
+  const edition = adaptation ?? fragment;
+  const spans = edition.readings?.spans;
+  const mode = active.readingMode ?? 'unfamiliar';
+  const readingKey = spans?.length ? JSON.stringify([
+    libraryEditionKey(active, fragment), adaptation ? libraryEditionVersion(adaptation) : null,
+    edition.readings.revision, edition.readings.sha256,
+  ]) : null;
+  const canReveal = Boolean(readingKey && mode === 'on-demand');
+  const revealed = Boolean(canReveal && active.revealedReadings?.has(readingKey));
+  const { text } = edition;
+  if (!readingKey || (canReveal && !revealed)) return { readingKey, canReveal, revealed, html: cardText(text) };
+  let html = '';
+  let offset = 0;
+  for (const { start, end, reading } of spans) {
+    if (!Number.isInteger(start) || !Number.isInteger(end) || start < offset || start >= end ||
+        end > text.length || typeof reading !== 'string' || !reading) continue;
+    const word = text.slice(start, end);
+    const known = active.knownReadings?.has(libraryReadingKey(word, reading));
+    html += cardText(text.slice(offset, start)) + (mode === 'unfamiliar' && known
+      ? cardText(word) : `<ruby lang="ja">${escape(word)}<rt>${escape(reading)}</rt></ruby>`);
+    offset = end;
+  }
+  return { readingKey, canReveal, revealed, html: html + cardText(text.slice(offset)) };
+}
+
+function updateLibraryFragmentReading(active, fragment, container) {
+  const { canReveal, revealed, html } = libraryReadingView(active, fragment);
+  container.querySelector('[data-glossary-text]').innerHTML = html;
+  const button = container.querySelector('[data-action="library-furigana-toggle"]');
+  button.hidden = !canReveal;
+  button.setAttribute('aria-pressed', String(revealed));
+  readingSelection = null;
+}
+
+function toggleLibraryFragmentReading(active, control) {
+  const container = control.closest('[data-library-fragment]');
+  const index = Number(container.dataset.libraryFragment);
+  const fragment = (active.copy?.fragments ?? active.items)[index];
+  if (!fragment) return;
+  const { readingKey, canReveal, revealed } = libraryReadingView(active, fragment);
+  if (!canReveal) return;
+  const readings = active.revealedReadings ??= new Set();
+  if (revealed) readings.delete(readingKey);
+  else readings.add(readingKey);
+  updateLibraryFragmentReading(active, fragment, container);
+}
+
+async function changeLibraryReadingPreference(active, select) {
+  const { profileId } = active;
+  const mode = select.value;
+  if (active.readingPending || active.busy) {
+    select.value = active.readingMode ?? 'unfamiliar';
+    return;
+  }
+  if (!Object.hasOwn(libraryReadingModes, mode)) return;
+  if (active === offlineReading) {
+    active.readingMode = mode;
+  } else {
+    active.readingPending = true;
+    select.setAttribute('aria-disabled', 'true');
+    try {
+      const { profileId: owner, ...preference } = await request('reading/preferences', {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ profileId, mode }), signal: AbortSignal.timeout(8000),
+      });
+      if (profileId !== owner) throw new Error('Локальный профиль изменился.');
+      setLibraryReadingPreference(active, preference);
+      active.readingError = '';
+      try { await saveOfflineReadingPreferences(profileId, preference); } catch { /* Online setting was saved. */ }
+    } catch {
+      active.readingError = 'Не удалось сохранить настройку фуриганы. Попробуйте ещё раз.';
+    } finally {
+      active.readingPending = false;
+      if (knowledgeLibrary === active) {
+        const currentSelect = main.querySelector('#library-furigana-mode');
+        if (currentSelect) {
+          currentSelect.removeAttribute('aria-disabled');
+          currentSelect.value = active.readingMode ?? 'unfamiliar';
+          main.querySelector('#library-furigana-error').textContent = active.readingError;
+        }
+      }
+    }
+    if (knowledgeLibrary !== active) return;
+  }
+  select.value = active.readingMode ?? 'unfamiliar';
+  const fragments = active.copy?.fragments ?? active.items;
+  main.querySelectorAll('[data-library-fragment]').forEach(container => {
+    const fragment = fragments[Number(container.dataset.libraryFragment)];
+    if (fragment) updateLibraryFragmentReading(active, fragment, container);
+  });
+}
+
 function libraryEditionText(active, fragment, action) {
   const adaptation = libraryActiveAdaptation(active, fragment);
-  return `<p class="library-fragment-text" data-glossary-text>${cardText(adaptation?.text ?? fragment.text)}</p>
+  const { canReveal, revealed, html } = libraryReadingView(active, fragment);
+  return `<p class="library-fragment-text" data-glossary-text>${html}</p>
+    <button class="button outline library-furigana-toggle" type="button" data-action="library-furigana-toggle"
+      aria-pressed="${revealed}"${canReveal ? '' : ' hidden'}>Фуригана</button>
     ${fragment.adaptation ? `<p class="meta" data-library-edition-credit${adaptation ? '' : ' hidden'}>${escape(libraryEditionCredit(adaptation))}</p>
     <button class="button outline" type="button" data-action="${action}">${adaptation ? 'Оригинал' : 'Адаптация'}</button>` : ''}`;
 }
@@ -3430,7 +3578,7 @@ function toggleLibraryEdition(active, fragment, control) {
   else editions.set(key, libraryEditionVersion(fragment.adaptation));
   const adaptation = libraryActiveAdaptation(active, fragment);
   const container = control.closest('[data-library-fragment]');
-  container.querySelector('[data-glossary-text]').innerHTML = cardText(adaptation?.text ?? fragment.text);
+  updateLibraryFragmentReading(active, fragment, container);
   const credit = container.querySelector('[data-library-edition-credit]');
   credit.textContent = libraryEditionCredit(adaptation);
   credit.hidden = !adaptation;
@@ -3519,8 +3667,8 @@ async function authorizeOfflinePersonalLessons() {
 
 async function readOfflineLibrary(online) {
   const { profileId, verifiedSession } = await offlineLibrarySession(online);
-  const stripped = new Set();
-  if (!profileId) return { profileId, copies: [], removed: 0, unchecked: 0, stripped };
+  const stripped = new Map();
+  if (!profileId) return { profileId, verifiedSession, copies: [], removed: 0, unchecked: 0, stripped };
   const stored = await listOfflineDocuments(profileId);
   const copies = [];
   let removed = 0;
@@ -3535,12 +3683,18 @@ async function readOfflineLibrary(online) {
           if (result?.profileId !== profileId) {
             throw Object.assign(new Error('Локальный профиль изменился. Откройте список ещё раз.'), { status: 409, profileChanged: true });
           }
-          if (result.sourceId === sourceId && copy.version.includes('.') && result.replacedVersion === copy.version &&
-              result.version === copy.version.split('.')[0]) {
-            if (!await stripOfflineDocumentAdaptations(profileId, sourceId, copy.version)) {
+          const [baseVersion, ...extras] = copy.version.split('.');
+          const adaptationVersion = extras.find(part => /^[a-f0-9]{64}$/.test(part));
+          const readingVersion = extras.find(part => /^r[a-f0-9]{64}$/.test(part));
+          const withoutReadings = adaptationVersion ? `${baseVersion}.${adaptationVersion}` : baseVersion;
+          if (result.sourceId === sourceId && result.replacedVersion === copy.version && result.version !== copy.version &&
+              (result.version === baseVersion || (readingVersion && result.version === withoutReadings))) {
+            if (!await stripOfflineDocumentExtras(profileId, sourceId, copy.version, result.version)) {
               throw Object.assign(new Error('Сохранённая копия изменилась во время проверки.'), { status: 502 });
             }
-            stripped.add(sourceId);
+            stripped.set(sourceId, {
+              adaptation: Boolean(adaptationVersion && result.version === baseVersion), readings: Boolean(readingVersion),
+            });
             blockedOfflineVersions.delete(key);
             const original = { ...copy, version: result.version };
             blockedOfflineVersions.delete(offlineVersionKey(profileId, original));
@@ -3571,7 +3725,7 @@ async function readOfflineLibrary(online) {
     copies.push(...batch.filter(Boolean));
   }
   await validateOfflineLibrarySession(profileId, verifiedSession);
-  return { profileId, copies, removed, unchecked, stripped };
+  return { profileId, verifiedSession, copies, removed, unchecked, stripped };
 }
 
 function offlineCopyDetails(active) {
@@ -3586,6 +3740,7 @@ function offlineCopyDetails(active) {
     <button class="button outline" type="button" data-action="offline-library-remove"${active.removing ? ' disabled' : ''}>Удалить копию</button>
   </div>
   <p class="meta">Сохранено ${cardTime(copy.savedAt)} · ${escape(copy.source.format.toUpperCase())}</p>
+  ${libraryReadingControls(active, copy.fragments, 'Фуригана в сохранённой копии')}
   ${fragments.length ? `<p class="meta" role="status">Фрагменты ${active.offset + 1}–${active.offset + fragments.length} из ${copy.fragments.length}</p>
     <ol id="offline-library-fragments" class="library-fragments" aria-label="Фрагменты сохранённого материала">
       ${fragments.map((fragment, index) => `<li class="memory-card library-fragment" data-library-fragment="${active.offset + index}">
@@ -3633,12 +3788,28 @@ async function loadOfflineReading(active) {
     if (librarySessionDenied || (offline.connected && offline.profileId !== result.profileId)) {
       throw new Error('Локальный профиль изменился. Откройте список ещё раз.');
     }
+    const hasReadings = copy?.fragments.some(fragment => fragment.readings || fragment.adaptation?.readings);
+    if (hasReadings && (active.preferenceProfile !== result.profileId ||
+        result.verifiedSession && !active.preferencesVerified)) {
+      active.profileId = result.profileId;
+      await loadLibraryReadingPreference(active, result.verifiedSession);
+      if (!current()) return;
+      await validateOfflineLibrarySession(result.profileId, result.verifiedSession);
+      if (!current()) return;
+      active.preferenceProfile = result.profileId;
+      active.preferencesVerified = result.verifiedSession && !active.readingError;
+    }
     active.profileId = result.profileId;
     active.copies = result.copies;
     active.copy = metadata && copy?.version === metadata.version ? copy : null;
-    if (result.stripped.has(active.sourceId)) {
+    const stripped = result.stripped.get(active.sourceId);
+    if (stripped?.adaptation) {
       active.editions?.clear();
       active.notice = 'Адаптация больше недоступна. Сохранён оригинал.';
+    }
+    if (stripped?.readings) {
+      active.revealedReadings?.clear();
+      active.notice += (active.notice ? ' ' : '') + 'Чтения удалены из копии. Сохраните материал снова, чтобы получить текущие чтения.';
     }
     if (active.sourceId && !active.copy) {
       active.error = result.unchecked ? 'Сервер не подтвердил доступ к сохранённой копии.' :
@@ -3731,7 +3902,7 @@ async function saveLibraryCopy(active) {
     previous = await loadOfflineDocument(profileId, active.sourceId);
     const currentProfile = await loadAppSession();
     if (knowledgeLibrary !== active || currentProfile !== profileId) return;
-    const copy = await requestOfflineLibrary({ sourceId: active.sourceId, adaptations: 1 });
+    const copy = await requestOfflineLibrary({ sourceId: active.sourceId, adaptations: 1, readings: 1 });
     if (knowledgeLibrary !== active || offline.profileId !== profileId) return;
     if (copy?.profileId !== profileId || copy.source?.id !== active.sourceId || copy.source?.sha256 !== active.source.sha256) {
       active.copyError = 'Источник или локальный профиль изменился. Откройте материал ещё раз.';
@@ -3813,7 +3984,7 @@ function renderKnowledgeLibrary(active, focus) {
       ${active.q ? 'К началу результатов' : 'К началу документа'}</a>` : '';
     results.innerHTML = `${active.source ? `<p class="meta library-selection-help" id="library-selection-help">
       Выделите текст, чтобы перенести его в карточку. Без выделения переносится весь фрагмент.</p>${topLink}` : ''}
-      ${active.sourceId ? libraryFragmentList(active) : librarySourceList(active)}
+      ${active.sourceId ? libraryReadingControls(active, active.items) + libraryFragmentList(active) : librarySourceList(active)}
       ${active.hasMore ? `<button type="button" class="button outline library-more" data-action="library-more">${active.sourceId ? 'Ещё фрагменты' : 'Ещё материалы'}</button>` : ''}
       ${active.error ? '<button type="button" class="button outline library-more" data-action="library-reload">Обновить</button>' : ''}`;
   }
@@ -3862,7 +4033,13 @@ async function loadKnowledgeLibrary(active, { append = false, focus } = {}) {
         params.set('limit', '1');
         for (const key of ['anchorSha256', 'anchorPosition', 'reviewRevision']) params.set(key, active[key]);
       }
-      const { source, fragments, hasMore, total, anchorOffset } = await request('library?' + params, { signal: AbortSignal.timeout(8000) });
+      const { source, fragments, hasMore, total, anchorOffset } = await request('library?' + params, {
+        signal: AbortSignal.timeout(8000),
+      });
+      if ((!append || active.readingMode === undefined) &&
+          fragments.some(fragment => fragment.readings || fragment.adaptation?.readings)) {
+        await loadLibraryReadingPreference(active, true);
+      }
       active.source = source;
       if (libraryIndex(anchorOffset) !== undefined) active.offset = anchorOffset;
       active.items = append ? [...active.items, ...fragments] : fragments;
@@ -3905,12 +4082,21 @@ function selectedReadingText(control) {
   const inside = [...scope.querySelectorAll('[data-glossary-text]')].some(text =>
     text.contains(range.startContainer) && text.contains(range.endContainer));
   if (!inside) return '';
-  if (scope.classList.contains('lesson-route-panel')) {
-    const text = range.cloneContents();
-    text.querySelectorAll('rt').forEach(reading => reading.remove());
-    return text.textContent;
-  }
-  return range.toString();
+  return scope.matches('[data-library-fragment], .lesson-route-panel') ? baseReadingText(range) : range.toString();
+}
+
+function baseReadingText(range) {
+  const readingAt = node => (node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement)?.closest('rt');
+  const start = readingAt(range.startContainer);
+  const end = readingAt(range.endContainer);
+  if (start && start === end) return '';
+  const base = range.cloneRange();
+  if (start) base.setStartAfter(start);
+  if (end) base.setEndBefore(end);
+  const text = base.cloneContents();
+  text.querySelectorAll('rt').forEach(reading => reading.remove());
+  text.querySelectorAll('br').forEach(lineBreak => lineBreak.replaceWith('\n'));
+  return text.textContent;
 }
 
 function readingTextForClick(control, click) {
@@ -3984,7 +4170,9 @@ function handleKnowledgeLibrary(control, click) {
   const active = knowledgeLibrary;
   if (!active || active.busy) return;
   const { action } = control.dataset;
-  if (action === 'library-draft') {
+  if (action === 'library-furigana-toggle') {
+    toggleLibraryFragmentReading(active, control);
+  } else if (action === 'library-draft') {
     const index = Number(control.closest('[data-library-fragment]').dataset.libraryFragment);
     void openLibraryDraft(active, index, readingTextForClick(control, click));
   } else if (action === 'library-edition') {
@@ -5428,6 +5616,10 @@ main.addEventListener('click', event => {
     void saveLibraryCopy(knowledgeLibrary);
     return;
   }
+  if (action === 'library-furigana-toggle' && offlineReading) {
+    toggleLibraryFragmentReading(offlineReading, control);
+    return;
+  }
   if (action?.startsWith('offline-library-')) {
     void handleOfflineReading(control);
     return;
@@ -5509,9 +5701,24 @@ main.addEventListener('pointerdown', event => {
   }
 });
 
+document.addEventListener('copy', event => {
+  const selection = document.getSelection();
+  if (!event.clipboardData || !selection || selection.isCollapsed || selection.rangeCount !== 1) return;
+  const range = selection.getRangeAt(0);
+  const readingSelected = [...main.querySelectorAll('.library-fragment-text rt')]
+    .some(reading => range.intersectsNode(reading));
+  if (!readingSelected) return;
+  event.clipboardData.setData('text/plain', baseReadingText(range));
+  event.preventDefault();
+});
+
 main.addEventListener('change', event => {
   const radio = event.target;
   recordFoundationDraft(radio);
+  if (radio.id === 'library-furigana-mode' && (knowledgeLibrary || offlineReading)) {
+    void changeLibraryReadingPreference(knowledgeLibrary ?? offlineReading, radio);
+    return;
+  }
   if (radio.id === 'card-collection-select' && cardLibrary) {
     if (cardLibrary.busy) radio.value = cardLibrary.collectionId;
     else chooseCardCollection(cardLibrary, radio.value);

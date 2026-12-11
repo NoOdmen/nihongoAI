@@ -57,6 +57,7 @@ function contents(path, version = knowledgeSchemaVersion) {
   if (version >= 5) tables.push('knowledge_coverage_links');
   if (version >= 7) tables.push('knowledge_adaptation_revisions');
   if (version >= 8) tables.push('knowledge_personal_lesson_revisions', 'knowledge_personal_lesson_refs');
+  if (version >= 10) tables.push('knowledge_reading_revisions');
   return Object.fromEntries(tables.map(table => [table,
     database.prepare(`SELECT * FROM ${table} ORDER BY rowid`).all().map(row => ({ ...row }))]));
 }
@@ -133,8 +134,8 @@ test('онлайн-резерв знаний включает изменения
   }
 });
 
-test('схемы знаний v1–v8 восстанавливаются побайтно и мигрируют при открытии', async t => {
-  for (const version of [1, 2, 3, 4, 5, 6, 7, 8]) {
+test('схемы знаний v1–v9 восстанавливаются побайтно и мигрируют при открытии', async t => {
+  for (const version of [1, 2, 3, 4, 5, 6, 7, 8, 9]) {
     await t.test('v' + version, async t => {
       const directory = await workspace(t);
       const source = join(directory, 'source');
@@ -191,8 +192,9 @@ test('схемы знаний v1–v8 восстанавливаются поб�
       }
       {
         using database = new DatabaseSync(databasePath(source));
+        database.exec('DROP TABLE knowledge_reading_revisions');
         if (version < 8) database.exec('DROP TABLE knowledge_personal_lesson_refs; DROP TABLE knowledge_personal_lesson_revisions');
-        else database.exec(`
+        else if (version < 9) database.exec(`
           ALTER TABLE knowledge_personal_lesson_revisions DROP COLUMN folder;
           ALTER TABLE knowledge_personal_lesson_revisions DROP COLUMN tags_json;
         `);
@@ -221,8 +223,9 @@ test('схемы знаний v1–v8 восстанавливаются поб�
           knowledge_coverage_links: before.knowledge_coverage_links ?? [],
           knowledge_adaptation_revisions: before.knowledge_adaptation_revisions ?? [],
           knowledge_personal_lesson_revisions: (before.knowledge_personal_lesson_revisions ?? [])
-            .map(row => ({ ...row, folder: '', tags_json: '[]' })),
+            .map(row => ({ folder: '', tags_json: '[]', ...row })),
           knowledge_personal_lesson_refs: before.knowledge_personal_lesson_refs ?? [],
+          knowledge_reading_revisions: [],
         });
         if (version >= 5) {
           assert.deepEqual(migrated.libraryPage(sourceId), fullAccess);
@@ -513,6 +516,7 @@ test('повреждённые или несовместимые копии зн
     { key: 'coverage-links', sql: 'DROP TABLE knowledge_coverage_links', reason: /knowledge_coverage_links/u },
     { key: 'adaptations', sql: 'DROP TABLE knowledge_adaptation_revisions', reason: /knowledge_adaptation_revisions/u },
     { key: 'personal-lessons', sql: 'DROP TABLE knowledge_personal_lesson_refs', reason: /knowledge_personal_lesson_refs/u },
+    { key: 'readings', sql: 'DROP TABLE knowledge_reading_revisions', reason: /knowledge_reading_revisions/u },
     { key: 'lesson-tags', sql: 'ALTER TABLE knowledge_personal_lesson_revisions DROP COLUMN tags_json', reason: /tags_json/u },
     { key: 'review-scope', sql: 'ALTER TABLE knowledge_reviews DROP COLUMN scope_json', reason: /scope_json/u },
     { key: 'foreign-key', sql: 'DELETE FROM knowledge_originals', reason: /повреждённые ссылки/u },

@@ -14,11 +14,16 @@ const adaptationActions = new Map([
   ['adaptation-status', 'adaptationStatus'],
   ['adaptation-export', 'exportAdaptation'],
 ]);
+const readingActions = new Map([
+  ['reading-publish', 'publishReadings'],
+  ['reading-revoke', 'revokeReadings'],
+  ['reading-status', 'readingStatus'],
+]);
 const argumentCounts = new Map([
   ['formats', 0], ['stage', 1], ['list', 0], ['work', 0], ['cancel', 1], ['retry', 1],
   ['inspect', 1], ['review', 3], ['review-chapters', 3], ['quarantine', 1],
   ['exercise-import', 1], ['coverage-import', 1], ['backup', 1], ['restore', 2],
-  ...[...adaptationActions.keys()].map(action => [action, 1]),
+  ...[...adaptationActions.keys(), ...readingActions.keys()].map(action => [action, 1]),
 ]);
 
 class CommandError extends Error {
@@ -106,6 +111,22 @@ function adaptationResult(result, action) {
   throw new Error('Неожиданный ответ хранилища адаптаций.');
 }
 
+const readingSourceUnavailable = () => new CommandError(
+  'reading_source_unavailable', 'Фрагмент или выбранная редакция сейчас недоступны для фуриганы.',
+);
+
+function readingResult(result) {
+  if (result?.status === 'ok') return result;
+  if (result?.status === 'unavailable') throw readingSourceUnavailable();
+  if (result?.status === 'invalid') {
+    throw new CommandError('reading_invalid', 'Проверьте фрагмент, редакцию, диапазоны чтений и свидетельство проверки.');
+  }
+  if (result?.status === 'conflict') {
+    throw new CommandError('reading_conflict', 'Редакция или запрос изменились. Уточните состояние чтений и повторите операцию.');
+  }
+  throw new Error('Неожиданный ответ хранилища чтений.');
+}
+
 async function checkCoverageTarget(input) {
   const { topicId, skillId } = input ?? {};
   const [{ loadCourse }, { verifyCourseAssessment }, { coverageTopicSkills, loadCourseCoverage }, { loadSourceRegistry }] =
@@ -156,6 +177,8 @@ async function run([action, ...args]) {
   const coverageLink = action === 'coverage-import' ? await readAuthorRecord(args[0], 'coverage_link') : null;
   const adaptationAction = adaptationActions.get(action);
   const adaptation = adaptationAction ? await readAuthorRecord(args[0], 'adaptation') : null;
+  const readingAction = readingActions.get(action);
+  const reading = readingAction ? await readAuthorRecord(args[0], 'reading') : null;
   if (action === 'coverage-import') await checkCoverageTarget(coverageLink);
   const chapterReview = action === 'review-chapters' ? await readAuthorRecord(args[2], 'chapters') : null;
   if (action === 'review-chapters' && (typeof chapterReview?.evidence !== 'string' ||
@@ -173,6 +196,7 @@ async function run([action, ...args]) {
       if (action === 'exercise-import') throw exerciseSourceUnavailable();
       if (action === 'coverage-import') throw coverageSourceUnavailable();
       if (adaptationAction) throw adaptationSourceUnavailable(action);
+      if (readingAction) throw readingSourceUnavailable();
       if (['inspect', 'review', 'review-chapters', 'quarantine'].includes(action)) {
         throw new CommandError('source_state_conflict', 'Источник отсутствует, не готов или изменился после просмотра.');
       }
@@ -186,6 +210,7 @@ async function run([action, ...args]) {
     if (action === 'list') return store.list();
     if (action === 'work') return await runWork(store);
     if (adaptationAction) return adaptationResult(store[adaptationAction](adaptation), action);
+    if (readingAction) return readingResult(store[readingAction](reading));
     if (action === 'exercise-import') {
       const imported = store.importPracticeExercise(exercise);
       if (imported.status === 'unavailable') throw exerciseSourceUnavailable();

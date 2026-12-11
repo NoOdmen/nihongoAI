@@ -1917,6 +1917,7 @@ const knowledgeSourceId = /^source-[0-9a-f]{64}$/u;
 const annotationId = /^note-[0-9a-f]{64}$/u;
 const exerciseIdPattern = /^exercise-[0-9a-f]{64}$/u;
 const fragmentDigest = /^[0-9a-f]{64}$/u;
+const offlineDocumentVersion = /^(?<original>[0-9a-f]{64})(?:\.(?<adaptation>[0-9a-f]{64}))?(?:\.(?<readings>r[0-9a-f]{64}))?$/u;
 const positiveRevision = value => /^[1-9]\d*$/u.test(value ?? '') && isCardRevision(Number(value));
 
 async function openLocalKnowledge() {
@@ -1980,10 +1981,12 @@ async function localLibraryOffline(request, response) {
   const { searchParams } = new URL(request.url, 'http://localhost');
   const sourceId = searchParams.get('sourceId');
   const version = searchParams.get('version');
-  const option = searchParams.get('adaptations');
-  const digests = version?.split('.') ?? [];
-  if (!knowledgeSourceId.test(sourceId ?? '') || (option !== null && option !== '1') ||
-      digests.length > 2 || !digests.every(part => fragmentDigest.test(part))) {
+  const adaptations = searchParams.get('adaptations');
+  const readings = searchParams.get('readings');
+  const match = version === null ? null : offlineDocumentVersion.exec(version);
+  const saved = match && match[0] === version ? match.groups : null;
+  if (!knowledgeSourceId.test(sourceId ?? '') || (adaptations !== null && adaptations !== '1') ||
+      (readings !== null && readings !== '1') || (version !== null && !saved)) {
     throw new RequestError(400, 'Проверьте источник и версию сохранённого документа.');
   }
 
@@ -1993,15 +1996,18 @@ async function localLibraryOffline(request, response) {
   try {
     const snapshot = store?.libraryOfflineSnapshot(sourceId, {
       includeFragments: version === null,
-      includeAdaptations: version === null ? option === '1' : digests.length === 2,
+      includeAdaptations: saved ? Boolean(saved.adaptation) : adaptations === '1',
+      includeReadings: saved ? Boolean(saved.readings) : readings === '1',
     });
     if (!snapshot) throw new RequestError(404, 'Источник сейчас недоступен для чтения.');
     const now = new Date().toISOString();
     if (version === null) return { formatVersion: 1, profileId, savedAt: now, ...snapshot };
     if (version !== snapshot.version) {
-      const originalVersion = snapshot.version.split('.')[0];
-      if (digests.length === 2 && originalVersion === digests[0]) {
-        return { profileId, sourceId, version: originalVersion, replacedVersion: version, checkedAt: now };
+      const current = offlineDocumentVersion.exec(snapshot.version).groups;
+      if (current.original === saved.original && (saved.adaptation || saved.readings)) {
+        const keepAdaptation = saved.adaptation && saved.adaptation === current.adaptation;
+        const retained = keepAdaptation ? current.original + '.' + current.adaptation : current.original;
+        return { profileId, sourceId, version: retained, replacedVersion: version, checkedAt: now };
       }
       throw new RequestError(409, 'Сохранённая копия устарела. Скачайте материал заново.');
     }
@@ -2009,6 +2015,25 @@ async function localLibraryOffline(request, response) {
   } finally {
     store?.close();
   }
+}
+
+async function localReadingPreferences(request) {
+  const store = progress.lessonRouteProgress;
+  if (!store) throw new RequestError(501, 'Настройки чтения доступны в локальном профиле.');
+  const profileId = progress.profileId();
+  if (request.method === 'PUT') {
+    const body = await readJson(request, 2048);
+    if (body?.profileId !== profileId) throw new RequestError(409, 'Открыт другой локальный профиль.');
+    if (!store.setFuriganaMode(body.mode)) throw new RequestError(400, 'Выберите режим фуриганы.');
+  }
+  const knownWords = new Map();
+  for (const { lessonId, version, words } of lessonRoutes.values()) {
+    const remembered = new Set(store.get(lessonId, version)?.knownWords);
+    for (const { id, term: text, reading } of words.cards) {
+      if (remembered.has(id)) knownWords.set(JSON.stringify([text, reading]), { text, reading });
+    }
+  }
+  return { profileId, mode: store.furiganaMode(), knownWords: [...knownWords.values()] };
 }
 
 async function localLibraryExercises(request) {
@@ -2302,6 +2327,8 @@ const server = createServer(async (request, response) => {
       json(response, 200, await localLibrary(request));
     } else if (method === 'GET' && path === '/api/library/offline') {
       json(response, 200, await localLibraryOffline(request, response));
+    } else if ((method === 'GET' || method === 'PUT') && path === '/api/reading/preferences') {
+      json(response, 200, await localReadingPreferences(request));
     } else if ((method === 'GET' || method === 'POST') && path === '/api/library/exercises') {
       json(response, 200, await localLibraryExercises(request));
     } else if ((method === 'GET' || method === 'POST') && path === '/api/library/annotations') {
