@@ -4602,6 +4602,89 @@
           ]
         }
       ]
+    },
+    {
+      "id": "nihongoai-sensei-retell",
+      "title": "Авторские аудиоситуации для пересказа Sensei",
+      "owner": "NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "sensei-retell-v1",
+          "locator": "knowledge/sensei-retell.json",
+          "sha256": "fca21caa74c7b8856abca13179b0ce3a0c0545869e90b76f67c64a2e1d66c877",
+          "rights": {
+            "status": "approved",
+            "study": true,
+            "assessment": true,
+            "redistribution": true,
+            "evidence": "Авторские аудиоситуации NihongoAI для пересказа. Локальный синтез VOICEVOX Nemo 0.26.0, стили 女声1（ノーマル） 10005 и 男声1（ノーマル） 10001. Озвучка используется с атрибуцией VOICEVOX Nemo. Использование в машинном обучении запрещено. https://voicevox.hiroshiba.jp/nemo/term/"
+          },
+          "chapters": [
+            {
+              "id": "sensei-retell",
+              "title": "Пересказ услышанного своими словами",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "sensei-retell-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/0"
+                  },
+                  "sha256": "72f48d08736870470c9c85ae8978784c4def4500ff5b299a8f73f380dd66b10e"
+                },
+                {
+                  "id": "sensei-retell-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/1"
+                  },
+                  "sha256": "bca576aea6325d0c6ca5b355a282a7d8c124f648de5ddcece6a9d7ab5978f373"
+                },
+                {
+                  "id": "sensei-retell-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/2"
+                  },
+                  "sha256": "a6c03eb97cbee0348dce7e8d9d9a7026794aed1ff64c7896956c7af0a3a7eaa2"
+                },
+                {
+                  "id": "sensei-retell-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/3"
+                  },
+                  "sha256": "6b5baf9d3f32ad578accc6a922ec8076360158075e0e6938f23f4988309efcc4"
+                },
+                {
+                  "id": "sensei-retell-05",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/4"
+                  },
+                  "sha256": "1832308fbf7525605b52529562747d87fa800da07094a63ad4fb627305f348d0"
+                },
+                {
+                  "id": "sensei-retell-06",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/5"
+                  },
+                  "sha256": "0113f0ab7023ef7bc2463e1848121c3d09a94473e0448ec183a9ddaee1bec209"
+                }
+              ]
+            }
+          ]
+        }
+      ]
     }
   ]
 }

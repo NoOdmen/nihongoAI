@@ -12,20 +12,30 @@ const modeSettings = {
     submit: 'Отправить диктант', rate: 'Темп диктанта' },
   comprehension: { title: 'Своими словами', label: 'Ответьте своими словами по-русски', lang: 'ru',
     submit: 'Отправить ответ', rate: 'Темп прослушивания' },
+  retell: { title: 'Пересказ', label: 'Перескажите услышанное двумя короткими предложениями по-русски', lang: 'ru',
+    submit: 'Отправить пересказ', rate: 'Темп прослушивания' },
 };
+const criterionLabels = { matched: 'Деталь передана верно', different: 'Деталь отличается', review: 'Сверьте эту деталь' };
+const validAudio = audio => audioPath.test(audio?.url ?? '') && Number.isFinite(audio.durationMs) &&
+  audio.durationMs > 0 && isText(audio.label);
+const hasExplanation = key => key === 'comprehension' || key === 'retell';
 const expectedLabel = value => typeof value.expected === 'string' ? value.expected : value.expected?.label;
+const validCriteria = criteria => Array.isArray(criteria) && criteria.length > 0 &&
+  criteria.every(criterion => isText(criterion?.id) && isText(criterion.label) && isText(criterion.expected) &&
+    Object.hasOwn(criterionLabels, criterion.status) && validAudio(criterion.audio)) &&
+  new Set(criteria.map(criterion => criterion.id)).size === criteria.length;
 const validFeedback = (value, key) => Boolean(value) &&
-  (typeof value.correct === 'boolean' || (key === 'comprehension' && value.correct === null)) &&
+  (typeof value.correct === 'boolean' || (hasExplanation(key) && value.correct === null)) &&
   isText(value.transcript) && isText(value.explanation) &&
-  (key !== 'comprehension' || isText(expectedLabel(value)) && isText(value.translation));
+  (!hasExplanation(key) || isText(expectedLabel(value)) && isText(value.translation)) &&
+  (key !== 'retell' || validCriteria(value.criteria));
 const validChoice = options => Array.isArray(options) && options.length >= 2 &&
   options.every(option => isText(option?.id) && isText(option.label)) &&
   new Set(options.map(option => option.id)).size === options.length;
 
 function validCatalog(data, key) {
   return isText(data?.version) && Array.isArray(data.items) && data.items.every(item =>
-    isText(item?.id) && isText(item.prompt) && audioPath.test(item.audio?.url ?? '') &&
-    Number.isFinite(item.audio.durationMs) && item.audio.durationMs > 0 && isText(item.audio.label) &&
+    isText(item?.id) && isText(item.prompt) && validAudio(item.audio) &&
     (key !== 'choice' || validChoice(item.options)) && (item.feedback === null || validFeedback(item.feedback, key))) &&
     new Set(data.items.map(item => item.id)).size === data.items.length;
 }
@@ -42,9 +52,9 @@ export function mountSenseiListening(root, { profileId, request, escape, feedbac
   const current = () => !controller.signal.aborted && root.isConnected;
   const network = () => ({ signal: AbortSignal.any([controller.signal, AbortSignal.timeout(timeoutMs)]) });
   const modes = new Map();
-  const directMode = ['dictation', 'comprehension'].includes(initialMode) ? initialMode : null;
+  const directMode = ['dictation', 'comprehension', 'retell'].includes(initialMode) ? initialMode : null;
   let mode = directMode ?? 'choice';
-  const rates = { dictation: 1, comprehension: 1 };
+  const rates = { dictation: 1, comprehension: 1, retell: 1 };
   let playback;
   let busy = false;
   let error = '';
@@ -136,10 +146,21 @@ export function mountSenseiListening(root, { profileId, request, escape, feedbac
     return `<div id="sensei-listening-result" class="feedback${style}" tabindex="-1">
       <p class="feedback-title">${heading}</p>
       ${mode === 'choice' && expected ? `<p>${escape(expected)}</p>` : ''}
-      ${mode === 'comprehension' ? `<p data-listening-expected><strong>Ожидаемый смысл</strong> ${escape(expected)}</p>` : ''}
+      ${hasExplanation(mode) ? `<p data-listening-expected><strong>Ожидаемый смысл</strong> ${escape(expected)}</p>` : ''}
       <p class="sensei-listening-transcript" lang="ja">${escape(value.transcript)}</p>
-      ${mode === 'comprehension' ? `<p data-listening-translation lang="ru"><strong>Перевод</strong> ${escape(value.translation)}</p>` : ''}
+      ${hasExplanation(mode) ? `<p data-listening-translation lang="ru"><strong>Перевод</strong> ${escape(value.translation)}</p>` : ''}
       <p>${escape(value.explanation)}</p>
+      ${mode === 'retell' ? `<h4 id="sensei-listening-criteria-title">Детали пересказа</h4>
+        <ul class="sensei-listening-criteria" data-listening-criteria aria-labelledby="sensei-listening-criteria-title">
+          ${value.criteria.map((criterion, index) => `<li data-listening-criterion-status="${criterion.status}">
+            <p><strong>${escape(criterion.label)}</strong></p>
+            <p>${criterionLabels[criterion.status]}</p>
+            <p>${escape(criterion.expected)}</p>
+            <button type="button" class="button outline" data-listening-action="segment" data-listening-criterion="${index}">
+              Прослушать фрагмент
+            </button>
+          </li>`).join('')}
+        </ul>` : ''}
       ${feedbackSource ? feedbackSource(value.source) : value.source?.title ? `<details class="feedback-source">
         <summary>Источник задания</summary>
         <p>${escape(value.source.title)}</p>
@@ -152,14 +173,21 @@ export function mountSenseiListening(root, { profileId, request, escape, feedbac
     const item = currentItem();
     if (!item) return;
     const playing = Boolean(playback);
+    const fullPlaying = playing && !playback.segment;
     const play = outlet.querySelector('[data-listening-action="play"]');
     const stop = outlet.querySelector('[data-listening-action="stop"]');
-    play.hidden = playing;
+    play.hidden = fullPlaying;
     play.disabled = busy;
-    stop.hidden = !playing;
+    stop.hidden = !fullPlaying;
     play.textContent = catalog.heard.has(item.id) || item.feedback ? 'Прослушать ещё раз' : 'Прослушать';
+    for (const control of outlet.querySelectorAll('[data-listening-criterion]')) {
+      const criterion = item.feedback.criteria[Number(control.dataset.listeningCriterion)];
+      const label = playback?.trigger === control ? 'Остановить фрагмент' : 'Прослушать фрагмент';
+      control.textContent = label;
+      control.setAttribute('aria-label', `${label} «${criterion.label}»`);
+    }
     const status = outlet.querySelector('.sensei-listening-status');
-    status.textContent = playing ? 'Воспроизводится аудио.' :
+    status.textContent = playing ? playback.segment ? 'Воспроизводится фрагмент.' : 'Воспроизводится аудио.' :
       item.feedback || catalog.heard.has(item.id) ? '' : 'Прослушайте запись до конца, чтобы отправить ответ.';
     outlet.querySelector('.sensei-listening-media-error').textContent = mediaError;
     const submit = outlet.querySelector('button[type="submit"]');
@@ -253,7 +281,8 @@ export function mountSenseiListening(root, { profileId, request, escape, feedbac
       if (!current()) return;
       verifyProfile(data);
       if (!validCatalog(data, 'choice')) throw new Error('Сервер вернул неполные задания.');
-      for (const [key, catalog] of [['choice', data], ['dictation', data.dictation], ['comprehension', data.comprehension]]) {
+      for (const key of Object.keys(modeSettings)) {
+        const catalog = key === 'choice' ? data : data[key];
         if (catalog?.items?.length && (key === 'choice' || validCatalog(catalog, key))) {
           const { version, items } = catalog;
           modes.set(key, { version, items, index: 0, heard: new Set(), drafts: new Map() });
@@ -288,39 +317,49 @@ export function mountSenseiListening(root, { profileId, request, escape, feedbac
 
   function playbackFailed(job) {
     if (playback !== job || !current()) return;
-    const focus = outlet.querySelector('[data-listening-action="stop"]') === document.activeElement;
-    mediaError = 'Не удалось воспроизвести запись. Попробуйте ещё раз или пропустите задание.';
+    const focus = job.trigger === document.activeElement || outlet.querySelector('[data-listening-action="stop"]') === document.activeElement;
+    mediaError = job.segment ? 'Не удалось воспроизвести фрагмент. Попробуйте ещё раз.'
+      : 'Не удалось воспроизвести запись. Попробуйте ещё раз или пропустите задание.';
     stopPlayback();
     if (focus) outlet.querySelector('.sensei-listening-media-error').focus();
   }
 
-  async function play() {
+  async function play(trigger) {
     const catalog = activeMode();
     const item = currentItem();
-    if (!current() || !item || !panel.open || playback || busy) return;
+    if (!current() || !item || !panel.open || busy) return;
+    const segment = trigger.hasAttribute('data-listening-criterion');
+    const index = Number(trigger.dataset.listeningCriterion);
+    const clip = segment ? mode === 'retell' && item.feedback?.criteria?.[index]?.audio : item.audio;
+    if (!clip) return;
+    if (playback?.trigger === trigger) {
+      stopPlayback();
+      return;
+    }
     if (beforePlayback?.() === false) {
       mediaError = 'Остановите запись, чтобы прослушать задание.';
       buttonsState();
       return;
     }
+    stopPlayback();
     mediaError = '';
-    const active = outlet.querySelector('[data-listening-action="play"]') === document.activeElement;
+    const active = !segment && trigger === document.activeElement;
     const audio = document.createElement('audio');
     audio.preload = 'none';
     audio.hidden = true;
-    audio.setAttribute('aria-label', item.audio.label);
+    audio.setAttribute('aria-label', clip.label);
     if (mode !== 'choice') {
       audio.defaultPlaybackRate = rates[mode];
       audio.playbackRate = rates[mode];
       audio.preservesPitch = true;
     }
-    const job = { audio, controller: new AbortController() };
+    const job = { audio, controller: new AbortController(), trigger, segment };
     const options = { signal: job.controller.signal };
     playback = job;
     audio.addEventListener('ended', () => {
       if (!current() || playback !== job || activeMode() !== catalog || currentItem() !== item) return;
       const focus = outlet.querySelector('[data-listening-action="stop"]') === document.activeElement;
-      if (!item.feedback) {
+      if (!segment && !item.feedback) {
         catalog.heard.add(item.id);
         remember();
       }
@@ -328,7 +367,7 @@ export function mountSenseiListening(root, { profileId, request, escape, feedbac
       if (focus) outlet.querySelector('[data-listening-action="play"]').focus();
     }, options);
     audio.addEventListener('error', () => playbackFailed(job), options);
-    audio.src = item.audio.url;
+    audio.src = clip.url;
     panel.append(audio);
     buttonsState();
     if (active) outlet.querySelector('[data-listening-action="stop"]').focus();
@@ -469,8 +508,9 @@ export function mountSenseiListening(root, { profileId, request, escape, feedbac
       chooseMode(requestedMode);
       return;
     }
-    const action = event.target.closest('[data-listening-action]')?.dataset.listeningAction;
-    if (action === 'play') void play();
+    const control = event.target.closest('[data-listening-action]');
+    const action = control?.dataset.listeningAction;
+    if (action === 'play' || action === 'segment') void play(control);
     else if (action === 'stop') {
       stopPlayback();
       outlet.querySelector('[data-listening-action="play"]').focus();

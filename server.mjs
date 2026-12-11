@@ -28,7 +28,8 @@ import { loadSenseiConversationVoices } from './lib/sensei-conversation-voices.m
 import { freeOrderContext, freeOrderSteps, freeOrderVersion, interpretFreeOrder } from './lib/sensei-free-order.mjs';
 import { interpretSenseiMeeting, loadSenseiMeeting, meetingVersion, senseiMeetingContext } from './lib/sensei-meeting.mjs';
 import {
-  gradeSenseiComprehension, gradeSenseiDictation, loadSenseiComprehension, loadSenseiDictation, loadSenseiListening,
+  gradeSenseiComprehension, gradeSenseiDictation, gradeSenseiRetell, loadSenseiComprehension, loadSenseiDictation,
+  loadSenseiListening, loadSenseiRetell,
 } from './lib/sensei-listening.mjs';
 import { createSenseiVoice, phoneticLimits, VoiceError, voiceLimits, voiceMediaType } from './lib/sensei-voice.mjs';
 import { senseiRecognitionLanguages } from './lib/sensei-voice-language.mjs';
@@ -64,6 +65,9 @@ const senseiDictation = loadSenseiDictation(join(import.meta.dirname, 'knowledge
   sourceRegistry, join(publicDir, 'audio'));
 const senseiComprehension = loadSenseiComprehension(join(import.meta.dirname, 'knowledge', 'sensei-comprehension.json'),
   sourceRegistry, join(publicDir, 'audio'));
+const senseiRetell = loadSenseiRetell(join(import.meta.dirname, 'knowledge', 'sensei-retell.json'),
+  sourceRegistry, join(publicDir, 'audio'));
+const retellReplayParents = new Map(senseiRetell.items.flatMap(item => item.criteria.map(detail => [detail.audio.url, item.id])));
 const senseiConversation = loadSenseiConversation(join(import.meta.dirname, 'knowledge', 'sensei-conversation.json'),
   senseiCafe, senseiListening, sourceRegistry, join(publicDir, 'audio'));
 const senseiFreeOrder = {
@@ -196,7 +200,8 @@ const staticFiles = new Map([
   ['/style.css', ['style.css', 'text/css; charset=utf-8']],
   ['/mark.svg', ['mark.svg', 'image/svg+xml']],
 ].map(([path, [file, type]]) => [path, { type, body: readFileSync(join(publicDir, file)) }]));
-for (const [file, body] of [...senseiListening.assets, ...senseiDictation.assets, ...senseiComprehension.assets, ...senseiConversation.assets,
+for (const [file, body] of [...senseiListening.assets, ...senseiDictation.assets, ...senseiComprehension.assets, ...senseiRetell.assets,
+  ...senseiConversation.assets,
   ...conversationVoices.assets, ...senseiMeeting.assets, ...clarificationAudio.assets, ...phraseParts.assets, ...recoveryAudioAssets]) {
   staticFiles.set('/audio/' + file, { type: 'audio/mpeg', body });
 }
@@ -899,13 +904,18 @@ async function pushConversationStream(request) {
 function listeningFeedback(item, result) {
   if (!result) return null;
   const expected = item.options ? item.options.find(option => option.id === item.answerId).label : item.expected;
+  const { correct, createdAt, criteria: statuses } = result;
+  const criteria = item.criteria && Array.isArray(statuses) && statuses.length === item.criteria.length ?
+    item.criteria.map((detail, index) => ({ id: detail.id, label: detail.label, expected: detail.expected,
+      status: statuses[index], audio: publicLessonAudio(detail.audio) })) : null;
   return {
-    ...result,
+    correct, createdAt,
     ...(expected === undefined ? {} : { expected }),
     transcript: item.audio.transcript,
     ...(item.translation === undefined ? {} : { translation: item.translation }),
     explanation: item.explanation,
     source: item.source,
+    ...(criteria ? { criteria } : {}),
   };
 }
 
@@ -928,17 +938,18 @@ async function localSenseiListening(request) {
       profileId, ...publicListeningBank(senseiListening, store),
       dictation: publicListeningBank(senseiDictation, store),
       comprehension: publicListeningBank(senseiComprehension, store),
+      retell: publicListeningBank(senseiRetell, store),
     };
   }
 
   const input = await readJson(request);
   if (input?.profileId !== profileId) throw new RequestError(409, 'Открыт другой локальный профиль.');
-  const bank = [senseiListening, senseiDictation, senseiComprehension].find(candidate => candidate.version === input.version);
+  const bank = [senseiListening, senseiDictation, senseiComprehension, senseiRetell].find(candidate => candidate.version === input.version);
   if (!bank) throw new RequestError(409, 'Задание обновилось. Откройте его ещё раз.');
   const { version, items } = bank;
   const item = items.find(candidate => candidate.id === input.itemId);
   if (!item) throw new RequestError(404, 'Задание на слух недоступно.');
-  let answer, correct;
+  let answer, correct, criteria;
   if (bank === senseiListening) {
     if (!isUuid(input.requestId) || !item.options.some(option => option.id === input.optionId)) {
       throw new RequestError(400, 'Выберите один из вариантов ответа.');
@@ -947,16 +958,20 @@ async function localSenseiListening(request) {
     correct = input.optionId === item.answerId;
   } else {
     const dictation = bank === senseiDictation;
-    correct = dictation ? gradeSenseiDictation(item, input.answer) : gradeSenseiComprehension(item, input.answer);
-    if (!isUuid(input.requestId) || Object.hasOwn(input, 'optionId') || correct === (dictation ? null : undefined)) {
+    const retell = bank === senseiRetell;
+    const grade = retell ? gradeSenseiRetell(item, input.answer) :
+      dictation ? gradeSenseiDictation(item, input.answer) : gradeSenseiComprehension(item, input.answer);
+    if (!isUuid(input.requestId) || Object.hasOwn(input, 'optionId') || grade === undefined || (dictation && grade === null)) {
       throw new RequestError(400, dictation ? 'Введите ответ диктанта на японском, от 1 до 240 символов.' :
         'Введите короткий ответ словами или цифрами, от 1 до 240 символов.');
     }
+    if (retell) ({ correct, criteria } = grade);
+    else correct = grade;
     answer = input.answer.trim();
   }
   const latest = store.record({
     requestId: input.requestId, sceneId: item.id, contentVersion: version,
-    answer, correct,
+    answer, correct, ...(criteria ? { criteria } : {}),
   });
   if (!latest) throw new RequestError(409, 'Этот запрос уже сохранён с другим ответом.');
   return { profileId, version, itemId: item.id, feedback: listeningFeedback(item, latest) };
@@ -1782,6 +1797,10 @@ const server = createServer(async (request, response) => {
     } else if (method === 'POST' && ['/api/cards/reveal', '/api/cards/review', '/api/cards/correct', '/api/cards/undo'].includes(path)) {
       json(response, 200, await cardAction(request, path));
     } else if ((method === 'GET' || method === 'HEAD') && staticFiles.has(path)) {
+      const retellItem = retellReplayParents.get(path);
+      if (retellItem && !progress.senseiCafeProgress?.latest(retellItem, senseiRetell.version)?.criteria) {
+        throw new RequestError(404, 'Аудиозапись разбора появится после отправки ответа.');
+      }
       const { type, body } = staticFiles.get(path);
       response.writeHead(200, { 'Content-Type': type, 'Content-Length': body.length });
       response.end(method === 'HEAD' ? undefined : body);

@@ -6,8 +6,9 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { assessmentContentHash } from '../lib/course-assessment.mjs';
 import {
-  gradeSenseiComprehension, gradeSenseiDictation, loadSenseiComprehension, loadSenseiDictation, loadSenseiListening,
-  verifySenseiComprehension, verifySenseiDictation, verifySenseiListening,
+  gradeSenseiComprehension, gradeSenseiDictation, gradeSenseiRetell, loadSenseiComprehension, loadSenseiDictation,
+  loadSenseiListening, loadSenseiRetell, verifySenseiComprehension, verifySenseiDictation, verifySenseiListening,
+  verifySenseiRetell,
 } from '../lib/sensei-listening.mjs';
 import { validateSourceRegistry } from '../lib/source-registry.mjs';
 
@@ -159,6 +160,95 @@ test('Манифест понимания речи отклоняет перес
   const registry = register(raw);
   registry.sources[0].editions[0].chapters[0].fragments[0].position.pointer = '/items/8';
   assert.throws(() => verifySenseiComprehension(raw, registry, mediaDir), /зарегистрированным фрагментом/u);
+});
+
+async function retellFixture(t) {
+  const mediaDir = await mkdtemp(join(tmpdir(), 'nihongo-sensei-retell-'));
+  t.after(() => rm(mediaDir, { recursive: true, force: true, maxRetries: 3 }));
+  const filename = join(mediaDir, 'sensei-retell.json');
+  const files = new Map();
+  function audio(name, transcript) {
+    const file = name + '.mp3';
+    const bytes = Buffer.from('synthetic MP3 bytes for ' + name);
+    files.set(file, bytes);
+    return { file, durationMs: 1800, sha256: sha256(bytes), transcript, label: 'Послушать запись' };
+  }
+  const id = 'sensei-retell-01';
+  const first = 'Посетитель заказал горячий чёрный чай.';
+  const second = 'Он заберёт пирожное с собой.';
+  const wrongFirst = 'Посетитель заказал холодный чёрный чай.';
+  const wrongSecond = 'Он съест пирожное здесь.';
+  const [firstJa, secondJa] = ['温かい紅茶を頼みました。', 'ケーキは持ち帰ります。'];
+  const raw = { version: 'sensei-retell-v1', items: [{ id, prompt: 'Перескажите две детали по-русски.',
+    audio: audio(id, firstJa + ' ' + secondJa), expected: first + ' ' + second, translation: first + ' ' + second,
+    explanation: 'Назовите напиток и что посетитель сделает с пирожным.',
+    criteria: [
+      { id: 'detail-1', label: 'Напиток', expected: first, accepted: [first, 'Посетитель попросил горячий чёрный чай.'],
+        misconceptions: [wrongFirst], audio: audio(id + '-detail-1', firstJa) },
+      { id: 'detail-2', label: 'Пирожное', expected: second, accepted: [second],
+        misconceptions: [wrongSecond, 'Он заберёт 0,5 пирожного с собой.'], audio: audio(id + '-detail-2', secondJa) },
+    ],
+  }] };
+  await Promise.all([...files].map(([file, bytes]) => writeFile(join(mediaDir, file), bytes)));
+  await writeFile(filename, JSON.stringify(raw));
+  return { filename, mediaDir, raw, files, first, second, wrongFirst, wrongSecond };
+}
+
+test('Пересказ оценивает целые утверждения и отмечает каждую деталь отдельно', async t => {
+  const { filename, mediaDir, raw, files, first, second, wrongFirst, wrongSecond } = await retellFixture(t);
+  const bank = loadSenseiRetell(filename, register(raw), mediaDir);
+  const [item] = bank.items;
+  assert.equal(bank.version, raw.version);
+  assert.deepEqual(bank.assets, files);
+  assert.equal(item.source.sourceId, 'nihongoai-sensei-retell');
+  assert.equal(item.source.position.pointer, '/items/0');
+  assert.deepEqual(item.criteria.map(detail => detail.id), ['detail-1', 'detail-2']);
+  const both = { correct: true, criteria: ['matched', 'matched'] };
+  for (const answer of [first + ' ' + second, second + '\n' + first, first.slice(0, -1) + '; ' + second,
+    'Посетитель попросил горячий чёрный чай\r\nОН ЗАБЕРЕТ ПИРОЖНОЕ С СОБОЙ!']) {
+    assert.deepEqual(gradeSenseiRetell(item, answer), both);
+  }
+  assert.deepEqual(gradeSenseiRetell(item, wrongFirst + ' ' + second), { correct: false, criteria: ['different', 'matched'] });
+  assert.deepEqual(gradeSenseiRetell(item, wrongSecond + ' ' + wrongFirst), { correct: false, criteria: ['different', 'different'] });
+  assert.deepEqual(gradeSenseiRetell(item, first + ' Он заберет 0.5 пирожного с собой.'),
+    { correct: false, criteria: ['matched', 'different'] });
+  for (const [answer, criteria] of [
+    [first, ['matched', 'review']],
+    [wrongFirst, ['different', 'review']],
+    ['В кафе выбрали горячий напиток.', ['review', 'review']],
+    [first + ' ' + wrongFirst + ' ' + second, ['review', 'matched']],
+    [first + ' ' + second + ' Заказ ещё может измениться.', ['matched', 'matched']],
+    [first.slice(0, -1) + ', кажется. ' + second, ['review', 'matched']],
+    ['Это был вопрос: ' + first + ' ' + second, ['review', 'matched']],
+    ['Это был вопрос:\n' + first + ' ' + second, ['review', 'matched']],
+    ['Неверно, что ' + first + ' ' + second, ['review', 'matched']],
+    [first.slice(0, -1) + '? ' + second, ['review', 'matched']],
+    [first.slice(0, -1) + '… ' + second, ['review', 'matched']],
+    [first.slice(0, -1) + ': ' + second, ['review', 'review']],
+  ]) {
+    assert.deepEqual(gradeSenseiRetell(item, answer), { correct: null, criteria }, answer);
+  }
+  for (const answer of ['', '!?\n　', '😀', 'реплика\rреплика', 'чай\u202e', 'чай\u0000', 'чай\ud800', 'а'.repeat(241), 2]) {
+    assert.equal(gradeSenseiRetell(item, answer), undefined);
+  }
+});
+
+test('Загрузка пересказа отклоняет пересечения критериев, неполный пример и неверные фрагменты', async t => {
+  const { mediaDir, raw } = await retellFixture(t);
+  for (const [change, reason] of [
+    [copy => { copy.items[0].criteria.pop(); }, /Некорректное задание/u],
+    [copy => { copy.items[0].criteria.reverse(); }, /Некорректная деталь/u],
+    [copy => { copy.items[0].criteria[1].misconceptions.push('Посетитель заказал горячий черный чай!'); }, /Пересекаются списки/u],
+    [copy => { copy.items[0].criteria[0].misconceptions.push('Посетитель заказал горячий черный чай!'); }, /Пересекаются списки/u],
+    [copy => { copy.items[0].expected = copy.items[0].criteria[0].expected; }, /обе проверенные детали/u],
+    [copy => { copy.items[0].criteria[0].expected = 'Был выбран кофе.'; }, /отсутствует в ключах детали/u],
+    [copy => { copy.items[0].criteria[0].audio.file = '../sensei-retell-01-detail-1.mp3'; }, /имя файла/u],
+    [copy => { copy.items[0].criteria[0].audio.sha256 = '0'.repeat(64); }, /Контрольная сумма аудио/u],
+  ]) {
+    const copy = structuredClone(raw);
+    change(copy);
+    assert.throws(() => verifySenseiRetell(copy, register(copy), mediaDir), reason);
+  }
 });
 
 async function fixture(t) {

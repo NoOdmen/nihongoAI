@@ -131,6 +131,7 @@ test('изменение настроек после миграции v23 пер
     {
       using database = new DatabaseSync(file);
       database.exec(`
+        ALTER TABLE sensei_cafe_attempts DROP COLUMN criteria_json;
         ALTER TABLE sensei_cafe_attempts DROP COLUMN needs_review;
         DROP TABLE sensei_preferences;
         PRAGMA user_version = 23;

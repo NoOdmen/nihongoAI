@@ -78,7 +78,11 @@ test('миграция v24 сохраняет прежнюю оценку и о�
   migrateProgress(database);
   const incorrect = input(false);
   const oldReceipt = openSenseiCafeProgress(database).record(incorrect, now);
-  database.exec('ALTER TABLE sensei_cafe_attempts DROP COLUMN needs_review; PRAGMA user_version = 24;');
+  database.exec(`
+    ALTER TABLE sensei_cafe_attempts DROP COLUMN criteria_json;
+    ALTER TABLE sensei_cafe_attempts DROP COLUMN needs_review;
+    PRAGMA user_version = 24;
+  `);
   migrateProgress(database);
   migrateProgress(database);
 
@@ -97,6 +101,34 @@ test('миграция v24 сохраняет прежнюю оценку и о�
   assert.throws(() => database.exec('UPDATE sensei_cafe_attempts SET correct = 1 WHERE needs_review = 1'), /CHECK/u);
 });
 
+test('миграция v25 и повтор пересказа сохраняют результаты по деталям без текста', () => {
+  using database = new DatabaseSync(':memory:');
+  migrateProgress(database);
+  const oldAttempt = { ...input(null), sceneId: 'sensei-comprehension-01', contentVersion: 'sensei-comprehension-v1' };
+  const oldReceipt = openSenseiCafeProgress(database).record(oldAttempt, now);
+  database.exec('ALTER TABLE sensei_cafe_attempts DROP COLUMN criteria_json; PRAGMA user_version = 25;');
+  migrateProgress(database);
+  migrateProgress(database);
+
+  const progress = openSenseiCafeProgress(database);
+  assert.deepEqual(progress.record(oldAttempt, later), oldReceipt);
+  assert.deepEqual(progress.latest(oldAttempt.sceneId, oldAttempt.contentVersion), oldReceipt);
+  const attempt = { ...input(null, 'Свободный пересказ ученика'), sceneId: 'sensei-retell-01',
+    contentVersion: 'sensei-retell-v1', criteria: ['matched', 'review'] };
+  for (const change of [{ criteria: ['matched'] }, { criteria: ['matched', 'unknown'] },
+    { criteria: ['matched', , 'review'] }, { correct: false }, { correct: true }]) {
+    assert.equal(progress.record({ ...attempt, ...change }, later), null);
+  }
+  const result = { correct: null, criteria: ['matched', 'review'], createdAt: later.toISOString() };
+  assert.deepEqual(progress.record(attempt, later), result);
+  assert.deepEqual(progress.record(attempt, now), result);
+  assert.equal(progress.record({ ...attempt, criteria: ['review', 'matched'] }, later), null);
+  assert.equal(progress.record({ ...attempt, criteria: undefined }, later), null);
+  assert.deepEqual(progress.latest(attempt.sceneId, attempt.contentVersion), result);
+  assert.deepEqual(progress.exportHistory().attempts.map(row => row.criteria), [undefined, result.criteria]);
+  assert.doesNotMatch(JSON.stringify(progress.exportHistory()), /Свободный пересказ|Hash/u);
+});
+
 test('миграция v17 и резерв сохраняют FSRS, прежние ответы и квитанцию Sensei без исходного текста', async () => {
   const workspace = await mkdtemp(join(tmpdir(), 'nihongo-sensei-cafe-progress-'));
   const source = join(workspace, 'source');
@@ -106,6 +138,9 @@ test('миграция v17 и резерв сохраняют FSRS, прежни
   const attempt = input(false);
   const pending = { ...input(null, 'Непроверенный ответ'), sceneId: 'sensei-comprehension-01',
     contentVersion: 'sensei-comprehension-v1' };
+  const retell = { ...input(false, 'Пересказ с ошибкой'), sceneId: 'sensei-retell-01',
+    contentVersion: 'sensei-retell-v1', criteria: ['different', 'matched'] };
+  const retellResult = { correct: false, criteria: retell.criteria, createdAt: later.toISOString() };
   const course = loadCourse(join(import.meta.dirname, '..', 'public', 'course.json'));
   const card = course.cards[0];
   try {
@@ -156,8 +191,9 @@ test('миграция v17 и резерв сохраняют FSRS, прежни
       const accepted = peer.record(attempt, now);
       assert.deepEqual(progress.record(attempt, later), accepted);
       assert.deepEqual(progress.record(pending, later), { correct: null, createdAt: later.toISOString() });
+      assert.deepEqual(progress.record(retell, later), retellResult);
       senseiHistory = progress.exportHistory();
-      assert.deepEqual(senseiHistory.attempts.map(row => row.correct), [false, null]);
+      assert.deepEqual(senseiHistory.attempts.map(row => row.correct), [false, null, false]);
       await backupProfile(source, snapshot);
     }
 
@@ -170,6 +206,7 @@ test('миграция v17 и резерв сохраняют FSRS, прежни
       assert.deepEqual(progress.exportHistory(), senseiHistory);
       assert.deepEqual(progress.record(attempt, later), { correct: false, createdAt: now.toISOString() });
       assert.deepEqual(progress.latest(pending.sceneId, pending.contentVersion), { correct: null, createdAt: later.toISOString() });
+      assert.deepEqual(progress.latest(retell.sceneId, retell.contentVersion), retellResult);
       assert.deepEqual(openRecoveryPracticeProgress(database).exportHistory(), practiceHistory);
     }
     const reopened = openProgress(restoredFile, course);

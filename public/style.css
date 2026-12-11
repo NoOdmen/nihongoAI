@@ -774,6 +774,9 @@ textarea#lesson-route-answer { resize: vertical; }
 .sensei-listening [hidden], .sensei-listening-status:empty, .sensei-listening-media-error:empty { display: none; }
 .sensei-listening .choices, .sensei-listening .feedback { margin: 0; }
 .sensei-listening .sensei-listening-neutral { background: var(--surface); border-color: var(--line); }
+.sensei-listening-criteria { display: grid; gap: .55rem; margin: .55rem 0 0; padding: 0; list-style: none; }
+.sensei-listening-criteria li { padding: .55rem; border: 1px solid var(--line); border-radius: .45rem; }
+.sensei-listening-criteria li .button { margin-top: .35rem; }
 .sensei-listening .choice input { flex-shrink: 0; }
 .sensei-listening-transcript { font-weight: 650; }
 .progress-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; margin-top: 1rem; }

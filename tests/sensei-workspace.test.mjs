@@ -49,6 +49,7 @@ test('рабочее пространство содержит шесть сущ
     'cafe-listening': '#/lesson/cafe-order?dialogue=1',
     dictation: '#/lesson/cafe-order?dialogue=1&listen=dictation',
     comprehension: '#/lesson/cafe-order?dialogue=1&listen=comprehension',
+    retell: '#/lesson/cafe-order?dialogue=1&listen=retell',
     phonetics: '#/phonetics',
     'repair-errors': '#/sensei/review',
     repeat: '#/review',

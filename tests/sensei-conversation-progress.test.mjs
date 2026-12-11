@@ -31,6 +31,7 @@ const transferMeetingTime = 'sensei-transfer-meeting-time';
 const transferMeetingConfirmation = 'sensei-transfer-meeting-confirmation';
 const addHours = (date, hours) => new Date(date.getTime() + hours * 3600000);
 const dropHintSchema = `
+  ALTER TABLE sensei_cafe_attempts DROP COLUMN criteria_json;
   ALTER TABLE sensei_cafe_attempts DROP COLUMN needs_review;
   DROP TABLE sensei_preferences;
   DROP TABLE sensei_conversation_hints;
@@ -597,6 +598,7 @@ test('миграция с v18, второе соединение, перезап
     {
       using database = new DatabaseSync(file);
       database.exec(`
+        ALTER TABLE sensei_cafe_attempts DROP COLUMN criteria_json;
         ALTER TABLE sensei_cafe_attempts DROP COLUMN needs_review;
         DROP TABLE sensei_preferences;
         DROP TABLE sensei_conversation_hints;

@@ -14,7 +14,8 @@ const allowedActions = {
     'check-meeting': '#/lesson/meeting-plans?conversation=check-meeting' },
   listening: { 'listening-check': '#/recovery/listening', 'cafe-listening': '#/lesson/cafe-order?dialogue=1',
     dictation: '#/lesson/cafe-order?dialogue=1&listen=dictation',
-    comprehension: '#/lesson/cafe-order?dialogue=1&listen=comprehension' },
+    comprehension: '#/lesson/cafe-order?dialogue=1&listen=comprehension',
+    retell: '#/lesson/cafe-order?dialogue=1&listen=retell' },
   pronunciation: { phonetics: '#/phonetics' },
   review: { 'repair-errors': '#/sensei/review', repeat: '#/review' },
 };

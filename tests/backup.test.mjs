@@ -298,7 +298,7 @@ test('восстановление v11 сохраняет историю, а м�
   }
 });
 
-test('снимки v12–v25 с неполной схемой отклоняются при копировании и восстановлении', async t => {
+test('снимки v12–v26 с неполной схемой отклоняются при копировании и восстановлении', async t => {
   for (const [version, requiredTable, requiredColumn] of [[12, 'learning_entry'], [13, 'foundation_attempts'],
     [14, 'transfer_attempts'], [15, 'lesson_route_events'], [15, 'lesson_route_preferences'],
     [16, 'recovery_events'], [17, 'recovery_practice_attempts'], [18, 'sensei_cafe_attempts'],
@@ -306,7 +306,7 @@ test('снимки v12–v25 с неполной схемой отклоняют
     [21, 'sensei_conversation_practice_attempts'], [22, 'sensei_conversation_sessions', 'meeting_place'],
     [23, 'sensei_conversation_hints'], [23, 'sensei_conversation_attempts', 'requested_assisted'],
     [24, 'sensei_preferences'], [24, 'sensei_preferences', 'updated_at'],
-    [25, 'sensei_cafe_attempts', 'needs_review']]) {
+    [25, 'sensei_cafe_attempts', 'needs_review'], [26, 'sensei_cafe_attempts', 'criteria_json']]) {
     const required = requiredColumn ?? requiredTable;
     await t.test(`v${version} без ${required}`, async () => {
       const workspace = await mkdtemp(join(tmpdir(), 'nihongo-missing-table-'));
@@ -319,6 +319,7 @@ test('снимки v12–v25 с неполной схемой отклоняют
         {
           using database = new DatabaseSync(file);
           migrateProgress(database);
+          if (version >= 18 && version < 26) database.exec('ALTER TABLE sensei_cafe_attempts DROP COLUMN criteria_json');
           if (version >= 18 && version < 25) database.exec('ALTER TABLE sensei_cafe_attempts DROP COLUMN needs_review');
           if (version < 24) database.exec('DROP TABLE sensei_preferences');
           if (version < 23) database.exec(`
