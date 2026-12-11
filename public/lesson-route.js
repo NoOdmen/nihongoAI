@@ -1,3 +1,5 @@
+import { mountAnswerTimer } from './answer-timer.js';
+
 const stages = [
   { title: 'Слова', steps: ['words', 'words-check'] },
   { title: 'Кандзи', steps: ['kanji', 'kanji-check'] },
@@ -72,6 +74,7 @@ export function mountLessonRoute(root, { lesson, part, profileId, request, escap
   const path = 'lesson-route?' + params;
   const controller = new AbortController();
   const view = { data: null, busy: false, error: '', draft: '', pending: null, revealed: new Set() };
+  let answerTiming;
   const current = () => !controller.signal.aborted && root.isConnected;
   const action = (name, label, style = 'primary') =>
     `<button class="button ${style}" type="button" data-route-action="${name}"${view.busy ||
@@ -225,6 +228,28 @@ export function mountLessonRoute(root, { lesson, part, profileId, request, escap
     return readingQuestion(content);
   }
 
+  function closeAnswerTiming() {
+    answerTiming?.timer.close();
+    answerTiming = undefined;
+  }
+
+  function syncAnswerTiming() {
+    if (!root.querySelector('[data-route-answer]')) {
+      closeAnswerTiming();
+      return;
+    }
+    if (view.pending?.action === 'answer') return;
+    const { step, content, feedback } = view.data;
+    const key = step + ':' + content.question.id;
+    if (answerTiming?.key !== key) {
+      closeAnswerTiming();
+      // The form is replaced by local renders. The route root outlives those renders.
+      answerTiming = { key, timer: mountAnswerTimer(root, root), awaitingInput: Boolean(feedback || content.hint) };
+    }
+    if (view.busy || view.pending || answerTiming.awaitingInput) answerTiming.timer.pause();
+    else answerTiming.timer.resume();
+  }
+
   function render(focus) {
     if (!current()) return;
     root.setAttribute('aria-busy', String(view.busy));
@@ -246,6 +271,7 @@ export function mountLessonRoute(root, { lesson, part, profileId, request, escap
           ${['intro', 'complete'].includes(step) ? `<a class="text-link lesson-route-classic" href="${lessonHref}?classic=1">Прежние упражнения урока</a>` : ''}
         </section>`;
     }
+    syncAnswerTiming();
     if (focus) root.querySelector(focus)?.focus();
   }
 
@@ -296,6 +322,11 @@ export function mountLessonRoute(root, { lesson, part, profileId, request, escap
     if (!view.pending) {
       view.pending = { profileId, lessonId: lesson.id, version, part, step, revision, action: name,
         requestId: crypto.randomUUID(), ...supplied };
+      if (name === 'answer') {
+        const activeAnswerMs = answerTiming?.timer.take();
+        if (activeAnswerMs !== undefined) view.pending.activeAnswerMs = activeAnswerMs;
+        closeAnswerTiming();
+      }
     }
     view.busy = true;
     view.error = '';
@@ -307,6 +338,7 @@ export function mountLessonRoute(root, { lesson, part, profileId, request, escap
       if (!current()) return;
       view.data = validated(data);
       view.pending = null;
+      if (name === 'hint' && answerTiming) answerTiming.awaitingInput = true;
       const changed = step !== data.step || content?.question?.id !== data.content?.question?.id;
       if (changed) view.draft = '';
       if (changed || mode !== data.mode) view.revealed.clear();
@@ -359,9 +391,18 @@ export function mountLessonRoute(root, { lesson, part, profileId, request, escap
     }
   }
 
+  function resumeAfterHelp(event) {
+    if (view.busy || view.pending || !answerTiming?.awaitingInput || event.target.name !== 'answer' ||
+        !event.target.form?.hasAttribute('data-route-answer')) return;
+    answerTiming.awaitingInput = false;
+    answerTiming.timer.resume();
+  }
+
   root.addEventListener('click', click, { signal: controller.signal });
   root.addEventListener('change', change, { signal: controller.signal });
   root.addEventListener('input', change, { signal: controller.signal });
+  root.addEventListener('focusin', resumeAfterHelp, { signal: controller.signal });
+  root.addEventListener('input', resumeAfterHelp, { signal: controller.signal });
   root.addEventListener('submit', event => {
     if (!event.target.hasAttribute('data-route-answer')) return;
     event.preventDefault();
@@ -372,5 +413,8 @@ export function mountLessonRoute(root, { lesson, part, profileId, request, escap
     }
   }, { signal: controller.signal });
   void load();
-  return () => controller.abort();
+  return () => {
+    closeAnswerTiming();
+    controller.abort();
+  };
 }

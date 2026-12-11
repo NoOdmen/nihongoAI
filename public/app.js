@@ -940,14 +940,15 @@ function validStudyActivity(data, active) {
     if (!Number.isFinite(time) || new Date(time).toISOString().slice(0, 10) !== day.date ||
         priorDate !== undefined && time - priorDate !== 86400000) return false;
     priorDate = time;
-    const { answerTime } = day;
+    const { answerTime, cardTime } = day;
     const counts = [day.practice, day.diagnostic, day.cards];
     if (answerTime !== undefined) counts.push(answerTime?.attempts, answerTime?.activeMs);
+    if (cardTime !== undefined) counts.push(cardTime?.reviews, cardTime?.activeMs);
     return counts.every(count => Number.isSafeInteger(count) && count >= 0);
   });
 }
 
-function formatAnswerDuration(milliseconds) {
+function formatStudyDuration(milliseconds) {
   const totalSeconds = Math.floor(milliseconds / 1000);
   if (!totalSeconds) return 'меньше 1 с';
   const hours = Math.floor(totalSeconds / 3600);
@@ -971,12 +972,22 @@ function studyActivityContent(active, detailsOpen) {
     }
     return total;
   }, { attempts: 0, activeMs: 0 });
+  const cardTime = days.reduce((total, { cardTime }) => {
+    if (cardTime?.reviews) {
+      total.reviews += cardTime.reviews;
+      total.activeMs += cardTime.activeMs;
+    }
+    return total;
+  }, { reviews: 0, activeMs: 0 });
   return `<p class="study-activity-count" data-study-activity-count tabindex="-1">
       Дней занятий: <strong>${format(activeDays)} из ${format(active.period)}</strong>
     </p>
     ${activeDays ? '' : '<p class="meta">В этом периоде пока нет сохранённых действий.</p>'}
     ${answerTime.attempts ? `<p data-study-activity-answer-time>
-      Время на ответы: <strong>${formatAnswerDuration(answerTime.activeMs)}</strong> · Замеров: ${format(answerTime.attempts)}
+      Время на ответы: <strong>${formatStudyDuration(answerTime.activeMs)}</strong> · Замеров: ${format(answerTime.attempts)}
+    </p>` : ''}
+    ${cardTime.reviews ? `<p data-study-activity-card-time>
+      Время на карточки: <strong>${formatStudyDuration(cardTime.activeMs)}</strong> · Замеров: ${format(cardTime.reviews)}
     </p>` : ''}
     <details class="study-activity-details"${detailsOpen ? ' open' : ''}>
       <summary>Подробности по дням</summary>
@@ -985,7 +996,9 @@ function studyActivityContent(active, detailsOpen) {
       <p class="meta">${local
         ? 'Практика включает ответы в обычных уроках, повторении, основах, пошаговых уроках, отложенных проверках и практике по навыкам. Диагностика включает ответы стартовой проверки и завершённые проверки навыков. Для карточек учитываются сохранённые оценки повторений. Отменённые оценки исключаются.'
         : 'В этом профиле учитываются ответы в обычных уроках и стартовой диагностике.'}</p>
-      ${answerTime.attempts ? '<p class="meta">Время измеряется для открытых заданий обычных уроков, повторения ошибок и стартовой диагностики. В скрытом или неактивном окне замер останавливается. Минута без учебных действий останавливает отсчёт. Ожидание сети не учитывается.</p>' : ''}
+      ${answerTime.attempts ? `<p class="meta">Время ответов измеряется в обычных уроках, повторении ошибок и стартовой диагностике${local ? ', а также в заданиях пошагового урока и отложенной проверке' : ''}.</p>` : ''}
+      ${cardTime.reviews ? '<p class="meta">Время карточек измеряется при повторении по расписанию с подключением к серверу. Отмена оценки исключает её замер из сводки.</p>' : ''}
+      ${answerTime.attempts || cardTime.reviews ? '<p class="meta">Отсчёт приостанавливается в скрытом или неактивном окне, после минуты без учебных действий и на время ожидания сети.</p>' : ''}
       <ul class="study-activity-days">${days.slice().reverse().map(day =>
         `<li data-study-activity-date="${day.date}">
           <time datetime="${day.date}">${escape(activityDate.format(new Date(day.date + 'T00:00:00Z')))}</time>
@@ -1230,6 +1243,7 @@ function createRound(mode, lesson, restart = false) {
 function render(focus = true) {
   answerTimer?.close();
   answerTimer = null;
+  cardsView?.timer?.close();
   closeGlossary(false);
   closeAnnotationEditor(false);
   knowledgeLibrary?.annotationRequest?.abort();
@@ -2055,10 +2069,24 @@ function renderCards(active, focusSelector) {
     panel.querySelectorAll('[data-action="card-rate"], [data-action="card-reveal"], [data-action="cards-load"]')
       .forEach(button => button.setAttribute('aria-disabled', 'true'));
   }
+  const card = panel.querySelector('#card-prompt') && availableCards(active)[0];
+  const timerKey = card && JSON.stringify([card.id, card.revision, card.contentVersion]);
+  if (timerKey !== active.timerKey) {
+    active.timer?.close();
+    active.timer = null;
+    active.timerKey = timerKey;
+  }
+  if (card && !active.busy && !active.review && !active.correction && !active.undo) {
+    if (active.timer) active.timer.resume();
+    else active.timer = mountAnswerTimer(panel, panel);
+  } else {
+    active.timer?.pause();
+  }
   if (restoreFocus) panel.querySelector(focusSelector)?.focus();
 }
 
 async function loadCards(active, focusSelector) {
+  active.timer?.pause();
   const revealed = active.answer === null || !active.data ? null : availableCards(active)[0];
   active.error = '';
   active.refresh = false;
@@ -2216,8 +2244,10 @@ async function handleCards(control) {
       rating,
       revision: card.revision,
       contentVersion: card.contentVersion,
+      activeReviewMs: active.timer?.take(),
     };
   }
+  active.timer?.pause();
 
   try {
     const data = await request(revealing ? 'cards/reveal' : 'cards/review', {

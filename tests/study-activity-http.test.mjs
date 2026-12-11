@@ -52,6 +52,7 @@ async function activity(server, profileId, timeZone) {
   assert.deepEqual(result.days.map(day => day.date), Array.from({ length: 30 }, (_, index) => shiftDay(last, index - 29)));
   for (const day of result.days) {
     const fields = ['cards', 'date', 'diagnostic', 'practice'];
+    if (day.cardTime !== undefined) fields.unshift('cardTime');
     if (day.answerTime !== undefined) fields.unshift('answerTime');
     assert.deepEqual(Object.keys(day).sort(), fields);
     for (const field of Object.keys(zero)) assert.ok(Number.isSafeInteger(day[field]) && day[field] >= 0);
@@ -157,29 +158,48 @@ test('Повторная доставка и отмена оценки карт�
     const cards = await request(server, 'cards');
     const card = cards.cards.find(item => item.id === 'card-introductions-topic');
     assert.ok(card);
+    await request(server, 'cards/reveal', { cardId: card.id, activeReviewMs: 500 }, { status: 400 });
     await request(server, 'cards/reveal', { cardId: card.id });
-    assert.deepEqual(totals(await activity(server, profileId, homeTimeZone)), { practice: 1, diagnostic: 0, cards: 0 });
+    const beforeReview = await activity(server, profileId, homeTimeZone);
+    assert.deepEqual(totals(beforeReview), { practice: 1, diagnostic: 0, cards: 0 });
+    assert.deepEqual(beforeReview.flatMap(day => day.cardTime ?? []), []);
 
     const rating = {
       cardId: card.id, contentVersion: card.contentVersion, revision: card.revision, rating: 'good', requestId: randomUUID(),
+      activeReviewMs: 4_300,
     };
+    await request(server, 'cards/review', { ...rating, early: true }, { status: 400 });
+    await request(server, 'cards/review', { ...rating, activeReviewMs: null }, { status: 400 });
     const saved = await request(server, 'cards/review', rating);
-    assert.deepEqual(await request(server, 'cards/review', rating), saved);
+    assert.deepEqual(await request(server, 'cards/review', { ...rating, activeReviewMs: 500 }), saved);
     const afterReview = await activity(server, profileId, homeTimeZone);
     const ratedDay = localDate(homeTimeZone, new Date(saved.reviewedAt));
-    assert.equal(afterReview.find(day => day.date === ratedDay).cards, 1);
+    assert.deepEqual(afterReview.find(day => day.date === ratedDay).cardTime, { reviews: 1, activeMs: 4_300 });
     assert.deepEqual(totals(afterReview), { practice: 1, diagnostic: 0, cards: 1 });
 
-    const undo = { cardId: card.id, contentVersion: card.contentVersion, revision: saved.card.revision,
+    const correction = {
+      cardId: card.id, contentVersion: card.contentVersion, revision: saved.card.revision,
+      rating: 'hard', reviewRequestId: rating.requestId, requestId: randomUUID(),
+    };
+    const corrected = await request(server, 'cards/correct', correction);
+    const afterCorrection = await activity(server, profileId, homeTimeZone);
+    assert.deepEqual(afterCorrection.flatMap(day => day.cardTime ?? []), [{ reviews: 1, activeMs: 4_300 }]);
+    const undo = { cardId: card.id, contentVersion: card.contentVersion, revision: corrected.card.revision,
       requestId: randomUUID(), reviewRequestId: rating.requestId };
     const undone = await request(server, 'cards/undo', undo);
     assert.deepEqual(await request(server, 'cards/undo', undo), undone);
-    assert.deepEqual(totals(await activity(server, profileId, homeTimeZone)), { practice: 1, diagnostic: 0, cards: 0 });
+    const afterUndo = await activity(server, profileId, homeTimeZone);
+    assert.deepEqual(totals(afterUndo), { practice: 1, diagnostic: 0, cards: 0 });
+    assert.deepEqual(afterUndo.flatMap(day => day.cardTime ?? []), []);
     await server.stop();
     server = await launch(root, workspace);
     assert.deepEqual(await request(server, 'cards/undo', undo), undone);
     assert.deepEqual(await request(server, 'cards/review', rating), saved);
-    assert.deepEqual(totals(await activity(server, profileId, homeTimeZone)), { practice: 1, diagnostic: 0, cards: 0 });
+    const afterRestart = await activity(server, profileId, homeTimeZone);
+    assert.deepEqual(totals(afterRestart), { practice: 1, diagnostic: 0, cards: 0 });
+    assert.deepEqual(afterRestart.flatMap(day => day.cardTime ?? []), []);
+    const { memory } = await request(server, 'progress/export');
+    assert.equal(memory.reviews.find(review => review.request_id === rating.requestId).activeReviewMs, 4_300);
   } finally {
     await server?.stop();
     await rm(workspace, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });

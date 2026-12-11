@@ -107,6 +107,7 @@ test('Четыре шага, сохранение места, повтор за�
     assert.equal(intro.step, 'intro');
     assert.equal(intro.mode, 'unfamiliar');
     assert.equal((await call(server, 'lesson-route', command(intro, 'advance', { profileId: randomUUID() }))).status, 409);
+    assert.equal((await call(server, 'lesson-route', command(intro, 'advance', { activeAnswerMs: 2000 }))).status, 400);
 
     const always = command(intro, 'preference', { value: 'always' });
     const selected = await ok(server, 'lesson-route', always);
@@ -127,14 +128,15 @@ test('Четыре шага, сохранение места, повтор за�
     assert.equal(resumed.mode, 'on-demand');
 
     const ready = await finishPreparation(server, resumed);
-    const finish = command(ready, 'answer', { answer: '４時に 駅の前で 会いましょう。' });
+    const finish = command(ready, 'answer', { answer: '４時に 駅の前で 会いましょう。', activeAnswerMs: 14_500 });
+    assert.equal((await call(server, 'lesson-route', { ...finish, activeAnswerMs: 900_001 })).status, 400);
     const result = await ok(server, 'lesson-route', finish);
     assert.equal(result.step, 'complete');
     assert.equal(result.progress.reinforcement, 'independent');
     assert.equal(result.feedback.source.chapterId, lessonId);
     assert.equal(Date.parse(result.progress.dueAt) - Date.parse(result.progress.completedAt), 72 * hour);
     assert.ok(result.state.completed.includes(lessonId));
-    assert.equal((await ok(server, 'lesson-route', finish)).revision, result.revision);
+    assert.equal((await ok(server, 'lesson-route', { ...finish, activeAnswerMs: 20_000 })).revision, result.revision);
     const schedule = (await ok(server, 'transfers')).schedule.filter(item => item.lessonId === lessonId);
     assert.equal(schedule.length, 1);
     assert.equal(schedule[0].status, 'waiting');
@@ -164,7 +166,9 @@ test('Четыре шага, сохранение места, повтор за�
     const retryAfterRestart = await ok(server, lessonPath('delayed'));
     assert.equal(retryAfterRestart.revision, retry.revision);
     assert.equal(retryAfterRestart.feedback.status, 'incorrect');
-    const final = await stepAction(server, retryAfterRestart, 'answer', { answer: '図書館の前で五時に会いましょう。' });
+    const final = await stepAction(server, retryAfterRestart, 'answer', {
+      answer: '図書館の前で五時に会いましょう。', activeAnswerMs: 8_050,
+    });
     assert.equal(final.progress.delayed, 'assisted');
     assert.equal(final.step, 'delayed-complete');
     assert.ok(!(await ok(server, 'study-plan?mode=today')).steps.some(step => step.kind === 'transfers'));
@@ -172,6 +176,12 @@ test('Четыре шага, сохранение места, повтор за�
     assert.deepEqual(after.attempts, before.attempts);
     assert.deepEqual(after.memory, before.memory);
     assert.deepEqual(after.preferences, before.preferences);
+    const timedEvents = after.lessonRoutes.events.filter(event => Object.hasOwn(event, 'activeAnswerMs'));
+    assert.deepEqual(timedEvents.map(event => [event.part, event.activeAnswerMs]), [['main', 14_500], ['delayed', 8_050]]);
+    const { days } = await ok(server, 'study-activity');
+    const measured = days.flatMap(day => day.answerTime ?? []);
+    assert.equal(measured.reduce((sum, day) => sum + day.attempts, 0), 2);
+    assert.equal(measured.reduce((sum, day) => sum + day.activeMs, 0), 22_550);
   } finally {
     await server.stop();
     await rm(workspace, { recursive: true, force: true, maxRetries: 3 });

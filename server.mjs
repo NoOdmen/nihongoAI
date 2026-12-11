@@ -336,6 +336,10 @@ async function cardAction(request, path) {
   if (!isCardKey(body?.cardId)) {
     throw new RequestError(400, 'Укажите карточку.');
   }
+  if (body.activeReviewMs !== undefined &&
+      (path !== '/api/cards/review' || body.early === true || !isActiveAnswerMs(body.activeReviewMs))) {
+    throw new RequestError(400, 'Не удалось прочитать замер времени повторения.');
+  }
   if (path === '/api/cards/undo') {
     if (!isUuid(body.requestId) || !isUuid(body.reviewRequestId) ||
         !isCardRevision(body.revision) || !isCardKey(body.contentVersion)) {
@@ -1537,7 +1541,7 @@ async function localLessonRoute(request) {
   if (saving) {
     if (input.profileId !== profileId) throw new RequestError(409, 'Открыт другой локальный профиль.');
     if (input.version !== route.version) throw new RequestError(409, 'Урок обновился. Откройте его ещё раз.');
-    const { requestId, revision, step, action, answer, value } = input;
+    const { requestId, revision, step, action, answer, value, activeAnswerMs } = input;
     if (!isUuid(requestId) || !isCardRevision(revision) || !isCardKey(step) ||
         !['advance', 'answer', 'hint', 'preference'].includes(action)) {
       throw new RequestError(400, 'Проверьте действие в уроке.');
@@ -1546,11 +1550,15 @@ async function localLessonRoute(request) {
         ((step === 'reinforcement' || step === 'delayed') && !/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(answer)))) {
       throw new RequestError(400, 'Введите ответ на вопрос урока.');
     }
+    if (activeAnswerMs !== undefined && (action !== 'answer' || !isActiveAnswerMs(activeAnswerMs))) {
+      throw new RequestError(400, 'Не удалось прочитать замер времени ответа.');
+    }
     if (action === 'preference' && !['always', 'unfamiliar', 'on-demand'].includes(value)) {
       throw new RequestError(400, 'Выберите режим фуриганы.');
     }
     const signature = JSON.stringify([part, step, action, action === 'answer' ? answer : value ?? null]);
-    const update = store.record(lessonId, route.version, { requestId, expectedRevision: revision, signature }, (saved, recordedAt) => {
+    const event = { requestId, expectedRevision: revision, signature, activeAnswerMs };
+    const update = store.record(lessonId, route.version, event, (saved, recordedAt) => {
       if (action !== 'preference') return applyLessonRouteAction(route, saved, input, recordedAt);
       const current = saved ?? initialLessonRoute();
       if (lessonRouteStep(route, current, part, recordedAt) !== step) return null;
