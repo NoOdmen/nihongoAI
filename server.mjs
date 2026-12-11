@@ -13,6 +13,7 @@ import { applyRecoveryAction, recoveryView } from './lib/recovery-flow.mjs';
 import { gradeRecoveryPractice, publicRecoveryPractice, recoveryPracticeKey } from './lib/recovery-practice.mjs';
 import { gradeSpeaking, openSpeakingReviews } from './lib/recovery-speaking.mjs';
 import { gradeSenseiCafe, loadSenseiCafe } from './lib/sensei-cafe.mjs';
+import { gradeSenseiConversation, loadSenseiConversation } from './lib/sensei-conversation.mjs';
 import { loadSenseiListening } from './lib/sensei-listening.mjs';
 import { createSenseiVoice, phoneticLimits, VoiceError, voiceLimits, voiceMediaType } from './lib/sensei-voice.mjs';
 import { publicLessonAudio } from './lib/lesson-audio.mjs';
@@ -42,6 +43,8 @@ const { current: recoveryBank, editions: recoveryEditions, practice: recoveryPra
 const senseiCafe = loadSenseiCafe(join(import.meta.dirname, 'knowledge', 'sensei-cafe.json'), course, sourceRegistry);
 const senseiListening = loadSenseiListening(join(import.meta.dirname, 'knowledge', 'sensei-listening.json'),
   senseiCafe, sourceRegistry, join(publicDir, 'audio'));
+const senseiConversation = loadSenseiConversation(join(import.meta.dirname, 'knowledge', 'sensei-conversation.json'),
+  senseiCafe, senseiListening, sourceRegistry, join(publicDir, 'audio'));
 const phonetics = loadPhonetics(join(import.meta.dirname, 'knowledge', 'phonetics.json'), sourceRegistry, join(publicDir, 'audio'));
 const recoverySkills = new Map(coverage.levels.flatMap(level =>
   level.topics.flatMap(topic => topic.skills.map(({ id, title }) => [id, title]))));
@@ -117,6 +120,7 @@ const staticFiles = new Map([
   ['/recovery-audio.js', ['recovery-audio.js', 'text/javascript; charset=utf-8']],
   ['/recovery-practice.js', ['recovery-practice.js', 'text/javascript; charset=utf-8']],
   ['/sensei-cafe.js', ['sensei-cafe.js', 'text/javascript; charset=utf-8']],
+  ['/sensei-conversation.js', ['sensei-conversation.js', 'text/javascript; charset=utf-8']],
   ['/sensei-listening.js', ['sensei-listening.js', 'text/javascript; charset=utf-8']],
   ['/phonetics.js', ['phonetics.js', 'text/javascript; charset=utf-8']],
   ['/sensei-voice.js', ['sensei-voice.js', 'text/javascript; charset=utf-8']],
@@ -125,7 +129,7 @@ const staticFiles = new Map([
   ['/style.css', ['style.css', 'text/css; charset=utf-8']],
   ['/mark.svg', ['mark.svg', 'image/svg+xml']],
 ].map(([path, [file, type]]) => [path, { type, body: readFileSync(join(publicDir, file)) }]));
-for (const [file, body] of [...senseiListening.assets, ...recoveryAudioAssets]) {
+for (const [file, body] of [...senseiListening.assets, ...senseiConversation.assets, ...recoveryAudioAssets]) {
   staticFiles.set('/audio/' + file, { type: 'audio/mpeg', body });
 }
 for (const [file, body] of phonetics.assets) {
@@ -480,6 +484,91 @@ async function localSenseiCafe(request) {
     feedback: latest ? { ...latest, expected: exercise.answers[0], explanation: exercise.explanation, source } : null,
     ...(hint ? { hint } : {}),
   };
+}
+
+function conversationStore() {
+  const store = progress.senseiConversationProgress;
+  if (!store) throw new RequestError(501, 'Разговор с Sensei доступен в локальном профиле.');
+  return store;
+}
+
+function publicConversationLine({ audio, ...line }) {
+  return { ...line, audio: publicLessonAudio(audio) };
+}
+
+function conversationView(session) {
+  const { id, version, title, steps, closing } = senseiConversation;
+  const step = session?.status === 'active' ? steps[session.stepIndex] : null;
+  return {
+    profileId: progress.profileId(),
+    scene: { id, version, title, stepCount: steps.length, closing: publicConversationLine(closing) },
+    session,
+    step: step ? { id: step.id, line: publicConversationLine(step.line), instruction: step.instruction } : null,
+    context: steps.slice(0, session?.stepIndex ?? 0)
+      .map(({ id: stepId, acceptedContext: label }) => ({ stepId, label })),
+    voice: voiceAvailability,
+  };
+}
+
+function conversationStep(store, version, sessionId, stepId) {
+  if (!isUuid(sessionId) || !isCardKey(stepId)) throw new RequestError(400, 'Откройте реплику разговора.');
+  const session = store.current(senseiConversation.version);
+  const step = senseiConversation.steps[session?.stepIndex];
+  if (version !== senseiConversation.version || session?.id !== sessionId || session.status !== 'active' ||
+      step?.id !== stepId) throw new RequestError(409, 'Реплика уже обновилась. Откройте текущий шаг.');
+  return step;
+}
+
+async function localSenseiConversation(request) {
+  const store = conversationStore();
+  const { version, steps } = senseiConversation;
+  if (request.method === 'GET') {
+    const view = conversationView(store.current(version));
+    const params = new URL(request.url, 'http://localhost').searchParams;
+    if (params.get('hint') !== '1') return view;
+    const step = conversationStep(store, version, params.get('sessionId'), params.get('stepId'));
+    return { ...view, hint: step.hint };
+  }
+
+  const input = await readJson(request);
+  if (input?.profileId !== progress.profileId()) throw new RequestError(409, 'Открыт другой локальный профиль.');
+  if (input.version !== version) throw new RequestError(409, 'Разговор обновился. Откройте его ещё раз.');
+  if (!isUuid(input.requestId)) throw new RequestError(400, 'Проверьте действие и повторите.');
+  if (input.action === 'start') {
+    if (input.previousId !== null && !isUuid(input.previousId)) throw new RequestError(400, 'Откройте разговор ещё раз.');
+    const session = store.start({ version, requestId: input.requestId, previousId: input.previousId });
+    if (!session) throw new RequestError(409, 'Разговор уже начат. Откройте текущий шаг.');
+    return conversationView(session);
+  }
+  const stepIndex = steps.findIndex(step => step.id === input.stepId);
+  if (input.action !== 'submit' || !isUuid(input.sessionId) || stepIndex < 0 ||
+      typeof input.assisted !== 'boolean' || !isCardText(input.answer, 240) || !input.answer.trim()) {
+    throw new RequestError(400, 'Проверьте ответ на открытую реплику.');
+  }
+  const step = steps[stepIndex];
+  const result = gradeSenseiConversation(step, input.answer);
+  if (result === null) throw new RequestError(400, 'Введите реплику на японском.');
+  const saved = store.submit({
+    version, sessionId: input.sessionId, stepId: step.id, stepIndex, stepCount: steps.length,
+    requestId: input.requestId, answer: input.answer, assisted: input.assisted, result,
+  });
+  if (!saved) throw new RequestError(409, 'Разговор уже изменился. Откройте текущий шаг.');
+  return { ...conversationView(saved.session), feedback: { ...saved.feedback,
+    explanation: result === 'review' ? 'Этот вариант требует разбора. Можно попробовать другую формулировку.'
+      : step.explanation } };
+}
+
+async function transcribeSenseiConversation(request, response) {
+  const store = conversationStore();
+  const profileId = progress.profileId();
+  const { 'x-nihongo-profile-id': openedProfile, 'x-nihongo-version': version,
+    'x-nihongo-session-id': sessionId, 'x-nihongo-step-id': stepId } = request.headers;
+  if (openedProfile !== profileId) throw new RequestError(409, 'Открыт другой локальный профиль.');
+  conversationStep(store, version, sessionId, stepId);
+  await transcribeLocalVoice(request, response, text => {
+    conversationStep(store, version, sessionId, stepId);
+    return { profileId, sessionId, stepId, text };
+  });
 }
 
 function listeningFeedback(item, result) {
@@ -1215,6 +1304,10 @@ const server = createServer(async (request, response) => {
       json(response, 200, await localSenseiListening(request));
     } else if (method === 'POST' && path === '/api/sensei-cafe/transcribe') {
       await transcribeSenseiCafe(request, response);
+    } else if ((method === 'GET' || method === 'POST') && path === '/api/sensei-conversation') {
+      json(response, 200, await localSenseiConversation(request));
+    } else if (method === 'POST' && path === '/api/sensei-conversation/transcribe') {
+      await transcribeSenseiConversation(request, response);
     } else if (method === 'GET' && path === '/api/coverage') {
       json(response, 200, coverageWithPractice());
     } else if (method === 'GET' && path === '/api/skill-progress') {

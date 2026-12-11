@@ -100,6 +100,8 @@ test('резерв v17 восстанавливает частный разбо�
       using database = new DatabaseSync(join(source, progressFilename));
       migrateProgress(database);
       database.exec(`
+        DROP TABLE sensei_conversation_attempts;
+        DROP TABLE sensei_conversation_sessions;
         DROP TABLE sensei_cafe_attempts;
         DROP TABLE recovery_practice_attempts;
         PRAGMA user_version = 16;

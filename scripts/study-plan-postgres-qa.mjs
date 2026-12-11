@@ -68,6 +68,8 @@ try {
   assert.throws(() => second.importHistory({ ...exported, recovery: { sessions: [], events: [] } }), /оценку навыков/u);
   assert.throws(() => second.importHistory({ ...exported, recoveryPractice: { attempts: [] } }), /практику восстановления/u);
   assert.throws(() => second.importHistory({ ...exported, senseiCafe: { attempts: [] } }), /диалог с Sensei/u);
+  assert.throws(() => second.importHistory({ ...exported, senseiConversation: { sessions: [], attempts: [] } }),
+    /многошаговый разговор с Sensei/u);
   assert.deepEqual(await second.exportHistory(), secondBeforeImport);
   await second.importHistory(exported);
   assert.equal(await second.studyMinutes(), 20);

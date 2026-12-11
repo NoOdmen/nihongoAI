@@ -9,6 +9,7 @@ import { mountStudyFocus } from './study-focus.js';
 import { mountRecovery } from './recovery.js';
 import { mountRecoveryPractice } from './recovery-practice.js';
 import { mountSenseiCafe } from './sensei-cafe.js';
+import { mountSenseiConversation, syncConversationDraftProfile } from './sensei-conversation.js';
 import { mountPhonetics } from './phonetics.js';
 
 const main = document.querySelector('#content');
@@ -54,6 +55,7 @@ let foundationsView;
 let closeRecovery;
 let closeRecoveryPractice;
 let closeSenseiCafe;
+let closeSenseiConversation;
 let closePhonetics;
 let guidedLessonIds = new Set();
 let closeLessonRoute;
@@ -386,9 +388,17 @@ function home() {
 
 function lessonPage(lesson) {
   if (route.exercise) return targetedPracticePage(lesson.title, 'Упражнение урока');
+  if (route.conversation) {
+    return `<a class="text-link back" href="${lessonLink(lesson)}?dialogue=1">Диалог с Sensei</a>
+      <header class="page-heading"><h1 tabindex="-1">Разговор с Sensei</h1></header>
+      <div id="sensei-conversation" class="sensei-conversation"><p role="status">Загружаем разговор…</p></div>`;
+  }
   if (route.dialogue) {
     return `<a class="text-link back" href="${lessonLink(lesson)}">К уроку «Заказ в кафе»</a>
       <header class="page-heading"><h1 tabindex="-1">Диалог с Sensei</h1></header>
+      <div class="actions sensei-conversation-link">
+        ${button(lessonLink(lesson) + '?conversation=1', 'Разговор с Sensei', 'outline')}
+      </div>
       <div id="sensei-cafe" class="sensei-cafe"><p role="status">Загружаем диалог…</p></div>`;
   }
   const index = course.lessons.indexOf(lesson);
@@ -417,6 +427,7 @@ function lessonPage(lesson) {
       <div class="actions lesson-reading-actions">
         <button class="button primary" type="button" data-action="practice">К упражнениям <span aria-hidden="true">↓</span></button>
         ${lesson.id === 'cafe-order' && offline.profileId ? button(lessonLink(lesson) + '?dialogue=1', 'Диалог с Sensei', 'outline') : ''}
+        ${lesson.id === 'cafe-order' && offline.profileId ? button(lessonLink(lesson) + '?conversation=1', 'Разговор с Sensei', 'outline') : ''}
         ${glossaryButton()}
       </div>
     </section>
@@ -938,10 +949,12 @@ function readRoute() {
     if (lesson) {
       const params = new URLSearchParams(query);
       const exercise = lesson.exercises.find(item => item.id === params.get('exercise'));
-      const guided = !exercise && params.get('classic') !== '1' && guidedLessonIds.has(lesson.id)
+      const cafe = !exercise && lesson.id === 'cafe-order' && Boolean(offline.profileId);
+      const conversation = cafe && params.get('conversation') === '1';
+      const dialogue = cafe && !conversation && params.get('dialogue') === '1';
+      const guided = !exercise && !conversation && !dialogue && params.get('classic') !== '1' && guidedLessonIds.has(lesson.id)
         ? params.get('guided') === 'delayed' ? 'delayed' : 'main' : null;
-      const dialogue = !exercise && lesson.id === 'cafe-order' && params.get('dialogue') === '1' && Boolean(offline.profileId);
-      return { page, lesson, exercise, guided, dialogue };
+      return { page, lesson, exercise, guided, dialogue, conversation };
     }
   }
   if (page === 'diagnostic') {
@@ -998,6 +1011,8 @@ function render(focus = true) {
   closeRecoveryPractice = null;
   closeSenseiCafe?.();
   closeSenseiCafe = null;
+  closeSenseiConversation?.();
+  closeSenseiConversation = null;
   closePhonetics?.();
   closePhonetics = null;
   readingSelection = null;
@@ -1010,7 +1025,7 @@ function render(focus = true) {
     foundations: foundationsPage, transfers: foundationsPage, recovery: recoveryPage, 'recovery-practice': recoveryPracticePage,
     phonetics: phoneticsPage };
   const exercises = page === 'review' ? batch?.kind !== 'cards' :
-    page === 'diagnostic' || (page === 'lesson' && !route.guided && !route.dialogue);
+    page === 'diagnostic' || (page === 'lesson' && !route.guided && !route.dialogue && !route.conversation);
   round = exercises ? createRound(page, lesson) : null;
   cardsView = page === 'review' && batch?.kind !== 'errors'
     ? { data: null, answer: null, review: null, correction: null, undo: null, notice: '', error: '',
@@ -1052,6 +1067,12 @@ function render(focus = true) {
   if (route.dialogue) {
     closeSenseiCafe = mountSenseiCafe(main.querySelector('#sensei-cafe'), {
       profileId: offline.profileId, request, escape, feedbackSource,
+      profileChanged: () => loadAppSession().catch(() => {}),
+    });
+  }
+  if (route.conversation) {
+    closeSenseiConversation = mountSenseiConversation(main.querySelector('#sensei-conversation'), {
+      profileId: offline.profileId, request, escape,
       profileChanged: () => loadAppSession().catch(() => {}),
     });
   }
@@ -3970,6 +3991,7 @@ function loadAppSession() {
       updateNav();
     }
     offline.profileId = profileId;
+    syncConversationDraftProfile(profileId);
     offline.connected = true;
     readLearningEntry(profileId, data.learningEntry, entryGeneration);
     if (profileChanged) {
@@ -3980,7 +4002,7 @@ function loadAppSession() {
       practiceWorkspaces.clear();
       if (knowledgeLibrary || cardLibrary?.screen?.fromLibrary || glossaryView || annotationsView ||
           annotationEditor || offlineReading || coverageView || foundationsView || closeLessonRoute || closeRecovery ||
-          closeRecoveryPractice || closeSenseiCafe || closePhonetics ||
+          closeRecoveryPractice || closeSenseiCafe || closeSenseiConversation || closePhonetics ||
           ['home', 'plan', 'today', 'progress'].includes(route.page)) {
         render(Boolean(glossaryView || annotationEditor));
       }
@@ -3990,7 +4012,10 @@ function loadAppSession() {
   }).catch(async error => {
     offline.connected = false;
     if (error.status) librarySessionDenied = true;
-    if (error.status === 401 || error.status === 403) await denyOfflineLibrarySession();
+    if (error.status === 401 || error.status === 403) {
+      syncConversationDraftProfile(null);
+      await denyOfflineLibrarySession();
+    }
     throw error;
   }).finally(() => { sessionRequest = null; });
   return sessionRequest;

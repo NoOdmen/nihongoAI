@@ -671,6 +671,11 @@ textarea#lesson-route-answer { resize: vertical; }
 .sensei-cafe-hint-status:empty, .sensei-cafe-hint-error:empty,
 .sensei-cafe-sending:empty, .sensei-cafe-closing:empty { display: none; }
 .sensei-cafe-feedback .feedback { margin: 0; }
+.sensei-conversation-link { margin-block-end: 1rem; }
+.sensei-conversation-context { margin-block: .35rem 0; padding-inline-start: 1.3rem; }
+.sensei-conversation .sensei-cafe-line .actions { margin-block-start: .55rem; }
+.sensei-conversation .sensei-cafe-reply-status:empty { display: none; }
+.sensei-conversation-review { background: var(--sakura); border-left-color: var(--sakura-border); }
 .sensei-voice-panel {
   display: grid; gap: .55rem; margin-top: .75rem; padding: .8rem .85rem;
   background: #f8f2ed; border: 1px solid var(--sakura-border); border-radius: .65rem;

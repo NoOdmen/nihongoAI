@@ -73,7 +73,7 @@ test('откат сохраняет пустую историю и даёт по
   assert.deepEqual(progress.record(attempt, later), { correct: true, createdAt: later.toISOString() });
 });
 
-test('миграция v17 и резерв v18 сохраняют FSRS, прежние ответы и квитанцию Sensei без исходного текста', async () => {
+test('миграция v17 и резерв сохраняют FSRS, прежние ответы и квитанцию Sensei без исходного текста', async () => {
   const workspace = await mkdtemp(join(tmpdir(), 'nihongo-sensei-cafe-progress-'));
   const source = join(workspace, 'source');
   const snapshot = join(workspace, 'snapshot');
@@ -100,7 +100,12 @@ test('миграция v17 и резерв v18 сохраняют FSRS, преж
     let practiceHistory;
     {
       using database = new DatabaseSync(file);
-      database.exec('DROP TABLE sensei_cafe_attempts; PRAGMA user_version = 17;');
+      database.exec(`
+        DROP TABLE sensei_conversation_attempts;
+        DROP TABLE sensei_conversation_sessions;
+        DROP TABLE sensei_cafe_attempts;
+        PRAGMA user_version = 17;
+      `);
       const recoveryPractice = openRecoveryPracticeProgress(database);
       assert.ok(recoveryPractice.record({
         requestId: randomUUID(), blockId: 'practice-test', contentVersion: 'recovery-practice-v1',
