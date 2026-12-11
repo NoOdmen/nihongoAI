@@ -93,7 +93,8 @@ test('отчёт возвращает поддерживаемые виды в �
   assert.equal(localPace.minimumDays, 3);
   for (const span of [7, 30]) {
     assert.deepEqual(localPace.periods[span].map(({ kind }) => kind),
-      ['lesson', 'diagnostic', 'review', 'guided', 'delayed', 'topicDelayed', 'skillPractice', 'recoveryCheck', 'cards']);
+      ['lesson', 'diagnostic', 'review', 'guided', 'delayed', 'topicDelayed', 'skillPractice', 'recoveryCheck',
+        'listeningPractice', 'listeningCheck', 'cards']);
     assert.deepEqual(classicPace.periods[span].map(({ kind }) => kind), ['lesson', 'diagnostic', 'review']);
     assert.deepEqual(row(localPace, span, 'cards'), { kind: 'cards', samples: 0, days: 0, estimate: null });
     assert.deepEqual(row(localPace, span, 'guided'), { kind: 'guided', samples: 1, days: 1, estimate: null });

@@ -284,7 +284,8 @@ test('Сводка определяет темп по датам и первым
     });
     for (const period of [7, 30]) {
       assert.deepEqual(report.pace.periods[period].map(row => row.kind),
-        ['lesson', 'diagnostic', 'review', 'guided', 'delayed', 'topicDelayed', 'skillPractice', 'recoveryCheck', 'cards']);
+        ['lesson', 'diagnostic', 'review', 'guided', 'delayed', 'topicDelayed', 'skillPractice', 'recoveryCheck',
+          'listeningPractice', 'listeningCheck', 'cards']);
       assert.ok(report.pace.periods[period].slice(1).every(row => row.samples === 0 && row.estimate === null));
     }
   } finally {

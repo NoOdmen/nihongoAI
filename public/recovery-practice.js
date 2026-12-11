@@ -135,13 +135,24 @@ export function mountRecoveryPractice(root, { blockId, profileId, request, escap
     } else {
       root.innerHTML = view.busy ? '<p role="status">Загружаем учебный блок…</p>' : error;
     }
+    const form = root.querySelector('[data-recovery-practice-answer]');
+    const canMeasure = form && !view.busy && !view.pending && data.block.skillId !== 'speaking' && !data.block.exercise.spoken;
+    const measureListening = canMeasure && data.block.skillId === 'listening' &&
+      data.block.exercise.kind === 'choice' && data.block.exercise.audio;
+    const measureText = canMeasure && data.block.skillId !== 'listening' && !data.block.exercise.audio;
+    if (measureText || measureListening && view.heard) answerTimer = mountAnswerTimer(root, form);
     const audio = root.querySelector('.recovery-audio');
     if (audio) {
       closeAudio = mountRecoveryAudio(audio, data.block.exercise.audio, {
         heard: view.heard,
         onHeard() {
           view.heard = true;
-          root.querySelector('[data-recovery-practice-answer] button[type="submit"]').disabled = false;
+          if (measureListening) answerTimer ??= mountAnswerTimer(root, form);
+          form.querySelector('button[type="submit"]').disabled = false;
+        },
+        onPlaybackChange(playing) {
+          if (playing) answerTimer?.pause();
+          else answerTimer?.resume();
         },
       });
     }
@@ -156,10 +167,6 @@ export function mountRecoveryPractice(root, { blockId, profileId, request, escap
           render('#recovery-practice-error');
         },
       });
-    }
-    const form = root.querySelector('[data-recovery-practice-answer]');
-    if (form && !view.busy && !view.pending && data.block.skillId !== 'listening' && !data.block.exercise.audio) {
-      answerTimer = mountAnswerTimer(root, form);
     }
     if (focus) root.querySelector(focus)?.focus();
   }

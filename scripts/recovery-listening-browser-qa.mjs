@@ -21,6 +21,8 @@ const build = join(workspace, 'release');
 const errors = [];
 const mediaRequests = [];
 const repeated = [];
+const skipped = [];
+const practiceAnswers = [];
 const recoveryPath = 'recovery?skill=listening';
 let server, browser, page;
 
@@ -64,8 +66,8 @@ function assertHiddenKeys(question) {
   }
 }
 
-async function startPlaying() {
-  await activate(playButton());
+async function startPlaying(control = playButton()) {
+  await activate(control);
   await stopButton().waitFor();
   await page.waitForFunction(() => {
     const audio = document.querySelector('.recovery-audio audio');
@@ -74,9 +76,15 @@ async function startPlaying() {
 }
 
 async function finishPlaying(timeout) {
+  const before = await page.evaluate(() => recoveryListeningQa.completed);
   await startPlaying();
   await player().getByRole('button', { name: 'Прослушать ещё раз', exact: true }).waitFor({ timeout });
+  assert.equal(await page.evaluate(() => recoveryListeningQa.completed), before + 1);
   assert.equal(await submit().isEnabled(), true);
+}
+
+async function elapse(ms) {
+  await page.evaluate(duration => { recoveryListeningQa.timeOffset += duration; }, ms);
 }
 
 async function next() {
@@ -124,10 +132,16 @@ try {
   page.on('request', request => {
     const { pathname } = new URL(request.url());
     if (pathname.startsWith('/audio/recovery-')) mediaRequests.push(pathname);
+    if (request.method() !== 'POST') return;
+    if (pathname === '/api/recovery' && request.postDataJSON().action === 'skip') skipped.push(request.postDataJSON());
+    if (pathname === '/api/recovery-practice') practiceAnswers.push(request.postDataJSON());
   });
   await page.addInitScript(() => {
-    const qa = { mediaAttempts: 0, lastAudio: null };
+    const qa = { mediaAttempts: 0, lastAudio: null, completed: 0, timeOffset: 0 };
     globalThis.recoveryListeningQa = qa;
+    const now = performance.now.bind(performance);
+    // Keep playback real while making the answer clock's boundaries observable.
+    performance.now = () => now() + qa.timeOffset;
     if (navigator.mediaDevices) {
       navigator.mediaDevices.getUserMedia = async () => {
         qa.mediaAttempts++;
@@ -136,6 +150,9 @@ try {
     }
     document.addEventListener('play', event => {
       if (event.target.closest('.recovery-audio')) qa.lastAudio = event.target;
+    }, true);
+    document.addEventListener('ended', event => {
+      if (event.target.closest('.recovery-audio')) qa.completed++;
     }, true);
   });
 
@@ -146,6 +163,7 @@ try {
   await assessment().getByLabel('Уровень для первого задания', { exact: true }).selectOption('N5');
   await activate(button('Начать проверку'));
   const first = await questionAt('N5');
+  const replayButton = () => player().getByRole('button', { name: 'Прослушать ещё раз', exact: true });
   const key = byId.get(first.id);
   assert.ok(key);
   await checkChoice(key.answers[0]);
@@ -169,12 +187,30 @@ try {
   assert.deepEqual(await api(), beforeFailure);
 
   await startPlaying();
+  await elapse(20_000);
   await activate(stopButton());
   await playButton().waitFor();
   assert.equal(await submit().isDisabled(), true);
   assert.equal(await player().locator('audio').count(), 0);
   await finishPlaying();
   assert.equal(await transcript().count(), 0);
+  await elapse(1000);
+  await startPlaying(replayButton());
+  await elapse(20_000);
+  await activate(stopButton());
+  await replayButton().waitFor();
+  assert.equal(await submit().isEnabled(), true);
+  await elapse(1000);
+  const failedReplay = async interception => {
+    await elapse(20_000);
+    await brokenAudio(interception);
+  };
+  await page.route('**' + first.audio.url, failedReplay);
+  await activate(replayButton());
+  await audioError.waitFor();
+  await page.unroute('**' + first.audio.url, failedReplay);
+  assert.equal(await submit().isEnabled(), true);
+  await elapse(1000);
   await page.route('**/api/recovery?skill=listening', async interception => {
     const request = interception.request();
     if (request.method() !== 'POST' || request.postDataJSON().exerciseId !== first.id ||
@@ -194,6 +230,8 @@ try {
   assert.equal(await transcript().innerText(), key.audio.transcript);
   await feedback().getByText(first.audio.label, { exact: true }).waitFor();
   assert.deepEqual(repeated[0], repeated[1]);
+  assert(Number.isInteger(repeated[0].activeAnswerMs));
+  assert(repeated[0].activeAnswerMs >= 3000 && repeated[0].activeAnswerMs < 20_000, 'Время до конца и во время повтора исключено.');
   assert.equal((await api()).progress.answered, 1);
   await next();
 
@@ -247,9 +285,12 @@ try {
   await activate(practice().getByRole('button', { name: 'Попробовать', exact: true }));
   await checkChoice(block.exercise.answers[0]);
   await finishPlaying();
+  await elapse(1000);
   await activate(submit());
   await feedback().getByText('Верно', { exact: true }).waitFor();
   assert.equal(await transcript().innerText(), block.exercise.audio.transcript);
+  const practiceAnswer = practiceAnswers.find(attempt => attempt.blockId === block.id);
+  assert(Number.isInteger(practiceAnswer?.activeAnswerMs) && practiceAnswer.activeAnswerMs >= 1000);
   await page.goto(server.url + '/#/recovery/listening');
   await heading('Результаты проверки').waitFor();
   await assessment().getByLabel('Уровень для первого задания', { exact: true }).selectOption('N4');
@@ -381,10 +422,19 @@ try {
   await feedback().getByText('Верно', { exact: true }).waitFor();
   assert.equal(await transcript().innerText(), advancedKey.audio.transcript);
   assert.ok(mediaRequests.includes(advancedFresh.audio.url));
+  assert(skipped.length > 0 && skipped.every(attempt => !Object.hasOwn(attempt, 'activeAnswerMs')));
   assert.equal(await page.evaluate(() => globalThis.recoveryListeningQa.mediaAttempts), 0);
+
+  await page.goto(server.url + '/#/progress');
+  await page.locator('[data-study-activity-listening-time]').filter({ hasText: /Активное время ответа после прослушивания/u }).waitFor();
+  await page.getByText('Темп по видам работы', { exact: true }).click();
+  for (const kind of ['listeningCheck', 'listeningPractice']) {
+    const row = page.locator(`[data-study-activity-pace-kind="${kind}"]`);
+    await row.getByText(/Заданий с замером: [1-9]/u).waitFor();
+  }
   await noOverflow();
   assert.deepEqual(errors, []);
-  console.log('На 320 px проверены локальное аудио Minna, свежие повторные пробы N5 и N1, переход N5 → N4 и смежные рекомендации.');
+  console.log('На 320 px проверены локальное аудио Minna, свежие пробы N5 и N1, переход N5 → N4 и раздельные замеры ответов после прослушивания.');
 } finally {
   await browser?.close();
   await server?.stop();

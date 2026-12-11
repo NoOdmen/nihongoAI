@@ -6,7 +6,7 @@ export function recoveryAudioTranscript(feedback, audio, escape) {
     ${audio.label ? `<p class="meta recovery-audio-credit">${escape(audio.label)}</p>` : ''}`;
 }
 
-export function mountRecoveryAudio(root, audio, { heard: initiallyHeard, onHeard }) {
+export function mountRecoveryAudio(root, audio, { heard: initiallyHeard, onHeard, onPlaybackChange }) {
   const lifecycle = new AbortController();
   const current = () => !lifecycle.signal.aborted && root.isConnected;
   const valid = audioPath.test(audio?.url ?? '') && Number.isFinite(audio.durationMs) && audio.durationMs > 0;
@@ -46,7 +46,10 @@ export function mountRecoveryAudio(root, audio, { heard: initiallyHeard, onHeard
     active.media.removeAttribute('src');
     active.media.load();
     active.media.remove();
-    if (current()) refresh();
+    if (current()) {
+      refresh();
+      onPlaybackChange?.(false);
+    }
   }
 
   function fail(active) {
@@ -66,6 +69,7 @@ export function mountRecoveryAudio(root, audio, { heard: initiallyHeard, onHeard
     const active = { media, events: new AbortController() };
     const events = { signal: active.events.signal };
     playback = active;
+    onPlaybackChange?.(true);
     media.addEventListener('ended', () => {
       if (!current() || playback !== active) return;
       const focus = document.activeElement === stopButton;

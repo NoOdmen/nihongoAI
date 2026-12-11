@@ -1386,8 +1386,9 @@ async function localRecovery(request) {
       throw new RequestError(400, 'Проверьте действие и ответ.');
     }
     if (activeAnswerMs !== undefined && (action !== 'answer' || !exercise || exercise.skillId !== skillId ||
-        exercise.audio || exercise.spoken || !isActiveAnswerMs(activeAnswerMs))) {
-      throw new RequestError(400, 'Замер доступен для самостоятельного текстового ответа.');
+        exercise.spoken || skillId === 'speaking' || Boolean(exercise.audio) !== (skillId === 'listening') ||
+        !isActiveAnswerMs(activeAnswerMs))) {
+      throw new RequestError(400, 'Замер доступен для самостоятельного ответа в текстовом задании или аудировании.');
     }
     const startTopic = topicId === undefined ? null : checkedRecoveryTopic(skillId, level, topicId);
     const signatureFields = [action, action === 'start' ? level : exerciseId,
@@ -1395,13 +1396,14 @@ async function localRecovery(request) {
     if (startTopic) signatureFields.push(topicId);
     const signature = JSON.stringify(signatureFields);
     let exhausted = false;
-    const outcome = store.record(skillId, bank.version, { requestId, expectedRevision: revision, signature, activeAnswerMs },
+    const answerTimeMode = skillId === 'listening' ? 'listening' : 'text';
+    const outcome = store.record(skillId, bank.version, { requestId, expectedRevision: revision, signature, activeAnswerMs, answerTimeMode },
       (saved, recordedAt) => {
         const head = store.getLatest(skillId);
         if (action !== 'start') {
           if (head?.version !== bank.version) return null;
           if (activeAnswerMs !== undefined && saved?.step === 'question' && saved.exerciseId === exerciseId && saved.practice) {
-            throw new RequestError(400, 'Замер доступен для самостоятельного текстового ответа.');
+            throw new RequestError(400, 'Замер доступен для самостоятельного ответа в текстовом задании или аудировании.');
           }
           const confirmed = spoken ? speakingReviews.get(ticket, speakingScope({
             profileId, version: bank.version, exerciseId, revision,
@@ -1478,8 +1480,8 @@ async function localRecoveryPractice(request) {
       throw new RequestError(400, 'Проверьте, что ответ заполнен полностью.');
     }
     if (input.activeAnswerMs !== undefined &&
-        (block.skillId === 'speaking' || block.skillId === 'listening' || block.exercise.spoken ||
-          block.exercise.audio || !isActiveAnswerMs(input.activeAnswerMs))) {
+        (block.skillId === 'speaking' || block.exercise.spoken ||
+          Boolean(block.exercise.audio) !== (block.skillId === 'listening') || !isActiveAnswerMs(input.activeAnswerMs))) {
       throw new RequestError(400, 'Не удалось прочитать замер времени ответа.');
     }
     const attempt = { requestId: input.requestId, blockId: block.id, contentVersion: block.version };
@@ -1498,7 +1500,8 @@ async function localRecoveryPractice(request) {
     } else {
       const status = isCardText(input.answer, 240) && input.answer.trim() ? gradeRecoveryPractice(block.exercise, input.answer) : null;
       if (status === null) throw new RequestError(400, 'Введите или выберите ответ в указанном формате.');
-      latest = store.record({ ...attempt, answer: input.answer, status, activeAnswerMs: input.activeAnswerMs });
+      const answerTimeMode = block.skillId === 'listening' ? 'listening' : 'text';
+      latest = store.record({ ...attempt, answer: input.answer, status, activeAnswerMs: input.activeAnswerMs, answerTimeMode });
     }
     if (!latest) throw new RequestError(409, 'Этот запрос уже сохранён с другим ответом.');
   } else {
@@ -1559,24 +1562,28 @@ function localN5Workload(request) {
   const level = coverage.levels.find(item => item.id === 'N5');
   const history = progress.studyActivity(period);
   const lessonPaceItems = n5LessonPaceItems(level);
+  const checkKinds = new Set(['recoveryCheck', 'listeningCheck']);
+  const practiceKinds = new Set(['skillPractice', 'listeningPractice']);
   const events = history.events.filter(event => {
     if (event.paceKind === 'cards') return true;
-    if (event.paceKind === 'recoveryCheck') {
+    if (checkKinds.has(event.paceKind)) {
       const current = recoveryBank.questions.get(event.paceItem);
       const recorded = recoveryEditions.get(event.paceVersion)?.questions.get(event.paceItem);
       // Appended editions share the same question objects for unchanged items.
-      return current?.level === 'N5' && recorded === current;
+      return current?.level === 'N5' && recorded === current &&
+        (event.paceKind === 'listeningCheck') === (current.skillId === 'listening' && Boolean(current.audio));
     }
-    if (event.paceKind === 'skillPractice') {
+    if (practiceKinds.has(event.paceKind)) {
       const block = recoveryPractice.blocks.get(event.paceItem);
-      return block?.level === 'N5' && event.paceVersion === block.version;
+      return block?.level === 'N5' && event.paceVersion === block.version &&
+        (event.paceKind === 'listeningPractice') === (block.skillId === 'listening' && Boolean(block.exercise.audio));
     }
     if (event.paceKind === 'topicDelayed') {
       const check = recoveryTransfers.byExercise.get(event.paceItem);
       return Boolean(check && event.paceVersion === check.version && recoveryBank.topics.get(check.topicId)?.level === level.id);
     }
     return event.paceVersion != null && lessonPaceItems.get(event.paceKind + ':' + event.paceItem) === event.paceVersion;
-  }).map(event => event.paceKind === 'recoveryCheck' && event.paceVersion !== recoveryBank.version
+  }).map(event => checkKinds.has(event.paceKind) && event.paceVersion !== recoveryBank.version
     ? { ...event, paceVersion: recoveryBank.version } : event);
   const { pace } = period.summarize({ ...history, events, delayedResults: [] });
   const transfers = new Map();

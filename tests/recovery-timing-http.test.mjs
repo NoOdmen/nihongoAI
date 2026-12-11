@@ -5,8 +5,9 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
+import { backupProfile, restoreProfile } from '../lib/backup.mjs';
 import { progressFilename } from '../lib/profile.mjs';
-import { recoveryTextFiles } from '../lib/recovery-editions.mjs';
+import { recoveryTextFiles, recoveryVoiceFiles } from '../lib/recovery-editions.mjs';
 import { launch } from '../scripts/qa-server.mjs';
 
 const root = resolve(import.meta.dirname, '..');
@@ -107,7 +108,7 @@ test('Свежие текстовые пробы измеряются один �
     assert.equal(voice.question.spoken, true);
     const mediaExport = await call(server, 'progress/export');
     await call(server, recoveryPath, command(audio, 'answer', {
-      exerciseId: audio.question.id, answer: audio.question.options[0], activeAnswerMs: 2000,
+      exerciseId: audio.question.id, answer: audio.question.options[0], activeAnswerMs: 900_001,
     }), 400);
     await call(server, recoveryPath, command(voice, 'speak', {
       exerciseId: voice.question.id, ticket: randomUUID(), activeAnswerMs: 2000,
@@ -133,6 +134,11 @@ test('Свежие текстовые пробы измеряются один �
         UPDATE recovery_events SET state_json = json_set(state_json, '$.practice', json('true'))
         WHERE skill_id = ? AND content_version = ? AND revision = ?
       `).run(practice.skillId, practice.version, practice.revision).changes, 1);
+      database.exec(`
+        ALTER TABLE recovery_answer_times DROP COLUMN answer_mode;
+        ALTER TABLE recovery_practice_answer_times DROP COLUMN answer_mode;
+        PRAGMA user_version = 34;
+      `);
     }
     server = await launch(root, profile);
     const reopened = await call(server, skillPath('vocabulary'));
@@ -156,6 +162,7 @@ test('Свежие текстовые пробы измеряются один �
     const timedDays = activity.days.filter(day => day.answerTime);
     assert.equal(timedDays.length, 4);
     assert.equal(timedDays.reduce((sum, day) => sum + day.answerTime.activeMs, 0), 65_000);
+    assert.ok(activity.days.every(day => day.listeningTime === undefined));
     const n5 = await call(server, 'n5-workload' + timeZone);
     for (const [topicId, status] of [['introductions', 'check'], ['cafe-order', 'confirmed'], ['meeting-plans', 'practice']]) {
       assert.equal(n5.topics.find(topic => topic.id === topicId).skills.find(skill => skill.id === 'grammar').status, status);
@@ -169,5 +176,134 @@ test('Свежие текстовые пробы измеряются один �
   } finally {
     await server?.stop();
     await rm(profile, { recursive: true, force: true, maxRetries: 3 });
+  }
+});
+
+test('Ответы после прослушивания измеряются раздельно и восстанавливаются вместе с планом N5', async () => {
+  const catalogs = await Promise.all(recoveryVoiceFiles.filter(file => file.includes('listening'))
+    .map(async file => JSON.parse(await readFile(join(root, 'knowledge', file), 'utf8'))));
+  const questions = new Map(catalogs.flatMap(({ questions }) => questions.map(question => [question.id, question])));
+  const practiceById = new Map(catalogs.flatMap(({ blocks = [] }) => blocks.map(block => [block.id, block])));
+  const directory = await mkdtemp(join(tmpdir(), 'nihongo-listening-timing-http-'));
+  const profile = join(directory, 'profile');
+  let server;
+  try {
+    server = await launch(root, profile);
+    const initial = await call(server, 'n5-workload' + timeZone);
+    const topics = initial.topics.filter(topic => topic.skills.some(skill => skill.id === 'listening' && skill.practice?.mode === 'audio'));
+    assert.ok(topics.length >= 9);
+    assert.deepEqual(initial.workload.audioChecks, { count: topics.length * 2, samples: 0, days: 0, estimate: null });
+    const timedChecks = [];
+    for (const [index, topic] of topics.slice(0, 3).entries()) {
+      const path = recoveryPath + '?' + new URLSearchParams({ skill: 'listening', level: 'N5', topic: topic.id });
+      let view = await call(server, recoveryPath, startCommand(await call(server, path), { topicId: topic.id }));
+      for (let position = 0; position < 2; position++) {
+        const exercise = questions.get(view.question.id);
+        assert.equal(view.question.level, 'N5');
+        assert.equal(view.question.practice, false);
+        assert.equal(view.question.topicId, topic.id);
+        if (index === 2 && position === 1) {
+          const skip = command(view, 'skip', { exerciseId: exercise.id });
+          await call(server, recoveryPath, { ...skip, activeAnswerMs: 1000 }, 400);
+          view = await call(server, recoveryPath, skip);
+          assert.equal(view.feedback.status, 'skipped');
+        } else {
+          const correct = index < 2;
+          const answer = correct ? exercise.answers[0] : exercise.options.find(option => !exercise.answers.includes(option));
+          const submit = command(view, 'answer', { exerciseId: exercise.id, answer, activeAnswerMs: 1000 * (timedChecks.length + 1) });
+          if (!timedChecks.length) await call(server, recoveryPath, { ...submit, activeAnswerMs: 0 }, 400);
+          view = await call(server, recoveryPath, submit);
+          assert.equal(view.feedback.status, correct ? 'correct' : 'incorrect');
+          assert.deepEqual(await call(server, recoveryPath, { ...submit, activeAnswerMs: 39_000 }), view);
+          timedChecks.push(submit);
+        }
+        view = await call(server, recoveryPath, command(view, 'advance'));
+      }
+      assert.equal(view.step, 'complete');
+    }
+
+    const coverage = await call(server, 'coverage');
+    const higherTopicId = coverage.levels.find(level => level.id === 'N4').topics
+      .find(topic => topic.skills.some(skill => skill.id === 'listening')).id;
+    const higherPath = recoveryPath + '?' + new URLSearchParams({ skill: 'listening', level: 'N4', topic: higherTopicId });
+    const higher = await call(server, recoveryPath, startCommand(await call(server, higherPath), { level: 'N4', topicId: higherTopicId }));
+    assert.equal(higher.question.level, 'N4');
+    const higherAnswer = command(higher, 'answer', {
+      exerciseId: higher.question.id, answer: questions.get(higher.question.id).answers[0], activeAnswerMs: 29_000,
+    });
+    await call(server, recoveryPath, higherAnswer);
+
+    const timedPractice = [];
+    for (const topic of topics.slice(4, 9)) {
+      const blockId = topic.skills.find(skill => skill.id === 'listening').practice.id;
+      const { profileId, block } = await call(server, 'recovery-practice?' + new URLSearchParams({ block: blockId }));
+      assert.equal(block.skillId, 'listening');
+      const send = {
+        profileId, blockId, version: block.version, exerciseId: block.exercise.id, requestId: randomUUID(),
+        answer: practiceById.get(blockId).exercise.answers[0], activeAnswerMs: 2000 * (timedPractice.length + 1),
+      };
+      if (!timedPractice.length) await call(server, 'recovery-practice', { ...send, activeAnswerMs: 900_001 }, 400);
+      const checked = await call(server, 'recovery-practice', send);
+      assert.equal(checked.feedback.status, 'correct');
+      assert.deepEqual(await call(server, 'recovery-practice', { ...send, activeAnswerMs: 69_000 }), checked);
+      timedPractice.push(send);
+    }
+    const manual = await fetch(server.url + '/api/study-plan', {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ minutes: 30 }),
+    });
+    assert.equal(manual.status, 200);
+
+    await server.stop();
+    {
+      using database = new DatabaseSync(join(profile, progressFilename));
+      for (const [table, items] of [['recovery_events', timedChecks], ['recovery_practice_attempts', timedPractice]]) {
+        const move = database.prepare(`UPDATE ${table} SET created_at = ? WHERE request_id = ?`);
+        const now = Date.now();
+        items.forEach(({ requestId }, index) => {
+          const at = new Date(now - (1 + Math.floor(index / 2)) * 86_400_000).toISOString();
+          assert.equal(move.run(at, requestId).changes, 1);
+        });
+      }
+    }
+    const snapshot = join(directory, 'snapshot');
+    const restoredProfile = join(directory, 'restored');
+    await backupProfile(profile, snapshot);
+    await restoreProfile(snapshot, restoredProfile);
+    server = await launch(root, restoredProfile);
+    const exported = await call(server, 'progress/export');
+    const measured = items => items.filter(item => item.activeAnswerMs !== undefined);
+    assert.deepEqual(measured(exported.recovery.events).map(item => [item.answerTimeMode, item.activeAnswerMs]),
+      [...timedChecks, higherAnswer].map(item => ['listening', item.activeAnswerMs]));
+    assert.deepEqual(measured(exported.recoveryPractice.attempts).map(item => [item.answerTimeMode, item.activeAnswerMs]),
+      timedPractice.map(item => ['listening', item.activeAnswerMs]));
+    assert.equal(exported.preferences.studyMinutes, 30);
+    const activity = await call(server, 'study-activity' + timeZone);
+    assert.ok(activity.days.every(day => day.answerTime === undefined));
+    const totals = activity.days.reduce(({ attempts, activeMs }, day) => ({
+      attempts: attempts + (day.listeningTime?.attempts ?? 0), activeMs: activeMs + (day.listeningTime?.activeMs ?? 0),
+    }), { attempts: 0, activeMs: 0 });
+    assert.deepEqual(totals, { attempts: 11, activeMs: 74_000 });
+    for (const period of [7, 30]) {
+      const rows = new Map(activity.pace.periods[period].map(row => [row.kind, row]));
+      assert.equal(rows.get('recoveryCheck').samples, 0);
+      assert.equal(rows.get('skillPractice').samples, 0);
+      assert.equal(rows.get('listeningCheck').samples, 6);
+      assert.equal(rows.get('listeningPractice').samples, 5);
+    }
+    const plan = await call(server, 'n5-workload' + timeZone);
+    const remaining = initial.workload.audioChecks.count - 6;
+    assert.deepEqual(plan.workload.audioChecks, {
+      count: remaining, samples: 5, days: 3,
+      estimate: { medianMs: 3000 * remaining, lowerMs: 2000 * remaining, upperMs: 4000 * remaining },
+    });
+    assert.deepEqual(plan.workload.audioPractice, {
+      count: 1, samples: 5, days: 3, estimate: { medianMs: 6000, lowerMs: 4000, upperMs: 8000 },
+    });
+    assert.equal(plan.workload.audio, 1);
+    assert.equal(plan.workload.checks.samples, 0);
+    assert.equal(plan.workload.text.samples, 0);
+  } finally {
+    await server?.stop();
+    await rm(directory, { recursive: true, force: true, maxRetries: 3 });
   }
 });

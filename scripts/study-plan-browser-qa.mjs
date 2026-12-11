@@ -123,11 +123,14 @@ try {
     page.waitForResponse(response => response.url().includes('/api/n5-workload?') && response.ok()),
     page.getByText('Практика по темам N5', { exact: true }).click(),
   ]);
-  const { summary, workload: { checks } } = await workloadResponse.json();
+  const { summary, workload: { checks, audioChecks, audioPractice } } = await workloadResponse.json();
   const number = new Intl.NumberFormat('ru-RU');
   const workload = page.locator('#n5-workload-results');
   await workload.getByText(new RegExp(`Проверить — ${number.format(summary.check)} ·`, 'u')).waitFor();
   await workload.getByText(new RegExp(`Текстовые задания для проверки навыков — ${number.format(checks.count)} · Пока мало замеров`, 'u')).waitFor();
+  await workload.getByText(new RegExp(`Аудиозадания для проверки навыков — ${number.format(audioChecks.count)} · Пока мало замеров`, 'u')).waitFor();
+  await workload.getByText(new RegExp(`Слуховые блоки для практики — ${number.format(audioPractice.count)}`, 'u')).waitFor();
+  await workload.getByText(/ориентир учитывает только активное время ответа после прослушивания/u).waitFor();
   await workload.getByText(/Ответы в обычных уроках/u).waitFor();
   await workload.getByText(/Ответы в пошаговых уроках/u).waitFor();
   const introLesson = workload.locator('[data-n5-lesson]').filter({ has: page.locator('a[href="#/lesson/introductions?classic=1"]') });

@@ -245,18 +245,24 @@ export function mountRecovery(root, { skillId, preferredLevel, preferredTopic, p
         : '<button class="button outline" type="button" data-recovery-action="reload">Загрузить ещё раз</button>'}` : '';
     root.innerHTML = main + error;
     const question = view.data?.step === 'question' ? view.data.question : null;
-    if (question && ['choice', 'input'].includes(question.kind) && !question.practice &&
-        !question.audio && !question.spoken && skillId !== 'listening' && skillId !== 'speaking' && !view.busy && !view.pending) {
-      const form = root.querySelector('[data-recovery-form="answer"]');
-      if (form) answerTimer = mountAnswerTimer(root, form);
-    }
+    const form = root.querySelector('[data-recovery-form="answer"]');
+    const canMeasure = form && question && !question.practice && !question.spoken &&
+      skillId !== 'speaking' && !view.busy && !view.pending;
+    const measureListening = canMeasure && skillId === 'listening' && question.kind === 'choice' && question.audio;
+    const measureText = canMeasure && ['choice', 'input'].includes(question.kind) && !question.audio && skillId !== 'listening';
+    if (measureText || measureListening && view.heard) answerTimer = mountAnswerTimer(root, form);
     const audio = root.querySelector('.recovery-audio');
     if (audio) {
       closeAudio = mountRecoveryAudio(audio, view.data.question.audio, {
         heard: view.heard,
         onHeard() {
           view.heard = true;
-          root.querySelector('[data-recovery-form="answer"] button[type="submit"]').disabled = false;
+          if (measureListening) answerTimer ??= mountAnswerTimer(root, form);
+          form.querySelector('button[type="submit"]').disabled = false;
+        },
+        onPlaybackChange(playing) {
+          if (playing) answerTimer?.pause();
+          else answerTimer?.resume();
         },
       });
     }

@@ -31,7 +31,7 @@ test('перенос учитывает историю v32 и открывает
   practice(practiceStore, 3, 1, '2026-03-26T17:00:00.000Z', 'incorrect');
   const previous = practiceStore.exportHistory();
   migrateProgress(database);
-  assert.equal(progressSchemaVersion, 34);
+  assert.equal(database.prepare('PRAGMA user_version').get().user_version, progressSchemaVersion);
   assert.deepEqual(practiceStore.exportHistory(), previous);
 
   const store = openRecoveryTransferProgress(database);
