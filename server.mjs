@@ -115,6 +115,12 @@ if (!/^\d+$/u.test(portText) || !Number.isInteger(port) || port > 65535) {
 }
 const databaseUrl = process.env.DATABASE_URL;
 const hosted = databaseUrl !== undefined;
+const sqliteLanOption = process.env.NIHONGO_SQLITE_LAN ?? '0';
+if (!['0', '1'].includes(sqliteLanOption)) throw new Error('NIHONGO_SQLITE_LAN должен быть 0 или 1.');
+const sqliteLan = sqliteLanOption === '1';
+if (sqliteLan && (hosted || process.env.NIHONGO_BIND)) {
+  throw new Error('Режим SQLite для домашней сети использует 127.0.0.1. Уберите DATABASE_URL и NIHONGO_BIND.');
+}
 const localVoice = createSenseiVoice(hosted ? {} : process.env);
 const voiceAvailability = { transcription: localVoice.enabled, ...voiceLimits };
 const conversationVoiceAvailability = { ...voiceAvailability, streaming: localVoice.enabled,
@@ -123,8 +129,8 @@ const conversationStreams = createSenseiVoiceStreams({ transcribe: localVoice.tr
 const speakingReviews = openSpeakingReviews();
 let publicOrigin;
 let credentialsHash;
-if (hosted) {
-  if (!/^postgres(?:ql)?:\/\//u.test(databaseUrl)) throw new Error('Ожидается DATABASE_URL для PostgreSQL.');
+if (hosted && !/^postgres(?:ql)?:\/\//u.test(databaseUrl)) throw new Error('Ожидается DATABASE_URL для PostgreSQL.');
+if (hosted || sqliteLan) {
   const originText = process.env.NIHONGO_PUBLIC_ORIGIN;
   try { publicOrigin = new URL(originText); } catch { /* Проверяется ниже. */ }
   if (publicOrigin?.protocol !== 'https:' || publicOrigin.origin !== originText) {
@@ -136,7 +142,7 @@ if (hosted) {
   }
   credentialsHash = hash('Basic ' + Buffer.from('nihongo:' + password).toString('base64'));
 } else if (process.env.NIHONGO_PUBLIC_ORIGIN || process.env.NIHONGO_PASSWORD || process.env.NIHONGO_BIND) {
-  throw new Error('Для серверного режима задайте DATABASE_URL.');
+  throw new Error('Для доступа по HTTPS задайте DATABASE_URL или NIHONGO_SQLITE_LAN=1.');
 }
 const dataDir = defaultProfileDir();
 const progressPath = join(dataDir, progressFilename);
@@ -1643,8 +1649,9 @@ const server = createServer(async (request, response) => {
   const method = request.method;
   const path = request.url.split('?')[0];
   try {
-    if (hosted) {
+    if (publicOrigin) {
       if (request.headers.host !== publicOrigin.host ||
+          (sqliteLan && request.headers['x-forwarded-proto'] !== 'https') ||
           (request.headers.origin && request.headers.origin !== publicOrigin.origin)) {
         throw new RequestError(403, 'Откройте приложение по его HTTPS-адресу.');
       }
@@ -1781,6 +1788,7 @@ server.on('error', error => {
 });
 server.listen(port, hosted ? process.env.NIHONGO_BIND || '127.0.0.1' : '127.0.0.1', () => {
   console.log('NihongoAI v' + version + ' — ' + (publicOrigin?.origin ?? 'http://127.0.0.1:' + server.address().port));
+  if (sqliteLan) console.log('HTTP для прокси — http://127.0.0.1:' + server.address().port);
   console.log('Прогресс — ' + (hosted ? 'PostgreSQL' : progressPath));
 });
 

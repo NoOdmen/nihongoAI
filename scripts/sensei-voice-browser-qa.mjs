@@ -13,6 +13,7 @@ const { chromium } = await import(externalPackage
 const { exercise } = JSON.parse(await readFile(join(root, 'knowledge', 'sensei-cafe.json'), 'utf8'));
 const answer = exercise.answers[0];
 const draft = '手入力の下書き';
+const interrupted = 'Запись прервалась. Проверьте микрофон и попробуйте ещё раз.';
 const workspace = await mkdtemp(join(tmpdir(), 'nihongo-sensei-voice-browser-'));
 const build = join(workspace, 'release');
 const errors = [];
@@ -68,6 +69,27 @@ async function recordClip() {
   await page.waitForFunction(() => document.querySelector('.sensei-voice-audio')?.readyState >= 1);
   assert.equal(await audio().evaluate(player => player.controls && !player.autoplay && player.src.startsWith('blob:')), true);
   await allTracksEnded();
+}
+
+async function endMicrophone({ withEvent }) {
+  await page.evaluate(emitEnded => {
+    for (const track of globalThis.voiceQa.streams.at(-1).getAudioTracks()) {
+      track.stop();
+      if (emitEnded) track.dispatchEvent(new Event('ended'));
+    }
+  }, withEvent);
+}
+
+async function assertInterrupted(streamCount) {
+  await panel().getByText(interrupted, { exact: true }).waitFor();
+  await allTracksEnded();
+  await start().waitFor();
+  assert.equal(await page.evaluate(() => globalThis.voiceQa.streams.length), streamCount);
+  assert.equal(await audio().isVisible(), false);
+  assert.equal(await audio().getAttribute('src'), null);
+  assert.equal(await recognize().count(), 0);
+  assert.equal(await textbox().inputValue(), draft);
+  assert.equal(uploads.length, 0);
 }
 
 async function pauseAndContinue() {
@@ -166,6 +188,24 @@ try {
   await start().waitFor();
   assert.equal(await page.evaluate(() => globalThis.voiceQa.streams.length), 1);
 
+  await page.evaluate(() => { globalThis.voiceQa.holdNext = true; globalThis.voiceQa.release = null; });
+  await activate(start());
+  await page.waitForFunction(() => typeof globalThis.voiceQa.release === 'function');
+  await endMicrophone({ withEvent: true });
+  await page.evaluate(() => globalThis.voiceQa.release());
+  await assertInterrupted(2);
+
+  await startCapture();
+  await page.evaluate(() => new Promise(resolve => setTimeout(resolve, 350)));
+  await endMicrophone({ withEvent: true });
+  await assertInterrupted(3);
+
+  await startCapture();
+  await page.evaluate(() => new Promise(resolve => setTimeout(resolve, 350)));
+  // A native recorder can emit stop on track termination without an ended event in the page.
+  await endMicrophone({ withEvent: false });
+  await assertInterrupted(4);
+
   await startCapture();
   await pauseAndContinue();
   assert.equal(uploads.length, 0);
@@ -240,7 +280,7 @@ try {
   assert.equal(await audio().isVisible(), false);
   assert.equal(uploads.length, 3);
   assert.deepEqual(errors, []);
-  console.log('На 320 px проверены остановка микрофона при паузе, локальное аудио, отмена распознавания, оба лимита и явная текстовая отправка.');
+  console.log('На 320 px проверены отключение микрофона при открытии и записи, пауза, штатная остановка, отмена распознавания, оба лимита и явная отправка.');
 } finally {
   releaseUpload?.();
   await browser?.close();

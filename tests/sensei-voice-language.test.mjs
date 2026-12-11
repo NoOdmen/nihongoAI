@@ -213,6 +213,29 @@ test('готовый mixed, недостаток пауз, спорная рас
   }
 });
 
+test('латиница в смешанном режиме даёт одну повторную проверку центральной паузы', async () => {
+  const first = speech(2.2, 170);
+  const second = speech(2.4, 220);
+  const centralPause = Buffer.alloc(12800);
+  const edge = speech(0.35, 510);
+  const pcm = Buffer.concat([first, centralPause, second, pause, edge]);
+  const original = 'Hello there.';
+
+  for (const [parts, expected] of [
+    [[ru, ja], ru + ' ' + ja], [[ja, ru], ja + ' ' + ru], [[ru, 'Чай на вынос.'], original],
+    [[ru, 'はい'], original], [['Hello there.'], original],
+  ]) {
+    const { decode, calls } = decoder([original, ...parts]);
+    assert.equal(await recognizeSenseiLanguage({ language: 'mixed', pcm, decode }), expected);
+    assert.equal(calls.length, 1 + parts.length);
+    assert.ok(calls.every(call => call.language === 'auto'));
+    assert.ok(calls[1].pcm.length < first.length + centralPause.length);
+  }
+  const short = decoder([original]);
+  assert.equal(await recognizeSenseiLanguage({ language: 'mixed', pcm: Buffer.concat([first, edge]), decode: short.decode }), original);
+  assert.equal(short.calls.length, 1);
+});
+
 test('отмена между участками и во время ASR останавливает цепочку без публикации старого текста', async () => {
   const controller = new AbortController();
   const waiting = Promise.withResolvers();

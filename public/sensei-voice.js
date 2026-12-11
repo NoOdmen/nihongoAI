@@ -34,6 +34,7 @@ export function mountSenseiVoice(root, {
   const canRecord = supported && (!speaking || transcription === true);
   const simultaneous = capture?.requireEchoCancellation === true;
   const noEchoCancellation = 'Не удалось включить эхоподавление. Попробуйте режим «После образца».';
+  const interrupted = 'Запись прервалась. Проверьте микрофон и попробуйте ещё раз.';
   const events = new AbortController();
   let disabled = false;
   let opening = null;
@@ -172,6 +173,10 @@ export function mountSenseiVoice(root, {
 
   function finishRecording(job) {
     if (recording !== job) return;
+    if (!job.stopping) {
+      failRecording(interrupted);
+      return;
+    }
     const focus = panel.contains(document.activeElement);
     const type = job.chunks.find(chunk => chunk.type)?.type || job.recorder.mimeType;
     if (!job.bytes || job.bytes > maximumBytes || !acceptedTypes.has(type.toLowerCase().split(';')[0])) {
@@ -187,11 +192,16 @@ export function mountSenseiVoice(root, {
     if (focus) audio.focus();
   }
 
-  function connectRecorder(stream) {
+  function connectRecorder(stream, tracks) {
     const recorder = openRecorder(stream);
     const job = { stream, recorder, events: new AbortController(), chunks: [], bytes: 0 };
     const options = { signal: job.events.signal };
     recording = job;
+    for (const track of tracks) {
+      track.addEventListener('ended', () => {
+        if (recording === job && !job.stopping) failRecording(interrupted);
+      }, options);
+    }
     recorder.addEventListener('dataavailable', event => {
       if (recording !== job || !event.data.size) return;
       job.bytes += event.data.size;
@@ -215,7 +225,7 @@ export function mountSenseiVoice(root, {
       }, options);
     }
     recorder.start(250);
-    job.timer = setTimeout(() => stopRecording(job, true), maximumSeconds * 1000);
+    if (recording === job) job.timer = setTimeout(() => stopRecording(job, true), maximumSeconds * 1000);
   }
 
   async function startRecording(focus = document.activeElement === buttons.get('start')) {
@@ -238,21 +248,25 @@ export function mountSenseiVoice(root, {
         stopTracks(stream);
         return;
       }
-      if (simultaneous) {
-        const tracks = stream.getAudioTracks();
-        if (!tracks.length || !tracks.every(track => track.getSettings().echoCancellation === true)) {
-          opening = null;
-          stopTracks(stream);
-          failRecording(noEchoCancellation);
-          return;
-        }
+      const tracks = stream.getAudioTracks();
+      if (!tracks.length || tracks.some(track => track.readyState !== 'live')) {
+        opening = null;
+        stopTracks(stream);
+        failRecording(interrupted);
+        return;
+      }
+      if (simultaneous && tracks.some(track => track.getSettings().echoCancellation !== true)) {
+        opening = null;
+        stopTracks(stream);
+        failRecording(noEchoCancellation);
+        return;
       }
       inputReady = true;
-      connectRecorder(stream);
+      connectRecorder(stream, tracks);
       opening = null;
-      status = 'Идёт запись.';
+      if (recording) status = 'Идёт запись.';
       render();
-      if (document.activeElement === statusLine) buttons.get('stop').focus();
+      if (recording && document.activeElement === statusLine) buttons.get('stop').focus();
     } catch (exception) {
       if (stream) stopTracks(stream);
       if (opening !== ticket) return;

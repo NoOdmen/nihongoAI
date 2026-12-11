@@ -8,6 +8,32 @@
 
 Выгрузите публичный сертификат локального центра Caddy командой `docker compose -f compose.yaml -f compose.local.yaml cp caddy:/data/caddy/pki/authorities/local/root.crt nihongoai-local.crt`. Передайте этот сертификат только на свои устройства и добавьте его в доверенные сертификаты. После этого откройте `https://<NIHONGO_LAN_IP>:8443` с устройства в той же сети. Вход — `nihongo` и значение `NIHONGO_PASSWORD`.
 
+## Голосовой Sensei на телефоне через SQLite
+
+Запустите Node.js и [Caddy](https://caddyserver.com/docs/install) на компьютере с локальным SQLite-профилем. Caddy принимает HTTPS на выбранном Wi-Fi-адресе. Node.js слушает только `127.0.0.1` и проверяет адрес, протокол прокси и пароль для каждого запроса. Для распознавания задайте абсолютные пути в `NIHONGO_VOICE_FFMPEG`, `NIHONGO_VOICE_WHISPER` и `NIHONGO_VOICE_MODEL`. Для смешанной речи нужна многоязычная модель Whisper.
+
+В корне репозитория один раз выполните `npm ci`. В первой вкладке PowerShell задайте режим и сгенерируйте пароль. Подставьте текущий Wi-Fi-адрес вместо `192.168.1.25`. Для приёмки задайте новую папку профиля в `NIHONGO_DATA_DIR`. Если внутренний порт `4173` занят, укажите свободный порт в обеих вкладках.
+
+```powershell
+$env:NIHONGO_SQLITE_LAN = '1'
+$env:NIHONGO_LAN_IP = '192.168.1.25'
+$env:NIHONGO_LAN_PORT = '8444'
+$env:NIHONGO_PORT = '4173'
+$env:NIHONGO_PUBLIC_ORIGIN = "https://$($env:NIHONGO_LAN_IP):$($env:NIHONGO_LAN_PORT)"
+$env:NIHONGO_PASSWORD = node -p "require('node:crypto').randomBytes(32).toString('hex')"
+```
+
+Сохраните сгенерированное значение `$env:NIHONGO_PASSWORD` в менеджере паролей и выполните `node server.mjs` в этой же вкладке. Во второй вкладке PowerShell, открытой в той же папке проекта, укажите те же адрес и порты. Запустите Caddy.
+
+```powershell
+$env:NIHONGO_LAN_IP = '192.168.1.25'
+$env:NIHONGO_LAN_PORT = '8444'
+$env:NIHONGO_PORT = '4173'
+caddy run --config Caddyfile.sqlite-lan --adapter caddyfile
+```
+
+Возьмите публичный сертификат Caddy из `.local/lan-caddy/pki/authorities/local/root.crt` и добавьте его в доверенные сертификаты своих устройств. На iPhone после установки профиля включите полное доверие корневому сертификату в разделе «Настройки → Основные → Об этом устройстве → Доверие сертификатам». На телефоне в той же сети откройте `https://192.168.1.25:8444`. Введите имя `nihongo` и сгенерированный пароль, откройте Sensei и разрешите браузеру использовать микрофон. При системном запросе доступа к сети разрешите Caddy работу для частной сети. [Инструкция Apple по установке доверия](https://support.apple.com/en-us/102390).
+
 ## Развёртывание
 
 Понадобятся Linux-сервер с Docker Compose, `openssl` и DNS-имя, которое указывает на сервер. Разрешите входящие TCP-подключения к портам 80 и 443. Скопируйте папку `NihongoAI-v0.1` на сервер без `.local`, `backups`, `profiles` и `materials/originals`. Выполняйте следующие команды из папки проекта. Замените `study.example.org` на свой домен.
