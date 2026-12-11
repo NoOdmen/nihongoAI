@@ -45,6 +45,46 @@ test('словарная справка объединяет авторские 
     assert.equal(builtIn.entries[0].source.lessonId, 'introductions');
     assert.match(builtIn.entries[0].source.position, /^\/lessons\/0\//u);
 
+    const base = (await lookup(second, '会う')).data.entries[0];
+    const attested = (await lookup(second, '会います')).data.entries[0];
+    assert.equal(attested.term, '会う');
+    assert.equal(attested.matchedForm, '会います');
+    assert.equal(Object.hasOwn(attested, 'morphology'), false);
+    for (const query of ['会いました', 'あいました']) {
+      const { entries } = (await lookup(second, query)).data;
+      const result = entries.find(entry => entry.term === '会う');
+      assert.ok(result);
+      assert.equal(result.matchedForm, '会いました');
+      assert.equal(result.matchedReading, 'あいました');
+      assert.match(result.analysis, /過去|прошедш|произош|завершил/iu);
+      assert.deepEqual(result.source, base.source);
+      assert.equal(result.morphology.label, 'Вежливая прошедшая форма');
+      const reference = new URL(result.morphology.reference.url);
+      assert.equal(reference.protocol, 'https:');
+      assert.equal(reference.hostname, 'www.coelang.tufs.ac.jp');
+      assert.ok(result.morphology.reference.title);
+    }
+    for (const query of ['会い', '食べました', '昨日友達に会いました']) {
+      assert.deepEqual((await lookup(second, query)).data.entries, []);
+    }
+    for (const [query, reading, term, position] of [
+      ['召し上がりませんでした', 'めしあがりませんでした', '召し上がる', '/steps/1/line/ja'],
+      ['付けて', 'つけて', '付ける', '/steps/2/line/ja'],
+      ['持ち帰った', 'もちかえった', '持ち帰る', '/steps/1/line/ja'],
+    ]) {
+      for (const input of [query, reading]) {
+        const found = (await lookup(second, input)).data.entries.find(entry => entry.term === term);
+        assert.ok(found, `Не найдена форма ${input}`);
+        assert.equal(found.matchedForm, query);
+        assert.equal(found.matchedReading, reading);
+        assert.equal(found.source.position, position);
+        assert.ok(found.analysis && found.morphology?.label);
+        const rule = new URL(found.morphology.reference.url);
+        assert.equal(rule.protocol, 'https:');
+        assert.equal(rule.hostname, 'www.coelang.tufs.ac.jp');
+      }
+    }
+
     const sceneSpecs = [
       { file: 'sensei-conversation.json', lessonId: 'cafe-order', words: [
         ['店内', 'てんない', 1], ['お召し上がり', 'おめしあがり', 1, '召し上がる'],

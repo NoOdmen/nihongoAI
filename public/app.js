@@ -5017,7 +5017,7 @@ function glossaryConversationExample(source) {
     typeof example.ru === 'string' && example.ru.trim() ? example : null;
 }
 
-function glossarySource(source) {
+function glossarySource(source, fromMorphology) {
   if (source?.kind === 'course') {
     const lesson = course.lessons.find(item => item.id === source.lessonId);
     const title = source.lessonTitle || lesson?.title;
@@ -5027,7 +5027,7 @@ function glossarySource(source) {
     const sourceTitle = source.title ? cardText(source.conversationId ? `Сцена «${source.title}»` : source.title) : 'Курс NihongoAI';
     const sourceDetails = [sourceTitle, source.version && `версия ${escape(source.version)}`, link]
       .filter(Boolean).join(' · ');
-    return `<p class="meta glossary-source">${sourceDetails}${position ?
+    return `<p class="meta glossary-source">${fromMorphology ? 'Источник словарного слова · ' : ''}${sourceDetails}${position ?
       ` <code>${escape(position)}</code>` : ''}</p>`;
   }
   if (source?.kind === 'anki') {
@@ -5037,6 +5037,17 @@ function glossarySource(source) {
     return `<p class="meta glossary-source">Из Anki${card}${digest}</p>`;
   }
   return '';
+}
+
+function glossaryMorphology(morphology) {
+  const { label, reference } = morphology ?? {};
+  if (typeof label !== 'string' || !label || typeof reference?.title !== 'string' || !reference.title ||
+      typeof reference.url !== 'string') return '';
+  let url;
+  try { url = new URL(reference.url); } catch { return ''; }
+  if (url.protocol !== 'https:' || url.host !== 'www.coelang.tufs.ac.jp' || url.username || url.password) return '';
+  return `<p class="meta glossary-source">Правило образования · ${cardText(label)} ·
+    <a class="text-link" href="${escape(url.href)}" target="_blank" rel="noopener noreferrer">${cardText(reference.title)}</a></p>`;
 }
 
 function lessonGlossaryDraft(entry) {
@@ -5049,7 +5060,7 @@ function lessonGlossaryDraft(entry) {
     const position = glossaryPosition(source);
     sourceLabel = position ? `Сцена «${source.title}» · ${position}` : `Сцена «${source.title}»`;
   } else {
-    const forms = [entry.matchedForm, entry.term, ...(entry.forms ?? []).map(form => form.text)].filter(Boolean);
+    const forms = [entry.morphology ? null : entry.matchedForm, entry.term, ...(entry.forms ?? []).map(form => form.text)].filter(Boolean);
     const index = lesson.examples.findIndex(example => forms.some(form => example.ja.includes(form)));
     if (index < 0) return null;
     example = lesson.examples[index];
@@ -5059,14 +5070,14 @@ function lessonGlossaryDraft(entry) {
     prompt: entry.matchedForm || entry.term,
     answer: [entry.matchedReading || entry.reading, entry.meaning, '', example.ja, example.ru].join('\n').trim(),
     linkedLessonId: lesson.id,
-    sourceLabel,
+    sourceLabel: entry.morphology ? `Пример к слову · ${sourceLabel}` : sourceLabel,
   };
 }
 
 function glossaryEntry(entry, draftIndex) {
   const reading = entry.reading && entry.reading !== entry.term ? ` <span class="glossary-reading">${jp(entry.reading)}</span>` : '';
   const matched = entry.matchedForm && (entry.matchedForm !== entry.term || (entry.matchedReading && entry.matchedReading !== entry.reading))
-    ? `<p class="meta">Найденная форма ${cardText(entry.matchedForm)}${entry.matchedReading && entry.matchedReading !== entry.matchedForm
+    ? `<p class="meta">${entry.morphology ? 'Форма по правилу' : 'Найденная форма'} ${cardText(entry.matchedForm)}${entry.matchedReading && entry.matchedReading !== entry.matchedForm
       ? ` ${jp(entry.matchedReading)}` : ''}</p>` : '';
   const forms = entry.forms?.length ? `<ul class="glossary-forms" aria-label="Другие формы">${entry.forms.map(form => `<li>
     ${cardText(form.text)}${form.reading && form.reading !== form.text ? ` ${jp(form.reading)}` : ''}
@@ -5078,7 +5089,8 @@ function glossaryEntry(entry, draftIndex) {
     ${entry.partOfSpeech ? `<p class="meta">${escape(entry.partOfSpeech)}</p>` : ''}
     ${matched}${typeof entry.analysis === 'string' && entry.analysis ? `<p class="meta">${cardText(entry.analysis)}</p>` : ''}
     ${forms}${example ? `<p lang="ja">${cardText(example.ja)}</p><p class="translation" lang="ru">${cardText(example.ru)}</p>` : ''}
-    ${glossarySource(entry.source)}
+    ${glossarySource(entry.source, Boolean(entry.morphology))}
+    ${glossaryMorphology(entry.morphology)}
     ${draftIndex !== undefined ? `<button class="button outline" type="button" data-action="glossary-draft" data-index="${draftIndex}">В карточку</button>` : ''}
   </li>`;
 }

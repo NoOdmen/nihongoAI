@@ -35,7 +35,7 @@ async function seedProfile() {
   }
   const store = openKnowledgeStore(join(profile, 'knowledge.sqlite'));
   try {
-    const bytes = Buffer.from('明日は湖畔へ行きます。');
+    const bytes = Buffer.from('明日は湖畔へ行きます。\n\n昨日、友達に会いました。');
     const sha256 = createHash('sha256').update(bytes).digest('hex');
     const { sourceId } = store.stage({ displayName: sourceName, format: 'txt', sha256, bytes });
     assert.equal(store.finish(store.claim(), extractSource('txt', bytes)), true);
@@ -131,6 +131,37 @@ try {
   assert.equal(await entries.locator('[data-glossary-fixture]').count(), 0);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true);
   await page.keyboard.press('Escape');
+  const pastFragment = page.locator('[data-library-fragment]').nth(1);
+  assert.equal(await selectText(pastFragment.locator('.library-fragment-text'), '会いました'), true);
+  const [past] = await Promise.all([glossaryResponse('会いました'), button(pastFragment, 'Словарь').press('Enter')]);
+  assert.equal(past.status(), 200);
+  await entries.getByRole('heading', { name: /会う/ }).waitFor();
+  await entries.getByText(/会いました.*あいました/u).waitFor();
+  await entries.getByText(/прошедш/iu).first().waitFor();
+  const wordSource = entries.locator('.glossary-source').filter({ hasText: 'Источник словарного слова' });
+  const ruleSource = entries.locator('.glossary-source').filter({ hasText: 'Правило образования' });
+  await wordSource.waitFor();
+  await ruleSource.waitFor();
+  assert.ok((await wordSource.getByRole('link').getAttribute('href')).includes('meeting-plans'));
+  assert.equal(new URL(await ruleSource.getByRole('link').getAttribute('href')).hostname, 'www.coelang.tufs.ac.jp');
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true);
+  await page.keyboard.press('Escape');
+  assert.equal(await button(pastFragment, 'Словарь').evaluate(element => document.activeElement === element), true);
+
+  await page.goto(server.url + '/#/lesson/meeting-plans');
+  const guided = page.locator('#lesson-route');
+  await button(guided, 'Начать урок').click();
+  await button(guided, 'Словарь').press('Enter');
+  await field.fill('会いました');
+  await field.press('Enter');
+  await button(entries.first(), 'В карточку').press('Enter');
+  const morphologyDraft = page.locator('#card-editor-form');
+  await morphologyDraft.waitFor();
+  assert.equal(await morphologyDraft.locator('#card-editor-prompt').inputValue(), '会いました');
+  assert.match(await morphologyDraft.locator('#card-editor-answer').inputValue(), /^あいました[\s\S]*会いますか/u);
+  assert.match(await morphologyDraft.locator('#card-editor-source').inputValue(), /^Пример к слову · /u);
+  await button(morphologyDraft, 'Отмена').press('Enter');
+  await morphologyDraft.waitFor({ state: 'hidden' });
 
   const sceneChecks = [
     { path: '/#/lesson/cafe-order?conversation=1', word: 'いらっしゃいませ', meaning: /Добро пожаловать/u, draft: '冷たい紅茶を' },

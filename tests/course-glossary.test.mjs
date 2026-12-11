@@ -66,6 +66,38 @@ test('распознанная форма получает собственно�
   assert.deepEqual(lookup('会い'), []);
 });
 
+test('знакомый глагол распознаётся по проверенным основам и ссылается отдельно на слово и правило', () => {
+  const [base] = lookup('会う');
+  for (const [form, reading, reference] of [
+    ['会いません', 'あいません', '023.html'],
+    ['会いました', 'あいました', '025.html'],
+    ['会いませんでした', 'あいませんでした', '025.html'],
+    ['会わない', 'あわない', '038.html'],
+    ['会わなかった', 'あわなかった', '038.html'],
+    ['会った', 'あった', '038.html'],
+    ['会って', 'あって', '038.html'],
+  ]) {
+    const [match] = lookup(form);
+    assert.equal(match.term, base.term);
+    assert.equal(match.matchedForm, form);
+    assert.equal(match.matchedReading, reading);
+    assert.ok(match.morphology.label);
+    assert.ok(match.analysis.length > 0);
+    assert.equal(match.morphology.reference.url, 'https://www.coelang.tufs.ac.jp/mt/ja/gmod/contents/explanation/' + reference);
+    assert.deepEqual(match.source, base.source);
+    assert.deepEqual(match.forms, base.forms);
+    assert.deepEqual(lookup(reading), [match]);
+  }
+  assert.equal(lookup('会います')[0].morphology, undefined);
+  assert.equal(lookup('お願いした')[0].matchedReading, 'おねがいした');
+  assert.equal(lookup('よろしくお願いします')[0].morphology, undefined);
+  for (const unknown of ['会い', '昨日会いました', '食べました', '仮存会いました']) assert.deepEqual(lookup(unknown), []);
+
+  const changed = structuredClone(course);
+  changed.lessons[2].points[0].pattern = '約束';
+  assert.deepEqual(openCourseGlossary(changed)('会いました'), []);
+});
+
 test('24 статьи ссылаются на конкретные японские реплики, правила и публичную строку для 駅', () => {
   const lessons = new Set();
   for (const term of terms) {
