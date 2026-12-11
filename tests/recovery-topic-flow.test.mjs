@@ -92,3 +92,52 @@ test('два верных ответа на одну тему сохраняют
   assert.equal(afterUpgrade.requestedLevel, 'N5');
   assert.deepEqual(afterUpgrade.evidence, state.evidence);
 });
+
+test('точечная сводка учитывает доступную предпосылку и не добавляет старые ошибки по соседним темам', () => {
+  const { run, answer, advance } = fixture();
+  const unrelated = { exerciseId: 'other-a', topicId: 'other', level: 'N4', status: 'incorrect', practice: false };
+  const knownPrerequisite = { exerciseId: 'basic-a', topicId: 'basic', level: 'N5', status: 'correct', practice: false };
+  const completeTarget = evidence => {
+    const saved = { skillId, step: 'complete', evidence, attempts: [] };
+    const first = run(saved, topicStart).state;
+    return advance(answer(advance(answer(first)), '誤り')).result;
+  };
+  const missingPrerequisite = completeTarget([unrelated]);
+  assert.deepEqual(missingPrerequisite.prerequisiteTopics.map(({ topicId, reason }) => [topicId, reason]),
+    [['basic', 'prerequisite']]);
+  assert.deepEqual(missingPrerequisite.recommendedBlocks.map(({ topicId, reason }) => [topicId, reason]),
+    [['basic', 'prerequisite'], ['meeting', 'gap']]);
+  assert.deepEqual(missingPrerequisite.uncheckedTopics, []);
+  const afterPassingPrerequisite = completeTarget([unrelated, knownPrerequisite]);
+  assert.deepEqual(afterPassingPrerequisite.prerequisiteTopics, []);
+  assert.deepEqual(afterPassingPrerequisite.recommendedBlocks.map(({ topicId, reason }) => [topicId, reason]),
+    [['meeting', 'gap']]);
+});
+
+test('сохранённая точечная сводка пересчитывает только рекомендации при чтении', () => {
+  const { run, view, answer, advance } = fixture();
+  const begun = run(null, topicStart).state;
+  const completed = advance(answer(advance(answer(begun)), '誤り'));
+  const expected = completed.result;
+  const historical = structuredClone(completed);
+  historical.result = {
+    ...historical.result, finishReason: 'bank-boundary',
+    recommendedBlocks: [{ topicId: 'meeting', reason: 'gap' }],
+    prerequisiteTopics: [{ topicId: 'basic', reason: 'uncovered-prerequisite' }],
+    uncheckedTopics: [{ topicId: 'other', reason: 'unchecked' }],
+  };
+  const before = structuredClone(historical);
+  assert.deepEqual(view(historical).result, { ...expected, finishReason: 'bank-boundary' });
+  assert.deepEqual(historical, before);
+});
+
+test('рекомендация после пропусков остаётся в пределах точечной темы', () => {
+  const { run, advance } = fixture();
+  const evidence = [{ exerciseId: 'other-a', topicId: 'other', level: 'N4', status: 'incorrect', practice: false }];
+  const first = run({ skillId, step: 'complete', evidence, attempts: [] }, topicStart).state;
+  const skip = state => run(state, { action: 'skip', exerciseId: state.exerciseId }).state;
+  const { result } = advance(skip(advance(skip(first))));
+  assert.deepEqual(result.uncheckedTopics.map(({ topicId }) => topicId), ['meeting']);
+  assert.deepEqual(result.prerequisiteTopics, []);
+  assert.deepEqual(result.recommendedBlocks.map(({ topicId, reason }) => [topicId, reason]), [['meeting', 'further-check']]);
+});

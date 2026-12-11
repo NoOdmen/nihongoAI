@@ -372,8 +372,42 @@ try {
 
   const exported = await api('progress/export');
   assert.deepEqual(exported.attempts, []);
+
+  await server.stop();
+  server = await launch(build, join(workspace, 'prerequisite-profile'));
+  await page.setViewportSize({ width: 320, height: 844 });
+  const prerequisiteRoute = '#/recovery/grammar?level=N4&topic=n4-te-form-and-requests';
+  await page.goto(server.url + '/' + prerequisiteRoute);
+  await button('Проверить эту тему').press('Enter');
+  const requestProbe = await currentQuestion();
+  assert.equal(requestProbe.topicId, 'n4-te-form-and-requests');
+  await answer(requestProbe, false);
+  await advance();
+  assert.equal((await currentQuestion()).topicId, requestProbe.topicId);
+  await skip();
+  await advance();
+  await step('Результаты проверки').waitFor();
+  const targetedResult = await api();
+  assert.deepEqual(targetedResult.result.attempts.map(item => item.status), ['incorrect', 'skipped']);
+  const n5Prerequisite = 'Заказ и договорённость по коротким репликам';
+  const prerequisiteLink = area().getByRole('link', { name: 'N5 · ' + n5Prerequisite, exact: true });
+  const practiceRoute = '#/recovery-practice/practice-exp-n5-dialogue-time-marker';
+  await prerequisiteLink.waitFor();
+  assert.equal(await prerequisiteLink.getAttribute('href'), practiceRoute);
+  const prerequisiteRows = area().locator('li').filter({ hasText: n5Prerequisite });
+  assert.equal(await prerequisiteRows.filter({ hasText: 'для этого навыка нет отдельной пробы' }).count(), 0);
+  await prerequisiteLink.click();
+  await page.waitForURL(url => url.hash === practiceRoute);
+  await page.getByRole('heading', { name: 'Точное время в предложении о встрече', exact: true }).waitFor();
+  await page.goBack();
+  await page.waitForURL(url => url.hash === prerequisiteRoute);
+  await step('Результаты проверки').waitFor();
+  await prerequisiteLink.waitFor();
+  assert.deepEqual((await api()).history, targetedResult.history);
+  await assertNoOverflow();
+
   assert.deepEqual(errors, []);
-  console.log('На 320 px проверены общая оценка и проверка темы в обоих порядках, возобновление обеих сессий, практика и история. На 1440 px проверено возвращение к пропущенной пробе.');
+  console.log('На 320 px проверены оба порядка оценок, возобновление, история и переход от результата N4 к предпосылке N5. На 1440 px проверено возвращение к пропущенной пробе.');
 } finally {
   await browser?.close();
   await server?.stop();
