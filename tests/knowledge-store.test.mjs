@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { knowledgeApplicationId, knowledgeSchemaVersion, openKnowledgeStore } from '../lib/knowledge-store.mjs';
+import { recreateLegacyPractice } from './fixtures/knowledge-practice-legacy.mjs';
 
 const start = Date.parse('2026-03-01T10:00:00.000Z');
 const at = ms => new Date(start + ms);
@@ -894,6 +895,7 @@ test('миграция v4 сохраняет проверенное задани
   }
   {
     using v4 = new DatabaseSync(path);
+    recreateLegacyPractice(v4);
     v4.exec(`DROP TABLE knowledge_reading_revisions; DROP TABLE knowledge_personal_lesson_refs; DROP TABLE knowledge_personal_lesson_revisions;
       DROP TABLE knowledge_adaptation_revisions; DROP TABLE knowledge_coverage_links;
       ALTER TABLE knowledge_reviews DROP COLUMN scope_json; PRAGMA user_version = 4;`);
@@ -1030,6 +1032,7 @@ test('миграция v5 оставляет прежний полный доп�
   }
   {
     using v5 = new DatabaseSync(path);
+    recreateLegacyPractice(v5);
     v5.exec(`DROP TABLE knowledge_reading_revisions; DROP TABLE knowledge_personal_lesson_refs; DROP TABLE knowledge_personal_lesson_revisions;
       DROP TABLE knowledge_adaptation_revisions; ALTER TABLE knowledge_reviews DROP COLUMN scope_json; PRAGMA user_version = 5;`);
   }

@@ -7,6 +7,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { backupKnowledge, restoreKnowledge } from '../lib/backup.mjs';
 import { knowledgeSchemaVersion, openKnowledgeStore } from '../lib/knowledge-store.mjs';
+import { recreateLegacyPractice } from './fixtures/knowledge-practice-legacy.mjs';
 
 const filename = 'knowledge.sqlite';
 const checksumFilename = filename + '.sha256';
@@ -134,8 +135,8 @@ test('онлайн-резерв знаний включает изменения
   }
 });
 
-test('схемы знаний v1–v9 восстанавливаются побайтно и мигрируют при открытии', async t => {
-  for (const version of [1, 2, 3, 4, 5, 6, 7, 8, 9]) {
+test('схемы знаний v1–v10 восстанавливаются побайтно и мигрируют при открытии', async t => {
+  for (const version of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]) {
     await t.test('v' + version, async t => {
       const directory = await workspace(t);
       const source = join(directory, 'source');
@@ -146,11 +147,12 @@ test('схемы знаний v1–v9 восстанавливаются поб�
       const topicId = 'n5-menus-and-schedules';
       const skillId = 'reading';
       const topics = new Map([[topicId, new Set([skillId])]]);
-      let sourceId, fullAccess, visibleLinks, personalLesson;
+      let sourceId, fullAccess, visibleLinks, personalLesson, practice;
       try {
-        const extraction = result('Материал старой базы');
+        const introText = version === 10 ? '教材 для старой базы' : 'Материал старой базы';
+        const extraction = result(introText);
         extraction.fragments.push({ text: 'Второй абзац', position: { kind: 'lines', startLine: 3, endLine: 3 } });
-        sourceId = reviewSource(store, 'earlier', 'Материал старой базы\n\nВторой абзац', extraction);
+        sourceId = reviewSource(store, 'earlier', introText + '\n\nВторой абзац', extraction);
         if (version >= 3) {
           const { sha256, position } = store.libraryPage(sourceId).fragments[0];
           const note = store.saveAnnotation({ sourceId, kind: 'note', fragmentSha256: sha256, position,
@@ -163,8 +165,10 @@ test('схемы знаний v1–v9 восстанавливаются поб�
               expected, explanation: 'Упражнение связано с вводным материалом.' }, time(5));
             assert.equal(imported.status, 'imported');
             const [exercise] = store.practiceExercises(sourceId).exercises;
-            assert.equal(store.checkPracticeExercise({ exerciseId: exercise.id, version: exercise.version,
-              requestId: randomUUID(), answer: expected }, time(6)).status, 'ok');
+            const input = { exerciseId: exercise.id, version: exercise.version, requestId: randomUUID(), answer: expected };
+            const result = store.checkPracticeExercise(input, time(6));
+            assert.equal(result.status, 'ok');
+            practice = { exercise, input, result };
           }
           if (version >= 5) {
             assert.equal(store.importCoverageLink({ sourceId, topicId, skillId, chapterTitle: 'Полностью сверенная глава',
@@ -181,6 +185,13 @@ test('схемы знаний v1–v9 восстанавливаются поб�
                 text: 'Текст автора.', archived: false, references: [{ kind: 'original', sourceId, fragmentSha256: sha256, position }] };
               assert.equal(store.savePersonalLesson(personalLesson, time(9)).status, 'ok');
             }
+            if (version === 10) {
+              const anchor = { sourceId, fragmentSha256: sha256, position, edition: 'original' };
+              const { sourceSha256, reviewRevision } = store.readingStatus(anchor);
+              assert.equal(store.publishReadings({ ...anchor, sourceSha256, reviewRevision, expectedRevision: 0,
+                requestId: randomUUID(), evidence: 'Авторская сверка синтетического материала.',
+                spans: [{ start: 0, end: 2, reading: 'きょうざい' }] }, time(10)).status, 'ok');
+            }
             fullAccess = store.libraryPage(sourceId);
             assert.equal(fullAccess.fragments.length, 2);
             visibleLinks = store.coverageLinks(topics);
@@ -192,7 +203,7 @@ test('схемы знаний v1–v9 восстанавливаются поб�
       }
       {
         using database = new DatabaseSync(databasePath(source));
-        database.exec('DROP TABLE knowledge_reading_revisions');
+        if (version < 10) database.exec('DROP TABLE knowledge_reading_revisions');
         if (version < 8) database.exec('DROP TABLE knowledge_personal_lesson_refs; DROP TABLE knowledge_personal_lesson_revisions');
         else if (version < 9) database.exec(`
           ALTER TABLE knowledge_personal_lesson_revisions DROP COLUMN folder;
@@ -201,6 +212,7 @@ test('схемы знаний v1–v9 восстанавливаются поб�
         if (version < 7) database.exec('DROP TABLE knowledge_adaptation_revisions');
         if (version < 5) database.exec('DROP TABLE knowledge_coverage_links');
         if (version < 4) database.exec('DROP TABLE knowledge_practice_attempts; DROP TABLE knowledge_practice_exercises');
+        else recreateLegacyPractice(database);
         if (version < 3) database.exec('DROP TABLE knowledge_annotations');
         if (version === 1) database.exec('DROP TABLE knowledge_reviews');
         else if (version < 6) database.exec('ALTER TABLE knowledge_reviews DROP COLUMN scope_json');
@@ -218,15 +230,20 @@ test('схемы знаний v1–v9 восстанавливаются поб�
         assert.deepEqual(contents(databasePath(restored)), {
           ...before, knowledge_reviews: (before.knowledge_reviews ?? []).map(review => ({ ...review, scope_json: null })),
           knowledge_annotations: before.knowledge_annotations ?? [],
-          knowledge_practice_exercises: before.knowledge_practice_exercises ?? [],
+          knowledge_practice_exercises: (before.knowledge_practice_exercises ?? [])
+            .map(row => ({ ...row, kind: 'choice', answers_json: null })),
           knowledge_practice_attempts: before.knowledge_practice_attempts ?? [],
           knowledge_coverage_links: before.knowledge_coverage_links ?? [],
           knowledge_adaptation_revisions: before.knowledge_adaptation_revisions ?? [],
           knowledge_personal_lesson_revisions: (before.knowledge_personal_lesson_revisions ?? [])
             .map(row => ({ folder: '', tags_json: '[]', ...row })),
           knowledge_personal_lesson_refs: before.knowledge_personal_lesson_refs ?? [],
-          knowledge_reading_revisions: [],
+          knowledge_reading_revisions: before.knowledge_reading_revisions ?? [],
         });
+        if (practice) {
+          assert.deepEqual(migrated.practiceExercises(sourceId).exercises, [practice.exercise]);
+          assert.deepEqual(migrated.checkPracticeExercise(practice.input), practice.result);
+        }
         if (version >= 5) {
           assert.deepEqual(migrated.libraryPage(sourceId), fullAccess);
           assert.deepEqual(migrated.coverageLinks(topics), visibleLinks);

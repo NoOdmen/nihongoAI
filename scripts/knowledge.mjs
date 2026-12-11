@@ -215,7 +215,7 @@ async function run([action, ...args]) {
       const imported = store.importPracticeExercise(exercise);
       if (imported.status === 'unavailable') throw exerciseSourceUnavailable();
       if (imported.status === 'invalid') {
-        throw new CommandError('exercise_invalid', 'Проверьте фрагмент, вопрос, варианты, правильный ответ и разбор.');
+        throw new CommandError('exercise_invalid', 'Проверьте фрагмент, вопрос, допустимые ответы и разбор.');
       }
       return imported;
     }

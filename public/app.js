@@ -56,6 +56,7 @@ let cardLibrary;
 let candidateView;
 let knowledgeLibrary;
 let libraryExercisePending;
+let writtenReviewsView;
 let pendingCardDraft;
 let annotationsView;
 let annotationEditor;
@@ -156,7 +157,7 @@ function updateNav() {
       (page === 'progress' && ['recovery', 'recovery-practice', 'phonetics'].includes(route.page)) ||
       (page === 'today' && route.page === 'transfers') ||
       (page === 'cards' && route.page === 'candidates') ||
-      (page === 'library' && ['library-notes', 'library-offline', 'personal-lessons', 'personal-lessons-offline'].includes(route.page));
+      (page === 'library' && ['library-notes', 'library-offline', 'library-written-reviews', 'personal-lessons', 'personal-lessons-offline'].includes(route.page));
     const count = page === 'review' && state?.pending.length
       ? ` <span class="nav-count" aria-label="${state.pending.length} заданий">${state.pending.length}</span>`
       : '';
@@ -1555,6 +1556,7 @@ function readRoute() {
       topic: /^[a-z][a-z0-9-]*$/u.test(topic ?? '') ? topic : null };
   }
   if (page === 'library' && id === 'notes') return { page: 'library-notes' };
+  if (page === 'library' && id === 'written-reviews') return { page: 'library-written-reviews' };
   if (page === 'library' && id === 'personal-lessons') {
     const revision = libraryIndex(params.get('revision'), 1);
     return { page: 'personal-lessons', id: documentId, revision,
@@ -1647,6 +1649,7 @@ function render(focus = true) {
   closeAnnotationEditor(false);
   knowledgeLibrary?.annotationRequest?.abort();
   knowledgeLibrary?.exercises?.controller?.abort();
+  writtenReviewsView?.controller?.abort();
   annotationsView?.controller?.abort();
   coverageView?.controller.abort();
   coverageView?.local?.controller?.abort();
@@ -1683,6 +1686,7 @@ function render(focus = true) {
   const pages = { home, plan: planPage, today: todayPage, coverage: coveragePage, review: reviewPage, lesson: lessonPage, diagnostic: diagnosticPage,
     progress: progressPage, cards: cardLibraryPage, candidates: candidatePage, offline: offlinePage,
     library: knowledgeLibraryPage, 'library-notes': annotationsPage, 'library-offline': offlineReadingPage,
+    'library-written-reviews': writtenReviewsPage,
     'personal-lessons': personalLessonsPage, 'personal-lessons-offline': offlinePersonalLessonsPage,
     foundations: foundationsPage, transfers: foundationsPage, recovery: recoveryPage, 'recovery-practice': recoveryPracticePage,
     phonetics: phoneticsPage, sensei: senseiPage, 'sensei-repair': senseiRepairPage, 'sensei-session': senseiSessionPage };
@@ -1700,6 +1704,8 @@ function render(focus = true) {
   knowledgeLibrary = page === 'library' ? { ...route, profileId: offline.profileId, items: [], error: '', busy: true } : null;
   offlineReading = page === 'library-offline' ? { ...route, copies: [], offset: 0, busy: true, error: '', notice: '' } : null;
   annotationsView = page === 'library-notes' ? { records: [], profileId: offline.profileId, error: '', notice: '', busy: true } : null;
+  writtenReviewsView = page === 'library-written-reviews'
+    ? { profileId: offline.profileId, answers: [], loaded: false, error: '' } : null;
   planView = ['plan', 'today'].includes(page) ?
     { page, profileId: offline.profileId, data: null, error: '', busy: true, retry: false,
       n5: page === 'plan' && offline.profileId
@@ -1775,6 +1781,7 @@ function render(focus = true) {
   if (knowledgeLibrary) void loadKnowledgeLibrary(knowledgeLibrary,
     { focus: route.paragraph ? `#library-paragraph-${route.paragraph}` : route.exact ? '#library-position-0' : route.q ? '#library-search' : undefined });
   if (annotationsView) void loadAnnotationsPage(annotationsView);
+  if (writtenReviewsView) void loadWrittenReviews(writtenReviewsView);
   if (offlineReading) void loadOfflineReading(offlineReading);
   if (page === 'personal-lessons') closePersonalLessons = mountPersonalLessons(main.querySelector('#personal-lessons'), {
     ...route, profileId: offline.profileId, request, escape, referenceLink: personalLessonReferenceLink, positionLabel: libraryPosition,
@@ -3314,6 +3321,7 @@ function knowledgeLibraryPage() {
       ${sourceId ? '' : `<div class="actions library-header-actions">
         ${button('#/library/personal-lessons', 'Мои уроки', 'outline')}
         ${button('#/library/notes', 'Заметки и закладки', 'outline')}
+        ${button('#/library/written-reviews', 'Ответы на разбор', 'outline')}
         ${button('#/library/offline', 'Сохранённые материалы', 'outline')}
       </div>`}
     </header>
@@ -4217,14 +4225,19 @@ function exerciseAnchorHref(sourceId, anchor) {
 
 function libraryExerciseResult(result) {
   const { source } = result;
+  const written = result.kind === 'input';
+  const review = written && result.status === 'review';
   return `<div class="library-exercise-result" role="status" tabindex="-1">
-    <p><strong>${result.correct ? 'Верно' : 'Неверно'}</strong></p>
-    <p>Правильный ответ: ${cardText(result.expected)}</p>
+    <p><strong>${written ? review ? 'Ответ сохранён для разбора' : 'Ответ принят' : result.correct ? 'Верно' : 'Неверно'}</strong></p>
+    ${written ? `<p>Пример ответа: ${cardText(result.example)}</p>` : `<p>Правильный ответ: ${cardText(result.expected)}</p>`}
     <p class="library-fragment-text">${cardText(result.explanation)}</p>
     <p class="library-exercise-source">Источник: ${cardText(source.displayName)} · ${escape(libraryPosition(source.position))}.
       <a class="text-link" href="${escape(exerciseAnchorHref(source.id, source))}">Открыть источник</a>
     </p>
-    <button type="button" class="button outline" data-action="library-exercise-again">Пройти ещё раз</button>
+    <div class="actions library-exercise-actions">
+      <button type="button" class="button outline" data-action="library-exercise-again">Пройти ещё раз</button>
+      ${review ? button('#/library/written-reviews', 'Ответы на разбор', 'outline') : ''}
+    </div>
   </div>`;
 }
 
@@ -4234,6 +4247,9 @@ function libraryExerciseRow(active, exercise, index) {
   const request = exercisePending(active.profileId).get(exerciseRequestKey(active, exercise));
   const chosen = request?.payload.answer ?? exercise.selected;
   const fixed = Boolean(request || exercise.result);
+  const answerId = heading + '-answer';
+  const written = exercise.kind === 'input';
+  const draft = request?.payload.answer ?? active.exercises.drafts?.get(exerciseRequestKey(active, exercise)) ?? exercise.selected ?? '';
   const position = libraryPosition(exercise.anchor.position);
   return `<li class="memory-card library-exercise" data-library-exercise="${escape(exercise.id)}" aria-labelledby="${heading}">
     <h2 class="library-exercise-question" id="${heading}" tabindex="-1">${cardText(exercise.question)}</h2>
@@ -4243,11 +4259,13 @@ function libraryExerciseRow(active, exercise, index) {
     ${personalLessonControl(active, 'library-exercise-personal-add')}
     <form data-library-exercise-form aria-describedby="${errorId}">
       <fieldset${fixed ? ' disabled' : ''}>
-        <legend class="sr-only">Выберите один ответ</legend>
-        ${exercise.options.map((option, index) => `<label class="library-exercise-option">
+        ${written ? `<label for="${answerId}">Ответ по-японски</label>
+          <textarea id="${answerId}" name="answer" rows="3" maxlength="240" required lang="ja">\n${escape(draft)}</textarea>`
+          : `<legend class="sr-only">Выберите один ответ</legend>
+          ${exercise.options.map((option, index) => `<label class="library-exercise-option">
           <input type="radio" name="answer" value="${index}" required${chosen === option ? ' checked' : ''}>
           <span>${cardText(option)}</span>
-        </label>`).join('')}
+        </label>`).join('')}`}
       </fieldset>
       ${fixed ? '' : '<button type="submit" class="button primary">Ответить</button>'}
     </form>
@@ -4265,6 +4283,8 @@ function renderLibraryExercises(active, focus) {
   if (!panel) return;
   const view = active.exercises;
   const keepFocus = Boolean(focus) || panel.contains(document.activeElement);
+  const currentInput = !focus && panel.contains(document.activeElement) &&
+    document.activeElement.matches('textarea[name="answer"]') ? document.activeElement : null;
   panel.hidden = !active.source;
   panel.innerHTML = active.source ? `<button class="button outline" type="button" data-action="library-exercises-toggle"
     aria-expanded="${Boolean(view?.open)}" aria-controls="library-exercises-content">Задания по тексту</button>
@@ -4282,8 +4302,9 @@ function renderLibraryExercises(active, focus) {
       </div>
     </div>` : '';
   if (keepFocus) {
-    const target = focus ? panel.querySelector(focus) : null;
+    const target = focus ? panel.querySelector(focus) : currentInput && panel.querySelector('#' + currentInput.id);
     (target ?? panel.querySelector('[data-action="library-exercises-toggle"]'))?.focus();
+    if (currentInput && target) target.setSelectionRange(currentInput.selectionStart, currentInput.selectionEnd);
   }
 }
 
@@ -4346,8 +4367,14 @@ async function answerLibraryExercise(active, exercise, answer) {
   const requests = exercisePending(active.profileId);
   const key = exerciseRequestKey(active, exercise);
   let pending = requests.get(key);
-  if (pending?.busy || (!pending && !exercise.options.includes(answer))) return;
+  const written = exercise.kind === 'input';
+  if (pending?.busy || (!pending && (written ? typeof answer !== 'string' || answer.length > 240 : !exercise.options.includes(answer)))) return;
   const selector = `[data-library-exercise="${CSS.escape(exercise.id)}"]`;
+  if (!pending && written && !answer.trim()) {
+    exercise.error = 'Введите ответ по-японски.';
+    renderLibraryExercises(active, selector + ' .library-exercise-error');
+    return;
+  }
   if (!navigator.onLine) {
     hideUnverifiedExercises(active, 'Задания доступны при подключении к серверу.', '#library-exercises-error');
     return;
@@ -4374,7 +4401,8 @@ async function answerLibraryExercise(active, exercise, answer) {
     const result = data?.result;
     if (data?.profileId !== active.profileId || result?.exerciseId !== exercise.id || result.version !== exercise.version ||
         result.source?.id !== active.sourceId || result.source?.fragmentSha256 !== exercise.anchor.fragmentSha256 ||
-        result.source.offset !== exercise.anchor.offset) {
+        result.source.offset !== exercise.anchor.offset ||
+        (written && (result.kind !== 'input' || !['correct', 'review'].includes(result.status)))) {
       if (current()) hideUnverifiedExercises(active, 'Не удалось подтвердить профиль или версию задания.', '#library-exercises-error');
       return;
     }
@@ -4436,7 +4464,94 @@ function handleLibraryExercises(active, control) {
   else if (action === 'library-exercise-again') {
     exercise.result = null;
     exercise.selected = null;
-    renderLibraryExercises(active, `[data-library-exercise="${CSS.escape(exercise.id)}"] input`);
+    active.exercises.drafts?.delete(exerciseRequestKey(active, exercise));
+    renderLibraryExercises(active, `[data-library-exercise="${CSS.escape(exercise.id)}"] [name="answer"]`);
+  }
+}
+
+function writtenReviewsPage() {
+  return `<a class="text-link back" href="#/library">Библиотека</a>
+    <header class="page-heading"><h1 id="written-reviews-title" tabindex="-1">Ответы на разбор</h1></header>
+    <p class="form-error" id="written-reviews-error" role="alert"></p>
+    <div id="written-reviews-results"></div>`;
+}
+
+function writtenReviewRow(record) {
+  const { source } = record;
+  const available = record.available === true && source;
+  const exact = available ? libraryHref(source.id, {
+    offset: source.offset, exact: true, anchor: source,
+    paragraph: source.position?.kind === 'docx-paragraph' ? source.position.index : undefined,
+    exercise: { exerciseId: record.exerciseId, exerciseVersion: record.version },
+  }) : null;
+  return `<li class="memory-card library-written-review" data-library-written-review>
+    <h2 tabindex="-1">${available ? cardText(record.question) : 'Задание недоступно'}</h2>
+    <p class="meta">${cardTime(record.answeredAt)}</p>
+    <p>Ваш ответ</p>
+    <p class="library-fragment-text" lang="ja">${escape(record.answer)}</p>
+    ${available ? `<p class="library-fragment-text">Пример ответа: ${cardText(record.example)}</p>
+      <p class="library-fragment-text">${cardText(record.explanation)}</p>
+      <p class="meta">${cardText(source.displayName)} · ${escape(libraryPosition(source.position))}</p>
+      <a class="text-link" href="${escape(exact)}">Открыть задание</a>` : ''}
+  </li>`;
+}
+
+function renderWrittenReviews(active) {
+  if (writtenReviewsView !== active) return;
+  main.querySelector('#written-reviews-error').textContent = active.error;
+  main.querySelector('#written-reviews-results').innerHTML = `
+    ${active.answers.length ? `<ol class="library-fragments" aria-label="Сохранённые ответы">
+      ${active.answers.map(writtenReviewRow).join('')}</ol>` : ''}
+    ${active.controller ? '<p role="status">Загружаем ответы…</p>' :
+      active.loaded && !active.answers.length ? '<p>Ответов на разбор пока нет.</p>' : ''}
+    ${active.error && navigator.onLine ?
+      '<button class="button outline library-more" type="button" data-action="written-reviews-reload">Обновить ответы</button>' : ''}
+    ${active.hasMore && !active.error && !active.controller ?
+      '<button class="button outline library-more" type="button" data-action="written-reviews-more">Ещё ответы</button>' : ''}`;
+}
+
+async function loadWrittenReviews(active, append = false, focus = false) {
+  if (writtenReviewsView !== active || active.controller) return;
+  const { profileId } = active;
+  if (!navigator.onLine || !profileId) {
+    active.error = 'Ответы доступны в локальном профиле при подключении к серверу.';
+    renderWrittenReviews(active);
+    return;
+  }
+  const offset = append ? active.answers.length : 0;
+  const controller = active.controller = new AbortController();
+  const current = () => writtenReviewsView === active && active.controller === controller;
+  active.error = '';
+  renderWrittenReviews(active);
+  try {
+    const params = new URLSearchParams({ offset, limit: 30 });
+    const [sessionProfile, data] = await Promise.all([
+      loadAppSession(), request('library/written-reviews?' + params, {
+        cache: 'no-store', signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]),
+      }),
+    ]);
+    if (!current()) return;
+    if (data.profileId !== profileId || sessionProfile !== profileId || offline.profileId !== profileId) {
+      throw Object.assign(new Error('Локальный профиль изменился. Откройте ответы ещё раз.'), { status: 409 });
+    }
+    active.answers = append ? [...active.answers, ...data.answers] : data.answers;
+    active.hasMore = data.hasMore;
+    active.loaded = true;
+  } catch (error) {
+    if (!current()) return;
+    active.answers = [];
+    active.loaded = false;
+    active.hasMore = false;
+    active.error = error.message && error.status ? error.message : 'Не удалось загрузить ответы. Проверьте подключение к серверу.';
+  } finally {
+    if (current()) {
+      active.controller = null;
+      renderWrittenReviews(active);
+      if (focus && document.activeElement === document.body) {
+        (main.querySelector(`[data-library-written-review]:nth-child(${offset + 1}) h2`) ??
+          main.querySelector('#written-reviews-title')).focus();
+      }
+    }
   }
 }
 
@@ -5403,7 +5518,7 @@ function loadAppSession() {
       libraryExercisePending = null;
       annotationWorkspace = null;
       practiceWorkspaces.clear();
-      if (knowledgeLibrary || cardLibrary?.screen?.fromLibrary || glossaryView || annotationsView ||
+      if (knowledgeLibrary || writtenReviewsView || cardLibrary?.screen?.fromLibrary || glossaryView || annotationsView ||
           annotationEditor || offlineReading || coverageView || foundationsView || closeLessonRoute || closeRecovery ||
           closeRecoveryPractice || closeSenseiCafe || closeSenseiConversation || closeSenseiWorkspace || closeSenseiRepair ||
           closeSenseiSession || closePhonetics || closePersonalLessons ||
@@ -5612,6 +5727,10 @@ main.addEventListener('click', event => {
     handleLibraryExercises(knowledgeLibrary, control);
     return;
   }
+  if (action === 'written-reviews-more' || action === 'written-reviews-reload') {
+    if (writtenReviewsView) void loadWrittenReviews(writtenReviewsView, action === 'written-reviews-more', true);
+    return;
+  }
   if (action === 'library-save-offline') {
     void saveLibraryCopy(knowledgeLibrary);
     return;
@@ -5782,7 +5901,10 @@ main.addEventListener('submit', async event => {
     event.preventDefault();
     const active = knowledgeLibrary;
     const exercise = active && libraryExerciseFor(active, event.target);
-    if (exercise) await answerLibraryExercise(active, exercise, exercise.options[new FormData(event.target).get('answer')]);
+    if (exercise) {
+      const answer = new FormData(event.target).get('answer');
+      await answerLibraryExercise(active, exercise, exercise.kind === 'input' ? answer : exercise.options[answer]);
+    }
     return;
   }
   if (event.target.id === 'annotation-note-form') {
@@ -5903,6 +6025,13 @@ main.addEventListener('submit', async event => {
 
 main.addEventListener('input', event => {
   recordFoundationDraft(event.target);
+  if (event.target.matches('textarea[name="answer"][id^="library-exercise-question-"]') && knowledgeLibrary?.exercises) {
+    const active = knowledgeLibrary;
+    const exercise = libraryExerciseFor(active, event.target);
+    if (exercise?.kind === 'input') {
+      (active.exercises.drafts ??= new Map()).set(exerciseRequestKey(active, exercise), event.target.value);
+    }
+  }
   if (event.target.id === 'candidate-daily-limit') candidateView.limitDraft = event.target.value;
   if (event.target.id === 'glossary-query' && glossaryView) resetGlossaryOutput(glossaryView);
   if (event.target.id === 'annotation-text' && annotationEditor) {
@@ -5923,6 +6052,7 @@ window.addEventListener('online', () => {
   void updateOffline('online');
   renderLibrarySaveControls(knowledgeLibrary);
   if (knowledgeLibrary?.source && knowledgeLibrary.exercises?.open) void loadLibraryExercises(knowledgeLibrary);
+  if (writtenReviewsView) void loadWrittenReviews(writtenReviewsView);
   if (offlineReading) void loadOfflineReading(offlineReading);
   else void checkOfflineLibrary().catch(() => {});
   if (coverageView) {
@@ -5941,6 +6071,11 @@ window.addEventListener('offline', () => {
   renderOffline();
   renderLibrarySaveControls(knowledgeLibrary);
   if (knowledgeLibrary?.exercises?.open) hideUnverifiedExercises(knowledgeLibrary, 'Задания доступны при подключении к серверу.');
+  if (writtenReviewsView) {
+    writtenReviewsView.controller?.abort();
+    Object.assign(writtenReviewsView, { controller: null, answers: [], loaded: false, hasMore: false });
+    void loadWrittenReviews(writtenReviewsView);
+  }
   if (offlineReading) void loadOfflineReading(offlineReading);
   if (coverageView) resetCoverageLocal(coverageView);
 });

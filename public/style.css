@@ -447,6 +447,9 @@ textarea#lesson-route-answer { resize: vertical; }
 .library-exercise-option input { width: auto; margin: 0; flex: none; }
 .library-exercise-option > span { white-space: pre-wrap; min-width: 0; }
 .library-exercise-result { margin-top: .65rem; }
+.library-exercise textarea { width: 100%; max-width: 100%; resize: vertical; }
+.library-written-review { overflow-wrap: anywhere; }
+.library-written-review h2 { white-space: pre-wrap; }
 .library-annotation-actions { display: contents; }
 .library-more { margin-top: 1rem; }
 #knowledge-library button[aria-disabled="true"] { cursor: wait; opacity: .68; }

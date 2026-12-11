@@ -2063,7 +2063,7 @@ async function localLibraryExercises(request) {
   if (!isCardText(profileId, 128) || !profileId || typeof exerciseId !== 'string' || !exerciseIdPattern.test(exerciseId) ||
       typeof version !== 'string' || !fragmentDigest.test(version) || !isUuid(requestId) ||
       !isCardText(answer, 240) || !answer.trim()) {
-    throw new RequestError(400, 'Проверьте задание, версию и выбранный ответ.');
+    throw new RequestError(400, 'Проверьте задание, версию и ответ.');
   }
   const store = await openLocalKnowledge();
   try {
@@ -2071,8 +2071,20 @@ async function localLibraryExercises(request) {
     const outcome = store?.checkPracticeExercise({ exerciseId, version, requestId, answer });
     if (!outcome || outcome.status === 'unavailable') throw unavailable();
     if (outcome.status === 'conflict') throw new RequestError(409, 'Задание или отправленный ответ изменились. Обновите список.');
-    if (outcome.status !== 'ok') throw new RequestError(400, 'Выберите один из вариантов ответа.');
+    if (outcome.status !== 'ok') throw new RequestError(400, 'Проверьте формат ответа в задании.');
     return { profileId, result: outcome.result };
+  } finally {
+    store?.close();
+  }
+}
+
+async function localLibraryWrittenReviews(request) {
+  const { searchParams } = new URL(request.url, 'http://localhost');
+  const pagination = listPage(searchParams, 30);
+  const store = await openLocalKnowledge();
+  try {
+    const result = store?.writtenReviews(pagination) ?? { answers: [], hasMore: false };
+    return { profileId: progress.profileId(), ...result };
   } finally {
     store?.close();
   }
@@ -2331,6 +2343,8 @@ const server = createServer(async (request, response) => {
       json(response, 200, await localReadingPreferences(request));
     } else if ((method === 'GET' || method === 'POST') && path === '/api/library/exercises') {
       json(response, 200, await localLibraryExercises(request));
+    } else if (method === 'GET' && path === '/api/library/written-reviews') {
+      json(response, 200, await localLibraryWrittenReviews(request));
     } else if ((method === 'GET' || method === 'POST') && path === '/api/library/annotations') {
       json(response, 200, await localAnnotations(request));
     } else if ((method === 'GET' || method === 'POST') && path === '/api/library/personal-lessons') {
