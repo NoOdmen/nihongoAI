@@ -43,7 +43,7 @@ import { defaultProfileDir, progressFilename } from './lib/profile.mjs';
 import { openKnowledgeStore } from './lib/knowledge-store.mjs';
 import { loadSourceRegistry } from './lib/source-registry.mjs';
 import { buildSkillProgress } from './lib/skill-progress.mjs';
-import { buildStudyPlan, studyDurations } from './lib/study-plan.mjs';
+import { buildStudyPlan, senseiSessionDurations, studyDurations } from './lib/study-plan.mjs';
 import { createSimulatedTutorProvider, createTutor } from './lib/tutor.mjs';
 
 const publicDir = join(import.meta.dirname, 'public');
@@ -167,6 +167,7 @@ const staticFiles = new Map([
   ['/sensei-cafe.js', ['sensei-cafe.js', 'text/javascript; charset=utf-8']],
   ['/sensei-conversation.js', ['sensei-conversation.js', 'text/javascript; charset=utf-8']],
   ['/sensei-workspace.js', ['sensei-workspace.js', 'text/javascript; charset=utf-8']],
+  ['/sensei-session.js', ['sensei-session.js', 'text/javascript; charset=utf-8']],
   ['/sensei-repair.js', ['sensei-repair.js', 'text/javascript; charset=utf-8']],
   ['/sensei-voice-controls.js', ['sensei-voice-controls.js', 'text/javascript; charset=utf-8']],
   ['/sensei-stream.js', ['sensei-stream.js', 'text/javascript; charset=utf-8']],
@@ -459,13 +460,35 @@ async function studyPlan(request) {
   } else {
     minutes = await progress.studyMinutes();
   }
+  return { ...await planForMinutes(minutes, mode), durations: studyDurations };
+}
+
+async function planForMinutes(minutes, mode) {
   const state = await progress.snapshot();
-  const transfers = mode === 'today' && progress.transferStatus ? currentTransferSchedule() : undefined;
-  const beginnerFoundations = mode === 'today' ? remainingBeginnerFoundations(progress.learningEntry?.()) : 0;
-  return {
-    ...buildStudyPlan({ course, state, memory: progress.listCards?.() ?? null, minutes, mode, transfers, beginnerFoundations }),
-    durations: studyDurations,
-  };
+  const useTodayQueue = mode === 'today' || mode === 'session';
+  const transfers = useTodayQueue && progress.transferStatus ? currentTransferSchedule() : undefined;
+  const beginnerFoundations = useTodayQueue ? remainingBeginnerFoundations(progress.learningEntry?.()) : 0;
+  return buildStudyPlan({ course, state, memory: progress.listCards?.() ?? null, minutes, mode, transfers, beginnerFoundations,
+    ...(mode === 'session' ? { guidedLessonIds: [...lessonRoutes.keys()] } : {}) });
+}
+
+async function localSenseiSession(request) {
+  const profileId = progress.profileId?.();
+  if (!profileId) throw new RequestError(501, 'Занятие Sensei доступно в локальном профиле SQLite.');
+  const { searchParams } = new URL(request.url, 'http://localhost');
+  const initial = searchParams.get('minutes');
+  const budget = searchParams.get('remaining');
+  const duration = initial === null ? await progress.studyMinutes() : Number(initial);
+  const remaining = budget === null ? duration : Number(budget);
+  if (!senseiSessionDurations.includes(duration) || (initial !== null && initial !== String(duration)) ||
+      searchParams.getAll('minutes').length > 1) {
+    throw new RequestError(400, 'Выберите длительность занятия из списка.');
+  }
+  if (!Number.isSafeInteger(remaining) || remaining < 0 || remaining > duration ||
+      (budget !== null && budget !== String(remaining)) || searchParams.getAll('remaining').length > 1) {
+    throw new RequestError(400, 'Укажите остаток времени в пределах занятия.');
+  }
+  return { profileId, duration, durations: senseiSessionDurations, ...await planForMinutes(remaining, 'session') };
 }
 
 function remainingBeginnerFoundations(learningEntry) {
@@ -1643,6 +1666,8 @@ const server = createServer(async (request, response) => {
       json(response, 200, await localLearningEntry(request));
     } else if ((method === 'GET' || method === 'PUT') && path === '/api/sensei-workspace') {
       await localSenseiWorkspace(request, response);
+    } else if (method === 'GET' && path === '/api/sensei-session') {
+      json(response, 200, await localSenseiSession(request));
     } else if ((method === 'GET' || method === 'POST') && path === '/api/sensei-repair') {
       json(response, 200, await localSenseiRepair(request));
     } else if ((method === 'GET' || method === 'POST') && path === '/api/foundations') {

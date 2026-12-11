@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { loadCourse } from '../lib/course.mjs';
 import { projectProgress } from '../lib/progress-state.mjs';
-import { buildStudyPlan, defaultStudyMinutes, studyDurations } from '../lib/study-plan.mjs';
+import { buildStudyPlan, defaultStudyMinutes, senseiSessionDurations, studyDurations } from '../lib/study-plan.mjs';
 
 const course = loadCourse(new URL('../public/course.json', import.meta.url));
 const diagnosticIds = new Set(course.diagnostic.map(question => question.id));
@@ -139,4 +139,91 @@ test('Сегодня предлагает начальные упражнени�
   const plan = buildStudyPlan({ course, state: progress(), memory: memory(1, 8, 0), minutes: 10,
     mode: 'today', beginnerFoundations: 2 });
   assert.deepEqual(plan.steps.map(({ kind, minutes }) => [kind, minutes]), [['cards', 1], ['foundations', 4]]);
+});
+
+function session(minutes, options = {}) {
+  return buildStudyPlan({ course, state: progress(), minutes, mode: 'session', ...options });
+}
+
+test('занятие Sensei принимает оставшиеся минуты и не завышает бюджет', () => {
+  assert.deepEqual(senseiSessionDurations, [5, ...studyDurations]);
+  assert.ok(Object.isFrozen(senseiSessionDurations));
+  assert.deepEqual(session(0, { memory: memory(10, 4, 0) }).steps, []);
+  assert.deepEqual(session(1).steps, []);
+  assert.deepEqual(session(1, { memory: memory(3, 5, 0) }).steps.map(({ kind, limit }) => [kind, limit]), [['cards', 1]]);
+  for (const invalid of [-1, 1.5, '5', 121, NaN, undefined]) {
+    const result = session(invalid);
+    assert.equal(result.minutes, 0);
+    assert.equal(result.usedMinutes, 0);
+  }
+  const [intro, cafe] = course.lessons;
+  const state = progress([[intro.exercises[0], 'lesson', false], [cafe.exercises[0], 'lesson', false]]);
+  const transfers = [{ status: 'due' }, { status: 'due' }, { status: 'waiting', dueAt: nextDueAt }];
+  for (let minutes = 0; minutes <= 120; minutes++) {
+    const result = session(minutes, { state, memory: memory(3, 20, 1), transfers });
+    assert.equal(result.minutes, minutes);
+    assert.equal(result.usedMinutes + result.remainingMinutes, minutes);
+    assert.equal(result.usedMinutes, result.steps.reduce((sum, step) => sum + step.minutes, 0));
+    assert.ok([result.usedMinutes, result.remainingMinutes].every(value => Number.isInteger(value) && value >= 0));
+    assert.ok(result.steps.every(step => Number.isInteger(step.minutes) && step.minutes > 0));
+  }
+});
+
+test('короткое занятие сохраняет порядок очередей «Сегодня» и не добавляет новые карточки', () => {
+  const [intro, cafe] = course.lessons;
+  const state = progress([[intro.exercises[0], 'lesson', false], [cafe.exercises[0], 'lesson', false]]);
+  const transfers = [{ status: 'due' }, { status: 'due' }, { status: 'waiting', dueAt: nextDueAt }];
+  const result = session(10, { state, memory: memory(3, 20, 1), transfers });
+  assert.deepEqual(result.steps.map(({ kind, limit, minutes }) => [kind, limit, minutes]), [
+    ['errors', 2, 4], ['cards', 3, 3], ['transfers', 1, 2],
+  ]);
+  assert.deepEqual(result.deferred, { errors: 0, cards: 0, transfers: 1 });
+  assert.deepEqual(result.transfers, { due: 2, nextDueAt });
+  assert.equal(result.remainingMinutes, 1);
+  assert.deepEqual(result.nextLesson, { id: cafe.id, title: cafe.title });
+});
+
+test('диагностика и кана ограничены количеством доступных заданий по две минуты', () => {
+  const initial = session(5);
+  assert.deepEqual(initial.steps.map(({ kind, limit, minutes }) => [kind, limit, minutes]), [['diagnostic', 2, 4]]);
+  assert.equal(initial.remainingMinutes, 1);
+  const partial = session(8, { state: progress(diagnose(true, true)) });
+  assert.deepEqual(partial.steps.map(({ kind, limit, minutes }) => [kind, limit, minutes]), [['diagnostic', 1, 2]]);
+  const foundations = (minutes, beginnerFoundations) => session(minutes, { beginnerFoundations }).steps[0];
+  assert.equal(foundations(5, 10).kind, 'foundations');
+  assert.equal(foundations(5, 10).limit, 2);
+  assert.equal(foundations(5, 10).minutes, 4);
+  assert.equal(foundations(120, 10).limit, 3);
+  assert.equal(foundations(120, 10).minutes, 6);
+  assert.equal(foundations(120, 1).limit, 1);
+  assert.equal(foundations(120, 1).minutes, 2);
+  assert.deepEqual(session(1, { beginnerFoundations: 4 }).steps, []);
+  const today = buildStudyPlan({ course, state: progress(), memory: memory(5, 0, 0), minutes: 10, mode: 'today' });
+  assert.equal(today.steps.at(-1).minutes, 5);
+  assert.equal(Object.hasOwn(today.steps.at(-1), 'limit'), false);
+  assert.equal(buildStudyPlan({ course, state: progress(), minutes: 5 }).minutes, defaultStudyMinutes);
+});
+
+test('одно задание берётся только из начатого обычного урока без решённых и ошибочных', () => {
+  const [intro, cafe, meeting] = course.lessons;
+  const [solved, pending, untouched] = cafe.exercises;
+  const state = progress([[solved, 'lesson', true], [pending, 'lesson', false]]);
+  const short = session(5, { state });
+  assert.deepEqual(short.steps.map(({ kind, minutes }) => [kind, minutes]), [['errors', 2], ['exercise', 2]]);
+  assert.deepEqual(short.steps[1], { kind: 'exercise', lessonId: cafe.id, exerciseId: untouched.id, title: cafe.title,
+    minutes: 2, reason: 'В оставшееся время можно выполнить одно задание из начатого урока.' });
+  assert.deepEqual(short.nextLesson, { id: cafe.id, title: cafe.title });
+
+  const attemptedAll = progress([[solved, 'lesson', true], [pending, 'lesson', false], [untouched, 'lesson', true]]);
+  assert.deepEqual(session(5, { state: attemptedAll }).steps.map(step => step.kind), ['errors']);
+  const lessonsNotStarted = session(5, { state: progress(diagnose(false, true, true)) });
+  assert.deepEqual(lessonsNotStarted.steps.map(step => step.kind), ['errors']);
+  assert.equal(lessonsNotStarted.nextLesson.id, intro.id);
+
+  const guided = session(6, { state: progress([[meeting.exercises[0], 'lesson', true]]), guidedLessonIds: [meeting.id] });
+  assert.deepEqual(guided.steps, []);
+  assert.equal(guided.nextLesson.id, meeting.id);
+  const roomForOneLesson = session(10, { state: progress([[intro.exercises[0], 'lesson', true]]) });
+  assert.deepEqual(roomForOneLesson.steps.map(step => [step.kind, step.lessonId]), [['lesson', intro.id]]);
+  assert.equal(roomForOneLesson.nextLesson.id, cafe.id);
 });

@@ -135,7 +135,8 @@ export function mountSenseiWorkspace(root, { profileId, request, escape, lessons
           `<button type="button" class="button outline" data-sensei-reload>${changedProfile ? 'Открыть текущий профиль' : 'Повторить загрузку'}</button>`}`;
     } else {
       const { recommendation, roles } = renderActivities();
-      root.innerHTML = `${recommendation}<div class="sensei-workspace-grid">${renderProfile(view.profile)}${renderForm()}</div>
+      root.innerHTML = `<div class="actions"><a class="button primary" href="#/sensei/session">Собрать занятие</a></div>
+        ${recommendation}<div class="sensei-workspace-grid">${renderProfile(view.profile)}${renderForm()}</div>
         <div class="sensei-workspace-grid">${roles}</div>`;
       updateForm();
     }

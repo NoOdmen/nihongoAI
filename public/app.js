@@ -12,6 +12,7 @@ import { mountSenseiCafe } from './sensei-cafe.js';
 import { mountSenseiConversation, syncConversationDraftProfile } from './sensei-conversation.js';
 import { mountSenseiWorkspace } from './sensei-workspace.js';
 import { mountSenseiRepair } from './sensei-repair.js';
+import { mountSenseiSession, readSenseiBudget, senseiSessionHref, withSenseiBudget } from './sensei-session.js';
 import { mountPhonetics, validPhoneticsId } from './phonetics.js';
 
 const main = document.querySelector('#content');
@@ -65,6 +66,7 @@ let closeSenseiCafe;
 let closeSenseiConversation;
 let closeSenseiWorkspace;
 let closeSenseiRepair;
+let closeSenseiSession;
 let repairExerciseIds = new Set();
 let closePhonetics;
 let guidedLessonIds = new Set();
@@ -112,6 +114,11 @@ function guidedTransferLink(lessonId) {
   return '#/lesson/' + encodeURIComponent(lessonId) + '?guided=delayed';
 }
 
+function studyTransferLink(lessonId) {
+  const href = guidedTransferLink(lessonId);
+  return route.sessionBudget ? withSenseiBudget(href, route.sessionBudget) : href;
+}
+
 function heading(kicker, title, description) {
   return `<header class="page-heading">
     <p class="eyebrow">${escape(kicker)}</p>
@@ -134,7 +141,7 @@ function updateNav() {
     ['progress', '#/progress', 'Прогресс'],
   ] : [offlineLink]).map(([page, href, label]) => {
     const active = page === route.page || (page === 'home' && ['lesson', 'diagnostic'].includes(route.page)) ||
-      (page === 'sensei' && route.page === 'sensei-repair') ||
+      (page === 'sensei' && ['sensei-repair', 'sensei-session'].includes(route.page)) ||
       (page === 'plan' && route.page === 'coverage') ||
       (page === 'progress' && ['recovery', 'recovery-practice', 'phonetics'].includes(route.page)) ||
       (page === 'today' && route.page === 'transfers') ||
@@ -514,7 +521,8 @@ function reviewPage() {
 function diagnosticPage() {
   if (route.exercise) return targetedPracticePage('Входная диагностика', 'Диагностическое задание');
   return `${heading('Стартовый маршрут · N5', 'Входная диагностика',
-    'Выполните короткую проверку знакомых тем. По первому пробелу подберём, с какого урока начать.')}
+    route.limit ? 'Ответьте на вопросы этой части. Ответы сохранятся для следующего занятия.' :
+      'Выполните короткую проверку знакомых тем. По первому пробелу подберём, с какого урока начать.')}
     <section class="practice narrow" id="practice" aria-label="Диагностика"></section>`;
 }
 
@@ -983,6 +991,16 @@ function senseiRepairPage() {
     <div id="sensei-repair" class="sensei-workspace"><p role="status">Загружаем ошибки…</p></div>`;
 }
 
+function senseiSessionPage() {
+  return `${senseiBack()}<header class="page-heading"><h1 tabindex="-1">Занятие Sensei</h1></header>
+    <div id="sensei-session" class="sensei-workspace"><p role="status">Собираем занятие…</p></div>`;
+}
+
+function senseiSessionBack(budget) {
+  return budget ? `<a class="text-link back sensei-workspace-back" href="${escape(senseiSessionHref(budget))}"
+    data-sensei-session-back>К занятию Sensei</a>` : '';
+}
+
 function pronunciationHref(pronunciation, from) {
   if (!validPhoneticsId(pronunciation?.exerciseId) || !validPhoneticsId(pronunciation.wordId) ||
       !Object.hasOwn(conversationReviewLinks, from)) return '';
@@ -992,17 +1010,21 @@ function pronunciationHref(pronunciation, from) {
 function readRoute() {
   const [path, query] = location.hash.split('?');
   const [, page, id, documentId] = path.split('/');
+  const params = new URLSearchParams(query);
+  const rawLimit = params.get('limit');
+  const amount = Number(rawLimit);
+  const limit = /^[1-9]\d*$/u.test(rawLimit ?? '') && Number.isSafeInteger(amount) ? amount : null;
   if (page === 'library' && id === 'offline') return { page: 'library-offline', sourceId: documentId || '' };
   if (page === 'offline' || !course) return { page: 'offline' };
   if (page === 'sensei' && id === 'review') {
-    const exerciseId = new URLSearchParams(query).get('exercise');
+    const exerciseId = params.get('exercise');
     return { page: 'sensei-repair', exerciseId: repairExerciseIds.has(exerciseId) ? exerciseId : null };
   }
-  if (page === 'foundations') return { page, unitId: id || '' };
+  if (page === 'sensei' && id === 'session') return { page: 'sensei-session', budget: readSenseiBudget(params) };
+  if (page === 'foundations') return { page, unitId: id || '', limit: id ? null : limit };
   if (page === 'recovery') return { page, skillId: /^[a-z]+$/u.test(id ?? '') ? id : '' };
   if (page === 'recovery-practice') return { page, blockId: /^[a-z][a-z0-9-]+$/u.test(id ?? '') ? id : '' };
   if (page === 'phonetics') {
-    const params = new URLSearchParams(query);
     const sample = params.get('sample');
     const from = params.get('from');
     const requested = id !== undefined || params.has('sample');
@@ -1012,14 +1034,9 @@ function readRoute() {
         wordId: validPhoneticsId(sample) ? sample : null,
       } : null };
   }
-  if (page === 'transfers') {
-    const value = new URLSearchParams(query).get('limit');
-    const limit = Number(value);
-    return { page, unitId: id || '', limit: /^[1-9]\d*$/u.test(value) && Number.isSafeInteger(limit) ? limit : null };
-  }
+  if (page === 'transfers') return { page, unitId: id || '', limit };
   if (page === 'cards' && id === 'candidates') return { page: 'candidates' };
   if (page === 'coverage') {
-    const params = new URLSearchParams(query);
     const level = params.get('level');
     const topic = params.get('topic');
     return { page, level: coverageLevels.includes(level) ? level : coverageLevels[0],
@@ -1027,7 +1044,6 @@ function readRoute() {
   }
   if (page === 'library' && id === 'notes') return { page: 'library-notes' };
   if (page === 'library') {
-    const params = new URLSearchParams(query);
     return { page, sourceId: id || '', q: id ? params.get('q') ?? '' : '',
       offset: id ? libraryIndex(params.get('offset')) ?? 0 : 0, exact: Boolean(id && params.has('offset')),
       paragraph: id ? libraryIndex(params.get('paragraph'), 1) : undefined };
@@ -1035,7 +1051,6 @@ function readRoute() {
   if (page === 'lesson') {
     const lesson = course.lessons.find(item => item.id === id);
     if (lesson) {
-      const params = new URLSearchParams(query);
       const exercise = lesson.exercises.find(item => item.id === params.get('exercise'));
       const localConversation = !exercise && Boolean(offline.profileId);
       const cafe = localConversation && lesson.id === 'cafe-order';
@@ -1052,11 +1067,11 @@ function readRoute() {
     }
   }
   if (page === 'diagnostic') {
-    const exerciseId = new URLSearchParams(query).get('exercise');
-    return { page, exercise: course.diagnostic.find(item => item.id === exerciseId) };
+    const exerciseId = params.get('exercise');
+    const exercise = course.diagnostic.find(item => item.id === exerciseId);
+    return { page, exercise, limit: exercise ? null : limit };
   }
   if (page === 'review') {
-    const params = new URLSearchParams(query);
     for (const kind of ['errors', 'cards']) {
       const value = params.get(kind);
       const limit = Number(value);
@@ -1068,13 +1083,14 @@ function readRoute() {
 }
 
 function createRound(mode, lesson, restart = false) {
-  const { batch, exercise } = route;
+  const { batch, exercise, limit } = route;
   const alreadyCompleted = Boolean(exercise && mode === 'diagnostic' && Object.hasOwn(state.diagnostics, exercise.id));
   let items;
   if (exercise) {
     items = alreadyCompleted ? [] : [exercise];
   } else if (mode === 'diagnostic') {
     items = course.diagnostic.filter(question => !Object.hasOwn(state.diagnostics, question.id));
+    if (limit) items = items.slice(0, limit);
   } else if (mode === 'review') {
     const pending = batch ? state.pending.slice(0, batch.limit) : state.pending;
     items = pending.map(id => questions.get(id));
@@ -1083,7 +1099,7 @@ function createRound(mode, lesson, restart = false) {
     items = restart ? lesson.exercises : unattempted.length ? unattempted :
       lesson.exercises.filter(question => !state.solved.includes(question.id));
   }
-  return { mode, lesson, batch, items, targeted: Boolean(exercise), alreadyCompleted,
+  return { mode, lesson, batch, items, limit, targeted: Boolean(exercise), alreadyCompleted,
     index: 0, feedback: null, request: null, tutor: null };
 }
 
@@ -1111,17 +1127,23 @@ function render(focus = true) {
   closeSenseiWorkspace = null;
   closeSenseiRepair?.();
   closeSenseiRepair = null;
+  closeSenseiSession?.();
+  closeSenseiSession = null;
   closePhonetics?.();
   closePhonetics = null;
   readingSelection = null;
   if (route.page === 'offline') offline.revealed = null;
   route = readRoute();
   const { page, lesson, batch } = route;
+  if (offline.profileId && ['lesson', 'diagnostic', 'review', 'foundations', 'transfers'].includes(page)) {
+    const budget = readSenseiBudget(new URLSearchParams(location.hash.split('?')[1]), 'session');
+    if (budget.duration !== null && budget.remaining !== null) route.sessionBudget = budget;
+  }
   const pages = { home, plan: planPage, today: todayPage, coverage: coveragePage, review: reviewPage, lesson: lessonPage, diagnostic: diagnosticPage,
     progress: progressPage, cards: cardLibraryPage, candidates: candidatePage, offline: offlinePage,
     library: knowledgeLibraryPage, 'library-notes': annotationsPage, 'library-offline': offlineReadingPage,
     foundations: foundationsPage, transfers: foundationsPage, recovery: recoveryPage, 'recovery-practice': recoveryPracticePage,
-    phonetics: phoneticsPage, sensei: senseiPage, 'sensei-repair': senseiRepairPage };
+    phonetics: phoneticsPage, sensei: senseiPage, 'sensei-repair': senseiRepairPage, 'sensei-session': senseiSessionPage };
   const exercises = page === 'review' ? batch?.kind !== 'cards' :
     page === 'diagnostic' || (page === 'lesson' && !route.guided && !route.dialogue && !route.conversation);
   round = exercises ? createRound(page, lesson) : null;
@@ -1149,7 +1171,7 @@ function render(focus = true) {
   } : null;
   if (coverageView) lastCoverageLevel = coverageView.level;
   updateNav();
-  main.innerHTML = pages[page](lesson);
+  main.innerHTML = senseiSessionBack(route.sessionBudget) + pages[page](lesson);
   studyFocus.sync(page);
   if (round) renderPractice();
   if (route.guided) {
@@ -1186,6 +1208,9 @@ function render(focus = true) {
       state = value;
       updateNav();
     },
+  });
+  if (page === 'sensei-session') closeSenseiSession = mountSenseiSession(main.querySelector('#sensei-session'), {
+    profileId: offline.profileId, budget: route.budget, request, escape, course, refreshProfile: () => loadAppSession(),
   });
   if (cardsView) {
     renderCards(cardsView);
@@ -1253,6 +1278,10 @@ function roundSummary(current) {
       <div class="actions">${button(coverageHref(lastCoverageLevel), 'К карте программы')}${ordinary}</div>`;
   }
   if (mode === 'diagnostic') {
+    const { total, count } = diagnosticStatus();
+    const remaining = total - count;
+    if (current.limit && remaining > 0) return `<h2 tabindex="-1">Шаг диагностики завершён</h2>
+      <p>Осталось вопросов общей диагностики: ${format(remaining)}.</p>`;
     const { lesson: target, gap } = diagnosticChoice();
     return `<h2 tabindex="-1">Диагностика завершена</h2>
       <p>${gap ? 'Начните с первой темы, в которой возникла ошибка.' :
@@ -1425,7 +1454,7 @@ function transferScheduleList(active) {
     }[status] ?? '';
     const title = cardText(item.title);
     const unit = available.get(item.lessonId);
-    const href = item.lessonRoute ? guidedTransferLink(item.lessonId) : foundationHref(item.lessonId, active.page);
+    const href = item.lessonRoute ? studyTransferLink(item.lessonId) : foundationHref(item.lessonId, active.page);
     const open = (status === 'due' && unit) || (status === 'complete' && item.lessonRoute);
     return `<li class="memory-card" data-transfer-lesson="${escape(item.lessonId)}" data-status="${escape(status)}">
       <h2>${open ? `<a class="text-link" href="${escape(href)}">${title}</a>` : title}</h2>
@@ -1441,7 +1470,7 @@ function foundationUnitContent(active) {
       ${unit.intro ? `<p>${cardText(unit.intro)}</p>` : ''}
       <p id="${prefix}-unit-progress" class="foundation-progress" data-supplemental-progress>${foundationProgress([unit], workspace.solved)}</p>
       ${unit.examples?.length ? `<div id="${prefix}-examples"><h2>Примеры</h2>${foundationExamples(unit)}</div>` : ''}
-      ${active.page === 'transfers' && active.limit && !active.unitId ? '<div id="transfer-context"></div>' : ''}
+      ${active.limit && !active.unitId ? `<div id="${prefix}-context"></div>` : ''}
     </section>
     <section class="practice narrow" id="${practicePanelId(active)}" aria-label="Практика раздела"></section>`;
 }
@@ -1531,9 +1560,12 @@ async function loadFoundations(active, focus = false) {
     if (transfer) data.units = dueTransferUnits(data.units, data.schedule, active.limit);
     active.guidedUnits = data.units.filter(unit => unit.lessonRoute);
     const exercises = data.units.filter(unit => !unit.lessonRoute).flatMap(unit => unit.exercises);
-    active.unit = transfer && active.limit && !active.unitId && exercises.length ?
-      { title: 'Отложенные проверки', exercises } :
-      data.units.find(unit => !unit.lessonRoute && unit.id === active.unitId);
+    if (active.limit && !active.unitId && !transfer) {
+      const selected = exercises.filter(question => !active.workspace.solved.has(question.id)).slice(0, active.limit);
+      active.unit = { title: 'Кана и первые фразы', exercises: selected };
+    } else if (transfer && active.limit && !active.unitId && exercises.length) {
+      active.unit = { title: 'Отложенные проверки', exercises };
+    } else active.unit = data.units.find(unit => !unit.lessonRoute && unit.id === active.unitId);
     if (active.unit) active.round = createFoundationRound(active);
     else if (active.unitId && !(transfer && data.schedule.some(item => item.lessonId === active.unitId))) {
       active.error = 'Такого раздела нет. Выберите раздел из списка.';
@@ -1564,6 +1596,16 @@ function foundationSummary(active) {
   const { unit, data, workspace } = active;
   const transfer = active.page === 'transfers';
   const { remaining } = foundationCounts([unit], workspace.solved);
+  if (!transfer && active.limit && !active.unitId) {
+    const allRemaining = foundationCounts(data.units, workspace.solved).remaining;
+    return `<h2 tabindex="-1">${unit.exercises.length ? 'Шаг занятия завершён' : 'На этот шаг заданий нет'}</h2>
+      ${unit.exercises.length ? `<p>${foundationProgress([unit], workspace.solved)}</p>` : ''}
+      ${allRemaining ? `<p>Нерешённых заданий по кане и первым фразам: ${format(allRemaining)}.</p>` : ''}
+      <div class="actions">
+        ${remaining ? '<button class="button primary" type="button" data-action="foundation-again">Повторить оставшиеся</button>' : ''}
+        ${route.sessionBudget ? '' : button(foundationHref(null), 'К разделам', 'outline')}
+      </div>`;
+  }
   const next = transfer ? null : data.units[data.units.indexOf(unit) + 1];
   const guided = transfer && active.limit ? active.guidedUnits : [];
   return `<h2 tabindex="-1">${transfer ? (remaining ? 'Проверка завершена' : 'Проверка пройдена') :
@@ -1572,7 +1614,7 @@ function foundationSummary(active) {
     <div class="actions">
       ${remaining ? '<button class="button primary" type="button" data-action="foundation-again">Повторить оставшиеся</button>' :
         next ? button(escape(foundationHref(next.id)), 'Следующий раздел') : ''}
-      ${guided.map(item => button(guidedTransferLink(item.id), cardText(item.title), 'outline')).join('')}
+      ${guided.map(item => button(escape(studyTransferLink(item.id)), cardText(item.title), 'outline')).join('')}
       ${button(foundationHref(null, active.page), transfer ? 'К отложенным проверкам' : 'К разделам', 'outline')}
     </div>`;
 }
@@ -1583,7 +1625,7 @@ function renderFoundationPractice(active, focus) {
   const practice = main.querySelector('#' + practicePanelId(active));
   const question = round.items[round.index];
   round.attempt = foundationAttempt(active);
-  const context = main.querySelector('#transfer-context');
+  const context = main.querySelector(active.page === 'transfers' ? '#transfer-context' : '#foundation-context');
   if (context) {
     const scene = question && active.data.units.find(item => item.exercises.includes(question));
     context.innerHTML = scene ? `<h2>${cardText(scene.title)}</h2><p>${cardText(scene.intro)}</p>
@@ -4119,7 +4161,8 @@ function loadAppSession() {
       practiceWorkspaces.clear();
       if (knowledgeLibrary || cardLibrary?.screen?.fromLibrary || glossaryView || annotationsView ||
           annotationEditor || offlineReading || coverageView || foundationsView || closeLessonRoute || closeRecovery ||
-          closeRecoveryPractice || closeSenseiCafe || closeSenseiConversation || closeSenseiWorkspace || closeSenseiRepair || closePhonetics ||
+          closeRecoveryPractice || closeSenseiCafe || closeSenseiConversation || closeSenseiWorkspace || closeSenseiRepair ||
+          closeSenseiSession || closePhonetics ||
           ['home', 'plan', 'today', 'progress'].includes(route.page)) {
         render(Boolean(glossaryView || annotationEditor));
       }

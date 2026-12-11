@@ -63,7 +63,7 @@ const files = [
   'public/offline-store.js', 'public/lesson-route.js', 'public/study-focus.js', 'public/recovery.js',
   'public/recovery-audio.js', 'public/recovery-practice.js', 'public/sensei-cafe.js', 'public/sensei-listening.js',
   'public/sensei-voice.js', 'public/sensei-conversation.js', 'public/phonetics.js', 'public/speech-observations.js', 'public/sw.js',
-  'public/sensei-workspace.js', 'public/sensei-repair.js',
+  'public/sensei-workspace.js', 'public/sensei-repair.js', 'public/sensei-session.js',
   'public/sensei-stream.js', 'public/sensei-stream-capture.js', 'public/sensei-stream-worklet.js', 'public/sensei-voice-controls.js',
 ];
 const course = loadCourse(join(root, 'public/course.json'));

@@ -1,0 +1,231 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { launch } from './qa-server.mjs';
+
+const root = resolve(import.meta.dirname, '..');
+const externalPackage = process.env.NIHONGO_PLAYWRIGHT_PATH;
+const { chromium } = await import(externalPackage
+  ? pathToFileURL(resolve(externalPackage, 'index.mjs')).href : 'playwright-core');
+const workspace = await mkdtemp(join(tmpdir(), 'nihongo-sensei-session-'));
+const build = join(workspace, 'release');
+const sessionHash = '#/sensei/session';
+const errors = [];
+let server, browser;
+
+const heading = (page, name) => page.getByRole('heading', { name, exact: true });
+const button = (page, name) => page.getByRole('button', { name, exact: true });
+const sessionNext = page => page.locator('#sensei-session [data-sensei-session-next]');
+const duration = (page, minutes) => page.locator(`#sensei-session [data-sensei-duration="${minutes}"]`);
+
+async function api(segment) {
+  const response = await fetch(server.url + '/api/' + segment);
+  assert.equal(response.status, 200, segment);
+  return response.json();
+}
+
+async function use(control) {
+  await control.waitFor();
+  await control.focus();
+  await control.press('Enter');
+}
+
+async function tabTo(page, control) {
+  await control.waitFor();
+  for (let index = 0; index < 30; index++) {
+    if (await control.evaluate(item => document.activeElement === item)) {
+      await page.keyboard.press('Enter');
+      return;
+    }
+    await page.keyboard.press('Tab');
+  }
+  assert.fail('Ссылка «Собрать занятие» недоступна с Tab.');
+}
+
+function parseHash(hash) {
+  const [route, query] = hash.split('?');
+  return { route, query: new URLSearchParams(query) };
+}
+
+async function assertWidth(page, width) {
+  const view = await page.evaluate(() => ({
+    width: document.documentElement.clientWidth, content: document.documentElement.scrollWidth,
+  }));
+  assert.equal(view.width, width);
+  assert.ok(view.content <= width, `Содержимое шире окна: ${view.content} > ${width}`);
+}
+
+async function openSession(page) {
+  await page.goto(server.url + '/#/sensei');
+  await heading(page, 'Sensei').waitFor();
+  const start = page.getByRole('link', { name: 'Собрать занятие', exact: true });
+  assert.equal(await start.getAttribute('href'), sessionHash);
+  await tabTo(page, start);
+  await heading(page, 'Занятие Sensei').waitFor();
+  await page.locator('#sensei-session [data-sensei-budget]').waitFor();
+}
+
+async function assertSessionBudget(page, minutes, remaining, { reset = false } = {}) {
+  await heading(page, 'Занятие Sensei').waitFor();
+  const contents = new RegExp(`^Выбрано\\s*${minutes} мин\\s*·\\s*Осталось\\s*${remaining} мин$`, 'u');
+  await page.locator('#sensei-session [data-sensei-budget]').filter({ hasText: contents }).waitFor();
+  const { route, query } = parseHash(new URL(page.url()).hash);
+  assert.equal(route, sessionHash);
+  assert.equal(query.get('minutes'), String(minutes));
+  if (!reset || query.has('remaining')) assert.equal(query.get('remaining'), String(remaining));
+  const plan = await api('sensei-session?' + query.toString());
+  assert.equal(plan.duration, minutes);
+  assert.equal(plan.minutes, remaining);
+  await page.getByText('Время указано ориентировочно.', { exact: false }).waitFor();
+  return plan;
+}
+
+async function useLimitedStep(page, target, count, minutes, remaining) {
+  const { route, query } = parseHash(await sessionNext(page).getAttribute('href'));
+  assert.equal(route, target);
+  assert.equal(query.get('limit'), String(count));
+  assert.equal(query.get('session'), String(minutes));
+  assert.equal(query.get('remaining'), String(remaining));
+  await use(sessionNext(page));
+}
+
+async function answer(panel, prompt, value, position) {
+  const question = panel.getByRole('heading', { name: prompt, exact: true });
+  await question.waitFor();
+  await panel.getByText(position, { exact: true }).waitFor();
+  const input = panel.getByLabel('Ваш ответ', { exact: true });
+  if (await input.count()) await input.fill(value);
+  else {
+    const choice = panel.getByRole('radio', { name: value, exact: true });
+    await choice.focus();
+    await choice.press('Space');
+  }
+  await use(panel.getByRole('button', { name: 'Проверить ответ', exact: true }));
+  await panel.locator('.feedback-title').getByText('Верно', { exact: true }).waitFor();
+}
+
+async function returnWithOneMinute(page, width) {
+  const back = page.getByRole('link', { name: 'К занятию Sensei', exact: true });
+  await use(back);
+  const plan = await assertSessionBudget(page, 5, 1);
+  assert.equal(plan.steps.length, 0);
+  const empty = page.locator('[data-sensei-session-empty]');
+  await empty.waitFor();
+  assert.equal(await empty.innerText(), 'В оставшееся время шагов нет.');
+  await page.getByRole('link', { name: 'Завершить занятие', exact: true }).waitFor();
+  assert.equal(await sessionNext(page).count(), 0);
+  await assertWidth(page, width);
+}
+
+async function diagnosticScenario(page, questions) {
+  assert.equal((await api('study-plan')).minutes, 60);
+  await openSession(page);
+  await use(duration(page, 5));
+  const short = await assertSessionBudget(page, 5, 5, { reset: true });
+  assert.equal(short.steps[0].kind, 'diagnostic');
+  assert.equal(short.steps[0].limit, 2);
+  assert.equal(short.steps[0].minutes, 4);
+  await assertWidth(page, 320);
+  await useLimitedStep(page, '#/diagnostic', 2, 5, 1);
+  await heading(page, 'Входная диагностика').waitFor();
+  const practice = page.locator('#practice');
+  await answer(practice, questions[0].prompt, 'は・です', 'Задание 1 из 2');
+  await assertWidth(page, 320);
+  await use(button(page, 'Дальше'));
+  await answer(practice, questions[1].prompt, 'を', 'Задание 2 из 2');
+  await use(button(page, 'К результату'));
+  await heading(page, 'Шаг диагностики завершён').waitFor();
+  assert.equal(await heading(page, questions[2].prompt).count(), 0);
+  const exportBefore = await api('progress/export');
+  assert.deepEqual(exportBefore.attempts.map(({ exerciseId }) => exerciseId), questions.slice(0, 2).map(({ id }) => id));
+  assert.equal(exportBefore.preferences.studyMinutes, 60);
+  await returnWithOneMinute(page, 320);
+
+  const currentUrl = page.url();
+  await page.reload();
+  await page.locator('[data-sensei-session-empty]').waitFor();
+  assert.equal(page.url(), currentUrl);
+  await assertSessionBudget(page, 5, 1);
+  assert.deepEqual(await api('progress/export'), exportBefore);
+
+  await use(duration(page, 10));
+  const expanded = await assertSessionBudget(page, 10, 10, { reset: true });
+  assert.equal(expanded.steps[0].kind, 'diagnostic');
+  assert.equal(expanded.steps[0].limit, 1);
+  await useLimitedStep(page, '#/diagnostic', 1, 10, 8);
+  await heading(page, questions[2].prompt).waitFor();
+  await practice.getByText('Задание 1 из 1', { exact: true }).waitFor();
+  assert.deepEqual(await api('progress/export'), exportBefore);
+}
+
+async function foundationsScenario(page) {
+  assert.equal((await api('study-plan')).minutes, 60);
+  await page.goto(server.url + '/#/');
+  await use(button(page, 'Я не знаю японский вообще'));
+  await page.getByRole('link', { name: 'Начать с каны', exact: true }).waitFor();
+  const { units } = await api('foundations');
+  const [first, second, third] = units[0].exercises;
+  await openSession(page);
+  await use(duration(page, 5));
+  const plan = await assertSessionBudget(page, 5, 5, { reset: true });
+  assert.equal(plan.steps[0].kind, 'foundations');
+  assert.equal(plan.steps[0].limit, 2);
+  assert.equal(plan.steps[0].minutes, 4);
+  await assertWidth(page, 1280);
+  await useLimitedStep(page, '#/foundations', 2, 5, 1);
+  const practice = page.locator('#foundation-practice');
+  await answer(practice, first.prompt, 'あ', 'Задание 1 из 2');
+  await use(button(page, 'Дальше'));
+  await answer(practice, second.prompt, 'うえ', 'Задание 2 из 2');
+  await use(button(page, 'К результату'));
+  await heading(page, 'Шаг занятия завершён').waitFor();
+  assert.equal(await heading(page, third.prompt).count(), 0);
+  const recorded = await api('progress/export');
+  assert.deepEqual(recorded.attempts, []);
+  assert.deepEqual(recorded.foundations.attempts.map(({ exerciseId }) => exerciseId), [first.id, second.id]);
+  assert.equal(recorded.preferences.studyMinutes, 60);
+  await returnWithOneMinute(page, 1280);
+
+  await use(page.getByRole('navigation').getByRole('link', { name: 'План занятия', exact: true }));
+  await heading(page, 'План занятия').waitFor();
+  const norm = minutes => page.locator(`[data-action="plan-duration"][data-minutes="${minutes}"]`);
+  await norm(60).waitFor();
+  assert.equal(await norm(60).getAttribute('aria-pressed'), 'true');
+  const saved = page.waitForResponse(response => new URL(response.url()).pathname === '/api/study-plan' &&
+    response.request().method() === 'PUT');
+  await use(norm(20));
+  assert.equal((await saved).status(), 200);
+  assert.equal((await api('study-plan')).minutes, 20);
+  await page.reload();
+  await norm(20).waitFor();
+  assert.equal(await norm(20).getAttribute('aria-pressed'), 'true');
+}
+
+try {
+  execFileSync(process.execPath, [join(root, 'scripts', 'build.mjs'), build], { stdio: 'inherit' });
+  const { diagnostic } = JSON.parse(await readFile(join(build, 'public', 'course.json'), 'utf8'));
+  browser = await chromium.launch({ executablePath: process.env.NIHONGO_BROWSER, headless: true });
+  for (const [width, scenario] of [[320, page => diagnosticScenario(page, diagnostic)], [1280, foundationsScenario]]) {
+    server = await launch(build, join(workspace, `profile-${width}`));
+    const context = await browser.newContext({ viewport: { width, height: 900 } });
+    try {
+      const page = await context.newPage();
+      page.setDefaultTimeout(15000);
+      page.on('pageerror', error => errors.push(error.message));
+      await scenario(page);
+    } finally {
+      await context.close();
+      await server.stop();
+      server = undefined;
+    }
+  }
+  assert.deepEqual(errors, []);
+  console.log('Занятие Sensei проверено в Chromium на 320 и 1280 px: диагностика, основы, остаток, новый бюджет и отдельная норма.');
+} finally {
+  await browser?.close();
+  await server?.stop();
+  await rm(workspace, { force: true, recursive: true, maxRetries: 3 });
+}

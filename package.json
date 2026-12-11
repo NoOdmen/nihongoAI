@@ -1,6 +1,6 @@
 {
   "name": "nihongoai",
-  "version": "0.2.56",
+  "version": "0.2.57",
   "private": true,
   "type": "module",
   "engines": {
@@ -49,6 +49,7 @@
     "test:sensei-assessment": "node scripts/sensei-assessment-browser-qa.mjs",
     "test:sensei-workspace": "node scripts/sensei-workspace-browser-qa.mjs",
     "test:sensei-repair": "node scripts/sensei-repair-browser-qa.mjs",
+    "test:sensei-session": "node scripts/sensei-session-browser-qa.mjs",
     "test:sensei-mixed-audio": "node scripts/sensei-mixed-audio-qa.mjs",
     "test:sensei-free-order": "node scripts/sensei-free-order-browser-qa.mjs",
     "test:sensei-review": "node scripts/sensei-conversation-review-browser-qa.mjs",
