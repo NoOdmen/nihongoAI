@@ -4,12 +4,13 @@ import { conversationVoiceCommand } from './sensei-voice-controls.js';
 
 const endpoint = 'sensei-conversation';
 const draftKey = 'nihongo-sensei-conversation-draft';
-const audioPath = /^\/audio\/cafe-(?:opening|closing|conversation-[a-z0-9][a-z0-9-]*)\.mp3$/u;
-const alternateAudioPath = /^\/audio\/cafe-conversation-voice-[a-z0-9][a-z0-9-]*\.mp3$/u;
+const audioPath = /^\/audio\/(?:cafe-(?:opening|closing|conversation-[a-z0-9][a-z0-9-]*)|sensei-meeting-(?:place|time|confirmation|closing))\.mp3$/u;
+const alternateAudioPath = /^\/audio\/(?:cafe-conversation-voice-[a-z0-9][a-z0-9-]*|sensei-meeting-voice-alternate-(?:place|time|confirmation|closing))\.mp3$/u;
 const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/u;
 const isText = value => typeof value === 'string' && Boolean(value.trim());
 const answerLimit = 240;
 const languageLabels = { ja: 'Японский', ru: 'Русский', mixed: 'Смешанный' };
+const alternateSceneIds = { free: 'tea-free-order', meeting: 'station-meeting' };
 const commandLabels = {
   repeat: 'Повторить реплику Sensei',
   'slow-repeat': 'Повторить реплику Sensei медленнее',
@@ -33,7 +34,7 @@ function validReport(report) {
       item.options.every(option => isText(option?.id) && isText(option.text)));
 }
 
-function mountConversationReview(root, { profileId, escape, request, network, readPath, events, profileChanged }) {
+function mountConversationReview(root, { profileId, escape, request, network, readPath, events, profileChanged, offerTransfers }) {
   const pane = () => root.querySelector('[data-conversation-report]');
   let workspace;
   let conversation;
@@ -110,7 +111,7 @@ function mountConversationReview(root, { profileId, escape, request, network, re
           <button class="button outline" type="button" data-review-action="refresh"${active.refreshing ? ' disabled' : ''}>Обновить разбор</button>` : ''}
         ${report.practice.length ? `<section class="sensei-review-practice" aria-labelledby="sensei-review-practice">
           <h3 id="sensei-review-practice">Практика по разговору</h3>
-          <a class="text-link" href="#/transfers">Отложенные проверки</a>
+          ${offerTransfers ? '<a class="text-link" href="#/transfers">Отложенные проверки</a>' : ''}
           ${report.practice.map(renderItem).join('')}
         </section>` : ''}
       </div>
@@ -321,14 +322,17 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
   let pending = null;
   let needsReload = false;
   let command = null;
-  const free = mode === 'free';
+  const alternateMode = Object.hasOwn(alternateSceneIds, mode) ? mode : null;
+  const expectedSceneId = alternateMode ? alternateSceneIds[alternateMode] : null;
 
   function readPath(parameters) {
     const query = new URLSearchParams(parameters);
-    if (free) query.set('mode', 'free');
+    if (alternateMode) query.set('mode', alternateMode);
     return query.size ? endpoint + '?' + query : endpoint;
   }
-  const syncReview = mountConversationReview(root, { profileId, escape, request, network, readPath, events, profileChanged });
+  const syncReview = mountConversationReview(root, {
+    profileId, escape, request, network, readPath, events, profileChanged, offerTransfers: mode !== 'meeting',
+  });
 
   function languages() {
     const limits = state?.voice;
@@ -374,7 +378,7 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
     }
     const { scene, session, step, context, voice: limits } = data ?? {};
     if (data?.profileId !== profileId || !isText(scene?.id) || !isText(scene.version) || !isText(scene.title) ||
-        (scene.id === 'tea-free-order') !== free ||
+        (expectedSceneId ? scene.id !== expectedSceneId : Object.values(alternateSceneIds).includes(scene.id)) ||
         !Number.isSafeInteger(scene.stepCount) || scene.stepCount < 1 || !validLine(scene.closing) ||
         (session !== null && (!isText(session?.id) || !['active', 'completed'].includes(session.status) ||
           !Number.isSafeInteger(session.stepIndex) || session.stepIndex < 0)) ||
@@ -506,7 +510,7 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
   }
 
   function clarification(feedback) {
-    return free && feedback?.outcome === 'review' && isText(feedback.reply?.ja) && isText(feedback.reply.ru)
+    return alternateMode && feedback?.outcome === 'review' && isText(feedback.reply?.ja) && isText(feedback.reply.ru)
       ? feedback.reply : null;
   }
 

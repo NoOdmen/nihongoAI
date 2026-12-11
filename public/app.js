@@ -396,8 +396,18 @@ function conversationLinks(lesson, current) {
   </nav>`;
 }
 
+function meetingConversationLink(lesson) {
+  return lesson.id === 'meeting-plans' && offline.profileId
+    ? button(lessonLink(lesson) + '?conversation=meeting', 'Встреча с Sensei', 'outline') : '';
+}
+
 function lessonPage(lesson) {
   if (route.exercise) return targetedPracticePage(lesson.title, 'Упражнение урока');
+  if (route.conversation === 'meeting') {
+    return `<a class="text-link back" href="${lessonLink(lesson)}">К уроку «Время и место встречи»</a>
+      <header class="page-heading"><h1 tabindex="-1">Встреча с Sensei</h1></header>
+      <div id="sensei-conversation" class="sensei-conversation"><p role="status">Загружаем разговор…</p></div>`;
+  }
   if (route.conversation) {
     return `<a class="text-link back" href="${lessonLink(lesson)}?dialogue=1">Диалог с Sensei</a>
       <header class="page-heading"><h1 tabindex="-1">${route.conversation === 'free' ? 'Свободный заказ' : 'Разговор с Sensei'}</h1></header>
@@ -414,10 +424,12 @@ function lessonPage(lesson) {
   if (route.guided) {
     const delayed = route.guided === 'delayed';
     const back = delayed ? '#/transfers' : '#/';
+    const meetingLink = delayed ? '' : meetingConversationLink(lesson);
     return `<a class="back text-link" href="${back}"><span aria-hidden="true">←</span> ${delayed ? 'Отложенные проверки' : 'Все уроки'}</a>
       ${delayed ? `<header class="page-heading"><h1 tabindex="-1">${escape(lesson.title)}</h1></header>` :
         heading(`Урок ${index + 1} из ${course.lessons.length} · ${lesson.minutes} мин`, lesson.title, lesson.goal)}
-      <div id="lesson-route" class="lesson-route"></div>`;
+      <div id="lesson-route" class="lesson-route"></div>
+      ${meetingLink ? `<div class="actions">${meetingLink}</div>` : ''}`;
   }
   const guided = guidedLessonIds.has(lesson.id);
   return `<a class="back text-link" href="${guided ? lessonLink(lesson) : '#/'}"><span aria-hidden="true">←</span> ${guided ? 'К маршруту урока' : 'Все уроки'}</a>
@@ -438,6 +450,7 @@ function lessonPage(lesson) {
         ${lesson.id === 'cafe-order' && offline.profileId ? button(lessonLink(lesson) + '?dialogue=1', 'Диалог с Sensei', 'outline') : ''}
         ${lesson.id === 'cafe-order' && offline.profileId ? button(lessonLink(lesson) + '?conversation=1', 'Разговор с Sensei', 'outline') : ''}
         ${lesson.id === 'cafe-order' && offline.profileId ? button(lessonLink(lesson) + '?conversation=free', 'Свободный заказ', 'outline') : ''}
+        ${meetingConversationLink(lesson)}
         ${glossaryButton()}
       </div>
     </section>
@@ -959,9 +972,12 @@ function readRoute() {
     if (lesson) {
       const params = new URLSearchParams(query);
       const exercise = lesson.exercises.find(item => item.id === params.get('exercise'));
-      const cafe = !exercise && lesson.id === 'cafe-order' && Boolean(offline.profileId);
+      const localConversation = !exercise && Boolean(offline.profileId);
+      const cafe = localConversation && lesson.id === 'cafe-order';
       const conversationValue = params.get('conversation');
-      const conversation = cafe && (conversationValue === 'free' ? 'free' : conversationValue === '1' ? 'standard' : null);
+      const meeting = localConversation && lesson.id === 'meeting-plans' && conversationValue === 'meeting';
+      const conversation = meeting ? 'meeting'
+        : cafe && (conversationValue === 'free' ? 'free' : conversationValue === '1' ? 'standard' : null);
       const dialogue = cafe && !conversation && params.get('dialogue') === '1';
       const guided = !exercise && !conversation && !dialogue && params.get('classic') !== '1' && guidedLessonIds.has(lesson.id)
         ? params.get('guided') === 'delayed' ? 'delayed' : 'main' : null;

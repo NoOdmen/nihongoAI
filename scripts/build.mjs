@@ -9,6 +9,7 @@ import { loadRecoveryEditions } from '../lib/recovery-editions.mjs';
 import { loadSenseiCafe } from '../lib/sensei-cafe.mjs';
 import { loadSenseiConversation } from '../lib/sensei-conversation.mjs';
 import { loadSenseiConversationVoices } from '../lib/sensei-conversation-voices.mjs';
+import { loadSenseiMeeting } from '../lib/sensei-meeting.mjs';
 import { loadSenseiListening } from '../lib/sensei-listening.mjs';
 import { loadPhonetics } from '../lib/phonetics-content.mjs';
 import { openCourseGlossary } from '../lib/course-glossary.mjs';
@@ -33,7 +34,7 @@ const files = [
   'knowledge/sensei-cafe.json', 'knowledge/sensei-listening.json',
   'lib/sensei-conversation.mjs', 'lib/sensei-conversation-progress.mjs', 'knowledge/sensei-conversation.json',
   'lib/sensei-conversation-voices.mjs', 'lib/sensei-free-order.mjs', 'lib/sensei-conversation-review.mjs',
-  'lib/sensei-conversation-transfer.mjs',
+  'lib/sensei-conversation-transfer.mjs', 'lib/sensei-meeting.mjs', 'knowledge/sensei-meeting.json',
   'knowledge/sensei-conversation-voices.json',
   'knowledge/phonetics.json', 'lib/phonetics-content.mjs', 'lib/phonetics.mjs', 'lib/phonetics-echo.mjs', 'lib/phonetics-pitch.mjs',
   'knowledge/recovery-practice-basics.json', 'knowledge/recovery-practice-advanced.json',
@@ -70,9 +71,10 @@ const conversation = loadSenseiConversation(join(root, 'knowledge/sensei-convers
   cafe, listening, registry, join(root, 'public/audio'));
 const conversationVoices = loadSenseiConversationVoices(join(root, 'knowledge/sensei-conversation-voices.json'),
   conversation, registry, join(root, 'public/audio'));
+const meeting = loadSenseiMeeting(join(root, 'knowledge/sensei-meeting.json'), registry, join(root, 'public/audio'));
 const phonetics = loadPhonetics(join(root, 'knowledge/phonetics.json'), registry, join(root, 'public/audio'));
 for (const file of [...listening.assets.keys(), ...conversation.assets.keys(), ...conversationVoices.assets.keys(),
-  ...recoveryAudio.keys(), ...phonetics.assets.keys()]) {
+  ...meeting.assets.keys(), ...recoveryAudio.keys(), ...phonetics.assets.keys()]) {
   files.push('public/audio/' + file);
 }
 openCourseGlossary(course);

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { buildSenseiConversationReview, gradeSenseiConversationPractice } from '../lib/sensei-conversation-review.mjs';
 import { interpretFreeOrder } from '../lib/sensei-free-order.mjs';
+import { interpretSenseiMeeting } from '../lib/sensei-meeting.mjs';
 
 const sessionId = 'cafe-session';
 const completedAt = '2026-12-11T13:45:00.000Z';
@@ -12,6 +13,25 @@ const context = [
 ];
 const evidence = (attempts, practice = []) => ({ sessionId, completedAt, attempts, practice });
 const attempt = (stepId, outcome = 'accepted', assisted = false) => ({ stepId, outcome, assisted });
+
+test('разбор встречи даёт собственные задания по месту, времени и подтверждению', () => {
+  const meetingSteps = [
+    ['meeting-place', 'meeting-review-place', { meetingPlace: 'east-exit' }],
+    ['meeting-time', 'meeting-review-time', { meetingTime: 3 }],
+    ['meeting-confirmation', 'meeting-review-confirmation', { meetingConfirmed: 'confirmed' }],
+  ];
+  const review = buildSenseiConversationReview(evidence(meetingSteps.map(([stepId]) => attempt(stepId, 'accepted', true))),
+    [], 'station-meeting');
+  assert.deepEqual(review.steps.map(step => step.stepId), meetingSteps.map(([stepId]) => stepId));
+  assert.deepEqual(review.practice.map(item => item.id), meetingSteps.map(([, itemId]) => itemId));
+  for (const [stepId, itemId, expected] of meetingSteps) {
+    const item = review.practice.find(candidate => candidate.id === itemId);
+    const correct = item.options.filter(option => gradeSenseiConversationPractice(itemId, option.id)?.correct);
+    assert.equal(correct.length, 1);
+    assert.deepEqual(interpretSenseiMeeting(stepId, correct[0].text)?.facts, expected);
+    assert.equal(Object.hasOwn(item, 'explanation'), false);
+  }
+});
 
 test('разбор появляется только после завершения и показывает согласованный контекст', () => {
   assert.equal(buildSenseiConversationReview(null, context), null);

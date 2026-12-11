@@ -13,6 +13,7 @@ import { progressFilename } from '../lib/profile.mjs';
 import { openProgress } from '../lib/progress.mjs';
 import { migrateProgress, progressSchemaVersion } from '../lib/schema.mjs';
 import { openSenseiConversationProgress } from '../lib/sensei-conversation-progress.mjs';
+import { meetingVersion } from '../lib/sensei-meeting.mjs';
 
 const version = 'sensei-conversation-v1';
 const anotherVersion = 'sensei-conversation-v2';
@@ -24,6 +25,11 @@ const transferDrink = 'sensei-transfer-drink';
 const transferService = 'sensei-transfer-service';
 const transferSugar = 'sensei-transfer-sugar';
 const addHours = (date, hours) => new Date(date.getTime() + hours * 3600000);
+const dropMeetingColumns = `
+  ALTER TABLE sensei_conversation_sessions DROP COLUMN meeting_place;
+  ALTER TABLE sensei_conversation_sessions DROP COLUMN meeting_time;
+  ALTER TABLE sensei_conversation_sessions DROP COLUMN meeting_confirmed;
+`;
 
 function sessionRequest(previousId = null, contentVersion = version) {
   return { version: contentVersion, requestId: randomUUID(), previousId };
@@ -311,7 +317,7 @@ test('миграция с v18, второе соединение, перезап
       assert.deepEqual(profile.exportHistory(), unchanged);
       using peerDatabase = new DatabaseSync(file);
       assert.equal(peerDatabase.prepare('PRAGMA user_version').get().user_version, progressSchemaVersion);
-      assert.equal(progressSchemaVersion, 21);
+      assert.equal(progressSchemaVersion, 22);
       const peer = openSenseiConversationProgress(peerDatabase);
       const request = sessionRequest();
       const initial = profile.senseiConversationProgress.start(request, now);
@@ -376,6 +382,7 @@ test('профиль v19 сохраняет прежние квитанции и
 
     {
       using database = new DatabaseSync(file);
+      database.exec(dropMeetingColumns);
       database.exec(`
         DROP TABLE sensei_conversation_practice_attempts;
         ALTER TABLE sensei_conversation_attempts DROP COLUMN facts_patch_sha256;
@@ -542,12 +549,12 @@ test('практика принимает точный повтор с преж�
   assert.deepEqual(progress.current(freeVersion), next);
 });
 
-test('миграция v20 и резерв v21 сохраняют отчёты и параллельные квитанции практики', async () => {
+test('миграция v20 и последующий резерв сохраняют отчёты и параллельные квитанции практики', async () => {
   const workspace = await mkdtemp(join(tmpdir(), 'nihongo-sensei-practice-'));
   const source = join(workspace, 'source');
   const file = join(source, progressFilename);
   const v20Snapshot = join(workspace, 'snapshot-v20');
-  const v21Snapshot = join(workspace, 'snapshot-v21');
+  const snapshot = join(workspace, 'snapshot');
   const restored = join(workspace, 'restored');
   const course = loadCourse(join(import.meta.dirname, '..', 'public', 'course.json'));
   try {
@@ -566,6 +573,7 @@ test('миграция v20 и резерв v21 сохраняют отчёты �
 
     {
       using database = new DatabaseSync(file);
+      database.exec(dropMeetingColumns);
       database.exec('DROP TABLE sensei_conversation_practice_attempts; PRAGMA user_version = 20');
     }
     await backupProfile(source, v20Snapshot);
@@ -595,12 +603,12 @@ test('миграция v20 и резерв v21 сохраняют отчёты �
       assert.equal(savedHistory.senseiConversation.practiceAttempts.length, 2);
       assert.deepEqual(savedHistory.senseiConversation.attempts, unchanged.senseiConversation.attempts);
       assert.deepEqual(savedHistory.memory, unchanged.memory);
-      await backupProfile(source, v21Snapshot);
+      await backupProfile(source, snapshot);
     } finally {
       profile.close();
     }
 
-    await restoreProfile(v21Snapshot, restored);
+    await restoreProfile(snapshot, restored);
     const restoredFile = join(restored, progressFilename);
     assert.equal((await readFile(restoredFile)).includes(Buffer.from(wrong.optionId)), false);
     const reloaded = openProgress(restoredFile, course);
@@ -754,7 +762,7 @@ test('повторная доставка переноса атомарна, а 
 
     using reopened = new DatabaseSync(file);
     const progress = openSenseiConversationProgress(reopened);
-    assert.equal(reopened.prepare('PRAGMA user_version').get().user_version, 21);
+    assert.equal(reopened.prepare('PRAGMA user_version').get().user_version, 22);
     assert.deepEqual(progress.transferSchedule(due), [{
       sessionId: session.id, itemId: transferSugar, status: 'complete', dueAt: due.toISOString(),
     }]);
@@ -768,6 +776,168 @@ test('повторная доставка переноса атомарна, а 
     assert.equal(reopened.prepare(`
       SELECT option_sha256 AS fingerprint FROM sensei_conversation_practice_attempts WHERE request_id = ?
     `).get(wrong.requestId).fingerprint, createHash('sha256').update(privateAnswer).digest('hex'));
+  } finally {
+    await rm(workspace, { recursive: true, force: true, maxRetries: 3 });
+  }
+});
+
+test('факты встречи отделены от заказа, сохраняются по шагам и возвращаются в прежних квитанциях', () => {
+  using database = new DatabaseSync(':memory:');
+  migrateProgress(database);
+  const progress = openSenseiConversationProgress(database);
+  const meeting = progress.start(sessionRequest(null, meetingVersion), now);
+  const free = progress.start(sessionRequest(null, freeVersion), now);
+  const guided = progress.start(sessionRequest(), now);
+  assert.deepEqual(progress.snapshot(meetingVersion), { session: meeting, facts: {} });
+
+  const place = { meetingPlace: 'station-front' };
+  // Use a café step ID to verify transfer eligibility relies on the scene version as well.
+  const first = attempt(meeting.id, 0, {
+    version: meetingVersion, stepId: 'order-tea', stepCount: 3, assisted: true, facts: place,
+  });
+  assert.equal(progress.submit(attempt(free.id, 0, { version: freeVersion, facts: place }), now), null);
+  assert.equal(progress.submit(attempt(guided.id, 0, { facts: place }), now), null);
+  for (const facts of [
+    { drink: 'hot-tea' }, { ...place, sugar: 'with' }, { meetingPlace: 'west-exit' }, { meetingTime: '4' },
+    { meetingTime: 6 }, { meetingConfirmed: true }, { meetingConfirmed: 'declined' },
+  ]) {
+    assert.equal(progress.submit({ ...first, facts }, now), null);
+  }
+  for (const result of ['retry', 'review']) {
+    assert.equal(progress.submit({ ...first, result }, now), null);
+    const transient = { ...first, requestId: randomUUID(), facts: {}, result };
+    assert.deepEqual(progress.submit(transient, now), {
+      session: meeting, facts: {}, feedback: { outcome: result, stepId: 'order-tea', assisted: true },
+    });
+  }
+  assert.deepEqual(progress.submit(first, now), {
+    session: { ...meeting, stepIndex: 1 }, facts: place,
+    feedback: { outcome: 'accepted', stepId: 'order-tea', assisted: true },
+  });
+  const correction = { meetingPlace: 'east-exit', meetingTime: 4 };
+  const second = attempt(meeting.id, 1, {
+    version: meetingVersion, stepId: 'meeting-time', stepCount: 3, facts: correction,
+  });
+  const next = { ...meeting, stepIndex: 2 };
+  assert.deepEqual(progress.submit(second, later).facts, correction);
+  assert.deepEqual(progress.snapshot(meetingVersion), { session: next, facts: correction });
+  assert.deepEqual(progress.submit(first, later), {
+    session: next, facts: correction, feedback: { outcome: 'accepted', stepId: 'order-tea', assisted: true },
+  });
+  assert.equal(progress.submit({ ...first, facts: { meetingPlace: 'east-exit' } }, later), null);
+  assert.equal(progress.submit({ ...second, facts: { meetingTime: 5, meetingPlace: 'east-exit' } }, later), null);
+  assert.equal(progress.report(meetingVersion, meeting.id), null);
+  for (const [column, value] of [['meeting_place', 'west-exit'], ['meeting_time', 6], ['meeting_confirmed', 'declined']]) {
+    const statement = database.prepare(`UPDATE sensei_conversation_sessions SET ${column} = ? WHERE id = ?`);
+    assert.throws(() => statement.run(value, meeting.id), /CHECK constraint failed/u);
+  }
+  const confirmation = attempt(meeting.id, 2, {
+    version: meetingVersion, stepId: 'meeting-confirmation', stepCount: 3, facts: { meetingConfirmed: 'confirmed' },
+  });
+  const complete = { ...meeting, status: 'completed', stepIndex: 3 };
+  const all = { ...correction, meetingConfirmed: 'confirmed' };
+  assert.deepEqual(progress.submit(confirmation, later).facts, all);
+  assert.deepEqual(progress.snapshot(meetingVersion), { session: complete, facts: all });
+  assert.deepEqual(progress.report(meetingVersion, meeting.id).facts, all);
+  assert.equal(progress.report(freeVersion, meeting.id), null);
+  assert.deepEqual(progress.snapshot(freeVersion), { session: free, facts: {} });
+  assert.deepEqual(progress.snapshot(version), { session: guided, facts: {} });
+  assert.deepEqual(progress.transferSchedule(addHours(later, 72)), []);
+  const history = progress.exportHistory();
+  assert.deepEqual(history.sessions[0].facts, all);
+  assert.equal(Object.hasOwn(history.sessions[1], 'facts'), false);
+  assert.equal(Object.hasOwn(history.sessions[2], 'facts'), false);
+  assert.doesNotMatch(JSON.stringify(history), /5ee07b1f|hash/u);
+});
+
+test('миграция v21 и резерв v22 сохраняют детали кафе, текущую встречу и её завершение', async () => {
+  const workspace = await mkdtemp(join(tmpdir(), 'nihongo-sensei-meeting-'));
+  const source = join(workspace, 'source');
+  const file = join(source, progressFilename);
+  const v21Snapshot = join(workspace, 'snapshot-v21');
+  const v22Snapshot = join(workspace, 'snapshot-v22');
+  const restored = join(workspace, 'restored');
+  const course = loadCourse(join(import.meta.dirname, '..', 'public', 'course.json'));
+  try {
+    await mkdir(source);
+    const previous = openProgress(file, course);
+    let unchanged;
+    let priorRequest;
+    let priorReceipt;
+    try {
+      const progress = previous.senseiConversationProgress;
+      const cafe = progress.start(sessionRequest(null, freeVersion), now);
+      priorRequest = attempt(cafe.id, 0, {
+        version: freeVersion, stepCount: 1, facts: { quantity: 2, drink: 'hot-tea' },
+      });
+      priorReceipt = progress.submit(priorRequest, now);
+      assert.ok(progress.submitPractice(practiceAttempt(cafe.id), now));
+      unchanged = previous.exportHistory();
+    } finally {
+      previous.close();
+    }
+
+    {
+      using database = new DatabaseSync(file);
+      database.exec(dropMeetingColumns);
+      database.exec('PRAGMA user_version = 21');
+    }
+    await backupProfile(source, v21Snapshot);
+    {
+      using database = new DatabaseSync(join(v21Snapshot, progressFilename), { readOnly: true });
+      assert.equal(database.prepare('PRAGMA user_version').get().user_version, 21);
+    }
+
+    let meeting;
+    const firstTwoFacts = { meetingPlace: 'station-front', meetingTime: 5 };
+    const migrated = openProgress(file, course);
+    try {
+      assert.deepEqual(migrated.exportHistory(), unchanged);
+      const progress = migrated.senseiConversationProgress;
+      assert.deepEqual(progress.submit({ ...priorRequest, facts: { drink: 'hot-tea', quantity: 2 } }, later), priorReceipt);
+      meeting = progress.start(sessionRequest(null, meetingVersion), later);
+      progress.submit(attempt(meeting.id, 0, {
+        version: meetingVersion, stepId: 'meeting-place', stepCount: 3, facts: { meetingPlace: 'station-front' },
+      }), later);
+      progress.submit(attempt(meeting.id, 1, {
+        version: meetingVersion, stepId: 'meeting-time', stepCount: 3, facts: { meetingTime: 5 },
+      }), later);
+      assert.deepEqual(progress.snapshot(meetingVersion), { session: { ...meeting, stepIndex: 2 }, facts: firstTwoFacts });
+    } finally {
+      migrated.close();
+    }
+
+    const reloaded = openProgress(file, course);
+    let history;
+    try {
+      const progress = reloaded.senseiConversationProgress;
+      assert.deepEqual(progress.snapshot(meetingVersion), { session: { ...meeting, stepIndex: 2 }, facts: firstTwoFacts });
+      progress.submit(attempt(meeting.id, 2, {
+        version: meetingVersion, stepId: 'meeting-confirmation', stepCount: 3, facts: { meetingConfirmed: 'confirmed' },
+      }), later);
+      history = reloaded.exportHistory();
+      assert.deepEqual(history.senseiConversation.practiceAttempts, unchanged.senseiConversation.practiceAttempts);
+      await backupProfile(source, v22Snapshot);
+    } finally {
+      reloaded.close();
+    }
+
+    await restoreProfile(v22Snapshot, restored);
+    const restoredFile = join(restored, progressFilename);
+    assert.equal((await readFile(restoredFile)).includes(Buffer.from(privateAnswer)), false);
+    {
+      using database = new DatabaseSync(restoredFile);
+      assert.equal(database.prepare('PRAGMA user_version').get().user_version, 22);
+    }
+    const restoredProfile = openProgress(restoredFile, course);
+    try {
+      assert.deepEqual(restoredProfile.exportHistory(), history);
+      assert.deepEqual(restoredProfile.senseiConversationProgress.report(meetingVersion).facts,
+        { ...firstTwoFacts, meetingConfirmed: 'confirmed' });
+      assert.deepEqual(restoredProfile.senseiConversationProgress.report(freeVersion).facts, priorReceipt.facts);
+    } finally {
+      restoredProfile.close();
+    }
   } finally {
     await rm(workspace, { recursive: true, force: true, maxRetries: 3 });
   }

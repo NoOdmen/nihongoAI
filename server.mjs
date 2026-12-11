@@ -18,6 +18,7 @@ import { buildSenseiConversationReview, gradeSenseiConversationPractice } from '
 import { gradeSenseiConversationTransfer, senseiTransferItems } from './lib/sensei-conversation-transfer.mjs';
 import { loadSenseiConversationVoices } from './lib/sensei-conversation-voices.mjs';
 import { freeOrderContext, freeOrderSteps, freeOrderVersion, interpretFreeOrder } from './lib/sensei-free-order.mjs';
+import { interpretSenseiMeeting, loadSenseiMeeting, meetingVersion, senseiMeetingContext } from './lib/sensei-meeting.mjs';
 import { loadSenseiListening } from './lib/sensei-listening.mjs';
 import { createSenseiVoice, phoneticLimits, VoiceError, voiceLimits, voiceMediaType } from './lib/sensei-voice.mjs';
 import { senseiRecognitionLanguages } from './lib/sensei-voice-language.mjs';
@@ -58,7 +59,10 @@ const senseiFreeOrder = {
     ...freeOrderSteps[id],
   })),
 };
-const senseiConversations = new Map([senseiConversation, senseiFreeOrder].map(scene => [scene.version, scene]));
+const senseiMeeting = loadSenseiMeeting(join(import.meta.dirname, 'knowledge', 'sensei-meeting.json'), sourceRegistry, join(publicDir, 'audio'));
+const conversationModes = new Map([[null, senseiConversation], ['free', senseiFreeOrder], ['meeting', senseiMeeting]]);
+const senseiConversations = new Map([...conversationModes.values()].map(scene => [scene.version, scene]));
+const conversationInterpreters = new Map([[freeOrderVersion, interpretFreeOrder], [meetingVersion, interpretSenseiMeeting]]);
 const conversationVoices = loadSenseiConversationVoices(join(import.meta.dirname, 'knowledge', 'sensei-conversation-voices.json'),
   senseiConversation, sourceRegistry, join(publicDir, 'audio'));
 const conversationVoiceChoices = [{ id: 'standard', label: 'Женский голос' },
@@ -154,7 +158,7 @@ const staticFiles = new Map([
   ['/mark.svg', ['mark.svg', 'image/svg+xml']],
 ].map(([path, [file, type]]) => [path, { type, body: readFileSync(join(publicDir, file)) }]));
 for (const [file, body] of [...senseiListening.assets, ...senseiConversation.assets,
-  ...conversationVoices.assets, ...recoveryAudioAssets]) {
+  ...conversationVoices.assets, ...senseiMeeting.assets, ...recoveryAudioAssets]) {
   staticFiles.set('/audio/' + file, { type: 'audio/mpeg', body });
 }
 for (const [file, body] of phonetics.assets) {
@@ -522,18 +526,21 @@ function conversationStore() {
   return store;
 }
 
-function publicConversationLine({ audio, ...line }, stepId) {
-  return { ...line, audio: publicLessonAudio(audio), voices: Object.fromEntries(conversationVoices.voices
-    .map(voice => [voice.id, publicLessonAudio(voice.lines.get(stepId))])) };
+function publicConversationLine({ audio, alternateAudio, ...line }, stepId) {
+  const voices = alternateAudio ? { alternate: publicLessonAudio(alternateAudio) }
+    : Object.fromEntries(conversationVoices.voices.map(voice => [voice.id, publicLessonAudio(voice.lines.get(stepId))]));
+  return { ...line, audio: publicLessonAudio(audio), voices };
 }
 
 function conversationContext(scene, stepIndex, facts) {
-  return scene.version === freeOrderVersion ? freeOrderContext(facts)
-    : scene.steps.slice(0, stepIndex).map(({ id: stepId, acceptedContext: label }) => ({ stepId, label }));
+  if (scene.version === freeOrderVersion) return freeOrderContext(facts);
+  if (scene.version === meetingVersion) return senseiMeetingContext(facts);
+  return scene.steps.slice(0, stepIndex).map(({ id: stepId, acceptedContext: label }) => ({ stepId, label }));
 }
 
 function reviewFromEvidence(scene, evidence) {
-  return buildSenseiConversationReview(evidence, evidence ? conversationContext(scene, scene.steps.length, evidence.facts) : []);
+  const context = evidence ? conversationContext(scene, scene.steps.length, evidence.facts) : [];
+  return buildSenseiConversationReview(evidence, context, scene.id);
 }
 
 function conversationView(store, scene, { session, facts }) {
@@ -585,9 +592,8 @@ async function localSenseiConversation(request) {
   const store = conversationStore();
   if (request.method === 'GET') {
     const params = new URL(request.url, 'http://localhost').searchParams;
-    const mode = params.get('mode');
-    if (mode !== null && mode !== 'free') throw new RequestError(400, 'Выберите режим разговора.');
-    const scene = mode === 'free' ? senseiFreeOrder : senseiConversation;
+    const scene = conversationModes.get(params.get('mode'));
+    if (!scene) throw new RequestError(400, 'Выберите режим разговора.');
     const { version } = scene;
     const view = conversationView(store, scene, store.snapshot(version));
     if (params.get('hint') !== '1') return view;
@@ -606,7 +612,7 @@ async function localSenseiConversation(request) {
     if (input.previousId !== null && !isUuid(input.previousId)) throw new RequestError(400, 'Откройте разговор ещё раз.');
     const session = store.start({ version, requestId: input.requestId, previousId: input.previousId });
     if (!session) throw new RequestError(409, 'Разговор уже начат. Откройте текущий шаг.');
-    return conversationView(store, scene, version === freeOrderVersion ? store.snapshot(version) : { session });
+    return conversationView(store, scene, conversationInterpreters.has(version) ? store.snapshot(version) : { session });
   }
   const stepIndex = steps.findIndex(step => step.id === input.stepId);
   if (input.action !== 'submit' || !isUuid(input.sessionId) || stepIndex < 0 ||
@@ -614,8 +620,9 @@ async function localSenseiConversation(request) {
     throw new RequestError(400, 'Проверьте ответ на открытую реплику.');
   }
   const step = steps[stepIndex];
-  const feedback = version === freeOrderVersion ? interpretFreeOrder(step.id, input.answer) : null;
-  const result = version === freeOrderVersion ? feedback?.outcome : gradeSenseiConversation(step, input.answer);
+  const interpret = conversationInterpreters.get(version);
+  const feedback = interpret?.(step.id, input.answer);
+  const result = interpret ? feedback?.outcome : gradeSenseiConversation(step, input.answer);
   if (!result) throw new RequestError(400, 'Введите реплику на японском.');
   const saved = store.submit({
     version, sessionId: input.sessionId, stepId: step.id, stepIndex, stepCount: steps.length,

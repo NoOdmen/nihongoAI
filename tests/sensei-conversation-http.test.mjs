@@ -25,6 +25,110 @@ async function ok(server, route, input) {
   return data;
 }
 
+test('Встреча сохраняет место, время и исправление отдельно от кафе и открывает свой разбор', async () => {
+  const workspace = await mkdtemp(join(tmpdir(), 'nihongo-sensei-meeting-http-'));
+  const directory = join(workspace, 'profile');
+  const meetingRoute = path + '?mode=meeting';
+  let server;
+  try {
+    server = await launch(root, directory);
+    const baseline = await ok(server, 'progress/export');
+    const plain = await ok(server, path);
+    const meeting = await ok(server, meetingRoute);
+    assert.equal(meeting.scene.id, 'station-meeting');
+    assert.equal(meeting.scene.version, 'sensei-meeting-v1');
+    assert.equal(meeting.scene.stepCount, 3);
+    assert.deepEqual(meeting.context, []);
+    assert.equal(meeting.session, null);
+    assert.equal(meeting.report, null);
+
+    async function start(state) {
+      return ok(server, path, { profileId: state.profileId, version: state.scene.version, action: 'start',
+        requestId: randomUUID(), previousId: state.session?.id ?? null });
+    }
+    const cafe = await start(plain);
+    const opening = await start(meeting);
+    assert.equal(opening.step.id, 'meeting-place');
+    assert.notEqual(opening.session.id, cafe.session.id);
+    assert.notEqual(opening.step.line.audio.url, cafe.step.line.audio.url);
+    assert.equal(Object.hasOwn(opening.step, 'answers'), false);
+    for (const audio of [opening.step.line.audio, opening.step.line.voices.alternate, opening.scene.closing.audio]) {
+      const response = await fetch(server.url + audio.url);
+      assert.equal(response.status, 200);
+      assert.equal(response.headers.get('content-type'), 'audio/mpeg');
+      const served = Buffer.from(await response.arrayBuffer());
+      const bundled = await readFile(join(root, 'public', audio.url.slice(1)));
+      assert.deepEqual(served, bundled);
+    }
+    assert.deepEqual(opening.voice.voices.map(voice => voice.id), ['standard', 'alternate']);
+    const envelope = { profileId: opening.profileId, version: meeting.scene.version, sessionId: opening.session.id };
+    const hint = stepId => new URLSearchParams({ hint: '1', sessionId: envelope.sessionId, stepId });
+    assert.equal(typeof (await ok(server, meetingRoute + '&' + hint('meeting-place'))).hint, 'string');
+    assert.equal((await call(server, path + '?' + hint('meeting-place'))).status, 409);
+    const openingVoice = { ...envelope, stepId: 'meeting-place', streamId: randomUUID(), action: 'start', language: 'ja' };
+    assert.equal((await call(server, path + '/stream', openingVoice)).status, 503);
+    assert.equal((await call(server, path + '/stream', { ...openingVoice, version: cafe.scene.version })).status, 409);
+
+    function submission(stepId, answer, assisted = false) {
+      return { ...envelope, action: 'submit', requestId: randomUUID(), stepId, answer, assisted };
+    }
+    const question = submission('meeting-place', '東口はありますか？');
+    const clarification = await ok(server, path, question);
+    assert.equal(clarification.feedback.outcome, 'review');
+    assert.match(clarification.feedback.reply.ja, /東口/u);
+    assert.match(clarification.feedback.reply.ru, /восточного выхода/u);
+    assert.equal(clarification.step.id, 'meeting-place');
+    assert.deepEqual(clarification.context, []);
+    const place = submission('meeting-place', '駅の前で会いましょう。');
+    const expectedPlace = [{ stepId: 'meeting-place', label: 'Перед станцией' }];
+    const acceptedPlace = await ok(server, path, { ...place, facts: { meetingPlace: 'east-exit' } });
+    assert.equal(acceptedPlace.step.id, 'meeting-time');
+    assert.deepEqual(acceptedPlace.context, expectedPlace);
+    assert.equal((await call(server, path + '/stream', openingVoice)).status, 409);
+    const time = submission('meeting-time', '午後四時に会いましょう。', true);
+    const withTime = await ok(server, path, time);
+    assert.equal(withTime.step.id, 'meeting-confirmation');
+    assert.deepEqual(withTime.context, [...expectedPlace, { stepId: 'meeting-time', label: '16:00' }]);
+
+    await server.stop();
+    server = await launch(root, directory);
+    const restored = await ok(server, meetingRoute);
+    assert.deepEqual(restored.context, withTime.context);
+    assert.deepEqual(restored.session, withTime.session);
+    assert.deepEqual(await ok(server, path), cafe);
+    assert.equal((await ok(server, path + '?mode=free')).session, null);
+
+    const correction = submission('meeting-confirmation', 'やっぱり午後五時にしましょう。それで大丈夫です。');
+    const [closed, replay] = await Promise.all([ok(server, path, correction), ok(server, path, correction)]);
+    assert.deepEqual(closed, replay);
+    assert.equal(closed.session.status, 'completed');
+    assert.deepEqual(closed.context, [...expectedPlace, { stepId: 'meeting-time', label: '17:00' },
+      { stepId: 'meeting-confirmation', label: 'Встреча подтверждена' }]);
+    assert.deepEqual((await ok(server, path, time)).context, closed.context);
+    assert.deepEqual(closed.report.steps.map(step => [step.stepId, step.confirmed, step.unassessed]), [
+      ['meeting-place', 'independent', 1], ['meeting-time', 'assisted', 0], ['meeting-confirmation', 'independent', 0],
+    ]);
+    assert.deepEqual(closed.report.context, closed.context);
+    assert.deepEqual(closed.report.practice.map(item => item.id), ['meeting-review-time']);
+    const practice = { ...envelope, action: 'practice', requestId: randomUUID(), itemId: 'meeting-review-time', optionId: 'option-1' };
+    assert.equal((await call(server, path, { ...practice, itemId: 'cafe-review-service' })).status, 409);
+    assert.equal((await ok(server, path, practice)).practiceFeedback.correct, true);
+    assert.ok(!(await ok(server, 'transfers')).schedule.some(item => item.senseiTransfer));
+
+    const history = await ok(server, 'progress/export');
+    assert.deepEqual(history.attempts, baseline.attempts);
+    assert.deepEqual(history.memory, baseline.memory);
+    assert.equal(history.senseiConversation.attempts.length, 4);
+    assert.deepEqual(history.senseiConversation.sessions.find(session => session.id === opening.session.id).facts,
+      { meetingPlace: 'station-front', meetingTime: 5, meetingConfirmed: 'confirmed' });
+    assert.equal(Object.hasOwn(history.senseiConversation.sessions.find(session => session.id === cafe.session.id), 'facts'), false);
+    for (const raw of [question.answer, place.answer, time.answer, correction.answer]) assert.ok(!JSON.stringify(history).includes(raw));
+  } finally {
+    await server?.stop();
+    await rm(workspace, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  }
+});
+
 test('Разбор отличает помощь, повтор и отсутствие оценки, а практика переживает повторную доставку', async () => {
   const workspace = await mkdtemp(join(tmpdir(), 'nihongo-conversation-review-http-'));
   const directory = join(workspace, 'profile');

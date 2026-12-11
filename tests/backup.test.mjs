@@ -296,13 +296,14 @@ test('восстановление v11 сохраняет историю, а м�
   }
 });
 
-test('снимки v12–v21 без обязательной таблицы отклоняются при копировании и восстановлении', async t => {
-  for (const [version, requiredTable] of [[12, 'learning_entry'], [13, 'foundation_attempts'],
+test('снимки v12–v22 с неполной схемой отклоняются при копировании и восстановлении', async t => {
+  for (const [version, requiredTable, requiredColumn] of [[12, 'learning_entry'], [13, 'foundation_attempts'],
     [14, 'transfer_attempts'], [15, 'lesson_route_events'], [15, 'lesson_route_preferences'],
     [16, 'recovery_events'], [17, 'recovery_practice_attempts'], [18, 'sensei_cafe_attempts'],
     [19, 'sensei_conversation_sessions'], [19, 'sensei_conversation_attempts'],
-    [21, 'sensei_conversation_practice_attempts']]) {
-    await t.test(`v${version} без ${requiredTable}`, async () => {
+    [21, 'sensei_conversation_practice_attempts'], [22, 'sensei_conversation_sessions', 'meeting_place']]) {
+    const required = requiredColumn ?? requiredTable;
+    await t.test(`v${version} без ${required}`, async () => {
       const workspace = await mkdtemp(join(tmpdir(), 'nihongo-missing-table-'));
       const invalid = join(workspace, 'invalid');
       const restored = join(workspace, 'restored');
@@ -313,6 +314,13 @@ test('снимки v12–v21 без обязательной таблицы от
         {
           using database = new DatabaseSync(file);
           migrateProgress(database);
+          if (version >= 19 && version < 22) {
+            database.exec(`
+              ALTER TABLE sensei_conversation_sessions DROP COLUMN meeting_place;
+              ALTER TABLE sensei_conversation_sessions DROP COLUMN meeting_time;
+              ALTER TABLE sensei_conversation_sessions DROP COLUMN meeting_confirmed;
+            `);
+          }
           if (version < 21) database.exec('DROP TABLE sensei_conversation_practice_attempts');
           if (version < 19) database.exec('DROP TABLE sensei_conversation_attempts; DROP TABLE sensei_conversation_sessions;');
           if (version < 18) database.exec('DROP TABLE sensei_cafe_attempts');
@@ -321,11 +329,13 @@ test('снимки v12–v21 без обязательной таблицы от
           if (version < 15) database.exec('DROP TABLE lesson_route_events; DROP TABLE lesson_route_preferences;');
           if (version < 14) database.exec('DROP TABLE transfer_attempts');
           if (version < 13) database.exec('DROP TABLE foundation_attempts');
-          database.exec(`DROP TABLE ${requiredTable}; PRAGMA user_version = ${version}`);
+          if (requiredColumn) database.exec(`ALTER TABLE ${requiredTable} DROP COLUMN ${requiredColumn}`);
+          else database.exec(`DROP TABLE ${requiredTable}`);
+          database.exec(`PRAGMA user_version = ${version}`);
         }
         const checksum = createHash('sha256').update(await readFile(file)).digest('hex') + '\n';
         await writeFile(join(invalid, checksumFilename), checksum);
-        const reason = new RegExp(requiredTable, 'u');
+        const reason = new RegExp(required, 'u');
         const saved = runProgress(invalid, ['backup', snapshot]);
         assert.equal(saved.status, 1);
         assert.match(saved.stderr, reason);

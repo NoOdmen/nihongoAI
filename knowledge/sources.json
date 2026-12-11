@@ -4032,6 +4032,71 @@
           ]
         }
       ]
+    },
+    {
+      "id": "nihongoai-sensei-meeting",
+      "title": "Встреча у станции с Sensei",
+      "owner": "NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "sensei-meeting-v1",
+          "locator": "knowledge/sensei-meeting.json",
+          "sha256": "5b6a13a76a4e6100eb422664a5a002e165425892f04bc1cdb61b9a834d0fa8a7",
+          "rights": {
+            "status": "approved",
+            "study": true,
+            "assessment": true,
+            "redistribution": true,
+            "evidence": "Авторские реплики NihongoAI. Локальный синтез VOICEVOX Nemo, релиз 0.26.0, стили 女声1（ノーマル） 10005 и 男声1（ノーマル） 10001. Озвучка разрешена с атрибуцией VOICEVOX Nemo. Использование в машинном обучении запрещено. https://voicevox.hiroshiba.jp/nemo/term/"
+          },
+          "chapters": [
+            {
+              "id": "station-meeting",
+              "title": "Встреча у станции",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "meeting-place",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/steps/0"
+                  },
+                  "sha256": "235aec3864c3e6cb18607c1161fb8fae9dd4e359ad0a36cbc44aa246250e6f1c"
+                },
+                {
+                  "id": "meeting-time",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/steps/1"
+                  },
+                  "sha256": "cbca2585f4d8fec282ec62ed2fa883a322375449998408158d9b46a990c098bb"
+                },
+                {
+                  "id": "meeting-confirmation",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/steps/2"
+                  },
+                  "sha256": "135f29cc73406256c8b92c537f89b4c570ccb67a5aa73cf03f638c7785a4d1ae"
+                },
+                {
+                  "id": "closing",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/closing"
+                  },
+                  "sha256": "d442308eec50b8b74af5755ee1d46351bb2d813e5e01d4977c912e4b429c3d0c"
+                }
+              ]
+            }
+          ]
+        }
+      ]
     }
   ]
 }
