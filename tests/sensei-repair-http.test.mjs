@@ -1,0 +1,122 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { test } from 'node:test';
+import { launch } from '../scripts/qa-server.mjs';
+
+const root = resolve(import.meta.dirname, '..');
+const repair = 'sensei-repair';
+const originalExerciseId = 'introductions-topic';
+const how = repair + '?exerciseId=' + originalExerciseId;
+const day = 24 * 60 * 60 * 1000;
+
+test('Разбор Sensei сохраняет исправление и назначает одну отдельную проверку в новой ситуации', async () => {
+  const profile = await mkdtemp(join(tmpdir(), 'nihongo-repair-http-'));
+  let server;
+  try {
+    server = await launch(root, profile);
+    async function call(path, body, method = 'POST') {
+      const options = body === undefined ? undefined : {
+        method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+      };
+      const response = await fetch(server.url + '/api/' + path, options);
+      assert.equal(response.headers.get('cache-control'), 'no-store');
+      return { status: response.status, data: await response.json() };
+    }
+    async function ok(path, body, method) {
+      const { status, data } = await call(path, body, method);
+      assert.equal(status, 200, JSON.stringify(data));
+      return data;
+    }
+    const { profileId, repairExerciseIds } = await ok('session');
+    assert.equal(repairExerciseIds.length, 9);
+    assert.deepEqual(await ok(repair), { profileId, items: [] });
+    assert.equal((await call(how)).status, 409);
+    const wrongOriginal = { requestId: randomUUID(), exerciseId: originalExerciseId, mode: 'lesson', answer: 'を' };
+    assert.equal((await ok('attempts', wrongOriginal)).result.correct, false);
+    await ok('attempts', { requestId: randomUUID(), exerciseId: 'diagnostic-introductions', mode: 'diagnostic', answer: 'を・です' });
+    const queue = await ok(repair);
+    assert.deepEqual(queue.items.map(item => item.id), [originalExerciseId]);
+    assert.equal(queue.items[0].kind, 'choice');
+    assert.deepEqual(Object.keys(queue.items[0]).sort(), ['id', 'ja', 'kind', 'lessonTitle', 'options', 'prompt']);
+    const recommendation = await ok('sensei-workspace', { profileId, focus: 'review', scene: 'any', revision: 0 }, 'PUT');
+    assert.equal(recommendation.recommendation.actionId, 'repair-errors');
+
+    const before = await ok('progress/export');
+    const alternative = await ok(how);
+    assert.equal(alternative.exerciseId, originalExerciseId);
+    assert.equal(alternative.hint.example, '母も医者です。');
+    assert.ok(!JSON.stringify(alternative).includes('私は高校生です'));
+    assert.deepEqual(await ok(how), alternative);
+    assert.equal((await call(repair + '?exerciseId=diagnostic-introductions')).status, 404);
+    assert.deepEqual(await ok('progress/export'), before);
+
+    const patch = { profileId, exerciseId: originalExerciseId, requestId: randomUUID(), answer: 'を' };
+    const [wrong, replayWrong] = await Promise.all([ok(repair, patch), ok(repair, patch)]);
+    assert.deepEqual(wrong, replayWrong);
+    assert.equal(wrong.result.correct, false);
+    assert.equal(wrong.followup, null);
+    assert.equal(Object.hasOwn(wrong.result, 'expected'), false);
+    assert.equal((await call(repair, { ...patch, profileId: randomUUID() })).status, 409);
+
+    const correction = { ...patch, requestId: randomUUID(), answer: 'は' };
+    const [corrected, replayCorrected] = await Promise.all([ok(repair, correction), ok(repair, correction)]);
+    assert.deepEqual(corrected, replayCorrected);
+    assert.equal(corrected.result.correct, true);
+    assert.deepEqual(corrected.items, []);
+    assert.deepEqual(corrected.state.pending, ['diagnostic-introductions']);
+    assert.equal((await call(how)).status, 409);
+    const after = await ok('progress/export');
+    const anchor = after.attempts.find(item => item.id === correction.requestId);
+    assert.deepEqual(after.attempts.slice(0, before.attempts.length), before.attempts);
+    assert.equal(after.attempts.length, before.attempts.length + 2);
+    assert.equal(anchor.mode, 'review');
+    assert.deepEqual(corrected.followup, { exerciseId: 'sensei-repair-' + originalExerciseId + '-' + correction.requestId,
+      status: 'waiting', dueAt: new Date(Date.parse(anchor.createdAt) + 3 * day).toISOString() });
+
+    const waiting = await ok('transfers');
+    const item = waiting.schedule.find(entry => entry.senseiRepair === originalExerciseId);
+    assert.equal(item.status, 'waiting');
+    assert.ok(!waiting.units.some(unit => unit.id === item.exerciseId));
+    const followup = { profileId, version: waiting.version, exerciseId: item.exerciseId,
+      answer: '姉は先生です。', requestId: randomUUID() };
+    assert.equal((await call('transfers', followup)).status, 409);
+    {
+      using db = new DatabaseSync(join(profile, 'progress.sqlite'), { timeout: 5000 });
+      db.prepare('UPDATE attempts SET created_at = ? WHERE request_id = ?')
+        .run(new Date(Date.now() - 3 * day - 5000).toISOString(), correction.requestId);
+    }
+    await server.stop();
+    server = await launch(root, profile);
+    const aged = await ok('progress/export');
+    const today = await ok('study-plan?mode=today');
+    assert.equal(today.transfers.due, 1);
+    const due = await ok('transfers');
+    const unit = due.units.find(entry => entry.id === item.exerciseId);
+    assert.ok(unit);
+    assert.equal(unit.exercises.length, 1);
+    assert.equal(unit.exercises[0].id, followup.exerciseId);
+    assert.ok(!JSON.stringify(unit).includes(followup.answer));
+    const failure = await ok('transfers', { ...followup, requestId: randomUUID(), answer: '姉を先生です。' });
+    assert.equal(failure.result.correct, false);
+    assert.equal(Object.hasOwn(failure.result, 'expected'), false);
+    assert.equal((await ok('study-plan?mode=today')).transfers.due, 1);
+    const [passed, replayPassed] = await Promise.all([ok('transfers', followup), ok('transfers', followup)]);
+    assert.deepEqual(passed, replayPassed);
+    assert.equal(passed.result.correct, true);
+    assert.ok(passed.solvedIds.includes(item.exerciseId));
+    assert.equal((await call('transfers', { ...followup, requestId: randomUUID() })).status, 409);
+    const final = await ok('progress/export');
+    assert.deepEqual(final.attempts, aged.attempts);
+    assert.deepEqual(final.memory, aged.memory);
+    assert.deepEqual(final.transfers.attempts.map(({ contentVersion, correct }) => [contentVersion, correct]),
+      [['sensei-repair-v1', false], ['sensei-repair-v1', true]]);
+    assert.equal((await ok('transfers')).schedule.find(entry => entry.exerciseId === item.exerciseId).status, 'complete');
+  } finally {
+    await server?.stop();
+    await rm(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  }
+});

@@ -18,6 +18,7 @@ import { senseiConversationHint } from './lib/sensei-conversation-hints.mjs';
 import { buildSenseiAssessmentReport, buildSenseiAssessments, gradeSenseiAssessment,
   isSenseiAssessmentVersion } from './lib/sensei-assessment.mjs';
 import { buildSenseiWorkspace } from './lib/sensei-workspace.mjs';
+import { gradeSenseiRepair, senseiRepairHint, senseiRepairIds, senseiRepairUnit } from './lib/sensei-repair.mjs';
 import { buildSenseiConversationReview, gradeSenseiConversationPractice } from './lib/sensei-conversation-review.mjs';
 import { gradeSenseiConversationTransfer, senseiTransferItems } from './lib/sensei-conversation-transfer.mjs';
 import { loadSenseiClarificationAudio } from './lib/sensei-clarification-audio.mjs';
@@ -98,6 +99,8 @@ const transferCourse = loadTransfers(join(import.meta.dirname, 'knowledge', 'tra
 const transferMapping = transferCourse.units.map(unit => ({ lessonId: unit.id, exerciseId: unit.exercises[0].id }));
 const transferUnitByLesson = new Map(transferCourse.units.map(unit => [unit.id, unit]));
 const senseiTransferById = new Map(senseiTransferItems.map(item => [item.itemId, item]));
+const senseiRepairPrefix = 'sensei-repair-';
+const repairLessonNames = new Map(course.lessons.flatMap(lesson => lesson.exercises.map(exercise => [exercise.id, lesson.title])));
 const lessonRoutes = loadLessonRoutes(join(import.meta.dirname, 'knowledge', 'lesson-routes.json'), course, sourceRegistry);
 const lessonsById = new Map(course.lessons.map(lesson => [lesson.id, lesson]));
 const courseGlossary = openCourseGlossary(course);
@@ -164,6 +167,7 @@ const staticFiles = new Map([
   ['/sensei-cafe.js', ['sensei-cafe.js', 'text/javascript; charset=utf-8']],
   ['/sensei-conversation.js', ['sensei-conversation.js', 'text/javascript; charset=utf-8']],
   ['/sensei-workspace.js', ['sensei-workspace.js', 'text/javascript; charset=utf-8']],
+  ['/sensei-repair.js', ['sensei-repair.js', 'text/javascript; charset=utf-8']],
   ['/sensei-voice-controls.js', ['sensei-voice-controls.js', 'text/javascript; charset=utf-8']],
   ['/sensei-stream.js', ['sensei-stream.js', 'text/javascript; charset=utf-8']],
   ['/sensei-stream-capture.js', ['sensei-stream-capture.js', 'text/javascript; charset=utf-8']],
@@ -512,9 +516,52 @@ async function localSenseiWorkspace(request, response) {
   const learningEntry = progress.learningEntry();
   const conversations = Object.fromEntries([...conversationModes].map(([mode, scene]) =>
     [mode ?? 'standard', progress.senseiConversationProgress.current(scene.version)]));
-  json(response, 200, { profileId, ...buildSenseiWorkspace({ preferences, learningEntry, state: progress.snapshot(),
+  const state = progress.snapshot();
+  json(response, 200, { profileId, ...buildSenseiWorkspace({ preferences, learningEntry, state,
     course, studyMinutes: progress.studyMinutes(), foundationPending: remainingBeginnerFoundations(learningEntry) > 0,
-    conversations }) });
+    conversations, repairPending: repairQuestions(state).length > 0 }) });
+}
+
+function repairQuestions(state) {
+  return state.pending.filter(id => senseiRepairIds.includes(id) && lessonExercises.has(id)).map(id => {
+    const { kind, prompt, ja, options } = lessonExercises.get(id);
+    return { id, lessonTitle: repairLessonNames.get(id), kind, prompt, ja, ...(options ? { options } : {}) };
+  });
+}
+
+async function localSenseiRepair(request) {
+  const store = progress.senseiRepairProgress;
+  if (!store) throw new RequestError(501, 'Разбор с Sensei доступен в локальном профиле SQLite.');
+  const profileId = progress.profileId();
+  if (request.method === 'GET') {
+    const params = new URL(request.url, 'http://localhost').searchParams;
+    const items = repairQuestions(progress.snapshot());
+    if (!params.has('exerciseId')) return { profileId, items };
+    const exerciseId = params.get('exerciseId');
+    const hint = senseiRepairHint(exerciseId);
+    if (!hint) throw new RequestError(404, 'Разбор этого задания недоступен.');
+    if (!items.some(item => item.id === exerciseId)) throw new RequestError(409, 'Проверьте текущую очередь ошибок.');
+    return { profileId, exerciseId, hint };
+  }
+
+  const input = await readJson(request, 2048);
+  if (!isCardText(input?.profileId, 128) || !input.profileId || !isUuid(input.requestId) || !isCardKey(input.exerciseId) ||
+      !isCardText(input.answer, 240) || !input.answer.trim()) throw new RequestError(400, 'Заполните ответ на задание.');
+  if (input.profileId !== profileId) throw new RequestError(409, 'Открыт другой локальный профиль.');
+  const { exerciseId, requestId, answer } = input;
+  const exercise = senseiRepairIds.includes(exerciseId) ? lessonExercises.get(exerciseId) : null;
+  if (!exercise) throw new RequestError(404, 'Разбор этого задания недоступен.');
+  const correct = grade(exercise, answer);
+  if (correct === null) throw new RequestError(400, 'Проверьте, что ответ заполнен полностью.');
+  if (!progress.record({ requestId, exerciseId, mode: 'review', correct })) {
+    throw new RequestError(409, 'Очередь ошибок уже изменилась. Откройте её ещё раз.');
+  }
+  const explanation = correct ? 'Верно. Задание закрыто в очереди ошибок.'
+    : 'Ответ пока не подошёл. Сравните задание с примером или попробуйте ещё раз.';
+  const state = progress.snapshot();
+  const followup = correct ? store.schedule([exerciseId]).find(item => item.originalExerciseId === exerciseId) ?? null : null;
+  return { profileId, exerciseId, result: { correct, explanation }, items: repairQuestions(state),
+    followup: followup ? { exerciseId: followup.exerciseId, status: followup.status, dueAt: followup.dueAt } : null, state };
 }
 
 async function readSupplementalInput(request, profileId, version) {
@@ -1228,11 +1275,13 @@ function currentTransferSchedule(now = new Date()) {
     if (replacement) rows.set(lessonId, replacement);
   }
   const conversation = progress.senseiConversationProgress?.transferSchedule(now) ?? [];
+  const repair = progress.senseiRepairProgress?.schedule(senseiRepairIds, now) ?? [];
   return [...rows.values(), ...conversation.map(({ itemId, sessionId, status, dueAt }) => {
     const id = itemId + '-' + sessionId;
     return { lessonId: id, exerciseId: id, title: senseiTransferById.get(itemId).title,
       status, dueAt, senseiTransfer: itemId };
-  })];
+  }), ...repair.map(({ originalExerciseId, exerciseId, status, dueAt }) => ({ lessonId: exerciseId, exerciseId,
+    title: senseiRepairUnit(originalExerciseId).title, status, dueAt, senseiRepair: originalExerciseId }))];
 }
 
 function solvedTransfers(rows) {
@@ -1241,6 +1290,11 @@ function solvedTransfers(rows) {
 
 function publicTransferUnit(item) {
   if (item.lessonRoute) return { id: item.lessonId, title: item.title, lessonRoute: true, exercises: [] };
+  if (item.senseiRepair) {
+    const { intro, prompt, ja } = senseiRepairUnit(item.senseiRepair);
+    return { id: item.lessonId, title: item.title, intro, examples: [],
+      exercises: [{ id: item.exerciseId, kind: 'input', prompt, ja }] };
+  }
   if (!item.senseiTransfer) return transferUnitByLesson.get(item.lessonId);
   const { intro, prompt } = senseiTransferById.get(item.senseiTransfer);
   return { id: item.lessonId, title: item.title, intro, examples: [],
@@ -1266,6 +1320,24 @@ function submitSenseiTransfer({ exerciseId, requestId, answer }, profileId, now)
   return { profileId, result, solvedIds };
 }
 
+function submitSenseiRepairTransfer({ exerciseId, requestId, answer }, profileId, now) {
+  const originalExerciseId = exerciseId.slice(senseiRepairPrefix.length, -37);
+  const store = progress.senseiRepairProgress;
+  if (!store || !senseiRepairIds.includes(originalExerciseId) || !isUuid(exerciseId.slice(-36))) {
+    throw new RequestError(404, 'Задание недоступно.');
+  }
+  const result = gradeSenseiRepair(originalExerciseId, answer);
+  if (!result) throw new RequestError(400, 'Проверьте, что ответ заполнен полностью.');
+  if (!store.submit({ originalExerciseId, exerciseId, requestId, answer, correct: result.correct }, now)) {
+    throw new RequestError(409, 'Отложенная проверка ещё недоступна или уже изменилась.');
+  }
+  const solvedIds = solvedTransfers(currentTransferSchedule(now));
+  if (result.correct && !solvedIds.includes(exerciseId)) solvedIds.push(exerciseId);
+  return { profileId, result: result.correct ? result : {
+    correct: false, explanation: 'Ответ пока не подошёл. Сверьте его с условиями новой ситуации.',
+  }, solvedIds };
+}
+
 async function localTransfers(request) {
   if (!progress.transferStatus) throw new RequestError(501, 'Отложенные проверки доступны в локальном профиле.');
   const profileId = progress.profileId();
@@ -1281,6 +1353,7 @@ async function localTransfers(request) {
   const input = await readSupplementalInput(request, profileId, version);
   const now = new Date();
   if (input.exerciseId.startsWith('sensei-transfer-')) return submitSenseiTransfer(input, profileId, now);
+  if (input.exerciseId.startsWith(senseiRepairPrefix)) return submitSenseiRepairTransfer(input, profileId, now);
   const question = transferCourse.questions.get(input.exerciseId);
   if (!question) throw new RequestError(404, 'Задание недоступно.');
   const lessonId = question.source.chapterId;
@@ -1564,11 +1637,14 @@ const server = createServer(async (request, response) => {
         course: publicCourse(course), state: await progress.snapshot(),
         ...(profileId ? { profileId, learningEntry: progress.learningEntry() } : {}),
         ...(progress.lessonRouteProgress ? { guidedLessonIds: [...lessonRoutes.keys()] } : {}),
+        ...(progress.senseiRepairProgress ? { repairExerciseIds: senseiRepairIds } : {}),
       });
     } else if ((method === 'GET' || method === 'PUT') && path === '/api/learning-entry') {
       json(response, 200, await localLearningEntry(request));
     } else if ((method === 'GET' || method === 'PUT') && path === '/api/sensei-workspace') {
       await localSenseiWorkspace(request, response);
+    } else if ((method === 'GET' || method === 'POST') && path === '/api/sensei-repair') {
+      json(response, 200, await localSenseiRepair(request));
     } else if ((method === 'GET' || method === 'POST') && path === '/api/foundations') {
       json(response, 200, await localFoundations(request));
     } else if ((method === 'GET' || method === 'POST') && path === '/api/transfers') {

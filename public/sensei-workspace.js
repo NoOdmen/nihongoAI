@@ -14,7 +14,7 @@ const allowedActions = {
     'check-meeting': '#/lesson/meeting-plans?conversation=check-meeting' },
   listening: { 'listening-check': '#/recovery/listening', 'cafe-listening': '#/lesson/cafe-order?dialogue=1' },
   pronunciation: { phonetics: '#/phonetics' },
-  review: { repeat: '#/review' },
+  review: { 'repair-errors': '#/sensei/review', repeat: '#/review' },
 };
 const fields = ['focus', 'scene'];
 const text = value => typeof value === 'string' && Boolean(value.trim());

@@ -48,6 +48,7 @@ test('рабочее пространство содержит шесть сущ
     'listening-check': '#/recovery/listening',
     'cafe-listening': '#/lesson/cafe-order?dialogue=1',
     phonetics: '#/phonetics',
+    'repair-errors': '#/sensei/review',
     repeat: '#/review',
   });
   assert.equal(suggested(data).id, 'listening-check');

@@ -11,6 +11,7 @@ import { mountRecoveryPractice } from './recovery-practice.js';
 import { mountSenseiCafe } from './sensei-cafe.js';
 import { mountSenseiConversation, syncConversationDraftProfile } from './sensei-conversation.js';
 import { mountSenseiWorkspace } from './sensei-workspace.js';
+import { mountSenseiRepair } from './sensei-repair.js';
 import { mountPhonetics, validPhoneticsId } from './phonetics.js';
 
 const main = document.querySelector('#content');
@@ -63,6 +64,8 @@ let closeRecoveryPractice;
 let closeSenseiCafe;
 let closeSenseiConversation;
 let closeSenseiWorkspace;
+let closeSenseiRepair;
+let repairExerciseIds = new Set();
 let closePhonetics;
 let guidedLessonIds = new Set();
 let closeLessonRoute;
@@ -131,6 +134,7 @@ function updateNav() {
     ['progress', '#/progress', 'Прогресс'],
   ] : [offlineLink]).map(([page, href, label]) => {
     const active = page === route.page || (page === 'home' && ['lesson', 'diagnostic'].includes(route.page)) ||
+      (page === 'sensei' && route.page === 'sensei-repair') ||
       (page === 'plan' && route.page === 'coverage') ||
       (page === 'progress' && ['recovery', 'recovery-practice', 'phonetics'].includes(route.page)) ||
       (page === 'today' && route.page === 'transfers') ||
@@ -503,6 +507,7 @@ function reviewPage() {
   }
   return `${senseiBack()}${heading('Тренировка', 'Повторение ошибок',
     'Здесь собраны задания после неверных ответов. Верный ответ закрывает задание в очереди.')}
+    ${offline.profileId ? `<div class="actions sensei-repair-entry">${button('#/sensei/review', 'Разобрать ошибки с Sensei', 'outline')}</div>` : ''}
     ${practice}${cards}`;
 }
 
@@ -973,6 +978,11 @@ function senseiPage() {
     <div id="sensei-workspace" class="sensei-workspace"><p role="status">Загружаем учебный профиль…</p></div>`;
 }
 
+function senseiRepairPage() {
+  return `${senseiBack()}<header class="page-heading"><h1 tabindex="-1">Разбор ошибок с Sensei</h1></header>
+    <div id="sensei-repair" class="sensei-workspace"><p role="status">Загружаем ошибки…</p></div>`;
+}
+
 function pronunciationHref(pronunciation, from) {
   if (!validPhoneticsId(pronunciation?.exerciseId) || !validPhoneticsId(pronunciation.wordId) ||
       !Object.hasOwn(conversationReviewLinks, from)) return '';
@@ -984,6 +994,10 @@ function readRoute() {
   const [, page, id, documentId] = path.split('/');
   if (page === 'library' && id === 'offline') return { page: 'library-offline', sourceId: documentId || '' };
   if (page === 'offline' || !course) return { page: 'offline' };
+  if (page === 'sensei' && id === 'review') {
+    const exerciseId = new URLSearchParams(query).get('exercise');
+    return { page: 'sensei-repair', exerciseId: repairExerciseIds.has(exerciseId) ? exerciseId : null };
+  }
   if (page === 'foundations') return { page, unitId: id || '' };
   if (page === 'recovery') return { page, skillId: /^[a-z]+$/u.test(id ?? '') ? id : '' };
   if (page === 'recovery-practice') return { page, blockId: /^[a-z][a-z0-9-]+$/u.test(id ?? '') ? id : '' };
@@ -1095,6 +1109,8 @@ function render(focus = true) {
   closeSenseiConversation = null;
   closeSenseiWorkspace?.();
   closeSenseiWorkspace = null;
+  closeSenseiRepair?.();
+  closeSenseiRepair = null;
   closePhonetics?.();
   closePhonetics = null;
   readingSelection = null;
@@ -1105,7 +1121,7 @@ function render(focus = true) {
     progress: progressPage, cards: cardLibraryPage, candidates: candidatePage, offline: offlinePage,
     library: knowledgeLibraryPage, 'library-notes': annotationsPage, 'library-offline': offlineReadingPage,
     foundations: foundationsPage, transfers: foundationsPage, recovery: recoveryPage, 'recovery-practice': recoveryPracticePage,
-    phonetics: phoneticsPage, sensei: senseiPage };
+    phonetics: phoneticsPage, sensei: senseiPage, 'sensei-repair': senseiRepairPage };
   const exercises = page === 'review' ? batch?.kind !== 'cards' :
     page === 'diagnostic' || (page === 'lesson' && !route.guided && !route.dialogue && !route.conversation);
   round = exercises ? createRound(page, lesson) : null;
@@ -1162,6 +1178,14 @@ function render(focus = true) {
   if (page === 'sensei') closeSenseiWorkspace = mountSenseiWorkspace(main.querySelector('#sensei-workspace'), {
     profileId: offline.profileId, request, escape, lessons: course.lessons,
     profileChanged: () => loadAppSession(),
+  });
+  if (page === 'sensei-repair') closeSenseiRepair = mountSenseiRepair(main.querySelector('#sensei-repair'), {
+    profileId: offline.profileId, exerciseId: route.exerciseId, request, escape,
+    refreshProfile: () => loadAppSession(),
+    updateState(value) {
+      state = value;
+      updateNav();
+    },
   });
   if (cardsView) {
     renderCards(cardsView);
@@ -1304,6 +1328,8 @@ function questionForm(question, current) {
       <p>${escape(feedback.explanation)}</p>
       ${feedback.correct && mode === 'review' ? '<p class="feedback-note">Задание закрыто в очереди.</p>' : ''}
       ${!foundation && !feedback.correct ? '<p class="feedback-note">Задание сохранено в очереди повторения.</p>' : ''}
+      ${mode === 'lesson' && !feedback.correct && offline.profileId && repairExerciseIds.has(question.id)
+        ? `<p><a class="text-link" href="#/sensei/review?exercise=${encodeURIComponent(question.id)}">Разобрать эту ошибку с Sensei</a></p>` : ''}
       ${feedbackSource(feedback.source)}
     </div>
     <button class="button primary" type="button" data-action="${foundation ? 'foundation-next' : 'next'}">${index + 1 < items.length ? 'Дальше' : 'К результату'} <span aria-hidden="true">→</span></button>`
@@ -4060,6 +4086,7 @@ function loadAppSession() {
     const profileChanged = Boolean(course) && offline.profileId !== profileId;
     const showNewSession = !course || profileChanged;
     guidedLessonIds = new Set(Array.isArray(data.guidedLessonIds) ? data.guidedLessonIds : []);
+    repairExerciseIds = new Set(Array.isArray(data.repairExerciseIds) ? data.repairExerciseIds : []);
     try {
       await rememberOfflineLibraryProfile(profileId);
       libraryMarkerError = false;
@@ -4092,7 +4119,7 @@ function loadAppSession() {
       practiceWorkspaces.clear();
       if (knowledgeLibrary || cardLibrary?.screen?.fromLibrary || glossaryView || annotationsView ||
           annotationEditor || offlineReading || coverageView || foundationsView || closeLessonRoute || closeRecovery ||
-          closeRecoveryPractice || closeSenseiCafe || closeSenseiConversation || closeSenseiWorkspace || closePhonetics ||
+          closeRecoveryPractice || closeSenseiCafe || closeSenseiConversation || closeSenseiWorkspace || closeSenseiRepair || closePhonetics ||
           ['home', 'plan', 'today', 'progress'].includes(route.page)) {
         render(Boolean(glossaryView || annotationEditor));
       }

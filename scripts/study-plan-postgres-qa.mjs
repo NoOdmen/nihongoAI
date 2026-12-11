@@ -72,6 +72,8 @@ try {
     /многошаговый разговор с Sensei/u);
   assert.throws(() => second.importHistory({ ...exported, senseiPreferences: { focus: 'conversation', scene: 'meeting', revision: 1 } }),
     /настройки Sensei/u);
+  assert.throws(() => second.importHistory({ ...exported, transfers: { attempts: [{ contentVersion: 'sensei-repair-v1' }] } }),
+    /проверки разбора ошибок Sensei/u);
   assert.deepEqual(await second.exportHistory(), secondBeforeImport);
   await second.importHistory(exported);
   assert.equal(await second.studyMinutes(), 20);
