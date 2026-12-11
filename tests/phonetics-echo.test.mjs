@@ -129,7 +129,9 @@ test('неполный PCM, тишина и превышение независ�
   withHeader.write('RIFF', 0);
   withHeader.write('WAVE', 8);
   assert.equal(hasReferenceEcho(withHeader, withHeader), false);
-  assert.equal(hasReferenceEcho(reference, Buffer.alloc(4 * rate * 2 + 2)), false);
+  const overlong = Buffer.alloc(5 * rate * 2 + 2);
+  reference.copy(overlong);
+  assert.equal(hasReferenceEcho(overlong, overlong), false);
   assert.equal(hasReferenceEcho(reference, Buffer.alloc(rate * 2)), false);
   assert.equal(hasReferenceEcho(Buffer.alloc(rate * 2), reference), false);
 });

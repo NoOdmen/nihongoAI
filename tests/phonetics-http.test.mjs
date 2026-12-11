@@ -1,15 +1,16 @@
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import test from 'node:test';
+import { assessmentContentHash } from '../lib/course-assessment.mjs';
 import { readPcmWave } from '../lib/lesson-audio.mjs';
 import { loadPhonetics } from '../lib/phonetics-content.mjs';
-import { alignPhoneticWindows, comparePhoneticIntonation, comparePhoneticTiming } from '../lib/phonetics.mjs';
+import { alignPhoneticWindows, comparePhoneticIntonation, comparePhoneticPhrase, comparePhoneticTiming } from '../lib/phonetics.mjs';
 import { hasReferenceEcho } from '../lib/phonetics-echo.mjs';
 import { measurePitchDirection } from '../lib/phonetics-pitch.mjs';
-import { loadSourceRegistry } from '../lib/source-registry.mjs';
+import { findSourceFragment, loadSourceRegistry } from '../lib/source-registry.mjs';
 import { launch } from '../scripts/qa-server.mjs';
 
 const root = resolve(import.meta.dirname, '..');
@@ -79,6 +80,62 @@ test('Высота размеченных мор и концов фраз изм
   assert.deepEqual([...names], ['word-accent', 'phrase-intonation']);
 });
 
+test('Скоростные фразы используют свои окна и сохраняют направление и темп эталона', () => {
+  const registry = loadSourceRegistry(join(root, 'knowledge', 'sources.json'));
+  const { pitchExercises } = loadPhonetics(join(root, 'knowledge', 'phonetics.json'), registry, join(root, 'public', 'audio'));
+  for (const exercise of pitchExercises.values()) {
+    for (const word of exercise.words) {
+      if (exercise.kind !== 'phrase-intonation') {
+        assert.equal(word.playback, undefined);
+        continue;
+      }
+      assert.deepEqual([...word.playback.keys()], ['1', '0.75', '1.15']);
+      const standard = word.playback.get('1');
+      assert.equal(standard.samples, word.samples);
+      assert.equal(standard.windows, word.windows);
+      let earlierDuration = Infinity;
+      for (const speed of ['0.75', '1', '1.15']) {
+        const { samples, windows, durationMs } = word.playback.get(speed);
+        const label = word.id + ' / ' + speed;
+        assert.ok(durationMs < earlierDuration && durationMs <= 5000, label);
+        earlierDuration = durationMs;
+        const recorded = Buffer.concat([Buffer.alloc(270 * 32), samples, Buffer.alloc(8000)]);
+        const comparison = comparePhoneticPhrase(recorded, samples, windows);
+        assert.deepEqual(comparison.pitch, { status: 'measured', direction: word.direction }, label);
+        assert.equal(comparison.rhythm?.relativePace, 1, label);
+        assert.equal(hasReferenceEcho(recorded, samples), true, label);
+      }
+    }
+  }
+});
+
+test('Загрузка отвергает повреждённую скоростную дорожку, интервалы и неподтверждённое направление', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'nihongo-phrase-playback-invalid-'));
+  try {
+    const manifestFile = join(directory, 'phonetics.json');
+    const manifest = JSON.parse(await readFile(join(root, 'knowledge', 'phonetics.json'), 'utf8'));
+    const registry = loadSourceRegistry(join(root, 'knowledge', 'sources.json'));
+    for (const [changes, reason] of [
+      [{ sha256: '0'.repeat(64) }, /Контрольная сумма аудио/u],
+      [{ windows: [[0, 80], [30, 100]] }, /Некорректные интервалы/u],
+      [{ windows: [[10, 45], [55, 95]] }, /Размеченная высота не подтверждается/u],
+    ]) {
+      const damaged = structuredClone(manifest);
+      const exercise = damaged.pitchExercises.find(item => item.kind === 'phrase-intonation');
+      Object.assign(exercise.words[0].playback['0.75'], changes);
+      const refreshed = structuredClone(registry);
+      const { edition, fragment } = findSourceFragment(refreshed, { sourceId: 'nihongoai-phonetics',
+        version: damaged.version, chapterId: 'pitch-practice', fragmentId: exercise.id });
+      edition.sha256 = assessmentContentHash(damaged);
+      fragment.sha256 = assessmentContentHash(exercise);
+      await writeFile(manifestFile, JSON.stringify(damaged));
+      assert.throws(() => loadPhonetics(manifestFile, refreshed, join(root, 'public', 'audio')), reason);
+    }
+  } finally {
+    await rm(directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  }
+});
+
 test('Встроенные фонетические образцы сверены, а сравнение требует актуального профиля и декодера', async () => {
   const profile = await mkdtemp(join(tmpdir(), 'nihongo-phonetics-http-'));
   let server;
@@ -107,14 +164,24 @@ test('Встроенные фонетические образцы сверен�
       assert.ok(readPcmWave(bytes));
       assert.equal(createHash('sha256').update(bytes).digest('hex'), source.sha256);
     }
+    async function checkPlayback(word, source) {
+      assert.deepEqual(Object.keys(word.playback).sort(), ['0.75', '1', '1.15']);
+      assert.deepEqual(word.playback['1'], { url: word.audio.url, durationMs: word.audio.durationMs });
+      for (const rate of ['0.75', '1.15']) {
+        assert.deepEqual(Object.keys(word.playback[rate]).sort(), ['durationMs', 'url']);
+        await checkSample(word.playback[rate], source.playback[rate]);
+      }
+    }
     for (const [index, exercise] of data.pitchExercises.entries()) {
       for (const [position, word] of exercise.words.entries()) {
         const source = raw.pitchExercises[index].words[position];
-        assert.deepEqual(Object.keys(word).sort(),
-          ['audio', 'direction', 'id', 'meaning', 'reading', 'source', 'surface']);
+        const phrase = exercise.kind === 'phrase-intonation';
+        assert.deepEqual(Object.keys(word).sort(), ['audio', 'direction', 'id', 'meaning',
+          ...(phrase ? ['playback'] : []), 'reading', 'source', 'surface']);
         assert.equal(word.direction, source.direction);
         assert.deepEqual(word.source, source.source);
         await checkSample(word.audio, source.audio);
+        if (phrase) await checkPlayback(word, source);
       }
     }
     for (const [index, pair] of data.pairs.entries()) {
@@ -124,13 +191,8 @@ test('Встроенные фонетические образцы сверен�
         assert.equal(word.source.license, source.source.license);
         assert.equal(Object.hasOwn(word, 'samples'), false);
         assert.deepEqual(Object.keys(word.audio).sort(), ['durationMs', 'label', 'url']);
-        assert.deepEqual(Object.keys(word.playback).sort(), ['0.75', '1', '1.15']);
-        assert.deepEqual(word.playback['1'], { url: word.audio.url, durationMs: word.audio.durationMs });
         await checkSample(word.audio, source.audio);
-        for (const rate of ['0.75', '1.15']) {
-          assert.deepEqual(Object.keys(word.playback[rate]).sort(), ['durationMs', 'url']);
-          await checkSample(word.playback[rate], source.playback[rate]);
-        }
+        await checkPlayback(word, source);
       }
     }
     const [pair] = data.pairs;
@@ -143,14 +205,36 @@ test('Встроенные фонетические образцы сверен�
       [{ 'X-Nihongo-Profile-Id': randomUUID() }, 409], [{ 'X-Nihongo-Version': 'expired' }, 409],
       [{ 'X-Nihongo-Word-Id': 'missing' }, 400], [{ 'Content-Type': 'application/json' }, 415],
       [{ 'X-Nihongo-Playback': 'simultaneous' }, 400], [{ 'X-Nihongo-Speed': '1' }, 400],
+      [{ 'X-Nihongo-Playback': 'after', 'X-Nihongo-Speed': '1' }, 400],
       [{ 'X-Nihongo-Playback': 'simultaneous', 'X-Nihongo-Speed': '2' }, 400],
       [{ 'X-Nihongo-Playback': 'simultaneous', 'X-Nihongo-Speed': '0.75' }, 503], [{}, 503],
     ]) assert.equal((await compare(extra)).status, expected);
-    const [pitch] = data.pitchExercises;
-    const pitchHeaders = { 'X-Nihongo-Pair-Id': pitch.id, 'X-Nihongo-Word-Id': pitch.words[0].id };
+    const choice = exercise => ({ 'X-Nihongo-Pair-Id': exercise.id, 'X-Nihongo-Word-Id': exercise.words[0].id });
+    const mode = (playback, speed) => ({ 'X-Nihongo-Playback': playback, 'X-Nihongo-Speed': speed });
+    const pitch = data.pitchExercises.find(exercise => exercise.kind === 'word-accent');
+    const pitchHeaders = choice(pitch);
     assert.equal((await compare(pitchHeaders)).status, 503);
-    assert.equal((await compare({ ...pitchHeaders, 'X-Nihongo-Playback': 'simultaneous', 'X-Nihongo-Speed': '1' })).status, 400);
+    assert.equal((await compare({ ...pitchHeaders, ...mode('simultaneous', '1') })).status, 400);
+    assert.equal((await compare({ ...pitchHeaders, ...mode('after', '0.75') })).status, 400);
     assert.equal((await compare({ 'X-Nihongo-Word-Id': pitch.words[0].id })).status, 400);
+
+    const phrase = data.pitchExercises.find(exercise => exercise.kind === 'phrase-intonation');
+    const phraseHeaders = choice(phrase);
+    assert.equal((await compare(phraseHeaders)).status, 503);
+    for (const playback of ['after', 'simultaneous']) {
+      for (const speed of ['0.75', '1', '1.15']) {
+        assert.equal((await compare({ ...phraseHeaders, ...mode(playback, speed) })).status, 503);
+      }
+    }
+    for (const invalid of [{ 'X-Nihongo-Playback': 'after' }, { 'X-Nihongo-Speed': '1.15' },
+      mode('simultaneous', '.75'), mode('after', '1.0'), mode('after', '2'), mode('repeat', '1')]) {
+      assert.equal((await compare({ ...phraseHeaders, ...invalid })).status, 400);
+    }
+
+    const [dialogue] = data.rhythmExercises;
+    const dialogueHeaders = { ...choice(dialogue), 'X-Nihongo-Version': data.rhythmVersion };
+    assert.equal((await compare(dialogueHeaders)).status, 503);
+    assert.equal((await compare({ ...dialogueHeaders, ...mode('after', '1') })).status, 400);
     assert.deepEqual(await request('progress/export'), initial);
   } finally {
     await server?.stop();

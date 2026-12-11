@@ -39,7 +39,7 @@ function validateCase(input, ids) {
   assert.ok(groups.includes(group) && [pairId, wordId].every(value => typeof value === 'string' && idPattern.test(value)), id);
   assert.ok(typeof file === 'string' && file.trim() && typeof digest === 'string' && /^[a-f0-9]{64}$/u.test(digest),
     `${id}: укажите локальный файл и SHA-256.`);
-  assert.ok(mediaTypes.includes(contentType) && (playbackRate === undefined || group === 'timing' && rates.includes(playbackRate)), id);
+  assert.ok(mediaTypes.includes(contentType) && (playbackRate === undefined || group !== 'pitch' && rates.includes(playbackRate)), id);
   const determined = group === 'timing' ? 'matched' : 'measured';
   assert.ok(expected && [determined, 'unclear', 'rejected'].includes(expected.status), `${id}: проверьте ожидаемый статус.`);
   const requiresClosest = group === 'timing' && expected.status === 'matched';
@@ -95,7 +95,10 @@ function selectTarget(item) {
     intonation: () => phrase,
     rhythm: () => dialogue || phrase,
   }[item.group]();
-  assert.ok(selection?.words.some(word => word.id === item.wordId), `${item.id}: образец не входит в группу или упражнение.`);
+  const word = selection?.words.find(word => word.id === item.wordId);
+  assert.ok(word, `${item.id}: образец не входит в группу или упражнение.`);
+  assert.ok(item.playbackRate === undefined || Object.hasOwn(word.playback ?? {}, item.playbackRate),
+    `${item.id}: выбранная скорость для образца недоступна.`);
   assert.ok(item.expected.closest === undefined || selection.words.some(word => word.id === item.expected.closest),
     `${item.id}: closest отсутствует в упражнении.`);
   return dialogue ? catalog.rhythmVersion : catalog.version;

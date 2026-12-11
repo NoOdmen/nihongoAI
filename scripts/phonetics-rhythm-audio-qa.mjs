@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { writePcmWave } from '../lib/lesson-audio.mjs';
+import { readPcmWave, writePcmWave } from '../lib/lesson-audio.mjs';
 import { launch } from './qa-server.mjs';
 
 const root = resolve(import.meta.dirname, '..');
@@ -60,13 +60,14 @@ try {
   const [word] = exercise.words;
   assert.equal(word.audio.url, '/audio/phonetics-chocolate-question.wav');
 
-  async function compare(audio, contentType = 'audio/ogg', selected = exercise, sample = word) {
+  async function compare(audio, contentType = 'audio/ogg', selected = exercise, sample = word, playback) {
     const version = selected.kind === 'phrase-rhythm' ? catalog.rhythmVersion : catalog.version;
     const response = await fetch(server.url + '/api/phonetics/compare', {
       method: 'POST',
       headers: {
         'Content-Type': contentType, 'X-Nihongo-Profile-Id': catalog.profileId, 'X-Nihongo-Version': version,
         'X-Nihongo-Pair-Id': selected.id, 'X-Nihongo-Word-Id': sample.id,
+        ...(playback ? { 'X-Nihongo-Playback': playback.mode, 'X-Nihongo-Speed': playback.speed } : {}),
       },
       body: audio,
     });
@@ -103,6 +104,39 @@ try {
   assert.equal(quiet.status, 422);
   assert.equal(Object.hasOwn(quiet.result, 'rhythm'), false);
 
+  const phraseSpeeds = ['0.75', '1', '1.15'];
+  const referenceRhythms = [];
+  for (const speed of phraseSpeeds) {
+    const compared = await compare(cleanClip, 'audio/ogg', exercise, word, { mode: 'simultaneous', speed });
+    assert.equal(compared.status, 200);
+    assert.equal(compared.result.direction, 'rise', JSON.stringify(compared.result));
+    assert.deepEqual(compared.result.rhythm?.recorded, baselineClip.result.rhythm.recorded);
+    referenceRhythms.push(compared.result.rhythm);
+    if (speed === '0.75') {
+      assert.deepEqual(await compare(cleanClip, 'audio/ogg', exercise, word, { mode: 'after', speed }), compared);
+    }
+  }
+  for (let index = 1; index < referenceRhythms.length; index += 1) {
+    assert.ok(referenceRhythms[index].reference.durationMs < referenceRhythms[index - 1].reference.durationMs);
+    assert.ok(referenceRhythms[index].relativePace < referenceRhythms[index - 1].relativePace);
+  }
+  for (const phraseExercise of catalog.pitchExercises.filter(item => item.kind === 'phrase-intonation')) {
+    const [selected] = phraseExercise.words;
+    for (const candidate of phraseExercise.words) {
+      for (const speed of phraseSpeeds) {
+        const demo = await readFile(join(assets, candidate.playback[speed].url.split('/').at(-1)));
+        const echoResult = await compare(demo, 'audio/wav', phraseExercise, selected, { mode: 'simultaneous', speed: '0.75' });
+        assert.deepEqual(echoResult, { status: 200, result: { profileId: catalog.profileId,
+          targetId: selected.id, status: 'unclear', reason: 'reference-echo' } }, candidate.id + ' / ' + speed);
+      }
+    }
+  }
+  const fast = readPcmWave(await readFile(join(assets, 'phonetics-small-fire-statement-fast.wav')));
+  const delayedEcho = asOpus(Buffer.concat([Buffer.alloc(270 * 32), fast]));
+  const opusReplay = await compare(delayedEcho, 'audio/ogg', exercise, word, { mode: 'after', speed: '1' });
+  assert.deepEqual(opusReplay, { status: 200, result: { profileId: catalog.profileId,
+    targetId: word.id, status: 'unclear', reason: 'reference-echo' } });
+
   const station = catalog.rhythmExercises.find(item => item.id === 'station-place');
   const eastExit = station.words.find(sample => sample.id === 'station-place-east-exit');
   const contextMeasure = await compare(stationClip, 'audio/ogg', station, eastExit);
@@ -137,7 +171,7 @@ try {
   }
   assert.deepEqual(await get('progress/export'), initial);
 
-  console.log('Реальный FFmpeg и HTTP проверили темп, паузу в Opus, образец встречи, другой вариант, эхо и неизменный прогресс.');
+  console.log('Реальный FFmpeg и HTTP проверили три темпа фразы, паузы и эхо в WAV и Opus, образец встречи и неизменный прогресс.');
 } finally {
   await server?.stop();
   await rm(workspace, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });

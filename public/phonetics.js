@@ -11,7 +11,7 @@ const samplePath = /^\/audio\/phonetics-[a-z0-9][a-z0-9-]*\.wav$/u;
 const sections = [
   ['duration', 'Долгота звуков'],
   ['word-accent', 'Словесное ударение'],
-  ['phrase-intonation', 'Интонация'],
+  ['phrase-intonation', 'Интонация фразы'],
   ['phrase-rhythm', 'Фразы из диалогов'],
 ];
 const directions = { rise: 'повышение', fall: 'понижение' };
@@ -199,7 +199,7 @@ export function mountPhonetics(root, { profileId, request, escape, selection }) 
   let pairIndex = 0;
   let wordIndex = 0;
   let speed = readSpeed();
-  let mode = 'after';
+  const repetitionModes = { duration: 'after', 'phrase-intonation': 'after' };
   let heard = false;
   let reference;
   let finishTail = null;
@@ -211,20 +211,24 @@ export function mountPhonetics(root, { profileId, request, escape, selection }) 
   const pair = () => groups.get(section)[pairIndex];
   const word = () => pair().words[wordIndex];
   const durationPractice = () => section === 'duration';
+  const intonationPractice = () => section === 'phrase-intonation';
   const phrase = () => section === 'phrase-intonation' || section === 'phrase-rhythm';
-  const simultaneousMode = () => durationPractice() && mode === 'simultaneous';
+  const simultaneousMode = () => repetitionModes[section] === 'simultaneous';
+  const usesPreparedSample = () => intonationPractice() || simultaneousMode();
 
   function updateReference() {
     if (!controls) return;
-    controls.whole.disabled = Boolean(reference);
+    const preparedMissing = usesPreparedSample() && !playbackAt(word(), speed);
+    controls.whole.disabled = Boolean(reference) || preparedMissing;
     if (controls.segment) controls.segment.disabled = Boolean(reference);
     controls.stop.hidden = !reference;
     if (reference) controls.status.textContent = reference.text;
     else if (finishTail !== null) controls.status.textContent = 'Образец закончился. Завершаем запись…';
-    else if (simultaneousMode()) {
-      controls.status.textContent = playbackAt(word(), speed) ? 'Запустите запись, чтобы произнести слово одновременно с образцом.'
-        : 'Для этой скорости нет подготовленного образца.';
-    } else controls.status.textContent = heard ? 'Можно записать своё произношение.'
+    else if (preparedMissing) controls.status.textContent = 'Для этой скорости нет подготовленного образца.';
+    else if (simultaneousMode()) controls.status.textContent = phrase()
+      ? 'Запустите запись, чтобы произнести фразу одновременно с образцом.'
+      : 'Запустите запись, чтобы произнести слово одновременно с образцом.';
+    else controls.status.textContent = heard ? 'Можно записать своё произношение.'
       : phrase() ? 'Прослушайте фразу целиком, затем повторите её.' : 'Прослушайте слово целиком, затем повторите его.';
     controls.error.textContent = error;
   }
@@ -271,7 +275,7 @@ export function mountPhonetics(root, { profileId, request, escape, selection }) 
     recorder.stopPlayback();
     error = '';
     const example = word();
-    const prepared = !segment && simultaneousMode();
+    const prepared = !segment && usesPreparedSample();
     const choice = prepared ? playbackAt(example, recordingSpeed) : null;
     if (prepared && !choice) {
       if (capture) capture.fail('Для этой скорости нет подготовленного образца.');
@@ -392,7 +396,8 @@ export function mountPhonetics(root, { profileId, request, escape, selection }) 
     const selectedWord = word();
     const simultaneous = simultaneousMode();
     const isDuration = durationPractice();
-    const isPitch = section === 'word-accent' || section === 'phrase-intonation';
+    const isIntonation = intonationPractice();
+    const isPitch = section === 'word-accent' || isIntonation;
     const isPhrase = phrase();
     const recordingSpeed = speed;
     const range = selectedWord.segment?.map(ms => timeText.format(ms / 1000)).join('–');
@@ -412,7 +417,7 @@ export function mountPhonetics(root, { profileId, request, escape, selection }) 
         <label for="phonetics-word">${isPhrase ? 'Фраза-образец' : 'Слово-образец'}</label>
         <select id="phonetics-word">${selectedPair.words.map((item, index) =>
           `<option value="${index}"${index === wordIndex ? ' selected' : ''}>${escape(item.ja)} · ${escape(item.ru)}</option>`).join('')}</select>
-        ${!isDuration ? '' : `<label for="phonetics-speed">Скорость образца</label>
+        ${!(isDuration || isIntonation) ? '' : `<label for="phonetics-speed">Скорость образца</label>
         <select id="phonetics-speed">${speeds.map(value =>
           `<option value="${value}"${value === speed ? ' selected' : ''}>${escape(speedText.format(value))}×</option>`).join('')}</select>
         <label for="phonetics-mode">Режим повторения</label>
@@ -472,7 +477,10 @@ export function mountPhonetics(root, { profileId, request, escape, selection }) 
             headers: {
               'Content-Type': blob.type, 'X-Nihongo-Profile-Id': profileId, 'X-Nihongo-Version': version,
               'X-Nihongo-Pair-Id': selectedPair.id, 'X-Nihongo-Word-Id': selectedWord.id,
-              ...(simultaneous ? { 'X-Nihongo-Playback': 'simultaneous', 'X-Nihongo-Speed': String(recordingSpeed) } : {}),
+              ...(isIntonation || simultaneous ? {
+                'X-Nihongo-Playback': simultaneous ? 'simultaneous' : 'after',
+                'X-Nihongo-Speed': String(recordingSpeed),
+              } : {}),
             },
             body: blob,
             signal,
@@ -548,13 +556,14 @@ export function mountPhonetics(root, { profileId, request, escape, selection }) 
       unavailableSelection = false;
       wordIndex = value;
       renderSelection('#phonetics-word');
-    } else if (event.target.id === 'phonetics-mode' && ['after', 'simultaneous'].includes(event.target.value)) {
-      mode = event.target.value;
+    } else if (event.target.id === 'phonetics-mode' && Object.hasOwn(repetitionModes, section) &&
+        ['after', 'simultaneous'].includes(event.target.value)) {
+      repetitionModes[section] = event.target.value;
       renderSelection('#phonetics-mode');
     } else if (event.target.id === 'phonetics-speed' && speeds.includes(value)) {
       speed = value;
       saveSpeed(speed);
-      if (mode === 'simultaneous') renderSelection('#phonetics-speed');
+      if (usesPreparedSample()) renderSelection('#phonetics-speed');
       else if (reference) reference.media.playbackRate = speed;
     }
   }, events);

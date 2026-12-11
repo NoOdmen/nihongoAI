@@ -1,5 +1,5 @@
 {
-  "version": "phonetics-v3",
+  "version": "phonetics-v4",
   "pairs": [
     {
       "id": "a-length",
@@ -404,6 +404,38 @@
             "url": "https://huggingface.co/datasets/Lami/Lux-Japanese-Speech-Corpus/blob/3f8a7c0922bb078bff2b2b596053acbea74a2e41/data/raw/ita_recitation/RECITATION324_060.wav",
             "author": "Lami",
             "license": "CC BY 4.0"
+          },
+          "playback": {
+            "0.75": {
+              "file": "phonetics-chocolate-question-slow.wav",
+              "durationMs": 3148,
+              "sha256": "f106732e4518ca571c91fc7514833f3b15241b1215d7bae90d86801f2a565be6",
+              "windows": [
+                [
+                  2060,
+                  2163
+                ],
+                [
+                  2275,
+                  2325
+                ]
+              ]
+            },
+            "1.15": {
+              "file": "phonetics-chocolate-question-fast.wav",
+              "durationMs": 2081,
+              "sha256": "1682a85bc859dc58aa8d37ad7b70e45899ac913a8415986ef6b566e10d3f286f",
+              "windows": [
+                [
+                  1360,
+                  1425
+                ],
+                [
+                  1505,
+                  1555
+                ]
+              ]
+            }
           }
         },
         {
@@ -434,6 +466,38 @@
             "url": "https://huggingface.co/datasets/Lami/Lux-Japanese-Speech-Corpus/blob/3f8a7c0922bb078bff2b2b596053acbea74a2e41/data/raw/ita_recitation/RECITATION324_121.wav",
             "author": "Lami",
             "license": "CC BY 4.0"
+          },
+          "playback": {
+            "0.75": {
+              "file": "phonetics-small-fire-statement-slow.wav",
+              "durationMs": 2970,
+              "sha256": "95ee55b90db209d7f6d6fb33b8cab79d6eb0b3fb8b0f7df7dc520a4d16a77053",
+              "windows": [
+                [
+                  2010,
+                  2070
+                ],
+                [
+                  2097,
+                  2163
+                ]
+              ]
+            },
+            "1.15": {
+              "file": "phonetics-small-fire-statement-fast.wav",
+              "durationMs": 1978,
+              "sha256": "b30397e58da2a475a4683b573e3f86a6617372f329cd49ddab772d6a8e9f1cf2",
+              "windows": [
+                [
+                  1325,
+                  1370
+                ],
+                [
+                  1392,
+                  1435
+                ]
+              ]
+            }
           }
         }
       ]
@@ -473,6 +537,38 @@
             "url": "https://huggingface.co/datasets/Lami/Lux-Japanese-Speech-Corpus/blob/3f8a7c0922bb078bff2b2b596053acbea74a2e41/data/raw/ita_recitation/RECITATION324_229.wav",
             "author": "Lami",
             "license": "CC BY 4.0"
+          },
+          "playback": {
+            "0.75": {
+              "file": "phonetics-baseball-question-slow.wav",
+              "durationMs": 4400,
+              "sha256": "c241ea497a52e037b8b1799f4ceaca5d54859b47580496632c2a4b060f8e0206",
+              "windows": [
+                [
+                  3065,
+                  3150
+                ],
+                [
+                  3230,
+                  3303
+                ]
+              ]
+            },
+            "1.15": {
+              "file": "phonetics-baseball-question-fast.wav",
+              "durationMs": 2882,
+              "sha256": "a015712ae044836280ede2d70b53f3561d32b10140d90e6d4b697f3b960dea4a",
+              "windows": [
+                [
+                  2005,
+                  2070
+                ],
+                [
+                  2130,
+                  2175
+                ]
+              ]
+            }
           }
         },
         {
@@ -503,6 +599,38 @@
             "url": "https://huggingface.co/datasets/Lami/Lux-Japanese-Speech-Corpus/blob/3f8a7c0922bb078bff2b2b596053acbea74a2e41/data/raw/ita_recitation/RECITATION324_049.wav",
             "author": "Lami",
             "license": "CC BY 4.0"
+          },
+          "playback": {
+            "0.75": {
+              "file": "phonetics-office-statement-slow.wav",
+              "durationMs": 3317,
+              "sha256": "8270738d1d1ec920bba7649c9d54f005608fa701a1b39a6824c022a4dd65a433",
+              "windows": [
+                [
+                  2080,
+                  2155
+                ],
+                [
+                  2273,
+                  2360
+                ]
+              ]
+            },
+            "1.15": {
+              "file": "phonetics-office-statement-fast.wav",
+              "durationMs": 2189,
+              "sha256": "6273b97559cedae37aa6b325948c60122f9d065ff7cd0e463a8f07b6f680495a",
+              "windows": [
+                [
+                  1375,
+                  1425
+                ],
+                [
+                  1507,
+                  1555
+                ]
+              ]
+            }
           }
         }
       ]

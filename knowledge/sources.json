@@ -3847,12 +3847,12 @@
       "format": "json",
       "editions": [
         {
-          "version": "phonetics-v3",
+          "version": "phonetics-v4",
           "locator": "knowledge/phonetics.json",
-          "sha256": "b0b41364fa5a38e39c973f8c12faf6dec58fb6325fe53f1e2267ee40265b1008",
+          "sha256": "de5abbaa7032ac7175dc136354b260a2b2af206446e395efafdcccdd7a9f439d",
           "rights": {
             "status": "approved",
-            "evidence": "Разметка NihongoAI. Живые записи Fukujinzuke / Lingua Libre и Lami / Lux Japanese Speech Corpus, CC BY 4.0. Страницы, кредит, хеши и изменения указаны в манифесте и SOURCES.md.",
+            "evidence": "Разметка NihongoAI. Живые записи Fukujinzuke / Lingua Libre и Lami / Lux Japanese Speech Corpus, CC BY 4.0. Страницы, кредит, хеши и изменения указаны в манифесте и SOURCES.md. Из поставляемых записей Lux получены варианты темпа 0.75× и 1.15× через FFmpeg atempo с исходной атрибуцией.",
             "study": true,
             "assessment": true,
             "redistribution": true
@@ -3922,7 +3922,7 @@
                     "kind": "json-pointer",
                     "pointer": "/pitchExercises/2"
                   },
-                  "sha256": "95d771e661ef22f3fee9fa695ca29c6c2cd56a659047fa3f0fdf1601940fe5a1"
+                  "sha256": "5e5b6bd809c95661d3892bfdcd5653141e436b54af20d015337bc662ef5fd02a"
                 },
                 {
                   "id": "conversation-intonation",
@@ -3931,7 +3931,7 @@
                     "kind": "json-pointer",
                     "pointer": "/pitchExercises/3"
                   },
-                  "sha256": "0e1080569553ce8905309577d1db15a8c9d1a20787fca6468ce2a5bdf96fe0c4"
+                  "sha256": "eba9d00115137c38d30da1c98bc975e63a9bc23362837927317e5566a33b22ab"
                 }
               ]
             }

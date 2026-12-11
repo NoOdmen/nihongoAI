@@ -993,19 +993,22 @@ async function comparePronunciation(request, response) {
   const exercise = phonetics.pitchExercises.get(pairId) ?? dialogueExercise;
   const target = (pair ?? exercise)?.words.find(word => word.id === targetId);
   if (!target) throw new RequestError(400, 'Выберите образец из открытого упражнения.');
-  const simultaneous = playback === 'simultaneous';
-  const reference = simultaneous ? target.playback?.get(rate) : target;
-  if (!reference || (!simultaneous && (playback !== undefined || rate !== undefined))) {
+  const phrase = exercise?.kind === 'phrase-intonation';
+  const knownMode = playback === 'simultaneous' || (phrase && playback === 'after');
+  const reference = playback === undefined && rate === undefined ? target : knownMode ? target.playback?.get(rate) : null;
+  if (!reference) {
     throw new RequestError(400, 'Укажите режим и скорость открытого образца.');
   }
   await respondToVoice(request, response, async (audio, mediaType, signal) => {
     const result = await localVoice.inspectPronunciation(audio, mediaType, samples => {
       if (hasReferenceEcho(samples, reference.samples)) return { status: 'unclear', reason: 'reference-echo' };
-      if (pair) {
-        const replay = pair.words.some(word => [...word.playback.values()].some(variant =>
+      if (pair || phrase) {
+        const replay = (pair ?? exercise).words.some(word => [...word.playback.values()].some(variant =>
           variant.samples !== reference.samples && hasReferenceEcho(samples, variant.samples)));
         if (replay) return { status: 'unclear', reason: 'reference-echo' };
-        return comparePhoneticTiming(samples, pair.words);
+        if (pair) return comparePhoneticTiming(samples, pair.words);
+        const { pitch: intonation, rhythm } = comparePhoneticPhrase(samples, reference.samples, reference.windows);
+        return { ...intonation, rhythm };
       }
       const competingWords = dialogueExercise ? dialoguePronunciationWords : exercise.words;
       const alternatives = competingWords.filter(word => word !== target).map(word => word.samples);
@@ -1013,10 +1016,6 @@ async function comparePronunciation(request, response) {
         return { status: 'unclear', reason: 'reference-echo' };
       }
       if (dialogueExercise) return comparePhoneticRhythm(samples, target.samples, alternatives);
-      if (exercise.kind === 'phrase-intonation') {
-        const { pitch: intonation, rhythm } = comparePhoneticPhrase(samples, target.samples, target.windows);
-        return { ...intonation, rhythm };
-      }
       return measureWordAccent(samples, exercise, target);
     }, { signal });
     if (pair) return { profileId, ...result };
