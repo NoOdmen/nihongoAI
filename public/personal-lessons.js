@@ -1,0 +1,431 @@
+const endpoint = 'library/personal-lessons';
+const routePath = '#/library/personal-lessons';
+const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/u;
+const pageSize = 30;
+const referenceLimit = 20;
+const kindLabels = { original: 'Оригинал', adaptation: 'Адаптация', exercise: 'Задание' };
+const drafts = new Map();
+
+export const personalLessonId = value => typeof value === 'string' && uuid.test(value);
+
+function lessonLink(id, revision) {
+  return routePath + (id ? '/' + id : '') + (revision ? '?revision=' + revision : '');
+}
+
+function lessonDraft(profileId, id, ...replacement) {
+  const key = 'nihongo-personal-lesson:' + profileId + ':' + id;
+  if (replacement.length) {
+    const [draft] = replacement;
+    drafts.set(key, draft);
+    try {
+      if (draft) sessionStorage.setItem(key, JSON.stringify(draft));
+      else sessionStorage.removeItem(key);
+    } catch { /* The in-memory draft still works when storage is disabled. */ }
+    return draft;
+  }
+  if (drafts.has(key)) return drafts.get(key);
+  try {
+    const stored = JSON.parse(sessionStorage.getItem(key));
+    if (stored?.id === id && Number.isSafeInteger(stored.revision) && Array.isArray(stored.references)) return stored;
+  } catch { /* A missing or unreadable draft does not affect the saved lesson. */ }
+  return null;
+}
+
+function draftFrom(lesson) {
+  const { id, revision, title, text, references, archived } = lesson;
+  return { id, revision, title, text, references: [...references], archived };
+}
+
+function newDraft(references = []) {
+  return { id: crypto.randomUUID(), revision: 0, title: '', text: '', references, archived: false };
+}
+
+function referencePayload(reference) {
+  const { sourceId, fragmentSha256, position, kind, adaptationRevision, adaptationSha256, exerciseId, exerciseVersion } = reference;
+  return {
+    sourceId, fragmentSha256, position, kind,
+    ...(kind === 'adaptation' ? { adaptationRevision, adaptationSha256 } : {}),
+    ...(kind === 'exercise' ? { exerciseId, exerciseVersion } : {}),
+  };
+}
+
+function referenceKey(reference) {
+  const { position, ...identity } = referencePayload(reference);
+  return JSON.stringify([identity, position.kind, position.index, position.startLine, position.endLine, position.startMs, position.endMs]);
+}
+
+function checkedProfile(data, profileId) {
+  if (data?.profileId !== profileId) {
+    throw Object.assign(new Error('Локальный профиль изменился. Откройте библиотеку заново.'), { profileChanged: true });
+  }
+  return data;
+}
+
+function failedMessage(error, fallback) {
+  return error.status || error.profileChanged ? error.message : fallback;
+}
+
+export function mountPersonalLessons(root, { profileId, id, revision, invalid, request, escape, referenceLink, positionLabel }) {
+  const lifecycle = new AbortController();
+  const { signal } = lifecycle;
+  const current = () => !signal.aborted && root.isConnected;
+  let lessons = [];
+  let lesson;
+  let history = [];
+  let hasMore = false;
+  let includeArchived = false;
+  let draft = profileId && id && !revision ? lessonDraft(profileId, id) : null;
+  let error = '';
+  let busy = false;
+  let conflict = false;
+  const action = (name, label, disabled = false) => `<button class="button outline" type="button" data-personal-action="${name}"${disabled ? ' disabled' : ''}>${label}</button>`;
+
+  function referenceList(references, editing = false) {
+    if (!references.length) return '<p>В этом уроке пока нет ссылок.</p>';
+    return `<ol class="library-fragments" aria-label="Материалы урока">${references.map((reference, index) => {
+      const label = kindLabels[reference.kind] ?? 'Материал';
+      const title = reference.displayName ? `${reference.displayName} · ${label}` : label;
+      const place = positionLabel(reference.position);
+      const href = reference.available ? referenceLink(reference) : '';
+      return `<li class="memory-card" data-personal-reference="${index}">
+        <p>${href ? `<a class="text-link" href="${escape(href)}">${escape(title)}</a>` : escape(title)}</p>
+        <p class="meta">${escape(place)}${reference.kind === 'adaptation' ? ` · редакция ${escape(String(reference.adaptationRevision))}` : ''}
+          ${href ? '' : ' · Материал недоступен'}</p>
+        ${editing ? `<div class="actions">
+          ${action('up', 'Выше', index === 0 || busy || Boolean(draft.pending))}
+          ${action('down', 'Ниже', index === references.length - 1 || busy || Boolean(draft.pending))}
+          ${action('remove', 'Убрать', busy || Boolean(draft.pending))}
+        </div>` : ''}
+      </li>`;
+    }).join('')}</ol>`;
+  }
+
+  function editor() {
+    return `<form data-personal-editor>
+      <fieldset class="managed-card-form"${busy || draft.pending ? ' disabled' : ''}>
+        <legend>${draft.revision ? 'Редактирование урока' : 'Новый личный урок'}</legend>
+        <label for="personal-lesson-title">Название</label>
+        <input id="personal-lesson-title" name="title" maxlength="160" value="${escape(draft.title)}" required>
+        <label for="personal-lesson-text">Свой текст</label>
+        <textarea id="personal-lesson-text" name="text" rows="5" maxlength="8000">${escape(draft.text)}</textarea>
+        ${referenceList(draft.references, true)}
+        <div class="actions">
+          <button type="submit" class="button primary"${conflict ? ' disabled' : ''}>Сохранить урок</button>
+          ${action('discard', 'Отменить редактирование')}
+          <a class="text-link" href="#/library">Добавить материал из библиотеки</a>
+        </div>
+      </fieldset>
+      ${draft.pending && !busy ? action('retry', 'Повторить отправку') : ''}
+      ${conflict ? `<div class="actions">
+        ${action('copy', 'Сохранить черновик как новый урок')}
+        ${action('saved', 'Открыть сохранённую редакцию')}
+      </div>` : ''}
+    </form>`;
+  }
+
+  function readLesson() {
+    if (!lesson) return busy ? '' : action('reload', 'Повторить загрузку');
+    return `<h2 tabindex="-1">${escape(lesson.title)}</h2>
+      <p class="meta">Редакция ${lesson.revision}${lesson.archived ? ' · В архиве' : ''}</p>
+      ${lesson.text ? `<p class="annotation-text">${escape(lesson.text)}</p>` : ''}
+      ${referenceList(lesson.references)}
+      <div class="actions">
+        ${revision ? `<a class="text-link" href="${lessonLink(id)}">К текущему уроку</a>`
+          : action('edit', 'Редактировать', busy) + action('archive', lesson.archived ? 'Восстановить' : 'В архив', busy)}
+        ${action('export', 'Скачать JSON', busy)}
+      </div>`;
+  }
+
+  function list() {
+    return `<div class="actions">
+      ${action('new', 'Создать урок', busy)}
+      <label><input type="checkbox" data-personal-archived${includeArchived ? ' checked' : ''}${busy ? ' disabled' : ''}> Показать архивные</label>
+    </div>
+    ${lessons.length ? `<ul class="library-sources">${lessons.map(item =>
+      `<li class="memory-card"><h2><a class="text-link" href="${lessonLink(item.id)}">${escape(item.title)}</a></h2>
+      <p class="meta">Редакция ${item.revision}${item.archived ? ' · В архиве' : ''}</p></li>`).join('')}</ul>`
+      : busy || error ? '' : '<p>Личных уроков пока нет.</p>'}
+    ${hasMore ? action('more', 'Ещё уроки', busy) : ''}
+    ${error ? action('reload', 'Обновить список', busy) : ''}`;
+  }
+
+  function render(focus) {
+    if (!current()) return;
+    root.setAttribute('aria-busy', String(busy));
+    root.innerHTML = `<p class="form-error" id="personal-lesson-error" role="alert" tabindex="-1">${escape(error)}</p>
+      ${busy ? '<p role="status">Работаем с личными уроками…</p>' : ''}
+      ${!profileId ? '<p>Личные уроки доступны в локальном профиле.</p>' : invalid ? '<p>Ссылка на урок недействительна.</p>'
+        : id ? draft ? editor() : readLesson() : list()}
+      ${id && history.length ? `<section aria-label="Редакции">
+        <h2>Редакции</h2><ul>${history.map(entry => `<li>
+          <a class="text-link" href="${lessonLink(id, entry.revision)}"${revision === entry.revision ? ' aria-current="page"' : ''}
+          >Редакция ${entry.revision}${entry.title ? ' · ' + escape(entry.title) : ''}</a>
+        </li>`).join('')}</ul>
+        ${hasMore ? action('older', 'Ещё редакции', busy) : ''}
+      </section>` : ''}`;
+    if (focus) root.querySelector(focus)?.focus();
+  }
+
+  function remember() {
+    lessonDraft(profileId, id, draft);
+  }
+
+  async function load(append = false) {
+    if (!profileId || busy || invalid || id && draft?.revision === 0) return;
+    busy = true;
+    error = '';
+    render();
+    try {
+      const params = new URLSearchParams({ offset: append ? (id ? history : lessons).length : 0, limit: pageSize });
+      if (id) {
+        params.set('id', id);
+        if (revision) params.set('revision', revision);
+      } else if (includeArchived) params.set('includeArchived', '1');
+      const data = checkedProfile(await request(endpoint + '?' + params, { signal }), profileId);
+      if (!current()) return;
+      hasMore = data.hasMore;
+      if (id) {
+        lesson = data.lesson;
+        history = append ? [...history, ...data.history] : data.history;
+        if (draft && !draft.pending && draft.revision !== lesson.revision) {
+          conflict = true;
+          error = 'Урок изменился в другой вкладке. Ваш черновик сохранён.';
+        }
+      } else lessons = append ? [...lessons, ...data.lessons] : data.lessons;
+    } catch (reason) {
+      if (current()) error = failedMessage(reason, 'Не удалось загрузить личные уроки.');
+    } finally {
+      busy = false;
+      render(error ? '#personal-lesson-error' : append ? '[data-personal-action="older"], [data-personal-action="more"]' : undefined);
+    }
+  }
+
+  async function save() {
+    if (!draft || busy || conflict) return;
+    draft.pending ??= {
+      profileId, id, revision: draft.revision, requestId: crypto.randomUUID(),
+      title: draft.title.trim(), text: draft.text, references: draft.references.map(referencePayload), archived: draft.archived,
+    };
+    remember();
+    busy = true;
+    error = '';
+    render();
+    let update = false;
+    try {
+      const data = checkedProfile(await request(endpoint, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(draft.pending), signal,
+      }), profileId);
+      if (!current()) return;
+      lesson = data.lesson;
+      draft = null;
+      remember();
+      update = true;
+    } catch (reason) {
+      if (!current()) return;
+      if (reason.status && reason.status < 500) {
+        delete draft.pending;
+        conflict = reason.status === 409;
+        remember();
+      }
+      error = conflict ? `${reason.message} Ваш черновик сохранён.`
+        : failedMessage(reason, 'Подтверждение потеряно. Можно повторить отправку.');
+    } finally {
+      busy = false;
+      render(error ? '#personal-lesson-error' : 'h2');
+    }
+    if (update && current()) void load();
+  }
+
+  async function exportLesson() {
+    if (!lesson || busy) return;
+    const params = new URLSearchParams({ id, revision: lesson.revision, export: '1' });
+    try {
+      const { document: manifest } = checkedProfile(await request(endpoint + '?' + params, { signal }), profileId);
+      if (!current()) return;
+      const url = URL.createObjectURL(new Blob([JSON.stringify(manifest, null, 2) + '\n'], { type: 'application/json' }));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `personal-lesson-${id}-${lesson.revision}.json`;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (reason) {
+      if (!current()) return;
+      error = failedMessage(reason, 'Не удалось скачать личный урок.');
+      render('#personal-lesson-error');
+    }
+  }
+
+  async function openSavedRevision() {
+    try {
+      const { lesson: latest } = checkedProfile(await request(endpoint + '?' + new URLSearchParams({ id }), { signal }), profileId);
+      if (current()) location.hash = lessonLink(id, latest.revision);
+    } catch (reason) {
+      if (!current()) return;
+      error = failedMessage(reason, 'Не удалось прочитать сохранённую редакцию. Черновик сохранён.');
+      render('#personal-lesson-error');
+    }
+  }
+
+  root.addEventListener('input', event => {
+    if (!draft || !['title', 'text'].includes(event.target.name)) return;
+    draft[event.target.name] = event.target.value;
+    remember();
+  }, { signal });
+  root.addEventListener('change', event => {
+    if (!event.target.matches('[data-personal-archived]')) return;
+    includeArchived = event.target.checked;
+    void load();
+  }, { signal });
+  root.addEventListener('submit', event => {
+    if (!event.target.matches('[data-personal-editor]')) return;
+    event.preventDefault();
+    if (draft.title.trim()) void save();
+  }, { signal });
+  root.addEventListener('click', event => {
+    const control = event.target.closest('[data-personal-action]');
+    if (!control || busy) return;
+    const { personalAction: name } = control.dataset;
+    if (name === 'reload' || name === 'more' || name === 'older') void load(name !== 'reload');
+    else if (name === 'new' || name === 'copy') {
+      const next = newDraft(name === 'copy' ? [...draft.references] : []);
+      if (name === 'copy') Object.assign(next, { title: draft.title, text: draft.text });
+      lessonDraft(profileId, next.id, next);
+      location.hash = lessonLink(next.id);
+    } else if (name === 'edit' || name === 'archive') {
+      draft = draftFrom(lesson);
+      remember();
+      if (name === 'archive') {
+        draft.archived = !draft.archived;
+        void save();
+      } else render('#personal-lesson-title');
+    } else if (name === 'discard') {
+      draft = null;
+      conflict = false;
+      error = '';
+      remember();
+      if (!lesson) location.hash = routePath;
+      else render('[data-personal-action="edit"]');
+    } else if (name === 'retry') void save();
+    else if (name === 'export') void exportLesson();
+    else if (name === 'saved') void openSavedRevision();
+    else if (draft && ['up', 'down', 'remove'].includes(name)) {
+      const index = Number(control.closest('[data-personal-reference]').dataset.personalReference);
+      const [reference] = draft.references.splice(index, 1);
+      const target = index + (name === 'up' ? -1 : 1);
+      if (name !== 'remove') draft.references.splice(target, 0, reference);
+      remember();
+      const next = name === 'remove' ? Math.min(index, draft.references.length - 1) : target;
+      const row = `[data-personal-reference="${next}"]`;
+      render(next < 0 ? '#personal-lesson-title' : `${row} [data-personal-action="${name}"]:enabled, ${row} [data-personal-action="remove"]`);
+    }
+  }, { signal });
+  render(draft ? '#personal-lesson-title' : undefined);
+  void load();
+  return () => lifecycle.abort();
+}
+
+export function openPersonalLessonPicker(trigger, reference, { profileId, request, escape }) {
+  if (!profileId) return () => {};
+  const controller = new AbortController();
+  const { signal } = controller;
+  const dialog = document.createElement('dialog');
+  dialog.className = 'glossary-dialog';
+  dialog.setAttribute('aria-labelledby', 'personal-picker-title');
+  dialog.innerHTML = `<header class="glossary-header"><h2 id="personal-picker-title">В личный урок</h2>
+      <button type="button" class="button outline" data-personal-picker="close">Закрыть</button></header>
+    <form class="managed-card-form"><label for="personal-picker-select">Урок</label>
+      <select id="personal-picker-select" name="lesson" autofocus><option value="">Новый урок</option></select>
+      <div class="actions"><button type="submit" class="button primary">Открыть редактор</button>
+        <button type="button" class="button outline" data-personal-picker="more" hidden>Ещё уроки</button></div>
+    </form><p class="form-error" role="alert"></p>`;
+  const select = dialog.querySelector('select');
+  const more = dialog.querySelector('[data-personal-picker="more"]');
+  const submit = dialog.querySelector('[type="submit"]');
+  const errorOutput = dialog.querySelector('[role="alert"]');
+  let offset = 0;
+  let loading = false;
+  let selecting = false;
+
+  function close(restoreFocus = false) {
+    if (signal.aborted) return;
+    controller.abort();
+    dialog.close();
+    dialog.remove();
+    if (restoreFocus && trigger.isConnected) trigger.focus();
+  }
+
+  async function load() {
+    if (loading) return;
+    loading = true;
+    more.disabled = true;
+    try {
+      const data = checkedProfile(await request(endpoint + '?' + new URLSearchParams({ offset, limit: pageSize }), { signal }), profileId);
+      if (signal.aborted) return;
+      select.insertAdjacentHTML('beforeend', data.lessons.map(item =>
+        `<option value="${escape(item.id)}">${escape(item.title)}</option>`).join(''));
+      offset += data.lessons.length;
+      more.hidden = !data.hasMore;
+    } catch (reason) {
+      if (!signal.aborted) {
+        errorOutput.textContent = failedMessage(reason, 'Не удалось загрузить список уроков.');
+        more.hidden = false;
+      }
+    } finally {
+      loading = false;
+      more.disabled = false;
+    }
+  }
+
+  dialog.addEventListener('cancel', event => {
+    event.preventDefault();
+    close(true);
+  }, { signal });
+  dialog.addEventListener('click', event => {
+    const name = event.target.closest('[data-personal-picker]')?.dataset.personalPicker;
+    if (name === 'close') close(true);
+    if (name === 'more') void load();
+  }, { signal });
+  dialog.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (selecting) return;
+    selecting = true;
+    submit.disabled = true;
+    errorOutput.textContent = '';
+    try {
+      const lessonId = select.value;
+      let next = lessonId ? lessonDraft(profileId, lessonId) : newDraft();
+      if (!next) {
+        const { lesson } = checkedProfile(await request(endpoint + '?' + new URLSearchParams({ id: lessonId }), { signal }), profileId);
+        if (signal.aborted) return;
+        if (lesson.archived) {
+          errorOutput.textContent = 'Урок в архиве. Выберите другой урок.';
+          return;
+        }
+        next = draftFrom(lesson);
+      }
+      if (next.pending) {
+        errorOutput.textContent = 'Сначала подтвердите ожидающую отправку в этом уроке.';
+        return;
+      }
+      if (!next.references.some(existing => referenceKey(existing) === referenceKey(reference))) {
+        if (next.references.length >= referenceLimit) {
+          errorOutput.textContent = 'В уроке уже 20 материалов. Выберите другой урок.';
+          return;
+        }
+        next.references.push(reference);
+      }
+      lessonDraft(profileId, next.id, next);
+      close();
+      location.hash = lessonLink(next.id);
+    } catch (reason) {
+      if (!signal.aborted) errorOutput.textContent = failedMessage(reason, 'Не удалось открыть выбранный урок.');
+    } finally {
+      selecting = false;
+      submit.disabled = false;
+    }
+  }, { signal });
+  trigger.closest('main').append(dialog);
+  dialog.showModal();
+  void load();
+  return close;
+}

@@ -6,6 +6,7 @@ import {
 } from './offline-store.js';
 import { lessonRouteStatus, mountLessonRoute } from './lesson-route.js';
 import { mountStudyFocus } from './study-focus.js';
+import { mountPersonalLessons, openPersonalLessonPicker, personalLessonId } from './personal-lessons.js';
 import { mountAnswerTimer } from './answer-timer.js';
 import { mountRecovery } from './recovery.js';
 import { mountRecoveryPractice } from './recovery-practice.js';
@@ -89,6 +90,8 @@ let libraryCopyNotice;
 let librarySessionDenied = false;
 let libraryMarkerError = false;
 const blockedOfflineVersions = new Set();
+let closePersonalLessons;
+let closePersonalLessonPicker;
 const offline = { pack: null, events: [], loaded: false, connected: false, busy: false, notice: '', error: '' };
 
 async function apiResponse(response) {
@@ -148,6 +151,7 @@ function updateNav() {
   ] : [offlineLink]).map(([page, href, label]) => {
     const active = page === route.page || (page === 'home' && ['lesson', 'diagnostic'].includes(route.page)) ||
       (page === 'sensei' && ['sensei-repair', 'sensei-session'].includes(route.page)) ||
+      (page === 'library' && route.page === 'personal-lessons') ||
       (page === 'plan' && route.page === 'coverage') ||
       (page === 'progress' && ['recovery', 'recovery-practice', 'phonetics'].includes(route.page)) ||
       (page === 'today' && route.page === 'transfers') ||
@@ -1547,10 +1551,25 @@ function readRoute() {
       topic: /^[a-z][a-z0-9-]*$/u.test(topic ?? '') ? topic : null };
   }
   if (page === 'library' && id === 'notes') return { page: 'library-notes' };
+  if (page === 'library' && id === 'personal-lessons') {
+    const revision = libraryIndex(params.get('revision'), 1);
+    return { page: 'personal-lessons', id: documentId, revision,
+      invalid: documentId !== undefined && !personalLessonId(documentId) ||
+        params.has('revision') && (!documentId || revision === undefined) };
+  }
   if (page === 'library') {
+    const edition = libraryIndex(params.get('edition'), 1);
+    const exerciseId = params.get('exercise');
+    const anchorSha256 = params.get('anchorSha256');
     return { page, sourceId: id || '', q: id ? params.get('q') ?? '' : '',
       offset: id ? libraryIndex(params.get('offset')) ?? 0 : 0, exact: Boolean(id && params.has('offset')),
-      paragraph: id ? libraryIndex(params.get('paragraph'), 1) : undefined };
+      paragraph: id ? libraryIndex(params.get('paragraph'), 1) : undefined,
+      ...(id && params.has('anchorSha256') ? {
+        anchorSha256, anchorPosition: params.get('anchorPosition') ?? '', reviewRevision: params.get('reviewRevision') ?? '',
+      } : {}),
+      ...(id && edition ? { edition, editionSha256: params.get('editionSha256') } : {}),
+      ...(/^exercise-[a-f0-9]{64}$/u.test(exerciseId ?? '') ? { exerciseId, exerciseVersion: params.get('exerciseVersion') } : {}),
+    };
   }
   if (page === 'lesson') {
     const lesson = course.lessons.find(item => item.id === id);
@@ -1613,6 +1632,10 @@ function createRound(mode, lesson, restart = false) {
 }
 
 function render(focus = true) {
+  closePersonalLessonPicker?.();
+  closePersonalLessonPicker = null;
+  closePersonalLessons?.();
+  closePersonalLessons = null;
   answerTimer?.close();
   answerTimer = null;
   cardsView?.timer?.close();
@@ -1656,6 +1679,7 @@ function render(focus = true) {
   const pages = { home, plan: planPage, today: todayPage, coverage: coveragePage, review: reviewPage, lesson: lessonPage, diagnostic: diagnosticPage,
     progress: progressPage, cards: cardLibraryPage, candidates: candidatePage, offline: offlinePage,
     library: knowledgeLibraryPage, 'library-notes': annotationsPage, 'library-offline': offlineReadingPage,
+    'personal-lessons': personalLessonsPage,
     foundations: foundationsPage, transfers: foundationsPage, recovery: recoveryPage, 'recovery-practice': recoveryPracticePage,
     phonetics: phoneticsPage, sensei: senseiPage, 'sensei-repair': senseiRepairPage, 'sensei-session': senseiSessionPage };
   const exercises = page === 'review' ? batch?.kind !== 'cards' :
@@ -1748,6 +1772,9 @@ function render(focus = true) {
     { focus: route.paragraph ? `#library-paragraph-${route.paragraph}` : route.exact ? '#library-position-0' : route.q ? '#library-search' : undefined });
   if (annotationsView) void loadAnnotationsPage(annotationsView);
   if (offlineReading) void loadOfflineReading(offlineReading);
+  if (page === 'personal-lessons') closePersonalLessons = mountPersonalLessons(main.querySelector('#personal-lessons'), {
+    ...route, profileId: offline.profileId, request, escape, referenceLink: personalLessonReferenceLink, positionLabel: libraryPosition,
+  });
   if (page === 'candidates') {
     if (!candidateView || candidateView.profileId !== offline.profileId) {
       candidateView = { profileId: offline.profileId, candidates: [], pending: null, notice: '', error: '' };
@@ -1796,8 +1823,8 @@ function render(focus = true) {
   window.scrollTo(0, 0);
   if (focus) {
     const target = draft ? cardLibrary.error ? '#card-editor-prompt' : '#card-editor-answer' :
-      round?.targeted ? '#practice h2' : 'h1';
-    main.querySelector(target).focus({ preventScroll: true });
+      round?.targeted ? '#practice h2' : page === 'personal-lessons' ? '#personal-lesson-title' : 'h1';
+    (main.querySelector(target) ?? main.querySelector('h1')).focus({ preventScroll: true });
   }
 }
 
@@ -3252,11 +3279,24 @@ function libraryIndex(value, minimum = 0) {
   return Number.isSafeInteger(number) && number >= minimum ? number : undefined;
 }
 
-function libraryHref(sourceId, { q = '', offset = 0, paragraph, exact = false } = {}) {
+function libraryHref(sourceId, { q = '', offset = 0, paragraph, exact = false, anchor, edition, exercise } = {}) {
   const params = new URLSearchParams();
   if (q) params.set('q', q);
   if (offset || exact) params.set('offset', offset);
   if (paragraph) params.set('paragraph', paragraph);
+  if (anchor) {
+    params.set('anchorSha256', anchor.fragmentSha256);
+    params.set('anchorPosition', JSON.stringify(anchor.position));
+    params.set('reviewRevision', anchor.reviewRevision);
+  }
+  if (edition) {
+    params.set('edition', edition.adaptationRevision);
+    params.set('editionSha256', edition.adaptationSha256);
+  }
+  if (exercise) {
+    params.set('exercise', exercise.exerciseId);
+    params.set('exerciseVersion', exercise.exerciseVersion);
+  }
   return '#/library/' + encodeURIComponent(sourceId) + (params.size ? '?' + params : '');
 }
 
@@ -3265,6 +3305,7 @@ function knowledgeLibraryPage() {
   return `${sourceId ? '<a class="text-link back" href="#/library">Все материалы</a>' : ''}
     <header class="page-heading card-library-heading"><h1 id="library-title" tabindex="-1">${sourceId ? 'Материал' : 'Библиотека'}</h1>
       ${sourceId ? '' : `<div class="actions library-header-actions">
+        ${button('#/library/personal-lessons', 'Мои уроки', 'outline')}
         ${button('#/library/notes', 'Заметки и закладки', 'outline')}
         ${button('#/library/offline', 'Сохранённые материалы', 'outline')}
       </div>`}
@@ -3285,6 +3326,38 @@ function knowledgeLibraryPage() {
       <p class="sr-only" id="library-count" role="status"></p>
       <div id="library-results"></div>
     </div>`;
+}
+
+function personalLessonsPage() {
+  const back = route.id ? '#/library/personal-lessons' : '#/library';
+  return `<a class="text-link back" href="${back}">${route.id ? 'Мои уроки' : 'Библиотека'}</a>
+    <header class="page-heading"><h1 tabindex="-1">${route.id ? 'Личный урок' : 'Мои уроки'}</h1></header>
+    <section id="personal-lessons" aria-label="Личные уроки"></section>`;
+}
+
+function personalLessonReferenceLink(reference) {
+  const offset = libraryIndex(reference.offset);
+  if (offset === undefined) return '';
+  return libraryHref(reference.sourceId, {
+    offset, exact: true,
+    paragraph: reference.position.kind === 'docx-paragraph' ? reference.position.index : undefined,
+    anchor: reference.reviewRevision ? reference : undefined,
+    edition: reference.kind === 'adaptation' ? reference : undefined,
+    exercise: reference.kind === 'exercise' ? reference : undefined,
+  });
+}
+
+function addPersonalLessonReference(active, control, reference) {
+  if (!active.profileId || glossaryView || annotationEditor) return;
+  closePersonalLessonPicker?.();
+  closePersonalLessonPicker = openPersonalLessonPicker(control, {
+    ...reference, sourceId: active.sourceId, displayName: active.source.displayName, available: true,
+  }, { profileId: active.profileId, request, escape });
+}
+
+function personalLessonControl(active, action) {
+  return active.profileId ? `<button class="button outline" type="button" data-action="${action}"
+    aria-haspopup="dialog">В личный урок</button>` : '';
 }
 
 function libraryTime(milliseconds) {
@@ -3677,6 +3750,7 @@ function libraryFragmentList(active) {
       <div class="actions library-fragment-actions">
         ${glossaryButton()}
         ${position ? '<button class="button outline" type="button" data-action="library-draft" aria-describedby="library-selection-help">В карточку</button>' : ''}
+        ${position ? personalLessonControl(active, 'library-personal-add') : ''}
         ${position ? `<span class="library-annotation-actions" data-annotation-controls>${fragmentAnnotationControls(active, fragment)}</span>` : ''}
       </div>
     </li>`;
@@ -3751,11 +3825,26 @@ async function loadKnowledgeLibrary(active, { append = false, focus } = {}) {
     if (active.sourceId) {
       params.set('sourceId', active.sourceId);
       if (active.q) params.set('q', active.q);
-      const { source, fragments, hasMore, total } = await request('library?' + params, { signal: AbortSignal.timeout(8000) });
+      if (active.anchorSha256 !== undefined) {
+        params.delete('offset');
+        params.delete('q');
+        params.set('limit', '1');
+        for (const key of ['anchorSha256', 'anchorPosition', 'reviewRevision']) params.set(key, active[key]);
+      }
+      const { source, fragments, hasMore, total, anchorOffset } = await request('library?' + params, { signal: AbortSignal.timeout(8000) });
       active.source = source;
+      if (libraryIndex(anchorOffset) !== undefined) active.offset = anchorOffset;
       active.items = append ? [...active.items, ...fragments] : fragments;
       active.hasMore = hasMore;
       active.total = total;
+      if (!append && active.edition) {
+        const target = active.items[0];
+        const edition = target?.adaptation;
+        if (edition?.revision === active.edition && edition.sha256 === active.editionSha256 &&
+            (!active.paragraph || target.position.index === active.paragraph)) {
+          (active.editions ??= new Map()).set(libraryEditionKey(active, target), libraryEditionVersion(edition));
+        } else active.error = 'Эта редакция адаптации больше недоступна. Открыт оригинал.';
+      }
     } else {
       const { sources, hasMore } = await request('library?' + params, { signal: AbortSignal.timeout(8000) });
       active.items = append ? [...active.items, ...sources] : sources;
@@ -3770,6 +3859,10 @@ async function loadKnowledgeLibrary(active, { append = false, focus } = {}) {
   }
   active.busy = false;
   renderKnowledgeLibrary(active, focus);
+  if (knowledgeLibrary === active && active.source && active.exerciseId && !active.exercises) {
+    active.exercises = { open: true, items: [] };
+    void loadLibraryExercises(active);
+  }
   if (knowledgeLibrary === active && active.source && !active.annotations && !active.annotationRequest) void loadSourceAnnotations(active);
 }
 
@@ -3866,6 +3959,16 @@ function handleKnowledgeLibrary(control, click) {
   } else if (action === 'library-edition') {
     const index = Number(control.closest('[data-library-fragment]').dataset.libraryFragment);
     toggleLibraryEdition(active, active.items[index], control);
+  } else if (action === 'library-personal-add') {
+    const index = Number(control.closest('[data-library-fragment]').dataset.libraryFragment);
+    const fragment = active.items[index];
+    if (!fragment) return;
+    const adaptation = libraryActiveAdaptation(active, fragment);
+    addPersonalLessonReference(active, control, {
+      kind: adaptation ? 'adaptation' : 'original',
+      fragmentSha256: fragment.sha256, position: fragment.position, offset: active.offset + index,
+      ...(adaptation ? { adaptationRevision: adaptation.revision, adaptationSha256: adaptation.sha256 } : {}),
+    });
   } else if (action === 'library-more') {
     const next = `li:nth-child(${active.items.length + 1}) h2`;
     void loadKnowledgeLibrary(active, { append: true, focus: next });
@@ -3918,6 +4021,7 @@ function libraryExerciseRow(active, exercise, index) {
     <p class="library-exercise-source">${escape(position)}
       <a class="text-link" href="${escape(exerciseAnchorHref(active.sourceId, exercise.anchor))}">Открыть место</a>
     </p>
+    ${personalLessonControl(active, 'library-exercise-personal-add')}
     <form data-library-exercise-form aria-describedby="${errorId}">
       <fieldset${fixed ? ' disabled' : ''}>
         <legend class="sr-only">Выберите один ответ</legend>
@@ -3953,6 +4057,7 @@ function renderLibraryExercises(active, focus) {
       ${view?.loading ? '<p role="status">Загружаем задания…</p>' : ''}
       ${view?.open && !view.loading && view.loaded && !view.items.length ? '<p role="status">Для этого материала пока нет заданий.</p>' : ''}
       <div class="actions library-exercise-actions">
+        ${active.exerciseId ? button(escape(libraryHref(active.sourceId)), 'Все задания по тексту', 'outline') : ''}
         ${view?.error && navigator.onLine && !view.loading ? '<button type="button" class="button outline" data-action="library-exercises-reload">Обновить задания</button>' : ''}
         ${view?.hasMore && !view.loading ? '<button type="button" class="button outline" data-action="library-exercises-more">Ещё задания</button>' : ''}
       </div>
@@ -3989,6 +4094,10 @@ async function loadLibraryExercises(active, append = false) {
   const current = () => knowledgeLibrary === active && view.open && view.controller === controller && Boolean(active.source);
   try {
     const params = new URLSearchParams({ sourceId, offset, limit: 30 });
+    if (active.exerciseId) {
+      params.set('exerciseId', active.exerciseId);
+      if (active.exerciseVersion) params.set('version', active.exerciseVersion);
+    }
     const [sessionProfile, data] = await Promise.all([
       loadAppSession(), request('library/exercises?' + params, {
         signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]),
@@ -4003,7 +4112,8 @@ async function loadLibraryExercises(active, append = false) {
     view.loaded = true;
     view.hasMore = data.hasMore;
     view.loading = false;
-    renderLibraryExercises(active, append && data.exercises.length ? '#library-exercise-question-' + offset : undefined);
+    renderLibraryExercises(active, active.exerciseId && data.exercises.length ? '#library-exercise-question-0'
+      : append && data.exercises.length ? '#library-exercise-question-' + offset : undefined);
   } catch (error) {
     if (current()) hideUnverifiedExercises(active, error.status ? error.message :
       'Не удалось загрузить задания. Проверьте подключение к серверу.', '#library-exercises-error');
@@ -4099,7 +4209,11 @@ function handleLibraryExercises(active, control) {
   }
   const exercise = libraryExerciseFor(active, control);
   if (!exercise) return;
-  if (action === 'library-exercise-retry') void answerLibraryExercise(active, exercise);
+  if (action === 'library-exercise-personal-add') addPersonalLessonReference(active, control, {
+    kind: 'exercise', fragmentSha256: exercise.anchor.fragmentSha256, position: exercise.anchor.position,
+    offset: exercise.anchor.offset, exerciseId: exercise.id, exerciseVersion: exercise.version,
+  });
+  else if (action === 'library-exercise-retry') void answerLibraryExercise(active, exercise);
   else if (action === 'library-exercise-again') {
     exercise.result = null;
     exercise.selected = null;

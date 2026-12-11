@@ -56,6 +56,7 @@ function contents(path, version = knowledgeSchemaVersion) {
   if (version >= 4) tables.push('knowledge_practice_exercises', 'knowledge_practice_attempts');
   if (version >= 5) tables.push('knowledge_coverage_links');
   if (version >= 7) tables.push('knowledge_adaptation_revisions');
+  if (version >= 8) tables.push('knowledge_personal_lesson_revisions', 'knowledge_personal_lesson_refs');
   return Object.fromEntries(tables.map(table => [table,
     database.prepare(`SELECT * FROM ${table} ORDER BY rowid`).all().map(row => ({ ...row }))]));
 }
@@ -132,8 +133,8 @@ test('онлайн-резерв знаний включает изменения
   }
 });
 
-test('схемы знаний v1–v6 восстанавливаются побайтно и мигрируют при открытии', async t => {
-  for (const version of [1, 2, 3, 4, 5, 6]) {
+test('схемы знаний v1–v7 восстанавливаются побайтно и мигрируют при открытии', async t => {
+  for (const version of [1, 2, 3, 4, 5, 6, 7]) {
     await t.test('v' + version, async t => {
       const directory = await workspace(t);
       const source = join(directory, 'source');
@@ -167,6 +168,13 @@ test('схемы знаний v1–v6 восстанавливаются поб�
           if (version >= 5) {
             assert.equal(store.importCoverageLink({ sourceId, topicId, skillId, chapterTitle: 'Полностью сверенная глава',
               fragmentSha256: sha256, position, attribution: 'Автор синтетического материала' }, time(7)).status, 'imported');
+            if (version >= 7) {
+              const status = store.adaptationStatus({ sourceId, fragmentSha256: sha256, position });
+              assert.equal(store.publishAdaptation({ sourceId, fragmentSha256: sha256, position,
+                sourceSha256: status.sourceSha256, reviewRevision: status.reviewRevision, expectedRevision: 0,
+                requestId: randomUUID(), author: 'Автор примера', text: 'Адаптация для старой схемы',
+                rights: 'author-owned', rightsEvidence: 'Синтетический материал.', offlineAllowed: false }, time(8)).status, 'ok');
+            }
             fullAccess = store.libraryPage(sourceId);
             assert.equal(fullAccess.fragments.length, 2);
             visibleLinks = store.coverageLinks(topics);
@@ -178,7 +186,8 @@ test('схемы знаний v1–v6 восстанавливаются поб�
       }
       {
         using database = new DatabaseSync(databasePath(source));
-        database.exec('DROP TABLE knowledge_adaptation_revisions');
+        database.exec('DROP TABLE knowledge_personal_lesson_refs; DROP TABLE knowledge_personal_lesson_revisions');
+        if (version < 7) database.exec('DROP TABLE knowledge_adaptation_revisions');
         if (version < 5) database.exec('DROP TABLE knowledge_coverage_links');
         if (version < 4) database.exec('DROP TABLE knowledge_practice_attempts; DROP TABLE knowledge_practice_exercises');
         if (version < 3) database.exec('DROP TABLE knowledge_annotations');
@@ -201,7 +210,9 @@ test('схемы знаний v1–v6 восстанавливаются поб�
           knowledge_practice_exercises: before.knowledge_practice_exercises ?? [],
           knowledge_practice_attempts: before.knowledge_practice_attempts ?? [],
           knowledge_coverage_links: before.knowledge_coverage_links ?? [],
-          knowledge_adaptation_revisions: [],
+          knowledge_adaptation_revisions: before.knowledge_adaptation_revisions ?? [],
+          knowledge_personal_lesson_revisions: [],
+          knowledge_personal_lesson_refs: [],
         });
         if (version >= 5) {
           assert.deepEqual(migrated.libraryPage(sourceId), fullAccess);
@@ -484,6 +495,7 @@ test('повреждённые или несовместимые копии зн
     { key: 'practice-attempts', sql: 'DROP TABLE knowledge_practice_attempts', reason: /knowledge_practice_attempts/u },
     { key: 'coverage-links', sql: 'DROP TABLE knowledge_coverage_links', reason: /knowledge_coverage_links/u },
     { key: 'adaptations', sql: 'DROP TABLE knowledge_adaptation_revisions', reason: /knowledge_adaptation_revisions/u },
+    { key: 'personal-lessons', sql: 'DROP TABLE knowledge_personal_lesson_refs', reason: /knowledge_personal_lesson_refs/u },
     { key: 'review-scope', sql: 'ALTER TABLE knowledge_reviews DROP COLUMN scope_json', reason: /scope_json/u },
     { key: 'foreign-key', sql: 'DELETE FROM knowledge_originals', reason: /повреждённые ссылки/u },
     { key: 'integrity', sql: 'PRAGMA ignore_check_constraints = ON; UPDATE knowledge_jobs SET attempts = -1',

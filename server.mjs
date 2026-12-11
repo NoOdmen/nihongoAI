@@ -228,6 +228,7 @@ const staticFiles = new Map([
   ['/study-focus.js', ['study-focus.js', 'text/javascript; charset=utf-8']],
   ['/answer-timer.js', ['answer-timer.js', 'text/javascript; charset=utf-8']],
   ['/offline-store.js', ['offline-store.js', 'text/javascript; charset=utf-8']],
+  ['/personal-lessons.js', ['personal-lessons.js', 'text/javascript; charset=utf-8']],
   ['/style.css', ['style.css', 'text/css; charset=utf-8']],
   ['/mark.svg', ['mark.svg', 'image/svg+xml']],
 ].map(([path, [file, type]]) => [path, { type, body: readFileSync(join(publicDir, file)) }]));
@@ -1913,6 +1914,7 @@ const knowledgeSourceId = /^source-[0-9a-f]{64}$/u;
 const annotationId = /^note-[0-9a-f]{64}$/u;
 const exerciseIdPattern = /^exercise-[0-9a-f]{64}$/u;
 const fragmentDigest = /^[0-9a-f]{64}$/u;
+const positiveRevision = value => /^[1-9]\d*$/u.test(value ?? '') && isCardRevision(Number(value));
 
 async function openLocalKnowledge() {
   if (hosted) throw new RequestError(501, 'Библиотека доступна в локальном профиле.');
@@ -1934,6 +1936,25 @@ async function localLibrary(request) {
       !isCardText(q, 200) || (sourceId === null && q.trim())) {
     throw new RequestError(400, 'Проверьте источник и поисковый запрос.');
   }
+  const fragmentSha256 = searchParams.get('anchorSha256');
+  const anchorPosition = searchParams.get('anchorPosition');
+  const reviewRevision = searchParams.get('reviewRevision');
+  let anchor;
+  if ([fragmentSha256, anchorPosition, reviewRevision].some(value => value !== null)) {
+    if (!sourceId || !fragmentDigest.test(fragmentSha256 ?? '') || !anchorPosition || anchorPosition.length > 512 ||
+        !positiveRevision(reviewRevision)) throw new RequestError(400, 'Проверьте точную ссылку на фрагмент.');
+    let position;
+    try {
+      position = JSON.parse(anchorPosition);
+    } catch (error) {
+      if (!(error instanceof SyntaxError)) throw error;
+      throw new RequestError(400, 'Проверьте позицию фрагмента.');
+    }
+    if (!position || typeof position !== 'object' || Array.isArray(position)) {
+      throw new RequestError(400, 'Проверьте позицию фрагмента.');
+    }
+    anchor = { fragmentSha256, position, reviewRevision: Number(reviewRevision) };
+  }
   const pagination = listPage(searchParams, 30);
   const unavailable = () => new RequestError(404, 'Источник сейчас недоступен для чтения.');
   const store = await openLocalKnowledge();
@@ -1944,7 +1965,7 @@ async function localLibrary(request) {
 
   try {
     if (sourceId === null) return store.librarySources(pagination);
-    const result = store.libraryPage(sourceId, { ...pagination, q });
+    const result = store.libraryPage(sourceId, { ...pagination, q, anchor });
     if (!result) throw unavailable();
     return result;
   } finally {
@@ -1992,11 +2013,16 @@ async function localLibraryExercises(request) {
   if (request.method === 'GET') {
     const { searchParams } = new URL(request.url, 'http://localhost');
     const sourceId = searchParams.get('sourceId');
-    if (!knowledgeSourceId.test(sourceId ?? '')) throw new RequestError(400, 'Укажите проверяемый источник.');
+    const exerciseId = searchParams.get('exerciseId') ?? undefined;
+    const version = searchParams.get('version') ?? undefined;
+    if (!knowledgeSourceId.test(sourceId ?? '') || (exerciseId !== undefined && !exerciseIdPattern.test(exerciseId)) ||
+        (version !== undefined && (!exerciseId || !fragmentDigest.test(version)))) {
+      throw new RequestError(400, 'Проверьте источник, задание и его версию.');
+    }
     const pagination = listPage(searchParams, 30);
     const store = await openLocalKnowledge();
     try {
-      const result = store?.practiceExercises(sourceId, pagination);
+      const result = store?.practiceExercises(sourceId, { ...pagination, exerciseId, version });
       if (!result) throw unavailable();
       return { profileId: progress.profileId(), ...result };
     } finally {
@@ -2089,6 +2115,66 @@ async function localAnnotations(request) {
     return receipt;
   } finally {
     store?.close();
+  }
+}
+
+async function localPersonalLessons(request) {
+  if (hosted) throw new RequestError(501, 'Личные уроки доступны в локальном профиле.');
+  const profileId = progress.profileId();
+  const unavailable = () => new RequestError(404, 'Личный урок или связанный материал сейчас недоступны.');
+  if (request.method === 'GET') {
+    const { searchParams } = new URL(request.url, 'http://localhost');
+    const id = searchParams.get('id');
+    const revision = searchParams.get('revision');
+    const includeArchived = searchParams.get('includeArchived');
+    const exportOption = searchParams.get('export');
+    if ((id !== null && !isUuid(id)) || (revision !== null && (!id || !positiveRevision(revision))) ||
+        (includeArchived !== null && (id !== null || includeArchived !== '1')) ||
+        (exportOption !== null && (!id || exportOption !== '1'))) {
+      throw new RequestError(400, 'Проверьте ссылку на личный урок.');
+    }
+    const options = { ...listPage(searchParams, 30), revision: revision === null ? undefined : Number(revision) };
+    const store = await openLocalKnowledge();
+    try {
+      if (id === null) {
+        const page = store?.personalLessons({ ...options, includeArchived: includeArchived === '1' });
+        return { profileId, ...(page ?? { lessons: [], hasMore: false }) };
+      }
+      if (exportOption === '1') {
+        const document = store?.exportPersonalLesson(id, options);
+        if (!document) throw unavailable();
+        return { profileId, document };
+      }
+      const detail = store?.personalLesson(id, options);
+      if (!detail) throw unavailable();
+      return { profileId, ...detail };
+    } finally {
+      store?.close();
+    }
+  }
+
+  const body = await readJson(request, 96 * 1024);
+  const { profileId: submittedProfileId, id, revision, requestId, title, text, references, archived } = body ?? {};
+  if (!isCardText(submittedProfileId, 128) || !submittedProfileId || !isUuid(id) || !isUuid(requestId) ||
+      !isCardRevision(revision) || revision === Number.MAX_SAFE_INTEGER || !isCardText(title, 160) || !title.trim() ||
+      /[\r\n\t]/u.test(title) || !isCardText(text, 8000) || !Array.isArray(references) || references.length > 20 ||
+      typeof archived !== 'boolean') {
+    throw new RequestError(400, 'Проверьте название, текст и связи личного урока.');
+  }
+  if (submittedProfileId !== profileId) throw new RequestError(409, 'Открыт другой локальный профиль.');
+  let store = await openLocalKnowledge();
+  if (!store) {
+    if (revision !== 0 || references.length) throw unavailable();
+    store = openKnowledgeStore(join(dataDir, 'knowledge.sqlite'));
+  }
+  try {
+    const result = store.savePersonalLesson({ id, revision, requestId, title, text, references, archived });
+    if (result.status === 'unavailable') throw unavailable();
+    if (result.status === 'conflict') throw new RequestError(409, 'Урок уже изменён. Откройте последнюю редакцию.');
+    if (result.status !== 'ok') throw new RequestError(400, 'Проверьте название, текст и связи личного урока.');
+    return { profileId, lesson: result.lesson };
+  } finally {
+    store.close();
   }
 }
 
@@ -2209,6 +2295,8 @@ const server = createServer(async (request, response) => {
       json(response, 200, await localLibraryExercises(request));
     } else if ((method === 'GET' || method === 'POST') && path === '/api/library/annotations') {
       json(response, 200, await localAnnotations(request));
+    } else if ((method === 'GET' || method === 'POST') && path === '/api/library/personal-lessons') {
+      json(response, 200, await localPersonalLessons(request));
     } else if (method === 'GET' && path === '/api/cards') {
       const collection = cardCollectionFor(request);
       json(response, 200, progress.listCards?.(undefined, collection?.filter) ?? {
