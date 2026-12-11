@@ -50,6 +50,7 @@ test('карта N5 показывает только связанные уро�
     guided: { count: 8, samples: 7, days: 4, estimate: { medianMs: 16000, lowerMs: 12000, upperMs: 20000 } },
     delayed: { count: 0, samples: 0, days: 0, estimate: null },
     legacyDelayed: 0,
+    topicDelayed: 0,
   });
 });
 

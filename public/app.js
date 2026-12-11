@@ -570,11 +570,11 @@ function validN5Workload(data, profileId) {
     (value.estimate === null || [value.estimate?.lowerMs, value.estimate?.medianMs, value.estimate?.upperMs]
       .every(ms => Number.isFinite(ms) && ms > 0) &&
       value.estimate.lowerMs <= value.estimate.medianMs && value.estimate.medianMs <= value.estimate.upperMs);
-  const activity = value => typeof value?.id === 'string' && typeof value.title === 'string' &&
-    ['ordinary', 'guided'].includes(value.mode);
-  const lesson = value => value == null || activity(value) &&
+  const activity = (value, modes) => typeof value?.id === 'string' && typeof value.title === 'string' &&
+    modes.includes(value.mode);
+  const lesson = value => value == null || activity(value, ['ordinary', 'guided']) &&
     ['new', 'started', 'complete'].includes(value.status) && count(value.remainingAnswers);
-  const transfer = value => value == null || activity(value) &&
+  const transfer = (value, modes) => value == null || activity(value, modes) &&
     ['locked', 'waiting', 'due', 'complete'].includes(value.status) &&
     (value.dueAt === null || typeof value.dueAt === 'string' && Number.isFinite(Date.parse(value.dueAt)));
   const lessons = data?.workload?.lessons;
@@ -583,10 +583,11 @@ function validN5Workload(data, profileId) {
     amount(data.workload?.text) && amount(data.workload?.cards) &&
     (data.workload.checks === undefined || amount(data.workload.checks)) &&
     (lessons === undefined || lessons && amount(lessons.ordinary) && amount(lessons.guided) &&
-      amount(lessons.delayed) && count(lessons.legacyDelayed)) &&
+      amount(lessons.delayed) && count(lessons.legacyDelayed) &&
+      (lessons.topicDelayed === undefined || count(lessons.topicDelayed))) &&
     [data.workload.audio, data.workload.speaking, data.workload.unavailable].every(count) &&
     Array.isArray(data.topics) && data.topics.every(topic => typeof topic?.id === 'string' && typeof topic.title === 'string' &&
-      lesson(topic.lesson) && transfer(topic.transfer) &&
+      lesson(topic.lesson) && transfer(topic.transfer, ['ordinary', 'guided']) && transfer(topic.topicTransfer, ['recovery']) &&
       Array.isArray(topic.skills) && topic.skills.every(skill => typeof skill?.id === 'string' &&
         typeof skill.title === 'string' && n5WorkloadStatus.has(skill.status) && count(skill.freshProbes) &&
         (skill.practice === null || typeof skill.practice?.id === 'string' &&
@@ -641,12 +642,29 @@ function n5WorkloadLesson({ lesson, transfer }) {
       </p>` : ''}`;
 }
 
+function n5WorkloadTopicTransfer(topic) {
+  const transfer = topic.topicTransfer;
+  if (!transfer) return '';
+  const state = {
+    locked: 'Откроется через три дня после успешной практики по теме',
+    waiting: 'Ожидает срока',
+    due: 'Доступна',
+    complete: 'Самостоятельная проверка пройдена',
+  };
+  return `<p data-n5-topic-transfer>
+    Тематическая проверка «${escape(transfer.title)}» · ${state[transfer.status]}
+    ${transfer.dueAt && ['waiting', 'due'].includes(transfer.status) ? ` · ${cardTime(transfer.dueAt)}` : ''}
+    ${transfer.status === 'due' ? ` · <a class="text-link" href="${escape(foundationHref(topic.id, 'transfers'))}">Открыть тематическую проверку</a>` : ''}
+  </p>`;
+}
+
 function n5WorkloadLessonAmounts(lessons) {
   if (!lessons) return '';
   return `${lessons.ordinary.count ? n5WorkloadAmount('Ответы в обычных уроках', lessons.ordinary) : ''}
     ${lessons.guided.count ? n5WorkloadAmount('Ответы в пошаговых уроках', lessons.guided) : ''}
     ${lessons.delayed.count ? n5WorkloadAmount('Ответы в отложенных проверках пошаговых уроков', lessons.delayed) : ''}
-    ${lessons.legacyDelayed ? `<p>Назначенные проверки после обычных уроков — <strong>${format(lessons.legacyDelayed)}</strong> · Отдельных замеров времени пока нет</p>` : ''}`;
+    ${lessons.legacyDelayed ? `<p>Назначенные проверки после обычных уроков — <strong>${format(lessons.legacyDelayed)}</strong> · Отдельных замеров времени пока нет</p>` : ''}
+    ${lessons.topicDelayed === undefined ? '' : `<p data-n5-topic-delayed>Назначенные тематические проверки — <strong>${format(lessons.topicDelayed)}</strong> · Отдельных замеров времени пока нет</p>`}`;
 }
 
 function renderN5Workload(active) {
@@ -675,6 +693,7 @@ function renderN5Workload(active) {
         Сейчас недоступно — ${format(workload.unavailable)}</p>
       <ul class="study-activity-days">${topics.map(topic => `<li><h3>${escape(topic.title)}</h3>
         ${n5WorkloadLesson(topic)}
+        ${n5WorkloadTopicTransfer(topic)}
         <ul class="coverage-skill-list">${topic.skills.map(skill => n5WorkloadSkill(skill, topic.id)).join('')}</ul></li>`).join('')}</ul>`;
   }
   if (restoreFocus) panel.querySelector('button, [tabindex="-1"]')?.focus();

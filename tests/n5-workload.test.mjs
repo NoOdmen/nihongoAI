@@ -41,6 +41,55 @@ function report(options = {}) {
 
 const skill = (result, id) => result.topics[0].skills.find(entry => entry.id === id);
 
+test('тематические проверки видны отдельно от проверок уроков и учитываются по теме', () => {
+  const lessonId = 'meeting-lesson';
+  const topics = [
+    { ...level.topics[0], lessonId },
+    { id: 'without-lesson', title: 'Без урока', skills: [] },
+    { id: 'finished', title: 'Завершённая', skills: [] },
+    { id: 'locked', title: 'Ещё недоступная', skills: [] },
+    { id: 'unscheduled', title: 'Без проверки', skills: [] },
+  ];
+  const dueAt = '2026-12-14T12:00:00.000Z';
+  const schedule = (exerciseId, title, status, extra = {}) => ({ exerciseId, title, status, dueAt, ...extra });
+  const topicTransfers = new Map([
+    ['meeting', schedule('meeting-recovery', 'Проверка темы встречи', 'waiting', { recoveryTransfer: {} })],
+    ['without-lesson', schedule('standalone-recovery', 'Проверка без урока', 'due')],
+    ['finished', schedule('finished-recovery', 'Завершённая проверка', 'complete')],
+    ['locked', schedule('locked-recovery', 'Недоступная проверка', 'locked')],
+    [lessonId, schedule('wrong-key', 'Ключ урока вместо темы', 'waiting')],
+    ['other-level', schedule('other-recovery', 'Проверка другого уровня', 'due')],
+  ]);
+  const result = report({
+    level: { ...level, topics },
+    lessonWork: {
+      course: { lessons: [{ id: lessonId, title: 'Урок встречи', exercises: [{ id: 'meeting-exercise' }] }] },
+      lessonRoutes: new Map(),
+      progress: { solved: [], attempted: [], completed: [] },
+      guidedStates: new Map(),
+      transfers: new Map([[lessonId, schedule('meeting-review', 'Проверка урока', 'due')]]),
+      topicTransfers,
+    },
+    pace: [{ kind: 'lesson', samples: 8, days: 3, estimate: { medianMs: 2000, lowerMs: 1500, upperMs: 2500 } }],
+  });
+  const [linked, standalone, finished, locked, unscheduled] = result.topics;
+  assert.deepEqual(linked.transfer, { id: 'meeting-review', title: 'Проверка урока', status: 'due', dueAt, mode: 'ordinary' });
+  assert.deepEqual(linked.topicTransfer, { id: 'meeting-recovery', title: 'Проверка темы встречи', status: 'waiting', dueAt, mode: 'recovery' });
+  assert.equal(standalone.lesson, null);
+  assert.equal(standalone.transfer, null);
+  assert.deepEqual(standalone.topicTransfer, { id: 'standalone-recovery', title: 'Проверка без урока', status: 'due', dueAt, mode: 'recovery' });
+  assert.equal(finished.topicTransfer.status, 'complete');
+  assert.equal(locked.topicTransfer.status, 'locked');
+  assert.equal(unscheduled.topicTransfer, null);
+  assert.deepEqual(result.workload.lessons, {
+    ordinary: { count: 1, samples: 8, days: 3, estimate: { medianMs: 2000, lowerMs: 1500, upperMs: 2500 } },
+    guided: { count: 0, samples: 0, days: 0, estimate: null },
+    delayed: { count: 0, samples: 0, days: 0, estimate: null },
+    legacyDelayed: 1,
+    topicDelayed: 2,
+  });
+});
+
 test('первая оценка отличает ещё не проверенные пары от пробелов покрытия', () => {
   const result = report({
     questions: [...probes, { id: 'old-kanji', topicId, level: 'N4', skillId: 'kanji' }].values(),

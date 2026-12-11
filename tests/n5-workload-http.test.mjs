@@ -182,3 +182,93 @@ test('Сводка N5 ведёт от независимой ошибки к б�
     await rm(workspace, { recursive: true, force: true, maxRetries: 3 });
   }
 });
+
+test('Сводка N5 считает отложенную проверку темы один раз до самостоятельного ответа', async () => {
+  const profile = await mkdtemp(join(tmpdir(), 'nihongo-n5-workload-transfer-'));
+  const filename = 'recovery-transfer.json';
+  const [check] = await catalog(filename, 'units');
+  const checkVersion = await catalog(filename, 'version');
+  const delayMs = 72 * 60 * 60 * 1000;
+  const currentTopic = snapshot => snapshot.topics.find(topic => topic.id === check.topicId);
+  const project = snapshot => ({
+    count: snapshot.workload.lessons.topicDelayed, transfer: currentTopic(snapshot).topicTransfer,
+  });
+  let server;
+  try {
+    server = await launch(root, profile);
+    const { profileId } = await call(server, 'session');
+    const clean = await call(server, workloadPath);
+    assert.deepEqual(project(clean), { count: 0, transfer: null });
+    const authored = await Promise.all(['grammar', 'reading', 'writing'].map(async skill => {
+      const [block] = await catalog('recovery-n5-reference-' + skill + '.json', 'blocks');
+      return block;
+    }));
+    const practiceRequests = [];
+    const correctAt = [];
+    for (const [index, published] of authored.entries()) {
+      const { block } = await call(server, 'recovery-practice?block=' + encodeURIComponent(published.id));
+      const input = {
+        profileId, blockId: block.id, exerciseId: block.exercise.id, version: block.version,
+        requestId: randomUUID(), answer: published.exercise.answers[0],
+      };
+      const outcome = await call(server, 'recovery-practice', input);
+      assert.equal(outcome.feedback.status, 'correct');
+      assert.deepEqual(await call(server, 'recovery-practice', input), outcome);
+      practiceRequests.push(input.requestId);
+      correctAt.push(Date.parse(outcome.feedback.createdAt));
+      if (index < authored.length - 1) {
+        assert.deepEqual(project(await call(server, workloadPath)), { count: 0, transfer: null });
+      }
+    }
+
+    const transfer = { id: check.exercise.id, title: check.title, mode: 'recovery' };
+    const waiting = await call(server, workloadPath);
+    assert.deepEqual(project(waiting), {
+      count: 1, transfer: { ...transfer, status: 'waiting', dueAt: new Date(Math.max(...correctAt) + delayMs).toISOString() },
+    });
+    assert.deepEqual(project(await call(server, workloadPath)), project(waiting));
+
+    await server.stop();
+    const then = Date.now() - delayMs - 3000;
+    {
+      using database = new DatabaseSync(join(profile, progressFilename));
+      const age = database.prepare('UPDATE recovery_practice_attempts SET created_at = ? WHERE request_id = ?');
+      for (const id of practiceRequests) assert.equal(age.run(new Date(then).toISOString(), id).changes, 1);
+    }
+    server = await launch(root, profile);
+    const dueAt = new Date(then + delayMs).toISOString();
+    assert.deepEqual(project(await call(server, workloadPath)), {
+      count: 1, transfer: { ...transfer, status: 'due', dueAt },
+    });
+
+    const { version } = await call(server, 'transfers');
+    const answer = { profileId, version, checkVersion, exerciseId: check.exercise.id, answer: check.exercise.answers[0],
+      requestId: randomUUID() };
+    const review = await call(server, 'transfers', {
+      ...answer, requestId: randomUUID(), answer: 'あのマフラーの持ち主はどなたですか。',
+    });
+    assert.equal(review.result.status, 'review');
+    assert.deepEqual(project(await call(server, workloadPath)), {
+      count: 1, transfer: { ...transfer, status: 'due', dueAt },
+    });
+    const completed = await call(server, 'transfers', answer);
+    assert.equal(completed.result.status, 'independent');
+    assert.deepEqual(await call(server, 'transfers', answer), completed);
+    const finished = await call(server, workloadPath);
+    assert.deepEqual(project(finished), {
+      count: 0, transfer: { ...transfer, status: 'complete', dueAt },
+    });
+    assert.deepEqual(finished.workload.lessons, clean.workload.lessons);
+
+    await server.stop();
+    server = await launch(root, profile);
+    assert.deepEqual(project(await call(server, workloadPath)), project(finished));
+    const history = (await call(server, 'progress/export')).recoveryTransfers.attempts;
+    assert.deepEqual(history.map(({ exerciseId, status }) => [exerciseId, status]), [
+      [check.exercise.id, 'review'], [check.exercise.id, 'independent'],
+    ]);
+  } finally {
+    await server?.stop();
+    await rm(profile, { recursive: true, force: true, maxRetries: 3 });
+  }
+});

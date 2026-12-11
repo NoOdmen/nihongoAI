@@ -1573,10 +1573,17 @@ function localN5Workload(request) {
   }).map(event => event.paceKind === 'recoveryCheck' && event.paceVersion !== recoveryBank.version
     ? { ...event, paceVersion: recoveryBank.version } : event);
   const { pace } = period.summarize({ ...history, events, delayedResults: [] });
+  const transfers = new Map();
+  const topicTransfers = new Map();
+  for (const row of currentTransferSchedule()) {
+    // The shared transfer route carries the topic ID as lessonId for thematic checks.
+    const index = row.recoveryTransfer ? topicTransfers : transfers;
+    index.set(row.lessonId, row);
+  }
   const lessonWork = {
     course, lessonRoutes, progress: progress.snapshot(),
     guidedStates: new Map([...lessonRoutes].map(([id, route]) => [id, progress.lessonRouteProgress.get(id, route.version)])),
-    transfers: new Map(currentTransferSchedule().map(row => [row.lessonId, row])),
+    transfers, topicTransfers,
   };
   return {
     formatVersion: 1,

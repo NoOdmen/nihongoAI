@@ -173,6 +173,15 @@ test('Двенадцать проверок N5 делят бюджет «Сег�
   let server = await launch(root, profile);
   const get = path => request(server, path);
   const post = (path, data, status) => request(server, path, data, status);
+  const assertWorkload = async (status, count) => {
+    const snapshot = await get('n5-workload?timeZone=Asia%2FKrasnoyarsk');
+    assert.equal(snapshot.workload.lessons.topicDelayed, count);
+    for (const { units: [authored] } of catalogs) {
+      const { topicTransfer } = snapshot.topics.find(topic => topic.id === authored.topicId);
+      assert.equal(topicTransfer.id, authored.exercise.id);
+      assert.equal(topicTransfer.status, status);
+    }
+  };
   try {
     const { profileId } = await get('session');
     const practiceRequests = [];
@@ -188,6 +197,7 @@ test('Двенадцать проверок N5 делят бюджет «Сег�
     }
     const waiting = (await get('transfers')).schedule;
     assert.deepEqual(topicChecks(waiting).map(row => row.status), Array(catalogs.length).fill('waiting'));
+    await assertWorkload('waiting', catalogs.length);
 
     await server.stop();
     {
@@ -199,6 +209,7 @@ test('Двенадцать проверок N5 делят бюджет «Сег�
     server = await launch(root, profile);
     const shortPlan = await request(server, today, { minutes: 10 }, 200, 'PUT');
     assert.deepEqual(shortPlan.transfers, { due: catalogs.length, nextDueAt: null });
+    await assertWorkload('due', catalogs.length);
     const plannedChecks = shortPlan.steps.filter(step => step.kind === 'transfers');
     assert.equal(plannedChecks.length, 1);
     assert.equal(plannedChecks[0].limit, 5);
@@ -235,6 +246,7 @@ test('Двенадцать проверок N5 делят бюджет «Сег�
     assert.deepEqual(history.map(({ topicId, version }) => ({ topicId, version })), resolved);
     assert.deepEqual(topicChecks((await get('transfers')).schedule).map(row => row.status),
       Array(catalogs.length).fill('complete'));
+    await assertWorkload('complete', 0);
   } finally {
     await server?.stop();
     await rm(profile, { recursive: true, force: true, maxRetries: 3 });

@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { pathToFileURL } from 'node:url';
+import { progressFilename } from '../lib/profile.mjs';
 import { launch } from './qa-server.mjs';
 
 const externalPackage = process.env.NIHONGO_PLAYWRIGHT_PATH;
@@ -186,6 +189,50 @@ try {
   await openPlan(page);
   assert.equal((await plan(page)).minutes, 10);
 
+  const { units: [referenceTransfer] } = JSON.parse(await readFile(join(root, 'knowledge', 'recovery-transfer.json'), 'utf8'));
+  const practiceRows = [];
+  for (const skill of ['grammar', 'reading', 'writing']) {
+    const { version, blocks: [block] } = JSON.parse(await readFile(join(root, 'knowledge', `recovery-n5-reference-${skill}.json`), 'utf8'));
+    practiceRows.push({ version, blockId: block.id, exerciseId: block.exercise.id,
+      answer: block.exercise.answers[0], requestId: randomUUID() });
+  }
+  const { profileId } = await (await page.request.get(server.url + '/api/session')).json();
+  for (const practiceRow of practiceRows) {
+    const response = await page.request.post(server.url + '/api/recovery-practice', { data: { profileId, ...practiceRow } });
+    assert.ok(response.ok());
+    assert.equal((await response.json()).feedback.status, 'correct');
+  }
+  const topicTransfer = workload.locator('[data-n5-topic-transfer]').filter({ hasText: referenceTransfer.title });
+  const topicDelayed = workload.locator('[data-n5-topic-delayed]');
+  const showWorkload = () => page.getByText('Практика по темам N5', { exact: true }).click();
+  await showWorkload();
+  await topicDelayed.getByText('1', { exact: true }).waitFor();
+  await topicDelayed.filter({ hasText: 'Отдельных замеров времени пока нет' }).waitFor();
+  await topicTransfer.filter({ hasText: 'Ожидает срока' }).locator('time').waitFor();
+  assert.equal(await topicTransfer.getByRole('link').count(), 0);
+  {
+    using database = new DatabaseSync(join(data, progressFilename));
+    const earlier = new Date(Date.now() - 4 * 86400_000).toISOString();
+    const update = database.prepare('UPDATE recovery_practice_attempts SET created_at = ? WHERE request_id = ?');
+    for (const { requestId } of practiceRows) assert.equal(update.run(earlier, requestId).changes, 1);
+  }
+  await page.reload();
+  await showWorkload();
+  await topicTransfer.filter({ hasText: 'Доступна' }).locator('time').waitFor();
+  const checkLink = topicTransfer.getByRole('link', { name: 'Открыть тематическую проверку' });
+  assert.equal(await checkLink.getAttribute('href'), '#/transfers/' + referenceTransfer.topicId);
+  await checkLink.press('Enter');
+  await page.getByRole('heading', { name: referenceTransfer.exercise.prompt, exact: true }).waitFor();
+  await page.getByRole('textbox', { name: 'Ваш ответ' }).fill(referenceTransfer.exercise.answers[0]);
+  await page.getByRole('button', { name: 'Проверить ответ', exact: true }).press('Enter');
+  await page.locator('.feedback-title').getByText('Самостоятельная проверка пройдена', { exact: true }).waitFor();
+  await openPlan(page);
+  await showWorkload();
+  await topicTransfer.filter({ hasText: 'Самостоятельная проверка пройдена' }).waitFor();
+  assert.equal(await topicTransfer.getByRole('link').count(), 0);
+  await topicDelayed.getByText('0', { exact: true }).waitFor();
+  assert.equal((await plan(page)).minutes, 10);
+
   await server.stop();
   server = await launch(build, join(workspace, 'returning-profile'));
   await page.goto(server.url);
@@ -226,7 +273,7 @@ try {
   await page.getByRole('heading', { name: /Проверочное задание/u }).waitFor();
   assert.equal(await page.locator('#recovery-prompt').textContent(), savedQuestion);
   assert.deepEqual(errors, []);
-  console.log('План: ручные 10 минут сохранены после перезапуска, проверена точечная диагностика N5. «Сегодня» открывает запуск N4 и возвращает к сохранённому заданию.');
+  console.log('План: ручные 10 минут сохранены после перезапуска, проверены точечная диагностика и отложенная проверка темы N5. «Сегодня» открывает запуск N4 и возвращает к сохранённому заданию.');
 } finally {
   if (browser) await browser.close();
   if (server) await server.stop();
