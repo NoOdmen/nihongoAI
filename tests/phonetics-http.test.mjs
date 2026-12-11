@@ -234,7 +234,9 @@ test('Встроенные фонетические образцы сверен�
     const [dialogue] = data.rhythmExercises;
     const dialogueHeaders = { ...choice(dialogue), 'X-Nihongo-Version': data.rhythmVersion };
     assert.equal((await compare(dialogueHeaders)).status, 503);
-    assert.equal((await compare({ ...dialogueHeaders, ...mode('after', '1') })).status, 400);
+    assert.equal((await compare({ ...dialogueHeaders, ...mode('after', '1') })).status, 503);
+    assert.equal((await compare({ ...dialogueHeaders, 'X-Nihongo-Playback': 'after' })).status, 400);
+    assert.equal((await compare({ ...dialogueHeaders, ...mode('simultaneous', '.75') })).status, 400);
     assert.deepEqual(await request('progress/export'), initial);
   } finally {
     await server?.stop();

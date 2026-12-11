@@ -1,5 +1,5 @@
 {
-  "version": "sensei-pronunciation-v1",
+  "version": "sensei-pronunciation-v2",
   "exercises": [
     {
       "id": "cafe-drink",
@@ -25,6 +25,18 @@
             "sha256": "2f2cc23673ed0fa3f04ef14b3d4f8d7c972b7d6c604ef645bd3a48ca08fbfc5f",
             "transcript": "アイスティーをお願いします。",
             "label": "VOICEVOX Nemo · Условия использования"
+          },
+          "playback": {
+            "0.75": {
+              "file": "phonetics-sensei-cafe-drink-iced-tea-slow.wav",
+              "durationMs": 2302,
+              "sha256": "b0475aade0af8f77d683bfbea49d2bcd4adf22c49daa22019c12c1a636e431cc"
+            },
+            "1.15": {
+              "file": "phonetics-sensei-cafe-drink-iced-tea-fast.wav",
+              "durationMs": 1508,
+              "sha256": "809e3604dbf9d41e372bfc26fc3c93790cda905346547f15c5e12ba4a9e87f7b"
+            }
           }
         },
         {
@@ -45,6 +57,18 @@
             "sha256": "1b8185b0cae925d00cac53ca48e4407d0138f18d2572581459b63daa7332feac",
             "transcript": "ホットティーをお願いします。",
             "label": "VOICEVOX Nemo · Условия использования"
+          },
+          "playback": {
+            "0.75": {
+              "file": "phonetics-sensei-cafe-drink-hot-tea-slow.wav",
+              "durationMs": 2332,
+              "sha256": "13112968bfa511b88bc204ae516910514038f518647385b1ad55c126492ecb23"
+            },
+            "1.15": {
+              "file": "phonetics-sensei-cafe-drink-hot-tea-fast.wav",
+              "durationMs": 1537,
+              "sha256": "d277f8c906e7caca355c049f6d2d3f540da288b20cdc231fe321d1bf34d75c1b"
+            }
           }
         },
         {
@@ -65,6 +89,18 @@
             "sha256": "c4cd7979efa9f0e2936a5f2dea923dca9d1f801455ce07f768ab2ae1bd39f99f",
             "transcript": "アイスコーヒーをお願いします。",
             "label": "VOICEVOX Nemo · Условия использования"
+          },
+          "playback": {
+            "0.75": {
+              "file": "phonetics-sensei-cafe-drink-iced-coffee-slow.wav",
+              "durationMs": 2547,
+              "sha256": "3d0351de837857d9513ff6bdfa34544362197a24651b5ca01011c62298d72a31"
+            },
+            "1.15": {
+              "file": "phonetics-sensei-cafe-drink-iced-coffee-fast.wav",
+              "durationMs": 1677,
+              "sha256": "ca2317e31a60c13a6bc5b6497f9ef909e41bc41f138a0ca80f6679c5dcc10444"
+            }
           }
         },
         {
@@ -85,6 +121,18 @@
             "sha256": "d411d5358b9d6faffa8ffc7889181aa33bd5a8e10f58a9506be605fb7a5ef478",
             "transcript": "ホットコーヒーをお願いします。",
             "label": "VOICEVOX Nemo · Условия использования"
+          },
+          "playback": {
+            "0.75": {
+              "file": "phonetics-sensei-cafe-drink-hot-coffee-slow.wav",
+              "durationMs": 2646,
+              "sha256": "84cbc6886e2d815edc11ff8b1f358f41cdb40ea22c8e431a84db5f35fcdff868"
+            },
+            "1.15": {
+              "file": "phonetics-sensei-cafe-drink-hot-coffee-fast.wav",
+              "durationMs": 1742,
+              "sha256": "b39f5a8fc5de5ae16aed5d84c897befadf865d22d750e2e70c806ce48f3f5f21"
+            }
           }
         }
       ]
@@ -113,6 +161,18 @@
             "sha256": "a9ebc99c0924961f4f943774c15d9827114d2e07cff9a33665772f1d633259f2",
             "transcript": "ここで飲みます。",
             "label": "VOICEVOX Nemo · Условия использования"
+          },
+          "playback": {
+            "0.75": {
+              "file": "phonetics-sensei-cafe-service-here-slow.wav",
+              "durationMs": 1482,
+              "sha256": "adeca22449e2d604284e11117a545345b7d211d2c60c88bf4f6f224024841d97"
+            },
+            "1.15": {
+              "file": "phonetics-sensei-cafe-service-here-fast.wav",
+              "durationMs": 982,
+              "sha256": "4e5f9bd0fc392ab88fdaef32dbe2970d5919cec5c33933ac3e50097f5d571292"
+            }
           }
         },
         {
@@ -133,6 +193,18 @@
             "sha256": "853060f9f438d0c710022e217792348857d9953e889ec6bb732685cc5c82d204",
             "transcript": "持ち帰りでお願いします。",
             "label": "VOICEVOX Nemo · Условия использования"
+          },
+          "playback": {
+            "0.75": {
+              "file": "phonetics-sensei-cafe-service-takeaway-slow.wav",
+              "durationMs": 2427,
+              "sha256": "d0b8eb657d765174d8b822e901542d5706b8afd31ac1e8acda98aa3ad7d7e20a"
+            },
+            "1.15": {
+              "file": "phonetics-sensei-cafe-service-takeaway-fast.wav",
+              "durationMs": 1607,
+              "sha256": "fd70a1b29252333abc06a627bfa90a6a24c140a97ee5029a9f2ad4331c556b07"
+            }
           }
         }
       ]
@@ -161,6 +233,18 @@
             "sha256": "3478f3eabfc17acb17a8251b387d8c06bb028d95a11d2662290513985b743b54",
             "transcript": "砂糖を入れてください。",
             "label": "VOICEVOX Nemo · Условия использования"
+          },
+          "playback": {
+            "0.75": {
+              "file": "phonetics-sensei-cafe-sugar-with-slow.wav",
+              "durationMs": 2040,
+              "sha256": "5b0b9a7df66d25232628620f7a2188114e8f5bdd40e17aa889db3c0ebeb56680"
+            },
+            "1.15": {
+              "file": "phonetics-sensei-cafe-sugar-with-fast.wav",
+              "durationMs": 1349,
+              "sha256": "9ef8d3ce76f2c658ce07a1bdb1f85d371c00fce9d93c4aa4c6ac24a286d7d69e"
+            }
           }
         },
         {
@@ -181,6 +265,18 @@
             "sha256": "a5310eed08d1f0ad6ceef4ab91ac8cecbe3776f9a713211ae76a6c5247413307",
             "transcript": "砂糖なしでお願いします。",
             "label": "VOICEVOX Nemo · Условия использования"
+          },
+          "playback": {
+            "0.75": {
+              "file": "phonetics-sensei-cafe-sugar-without-slow.wav",
+              "durationMs": 2482,
+              "sha256": "82d16cd948676ff260e7f73b31aa24a7d286a37017255886d5c6c63db56998a4"
+            },
+            "1.15": {
+              "file": "phonetics-sensei-cafe-sugar-without-fast.wav",
+              "durationMs": 1633,
+              "sha256": "a6a96759d0703b55ffe1dfbd1126f1def09b043bed10f736af994488302384e6"
+            }
           }
         }
       ]
@@ -209,6 +305,18 @@
             "sha256": "ffb243f0c316e5ff80ffc2b5f6f978429e349821fbce659c82ed38aea9b4eba3",
             "transcript": "駅の前で会いましょう。",
             "label": "VOICEVOX Nemo · Условия использования"
+          },
+          "playback": {
+            "0.75": {
+              "file": "phonetics-sensei-station-place-station-front-slow.wav",
+              "durationMs": 1918,
+              "sha256": "c4d0f05e4828133412249f642ab95ad9fd3d9e0b931d89b96784f42bbb928e0b"
+            },
+            "1.15": {
+              "file": "phonetics-sensei-station-place-station-front-fast.wav",
+              "durationMs": 1286,
+              "sha256": "e4c5a82781bbae9a639dc4856dd8271da9ac4d50e1bcca793c02bc222ae0abc6"
+            }
           }
         },
         {
@@ -229,6 +337,18 @@
             "sha256": "476a6e526a28aa409f30add136ff71fa6f89c8a85c6ec0df4ce98cb998e1d533",
             "transcript": "東口で会いましょう。",
             "label": "VOICEVOX Nemo · Условия использования"
+          },
+          "playback": {
+            "0.75": {
+              "file": "phonetics-sensei-station-place-east-exit-slow.wav",
+              "durationMs": 2042,
+              "sha256": "d170303defbc87e3a7921f6d789505c6599d58bb1f2ec02c8cf9e6f7e92ab0b7"
+            },
+            "1.15": {
+              "file": "phonetics-sensei-station-place-east-exit-fast.wav",
+              "durationMs": 1359,
+              "sha256": "399df5e196de43e717539c1df63b9b6e181c287cb9d278c57ed00e26c7e7b8bb"
+            }
           }
         }
       ]
@@ -257,6 +377,18 @@
             "sha256": "6807b9a8649e562bb4db3207c0020acf0cdd1ae1e44219a1b198603e2302d722",
             "transcript": "午後三時に会いましょう。",
             "label": "VOICEVOX Nemo · Условия использования"
+          },
+          "playback": {
+            "0.75": {
+              "file": "phonetics-sensei-station-time-3-slow.wav",
+              "durationMs": 1974,
+              "sha256": "6411f4639e896c890bea276c1c172bb459527420ff7930034f8ebe6c1542e72d"
+            },
+            "1.15": {
+              "file": "phonetics-sensei-station-time-3-fast.wav",
+              "durationMs": 1320,
+              "sha256": "2ea7bcb4405b5bf4df63e844c111148f028eef3ff1f1416437b4c5c326f16c7e"
+            }
           }
         },
         {
@@ -277,6 +409,18 @@
             "sha256": "0b0bf52c61e6b52fd8d72db610f7088707df5a5545880e803c5e3db42c93d699",
             "transcript": "午後四時に会いましょう。",
             "label": "VOICEVOX Nemo · Условия использования"
+          },
+          "playback": {
+            "0.75": {
+              "file": "phonetics-sensei-station-time-4-slow.wav",
+              "durationMs": 1829,
+              "sha256": "5f873f3a99bc7572455ba207fa4e9ff9839366e2b4d937322984c80d443b3e3e"
+            },
+            "1.15": {
+              "file": "phonetics-sensei-station-time-4-fast.wav",
+              "durationMs": 1218,
+              "sha256": "929db5995f54cdd26888e20769c012449a012526bb8b4dbc292aea5280b97448"
+            }
           }
         },
         {
@@ -297,6 +441,18 @@
             "sha256": "a971670b2156c410a2a5a0e3a840a5a6a1e0e267ee99b856956c697c610dc92d",
             "transcript": "午後五時に会いましょう。",
             "label": "VOICEVOX Nemo · Условия использования"
+          },
+          "playback": {
+            "0.75": {
+              "file": "phonetics-sensei-station-time-5-slow.wav",
+              "durationMs": 1827,
+              "sha256": "419371714b24c0238782d1798d39b6938be138e8c1f046d416c88b618067d4f4"
+            },
+            "1.15": {
+              "file": "phonetics-sensei-station-time-5-fast.wav",
+              "durationMs": 1218,
+              "sha256": "016f0fd791da84121b302752a0ec3faa1955fdb61dfc5ba657a9f7215d607e78"
+            }
           }
         }
       ]
@@ -325,6 +481,18 @@
             "sha256": "3d8d0673933c4e036a2ff4298a38f2f2e238e68901dbc2cac58d8aa5aa249892",
             "transcript": "はい、大丈夫です。",
             "label": "VOICEVOX Nemo · Условия использования"
+          },
+          "playback": {
+            "0.75": {
+              "file": "phonetics-sensei-station-confirmation-confirmed-slow.wav",
+              "durationMs": 2223,
+              "sha256": "0fb42cb0ce1c5788aae45b3cdb24b8f9d895e9400052d3f0f03bbcca9f1a35dd"
+            },
+            "1.15": {
+              "file": "phonetics-sensei-station-confirmation-confirmed-fast.wav",
+              "durationMs": 1472,
+              "sha256": "771c3a07131d00fc341c94604819ccc47dc95c7f9e4f3429bbb4643976e490ee"
+            }
           }
         }
       ]

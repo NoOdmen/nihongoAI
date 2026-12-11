@@ -167,12 +167,18 @@ test('Разбор открывает проверенные фразы для �
       assert.deepEqual(actual.words.map(word => word.id), words.map(word => word.id));
       for (const [index, word] of actual.words.entries()) {
         const source = words[index];
-        assert.deepEqual(Object.keys(word).sort(), ['audio', 'id', 'meaning', 'reading', 'source', 'surface']);
+        assert.deepEqual(Object.keys(word).sort(), ['audio', 'id', 'meaning', 'playback', 'reading', 'source', 'surface']);
         assert.equal(word.surface, source.surface);
-        const response = await fetch(server.url + word.audio.url);
-        assert.equal(response.status, 200);
-        assert.equal(response.headers.get('content-type'), 'audio/wav');
-        assert.equal(createHash('sha256').update(Buffer.from(await response.arrayBuffer())).digest('hex'), source.audio.sha256);
+        assert.deepEqual(Object.keys(word.playback).sort(), ['0.75', '1', '1.15']);
+        for (const [speed, variant] of Object.entries(word.playback)) {
+          const reference = speed === '1' ? source.audio : source.playback[speed];
+          assert.deepEqual(variant, { url: '/audio/' + reference.file, durationMs: reference.durationMs });
+          const response = await fetch(server.url + variant.url);
+          assert.equal(response.status, 200);
+          assert.equal(response.headers.get('content-type'), 'audio/wav');
+          assert.equal(createHash('sha256').update(Buffer.from(await response.arrayBuffer())).digest('hex'), reference.sha256);
+        }
+        assert.deepEqual(word.playback['1'], { url: word.audio.url, durationMs: word.audio.durationMs });
       }
     }
 
@@ -214,12 +220,17 @@ test('Разбор открывает проверенные фразы для �
     const headers = { 'Content-Type': 'audio/wav', 'X-Nihongo-Profile-Id': free.profileId,
       'X-Nihongo-Version': pronunciation.rhythmVersion, 'X-Nihongo-Pair-Id': sample.exerciseId,
       'X-Nihongo-Word-Id': sample.wordId };
+    const mode = (playback, speed) => ({ 'X-Nihongo-Playback': playback, 'X-Nihongo-Speed': speed });
     for (const [extra, expected] of [
       [{ 'X-Nihongo-Version': pronunciation.version }, 409],
+      [{ 'X-Nihongo-Version': 'sensei-pronunciation-v1' }, 409],
       [{ 'X-Nihongo-Word-Id': 'station-time-5' }, 400],
-      [{ 'X-Nihongo-Playback': 'simultaneous', 'X-Nihongo-Speed': '1' }, 400],
+      [{ 'X-Nihongo-Playback': 'after' }, 400],
+      [{ 'X-Nihongo-Speed': '0.75' }, 400],
+      [mode('after', '.75'), 400], [mode('after', '1.0'), 400], [mode('simultaneous', '2'), 400], [mode('repeat', '1'), 400],
       [{ 'X-Nihongo-Profile-Id': randomUUID() }, 409],
       [{}, 503],
+      ...['after', 'simultaneous'].flatMap(playback => ['0.75', '1', '1.15'].map(rate => [mode(playback, rate), 503])),
     ]) {
       const response = await fetch(server.url + '/api/phonetics/compare', {
         method: 'POST', headers: { ...headers, ...extra }, body: Buffer.alloc(60),

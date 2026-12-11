@@ -34,7 +34,7 @@ import { createSenseiVoiceStreams, VoiceStreamError, voiceStreamChunkBytes } fro
 import { publicLessonAudio } from './lib/lesson-audio.mjs';
 import { loadPhonetics, publicPhonetics } from './lib/phonetics-content.mjs';
 import { alignPhoneticWindows, comparePhoneticPhrase, comparePhoneticRhythm, comparePhoneticTiming } from './lib/phonetics.mjs';
-import { hasReferenceEcho } from './lib/phonetics-echo.mjs';
+import { hasAnyReferenceEcho } from './lib/phonetics-echo.mjs';
 import { measurePitchDirection } from './lib/phonetics-pitch.mjs';
 import { applyLessonRouteAction, initialLessonRoute, lessonRouteStep, lessonRouteView, routeTransferStatus } from './lib/lesson-route-flow.mjs';
 import { normalizeGlossaryQuery, openCourseGlossary } from './lib/course-glossary.mjs';
@@ -85,6 +85,8 @@ const phonetics = loadPhonetics(join(import.meta.dirname, 'knowledge', 'phonetic
 const senseiPronunciation = loadSenseiPronunciation(join(import.meta.dirname, 'knowledge', 'sensei-pronunciation.json'),
   sourceRegistry, join(publicDir, 'audio'));
 const dialoguePronunciationWords = [...senseiPronunciation.exercises.values()].flatMap(exercise => exercise.words);
+const playbackSamples = words => words.flatMap(word => [...word.playback.values()].map(variant => variant.samples));
+const dialoguePlaybackSamples = playbackSamples(dialoguePronunciationWords);
 const recoverySkills = new Map(coverage.levels.flatMap(level =>
   level.topics.flatMap(topic => topic.skills.map(({ id, title }) => [id, title]))));
 const coverageTopicsByLesson = new Map();
@@ -994,28 +996,27 @@ async function comparePronunciation(request, response) {
   const target = (pair ?? exercise)?.words.find(word => word.id === targetId);
   if (!target) throw new RequestError(400, 'Выберите образец из открытого упражнения.');
   const phrase = exercise?.kind === 'phrase-intonation';
-  const knownMode = playback === 'simultaneous' || (phrase && playback === 'after');
+  const knownMode = playback === 'simultaneous' || ((phrase || dialogueExercise) && playback === 'after');
   const reference = playback === undefined && rate === undefined ? target : knownMode ? target.playback?.get(rate) : null;
   if (!reference) {
     throw new RequestError(400, 'Укажите режим и скорость открытого образца.');
   }
+  const exerciseSamples = dialogueExercise ? dialoguePlaybackSamples : pair || phrase ? playbackSamples((pair ?? exercise).words) :
+    exercise.words.map(word => word.samples);
+  const echoReferences = [reference.samples, ...exerciseSamples.filter(samples => samples !== reference.samples)];
   await respondToVoice(request, response, async (audio, mediaType, signal) => {
     const result = await localVoice.inspectPronunciation(audio, mediaType, samples => {
-      if (hasReferenceEcho(samples, reference.samples)) return { status: 'unclear', reason: 'reference-echo' };
-      if (pair || phrase) {
-        const replay = (pair ?? exercise).words.some(word => [...word.playback.values()].some(variant =>
-          variant.samples !== reference.samples && hasReferenceEcho(samples, variant.samples)));
-        if (replay) return { status: 'unclear', reason: 'reference-echo' };
-        if (pair) return comparePhoneticTiming(samples, pair.words);
+      if (hasAnyReferenceEcho(samples, echoReferences)) return { status: 'unclear', reason: 'reference-echo' };
+      if (pair) return comparePhoneticTiming(samples, pair.words);
+      if (phrase) {
         const { pitch: intonation, rhythm } = comparePhoneticPhrase(samples, reference.samples, reference.windows);
         return { ...intonation, rhythm };
       }
-      const competingWords = dialogueExercise ? dialoguePronunciationWords : exercise.words;
-      const alternatives = competingWords.filter(word => word !== target).map(word => word.samples);
-      if (alternatives.some(alternative => hasReferenceEcho(samples, alternative))) {
-        return { status: 'unclear', reason: 'reference-echo' };
+      if (dialogueExercise) {
+        const alternatives = dialoguePronunciationWords.filter(word => word !== target)
+          .map(word => word.playback.get(rate ?? '1').samples);
+        return comparePhoneticRhythm(samples, reference.samples, alternatives);
       }
-      if (dialogueExercise) return comparePhoneticRhythm(samples, target.samples, alternatives);
       return measureWordAccent(samples, exercise, target);
     }, { signal });
     if (pair) return { profileId, ...result };

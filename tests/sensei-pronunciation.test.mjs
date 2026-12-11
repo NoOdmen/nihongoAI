@@ -12,7 +12,7 @@ import { loadSourceRegistry } from '../lib/source-registry.mjs';
 
 const root = join(import.meta.dirname, '..');
 const manifestName = 'sensei-pronunciation.json';
-const version = 'sensei-pronunciation-v1';
+const version = 'sensei-pronunciation-v2';
 const sourceId = 'nihongoai-sensei-pronunciation';
 const sha256 = value => createHash('sha256').update(value).digest('hex');
 const expected = [
@@ -29,18 +29,22 @@ function fixture() {
   const author = 'Автор учебного образца';
   const license = 'CC BY 4.0';
   const assets = new Map();
+  function audioSpec(file, durationMs) {
+    const samples = Buffer.alloc(durationMs * 32);
+    samples.writeInt16LE(assets.size + 1, 0);
+    const wave = writePcmWave(samples);
+    assets.set(file, wave);
+    return { file, durationMs, sha256: sha256(wave) };
+  }
   const exercises = expected.map(([id, entries]) => ({
     id, title: 'Повторение фразы', focus: 'Темп фразы', instructions: 'Послушай и повтори.',
     words: entries.map(([key, surface]) => {
       const wordId = id + '-' + key;
-      const file = 'phonetics-sensei-' + wordId + '.wav';
-      const samples = Buffer.alloc(64000);
-      samples.writeInt16LE(assets.size + 1, 0);
-      const wave = writePcmWave(samples);
-      assets.set(file, wave);
+      const basename = 'phonetics-sensei-' + wordId;
       return {
         id: wordId, key, surface, reading: 'れんしゅう', meaning: 'Учебная фраза.',
-        audio: { file, durationMs: 2000, transcript: surface, sha256: sha256(wave), label: author + ' · ' + license },
+        audio: { ...audioSpec(basename + '.wav', 2000), transcript: surface, label: author + ' · ' + license },
+        playback: { '0.75': audioSpec(basename + '-slow.wav', 2600), '1.15': audioSpec(basename + '-fast.wav', 1700) },
         source: { title: 'Тестовое происхождение', url: 'https://example.com/audio/' + wordId, author, license },
       };
     }),
@@ -74,7 +78,7 @@ async function writeManifest(path, raw) {
   await writeFile(path, '\uFEFF' + JSON.stringify(raw), 'utf8');
 }
 
-test('14 образцов загружаются, а публичная проекция не содержит ключей, PCM и подписных данных', async t => {
+test('14 реплик загружаются на трёх скоростях, а публичная выдача скрывает ключи, PCM и хэши', async t => {
   const { dir, path } = await workspace(t);
   const { raw, assets } = fixture();
   await writeManifest(path, raw);
@@ -82,7 +86,7 @@ test('14 образцов загружаются, а публичная прое
   const catalog = loadSenseiPronunciation(path, fixtureRegistry(raw), dir);
   assert.equal(catalog.version, version);
   assert.deepEqual([...catalog.exercises.keys()], expected.map(([id]) => id));
-  assert.equal(catalog.assets.size, 14);
+  assert.equal(catalog.assets.size, 42);
   const projected = publicSenseiPronunciation(catalog);
   for (const [index, exercise] of projected.entries()) {
     const [exerciseId, words] = expected[index];
@@ -91,13 +95,21 @@ test('14 образцов загружаются, а публичная прое
     assert.equal(exercise.kind, 'phrase-rhythm');
     assert.deepEqual(exercise.words.map(word => word.id), words.map(([key]) => exerciseId + '-' + key));
     for (const word of exercise.words) {
-      assert.deepEqual(Object.keys(word), ['id', 'surface', 'reading', 'meaning', 'audio', 'source']);
+      assert.deepEqual(Object.keys(word), ['id', 'surface', 'reading', 'meaning', 'audio', 'source', 'playback']);
       assert.deepEqual(Object.keys(word.audio), ['url', 'durationMs', 'label']);
       const full = catalog.exercises.get(exerciseId).words.find(item => item.id === word.id);
       const file = 'phonetics-sensei-' + word.id + '.wav';
       assert.equal(word.audio.url, '/audio/' + file);
       assert.deepEqual(catalog.assets.get(file), assets.get(file));
       assert.deepEqual(full.samples, readPcmWave(assets.get(file)));
+      assert.equal(full.playback.get('1').samples, full.samples);
+      assert.deepEqual(Object.keys(word.playback).sort(), ['0.75', '1', '1.15']);
+      for (const [speed, variant] of full.playback) {
+        const { durationMs, url } = variant;
+        assert.deepEqual(word.playback[speed], { durationMs, url });
+        const wave = assets.get(url.slice('/audio/'.length));
+        assert.deepEqual(variant.samples, readPcmWave(wave));
+      }
     }
   }
 });
@@ -156,6 +168,11 @@ test('манифест отклоняет подмену ключа, текст�
     [copy => { copy.exercises[0].words[0].source.url = 'https://name:pass@example.com/recording'; }, /HTTPS-страницу/u],
     [copy => { copy.exercises[0].words[0].source.license = 'Другая лицензия'; }, /атрибуция/u],
     [copy => { copy.exercises[0].words[0].audio.sha256 = copy.exercises[0].words[1].audio.sha256; }, /отдельная запись/u],
+    [copy => { delete copy.exercises[0].words[0].playback['1.15']; }, /две скорости/u],
+    [copy => { copy.exercises[0].words[0].playback['0.75'].file = 'another-slow.wav'; }, /Некорректное имя файла/u],
+    [copy => { copy.exercises[0].words[0].playback['0.75'].durationMs = 4001; }, /Некорректная длительность/u],
+    [copy => { copy.exercises[0].words[0].playback['0.75'].durationMs = 1200; }, /не соответствует скорости/u],
+    [copy => { copy.exercises[0].words[0].playback['0.75'].sha256 = copy.exercises[0].words[0].audio.sha256; }, /отдельная запись/u],
   ]) {
     const { raw } = fixture();
     change(raw);
@@ -197,7 +214,7 @@ test('физическая длительность, формат PCM и бай�
     [source => { source.writeUInt32LE(8000, 24); return source; }, 2000],
     [source => { source.writeUInt16LE(8, 34); return source; }, 2000],
     [source => source, 1999],
-    [() => writePcmWave(Buffer.alloc(128002)), 4000],
+    [() => writePcmWave(Buffer.alloc(64002)), 2001],
   ]) {
     const invalid = change(Buffer.from(wave));
     raw.exercises[0].words[0].audio = { ...audio, sha256: sha256(invalid), durationMs };
@@ -207,7 +224,7 @@ test('физическая длительность, формат PCM и бай�
   }
 });
 
-test('в поставке все 14 WAV соответствуют подписанным образцам', () => {
+test('в поставке все 42 WAV соответствуют подписанным образцам', () => {
   const knowledge = join(root, 'knowledge');
   const path = join(knowledge, manifestName);
   const raw = JSON.parse(readFileSync(path, 'utf8'));
@@ -215,12 +232,14 @@ test('в поставке все 14 WAV соответствуют подпис�
     join(root, 'public', 'audio'));
   const summaries = [...catalog.exercises].map(([id, exercise]) => [id, exercise.words.map(word => word.key)]);
   assert.deepEqual(summaries, expected.map(([id, words]) => [id, words.map(([key]) => key)]));
-  assert.equal(catalog.assets.size, 14);
+  assert.equal(catalog.assets.size, 42);
   for (const { words } of raw.exercises) {
-    for (const { audio, source } of words) {
-      const wave = catalog.assets.get(audio.file);
-      assert.equal(sha256(wave), audio.sha256);
-      assert.ok(readPcmWave(wave).length > 1000);
+    for (const { audio, source, playback } of words) {
+      for (const reference of [audio, ...Object.values(playback)]) {
+        const wave = catalog.assets.get(reference.file);
+        assert.equal(sha256(wave), reference.sha256);
+        assert.ok(readPcmWave(wave).length > 1000);
+      }
       assert.ok(audio.label.includes(source.author) && audio.label.includes(source.license));
     }
   }

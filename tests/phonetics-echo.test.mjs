@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { hasReferenceEcho } from '../lib/phonetics-echo.mjs';
+import { hasAnyReferenceEcho, hasReferenceEcho } from '../lib/phonetics-echo.mjs';
 
 const rate = 16000;
 
@@ -69,6 +69,8 @@ test('ловит доминирующий повтор, а слабая утеч
   const leakage = capture(reference, { delay: 2911, echoGain: 0.12, ownGain: 0.8 });
   assert.equal(hasReferenceEcho(dominant, source), true);
   assert.equal(hasReferenceEcho(leakage, source), false);
+  assert.equal(hasAnyReferenceEcho(dominant, [pcm(speakingPattern(true)), source]), true);
+  assert.equal(hasAnyReferenceEcho(dominant, []), false);
   const mostlyOwn = Buffer.concat([capture(reference, { delay: 2101, echoGain: 0.52 }), pcm(speakingPattern(true))]);
   assert.equal(hasReferenceEcho(mostlyOwn, source), false);
 });

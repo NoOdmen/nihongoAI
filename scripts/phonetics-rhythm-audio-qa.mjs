@@ -159,6 +159,52 @@ try {
   assert.equal(otherEcho.status, 200);
   assert.equal(otherEcho.result.reason, 'reference-echo');
 
+  const cafe = catalog.rhythmExercises.find(item => item.id === 'cafe-drink');
+  const icedCoffee = cafe.words.find(item => item.id === 'cafe-drink-iced-coffee');
+  const dialogueCases = [
+    { conversation: station, example: eastExit, audio: stationClip },
+    { conversation: cafe, example: icedCoffee, audio: cafeClip },
+  ];
+  for (const { conversation, example, audio } of dialogueCases) {
+    const measured = [];
+    for (const speed of phraseSpeeds) {
+      const sample = await compare(audio, 'audio/ogg', conversation, example, { mode: 'simultaneous', speed });
+      assert.equal(sample.status, 200);
+      assert.equal(sample.result.status, 'measured', [example.id, speed, JSON.stringify(sample.result)].join(' / '));
+      assert.equal(sample.result.kind, 'phrase-rhythm');
+      assert.equal(sample.result.targetId, example.id);
+      assert.equal(Object.hasOwn(sample.result, 'direction'), false);
+      measured.push(sample.result.rhythm);
+      if (speed === '0.75') {
+        assert.deepEqual(await compare(audio, 'audio/ogg', conversation, example, { mode: 'after', speed }), sample);
+      }
+    }
+    assert.deepEqual(measured[0].recorded, measured[2].recorded);
+    assert.ok(measured[0].reference.durationMs > measured[1].reference.durationMs);
+    assert.ok(measured[1].reference.durationMs > measured[2].reference.durationMs);
+    assert.ok(measured[0].relativePace > measured[2].relativePace);
+  }
+  for (const speed of phraseSpeeds) {
+    const nearby = await compare(otherStationClip, 'audio/ogg', station, eastExit, { mode: 'simultaneous', speed });
+    assert.equal(nearby.result.status, 'unclear', JSON.stringify(nearby.result));
+  }
+  for (const conversation of catalog.rhythmExercises) {
+    for (const example of conversation.words) {
+      for (const speed of phraseSpeeds) {
+        const demo = await readFile(join(assets, example.playback[speed].url.split('/').at(-1)));
+        const echoResult = await compare(demo, 'audio/wav', station, eastExit, { mode: 'simultaneous', speed: '0.75' });
+        assert.deepEqual(echoResult, { status: 200, result: { profileId: catalog.profileId,
+          targetId: eastExit.id, status: 'unclear', reason: 'reference-echo' } }, example.id + ' / ' + speed);
+      }
+    }
+  }
+  const alternate = cafe.words.find(item => item.id === 'cafe-drink-hot-tea');
+  const dialogueReplay = readPcmWave(await readFile(join(assets, alternate.playback['1.15'].url.split('/').at(-1))));
+  assert.deepEqual(await compare(asOpus(Buffer.concat([Buffer.alloc(270 * 32), dialogueReplay])),
+    'audio/ogg', station, eastExit, { mode: 'after', speed: '1' }), { status: 200, result: {
+    profileId: catalog.profileId, targetId: eastExit.id, status: 'unclear', reason: 'reference-echo',
+  } });
+
   const timing = catalog.pairs.find(item => item.id === 't-length');
   const [short, long] = timing.words;
   for (const [file, selected] of [
@@ -171,7 +217,7 @@ try {
   }
   assert.deepEqual(await get('progress/export'), initial);
 
-  console.log('Реальный FFmpeg и HTTP проверили три темпа фразы, паузы и эхо в WAV и Opus, образец встречи и неизменный прогресс.');
+  console.log('Реальный FFmpeg и HTTP проверили три темпа фраз кафе и встречи, паузы, эхо в WAV и Opus и неизменный прогресс.');
 } finally {
   await server?.stop();
   await rm(workspace, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });

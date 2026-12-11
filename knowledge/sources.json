@@ -4361,15 +4361,15 @@
       "format": "json",
       "editions": [
         {
-          "version": "sensei-pronunciation-v1",
+          "version": "sensei-pronunciation-v2",
           "locator": "knowledge/sensei-pronunciation.json",
-          "sha256": "3d1ffd8c11824929ef71b8abc8faa990f3d2261ecbb40c508c5597e09bfa6ab2",
+          "sha256": "69e53fa7b51325874eb599efd6989ed67c3380eccfbf37803255245dce4fea77",
           "rights": {
             "status": "approved",
             "study": true,
             "assessment": true,
             "redistribution": true,
-            "evidence": "Авторские реплики ученика. Локальный синтез VOICEVOX Nemo 0.26.0, голос 女声1（ノーマル）, стиль 10005. Озвучка используется с атрибуцией VOICEVOX Nemo для воспроизведения и детерминированного сравнения сигнала. Использование в машинном обучении запрещено. https://voicevox.hiroshiba.jp/nemo/term/"
+            "evidence": "Авторские реплики ученика. Локальный синтез VOICEVOX Nemo 0.26.0, голос 女声1（ノーマル）, стиль 10005. Озвучка используется с атрибуцией VOICEVOX Nemo для воспроизведения и детерминированного сравнения сигнала. Использование в машинном обучении запрещено. https://voicevox.hiroshiba.jp/nemo/term/ Для воспроизведения подготовлены варианты темпа 0.75× и 1.15× через FFmpeg atempo с исходной атрибуцией."
           },
           "chapters": [
             {
@@ -4384,7 +4384,7 @@
                     "kind": "json-pointer",
                     "pointer": "/exercises/0"
                   },
-                  "sha256": "ece532a3eb980721e7d62b30010811de78a26f76391a2f2ff04201e00c1d6a20"
+                  "sha256": "8db9efb22939ef05e406756403a288f6606da423f943f20c6456ef28eb5790a0"
                 },
                 {
                   "id": "cafe-service",
@@ -4393,7 +4393,7 @@
                     "kind": "json-pointer",
                     "pointer": "/exercises/1"
                   },
-                  "sha256": "71a63d30afe548506f256f28a41c4a968f2add4586e6e30fc1a6ba47ebcad9da"
+                  "sha256": "62cb863291c39aad46eb1372ad64e2334a62ef2958e6772ee1dc92e2653141e7"
                 },
                 {
                   "id": "cafe-sugar",
@@ -4402,7 +4402,7 @@
                     "kind": "json-pointer",
                     "pointer": "/exercises/2"
                   },
-                  "sha256": "09b101fa9e28c82cddaab1b9e4311436549156df3f1239c9a37bb4805c2e7126"
+                  "sha256": "2581040dc8045ecd3fa144e187e3ad10ab6f8d2585ee761c72021afbe13222fd"
                 },
                 {
                   "id": "station-place",
@@ -4411,7 +4411,7 @@
                     "kind": "json-pointer",
                     "pointer": "/exercises/3"
                   },
-                  "sha256": "4f4b31aba873fa96438b45af72d8d81c48319334204227b70bbae7851025ae56"
+                  "sha256": "b0de80c0360614fc35b0c597af7124dd4a39373b38a6578429eb80c47f66aead"
                 },
                 {
                   "id": "station-time",
@@ -4420,7 +4420,7 @@
                     "kind": "json-pointer",
                     "pointer": "/exercises/4"
                   },
-                  "sha256": "47f73e178a8a0705db6877800d962a5e57aca6b32dd595901a78d3496be135c9"
+                  "sha256": "f3a8799d82139b353994300b0d8f745eabbae812816e9864d881eb1025e891b8"
                 },
                 {
                   "id": "station-confirmation",
@@ -4429,7 +4429,7 @@
                     "kind": "json-pointer",
                     "pointer": "/exercises/5"
                   },
-                  "sha256": "095228362590a7b999fcaa16f50fca8325d97073f1145dbe395caffeebac6c97"
+                  "sha256": "4cfa4687544c843ea75d7c3b6245e0d6f5743f47d37890a42c65d37396f44825"
                 }
               ]
             }

@@ -199,7 +199,7 @@ export function mountPhonetics(root, { profileId, request, escape, selection }) 
   let pairIndex = 0;
   let wordIndex = 0;
   let speed = readSpeed();
-  const repetitionModes = { duration: 'after', 'phrase-intonation': 'after' };
+  const repetitionModes = { duration: 'after', 'phrase-intonation': 'after', 'phrase-rhythm': 'after' };
   let heard = false;
   let reference;
   let finishTail = null;
@@ -214,7 +214,7 @@ export function mountPhonetics(root, { profileId, request, escape, selection }) 
   const intonationPractice = () => section === 'phrase-intonation';
   const phrase = () => section === 'phrase-intonation' || section === 'phrase-rhythm';
   const simultaneousMode = () => repetitionModes[section] === 'simultaneous';
-  const usesPreparedSample = () => intonationPractice() || simultaneousMode();
+  const usesPreparedSample = () => phrase() || simultaneousMode();
 
   function updateReference() {
     if (!controls) return;
@@ -417,7 +417,7 @@ export function mountPhonetics(root, { profileId, request, escape, selection }) 
         <label for="phonetics-word">${isPhrase ? 'Фраза-образец' : 'Слово-образец'}</label>
         <select id="phonetics-word">${selectedPair.words.map((item, index) =>
           `<option value="${index}"${index === wordIndex ? ' selected' : ''}>${escape(item.ja)} · ${escape(item.ru)}</option>`).join('')}</select>
-        ${!(isDuration || isIntonation) ? '' : `<label for="phonetics-speed">Скорость образца</label>
+        ${!(isDuration || isPhrase) ? '' : `<label for="phonetics-speed">Скорость образца</label>
         <select id="phonetics-speed">${speeds.map(value =>
           `<option value="${value}"${value === speed ? ' selected' : ''}>${escape(speedText.format(value))}×</option>`).join('')}</select>
         <label for="phonetics-mode">Режим повторения</label>
@@ -477,7 +477,7 @@ export function mountPhonetics(root, { profileId, request, escape, selection }) 
             headers: {
               'Content-Type': blob.type, 'X-Nihongo-Profile-Id': profileId, 'X-Nihongo-Version': version,
               'X-Nihongo-Pair-Id': selectedPair.id, 'X-Nihongo-Word-Id': selectedWord.id,
-              ...(isIntonation || simultaneous ? {
+              ...(isPhrase || simultaneous ? {
                 'X-Nihongo-Playback': simultaneous ? 'simultaneous' : 'after',
                 'X-Nihongo-Speed': String(recordingSpeed),
               } : {}),
