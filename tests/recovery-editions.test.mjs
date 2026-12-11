@@ -24,23 +24,25 @@ test('Прежние банки неизменны, а текущий покры
   const voiceBank = editions.get('recovery-v4');
   const deepBank = editions.get('recovery-v5');
   const n5Bank = editions.get('recovery-v6');
+  const n4Bank = editions.get('recovery-v7');
   assert.equal(original.questions.size, 56);
   assert.equal(textBank.questions.size, 146);
   assert.equal(heardBank.questions.size, 176);
   assert.equal(voiceBank.questions.size, 204);
   assert.equal(deepBank.questions.size, 248);
   assert.equal(n5Bank.questions.size, 320);
-  assert.equal(current.version, 'recovery-v7');
-  assert.equal(current.questions.size, 352);
+  assert.equal(n4Bank.questions.size, 352);
+  assert.equal(current.version, 'recovery-v8');
+  assert.equal(current.questions.size, 382);
   assert.equal(assets.size, 45);
   for (const [id, question] of original.questions) assert.deepEqual(current.questions.get(id), question);
   for (const [id, question] of textBank.questions) assert.deepEqual(current.questions.get(id), question);
   for (const [id, question] of heardBank.questions) assert.deepEqual(current.questions.get(id), question);
   for (const [id, question] of voiceBank.questions) assert.deepEqual(current.questions.get(id), question);
   for (const [id, question] of deepBank.questions) assert.deepEqual(current.questions.get(id), question);
-  for (const [id, question] of n5Bank.questions) assert.equal(current.questions.get(id), question);
+  for (const [id, question] of n4Bank.questions) assert.equal(current.questions.get(id), question);
   for (const [previous, expanded, level, total, written] of [
-    [deepBank, n5Bank, 'N5', 72, 12], [n5Bank, current, 'N4', 32, 6],
+    [deepBank, n5Bank, 'N5', 72, 12], [n5Bank, n4Bank, 'N4', 32, 6], [n4Bank, current, 'N3', 30, 6],
   ]) {
     const fresh = [...expanded.questions.values()].filter(question => !previous.questions.has(question.id));
     assert.equal(fresh.length, total);
@@ -57,7 +59,7 @@ test('Прежние банки неизменны, а текущий покры
   }
   const expected = new Map([...current.topics.values()].flatMap(topic => topic.skillIds
     .map(skillId => [recoveryPracticeKey(topic.id, skillId),
-      ['N5', 'N4'].includes(topic.level) && skillId !== 'listening' && skillId !== 'speaking' ? 4 : 2])));
+      ['N5', 'N4', 'N3'].includes(topic.level) && skillId !== 'listening' && skillId !== 'speaking' ? 4 : 2])));
   assert.equal(expected.size, 124);
   assert.deepEqual(new Set(pairs.keys()), new Set(expected.keys()));
   assert.deepEqual(new Set(practice.byTopicSkill.keys()), new Set(expected.keys()));

@@ -86,14 +86,14 @@ function seedPriorProfile(directory, oldBank, skillId, { level = 'N5', topicId, 
   }
 }
 
-for (const version of ['recovery-v1', 'recovery-v2', 'recovery-v3', 'recovery-v4', 'recovery-v5', 'recovery-v6']) test(`Открытая проверка ${version} сохраняется при переходе на v7`, async () => {
+for (const version of ['recovery-v1', 'recovery-v2', 'recovery-v3', 'recovery-v4', 'recovery-v5', 'recovery-v6', 'recovery-v7']) test(`Открытая проверка ${version} сохраняется при переходе на v8`, async () => {
   const oldBank = editions.get(version);
   const skillId = version === 'recovery-v3' ? 'listening' : 'grammar';
   const urlPath = 'recovery?skill=' + skillId;
   const workspace = await mkdtemp(join(tmpdir(), 'nihongo-recovery-upgrade-'));
   const profile = join(workspace, 'profile');
   await mkdir(profile);
-  const measured = version === 'recovery-v6';
+  const measured = ['recovery-v6', 'recovery-v7'].includes(version);
   const previous = seedPriorProfile(profile, oldBank, skillId, { measure: measured });
   let server = await launch(root, profile);
   try {
@@ -200,13 +200,14 @@ test('После исчерпания проб v5 открываются нов�
   }
 });
 
-test('После двух использованных проб N4 из v6 открываются две новые по той же теме', async () => {
+for (const [level, topicId, version] of [
+  ['N4', 'n4-te-form-and-requests', 'recovery-v6'],
+  ['N3', 'n3-reported-speech', 'recovery-v7'],
+]) test(`После двух использованных проб ${level} из ${version} открываются две новые по той же теме`, async () => {
   const skillId = 'writing';
-  const topicId = 'n4-te-form-and-requests';
-  const level = 'N4';
-  const oldBank = editions.get('recovery-v6');
+  const oldBank = editions.get(version);
   const path = 'recovery?' + new URLSearchParams({ skill: skillId, level, topic: topicId });
-  const profile = await mkdtemp(join(tmpdir(), 'nihongo-recovery-n4-recheck-'));
+  const profile = await mkdtemp(join(tmpdir(), 'nihongo-recovery-topic-recheck-'));
   let server;
   try {
     const previous = seedPriorProfile(profile, oldBank, skillId, { level, topicId, exhaust: true });
