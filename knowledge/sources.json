@@ -6943,6 +6943,363 @@
           ]
         }
       ]
+    },
+    {
+      "id": "nihongoai-recovery-recheck-n2-conditions",
+      "title": "Новые пробы N2. Условия и исключения",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-recheck-n2-conditions-v1",
+          "locator": "knowledge/recovery-recheck-n2-conditions.json",
+          "sha256": "0d9f55f612cd4b319d225b8b0a2c87b840ff99434a914d293447a5155f4aeec2",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские ситуации, формулировки и ответы NihongoAI для независимой повторной проверки.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n2",
+              "title": "Повторная диагностика N2",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-n2-recheck-conditions-grammar-membership-card",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "607504afa0e0646ea8d04b564f9b404d87ff93c9723cdec38127cd3359e465a5"
+                },
+                {
+                  "id": "recovery-n2-recheck-conditions-grammar-staff",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "3e73a08efa015000346c10b1cb61cd29d7962f58915d99bb0a13e293e9f9e298"
+                },
+                {
+                  "id": "recovery-n2-recheck-conditions-vocab-handout",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "59659b587399cf86f275474888884e52c81118407dcc9dc26c052474b04b8cce"
+                },
+                {
+                  "id": "recovery-n2-recheck-conditions-vocab-unavailable-reduction",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "ddef4e862410488caf14727b739153c2f898fcebba67e1cc5102f7b73a8c5f9e"
+                },
+                {
+                  "id": "recovery-n2-recheck-conditions-kanji-applicable",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/4"
+                  },
+                  "sha256": "550a4544ce77f9eee7021b6a42aced89537a84686cea92e84c608fcbca9f0109"
+                },
+                {
+                  "id": "recovery-n2-recheck-conditions-kanji-attachment",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/5"
+                  },
+                  "sha256": "5cbbb0d8aeaa17dd4a1e24326e553e64b4b3487c8e5970c7fa9cdf6ed9b95cf9"
+                },
+                {
+                  "id": "recovery-n2-recheck-conditions-reading-archive",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/6"
+                  },
+                  "sha256": "b99cc1f0bd22a236ff3341590afaf73e940560d1ed0e4e0dc10381a7ea11cb1b"
+                },
+                {
+                  "id": "recovery-n2-recheck-conditions-reading-exhibit-label",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/7"
+                  },
+                  "sha256": "407b597b3f0860ea431b633c1793b367ec3bfe8b4ebd02fc9afd7f11c8aadac8"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-recheck-n2-contrasts-materials",
+      "title": "Новые пробы N2. Уступка и сопоставление материалов",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-recheck-n2-contrasts-materials-v1",
+          "locator": "knowledge/recovery-recheck-n2-contrasts-materials.json",
+          "sha256": "90539b2a1a59b01a07540652a967325519663022f1719c2df9c9a190d730fc24",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские ситуации, формулировки и ответы NihongoAI для независимой повторной проверки.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n2",
+              "title": "Повторная диагностика N2",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-n2-recheck-contrast-weather-turnout",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "ecddd1885baa25c12effd8f75b2699f59cbed81b923d3715824e0c2536edd2ca"
+                },
+                {
+                  "id": "recovery-n2-recheck-contrast-confusion",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "aa1832ca1f52ef3273473cd8d32137ff6fbac6c359306a89f06ae38fb232d410"
+                },
+                {
+                  "id": "recovery-n2-recheck-contrast-audio-guide",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "d4eb13249616317cf4c5804589737b6c6d9a3f220306d2f9d230481278de7a8f"
+                },
+                {
+                  "id": "recovery-n2-recheck-contrast-shared-studio",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "0a89bc0545d45c7cd344bd34c4d333a379c7443f13cf13ade151a9d13885ba9a"
+                },
+                {
+                  "id": "recovery-n2-recheck-contrast-writing-small-room",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/4"
+                  },
+                  "sha256": "8d0d5cb4f6a03dc08b81c2c7e206386daf2d12b1f76879093179cfb84df1175e"
+                },
+                {
+                  "id": "recovery-n2-recheck-contrast-writing-backup",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/5"
+                  },
+                  "sha256": "0eafe6e50f8f34541812a20ae395cd4a68c402abe4f6ae6756f3d9659aa741e7"
+                },
+                {
+                  "id": "recovery-n2-recheck-material-vocab-preliminary",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/6"
+                  },
+                  "sha256": "84cea72b991794db98e13c21e5617a42cdd8e93d5ef86b6435632904865e8dd6"
+                },
+                {
+                  "id": "recovery-n2-recheck-material-vocab-breakdown",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/7"
+                  },
+                  "sha256": "4e69aba79cbb0bb32f97cbb52c7fbe06e634d43a3720028d20b9f4218b53f124"
+                },
+                {
+                  "id": "recovery-n2-recheck-material-reading-orders",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/8"
+                  },
+                  "sha256": "e28b9e2da9b208d131da30d0fd40c0dbbb491db2701786c415f7531b753cb82d"
+                },
+                {
+                  "id": "recovery-n2-recheck-material-reading-delivery-box",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/9"
+                  },
+                  "sha256": "995d18b941afac4fdc5fe7d86f97777a7caa124977697152f24ca2e725a762ef"
+                },
+                {
+                  "id": "recovery-n2-recheck-material-writing-audience",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/10"
+                  },
+                  "sha256": "82e51f6dce18b7827467090c74b33da3d661d472000c3c454e6d4e5d29351837"
+                },
+                {
+                  "id": "recovery-n2-recheck-material-writing-common-hours",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/11"
+                  },
+                  "sha256": "43d6c1504f9f8e4856a16cb009e6a8a3bb401ed969de1a20ac1822b41e5ef02b"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-recheck-n2-register",
+      "title": "Новые пробы N2. Формальный регистр",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-recheck-n2-register-v1",
+          "locator": "knowledge/recovery-recheck-n2-register.json",
+          "sha256": "ecf01e4b1ff9cdd51570f00c08d24a8d1e5514f30e7688e4e4236eb39ae65087",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские ситуации, формулировки и ответы NihongoAI для независимой повторной проверки.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n2",
+              "title": "Повторная диагностика N2",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-n2-recheck-register-fewer-reports",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "5f0832b6c57223f12f9d501482e971c6b23132e802f8134b4ebc05228fe052e4"
+                },
+                {
+                  "id": "recovery-n2-recheck-register-omitted-check-risk",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "d8410963dca08986a4e4c988dfd9529599f2989ab467f4e5d728a5edafdf2632"
+                },
+                {
+                  "id": "recovery-n2-recheck-register-formal-regret",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "7be4facf0199b446ee0c93ec2022b86a573a8e8ba0bc90132fe7fc94fd035066"
+                },
+                {
+                  "id": "recovery-n2-recheck-register-qualified-evaluation",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "4f3a50dbb16aa68b0ab716b5843836cccbde8662a09592b5187ce5396db559fd"
+                },
+                {
+                  "id": "recovery-n2-recheck-register-corrective-action-reading",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/4"
+                  },
+                  "sha256": "ccfbb9b520d81f8739b0f4659891359a7b3a27bf2c2da3bac5e1d23052d6e000"
+                },
+                {
+                  "id": "recovery-n2-recheck-register-provisional-coefficient-reading",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/5"
+                  },
+                  "sha256": "3392d7fed9559ce8b75253b26206b681ba35332112aba04de2a5380387c7c3df"
+                },
+                {
+                  "id": "recovery-n2-recheck-register-mixed-performance-review",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/6"
+                  },
+                  "sha256": "bb804ddb8711f395fefb7ff9a138dc3285e21ea69010ef69dfef9027367cc26e"
+                },
+                {
+                  "id": "recovery-n2-recheck-register-refund-exception",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/7"
+                  },
+                  "sha256": "ba36d0f6ae181855d7382d03830377249af2b67badf1fb10bfc0ea42fab54669"
+                },
+                {
+                  "id": "recovery-n2-recheck-register-premature-conclusions",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/8"
+                  },
+                  "sha256": "92fe9bc26e13a04beb1613be99c0fadb7723cd78f08534ed33ab700c4dbecc0a"
+                },
+                {
+                  "id": "recovery-n2-recheck-register-estimate-with-mismatched-figures",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/9"
+                  },
+                  "sha256": "95ab1eb2c4a658e3845eb4dff69a3827a54057bca92a1577737855bde0de5ec3"
+                }
+              ]
+            }
+          ]
+        }
+      ]
     }
   ]
 }
