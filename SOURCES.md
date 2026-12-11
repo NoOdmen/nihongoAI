@@ -161,6 +161,13 @@
 - Короткое и долгое «и». [おじさん](https://commons.wikimedia.org/wiki/File:LL-Q5287_(jpn)-Fukujinzuke-%E3%81%8A%E3%81%98%E3%81%95%E3%82%93.wav) · [おじいさん](https://commons.wikimedia.org/wiki/File:LL-Q5287_(jpn)-Fukujinzuke-%E3%81%8A%E3%81%98%E3%81%84%E3%81%95%E3%82%93.wav).
 - Короткая и долгая смычка перед «т». [音](https://commons.wikimedia.org/wiki/File:LL-Q5287_(jpn)-Fukujinzuke-%E9%9F%B3.wav) · [夫](https://commons.wikimedia.org/wiki/File:LL-Q5287_(jpn)-Fukujinzuke-%E5%A4%AB.wav).
 
+В версии `phonetics-v3` добавлены четыре изолированных слова **Fukujinzuke / Lingua Libre**, **CC BY 4.0**. Из оригинальных WAV подготовили моно PCM 16 кГц. На спектрограмме выбрали два гласных ядра, а относительную высоту сверили в Praat. [雨](https://commons.wikimedia.org/wiki/File:LL-Q5287_(jpn)-Fukujinzuke-%E9%9B%A8.wav) · [飴](https://commons.wikimedia.org/wiki/File:LL-Q5287_(jpn)-Fukujinzuke-%E9%A3%B4.wav) · [箸](https://commons.wikimedia.org/wiki/File:LL-Q5287_(jpn)-Fukujinzuke-%E7%AE%B8.wav) · [橋](https://commons.wikimedia.org/wiki/File:LL-Q5287_(jpn)-Fukujinzuke-%E6%A9%8B.wav).
+
+Четыре фразы **Lami / Lux Japanese Speech Corpus**, **CC BY 4.0**, прочитаны по текстам ITA. Исходные WAV 96 кГц преобразованы в моно PCM 16 кГц. В каждой записи размечены два звучащих участка у конца фразы. Сохранили исходное движение голоса. [Источник и условия встраивания](https://huggingface.co/datasets/Lami/Lux-Japanese-Speech-Corpus/blob/3f8a7c0922bb078bff2b2b596053acbea74a2e41/README.md) · [Тексты ITA](https://github.com/mmorise/ita-corpus).
+
+- Вопрос и сообщение. [RECITATION324_060](https://huggingface.co/datasets/Lami/Lux-Japanese-Speech-Corpus/blob/3f8a7c0922bb078bff2b2b596053acbea74a2e41/data/raw/ita_recitation/RECITATION324_060.wav) · [RECITATION324_121](https://huggingface.co/datasets/Lami/Lux-Japanese-Speech-Corpus/blob/3f8a7c0922bb078bff2b2b596053acbea74a2e41/data/raw/ita_recitation/RECITATION324_121.wav).
+- Предположение и сообщение. [RECITATION324_229](https://huggingface.co/datasets/Lami/Lux-Japanese-Speech-Corpus/blob/3f8a7c0922bb078bff2b2b596053acbea74a2e41/data/raw/ita_recitation/RECITATION324_229.wav) · [RECITATION324_049](https://huggingface.co/datasets/Lami/Lux-Japanese-Speech-Corpus/blob/3f8a7c0922bb078bff2b2b596053acbea74a2e41/data/raw/ita_recitation/RECITATION324_049.wav).
+
 ## Порядок повторной проверки
 
 Перед повторной загрузкой вычислить SHA-256 имеющегося файла и сравнить с каталогом; при совпадении не скачивать повторно. При несовпадении сохранить имеющийся файл и отдельно выяснить причину и версию у издателя. Перед выпуском провести пофрагментную проверку японского, ответов, доступности и прав; спорные единицы не публиковать. Бесплатность доступа сама по себе не означает разрешения на распространение или переработку.

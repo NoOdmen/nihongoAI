@@ -17,8 +17,9 @@ import { loadSenseiListening } from './lib/sensei-listening.mjs';
 import { createSenseiVoice, phoneticLimits, VoiceError, voiceLimits, voiceMediaType } from './lib/sensei-voice.mjs';
 import { publicLessonAudio } from './lib/lesson-audio.mjs';
 import { loadPhonetics, publicPhonetics } from './lib/phonetics-content.mjs';
-import { comparePhoneticTiming } from './lib/phonetics.mjs';
+import { alignPhoneticWindows, comparePhoneticIntonation, comparePhoneticTiming } from './lib/phonetics.mjs';
 import { hasReferenceEcho } from './lib/phonetics-echo.mjs';
+import { measurePitchDirection } from './lib/phonetics-pitch.mjs';
 import { applyLessonRouteAction, initialLessonRoute, lessonRouteStep, lessonRouteView, routeTransferStatus } from './lib/lesson-route-flow.mjs';
 import { normalizeGlossaryQuery, openCourseGlossary } from './lib/course-glossary.mjs';
 import { openProgress } from './lib/progress.mjs';
@@ -560,6 +561,20 @@ function phoneticsProfile() {
   return profileId;
 }
 
+function measurePitchExercise(samples, exercise, target) {
+  if (exercise.kind === 'phrase-intonation') return comparePhoneticIntonation(samples, target.samples, target.windows);
+  const alignAndMeasure = reference => {
+    const aligned = alignPhoneticWindows(samples, reference.samples, reference.windows);
+    if (aligned.reason) return { status: 'unclear', reason: aligned.reason };
+    return measurePitchDirection(samples, aligned.windows);
+  };
+  const result = alignAndMeasure(target);
+  if (!['unaligned', 'insufficient-voicing'].includes(result.reason)) return result;
+  // The accent pair has the same spoken segments, so the second token can supply a clearer alignment.
+  const other = alignAndMeasure(exercise.words.find(word => word !== target));
+  return other.status === 'measured' || other.reason === 'flat' ? other : result;
+}
+
 async function comparePronunciation(request, response) {
   const profileId = phoneticsProfile();
   const { 'x-nihongo-profile-id': openedProfile, 'x-nihongo-version': version,
@@ -568,18 +583,28 @@ async function comparePronunciation(request, response) {
   if (openedProfile !== profileId) throw new RequestError(409, 'Открыт другой локальный профиль.');
   if (version !== phonetics.version) throw new RequestError(409, 'Упражнение обновилось. Откройте его ещё раз.');
   const pair = phonetics.pairs.get(pairId);
-  const target = pair?.words.find(word => word.id === targetId);
-  if (!target) throw new RequestError(400, 'Выберите слово из открытой пары.');
+  const pitch = phonetics.pitchExercises.get(pairId);
+  const target = (pair ?? pitch)?.words.find(word => word.id === targetId);
+  if (!target) throw new RequestError(400, 'Выберите образец из открытого упражнения.');
   const simultaneous = playback === 'simultaneous';
-  const reference = target.playback.get(simultaneous ? rate : '1');
-  if ((simultaneous && !reference) || (!simultaneous && (playback !== undefined || rate !== undefined))) {
+  const reference = simultaneous ? target.playback?.get(rate) : target;
+  if (!reference || (!simultaneous && (playback !== undefined || rate !== undefined))) {
     throw new RequestError(400, 'Укажите режим и скорость открытого образца.');
   }
   await respondToVoice(request, response, async (audio, mediaType, signal) => {
     const result = await localVoice.inspectPronunciation(audio, mediaType, samples => {
       if (hasReferenceEcho(samples, reference.samples)) return { status: 'unclear', reason: 'reference-echo' };
-      return comparePhoneticTiming(samples, pair.words);
+      if (pair) return comparePhoneticTiming(samples, pair.words);
+      if (pitch.words.some(word => word !== target && hasReferenceEcho(samples, word.samples))) {
+        return { status: 'unclear', reason: 'reference-echo' };
+      }
+      return measurePitchExercise(samples, pitch, target);
     }, { signal });
+    if (pitch) {
+      if (result.status === 'unclear') return { profileId, targetId, status: 'unclear', reason: result.reason };
+      return { profileId, targetId, status: 'measured', kind: pitch.kind, targetSurface: target.surface,
+        targetDirection: target.direction, direction: result.direction, matchesTarget: result.direction === target.direction };
+    }
     return { profileId, ...result };
   }, { available: localVoice.analysis, limits: phoneticLimits, unavailable: 'Для сравнения нужен локальный FFmpeg.' });
 }

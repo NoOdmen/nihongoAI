@@ -370,43 +370,64 @@
                 {
                   "id": "meeting-check-word-library",
                   "status": "verified",
-                  "position": { "kind": "json-pointer", "pointer": "/routes/0/words/checks/0" },
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/routes/0/words/checks/0"
+                  },
                   "sha256": "d177d790e4b7ff7022c00c8a723c5ca383fe4603e9a764cc6dd881214ec50384"
                 },
                 {
                   "id": "meeting-check-word-four",
                   "status": "verified",
-                  "position": { "kind": "json-pointer", "pointer": "/routes/0/words/checks/1" },
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/routes/0/words/checks/1"
+                  },
                   "sha256": "549701cf8a4f7b0baf6381cdf6462a4c01757b848b24ad29c9443f001714d0df"
                 },
                 {
                   "id": "meeting-check-reading-what-time",
                   "status": "verified",
-                  "position": { "kind": "json-pointer", "pointer": "/routes/0/kanji/checks/0" },
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/routes/0/kanji/checks/0"
+                  },
                   "sha256": "1ba5a09375186676ab2302d2c1d386f726afa6bdff01ad05e4358e69318e5f4f"
                 },
                 {
                   "id": "meeting-check-reading-library",
                   "status": "verified",
-                  "position": { "kind": "json-pointer", "pointer": "/routes/0/kanji/checks/1" },
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/routes/0/kanji/checks/1"
+                  },
                   "sha256": "db0d4bc7b2b38198e2d64d37384a5eafb0c9816d8752005c7cc2a0791d7c2de0"
                 },
                 {
                   "id": "meeting-check-grammar-place",
                   "status": "verified",
-                  "position": { "kind": "json-pointer", "pointer": "/routes/0/grammar/checks/0" },
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/routes/0/grammar/checks/0"
+                  },
                   "sha256": "62c7ffa03cc31bc224912a03e8965ac70244b0d123738130e14527813709e613"
                 },
                 {
                   "id": "meeting-route-reinforcement",
                   "status": "verified",
-                  "position": { "kind": "json-pointer", "pointer": "/routes/0/reinforcement" },
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/routes/0/reinforcement"
+                  },
                   "sha256": "53e6955241bda8488af98126ac78f3ea4c970ea4aeb97dd613581bdc39fa2159"
                 },
                 {
                   "id": "meeting-route-delayed",
                   "status": "verified",
-                  "position": { "kind": "json-pointer", "pointer": "/routes/0/delayed" },
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/routes/0/delayed"
+                  },
                   "sha256": "207a596cf78c129ff6c107403131e1b83e1e820b60e5fb2e84bc137b3205aab9"
                 }
               ]
@@ -3821,17 +3842,17 @@
     },
     {
       "id": "nihongoai-phonetics",
-      "title": "Минимальные пары на долготу гласных и удвоение согласных",
-      "owner": "NihongoAI, записи Fukujinzuke / Lingua Libre",
+      "title": "Японская фонетика. Долгота, словесное ударение и интонация",
+      "owner": "NihongoAI, записи Fukujinzuke / Lingua Libre и Lami / Lux Japanese Speech Corpus",
       "format": "json",
       "editions": [
         {
-          "version": "phonetics-v2",
+          "version": "phonetics-v3",
           "locator": "knowledge/phonetics.json",
-          "sha256": "c62849e1a5282bca873c82199a31e72afade4cd13104fb254e64dc5fa4c32ad3",
+          "sha256": "b0b41364fa5a38e39c973f8c12faf6dec58fb6325fe53f1e2267ee40265b1008",
           "rights": {
             "status": "approved",
-            "evidence": "Разметка NihongoAI. Записи Fukujinzuke / Lingua Libre, CC BY 4.0. Ссылки на записи, кредит и изменения указаны в манифесте и SOURCES.md. Для одновременного повтора подготовлены варианты темпа 0,75 и 1,15 с сохранением высоты.",
+            "evidence": "Разметка NihongoAI. Живые записи Fukujinzuke / Lingua Libre и Lami / Lux Japanese Speech Corpus, CC BY 4.0. Страницы, кредит, хеши и изменения указаны в манифесте и SOURCES.md.",
             "study": true,
             "assessment": true,
             "redistribution": true
@@ -3868,6 +3889,49 @@
                     "pointer": "/pairs/2"
                   },
                   "sha256": "de8b3f51438ae55b6f874eff83c21ea07c270577b4cafb3b49deb5efd3f5ccbe"
+                }
+              ]
+            },
+            {
+              "id": "pitch-practice",
+              "title": "Словесное ударение и интонация",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "ame-accent",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/pitchExercises/0"
+                  },
+                  "sha256": "e0f91f5ce98e02f690c3ece55c90fef7f8f5c9d44c68b928a3611b11f25d44f1"
+                },
+                {
+                  "id": "hashi-accent",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/pitchExercises/1"
+                  },
+                  "sha256": "6e6c5d5a6dbaef2ac41833b6f9793d1716ce9a2f8ae4bb202a224d2b1e74d388"
+                },
+                {
+                  "id": "everyday-intonation",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/pitchExercises/2"
+                  },
+                  "sha256": "95d771e661ef22f3fee9fa695ca29c6c2cd56a659047fa3f0fdf1601940fe5a1"
+                },
+                {
+                  "id": "conversation-intonation",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/pitchExercises/3"
+                  },
+                  "sha256": "0e1080569553ce8905309577d1db15a8c9d1a20787fca6468ce2a5bdf96fe0c4"
                 }
               ]
             }

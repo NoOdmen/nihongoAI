@@ -1,0 +1,215 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { launch } from './qa-server.mjs';
+
+const root = resolve(import.meta.dirname, '..');
+const externalPackage = process.env.NIHONGO_PLAYWRIGHT_PATH;
+const { chromium } = await import(externalPackage
+  ? pathToFileURL(resolve(externalPackage, 'index.mjs')).href : 'playwright-core');
+const workspace = await mkdtemp(join(tmpdir(), 'nihongo-phonetics-pitch-'));
+const build = join(workspace, 'release');
+const errors = [];
+const requests = [];
+const localized = { rise: 'повышение', fall: 'понижение' };
+let server, browser, page;
+
+const panel = () => page.locator('.phonetics-panel');
+const result = () => panel().locator('.phonetics-result');
+const player = () => panel().locator('.phonetics-recorder audio');
+const button = name => panel().getByRole('button', { name, exact: true });
+
+async function api(segment) {
+  const response = await fetch(server.url + '/api/' + segment);
+  assert.equal(response.status, 200, segment);
+  return response.json();
+}
+
+async function activate(control) {
+  await control.focus();
+  await page.keyboard.press('Enter');
+}
+
+async function choose(title) {
+  await activate(button(title));
+  await panel().getByRole('heading', { name: title, exact: true }).waitFor();
+  assert.equal(await button(title).getAttribute('aria-pressed'), 'true');
+  assert.equal(await button(title).evaluate(control => control === document.activeElement), true);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true);
+}
+
+async function hearSample(name, sample) {
+  const before = await page.evaluate(() => globalThis.pitchQa.played.length);
+  await activate(button(name));
+  await button('Начать запись').waitFor();
+  const played = await page.evaluate(() => globalThis.pitchQa.played.at(-1));
+  assert.equal(await page.evaluate(() => globalThis.pitchQa.played.length), before + 1);
+  assert.equal(played.src, server.url + sample.url);
+  assert.equal(played.rate, 1);
+  assert.ok(Math.abs(played.duration - sample.durationMs / 1000) < .05);
+}
+
+async function startCapture() {
+  await activate(button('Начать запись'));
+  await button('Остановить запись').waitFor();
+  assert.equal(await page.evaluate(() => globalThis.pitchQa.streams.at(-1).getAudioTracks()[0].readyState), 'live');
+}
+
+async function stopCapture() {
+  // Give MediaRecorder time to emit audio even on a busy CI runner.
+  await page.evaluate(() => new Promise(resolve => setTimeout(resolve, 350)));
+  await activate(button('Остановить запись'));
+  await player().waitFor();
+  assert.equal(await player().evaluate(audio => audio.controls && !audio.autoplay && audio.src.startsWith('blob:')), true);
+  await page.waitForFunction(() => globalThis.pitchQa.streams.every(stream =>
+    stream.getTracks().every(track => track.readyState === 'ended')));
+}
+
+try {
+  execFileSync(process.execPath, [join(root, 'scripts', 'build.mjs'), build], { stdio: 'inherit' });
+  server = await launch(build, join(workspace, 'profile'));
+  const baseline = await api('progress/export');
+  const catalog = await api('phonetics');
+  const accent = catalog.pitchExercises.find(exercise => exercise.kind === 'word-accent');
+  const intonation = catalog.pitchExercises.find(exercise => exercise.kind === 'phrase-intonation');
+  assert.ok(accent?.words.length && intonation?.words.length);
+  const [accentWord] = accent.words;
+  const [phrase] = intonation.words;
+  const opposite = phrase.direction === 'rise' ? 'fall' : 'rise';
+  const directions = [accentWord.direction, opposite];
+  let restrictCatalog = false;
+
+  browser = await chromium.launch({ executablePath: process.env.NIHONGO_BROWSER, headless: true,
+    args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
+  page = await browser.newPage({ viewport: { width: 320, height: 844 } });
+  page.setDefaultTimeout(15000);
+  page.on('pageerror', error => errors.push(error.stack ?? error.message));
+  await page.addInitScript(() => {
+    const qa = { streams: [], played: [] };
+    globalThis.pitchQa = qa;
+    const capture = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+    navigator.mediaDevices.getUserMedia = async constraints => {
+      if (constraints.audio !== true || constraints.video !== false) throw new Error('Включён лишний источник записи.');
+      const stream = await capture(constraints);
+      qa.streams.push(stream);
+      return stream;
+    };
+    document.addEventListener('ended', event => {
+      const audio = event.target;
+      if (audio.closest('.phonetics-sample')) qa.played.push({
+        src: audio.currentSrc, rate: audio.playbackRate, duration: audio.duration,
+      });
+    }, true);
+  });
+  await page.route('**/api/phonetics', async interception => {
+    const response = await interception.fetch();
+    const data = await response.json();
+    await interception.fulfill({ response, json: {
+      ...data,
+      pitchExercises: restrictCatalog ? data.pitchExercises.filter(exercise => exercise.kind === 'word-accent') : data.pitchExercises,
+      voice: { ...data.voice, analysis: true },
+    } });
+  });
+  await page.route('**/api/phonetics/compare', async interception => {
+    const request = interception.request();
+    const headers = request.headers();
+    const clip = request.postDataBuffer();
+    const first = requests.length === 0;
+    const exercise = first ? accent : intonation;
+    const word = first ? accentWord : phrase;
+    assert.equal(request.method(), 'POST');
+    assert.match(headers['content-type'], /^audio\/(webm|ogg|mp4)(?:;|$)/u);
+    assert.equal(headers['x-nihongo-profile-id'], catalog.profileId);
+    assert.equal(headers['x-nihongo-version'], catalog.version);
+    assert.equal(headers['x-nihongo-pair-id'], exercise.id);
+    assert.equal(headers['x-nihongo-word-id'], word.id);
+    assert.equal(headers['x-nihongo-playback'], undefined);
+    assert.equal(headers['x-nihongo-speed'], undefined);
+    assert.ok(clip && clip.length > 0 && clip.length <= catalog.voice.maximumBytes);
+    requests.push(clip);
+    const response = { profileId: catalog.profileId, targetId: word.id };
+    if (requests.length >= 3) {
+      await interception.fulfill({ json: { ...response, status: 'unclear',
+        reason: requests.length === 3 ? 'flat' : 'insufficient-voicing' } });
+      return;
+    }
+    const direction = directions[requests.length - 1];
+    await interception.fulfill({ json: {
+      ...response, status: 'measured', kind: exercise.kind, targetSurface: word.surface,
+      targetDirection: word.direction, direction, matchesTarget: direction === word.direction,
+    } });
+  });
+
+  await page.goto(server.url + '/#/phonetics');
+  await panel().getByRole('heading', { name: 'Долгота звуков', exact: true }).waitFor();
+  await panel().getByLabel('Скорость образца', { exact: true }).selectOption('0.75');
+  await choose('Словесное ударение');
+  assert.equal(await panel().getByLabel('Режим повторения', { exact: true }).count(), 0);
+  assert.equal(await button('Начать запись').count(), 0);
+  assert.equal(await panel().locator('.phonetics-sample audio').count(), 0);
+  assert.equal(await page.evaluate(() => globalThis.pitchQa.played.length + globalThis.pitchQa.streams.length), 0);
+  assert.equal(await panel().locator('.utterance-ja').innerText(), accentWord.surface);
+  await panel().getByRole('link', { name: accentWord.source.title, exact: true }).waitFor();
+  await hearSample('Прослушать слово', accentWord.audio);
+  assert.equal(await page.evaluate(() => globalThis.pitchQa.streams.length), 0);
+  await startCapture();
+  await stopCapture();
+  assert.equal(requests.length, 0);
+  await activate(button('Сравнить произношение'));
+  await result().getByText('Направление совпало с образцом.', { exact: true }).waitFor();
+  await result().getByText(`Образец — ${localized[accentWord.direction]}. Ваша запись — ${localized[accentWord.direction]}.`, { exact: true }).waitFor();
+
+  const oldClip = await player().getAttribute('src');
+  await choose('Интонация');
+  assert.equal(await player().isVisible(), false);
+  assert.equal(await result().innerText(), '');
+  assert.equal(await page.evaluate(async url => {
+    try { await fetch(url); return false; } catch { return true; }
+  }, oldClip), true);
+  assert.equal(await panel().locator('.utterance-ja').innerText(), phrase.surface);
+  await panel().getByLabel('Фраза-образец', { exact: true }).waitFor();
+  await hearSample('Прослушать фразу', phrase.audio);
+  await startCapture();
+  await stopCapture();
+  assert.equal(requests.length, 1);
+  await activate(button('Сравнить произношение'));
+  await result().getByText('Направление отличается от образца.', { exact: true }).waitFor();
+  await result().getByText(`Образец — ${localized[phrase.direction]}. Ваша запись — ${localized[opposite]}.`, { exact: true }).waitFor();
+  await activate(button('Сравнить произношение'));
+  await result().getByText('В записи не различилось изменение высоты.', { exact: true }).waitFor();
+  await result().getByText(`Образец — ${localized[phrase.direction]}.`, { exact: true }).waitFor();
+  await activate(button('Сравнить произношение'));
+  await result().getByText('Не удалось надёжно определить направление высоты. Повторите фразу после образца.', { exact: true }).waitFor();
+  assert.equal(requests.length, 4);
+  assert.equal(await player().isVisible(), true);
+
+  await activate(button('Удалить запись'));
+  await startCapture();
+  await choose('Долгота звуков');
+  await page.waitForFunction(() => globalThis.pitchQa.streams.every(stream =>
+    stream.getTracks().every(track => track.readyState === 'ended')));
+  const mode = panel().getByLabel('Режим повторения', { exact: true });
+  assert.equal(await panel().getByLabel('Скорость образца', { exact: true }).inputValue(), '0.75');
+  await mode.selectOption('simultaneous');
+  await button('Начать одновременную запись').waitFor();
+  await choose('Словесное ударение');
+  assert.equal(await button('Начать одновременную запись').count(), 0);
+  await choose('Долгота звуков');
+  assert.equal(await mode.inputValue(), 'simultaneous');
+
+  restrictCatalog = true;
+  await page.reload();
+  await button('Словесное ударение').waitFor();
+  assert.equal(await button('Интонация').count(), 0);
+  assert.equal(requests.length, 4);
+  assert.deepEqual(await api('progress/export'), baseline);
+  assert.deepEqual(errors, []);
+  console.log('На 320 px проверены клавиатура, раздельные разделы, реальные эталоны, ручная запись, неопределённость и сохранение режима долготы.');
+} finally {
+  await browser?.close();
+  await server?.stop();
+  await rm(workspace, { recursive: true, force: true, maxRetries: 3 });
+}

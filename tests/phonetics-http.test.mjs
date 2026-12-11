@@ -6,8 +6,9 @@ import { join, resolve } from 'node:path';
 import test from 'node:test';
 import { readPcmWave } from '../lib/lesson-audio.mjs';
 import { loadPhonetics } from '../lib/phonetics-content.mjs';
-import { comparePhoneticTiming } from '../lib/phonetics.mjs';
+import { alignPhoneticWindows, comparePhoneticIntonation, comparePhoneticTiming } from '../lib/phonetics.mjs';
 import { hasReferenceEcho } from '../lib/phonetics-echo.mjs';
+import { measurePitchDirection } from '../lib/phonetics-pitch.mjs';
 import { loadSourceRegistry } from '../lib/source-registry.mjs';
 import { launch } from '../scripts/qa-server.mjs';
 
@@ -46,6 +47,38 @@ test('Задержанный образец не проходит как гол�
   }
 });
 
+test('Высота размеченных мор и концов фраз измеряется после смещения записи', () => {
+  const registry = loadSourceRegistry(join(root, 'knowledge', 'sources.json'));
+  const { pitchExercises } = loadPhonetics(join(root, 'knowledge', 'phonetics.json'), registry, join(root, 'public', 'audio'));
+  const names = new Set();
+  for (const { id, kind, words } of pitchExercises.values()) {
+    names.add(kind);
+    for (const word of words) {
+      const delay = 270;
+      const recorded = Buffer.concat([Buffer.alloc(delay * 32), word.samples, Buffer.alloc(8000)]);
+      const expected = { status: 'measured', direction: word.direction };
+      if (kind === 'phrase-intonation') {
+        assert.deepEqual(comparePhoneticIntonation(recorded, word.samples, word.windows), expected, word.id);
+      } else {
+        const aligned = alignPhoneticWindows(recorded, word.samples, word.windows);
+        assert.deepEqual(aligned.windows, word.windows.map(window => window.map(time => time + delay)), word.id);
+        assert.deepEqual(measurePitchDirection(recorded, aligned.windows), expected, word.id);
+      }
+      assert.equal(hasReferenceEcho(recorded, word.samples), true, word.id);
+    }
+    if (id === 'ame-accent') {
+      const [first, second] = words;
+      for (const [spoken, target] of [[first, second], [second, first]]) {
+        const aligned = alignPhoneticWindows(spoken.samples, target.samples, target.windows);
+        assert.ok(aligned.windows, id + ' / ' + spoken.id);
+        assert.deepEqual(measurePitchDirection(spoken.samples, aligned.windows),
+          { status: 'measured', direction: spoken.direction }, spoken.id);
+      }
+    }
+  }
+  assert.deepEqual([...names], ['word-accent', 'phrase-intonation']);
+});
+
 test('Встроенные фонетические образцы сверены, а сравнение требует актуального профиля и декодера', async () => {
   const profile = await mkdtemp(join(tmpdir(), 'nihongo-phonetics-http-'));
   let server;
@@ -62,6 +95,8 @@ test('Встроенные фонетические образцы сверен�
     assert.equal(data.version, raw.version);
     assert.equal(data.voice.analysis, false);
     assert.deepEqual(data.pairs.map(pair => pair.id), raw.pairs.map(pair => pair.id));
+    assert.deepEqual(data.pitchExercises.map(({ id, kind }) => [id, kind]),
+      raw.pitchExercises.map(({ id, kind }) => [id, kind]));
     async function checkSample(audio, source) {
       assert.equal(audio.url, '/audio/' + source.file);
       assert.equal(audio.durationMs, source.durationMs);
@@ -71,6 +106,16 @@ test('Встроенные фонетические образцы сверен�
       const bytes = Buffer.from(await clip.arrayBuffer());
       assert.ok(readPcmWave(bytes));
       assert.equal(createHash('sha256').update(bytes).digest('hex'), source.sha256);
+    }
+    for (const [index, exercise] of data.pitchExercises.entries()) {
+      for (const [position, word] of exercise.words.entries()) {
+        const source = raw.pitchExercises[index].words[position];
+        assert.deepEqual(Object.keys(word).sort(),
+          ['audio', 'direction', 'id', 'meaning', 'reading', 'source', 'surface']);
+        assert.equal(word.direction, source.direction);
+        assert.deepEqual(word.source, source.source);
+        await checkSample(word.audio, source.audio);
+      }
     }
     for (const [index, pair] of data.pairs.entries()) {
       for (const [position, word] of pair.words.entries()) {
@@ -101,6 +146,11 @@ test('Встроенные фонетические образцы сверен�
       [{ 'X-Nihongo-Playback': 'simultaneous', 'X-Nihongo-Speed': '2' }, 400],
       [{ 'X-Nihongo-Playback': 'simultaneous', 'X-Nihongo-Speed': '0.75' }, 503], [{}, 503],
     ]) assert.equal((await compare(extra)).status, expected);
+    const [pitch] = data.pitchExercises;
+    const pitchHeaders = { 'X-Nihongo-Pair-Id': pitch.id, 'X-Nihongo-Word-Id': pitch.words[0].id };
+    assert.equal((await compare(pitchHeaders)).status, 503);
+    assert.equal((await compare({ ...pitchHeaders, 'X-Nihongo-Playback': 'simultaneous', 'X-Nihongo-Speed': '1' })).status, 400);
+    assert.equal((await compare({ 'X-Nihongo-Word-Id': pitch.words[0].id })).status, 400);
     assert.deepEqual(await request('progress/export'), initial);
   } finally {
     await server?.stop();

@@ -28,7 +28,7 @@ const files = [
   'lib/recovery-practice.mjs', 'lib/recovery-practice-progress.mjs',
   'lib/sensei-cafe.mjs', 'lib/sensei-cafe-progress.mjs', 'lib/sensei-listening.mjs', 'lib/sensei-voice.mjs',
   'knowledge/sensei-cafe.json', 'knowledge/sensei-listening.json',
-  'knowledge/phonetics.json', 'lib/phonetics-content.mjs', 'lib/phonetics.mjs', 'lib/phonetics-echo.mjs',
+  'knowledge/phonetics.json', 'lib/phonetics-content.mjs', 'lib/phonetics.mjs', 'lib/phonetics-echo.mjs', 'lib/phonetics-pitch.mjs',
   'knowledge/recovery-practice-basics.json', 'knowledge/recovery-practice-advanced.json',
   'lib/course-glossary.mjs', 'lib/anki-glossary.mjs',
   'lib/knowledge-extract.mjs', 'lib/knowledge-store.mjs', 'scripts/knowledge.mjs',

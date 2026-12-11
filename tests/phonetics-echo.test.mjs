@@ -90,6 +90,26 @@ test('короткие звуки по краям смычки подтверж�
   assert.equal(hasReferenceEcho(pcm(separateVoice), source), false);
 });
 
+test('два очень коротких ядра с разной громкостью подтверждают один сдвиг', () => {
+  function compactWord(separate) {
+    const speech = speakingPattern(separate);
+    const values = new Float64Array(0.58 * rate);
+    values.set(speech.subarray(0.11 * rate, 0.19 * rate), 0.14 * rate);
+    const softer = speech.subarray(0.65 * rate, 0.72 * rate).map(sample => sample * 0.55);
+    values.set(softer, 0.39 * rate);
+    return values;
+  }
+
+  const reference = compactWord(false);
+  const separateVoice = compactWord(true);
+  const source = pcm(reference);
+  const delay = 4321;
+  assert.equal(hasReferenceEcho(source, source), true);
+  assert.equal(hasReferenceEcho(capture(reference, { delay, echoGain: 0.25 }), source), true);
+  assert.equal(hasReferenceEcho(pcm(separateVoice), source), false);
+  assert.equal(hasReferenceEcho(capture(reference, { delay, echoGain: 0.1, ownGain: 0.8, separateVoice }), source), false);
+});
+
 test('похожее независимо произнесённое слово и совпадение одного фрагмента не считаются повтором', () => {
   const reference = speakingPattern();
   const source = pcm(reference);

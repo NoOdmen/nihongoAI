@@ -1,5 +1,5 @@
 {
-  "version": "phonetics-v2",
+  "version": "phonetics-v3",
   "pairs": [
     {
       "id": "a-length",
@@ -225,6 +225,284 @@
               "durationMs": 971,
               "sha256": "2bea58367d76e4ffe8afed6f98fac4fc5b9ebebe5c0b4c7e380ca84c930f9834"
             }
+          }
+        }
+      ]
+    }
+  ],
+  "pitchExercises": [
+    {
+      "id": "ame-accent",
+      "kind": "word-accent",
+      "title": "雨 и 飴",
+      "focus": "あ → め",
+      "description": "Прослушайте два слова с чтением あめ. В образце «дождь» высота падает на め, в образце «конфета» она растёт. Повторите слово, сохраняя свой обычный голос.",
+      "words": [
+        {
+          "id": "ame-rain",
+          "surface": "雨",
+          "reading": "あめ",
+          "meaning": "дождь",
+          "direction": "fall",
+          "windows": [
+            [
+              285,
+              345
+            ],
+            [
+              510,
+              565
+            ]
+          ],
+          "audio": {
+            "file": "phonetics-ame-rain.wav",
+            "durationMs": 891,
+            "sha256": "e8b13f3899262cce5c5baac092f9daa7517ddeec7091cc52fd7dd9350e269456",
+            "transcript": "雨",
+            "label": "Fukujinzuke / Lingua Libre · CC BY 4.0"
+          },
+          "source": {
+            "title": "Запись Lingua Libre",
+            "url": "https://commons.wikimedia.org/wiki/File:LL-Q5287_(jpn)-Fukujinzuke-%E9%9B%A8.wav",
+            "author": "Fukujinzuke",
+            "license": "CC BY 4.0"
+          }
+        },
+        {
+          "id": "ame-candy",
+          "surface": "飴",
+          "reading": "あめ",
+          "meaning": "конфета",
+          "direction": "rise",
+          "windows": [
+            [
+              285,
+              355
+            ],
+            [
+              520,
+              600
+            ]
+          ],
+          "audio": {
+            "file": "phonetics-ame-candy.wav",
+            "durationMs": 909,
+            "sha256": "105918aa6d7fc16bfdf8b86fef1fda56436dd52f1b81593503b714fcacfc2928",
+            "transcript": "飴",
+            "label": "Fukujinzuke / Lingua Libre · CC BY 4.0"
+          },
+          "source": {
+            "title": "Запись Lingua Libre",
+            "url": "https://commons.wikimedia.org/wiki/File:LL-Q5287_(jpn)-Fukujinzuke-%E9%A3%B4.wav",
+            "author": "Fukujinzuke",
+            "license": "CC BY 4.0"
+          }
+        }
+      ]
+    },
+    {
+      "id": "hashi-accent",
+      "kind": "word-accent",
+      "title": "箸 и 橋",
+      "focus": "は → し",
+      "description": "Прослушайте слова с чтением はし. В образце «палочки» высота падает, в образце «мост» растёт. Здесь сравниваем две моры отдельно произнесённого слова.",
+      "words": [
+        {
+          "id": "hashi-chopsticks",
+          "surface": "箸",
+          "reading": "はし",
+          "meaning": "палочки для еды",
+          "direction": "fall",
+          "windows": [
+            [
+              270,
+              327
+            ],
+            [
+              540,
+              590
+            ]
+          ],
+          "audio": {
+            "file": "phonetics-hashi-chopsticks.wav",
+            "durationMs": 883,
+            "sha256": "91ffcd09e95c67718bb241751bae9f8eb854b8ffd476f586ff0cf4709c09ac19",
+            "transcript": "箸",
+            "label": "Fukujinzuke / Lingua Libre · CC BY 4.0"
+          },
+          "source": {
+            "title": "Запись Lingua Libre",
+            "url": "https://commons.wikimedia.org/wiki/File:LL-Q5287_(jpn)-Fukujinzuke-%E7%AE%B8.wav",
+            "author": "Fukujinzuke",
+            "license": "CC BY 4.0"
+          }
+        },
+        {
+          "id": "hashi-bridge",
+          "surface": "橋",
+          "reading": "はし",
+          "meaning": "мост",
+          "direction": "rise",
+          "windows": [
+            [
+              300,
+              360
+            ],
+            [
+              590,
+              655
+            ]
+          ],
+          "audio": {
+            "file": "phonetics-hashi-bridge.wav",
+            "durationMs": 976,
+            "sha256": "f954a247d491315680190b118edb10a5b2bc695e125a210502b455e935a751f1",
+            "transcript": "橋",
+            "label": "Fukujinzuke / Lingua Libre · CC BY 4.0"
+          },
+          "source": {
+            "title": "Запись Lingua Libre",
+            "url": "https://commons.wikimedia.org/wiki/File:LL-Q5287_(jpn)-Fukujinzuke-%E6%A9%8B.wav",
+            "author": "Fukujinzuke",
+            "license": "CC BY 4.0"
+          }
+        }
+      ]
+    },
+    {
+      "id": "everyday-intonation",
+      "kind": "phrase-intonation",
+      "title": "Бытовой вопрос и сообщение",
+      "focus": "Движение голоса на конце фразы",
+      "description": "Сравните подъём в вопросе о шоколаде и снижение в сообщении о пожаре. Повторите всю выбранную фразу и послушайте, как меняется голос в конце.",
+      "words": [
+        {
+          "id": "chocolate-question",
+          "surface": "チョコの在庫あったかな？",
+          "reading": "チョコのざいこあったかな？",
+          "meaning": "Интересно, у нас ещё был шоколад?",
+          "direction": "rise",
+          "windows": [
+            [
+              1550,
+              1625
+            ],
+            [
+              1715,
+              1765
+            ]
+          ],
+          "audio": {
+            "file": "phonetics-chocolate-question.wav",
+            "durationMs": 2375,
+            "sha256": "e9b7b67198aeb2911cee472bb582384d1d5cb7b7c778be6014d405eb0c7ae9c9",
+            "transcript": "チョコの在庫あったかな？",
+            "label": "Lami / Lux Japanese Speech Corpus · CC BY 4.0"
+          },
+          "source": {
+            "title": "Запись Lux Japanese Speech Corpus RECITATION324_060",
+            "url": "https://huggingface.co/datasets/Lami/Lux-Japanese-Speech-Corpus/blob/3f8a7c0922bb078bff2b2b596053acbea74a2e41/data/raw/ita_recitation/RECITATION324_060.wav",
+            "author": "Lami",
+            "license": "CC BY 4.0"
+          }
+        },
+        {
+          "id": "small-fire-statement",
+          "surface": "ボヤですんでよかった。",
+          "reading": "ボヤですんでよかった。",
+          "meaning": "Хорошо, что обошлось небольшим пожаром.",
+          "direction": "fall",
+          "windows": [
+            [
+              1520,
+              1565
+            ],
+            [
+              1587,
+              1640
+            ]
+          ],
+          "audio": {
+            "file": "phonetics-small-fire-statement.wav",
+            "durationMs": 2250,
+            "sha256": "40d0b5972ddcdc37737b4671985559d5e974f06fc3a89c81a17d31a5f5c58dce",
+            "transcript": "ボヤですんでよかった。",
+            "label": "Lami / Lux Japanese Speech Corpus · CC BY 4.0"
+          },
+          "source": {
+            "title": "Запись Lux Japanese Speech Corpus RECITATION324_121",
+            "url": "https://huggingface.co/datasets/Lami/Lux-Japanese-Speech-Corpus/blob/3f8a7c0922bb078bff2b2b596053acbea74a2e41/data/raw/ita_recitation/RECITATION324_121.wav",
+            "author": "Lami",
+            "license": "CC BY 4.0"
+          }
+        }
+      ]
+    },
+    {
+      "id": "conversation-intonation",
+      "kind": "phrase-intonation",
+      "title": "Предположение и сообщение",
+      "focus": "Голос в финальной части реплики",
+      "description": "Повторите рассуждение о бейсболе или сообщение в офисе. В этих записях на конце слышны разные движения высоты. Сравнение касается конца выбранной реплики.",
+      "words": [
+        {
+          "id": "baseball-question",
+          "surface": "プロ野球はどのチームが優勝するだろう？",
+          "reading": "プロやきゅうはどのチームがゆうしょうするだろう？",
+          "meaning": "Какая команда выиграет чемпионат по профессиональному бейсболу?",
+          "direction": "rise",
+          "windows": [
+            [
+              2310,
+              2375
+            ],
+            [
+              2435,
+              2490
+            ]
+          ],
+          "audio": {
+            "file": "phonetics-baseball-question.wav",
+            "durationMs": 3313,
+            "sha256": "ae50ad5efb1b01225014675aff9fb24b7d9fdce34db7d0b18d94891f032d44bf",
+            "transcript": "プロ野球はどのチームが優勝するだろう？",
+            "label": "Lami / Lux Japanese Speech Corpus · CC BY 4.0"
+          },
+          "source": {
+            "title": "Запись Lux Japanese Speech Corpus RECITATION324_229",
+            "url": "https://huggingface.co/datasets/Lami/Lux-Japanese-Speech-Corpus/blob/3f8a7c0922bb078bff2b2b596053acbea74a2e41/data/raw/ita_recitation/RECITATION324_229.wav",
+            "author": "Lami",
+            "license": "CC BY 4.0"
+          }
+        },
+        {
+          "id": "office-statement",
+          "surface": "社長からの指示です。",
+          "reading": "しゃちょうからのしじです。",
+          "meaning": "Это указание директора.",
+          "direction": "fall",
+          "windows": [
+            [
+              1570,
+              1630
+            ],
+            [
+              1722,
+              1780
+            ]
+          ],
+          "audio": {
+            "file": "phonetics-office-statement.wav",
+            "durationMs": 2500,
+            "sha256": "7146dd3c20cf645b4494e8e87cdd69c0e92185c486231f86d11dd08fa9d64556",
+            "transcript": "社長からの指示です。",
+            "label": "Lami / Lux Japanese Speech Corpus · CC BY 4.0"
+          },
+          "source": {
+            "title": "Запись Lux Japanese Speech Corpus RECITATION324_049",
+            "url": "https://huggingface.co/datasets/Lami/Lux-Japanese-Speech-Corpus/blob/3f8a7c0922bb078bff2b2b596053acbea74a2e41/data/raw/ita_recitation/RECITATION324_049.wav",
+            "author": "Lami",
+            "license": "CC BY 4.0"
           }
         }
       ]
