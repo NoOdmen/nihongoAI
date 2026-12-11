@@ -188,13 +188,15 @@ test('Четыре шага, сохранение места, повтор за�
     assert.deepEqual(after.preferences, before.preferences);
     const timedEvents = after.lessonRoutes.events.filter(event => Object.hasOwn(event, 'activeAnswerMs'));
     assert.deepEqual(timedEvents.map(event => [event.part, event.activeAnswerMs]), [['main', 14_500], ['delayed', 8_050]]);
-    const { days } = await ok(server, 'study-activity');
+    const { days, pace } = await ok(server, 'study-activity');
     assert.deepEqual(days.flatMap(day => day.delayedChecks ?? []), [
       { independent: 0, assisted: 1, review: 0, incorrect: 0, measured: 1, activeMs: 8050 },
     ]);
     const measured = days.flatMap(day => day.answerTime ?? []);
     assert.equal(measured.reduce((sum, day) => sum + day.attempts, 0), 2);
     assert.equal(measured.reduce((sum, day) => sum + day.activeMs, 0), 22_550);
+    assert.deepEqual(pace.periods[7].filter(row => row.samples).map(row => [row.kind, row.samples]),
+      [['guided', 1], ['delayed', 1]]);
   } finally {
     await server.stop();
     await rm(workspace, { recursive: true, force: true, maxRetries: 3 });

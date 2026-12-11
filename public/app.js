@@ -932,12 +932,36 @@ const delayedCheckLabels = [
   ['independent', 'Самостоятельно'], ['assisted', 'С помощью'],
   ['review', 'На разборе'], ['incorrect', 'Нужна ещё попытка'],
 ];
+const activityPaceLabels = new Map([
+  ['lesson', 'Обычные уроки'], ['diagnostic', 'Стартовая диагностика'], ['review', 'Повторение ошибок'],
+  ['guided', 'Пошаговые уроки'], ['delayed', 'Отложенные проверки'],
+  ['skillPractice', 'Текстовая практика по навыкам'], ['cards', 'Карточки по расписанию'],
+]);
+
+function validActivityPace(pace) {
+  const isCount = value => Number.isSafeInteger(value) && value >= 0;
+  if (!isCount(pace?.minimumSamples) || !isCount(pace.minimumDays) || !pace.minimumSamples || !pace.minimumDays) return false;
+  return [7, 30].every(period => {
+    const rows = pace.periods?.[period];
+    if (!Array.isArray(rows) || new Set(rows.map(row => row?.kind)).size !== rows.length) return false;
+    return rows.every(row => {
+      if (!activityPaceLabels.has(row?.kind) || !isCount(row.samples) || !isCount(row.days) ||
+          row.days > row.samples || row.days > period) return false;
+      if (row.estimate === null) return true;
+      const { lowerMs, medianMs, upperMs } = row.estimate ?? {};
+      return row.samples >= pace.minimumSamples && row.days >= pace.minimumDays &&
+        [lowerMs, medianMs, upperMs].every(ms => Number.isFinite(ms) && ms > 0) &&
+        lowerMs <= medianMs && medianMs <= upperMs;
+    });
+  });
+}
 
 function validStudyActivity(data, active) {
   if (data?.formatVersion !== 1 || typeof data.profileId !== 'string' || !data.profileId ||
       typeof active.profileId === 'string' && data.profileId !== active.profileId ||
       data.timeZone !== active.timeZone || !['local', 'classic'].includes(data.scope) ||
-      !Array.isArray(data.days) || data.days.length !== 30) return false;
+      !Array.isArray(data.days) || data.days.length !== 30 ||
+      data.pace !== undefined && !validActivityPace(data.pace)) return false;
   let priorDate;
   return data.days.every(day => {
     if (typeof day?.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/u.test(day.date)) return false;
@@ -966,7 +990,28 @@ function formatStudyDuration(milliseconds) {
     .filter(([value]) => value > 0).map(([value, unit]) => format(value) + '\u00a0' + unit).join(' ');
 }
 
-function studyActivityContent(active, detailsOpen) {
+function studyActivityPaceContent(pace, period, open) {
+  if (!pace) return '';
+  const rows = new Map(pace.periods[period].map(row => [row.kind, row]));
+  return `<details class="study-activity-details" data-study-activity-pace${open ? ' open' : ''}>
+    <summary>Темп по видам работы</summary>
+    <p class="meta">Берётся первый измеренный ответ или оценка для каждого задания и его версии за выбранный период. Для оценки темпа нужны замеры по разным заданиям и дням. Минимум — ${format(pace.minimumSamples)} заданий и ${format(pace.minimumDays)} учебных дня.</p>
+    <p class="meta">Медиана показывает типичное время одного действия. Центральная половина замеров (P25–P75) показывает разброс. Срок подготовки к JLPT требует отдельной оценки.</p>
+    <ul class="study-activity-days">${[...activityPaceLabels].map(([kind, label]) => {
+      const row = rows.get(kind);
+      if (!row) return '';
+      const estimate = row.estimate;
+      return `<li data-study-activity-pace-kind="${kind}">
+        <strong>${label}</strong>
+        <span class="meta">Заданий с замером: ${format(row.samples)} · Дней: ${format(row.days)}</span>
+        ${estimate ? `<span>Медиана — <strong>${formatStudyDuration(estimate.medianMs)}</strong> · Центральная половина замеров — ${formatStudyDuration(estimate.lowerMs)} – ${formatStudyDuration(estimate.upperMs)}</span>`
+          : '<span>Пока мало замеров для оценки темпа.</span>'}
+      </li>`;
+    }).join('')}</ul>
+  </details>`;
+}
+
+function studyActivityContent(active, detailsOpen, paceOpen) {
   const { scope } = active.data;
   const days = active.data.days.slice(-active.period);
   const local = scope === 'local';
@@ -1008,7 +1053,8 @@ function studyActivityContent(active, detailsOpen) {
       <p>${delayedCheckLabels.map(([key, label]) => `${label} — ${format(delayedChecks[key])}`).join(' · ')}</p>
       ${delayedChecks.measured ? `<p>Время последних ответов: <strong>${formatStudyDuration(delayedChecks.activeMs)}</strong> · Замеров: ${format(delayedChecks.measured)}</p>` : ''}
     </div>` : ''}
-    <details class="study-activity-details"${detailsOpen ? ' open' : ''}>
+    ${studyActivityPaceContent(active.data.pace, active.period, paceOpen)}
+    <details class="study-activity-details" data-study-activity-by-day${detailsOpen ? ' open' : ''}>
       <summary>Подробности по дням</summary>
       <p class="meta">День считается учебным, если в нём сохранено хотя бы одно действие из списка. Даты показаны
         в часовом поясе ${escape(active.data.timeZone)}. Выбранные минуты и паузы не учитываются.</p>
@@ -1032,14 +1078,21 @@ function renderStudyActivity(active) {
   const target = main.querySelector('#study-activity-results');
   if (!target || studyActivityView !== active || offline.profileId !== active.profileId ||
       active.controller.signal.aborted || readRoute().page !== 'progress') return;
-  const hadFocus = target.contains(document.activeElement);
-  const detailsOpen = target.querySelector('.study-activity-details')?.open;
+  const previousFocus = document.activeElement;
+  const hadFocus = target.contains(previousFocus);
+  const details = target.querySelector('[data-study-activity-by-day]');
+  const pace = target.querySelector('[data-study-activity-pace]');
+  const focusSummary = previousFocus === pace?.firstElementChild ? '[data-study-activity-pace] > summary' :
+    previousFocus === details?.firstElementChild ? '[data-study-activity-by-day] > summary' : null;
   target.innerHTML = active.error
     ? `<p class="form-error" role="alert">${escape(active.error)}</p>
        <button class="button outline" type="button" data-action="study-activity-reload">Загрузить ещё раз</button>`
-    : active.data ? studyActivityContent(active, detailsOpen)
+    : active.data ? studyActivityContent(active, details?.open, pace?.open)
       : '<p role="status" tabindex="-1">Загружаем учебную активность…</p>';
-  if (hadFocus) target.querySelector('[data-action="study-activity-reload"], [data-study-activity-count], [role="status"]')?.focus();
+  if (hadFocus) {
+    const summary = focusSummary ? target.querySelector(focusSummary) : null;
+    (summary ?? target.querySelector('[data-action="study-activity-reload"], [data-study-activity-count], [role="status"]'))?.focus();
+  }
 }
 
 async function loadStudyActivity(active) {

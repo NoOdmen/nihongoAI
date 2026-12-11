@@ -41,7 +41,7 @@ async function activity(server, profileId, timeZone) {
   const result = await request(server, path);
   const end = new Date();
   const expectedTimeZone = timeZone ?? 'UTC';
-  assert.deepEqual(Object.keys(result).sort(), ['days', 'formatVersion', 'profileId', 'scope', 'timeZone']);
+  assert.deepEqual(Object.keys(result).sort(), ['days', 'formatVersion', 'pace', 'profileId', 'scope', 'timeZone']);
   assert.equal(result.formatVersion, 1);
   assert.equal(result.profileId, profileId);
   assert.equal(result.scope, 'local');
@@ -176,6 +176,8 @@ test('Повторная доставка и отмена оценки карт�
     const ratedDay = localDate(homeTimeZone, new Date(saved.reviewedAt));
     assert.deepEqual(afterReview.find(day => day.date === ratedDay).cardTime, { reviews: 1, activeMs: 4_300 });
     assert.deepEqual(totals(afterReview), { practice: 1, diagnostic: 0, cards: 1 });
+    const cardsPace = async () => (await request(server, 'study-activity')).pace.periods[7].find(row => row.kind === 'cards');
+    assert.deepEqual(await cardsPace(), { kind: 'cards', samples: 1, days: 1, estimate: null });
 
     const correction = {
       cardId: card.id, contentVersion: card.contentVersion, revision: saved.card.revision,
@@ -198,6 +200,7 @@ test('Повторная доставка и отмена оценки карт�
     const afterRestart = await activity(server, profileId, homeTimeZone);
     assert.deepEqual(totals(afterRestart), { practice: 1, diagnostic: 0, cards: 0 });
     assert.deepEqual(afterRestart.flatMap(day => day.cardTime ?? []), []);
+    assert.deepEqual(await cardsPace(), { kind: 'cards', samples: 0, days: 0, estimate: null });
     const { memory } = await request(server, 'progress/export');
     assert.equal(memory.reviews.find(review => review.request_id === rating.requestId).activeReviewMs, 4_300);
   } finally {
@@ -236,6 +239,53 @@ test('Принятый ответ сохраняет первый замер и 
     const measured = days.filter(day => day.answerTime).map(({ date, answerTime }) => ({ date, answerTime }));
     assert.deepEqual(measured, [{ date: expectedDate, answerTime: { attempts: 1, activeMs: 12_500 } }]);
     assert.deepEqual(totals(days), { practice: 1, diagnostic: 1, cards: 0 });
+  } finally {
+    await server?.stop();
+    await rm(workspace, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  }
+});
+
+test('Сводка определяет темп по датам и первым замерам разных заданий из журнала', async () => {
+  const workspace = await mkdtemp(join(tmpdir(), 'nihongo-activity-pace-'));
+  let server;
+  try {
+    server = await launch(root, workspace);
+    const { profileId } = await request(server, 'session');
+    await server.stop();
+    {
+      using database = new DatabaseSync(join(workspace, progressFilename));
+      const today = localDate('UTC', new Date());
+      const insert = database.prepare(`
+        INSERT INTO attempts (request_id, exercise_id, mode, correct, created_at, content_version, active_answer_ms)
+        VALUES (?, ?, 'lesson', 0, ?, 'starter-v1', ?)
+      `);
+      for (const [exerciseId, dayOffset, activeMs] of [
+        ['introductions-topic', -4, 1000],
+        ['introductions-affirmative', -4, 2000],
+        ['introductions-question', -3, 3000],
+        ['cafe-order-object', -3, 4000],
+        ['cafe-order-request', -2, 5000],
+        ['introductions-topic', -2, 50],
+        ['cafe-order-water', -12, 8000],
+        ['meeting-plans-time', -1, null],
+        ['meeting-plans-place', -31, 300],
+        ['meeting-plans-combine', 1, 200],
+      ]) insert.run(randomUUID(), exerciseId, shiftDay(today, dayOffset) + 'T09:00:00.000Z', activeMs);
+    }
+
+    server = await launch(root, workspace);
+    const report = await request(server, 'study-activity');
+    assert.equal(report.profileId, profileId);
+    assert.deepEqual(report.pace.periods[7][0], {
+      kind: 'lesson', samples: 5, days: 3, estimate: { medianMs: 3000, lowerMs: 2000, upperMs: 4000 },
+    });
+    assert.deepEqual(report.pace.periods[30][0], {
+      kind: 'lesson', samples: 6, days: 4, estimate: { medianMs: 3500, lowerMs: 2250, upperMs: 4750 },
+    });
+    for (const period of [7, 30]) {
+      assert.equal(report.pace.periods[period].length, 7);
+      assert.ok(report.pace.periods[period].slice(1).every(row => row.samples === 0 && row.estimate === null));
+    }
   } finally {
     await server?.stop();
     await rm(workspace, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });

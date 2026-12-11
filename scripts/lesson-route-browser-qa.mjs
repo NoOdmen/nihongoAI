@@ -219,6 +219,10 @@ try {
   await delayedSummary.getByText('Отложенные проверки: 1', { exact: true }).waitFor();
   await delayedSummary.getByText(/Самостоятельно — 1/u).waitFor();
   await delayedSummary.getByText(/Замеров: 1/u).waitFor();
+  await page.getByText('Темп по видам работы', { exact: true }).click();
+  const delayedPace = page.locator('[data-study-activity-pace-kind="delayed"]');
+  await delayedPace.getByText(/Заданий с замером: 1/u).waitFor();
+  await delayedPace.getByText('Пока мало замеров для оценки темпа.', { exact: true }).waitFor();
   await assertNoOverflow();
   await page.goto(server.url + '/#/transfers');
   await transfer().and(page.locator('[data-status="complete"]')).waitFor();

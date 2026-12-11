@@ -80,8 +80,9 @@ test('Блок из карты принимает проверенный вар�
     assert.equal(restored.feedback.status, 'review');
     assert.equal(restored.reviews[0].answer, alternative);
     assert.deepEqual((await ok(server, 'progress/export')).recoveryPractice, after.recoveryPractice);
-    const { days } = await ok(server, 'study-activity');
+    const { days, pace } = await ok(server, 'study-activity');
     assert.deepEqual(days.flatMap(day => day.answerTime ?? []), [{ attempts: 1, activeMs: 4800 }]);
+    assert.deepEqual(pace.periods[7].filter(row => row.samples).map(row => [row.kind, row.samples]), [['skillPractice', 1]]);
 
     peer = await launch(root, join(workspace, 'peer'));
     assert.equal((await call(peer, submitPath, request)).status, 409);
