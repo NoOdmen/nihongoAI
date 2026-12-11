@@ -341,6 +341,7 @@ try {
   });
   await activate(submit());
   await button('Повторить отправку').waitFor();
+  assert.equal(await button('Открыть упражнение').isDisabled(), true);
   assert.equal(await area().locator('.sensei-listening-transcript').count(), 0);
   const saved = await api('progress/export');
   assert.equal(saved.senseiCafe.attempts.filter(attempt => attempt.sceneId === first.id).length, 1);
@@ -886,6 +887,132 @@ try {
   assert.equal(audioRequests.includes(cleanUrl), true);
   assert.deepEqual(comparableProgress(await api('progress/export')), comparableProgress(afterNoise));
 
+  const recommendationServer = await launch(build, join(workspace, 'recommendation-profile'));
+  alternativeServers.push(recommendationServer);
+  await page.close();
+  page = await browser.newPage({ viewport: { width: 320, height: 844 } });
+  page.setDefaultTimeout(15000);
+  page.on('pageerror', failure => errors.push(failure.stack ?? failure.message));
+  const fresh = await api('sensei-cafe/listening', recommendationServer);
+  assert.equal(fresh.recommendation.mode, 'choice');
+  assert.equal(fresh.recommendation.itemId, first.id);
+  const recommendation = () => area().locator('[data-listening-recommendation]');
+  const openRecommendation = () => recommendation().getByRole('button', { name: 'Открыть упражнение', exact: true });
+  const prompt = () => area().locator('#sensei-listening-prompt');
+  async function checkRecommendation(data) {
+    await recommendation().getByText(data.reason, { exact: true }).waitFor();
+    assert.equal(await recommendation().count(), 1);
+    assert.equal(await playback().count(), 0);
+  }
+  await page.goto(recommendationServer.url + '/#/lesson/cafe-order?dialogue=1');
+  await activate(trigger());
+  await checkRecommendation(fresh.recommendation);
+  const firstPosition = fresh.items.findIndex(item => item.id === fresh.recommendation.itemId);
+  const otherPosition = fresh.items.findIndex(item => item.id !== fresh.recommendation.itemId);
+  await exercisePicker().selectOption(String(otherPosition));
+  await openRecommendation().press('Enter');
+  assert.equal(await exercisePicker().inputValue(), String(firstPosition));
+  assert.equal(await prompt().evaluate(element => document.activeElement === element), true);
+
+  await activate(button('Своими словами'));
+  const nextDraft = 'Мой черновик ответа';
+  const [recommendedComprehension, otherComprehension] = fresh.comprehension.items;
+  await comprehension().fill(nextDraft);
+  await exercisePicker().selectOption('1');
+  await comprehension().fill('Другой ответ');
+  await activate(button('Понимание'));
+  assert.equal(await exercisePicker().inputValue(), String(firstPosition));
+
+  async function answerRecommendedChoice(item) {
+    const source = authored.find(candidate => candidate.id === item.id);
+    const option = item.options.find(candidate => candidate.id === source.answerId);
+    await area().getByRole('radio', { name: option.label, exact: true }).check();
+    await play();
+    await button('Прослушать ещё раз').waitFor();
+    await activate(submit());
+    await area().locator('#sensei-listening-result').getByText('Верно', { exact: true }).waitFor();
+  }
+
+  await answerRecommendedChoice(first);
+  const afterFirst = await api('sensei-cafe/listening', recommendationServer);
+  assert.equal(afterFirst.recommendation.mode, 'choice');
+  assert.notEqual(afterFirst.recommendation.itemId, first.id);
+  await checkRecommendation(afterFirst.recommendation);
+  assert.equal(await exercisePicker().inputValue(), String(firstPosition));
+  await openRecommendation().press('Enter');
+  const secondPosition = fresh.items.findIndex(item => item.id === afterFirst.recommendation.itemId);
+  await answerRecommendedChoice(fresh.items[secondPosition]);
+  const afterSecond = await api('sensei-cafe/listening', recommendationServer);
+  assert.equal(afterSecond.recommendation.mode, 'comprehension');
+  assert.equal(afterSecond.recommendation.itemId, recommendedComprehension.id);
+  await checkRecommendation(afterSecond.recommendation);
+  assert.equal(await button('Понимание').getAttribute('aria-pressed'), 'true');
+  assert.equal(await exercisePicker().inputValue(), String(secondPosition));
+  assert.equal(await area().getByLabel('Темп прослушивания').inputValue(), '1');
+  await noOverflow();
+
+  await page.reload();
+  await trigger().waitFor();
+  await activate(trigger());
+  await checkRecommendation(afterSecond.recommendation);
+  assert.equal(await exercisePicker().inputValue(), String(secondPosition));
+  await openRecommendation().press('Enter');
+  assert.equal(await button('Своими словами').getAttribute('aria-pressed'), 'true');
+  assert.equal(await comprehension().inputValue(), nextDraft);
+  assert.equal(await exercisePicker().inputValue(), '0');
+  assert.equal(await prompt().innerText(), recommendedComprehension.prompt);
+  assert.equal(await playback().count(), 0);
+
+  await activate(button('Понимание'));
+  await page.evaluate(({ profileId, version, itemId }) => {
+    const key = 'nihongo-sensei-listening:' + profileId;
+    const saved = JSON.parse(sessionStorage.getItem(key));
+    const catalog = saved.catalogs.comprehension;
+    catalog.itemId = itemId;
+    catalog.heard.push(itemId);
+    catalog.pending = { profileId, version, itemId, requestId: crypto.randomUUID(), answer: 'Другой ответ' };
+    sessionStorage.setItem(key, JSON.stringify(saved));
+  }, { profileId: fresh.profileId, version: fresh.comprehension.version, itemId: otherComprehension.id });
+  await page.reload();
+  await trigger().waitFor();
+  await activate(trigger());
+  await checkRecommendation(afterSecond.recommendation);
+  assert.equal(await openRecommendation().isDisabled(), true);
+  await activate(button('Своими словами'));
+  await button('Повторить отправку').waitFor();
+  assert.equal(await comprehension().inputValue(), 'Другой ответ');
+  assert.equal(await exercisePicker().inputValue(), '1');
+  assert.equal(await openRecommendation().isDisabled(), true);
+  const recommendedProgress = await api('progress/export', recommendationServer);
+  assert.equal(recommendedProgress.senseiCafe.attempts.length, 2);
+  assert.deepEqual(new Set(recommendedProgress.senseiCafe.attempts.map(attempt => attempt.sceneId)),
+    new Set([first.id, fresh.items[secondPosition].id]));
+
+  const scriptedRecommendations = [
+    { ...afterSecond.recommendation, reason: '<b>Текст без разметки</b>' },
+    { ...afterSecond.recommendation, version: 'wrong-version' },
+    { mode: 'choice', version: fresh.version, itemId: first.id, reason: 'Задание уже решено.' },
+    null,
+    undefined,
+  ];
+  let scriptedResponse = 0;
+  await page.route('**/api/sensei-cafe/listening', async interception => {
+    const response = await interception.fetch();
+    const data = await response.json();
+    data.recommendation = scriptedRecommendations[scriptedResponse++];
+    await interception.fulfill({ response, json: data });
+  });
+  for (const [index] of scriptedRecommendations.entries()) {
+    await page.reload();
+    await trigger().waitFor();
+    await activate(trigger());
+    await prompt().waitFor();
+    if (index === 0) {
+      assert.equal(await recommendation().locator('p').innerText(), '<b>Текст без разметки</b>');
+      assert.equal(await recommendation().locator('b').count(), 0);
+    } else assert.equal(await recommendation().count(), 0);
+  }
+
   for (const [answer, correct] of [['одна чашка холодного кофе', false], ['холодный кофе', null]]) {
     const alternative = await launch(build, join(workspace, correct === null ? 'neutral-profile' : 'incorrect-profile'));
     alternativeServers.push(alternative);
@@ -923,7 +1050,7 @@ try {
     }
   }
   assert.deepEqual(errors, []);
-  console.log('На 320 px проверены четыре режима аудирования, разговорные сокращения, фоновый шум, реальные MP3 и сохранность прогресса.');
+  console.log('На 320 px проверены четыре режима аудирования, реальные MP3, рекомендации и сохранность прогресса.');
 } catch (error) {
   if (page) {
     const state = await area().evaluate(panel => {

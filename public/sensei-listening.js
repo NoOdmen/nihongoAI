@@ -82,6 +82,7 @@ export function mountSenseiListening(root, { profileId, request, escape, feedbac
   let preferenceStatus = '';
   let lastChangedSetting;
   let playback;
+  let recommendation = null;
   let busy = false;
   let error = '';
   let mediaError = '';
@@ -385,6 +386,31 @@ export function mountSenseiListening(root, { profileId, request, escape, feedbac
     </form>`;
   }
 
+  function recommendedExercise() {
+    if (!isText(recommendation?.reason) || !catalogKeys.includes(recommendation.mode)) return null;
+    const catalog = modes.get(recommendation.mode);
+    if (!catalog || catalog.version !== recommendation.version) return null;
+    const index = catalog.items.findIndex(item => item.id === recommendation.itemId && !item.feedback);
+    if (index < 0) return null;
+    return { catalog, index, mode: recommendation.mode, reason: recommendation.reason };
+  }
+
+  function canOpenRecommended(target) {
+    if (!target || busy || activeMode()?.pending) return false;
+    return !target.catalog.pending || target.catalog.pending.itemId === target.catalog.items[target.index].id;
+  }
+
+  function recommendationContent() {
+    const target = recommendedExercise();
+    if (!target) return '';
+    return `<div class="sensei-listening-recommendation" data-listening-recommendation>
+      <p>${escape(target.reason)}</p>
+      <button type="button" class="button outline" data-listening-action="recommendation"${canOpenRecommended(target) ? '' : ' disabled'}>
+        Открыть упражнение
+      </button>
+    </div>`;
+  }
+
   function render(focus) {
     if (!current()) return;
     const catalog = activeMode();
@@ -435,7 +461,8 @@ export function mountSenseiListening(root, { profileId, request, escape, feedbac
         ${errorContent}
         ${pending && !busy ? button('retry', 'Повторить отправку') : ''}
         <p data-listening-preference-status role="status" class="meta"></p>
-        <button type="button" class="button outline" data-listening-action="retry-preferences" hidden>Повторить сохранение настроек</button>`;
+        <button type="button" class="button outline" data-listening-action="retry-preferences" hidden>Повторить сохранение настроек</button>
+        ${recommendationContent()}`;
       const textarea = outlet.querySelector('[data-listening-written]');
       if (textarea) textarea.value = catalog.drafts.get(item.id) ?? '';
       buttonsState();
@@ -462,6 +489,7 @@ export function mountSenseiListening(root, { profileId, request, escape, feedbac
       if (!current()) return;
       verifyProfile(data);
       if (!validCatalog(data, 'choice')) throw new Error('Сервер вернул неполные задания.');
+      recommendation = data.recommendation ?? null;
       if (validPreferences(data.preferences)) savedPreferences = data.preferences;
       for (const key of catalogKeys) {
         const catalog = key === 'choice' ? data : data[key];
@@ -576,13 +604,7 @@ export function mountSenseiListening(root, { profileId, request, escape, feedbac
   function choose(position) {
     const catalog = activeMode();
     if (catalog?.pending || !catalog?.items[position]) return;
-    stopPlayback();
-    catalog.index = position;
-    composing = false;
-    error = '';
-    mediaError = '';
-    remember();
-    render('#sensei-listening-prompt');
+    openExercise(mode, position, '#sensei-listening-prompt');
   }
 
   function skip() {
@@ -598,14 +620,27 @@ export function mountSenseiListening(root, { profileId, request, escape, feedbac
 
   function chooseMode(next, focus) {
     if (busy || next === mode || !modes.has(next)) return;
+    openExercise(next, modes.get(next).index, focus);
+  }
+
+  function openExercise(next, position, focus) {
     stopPlayback();
     mode = next;
+    activeMode().index = position;
     if (isChoice(next)) choiceMode = next;
     composing = false;
     error = '';
     mediaError = '';
     remember();
     render(focus);
+  }
+
+  function openRecommendation() {
+    const target = recommendedExercise();
+    if (!canOpenRecommended(target)) return;
+    if (mode === target.mode && activeMode().index === target.index) {
+      outlet.querySelector('#sensei-listening-prompt').focus();
+    } else openExercise(target.mode, target.index, '#sensei-listening-prompt');
   }
 
   function rememberAnswer(value) {
@@ -645,6 +680,7 @@ export function mountSenseiListening(root, { profileId, request, escape, feedbac
       catalog.heard.delete(item.id);
       catalog.drafts.delete(item.id);
       item.feedback = data.feedback;
+      recommendation = data.recommendation ?? null;
       remember();
     } catch (exception) {
       if (!current()) return;
@@ -714,6 +750,7 @@ export function mountSenseiListening(root, { profileId, request, escape, feedbac
       stopPlayback();
       outlet.querySelector('[data-listening-action="play"]').focus();
     } else if (action === 'skip') skip();
+    else if (action === 'recommendation') openRecommendation();
     else if (action === 'reload') void load();
     else if (action === 'retry') void send();
     else if (action === 'retry-preferences') void savePreferences();

@@ -709,9 +709,173 @@ test('Все девять прежних квитанций получают п�
       }
       const response = await api(server, path, { profileId: opening.profileId, version, itemId: item.id, requestId,
         ...(item.answerId ? { optionId: item.answerId } : { answer: item.accepted[0] }) });
-      assert.deepEqual(response, { profileId: opening.profileId, version, itemId: item.id, feedback: current });
+      assert.deepEqual(response, { profileId: opening.profileId, version, itemId: item.id, feedback: current,
+        recommendation: opening.recommendation });
     }
     assert.deepEqual(await api(server, 'progress/export'), history);
+  } finally {
+    await server?.stop();
+    await rm(workspace, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  }
+});
+
+test('Рекомендация аудирования меняется после первых ответов на разные задания и переживает перезапуск', async () => {
+  const workspace = await mkdtemp(join(tmpdir(), 'nihongo-listening-recommendation-http-'));
+  const mainProfile = join(workspace, 'main');
+  const path = 'sensei-cafe/listening';
+  const banks = { choice: content, dictation, comprehension, retell, colloquial, noise };
+  let server;
+  let profileId;
+  function toItem(recommendation, mode) {
+    assert.ok(recommendation);
+    assert.deepEqual(Object.keys(recommendation).sort(), ['itemId', 'mode', 'reason', 'version']);
+    assert.equal(recommendation.mode, mode);
+    assert.equal(recommendation.version, banks[mode].version);
+    assert.ok(typeof recommendation.reason === 'string' && recommendation.reason.trim().length > 0);
+    const item = banks[mode].items.find(item => item.id === recommendation.itemId);
+    assert.ok(item);
+    return item;
+  }
+  function input(mode, item, answer) {
+    return { profileId, version: banks[mode].version, itemId: item.id, requestId: randomUUID(),
+      ...(item.options ? { optionId: answer ?? item.answerId } : { answer: answer ?? item.accepted?.[0] ?? item.expected }) };
+  }
+  async function send(request) {
+    const saved = await api(server, path, request);
+    assert.deepEqual(saved.recommendation, (await api(server, path)).recommendation);
+    return saved;
+  }
+  function wrongRetell(item) {
+    const [first, second] = item.criteria;
+    return first.misconceptions[0] + ' ' + second.expected;
+  }
+  try {
+    server = await launch(root, mainProfile);
+    const before = await api(server, 'progress/export');
+    const opening = await api(server, path);
+    profileId = opening.profileId;
+    const firstChoice = toItem(opening.recommendation, 'choice');
+    assert.deepEqual((await api(server, path)).recommendation, opening.recommendation);
+    assert.deepEqual(await api(server, 'progress/export'), before);
+    assert.deepEqual(Object.keys(opening).sort(),
+      ['colloquial', 'comprehension', 'dictation', 'items', 'noise', 'preferences', 'profileId', 'recommendation', 'retell', 'version']);
+    assert.equal(opening.items.find(item => item.id === firstChoice.id).feedback, null);
+
+    for (const mode of ['dictation', 'colloquial']) {
+      const saved = await send(input(mode, banks[mode].items[0]));
+      assert.equal(saved.feedback.correct, true);
+      assert.deepEqual(saved.recommendation, opening.recommendation);
+    }
+
+    const firstRequest = input('choice', firstChoice);
+    const first = await send(firstRequest);
+    assert.equal(first.feedback.correct, true);
+    const secondChoice = toItem(first.recommendation, 'choice');
+    assert.notEqual(secondChoice.id, firstChoice.id);
+    assert.deepEqual(await send(firstRequest), first);
+    assert.deepEqual((await send(input('choice', firstChoice))).recommendation, first.recommendation);
+
+    const second = await send(input('choice', secondChoice));
+    const reviewItem = toItem(second.recommendation, 'comprehension');
+    const replay = await send(firstRequest);
+    assert.deepEqual(replay.feedback, first.feedback);
+    assert.deepEqual(replay.recommendation, second.recommendation);
+
+    const review = await send(input('comprehension', reviewItem, 'Нужна дополнительная сверка.'));
+    assert.equal(review.feedback.correct, null);
+    const firstOpenItem = toItem(review.recommendation, 'comprehension');
+    assert.notEqual(firstOpenItem.id, reviewItem.id);
+    const reviewedAgain = await send(input('comprehension', reviewItem));
+    assert.equal(reviewedAgain.feedback.correct, true);
+    assert.deepEqual(reviewedAgain.recommendation, review.recommendation);
+
+    const firstOpen = await send(input('comprehension', firstOpenItem));
+    assert.equal(firstOpen.feedback.correct, true);
+    const secondOpenItem = toItem(firstOpen.recommendation, 'comprehension');
+    assert.ok(![firstOpenItem.id, reviewItem.id].includes(secondOpenItem.id));
+    const secondOpen = await send(input('comprehension', secondOpenItem));
+    assert.equal(secondOpen.feedback.correct, true);
+    const firstRetell = toItem(secondOpen.recommendation, 'retell');
+    assert.equal((await api(server, path)).retell.items.find(item => item.id === firstRetell.id).feedback, null);
+    const firstRetellResult = await send(input('retell', firstRetell, wrongRetell(firstRetell)));
+    assert.equal(firstRetellResult.feedback.correct, false);
+    const secondRetell = toItem(firstRetellResult.recommendation, 'retell');
+    assert.notEqual(firstRetell.id, secondRetell.id);
+    const secondRetellResult = await send(input('retell', secondRetell, wrongRetell(secondRetell)));
+    assert.equal(secondRetellResult.feedback.correct, false);
+    const lower = toItem(secondRetellResult.recommendation, 'comprehension');
+    assert.ok(![firstOpenItem.id, secondOpenItem.id, reviewItem.id].includes(lower.id));
+
+    const after = await api(server, 'progress/export');
+    assert.deepEqual(after.attempts, before.attempts);
+    assert.deepEqual(after.memory, before.memory);
+    assert.equal(after.senseiCafe.attempts.length, 11);
+    assert.equal(Object.hasOwn(after, 'recommendation'), false);
+
+    await server.stop();
+    server = await launch(root, mainProfile);
+    const restored = await api(server, path);
+    assert.equal(restored.profileId, profileId);
+    assert.deepEqual(restored.recommendation, secondRetellResult.recommendation);
+    assert.deepEqual(await api(server, 'progress/export'), after);
+    const restoredReplay = await send(firstRequest);
+    assert.deepEqual(restoredReplay.feedback, first.feedback);
+    assert.deepEqual(restoredReplay.recommendation, restored.recommendation);
+    assert.deepEqual(await api(server, 'progress/export'), after);
+
+    await server.stop();
+    server = await launch(root, join(workspace, 'fresh'));
+    const unrelatedBefore = await api(server, 'progress/export');
+    const isolated = await api(server, path);
+    assert.notEqual(isolated.profileId, profileId);
+    assert.deepEqual(isolated.recommendation, opening.recommendation);
+    await api(server, path, firstRequest, 409);
+    assert.deepEqual(await api(server, 'progress/export'), unrelatedBefore);
+  } finally {
+    await server?.stop();
+    await rm(workspace, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  }
+});
+
+test('Рекомендация пропускает уже выполненные задания дополнительных режимов и заканчивается после исчерпания банка', async () => {
+  const workspace = await mkdtemp(join(tmpdir(), 'nihongo-listening-exhaustion-http-'));
+  const path = 'sensei-cafe/listening';
+  const course = loadCourse(join(root, 'public', 'course.json'));
+  let server;
+  try {
+    const profile = openProgress(join(workspace, progressFilename), course);
+    try {
+      for (const bank of [content, comprehension, retell, noise, colloquial, dictation]) {
+        const supplemental = bank === colloquial || bank === dictation;
+        const finished = supplemental ? bank.items.slice(0, -1) : bank.items;
+        for (const item of finished) {
+          const result = profile.senseiCafeProgress.record({
+            requestId: randomUUID(), sceneId: item.id, contentVersion: bank.version,
+            answer: item.answerId ?? item.accepted?.[0] ?? item.expected, correct: true,
+            ...(item.criteria ? { criteria: item.criteria.map(() => 'matched') } : {}),
+          });
+          assert.equal(result.correct, true);
+        }
+      }
+    } finally {
+      profile.close();
+    }
+
+    server = await launch(root, workspace);
+    const opening = await api(server, path);
+    const lastColloquial = colloquial.items.at(-1);
+    const lastDictation = dictation.items.at(-1);
+    assert.equal(opening.recommendation.mode, 'colloquial');
+    assert.equal(opening.recommendation.itemId, lastColloquial.id);
+    const base = { profileId: opening.profileId };
+    const colloquialDone = await api(server, path, { ...base, requestId: randomUUID(), version: colloquial.version,
+      itemId: lastColloquial.id, optionId: lastColloquial.answerId });
+    assert.equal(colloquialDone.recommendation.mode, 'dictation');
+    assert.equal(colloquialDone.recommendation.itemId, lastDictation.id);
+    const dictationDone = await api(server, path, { ...base, requestId: randomUUID(), version: dictation.version,
+      itemId: lastDictation.id, answer: lastDictation.accepted[0] });
+    assert.equal(dictationDone.recommendation, null);
+    assert.equal((await api(server, path)).recommendation, null);
   } finally {
     await server?.stop();
     await rm(workspace, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });

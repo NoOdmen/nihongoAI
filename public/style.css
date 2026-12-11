@@ -766,6 +766,11 @@ textarea#lesson-route-answer { resize: vertical; }
 }
 .sensei-listening-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
 .sensei-listening form .sensei-listening-actions { margin-top: .7rem; }
+.sensei-listening-recommendation {
+  display: grid; justify-items: start; gap: .35rem; padding: .6rem .7rem;
+  border: 1px solid var(--sakura-border); border-radius: .45rem; background: var(--surface);
+}
+.sensei-listening-recommendation p { margin: 0; }
 .sensei-listening textarea {
   display: block; width: 100%; margin-top: .3rem; padding: .5rem .65rem;
   border: 1px solid var(--line); border-radius: .5rem; color: var(--ink); background: var(--surface);

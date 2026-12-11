@@ -73,6 +73,32 @@ test('откат сохраняет пустую историю и даёт по
   assert.deepEqual(progress.record(attempt, later), { correct: true, createdAt: later.toISOString() });
 });
 
+test('адаптация получает первые попытки заданий по версии в порядке записи', () => {
+  using database = new DatabaseSync(':memory:');
+  migrateProgress(database);
+  const progress = openSenseiCafeProgress(database);
+  const choice = 'sensei-listening-v1';
+  const comprehension = 'sensei-comprehension-v1';
+  const entries = [
+    { sceneId: 'cafe-listening-01', contentVersion: choice, correct: false },
+    { sceneId: 'cafe-order', contentVersion: 'sensei-cafe-v1', correct: true },
+    { sceneId: 'sensei-comprehension-01', contentVersion: comprehension, correct: null },
+    { sceneId: 'cafe-listening-01', contentVersion: choice, correct: true },
+    { sceneId: 'cafe-listening-02', contentVersion: choice, correct: true },
+    { sceneId: 'sensei-comprehension-01', contentVersion: comprehension, correct: true },
+    { sceneId: 'cafe-listening-01', contentVersion: 'sensei-listening-v2', correct: true },
+  ];
+  for (const [index, entry] of entries.entries()) {
+    assert.ok(progress.record({ ...input(entry.correct, 'Попытка ' + index), ...entry }, index % 2 ? now : later));
+  }
+  assert.deepEqual(progress.listeningEvidence([comprehension, choice, choice]), [0, 2, 4].map(index => ({
+    sequence: index + 1, ...entries[index],
+  })));
+  assert.deepEqual(progress.listeningEvidence(['sensei-listening-v2']), [{ sequence: 7, ...entries[6] }]);
+  assert.deepEqual(progress.listeningEvidence([]), []);
+  assert.deepEqual(progress.listeningEvidence([choice, 'invalid/version']), []);
+});
+
 test('миграция v24 сохраняет прежнюю оценку и отличает ответ на сверку от ошибки', () => {
   using database = new DatabaseSync(':memory:');
   migrateProgress(database);

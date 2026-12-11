@@ -31,6 +31,7 @@ import {
   gradeSenseiComprehension, gradeSenseiDictation, gradeSenseiRetell, loadSenseiColloquial, loadSenseiComprehension, loadSenseiDictation,
   loadSenseiListening, loadSenseiListeningTranslations, loadSenseiNoise, loadSenseiRetell,
 } from './lib/sensei-listening.mjs';
+import { recommendSenseiListening } from './lib/sensei-listening-plan.mjs';
 import { createSenseiVoice, phoneticLimits, VoiceError, voiceLimits, voiceMediaType } from './lib/sensei-voice.mjs';
 import { senseiRecognitionLanguages } from './lib/sensei-voice-language.mjs';
 import { createSenseiVoiceStreams, VoiceStreamError, voiceStreamChunkBytes } from './lib/sensei-voice-stream.mjs';
@@ -73,6 +74,11 @@ const senseiColloquial = loadSenseiColloquial(join(import.meta.dirname, 'knowled
   sourceRegistry, join(publicDir, 'audio'));
 const senseiNoise = loadSenseiNoise(join(import.meta.dirname, 'knowledge', 'sensei-noise.json'),
   sourceRegistry, join(publicDir, 'audio'));
+const senseiListeningBanks = {
+  choice: senseiListening, dictation: senseiDictation, comprehension: senseiComprehension,
+  retell: senseiRetell, colloquial: senseiColloquial, noise: senseiNoise,
+};
+const senseiListeningVersions = Object.values(senseiListeningBanks).map(bank => bank.version);
 const listeningFeedbackAudio = new Map([
   ...senseiRetell.items.flatMap(item => item.criteria.map(detail =>
     [detail.audio.url, { id: item.id, version: senseiRetell.version, requiresCriteria: true }])),
@@ -946,6 +952,10 @@ function publicListeningBank({ version, items }, store) {
   })) };
 }
 
+function listeningRecommendation(store) {
+  return recommendSenseiListening(senseiListeningBanks, store.listeningEvidence(senseiListeningVersions));
+}
+
 async function localSenseiListeningPreferences(request, response) {
   const store = progress.senseiListeningPreferences;
   if (!store) throw new RequestError(501, 'Настройки аудирования доступны в локальном профиле SQLite.');
@@ -981,13 +991,13 @@ async function localSenseiListening(request) {
       colloquial: publicListeningBank(senseiColloquial, store),
       noise: publicListeningBank(senseiNoise, store),
       preferences: progress.senseiListeningPreferences.get(),
+      recommendation: listeningRecommendation(store),
     };
   }
 
   const input = await readJson(request);
   if (input?.profileId !== profileId) throw new RequestError(409, 'Открыт другой локальный профиль.');
-  const bank = [senseiListening, senseiDictation, senseiComprehension, senseiRetell, senseiColloquial, senseiNoise]
-    .find(candidate => candidate.version === input.version);
+  const bank = Object.values(senseiListeningBanks).find(candidate => candidate.version === input.version);
   if (!bank) throw new RequestError(409, 'Задание обновилось. Откройте его ещё раз.');
   const { version, items } = bank;
   const item = items.find(candidate => candidate.id === input.itemId);
@@ -1018,7 +1028,8 @@ async function localSenseiListening(request) {
     answer, correct, ...(criteria ? { criteria } : {}),
   });
   if (!latest) throw new RequestError(409, 'Этот запрос уже сохранён с другим ответом.');
-  return { profileId, version, itemId: item.id, feedback: listeningFeedback(item, version, latest) };
+  return { profileId, version, itemId: item.id, feedback: listeningFeedback(item, version, latest),
+    recommendation: listeningRecommendation(store) };
 }
 
 async function respondToVoice(request, response, useAudio, { available, limits, unavailable }) {
