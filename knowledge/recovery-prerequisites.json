@@ -2,6 +2,27 @@
   "formatVersion": 1,
   "bridges": [
     {
+      "topicId": "n5-quantity-duration-frequency",
+      "prerequisiteId": "n5-menus-and-schedules",
+      "skillId": "grammar",
+      "prerequisiteSkillId": "reading",
+      "explanation": "Найдите в расписании часы начала и окончания. Затем будет проще отличить час начала действия от числа часов, в течение которых оно длится."
+    },
+    {
+      "topicId": "n5-quantity-duration-frequency",
+      "prerequisiteId": "n5-menus-and-schedules",
+      "skillId": "writing",
+      "prerequisiteSkillId": "reading",
+      "explanation": "Потренируйтесь читать временные отметки расписания. После этого попробуйте сами указать, во сколько начинается занятие и сколько времени оно занимает."
+    },
+    {
+      "topicId": "n5-quantity-duration-frequency",
+      "prerequisiteId": "n5-daily-actions",
+      "skillId": "reading",
+      "prerequisiteSkillId": "vocabulary",
+      "explanation": "Повторите слова о том, как часто что-то происходит. Это поможет отличать в коротком расписании разовое действие от регулярного."
+    },
+    {
       "topicId": "n5-means-and-giving",
       "prerequisiteId": "n5-daily-actions",
       "skillId": "reading",

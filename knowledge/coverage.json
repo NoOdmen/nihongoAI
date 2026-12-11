@@ -121,6 +121,18 @@
       ]
     },
     {
+      "id": "n5-adjective-description",
+      "level": "N5",
+      "title": "Описание предметов и мест",
+      "lessonId": null,
+      "prerequisites": ["n5-reference-and-possession"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] }
+      ]
+    },
+    {
       "id": "n5-movement-and-existence",
       "level": "N5",
       "title": "Движение, существование людей и предметов, простые признаки",
@@ -144,6 +156,30 @@
         { "id": "kana", "exerciseIds": [] },
         { "id": "kanji", "exerciseIds": [] },
         { "id": "reading", "exerciseIds": [] }
+      ]
+    },
+    {
+      "id": "n5-quantity-duration-frequency",
+      "level": "N5",
+      "title": "Количество, длительность и частота",
+      "lessonId": null,
+      "prerequisites": ["n5-menus-and-schedules", "n5-daily-actions"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] }
+      ]
+    },
+    {
+      "id": "n5-past-descriptions-and-comparison",
+      "level": "N5",
+      "title": "Прошедшие описания и сравнение",
+      "lessonId": null,
+      "prerequisites": ["n5-adjective-description"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] }
       ]
     },
     {

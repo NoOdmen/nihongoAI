@@ -257,7 +257,7 @@ try {
   assert.equal((await api('study-plan?mode=today')).steps.filter(step => step.kind === 'transfers').length, 0);
 
   const completedTopics = [target];
-  for (const suffix of ['place', 'means']) {
+  for (const suffix of ['place', 'means', 'adjective', 'quantity', 'comparison']) {
     const { version, units: [check] } = JSON.parse(await readFile(
       join(root, 'knowledge', 'recovery-transfer-' + suffix + '.json'), 'utf8'));
     const practiceIds = [];
@@ -291,7 +291,7 @@ try {
   assert.equal((await api('study-plan?mode=today')).steps.filter(step => step.kind === 'transfers').length, 0);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true);
   assert.deepEqual(errors, []);
-  console.log('Отложенные проверки уроков и трёх тем N5, «Сегодня», очередь разбора и повтор отправки проверены на 320 px.');
+  console.log('Отложенные проверки уроков и шести тем N5, «Сегодня», очередь разбора и повтор отправки проверены на 320 px.');
 } finally {
   await browser?.close();
   await server?.stop();

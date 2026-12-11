@@ -30,6 +30,7 @@ test('Прежние банки неизменны, а текущий покры
   const n1Bank = editions.get('recovery-v10');
   const referenceBank = editions.get('recovery-v11');
   const placeBank = editions.get('recovery-v12');
+  const meansBank = editions.get('recovery-v13');
   assert.equal(original.questions.size, 56);
   assert.equal(textBank.questions.size, 146);
   assert.equal(heardBank.questions.size, 176);
@@ -42,8 +43,9 @@ test('Прежние банки неизменны, а текущий покры
   assert.equal(n1Bank.questions.size, 438);
   assert.equal(referenceBank.questions.size, 450);
   assert.equal(placeBank.questions.size, 462);
-  assert.equal(current.version, 'recovery-v13');
-  assert.equal(current.questions.size, 474);
+  assert.equal(meansBank.questions.size, 474);
+  assert.equal(current.version, 'recovery-v14');
+  assert.equal(current.questions.size, 510);
   assert.equal(assets.size, 45);
   for (const [id, question] of original.questions) assert.deepEqual(current.questions.get(id), question);
   for (const [id, question] of textBank.questions) assert.deepEqual(current.questions.get(id), question);
@@ -54,11 +56,12 @@ test('Прежние банки неизменны, а текущий покры
   for (const [id, question] of n1Bank.questions) assert.equal(current.questions.get(id), question);
   for (const [id, question] of referenceBank.questions) assert.equal(current.questions.get(id), question);
   for (const [id, question] of placeBank.questions) assert.equal(current.questions.get(id), question);
+  for (const [id, question] of meansBank.questions) assert.equal(current.questions.get(id), question);
   for (const [previous, expanded, level, total, written] of [
     [deepBank, n5Bank, 'N5', 72, 12], [n5Bank, n4Bank, 'N4', 32, 6],
     [n4Bank, n3Bank, 'N3', 30, 6], [n3Bank, n2Bank, 'N2', 30, 6], [n2Bank, n1Bank, 'N1', 26, 6],
     [n1Bank, referenceBank, 'N5', 12, 4], [referenceBank, placeBank, 'N5', 12, 4],
-    [placeBank, current, 'N5', 12, 4],
+    [placeBank, meansBank, 'N5', 12, 4], [meansBank, current, 'N5', 36, 12],
   ]) {
     const fresh = [...expanded.questions.values()].filter(question => !previous.questions.has(question.id));
     assert.equal(fresh.length, total);
@@ -79,18 +82,28 @@ test('Прежние банки неизменны, а текущий покры
   const referenceId = 'n5-reference-and-possession';
   const placeId = 'n5-place-origin-and-price';
   const meansId = 'n5-means-and-giving';
+  const adjectiveId = 'n5-adjective-description';
+  const quantityId = 'n5-quantity-duration-frequency';
+  const comparisonId = 'n5-past-descriptions-and-comparison';
   const orderedBanks = [...editions.values()];
-  for (const [prior, first, id, prerequisites] of [
-    [n1Bank, referenceBank, referenceId, ['introductions']],
-    [referenceBank, placeBank, placeId, [referenceId]],
-    [placeBank, current, meansId, ['n5-daily-actions', referenceId]],
+  for (const [prior, first, additions] of [
+    [n1Bank, referenceBank, [[referenceId, ['introductions']]]],
+    [referenceBank, placeBank, [[placeId, [referenceId]]]],
+    [placeBank, meansBank, [[meansId, ['n5-daily-actions', referenceId]]]],
+    [meansBank, current, [
+      [adjectiveId, [referenceId]],
+      [quantityId, ['n5-menus-and-schedules', 'n5-daily-actions']],
+      [comparisonId, [adjectiveId]],
+    ]],
   ]) {
-    assert.deepEqual([...first.topics.keys()].filter(topicId => !prior.topics.has(topicId)), [id]);
-    assert.ok(orderedBanks.slice(0, orderedBanks.indexOf(first)).every(bank => !bank.topics.has(id)));
-    assert.deepEqual(current.topics.get(id).skillIds, ['grammar', 'reading', 'writing']);
-    assert.deepEqual(current.topics.get(id).prerequisites, prerequisites);
+    assert.deepEqual([...first.topics.keys()].filter(topicId => !prior.topics.has(topicId)), additions.map(([id]) => id));
+    for (const [id, prerequisites] of additions) {
+      assert.ok(orderedBanks.slice(0, orderedBanks.indexOf(first)).every(bank => !bank.topics.has(id)));
+      assert.deepEqual(current.topics.get(id).skillIds, ['grammar', 'reading', 'writing']);
+      assert.deepEqual(current.topics.get(id).prerequisites, prerequisites);
+    }
   }
-  assert.equal(expected.size, 133);
+  assert.equal(expected.size, 142);
   assert.deepEqual(new Set(pairs.keys()), new Set(expected.keys()));
   assert.deepEqual(new Set(practice.byTopicSkill.keys()), new Set(expected.keys()));
   for (const [key, count] of expected) {
@@ -116,11 +129,15 @@ test('Для межнавыковых связей зарегистрирова�
       }
     }
   }
-  assert.equal(missing.size, 33);
+  assert.equal(missing.size, 36);
   assert.ok(missing.delete('n1-abstract-vocabulary-and-style:kana:n1-argument-and-subtext'));
   assert.deepEqual(new Set(prerequisites.keys()), missing);
-  assert.equal(prerequisites.size, 32);
+  assert.equal(prerequisites.size, 35);
   assert.equal(prerequisites.get('n5-means-and-giving:reading:n5-daily-actions').practiceBlockId, 'practice-n5-past-negative');
+  assert.equal(prerequisites.get('n5-quantity-duration-frequency:reading:n5-daily-actions').practiceBlockId,
+    'practice-n5-daily-frequency');
+  assert.equal(prerequisites.get('n5-quantity-duration-frequency:writing:n5-menus-and-schedules').practiceBlockId,
+    'practice-n5-reading-schedule');
   for (const item of prerequisites.values()) {
     assert.equal(item.practiceBlockId, practice.byTopicSkill.get(recoveryPracticeKey(item.topicId, item.skillId)).id);
   }

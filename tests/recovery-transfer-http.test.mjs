@@ -158,14 +158,14 @@ test('Отложенная проверка N5 после трёх блоков 
   }
 });
 
-test('Три проверки N5 появляются в «Сегодня» и сохраняются под своими версиями', async () => {
+test('Шесть проверок N5 появляются в «Сегодня» и сохраняются под своими версиями', async () => {
   const profile = await mkdtemp(join(tmpdir(), 'nihongo-recovery-joint-transfers-'));
-  const placeCatalog = JSON.parse(await readFile(join(root, 'knowledge', 'recovery-transfer-place.json'), 'utf8'));
-  const meansCatalog = JSON.parse(await readFile(join(root, 'knowledge', 'recovery-transfer-means.json'), 'utf8'));
-  const catalogs = [meansCatalog, placeCatalog, catalog];
+  const suffixes = ['comparison', 'quantity', 'adjective', 'means', 'place'];
+  const loaded = await Promise.all(suffixes.map(async suffix => JSON.parse(await readFile(
+    join(root, 'knowledge', 'recovery-transfer-' + suffix + '.json'), 'utf8'))));
+  const catalogs = [...loaded, catalog];
   const exercises = new Set(catalogs.map(item => item.units[0].exercise.id));
-  const placeBlocks = await practiceBlocks('place');
-  const meansBlocks = await practiceBlocks('means');
+  const newBlocks = await Promise.all(suffixes.map(practiceBlocks));
   const topicChecks = schedule => schedule.filter(row => exercises.has(row.exerciseId));
   let server = await launch(root, profile);
   const get = path => request(server, path);
@@ -173,7 +173,7 @@ test('Три проверки N5 появляются в «Сегодня» и �
   try {
     const { profileId } = await get('session');
     const practiceRequests = [];
-    for (const published of [...blocks, ...placeBlocks, ...meansBlocks]) {
+    for (const published of [...blocks, ...newBlocks.flat()]) {
       const { block } = await get('recovery-practice?block=' + published.id);
       const requestId = randomUUID();
       const result = await post('recovery-practice', {
@@ -208,10 +208,10 @@ test('Три проверки N5 появляются в «Сегодня» и �
         profileId, version: opened.version, checkVersion: version,
         exerciseId: exercise.id, answer: authored.exercise.answers[0], requestId: randomUUID(),
       };
-      const otherVersion = version === catalog.version ? placeCatalog.version : catalog.version;
+      const otherVersion = catalogs.find(item => item.version !== version).version;
       await post('transfers', { ...attempt, checkVersion: otherVersion }, 409);
-      if (version === meansCatalog.version) {
-        const answer = '友人から写真のアルバムをもらいました。妹にはもう郵送しました。';
+      if (authored.exercise.id === 'recovery-transfer-n5-comparison') {
+        const answer = '青い部屋は賑やかで、緑の部屋のほうが広く感じました。';
         const pending = await post('transfers', { ...attempt, answer, requestId: randomUUID() });
         assert.equal(pending.result.status, 'review');
         assert.equal((await get(today)).transfers.due, catalogs.length);

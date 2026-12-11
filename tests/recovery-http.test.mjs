@@ -19,6 +19,7 @@ const root = resolve(import.meta.dirname, '..');
 const catalogs = await Promise.all(recoveryTextFiles.map(async file => JSON.parse(await readFile(join(root, 'knowledge', file), 'utf8'))));
 const questions = new Map(catalogs.flatMap(({ questions }) => questions.map(question => [question.id, question])));
 const recoveryPath = 'recovery?skill=';
+const currentVersion = 'recovery-v14';
 
 async function call(server, path, body, method = body === undefined ? 'GET' : 'POST') {
   const response = await fetch(server.url + '/api/' + path, {
@@ -270,7 +271,7 @@ async function checkTopicRecovery({ topicId, oldVersion, oldTopicId, unlistedAns
     server = await launch(root, profile);
     let resumed = await ok(server, checks('grammar'));
     assert.equal(resumed.version, oldVersion);
-    assert.equal(resumed.startVersion, 'recovery-v13');
+    assert.equal(resumed.startVersion, currentVersion);
     assert.equal(resumed.question.id, activeQuestion);
     assert.equal(resumed.question.topicId, oldTopicId);
     assert.equal(resumed.target.remaining, 4);
@@ -314,7 +315,7 @@ async function checkTopicRecovery({ topicId, oldVersion, oldTopicId, unlistedAns
         let view = await apply(server, preview, 'start', {
           version: preview.startVersion, revision: preview.startRevision, level: 'N5', topicId,
         });
-        assert.equal(view.version, 'recovery-v13');
+        assert.equal(view.version, currentVersion);
         for (let question = 0; question < 2; question++) {
           assert.equal(view.question.topicId, topicId);
           assert.equal(view.question.practice, false);
@@ -332,7 +333,7 @@ async function checkTopicRecovery({ topicId, oldVersion, oldTopicId, unlistedAns
     server = await launch(root, profile);
     const after = await ok(server, 'progress/export');
     assert.deepEqual(after.recovery.sessions[0], previous);
-    assert.deepEqual(after.recovery.sessions.slice(1).map(item => item.version), Array(6).fill('recovery-v13'));
+    assert.deepEqual(after.recovery.sessions.slice(1).map(item => item.version), Array(6).fill(currentVersion));
     assert.deepEqual(after.memory, before.memory);
     assert.deepEqual(after.attempts, before.attempts);
   } finally {
@@ -352,3 +353,12 @@ test('Место, происхождение и цена открываются 
 test('Средство действия и передача предмета открываются из карты, дают свежие пробы и сохраняют сеанс v12', () =>
   checkTopicRecovery({ topicId: 'n5-means-and-giving', oldVersion: 'recovery-v12', oldTopicId: 'n5-place-origin-and-price',
     unlistedAnswer: 'その準備は済ませました。' }));
+
+for (const [name, topicId, unlistedAnswer] of [
+  ['Описание предметов и мест', 'n5-adjective-description', '毎日使えると思います。'],
+  ['Количество, длительность и частота', 'n5-quantity-duration-frequency', '必要な数を来週までにそろえます。'],
+  ['Прошедшие описания и сравнение', 'n5-past-descriptions-and-comparison', '前に行ったときより広く感じました。'],
+]) {
+  test(name + ' · открывается из карты, даёт свежие пробы и сохраняет сеанс v13', () =>
+    checkTopicRecovery({ topicId, oldVersion: 'recovery-v13', oldTopicId: 'n5-means-and-giving', unlistedAnswer }));
+}

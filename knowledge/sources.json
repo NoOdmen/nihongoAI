@@ -8401,6 +8401,786 @@
           ]
         }
       ]
+    },
+    {
+      "id": "nihongoai-recovery-n5-adjective-grammar",
+      "title": "Грамматика N5. Описание предметов и мест",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n5-adjective-grammar-v1",
+          "locator": "knowledge/recovery-n5-adjective-grammar.json",
+          "sha256": "410c214c3ff8e20c7c6bc991531bfcef6484e057c3943e3ca61f80589bd9c89f",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские задания, созданные для NihongoAI. Допущены для обучения, оценки и поставки с приложением.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n5",
+              "title": "Описание предметов и мест",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-n5-adjective-grammar-before-noun",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "44a40f92acc94f1ae26b5954f0291ba74875cf0c88f47ff2def508003550a0df"
+                },
+                {
+                  "id": "recovery-n5-adjective-grammar-predicate",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "025fd8c856ac878ef4710fa908561eb7ced27fed19517273fc093a391a7774b4"
+                },
+                {
+                  "id": "recovery-n5-adjective-grammar-negative",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "02b002b94f31a819f23a53d71e10b48f9986db3f944ca632ada2800ff1837806"
+                },
+                {
+                  "id": "recovery-n5-adjective-grammar-questions",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "d97f32a581e0d8ad8731efd32577ab5bc2cd4cdd59cbf0b48ff5a5452e27e51a"
+                },
+                {
+                  "id": "practice-n5-adjective-grammar",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "10bc9d76416e1c19007717ce41ab23ddc8ed2cf13c97a1d02d0a5fd2770e8352"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n5-adjective-reading",
+      "title": "Чтение N5. Описание предметов и мест",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n5-adjective-reading-v1",
+          "locator": "knowledge/recovery-n5-adjective-reading.json",
+          "sha256": "bbcce3d2f857034fd789c23c4407f681dd1e087894810d82ba1eaf1bc3d4764a",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские задания, созданные для NihongoAI. Допущены для обучения, оценки и поставки с приложением.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n5",
+              "title": "Описание предметов и мест",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-n5-adjective-reading-clubs",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "9c9e26443242b72053e5decb1bb27674dc16a8c61698a0dd17bc29861bba36f4"
+                },
+                {
+                  "id": "recovery-n5-adjective-reading-bags",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "3580354ad4df820dc9002208b124265797dee77180e57507304ae808eb598d28"
+                },
+                {
+                  "id": "recovery-n5-adjective-reading-park",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "28fe57870696686b4dac04e227f83ddd7047f23b709e04dc19647062d9544374"
+                },
+                {
+                  "id": "recovery-n5-adjective-reading-snack",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "7970eb018855678a328af037b03da37298f639faf35f85564417348ef0069680"
+                },
+                {
+                  "id": "practice-n5-adjective-reading",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "50a6ed596c0c97a9775efd8b640f8f28c72ca1d1b706b238d3e2a225965d8c7a"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n5-adjective-writing",
+      "title": "Письмо N5. Описание предметов и мест",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n5-adjective-writing-v1",
+          "locator": "knowledge/recovery-n5-adjective-writing.json",
+          "sha256": "b0fb1683a26a84ea3b0529dedd6ac00337ff58bf4e596306a16e932b69e74fc0",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские задания, созданные для NihongoAI. Допущены для обучения, оценки и поставки с приложением.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n5",
+              "title": "Описание предметов и мест",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-n5-adjective-writing-red-box",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "5ec051510ac5979b8040f997b1e6f5e101b75d5b6f71a5aca8887886ede8700e"
+                },
+                {
+                  "id": "recovery-n5-adjective-writing-clean-courtyard",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "ea17db057ea3bbab7746c2943bb125bd851f9d40a09caf0ee5591b4e5c84f651"
+                },
+                {
+                  "id": "recovery-n5-adjective-writing-tea-temperature",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "2da4f0ce172c6509e2e27429e0446e896a1886986717d4ec45ce98d24a81dd1e"
+                },
+                {
+                  "id": "recovery-n5-adjective-writing-noisy-hall",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "48209f597e37a8d5218017944f493bc1f71d5409adb2dc5fce54d98413d77995"
+                },
+                {
+                  "id": "practice-n5-adjective-writing",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "ac1ce44836ed3a74a70dd8db1f6ac05eff4d0c811be59be3530ad8616e860fb1"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-transfer-adjective",
+      "title": "Самостоятельная проверка N5. Описание предметов и мест",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-transfer-adjective-v1",
+          "locator": "knowledge/recovery-transfer-adjective.json",
+          "sha256": "b2e3968e9ad3f35dd107f26b060693d02871190c278246e57a58b2904d86017f",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские задания, созданные для NihongoAI. Допущены для обучения, оценки и поставки с приложением.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n5",
+              "title": "Описание предметов и мест",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-transfer-n5-adjective",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/0/exercise"
+                  },
+                  "sha256": "0801c21e6aaf249f529f47ee80f0b9d2c8367772828e500559e573430b006146"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n5-quantity-grammar",
+      "title": "Грамматика N5. Количество, длительность и частота",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n5-quantity-grammar-v1",
+          "locator": "knowledge/recovery-n5-quantity-grammar.json",
+          "sha256": "566320c989fbcc93f09bf39af3c02d35ab0118ecbeed44f170430042b25e0935",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские задания, созданные для NihongoAI. Допущены для обучения, оценки и поставки с приложением.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n5",
+              "title": "Количество, длительность и частота",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-n5-quantity-grammar-things",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "18ee68253b1274ae02f0b9ee799dd55d173ba427aff6208f6c3799603fd6c68b"
+                },
+                {
+                  "id": "recovery-n5-quantity-grammar-people",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "3a4d7607698497c0cdd37ef18f505f3235121287214d22e73849ebddce247f7c"
+                },
+                {
+                  "id": "recovery-n5-quantity-grammar-clock-duration",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "fa377f353667e7c37fd7d4cd4dea8553f524b5cb475e4556c5b57ab3f688c600"
+                },
+                {
+                  "id": "recovery-n5-quantity-grammar-per-period",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "d73763bd60db7cb871f575048c5b3c5fbab3c1359af84d775023a01984fcc7ec"
+                },
+                {
+                  "id": "practice-n5-quantity-grammar",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "6a43f590b4a10fad327f026916e112ac98e5ba74a942caf0de6949615e108dc2"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n5-quantity-reading",
+      "title": "Чтение N5. Количество, длительность и частота",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n5-quantity-reading-v1",
+          "locator": "knowledge/recovery-n5-quantity-reading.json",
+          "sha256": "b5cc95e04d50b3be9a39c435c4a424f48985b72f2a08c4b264ded0c8be9fd917",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские задания, созданные для NihongoAI. Допущены для обучения, оценки и поставки с приложением.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n5",
+              "title": "Количество, длительность и частота",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-n5-quantity-reading-shopping",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "e26d727c9e480417af83b3dd51f27e75cd3e48a4e316e524749cf5c03b51a9ed"
+                },
+                {
+                  "id": "recovery-n5-quantity-reading-meeting",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "3d4dbfde36bfb725d4c3e903b82b02078e42f1b9029b5bb7ee355844b5b3959e"
+                },
+                {
+                  "id": "recovery-n5-quantity-reading-class",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "ec4c9c220a3bfc604916505c362f49792354d7ef13052da2986bd24e21a4eea5"
+                },
+                {
+                  "id": "recovery-n5-quantity-reading-recycling",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "f04d8b76d2375c4569364d411e62587ce25057db013ce05dc5143cc9e36c70ad"
+                },
+                {
+                  "id": "practice-n5-quantity-reading",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "dd5f78b76f2c3234bd14ef334f19f006dc6a082ce23f56fb31b3b9ba13fea618"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n5-quantity-writing",
+      "title": "Письмо N5. Количество, длительность и частота",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n5-quantity-writing-v1",
+          "locator": "knowledge/recovery-n5-quantity-writing.json",
+          "sha256": "8e6b8167181fe6774afe9a1459b7fb2b89a33207719e5b3103e312b91b90cadf",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские задания, созданные для NihongoAI. Допущены для обучения, оценки и поставки с приложением.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n5",
+              "title": "Количество, длительность и частота",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-n5-quantity-writing-sheets-of-paper",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "44f139b3c845f38488bac22aa9a5bcd9a64ef630a4abe7dbc3d3dab7733ef49e"
+                },
+                {
+                  "id": "recovery-n5-quantity-writing-helpers",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "9df1c66870385ea8451a3e266af01ab8c6c275e41ac5eb113f5de7a6c2889dc9"
+                },
+                {
+                  "id": "recovery-n5-quantity-writing-start-and-duration",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "7c0498e62b9acbcdb3e7553f8b50321c137b6a25c41315724ffd866ac2cd5bd2"
+                },
+                {
+                  "id": "recovery-n5-quantity-writing-twice-per-month",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "2dbbf0e848464ec6b994f636553c57e2af4e3c38bf8c2a681e9a39e80ff5e101"
+                },
+                {
+                  "id": "practice-n5-quantity-writing",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "4416624ee8fc0e6202ee66604028cf3450685230a1d8c8ce681902a0faaeaa2d"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-transfer-quantity",
+      "title": "Самостоятельная проверка N5. Количество, длительность и частота",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-transfer-quantity-v1",
+          "locator": "knowledge/recovery-transfer-quantity.json",
+          "sha256": "64b541a0a2ea08938445476e1ef54edc1b2208de61ab097a87456b798b032413",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские задания, созданные для NihongoAI. Допущены для обучения, оценки и поставки с приложением.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n5",
+              "title": "Количество, длительность и частота",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-transfer-n5-quantity",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/0/exercise"
+                  },
+                  "sha256": "9ef8b6e4e8bc85c195b95fad6291bab871bfbc3b6b199feff1378287f69e229b"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n5-comparison-grammar",
+      "title": "Грамматика N5. Прошедшие описания и сравнение",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n5-comparison-grammar-v1",
+          "locator": "knowledge/recovery-n5-comparison-grammar.json",
+          "sha256": "b846c3438cc8f01a391957914a7acec73257ec280501116d1b21c41cadfcc886",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские задания, созданные для NihongoAI. Допущены для обучения, оценки и поставки с приложением.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n5",
+              "title": "Прошедшие описания и сравнение",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-n5-comparison-grammar-noun-na-past",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "790fd2c2e980c7fa7718a1792102e2665c4e767ec375cd412f574fba6598ce95"
+                },
+                {
+                  "id": "recovery-n5-comparison-grammar-past-negative",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "c9d2250f0a48cf5e920dda1992b6b6452ad025328408ba7f1a52e88294a94283"
+                },
+                {
+                  "id": "recovery-n5-comparison-grammar-comparison-direction",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "372434ea2a47b0d550120921e845f6f8bf27e59c66cb1862a9fd05cba4713b90"
+                },
+                {
+                  "id": "recovery-n5-comparison-grammar-superlative",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "58d1d63a9322170a00d8a88df0468b258df828913c2eda199d53455f30fd8cd8"
+                },
+                {
+                  "id": "practice-n5-comparison-grammar",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "8a33e4079b0c542b2c205b0441c0ed554243cbe3109eacf465a21663811e48fc"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n5-comparison-reading",
+      "title": "Чтение N5. Прошедшие описания и сравнение",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n5-comparison-reading-v1",
+          "locator": "knowledge/recovery-n5-comparison-reading.json",
+          "sha256": "d4ba4c566361342a6701e36493ffc661e30908a614534413d85bf03c861e7393",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские задания, созданные для NihongoAI. Допущены для обучения, оценки и поставки с приложением.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n5",
+              "title": "Прошедшие описания и сравнение",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-n5-comparison-reading-closed",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "c0335d3d3823bae101cd41a25dc191462844727ff24232dbfabf3d2fb4ad9294"
+                },
+                {
+                  "id": "recovery-n5-comparison-reading-hotel",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "0eab3ccb04df8022a4888d46fecaf0400fe57a37609d403758794398964a0e1b"
+                },
+                {
+                  "id": "recovery-n5-comparison-reading-coats",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "3a73eb19fbcd8fe79cb4bc25366703c3808338fbfff324cbe239f8b9f4e424d0"
+                },
+                {
+                  "id": "recovery-n5-comparison-reading-cakes",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "791a5a2f16f27dd8fe20f85e463782ff1669287ce5b28a584174a73ce177a611"
+                },
+                {
+                  "id": "practice-n5-comparison-reading",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "2a8d0aaa781bf4df73d4a21c4d8fd5d8f0b031da0b0aa14757009e3b2f092c16"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n5-comparison-writing",
+      "title": "Письмо N5. Прошедшие описания и сравнение",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n5-comparison-writing-v1",
+          "locator": "knowledge/recovery-n5-comparison-writing.json",
+          "sha256": "55d5378976dbf4c2d72a358af4855ea3e722ad0180deceee9917146347b6ee82",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские задания, созданные для NihongoAI. Допущены для обучения, оценки и поставки с приложением.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n5",
+              "title": "Прошедшие описания и сравнение",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-n5-comparison-writing-closed-day",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "af886fb0cbcd59c78c4b936bc2388752a65a71d0e19ae8b93a4b123240f552d6"
+                },
+                {
+                  "id": "recovery-n5-comparison-writing-quiet-cafe-cold-coffee",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "1c5461e85d1a8542172faaa21919c8cf44beaa1fac515bd5d6ec7e60d9fa55f8"
+                },
+                {
+                  "id": "recovery-n5-comparison-writing-thick-blankets",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "2210cb10365f42da46ca2ae5f7ececaf02874286fcfc02f71ed3ffad5c65d874"
+                },
+                {
+                  "id": "recovery-n5-comparison-writing-lowest-price",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "307ab8cd5e0b4393e98a9229ded86d6ec9e910e715952262275aeb961619aed0"
+                },
+                {
+                  "id": "practice-n5-comparison-writing",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "aa407c5d35c36f357d87729a24c60c5d5c3814566e4c4155c7697851436912fb"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-transfer-comparison",
+      "title": "Самостоятельная проверка N5. Прошедшие описания и сравнение",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-transfer-comparison-v1",
+          "locator": "knowledge/recovery-transfer-comparison.json",
+          "sha256": "43eaaf0614e4149f9ebce4970534bc16331b296c4f06eb0f45e2b7a037dd83f1",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские задания, созданные для NihongoAI. Допущены для обучения, оценки и поставки с приложением.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n5",
+              "title": "Прошедшие описания и сравнение",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-transfer-n5-comparison",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/0/exercise"
+                  },
+                  "sha256": "e0980f481f523fbc2212c48479573163e9c27e9e3de0fcf23c61ee3638514204"
+                }
+              ]
+            }
+          ]
+        }
+      ]
     }
   ]
 }
