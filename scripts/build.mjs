@@ -26,7 +26,7 @@ const target = resolve(process.argv[2] ?? join(root, 'dist'));
 const files = [
   'package.json', 'package-lock.json', 'server.mjs', 'Caddyfile.sqlite-lan', 'HOSTING.md', 'lib/course.mjs', 'lib/progress.mjs', 'lib/progress-state.mjs',
   'lib/course-assessment.mjs', 'lib/course-coverage.mjs', 'lib/source-registry.mjs', 'knowledge/sources.json', 'knowledge/coverage.json',
-  'lib/skill-progress.mjs',
+  'lib/skill-progress.mjs', 'lib/study-activity.mjs',
   'lib/foundations-course.mjs', 'knowledge/foundations.json', 'knowledge/transfers.json',
   'lib/lesson-route-flow.mjs', 'lib/lesson-routes.mjs', 'lib/lesson-route-progress.mjs', 'knowledge/lesson-routes.json',
   'lib/recovery-bank.mjs', 'lib/recovery-flow.mjs', 'lib/recovery-progress.mjs', 'lib/lesson-audio.mjs', 'lib/recovery-editions.mjs',

@@ -6,6 +6,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import pg from 'pg';
 import { loadCourse } from '../lib/course.mjs';
 import { openPostgresProgress } from '../lib/postgres-progress.mjs';
+import { studyActivityPeriod } from '../lib/study-activity.mjs';
 import { createTutor } from '../lib/tutor.mjs';
 
 const image = 'postgres:17-alpine';
@@ -86,6 +87,24 @@ try {
   assert.equal(await first.studyMinutes(), 20);
   assert.equal(await second.importHistory(exported), 0);
   console.log('PostgreSQL: длительность изолирована между профилями, сохраняется после переподключения и переносится с историей.');
+
+  const exerciseId = course.lessons[0].exercises[0].id;
+  const requestId = randomUUID();
+  const attempt = { requestId, exerciseId, mode: 'lesson', correct: true };
+  assert.equal(await first.record(attempt), true);
+  assert.equal(await first.record(attempt), true);
+  assert.equal(await first.record({
+    requestId: randomUUID(), exerciseId: course.diagnostic[0].id, mode: 'diagnostic', correct: true,
+  }), true);
+  const period = studyActivityPeriod('UTC');
+  const activity = period.summarize(await first.studyActivity(period));
+  assert.equal(activity.scope, 'classic');
+  assert.equal(activity.profileId, exported.profile.id);
+  for (const [kind, expected] of [['practice', 1], ['diagnostic', 1], ['cards', 0]]) {
+    assert.equal(activity.days.reduce((total, day) => total + day[kind], 0), expected);
+    assert.ok(period.summarize(await second.studyActivity(period)).days.every(day => day[kind] === 0));
+  }
+  console.log('PostgreSQL: сводка охватывает классические задания, повтор запроса не удваивает учёт.');
 
   const provider = { type: 'simulated', units: 6, async answer() {
     await delay(50);

@@ -25,6 +25,7 @@ const comma = new Intl.NumberFormat('ru-RU');
 const format = value => comma.format(value);
 const cardDate = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium', timeStyle: 'short' });
 const candidateDate = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+const activityDate = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'long', timeZone: 'UTC' });
 const coverageLevels = ['N5', 'N4', 'N3', 'N2', 'N1'];
 const learningEntryLevels = ['unknown', ...coverageLevels];
 const cardRatings = {
@@ -76,6 +77,7 @@ let coverageView;
 let lastCoverageLevel = coverageLevels[0];
 let skillProgressView;
 let lastSkillProgressLevel;
+let studyActivityView;
 let sessionRequest;
 let offlineReading;
 let offlineLibraryCheck;
@@ -911,6 +913,99 @@ async function loadSkillProgress(active) {
   }
 }
 
+function studyActivityPanel() {
+  return `<section class="progress-list study-activity" id="study-activity" aria-labelledby="study-activity-heading">
+    <h2 id="study-activity-heading">Учебная активность</h2>
+    <div class="study-activity-period" role="group" aria-label="Период учебной активности">
+      <button class="button primary" type="button" data-action="study-activity-period" data-days="7"
+        aria-controls="study-activity-results" aria-pressed="true">7 дней</button>
+      <button class="button outline" type="button" data-action="study-activity-period" data-days="30"
+        aria-controls="study-activity-results" aria-pressed="false">30 дней</button>
+    </div>
+    <div id="study-activity-results" aria-live="polite"></div>
+  </section>`;
+}
+
+function validStudyActivity(data, active) {
+  if (data?.formatVersion !== 1 || typeof data.profileId !== 'string' || !data.profileId ||
+      typeof active.profileId === 'string' && data.profileId !== active.profileId ||
+      data.timeZone !== active.timeZone || !['local', 'classic'].includes(data.scope) ||
+      !Array.isArray(data.days) || data.days.length !== 30) return false;
+  let priorDate;
+  return data.days.every(day => {
+    if (typeof day?.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/u.test(day.date)) return false;
+    const time = Date.parse(day.date + 'T00:00:00Z');
+    if (!Number.isFinite(time) || new Date(time).toISOString().slice(0, 10) !== day.date ||
+        priorDate !== undefined && time - priorDate !== 86400000) return false;
+    priorDate = time;
+    return [day.practice, day.diagnostic, day.cards].every(count => Number.isSafeInteger(count) && count >= 0);
+  });
+}
+
+function studyActivityContent(active, detailsOpen) {
+  const { scope } = active.data;
+  const days = active.data.days.slice(-active.period);
+  const local = scope === 'local';
+  const categories = [['practice', 'Практика'], ['diagnostic', 'Диагностика']];
+  if (local) categories.push(['cards', 'Карточки']);
+  const activeDays = days.filter(day => categories.some(([key]) => day[key] > 0)).length;
+  return `<p class="study-activity-count" data-study-activity-count tabindex="-1">
+      Дней занятий: <strong>${format(activeDays)} из ${format(active.period)}</strong>
+    </p>
+    ${activeDays ? '' : '<p class="meta">В этом периоде пока нет сохранённых действий.</p>'}
+    <details class="study-activity-details"${detailsOpen ? ' open' : ''}>
+      <summary>Подробности по дням</summary>
+      <p class="meta">День считается учебным, если в нём сохранено хотя бы одно действие из списка. Даты показаны
+        в часовом поясе ${escape(active.data.timeZone)}. Выбранные минуты и паузы не учитываются.</p>
+      <p class="meta">${local
+        ? 'Практика включает ответы в обычных уроках, повторении, основах, пошаговых уроках, отложенных проверках и практике по навыкам. Диагностика включает ответы стартовой проверки и завершённые проверки навыков. Для карточек учитываются сохранённые оценки повторений. Отменённые оценки исключаются.'
+        : 'В этом профиле учитываются ответы в обычных уроках и стартовой диагностике.'}</p>
+      <ul class="study-activity-days">${days.slice().reverse().map(day =>
+        `<li data-study-activity-date="${day.date}">
+          <time datetime="${day.date}">${escape(activityDate.format(new Date(day.date + 'T00:00:00Z')))}</time>
+          <dl>${categories.map(([key, title]) =>
+            `<div><dt>${title}</dt><dd>${format(day[key])}</dd></div>`).join('')}</dl>
+        </li>`).join('')}</ul>
+    </details>`;
+}
+
+function renderStudyActivity(active) {
+  const target = main.querySelector('#study-activity-results');
+  if (!target || studyActivityView !== active || offline.profileId !== active.profileId ||
+      active.controller.signal.aborted || readRoute().page !== 'progress') return;
+  const hadFocus = target.contains(document.activeElement);
+  const detailsOpen = target.querySelector('.study-activity-details')?.open;
+  target.innerHTML = active.error
+    ? `<p class="form-error" role="alert">${escape(active.error)}</p>
+       <button class="button outline" type="button" data-action="study-activity-reload">Загрузить ещё раз</button>`
+    : active.data ? studyActivityContent(active, detailsOpen)
+      : '<p role="status" tabindex="-1">Загружаем учебную активность…</p>';
+  if (hadFocus) target.querySelector('[data-action="study-activity-reload"], [data-study-activity-count], [role="status"]')?.focus();
+}
+
+async function loadStudyActivity(active) {
+  if (active.busy || studyActivityView !== active) return;
+  active.busy = true;
+  active.error = '';
+  renderStudyActivity(active);
+  try {
+    const params = new URLSearchParams({ timeZone: active.timeZone });
+    const data = await request('study-activity?' + params, {
+      signal: AbortSignal.any([active.controller.signal, AbortSignal.timeout(8000)]),
+    });
+    if (studyActivityView !== active || active.controller.signal.aborted || offline.profileId !== active.profileId) return;
+    if (!validStudyActivity(data, active)) throw new Error('Сервер вернул неполные данные активности.');
+    active.data = data;
+  } catch (error) {
+    if (!active.controller.signal.aborted) {
+      active.error = error.status ? error.message : 'Не удалось загрузить учебную активность.';
+    }
+  } finally {
+    active.busy = false;
+    renderStudyActivity(active);
+  }
+}
+
 function progressPage() {
   const diagnostics = Object.keys(state.diagnostics).length;
   const accuracy = state.attempts ? Math.round(state.correct / state.attempts * 100) + '%' : '—';
@@ -924,6 +1019,7 @@ function progressPage() {
     <section class="learning-entry-progress" id="learning-entry-progress"${learningEntryView?.saved ? '' : ' hidden'}>
       ${learningEntryProfileContent()}
     </section>
+    ${studyActivityPanel()}
     ${skillProgressPanel()}
     <section class="progress-list" aria-labelledby="your-lessons"><h2 id="your-lessons">Результаты по урокам</h2>
       ${course.lessons.map(lesson => {
@@ -1114,6 +1210,7 @@ function render(focus = true) {
   coverageView?.controller.abort();
   coverageView?.local?.controller?.abort();
   skillProgressView?.controller.abort();
+  studyActivityView?.controller.abort();
   foundationsView?.controller?.abort();
   closeLessonRoute?.();
   closeLessonRoute = null;
@@ -1170,6 +1267,10 @@ function render(focus = true) {
   skillProgressView = page === 'progress' ? {
     level: lastSkillProgressLevel ?? (coverageLevels.includes(previousLevel) ? previousLevel : 'N5'),
     profileId: offline.profileId, controller: new AbortController(), levels: null, busy: false, error: '',
+  } : null;
+  studyActivityView = page === 'progress' ? {
+    period: 7, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
+    controller: new AbortController(), profileId: offline.profileId, data: null, busy: false, error: '',
   } : null;
   if (coverageView) lastCoverageLevel = coverageView.level;
   updateNav();
@@ -1237,6 +1338,7 @@ function render(focus = true) {
   }
   if (planView) void loadPlan(planView);
   if (skillProgressView) void loadSkillProgress(skillProgressView);
+  if (studyActivityView) void loadStudyActivity(studyActivityView);
   if (page === 'recovery') {
     closeRecovery = mountRecovery(main.querySelector('#recovery-workspace'), {
       skillId: route.skillId, profileId: offline.profileId, request, escape, feedbackSource,
@@ -4323,6 +4425,23 @@ main.addEventListener('click', event => {
   const action = control?.dataset.action;
   if (action === 'skill-progress-reload' && skillProgressView) {
     void loadSkillProgress(skillProgressView);
+    return;
+  }
+  if (action === 'study-activity-reload' && studyActivityView) {
+    void loadStudyActivity(studyActivityView);
+    return;
+  }
+  if (action === 'study-activity-period' && studyActivityView) {
+    const period = Number(control.dataset.days);
+    if (![7, 30].includes(period) || studyActivityView.period === period) return;
+    studyActivityView.period = period;
+    for (const option of main.querySelectorAll('#study-activity [data-action="study-activity-period"]')) {
+      const selected = option === control;
+      option.setAttribute('aria-pressed', String(selected));
+      option.classList.toggle('primary', selected);
+      option.classList.toggle('outline', !selected);
+    }
+    renderStudyActivity(studyActivityView);
     return;
   }
   if (action?.startsWith('foundation-')) {

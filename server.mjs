@@ -48,6 +48,7 @@ import { defaultProfileDir, progressFilename } from './lib/profile.mjs';
 import { openKnowledgeStore } from './lib/knowledge-store.mjs';
 import { loadSourceRegistry } from './lib/source-registry.mjs';
 import { buildSkillProgress } from './lib/skill-progress.mjs';
+import { studyActivityPeriod } from './lib/study-activity.mjs';
 import { buildStudyPlan, senseiSessionDurations, studyDurations } from './lib/study-plan.mjs';
 import { createSimulatedTutorProvider, createTutor } from './lib/tutor.mjs';
 
@@ -1314,6 +1315,13 @@ async function localRecoveryPractice(request) {
   };
 }
 
+async function localStudyActivity(request) {
+  const { searchParams } = new URL(request.url, 'http://localhost');
+  const period = studyActivityPeriod(searchParams.get('timeZone') ?? 'UTC');
+  if (!period) throw new RequestError(400, 'Не удалось определить часовой пояс.');
+  return period.summarize(await progress.studyActivity(period));
+}
+
 async function localSkillProgress() {
   const supplements = [];
   function add(topicId, skills, questions, evidence) {
@@ -1823,6 +1831,8 @@ const server = createServer(async (request, response) => {
       json(response, 200, coverageWithPractice());
     } else if (method === 'GET' && path === '/api/skill-progress') {
       json(response, 200, await localSkillProgress());
+    } else if (method === 'GET' && path === '/api/study-activity') {
+      json(response, 200, await localStudyActivity(request));
     } else if (method === 'GET' && path === '/api/coverage/local') {
       json(response, 200, await localCoverage(request));
     } else if ((method === 'GET' || method === 'PUT') && path === '/api/study-plan') {

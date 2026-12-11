@@ -1,0 +1,185 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import test from 'node:test';
+import { progressFilename } from '../lib/profile.mjs';
+import { launch } from '../scripts/qa-server.mjs';
+
+const root = resolve(import.meta.dirname, '..');
+const homeTimeZone = 'Asia/Krasnoyarsk';
+const zero = { practice: 0, diagnostic: 0, cards: 0 };
+
+async function request(server, path, input, { status = 200, method = input === undefined ? 'GET' : 'POST' } = {}) {
+  const response = await fetch(server.url + '/api/' + path, input === undefined ? { method } : {
+    method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input),
+  });
+  const body = await response.json();
+  assert.equal(response.status, status, JSON.stringify(body));
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+  return body;
+}
+
+function localDate(timeZone, date) {
+  const parts = new Intl.DateTimeFormat('en', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' })
+    .formatToParts(date);
+  const value = type => parts.find(part => part.type === type).value;
+  return [value('year'), value('month'), value('day')].join('-');
+}
+
+function shiftDay(day, offset) {
+  const date = new Date(day + 'T00:00:00.000Z');
+  date.setUTCDate(date.getUTCDate() + offset);
+  return date.toISOString().slice(0, 10);
+}
+
+async function activity(server, profileId, timeZone) {
+  const start = new Date();
+  const path = timeZone ? 'study-activity?' + new URLSearchParams({ timeZone }) : 'study-activity';
+  const result = await request(server, path);
+  const end = new Date();
+  const expectedTimeZone = timeZone ?? 'UTC';
+  assert.deepEqual(Object.keys(result).sort(), ['days', 'formatVersion', 'profileId', 'scope', 'timeZone']);
+  assert.equal(result.formatVersion, 1);
+  assert.equal(result.profileId, profileId);
+  assert.equal(result.scope, 'local');
+  assert.equal(result.timeZone, expectedTimeZone);
+  assert.equal(result.days.length, 30);
+  const last = result.days.at(-1).date;
+  assert.ok([localDate(expectedTimeZone, start), localDate(expectedTimeZone, end)].includes(last), last);
+  assert.deepEqual(result.days.map(day => day.date), Array.from({ length: 30 }, (_, index) => shiftDay(last, index - 29)));
+  for (const day of result.days) {
+    assert.deepEqual(Object.keys(day).sort(), ['cards', 'date', 'diagnostic', 'practice']);
+    for (const field of Object.keys(zero)) assert.ok(Number.isSafeInteger(day[field]) && day[field] >= 0);
+  }
+  return result.days;
+}
+
+function assertActivity(days, expected) {
+  for (const day of days) assert.deepEqual(day, { date: day.date, ...zero, ...expected[day.date] });
+  for (const date of Object.keys(expected)) assert.ok(days.some(day => day.date === date), date);
+}
+
+function totals(days) {
+  return days.reduce((sum, day) => ({
+    practice: sum.practice + day.practice, diagnostic: sum.diagnostic + day.diagnostic, cards: sum.cards + day.cards,
+  }), zero);
+}
+
+const attempt = (exerciseId, mode, answer) => ({ exerciseId, mode, answer, requestId: randomUUID() });
+
+test('Сводка показывает ровно 30 дней и отклоняет неверный часовой пояс; выбранные минуты не считаются', async () => {
+  const workspace = await mkdtemp(join(tmpdir(), 'nihongo-activity-empty-'));
+  let server;
+  try {
+    server = await launch(root, workspace);
+    const { profileId } = await request(server, 'session');
+    assert.equal(typeof profileId, 'string');
+    assert.notEqual(profileId, '');
+    assertActivity(await activity(server, profileId), {});
+    assertActivity(await activity(server, profileId, homeTimeZone), {});
+    for (const path of ['study-activity?timeZone=', 'study-activity?timeZone', 'study-activity?timeZone=Mars%2FOlympus']) {
+      const { error } = await request(server, path, undefined, { status: 400 });
+      assert.equal(typeof error, 'string');
+      assert.ok(error.trim());
+    }
+
+    assert.equal((await request(server, 'study-plan', { minutes: 20 }, { method: 'PUT' })).minutes, 20);
+    const before = await request(server, 'progress/export');
+    assert.equal(before.preferences.studyMinutes, 20);
+    assertActivity(await activity(server, profileId, homeTimeZone), {});
+    assert.deepEqual(await request(server, 'progress/export'), before);
+  } finally {
+    await server?.stop();
+    await rm(workspace, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  }
+});
+
+test('Сводка разделяет практику и диагностику, учитывает пояс и переживает повтор и перезапуск', async () => {
+  const workspace = await mkdtemp(join(tmpdir(), 'nihongo-activity-attempts-'));
+  const failed = attempt('introductions-topic', 'lesson', 'を');
+  const corrected = attempt('introductions-topic', 'review', 'は');
+  const diagnostic = attempt('diagnostic-introductions', 'diagnostic', 'を・です');
+  const old = attempt('introductions-topic', 'lesson', 'を');
+  let server;
+  try {
+    server = await launch(root, workspace);
+    const { profileId } = await request(server, 'session');
+    const accepted = await request(server, 'attempts', failed);
+    assert.equal(accepted.result.correct, false);
+    assert.deepEqual(await request(server, 'attempts', failed), accepted);
+    await request(server, 'attempts', { ...failed, answer: 'は' }, { status: 409 });
+    assert.equal((await request(server, 'attempts', corrected)).result.correct, true);
+    assert.equal((await request(server, 'attempts', diagnostic)).result.correct, false);
+    assert.equal((await request(server, 'attempts', old)).result.correct, false);
+    assert.deepEqual(totals(await activity(server, profileId, homeTimeZone)), { practice: 3, diagnostic: 1, cards: 0 });
+
+    const utcToday = localDate('UTC', new Date());
+    const utcDay = shiftDay(utcToday, -5);
+    const expired = shiftDay(utcToday, -31);
+    await server.stop();
+    {
+      // Move only the four synthetic fixtures to check midnight in a fixed-offset IANA zone.
+      using database = new DatabaseSync(join(workspace, progressFilename));
+      const write = database.prepare('UPDATE attempts SET created_at = ? WHERE request_id = ?');
+      for (const item of [failed, corrected, diagnostic]) {
+        assert.equal(write.run(utcDay + 'T19:30:00.000Z', item.requestId).changes, 1);
+      }
+      assert.equal(write.run(expired + 'T19:30:00.000Z', old.requestId).changes, 1);
+    }
+    server = await launch(root, workspace);
+    const expected = { practice: 2, diagnostic: 1, cards: 0 };
+    assertActivity(await activity(server, profileId), { [utcDay]: expected });
+    assertActivity(await activity(server, profileId, homeTimeZone), { [shiftDay(utcDay, 1)]: expected });
+    const history = await request(server, 'progress/export');
+    assert.equal(history.attempts.length, 4);
+    await request(server, 'attempts', failed);
+    assertActivity(await activity(server, profileId, homeTimeZone), { [shiftDay(utcDay, 1)]: expected });
+    assert.deepEqual(await request(server, 'progress/export'), history);
+  } finally {
+    await server?.stop();
+    await rm(workspace, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  }
+});
+
+test('Повторная доставка и отмена оценки карточки согласованы со сводкой активности', async () => {
+  const workspace = await mkdtemp(join(tmpdir(), 'nihongo-activity-cards-'));
+  let server;
+  try {
+    server = await launch(root, workspace);
+    const { profileId } = await request(server, 'session');
+    const successful = attempt('introductions-topic', 'lesson', 'は');
+    assert.equal((await request(server, 'attempts', successful)).result.correct, true);
+    const cards = await request(server, 'cards');
+    const card = cards.cards.find(item => item.id === 'card-introductions-topic');
+    assert.ok(card);
+    await request(server, 'cards/reveal', { cardId: card.id });
+    assert.deepEqual(totals(await activity(server, profileId, homeTimeZone)), { practice: 1, diagnostic: 0, cards: 0 });
+
+    const rating = {
+      cardId: card.id, contentVersion: card.contentVersion, revision: card.revision, rating: 'good', requestId: randomUUID(),
+    };
+    const saved = await request(server, 'cards/review', rating);
+    assert.deepEqual(await request(server, 'cards/review', rating), saved);
+    const afterReview = await activity(server, profileId, homeTimeZone);
+    const ratedDay = localDate(homeTimeZone, new Date(saved.reviewedAt));
+    assert.equal(afterReview.find(day => day.date === ratedDay).cards, 1);
+    assert.deepEqual(totals(afterReview), { practice: 1, diagnostic: 0, cards: 1 });
+
+    const undo = { cardId: card.id, contentVersion: card.contentVersion, revision: saved.card.revision,
+      requestId: randomUUID(), reviewRequestId: rating.requestId };
+    const undone = await request(server, 'cards/undo', undo);
+    assert.deepEqual(await request(server, 'cards/undo', undo), undone);
+    assert.deepEqual(totals(await activity(server, profileId, homeTimeZone)), { practice: 1, diagnostic: 0, cards: 0 });
+    await server.stop();
+    server = await launch(root, workspace);
+    assert.deepEqual(await request(server, 'cards/undo', undo), undone);
+    assert.deepEqual(await request(server, 'cards/review', rating), saved);
+    assert.deepEqual(totals(await activity(server, profileId, homeTimeZone)), { practice: 1, diagnostic: 0, cards: 0 });
+  } finally {
+    await server?.stop();
+    await rm(workspace, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  }
+});
