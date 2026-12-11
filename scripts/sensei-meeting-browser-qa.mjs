@@ -79,8 +79,10 @@ try {
   page.on('request', request => {
     const path = new URL(request.url());
     if (path.pathname !== '/api/sensei-conversation') return;
-    if (request.method() === 'POST') posts.push(request.postDataJSON());
-    if (path.searchParams.has('hint')) hints.push(Object.fromEntries(path.searchParams));
+    if (request.method() !== 'POST') return;
+    const input = request.postDataJSON();
+    posts.push(input);
+    if (input.action === 'hint') hints.push(input);
   });
 
   for (const cafe of cafeDrafts) {
@@ -126,7 +128,9 @@ try {
   await press(button('Подсказка'));
   await page.locator('.sensei-cafe-hint').waitFor();
   assert.equal(hints.length, 1);
-  assert.equal(hints[0].mode, 'meeting');
+  assert.equal(hints[0].version, version);
+  assert.equal(hints[0].level, 1);
+  assert.equal(hints[0].stepId, opened.step.id);
   assert.equal(hints[0].sessionId, opened.session.id);
   await press(button('Продолжить'));
   assert.equal(await textbox().inputValue(), 'すみません、');

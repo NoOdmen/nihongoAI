@@ -54,8 +54,13 @@ try {
   });
   await page.route(/\/api\/sensei-conversation(?:\?|$)/u, async route => {
     const req = route.request();
-    if (new URL(req.url()).searchParams.get('hint') === '1') hintCalls += 1;
-    if (req.method() === 'POST' && req.postDataJSON().action === 'submit') attempts.push(req.postDataJSON());
+    const input = req.method() === 'POST' ? req.postDataJSON() : null;
+    if (input?.action === 'hint') {
+      assert.equal(input.level, 1);
+      assert.equal(input.stepId, 'order-tea');
+      hintCalls += 1;
+    }
+    if (input?.action === 'submit') attempts.push(input);
     const response = await route.fetch();
     assert.equal(response.status(), 200);
     const data = await response.json();

@@ -28,6 +28,10 @@ const transferMeetingPlace = 'sensei-transfer-meeting-place';
 const transferMeetingTime = 'sensei-transfer-meeting-time';
 const transferMeetingConfirmation = 'sensei-transfer-meeting-confirmation';
 const addHours = (date, hours) => new Date(date.getTime() + hours * 3600000);
+const dropHintSchema = `
+  DROP TABLE sensei_conversation_hints;
+  ALTER TABLE sensei_conversation_attempts DROP COLUMN requested_assisted;
+`;
 const dropMeetingColumns = `
   ALTER TABLE sensei_conversation_sessions DROP COLUMN meeting_place;
   ALTER TABLE sensei_conversation_sessions DROP COLUMN meeting_time;
@@ -62,8 +66,9 @@ async function submitInParallel(file, deliveries, method = 'submit', when = now)
       }
     });
   `;
-  const workers = deliveries.map(input => new Worker(source, {
-    eval: true, workerData: { file, gate, moduleUrl, method, input, now: when },
+  const workers = deliveries.map((input, index) => new Worker(source, {
+    eval: true, workerData: { file, gate, moduleUrl, method: typeof method === 'string' ? method : method[index],
+      input, now: when },
   }));
   try {
     await Promise.all(workers.map(worker => once(worker, 'message')));
@@ -84,6 +89,156 @@ function practiceAttempt(sessionId, overrides = {}) {
 function transferAttempt(sessionId, overrides = {}) {
   return { sessionId, requestId: randomUUID(), itemId: transferDrink, answer: privateAnswer, correct: false, ...overrides };
 }
+
+test('подсказки открываются явно по очереди, учитываются при ответе и не смешиваются между сценами', () => {
+  using database = new DatabaseSync(':memory:');
+  migrateProgress(database);
+  const progress = openSenseiConversationProgress(database);
+  const cafe = progress.start(sessionRequest(), now);
+  const free = progress.start(sessionRequest(null, freeVersion), now);
+  const meeting = progress.start(sessionRequest(null, meetingVersion), now);
+  const hint = { version, sessionId: cafe.id, stepId: 'order-tea', stepIndex: 0, level: 1 };
+  assert.equal(Object.hasOwn(progress.exportHistory(), 'hints'), false);
+  assert.equal(progress.recordHint({ ...hint, level: 2 }, now), null);
+  for (const change of [{ version: freeVersion }, { sessionId: free.id }, { stepIndex: 1 }, { level: '1' }]) {
+    assert.equal(progress.recordHint({ ...hint, ...change }, now), null);
+  }
+  assert.equal(progress.recordHint(hint, new Date(NaN)), null);
+
+  const prior = attempt(cafe.id, 0, { stepId: 'order-tea', result: 'retry' });
+  assert.equal(progress.submit(prior, now).feedback.assisted, false);
+  assert.equal(progress.recordHint({ ...hint, stepId: 'takeaway' }, now), null);
+  assert.equal(progress.recordHint(hint, now), 1);
+  assert.equal(progress.recordHint(hint, later), 1);
+  assert.equal(progress.recordHint({ ...hint, level: 2 }, later), 2);
+  assert.equal(progress.recordHint(hint, later), 2);
+  assert.equal(progress.recordHint({ ...hint, level: 2 }, later), 2);
+  assert.deepEqual(progress.current(version), cafe);
+  assert.equal(progress.hintLevel(cafe.id, 'order-tea'), 2);
+  assert.equal(progress.hintLevel(free.id, 'order-tea'), 0);
+  assert.equal(progress.hintLevel(meeting.id, 'order-tea'), 0);
+  assert.equal(progress.exportHistory().attempts.length, 1);
+  assert.equal(progress.submit(prior, later).feedback.assisted, false);
+  assert.equal(progress.submit({ ...prior, assisted: true }, later), null);
+  const accepted = attempt(cafe.id, 0, { stepId: 'order-tea' });
+  assert.equal(progress.submit(accepted, later).feedback.assisted, true);
+  assert.equal(progress.submit(accepted, later).feedback.assisted, true);
+  assert.equal(progress.submit({ ...accepted, assisted: true }, later), null);
+  assert.equal(progress.recordHint(hint, later), null);
+  assert.equal(progress.recordHint({ ...hint, stepIndex: 1 }, later), null);
+  assert.equal(progress.hintLevel(cafe.id, 'order-tea'), 0);
+  assert.equal(progress.submit(attempt(cafe.id, 1, { stepId: 'takeaway', assisted: true }), later).feedback.assisted, true);
+  assert.equal(progress.recordHint({ ...hint, stepId: 'takeaway', stepIndex: 1 }, later), null);
+
+  const freeHint = { ...hint, version: freeVersion, sessionId: free.id };
+  assert.equal(progress.recordHint(freeHint, now), 1);
+  assert.equal(progress.submit(attempt(free.id, 0, { version: freeVersion, stepId: 'takeaway' }), now), null);
+  const meetingHint = { ...hint, version: meetingVersion, sessionId: meeting.id, stepId: 'meeting-place' };
+  assert.equal(progress.recordHint(meetingHint, now), 1);
+  assert.equal(progress.submit(attempt(meeting.id, 0, {
+    version: meetingVersion, stepId: 'meeting-place', stepCount: 1, facts: { meetingPlace: 'east-exit' },
+  }), later).feedback.assisted, true);
+  assert.deepEqual(progress.report(meetingVersion).attempts, [{ stepId: 'meeting-place', outcome: 'accepted', assisted: true }]);
+  assert.ok(progress.transferSchedule(addHours(later, 72)).some(item =>
+    item.sessionId === meeting.id && item.itemId === transferMeetingPlace && item.status === 'due'));
+  const exported = progress.exportHistory();
+  assert.deepEqual(exported.hints.map(({ sequence, ...event }) => event), [
+    { sessionId: cafe.id, stepId: 'order-tea', stepIndex: 0, level: 1, createdAt: now.toISOString() },
+    { sessionId: cafe.id, stepId: 'order-tea', stepIndex: 0, level: 2, createdAt: later.toISOString() },
+    { sessionId: free.id, stepId: 'order-tea', stepIndex: 0, level: 1, createdAt: now.toISOString() },
+    { sessionId: meeting.id, stepId: 'meeting-place', stepIndex: 0, level: 1, createdAt: now.toISOString() },
+  ]);
+  assert.equal(JSON.stringify(exported).includes(privateAnswer), false);
+});
+
+test('миграция v22, резерв и перезапуск сохраняют подсказку и прежние квитанции', async () => {
+  const workspace = await mkdtemp(join(tmpdir(), 'nihongo-sensei-hints-'));
+  const source = join(workspace, 'source');
+  const file = join(source, progressFilename);
+  const snapshot = join(workspace, 'snapshot');
+  const restored = join(workspace, 'restored');
+  const course = loadCourse(join(import.meta.dirname, '..', 'public', 'course.json'));
+  try {
+    await mkdir(source);
+    let prior;
+    let assistedPrior;
+    let hint;
+    let unchanged;
+    const previous = openProgress(file, course);
+    try {
+      const progress = previous.senseiConversationProgress;
+      const { id } = progress.start(sessionRequest(null, freeVersion), now);
+      const base = { version: freeVersion, stepId: 'order-tea', result: 'retry' };
+      prior = attempt(id, 0, base);
+      assistedPrior = attempt(id, 0, { ...base, assisted: true });
+      progress.submit(prior, now);
+      progress.submit(assistedPrior, now);
+      hint = { version: freeVersion, sessionId: id, stepId: 'order-tea', stepIndex: 0, level: 1 };
+      unchanged = previous.exportHistory();
+    } finally {
+      previous.close();
+    }
+    {
+      using database = new DatabaseSync(file);
+      database.exec(dropHintSchema);
+      database.exec('PRAGMA user_version = 22');
+    }
+    const migrated = openProgress(file, course);
+    try {
+      assert.deepEqual(migrated.exportHistory(), unchanged);
+      const progress = migrated.senseiConversationProgress;
+      assert.equal(progress.recordHint(hint, later), 1);
+      await backupProfile(source, snapshot);
+    } finally {
+      migrated.close();
+    }
+    await restoreProfile(snapshot, restored);
+    for (const directory of [source, restored]) {
+      const reloaded = openProgress(join(directory, progressFilename), course);
+      try {
+        const progress = reloaded.senseiConversationProgress;
+        assert.equal(progress.hintLevel(hint.sessionId, hint.stepId), 1);
+        assert.equal(progress.recordHint(hint, addHours(later, 1)), 1);
+        assert.equal(progress.submit(prior, later).feedback.assisted, false);
+        assert.equal(progress.submit(assistedPrior, later).feedback.assisted, true);
+        assert.equal(progress.submit({ ...assistedPrior, assisted: false }, later), null);
+        assert.equal(reloaded.exportHistory().senseiConversation.hints[0].createdAt, later.toISOString());
+        const accepted = attempt(hint.sessionId, 0, { version: freeVersion, stepId: hint.stepId });
+        assert.equal(progress.submit(accepted, later).feedback.assisted, true);
+      } finally {
+        reloaded.close();
+      }
+    }
+  } finally {
+    await rm(workspace, { recursive: true, force: true, maxRetries: 3 });
+  }
+});
+
+test('параллельное открытие пишет один уровень, а гонка с ответом учитывает порядок транзакций', async () => {
+  const workspace = await mkdtemp(join(tmpdir(), 'nihongo-sensei-hints-race-'));
+  const file = join(workspace, progressFilename);
+  try {
+    using database = new DatabaseSync(file);
+    migrateProgress(database);
+    const progress = openSenseiConversationProgress(database);
+    const { id } = progress.start(sessionRequest(), now);
+    const hint = { version, sessionId: id, stepId: 'order-tea', stepIndex: 0, level: 1 };
+    assert.deepEqual(await submitInParallel(file, [hint, hint], 'recordHint'), [1, 1]);
+    assert.equal(progress.exportHistory().hints.length, 1);
+    assert.equal(progress.submit(attempt(id, 0, { stepId: 'order-tea' }), now).feedback.assisted, true);
+    const nextHint = { ...hint, stepId: 'takeaway', stepIndex: 1 };
+    const next = attempt(id, 1, { stepId: 'takeaway' });
+    const [opened, accepted] = await submitInParallel(file, [nextHint, next], ['recordHint', 'submit'], later);
+    assert.ok(opened === null || opened === 1);
+    assert.equal(accepted.session.status, 'completed');
+    assert.equal(accepted.feedback.assisted, opened === 1);
+    assert.equal(progress.exportHistory().hints.length, opened === 1 ? 2 : 1);
+    assert.equal(progress.submit(next, later).feedback.assisted, accepted.feedback.assisted);
+    assert.equal(progress.recordHint(nextHint, later), null);
+  } finally {
+    await rm(workspace, { recursive: true, force: true, maxRetries: 3 });
+  }
+});
 
 test('запуск и повтор используют CAS текущего прохождения и разделяют версии', () => {
   using database = new DatabaseSync(':memory:');
@@ -306,6 +461,7 @@ test('миграция с v18, второе соединение, перезап
     {
       using database = new DatabaseSync(file);
       database.exec(`
+        DROP TABLE sensei_conversation_hints;
         DROP TABLE sensei_conversation_practice_attempts;
         DROP TABLE sensei_conversation_attempts;
         DROP TABLE sensei_conversation_sessions;
@@ -320,7 +476,7 @@ test('миграция с v18, второе соединение, перезап
       assert.deepEqual(profile.exportHistory(), unchanged);
       using peerDatabase = new DatabaseSync(file);
       assert.equal(peerDatabase.prepare('PRAGMA user_version').get().user_version, progressSchemaVersion);
-      assert.equal(progressSchemaVersion, 22);
+      assert.equal(progressSchemaVersion, 23);
       const peer = openSenseiConversationProgress(peerDatabase);
       const request = sessionRequest();
       const initial = profile.senseiConversationProgress.start(request, now);
@@ -385,6 +541,7 @@ test('профиль v19 сохраняет прежние квитанции и
 
     {
       using database = new DatabaseSync(file);
+      database.exec(dropHintSchema);
       database.exec(dropMeetingColumns);
       database.exec(`
         DROP TABLE sensei_conversation_practice_attempts;
@@ -576,6 +733,7 @@ test('миграция v20 и последующий резерв сохраня
 
     {
       using database = new DatabaseSync(file);
+      database.exec(dropHintSchema);
       database.exec(dropMeetingColumns);
       database.exec('DROP TABLE sensei_conversation_practice_attempts; PRAGMA user_version = 20');
     }
@@ -765,7 +923,7 @@ test('повторная доставка переноса атомарна, а 
 
     using reopened = new DatabaseSync(file);
     const progress = openSenseiConversationProgress(reopened);
-    assert.equal(reopened.prepare('PRAGMA user_version').get().user_version, 22);
+    assert.equal(reopened.prepare('PRAGMA user_version').get().user_version, progressSchemaVersion);
     assert.deepEqual(progress.transferSchedule(due), [{
       sessionId: session.id, itemId: transferSugar, status: 'complete', dueAt: due.toISOString(),
     }]);
@@ -958,12 +1116,12 @@ test('квитанция из неподходящей сцены не закр�
   assert.deepEqual(receipt, { itemId: transferMeetingPlace, correct: true, attempts: 1, passed: true });
 });
 
-test('миграция v21 и резерв v22 сохраняют детали кафе, текущую встречу и её завершение', async () => {
+test('миграция v21 и последующий резерв сохраняют детали кафе, текущую встречу и её завершение', async () => {
   const workspace = await mkdtemp(join(tmpdir(), 'nihongo-sensei-meeting-'));
   const source = join(workspace, 'source');
   const file = join(source, progressFilename);
   const v21Snapshot = join(workspace, 'snapshot-v21');
-  const v22Snapshot = join(workspace, 'snapshot-v22');
+  const snapshot = join(workspace, 'snapshot-current');
   const restored = join(workspace, 'restored');
   const course = loadCourse(join(import.meta.dirname, '..', 'public', 'course.json'));
   try {
@@ -987,6 +1145,7 @@ test('миграция v21 и резерв v22 сохраняют детали �
 
     {
       using database = new DatabaseSync(file);
+      database.exec(dropHintSchema);
       database.exec(dropMeetingColumns);
       database.exec('PRAGMA user_version = 21');
     }
@@ -1025,17 +1184,17 @@ test('миграция v21 и резерв v22 сохраняют детали �
       }), later);
       history = reloaded.exportHistory();
       assert.deepEqual(history.senseiConversation.practiceAttempts, unchanged.senseiConversation.practiceAttempts);
-      await backupProfile(source, v22Snapshot);
+      await backupProfile(source, snapshot);
     } finally {
       reloaded.close();
     }
 
-    await restoreProfile(v22Snapshot, restored);
+    await restoreProfile(snapshot, restored);
     const restoredFile = join(restored, progressFilename);
     assert.equal((await readFile(restoredFile)).includes(Buffer.from(privateAnswer)), false);
     {
       using database = new DatabaseSync(restoredFile);
-      assert.equal(database.prepare('PRAGMA user_version').get().user_version, 22);
+      assert.equal(database.prepare('PRAGMA user_version').get().user_version, progressSchemaVersion);
     }
     const restoredProfile = openProgress(restoredFile, course);
     try {

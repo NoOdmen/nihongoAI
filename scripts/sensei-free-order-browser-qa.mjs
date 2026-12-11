@@ -83,9 +83,8 @@ try {
   });
   await page.route(/\/api\/sensei-conversation(?:\?|$)/u, async route => {
     const incoming = route.request();
-    const parameters = new URL(incoming.url()).searchParams;
-    if (parameters.has('hint')) hints.push(Object.fromEntries(parameters));
     const input = incoming.method() === 'POST' ? incoming.postDataJSON() : null;
+    if (input?.action === 'hint') hints.push(input);
     if (input) posts.push(input);
     const response = await route.fetch();
     const data = await response.json();
@@ -156,7 +155,9 @@ try {
   await use(button('Подсказка'));
   await page.locator('.sensei-cafe-hint').waitFor();
   assert.equal(hints.length, 1);
-  assert.equal(hints[0].mode, 'free');
+  assert.equal(hints[0].version, freeVersion);
+  assert.equal(hints[0].level, 1);
+  assert.equal(hints[0].stepId, freeStart.step.id);
   assert.equal(hints[0].sessionId, freeStart.session.id);
   await use(button('Продолжить'));
   assert.equal(await textbox().inputValue(), menuQuestion);

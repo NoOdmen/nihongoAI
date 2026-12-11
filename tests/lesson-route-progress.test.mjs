@@ -77,6 +77,7 @@ test('профиль v14 сохраняет прежний перенос и х�
       using database = new DatabaseSync(join(source, progressFilename));
       migrateProgress(database);
       database.exec(`
+        DROP TABLE sensei_conversation_hints;
         DROP TABLE sensei_conversation_practice_attempts;
         DROP TABLE sensei_conversation_attempts;
         DROP TABLE sensei_conversation_sessions;

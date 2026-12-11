@@ -48,7 +48,10 @@ try {
   await page.route(/\/api\/sensei-conversation(?:\?|$)/u, async route => {
     const method = route.request().method();
     const payload = method === 'POST' ? route.request().postDataJSON() : null;
-    if (payload) posts.push(payload);
+    if (payload?.action === 'hint') {
+      assert.equal(payload.level, 1);
+      assert.equal(payload.stepId, 'order-tea');
+    } else if (payload) posts.push(payload);
     const response = await route.fetch();
     assert.equal(response.status(), 200);
     const data = await response.json();

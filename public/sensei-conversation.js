@@ -337,7 +337,7 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
   let playback;
   let paused = false;
   let assisted = false;
-  let hint = '';
+  let shownHintLevel = 0;
   let hintRequest;
   let loading = false;
   let draft;
@@ -348,10 +348,8 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
   const alternateMode = Object.hasOwn(alternateSceneIds, mode) ? mode : null;
   const expectedSceneId = alternateMode ? alternateSceneIds[alternateMode] : null;
 
-  function readPath(parameters) {
-    const query = new URLSearchParams(parameters);
-    if (alternateMode) query.set('mode', alternateMode);
-    return query.size ? endpoint + '?' + query : endpoint;
+  function readPath() {
+    return alternateMode ? endpoint + '?' + new URLSearchParams({ mode: alternateMode }) : endpoint;
   }
   const syncReview = mountConversationReview(root, {
     profileId, escape, request, network, readPath, events, profileChanged, openReview, pronunciationHref, mode,
@@ -432,7 +430,8 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
         (session !== null && (!isText(session?.id) || !['active', 'completed'].includes(session.status) ||
           !Number.isSafeInteger(session.stepIndex) || session.stepIndex < 0)) ||
         (session?.status === 'active' ? session.stepIndex >= scene.stepCount ||
-          !isText(step?.id) || !validLine(step.line) || !isText(step.instruction) : step !== null) ||
+          !isText(step?.id) || !validLine(step.line) || !isText(step.instruction) ||
+          (step.hintLevel !== undefined && ![0, 1, 2].includes(step.hintLevel)) : step !== null) ||
         !Array.isArray(context) || !context.every(item => isText(item?.stepId) && isText(item.label)) ||
         typeof limits?.transcription !== 'boolean') {
       throw new Error('Сервер вернул неполные данные разговора.');
@@ -446,14 +445,17 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
 
   function persistDraft() {
     if (!controls?.answer || !state.step) return;
-    const text = controls.answer.value;
-    const requestId = pending?.action === 'submit' ? pending.requestId : undefined;
+    const submitted = pending?.action === 'submit' ? pending : null;
+    const text = submitted?.answer ?? controls.answer.value;
+    const requestId = submitted?.requestId;
+    const usedHint = submitted?.assisted ?? assisted;
     const binding = scope();
-    draft = text || assisted ? { ...binding, text, assisted, requestId } : null;
+    draft = text || usedHint ? { ...binding, text, assisted: usedHint, requestId } : null;
     writeDraft(profileId, binding.version, draft);
   }
 
   function restoreDraft() {
+    assisted = state.step?.hintLevel > 0;
     const binding = scope();
     const saved = draft?.version === binding.version ? draft
       : readDrafts(profileId).find(item => item?.version === binding.version);
@@ -463,10 +465,10 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
       return;
     }
     if (typeof saved.text === 'string' && saved.text.length <= answerLimit) controls.answer.value = saved.text;
-    assisted = saved.assisted === true;
+    assisted ||= saved.assisted === true;
     const answer = controls.answer.value;
     if (answer.trim() && typeof saved.requestId === 'string' && uuid.test(saved.requestId)) {
-      pending = { ...binding, action: 'submit', requestId: saved.requestId, answer, assisted };
+      pending = { ...binding, action: 'submit', requestId: saved.requestId, answer, assisted: saved.assisted === true };
     }
   }
 
@@ -542,7 +544,10 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
       controls.submit.disabled = locked || paused || streamBusy;
       controls.pause.disabled = locked;
       controls.pausePanel.hidden = !paused;
+      controls.firstHint.hidden = shownHintLevel !== 0;
+      controls.nextHint.hidden = shownHintLevel !== 1;
       controls.hintButton.disabled = Boolean(hintRequest);
+      controls.nextHintButton.disabled = Boolean(hintRequest);
       voice?.setDisabled(paused || locked || streamBusy);
       stream?.setDisabled(paused || locked);
     }
@@ -657,11 +662,12 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
       <div class="actions">
         ${control('continue', 'Продолжить', 'primary')}
         ${control('text', 'Ответить текстом')}
-        ${control('hint', 'Подсказка')}
+        <span data-conversation-first-hint>${control('hint', 'Подсказка')}</span>
       </div>
       <p class="sensei-cafe-hint-status" role="status"></p>
       <p class="sensei-cafe-hint" tabindex="-1" hidden></p>
-      <p class="form-error sensei-cafe-hint-error" role="alert"></p>
+      <div class="actions sensei-cafe-actions" data-conversation-next-hint hidden>${control('next-hint', 'Ещё подсказка')}</div>
+      <p class="form-error sensei-cafe-hint-error" role="alert" tabindex="-1"></p>
     </section>`;
   }
 
@@ -699,7 +705,7 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
   }
 
   function chooseCommand(choice) {
-    if (!command || paused || pending || needsReload || streamBusy) return;
+    if (!command || (paused && command.action !== 'hint') || pending || needsReload || streamBusy) return;
     const { action, text } = command;
     clearCommand();
     if (choice === 'use-command-text') insertTranscript(text);
@@ -708,7 +714,7 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
       controls.play.focus();
       void playReply({ rate: action === 'slow-repeat' ? slowerRate() : preferences.rate, restart: true });
     } else {
-      setPaused(true, '#sensei-conversation-pause');
+      if (!paused) setPaused(true, '#sensei-conversation-pause');
       if (action === 'hint') void showHint();
     }
   }
@@ -727,7 +733,7 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
     closeMedia();
     paused = false;
     assisted = false;
-    hint = '';
+    shownHintLevel = 0;
     command = null;
     const { scene, session, step, context, feedback } = state;
     const completed = session?.status === 'completed';
@@ -763,6 +769,8 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
       submit: find('[type="submit"]'), pausePanel: find('[data-conversation-pause]'), hint: find('.sensei-cafe-hint'),
       hintStatus: find('.sensei-cafe-hint-status'), hintError: find('.sensei-cafe-hint-error'),
       hintButton: find('[data-conversation-action="hint"]'), status: find('.sensei-cafe-sending'),
+      nextHintButton: find('[data-conversation-action="next-hint"]'),
+      firstHint: find('[data-conversation-first-hint]'), nextHint: find('[data-conversation-next-hint]'),
       error: find('.sensei-conversation-error'), retry: find('[data-conversation-retry]'), reload: find('[data-conversation-reload]'),
       language: find('[data-conversation-setting="language"]'), voice: find('[data-conversation-setting="voice"]'),
       rate: find('[data-conversation-setting="rate"]'),
@@ -859,6 +867,7 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
     paused = false;
     hintRequest?.abort();
     hintRequest = null;
+    clearHintPanel();
     pending = null;
     needsReload = true;
     if (discardDraft) {
@@ -908,29 +917,24 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
       hintRequest?.abort();
       hintRequest = null;
     }
-    controls.hint.hidden = true;
-    controls.hintStatus.textContent = '';
-    controls.hintError.textContent = '';
+    clearHintPanel();
     updateControls();
     root.querySelector(focus)?.focus();
   }
 
-  function revealHint() {
-    assisted = true;
-    persistDraft();
-    controls.hint.textContent = hint;
-    controls.hint.hidden = false;
-    controls.hint.focus();
+  function clearHintPanel() {
+    shownHintLevel = 0;
+    if (!controls?.hint) return;
+    controls.hint.hidden = true;
+    controls.hint.textContent = '';
+    controls.hintStatus.textContent = '';
+    controls.hintError.textContent = '';
   }
 
-  async function showHint() {
-    if (!paused || hintRequest || pending || needsReload) return;
-    if (hint) {
-      revealHint();
-      return;
-    }
+  async function showHint(level = shownHintLevel + 1) {
+    if (!paused || hintRequest || pending || needsReload || level !== shownHintLevel + 1 || level > 2) return;
     const task = new AbortController();
-    const { sessionId, stepId } = scope();
+    const binding = scope();
     hintRequest = task;
     const active = () => current() && hintRequest === task && paused;
     controls.hintStatus.textContent = 'Загружаем подсказку…';
@@ -938,23 +942,34 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
     updateControls();
     try {
       const settings = network();
-      const response = await request(readPath({ hint: '1', sessionId, stepId }), {
+      const response = await request(endpoint, {
         ...settings, signal: AbortSignal.any([settings.signal, task.signal]),
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...binding, action: 'hint', level }),
       });
       if (!active()) return;
       const data = verify(response);
-      if (data.session?.id !== sessionId || data.step?.id !== stepId || data.scene.version !== state.scene.version) {
+      if (data.session?.id !== binding.sessionId || data.step?.id !== binding.stepId || data.scene.version !== binding.version) {
         stale('Разговор изменился. Загрузите текущий шаг.');
         return;
       }
-      if (!isText(data.hint)) throw new Error('Сервер не вернул подсказку.');
-      hint = data.hint;
-      revealHint();
+      const savedLevel = data.step.hintLevel;
+      if (!isText(data.hint) || (savedLevel !== undefined && savedLevel < level)) throw new Error('Сервер не вернул подсказку.');
+      if (savedLevel !== undefined) state.step.hintLevel = savedLevel;
+      shownHintLevel = level;
+      assisted = true;
+      persistDraft();
+      controls.hint.textContent = data.hint;
+      controls.hint.hidden = false;
+      controls.hint.focus();
     } catch (error) {
       if (active() && [401, 403, 409].includes(error.status)) {
         stale(error.message, error.profileMismatch || error.status !== 409);
       }
-      else if (active()) controls.hintError.textContent = 'Не удалось получить подсказку. Попробуйте ещё раз.';
+      else if (active()) {
+        controls.hintError.textContent = 'Не удалось получить подсказку. Попробуйте ещё раз.';
+        controls.hintError.focus();
+      }
     } finally {
       if (active()) {
         hintRequest = null;
@@ -1035,7 +1050,8 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
     else if (action === 'pause') setPaused(true, '#sensei-conversation-pause');
     else if (action === 'continue') setPaused(false, '#sensei-conversation-prompt');
     else if (action === 'text') setPaused(false, '#sensei-conversation-answer');
-    else if (action === 'hint') void showHint();
+    else if (action === 'hint') void showHint(1);
+    else if (action === 'next-hint') void showHint(2);
     else if (['execute-command', 'use-command-text', 'cancel-command'].includes(action)) chooseCommand(action);
   }, events);
   root.addEventListener('change', event => {

@@ -14,6 +14,7 @@ import { gradeRecoveryPractice, publicRecoveryPractice, recoveryPracticeKey } fr
 import { gradeSpeaking, openSpeakingReviews } from './lib/recovery-speaking.mjs';
 import { gradeSenseiCafe, loadSenseiCafe } from './lib/sensei-cafe.mjs';
 import { gradeSenseiConversation, loadSenseiConversation } from './lib/sensei-conversation.mjs';
+import { senseiConversationHint } from './lib/sensei-conversation-hints.mjs';
 import { buildSenseiConversationReview, gradeSenseiConversationPractice } from './lib/sensei-conversation-review.mjs';
 import { gradeSenseiConversationTransfer, senseiTransferItems } from './lib/sensei-conversation-transfer.mjs';
 import { loadSenseiClarificationAudio } from './lib/sensei-clarification-audio.mjs';
@@ -570,7 +571,8 @@ function conversationView(store, scene, { session, facts }) {
     profileId: progress.profileId(),
     scene: { id, version, title, stepCount: steps.length, closing: publicConversationLine(closing, 'closing') },
     session,
-    step: step ? { id: step.id, line: publicConversationLine(step.line, step.id), instruction: step.instruction } : null,
+    step: step ? { id: step.id, line: publicConversationLine(step.line, step.id), instruction: step.instruction,
+      hintLevel: store.hintLevel(session.id, step.id) } : null,
     context: conversationContext(scene, session?.stepIndex ?? 0, facts),
     report: reviewFromEvidence(scene, store.report(version, completedId)),
     voice: { ...voiceAvailability, streaming: localVoice.enabled, languages: senseiRecognitionLanguages,
@@ -586,6 +588,20 @@ function conversationStep(store, version, sessionId, stepId) {
   if (session?.id !== sessionId || session.status !== 'active' ||
       step?.id !== stepId) throw new RequestError(409, 'Реплика уже обновилась. Откройте текущий шаг.');
   return step;
+}
+
+function showConversationHint(store, scene, { sessionId, stepId, level }) {
+  if (level !== 1 && level !== 2) throw new RequestError(400, 'Выберите уровень подсказки.');
+  const step = conversationStep(store, scene.version, sessionId, stepId);
+  const hint = senseiConversationHint(scene, step, level);
+  if (!hint) throw new RequestError(400, 'Для этой реплики нет такой подсказки.');
+  const opened = store.recordHint({ version: scene.version, sessionId, stepId, stepIndex: scene.steps.indexOf(step), level });
+  if (!opened) throw new RequestError(409, 'Откройте текущую реплику и начните с первой подсказки.');
+  const view = conversationView(store, scene, store.snapshot(scene.version));
+  if (view.session?.id !== sessionId || view.step?.id !== stepId) {
+    throw new RequestError(409, 'Реплика уже обновилась. Откройте текущий шаг.');
+  }
+  return { ...view, hint };
 }
 
 function submitConversationPractice(store, scene, input) {
@@ -613,11 +629,11 @@ async function localSenseiConversation(request) {
     const params = new URL(request.url, 'http://localhost').searchParams;
     const scene = conversationModes.get(params.get('mode'));
     if (!scene) throw new RequestError(400, 'Выберите режим разговора.');
-    const { version } = scene;
-    const view = conversationView(store, scene, store.snapshot(version));
-    if (params.get('hint') !== '1') return view;
-    const step = conversationStep(store, version, params.get('sessionId'), params.get('stepId'));
-    return { ...view, hint: step.hint };
+    // Старый интерфейс запрашивает первый уровень через GET.
+    if (params.get('hint') === '1') {
+      return showConversationHint(store, scene, { sessionId: params.get('sessionId'), stepId: params.get('stepId'), level: 1 });
+    }
+    return conversationView(store, scene, store.snapshot(scene.version));
   }
 
   const input = await readJson(request);
@@ -625,6 +641,7 @@ async function localSenseiConversation(request) {
   const scene = senseiConversations.get(input.version);
   if (!scene) throw new RequestError(409, 'Разговор обновился. Откройте его ещё раз.');
   const { version, steps } = scene;
+  if (input.action === 'hint') return showConversationHint(store, scene, input);
   if (!isUuid(input.requestId)) throw new RequestError(400, 'Проверьте действие и повторите.');
   if (input.action === 'practice') return submitConversationPractice(store, scene, input);
   if (input.action === 'start') {

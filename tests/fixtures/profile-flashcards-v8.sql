@@ -1,4 +1,5 @@
 PRAGMA foreign_keys = OFF;
+DROP TABLE sensei_conversation_hints;
 DROP TABLE sensei_conversation_practice_attempts;
 DROP TABLE sensei_conversation_attempts;
 DROP TABLE sensei_conversation_sessions;

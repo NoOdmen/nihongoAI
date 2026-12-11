@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import test from 'node:test';
 import { launch } from '../scripts/qa-server.mjs';
+import { backupProfile, restoreProfile } from '../lib/backup.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const path = 'sensei-conversation';
@@ -367,16 +368,18 @@ test('Встреча сохраняет место, время и исправл
       { stepId: 'meeting-confirmation', label: 'Встреча подтверждена' }]);
     assert.deepEqual((await ok(server, path, time)).context, closed.context);
     assert.deepEqual(closed.report.steps.map(step => [step.stepId, step.confirmed, step.unassessed]), [
-      ['meeting-place', 'independent', 1], ['meeting-time', 'assisted', 0], ['meeting-confirmation', 'independent', 0],
+      ['meeting-place', 'assisted', 1], ['meeting-time', 'assisted', 0], ['meeting-confirmation', 'independent', 0],
     ]);
     assert.deepEqual(closed.report.context, closed.context);
-    assert.deepEqual(closed.report.practice.map(item => item.id), ['meeting-review-time']);
+    assert.deepEqual(closed.report.practice.map(item => item.id), ['meeting-review-place', 'meeting-review-time']);
     const practice = { ...envelope, action: 'practice', requestId: randomUUID(), itemId: 'meeting-review-time', optionId: 'option-1' };
     assert.equal((await call(server, path, { ...practice, itemId: 'cafe-review-service' })).status, 409);
     assert.equal((await ok(server, path, practice)).practiceFeedback.correct, true);
     const scheduled = (await ok(server, 'transfers')).schedule.filter(item => item.senseiTransfer);
-    assert.deepEqual(scheduled.map(item => [item.senseiTransfer, item.status]), [['sensei-transfer-meeting-time', 'waiting']]);
-    assert.equal(scheduled[0].exerciseId, 'sensei-transfer-meeting-time-' + opening.session.id);
+    assert.deepEqual(scheduled.map(item => [item.senseiTransfer, item.status]), [
+      ['sensei-transfer-meeting-place', 'waiting'], ['sensei-transfer-meeting-time', 'waiting'],
+    ]);
+    assert.equal(scheduled[1].exerciseId, 'sensei-transfer-meeting-time-' + opening.session.id);
 
     const history = await ok(server, 'progress/export');
     assert.deepEqual(history.attempts, baseline.attempts);
@@ -568,7 +571,7 @@ test('Свободный заказ сохраняет исправленные 
     assert.equal(closed.session.status, 'completed');
     assert.deepEqual(closed.context.map(entry => entry.label), ['Холодный кофе × 2', 'В кафе', 'Без сахара']);
     assert.deepEqual(closed.report.context, closed.context);
-    assert.deepEqual(closed.report.practice, []);
+    assert.deepEqual(closed.report.practice.map(item => item.id), ['cafe-review-drink']);
     assert.equal(closed.report.steps.find(step => step.stepId === 'order-tea').unassessed, 1);
     assert.equal(closed.report.steps.find(step => step.stepId === 'no-sugar').unassessed, 1);
     assert.deepEqual((await ok(server, path, order)).context, closed.context);
@@ -586,6 +589,79 @@ test('Свободный заказ сохраняет исправленные 
     const restart = await start(closed);
     assert.notEqual(restart.session.id, closed.session.id);
     assert.deepEqual(restart.context, []);
+  } finally {
+    await server?.stop();
+    await rm(workspace, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  }
+});
+
+test('Два уровня подсказок переживают восстановление и учитываются независимо от вкладки', async () => {
+  const workspace = await mkdtemp(join(tmpdir(), 'nihongo-sensei-hints-http-'));
+  const directory = join(workspace, 'profile');
+  const backup = join(workspace, 'backup');
+  const restored = join(workspace, 'restored');
+  const meetingRoute = path + '?mode=meeting';
+  let server;
+  try {
+    server = await launch(root, directory);
+    async function start(route) {
+      const { profileId, scene: { version } } = await ok(server, route);
+      return ok(server, path, { profileId, version, action: 'start', previousId: null, requestId: randomUUID() });
+    }
+    const opening = await start(meetingRoute);
+    const cafe = await start(path);
+    const envelope = { profileId: opening.profileId, version: opening.scene.version, sessionId: opening.session.id,
+      stepId: opening.step.id };
+    const hint = level => ({ ...envelope, action: 'hint', level });
+    assert.equal(opening.step.hintLevel, 0);
+    assert.ok(!Object.hasOwn(opening, 'hint'));
+    assert.equal((await call(server, path, hint('1'))).status, 400);
+    assert.equal((await call(server, path, hint(2))).status, 409);
+    assert.equal((await call(server, path, { ...hint(1), profileId: randomUUID() })).status, 409);
+    assert.equal((await call(server, path, { ...hint(1), sessionId: cafe.session.id })).status, 409);
+    assert.equal((await call(server, path, { ...hint(1), stepId: 'meeting-time' })).status, 409);
+    const before = await ok(server, 'progress/export');
+    assert.ok(!Object.hasOwn(before.senseiConversation, 'hints'));
+
+    const first = await ok(server, path, hint(1));
+    assert.equal(first.step.hintLevel, 1);
+    assert.ok(first.hint);
+    const [second, repeated] = await Promise.all([ok(server, path, hint(2)), ok(server, path, hint(2))]);
+    assert.deepEqual(second, repeated);
+    assert.equal(second.step.hintLevel, 2);
+    assert.notEqual(second.hint, first.hint);
+    assert.deepEqual(second.session, opening.session);
+    assert.equal((await ok(server, path, hint(1))).hint, first.hint);
+    assert.deepEqual(await ok(server, path), cafe);
+    const history = await ok(server, 'progress/export');
+    assert.deepEqual(history.attempts, before.attempts);
+    assert.deepEqual(history.memory, before.memory);
+    assert.deepEqual(history.senseiConversation.attempts, []);
+    assert.deepEqual(history.senseiConversation.hints.map(({ sessionId, stepId, level }) => [sessionId, stepId, level]),
+      [1, 2].map(level => [envelope.sessionId, envelope.stepId, level]));
+    assert.ok(!JSON.stringify(history).includes(second.hint));
+
+    await backupProfile(directory, backup);
+    await restoreProfile(backup, restored);
+    await server.stop();
+    server = await launch(root, restored);
+    assert.deepEqual(await ok(server, 'progress/export'), history);
+    const resumed = await ok(server, meetingRoute);
+    assert.equal(resumed.step.hintLevel, 2);
+    assert.ok(!Object.hasOwn(resumed, 'hint') && !Object.hasOwn(resumed.step, 'hint'));
+    assert.deepEqual(resumed.session, opening.session);
+    const request = { ...envelope, action: 'submit', requestId: randomUUID(), answer: '駅の前で会いましょう。', assisted: false };
+    const accepted = await ok(server, path, request);
+    assert.equal(accepted.feedback.assisted, true);
+    assert.equal(accepted.feedback.outcome, 'accepted');
+    assert.equal(accepted.step.hintLevel, 0);
+    assert.deepEqual(await ok(server, path, request), accepted);
+    assert.equal((await call(server, path, { ...request, assisted: true })).status, 409);
+    assert.equal((await call(server, path, hint(2))).status, 409);
+    const finalHistory = await ok(server, 'progress/export');
+    assert.deepEqual(finalHistory.senseiConversation.hints, history.senseiConversation.hints);
+    assert.equal(finalHistory.senseiConversation.attempts.length, 1);
+    assert.equal(finalHistory.senseiConversation.attempts[0].assisted, true);
   } finally {
     await server?.stop();
     await rm(workspace, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
