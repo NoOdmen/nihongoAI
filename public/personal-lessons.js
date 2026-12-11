@@ -3,6 +3,9 @@ const routePath = '#/library/personal-lessons';
 const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/u;
 const pageSize = 30;
 const referenceLimit = 20;
+const folderLimit = 80;
+const tagLimit = 12;
+const tagLength = 40;
 const kindLabels = { original: 'Оригинал', adaptation: 'Адаптация', exercise: 'Задание' };
 const drafts = new Map();
 
@@ -32,12 +35,24 @@ function lessonDraft(profileId, id, ...replacement) {
 }
 
 function draftFrom(lesson) {
-  const { id, revision, title, text, references, archived } = lesson;
-  return { id, revision, title, text, references: [...references], archived };
+  const { id, revision, title, text, references, archived, folder = '', tags = [] } = lesson;
+  return { id, revision, title, text, references: [...references], archived, folder, tags: [...tags] };
 }
 
 function newDraft(references = []) {
-  return { id: crypto.randomUUID(), revision: 0, title: '', text: '', references, archived: false };
+  return { id: crypto.randomUUID(), revision: 0, title: '', text: '', references, archived: false, folder: '', tags: [] };
+}
+
+function draftTags(draft) {
+  return draft.tagsInput === undefined ? (draft.tags ?? [])
+    : draft.tagsInput.split(/\r?\n/u).map(tag => tag.trim()).filter(Boolean);
+}
+
+function tagsError(draft) {
+  const tags = draftTags(draft);
+  if (tags.length > tagLimit) return `Можно указать до ${tagLimit} меток.`;
+  if (tags.some(tag => tag.length > tagLength)) return `В каждой метке должно быть не больше ${tagLength} знаков.`;
+  return '';
 }
 
 function referencePayload(reference) {
@@ -74,11 +89,20 @@ export function mountPersonalLessons(root, { profileId, id, revision, invalid, r
   let history = [];
   let hasMore = false;
   let includeArchived = false;
+  let folders = [];
+  let tags = [];
+  let folderFilter = null;
+  let tagFilter = null;
   let draft = profileId && id && !revision ? lessonDraft(profileId, id) : null;
   let error = '';
   let busy = false;
   let conflict = false;
   const action = (name, label, disabled = false) => `<button class="button outline" type="button" data-personal-action="${name}"${disabled ? ' disabled' : ''}>${label}</button>`;
+
+  function organisation(entry) {
+    return `${entry.folder ? `<p class="meta library-fragment-text">Папка · ${escape(entry.folder)}</p>` : ''}
+      ${entry.tags?.length ? `<p class="meta library-fragment-text">Метки · ${escape(entry.tags.join(', '))}</p>` : ''}`;
+  }
 
   function referenceList(references, editing = false) {
     if (!references.length) return '<p>В этом уроке пока нет ссылок.</p>';
@@ -108,6 +132,14 @@ export function mountPersonalLessons(root, { profileId, id, revision, invalid, r
         <input id="personal-lesson-title" name="title" maxlength="160" value="${escape(draft.title)}" required>
         <label for="personal-lesson-text">Свой текст</label>
         <textarea id="personal-lesson-text" name="text" rows="5" maxlength="8000">${escape(draft.text)}</textarea>
+        <label for="personal-lesson-folder">Папка</label>
+        <input id="personal-lesson-folder" name="folder" maxlength="${folderLimit}" value="${escape(draft.folder ?? '')}"
+          aria-describedby="personal-lesson-folder-hint">
+        <p id="personal-lesson-folder-hint" class="meta">По желанию. До ${folderLimit} знаков.</p>
+        <label for="personal-lesson-tags">Метки</label>
+        <textarea id="personal-lesson-tags" name="tagsInput" rows="3" maxlength="520" aria-describedby="personal-lesson-tags-hint"
+          >${escape(draft.tagsInput ?? (draft.tags ?? []).join('\n'))}</textarea>
+        <p id="personal-lesson-tags-hint" class="meta">По одной метке на строку. До ${tagLimit} меток по ${tagLength} знаков.</p>
         ${referenceList(draft.references, true)}
         <div class="actions">
           <button type="submit" class="button primary"${conflict ? ' disabled' : ''}>Сохранить урок</button>
@@ -127,6 +159,7 @@ export function mountPersonalLessons(root, { profileId, id, revision, invalid, r
     if (!lesson) return busy ? '' : action('reload', 'Повторить загрузку');
     return `<h2 tabindex="-1">${escape(lesson.title)}</h2>
       <p class="meta">Редакция ${lesson.revision}${lesson.archived ? ' · В архиве' : ''}</p>
+      ${organisation(lesson)}
       ${lesson.text ? `<p class="annotation-text">${escape(lesson.text)}</p>` : ''}
       ${referenceList(lesson.references)}
       <div class="actions">
@@ -136,15 +169,38 @@ export function mountPersonalLessons(root, { profileId, id, revision, invalid, r
       </div>`;
   }
 
+  function filters() {
+    const option = (value, label, selected) => `<option value="${escape(value)}"${selected ? ' selected' : ''}>${escape(label)}</option>`;
+    const folderOptions = folderFilter && !folders.includes(folderFilter) ? [...folders, folderFilter] : folders;
+    const tagOptions = tagFilter && !tags.includes(tagFilter) ? [...tags, tagFilter] : tags;
+    const filtering = folderFilter !== null || tagFilter !== null;
+    if (!folderOptions.length && !tagOptions.length && !filtering) return '';
+    return `<div class="managed-card-form">
+      ${folderOptions.length || folderFilter !== null ? `<label for="personal-folder-filter">По папке</label>
+        <select id="personal-folder-filter"${busy ? ' disabled' : ''}>
+          ${option('all', 'Все папки', folderFilter === null)}
+          ${option('folder:', 'Без папки', folderFilter === '')}
+          ${folderOptions.map(folder => option('folder:' + folder, folder, folder === folderFilter)).join('')}
+        </select>` : ''}
+      ${tagOptions.length ? `<label for="personal-tag-filter">По метке</label>
+        <select id="personal-tag-filter"${busy ? ' disabled' : ''}>
+          ${option('all', 'Все метки', tagFilter === null)}
+          ${tagOptions.map(tag => option('tag:' + tag, tag, tag === tagFilter)).join('')}
+        </select>` : ''}
+      ${filtering ? `<div class="actions">${action('clear-filters', 'Сбросить фильтры', busy)}</div>` : ''}
+    </div>`;
+  }
+
   function list() {
     return `<div class="actions">
       ${action('new', 'Создать урок', busy)}
       <label><input type="checkbox" data-personal-archived${includeArchived ? ' checked' : ''}${busy ? ' disabled' : ''}> Показать архивные</label>
     </div>
+    ${filters()}
     ${lessons.length ? `<ul class="library-sources">${lessons.map(item =>
       `<li class="memory-card"><h2><a class="text-link" href="${lessonLink(item.id)}">${escape(item.title)}</a></h2>
-      <p class="meta">Редакция ${item.revision}${item.archived ? ' · В архиве' : ''}</p></li>`).join('')}</ul>`
-      : busy || error ? '' : '<p>Личных уроков пока нет.</p>'}
+      <p class="meta">Редакция ${item.revision}${item.archived ? ' · В архиве' : ''}</p>${organisation(item)}</li>`).join('')}</ul>`
+      : busy || error ? '' : folderFilter !== null || tagFilter !== null ? '<p>По выбранным фильтрам уроков нет.</p>' : '<p>Личных уроков пока нет.</p>'}
     ${hasMore ? action('more', 'Ещё уроки', busy) : ''}
     ${error ? action('reload', 'Обновить список', busy) : ''}`;
   }
@@ -159,18 +215,21 @@ export function mountPersonalLessons(root, { profileId, id, revision, invalid, r
       ${id && history.length ? `<section aria-label="Редакции">
         <h2>Редакции</h2><ul>${history.map(entry => `<li>
           <a class="text-link" href="${lessonLink(id, entry.revision)}"${revision === entry.revision ? ' aria-current="page"' : ''}
-          >Редакция ${entry.revision}${entry.title ? ' · ' + escape(entry.title) : ''}</a>
+          >Редакция ${entry.revision}${entry.title ? ' · ' + escape(entry.title) : ''}</a>${organisation(entry)}
         </li>`).join('')}</ul>
         ${hasMore ? action('older', 'Ещё редакции', busy) : ''}
       </section>` : ''}`;
-    if (focus) root.querySelector(focus)?.focus();
+    if (focus) {
+      const targets = Array.isArray(focus) ? focus : [focus];
+      targets.map(selector => root.querySelector(selector)).find(Boolean)?.focus();
+    }
   }
 
   function remember() {
     lessonDraft(profileId, id, draft);
   }
 
-  async function load(append = false) {
+  async function load(append = false, focus) {
     if (!profileId || busy || invalid || id && draft?.revision === 0) return;
     busy = true;
     error = '';
@@ -180,7 +239,12 @@ export function mountPersonalLessons(root, { profileId, id, revision, invalid, r
       if (id) {
         params.set('id', id);
         if (revision) params.set('revision', revision);
-      } else if (includeArchived) params.set('includeArchived', '1');
+      } else {
+        params.set('facets', '1');
+        if (includeArchived) params.set('includeArchived', '1');
+        if (folderFilter !== null) params.set('folder', folderFilter);
+        if (tagFilter !== null) params.set('tag', tagFilter);
+      }
       const data = checkedProfile(await request(endpoint + '?' + params, { signal }), profileId);
       if (!current()) return;
       hasMore = data.hasMore;
@@ -191,12 +255,16 @@ export function mountPersonalLessons(root, { profileId, id, revision, invalid, r
           conflict = true;
           error = 'Урок изменился в другой вкладке. Ваш черновик сохранён.';
         }
-      } else lessons = append ? [...lessons, ...data.lessons] : data.lessons;
+      } else {
+        lessons = append ? [...lessons, ...data.lessons] : data.lessons;
+        folders = data.folders ?? [];
+        tags = data.tags ?? [];
+      }
     } catch (reason) {
       if (current()) error = failedMessage(reason, 'Не удалось загрузить личные уроки.');
     } finally {
       busy = false;
-      render(error ? '#personal-lesson-error' : append ? '[data-personal-action="older"], [data-personal-action="more"]' : undefined);
+      render(error ? '#personal-lesson-error' : append ? '[data-personal-action="older"], [data-personal-action="more"]' : focus);
     }
   }
 
@@ -205,6 +273,7 @@ export function mountPersonalLessons(root, { profileId, id, revision, invalid, r
     draft.pending ??= {
       profileId, id, revision: draft.revision, requestId: crypto.randomUUID(),
       title: draft.title.trim(), text: draft.text, references: draft.references.map(referencePayload), archived: draft.archived,
+      folder: (draft.folder ?? '').trim(), tags: draftTags(draft),
     };
     remember();
     busy = true;
@@ -267,18 +336,30 @@ export function mountPersonalLessons(root, { profileId, id, revision, invalid, r
   }
 
   root.addEventListener('input', event => {
-    if (!draft || !['title', 'text'].includes(event.target.name)) return;
+    if (!draft || !['title', 'text', 'folder', 'tagsInput'].includes(event.target.name)) return;
     draft[event.target.name] = event.target.value;
+    if (event.target.name === 'tagsInput') event.target.setCustomValidity(tagsError(draft));
     remember();
   }, { signal });
   root.addEventListener('change', event => {
-    if (!event.target.matches('[data-personal-archived]')) return;
-    includeArchived = event.target.checked;
-    void load();
+    const input = event.target;
+    if (input.matches('[data-personal-archived]')) {
+      includeArchived = input.checked;
+      void load(false, '[data-personal-archived]');
+    } else if (input.id === 'personal-folder-filter') {
+      folderFilter = input.value === 'all' ? null : input.value.slice('folder:'.length);
+      void load(false, ['#personal-folder-filter', '[data-personal-archived]']);
+    } else if (input.id === 'personal-tag-filter') {
+      tagFilter = input.value === 'all' ? null : input.value.slice('tag:'.length);
+      void load(false, ['#personal-tag-filter', '[data-personal-archived]']);
+    }
   }, { signal });
   root.addEventListener('submit', event => {
     if (!event.target.matches('[data-personal-editor]')) return;
     event.preventDefault();
+    const tagsInput = event.target.elements.tagsInput;
+    tagsInput.setCustomValidity(tagsError(draft));
+    if (!tagsInput.reportValidity()) return;
     if (draft.title.trim()) void save();
   }, { signal });
   root.addEventListener('click', event => {
@@ -286,9 +367,15 @@ export function mountPersonalLessons(root, { profileId, id, revision, invalid, r
     if (!control || busy) return;
     const { personalAction: name } = control.dataset;
     if (name === 'reload' || name === 'more' || name === 'older') void load(name !== 'reload');
-    else if (name === 'new' || name === 'copy') {
+    else if (name === 'clear-filters') {
+      folderFilter = null;
+      tagFilter = null;
+      void load(false, ['#personal-folder-filter', '#personal-tag-filter', '[data-personal-archived]']);
+    } else if (name === 'new' || name === 'copy') {
       const next = newDraft(name === 'copy' ? [...draft.references] : []);
-      if (name === 'copy') Object.assign(next, { title: draft.title, text: draft.text });
+      if (name === 'copy') Object.assign(next, {
+        title: draft.title, text: draft.text, folder: draft.folder, tags: draft.tags, tagsInput: draft.tagsInput,
+      });
       lessonDraft(profileId, next.id, next);
       location.hash = lessonLink(next.id);
     } else if (name === 'edit' || name === 'archive') {

@@ -50,6 +50,7 @@ import { normalizeGlossaryQuery, openCourseGlossary } from './lib/course-glossar
 import { openProgress } from './lib/progress.mjs';
 import { defaultProfileDir, progressFilename } from './lib/profile.mjs';
 import { openKnowledgeStore } from './lib/knowledge-store.mjs';
+import { normalizePersonalLessonFolder, normalizePersonalLessonTag } from './lib/knowledge-personal-lessons.mjs';
 import { loadSourceRegistry } from './lib/source-registry.mjs';
 import { buildSkillProgress } from './lib/skill-progress.mjs';
 import { isActiveAnswerMs, studyActivityPeriod, validRecoveryPlaybackMs } from './lib/study-activity.mjs';
@@ -2128,17 +2129,24 @@ async function localPersonalLessons(request) {
     const revision = searchParams.get('revision');
     const includeArchived = searchParams.get('includeArchived');
     const exportOption = searchParams.get('export');
+    const rawFolder = searchParams.get('folder');
+    const rawTag = searchParams.get('tag');
+    const facets = searchParams.get('facets');
+    const folder = rawFolder === null ? undefined : normalizePersonalLessonFolder(rawFolder);
+    const tag = rawTag === null ? undefined : normalizePersonalLessonTag(rawTag);
     if ((id !== null && !isUuid(id)) || (revision !== null && (!id || !positiveRevision(revision))) ||
         (includeArchived !== null && (id !== null || includeArchived !== '1')) ||
-        (exportOption !== null && (!id || exportOption !== '1'))) {
-      throw new RequestError(400, 'Проверьте ссылку на личный урок.');
+        (exportOption !== null && (!id || exportOption !== '1')) || folder === null || tag === null ||
+        (facets !== null && facets !== '1') || (id !== null && (folder !== undefined || tag !== undefined || facets !== null))) {
+      throw new RequestError(400, 'Проверьте ссылку или фильтры личных уроков.');
     }
     const options = { ...listPage(searchParams, 30), revision: revision === null ? undefined : Number(revision) };
     const store = await openLocalKnowledge();
     try {
       if (id === null) {
-        const page = store?.personalLessons({ ...options, includeArchived: includeArchived === '1' });
-        return { profileId, ...(page ?? { lessons: [], hasMore: false }) };
+        const page = store?.personalLessons({ ...options, includeArchived: includeArchived === '1', folder, tag, facets: facets === '1' });
+        const empty = { lessons: [], hasMore: false, ...(facets === '1' ? { folders: [], tags: [] } : {}) };
+        return { profileId, ...(page ?? empty) };
       }
       if (exportOption === '1') {
         const document = store?.exportPersonalLesson(id, options);
@@ -2154,12 +2162,13 @@ async function localPersonalLessons(request) {
   }
 
   const body = await readJson(request, 96 * 1024);
-  const { profileId: submittedProfileId, id, revision, requestId, title, text, references, archived } = body ?? {};
+  const { profileId: submittedProfileId, id, revision, requestId, title, text, references, archived, folder = '', tags = [] } = body ?? {};
   if (!isCardText(submittedProfileId, 128) || !submittedProfileId || !isUuid(id) || !isUuid(requestId) ||
       !isCardRevision(revision) || revision === Number.MAX_SAFE_INTEGER || !isCardText(title, 160) || !title.trim() ||
       /[\r\n\t]/u.test(title) || !isCardText(text, 8000) || !Array.isArray(references) || references.length > 20 ||
-      typeof archived !== 'boolean') {
-    throw new RequestError(400, 'Проверьте название, текст и связи личного урока.');
+      typeof archived !== 'boolean' || normalizePersonalLessonFolder(folder) === null || !Array.isArray(tags) ||
+      tags.length > 12 || tags.some(tag => normalizePersonalLessonTag(tag) === null)) {
+    throw new RequestError(400, 'Проверьте название, текст, ссылки, папку и теги личного урока.');
   }
   if (submittedProfileId !== profileId) throw new RequestError(409, 'Открыт другой локальный профиль.');
   let store = await openLocalKnowledge();
@@ -2168,7 +2177,7 @@ async function localPersonalLessons(request) {
     store = openKnowledgeStore(join(dataDir, 'knowledge.sqlite'));
   }
   try {
-    const result = store.savePersonalLesson({ id, revision, requestId, title, text, references, archived });
+    const result = store.savePersonalLesson({ id, revision, requestId, title, text, references, archived, folder, tags });
     if (result.status === 'unavailable') throw unavailable();
     if (result.status === 'conflict') throw new RequestError(409, 'Урок уже изменён. Откройте последнюю редакцию.');
     if (result.status !== 'ok') throw new RequestError(400, 'Проверьте название, текст и связи личного урока.');

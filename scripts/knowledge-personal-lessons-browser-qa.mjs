@@ -49,6 +49,8 @@ try {
   await button(dialog, 'Открыть редактор').click();
   await page.getByLabel('Название', { exact: true }).fill('Личный пример');
   await page.getByLabel('Свой текст', { exact: true }).fill('Самостоятельное объяснение.');
+  await page.getByLabel('Папка', { exact: true }).fill('  Япония  ');
+  await page.getByLabel('Метки', { exact: true }).fill('Грамматика\nЧтение');
   await button(page, 'Сохранить урок').click();
   await page.getByRole('heading', { name: 'Личный пример', exact: true }).waitFor();
   const detailUrl = page.url();
@@ -60,10 +62,13 @@ try {
   await page.goto(detailUrl);
   await button(page, 'Редактировать').click();
   await page.getByLabel('Свой текст', { exact: true }).fill('Исправленное объяснение.');
+  await page.getByLabel('Папка', { exact: true }).fill('Практика');
+  await page.getByLabel('Метки', { exact: true }).fill('Чтение');
   await button(page, 'Сохранить урок').click();
   await page.getByText('Исправленное объяснение.', { exact: true }).waitFor();
   await link(page, 'Редакция 1 · Личный пример').click();
   await page.getByText('Самостоятельное объяснение.', { exact: true }).waitFor();
+  await page.getByText('Папка · Япония', { exact: true }).first().waitFor();
   await link(page, 'К текущему уроку').click();
   await reference.locator('a').click();
   const exact = page.locator('#library-fragments [data-library-fragment]').first();
@@ -89,6 +94,8 @@ try {
   const [download] = await Promise.all([page.waitForEvent('download'), button(page, 'Скачать JSON').click()]);
   assert.ok(download.suggestedFilename().endsWith('.json'));
   const downloaded = JSON.parse(await readFile(await download.path(), 'utf8'));
+  assert.equal(downloaded.lesson.folder, 'Практика');
+  assert.deepEqual(downloaded.lesson.tags, ['чтение']);
   assert.deepEqual(downloaded.lesson.references.map(item => item.kind), ['original', 'adaptation', 'exercise']);
   assert.ok(!JSON.stringify(downloaded).includes(adaptation.text));
   assert.ok(!JSON.stringify(downloaded).includes(question));
@@ -114,6 +121,14 @@ try {
   await button(page, 'В архив').waitFor();
   await link(page, 'Мои уроки').click();
   await link(page, 'Личный пример').waitFor();
+  await page.getByLabel('По папке', { exact: true }).selectOption({ label: 'Без папки' });
+  await page.getByText('По выбранным фильтрам уроков нет.', { exact: true }).waitFor();
+  assert.equal(await link(page, 'Личный пример').count(), 0);
+  await page.getByLabel('По папке', { exact: true }).selectOption({ label: 'Практика' });
+  await link(page, 'Личный пример').waitFor();
+  await page.getByLabel('По метке', { exact: true }).selectOption({ label: 'чтение' });
+  await link(page, 'Личный пример').waitFor();
+  await button(page, 'Сбросить фильтры').click();
   assert.deepEqual(errors, []);
   console.log('Личные уроки: оригинал, редакция адаптации, задание, история, архив, экспорт и отзыв источника.');
 } finally {

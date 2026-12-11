@@ -133,8 +133,8 @@ test('онлайн-резерв знаний включает изменения
   }
 });
 
-test('схемы знаний v1–v7 восстанавливаются побайтно и мигрируют при открытии', async t => {
-  for (const version of [1, 2, 3, 4, 5, 6, 7]) {
+test('схемы знаний v1–v8 восстанавливаются побайтно и мигрируют при открытии', async t => {
+  for (const version of [1, 2, 3, 4, 5, 6, 7, 8]) {
     await t.test('v' + version, async t => {
       const directory = await workspace(t);
       const source = join(directory, 'source');
@@ -145,7 +145,7 @@ test('схемы знаний v1–v7 восстанавливаются поб�
       const topicId = 'n5-menus-and-schedules';
       const skillId = 'reading';
       const topics = new Map([[topicId, new Set([skillId])]]);
-      let sourceId, fullAccess, visibleLinks;
+      let sourceId, fullAccess, visibleLinks, personalLesson;
       try {
         const extraction = result('Материал старой базы');
         extraction.fragments.push({ text: 'Второй абзац', position: { kind: 'lines', startLine: 3, endLine: 3 } });
@@ -175,6 +175,11 @@ test('схемы знаний v1–v7 восстанавливаются поб�
                 requestId: randomUUID(), author: 'Автор примера', text: 'Адаптация для старой схемы',
                 rights: 'author-owned', rightsEvidence: 'Синтетический материал.', offlineAllowed: false }, time(8)).status, 'ok');
             }
+            if (version >= 8) {
+              personalLesson = { id: randomUUID(), revision: 0, requestId: randomUUID(), title: 'Прежний личный урок',
+                text: 'Текст автора.', archived: false, references: [{ kind: 'original', sourceId, fragmentSha256: sha256, position }] };
+              assert.equal(store.savePersonalLesson(personalLesson, time(9)).status, 'ok');
+            }
             fullAccess = store.libraryPage(sourceId);
             assert.equal(fullAccess.fragments.length, 2);
             visibleLinks = store.coverageLinks(topics);
@@ -186,7 +191,11 @@ test('схемы знаний v1–v7 восстанавливаются поб�
       }
       {
         using database = new DatabaseSync(databasePath(source));
-        database.exec('DROP TABLE knowledge_personal_lesson_refs; DROP TABLE knowledge_personal_lesson_revisions');
+        if (version < 8) database.exec('DROP TABLE knowledge_personal_lesson_refs; DROP TABLE knowledge_personal_lesson_revisions');
+        else database.exec(`
+          ALTER TABLE knowledge_personal_lesson_revisions DROP COLUMN folder;
+          ALTER TABLE knowledge_personal_lesson_revisions DROP COLUMN tags_json;
+        `);
         if (version < 7) database.exec('DROP TABLE knowledge_adaptation_revisions');
         if (version < 5) database.exec('DROP TABLE knowledge_coverage_links');
         if (version < 4) database.exec('DROP TABLE knowledge_practice_attempts; DROP TABLE knowledge_practice_exercises');
@@ -211,12 +220,20 @@ test('схемы знаний v1–v7 восстанавливаются поб�
           knowledge_practice_attempts: before.knowledge_practice_attempts ?? [],
           knowledge_coverage_links: before.knowledge_coverage_links ?? [],
           knowledge_adaptation_revisions: before.knowledge_adaptation_revisions ?? [],
-          knowledge_personal_lesson_revisions: [],
-          knowledge_personal_lesson_refs: [],
+          knowledge_personal_lesson_revisions: (before.knowledge_personal_lesson_revisions ?? [])
+            .map(row => ({ ...row, folder: '', tags_json: '[]' })),
+          knowledge_personal_lesson_refs: before.knowledge_personal_lesson_refs ?? [],
         });
         if (version >= 5) {
           assert.deepEqual(migrated.libraryPage(sourceId), fullAccess);
           assert.deepEqual(migrated.coverageLinks(topics), visibleLinks);
+        }
+        if (personalLesson) {
+          const replay = migrated.savePersonalLesson(personalLesson);
+          assert.equal(replay.status, 'ok');
+          assert.equal(replay.lesson.revision, 1);
+          assert.equal(replay.lesson.folder, '');
+          assert.deepEqual(replay.lesson.tags, []);
         }
       } finally {
         migrated.close();
@@ -496,6 +513,7 @@ test('повреждённые или несовместимые копии зн
     { key: 'coverage-links', sql: 'DROP TABLE knowledge_coverage_links', reason: /knowledge_coverage_links/u },
     { key: 'adaptations', sql: 'DROP TABLE knowledge_adaptation_revisions', reason: /knowledge_adaptation_revisions/u },
     { key: 'personal-lessons', sql: 'DROP TABLE knowledge_personal_lesson_refs', reason: /knowledge_personal_lesson_refs/u },
+    { key: 'lesson-tags', sql: 'ALTER TABLE knowledge_personal_lesson_revisions DROP COLUMN tags_json', reason: /tags_json/u },
     { key: 'review-scope', sql: 'ALTER TABLE knowledge_reviews DROP COLUMN scope_json', reason: /scope_json/u },
     { key: 'foreign-key', sql: 'DELETE FROM knowledge_originals', reason: /повреждённые ссылки/u },
     { key: 'integrity', sql: 'PRAGMA ignore_check_constraints = ON; UPDATE knowledge_jobs SET attempts = -1',

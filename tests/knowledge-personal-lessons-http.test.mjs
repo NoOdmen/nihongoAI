@@ -135,3 +135,64 @@ test('Личный урок хранит собственный текст и т
     await rm(directory, { recursive: true, force: true, maxRetries: 3 });
   }
 });
+
+test('Папки и метки относятся к редакции и фильтруют уроки с учётом архива', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'nihongo-lesson-folders-'));
+  let server;
+  async function get(query = {}) {
+    const response = await fetch(server.url + endpoint + '?' + new URLSearchParams(query));
+    return { status: response.status, data: await response.json() };
+  }
+  async function post(body) {
+    const response = await fetch(server.url + endpoint, { method: 'POST',
+      headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    return { status: response.status, data: await response.json() };
+  }
+  try {
+    server = await launch(root, directory);
+    const { profileId } = await fetch(server.url + '/api/session').then(response => response.json());
+    const base = { profileId, revision: 0, requestId: randomUUID(), id: randomUUID(),
+      title: 'Без папки', text: 'Свой текст', references: [], archived: false };
+    const unfiled = await post(base);
+    assert.equal(unfiled.status, 200);
+    assert.equal(unfiled.data.lesson.folder, '');
+    assert.deepEqual(unfiled.data.lesson.tags, []);
+    const grouped = { ...base, id: randomUUID(), requestId: randomUUID(), title: 'В папке',
+      folder: '  Япония  ', tags: ['  Грамматика ', 'грамматика', 'Чтение'] };
+    const created = await post(grouped);
+    assert.equal(created.status, 200);
+    assert.equal(created.data.lesson.folder, 'Япония');
+    assert.deepEqual(created.data.lesson.tags, ['грамматика', 'чтение']);
+    assert.equal((await get({ folder: '' })).data.lessons[0].id, base.id);
+    assert.deepEqual((await get({ folder: 'Япония' })).data.lessons.map(item => item.id), [grouped.id]);
+    assert.deepEqual((await get({ folder: 'япония' })).data.lessons, []);
+    assert.deepEqual((await get({ tag: 'ГРАММАТИКА' })).data.lessons.map(item => item.id), [grouped.id]);
+    assert.deepEqual((await get({ folder: '', tag: 'чтение' })).data.lessons, []);
+    const facets = (await get({ folder: '', facets: '1' })).data;
+    assert.ok(facets.folders.some(folder => folder.toLocaleLowerCase() === 'япония'));
+    assert.ok(facets.tags.some(tag => tag.toLocaleLowerCase() === 'чтение'));
+    const edited = { ...grouped, revision: 1, requestId: randomUUID(), folder: 'Другая', tags: ['Слова'] };
+    assert.equal((await post(edited)).status, 200);
+    assert.equal((await get({ id: grouped.id, revision: 1 })).data.lesson.folder, 'Япония');
+    assert.equal((await get({ id: grouped.id, revision: 2 })).data.lesson.folder, 'Другая');
+    assert.deepEqual((await get({ id: grouped.id })).data.history.map(item => item.folder), ['Другая', 'Япония']);
+    assert.deepEqual((await get({ id: grouped.id, export: '1' })).data.document.lesson.tags, ['слова']);
+    assert.equal((await get({ tag: 'грамматика' })).data.lessons.length, 0);
+    assert.equal((await get({ tag: 'слова' })).data.lessons[0].id, grouped.id);
+    assert.equal((await post({ ...edited, revision: 2, requestId: randomUUID(), archived: true })).status, 200);
+    assert.deepEqual((await get({ folder: 'Другая' })).data.lessons, []);
+    const includingArchived = (await get({ includeArchived: '1', facets: '1' })).data;
+    assert.ok(includingArchived.lessons.some(lesson => lesson.id === grouped.id && lesson.archived));
+    assert.ok(includingArchived.folders.some(folder => folder.toLocaleLowerCase() === 'другая'));
+    assert.equal((await post({ ...base, id: randomUUID(), requestId: randomUUID(), folder: 'a'.repeat(81) })).status, 400);
+    assert.equal((await post({ ...base, id: randomUUID(), requestId: randomUUID(), tags: Array.from({ length: 13 }, (_, i) => `тег ${i}`) })).status, 400);
+    assert.equal((await post({ ...base, id: randomUUID(), requestId: randomUUID(), tags: ['a'.repeat(41)] })).status, 400);
+    assert.equal((await post({ ...base, id: randomUUID(), requestId: randomUUID(), tags: [' '] })).status, 400);
+    const unicode = { ...base, id: randomUUID(), requestId: randomUUID(), folder: 'Е\u0308лка', tags: ['Е\u0308Ж'] };
+    assert.equal((await post(unicode)).status, 200);
+    assert.deepEqual((await get({ folder: 'Ёлка', tag: 'ёж' })).data.lessons.map(item => item.id), [unicode.id]);
+  } finally {
+    await server?.stop();
+    await rm(directory, { recursive: true, force: true, maxRetries: 3 });
+  }
+});
