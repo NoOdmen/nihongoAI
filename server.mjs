@@ -1294,6 +1294,11 @@ async function localRecoveryPractice(request) {
     if (!isUuid(input.requestId) || input.exerciseId !== block.exercise.id) {
       throw new RequestError(400, 'Проверьте, что ответ заполнен полностью.');
     }
+    if (input.activeAnswerMs !== undefined &&
+        (block.skillId === 'speaking' || block.skillId === 'listening' || block.exercise.spoken ||
+          block.exercise.audio || !isActiveAnswerMs(input.activeAnswerMs))) {
+      throw new RequestError(400, 'Не удалось прочитать замер времени ответа.');
+    }
     const attempt = { requestId: input.requestId, blockId: block.id, contentVersion: block.version };
     if (block.exercise.spoken) {
       if (!isUuid(input.ticket) || input.answer !== undefined) throw new RequestError(400, 'Подтвердите распознанную реплику.');
@@ -1310,7 +1315,7 @@ async function localRecoveryPractice(request) {
     } else {
       const status = isCardText(input.answer, 240) && input.answer.trim() ? gradeRecoveryPractice(block.exercise, input.answer) : null;
       if (status === null) throw new RequestError(400, 'Введите или выберите ответ в указанном формате.');
-      latest = store.record({ ...attempt, answer: input.answer, status });
+      latest = store.record({ ...attempt, answer: input.answer, status, activeAnswerMs: input.activeAnswerMs });
     }
     if (!latest) throw new RequestError(409, 'Этот запрос уже сохранён с другим ответом.');
   } else {

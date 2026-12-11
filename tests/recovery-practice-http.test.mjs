@@ -47,17 +47,21 @@ test('Блок из карты принимает проверенный вар�
 
     const request = {
       profileId: practice.profileId, blockId: item.id, exerciseId: practice.block.exercise.id,
-      version: practice.block.version, requestId: randomUUID(), answer: item.exercise.answers[1],
+      version: practice.block.version, requestId: randomUUID(), answer: item.exercise.answers[1], activeAnswerMs: 4800,
     };
+    assert.equal((await call(server, submitPath, { ...request, activeAnswerMs: 0 })).status, 400);
     const [valid, replay] = await Promise.all([ok(server, submitPath, request), ok(server, submitPath, request)]);
     assert.deepEqual(replay, valid);
+    assert.deepEqual(await ok(server, submitPath, { ...request, activeAnswerMs: 1000 }), valid);
     assert.equal(valid.feedback.status, 'correct');
     assert.equal(valid.feedback.source.fragmentId, item.id);
     assert.equal(valid.feedback.source.position.kind, 'json-pointer');
     assert.equal((await call(server, submitPath, { ...request, answer: 'ちがう答えです' })).status, 409);
 
     const alternative = 'この文章の書き方について確認したいです。';
-    const pending = await ok(server, submitPath, { ...request, requestId: randomUUID(), answer: alternative });
+    const pending = await ok(server, submitPath, {
+      ...request, requestId: randomUUID(), answer: alternative, activeAnswerMs: undefined,
+    });
     assert.equal(pending.feedback.status, 'review');
     assert.equal(Object.hasOwn(pending.feedback, 'expected'), false);
     assert.equal(pending.reviews[0].answer, alternative);
@@ -66,6 +70,8 @@ test('Блок из карты принимает проверенный вар�
     const after = await ok(server, 'progress/export');
     for (const key of ['attempts', 'memory', 'preferences', 'recovery']) assert.deepEqual(after[key], before[key]);
     assert.deepEqual(after.recoveryPractice.attempts.map(entry => entry.status), ['correct', 'review']);
+    assert.equal(after.recoveryPractice.attempts[0].activeAnswerMs, 4800);
+    assert.equal(Object.hasOwn(after.recoveryPractice.attempts[1], 'activeAnswerMs'), false);
     assert.ok(!JSON.stringify(after).includes(alternative));
 
     await server.stop();
@@ -73,6 +79,9 @@ test('Блок из карты принимает проверенный вар�
     const restored = await ok(server, getPath);
     assert.equal(restored.feedback.status, 'review');
     assert.equal(restored.reviews[0].answer, alternative);
+    assert.deepEqual((await ok(server, 'progress/export')).recoveryPractice, after.recoveryPractice);
+    const { days } = await ok(server, 'study-activity');
+    assert.deepEqual(days.flatMap(day => day.answerTime ?? []), [{ attempts: 1, activeMs: 4800 }]);
 
     peer = await launch(root, join(workspace, 'peer'));
     assert.equal((await call(peer, submitPath, request)).status, 409);

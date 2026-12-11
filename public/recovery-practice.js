@@ -1,5 +1,6 @@
 import { mountRecoveryAudio, recoveryAudioTranscript } from './recovery-audio.js';
 import { mountRecoverySpeaking } from './sensei-voice.js';
+import { mountAnswerTimer } from './answer-timer.js';
 
 const feedbackLabels = {
   correct: 'Верно',
@@ -15,6 +16,7 @@ export function mountRecoveryPractice(root, { blockId, profileId, request, escap
   const view = { data: null, stage: 'learn', busy: false, error: '', draft: '', pending: null, heard: false };
   let closeAudio;
   let speaking;
+  let answerTimer;
   const current = () => !controller.signal.aborted && root.isConnected;
 
   function question(exercise) {
@@ -84,6 +86,8 @@ export function mountRecoveryPractice(root, { blockId, profileId, request, escap
 
   function render(focus) {
     if (!current()) return;
+    answerTimer?.close();
+    answerTimer = undefined;
     closeAudio?.();
     closeAudio = null;
     speaking?.close();
@@ -127,6 +131,10 @@ export function mountRecoveryPractice(root, { blockId, profileId, request, escap
         },
       });
     }
+    const form = root.querySelector('[data-recovery-practice-answer]');
+    if (form && !view.busy && !view.pending && data.block.skillId !== 'listening' && !data.block.exercise.audio) {
+      answerTimer = mountAnswerTimer(root, form);
+    }
     if (focus) root.querySelector(focus)?.focus();
   }
 
@@ -165,7 +173,11 @@ export function mountRecoveryPractice(root, { blockId, profileId, request, escap
     const { version, exercise, skillId } = view.data.block;
     if ((skillId === 'listening' || exercise.audio) && !view.heard) return;
     if ((skillId === 'speaking' || exercise.spoken) && !view.pending && typeof response.ticket !== 'string') return;
-    view.pending ??= { profileId, blockId, version, exerciseId: exercise.id, ...response, requestId: crypto.randomUUID() };
+    if (!view.pending) {
+      const activeAnswerMs = answerTimer?.take();
+      view.pending = { profileId, blockId, version, exerciseId: exercise.id, ...response,
+        ...(activeAnswerMs === undefined ? {} : { activeAnswerMs }), requestId: crypto.randomUUID() };
+    }
     view.busy = true;
     view.error = '';
     render();
@@ -230,6 +242,7 @@ export function mountRecoveryPractice(root, { blockId, profileId, request, escap
   }
   return () => {
     controller.abort();
+    answerTimer?.close();
     closeAudio?.();
     speaking?.close();
   };

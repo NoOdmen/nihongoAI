@@ -928,6 +928,11 @@ function studyActivityPanel() {
   </section>`;
 }
 
+const delayedCheckLabels = [
+  ['independent', 'Самостоятельно'], ['assisted', 'С помощью'],
+  ['review', 'На разборе'], ['incorrect', 'Нужна ещё попытка'],
+];
+
 function validStudyActivity(data, active) {
   if (data?.formatVersion !== 1 || typeof data.profileId !== 'string' || !data.profileId ||
       typeof active.profileId === 'string' && data.profileId !== active.profileId ||
@@ -940,10 +945,13 @@ function validStudyActivity(data, active) {
     if (!Number.isFinite(time) || new Date(time).toISOString().slice(0, 10) !== day.date ||
         priorDate !== undefined && time - priorDate !== 86400000) return false;
     priorDate = time;
-    const { answerTime, cardTime } = day;
+    const { answerTime, cardTime, delayedChecks } = day;
     const counts = [day.practice, day.diagnostic, day.cards];
     if (answerTime !== undefined) counts.push(answerTime?.attempts, answerTime?.activeMs);
     if (cardTime !== undefined) counts.push(cardTime?.reviews, cardTime?.activeMs);
+    if (delayedChecks !== undefined) {
+      counts.push(...delayedCheckLabels.map(([key]) => delayedChecks?.[key]), delayedChecks?.measured, delayedChecks?.activeMs);
+    }
     return counts.every(count => Number.isSafeInteger(count) && count >= 0);
   });
 }
@@ -979,6 +987,12 @@ function studyActivityContent(active, detailsOpen) {
     }
     return total;
   }, { reviews: 0, activeMs: 0 });
+  const delayedChecks = { independent: 0, assisted: 0, review: 0, incorrect: 0, measured: 0, activeMs: 0 };
+  for (const day of days) {
+    if (!day.delayedChecks) continue;
+    for (const field of Object.keys(delayedChecks)) delayedChecks[field] += day.delayedChecks[field];
+  }
+  const delayedCount = delayedCheckLabels.reduce((total, [key]) => total + delayedChecks[key], 0);
   return `<p class="study-activity-count" data-study-activity-count tabindex="-1">
       Дней занятий: <strong>${format(activeDays)} из ${format(active.period)}</strong>
     </p>
@@ -989,6 +1003,11 @@ function studyActivityContent(active, detailsOpen) {
     ${cardTime.reviews ? `<p data-study-activity-card-time>
       Время на карточки: <strong>${formatStudyDuration(cardTime.activeMs)}</strong> · Замеров: ${format(cardTime.reviews)}
     </p>` : ''}
+    ${delayedCount ? `<div data-study-activity-delayed-checks>
+      <p>Отложенные проверки: <strong>${format(delayedCount)}</strong></p>
+      <p>${delayedCheckLabels.map(([key, label]) => `${label} — ${format(delayedChecks[key])}`).join(' · ')}</p>
+      ${delayedChecks.measured ? `<p>Время последних ответов: <strong>${formatStudyDuration(delayedChecks.activeMs)}</strong> · Замеров: ${format(delayedChecks.measured)}</p>` : ''}
+    </div>` : ''}
     <details class="study-activity-details"${detailsOpen ? ' open' : ''}>
       <summary>Подробности по дням</summary>
       <p class="meta">День считается учебным, если в нём сохранено хотя бы одно действие из списка. Даты показаны
@@ -996,7 +1015,8 @@ function studyActivityContent(active, detailsOpen) {
       <p class="meta">${local
         ? 'Практика включает ответы в обычных уроках, повторении, основах, пошаговых уроках, отложенных проверках и практике по навыкам. Диагностика включает ответы стартовой проверки и завершённые проверки навыков. Для карточек учитываются сохранённые оценки повторений. Отменённые оценки исключаются.'
         : 'В этом профиле учитываются ответы в обычных уроках и стартовой диагностике.'}</p>
-      ${answerTime.attempts ? `<p class="meta">Время ответов измеряется в обычных уроках, повторении ошибок и стартовой диагностике${local ? ', а также в заданиях пошагового урока и отложенной проверке' : ''}.</p>` : ''}
+      ${answerTime.attempts ? `<p class="meta">Время ответов измеряется в обычных уроках, повторении ошибок и стартовой диагностике${local ? ', а также в заданиях пошагового урока, отложенной проверке и текстовой практике по навыкам' : ''}.</p>` : ''}
+      ${delayedCount ? '<p class="meta">Для каждой отложенной проверки показан последний сохранённый результат за выбранный период. Время берётся из этой же попытки.</p>' : ''}
       ${cardTime.reviews ? '<p class="meta">Время карточек измеряется при повторении по расписанию с подключением к серверу. Отмена оценки исключает её замер из сводки.</p>' : ''}
       ${answerTime.attempts || cardTime.reviews ? '<p class="meta">Отсчёт приостанавливается в скрытом или неактивном окне, после минуты без учебных действий и на время ожидания сети.</p>' : ''}
       <ul class="study-activity-days">${days.slice().reverse().map(day =>

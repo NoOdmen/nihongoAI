@@ -215,6 +215,10 @@ try {
   await page.goto(server.url + '/#/progress');
   await page.getByText('Справился самостоятельно позже', { exact: true }).waitFor();
   await page.getByText('Выполнено с помощью', { exact: true }).waitFor();
+  const delayedSummary = page.locator('[data-study-activity-delayed-checks]');
+  await delayedSummary.getByText('Отложенные проверки: 1', { exact: true }).waitFor();
+  await delayedSummary.getByText(/Самостоятельно — 1/u).waitFor();
+  await delayedSummary.getByText(/Замеров: 1/u).waitFor();
   await assertNoOverflow();
   await page.goto(server.url + '/#/transfers');
   await transfer().and(page.locator('[data-status="complete"]')).waitFor();

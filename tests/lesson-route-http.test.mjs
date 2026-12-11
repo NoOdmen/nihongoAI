@@ -143,7 +143,7 @@ test('Четыре шага, сохранение места, повтор за�
     assert.equal(schedule[0].lessonRoute, true);
 
     await server.stop();
-    advanceClock(profile, new Date(Date.now() - 73 * hour).toISOString());
+    advanceClock(profile, new Date(Date.now() - 97 * hour).toISOString());
     server = await launch(root, profile);
     const today = await ok(server, 'study-plan?mode=today');
     assert.equal(today.steps.find(step => step.kind === 'transfers').limit, 1);
@@ -160,8 +160,18 @@ test('Четыре шага, сохранение места, повтор за�
     assert.equal(retry.feedback.status, 'incorrect');
     assert.equal(Object.hasOwn(retry.content, 'hint'), false);
     assert.equal((await ok(server, 'lesson-route', wrongTime)).revision, retry.revision);
+    assert.deepEqual((await ok(server, 'study-activity')).days.flatMap(day => day.delayedChecks ?? []), [
+      { independent: 0, assisted: 0, review: 0, incorrect: 1, measured: 0, activeMs: 0 },
+    ]);
     assert.equal((await ok(server, 'transfers')).schedule.filter(item => item.lessonId === lessonId && item.status === 'due').length, 1);
     await server.stop();
+    {
+      // The next response replaces the previous day's outcome in the period summary.
+      using database = new DatabaseSync(join(profile, progressFilename));
+      const previousDay = new Date(Date.now() - 24 * hour).toISOString();
+      assert.equal(database.prepare('UPDATE lesson_route_events SET created_at = ? WHERE request_id = ?')
+        .run(previousDay, wrongTime.requestId).changes, 1);
+    }
     server = await launch(root, profile);
     const retryAfterRestart = await ok(server, lessonPath('delayed'));
     assert.equal(retryAfterRestart.revision, retry.revision);
@@ -179,6 +189,9 @@ test('Четыре шага, сохранение места, повтор за�
     const timedEvents = after.lessonRoutes.events.filter(event => Object.hasOwn(event, 'activeAnswerMs'));
     assert.deepEqual(timedEvents.map(event => [event.part, event.activeAnswerMs]), [['main', 14_500], ['delayed', 8_050]]);
     const { days } = await ok(server, 'study-activity');
+    assert.deepEqual(days.flatMap(day => day.delayedChecks ?? []), [
+      { independent: 0, assisted: 1, review: 0, incorrect: 0, measured: 1, activeMs: 8050 },
+    ]);
     const measured = days.flatMap(day => day.answerTime ?? []);
     assert.equal(measured.reduce((sum, day) => sum + day.attempts, 0), 2);
     assert.equal(measured.reduce((sum, day) => sum + day.activeMs, 0), 22_550);
@@ -211,9 +224,13 @@ test('Незнакомый вариант сохраняется на разбо
     server = await launch(root, profile);
     assert.equal((await ok(server, lessonPath('main'))).progress.reviews[0].answer, alternative);
     const delayed = await ok(server, lessonPath('delayed'));
+    assert.ok((await ok(server, 'study-activity')).days.every(day => day.delayedChecks === undefined));
     const final = await stepAction(server, delayed, 'answer', { answer: '５時に図書館のまえで会いましょう' });
     assert.equal(final.progress.delayed, 'independent');
     assert.equal(final.progress.reinforcement, 'review');
+    assert.deepEqual((await ok(server, 'study-activity')).days.flatMap(day => day.delayedChecks ?? []), [
+      { independent: 1, assisted: 0, review: 0, incorrect: 0, measured: 0, activeMs: 0 },
+    ]);
     assert.equal((await ok(server, 'session')).state.guide[lessonId].delayed, 'independent');
     const evidence = await ok(server, 'skill-progress');
     const kanji = skill(evidence, 'kanji');
