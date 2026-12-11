@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -29,6 +29,18 @@ async function plan(page) {
 async function openPlan(page) {
   await page.getByRole('navigation').getByRole('link', { name: 'План занятия' }).click();
   await page.getByRole('heading', { level: 1, name: 'План занятия' }).waitFor();
+}
+
+async function setReturningProfile(page) {
+  const entryStatus = await page.evaluate(async () => {
+    const { profileId } = await (await fetch('/api/session')).json();
+    const response = await fetch('/api/learning-entry', {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ profileId, path: 'returning', previousLevel: 'N4' }),
+    });
+    return response.status;
+  });
+  assert.equal(entryStatus, 200);
 }
 
 async function answer(page, value, correct) {
@@ -97,25 +109,22 @@ try {
   assert.deepEqual(restored.steps, updated.steps);
   assert.equal(await page.locator('[data-action="plan-duration"][data-minutes="10"]').getAttribute('aria-pressed'), 'true');
   assert.deepEqual(await page.locator('#plan-steps a[href^="#/review"], #plan-steps a[href^="#/lesson/"]').evaluateAll(links => links.map(link => link.getAttribute('href'))), hrefs);
-  const entryStatus = await page.evaluate(async () => {
-    const { profileId } = await (await fetch('/api/session')).json();
-    const response = await fetch('/api/learning-entry', {
-      method: 'PUT', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ profileId, path: 'returning', previousLevel: 'N4' }),
-    });
-    return response.status;
-  });
-  assert.equal(entryStatus, 200);
+  await setReturningProfile(page);
   await page.goto(server.url + '/#/recovery/grammar');
   const level = page.getByLabel('Уровень для первого задания');
   await level.waitFor();
   assert.equal(await level.inputValue(), 'N4');
   await page.setViewportSize({ width: 320, height: 844 });
   await openPlan(page);
-  await page.getByText('Практика по темам N5', { exact: true }).click();
+  const [workloadResponse] = await Promise.all([
+    page.waitForResponse(response => response.url().includes('/api/n5-workload?') && response.ok()),
+    page.getByText('Практика по темам N5', { exact: true }).click(),
+  ]);
+  const { summary, workload: { checks } } = await workloadResponse.json();
+  const number = new Intl.NumberFormat('ru-RU');
   const workload = page.locator('#n5-workload-results');
-  await workload.getByText(/Проверить — 44/u).waitFor();
-  await workload.getByText(/Текстовые задания для проверки навыков — 72 · Пока мало замеров/u).waitFor();
+  await workload.getByText(new RegExp(`Проверить — ${number.format(summary.check)} ·`, 'u')).waitFor();
+  await workload.getByText(new RegExp(`Текстовые задания для проверки навыков — ${number.format(checks.count)} · Пока мало замеров`, 'u')).waitFor();
   await workload.getByText(/Ответы в обычных уроках/u).waitFor();
   await workload.getByText(/Ответы в пошаговых уроках/u).waitFor();
   const introLesson = workload.locator('[data-n5-lesson]').filter({ has: page.locator('a[href="#/lesson/introductions?classic=1"]') });
@@ -176,8 +185,48 @@ try {
   await page.getByRole('button', { name: 'Проверить эту тему', exact: true }).waitFor();
   await openPlan(page);
   assert.equal((await plan(page)).minutes, 10);
+
+  await server.stop();
+  server = await launch(build, join(workspace, 'returning-profile'));
+  await page.goto(server.url);
+  await setReturningProfile(page);
+  await openPlan(page);
+  await tenMinutes.click();
+  await assertEventually(async () => (await plan(page)).minutes === 10);
+  const { lessons } = JSON.parse(await readFile(join(root, 'public', 'course.json'), 'utf8'));
+  const queued = lessons.flatMap(lesson => lesson.exercises).filter(exercise => exercise.kind === 'input').slice(0, 5);
+  assert.equal(queued.length, 5);
+  const queuedResults = await page.evaluate(async exerciseIds => {
+    const results = [];
+    for (const exerciseId of exerciseIds) {
+      const response = await fetch('/api/attempts', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ exerciseId, mode: 'lesson', answer: 'んんん', requestId: crypto.randomUUID() }),
+      });
+      results.push(response.ok && (await response.json()).result.correct === false);
+    }
+    return results;
+  }, queued.map(exercise => exercise.id));
+  assert.deepEqual(queuedResults, [true, true, true, true, true]);
+  await page.goto(server.url + '/#/today');
+  const recoveryHref = page.locator('#today-next-recovery a[href="#/recovery/grammar"]');
+  await recoveryHref.waitFor();
+  assert.equal(await page.locator('[data-today-primary]').count(), 1);
+  await page.getByRole('link', { name: 'Повторить ошибки', exact: true }).waitFor();
+  await recoveryHref.click();
+  await level.waitFor();
+  assert.equal(await level.inputValue(), 'N4');
+  assert.equal(await page.locator('#recovery-prompt').count(), 0);
+  await page.getByRole('button', { name: 'Начать проверку', exact: true }).click();
+  await page.getByRole('heading', { name: /Проверочное задание/u }).waitFor();
+  const savedQuestion = await page.locator('#recovery-prompt').textContent();
+  await page.goto(server.url + '/#/today');
+  await page.reload();
+  await recoveryHref.click();
+  await page.getByRole('heading', { name: /Проверочное задание/u }).waitFor();
+  assert.equal(await page.locator('#recovery-prompt').textContent(), savedQuestion);
   assert.deepEqual(errors, []);
-  console.log('План: ручные 10 минут сохранены после перезапуска, проверены точечная диагностика N5 и возобновление общего запуска.');
+  console.log('План: ручные 10 минут сохранены после перезапуска, проверена точечная диагностика N5. «Сегодня» открывает запуск N4 и возвращает к сохранённому заданию.');
 } finally {
   if (browser) await browser.close();
   if (server) await server.stop();

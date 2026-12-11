@@ -141,6 +141,52 @@ test('Сегодня предлагает начальные упражнени�
   assert.deepEqual(plan.steps.map(({ kind, minutes }) => [kind, minutes]), [['cards', 1], ['foundations', 4]]);
 });
 
+test('Сегодня ставит один ответ по восстановлению после ошибок, карточек и переносов', () => {
+  const state = progress(diagnose(false));
+  const transfers = [{ status: 'due' }, { status: 'due' }, { status: 'waiting', dueAt: nextDueAt }];
+  const recoveryStep = {
+    kind: 'recovery-check', action: 'recheck', skillId: 'grammar', topicId: 'meeting-plans', level: 'N5',
+    title: 'Время и место встречи', reason: 'Проверьте навык в новой ситуации.',
+  };
+  const input = { course, state, memory: memory(2, 8, 1), minutes: 10, mode: 'today', transfers, recoveryStep };
+  const plan = buildStudyPlan(input);
+  assert.deepEqual(plan.steps.map(({ kind, minutes }) => [kind, minutes]), [
+    ['errors', 2], ['cards', 2], ['transfers', 4], ['recovery-check', 2],
+  ]);
+  assert.deepEqual(plan.steps.at(-1), { ...recoveryStep, minutes: 2 });
+  assert.equal(plan.remainingMinutes, 0);
+  assert.equal(plan.nextRecovery, undefined);
+  assert.equal(plan.nextLesson, undefined);
+
+  const short = buildStudyPlan({ ...input, memory: memory(3, 8, 1) });
+  assert.deepEqual(short.steps.map(({ kind, limit }) => [kind, limit]), [
+    ['errors', 1], ['cards', 3], ['transfers', 2],
+  ]);
+  assert.equal(short.remainingMinutes, 1);
+  assert.deepEqual(short.nextRecovery, recoveryStep);
+  assert.equal(short.nextLesson, undefined);
+});
+
+test('Сегодня предлагает практику по навыку вместо урока и сохраняет старое поведение других режимов', () => {
+  const [lesson] = course.lessons;
+  const state = progress([[lesson.exercises[0], 'lesson', true]]);
+  const recoveryStep = {
+    kind: 'recovery-practice', blockId: 'practice-n5-time', title: 'Практика времени',
+    reason: 'Закрепите тему перед проверкой.',
+  };
+  const input = { course, state, minutes: 20 };
+  const today = buildStudyPlan({ ...input, mode: 'today', recoveryStep });
+  assert.deepEqual(today.steps, [{ ...recoveryStep, minutes: 2 }]);
+  assert.equal(today.remainingMinutes, 18);
+
+  for (const mode of [undefined, 'plan', 'session']) {
+    assert.deepEqual(
+      buildStudyPlan({ ...input, mode, recoveryStep }),
+      buildStudyPlan({ ...input, mode }),
+    );
+  }
+});
+
 function session(minutes, options = {}) {
   return buildStudyPlan({ course, state: progress(), minutes, mode: 'session', ...options });
 }

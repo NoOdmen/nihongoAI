@@ -12,6 +12,7 @@ import { loadLessonRoutes } from './lib/lesson-routes.mjs';
 import { loadRecoveryEditions } from './lib/recovery-editions.mjs';
 import { applyRecoveryAction, recoveryView } from './lib/recovery-flow.mjs';
 import { gradeRecoveryPractice, publicRecoveryPractice, recoveryPracticeKey } from './lib/recovery-practice.mjs';
+import { selectRecoveryNextStep } from './lib/recovery-next-step.mjs';
 import { loadRecoveryTransfers, publicRecoveryTransfer } from './lib/recovery-transfer.mjs';
 import { supportingRecoveryPractice } from './lib/recovery-prerequisites.mjs';
 import { gradeSpeaking, openSpeakingReviews } from './lib/recovery-speaking.mjs';
@@ -608,9 +609,36 @@ async function planForMinutes(minutes, mode) {
   const state = await progress.snapshot();
   const useTodayQueue = mode === 'today' || mode === 'session';
   const transfers = useTodayQueue && progress.transferStatus ? currentTransferSchedule() : undefined;
-  const beginnerFoundations = useTodayQueue ? remainingBeginnerFoundations(progress.learningEntry?.()) : 0;
+  const entry = useTodayQueue ? progress.learningEntry?.() : null;
+  const beginnerFoundations = remainingBeginnerFoundations(entry);
+  const recoveryStep = mode === 'today' && entry?.path === 'returning'
+    ? nextRecoveryStep(entry.previousLevel) : undefined;
   return buildStudyPlan({ course, state, memory: progress.listCards?.() ?? null, minutes, mode, transfers, beginnerFoundations,
+    recoveryStep,
     ...(mode === 'session' ? { guidedLessonIds: [...lessonRoutes.keys()] } : {}) });
+}
+
+function nextRecoveryStep(previousLevel) {
+  const diagnostics = progress.recoveryProgress;
+  const practice = progress.recoveryPracticeProgress;
+  if (!diagnostics || !practice) return undefined;
+  return selectRecoveryNextStep({
+    bank: recoveryBank, skills: recoverySkills, practice: recoveryPractice.byTopicSkill,
+    voiceAvailable: voiceAvailability.transcription,
+    getPractice: block => practice.latest(block.id, block.version),
+    getProgress: skillId => {
+      const current = diagnostics.getLatest(skillId);
+      const { state } = current ?? {};
+      const bank = recoveryEditions.get(current?.version) ?? recoveryBank;
+      return {
+        evidence: state?.evidence ?? [],
+        get reviewedIds() { return recoveryProbeHistory(diagnostics, skillId, state).reviewedIds; },
+        view: recoveryView(bank, state, skillId, previousLevel),
+        latestAt: state?.attempts?.at(-1)?.at ?? state?.startedAt,
+        get assessed() { return Boolean(diagnostics.latestSummary(skillId, { targeted: false })); },
+      };
+    },
+  });
 }
 
 async function localSenseiSession(request) {

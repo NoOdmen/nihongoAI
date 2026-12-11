@@ -701,10 +701,25 @@ async function loadN5Workload(active) {
   }
 }
 
+function planRecoveryLink(step) {
+  if (step.kind === 'recovery-practice' && step.blockId) {
+    return ['#/recovery-practice/' + encodeURIComponent(step.blockId), 'Открыть практику'];
+  }
+  if (step.kind === 'recovery-check' && step.skillId) {
+    const url = '#/recovery/' + encodeURIComponent(step.skillId);
+    const scope = step.topicId && step.level ?
+      '?' + new URLSearchParams({ level: step.level, topic: step.topicId }) : '';
+    const title = step.action === 'resume' ? 'Продолжить проверку' :
+      step.action === 'recheck' ? 'Проверить тему' : 'Открыть проверку навыка';
+    return [url + scope, title];
+  }
+  return null;
+}
+
 function planStepLink(step, primary = false) {
   const style = primary ? 'primary' : 'outline';
   const primaryAttr = primary ? ' data-today-primary' : '';
-  let action;
+  let action = planRecoveryLink(step);
   if (step.kind === 'diagnostic') action = ['#/diagnostic', 'Пройти диагностику'];
   if (step.kind === 'errors') action = [`#/review?errors=${step.limit}`, 'Повторить ошибки'];
   if (step.kind === 'cards') action = [`#/review?cards=${step.limit}`, 'Повторить карточки'];
@@ -722,8 +737,9 @@ function planContent(active) {
       ${active.busy ? 'aria-disabled="true"' : ''}>Загрузить план ещё раз</button>`;
   }
 
-  const { durations, minutes, usedMinutes, remainingMinutes, steps, deferred, nextDueAt, transfers, nextLesson } = active.data;
+  const { durations, minutes, usedMinutes, remainingMinutes, steps, deferred, nextDueAt, transfers, nextLesson, nextRecovery } = active.data;
   const today = active.page === 'today';
+  const recoveryLink = today && nextRecovery ? planRecoveryLink(nextRecovery) : null;
   return `<section class="plan-budget" aria-labelledby="plan-budget-title">
     <h2 id="plan-budget-title">Время на занятие</h2>
     <div class="plan-durations" role="group" aria-labelledby="plan-budget-title">
@@ -746,6 +762,7 @@ function planContent(active) {
       ${!today || index === 0 ? planStepLink(step, today) : ''}
     </li>`).join('')}</ol>` : '<p id="plan-steps">На сейчас шагов нет.</p>'}
   </section>
+  ${recoveryLink ? `<p id="today-next-recovery">Следующий шаг <a class="text-link" href="${escape(recoveryLink[0])}">${cardText(nextRecovery.title)}</a></p>` : ''}
   ${today && nextLesson ? `<p id="today-next-lesson">Следующая тема <a class="text-link" href="${escape(lessonLink(nextLesson))}">${cardText(nextLesson.title)}</a></p>` : ''}
   <section class="plan-later" aria-labelledby="plan-later-title">
     <h2 id="plan-later-title">На потом</h2>

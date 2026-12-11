@@ -31,6 +31,7 @@ const files = [
   'lib/foundations-course.mjs', 'knowledge/foundations.json', 'knowledge/transfers.json',
   'lib/lesson-route-flow.mjs', 'lib/lesson-routes.mjs', 'lib/lesson-route-progress.mjs', 'knowledge/lesson-routes.json',
   'lib/recovery-bank.mjs', 'lib/recovery-flow.mjs', 'lib/recovery-progress.mjs', 'lib/lesson-audio.mjs', 'lib/recovery-editions.mjs',
+  'lib/recovery-next-step.mjs',
   ...recoveryTextFiles.map(file => 'knowledge/' + file),
   ...recoveryVoiceFiles.map(file => 'knowledge/' + file),
   'lib/recovery-speaking.mjs',
