@@ -1956,7 +1956,10 @@ async function localLibraryOffline(request, response) {
   const { searchParams } = new URL(request.url, 'http://localhost');
   const sourceId = searchParams.get('sourceId');
   const version = searchParams.get('version');
-  if (!knowledgeSourceId.test(sourceId ?? '') || (version !== null && !fragmentDigest.test(version))) {
+  const option = searchParams.get('adaptations');
+  const digests = version?.split('.') ?? [];
+  if (!knowledgeSourceId.test(sourceId ?? '') || (option !== null && option !== '1') ||
+      digests.length > 2 || !digests.every(part => fragmentDigest.test(part))) {
     throw new RequestError(400, 'Проверьте источник и версию сохранённого документа.');
   }
 
@@ -1964,11 +1967,18 @@ async function localLibraryOffline(request, response) {
   if (profileId) response.setHeader('X-Nihongo-Profile-Id', profileId);
   const store = await openLocalKnowledge();
   try {
-    const snapshot = store?.libraryOfflineSnapshot(sourceId, { includeFragments: version === null });
+    const snapshot = store?.libraryOfflineSnapshot(sourceId, {
+      includeFragments: version === null,
+      includeAdaptations: version === null ? option === '1' : digests.length === 2,
+    });
     if (!snapshot) throw new RequestError(404, 'Источник сейчас недоступен для чтения.');
     const now = new Date().toISOString();
     if (version === null) return { formatVersion: 1, profileId, savedAt: now, ...snapshot };
     if (version !== snapshot.version) {
+      const originalVersion = snapshot.version.split('.')[0];
+      if (digests.length === 2 && originalVersion === digests[0]) {
+        return { profileId, sourceId, version: originalVersion, replacedVersion: version, checkedAt: now };
+      }
       throw new RequestError(409, 'Сохранённая копия устарела. Скачайте материал заново.');
     }
     return { profileId, sourceId, version, checkedAt: now };

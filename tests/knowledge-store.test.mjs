@@ -1031,3 +1031,43 @@ test('миграция v5 оставляет прежний полный доп�
   assert.deepEqual(migrated.libraryOfflineSnapshot(sourceId), original);
   assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
 });
+
+test('адаптация Word привязана к точному допущенному абзацу и проверяемой записи о разрешении', t => {
+  const path = diskFixture(t);
+  using store = open(path);
+  const original = '荷物は机の上にあります。';
+  const { sourceId } = libraryFixture(store, 'Авторский материал.docx', [[2, original], [7, original]]);
+  const inspection = store.inspect(sourceId);
+  const [outside, inside] = inspection.fragments;
+  assert.equal(inside.sha256, outside.sha256);
+  const scope = [{ chapterTitle: 'Упражнение автора', startParagraph: 7, endParagraph: 7 }];
+  const review = store.review({ sourceId, reviewToken: inspection.reviewToken, evidence: 'Автор сверил один абзац.', scope }, at(3));
+  const adapted = 'かばんは つくえの うえです。';
+  const request = {
+    sourceId, sourceSha256: inspection.sha256, reviewRevision: review.revision, fragmentSha256: inside.sha256,
+    position: inside.position, expectedRevision: 0, requestId: 'adaptation-inside',
+    author: 'Автор примера', text: adapted, rights: 'author-owned', rightsEvidence: 'Пробный текст автора.',
+    offlineAllowed: false,
+  };
+  assert.deepEqual(store.publishAdaptation({ ...request, position: outside.position }), { status: 'unavailable' });
+  assert.equal(store.publishAdaptation(request, at(4)).revision, 1);
+  const [fragment] = store.libraryPage(sourceId).fragments;
+  assert.deepEqual(fragment, { ...inside, adaptation: { revision: 1, sha256: digest(adapted), author: request.author, text: adapted } });
+  assert.deepEqual(store.libraryOfflineSnapshot(sourceId, { includeAdaptations: true }).fragments, [inside]);
+  assert.equal(store.exportAdaptation(request).text, adapted);
+
+  using database = new DatabaseSync(path);
+  database.prepare('UPDATE knowledge_adaptation_revisions SET offline_allowed = 1 WHERE request_id = ?').run(request.requestId);
+  assert.deepEqual(store.libraryPage(sourceId).fragments, [inside]);
+  assert.deepEqual(store.libraryOfflineSnapshot(sourceId, { includeAdaptations: true }).fragments, [inside]);
+  assert.deepEqual(store.exportAdaptation(request), { status: 'unavailable' });
+  assert.equal(store.adaptationStatus(request).active, false);
+
+  const next = { ...request, expectedRevision: 1, requestId: 'adaptation-inside-offline', offlineAllowed: true };
+  assert.equal(store.publishAdaptation(next, at(5)).revision, 2);
+  const offline = store.libraryOfflineSnapshot(sourceId, { includeAdaptations: true });
+  assert.match(offline.version, /^[a-f0-9]{64}\.[a-f0-9]{64}$/u);
+  assert.deepEqual(offline.fragments.map(({ position }) => position.index), [7]);
+  assert.equal(offline.fragments[0].adaptation.revision, 2);
+  assert.deepEqual(store.libraryOfflineSnapshot(sourceId).fragments, [inside]);
+});

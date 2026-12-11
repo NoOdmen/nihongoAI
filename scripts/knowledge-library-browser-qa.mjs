@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -16,6 +17,7 @@ const profile = join(workspace, 'profile');
 const reviewedName = 'Проверенные фразы 日本語.TXT';
 const quarantinedName = 'Фразы в карантине.txt';
 const firstFragment = '風の音を聞く。';
+const adaptedText = 'かぜの おとを ききます。';
 const selected = '学校から駅へ';
 const literalTag = '<b data-library-probe="synthetic">буквальный тег</b>';
 const sourceLabel = reviewedName + ' · Строки 4–5';
@@ -117,8 +119,14 @@ try {
   assert.equal(parsed.report.fragmentCount, 2);
   const inspected = knowledge('inspect', reviewed.sourceId);
   assert.ok(inspected.reviewToken);
-  assert.equal(knowledge('review', reviewed.sourceId, inspected.reviewToken, 'Авторская синтетика для проверки').status,
-    'reviewed');
+  const review = knowledge('review', reviewed.sourceId, inspected.reviewToken, 'Авторская синтетика для проверки');
+  assert.equal(review.status, 'reviewed');
+  const anchor = { sourceId: reviewed.sourceId, sourceSha256: inspected.sha256, reviewRevision: review.revision,
+    position: inspected.fragments[0].position, fragmentSha256: inspected.fragments[0].sha256 };
+  const adaptationPath = join(workspace, 'adaptation.json');
+  await writeFile(adaptationPath, JSON.stringify({ ...anchor, expectedRevision: 0, requestId: randomUUID(),
+    author: 'Автор', text: adaptedText, rights: 'author-owned', rightsEvidence: 'Авторский образец.', offlineAllowed: true }));
+  assert.equal(knowledge('adaptation-publish', adaptationPath).status, 'ok');
   const quarantined = knowledge('stage', quarantinedPath);
   assert.equal(knowledge('work').sourceId, quarantined.sourceId);
   assert.equal(knowledge('list').sources.find(source => source.id === quarantined.sourceId).status, 'quarantined');
@@ -144,6 +152,40 @@ try {
   await fragments(page).nth(1).waitFor();
   assert.equal(await fragments(page).count(), 2);
   await assertNoOverflow(page, 390);
+
+  const adapted = fragments(page).first();
+  assert.ok((await adapted.locator('.library-fragment-text').textContent()).includes(firstFragment));
+  const edition = button(adapted, 'Адаптация');
+  await edition.focus();
+  await page.keyboard.press('Enter');
+  assert.equal(await adapted.locator('.library-fragment-text').textContent(), adaptedText);
+  assert.ok((await adapted.locator('[data-library-edition-credit]').textContent()).includes('Автор'));
+  assert.equal(await button(adapted, 'Оригинал').evaluate(node => document.activeElement === node), true);
+  await button(adapted, 'В закладки').click();
+  await button(adapted, 'Убрать закладку').waitFor();
+  await button(adapted, 'Оригинал').press('Space');
+  assert.ok((await adapted.locator('.library-fragment-text').textContent()).includes(firstFragment));
+  await button(adapted, 'Убрать закладку').click();
+  await button(adapted, 'В закладки').waitFor();
+  await button(adapted, 'Адаптация').press('Enter');
+  assert.equal(await adapted.locator('.library-fragment-text').textContent(), adaptedText);
+  await button(adapted, 'В карточку').click();
+  const adaptationEditor = page.locator('#card-editor-form');
+  await adaptationEditor.waitFor();
+  assert.equal(await adaptationEditor.getByLabel('Вопрос', { exact: true }).inputValue(), adaptedText);
+  assert.equal(await adaptationEditor.locator('#card-editor-source').inputValue(),
+    reviewedName + ' · Строки 1–2 · Адаптация, редакция 1');
+  await button(adaptationEditor, 'Отмена').click();
+  await openLibrary(page);
+  await link(sources, reviewedName).click();
+  await fragments(page).first().waitFor();
+  const staleAdaptation = fragments(page).first();
+  await button(staleAdaptation, 'Адаптация').click();
+  await writeFile(adaptationPath, JSON.stringify({ ...anchor, expectedRevision: 1, requestId: randomUUID() }));
+  assert.equal(knowledge('adaptation-revoke', adaptationPath).status, 'ok');
+  await button(staleAdaptation, 'В карточку').click();
+  await page.getByText('Адаптация изменилась или больше недоступна. Черновик не создан.', { exact: true }).waitFor();
+  assert.equal(await page.locator('#card-editor-form').count(), 0);
 
   await page.setViewportSize({ width: 320, height: 800 });
   await assertNoOverflow(page, 320);
@@ -219,7 +261,7 @@ try {
   assert.deepEqual(await emptyList.json(), { sources: [], hasMore: false });
   await assertNoOverflow(page, 320);
   assert.deepEqual(errors, []);
-  console.log('Библиотека: карантин, поиск, точная позиция, перенос в карточку, отзыв допуска, 390 и 320 px.');
+  console.log('Библиотека: клавиатура и адаптация, перенос в карточку, проверка отзыва, поиск и карантин, 390 и 320 px.');
 } finally {
   if (browser) await browser.close();
   if (server) await server.stop();

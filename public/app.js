@@ -2,7 +2,7 @@ import {
   saveOfflinePack, loadOfflinePack, listOfflineEvents, queueOfflineReview,
   finishOfflineReview, markOfflineConflict, discardOfflineConflict,
   rememberOfflineLibraryProfile, loadOfflineLibraryProfile, saveOfflineDocument,
-  listOfflineDocuments, loadOfflineDocument, removeOfflineDocument,
+  listOfflineDocuments, loadOfflineDocument, removeOfflineDocument, stripOfflineDocumentAdaptations,
 } from './offline-store.js';
 import { lessonRouteStatus, mountLessonRoute } from './lesson-route.js';
 import { mountStudyFocus } from './study-focus.js';
@@ -3308,6 +3308,47 @@ function libraryPosition(position) {
   return '';
 }
 
+function libraryEditionKey(active, fragment) {
+  return JSON.stringify([active.sourceId, fragment.sha256, libraryPosition(fragment.position)]);
+}
+
+function libraryEditionVersion(adaptation) {
+  return JSON.stringify([adaptation.revision, adaptation.sha256]);
+}
+
+function libraryActiveAdaptation(active, fragment) {
+  const { adaptation } = fragment;
+  return adaptation && active.editions?.get(libraryEditionKey(active, fragment)) === libraryEditionVersion(adaptation)
+    ? adaptation : undefined;
+}
+
+function libraryEditionCredit(adaptation) {
+  return adaptation ? `Адаптация, редакция ${adaptation.revision} · ${adaptation.author}` : '';
+}
+
+function libraryEditionText(active, fragment, action) {
+  const adaptation = libraryActiveAdaptation(active, fragment);
+  return `<p class="library-fragment-text" data-glossary-text>${cardText(adaptation?.text ?? fragment.text)}</p>
+    ${fragment.adaptation ? `<p class="meta" data-library-edition-credit${adaptation ? '' : ' hidden'}>${escape(libraryEditionCredit(adaptation))}</p>
+    <button class="button outline" type="button" data-action="${action}">${adaptation ? 'Оригинал' : 'Адаптация'}</button>` : ''}`;
+}
+
+function toggleLibraryEdition(active, fragment, control) {
+  if (!fragment?.adaptation) return;
+  const editions = active.editions ??= new Map();
+  const key = libraryEditionKey(active, fragment);
+  if (libraryActiveAdaptation(active, fragment)) editions.delete(key);
+  else editions.set(key, libraryEditionVersion(fragment.adaptation));
+  const adaptation = libraryActiveAdaptation(active, fragment);
+  const container = control.closest('[data-library-fragment]');
+  container.querySelector('[data-glossary-text]').innerHTML = cardText(adaptation?.text ?? fragment.text);
+  const credit = container.querySelector('[data-library-edition-credit]');
+  credit.textContent = libraryEditionCredit(adaptation);
+  credit.hidden = !adaptation;
+  control.textContent = adaptation ? 'Оригинал' : 'Адаптация';
+  readingSelection = null;
+}
+
 function offlineReadingPage() {
   return `<a class="text-link back" href="${route.sourceId ? '#/library/offline' : '#/library'}">${route.sourceId ? 'Сохранённые материалы' : 'Библиотека'}</a>
     <header class="page-heading"><h1 id="offline-library-title" tabindex="-1">${route.sourceId ? 'Сохранённая копия' : 'Сохранённые материалы'}</h1></header>
@@ -3371,7 +3412,8 @@ async function readOfflineLibrary(online) {
     if (librarySessionDenied || libraryMarkerError) throw new Error('Не удалось подтвердить локальный профиль.');
     profileId = await loadOfflineLibraryProfile();
   }
-  if (!profileId) return { profileId, copies: [], removed: 0, unchecked: 0 };
+  const stripped = new Set();
+  if (!profileId) return { profileId, copies: [], removed: 0, unchecked: 0, stripped };
   const stored = await listOfflineDocuments(profileId);
   const copies = [];
   let removed = 0;
@@ -3386,7 +3428,18 @@ async function readOfflineLibrary(online) {
           if (result?.profileId !== profileId) {
             throw Object.assign(new Error('Локальный профиль изменился. Откройте список ещё раз.'), { status: 409, profileChanged: true });
           }
-          if (result.sourceId !== sourceId || result.version !== copy.version) {
+          if (result.sourceId === sourceId && copy.version.includes('.') && result.replacedVersion === copy.version &&
+              result.version === copy.version.split('.')[0]) {
+            if (!await stripOfflineDocumentAdaptations(profileId, sourceId, copy.version)) {
+              throw Object.assign(new Error('Сохранённая копия изменилась во время проверки.'), { status: 502 });
+            }
+            stripped.add(sourceId);
+            blockedOfflineVersions.delete(key);
+            const original = { ...copy, version: result.version };
+            blockedOfflineVersions.delete(offlineVersionKey(profileId, original));
+            return original;
+          }
+          if (result.sourceId !== sourceId || result.version !== copy.version || result.replacedVersion !== undefined) {
             throw Object.assign(new Error('Сервер вернул другую версию материала.'), { status: 502 });
           }
           blockedOfflineVersions.delete(key);
@@ -3414,7 +3467,7 @@ async function readOfflineLibrary(online) {
       (!verifiedSession && await loadOfflineLibraryProfile() !== profileId)) {
     throw new Error('Локальный профиль изменился. Откройте список ещё раз.');
   }
-  return { profileId, copies, removed, unchecked };
+  return { profileId, copies, removed, unchecked, stripped };
 }
 
 function offlineCopyDetails(active) {
@@ -3431,9 +3484,9 @@ function offlineCopyDetails(active) {
   <p class="meta">Сохранено ${cardTime(copy.savedAt)} · ${escape(copy.source.format.toUpperCase())}</p>
   ${fragments.length ? `<p class="meta" role="status">Фрагменты ${active.offset + 1}–${active.offset + fragments.length} из ${copy.fragments.length}</p>
     <ol id="offline-library-fragments" class="library-fragments" aria-label="Фрагменты сохранённого материала">
-      ${fragments.map(fragment => `<li class="memory-card library-fragment">
+      ${fragments.map((fragment, index) => `<li class="memory-card library-fragment" data-library-fragment="${active.offset + index}">
         <h2 class="library-fragment-position" tabindex="-1">${escape(libraryPosition(fragment.position) || 'Фрагмент')}</h2>
-        <p class="library-fragment-text">${cardText(fragment.text)}</p>
+        ${libraryEditionText(active, fragment, 'offline-library-edition')}
       </li>`).join('')}
     </ol>${pages}` : '<p>В сохранённой копии нет фрагментов.</p>'}`;
 }
@@ -3479,6 +3532,10 @@ async function loadOfflineReading(active) {
     active.profileId = result.profileId;
     active.copies = result.copies;
     active.copy = metadata && copy?.version === metadata.version ? copy : null;
+    if (result.stripped.has(active.sourceId)) {
+      active.editions?.clear();
+      active.notice = 'Адаптация больше недоступна. Сохранён оригинал.';
+    }
     if (active.sourceId && !active.copy) {
       active.error = result.unchecked ? 'Сервер не подтвердил доступ к сохранённой копии.' :
         'Копия отсутствует, изменилась или материал больше недоступен.';
@@ -3507,6 +3564,11 @@ async function handleOfflineReading(control) {
     return;
   }
   if (!active.copy) return;
+  if (control.dataset.action === 'offline-library-edition') {
+    const index = Number(control.closest('[data-library-fragment]').dataset.libraryFragment);
+    toggleLibraryEdition(active, active.copy.fragments[index], control);
+    return;
+  }
   if (control.dataset.action === 'offline-library-remove') {
     const { profileId, sourceId } = active;
     active.removing = true;
@@ -3565,7 +3627,7 @@ async function saveLibraryCopy(active) {
     previous = await loadOfflineDocument(profileId, active.sourceId);
     const currentProfile = await loadAppSession();
     if (knowledgeLibrary !== active || currentProfile !== profileId) return;
-    const copy = await requestOfflineLibrary({ sourceId: active.sourceId });
+    const copy = await requestOfflineLibrary({ sourceId: active.sourceId, adaptations: 1 });
     if (knowledgeLibrary !== active || offline.profileId !== profileId) return;
     if (copy?.profileId !== profileId || copy.source?.id !== active.sourceId || copy.source?.sha256 !== active.source.sha256) {
       active.copyError = 'Источник или локальный профиль изменился. Откройте материал ещё раз.';
@@ -3611,7 +3673,7 @@ function libraryFragmentList(active) {
     const label = target ? `<a class="text-link" href="${escape(target)}">${escape(position)}</a>` : escape(position || 'Фрагмент');
     return `<li class="memory-card library-fragment" data-library-fragment="${index}" aria-labelledby="${headingId}">
       <h2 class="library-fragment-position" id="${headingId}" tabindex="-1">${label}</h2>
-      <p class="library-fragment-text" data-glossary-text>${cardText(fragment.text)}</p>
+      ${libraryEditionText(active, fragment, 'library-edition')}
       <div class="actions library-fragment-actions">
         ${glossaryButton()}
         ${position ? '<button class="button outline" type="button" data-action="library-draft" aria-describedby="library-selection-help">В карточку</button>' : ''}
@@ -3746,6 +3808,7 @@ async function openLibraryDraft(active, index, selected) {
   const fragment = active.items[index];
   const position = libraryPosition(fragment?.position);
   if (!position || !active.source || typeof active.profileId !== 'string') return;
+  const adaptation = libraryActiveAdaptation(active, fragment);
   const offset = active.offset + index;
   const params = new URLSearchParams({ sourceId: active.sourceId, q: active.q, offset, limit: 1 });
   setKnowledgeLibraryBusy(active);
@@ -3768,12 +3831,22 @@ async function openLibraryDraft(active, index, selected) {
       renderKnowledgeLibrary(active, '#library-error');
       return;
     }
+    if (adaptation && (!current.adaptation || libraryEditionVersion(current.adaptation) !== libraryEditionVersion(adaptation))) {
+      active.editions?.delete(libraryEditionKey(active, fragment));
+      active.items[index] = current;
+      active.busy = false;
+      active.error = 'Адаптация изменилась или больше недоступна. Черновик не создан.';
+      renderKnowledgeLibrary(active, '#library-error');
+      return;
+    }
     const origin = { profileId: active.profileId, href: libraryHref(active.sourceId, {
-      q: active.q, offset,
+      q: active.q, offset, exact: Boolean(adaptation),
       paragraph: fragment.position.kind === 'docx-paragraph' ? fragment.position.index : undefined,
     }) };
     pendingCardDraft = { profileId: active.profileId, origin, values: {
-      prompt: selected.trim() ? selected : current.text, answer: '', sourceLabel: librarySourceLabel(latest.source, position),
+      prompt: selected.trim() ? selected : adaptation ? current.adaptation.text : current.text,
+      answer: '',
+      sourceLabel: librarySourceLabel(latest.source, adaptation ? `${position} · Адаптация, редакция ${adaptation.revision}` : position),
     } };
     location.hash = '#/cards';
   } catch (error) {
@@ -3790,6 +3863,9 @@ function handleKnowledgeLibrary(control, click) {
   if (action === 'library-draft') {
     const index = Number(control.closest('[data-library-fragment]').dataset.libraryFragment);
     void openLibraryDraft(active, index, readingTextForClick(control, click));
+  } else if (action === 'library-edition') {
+    const index = Number(control.closest('[data-library-fragment]').dataset.libraryFragment);
+    toggleLibraryEdition(active, active.items[index], control);
   } else if (action === 'library-more') {
     const next = `li:nth-child(${active.items.length + 1}) h2`;
     void loadKnowledgeLibrary(active, { append: true, focus: next });

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -19,6 +20,7 @@ const reviewedName = 'Чтение без сети 日本語.txt';
 const auxiliaryName = 'Второй проверенный документ.txt';
 const quarantinedName = 'Карантинный материал.txt';
 const literalTag = '<b data-offline-probe="synthetic">最初の文。</b>';
+const adaptedText = '<i data-offline-adaptation="synthetic">やさしい日本語の例。</i>';
 const paragraphs = [literalTag, ...Array.from({ length: 33 }, (_, index) => `仮名 — абзац ${index + 2}.`)];
 const errors = [];
 let server, browser, page;
@@ -51,6 +53,12 @@ async function stage(displayName, contents, reviewed = true) {
   assert.equal(knowledge('work').sourceId, sourceId);
   if (reviewed) approve(sourceId);
   return sourceId;
+}
+
+async function writeAdaptation(action, input) {
+  const file = join(workspace, action + '.json');
+  await writeFile(file, JSON.stringify(input), 'utf8');
+  return knowledge('adaptation-' + action, file);
 }
 
 async function beginBrowser() {
@@ -163,6 +171,13 @@ try {
   const sourceId = await stage(reviewedName, paragraphs.join('\n\n'));
   const auxiliaryId = await stage(auxiliaryName, '別の資料 — отдельно сохранённый текст.');
   await stage(quarantinedName, '秘密 — этот текст ожидает сверки.', false);
+  const { sha256: sourceSha256, fragments } = knowledge('inspect', sourceId);
+  const [{ sha256: fragmentSha256, position }] = fragments;
+  const anchor = { sourceId, sourceSha256, reviewRevision: 1, position, fragmentSha256 };
+  assert.equal((await writeAdaptation('publish', { ...anchor, expectedRevision: 0, requestId: randomUUID(),
+    author: 'Автор синтетического текста', text: adaptedText, rights: 'author-owned',
+    rightsEvidence: 'Авторская адаптация для проверки локального хранения.', offlineAllowed: true,
+  })).revision, 1);
   server = await launch(build, profile);
   const firstProfileId = await profileId();
   await beginBrowser();
@@ -178,8 +193,11 @@ try {
   assert.deepEqual(await savedDocuments(firstProfileId), []);
 
   const initial = await saveCopy(reviewedName, sourceId);
-  await saveCopy(auxiliaryName, auxiliaryId);
+  const auxiliaryCopy = await saveCopy(auxiliaryName, auxiliaryId);
   assert.equal(initial.fragments.length, 34);
+  assert.match(initial.version, /^[a-f0-9]{64}\.[a-f0-9]{64}$/u);
+  assert.match(auxiliaryCopy.version, /^[a-f0-9]{64}$/u);
+  assert.equal(initial.fragments[0].adaptation.text, adaptedText);
   const metadata = await savedDocuments(firstProfileId);
   assert.equal(metadata.length, 2);
   assert.ok(metadata.every(record => !Object.hasOwn(record, 'fragments')));
@@ -187,7 +205,8 @@ try {
     const shell = (await caches.keys()).find(key => key.startsWith('nihongoai-shell-'));
     return (await (await caches.open(shell)).keys()).map(request => new URL(request.url).pathname).sort();
   });
-  assert.deepEqual(cachePaths, ['/', '/answer-timer.js', '/app.js', '/lesson-route.js', '/mark.svg', '/offline-store.js', '/phonetics.js', '/recovery-audio.js', '/recovery-practice.js',
+  assert.deepEqual(cachePaths, ['/', '/answer-timer.js', '/app.js', '/card-collection-view.js', '/card-format.js',
+    '/lesson-route.js', '/mark.svg', '/offline-store.js', '/phonetics.js', '/recovery-audio.js', '/recovery-practice.js',
     '/recovery.js', '/sensei-cafe.js', '/sensei-conversation.js', '/sensei-listening.js', '/sensei-repair.js', '/sensei-session.js',
     '/sensei-stream-capture.js', '/sensei-stream-worklet.js', '/sensei-stream.js', '/sensei-voice-controls.js', '/sensei-voice.js',
     '/sensei-workspace.js', '/speech-observations.js', '/study-focus.js', '/style.css']);
@@ -204,6 +223,33 @@ try {
   await reader().getByText(literalTag, { exact: true }).waitFor();
   await reader().getByText('Строка 1', { exact: true }).waitFor();
   assert.equal(await page.locator('[data-offline-probe]').count(), 0);
+  await button('Адаптация').press('Enter');
+  await reader().getByText(adaptedText, { exact: true }).waitFor();
+  assert.equal(await button('Оригинал').evaluate(node => document.activeElement === node), true);
+  assert.equal(await page.locator('[data-offline-adaptation]').count(), 0);
+  assert.equal((await writeAdaptation('revoke', { ...anchor, expectedRevision: 1, requestId: randomUUID() })).revoked, true);
+  const [fallbackResponse] = await Promise.all([
+    page.waitForResponse(item => {
+      const { pathname, searchParams } = new URL(item.url());
+      return pathname === '/api/library/offline' && searchParams.get('sourceId') === sourceId &&
+        searchParams.get('version') === initial.version;
+    }),
+    browser.setOffline(false),
+  ]);
+  assert.equal(fallbackResponse.status(), 200);
+  const fallback = await fallbackResponse.json();
+  assert.equal(fallback.replacedVersion, initial.version);
+  assert.equal(fallback.version, initial.version.split('.')[0]);
+  await page.getByText('Адаптация больше недоступна. Сохранён оригинал.', { exact: true }).waitFor();
+  await reader().getByText(literalTag, { exact: true }).waitFor();
+  assert.equal(await button('Адаптация').count(), 0);
+  const preserved = await page.evaluate(async ({ profileId, source }) =>
+    (await import('/offline-store.js')).loadOfflineDocument(profileId, source.id), initial);
+  assert.equal(preserved.savedAt, initial.savedAt);
+  assert.equal(preserved.version, fallback.version);
+  assert.deepEqual(preserved.fragments, initial.fragments.map(({ adaptation, ...original }) => original));
+  await browser.setOffline(true);
+  await reader().getByText(literalTag, { exact: true }).waitFor();
   await button('Следующие фрагменты').click();
   await reader().getByText(paragraphs.at(-1), { exact: true }).waitFor();
   await reader().getByText('Строка 67', { exact: true }).waitFor();

@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { backupKnowledge, restoreKnowledge } from '../lib/backup.mjs';
-import { openKnowledgeStore } from '../lib/knowledge-store.mjs';
+import { knowledgeSchemaVersion, openKnowledgeStore } from '../lib/knowledge-store.mjs';
 
 const filename = 'knowledge.sqlite';
 const checksumFilename = filename + '.sha256';
@@ -46,7 +46,7 @@ function reviewSource(store, name, text, extraction = result(text)) {
   return sourceId;
 }
 
-function contents(path, version = 6) {
+function contents(path, version = knowledgeSchemaVersion) {
   using database = new DatabaseSync(path, { readOnly: true });
   assert.equal(database.prepare('PRAGMA application_id').get().application_id, 0x4e4b4e57);
   assert.equal(database.prepare('PRAGMA user_version').get().user_version, version);
@@ -55,6 +55,7 @@ function contents(path, version = 6) {
   if (version >= 3) tables.push('knowledge_annotations');
   if (version >= 4) tables.push('knowledge_practice_exercises', 'knowledge_practice_attempts');
   if (version >= 5) tables.push('knowledge_coverage_links');
+  if (version >= 7) tables.push('knowledge_adaptation_revisions');
   return Object.fromEntries(tables.map(table => [table,
     database.prepare(`SELECT * FROM ${table} ORDER BY rowid`).all().map(row => ({ ...row }))]));
 }
@@ -131,8 +132,8 @@ test('онлайн-резерв знаний включает изменения
   }
 });
 
-test('схемы знаний v1–v5 восстанавливаются побайтно и мигрируют при открытии', async t => {
-  for (const version of [1, 2, 3, 4, 5]) {
+test('схемы знаний v1–v6 восстанавливаются побайтно и мигрируют при открытии', async t => {
+  for (const version of [1, 2, 3, 4, 5, 6]) {
     await t.test('v' + version, async t => {
       const directory = await workspace(t);
       const source = join(directory, 'source');
@@ -163,7 +164,7 @@ test('схемы знаний v1–v5 восстанавливаются поб�
             assert.equal(store.checkPracticeExercise({ exerciseId: exercise.id, version: exercise.version,
               requestId: randomUUID(), answer: expected }, time(6)).status, 'ok');
           }
-          if (version === 5) {
+          if (version >= 5) {
             assert.equal(store.importCoverageLink({ sourceId, topicId, skillId, chapterTitle: 'Полностью сверенная глава',
               fragmentSha256: sha256, position, attribution: 'Автор синтетического материала' }, time(7)).status, 'imported');
             fullAccess = store.libraryPage(sourceId);
@@ -177,11 +178,12 @@ test('схемы знаний v1–v5 восстанавливаются поб�
       }
       {
         using database = new DatabaseSync(databasePath(source));
+        database.exec('DROP TABLE knowledge_adaptation_revisions');
         if (version < 5) database.exec('DROP TABLE knowledge_coverage_links');
         if (version < 4) database.exec('DROP TABLE knowledge_practice_attempts; DROP TABLE knowledge_practice_exercises');
         if (version < 3) database.exec('DROP TABLE knowledge_annotations');
         if (version === 1) database.exec('DROP TABLE knowledge_reviews');
-        else database.exec('ALTER TABLE knowledge_reviews DROP COLUMN scope_json');
+        else if (version < 6) database.exec('ALTER TABLE knowledge_reviews DROP COLUMN scope_json');
         database.exec(`PRAGMA user_version = ${version}`);
       }
       const before = contents(databasePath(source), version);
@@ -199,8 +201,9 @@ test('схемы знаний v1–v5 восстанавливаются поб�
           knowledge_practice_exercises: before.knowledge_practice_exercises ?? [],
           knowledge_practice_attempts: before.knowledge_practice_attempts ?? [],
           knowledge_coverage_links: before.knowledge_coverage_links ?? [],
+          knowledge_adaptation_revisions: [],
         });
-        if (version === 5) {
+        if (version >= 5) {
           assert.deepEqual(migrated.libraryPage(sourceId), fullAccess);
           assert.deepEqual(migrated.coverageLinks(topics), visibleLinks);
         }
@@ -474,12 +477,13 @@ test('повреждённые или несовместимые копии зн
   const cases = [
     { key: 'hash', reason: /SHA-256 резервной копии не совпадает/u },
     { key: 'application-id', sql: 'PRAGMA application_id = 0', reason: /не является хранилищем знаний/u },
-    { key: 'version', sql: 'PRAGMA user_version = 7', reason: /Неподдерживаемая версия схемы хранилища знаний/u },
+    { key: 'version', sql: `PRAGMA user_version = ${knowledgeSchemaVersion + 1}`, reason: /Неподдерживаемая версия схемы хранилища знаний/u },
     { key: 'reviews', sql: 'DROP TABLE knowledge_reviews', reason: /knowledge_reviews/u },
     { key: 'annotations', sql: 'DROP TABLE knowledge_annotations', reason: /knowledge_annotations/u },
     { key: 'exercises', sql: 'DROP TABLE knowledge_practice_exercises', reason: /knowledge_practice_exercises/u },
     { key: 'practice-attempts', sql: 'DROP TABLE knowledge_practice_attempts', reason: /knowledge_practice_attempts/u },
     { key: 'coverage-links', sql: 'DROP TABLE knowledge_coverage_links', reason: /knowledge_coverage_links/u },
+    { key: 'adaptations', sql: 'DROP TABLE knowledge_adaptation_revisions', reason: /knowledge_adaptation_revisions/u },
     { key: 'review-scope', sql: 'ALTER TABLE knowledge_reviews DROP COLUMN scope_json', reason: /scope_json/u },
     { key: 'foreign-key', sql: 'DELETE FROM knowledge_originals', reason: /повреждённые ссылки/u },
     { key: 'integrity', sql: 'PRAGMA ignore_check_constraints = ON; UPDATE knowledge_jobs SET attempts = -1',
@@ -503,7 +507,7 @@ test('повреждённые или несовместимые копии зн
       await assert.rejects(restoreKnowledge(candidate, restored), reason);
       await assert.rejects(access(restored), { code: 'ENOENT' });
       if (['application-id', 'reviews', 'annotations', 'exercises', 'practice-attempts',
-        'coverage-links', 'review-scope', 'integrity'].includes(key)) {
+        'coverage-links', 'adaptations', 'review-scope', 'integrity'].includes(key)) {
         await assert.rejects(backupKnowledge(candidate, restored), reason);
         await assert.rejects(access(restored), { code: 'ENOENT' });
       }
