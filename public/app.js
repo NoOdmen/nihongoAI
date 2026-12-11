@@ -3626,6 +3626,27 @@ function libraryStudyActions(active, position) {
       ${personalLessonControl(active, 'library-personal-add')}` : ''}`;
 }
 
+function libraryGrammar(notes, cached) {
+  if (!notes?.length) return '';
+  return `<details class="library-grammar">
+    <summary>Грамматика в этом фрагменте</summary>
+    <ul>${notes.map(({ title, explanation, example, topic }) => {
+      const href = coverageHref(topic.level) + '&' + new URLSearchParams({ topic: topic.id });
+      return `<li>
+        <p><strong>${cardText(title)}</strong></p>
+        <p>${cardText(explanation)}</p>
+        <div class="library-grammar-example">
+          <p class="meta">Авторский пример NihongoAI</p>
+          <p lang="ja">${cardText(example.ja)}</p>
+          <p>${cardText(example.ru)}</p>
+        </div>
+        <p class="meta">${escape(topic.level)} · ${cached ? cardText(topic.title) :
+          `<a class="text-link" href="${escape(href)}">${cardText(topic.title)}</a>`}</p>
+      </li>`;
+    }).join('')}</ul>
+  </details>`;
+}
+
 function libraryEditionText(active, fragment, { side, cached, position }) {
   const adaptation = libraryAdaptationFor(active, fragment, side);
   const { canReveal, revealed, html } = libraryReadingView(active, fragment, side);
@@ -3634,6 +3655,7 @@ function libraryEditionText(active, fragment, { side, cached, position }) {
     <button class="button outline library-furigana-toggle" type="button" data-action="library-furigana-toggle"
       aria-pressed="${revealed}"${canReveal ? '' : ' hidden'}>Фуригана</button>`;
   const vocabulary = libraryReadingVocabulary(active, adaptation ?? fragment, cached);
+  const grammar = adaptation ? '' : libraryGrammar(fragment.grammar, cached);
   if (side) {
     const label = side === 'adaptation' ? 'Адаптация' : 'Оригинал';
     return `<section class="library-edition-panel" data-library-edition-panel="${side}" aria-label="${label}">
@@ -3644,13 +3666,14 @@ function libraryEditionText(active, fragment, { side, cached, position }) {
         ${furigana}${cached ? '' : libraryStudyActions(active, position)}
       </div>
       ${vocabulary}
+      ${grammar}
     </section>`;
   }
   const action = cached ? 'offline-library-edition' : 'library-edition';
   return `${text}${furigana}
     ${fragment.adaptation ? `<p class="meta" data-library-edition-credit${adaptation ? '' : ' hidden'}>${escape(libraryEditionCredit(adaptation))}</p>
     <button class="button outline" type="button" data-action="${action}">${adaptation ? 'Оригинал' : 'Адаптация'}</button>` : ''}
-    ${vocabulary}`;
+    ${vocabulary}${grammar}`;
 }
 
 function libraryFragmentBody(active, fragment, cached) {
@@ -3689,13 +3712,10 @@ function toggleLibraryEdition(active, fragment, control) {
   const key = libraryEditionKey(active, fragment);
   if (libraryActiveAdaptation(active, fragment)) editions.delete(key);
   else editions.set(key, libraryEditionVersion(fragment.adaptation));
-  const adaptation = libraryActiveAdaptation(active, fragment);
   const container = control.closest('[data-library-fragment]');
-  updateLibraryFragmentReading(active, fragment, container);
-  const credit = container.querySelector('[data-library-edition-credit]');
-  credit.textContent = libraryEditionCredit(adaptation);
-  credit.hidden = !adaptation;
-  control.textContent = adaptation ? 'Оригинал' : 'Адаптация';
+  const action = control.dataset.action;
+  container.querySelector('[data-library-fragment-body]').innerHTML = libraryFragmentBody(active, fragment, active === offlineReading);
+  container.querySelector(`[data-action="${action}"]`).focus({ preventScroll: true });
   readingSelection = null;
 }
 
@@ -3796,18 +3816,12 @@ async function readOfflineLibrary(online) {
           if (result?.profileId !== profileId) {
             throw Object.assign(new Error('Локальный профиль изменился. Откройте список ещё раз.'), { status: 409, profileChanged: true });
           }
-          const [baseVersion, ...extras] = copy.version.split('.');
-          const adaptationVersion = extras.find(part => /^[a-f0-9]{64}$/.test(part));
-          const readingVersion = extras.find(part => /^r[a-f0-9]{64}$/.test(part));
-          const withoutReadings = adaptationVersion ? `${baseVersion}.${adaptationVersion}` : baseVersion;
-          if (result.sourceId === sourceId && result.replacedVersion === copy.version && result.version !== copy.version &&
-              (result.version === baseVersion || (readingVersion && result.version === withoutReadings))) {
-            if (!await stripOfflineDocumentExtras(profileId, sourceId, copy.version, result.version)) {
+          if (result.sourceId === sourceId && result.replacedVersion === copy.version && result.version !== copy.version) {
+            const removedExtras = await stripOfflineDocumentExtras(profileId, sourceId, copy.version, result.version);
+            if (!removedExtras) {
               throw Object.assign(new Error('Сохранённая копия изменилась во время проверки.'), { status: 502 });
             }
-            stripped.set(sourceId, {
-              adaptation: Boolean(adaptationVersion && result.version === baseVersion), readings: Boolean(readingVersion),
-            });
+            stripped.set(sourceId, removedExtras);
             blockedOfflineVersions.delete(key);
             const original = { ...copy, version: result.version };
             blockedOfflineVersions.delete(offlineVersionKey(profileId, original));
@@ -3926,6 +3940,9 @@ async function loadOfflineReading(active) {
       active.revealedReadings?.clear();
       active.notice += (active.notice ? ' ' : '') + 'Чтения удалены из копии. Сохраните материал снова, чтобы получить текущие чтения.';
     }
+    if (stripped?.grammar) {
+      active.notice += (active.notice ? ' ' : '') + 'Пояснения грамматики изменились. Сохраните материал снова, чтобы получить текущие пояснения.';
+    }
     if (active.sourceId && !active.copy) {
       active.error = result.unchecked ? 'Сервер не подтвердил доступ к сохранённой копии.' :
         'Копия отсутствует, изменилась или материал больше недоступен.';
@@ -4017,7 +4034,7 @@ async function saveLibraryCopy(active) {
     previous = await loadOfflineDocument(profileId, active.sourceId);
     const currentProfile = await loadAppSession();
     if (knowledgeLibrary !== active || currentProfile !== profileId) return;
-    const copy = await requestOfflineLibrary({ sourceId: active.sourceId, adaptations: 1, readings: 1 });
+    const copy = await requestOfflineLibrary({ sourceId: active.sourceId, adaptations: 1, readings: 1, grammar: 1 });
     if (knowledgeLibrary !== active || offline.profileId !== profileId) return;
     if (copy?.profileId !== profileId || copy.source?.id !== active.sourceId || copy.source?.sha256 !== active.source.sha256) {
       active.copyError = 'Источник или локальный профиль изменился. Откройте материал ещё раз.';

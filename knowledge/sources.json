@@ -12753,6 +12753,44 @@
           ]
         }
       ]
+    },
+    {
+      "id": "nihongoai-library-grammar",
+      "title": "Пояснения NihongoAI к фрагментам библиотеки",
+      "owner": "NihongoAI",
+      "format": "JSON",
+      "editions": [
+        {
+          "version": "library-grammar-v1",
+          "locator": "knowledge/library-grammar.json",
+          "sha256": "53a97bffc15901e6389f91e3e56cd31d7098c11b8ddf4cb98b1485989885a225",
+          "rights": {
+            "status": "approved",
+            "study": true,
+            "assessment": false,
+            "redistribution": true,
+            "evidence": "Авторские пояснения и новые примеры NihongoAI. Издания Word указаны по хешам и абзацам для локального чтения. Текст оригинала в пояснения не включён."
+          },
+          "chapters": [
+            {
+              "id": "explanations",
+              "title": "Авторские грамматические пояснения",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "notes",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/notes"
+                  },
+                  "sha256": "06774b6315b2f50d189511d96578cb73779b68d93bc862f0eecf49d9a877a910"
+                }
+              ]
+            }
+          ]
+        }
+      ]
     }
   ]
 }

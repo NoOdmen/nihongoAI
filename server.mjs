@@ -49,6 +49,7 @@ import { applyLessonRouteAction, initialLessonRoute, lessonRouteStep, lessonRout
 import { loadGlossaryAudio, normalizeGlossaryQuery, openCourseGlossary } from './lib/course-glossary.mjs';
 import { loadGlossaryAccent } from './lib/glossary-accent.mjs';
 import { loadRecoveryGlossary } from './lib/glossary-recovery.mjs';
+import { loadLibraryGrammar } from './lib/library-grammar.mjs';
 import { openProgress } from './lib/progress.mjs';
 import { defaultProfileDir, progressFilename } from './lib/profile.mjs';
 import { openKnowledgeStore } from './lib/knowledge-store.mjs';
@@ -66,6 +67,8 @@ const course = loadCourse(join(publicDir, 'course.json'));
 const sourceRegistry = loadSourceRegistry(join(import.meta.dirname, 'knowledge', 'sources.json'));
 const assessmentSources = verifyCourseAssessment(course, sourceRegistry);
 const coverage = loadCourseCoverage(join(import.meta.dirname, 'knowledge', 'coverage.json'), course, assessmentSources);
+const libraryGrammar = loadLibraryGrammar(join(import.meta.dirname, 'knowledge', 'library-grammar.json'),
+  join(import.meta.dirname, 'knowledge', 'reference-docx-coverage.json'), coverage, sourceRegistry);
 const publishedCoverage = loadCoverageExternalPractice(join(import.meta.dirname, 'knowledge', 'external-practice.json'), coverage);
 const coverageTopicsByLevel = coverageTopicSkills(coverage);
 const { current: recoveryBank, editions: recoveryEditions, practice: recoveryPractice,
@@ -1928,7 +1931,7 @@ const knowledgeSourceId = /^source-[0-9a-f]{64}$/u;
 const annotationId = /^note-[0-9a-f]{64}$/u;
 const exerciseIdPattern = /^exercise-[0-9a-f]{64}$/u;
 const fragmentDigest = /^[0-9a-f]{64}$/u;
-const offlineDocumentVersion = /^(?<original>[0-9a-f]{64})(?:\.(?<adaptation>[0-9a-f]{64}))?(?:\.(?<readings>r[0-9a-f]{64}))?$/u;
+const offlineDocumentVersion = /^(?<original>[0-9a-f]{64})(?:\.(?<adaptation>[0-9a-f]{64}))?(?:\.(?<readings>r[0-9a-f]{64}))?(?:\.(?<grammar>g[0-9a-f]{64}))?$/u;
 const positiveRevision = value => /^[1-9]\d*$/u.test(value ?? '') && isCardRevision(Number(value));
 
 async function openLocalKnowledge() {
@@ -1982,7 +1985,7 @@ async function localLibrary(request) {
     if (sourceId === null) return store.librarySources(pagination);
     const result = store.libraryPage(sourceId, { ...pagination, q, anchor });
     if (!result) throw unavailable();
-    return result;
+    return { ...result, fragments: libraryGrammar.annotate(result.source, result.fragments) };
   } finally {
     store.close();
   }
@@ -1994,10 +1997,11 @@ async function localLibraryOffline(request, response) {
   const version = searchParams.get('version');
   const adaptations = searchParams.get('adaptations');
   const readings = searchParams.get('readings');
+  const grammar = searchParams.get('grammar');
   const match = version === null ? null : offlineDocumentVersion.exec(version);
   const saved = match && match[0] === version ? match.groups : null;
   if (!knowledgeSourceId.test(sourceId ?? '') || (adaptations !== null && adaptations !== '1') ||
-      (readings !== null && readings !== '1') || (version !== null && !saved)) {
+      (readings !== null && readings !== '1') || (grammar !== null && grammar !== '1') || (version !== null && !saved)) {
     throw new RequestError(400, 'Проверьте источник и версию сохранённого документа.');
   }
 
@@ -2005,19 +2009,21 @@ async function localLibraryOffline(request, response) {
   if (profileId) response.setHeader('X-Nihongo-Profile-Id', profileId);
   const store = await openLocalKnowledge();
   try {
-    const snapshot = store?.libraryOfflineSnapshot(sourceId, {
-      includeFragments: version === null,
+    const includeGrammar = saved ? Boolean(saved.grammar) : grammar === '1';
+    const base = store?.libraryOfflineSnapshot(sourceId, {
+      includeFragments: version === null || includeGrammar,
       includeAdaptations: saved ? Boolean(saved.adaptation) : adaptations === '1',
       includeReadings: saved ? Boolean(saved.readings) : readings === '1',
     });
-    if (!snapshot) throw new RequestError(404, 'Источник сейчас недоступен для чтения.');
+    if (!base) throw new RequestError(404, 'Источник сейчас недоступен для чтения.');
+    const snapshot = includeGrammar ? libraryGrammar.offline(base) : base;
     const now = new Date().toISOString();
     if (version === null) return { formatVersion: 1, profileId, savedAt: now, ...snapshot };
     if (version !== snapshot.version) {
       const current = offlineDocumentVersion.exec(snapshot.version).groups;
-      if (current.original === saved.original && (saved.adaptation || saved.readings)) {
-        const keepAdaptation = saved.adaptation && saved.adaptation === current.adaptation;
-        const retained = keepAdaptation ? current.original + '.' + current.adaptation : current.original;
+      if (current.original === saved.original && (saved.adaptation || saved.readings || saved.grammar)) {
+        const retained = [current.original, ...['adaptation', 'readings', 'grammar']
+          .map(field => current[field] === saved[field] && current[field]).filter(Boolean)].join('.');
         return { profileId, sourceId, version: retained, replacedVersion: version, checkedAt: now };
       }
       throw new RequestError(409, 'Сохранённая копия устарела. Скачайте материал заново.');

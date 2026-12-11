@@ -365,3 +365,10 @@
 
 - N4, позиции `/blocks/13`, `/blocks/15`, `/blocks/16` и `/blocks/18` в учебном каталоге. Чтения и значения сверены для 延期する, 遠慮する, 工事中 и 立入禁止. [延期](https://kotobank.jp/word/%E5%BB%B6%E6%9C%9F-447455) · [遠慮](https://kotobank.jp/word/%E9%81%A0%E6%85%AE-38418) · [工事中](https://kotobank.jp/word/%E5%B7%A5%E4%BA%8B%E4%B8%AD-11541) · [立入禁止](https://ind.nihongodecarenavi.jp/sp/jpn/entry_4578.html).
 - N3, позиции `/blocks/21`, `/blocks/23`, `/blocks/24` и `/blocks/27`. Чтения и значения сверены для 予習, きっかけ, 承知する и 引き継ぐ. [予習](https://kotobank.jp/word/%E4%BA%88%E7%BF%92-654293) · [きっかけ](https://kotobank.jp/word/%E5%88%87%E6%8E%9B-2027888) · [承知](https://kotobank.jp/word/%E6%89%BF%E7%9F%A5-532501) · [引き継ぐ](https://kotobank.jp/jazhword/%E5%BC%95%E3%81%8D%E7%B6%99%E3%81%90).
+
+## Грамматические пояснения к абзацам Word
+
+Пояснения и примеры NihongoAI связаны с шестью позициями по SHA-256 издания, номеру абзаца и SHA-256 фрагмента. Допущенный оригинал читается из локального профиля. В поставку входят авторские пояснения и каталог координат. [Авторские пояснения](knowledge/library-grammar.json) · [Координаты и атрибуция](knowledge/reference-docx-coverage.json) · [Реестр](knowledge/sources.json).
+
+- Konomi Book 1, абзац 1537. Указательные слова при существительном. [Издание Portland State University](https://pdxscholar.library.pdx.edu/pdxopen/6/).
+- Irodori Starter X, абзац 1115. Приглашение с ～ませんか. Irodori Elementary 2 Z, абзацы 258, 691 и 1224. Причина, отрицательное намерение и запрет. Irodori Pre-Intermediate ZZ, абзац 1811. Вежливое обозначение своего действия. [Рабочие материалы Japan Foundation](https://www.irodori.jpf.go.jp/en/resources.html).
