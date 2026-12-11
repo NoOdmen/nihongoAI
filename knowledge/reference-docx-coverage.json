@@ -254,6 +254,136 @@
           "endParagraph": 1984
         }
       ]
+    },
+    {
+      "file": "Irodori_Grammar_Worksheets_NoRuby_Z.docx",
+      "sha256": "ce6c5a30fdca9c40b4a979516527ad568791e1ee63f659b4f262074c66bb9fc4",
+      "sourceUrl": "https://www.irodori.jpf.go.jp/assets/data/resources/Grammar_Worksheets_NoRuby_Z.docx",
+      "termsUrl": "https://www.irodori.jpf.go.jp/en/privacy.html",
+      "attribution": "The Japan Foundation Japanese-Language Institute, Urawa. Irodori: Japanese for Life in Japan. Grammar Worksheets Elementary 2 без фуриганы. Индивидуальное использование. https://www.irodori.jpf.go.jp/en/resources.html https://www.irodori.jpf.go.jp/en/privacy.html",
+      "chapters": [
+        {
+          "chapterTitle": "Урок 3. Причина с ので",
+          "startParagraph": 257,
+          "endParagraph": 258,
+          "link": {
+            "topicId": "n4-reasons-and-short-story",
+            "skillId": "grammar",
+            "position": {
+              "kind": "docx-paragraph",
+              "index": 258
+            },
+            "fragmentSha256": "594d318f541990287b750f6d413999b407c52333ada49fc91f269a4f030ee8b6"
+          }
+        },
+        {
+          "chapterTitle": "Урок 6. Планы с つもり",
+          "startParagraph": 688,
+          "endParagraph": 691,
+          "link": {
+            "topicId": "n4-plain-forms-and-plans",
+            "skillId": "grammar",
+            "position": {
+              "kind": "docx-paragraph",
+              "index": 691
+            },
+            "fragmentSha256": "f534e3a4d72d30449f10b35912700dc421ad42a720eeb12f445cb41e8bb90339"
+          }
+        },
+        {
+          "chapterTitle": "Урок 10. Запрет в двух регистрах",
+          "startParagraph": 1224,
+          "endParagraph": 1224,
+          "link": {
+            "topicId": "n4-permission-and-prohibition",
+            "skillId": "grammar",
+            "position": {
+              "kind": "docx-paragraph",
+              "index": 1224
+            },
+            "fragmentSha256": "31b2cb1b5d67e39c9780b5486a49f79d8f1e2b6bc32b07a38ccbabb03d7ed8e7"
+          }
+        },
+        {
+          "chapterTitle": "Урок 11. Вопрос о разрешении",
+          "startParagraph": 1387,
+          "endParagraph": 1387,
+          "link": {
+            "topicId": "n4-permission-and-prohibition",
+            "skillId": "grammar",
+            "position": {
+              "kind": "docx-paragraph",
+              "index": 1387
+            },
+            "fragmentSha256": "48c1450c8f69561a749a55edff745ba77e0aa93e3beaeabb92dda094b93fcb0c"
+          }
+        }
+      ]
+    },
+    {
+      "file": "Irodori_Grammar_Worksheets_NoRuby_ZZ.docx",
+      "sha256": "c5b2ac85947064efb1e94f2a4868721d43e7147b7fd76fd3597d5e6140e1df6a",
+      "sourceUrl": "https://www.irodori.jpf.go.jp/assets/data/resources/Grammar_Worksheets_NoRuby_ZZ.docx",
+      "termsUrl": "https://www.irodori.jpf.go.jp/en/privacy.html",
+      "attribution": "The Japan Foundation Japanese-Language Institute, Urawa. Irodori: Japanese for Life in Japan. Grammar Worksheets Pre-Intermediate без фуриганы. Индивидуальное использование. https://www.irodori.jpf.go.jp/en/resources.html https://www.irodori.jpf.go.jp/en/privacy.html",
+      "chapters": [
+        {
+          "chapterTitle": "Урок 7. Условный совет с ～ば",
+          "startParagraph": 590,
+          "endParagraph": 591,
+          "link": {
+            "topicId": "n3-conditions-and-assumptions",
+            "skillId": "grammar",
+            "position": {
+              "kind": "docx-paragraph",
+              "index": 590
+            },
+            "fragmentSha256": "36baca671d1b806b546f03d0b9d44184c34f3ee873dfe92bd735d734d76feffb"
+          }
+        },
+        {
+          "chapterTitle": "Урок 14. Передача чужого желания",
+          "startParagraph": 1547,
+          "endParagraph": 1548,
+          "link": {
+            "topicId": "n3-reported-speech",
+            "skillId": "grammar",
+            "position": {
+              "kind": "docx-paragraph",
+              "index": 1547
+            },
+            "fragmentSha256": "7a289ece36f73e59a6dc783dfdb77a360d875e6924eae086adba7047caf01cb3"
+          }
+        },
+        {
+          "chapterTitle": "Урок 15. Связность туристической заметки",
+          "startParagraph": 1587,
+          "endParagraph": 1588,
+          "link": {
+            "topicId": "n3-reported-speech",
+            "skillId": "reading",
+            "position": {
+              "kind": "docx-paragraph",
+              "index": 1587
+            },
+            "fragmentSha256": "1bcae715dc669e3180d1a47d3072c8ccf857ca36cdbc1a37b07b3c0728d05f39"
+          }
+        },
+        {
+          "chapterTitle": "Урок 16. Вежливый регистр в гостинице",
+          "startParagraph": 1811,
+          "endParagraph": 1812,
+          "link": {
+            "topicId": "n3-study-and-work-registers",
+            "skillId": "grammar",
+            "position": {
+              "kind": "docx-paragraph",
+              "index": 1811
+            },
+            "fragmentSha256": "3dcc6d94fc2dad4b1490826994daf032c18f6e8156ba62dc9cfc88ed6e86289d"
+          }
+        }
+      ]
     }
   ]
 }
