@@ -5,7 +5,7 @@ import { verifyCourseAssessment } from '../lib/course-assessment.mjs';
 import { loadCourseCoverage } from '../lib/course-coverage.mjs';
 import { loadFoundations, loadTransfers } from '../lib/foundations-course.mjs';
 import { loadLessonRoutes } from '../lib/lesson-routes.mjs';
-import { loadRecoveryEditions } from '../lib/recovery-editions.mjs';
+import { loadRecoveryEditions, recoveryTextFiles } from '../lib/recovery-editions.mjs';
 import { loadSenseiCafe } from '../lib/sensei-cafe.mjs';
 import { loadSenseiConversation } from '../lib/sensei-conversation.mjs';
 import { loadSenseiConversationVoices } from '../lib/sensei-conversation-voices.mjs';
@@ -29,9 +29,8 @@ const files = [
   'lib/skill-progress.mjs',
   'lib/foundations-course.mjs', 'knowledge/foundations.json', 'knowledge/transfers.json',
   'lib/lesson-route-flow.mjs', 'lib/lesson-routes.mjs', 'lib/lesson-route-progress.mjs', 'knowledge/lesson-routes.json',
-  'lib/recovery-bank.mjs', 'lib/recovery-flow.mjs', 'lib/recovery-progress.mjs', 'lib/lesson-audio.mjs', 'knowledge/recovery.json',
-  'lib/recovery-editions.mjs', 'knowledge/recovery-expansion-n5-core.json', 'knowledge/recovery-expansion-n5-n4.json',
-  'knowledge/recovery-expansion-n3-n1.json',
+  'lib/recovery-bank.mjs', 'lib/recovery-flow.mjs', 'lib/recovery-progress.mjs', 'lib/lesson-audio.mjs', 'lib/recovery-editions.mjs',
+  ...recoveryTextFiles.map(file => 'knowledge/' + file),
   'knowledge/recovery-listening.json',
   'knowledge/recovery-speaking.json', 'lib/recovery-speaking.mjs',
   'lib/recovery-practice.mjs', 'lib/recovery-practice-progress.mjs',

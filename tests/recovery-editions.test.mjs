@@ -19,15 +19,18 @@ test('Прежние банки неизменны, а текущий покры
   const original = editions.get('recovery-v1');
   const textBank = editions.get('recovery-v2');
   const heardBank = editions.get('recovery-v3');
+  const voiceBank = editions.get('recovery-v4');
   assert.equal(original.questions.size, 56);
   assert.equal(textBank.questions.size, 146);
   assert.equal(heardBank.questions.size, 176);
-  assert.equal(current.version, 'recovery-v4');
-  assert.equal(current.questions.size, 204);
+  assert.equal(voiceBank.questions.size, 204);
+  assert.equal(current.version, 'recovery-v5');
+  assert.equal(current.questions.size, 248);
   assert.equal(assets.size, 45);
   for (const [id, question] of original.questions) assert.deepEqual(current.questions.get(id), question);
   for (const [id, question] of textBank.questions) assert.deepEqual(current.questions.get(id), question);
   for (const [id, question] of heardBank.questions) assert.deepEqual(current.questions.get(id), question);
+  for (const [id, question] of voiceBank.questions) assert.deepEqual(current.questions.get(id), question);
 
   const pairs = new Map();
   for (const { topicId, skillId } of current.questions.values()) {
@@ -40,13 +43,11 @@ test('Прежние банки неизменны, а текущий покры
   assert.deepEqual(new Set(pairs.keys()), expected);
   assert.deepEqual(new Set(practice.byTopicSkill.keys()), expected);
   for (const key of expected) {
-    assert.ok(pairs.get(key) >= 1, key);
+    assert.equal(pairs.get(key), 2, key);
     if (key.endsWith(':listening')) {
-      assert.equal(pairs.get(key), 2);
       assert.ok(practice.byTopicSkill.get(key).exercise.audio);
     }
     if (key.endsWith(':speaking')) {
-      assert.equal(pairs.get(key), 2);
       assert.equal(practice.byTopicSkill.get(key).exercise.spoken, true);
     }
   }

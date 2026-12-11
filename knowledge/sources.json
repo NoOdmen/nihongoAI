@@ -4979,6 +4979,503 @@
           ]
         }
       ]
+    },
+    {
+      "id": "nihongoai-recovery-depth-n5-n4",
+      "title": "Вторые диагностические пробы N5–N4",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-depth-n5-n4-v1",
+          "locator": "knowledge/recovery-depth-n5-n4.json",
+          "sha256": "a9b87227598043165210c71bd540cbc0ca4d55904e5b961ffd8e8b8a3bf35e86",
+          "rights": {
+            "status": "approved",
+            "evidence": "Оригинальные ситуации, формулировки и ответы NihongoAI для повторной диагностики.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n5",
+              "title": "Дополнительные пробы N5",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-depth-n5-writing-kana-umbrella",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "e018bd189291374f9067c74c8593247407f6570ec55236c08cea5ec072b718ec"
+                },
+                {
+                  "id": "recovery-depth-n5-grammar-leave-home",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "f35737e1b59dd3deb49a1db13810fc7abf5f0807f8e9d63799d51cfedd4225fe"
+                },
+                {
+                  "id": "recovery-depth-n5-vocab-wash-hands",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "f2f13a79672f78ceb3a1ba7bdd203361eedbfd5841fde5e8cb3a8c169277fc29"
+                },
+                {
+                  "id": "recovery-depth-n5-writing-no-room-cleaning",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "146480572d699541b3451653bf6b5d72682fb96ce5fbd3f6f050ae4f75c10a2b"
+                },
+                {
+                  "id": "recovery-depth-n5-grammar-cycle-to-sea",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/4"
+                  },
+                  "sha256": "390f94db5511c3acb81dca1d826097923e430b0b51fa80e4b9e8ed6ac6e728bc"
+                },
+                {
+                  "id": "recovery-depth-n5-vocab-go-straight",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/5"
+                  },
+                  "sha256": "8de90bec464ad9bcc1f76d448e2b5346e34d3ce062d5a12045c319d341ebb82c"
+                },
+                {
+                  "id": "recovery-depth-n5-kanji-near-home",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/6"
+                  },
+                  "sha256": "d89dc4152aa1320a5c9e0c77b861e8fa144e39a4e33f016f596da2e003ab3843"
+                },
+                {
+                  "id": "recovery-depth-n5-kanji-half-past-lunch",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/7"
+                  },
+                  "sha256": "f15d2c06923183cf46c61e15fd4ed4ae72934601a738dab80ab9745d107d4824"
+                },
+                {
+                  "id": "recovery-depth-n5-reading-breakfast-tea",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/8"
+                  },
+                  "sha256": "8a964a28e8b9badd19964f978f6ea22f39dc9bb06df4fd591d39344b46b6c079"
+                },
+                {
+                  "id": "recovery-depth-n5-reading-supermarket-time",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/9"
+                  },
+                  "sha256": "e51601af38b27c5e31053eea9b7d3fd6c18d4cecd06e8504b3ad1cd2e9cef0df"
+                }
+              ]
+            },
+            {
+              "id": "n4",
+              "title": "Дополнительные пробы N4",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-depth-n4-grammar-wash-before-cutting",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/10"
+                  },
+                  "sha256": "9cd91e4072df41732e7018311e7bbf739eb89a767502a8a1a4439086bca22854"
+                },
+                {
+                  "id": "recovery-depth-n4-writing-send-photo",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/11"
+                  },
+                  "sha256": "eb5d2765bdb65b34865f9aec3d055d635dce362f1d1a6bba9b89e88d6c8d9cd6"
+                },
+                {
+                  "id": "recovery-depth-n4-grammar-box-optional",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/12"
+                  },
+                  "sha256": "3576ffc03f3aa045b375e5b0d7e657ab608e1221807753c772c100a9b7521862"
+                },
+                {
+                  "id": "recovery-depth-n4-reading-greenhouse-instruction",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/13"
+                  },
+                  "sha256": "cdba849c6373051fca0d77b9e30f6fbef97e870953b75db6703dfa3a2d8ed12d"
+                },
+                {
+                  "id": "recovery-depth-n4-vocab-meet-week-after-next",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/14"
+                  },
+                  "sha256": "5fb7698331f03c8d687dfefe39fce97124b7681810c6c5f5fc808c48b0159db4"
+                },
+                {
+                  "id": "recovery-depth-n4-vocab-bus-traffic",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/15"
+                  },
+                  "sha256": "fdcefab0d053e77a86a39fa62172a677873a58a41b91f694f0f5454912f41112"
+                },
+                {
+                  "id": "recovery-depth-n4-reading-bakery-queue",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/16"
+                  },
+                  "sha256": "da7e08fe00148a1947a599e2b6a1d14313c0de4e3ffd4c6d13e3a89ce7d3c382"
+                },
+                {
+                  "id": "recovery-depth-n4-writing-sleeping-cat",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/17"
+                  },
+                  "sha256": "a406b096f052a00214938955a18394b93c6f0a881201288db1105dc53d74d696"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-depth-n3",
+      "title": "Вторые диагностические пробы N3",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-depth-n3-v1",
+          "locator": "knowledge/recovery-depth-n3.json",
+          "sha256": "ec99805cc6da069d1d0ee2af325e55c808baea8d062827a4fae857bcb2609c20",
+          "rights": {
+            "status": "approved",
+            "evidence": "Оригинальные ситуации, формулировки и ответы NihongoAI для повторной диагностики.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n3",
+              "title": "Дополнительные пробы N3",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-depth-n3-review-procedure",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "52b8083da40699ca9356e1b4df8eda8614391fa694908bc47724d3a29c007ead"
+                },
+                {
+                  "id": "recovery-depth-n3-hold-outdoor-work",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "cbdf97b746d37f8113323e819d79feeb3cb2fc02f677bad0d604420105253078"
+                },
+                {
+                  "id": "recovery-depth-n3-booking-kiosk",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "7ba1110b2f9eed2e762b0637effcdb5560633bb2e74998cbc91095bdb58ac17b"
+                },
+                {
+                  "id": "recovery-depth-n3-service-hours-rumor",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "685d44e1029a653f558ba200effd0f77b59199e14c0ac9954fb8d5a849aa463e"
+                },
+                {
+                  "id": "recovery-depth-n3-reported-parcel",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/4"
+                  },
+                  "sha256": "b1f45e075f23c0ee6889235c58af6d91a72c32ed7733a84aa0023047acf62536"
+                },
+                {
+                  "id": "recovery-depth-n3-optional-name",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/5"
+                  },
+                  "sha256": "02ff4b428eb68728880685bed928969f687b3034873aee8ef5bcc8aa10f3beb3"
+                },
+                {
+                  "id": "recovery-depth-n3-after-hours-application",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/6"
+                  },
+                  "sha256": "a52991f8e601af36075cf85ab0655ddd9fa65638a594aafb78da540d46c3d7f5"
+                },
+                {
+                  "id": "recovery-depth-n3-guide-visitor",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/7"
+                  },
+                  "sha256": "6a70e375e0bf36cbfe794d4300d9dd1838d79eb2eda5e229901aa40ffb01a58b"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-depth-n2-n1",
+      "title": "Вторые диагностические пробы N2–N1",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-depth-n2-n1-v1",
+          "locator": "knowledge/recovery-depth-n2-n1.json",
+          "sha256": "224e77d972bdc66ddb3f8b95b80f88feaabbddecefdc7ba5ca52683027c79a4e",
+          "rights": {
+            "status": "approved",
+            "evidence": "Оригинальные ситуации, формулировки и ответы NihongoAI для повторной диагностики.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n2",
+              "title": "Дополнительные пробы N2",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-depth-n2-alarm-condition",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "05470c15337ecd47a579df0cd5d2ca238870f79f29e7c1ffb65889a9c61edd22"
+                },
+                {
+                  "id": "recovery-depth-n2-interim-measure",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "d943fbcb45e928c984daeea8c1236d9cdf65ba28d77144f74849bca592ee3337"
+                },
+                {
+                  "id": "recovery-depth-n2-waived-fee-reading",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "9771723a3c521ff64afc83c84dcd81bc5a1140caf4310fc19d59ed2d532d12ef"
+                },
+                {
+                  "id": "recovery-depth-n2-device-return",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "1ef5bfca2e289ea14c4335b01f5633e1cbf90af4f4a0b48d563a3be214baac3a"
+                },
+                {
+                  "id": "recovery-depth-n2-warehouse-concession",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/4"
+                  },
+                  "sha256": "bec0f4ba2b98143742bb059f8ff4b9fb1bcf4054188092235d846cb81a55fb4f"
+                },
+                {
+                  "id": "recovery-depth-n2-cycle-lanes",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/5"
+                  },
+                  "sha256": "20e27103a723ccbc8d9fed1c0502e485624af5103c695f5bb401d26c75bbab6d"
+                },
+                {
+                  "id": "recovery-depth-n2-negotiated-settlement",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/6"
+                  },
+                  "sha256": "20f63347a459014b48a095b795cb3405e5b853ddce37c87f658f60fa5500b9aa"
+                },
+                {
+                  "id": "recovery-depth-n2-coordination-reading",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/7"
+                  },
+                  "sha256": "30a76a4e5ac61d4c19b6121a9161f7c2b7a808575f3c72af153cace46284995b"
+                },
+                {
+                  "id": "recovery-depth-n2-business-receipt",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/8"
+                  },
+                  "sha256": "ab2624ecb1f62af96f08a598f31a720ab6eaef8dd637375eb02a66e8ebc6491f"
+                },
+                {
+                  "id": "recovery-depth-n2-laboratory-visit",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/9"
+                  },
+                  "sha256": "45525d564549362e8d9b7c270cb638515579aefeb0be66fd0e1a37cc2ffb3b1c"
+                }
+              ]
+            },
+            {
+              "id": "n1",
+              "title": "Дополнительные пробы N1",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-depth-n1-obvious-count-error",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/10"
+                  },
+                  "sha256": "e34f558dcf22e76418740e4b2973c23be0248935ebc47bf4bbd84b0bba761201"
+                },
+                {
+                  "id": "recovery-depth-n1-shifted-argument",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/11"
+                  },
+                  "sha256": "3cac96b37245d2c7270d4e9ba7dca9c8b157687dec2004e32e73209cdadac617"
+                },
+                {
+                  "id": "recovery-depth-n1-queue-metric-subtext",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/12"
+                  },
+                  "sha256": "1043fdc0dbf3cbee0233db7f0ea30d31074ffd9d9cc02ecea945f4d829cc609a"
+                },
+                {
+                  "id": "recovery-depth-n1-premature-generalization",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/13"
+                  },
+                  "sha256": "291cdc79249af2011f32d503c675313edf326d2b64a3edeb49eb97a65cf0df22"
+                },
+                {
+                  "id": "recovery-depth-n1-criteria-and-facts",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/14"
+                  },
+                  "sha256": "9c13b70843dafcf044e1cf44a337cebacfe6adc4c654bc8b2e0394cadc603262"
+                },
+                {
+                  "id": "recovery-depth-n1-reserved-judgment",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/15"
+                  },
+                  "sha256": "3298dec2b18ca35271410ec42987f76efcd140bbb23748c8974aa3e303503be0"
+                },
+                {
+                  "id": "recovery-depth-n1-waste-totals",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/16"
+                  },
+                  "sha256": "3d0eb8b7df44fd6970f47f59a878318c5bf118b90275050a386aa7f90f80efa6"
+                },
+                {
+                  "id": "recovery-depth-n1-depot-readiness",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/17"
+                  },
+                  "sha256": "fdf32eb03fd53330318224f06e443b275482d38e989c94839b8eef7d1307b24b"
+                }
+              ]
+            }
+          ]
+        }
+      ]
     }
   ]
 }

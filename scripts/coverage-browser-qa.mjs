@@ -84,7 +84,7 @@ try {
   const diagnosticQuestion = '#/diagnostic?exercise=diagnostic-cafe-order';
   await evidence().locator('a[href="' + lessonQuestion + '"]').first().waitFor();
   await evidence().locator('a[href="' + diagnosticQuestion + '"]').first().waitFor();
-  assert.ok(await coverage().locator('.coverage-gap').count() > 0);
+  assert.equal(await coverage().locator('.coverage-gap').count(), 0);
   await coverage().locator('.coverage-source-position').getByText('/lessons/2/exercises/2', { exact: true }).first().waitFor();
   await localChapter().getByRole('heading', { name: chapterTitle, exact: true }).waitFor();
   await localChapter().getByText('Атрибуция: ' + attribution, { exact: true }).waitFor();
@@ -104,11 +104,13 @@ try {
 
   await levels().getByRole('link', { name: 'N4', exact: true }).click();
   await coverage().getByRole('heading', { name: 'Планы и просьбы', exact: true }).waitFor();
-  await coverage().locator('.coverage-gap').first().waitFor();
+  await coverage().getByRole('link', { name: 'Открыть блок восстановления', exact: true }).first().waitFor();
+  assert.equal(await coverage().locator('.coverage-gap').count(), 0);
   assert.equal(await evidence().count(), 0);
   await levels().getByRole('link', { name: 'N1', exact: true }).click();
   await coverage().getByRole('heading', { name: 'Развёрнутые тексты и речь', exact: true }).waitFor();
-  await coverage().locator('.coverage-gap').first().waitFor();
+  await coverage().getByRole('link', { name: 'Открыть блок восстановления', exact: true }).first().waitFor();
+  assert.equal(await coverage().locator('.coverage-gap').count(), 0);
   assert.equal(await evidence().count(), 0);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true);
 
@@ -153,6 +155,22 @@ try {
   assert.deepEqual((await checked.json()).links, []);
   await exactLesson.waitFor();
   assert.equal(await localChapter().count(), 0);
+
+  await page.route('**/api/coverage', async route => {
+    const response = await route.fetch();
+    const data = await response.json();
+    const topic = data.levels.find(level => level.id === 'N1').topics.find(item => item.id === 'n1-source-synthesis');
+    const skill = topic.skills.find(item => item.id === 'reading');
+    assert.ok(skill.recoveryPracticeId);
+    assert.deepEqual(skill.exercises, []);
+    delete skill.recoveryPracticeId;
+    await route.fulfill({ response, json: data });
+  });
+  await page.goto(server.url + '/#/coverage?level=N1');
+  await page.reload();
+  const missingReading = coverage().locator('[data-coverage-topic="n1-source-synthesis"] [data-coverage-skill="reading"]');
+  await missingReading.getByText('Проверенных заданий для навыка пока нет.', { exact: true }).waitFor();
+  assert.equal(await coverage().locator('.coverage-gap').count(), 1);
   assert.deepEqual(errors, []);
   console.log('Карта программы проверена на 320 px. Прямые ссылки открывают точные задания и сохраняют обычный прогресс.');
 } finally {

@@ -4,11 +4,11 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import test from 'node:test';
+import { recoveryTextFiles } from '../lib/recovery-editions.mjs';
 import { launch } from '../scripts/qa-server.mjs';
 
 const root = resolve(import.meta.dirname, '..');
-const files = ['recovery.json', 'recovery-expansion-n5-core.json', 'recovery-expansion-n5-n4.json', 'recovery-expansion-n3-n1.json'];
-const catalogs = await Promise.all(files.map(async file => JSON.parse(await readFile(join(root, 'knowledge', file), 'utf8'))));
+const catalogs = await Promise.all(recoveryTextFiles.map(async file => JSON.parse(await readFile(join(root, 'knowledge', file), 'utf8'))));
 const questions = new Map(catalogs.flatMap(({ questions }) => questions.map(question => [question.id, question])));
 const recoveryPath = 'recovery?skill=';
 
@@ -164,6 +164,8 @@ test('Оценка разделяет навыки, учитывает слож�
     assert.equal(writingView.step, 'complete');
     assert.equal(writingView.result.highestSupportedLevel, 'N1');
     assert.ok(writingView.result.checkedBands.find(band => band.level === 'N1').correct >= 2);
+    assert.ok(writingView.result.attempts.some(attempt => attempt.exerciseId.startsWith('recovery-depth-n1-') &&
+      !attempt.practice && attempt.status === 'correct'));
 
     peer = await launch(root, join(workspace, 'peer'));
     assert.equal((await call(peer, 'recovery', start)).status, 409);

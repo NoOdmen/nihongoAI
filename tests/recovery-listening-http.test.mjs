@@ -4,6 +4,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import test from 'node:test';
+import { recoveryTextFiles } from '../lib/recovery-editions.mjs';
 import { launch } from '../scripts/qa-server.mjs';
 
 const root = resolve(import.meta.dirname, '..');
@@ -79,9 +80,8 @@ test('Аудирование адаптируется по независимы�
   const catalog = JSON.parse(manifest.replace(/^\uFEFF/u, ''));
   const questions = new Map(catalog.questions.map(question => [question.id, question]));
   const blocks = new Map(catalog.blocks.map(block => [block.id, block]));
-  const readingQuestions = new Map((await Promise.all([
-    'recovery.json', 'recovery-expansion-n5-core.json', 'recovery-expansion-n5-n4.json', 'recovery-expansion-n3-n1.json',
-  ].map(async file => JSON.parse(await readFile(join(root, 'knowledge', file), 'utf8')))))
+  const readingQuestions = new Map((await Promise.all(recoveryTextFiles
+    .map(async file => JSON.parse(await readFile(join(root, 'knowledge', file), 'utf8')))))
     .flatMap(bank => bank.questions.map(question => [question.id, question])));
   const workspace = await mkdtemp(join(tmpdir(), 'nihongo-recovery-listening-http-'));
   const profile = join(workspace, 'profile');

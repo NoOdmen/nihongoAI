@@ -62,7 +62,7 @@ function seedPriorProfile(directory, oldBank, skillId) {
   }
 }
 
-for (const version of ['recovery-v1', 'recovery-v2', 'recovery-v3']) test(`Открытая проверка ${version} сохраняется при переходе на v4`, async () => {
+for (const version of ['recovery-v1', 'recovery-v2', 'recovery-v3', 'recovery-v4']) test(`Открытая проверка ${version} сохраняется при переходе на v5`, async () => {
   const oldBank = editions.get(version);
   const skillId = version === 'recovery-v3' ? 'listening' : 'grammar';
   const urlPath = 'recovery?skill=' + skillId;
@@ -74,7 +74,7 @@ for (const version of ['recovery-v1', 'recovery-v2', 'recovery-v3']) test(`От�
   try {
     const overview = await ok(server, 'recovery');
     let view = await ok(server, urlPath);
-    assert.equal(overview.version, 'recovery-v4');
+    assert.equal(overview.version, 'recovery-v5');
     assert.equal(view.version, version);
     assert.equal(view.profileId, previous.profileId);
     assert.equal(view.step, 'feedback');
@@ -96,7 +96,7 @@ for (const version of ['recovery-v1', 'recovery-v2', 'recovery-v3']) test(`От�
     const firstSession = view.history[0];
     const start = command(view, 'start', { version: view.startVersion, revision: view.startRevision, level: 'N5' });
     const [expanded, repeated] = await Promise.all([ok(server, 'recovery', start), ok(server, 'recovery', start)]);
-    assert.equal(expanded.version, 'recovery-v4');
+    assert.equal(expanded.version, 'recovery-v5');
     assert.equal(expanded.question.level, 'N5');
     assert.equal(expanded.question.practice, false);
     assert.ok(!firstSession.attempts.some(attempt => attempt.exerciseId === expanded.question.id));
@@ -120,7 +120,7 @@ for (const version of ['recovery-v1', 'recovery-v2', 'recovery-v3']) test(`От�
     assert.deepEqual(view.history[1], firstSession);
     assert.deepEqual(view.result.evidenceBands, firstSession.evidenceBands);
     const exported = await ok(server, 'progress/export');
-    assert.deepEqual(exported.recovery.sessions.map(item => item.version), [version, 'recovery-v4']);
+    assert.deepEqual(exported.recovery.sessions.map(item => item.version), [version, 'recovery-v5']);
   } finally {
     await server.stop();
     await rm(workspace, { recursive: true, force: true, maxRetries: 3 });

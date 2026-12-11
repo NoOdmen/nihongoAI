@@ -4,14 +4,14 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { recoveryTextFiles } from '../lib/recovery-editions.mjs';
 import { launch } from './qa-server.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const externalPackage = process.env.NIHONGO_PLAYWRIGHT_PATH;
 const { chromium } = await import(externalPackage
   ? pathToFileURL(resolve(externalPackage, 'index.mjs')).href : 'playwright-core');
-const files = ['recovery.json', 'recovery-expansion-n5-core.json', 'recovery-expansion-n5-n4.json', 'recovery-expansion-n3-n1.json'];
-const catalogs = await Promise.all(files.map(async file => JSON.parse(await readFile(join(root, 'knowledge', file), 'utf8'))));
+const catalogs = await Promise.all(recoveryTextFiles.map(async file => JSON.parse(await readFile(join(root, 'knowledge', file), 'utf8'))));
 const byId = new Map(catalogs.flatMap(({ questions }) => questions.map(question => [question.id, question])));
 const workspace = await mkdtemp(join(tmpdir(), 'nihongo-recovery-browser-'));
 const build = join(workspace, 'release');
@@ -160,7 +160,9 @@ try {
   assert.equal(firstFinished.history.length, 1);
   assert.equal(firstRun.highestSupportedLevel, 'N5');
   const band = firstRun.checkedBands.find(item => item.level === 'N4');
-  assert.equal(band.skipped, 1);
+  const skippedInN4 = firstRun.attempts.filter(item => item.level === 'N4' && item.status === 'skipped');
+  assert.ok(skippedInN4.some(item => item.exerciseId === skipped.id));
+  assert.equal(band.skipped, skippedInN4.length);
   assert.equal(band.incorrect, 1);
   assert.equal(firstRun.recommendedBlocks.some(block => block.topicId === missed.topicId), true);
 
