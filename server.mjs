@@ -17,6 +17,7 @@ import { gradeSenseiConversation, loadSenseiConversation } from './lib/sensei-co
 import { senseiConversationHint } from './lib/sensei-conversation-hints.mjs';
 import { buildSenseiAssessmentReport, buildSenseiAssessments, gradeSenseiAssessment,
   isSenseiAssessmentVersion } from './lib/sensei-assessment.mjs';
+import { buildSenseiWorkspace } from './lib/sensei-workspace.mjs';
 import { buildSenseiConversationReview, gradeSenseiConversationPractice } from './lib/sensei-conversation-review.mjs';
 import { gradeSenseiConversationTransfer, senseiTransferItems } from './lib/sensei-conversation-transfer.mjs';
 import { loadSenseiClarificationAudio } from './lib/sensei-clarification-audio.mjs';
@@ -162,6 +163,7 @@ const staticFiles = new Map([
   ['/recovery-practice.js', ['recovery-practice.js', 'text/javascript; charset=utf-8']],
   ['/sensei-cafe.js', ['sensei-cafe.js', 'text/javascript; charset=utf-8']],
   ['/sensei-conversation.js', ['sensei-conversation.js', 'text/javascript; charset=utf-8']],
+  ['/sensei-workspace.js', ['sensei-workspace.js', 'text/javascript; charset=utf-8']],
   ['/sensei-voice-controls.js', ['sensei-voice-controls.js', 'text/javascript; charset=utf-8']],
   ['/sensei-stream.js', ['sensei-stream.js', 'text/javascript; charset=utf-8']],
   ['/sensei-stream-capture.js', ['sensei-stream-capture.js', 'text/javascript; charset=utf-8']],
@@ -455,15 +457,17 @@ async function studyPlan(request) {
   }
   const state = await progress.snapshot();
   const transfers = mode === 'today' && progress.transferStatus ? currentTransferSchedule() : undefined;
-  let beginnerFoundations = 0;
-  if (mode === 'today' && progress.learningEntry?.()?.path === 'beginner') {
-    const solved = new Set(progress.foundationProgress(foundations.version));
-    beginnerFoundations = [...foundations.questions.keys()].filter(id => !solved.has(id)).length;
-  }
+  const beginnerFoundations = mode === 'today' ? remainingBeginnerFoundations(progress.learningEntry?.()) : 0;
   return {
     ...buildStudyPlan({ course, state, memory: progress.listCards?.() ?? null, minutes, mode, transfers, beginnerFoundations }),
     durations: studyDurations,
   };
+}
+
+function remainingBeginnerFoundations(learningEntry) {
+  if (learningEntry?.path !== 'beginner') return 0;
+  const solved = new Set(progress.foundationProgress(foundations.version));
+  return [...foundations.questions.keys()].filter(id => !solved.has(id)).length;
 }
 
 async function localLearningEntry(request) {
@@ -478,6 +482,39 @@ async function localLearningEntry(request) {
   const learningEntry = progress.setLearningEntry(input);
   if (!learningEntry) throw new RequestError(400, 'Проверьте маршрут и указанный прежний уровень.');
   return { profileId, learningEntry };
+}
+
+async function localSenseiWorkspace(request, response) {
+  const store = progress.senseiPreferences;
+  if (!store) throw new RequestError(501, 'Раздел Sensei доступен в локальном профиле SQLite.');
+  const profileId = progress.profileId();
+  let preferences;
+  if (request.method === 'PUT') {
+    const input = await readJson(request, 2048);
+    if (!isCardText(input?.profileId, 128) || !input.profileId) {
+      throw new RequestError(400, 'Укажите открытый локальный профиль.');
+    }
+    if (input.profileId !== profileId) throw new RequestError(409, 'Открыт другой локальный профиль.');
+    if (Object.keys(input).some(key => !['profileId', 'focus', 'scene', 'revision'].includes(key))) {
+      throw new RequestError(400, 'Проверьте выбранные настройки Sensei.');
+    }
+    const result = store.update({ focus: input.focus, scene: input.scene, revision: input.revision });
+    if (result.status === 'invalid') throw new RequestError(400, 'Проверьте выбранные настройки Sensei.');
+    if (result.status === 'conflict') {
+      json(response, 409, { error: 'Настройки Sensei изменились в другом окне.', preferences: result.preferences });
+      return;
+    }
+    preferences = result.preferences;
+  } else {
+    preferences = store.get();
+  }
+
+  const learningEntry = progress.learningEntry();
+  const conversations = Object.fromEntries([...conversationModes].map(([mode, scene]) =>
+    [mode ?? 'standard', progress.senseiConversationProgress.current(scene.version)]));
+  json(response, 200, { profileId, ...buildSenseiWorkspace({ preferences, learningEntry, state: progress.snapshot(),
+    course, studyMinutes: progress.studyMinutes(), foundationPending: remainingBeginnerFoundations(learningEntry) > 0,
+    conversations }) });
 }
 
 async function readSupplementalInput(request, profileId, version) {
@@ -1530,6 +1567,8 @@ const server = createServer(async (request, response) => {
       });
     } else if ((method === 'GET' || method === 'PUT') && path === '/api/learning-entry') {
       json(response, 200, await localLearningEntry(request));
+    } else if ((method === 'GET' || method === 'PUT') && path === '/api/sensei-workspace') {
+      await localSenseiWorkspace(request, response);
     } else if ((method === 'GET' || method === 'POST') && path === '/api/foundations') {
       json(response, 200, await localFoundations(request));
     } else if ((method === 'GET' || method === 'POST') && path === '/api/transfers') {

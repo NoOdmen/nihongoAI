@@ -70,6 +70,8 @@ try {
   assert.throws(() => second.importHistory({ ...exported, senseiCafe: { attempts: [] } }), /диалог с Sensei/u);
   assert.throws(() => second.importHistory({ ...exported, senseiConversation: { sessions: [], attempts: [] } }),
     /многошаговый разговор с Sensei/u);
+  assert.throws(() => second.importHistory({ ...exported, senseiPreferences: { focus: 'conversation', scene: 'meeting', revision: 1 } }),
+    /настройки Sensei/u);
   assert.deepEqual(await second.exportHistory(), secondBeforeImport);
   await second.importHistory(exported);
   assert.equal(await second.studyMinutes(), 20);

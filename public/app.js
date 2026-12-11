@@ -10,6 +10,7 @@ import { mountRecovery } from './recovery.js';
 import { mountRecoveryPractice } from './recovery-practice.js';
 import { mountSenseiCafe } from './sensei-cafe.js';
 import { mountSenseiConversation, syncConversationDraftProfile } from './sensei-conversation.js';
+import { mountSenseiWorkspace } from './sensei-workspace.js';
 import { mountPhonetics, validPhoneticsId } from './phonetics.js';
 
 const main = document.querySelector('#content');
@@ -61,6 +62,7 @@ let closeRecovery;
 let closeRecoveryPractice;
 let closeSenseiCafe;
 let closeSenseiConversation;
+let closeSenseiWorkspace;
 let closePhonetics;
 let guidedLessonIds = new Set();
 let closeLessonRoute;
@@ -85,7 +87,9 @@ async function apiResponse(response) {
   } catch {
     throw Object.assign(new Error('Некорректный ответ сервера.'), { status: response.status });
   }
-  if (!response.ok) throw Object.assign(new Error(data?.error || 'Сервер отклонил запрос.'), { status: response.status });
+  if (!response.ok) throw Object.assign(new Error(data?.error || 'Сервер отклонил запрос.'), {
+    status: response.status, ...(response.status === 409 && data?.preferences ? { preferences: data.preferences } : {}),
+  });
   return data;
 }
 
@@ -118,6 +122,7 @@ function updateNav() {
   nav.innerHTML = (course ? [
     ['home', '#/', 'Уроки'],
     ['today', '#/today', 'Сегодня'],
+    ...(offline.profileId ? [['sensei', '#/sensei', 'Sensei']] : []),
     ['plan', '#/plan', 'План занятия'],
     ['review', '#/review', 'Повторение'],
     ['cards', '#/cards', 'Карточки'],
@@ -411,22 +416,26 @@ function lessonPage(lesson) {
   if (route.exercise) return targetedPracticePage(lesson.title, 'Упражнение урока');
   if (route.conversation === 'check-cafe' || route.conversation === 'check-meeting') {
     return `<a class="text-link back" href="${lessonLink(lesson)}">К уроку «${escape(lesson.title)}»</a>
+      ${senseiBack()}
       <header class="page-heading"><h1 tabindex="-1">Проверка без подсказок</h1></header>
       <div id="sensei-conversation" class="sensei-conversation"><p role="status">Загружаем проверку…</p></div>`;
   }
   if (route.conversation === 'meeting') {
     return `<a class="text-link back" href="${lessonLink(lesson)}">К уроку «Время и место встречи»</a>
+      ${senseiBack()}
       <header class="page-heading"><h1 tabindex="-1">Встреча с Sensei</h1></header>
       <div id="sensei-conversation" class="sensei-conversation"><p role="status">Загружаем разговор…</p></div>`;
   }
   if (route.conversation) {
     return `<a class="text-link back" href="${lessonLink(lesson)}?dialogue=1">Диалог с Sensei</a>
+      ${senseiBack()}
       <header class="page-heading"><h1 tabindex="-1">${route.conversation === 'free' ? 'Свободный заказ' : 'Разговор с Sensei'}</h1></header>
       ${conversationLinks(lesson, route.conversation)}
       <div id="sensei-conversation" class="sensei-conversation"><p role="status">Загружаем разговор…</p></div>`;
   }
   if (route.dialogue) {
     return `<a class="text-link back" href="${lessonLink(lesson)}">К уроку «Заказ в кафе»</a>
+      ${senseiBack()}
       <header class="page-heading"><h1 tabindex="-1">Диалог с Sensei</h1></header>
       ${conversationLinks(lesson)}
       <div id="sensei-cafe" class="sensei-cafe"><p role="status">Загружаем диалог…</p></div>`;
@@ -437,6 +446,7 @@ function lessonPage(lesson) {
     const back = delayed ? '#/transfers' : '#/';
     const meetingLink = delayed ? '' : meetingConversationLink(lesson);
     return `<a class="back text-link" href="${back}"><span aria-hidden="true">←</span> ${delayed ? 'Отложенные проверки' : 'Все уроки'}</a>
+      ${delayed ? '' : senseiBack()}
       ${delayed ? `<header class="page-heading"><h1 tabindex="-1">${escape(lesson.title)}</h1></header>` :
         heading(`Урок ${index + 1} из ${course.lessons.length} · ${lesson.minutes} мин`, lesson.title, lesson.goal)}
       <div id="lesson-route" class="lesson-route"></div>
@@ -444,6 +454,7 @@ function lessonPage(lesson) {
   }
   const guided = guidedLessonIds.has(lesson.id);
   return `<a class="back text-link" href="${guided ? lessonLink(lesson) : '#/'}"><span aria-hidden="true">←</span> ${guided ? 'К маршруту урока' : 'Все уроки'}</a>
+  ${senseiBack()}
   ${heading(`Урок ${index + 1} из ${course.lessons.length} · ${lesson.minutes} мин`, lesson.title, lesson.goal)}
   <div class="lesson-layout">
     <section class="reading" aria-labelledby="scene-title">
@@ -490,7 +501,7 @@ function reviewPage() {
       <a class="text-link" href="#/review">Вся очередь повторения</a>
       ${errors ? practice : cards}`;
   }
-  return `${heading('Тренировка', 'Повторение ошибок',
+  return `${senseiBack()}${heading('Тренировка', 'Повторение ошибок',
     'Здесь собраны задания после неверных ответов. Верный ответ закрывает задание в очереди.')}
     ${practice}${cards}`;
 }
@@ -934,6 +945,7 @@ function progressPage() {
 
 function recoveryPage() {
   return `<a class="text-link back" href="#/progress">Учебный прогресс</a>
+    ${route.skillId === 'listening' ? senseiBack() : ''}
     <header class="page-heading"><h1 tabindex="-1">Оценка по навыкам</h1></header>
     <div id="recovery-workspace"><p role="status">Загружаем диагностику…</p></div>`;
 }
@@ -947,8 +959,18 @@ function recoveryPracticePage() {
 function phoneticsPage() {
   const back = route.from ? conversationReviewLinks[route.from] : '#/progress';
   return `<a class="text-link back" href="${back}">${route.from ? 'К разбору разговора' : 'Учебный прогресс'}</a>
+    ${senseiBack()}
     <header class="page-heading"><h1 tabindex="-1">Практика произношения</h1></header>
     <div id="phonetics-workspace"><p role="status">Загружаем образцы…</p></div>`;
+}
+
+function senseiBack() {
+  return offline.profileId ? '<a class="text-link back sensei-workspace-back" href="#/sensei">К Sensei</a>' : '';
+}
+
+function senseiPage() {
+  return `<header class="page-heading"><h1 tabindex="-1">Sensei</h1></header>
+    <div id="sensei-workspace" class="sensei-workspace"><p role="status">Загружаем учебный профиль…</p></div>`;
 }
 
 function pronunciationHref(pronunciation, from) {
@@ -1027,7 +1049,7 @@ function readRoute() {
       if (/^[1-9]\d*$/u.test(value) && Number.isSafeInteger(limit)) return { page, batch: { kind, limit } };
     }
   }
-  if (['progress', 'plan', 'today', 'review', 'cards'].includes(page)) return { page };
+  if (['progress', 'plan', 'today', 'review', 'cards', 'sensei'].includes(page)) return { page };
   return { page: 'home' };
 }
 
@@ -1071,6 +1093,8 @@ function render(focus = true) {
   closeSenseiCafe = null;
   closeSenseiConversation?.();
   closeSenseiConversation = null;
+  closeSenseiWorkspace?.();
+  closeSenseiWorkspace = null;
   closePhonetics?.();
   closePhonetics = null;
   readingSelection = null;
@@ -1081,7 +1105,7 @@ function render(focus = true) {
     progress: progressPage, cards: cardLibraryPage, candidates: candidatePage, offline: offlinePage,
     library: knowledgeLibraryPage, 'library-notes': annotationsPage, 'library-offline': offlineReadingPage,
     foundations: foundationsPage, transfers: foundationsPage, recovery: recoveryPage, 'recovery-practice': recoveryPracticePage,
-    phonetics: phoneticsPage };
+    phonetics: phoneticsPage, sensei: senseiPage };
   const exercises = page === 'review' ? batch?.kind !== 'cards' :
     page === 'diagnostic' || (page === 'lesson' && !route.guided && !route.dialogue && !route.conversation);
   round = exercises ? createRound(page, lesson) : null;
@@ -1135,6 +1159,10 @@ function render(focus = true) {
       profileChanged: () => loadAppSession().catch(() => {}),
     });
   }
+  if (page === 'sensei') closeSenseiWorkspace = mountSenseiWorkspace(main.querySelector('#sensei-workspace'), {
+    profileId: offline.profileId, request, escape, lessons: course.lessons,
+    profileChanged: () => loadAppSession(),
+  });
   if (cardsView) {
     renderCards(cardsView);
     void loadCards(cardsView);
@@ -1317,6 +1345,7 @@ function foundationsPage() {
   const backLabel = transfer ? (route.unitId || route.limit ? 'Все отложенные проверки' : 'К экрану «Сегодня»') :
     route.unitId ? 'Все разделы' : 'К учебному маршруту';
   return `<a class="back text-link" href="${back}">${backLabel}</a>
+    ${!transfer && !route.unitId ? senseiBack() : ''}
     <header class="page-heading"><h1 id="${route.page}-title" data-supplemental-title tabindex="-1">${transfer ? 'Отложенные проверки' : 'Кана и первые фразы'}</h1></header>
     <div id="${route.page}">
       <p class="form-error" id="${route.page}-error" data-supplemental-error role="alert" tabindex="-1"></p>
@@ -4029,6 +4058,7 @@ function loadAppSession() {
     }
     const profileId = data.profileId ?? null;
     const profileChanged = Boolean(course) && offline.profileId !== profileId;
+    const showNewSession = !course || profileChanged;
     guidedLessonIds = new Set(Array.isArray(data.guidedLessonIds) ? data.guidedLessonIds : []);
     try {
       await rememberOfflineLibraryProfile(profileId);
@@ -4037,7 +4067,7 @@ function loadAppSession() {
       libraryMarkerError = true;
     }
     librarySessionDenied = false;
-    if (!course || offline.profileId !== profileId) {
+    if (showNewSession) {
       ({ course, state } = data);
       questions = new Map([
         ...course.diagnostic,
@@ -4048,9 +4078,9 @@ function loadAppSession() {
         offline.pack = null;
         offline.events = [];
       }
-      updateNav();
     }
     offline.profileId = profileId;
+    if (showNewSession) updateNav();
     syncConversationDraftProfile(profileId);
     offline.connected = true;
     readLearningEntry(profileId, data.learningEntry, entryGeneration);
@@ -4062,7 +4092,7 @@ function loadAppSession() {
       practiceWorkspaces.clear();
       if (knowledgeLibrary || cardLibrary?.screen?.fromLibrary || glossaryView || annotationsView ||
           annotationEditor || offlineReading || coverageView || foundationsView || closeLessonRoute || closeRecovery ||
-          closeRecoveryPractice || closeSenseiCafe || closeSenseiConversation || closePhonetics ||
+          closeRecoveryPractice || closeSenseiCafe || closeSenseiConversation || closeSenseiWorkspace || closePhonetics ||
           ['home', 'plan', 'today', 'progress'].includes(route.page)) {
         render(Boolean(glossaryView || annotationEditor));
       }

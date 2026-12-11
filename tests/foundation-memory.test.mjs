@@ -98,6 +98,7 @@ test('миграция v12 оставляет историю основ пуст
   {
     using v12 = new DatabaseSync(path);
     v12.exec(`
+      DROP TABLE sensei_preferences;
       DROP TABLE sensei_conversation_hints;
       DROP TABLE sensei_conversation_practice_attempts;
       DROP TABLE sensei_conversation_attempts;

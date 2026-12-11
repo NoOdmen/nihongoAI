@@ -164,6 +164,7 @@ test('миграция v13 сохраняет учебный вход, осно�
   {
     using v13 = new DatabaseSync(path);
     v13.exec(`
+      DROP TABLE sensei_preferences;
       DROP TABLE sensei_conversation_hints;
       DROP TABLE sensei_conversation_practice_attempts;
       DROP TABLE sensei_conversation_attempts;

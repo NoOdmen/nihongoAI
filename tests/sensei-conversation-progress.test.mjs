@@ -31,6 +31,7 @@ const transferMeetingTime = 'sensei-transfer-meeting-time';
 const transferMeetingConfirmation = 'sensei-transfer-meeting-confirmation';
 const addHours = (date, hours) => new Date(date.getTime() + hours * 3600000);
 const dropHintSchema = `
+  DROP TABLE sensei_preferences;
   DROP TABLE sensei_conversation_hints;
   ALTER TABLE sensei_conversation_attempts DROP COLUMN requested_assisted;
 `;
@@ -595,6 +596,7 @@ test('миграция с v18, второе соединение, перезап
     {
       using database = new DatabaseSync(file);
       database.exec(`
+        DROP TABLE sensei_preferences;
         DROP TABLE sensei_conversation_hints;
         DROP TABLE sensei_conversation_practice_attempts;
         DROP TABLE sensei_conversation_attempts;
@@ -610,7 +612,7 @@ test('миграция с v18, второе соединение, перезап
       assert.deepEqual(profile.exportHistory(), unchanged);
       using peerDatabase = new DatabaseSync(file);
       assert.equal(peerDatabase.prepare('PRAGMA user_version').get().user_version, progressSchemaVersion);
-      assert.equal(progressSchemaVersion, 23);
+      assert.equal(progressSchemaVersion, 24);
       const peer = openSenseiConversationProgress(peerDatabase);
       const request = sessionRequest();
       const initial = profile.senseiConversationProgress.start(request, now);

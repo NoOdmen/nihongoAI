@@ -259,6 +259,7 @@ test('восстановление v11 сохраняет историю, а м�
     {
       using database = new DatabaseSync(sourcePath);
       database.exec(`
+        DROP TABLE sensei_preferences;
         DROP TABLE sensei_conversation_hints;
         DROP TABLE sensei_conversation_practice_attempts;
         DROP TABLE sensei_conversation_attempts;
@@ -297,13 +298,14 @@ test('восстановление v11 сохраняет историю, а м�
   }
 });
 
-test('снимки v12–v23 с неполной схемой отклоняются при копировании и восстановлении', async t => {
+test('снимки v12–v24 с неполной схемой отклоняются при копировании и восстановлении', async t => {
   for (const [version, requiredTable, requiredColumn] of [[12, 'learning_entry'], [13, 'foundation_attempts'],
     [14, 'transfer_attempts'], [15, 'lesson_route_events'], [15, 'lesson_route_preferences'],
     [16, 'recovery_events'], [17, 'recovery_practice_attempts'], [18, 'sensei_cafe_attempts'],
     [19, 'sensei_conversation_sessions'], [19, 'sensei_conversation_attempts'],
     [21, 'sensei_conversation_practice_attempts'], [22, 'sensei_conversation_sessions', 'meeting_place'],
-    [23, 'sensei_conversation_hints'], [23, 'sensei_conversation_attempts', 'requested_assisted']]) {
+    [23, 'sensei_conversation_hints'], [23, 'sensei_conversation_attempts', 'requested_assisted'],
+    [24, 'sensei_preferences'], [24, 'sensei_preferences', 'updated_at']]) {
     const required = requiredColumn ?? requiredTable;
     await t.test(`v${version} без ${required}`, async () => {
       const workspace = await mkdtemp(join(tmpdir(), 'nihongo-missing-table-'));
@@ -316,6 +318,7 @@ test('снимки v12–v23 с неполной схемой отклоняют
         {
           using database = new DatabaseSync(file);
           migrateProgress(database);
+          if (version < 24) database.exec('DROP TABLE sensei_preferences');
           if (version < 23) database.exec(`
             DROP TABLE sensei_conversation_hints;
             ALTER TABLE sensei_conversation_attempts DROP COLUMN requested_assisted;

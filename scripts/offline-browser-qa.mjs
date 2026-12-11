@@ -102,7 +102,7 @@ try {
   assert.deepEqual(cached, ['/', '/app.js', '/lesson-route.js', '/mark.svg', '/offline-store.js', '/phonetics.js', '/recovery-audio.js', '/recovery-practice.js',
     '/recovery.js', '/sensei-cafe.js', '/sensei-conversation.js', '/sensei-listening.js',
     '/sensei-stream-capture.js', '/sensei-stream-worklet.js', '/sensei-stream.js', '/sensei-voice-controls.js', '/sensei-voice.js',
-    '/speech-observations.js', '/study-focus.js', '/style.css']);
+    '/sensei-workspace.js', '/speech-observations.js', '/study-focus.js', '/style.css']);
 
   let lostResponse = false;
   await page.route('**/api/cards/offline/review', async route => {

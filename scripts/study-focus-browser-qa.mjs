@@ -50,7 +50,8 @@ try {
   const sidebar = await nav().boundingBox();
   const desktopContent = await page.locator('#content').boundingBox();
   assert.ok(sidebar.width < 230 && sidebar.x + sidebar.width < desktopContent.x);
-  assert.equal(await nav().getByRole('link').count(), 8);
+  assert.equal(await nav().getByRole('link').count(), 9);
+  assert.equal(await nav().getByRole('link', { name: 'Sensei', exact: true }).getAttribute('href'), '#/sensei');
   await assertNoOverflow();
 
   await start().focus();
@@ -97,11 +98,11 @@ try {
   assert.equal(await page.locator('.study-focus-button').count(), 0);
   const dock = await nav().boundingBox();
   assert.equal(Math.round(dock.y + dock.height), 844);
-  assert.ok(dock.y > 700);
+  assert.ok(dock.y > 680);
   assert.deepEqual(await nav().getByRole('link').evaluateAll(links => links.map(link => {
     const { left, right, bottom, height } = link.getBoundingClientRect();
     return left >= 0 && right <= innerWidth && bottom <= innerHeight && height >= 44;
-  })), Array(8).fill(true));
+  })), Array(9).fill(true));
 
   await nav().getByRole('link', { name: 'Сегодня', exact: true }).focus();
   await page.keyboard.press('Enter');
@@ -125,15 +126,33 @@ try {
   const level = page.getByLabel('Уровень программы');
   await level.waitFor();
   await page.locator('.skill-progress-row').first().waitFor();
-  await page.locator('[data-progress-skill="listening"]').getByText('Проверяемые задания ещё готовятся.').waitFor();
+  await page.locator('[data-progress-skill="listening"]').getByText(/^Опробовано /u).waitFor();
   await level.focus();
   await level.selectOption('N1');
   await page.locator('#skill-progress-map').waitFor();
   assert.match(await page.locator('#skill-progress-map').getAttribute('href'), /N1/iu);
-  await page.locator('[data-progress-skill="listening"]').getByText('Проверяемые задания ещё готовятся.').waitFor();
+  await page.locator('[data-progress-skill="listening"]').getByText(/^Опробовано /u).waitFor();
   assert.equal(await level.evaluate(element => document.activeElement === element), true);
   assert.equal(await page.locator('.study-focus-button').count(), 0);
   await assertNoOverflow();
+
+  let localProfile = false;
+  const withoutProfile = await browser.newPage({ viewport: { width: 320, height: 844 } });
+  await withoutProfile.route('**/api/session', async route => {
+    const response = await route.fetch();
+    const data = await response.json();
+    await route.fulfill({ response, json: localProfile ? data : { ...data, profileId: null } });
+  });
+  await withoutProfile.goto(server.url + '/#/sensei');
+  await withoutProfile.getByText('Подключитесь к локальному серверу, чтобы открыть Sensei.').waitFor();
+  assert.equal(await withoutProfile.locator('#nav a').count(), 8);
+  assert.equal(await withoutProfile.locator('#nav a[href="#/sensei"]').count(), 0);
+  localProfile = true;
+  await withoutProfile.getByRole('button', { name: 'Повторить загрузку', exact: true }).press('Enter');
+  await withoutProfile.locator('#sensei-workspace [data-sensei-recommendation]').waitFor();
+  assert.equal(await withoutProfile.locator('#nav a').count(), 9);
+  assert.equal(await withoutProfile.locator('#nav a[href="#/sensei"]').getAttribute('aria-current'), 'page');
+  await withoutProfile.close();
 
   const history = await (await fetch(server.url + '/api/progress/export')).json();
   assert.deepEqual(history.attempts, []);

@@ -672,6 +672,28 @@ textarea#lesson-route-answer { resize: vertical; }
 .sensei-cafe-sending:empty, .sensei-cafe-closing:empty { display: none; }
 .sensei-cafe-feedback .feedback { margin: 0; }
 .sensei-conversation-link { margin-block-end: 1rem; }
+.sensei-workspace-back { margin-inline-start: .8rem; }
+.sensei-workspace-back:first-child { margin-inline-start: 0; }
+.sensei-workspace, .sensei-workspace-grid { display: grid; gap: .85rem; min-width: 0; }
+.sensei-workspace-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); }
+.sensei-workspace-panel {
+  display: grid; align-content: start; gap: .7rem; min-width: 0;
+  padding: clamp(.85rem, 3vw, 1.25rem); background: var(--surface);
+  border: 1px solid var(--line); border-radius: .75rem; overflow-wrap: anywhere;
+}
+.sensei-workspace-recommendation { background: var(--sakura); border-color: var(--sakura-border); }
+.sensei-workspace-panel h2 { font-size: clamp(1.2rem, 4vw, 1.55rem); }
+.sensei-workspace-panel .actions { margin: 0; }
+.sensei-workspace-profile { display: grid; gap: .35rem; margin: 0; }
+.sensei-workspace-profile div { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: .65rem; }
+.sensei-workspace-profile dd { margin: 0; font-weight: 650; }
+.sensei-workspace-fields, .sensei-workspace-fields > div { display: grid; gap: .35rem; }
+.sensei-workspace-fields { gap: .55rem; }
+.sensei-workspace-fields select {
+  min-width: 0; max-width: 100%; padding: .45rem .6rem; border: 1px solid var(--line);
+  border-radius: .45rem; color: var(--ink); background: var(--surface); font: inherit;
+}
+.sensei-workspace [role="alert"]:empty, .sensei-workspace [role="status"]:empty { display: none; }
 .sensei-conversation-context { margin-block: .35rem 0; padding-inline-start: 1.3rem; }
 .sensei-conversation-settings { display: flex; flex-wrap: wrap; gap: .6rem 1rem; }
 .sensei-conversation-settings > div { display: grid; gap: .2rem; min-width: 0; }
@@ -781,6 +803,13 @@ textarea#lesson-route-answer { resize: vertical; }
 @media (width < 64rem) {
   html:not(:has(body[data-study-focus])) { scroll-padding-bottom: calc(6.7rem + env(safe-area-inset-bottom)); }
   body:not([data-study-focus]) { padding-bottom: calc(6.7rem + env(safe-area-inset-bottom)); }
+  #nav:has(a[href="#/sensei"]) { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
+
+@media (width < 28rem) {
+  #nav:has(a[href="#/sensei"]) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  html:has(body:not([data-study-focus]) #nav a[href="#/sensei"]) { scroll-padding-bottom: calc(9.4rem + env(safe-area-inset-bottom)); }
+  body:not([data-study-focus]):has(#nav a[href="#/sensei"]) { padding-bottom: calc(9.4rem + env(safe-area-inset-bottom)); }
 }
 
 @media (min-width: 64rem) {
