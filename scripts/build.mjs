@@ -3,6 +3,7 @@ import { dirname, join, resolve } from 'node:path';
 import { loadCourse } from '../lib/course.mjs';
 import { verifyCourseAssessment } from '../lib/course-assessment.mjs';
 import { loadCourseCoverage } from '../lib/course-coverage.mjs';
+import { loadCoverageExternalPractice } from '../lib/coverage-external-practice.mjs';
 import { loadFoundations, loadTransfers } from '../lib/foundations-course.mjs';
 import { loadLessonRoutes } from '../lib/lesson-routes.mjs';
 import { loadRecoveryEditions, recoveryTextFiles, recoveryVoiceFiles } from '../lib/recovery-editions.mjs';
@@ -27,6 +28,7 @@ const target = resolve(process.argv[2] ?? join(root, 'dist'));
 const files = [
   'package.json', 'package-lock.json', 'server.mjs', 'Caddyfile.sqlite-lan', 'HOSTING.md', 'lib/course.mjs', 'lib/progress.mjs', 'lib/progress-state.mjs',
   'lib/course-assessment.mjs', 'lib/course-coverage.mjs', 'lib/source-registry.mjs', 'knowledge/sources.json', 'knowledge/coverage.json',
+  'lib/coverage-external-practice.mjs', 'knowledge/external-practice.json',
   'lib/skill-progress.mjs', 'lib/study-activity.mjs', 'lib/study-pace.mjs', 'lib/n5-workload.mjs',
   'lib/foundations-course.mjs', 'knowledge/foundations.json', 'knowledge/transfers.json',
   'lib/lesson-route-flow.mjs', 'lib/lesson-routes.mjs', 'lib/lesson-route-progress.mjs', 'knowledge/lesson-routes.json',
@@ -83,6 +85,7 @@ const course = loadCourse(join(root, 'public/course.json'));
 const registry = loadSourceRegistry(join(root, 'knowledge/sources.json'));
 const assessmentSources = verifyCourseAssessment(course, registry);
 const coverage = loadCourseCoverage(join(root, 'knowledge/coverage.json'), course, assessmentSources);
+loadCoverageExternalPractice(join(root, 'knowledge/external-practice.json'), coverage);
 loadFoundations(join(root, 'knowledge/foundations.json'), registry);
 loadTransfers(join(root, 'knowledge/transfers.json'), registry, course);
 loadLessonRoutes(join(root, 'knowledge/lesson-routes.json'), course, registry);

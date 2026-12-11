@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { access, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { access, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import test from 'node:test';
 import { promisify } from 'node:util';
 import { loadCourse } from '../lib/course.mjs';
+import { loadCoverageExternalPractice } from '../lib/coverage-external-practice.mjs';
 import { extractSource } from '../lib/knowledge-extract.mjs';
 import { openKnowledgeStore } from '../lib/knowledge-store.mjs';
 import { launch } from '../scripts/qa-server.mjs';
@@ -56,11 +57,44 @@ test('Карта программы связывает все упражнени
       }
     }
     assert.deepEqual(mapped, new Set(locations.keys()));
+    const { practices } = JSON.parse(await readFile(join(root, 'knowledge/external-practice.json'), 'utf8'));
+    assert.deepEqual(topics.flatMap(({ id: topicId, skills }) => skills.flatMap(({ id: skillId, externalPractice = [] }) =>
+      externalPractice.map(item => ({ ...item, topicId, skillId })))).sort((first, second) => first.id.localeCompare(second.id)),
+    practices.sort((first, second) => first.id.localeCompare(second.id)));
     assert.equal((await fetch(server.url + '/api/coverage', { method: 'POST' })).status, 404);
     await assert.rejects(access(join(profile, 'knowledge.sqlite')), { code: 'ENOENT' });
   } finally {
     await server?.stop();
     await rm(profile, { recursive: true, force: true, maxRetries: 3 });
+  }
+});
+
+test('Внешняя практика допускает HTTPS-ссылки и только существующие пары темы и навыка', async () => {
+  const workspace = await mkdtemp(join(tmpdir(), 'nihongo-external-practice-'));
+  const file = join(workspace, 'practice.json');
+  const coverage = { levels: [{ topics: [{ id: 'topic', skills: [{ id: 'reading', exercises: [] }] }] }] };
+  const source = { title: 'Документ', url: 'https://example.test/lesson', locator: 'Раздел 1' };
+  const practice = { id: 'practice', topicId: 'topic', skillId: 'reading', title: 'Задание',
+    prompt: 'Сделайте вывод.', sources: [source], selfCheck: ['Проверьте основание.'] };
+  const load = async practices => {
+    await writeFile(file, JSON.stringify({ formatVersion: 1, practices }), 'utf8');
+    return loadCoverageExternalPractice(file, coverage);
+  };
+  try {
+    const withPractice = await load([practice]);
+    const { topicId, skillId, ...expected } = practice;
+    assert.deepEqual(withPractice.levels[0].topics[0].skills[0].externalPractice, [expected]);
+    assert.equal(Object.hasOwn(coverage.levels[0].topics[0].skills[0], 'externalPractice'), false);
+    for (const invalid of [
+      [practice, practice],
+      [{ ...practice, topicId: 'missing' }],
+      [{ ...practice, skillId: 'listening' }],
+      [{ ...practice, sources: [{ ...source, url: 'http://example.test/lesson' }] }],
+      [{ ...practice, sources: [{ ...source, url: 'https://user@example.test/lesson' }] }],
+      [{ ...practice, selfCheck: [] }],
+    ]) await assert.rejects(load(invalid), /Некорректное задание внешней практики/u);
+  } finally {
+    await rm(workspace, { recursive: true, force: true, maxRetries: 3 });
   }
 });
 

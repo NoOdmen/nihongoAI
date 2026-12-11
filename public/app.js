@@ -885,6 +885,25 @@ function coverageEvidence(exercise) {
   </li>`;
 }
 
+function coverageExternalPractice(practice) {
+  const { id, title, sources, prompt, selfCheck } = practice;
+  return `<details class="coverage-local-material" data-coverage-external-practice="${escape(id)}">
+    <summary>Внешняя практика · ${cardText(title)}</summary>
+    <p class="meta">Источники открываются в новой вкладке. Задание для самопроверки.</p>
+    <ul class="coverage-evidence-list">${sources.map(source => `<li class="coverage-evidence">
+      ${/^https:\/\//iu.test(source.url) ?
+        `<a class="text-link" href="${escape(source.url)}" target="_blank" rel="noopener noreferrer">${cardText(source.title)}</a>` :
+        cardText(source.title)}
+      <p class="meta">${cardText(source.locator)}</p>
+    </li>`).join('')}</ul>
+    <p>${cardText(prompt)}</p>
+    <details>
+      <summary>Сверить вывод</summary>
+      <ul>${selfCheck.map(item => `<li>${cardText(item)}</li>`).join('')}</ul>
+    </details>
+  </details>`;
+}
+
 function coverageTopic(topic, index) {
   return `<li class="memory-card coverage-topic" data-coverage-topic="${escape(topic.id)}" aria-labelledby="coverage-topic-${index}">
     <h3 id="coverage-topic-${index}" tabindex="-1">${cardText(topic.title)}</h3>
@@ -899,7 +918,10 @@ function coverageTopic(topic, index) {
         <h5>${cardText(skill.title)}</h5>
         ${skill.exercises.length ? `<ul class="coverage-evidence-list">${skill.exercises.map(coverageEvidence).join('')}</ul>` : ''}
         ${skill.recoveryPracticeId ? `<p><a class="text-link" href="#/recovery-practice/${encodeURIComponent(skill.recoveryPracticeId)}">Открыть блок восстановления</a></p>`
-          : skill.exercises.length ? '' : '<p class="coverage-gap">Проверенных заданий для навыка пока нет.</p>'}
+          : skill.exercises.length || skill.externalPractice?.length ? '' : '<p class="coverage-gap">Проверенных заданий для навыка пока нет.</p>'}
+        ${skill.externalPractice?.length ? `<ul class="coverage-local-list" aria-label="Внешняя практика">
+          ${skill.externalPractice.map(practice => `<li>${coverageExternalPractice(practice)}</li>`).join('')}
+        </ul>` : ''}
         <div class="coverage-local-slot" hidden></div>
       </li>`).join('')}</ul>` : '<p class="coverage-gap">Для темы пока нет проверенных навыков.</p>'}
     </div>

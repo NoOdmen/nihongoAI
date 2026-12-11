@@ -7,6 +7,7 @@ import { cardDetailFields, cardDirections, cardLevels, cardTypes } from './publi
 import { loadCourse, grade, publicCourse } from './lib/course.mjs';
 import { verifyCourseAssessment } from './lib/course-assessment.mjs';
 import { coverageTopicSkills, loadCourseCoverage } from './lib/course-coverage.mjs';
+import { loadCoverageExternalPractice } from './lib/coverage-external-practice.mjs';
 import { loadFoundations, loadTransfers } from './lib/foundations-course.mjs';
 import { loadLessonRoutes } from './lib/lesson-routes.mjs';
 import { loadRecoveryEditions } from './lib/recovery-editions.mjs';
@@ -62,6 +63,7 @@ const course = loadCourse(join(publicDir, 'course.json'));
 const sourceRegistry = loadSourceRegistry(join(import.meta.dirname, 'knowledge', 'sources.json'));
 const assessmentSources = verifyCourseAssessment(course, sourceRegistry);
 const coverage = loadCourseCoverage(join(import.meta.dirname, 'knowledge', 'coverage.json'), course, assessmentSources);
+const publishedCoverage = loadCoverageExternalPractice(join(import.meta.dirname, 'knowledge', 'external-practice.json'), coverage);
 const coverageTopicsByLevel = coverageTopicSkills(coverage);
 const { current: recoveryBank, editions: recoveryEditions, practice: recoveryPractice,
   prerequisites: recoveryPrerequisites, assets: recoveryAudioAssets } =
@@ -1655,10 +1657,10 @@ async function localSkillProgress() {
 }
 
 function coverageWithPractice() {
-  if (!progress.recoveryPracticeProgress) return coverage;
+  if (!progress.recoveryPracticeProgress) return publishedCoverage;
   return {
-    ...coverage,
-    levels: coverage.levels.map(level => ({
+    ...publishedCoverage,
+    levels: publishedCoverage.levels.map(level => ({
       ...level,
       topics: level.topics.map(topic => ({
         ...topic,

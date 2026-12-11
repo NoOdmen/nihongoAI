@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -16,6 +16,7 @@ const profile = join(workspace, 'profile');
 const sourceName = 'Частное чтение.txt';
 const chapterTitle = 'Глава для чтения';
 const attribution = 'Авторский синтетический текст <b data-coverage-probe>для проверки</b>.';
+const { practices } = JSON.parse(await readFile(join(root, 'knowledge', 'external-practice.json'), 'utf8'));
 const errors = [];
 let server, browser, page;
 
@@ -23,7 +24,7 @@ const heading = name => page.getByRole('heading', { name, exact: true });
 const button = name => page.getByRole('button', { name, exact: true });
 const link = name => page.getByRole('link', { name, exact: true });
 const coverage = () => page.locator('#coverage');
-const evidence = () => coverage().locator('.coverage-evidence');
+const evidence = () => coverage().locator('[data-coverage-skill] > .coverage-evidence-list > .coverage-evidence');
 const levels = () => page.locator('#coverage-levels');
 const localChapter = () => coverage().locator('[data-coverage-local]');
 
@@ -114,8 +115,53 @@ try {
   assert.equal(await evidence().count(), 0);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true);
 
+  const beforeExternal = (await session()).state;
+  const { levels: publishedLevels } = await page.request.get(server.url + '/api/coverage').then(response => response.json());
+  const levelByTopic = new Map(publishedLevels.flatMap(({ id, topics }) => topics.map(topic => [topic.id, id])));
+  const sourceUrls = new Set(practices.flatMap(item => item.sources.map(source => source.url)));
+  const externalRequests = [];
+  const observeExternal = request => {
+    if (sourceUrls.has(request.url())) externalRequests.push(request.url());
+  };
+  page.context().on('request', observeExternal);
+  for (const practice of practices) {
+    const level = levelByTopic.get(practice.topicId);
+    await page.goto(server.url + '/#/coverage?level=' + level + '&topic=' + practice.topicId);
+    const skill = coverage().locator(`[data-coverage-topic="${practice.topicId}"] [data-coverage-skill="${practice.skillId}"]`);
+    const task = skill.locator(`[data-coverage-external-practice="${practice.id}"]`);
+    await task.locator('summary').first().press('Enter');
+    await task.getByText(practice.prompt, { exact: true }).waitFor();
+    for (const source of practice.sources) {
+      const sourceLink = task.getByRole('link', { name: source.title, exact: true });
+      assert.equal(await sourceLink.getAttribute('href'), source.url);
+      assert.equal(await sourceLink.getAttribute('target'), '_blank');
+      assert.equal(await sourceLink.getAttribute('rel'), 'noopener noreferrer');
+      await task.getByText(source.locator, { exact: true }).waitFor();
+    }
+    assert.equal(await task.getByText(practice.selfCheck[0], { exact: true }).isVisible(), false);
+    await task.getByText('Сверить вывод', { exact: true }).press('Enter');
+    await task.getByText(practice.selfCheck[0], { exact: true }).waitFor();
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true);
+  }
+  assert.deepEqual(externalRequests, []);
+  const lastPractice = practices.at(-1);
+  const source = lastPractice.sources[0];
+  await page.context().route(source.url, route => route.fulfill({ contentType: 'text/html', body: '<title>Внешний источник</title>' }));
+  const nextTab = page.context().waitForEvent('page');
+  await coverage().getByRole('link', { name: source.title, exact: true }).press('Enter');
+  const opened = await nextTab;
+  await opened.waitForURL(source.url);
+  assert.equal(await opened.evaluate(() => window.opener), null);
+  await opened.close();
+  await page.context().unroute(source.url);
+  page.context().off('request', observeExternal);
+  assert.deepEqual(externalRequests, [source.url]);
+  assert.deepEqual((await session()).state, beforeExternal);
+
   await levels().getByRole('link', { name: 'N5', exact: true }).click();
   const exactLesson = evidence().locator('a[href="' + lessonQuestion + '"]').first();
+  await exactLesson.waitFor();
+  assert.equal(await coverage().locator('[data-coverage-external-practice]').count(), 0);
   const lessonPrompt = (await exactLesson.textContent()).trim();
   await exactLesson.click();
   await heading(lessonPrompt).waitFor();
@@ -164,6 +210,7 @@ try {
     assert.ok(skill.recoveryPracticeId);
     assert.deepEqual(skill.exercises, []);
     delete skill.recoveryPracticeId;
+    delete skill.externalPractice;
     await route.fulfill({ response, json: data });
   });
   await page.goto(server.url + '/#/coverage?level=N1');
@@ -172,7 +219,7 @@ try {
   await missingReading.getByText('Проверенных заданий для навыка пока нет.', { exact: true }).waitFor();
   assert.equal(await coverage().locator('.coverage-gap').count(), 1);
   assert.deepEqual(errors, []);
-  console.log('Карта программы проверена на 320 px. Прямые ссылки открывают точные задания и сохраняют обычный прогресс.');
+  console.log('Карта программы проверена на 320 px. Точные ссылки и внешняя практика доступны с клавиатуры, самопроверка сохраняет учебный прогресс в прежнем состоянии.');
 } finally {
   await browser?.close();
   await server?.stop();
