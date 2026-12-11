@@ -44,7 +44,9 @@ try {
   await page.goto(server.url + '/#/library');
   await link(page, 'Авторский пример.txt').click();
   const second = page.locator('#library-fragments [data-library-fragment]').nth(1);
-  await button(second, 'В личный урок').press('Enter');
+  await button(second, 'Адаптация').click();
+  await button(second, 'Сравнить версии').press('Enter');
+  await button(second.getByRole('region', { name: 'Оригинал', exact: true }), 'В личный урок').press('Enter');
   const dialog = page.getByRole('dialog', { name: 'В личный урок' });
   await button(dialog, 'Открыть редактор').click();
   await page.getByLabel('Название', { exact: true }).fill('Личный пример');
@@ -72,8 +74,8 @@ try {
   await link(page, 'К текущему уроку').click();
   await reference.locator('a').click();
   const exact = page.locator('#library-fragments [data-library-fragment]').first();
-  await button(exact, 'Адаптация').click();
-  await button(exact, 'В личный урок').click();
+  await button(exact, 'Сравнить версии').click();
+  await button(exact.getByRole('region', { name: 'Адаптация', exact: true }), 'В личный урок').click();
   async function addToExisting() {
     await dialog.getByLabel('Урок', { exact: true }).selectOption({ label: 'Личный пример' });
     await button(dialog, 'Открыть редактор').click();

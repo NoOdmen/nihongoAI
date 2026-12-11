@@ -3420,6 +3420,16 @@ function libraryActiveAdaptation(active, fragment) {
     ? adaptation : undefined;
 }
 
+function libraryAdaptationFor(active, fragment, side) {
+  if (side === 'original') return undefined;
+  return side === 'adaptation' ? fragment.adaptation : libraryActiveAdaptation(active, fragment);
+}
+
+function libraryIsComparing(active, fragment) {
+  return Boolean(fragment.adaptation && active.comparisons?.get(libraryEditionKey(active, fragment)) ===
+    libraryEditionVersion(fragment.adaptation));
+}
+
 function libraryEditionCredit(adaptation) {
   return adaptation ? `Адаптация, редакция ${adaptation.revision} · ${adaptation.author}` : '';
 }
@@ -3474,8 +3484,8 @@ function libraryReadingControls(active, fragments, label = 'Фуригана') {
   </div>`;
 }
 
-function libraryReadingView(active, fragment) {
-  const adaptation = libraryActiveAdaptation(active, fragment);
+function libraryReadingView(active, fragment, side) {
+  const adaptation = libraryAdaptationFor(active, fragment, side);
   const edition = adaptation ?? fragment;
   const spans = edition.readings?.spans;
   const mode = active.readingMode ?? 'unfamiliar';
@@ -3502,7 +3512,7 @@ function libraryReadingView(active, fragment) {
 }
 
 function updateLibraryFragmentReading(active, fragment, container) {
-  const { canReveal, revealed, html } = libraryReadingView(active, fragment);
+  const { canReveal, revealed, html } = libraryReadingView(active, fragment, container.dataset.libraryEditionPanel);
   container.querySelector('[data-glossary-text]').innerHTML = html;
   const button = container.querySelector('[data-action="library-furigana-toggle"]');
   button.hidden = !canReveal;
@@ -3515,12 +3525,13 @@ function toggleLibraryFragmentReading(active, control) {
   const index = Number(container.dataset.libraryFragment);
   const fragment = (active.copy?.fragments ?? active.items)[index];
   if (!fragment) return;
-  const { readingKey, canReveal, revealed } = libraryReadingView(active, fragment);
+  const panel = control.closest('[data-library-edition-panel]') ?? container;
+  const { readingKey, canReveal, revealed } = libraryReadingView(active, fragment, panel.dataset.libraryEditionPanel);
   if (!canReveal) return;
   const readings = active.revealedReadings ??= new Set();
   if (revealed) readings.delete(readingKey);
   else readings.add(readingKey);
-  updateLibraryFragmentReading(active, fragment, container);
+  updateLibraryFragmentReading(active, fragment, panel);
 }
 
 async function changeLibraryReadingPreference(active, select) {
@@ -3564,18 +3575,72 @@ async function changeLibraryReadingPreference(active, select) {
   const fragments = active.copy?.fragments ?? active.items;
   main.querySelectorAll('[data-library-fragment]').forEach(container => {
     const fragment = fragments[Number(container.dataset.libraryFragment)];
-    if (fragment) updateLibraryFragmentReading(active, fragment, container);
+    if (!fragment) return;
+    if (libraryIsComparing(active, fragment)) {
+      container.querySelectorAll('[data-library-edition-panel]').forEach(panel => updateLibraryFragmentReading(active, fragment, panel));
+    } else updateLibraryFragmentReading(active, fragment, container);
   });
 }
 
-function libraryEditionText(active, fragment, action) {
-  const adaptation = libraryActiveAdaptation(active, fragment);
-  const { canReveal, revealed, html } = libraryReadingView(active, fragment);
-  return `<p class="library-fragment-text" data-glossary-text>${html}</p>
+function libraryStudyActions(active, position) {
+  return `${glossaryButton()}
+    ${position ? `<button class="button outline" type="button" data-action="library-draft"
+      aria-describedby="library-selection-help">В карточку</button>
+      ${personalLessonControl(active, 'library-personal-add')}` : ''}`;
+}
+
+function libraryEditionText(active, fragment, { side, cached, position }) {
+  const adaptation = libraryAdaptationFor(active, fragment, side);
+  const { canReveal, revealed, html } = libraryReadingView(active, fragment, side);
+  const text = `<p class="library-fragment-text" data-glossary-text>${html}</p>`;
+  const furigana = `
     <button class="button outline library-furigana-toggle" type="button" data-action="library-furigana-toggle"
-      aria-pressed="${revealed}"${canReveal ? '' : ' hidden'}>Фуригана</button>
+      aria-pressed="${revealed}"${canReveal ? '' : ' hidden'}>Фуригана</button>`;
+  if (side) {
+    const label = side === 'adaptation' ? 'Адаптация' : 'Оригинал';
+    return `<section class="library-edition-panel" data-library-edition-panel="${side}" aria-label="${label}">
+      <h3>${label}</h3>
+      ${text}
+      ${adaptation ? `<p class="meta">${escape(libraryEditionCredit(adaptation))}</p>` : ''}
+      <div class="actions library-edition-actions">
+        ${furigana}${cached ? '' : libraryStudyActions(active, position)}
+      </div>
+    </section>`;
+  }
+  const action = cached ? 'offline-library-edition' : 'library-edition';
+  return `${text}${furigana}
     ${fragment.adaptation ? `<p class="meta" data-library-edition-credit${adaptation ? '' : ' hidden'}>${escape(libraryEditionCredit(adaptation))}</p>
     <button class="button outline" type="button" data-action="${action}">${adaptation ? 'Оригинал' : 'Адаптация'}</button>` : ''}`;
+}
+
+function libraryFragmentBody(active, fragment, cached) {
+  const position = libraryPosition(fragment.position);
+  const comparing = libraryIsComparing(active, fragment);
+  const edition = options => libraryEditionText(active, fragment, { cached, position, ...options });
+  return `${fragment.adaptation ? `<div class="actions library-edition-controls">
+      <button class="button outline" type="button" data-action="library-compare" aria-pressed="${comparing}">Сравнить версии</button>
+    </div>` : ''}
+    ${comparing ? `<div class="library-comparison">
+      ${edition({ side: 'original' })}${edition({ side: 'adaptation' })}
+    </div>` : edition()}
+    ${!cached && (!comparing || position) ? `<div class="actions library-fragment-actions">
+      ${comparing ? '' : libraryStudyActions(active, position)}
+      ${position ? `<span class="library-annotation-actions" data-annotation-controls>${fragmentAnnotationControls(active, fragment)}</span>` : ''}
+    </div>` : ''}`;
+}
+
+function toggleLibraryComparison(active, control) {
+  if (active.busy || active.removing) return;
+  const container = control.closest('[data-library-fragment]');
+  const fragment = (active.copy?.fragments ?? active.items)[Number(container.dataset.libraryFragment)];
+  if (!fragment?.adaptation) return;
+  const comparisons = active.comparisons ??= new Map();
+  const key = libraryEditionKey(active, fragment);
+  if (libraryIsComparing(active, fragment)) comparisons.delete(key);
+  else comparisons.set(key, libraryEditionVersion(fragment.adaptation));
+  container.querySelector('[data-library-fragment-body]').innerHTML = libraryFragmentBody(active, fragment, active === offlineReading);
+  container.querySelector('[data-action="library-compare"]').focus({ preventScroll: true });
+  readingSelection = null;
 }
 
 function toggleLibraryEdition(active, fragment, control) {
@@ -3753,7 +3818,7 @@ function offlineCopyDetails(active) {
     <ol id="offline-library-fragments" class="library-fragments" aria-label="Фрагменты сохранённого материала">
       ${fragments.map((fragment, index) => `<li class="memory-card library-fragment" data-library-fragment="${active.offset + index}">
         <h2 class="library-fragment-position" tabindex="-1">${escape(libraryPosition(fragment.position) || 'Фрагмент')}</h2>
-        ${libraryEditionText(active, fragment, 'offline-library-edition')}
+        <div data-library-fragment-body>${libraryFragmentBody(active, fragment, true)}</div>
       </li>`).join('')}
     </ol>${pages}` : '<p>В сохранённой копии нет фрагментов.</p>'}`;
 }
@@ -3796,6 +3861,7 @@ async function loadOfflineReading(active) {
     if (librarySessionDenied || (offline.connected && offline.profileId !== result.profileId)) {
       throw new Error('Локальный профиль изменился. Откройте список ещё раз.');
     }
+    if (active.profileId !== result.profileId) active.comparisons?.clear();
     const hasReadings = copy?.fragments.some(fragment => fragment.readings || fragment.adaptation?.readings);
     if (hasReadings && (active.preferenceProfile !== result.profileId ||
         result.verifiedSession && !active.preferencesVerified)) {
@@ -3813,6 +3879,7 @@ async function loadOfflineReading(active) {
     const stripped = result.stripped.get(active.sourceId);
     if (stripped?.adaptation) {
       active.editions?.clear();
+      active.comparisons?.clear();
       active.notice = 'Адаптация больше недоступна. Сохранён оригинал.';
     }
     if (stripped?.readings) {
@@ -3956,13 +4023,7 @@ function libraryFragmentList(active) {
     const label = target ? `<a class="text-link" href="${escape(target)}">${escape(position)}</a>` : escape(position || 'Фрагмент');
     return `<li class="memory-card library-fragment" data-library-fragment="${index}" aria-labelledby="${headingId}">
       <h2 class="library-fragment-position" id="${headingId}" tabindex="-1">${label}</h2>
-      ${libraryEditionText(active, fragment, 'library-edition')}
-      <div class="actions library-fragment-actions">
-        ${glossaryButton()}
-        ${position ? '<button class="button outline" type="button" data-action="library-draft" aria-describedby="library-selection-help">В карточку</button>' : ''}
-        ${position ? personalLessonControl(active, 'library-personal-add') : ''}
-        ${position ? `<span class="library-annotation-actions" data-annotation-controls>${fragmentAnnotationControls(active, fragment)}</span>` : ''}
-      </div>
+      <div data-library-fragment-body>${libraryFragmentBody(active, fragment, false)}</div>
     </li>`;
   }).join('')}</ol>`;
 }
@@ -4083,14 +4144,15 @@ async function loadKnowledgeLibrary(active, { append = false, focus } = {}) {
 }
 
 function selectedReadingText(control) {
-  const scope = control.closest('[data-library-fragment], .reading, [data-conversation-glossary]');
+  const scope = control.closest('[data-library-edition-panel], [data-library-fragment], .reading, [data-conversation-glossary]');
   const selection = document.getSelection();
   if (!scope || !selection || selection.isCollapsed || selection.rangeCount !== 1) return '';
   const range = selection.getRangeAt(0);
   const inside = [...scope.querySelectorAll('[data-glossary-text]')].some(text =>
     text.contains(range.startContainer) && text.contains(range.endContainer));
   if (!inside) return '';
-  return scope.matches('[data-library-fragment], .lesson-route-panel') ? baseReadingText(range) : range.toString();
+  return scope.matches('[data-library-edition-panel], [data-library-fragment], .lesson-route-panel')
+    ? baseReadingText(range) : range.toString();
 }
 
 function baseReadingText(range) {
@@ -4122,11 +4184,11 @@ function librarySourceLabel(source, position) {
   return name + suffix;
 }
 
-async function openLibraryDraft(active, index, selected) {
+async function openLibraryDraft(active, index, selected, side) {
   const fragment = active.items[index];
   const position = libraryPosition(fragment?.position);
   if (!position || !active.source || typeof active.profileId !== 'string') return;
-  const adaptation = libraryActiveAdaptation(active, fragment);
+  const adaptation = libraryAdaptationFor(active, fragment, side);
   const offset = active.offset + index;
   const params = new URLSearchParams({ sourceId: active.sourceId, q: active.q, offset, limit: 1 });
   setKnowledgeLibraryBusy(active);
@@ -4150,7 +4212,9 @@ async function openLibraryDraft(active, index, selected) {
       return;
     }
     if (adaptation && (!current.adaptation || libraryEditionVersion(current.adaptation) !== libraryEditionVersion(adaptation))) {
-      active.editions?.delete(libraryEditionKey(active, fragment));
+      const key = libraryEditionKey(active, fragment);
+      active.editions?.delete(key);
+      active.comparisons?.delete(key);
       active.items[index] = current;
       active.busy = false;
       active.error = 'Адаптация изменилась или больше недоступна. Черновик не создан.';
@@ -4160,6 +4224,7 @@ async function openLibraryDraft(active, index, selected) {
     const origin = { profileId: active.profileId, href: libraryHref(active.sourceId, {
       q: active.q, offset, exact: Boolean(adaptation),
       paragraph: fragment.position.kind === 'docx-paragraph' ? fragment.position.index : undefined,
+      edition: adaptation && { adaptationRevision: adaptation.revision, adaptationSha256: adaptation.sha256 },
     }) };
     pendingCardDraft = { profileId: active.profileId, origin, values: {
       prompt: selected.trim() ? selected : adaptation ? current.adaptation.text : current.text,
@@ -4182,7 +4247,8 @@ function handleKnowledgeLibrary(control, click) {
     toggleLibraryFragmentReading(active, control);
   } else if (action === 'library-draft') {
     const index = Number(control.closest('[data-library-fragment]').dataset.libraryFragment);
-    void openLibraryDraft(active, index, readingTextForClick(control, click));
+    const side = control.closest('[data-library-edition-panel]')?.dataset.libraryEditionPanel;
+    void openLibraryDraft(active, index, readingTextForClick(control, click), side);
   } else if (action === 'library-edition') {
     const index = Number(control.closest('[data-library-fragment]').dataset.libraryFragment);
     toggleLibraryEdition(active, active.items[index], control);
@@ -4190,7 +4256,8 @@ function handleKnowledgeLibrary(control, click) {
     const index = Number(control.closest('[data-library-fragment]').dataset.libraryFragment);
     const fragment = active.items[index];
     if (!fragment) return;
-    const adaptation = libraryActiveAdaptation(active, fragment);
+    const side = control.closest('[data-library-edition-panel]')?.dataset.libraryEditionPanel;
+    const adaptation = libraryAdaptationFor(active, fragment, side);
     addPersonalLessonReference(active, control, {
       kind: adaptation ? 'adaptation' : 'original',
       fragmentSha256: fragment.sha256, position: fragment.position, offset: active.offset + index,
@@ -5745,6 +5812,11 @@ main.addEventListener('click', event => {
   }
   if (action === 'library-save-offline') {
     void saveLibraryCopy(knowledgeLibrary);
+    return;
+  }
+  if (action === 'library-compare') {
+    const active = offlineReading ?? knowledgeLibrary;
+    if (active) toggleLibraryComparison(active, control);
     return;
   }
   if (action === 'library-furigana-toggle' && offlineReading) {
