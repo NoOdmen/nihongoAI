@@ -52,7 +52,7 @@ async function currentQuestion(skill = 'grammar') {
   return view.question;
 }
 
-async function answer(publicQuestion, correct) {
+async function answer(publicQuestion, correct, loseReceipt = false) {
   const question = byId.get(publicQuestion.id);
   const answer = correct ? question.answers[0] :
     question.kind === 'choice' ? question.options.find(option => !question.answers.includes(option)) : '追加のテスト文';
@@ -62,7 +62,26 @@ async function answer(publicQuestion, correct) {
   } else {
     await area().getByLabel('Ваш ответ', { exact: true }).fill(answer);
   }
-  await button('Проверить ответ').click();
+  await page.evaluate(() => { globalThis.testAnswerTime += 1250; });
+  const [submitted] = await Promise.all([
+    page.waitForRequest(request => request.method() === 'POST' && request.url().includes('/api/recovery?')),
+    button('Проверить ответ').click(),
+  ]);
+  const body = submitted.postDataJSON();
+  assert.equal(body.action, 'answer');
+  if (publicQuestion.practice || publicQuestion.audio || publicQuestion.spoken) {
+    assert.equal(Object.hasOwn(body, 'activeAnswerMs'), false);
+  } else {
+    assert.equal(body.activeAnswerMs, 1250);
+  }
+  if (loseReceipt) {
+    await page.evaluate(() => { globalThis.testAnswerTime += 75_000; });
+    const [retried] = await Promise.all([
+      page.waitForRequest(request => request.method() === 'POST' && request.url().includes('/api/recovery?')),
+      button('Повторить отправку').click(),
+    ]);
+    assert.deepEqual(retried.postDataJSON(), body);
+  }
   await feedback().getByText(correct ? 'Верно' : 'Разберём ответ', { exact: true }).waitFor();
   await feedback().getByText(question.explanation, { exact: true }).waitFor();
   await feedback().getByText('Источник задания', { exact: true }).waitFor();
@@ -70,7 +89,13 @@ async function answer(publicQuestion, correct) {
 }
 
 async function skip() {
-  await button('Пропустить').click();
+  await page.evaluate(() => { globalThis.testAnswerTime += 1250; });
+  const [submitted] = await Promise.all([
+    page.waitForRequest(request => request.method() === 'POST' && request.url().includes('/api/recovery?')),
+    button('Пропустить').click(),
+  ]);
+  assert.equal(submitted.postDataJSON().action, 'skip');
+  assert.equal(Object.hasOwn(submitted.postDataJSON(), 'activeAnswerMs'), false);
   await feedback().getByText('Задание пропущено', { exact: true }).waitFor();
   assert.equal(await feedback().locator('.prompt-ja').count(), 0);
   assert.equal(await feedback().evaluate(node => node.classList.contains('incorrect')), false);
@@ -86,6 +111,10 @@ try {
   server = await launch(build, profile);
   browser = await chromium.launch({ executablePath: process.env.NIHONGO_BROWSER, headless: true });
   page = await browser.newPage({ viewport: { width: 320, height: 844 } });
+  await page.addInitScript(() => {
+    globalThis.testAnswerTime = 0;
+    Object.defineProperty(performance, 'now', { value: () => globalThis.testAnswerTime });
+  });
   page.setDefaultTimeout(15000);
   page.on('pageerror', error => errors.push(error.stack ?? error.message));
 
@@ -119,7 +148,17 @@ try {
   const first = await currentQuestion();
   assert.equal(first.level, 'N5');
   assert.equal(first.practice, false);
-  const answeredFirst = await answer(first, true);
+  const recoveryRequests = '**/api/recovery?*';
+  let lostReceipt = false;
+  await page.route(recoveryRequests, async route => {
+    if (lostReceipt || route.request().method() !== 'POST' || route.request().postDataJSON().action !== 'answer') return route.continue();
+    lostReceipt = true;
+    const response = await route.fetch();
+    assert.equal(response.status(), 200);
+    await route.abort('failed');
+  });
+  const answeredFirst = await answer(first, true, true);
+  await page.unroute(recoveryRequests);
   const feedbackBefore = await api();
   assert.equal(feedbackBefore.feedback.expected, answeredFirst.answers[0]);
   const port = new URL(server.url).port;

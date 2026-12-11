@@ -56,6 +56,7 @@ test('первая оценка отличает ещё не проверенн�
   });
   assert.deepEqual(result.workload, {
     text: { count: 0, samples: 0, days: 0, estimate: null },
+    checks: { count: 4, samples: 0, days: 0, estimate: null },
     cards: { count: 6, samples: 0, days: 0, estimate: null },
     audio: 0, speaking: 0, unavailable: 0,
   });
@@ -122,6 +123,7 @@ test('нагрузка разделяет режимы и применяет т�
   const withVoice = report({ ...options, questions: [...probes, second] });
   assert.deepEqual(withVoice.workload, {
     text: { count: 2, samples: 6, days: 3, estimate: { medianMs: 4000, lowerMs: 2800, upperMs: 5200 } },
+    checks: { count: 0, samples: 0, days: 0, estimate: null },
     cards: { count: 4, samples: 14, days: 6, estimate: { medianMs: 4000, lowerMs: 2800, upperMs: 4400 } },
     audio: 1, speaking: 1, unavailable: 1,
   });
@@ -133,6 +135,7 @@ test('нагрузка разделяет режимы и применяет т�
     { id: 'block-speaking', title: 'Практика speaking', mode: 'speaking', available: false });
   assert.deepEqual(withoutVoice.workload, {
     text: { count: 2, samples: 3, days: 2, estimate: null },
+    checks: { count: 0, samples: 0, days: 0, estimate: null },
     cards: { count: 4, samples: 0, days: 0, estimate: null },
     audio: 1, speaking: 0, unavailable: 2,
   });

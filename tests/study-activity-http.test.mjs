@@ -283,7 +283,8 @@ test('Сводка определяет темп по датам и первым
       kind: 'lesson', samples: 6, days: 4, estimate: { medianMs: 3500, lowerMs: 2250, upperMs: 4750 },
     });
     for (const period of [7, 30]) {
-      assert.equal(report.pace.periods[period].length, 7);
+      assert.deepEqual(report.pace.periods[period].map(row => row.kind),
+        ['lesson', 'diagnostic', 'review', 'guided', 'delayed', 'skillPractice', 'recoveryCheck', 'cards']);
       assert.ok(report.pace.periods[period].slice(1).every(row => row.samples === 0 && row.estimate === null));
     }
   } finally {

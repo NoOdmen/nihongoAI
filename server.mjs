@@ -1244,7 +1244,7 @@ async function localRecovery(request) {
   let bank = recoveryEditions.get(latest?.version) ?? recoveryBank;
   let state = latest?.state;
   if (saving) {
-    const { requestId, revision, level, action, exerciseId, answer, ticket, topicId } = input;
+    const { requestId, revision, level, action, exerciseId, answer, ticket, topicId, activeAnswerMs } = input;
     bank = recoveryEditions.get(input.version);
     if (!bank) throw new RequestError(409, 'Банк заданий обновился. Откройте диагностику ещё раз.');
     const spoken = action === 'speak';
@@ -1257,17 +1257,24 @@ async function localRecovery(request) {
         (spoken && (skillId !== 'speaking' || !exercise?.spoken || !isUuid(ticket) || answer !== undefined))) {
       throw new RequestError(400, 'Проверьте действие и ответ.');
     }
+    if (activeAnswerMs !== undefined && (action !== 'answer' || !exercise || exercise.skillId !== skillId ||
+        exercise.audio || exercise.spoken || !isActiveAnswerMs(activeAnswerMs))) {
+      throw new RequestError(400, 'Замер доступен для самостоятельного текстового ответа.');
+    }
     const startTopic = topicId === undefined ? null : checkedRecoveryTopic(skillId, level, topicId);
     const signatureFields = [action, action === 'start' ? level : exerciseId,
       spoken ? ticket : action === 'answer' ? answer : null];
     if (startTopic) signatureFields.push(topicId);
     const signature = JSON.stringify(signatureFields);
     let exhausted = false;
-    const outcome = store.record(skillId, bank.version, { requestId, expectedRevision: revision, signature },
+    const outcome = store.record(skillId, bank.version, { requestId, expectedRevision: revision, signature, activeAnswerMs },
       (saved, recordedAt) => {
         const head = store.getLatest(skillId);
         if (action !== 'start') {
           if (head?.version !== bank.version) return null;
+          if (activeAnswerMs !== undefined && saved?.step === 'question' && saved.exerciseId === exerciseId && saved.practice) {
+            throw new RequestError(400, 'Замер доступен для самостоятельного текстового ответа.');
+          }
           const confirmed = spoken ? speakingReviews.get(ticket, speakingScope({
             profileId, version: bank.version, exerciseId, revision,
           })) : undefined;
@@ -1394,6 +1401,9 @@ function localN5Workload(request) {
   const history = progress.studyActivity(period);
   const events = history.events.filter(event => {
     if (event.paceKind === 'cards') return true;
+    if (event.paceKind === 'recoveryCheck') {
+      return event.paceVersion === recoveryBank.version && recoveryBank.questions.get(event.paceItem)?.level === 'N5';
+    }
     if (event.paceKind !== 'skillPractice') return false;
     const block = recoveryPractice.blocks.get(event.paceItem);
     return block?.level === 'N5' && event.paceVersion === block.version;

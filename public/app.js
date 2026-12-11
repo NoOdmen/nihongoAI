@@ -567,6 +567,7 @@ function validN5Workload(data, profileId) {
   return data?.formatVersion === 1 && data.profileId === profileId && data.level === 'N5' &&
     [...n5WorkloadStatus.keys()].every(status => count(data.summary?.[status])) &&
     amount(data.workload?.text) && amount(data.workload?.cards) &&
+    (data.workload.checks === undefined || amount(data.workload.checks)) &&
     [data.workload.audio, data.workload.speaking, data.workload.unavailable].every(count) &&
     Array.isArray(data.topics) && data.topics.every(topic => typeof topic?.id === 'string' && typeof topic.title === 'string' &&
       Array.isArray(topic.skills) && topic.skills.every(skill => typeof skill?.id === 'string' &&
@@ -623,8 +624,10 @@ function renderN5Workload(active) {
         Практиковать — ${format(summary.practice)} · Проверить повторно — ${format(summary.recheck)} ·
         Без проверенных заданий — ${format(summary.uncovered)}</p>
       ${n5WorkloadAmount('Текстовые ответы', workload.text)}
+      ${workload.checks ? n5WorkloadAmount('Текстовые задания для проверки навыков', workload.checks) : ''}
       ${n5WorkloadAmount('Общие повторения карточек в вашем профиле', workload.cards)}
-      <p class="meta">Ориентир учитывает по одному ответу на доступный текстовый блок и по одной оценке на карточку к повторению.</p>
+      <p class="meta">Ориентир учитывает по одному ответу на доступный текстовый блок, ${workload.checks ?
+        'оставшиеся свежие задания для проверки навыков и ' : ''}по одной оценке на карточку к повторению.</p>
       <p class="meta">Слуховых блоков — ${format(workload.audio)} · Речевых — ${format(workload.speaking)} ·
         Сейчас недоступно — ${format(workload.unavailable)}</p>
       <ul class="study-activity-days">${topics.map(topic => `<li><h3>${escape(topic.title)}</h3>
@@ -1040,7 +1043,8 @@ const delayedCheckLabels = [
 const activityPaceLabels = new Map([
   ['lesson', 'Обычные уроки'], ['diagnostic', 'Стартовая диагностика'], ['review', 'Повторение ошибок'],
   ['guided', 'Пошаговые уроки'], ['delayed', 'Отложенные проверки'],
-  ['skillPractice', 'Текстовая практика по навыкам'], ['cards', 'Карточки по расписанию'],
+  ['skillPractice', 'Текстовая практика по навыкам'], ['recoveryCheck', 'Самостоятельная текстовая проверка навыков'],
+  ['cards', 'Карточки по расписанию'],
 ]);
 
 function validActivityPace(pace) {
@@ -1122,7 +1126,7 @@ function studyActivityContent(active, detailsOpen, paceOpen) {
   const local = scope === 'local';
   const categories = [['practice', 'Практика'], ['diagnostic', 'Диагностика']];
   if (local) categories.push(['cards', 'Карточки']);
-  const activeDays = days.filter(day => categories.some(([key]) => day[key] > 0)).length;
+  const activeDays = days.filter(day => day.answerTime?.attempts > 0 || categories.some(([key]) => day[key] > 0)).length;
   const answerTime = days.reduce((total, { answerTime }) => {
     if (answerTime?.attempts) {
       total.attempts += answerTime.attempts;
@@ -1166,7 +1170,8 @@ function studyActivityContent(active, detailsOpen, paceOpen) {
       <p class="meta">${local
         ? 'Практика включает ответы в обычных уроках, повторении, основах, пошаговых уроках, отложенных проверках и практике по навыкам. Диагностика включает ответы стартовой проверки и завершённые проверки навыков. Для карточек учитываются сохранённые оценки повторений. Отменённые оценки исключаются.'
         : 'В этом профиле учитываются ответы в обычных уроках и стартовой диагностике.'}</p>
-      ${answerTime.attempts ? `<p class="meta">Время ответов измеряется в обычных уроках, повторении ошибок и стартовой диагностике${local ? ', а также в заданиях пошагового урока, отложенной проверке и текстовой практике по навыкам' : ''}.</p>` : ''}
+      ${answerTime.attempts ? `<p class="meta">Время ответов измеряется в обычных уроках, повторении ошибок и стартовой диагностике${local ?
+        ', а также в пошаговых уроках, отложенных проверках, текстовой практике и самостоятельной текстовой проверке навыков' : ''}.</p>` : ''}
       ${delayedCount ? '<p class="meta">Для каждой отложенной проверки показан последний сохранённый результат за выбранный период. Время берётся из этой же попытки.</p>' : ''}
       ${cardTime.reviews ? '<p class="meta">Время карточек измеряется при повторении по расписанию с подключением к серверу. Отмена оценки исключает её замер из сводки.</p>' : ''}
       ${answerTime.attempts || cardTime.reviews ? '<p class="meta">Отсчёт приостанавливается в скрытом или неактивном окне, после минуты без учебных действий и на время ожидания сети.</p>' : ''}
@@ -1175,6 +1180,7 @@ function studyActivityContent(active, detailsOpen, paceOpen) {
           <time datetime="${day.date}">${escape(activityDate.format(new Date(day.date + 'T00:00:00Z')))}</time>
           <dl>${categories.map(([key, title]) =>
             `<div><dt>${title}</dt><dd>${format(day[key])}</dd></div>`).join('')}</dl>
+          ${day.answerTime?.attempts ? `<span class="meta">Время на ответы — ${formatStudyDuration(day.answerTime.activeMs)}</span>` : ''}
         </li>`).join('')}</ul>
     </details>`;
 }

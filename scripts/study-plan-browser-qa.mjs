@@ -115,6 +115,7 @@ try {
   await page.getByText('Практика по темам N5', { exact: true }).click();
   const workload = page.locator('#n5-workload-results');
   await workload.getByText(/Проверить — 44/u).waitFor();
+  await workload.getByText(/Текстовые задания для проверки навыков — 72 · Пока мало замеров/u).waitFor();
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true);
   await workload.locator('a[href="#/recovery/grammar?level=N5&topic=introductions"]').click();
   await level.waitFor();

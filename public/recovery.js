@@ -1,5 +1,6 @@
 import { mountRecoveryAudio, recoveryAudioTranscript } from './recovery-audio.js';
 import { mountRecoverySpeaking } from './sensei-voice.js';
+import { mountAnswerTimer } from './answer-timer.js';
 
 const levels = ['N5', 'N4', 'N3', 'N2', 'N1'];
 const timestamp = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium', timeStyle: 'short' });
@@ -17,6 +18,7 @@ export function mountRecovery(root, { skillId, preferredLevel, preferredTopic, p
   const view = { data: null, busy: false, error: '', draft: '', pending: null, heard: false };
   let closeAudio;
   let speaking;
+  let answerTimer;
   let nextPreferredLevel = params.has('topic') ? null : preferredLevel;
   const current = () => !controller.signal.aborted && root.isConnected;
   const actButton = (action, label, style = 'primary') =>
@@ -208,6 +210,8 @@ export function mountRecovery(root, { skillId, preferredLevel, preferredTopic, p
 
   function render(focus) {
     if (!current()) return;
+    answerTimer?.close();
+    answerTimer = null;
     closeAudio?.();
     closeAudio = null;
     speaking?.close();
@@ -219,6 +223,12 @@ export function mountRecovery(root, { skillId, preferredLevel, preferredTopic, p
       ${view.pending ? '<button class="button outline" type="button" data-recovery-action="retry">Повторить отправку</button>'
         : '<button class="button outline" type="button" data-recovery-action="reload">Загрузить ещё раз</button>'}` : '';
     root.innerHTML = main + error;
+    const question = view.data?.step === 'question' ? view.data.question : null;
+    if (question && ['choice', 'input'].includes(question.kind) && !question.practice &&
+        !question.audio && !question.spoken && skillId !== 'listening' && skillId !== 'speaking' && !view.busy && !view.pending) {
+      const form = root.querySelector('[data-recovery-form="answer"]');
+      if (form) answerTimer = mountAnswerTimer(root, form);
+    }
     const audio = root.querySelector('.recovery-audio');
     if (audio) {
       closeAudio = mountRecoveryAudio(audio, view.data.question.audio, {
@@ -284,12 +294,16 @@ export function mountRecovery(root, { skillId, preferredLevel, preferredTopic, p
     if (!current() || view.busy || !view.data) return;
     if (action === 'answer' && (skillId === 'speaking' || view.data.question?.spoken)) return;
     if (action === 'answer' && (skillId === 'listening' || view.data.question?.audio) && !view.heard) return;
-    view.pending ??= {
-      profileId, skillId,
-      version: action === 'start' ? (view.data.startVersion ?? view.data.version) : view.data.version,
-      revision: action === 'start' ? (view.data.startRevision ?? view.data.revision) : view.data.revision,
-      action, requestId: crypto.randomUUID(), ...fields,
-    };
+    if (!view.pending) {
+      const activeAnswerMs = action === 'answer' ? answerTimer?.take() : undefined;
+      view.pending = {
+        profileId, skillId,
+        version: action === 'start' ? (view.data.startVersion ?? view.data.version) : view.data.version,
+        revision: action === 'start' ? (view.data.startRevision ?? view.data.revision) : view.data.revision,
+        action, requestId: crypto.randomUUID(), ...fields,
+        ...(activeAnswerMs === undefined ? {} : { activeAnswerMs }),
+      };
+    }
     view.busy = true;
     view.error = '';
     render();
@@ -359,6 +373,7 @@ export function mountRecovery(root, { skillId, preferredLevel, preferredTopic, p
   }
   return () => {
     controller.abort();
+    answerTimer?.close();
     closeAudio?.();
     speaking?.close();
   };
