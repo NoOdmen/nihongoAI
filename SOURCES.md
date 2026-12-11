@@ -33,6 +33,18 @@
 | Irodori Starter | `n5-actions-and-invitations` / `grammar` | 1115 | `e012d99ea6da66cff8c3cc84b6421faa596ed313056d4592c04b1be5c0db85e3` |
 | Irodori Starter | `n5-actions-and-invitations` / `grammar` | 1116 | `add3ef7b351855840b81f678ac017a2e628b50799a80c6985de41e3b67e32fc4` |
 
+В `.local/reference-docx-minna-7-9` семь ссылок используют уже допущенные диапазоны Irodori Starter и Elementary 1. Исходные SHA-256 и атрибуция указаны в реестре. [Запуск профиля](MINNA_RECOVERY.md#материалы-для-тем-79) · [Реестр Word](knowledge/reference-docx-coverage.json).
+
+| Источник | Тема и навык | Абзац | SHA-256 фрагмента |
+|---|---|---:|---|
+| Irodori Elementary 1 | `n5-means-and-giving` / `reading` | 1948 | `c5dd1cee642755087701dc2443764137f85d8e07b54865d1a4e60b06ff1a5a28` |
+| Irodori Starter | `n5-adjective-description` / `grammar` | 1429 | `e8473ce4a554fe125056923cb7e0b373842116f57b3502508d6a3a0e408c5b5d` |
+| Irodori Starter | `n5-adjective-description` / `grammar` | 1430 | `2b1acfb89a2e2e9d68d1e81bc1bb09d0e821a28410c5a00a7d1ddc8f6afa91d3` |
+| Irodori Starter | `n5-adjective-description` / `grammar` | 1432 | `96afef5d660f00fab8e831899955b434d87253c72a2d2431931c21a0f165d865` |
+| Irodori Starter | `n5-adjective-description` / `grammar` | 1433 | `54bcd4bf1822bdf332f982b5fcd5f1fac434002df6ff9732d31f0bb50669b844` |
+| Irodori Starter | `n5-preferences-understanding-and-reasons` / `reading` | 984 | `18c7123c7dfc6a48398b5f43540e358e8c0ab4b6ef8e523037532d0c9e6ef07c` |
+| Irodori Starter | `n5-preferences-understanding-and-reasons` / `reading` | 987 | `7deed437a934b250c9be8337760d0efe31c0a695e7bc2110b858f91e834ab1fe` |
+
 | Word-файл | Ссылки из действующей карты N5 | Справочное чтение в библиотеке |
 |---|---|---|
 | Konomi Book 1 | Две серии указательных, абзацы 753 и 1537. Принадлежность с の, 1405. Модель знакомства, 1417. | Разбор двух серий в полных диапазонах 753–761 и 1535–1541. |
