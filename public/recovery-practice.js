@@ -1,4 +1,4 @@
-import { mountRecoveryAudio, recoveryAudioTranscript } from './recovery-audio.js';
+import { createRecoveryPlaybackMeasure, mountRecoveryAudio, recoveryAudioTranscript } from './recovery-audio.js';
 import { mountRecoverySpeaking } from './sensei-voice.js';
 import { mountAnswerTimer } from './answer-timer.js';
 
@@ -13,7 +13,7 @@ const speakingNote = '<p class="meta">Оценка содержания устн
 export function mountRecoveryPractice(root, { blockId, profileId, request, escape, feedbackSource, profileChanged }) {
   const controller = new AbortController();
   const path = 'recovery-practice?' + new URLSearchParams({ block: blockId });
-  const view = { data: null, stage: 'learn', busy: false, error: '', draft: '', pending: null, heard: false };
+  const view = { data: null, stage: 'learn', busy: false, error: '', draft: '', pending: null, heard: false, playbackMeasure: null };
   let closeAudio;
   let speaking;
   let answerTimer;
@@ -145,6 +145,7 @@ export function mountRecoveryPractice(root, { blockId, profileId, request, escap
     if (audio) {
       closeAudio = mountRecoveryAudio(audio, data.block.exercise.audio, {
         heard: view.heard,
+        playbackMeasure: measureListening ? (view.playbackMeasure ??= createRecoveryPlaybackMeasure()) : null,
         onHeard() {
           view.heard = true;
           if (measureListening) answerTimer ??= mountAnswerTimer(root, form);
@@ -163,7 +164,7 @@ export function mountRecoveryPractice(root, { blockId, profileId, request, escap
         profileId, request, limits, version: block.version, blockId, exerciseId: block.exercise.id,
         onConfirm: ticket => void send({ ticket }),
         onStale(message) {
-          Object.assign(view, { data: null, error: message, heard: false, draft: '' });
+          Object.assign(view, { data: null, error: message, heard: false, playbackMeasure: null, draft: '' });
           render('#recovery-practice-error');
         },
       });
@@ -197,7 +198,7 @@ export function mountRecoveryPractice(root, { blockId, profileId, request, escap
 
   async function load(focus = false) {
     if (!current() || view.busy) return;
-    Object.assign(view, { data: null, stage: 'learn', busy: true, error: '', draft: '', pending: null, heard: false });
+    Object.assign(view, { data: null, stage: 'learn', busy: true, error: '', draft: '', pending: null, heard: false, playbackMeasure: null });
     render();
     try {
       const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]);
@@ -220,8 +221,16 @@ export function mountRecoveryPractice(root, { blockId, profileId, request, escap
     if ((skillId === 'speaking' || exercise.spoken) && !view.pending && typeof response.ticket !== 'string') return;
     if (!view.pending) {
       const activeAnswerMs = answerTimer?.take();
+      let playbackMs;
+      if (activeAnswerMs !== undefined && view.heard && view.playbackMeasure) {
+        closeAudio?.();
+        closeAudio = null;
+        playbackMs = view.playbackMeasure.read();
+      }
       view.pending = { profileId, blockId, version, exerciseId: exercise.id, ...response,
-        ...(activeAnswerMs === undefined ? {} : { activeAnswerMs }), requestId: crypto.randomUUID() };
+        ...(activeAnswerMs === undefined ? {} : { activeAnswerMs }),
+        ...(playbackMs === undefined ? {} : { playbackMs }),
+        requestId: crypto.randomUUID() };
     }
     view.busy = true;
     view.error = '';
@@ -237,6 +246,7 @@ export function mountRecoveryPractice(root, { blockId, profileId, request, escap
       view.pending = null;
       view.draft = '';
       view.heard = false;
+      view.playbackMeasure = null;
       view.stage = 'result';
     } catch (error) {
       focus = '#recovery-practice-error';
@@ -245,6 +255,7 @@ export function mountRecoveryPractice(root, { blockId, profileId, request, escap
         if (error.status !== 400) {
           view.data = null;
           view.heard = false;
+          view.playbackMeasure = null;
         }
         view.error = error.message;
       } else {
@@ -268,6 +279,7 @@ export function mountRecoveryPractice(root, { blockId, profileId, request, escap
       view.error = '';
       view.draft = '';
       view.heard = false;
+      view.playbackMeasure = null;
       render(action === 'start' ? '#recovery-practice-focus' : '#recovery-practice-title');
     }
   }, events);

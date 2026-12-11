@@ -130,7 +130,8 @@ try {
   await workload.getByText(new RegExp(`Текстовые задания для проверки навыков — ${number.format(checks.count)} · Пока мало замеров`, 'u')).waitFor();
   await workload.getByText(new RegExp(`Аудиозадания для проверки навыков — ${number.format(audioChecks.count)} · Пока мало замеров`, 'u')).waitFor();
   await workload.getByText(new RegExp(`Слуховые блоки для практики — ${number.format(audioPractice.count)}`, 'u')).waitFor();
-  await workload.getByText(/ориентир учитывает только активное время ответа после прослушивания/u).waitFor();
+  await workload.getByText(/Аудиозадания для проверки навыков.*\(только ответы\)/u).waitFor();
+  await workload.getByText('Замеров «прослушивание и ответ» — 0, дней с замерами — 0.', { exact: true }).waitFor();
   await workload.getByText(/Ответы в обычных уроках/u).waitFor();
   await workload.getByText(/Ответы в пошаговых уроках/u).waitFor();
   const introLesson = workload.locator('[data-n5-lesson]').filter({ has: page.locator('a[href="#/lesson/introductions?classic=1"]') });
@@ -141,7 +142,20 @@ try {
   await page.getByRole('heading', { level: 1, name: 'Знакомство' }).waitFor();
   await openPlan(page);
   assert.equal((await plan(page)).minutes, 10);
+  // Keep the real plan and give the browser a sufficiently large paired sample.
+  await page.route('**/api/n5-workload?*', async route => {
+    const response = await route.fetch();
+    const snapshot = await response.json();
+    snapshot.workload.audioChecksTotal = {
+      count: snapshot.workload.audioChecks.count, samples: 5, days: 3,
+      estimate: { medianMs: 180000, lowerMs: 120000, upperMs: 240000 },
+    };
+    await route.fulfill({ response, json: snapshot });
+  }, { times: 1 });
   await page.getByText('Практика по темам N5', { exact: true }).click();
+  await workload.getByText(/Аудиозадания для проверки навыков.*Ориентир.*\(прослушивание и ответ\)/u).waitFor();
+  await workload.getByText('Замеров «прослушивание и ответ» — 5, дней с замерами — 3.', { exact: true }).waitFor();
+  assert.equal(await workload.getByText(/Аудиозадания для проверки навыков.*\(только ответы\)/u).count(), 0);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true);
   await workload.locator('a[href="#/recovery/grammar?level=N5&topic=introductions"]').click();
   await level.waitFor();

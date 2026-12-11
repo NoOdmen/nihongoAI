@@ -52,7 +52,7 @@ import { defaultProfileDir, progressFilename } from './lib/profile.mjs';
 import { openKnowledgeStore } from './lib/knowledge-store.mjs';
 import { loadSourceRegistry } from './lib/source-registry.mjs';
 import { buildSkillProgress } from './lib/skill-progress.mjs';
-import { isActiveAnswerMs, studyActivityPeriod } from './lib/study-activity.mjs';
+import { isActiveAnswerMs, studyActivityPeriod, validRecoveryPlaybackMs } from './lib/study-activity.mjs';
 import { buildN5Workload } from './lib/n5-workload.mjs';
 import { buildStudyPlan, senseiSessionDurations, studyDurations } from './lib/study-plan.mjs';
 import { createSimulatedTutorProvider, createTutor } from './lib/tutor.mjs';
@@ -1372,11 +1372,12 @@ async function localRecovery(request) {
   let bank = recoveryEditions.get(latest?.version) ?? recoveryBank;
   let state = latest?.state;
   if (saving) {
-    const { requestId, revision, level, action, exerciseId, answer, ticket, topicId, activeAnswerMs } = input;
+    const { requestId, revision, level, action, exerciseId, answer, ticket, topicId, activeAnswerMs, playbackMs } = input;
     bank = recoveryEditions.get(input.version);
     if (!bank) throw new RequestError(409, 'Банк заданий обновился. Откройте диагностику ещё раз.');
     const spoken = action === 'speak';
     const exercise = bank.questions.get(exerciseId);
+    const answerTimeMode = skillId === 'listening' ? 'listening' : 'text';
     if (!isUuid(requestId) || !isCardRevision(revision) || !['start', 'answer', 'skip', 'advance', 'speak'].includes(action) ||
         (action === 'start' && level !== undefined && !coverageTopicsByLevel.has(level)) ||
         (action !== 'start' && topicId !== undefined) ||
@@ -1385,9 +1386,10 @@ async function localRecovery(request) {
         (spoken && (skillId !== 'speaking' || !exercise?.spoken || !isUuid(ticket) || answer !== undefined))) {
       throw new RequestError(400, 'Проверьте действие и ответ.');
     }
-    if (activeAnswerMs !== undefined && (action !== 'answer' || !exercise || exercise.skillId !== skillId ||
-        exercise.spoken || skillId === 'speaking' || Boolean(exercise.audio) !== (skillId === 'listening') ||
-        !isActiveAnswerMs(activeAnswerMs))) {
+    if (!validRecoveryPlaybackMs(playbackMs, activeAnswerMs, answerTimeMode) ||
+        activeAnswerMs !== undefined && (action !== 'answer' || !exercise || exercise.skillId !== skillId ||
+          exercise.spoken || skillId === 'speaking' || Boolean(exercise.audio) !== (skillId === 'listening') ||
+          !isActiveAnswerMs(activeAnswerMs))) {
       throw new RequestError(400, 'Замер доступен для самостоятельного ответа в текстовом задании или аудировании.');
     }
     const startTopic = topicId === undefined ? null : checkedRecoveryTopic(skillId, level, topicId);
@@ -1396,8 +1398,8 @@ async function localRecovery(request) {
     if (startTopic) signatureFields.push(topicId);
     const signature = JSON.stringify(signatureFields);
     let exhausted = false;
-    const answerTimeMode = skillId === 'listening' ? 'listening' : 'text';
-    const outcome = store.record(skillId, bank.version, { requestId, expectedRevision: revision, signature, activeAnswerMs, answerTimeMode },
+    const timing = { activeAnswerMs, answerTimeMode, playbackMs };
+    const outcome = store.record(skillId, bank.version, { requestId, expectedRevision: revision, signature, ...timing },
       (saved, recordedAt) => {
         const head = store.getLatest(skillId);
         if (action !== 'start') {
@@ -1479,9 +1481,11 @@ async function localRecoveryPractice(request) {
     if (!isUuid(input.requestId) || input.exerciseId !== block.exercise.id) {
       throw new RequestError(400, 'Проверьте, что ответ заполнен полностью.');
     }
-    if (input.activeAnswerMs !== undefined &&
-        (block.skillId === 'speaking' || block.exercise.spoken ||
-          Boolean(block.exercise.audio) !== (block.skillId === 'listening') || !isActiveAnswerMs(input.activeAnswerMs))) {
+    const { activeAnswerMs, playbackMs } = input;
+    const answerTimeMode = block.skillId === 'listening' ? 'listening' : 'text';
+    if (!validRecoveryPlaybackMs(playbackMs, activeAnswerMs, answerTimeMode) ||
+        activeAnswerMs !== undefined && (block.skillId === 'speaking' || block.exercise.spoken ||
+          Boolean(block.exercise.audio) !== (block.skillId === 'listening') || !isActiveAnswerMs(activeAnswerMs))) {
       throw new RequestError(400, 'Не удалось прочитать замер времени ответа.');
     }
     const attempt = { requestId: input.requestId, blockId: block.id, contentVersion: block.version };
@@ -1500,8 +1504,7 @@ async function localRecoveryPractice(request) {
     } else {
       const status = isCardText(input.answer, 240) && input.answer.trim() ? gradeRecoveryPractice(block.exercise, input.answer) : null;
       if (status === null) throw new RequestError(400, 'Введите или выберите ответ в указанном формате.');
-      const answerTimeMode = block.skillId === 'listening' ? 'listening' : 'text';
-      latest = store.record({ ...attempt, answer: input.answer, status, activeAnswerMs: input.activeAnswerMs, answerTimeMode });
+      latest = store.record({ ...attempt, answer: input.answer, status, activeAnswerMs, answerTimeMode, playbackMs });
     }
     if (!latest) throw new RequestError(409, 'Этот запрос уже сохранён с другим ответом.');
   } else {

@@ -1,4 +1,4 @@
-import { mountRecoveryAudio, recoveryAudioTranscript } from './recovery-audio.js';
+import { createRecoveryPlaybackMeasure, mountRecoveryAudio, recoveryAudioTranscript } from './recovery-audio.js';
 import { mountRecoverySpeaking } from './sensei-voice.js';
 import { mountAnswerTimer } from './answer-timer.js';
 
@@ -15,7 +15,7 @@ export function mountRecovery(root, { skillId, preferredLevel, preferredTopic, p
   }
   const path = skillId ? 'recovery?' + params : 'recovery';
   const controller = new AbortController();
-  const view = { data: null, busy: false, error: '', draft: '', pending: null, heard: false };
+  const view = { data: null, busy: false, error: '', draft: '', pending: null, heard: false, playbackMeasure: null };
   let closeAudio;
   let speaking;
   let answerTimer;
@@ -255,6 +255,7 @@ export function mountRecovery(root, { skillId, preferredLevel, preferredTopic, p
     if (audio) {
       closeAudio = mountRecoveryAudio(audio, view.data.question.audio, {
         heard: view.heard,
+        playbackMeasure: measureListening ? (view.playbackMeasure ??= createRecoveryPlaybackMeasure()) : null,
         onHeard() {
           view.heard = true;
           if (measureListening) answerTimer ??= mountAnswerTimer(root, form);
@@ -273,7 +274,7 @@ export function mountRecovery(root, { skillId, preferredLevel, preferredTopic, p
         profileId, request, limits, version, revision, exerciseId: question.id,
         onConfirm: ticket => void send('speak', { exerciseId: question.id, ticket }),
         onStale(message) {
-          Object.assign(view, { data: null, error: message, heard: false, draft: '' });
+          Object.assign(view, { data: null, error: message, heard: false, playbackMeasure: null, draft: '' });
           render('#recovery-error');
         },
       });
@@ -303,7 +304,7 @@ export function mountRecovery(root, { skillId, preferredLevel, preferredTopic, p
 
   async function load(focus = false) {
     if (!current() || view.busy) return;
-    Object.assign(view, { data: null, busy: true, error: '', pending: null, draft: '', heard: false });
+    Object.assign(view, { data: null, busy: true, error: '', pending: null, draft: '', heard: false, playbackMeasure: null });
     render();
     try {
       const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]);
@@ -323,12 +324,19 @@ export function mountRecovery(root, { skillId, preferredLevel, preferredTopic, p
     if (action === 'answer' && (skillId === 'listening' || view.data.question?.audio) && !view.heard) return;
     if (!view.pending) {
       const activeAnswerMs = action === 'answer' ? answerTimer?.take() : undefined;
+      let playbackMs;
+      if (activeAnswerMs !== undefined && view.heard && view.playbackMeasure) {
+        closeAudio?.();
+        closeAudio = null;
+        playbackMs = view.playbackMeasure.read();
+      }
       view.pending = {
         profileId, skillId,
         version: action === 'start' ? (view.data.startVersion ?? view.data.version) : view.data.version,
         revision: action === 'start' ? (view.data.startRevision ?? view.data.revision) : view.data.revision,
         action, requestId: crypto.randomUUID(), ...fields,
         ...(activeAnswerMs === undefined ? {} : { activeAnswerMs }),
+        ...(playbackMs === undefined ? {} : { playbackMs }),
       };
     }
     view.busy = true;
@@ -346,6 +354,7 @@ export function mountRecovery(root, { skillId, preferredLevel, preferredTopic, p
       view.pending = null;
       view.draft = '';
       view.heard = false;
+      view.playbackMeasure = null;
     } catch (error) {
       focus = '#recovery-error';
       if (error.status && error.status < 500) {
@@ -353,6 +362,7 @@ export function mountRecovery(root, { skillId, preferredLevel, preferredTopic, p
           view.data = null;
           view.draft = '';
           view.heard = false;
+          view.playbackMeasure = null;
         }
         view.pending = null;
         view.error = error.message;

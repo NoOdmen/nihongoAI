@@ -1,4 +1,31 @@
 const audioPath = /^\/audio\/recovery-[a-z0-9][a-z0-9-]*\.mp3$/u;
+const maximumPlaybackMs = 900_000;
+
+export function createRecoveryPlaybackMeasure() {
+  let playing = false;
+  let seconds = 0;
+  return {
+    start() {
+      playing = true;
+    },
+    stop(media) {
+      playing = false;
+      const ranges = media.played;
+      if (!ranges) {
+        seconds = NaN;
+        return;
+      }
+      for (let index = 0; index < ranges.length; index++) {
+        seconds += ranges.end(index) - ranges.start(index);
+      }
+    },
+    read() {
+      if (playing) return undefined;
+      const milliseconds = Math.floor(seconds * 1000);
+      return milliseconds >= 1 && milliseconds <= maximumPlaybackMs ? milliseconds : undefined;
+    },
+  };
+}
 
 export function recoveryAudioTranscript(feedback, audio, escape) {
   if (!audio || feedback.status === 'skipped' || typeof feedback.transcript !== 'string' || !feedback.transcript.trim()) return '';
@@ -6,7 +33,7 @@ export function recoveryAudioTranscript(feedback, audio, escape) {
     ${audio.label ? `<p class="meta recovery-audio-credit">${escape(audio.label)}</p>` : ''}`;
 }
 
-export function mountRecoveryAudio(root, audio, { heard: initiallyHeard, onHeard, onPlaybackChange }) {
+export function mountRecoveryAudio(root, audio, { heard: initiallyHeard, onHeard, onPlaybackChange, playbackMeasure }) {
   const lifecycle = new AbortController();
   const current = () => !lifecycle.signal.aborted && root.isConnected;
   const valid = audioPath.test(audio?.url ?? '') && Number.isFinite(audio.durationMs) && audio.durationMs > 0;
@@ -43,6 +70,7 @@ export function mountRecoveryAudio(root, audio, { heard: initiallyHeard, onHeard
     playback = null;
     active.events.abort();
     active.media.pause();
+    playbackMeasure?.stop(active.media);
     active.media.removeAttribute('src');
     active.media.load();
     active.media.remove();
@@ -69,6 +97,7 @@ export function mountRecoveryAudio(root, audio, { heard: initiallyHeard, onHeard
     const active = { media, events: new AbortController() };
     const events = { signal: active.events.signal };
     playback = active;
+    playbackMeasure?.start();
     onPlaybackChange?.(true);
     media.addEventListener('ended', () => {
       if (!current() || playback !== active) return;

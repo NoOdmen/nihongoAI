@@ -584,6 +584,8 @@ function validN5Workload(data, profileId) {
     (data.workload.checks === undefined || amount(data.workload.checks)) &&
     (data.workload.audioChecks === undefined || amount(data.workload.audioChecks)) &&
     (data.workload.audioPractice === undefined || amount(data.workload.audioPractice)) &&
+    (data.workload.audioChecksTotal === undefined || amount(data.workload.audioChecksTotal)) &&
+    (data.workload.audioPracticeTotal === undefined || amount(data.workload.audioPracticeTotal)) &&
     (lessons === undefined || lessons && amount(lessons.ordinary) && amount(lessons.guided) &&
       amount(lessons.delayed) && count(lessons.legacyDelayed) &&
       (lessons.topicDelayed === undefined || count(lessons.topicDelayed)) &&
@@ -607,6 +609,17 @@ function n5WorkloadAmount(title, value) {
   return `<p>${title} — <strong>${format(value.count)}</strong>${value.count
     ? ` · ${n5WorkloadEstimate(value)}` : ''}</p>
     ${value.count ? `<p class="meta">Измеренных заданий или карточек — ${format(value.samples)}, дней с замерами — ${format(value.days)}.</p>` : ''}`;
+}
+
+function n5ListeningWorkloadAmount(title, answers, total) {
+  const { count } = total ?? answers;
+  const complete = Boolean(total?.estimate);
+  const estimate = complete ? total : answers ?? total;
+  const basis = complete || !answers ? 'прослушивание и ответ' : 'только ответы';
+  return `<p>${title} — <strong>${format(count)}</strong>${count && estimate
+    ? ` · ${n5WorkloadEstimate(estimate)} (${basis})` : ''}</p>
+    ${count && total ? `<p class="meta">Замеров «прослушивание и ответ» — ${format(total.samples)}, дней с замерами — ${format(total.days)}.</p>` : ''}
+    ${count && !complete && answers ? `<p class="meta">Замеров ответа — ${format(answers.samples)}, дней с замерами — ${format(answers.days)}.</p>` : ''}`;
 }
 
 function n5WorkloadSkill(skill, topicId) {
@@ -692,15 +705,14 @@ function renderN5Workload(active) {
         Без проверенных заданий — ${format(summary.uncovered)}</p>
       ${n5WorkloadAmount('Текстовые ответы', workload.text)}
       ${workload.checks ? n5WorkloadAmount('Текстовые задания для проверки навыков', workload.checks) : ''}
-      ${workload.audioChecks ? n5WorkloadAmount('Аудиозадания для проверки навыков', workload.audioChecks) : ''}
-      ${workload.audioPractice ? n5WorkloadAmount('Слуховые блоки для практики', workload.audioPractice) : ''}
-      ${workload.audioChecks || workload.audioPractice ? '<p class="meta">Для аудирования ориентир учитывает только активное время ответа после прослушивания.</p>' : ''}
+      ${workload.audioChecks || workload.audioChecksTotal ? n5ListeningWorkloadAmount('Аудиозадания для проверки навыков', workload.audioChecks, workload.audioChecksTotal) : ''}
+      ${workload.audioPractice || workload.audioPracticeTotal ? n5ListeningWorkloadAmount('Слуховые блоки для практики', workload.audioPractice, workload.audioPracticeTotal) : ''}
       ${n5WorkloadLessonAmounts(workload.lessons)}
       ${workload.lessons ? '<p class="meta">Показаны уроки, связанные с темами этой карты. Ориентиры по ним охватывают время ответов.</p>' : ''}
       ${n5WorkloadAmount('Общие повторения карточек в вашем профиле', workload.cards)}
       <p class="meta">Ориентир учитывает по одному ответу на доступный текстовый блок, ${workload.checks ?
         'оставшиеся свежие задания для проверки навыков и ' : ''}по одной оценке на карточку к повторению.</p>
-      <p class="meta">${workload.audioPractice ? '' : `Слуховых блоков — ${format(workload.audio)} · `}Речевых — ${format(workload.speaking)} ·
+      <p class="meta">${workload.audioPractice || workload.audioPracticeTotal ? '' : `Слуховых блоков — ${format(workload.audio)} · `}Речевых — ${format(workload.speaking)} ·
         Сейчас недоступно — ${format(workload.unavailable)}</p>
       <ul class="study-activity-days">${topics.map(topic => `<li><h3>${escape(topic.title)}</h3>
         ${n5WorkloadLesson(topic)}
@@ -1158,7 +1170,9 @@ const activityPaceLabels = new Map([
   ['guided', 'Пошаговые уроки'], ['delayed', 'Отложенные проверки'],
   ['topicDelayed', 'Отложенные проверки по темам'],
   ['skillPractice', 'Текстовая практика по навыкам'], ['recoveryCheck', 'Самостоятельная текстовая проверка навыков'],
-  ['listeningCheck', 'Самостоятельная проверка аудирования'], ['listeningPractice', 'Практика аудирования'],
+  ['listeningCheck', 'Проверка аудирования · только ответы'], ['listeningPractice', 'Практика аудирования · только ответы'],
+  ['listeningCheckTotal', 'Проверка аудирования · прослушивание и ответ'],
+  ['listeningPracticeTotal', 'Практика аудирования · прослушивание и ответ'],
   ['cards', 'Карточки по расписанию'],
 ]);
 
@@ -1197,6 +1211,10 @@ function validStudyActivity(data, active) {
     const counts = [day.practice, day.diagnostic, day.cards];
     if (answerTime !== undefined) counts.push(answerTime?.attempts, answerTime?.activeMs);
     if (listeningTime !== undefined) counts.push(listeningTime?.attempts, listeningTime?.activeMs);
+    if (listeningTime?.playedAttempts !== undefined || listeningTime?.playbackMs !== undefined) {
+      counts.push(listeningTime.playedAttempts, listeningTime.playbackMs);
+      if (listeningTime.playedAttempts > listeningTime.attempts) return false;
+    }
     if (cardTime !== undefined) counts.push(cardTime?.reviews, cardTime?.activeMs);
     if (delayedChecks !== undefined) {
       counts.push(...delayedCheckLabels.map(([key]) => delayedChecks?.[key]), delayedChecks?.measured, delayedChecks?.activeMs);
@@ -1255,9 +1273,11 @@ function studyActivityContent(active, detailsOpen, paceOpen) {
     if (listeningTime?.attempts) {
       total.attempts += listeningTime.attempts;
       total.activeMs += listeningTime.activeMs;
+      total.playedAttempts += listeningTime.playedAttempts ?? 0;
+      total.playbackMs += listeningTime.playbackMs ?? 0;
     }
     return total;
-  }, { attempts: 0, activeMs: 0 });
+  }, { attempts: 0, activeMs: 0, playedAttempts: 0, playbackMs: 0 });
   const cardTime = days.reduce((total, { cardTime }) => {
     if (cardTime?.reviews) {
       total.reviews += cardTime.reviews;
@@ -1280,6 +1300,9 @@ function studyActivityContent(active, detailsOpen, paceOpen) {
     </p>` : ''}
     ${listeningTime.attempts ? `<p data-study-activity-listening-time>
       Активное время ответа после прослушивания: <strong>${formatStudyDuration(listeningTime.activeMs)}</strong> · Замеров: ${format(listeningTime.attempts)}
+    </p>` : ''}
+    ${listeningTime.playedAttempts ? `<p data-study-activity-listening-playback>
+      Время воспроизведения: <strong>${formatStudyDuration(listeningTime.playbackMs)}</strong> · Совместных замеров воспроизведения и ответа: ${format(listeningTime.playedAttempts)}
     </p>` : ''}
     ${cardTime.reviews ? `<p data-study-activity-card-time>
       Время на карточки: <strong>${formatStudyDuration(cardTime.activeMs)}</strong> · Замеров: ${format(cardTime.reviews)}
@@ -1309,6 +1332,7 @@ function studyActivityContent(active, detailsOpen, paceOpen) {
             `<div><dt>${title}</dt><dd>${format(day[key])}</dd></div>`).join('')}</dl>
           ${day.answerTime?.attempts ? `<span class="meta">Время на ответы — ${formatStudyDuration(day.answerTime.activeMs)}</span>` : ''}
           ${day.listeningTime?.attempts ? `<span class="meta">Активное время ответа после прослушивания — ${formatStudyDuration(day.listeningTime.activeMs)}</span>` : ''}
+          ${day.listeningTime?.playedAttempts ? `<span class="meta">Время воспроизведения — ${formatStudyDuration(day.listeningTime.playbackMs)}</span>` : ''}
         </li>`).join('')}</ul>
     </details>`;
 }

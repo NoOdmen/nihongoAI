@@ -22,6 +22,7 @@ const errors = [];
 const mediaRequests = [];
 const repeated = [];
 const skipped = [];
+const assessmentAnswers = [];
 const practiceAnswers = [];
 const recoveryPath = 'recovery?skill=listening';
 let server, browser, page;
@@ -87,6 +88,17 @@ async function elapse(ms) {
   await page.evaluate(duration => { recoveryListeningQa.timeOffset += duration; }, ms);
 }
 
+async function playedRanges() {
+  return page.evaluate(() => recoveryListeningQa.played);
+}
+
+function assertPlayback(attempt, ranges) {
+  const expected = Math.floor(ranges.reduce((seconds, played) => seconds + played, 0) * 1000);
+  assert(expected > 0);
+  assert(Number.isInteger(attempt?.playbackMs) && Math.abs(attempt.playbackMs - expected) <= 1,
+    'Замер должен совпадать с реально проигранными интервалами из HTMLMediaElement.played.');
+}
+
 async function next() {
   await activate(button('Продолжить'));
   await assessment().locator('#recovery-step').filter({
@@ -133,11 +145,15 @@ try {
     const { pathname } = new URL(request.url());
     if (pathname.startsWith('/audio/recovery-')) mediaRequests.push(pathname);
     if (request.method() !== 'POST') return;
-    if (pathname === '/api/recovery' && request.postDataJSON().action === 'skip') skipped.push(request.postDataJSON());
+    if (pathname === '/api/recovery') {
+      const payload = request.postDataJSON();
+      if (payload.action === 'skip') skipped.push(payload);
+      if (payload.action === 'answer') assessmentAnswers.push(payload);
+    }
     if (pathname === '/api/recovery-practice') practiceAnswers.push(request.postDataJSON());
   });
   await page.addInitScript(() => {
-    const qa = { mediaAttempts: 0, lastAudio: null, completed: 0, timeOffset: 0 };
+    const qa = { mediaAttempts: 0, lastAudio: null, completed: 0, timeOffset: 0, played: [] };
     globalThis.recoveryListeningQa = qa;
     const now = performance.now.bind(performance);
     // Keep playback real while making the answer clock's boundaries observable.
@@ -154,6 +170,15 @@ try {
     document.addEventListener('ended', event => {
       if (event.target.closest('.recovery-audio')) qa.completed++;
     }, true);
+    const removeAttribute = HTMLMediaElement.prototype.removeAttribute;
+    HTMLMediaElement.prototype.removeAttribute = function(name) {
+      if (name === 'src' && this.closest('.recovery-audio')) {
+        const ranges = this.played;
+        const seconds = Array.from({ length: ranges.length }, (_, index) => ranges.end(index) - ranges.start(index));
+        qa.played.push(seconds.reduce((total, span) => total + span, 0));
+      }
+      return removeAttribute.call(this, name);
+    };
   });
 
   await page.goto(server.url + '/#/recovery');
@@ -232,6 +257,13 @@ try {
   assert.deepEqual(repeated[0], repeated[1]);
   assert(Number.isInteger(repeated[0].activeAnswerMs));
   assert(repeated[0].activeAnswerMs >= 3000 && repeated[0].activeAnswerMs < 20_000, 'Время до конца и во время повтора исключено.');
+  const firstPlayed = await playedRanges();
+  assert.equal(firstPlayed.length, 5);
+  assert.equal(firstPlayed[0], 0);
+  assert(firstPlayed[1] > 0 && firstPlayed[1] < firstPlayed[2], 'Первое прерванное воспроизведение засчитывается частично.');
+  assert(firstPlayed[3] > 0 && firstPlayed[3] < firstPlayed[2], 'Остановленный повтор добавляет только фактический интервал.');
+  assert.equal(firstPlayed[4], 0);
+  assertPlayback(repeated[0], firstPlayed);
   assert.equal((await api()).progress.answered, 1);
   await next();
 
@@ -239,8 +271,16 @@ try {
   assert.notEqual(second.id, first.id);
   await checkChoice(byId.get(second.id).answers[0]);
   await finishPlaying();
+  await elapse(1000);
+  await startPlaying(replayButton());
   await activate(submit());
   await feedback().getByText('Верно', { exact: true }).waitFor();
+  const unfinishedReplay = assessmentAnswers.find(attempt => attempt.exerciseId === second.id);
+  assert(unfinishedReplay.activeAnswerMs >= 1000);
+  const secondPlayed = (await playedRanges()).slice(firstPlayed.length);
+  assert.equal(secondPlayed.length, 2);
+  assert(secondPlayed[1] > 0 && secondPlayed[1] < secondPlayed[0]);
+  assertPlayback(unfinishedReplay, secondPlayed);
   await next();
 
   const firstUpper = await questionAt('N4');
@@ -283,6 +323,7 @@ try {
 
   await assessment().locator(`a[href="${href}"]`).click();
   await activate(practice().getByRole('button', { name: 'Попробовать', exact: true }));
+  const beforePractice = (await playedRanges()).length;
   await checkChoice(block.exercise.answers[0]);
   await finishPlaying();
   await elapse(1000);
@@ -291,6 +332,7 @@ try {
   assert.equal(await transcript().innerText(), block.exercise.audio.transcript);
   const practiceAnswer = practiceAnswers.find(attempt => attempt.blockId === block.id);
   assert(Number.isInteger(practiceAnswer?.activeAnswerMs) && practiceAnswer.activeAnswerMs >= 1000);
+  assertPlayback(practiceAnswer, (await playedRanges()).slice(beforePractice));
   await page.goto(server.url + '/#/recovery/listening');
   await heading('Результаты проверки').waitFor();
   await assessment().getByLabel('Уровень для первого задания', { exact: true }).selectOption('N4');
@@ -422,7 +464,8 @@ try {
   await feedback().getByText('Верно', { exact: true }).waitFor();
   assert.equal(await transcript().innerText(), advancedKey.audio.transcript);
   assert.ok(mediaRequests.includes(advancedFresh.audio.url));
-  assert(skipped.length > 0 && skipped.every(attempt => !Object.hasOwn(attempt, 'activeAnswerMs')));
+  assert(skipped.length > 0 && skipped.every(attempt =>
+    !Object.hasOwn(attempt, 'activeAnswerMs') && !Object.hasOwn(attempt, 'playbackMs')));
   assert.equal(await page.evaluate(() => globalThis.recoveryListeningQa.mediaAttempts), 0);
 
   await page.goto(server.url + '/#/progress');

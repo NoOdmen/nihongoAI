@@ -115,6 +115,7 @@ test('первая оценка отличает ещё не проверенн�
     text: { count: 0, samples: 0, days: 0, estimate: null },
     checks: { count: 4, samples: 0, days: 0, estimate: null },
     audioChecks: unmeasured(2), audioPractice: unmeasured(0),
+    audioChecksTotal: unmeasured(2), audioPracticeTotal: unmeasured(0),
     cards: { count: 6, samples: 0, days: 0, estimate: null },
     audio: 0, speaking: 0, unavailable: 0,
   });
@@ -183,6 +184,7 @@ test('нагрузка разделяет режимы и применяет т�
     text: { count: 2, samples: 6, days: 3, estimate: { medianMs: 4000, lowerMs: 2800, upperMs: 5200 } },
     checks: { count: 0, samples: 0, days: 0, estimate: null },
     audioChecks: unmeasured(0), audioPractice: unmeasured(1),
+    audioChecksTotal: unmeasured(0), audioPracticeTotal: unmeasured(1),
     cards: { count: 4, samples: 14, days: 6, estimate: { medianMs: 4000, lowerMs: 2800, upperMs: 4400 } },
     audio: 1, speaking: 1, unavailable: 1,
   });
@@ -196,6 +198,7 @@ test('нагрузка разделяет режимы и применяет т�
     text: { count: 2, samples: 3, days: 2, estimate: null },
     checks: { count: 0, samples: 0, days: 0, estimate: null },
     audioChecks: unmeasured(0), audioPractice: unmeasured(1),
+    audioChecksTotal: unmeasured(0), audioPracticeTotal: unmeasured(1),
     cards: { count: 4, samples: 0, days: 0, estimate: null },
     audio: 1, speaking: 0, unavailable: 2,
   });
@@ -209,6 +212,8 @@ test('остаток аудирования учитывает свежие де
   const pace = [
     { kind: 'listeningCheck', samples: 8, days: 4, estimate: { medianMs: 5000, lowerMs: 4000, upperMs: 6000 } },
     { kind: 'listeningPractice', samples: 5, days: 3, estimate: { medianMs: 7000, lowerMs: 6000, upperMs: 8000 } },
+    { kind: 'listeningCheckTotal', samples: 5, days: 3, estimate: { medianMs: 14000, lowerMs: 12000, upperMs: 17000 } },
+    { kind: 'listeningPracticeTotal', samples: 3, days: 2, estimate: null },
   ];
   const evidence = [];
   const options = { questions, pace, getEvidence: () => ({ evidence, reviewedIds: ['listening-3'] }) };
@@ -218,11 +223,15 @@ test('остаток аудирования учитывает свежие де
     count: 2, samples: 8, days: 4, estimate: { medianMs: 10000, lowerMs: 8000, upperMs: 12000 },
   });
   assert.deepEqual(fresh.workload.checks, unmeasured(4));
+  assert.deepEqual(fresh.workload.audioChecksTotal, {
+    count: 2, samples: 5, days: 3, estimate: { medianMs: 28000, lowerMs: 24000, upperMs: 34000 },
+  });
 
   evidence.push(answer('listening-1'));
   const oneMore = report(options);
   assert.equal(skill(oneMore, 'listening').freshProbes, 2);
   assert.equal(oneMore.workload.audioChecks.count, 1);
+  assert.equal(oneMore.workload.audioChecksTotal.count, 1);
   evidence.push(answer('listening-1', 'incorrect'));
   const practice = report(options);
   assert.equal(practice.workload.audio, 1);
@@ -230,6 +239,7 @@ test('остаток аудирования учитывает свежие де
   assert.deepEqual(practice.workload.audioPractice, {
     count: 1, samples: 5, days: 3, estimate: { medianMs: 7000, lowerMs: 6000, upperMs: 8000 },
   });
+  assert.deepEqual(practice.workload.audioPracticeTotal, { count: 1, samples: 3, days: 2, estimate: null });
   const recheck = report({ ...options, getPractice: () => ({ status: 'correct', createdAt: wrongAt }) });
   assert.equal(skill(recheck, 'listening').status, 'recheck');
   assert.equal(recheck.workload.audioChecks.count, 2);
