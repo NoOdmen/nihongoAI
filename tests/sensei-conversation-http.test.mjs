@@ -25,6 +25,86 @@ async function ok(server, route, input) {
   return data;
 }
 
+test('Каждое уточнение даёт обе локальные записи, не продвигая текущую реплику', async () => {
+  const workspace = await mkdtemp(join(tmpdir(), 'nihongo-clarification-audio-http-'));
+  const directory = join(workspace, 'profile');
+  const manifest = JSON.parse(await readFile(join(root, 'knowledge', 'sensei-clarification-audio.json'), 'utf8'));
+  const samples = [
+    ['free', 'order-tea', [
+      ['cafe-menu', '何がありますか。'], ['cafe-here', 'ここで飲めますか？'],
+      ['cafe-takeaway', '持ち帰りできますか？'], ['cafe-sugar', '砂糖なしにできますか？'],
+      ['cafe-price', 'いくらですか？'], ['cafe-has-iced-tea', 'アイスティーはありますか？'],
+      ['cafe-has-hot-tea', 'ホットティーはありますか？'], ['cafe-has-iced-coffee', 'アイスコーヒーはありますか？'],
+      ['cafe-has-hot-coffee', 'ホットコーヒーはありますか？'],
+    ], 'アイスティーをください。'],
+    ['meeting', 'meeting-place', [
+      ['meeting-station-info', '終電は何時ですか？'], ['meeting-place-options', '待ち合わせ場所はどこですか？'],
+      ['meeting-east-exit', '東口はありますか？'], ['meeting-station-front', '駅の前で会えますか？'],
+      ['meeting-time-options', '何時がいいですか？'],
+    ], '駅の前で会いましょう。'],
+  ];
+  assert.deepEqual(manifest.lines.map(line => line.id), samples.flatMap(([, , questions]) => questions.map(([id]) => id)));
+  let server;
+  try {
+    server = await launch(root, directory);
+    const baseline = await ok(server, 'progress/export');
+    for (const [mode, stepId, questions, chosen] of samples) {
+      const currentPath = path + '?mode=' + mode;
+      const initial = await ok(server, currentPath);
+      assert.equal(initial.voice.transcription, false);
+      const envelope = { profileId: initial.profileId, version: initial.scene.version };
+      const started = await ok(server, path, { ...envelope, action: 'start', requestId: randomUUID(), previousId: null });
+      function turn(answer) {
+        return { ...envelope, sessionId: started.session.id, stepId, action: 'submit', requestId: randomUUID(), answer, assisted: false };
+      }
+      let earlier;
+      for (const [id, question] of questions) {
+        const request = turn(question);
+        earlier ??= request;
+        const state = await ok(server, path, request);
+        assert.equal(state.feedback.outcome, 'review');
+        assert.equal(state.feedback.assisted, false);
+        assert.equal(state.step.id, stepId);
+        assert.deepEqual(state.context, []);
+        const { ja, ru, audio, voices: replyVoices } = state.feedback.reply;
+        const registered = manifest.lines.find(item => item.id === id);
+        assert.deepEqual([ja, ru], [registered.ja, registered.ru]);
+        assert.equal(Object.keys(replyVoices).length, 1);
+        assert.equal(Object.hasOwn(state.feedback, 'replyId'), false);
+        const afterQuestion = await ok(server, 'progress/export');
+        for (const [publicAudio, spec] of [[audio, registered.audio], [replyVoices.alternate, registered.alternateAudio]]) {
+          assert.deepEqual(publicAudio, { url: '/audio/' + spec.file, durationMs: spec.durationMs, label: spec.label });
+          const response = await fetch(server.url + publicAudio.url);
+          assert.equal(response.status, 200);
+          assert.equal(response.headers.get('content-type'), 'audio/mpeg');
+          assert.equal(createHash('sha256').update(Buffer.from(await response.arrayBuffer())).digest('hex'), spec.sha256);
+        }
+        assert.deepEqual(await ok(server, 'progress/export'), afterQuestion);
+        assert.deepEqual(await ok(server, path, request), state);
+        assert.deepEqual(await ok(server, 'progress/export'), afterQuestion);
+      }
+      const unsupported = await ok(server, path, turn('花の写真を見せてください。'));
+      assert.equal(unsupported.feedback.outcome, 'review');
+      assert.equal(Object.hasOwn(unsupported.feedback, 'reply'), false);
+      const advanced = await ok(server, path, turn(chosen));
+      assert.notEqual(advanced.step.id, stepId);
+      const old = await ok(server, path, earlier);
+      assert.equal(old.step.id, advanced.step.id);
+      assert.equal(Object.hasOwn(old.feedback, 'reply'), false);
+    }
+    const history = await ok(server, 'progress/export');
+    assert.deepEqual(history.attempts, baseline.attempts);
+    assert.deepEqual(history.memory, baseline.memory);
+    const { attempts } = history.senseiConversation;
+    assert.equal(attempts.filter(item => item.outcome === 'review').length, manifest.lines.length + 2);
+    assert.equal(attempts.filter(item => item.outcome === 'accepted').length, 2);
+    assert.ok(attempts.every(item => !Object.hasOwn(item, 'reply') && !Object.hasOwn(item, 'answer')));
+  } finally {
+    await server?.stop();
+    await rm(workspace, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  }
+});
+
 test('Встреча сохраняет место, время и исправление отдельно от кафе и открывает свой разбор', async () => {
   const workspace = await mkdtemp(join(tmpdir(), 'nihongo-sensei-meeting-http-'));
   const directory = join(workspace, 'profile');

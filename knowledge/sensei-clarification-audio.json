@@ -1,0 +1,271 @@
+{
+  "version": "sensei-clarification-audio-v1",
+  "lines": [
+    {
+      "id": "cafe-menu",
+      "ja": "アイスティーとホットティー、アイスコーヒーとホットコーヒーがあります。",
+      "ru": "Есть холодный и горячий чёрный чай, холодный и горячий кофе.",
+      "audio": {
+        "file": "sensei-clarification-cafe-menu.mp3",
+        "durationMs": 3904,
+        "transcript": "アイスティーとホットティー、アイスコーヒーとホットコーヒーがあります。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo",
+        "sha256": "90dc2279ca55954c9f7280f8af34889b9754b7d8c0e8b784800ec4896c2aaa0a"
+      },
+      "alternateAudio": {
+        "file": "sensei-clarification-voice-alternate-cafe-menu.mp3",
+        "durationMs": 3200,
+        "transcript": "アイスティーとホットティー、アイスコーヒーとホットコーヒーがあります。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo",
+        "sha256": "1dde327150d82f76aa97c3e6ea87462ad90779056de6fe864aec68fa7462c353"
+      }
+    },
+    {
+      "id": "cafe-here",
+      "ja": "はい、店内でもお召し上がりいただけます。",
+      "ru": "Да, можно выпить напиток в кафе.",
+      "audio": {
+        "file": "sensei-clarification-cafe-here.mp3",
+        "durationMs": 2869,
+        "transcript": "はい、店内でもお召し上がりいただけます。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo",
+        "sha256": "128a5f99038c31bbf06a891b70f70c73c6960b471aa44cc85ab028eff368e0d2"
+      },
+      "alternateAudio": {
+        "file": "sensei-clarification-voice-alternate-cafe-here.mp3",
+        "durationMs": 2347,
+        "transcript": "はい、店内でもお召し上がりいただけます。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo",
+        "sha256": "dcd7cf026d723b74e2f569b522b5a9438616a707ee54dcfc6e24abf0cfa29548"
+      }
+    },
+    {
+      "id": "cafe-takeaway",
+      "ja": "はい、お持ち帰りもできます。",
+      "ru": "Да, можно взять напиток с собой.",
+      "audio": {
+        "file": "sensei-clarification-cafe-takeaway.mp3",
+        "durationMs": 2133,
+        "transcript": "はい、お持ち帰りもできます。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo",
+        "sha256": "0b003b57f51907742cc9a38e7664dc52f15eac8e16a5bcea644ec57d36cccb0d"
+      },
+      "alternateAudio": {
+        "file": "sensei-clarification-voice-alternate-cafe-takeaway.mp3",
+        "durationMs": 1856,
+        "transcript": "はい、お持ち帰りもできます。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo",
+        "sha256": "c1c4d426afbaee2b3173926e6821483ebdd977f771575aafa5c12ee3dce57dc1"
+      }
+    },
+    {
+      "id": "cafe-sugar",
+      "ja": "砂糖は、あり・なしをお選びいただけます。",
+      "ru": "Можно выбрать напиток с сахаром или без сахара.",
+      "audio": {
+        "file": "sensei-clarification-cafe-sugar.mp3",
+        "durationMs": 3253,
+        "transcript": "砂糖は、あり・なしをお選びいただけます。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo",
+        "sha256": "20e85a8ca4fd2378101a13cf24bec75f5807c0295ebe88cbe4bb3bd8a8d4b84e"
+      },
+      "alternateAudio": {
+        "file": "sensei-clarification-voice-alternate-cafe-sugar.mp3",
+        "durationMs": 2709,
+        "transcript": "砂糖は、あり・なしをお選びいただけます。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo",
+        "sha256": "1e3344b98ad81c58a99f926d6f19f5d4cf6dff8334d28f4a59661d9d460ae41c"
+      }
+    },
+    {
+      "id": "cafe-price",
+      "ja": "申し訳ありません。この練習では値段を設定していません。",
+      "ru": "Извините, в этом упражнении цены не заданы.",
+      "audio": {
+        "file": "sensei-clarification-cafe-price.mp3",
+        "durationMs": 4149,
+        "transcript": "申し訳ありません。この練習では値段を設定していません。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo",
+        "sha256": "eb3dc061c4e440957814172ea8f6d8bb07d23ae3c74328b2707ae04398994dba"
+      },
+      "alternateAudio": {
+        "file": "sensei-clarification-voice-alternate-cafe-price.mp3",
+        "durationMs": 3253,
+        "transcript": "申し訳ありません。この練習では値段を設定していません。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo",
+        "sha256": "e3afa6bdeb32f3697b4d9c1d169de8edde720dc426edea215cce825473b3ad65"
+      }
+    },
+    {
+      "id": "cafe-has-iced-tea",
+      "ja": "はい、アイスティーがあります。",
+      "ru": "Да, этот напиток есть.",
+      "audio": {
+        "file": "sensei-clarification-cafe-has-iced-tea.mp3",
+        "durationMs": 1909,
+        "transcript": "はい、アイスティーがあります。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo",
+        "sha256": "668defe8ee64d4390404041f650e7cb3d8ec817ff1f8c6df105c49a37712ea09"
+      },
+      "alternateAudio": {
+        "file": "sensei-clarification-voice-alternate-cafe-has-iced-tea.mp3",
+        "durationMs": 1632,
+        "transcript": "はい、アイスティーがあります。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo",
+        "sha256": "58989bfb5d39e73b3bae04748fe97e9144d2b229b03645ffeed8f0b9d22b7db8"
+      }
+    },
+    {
+      "id": "cafe-has-hot-tea",
+      "ja": "はい、ホットティーがあります。",
+      "ru": "Да, этот напиток есть.",
+      "audio": {
+        "file": "sensei-clarification-cafe-has-hot-tea.mp3",
+        "durationMs": 1973,
+        "transcript": "はい、ホットティーがあります。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo",
+        "sha256": "1227b26d430c97a262f0372cbaec44067cc8e01ccec5f5be36e67c8fad1d1cda"
+      },
+      "alternateAudio": {
+        "file": "sensei-clarification-voice-alternate-cafe-has-hot-tea.mp3",
+        "durationMs": 1621,
+        "transcript": "はい、ホットティーがあります。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo",
+        "sha256": "98d4c575aa26ee4c800ba21af8da097ae9ee82e94c8330d4a77d76406ff4379d"
+      }
+    },
+    {
+      "id": "cafe-has-iced-coffee",
+      "ja": "はい、アイスコーヒーがあります。",
+      "ru": "Да, этот напиток есть.",
+      "audio": {
+        "file": "sensei-clarification-cafe-has-iced-coffee.mp3",
+        "durationMs": 2080,
+        "transcript": "はい、アイスコーヒーがあります。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo",
+        "sha256": "56ee489f6ef3a783cbdcd1bab9727f31c13bf8094c9f63eee35d123555a329d2"
+      },
+      "alternateAudio": {
+        "file": "sensei-clarification-voice-alternate-cafe-has-iced-coffee.mp3",
+        "durationMs": 1792,
+        "transcript": "はい、アイスコーヒーがあります。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo",
+        "sha256": "cfc8ea308520d77d264671d91fe53076473806cc3bb94289247309b8896fa9e0"
+      }
+    },
+    {
+      "id": "cafe-has-hot-coffee",
+      "ja": "はい、ホットコーヒーがあります。",
+      "ru": "Да, этот напиток есть.",
+      "audio": {
+        "file": "sensei-clarification-cafe-has-hot-coffee.mp3",
+        "durationMs": 2187,
+        "transcript": "はい、ホットコーヒーがあります。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo",
+        "sha256": "f29caa60e41c031c84fc8222500198904118c2ddf0fcb9bb7126f5df2e906df2"
+      },
+      "alternateAudio": {
+        "file": "sensei-clarification-voice-alternate-cafe-has-hot-coffee.mp3",
+        "durationMs": 1792,
+        "transcript": "はい、ホットコーヒーがあります。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo",
+        "sha256": "075a3d9f79d8f868fae2cd2014cdd21c7a199b167f1f8c31faae6ef41a553347"
+      }
+    },
+    {
+      "id": "meeting-station-info",
+      "ja": "実際の駅の情報はわかりません。駅の案内をご確認ください。",
+      "ru": "У меня нет сведений о реальной станции. Проверь информацию на станции.",
+      "audio": {
+        "file": "sensei-clarification-meeting-station-info.mp3",
+        "durationMs": 4661,
+        "transcript": "実際の駅の情報はわかりません。駅の案内をご確認ください。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo",
+        "sha256": "2c19ac85f74b2c36a89a750e879696fa80189c275f2ccbd27d4c2922c8ac49f7"
+      },
+      "alternateAudio": {
+        "file": "sensei-clarification-voice-alternate-meeting-station-info.mp3",
+        "durationMs": 3733,
+        "transcript": "実際の駅の情報はわかりません。駅の案内をご確認ください。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo",
+        "sha256": "385cb760bedae85f10e04ee9688b5104447b985c338df485bdc6c1ea25319b09"
+      }
+    },
+    {
+      "id": "meeting-place-options",
+      "ja": "駅の前か東口で待ち合わせられます。",
+      "ru": "Можно встретиться перед станцией или у восточного выхода.",
+      "audio": {
+        "file": "sensei-clarification-meeting-place-options.mp3",
+        "durationMs": 2805,
+        "transcript": "駅の前か東口で待ち合わせられます。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo",
+        "sha256": "a94bb0fb02559070a8577924d86956e29401e2b93889c2420cd2b293353d84bf"
+      },
+      "alternateAudio": {
+        "file": "sensei-clarification-voice-alternate-meeting-place-options.mp3",
+        "durationMs": 2293,
+        "transcript": "駅の前か東口で待ち合わせられます。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo",
+        "sha256": "96a96d82ad015bf22a3619b5e040001f9320ba2a5273584785aaa1dd0423fb8e"
+      }
+    },
+    {
+      "id": "meeting-east-exit",
+      "ja": "東口で待ち合わせることもできます。",
+      "ru": "Можно договориться о встрече у восточного выхода.",
+      "audio": {
+        "file": "sensei-clarification-meeting-east-exit.mp3",
+        "durationMs": 2549,
+        "transcript": "東口で待ち合わせることもできます。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo",
+        "sha256": "de88cd1037de634387b786732fdb277712d7ae7340a8c82ec0a37ecbef833f77"
+      },
+      "alternateAudio": {
+        "file": "sensei-clarification-voice-alternate-meeting-east-exit.mp3",
+        "durationMs": 2144,
+        "transcript": "東口で待ち合わせることもできます。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo",
+        "sha256": "dced63886f4ccdc54ba760fe5b424e7bc1a23fe075471ed93cc3b33eba3b9d4b"
+      }
+    },
+    {
+      "id": "meeting-station-front",
+      "ja": "駅の前で待ち合わせることもできます。",
+      "ru": "Можно договориться о встрече перед станцией.",
+      "audio": {
+        "file": "sensei-clarification-meeting-station-front.mp3",
+        "durationMs": 2496,
+        "transcript": "駅の前で待ち合わせることもできます。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo",
+        "sha256": "07dab168b5d980cac0c5246b84a617576c238dc996cf0945b930fcc0ecfce812"
+      },
+      "alternateAudio": {
+        "file": "sensei-clarification-voice-alternate-meeting-station-front.mp3",
+        "durationMs": 2101,
+        "transcript": "駅の前で待ち合わせることもできます。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo",
+        "sha256": "a2a68b09c5bc7053411e20bca76c0cb640594943246f1f953fd5ada3ae209e19"
+      }
+    },
+    {
+      "id": "meeting-time-options",
+      "ja": "この練習では、午後三時、四時、五時から選べます。",
+      "ru": "В этой сцене можно выбрать три, четыре или пять часов дня.",
+      "audio": {
+        "file": "sensei-clarification-meeting-time-options.mp3",
+        "durationMs": 4299,
+        "transcript": "この練習では、午後三時、四時、五時から選べます。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo",
+        "sha256": "22ec94c57728a2f47964430181fe723f018e5656a7ca9eb43890164251a21ebc"
+      },
+      "alternateAudio": {
+        "file": "sensei-clarification-voice-alternate-meeting-time-options.mp3",
+        "durationMs": 3488,
+        "transcript": "この練習では、午後三時、四時、五時から選べます。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo",
+        "sha256": "8bb066fbc88b97c5a73a536d22f3e9987f043a916a9746b32bf74808ea9a3637"
+      }
+    }
+  ]
+}

@@ -140,7 +140,8 @@ try {
   await clarification.getByText('Sensei уточняет', { exact: true }).waitFor();
   assert.equal(await clarification.locator('[lang="ja"]').innerText(), 'アイスティーとホットティー、アイスコーヒーとホットコーヒーがあります。');
   assert.equal(await clarification.locator('[lang="ru"]').innerText(), 'Есть холодный и горячий чёрный чай, холодный и горячий кофе.');
-  assert.equal(await clarification.getByRole('button', { name: /Прослушать/u }).count(), 0);
+  assert.equal(await clarification.getByRole('button', { name: 'Прослушать уточнение', exact: true }).count(), 1);
+  assert.equal(await clarification.getByRole('button', { name: 'Прослушать уточнение медленнее', exact: true }).count(), 1);
   assert.equal(await textbox().inputValue(), menuQuestion);
   assert.equal(await facts().count(), 0);
   assert.equal((await api('sensei-conversation?mode=free')).session.stepIndex, 0);

@@ -136,7 +136,8 @@ try {
   await clarification.getByText('Sensei уточняет', { exact: true }).waitFor();
   assert.equal(await clarification.locator('[lang="ja"]').innerText(), '東口で待ち合わせることもできます。');
   assert.equal(await clarification.locator('[lang="ru"]').innerText(), 'Можно договориться о встрече у восточного выхода.');
-  assert.equal(await clarification.getByRole('button').count(), 0);
+  assert.equal(await clarification.getByRole('button', { name: 'Прослушать уточнение', exact: true }).count(), 1);
+  assert.equal(await clarification.getByRole('button', { name: 'Прослушать уточнение медленнее', exact: true }).count(), 1);
   assert.equal(await textbox().inputValue(), '東口はありますか？');
   assert.equal((await api(sceneApi)).step.id, 'meeting-place');
 

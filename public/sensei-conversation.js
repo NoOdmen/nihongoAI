@@ -6,6 +6,8 @@ const endpoint = 'sensei-conversation';
 const draftKey = 'nihongo-sensei-conversation-draft';
 const audioPath = /^\/audio\/(?:cafe-(?:opening|closing|conversation-[a-z0-9][a-z0-9-]*)|sensei-meeting-(?:place|time|confirmation|closing))\.mp3$/u;
 const alternateAudioPath = /^\/audio\/(?:cafe-conversation-voice-[a-z0-9][a-z0-9-]*|sensei-meeting-voice-alternate-(?:place|time|confirmation|closing))\.mp3$/u;
+const clarificationAudioPath = /^\/audio\/sensei-clarification-(?!voice-alternate-)[a-z0-9][a-z0-9-]*\.mp3$/u;
+const clarificationAlternateAudioPath = /^\/audio\/sensei-clarification-voice-alternate-[a-z0-9][a-z0-9-]*\.mp3$/u;
 const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/u;
 const isText = value => typeof value === 'string' && Boolean(value.trim());
 const answerLimit = 240;
@@ -292,8 +294,8 @@ function validLine(line) {
   return isText(line?.ja) && isText(line.ru) && audioPath.test(line.audio?.url ?? '') && isText(line.audio.label);
 }
 
-function validAlternate(audio) {
-  return alternateAudioPath.test(audio?.url ?? '') && isText(audio.label) && Number.isFinite(audio.durationMs) && audio.durationMs > 0;
+function validRecording(audio, pattern) {
+  return pattern.test(audio?.url ?? '') && isText(audio.label) && Number.isFinite(audio.durationMs) && audio.durationMs > 0;
 }
 
 function control(action, label, style = 'outline') {
@@ -359,7 +361,13 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
 
   function lineAudio(line) {
     const alternate = line.voices?.alternate;
-    return playbackVoice() === 'alternate' && validAlternate(alternate) ? alternate : line.audio;
+    return playbackVoice() === 'alternate' && validRecording(alternate, alternateAudioPath) ? alternate : line.audio;
+  }
+
+  function clarificationAudio(reply) {
+    const base = validRecording(reply?.audio, clarificationAudioPath) ? reply.audio : null;
+    const alternate = validRecording(reply?.voices?.alternate, clarificationAlternateAudioPath) ? reply.voices.alternate : null;
+    return playbackVoice() === 'alternate' ? alternate ?? base : base ?? alternate;
   }
 
   function savePreferences() {
@@ -425,7 +433,7 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
     if (!playback) return;
     const job = playback;
     playback = null;
-    job.button.textContent = 'Прослушать Sensei';
+    job.button.textContent = job.label;
     job.audio.pause();
     job.audio.removeAttribute('src');
     job.audio.load();
@@ -443,11 +451,14 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
     hintRequest = null;
   }
 
-  async function playReply({ rate = 1, restart = false } = {}) {
-    if (paused || pending || needsReload || streamBusy) return;
+  async function playReply({ button = controls?.play, rate = 1, restart = false, reply = false } = {}) {
+    if (!button || paused || pending || needsReload || streamBusy) return;
+    const recording = reply ? clarificationAudio(clarification(state.feedback)) : lineAudio(state.step?.line ?? state.scene.closing);
+    if (!recording) return;
     if (playback) {
+      const sameControl = playback.button === button;
       stopReply();
-      if (!restart) return;
+      if (sameControl && !restart) return;
     }
     if (voice?.captureActive()) {
       controls.replyStatus.textContent = 'Остановите запись, чтобы прослушать реплику.';
@@ -455,11 +466,10 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
     }
     voice?.stopPlayback();
     controls.replyStatus.textContent = '';
-    const line = state.step?.line ?? state.scene.closing;
-    const job = { button: controls.play, audio: controls.audio };
+    const job = { button, audio: controls.audio, label: button.textContent };
     playback = job;
     job.button.textContent = 'Остановить озвучивание';
-    job.audio.src = lineAudio(line).url;
+    job.audio.src = recording.url;
     job.audio.defaultPlaybackRate = rate;
     job.audio.playbackRate = rate;
     job.audio.preservesPitch = true;
@@ -476,7 +486,7 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
   function updateControls() {
     if (!controls) return;
     const locked = Boolean(pending) || needsReload;
-    if (controls.play) controls.play.disabled = paused || locked || streamBusy;
+    for (const button of controls.playbackButtons) button.disabled = paused || locked || streamBusy;
     if (controls.language) controls.language.disabled = locked || streamBusy;
     if (controls.voice) controls.voice.disabled = locked || streamBusy;
     if (controls.start) controls.start.disabled = locked;
@@ -510,8 +520,18 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
   }
 
   function clarification(feedback) {
-    return alternateMode && feedback?.outcome === 'review' && isText(feedback.reply?.ja) && isText(feedback.reply.ru)
+    return feedback?.outcome === 'review' && isText(feedback.reply?.ja) && isText(feedback.reply.ru)
       ? feedback.reply : null;
+  }
+
+  function renderClarification(reply) {
+    const recording = clarificationAudio(reply);
+    return `<p class="utterance-ja" lang="ja">${escape(reply.ja)}</p><p class="translation" lang="ru">${escape(reply.ru)}</p>
+      ${recording ? `<div class="actions">
+        ${control('play-clarification', 'Прослушать уточнение')}
+        ${control('play-clarification-slow', 'Прослушать уточнение медленнее')}
+      </div>
+      <p class="meta" data-conversation-clarification-credit>${escape(recording.label)}</p>` : ''}`;
   }
 
   function renderFeedback(feedback, reply) {
@@ -524,7 +544,7 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
       <div class="feedback ${style}">
         <p class="feedback-title">${title}</p>
         ${reply
-          ? `<p class="utterance-ja" lang="ja">${escape(reply.ja)}</p><p class="translation" lang="ru">${escape(reply.ru)}</p>`
+          ? renderClarification(reply)
           : `${feedback.explanation ? `<p>${escape(feedback.explanation)}</p>` : ''}
             ${feedback.assisted ? '<p class="meta">Ответ с подсказкой</p>' : ''}`}
       </div>
@@ -676,6 +696,8 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
       answerLabel: find('label[for="sensei-conversation-answer"]'),
       actions: find('form .sensei-cafe-actions'), start: find('[data-conversation-action="start"]'),
       play: find('[data-conversation-action="play"]'), audio: find('audio'), replyStatus: find('.sensei-cafe-reply-status'),
+      playbackButtons: root.querySelectorAll('[data-conversation-action^="play"]'),
+      clarificationCredit: find('[data-conversation-clarification-credit]'),
       submit: find('[type="submit"]'), pausePanel: find('[data-conversation-pause]'), hint: find('.sensei-cafe-hint'),
       hintStatus: find('.sensei-cafe-hint-status'), hintError: find('.sensei-cafe-hint-error'),
       hintButton: find('[data-conversation-action="hint"]'), status: find('.sensei-cafe-sending'),
@@ -936,11 +958,15 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
   }
 
   root.addEventListener('click', event => {
-    const action = event.target.closest('[data-conversation-action]')?.dataset.conversationAction;
+    const button = event.target.closest('[data-conversation-action]');
+    const action = button?.dataset.conversationAction;
     if (action === 'reload') void load(true);
     else if (action === 'start') void send('start');
     else if (action === 'retry' && pending) void send(pending.action);
     else if (action === 'play') void playReply();
+    else if (action === 'play-clarification' || action === 'play-clarification-slow') {
+      void playReply({ button, reply: true, rate: action === 'play-clarification-slow' ? 0.8 : 1 });
+    }
     else if (action === 'pause') setPaused(true, '#sensei-conversation-pause');
     else if (action === 'continue') setPaused(false, '#sensei-conversation-prompt');
     else if (action === 'text') setPaused(false, '#sensei-conversation-answer');
@@ -960,6 +986,9 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
       preferences.voice = input.value;
       const line = state.step?.line ?? (state.session?.status === 'completed' ? state.scene.closing : null);
       if (line && controls.credit) controls.credit.textContent = lineAudio(line).label;
+      if (controls.clarificationCredit) {
+        controls.clarificationCredit.textContent = clarificationAudio(clarification(state.feedback))?.label ?? '';
+      }
       if (controls.replyStatus) controls.replyStatus.textContent = '';
     } else {
       return;

@@ -16,6 +16,7 @@ import { gradeSenseiCafe, loadSenseiCafe } from './lib/sensei-cafe.mjs';
 import { gradeSenseiConversation, loadSenseiConversation } from './lib/sensei-conversation.mjs';
 import { buildSenseiConversationReview, gradeSenseiConversationPractice } from './lib/sensei-conversation-review.mjs';
 import { gradeSenseiConversationTransfer, senseiTransferItems } from './lib/sensei-conversation-transfer.mjs';
+import { loadSenseiClarificationAudio } from './lib/sensei-clarification-audio.mjs';
 import { loadSenseiConversationVoices } from './lib/sensei-conversation-voices.mjs';
 import { freeOrderContext, freeOrderSteps, freeOrderVersion, interpretFreeOrder } from './lib/sensei-free-order.mjs';
 import { interpretSenseiMeeting, loadSenseiMeeting, meetingVersion, senseiMeetingContext } from './lib/sensei-meeting.mjs';
@@ -65,6 +66,8 @@ const senseiConversations = new Map([...conversationModes.values()].map(scene =>
 const conversationInterpreters = new Map([[freeOrderVersion, interpretFreeOrder], [meetingVersion, interpretSenseiMeeting]]);
 const conversationVoices = loadSenseiConversationVoices(join(import.meta.dirname, 'knowledge', 'sensei-conversation-voices.json'),
   senseiConversation, sourceRegistry, join(publicDir, 'audio'));
+const clarificationAudio = loadSenseiClarificationAudio(join(import.meta.dirname, 'knowledge', 'sensei-clarification-audio.json'),
+  sourceRegistry, join(publicDir, 'audio'));
 const conversationVoiceChoices = [{ id: 'standard', label: 'Женский голос' },
   ...conversationVoices.voices.map(({ id, label }) => ({ id, label }))];
 const phonetics = loadPhonetics(join(import.meta.dirname, 'knowledge', 'phonetics.json'), sourceRegistry, join(publicDir, 'audio'));
@@ -158,7 +161,7 @@ const staticFiles = new Map([
   ['/mark.svg', ['mark.svg', 'image/svg+xml']],
 ].map(([path, [file, type]]) => [path, { type, body: readFileSync(join(publicDir, file)) }]));
 for (const [file, body] of [...senseiListening.assets, ...senseiConversation.assets,
-  ...conversationVoices.assets, ...senseiMeeting.assets, ...recoveryAudioAssets]) {
+  ...conversationVoices.assets, ...senseiMeeting.assets, ...clarificationAudio.assets, ...recoveryAudioAssets]) {
   staticFiles.set('/audio/' + file, { type: 'audio/mpeg', body });
 }
 for (const [file, body] of phonetics.assets) {
@@ -635,8 +638,11 @@ async function localSenseiConversation(request) {
   }
   const explanation = feedback?.explanation ?? (result === 'review'
     ? 'Этот вариант требует разбора. Можно попробовать другую формулировку.' : step.explanation);
+  const currentReply = saved.session.status === 'active' && saved.session.stepIndex === stepIndex;
+  const spoken = currentReply ? clarificationAudio.lines.get(feedback?.replyId) : undefined;
+  const reply = spoken ? publicConversationLine(spoken) : currentReply ? feedback?.reply : undefined;
   return { ...conversationView(store, scene, saved), feedback: { ...saved.feedback, explanation,
-    ...(feedback?.reply ? { reply: feedback.reply } : {}),
+    ...(reply ? { reply } : {}),
   } };
 }
 

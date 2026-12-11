@@ -4097,6 +4097,161 @@
           ]
         }
       ]
+    },
+    {
+      "id": "nihongoai-sensei-clarification-audio",
+      "title": "Озвучка ответов Sensei на вопросы",
+      "owner": "NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "sensei-clarification-audio-v1",
+          "locator": "knowledge/sensei-clarification-audio.json",
+          "sha256": "4e03d2b16a057b55ddb08bcdf22de07ccc8c0dc35d5dff04251f0feda0e784d3",
+          "rights": {
+            "status": "approved",
+            "study": true,
+            "assessment": true,
+            "redistribution": true,
+            "evidence": "Авторские ответы NihongoAI для кафе и встречи. Локальный синтез VOICEVOX Nemo 0.26.0, стили 女声1（ノーマル） 10005 и 男声1（ノーマル） 10001. Озвучку разрешено использовать с атрибуцией VOICEVOX Nemo. Использование в машинном обучении запрещено. https://voicevox.hiroshiba.jp/nemo/term/"
+          },
+          "chapters": [
+            {
+              "id": "role-clarifications",
+              "title": "Ответы Sensei на вопросы в ролевых диалогах",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "cafe-menu",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/lines/0"
+                  },
+                  "sha256": "79cccd5320abd62070d72beaf1ec7901a6e5d531e93f8addea5e92ea24a7021e"
+                },
+                {
+                  "id": "cafe-here",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/lines/1"
+                  },
+                  "sha256": "03327267e3e400faf03957bc7f9962715b797613804d10ba59b78c86da6ce6ec"
+                },
+                {
+                  "id": "cafe-takeaway",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/lines/2"
+                  },
+                  "sha256": "92d2219ed66f6a958f26c3d73bf8de19bbaf458b28e84315e4e575d81eea9f74"
+                },
+                {
+                  "id": "cafe-sugar",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/lines/3"
+                  },
+                  "sha256": "853c7a73a0238439e7969c2dab72cafae6f8b8608f71769ce941d90773ee4d96"
+                },
+                {
+                  "id": "cafe-price",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/lines/4"
+                  },
+                  "sha256": "c2cef89a91388968a9074eff3e75c4a25eb68c24de8a4bd20c73c7a9c49a5bec"
+                },
+                {
+                  "id": "cafe-has-iced-tea",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/lines/5"
+                  },
+                  "sha256": "273e758deaa93ce291bb16bc380e969b0a37f149dd2437cd5a6e4239cf51b018"
+                },
+                {
+                  "id": "cafe-has-hot-tea",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/lines/6"
+                  },
+                  "sha256": "10b1bf0f8356357c30da3f1e24451f862faac69b2078e2fb81039dba37ba35d6"
+                },
+                {
+                  "id": "cafe-has-iced-coffee",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/lines/7"
+                  },
+                  "sha256": "b60a7855f34431e1010e4ed85db2a17a0224c6d8adb9b97a579333f16acf2e9f"
+                },
+                {
+                  "id": "cafe-has-hot-coffee",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/lines/8"
+                  },
+                  "sha256": "de05206839deb2cb8e090f29dd806b8b40c739a74d3b16ca829e560af8a7566e"
+                },
+                {
+                  "id": "meeting-station-info",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/lines/9"
+                  },
+                  "sha256": "8fc63208fdbc44231f3aed947ff896772352830214cfdf139edc7c188ec9e502"
+                },
+                {
+                  "id": "meeting-place-options",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/lines/10"
+                  },
+                  "sha256": "7e268338c7a9ea34a309ce94160dcc57da9de5b25551298c5763a80a1a05bef2"
+                },
+                {
+                  "id": "meeting-east-exit",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/lines/11"
+                  },
+                  "sha256": "75af284028d619d23c8a742ae9cfeb515586bc98f8a78518c1bb9bb6f380827c"
+                },
+                {
+                  "id": "meeting-station-front",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/lines/12"
+                  },
+                  "sha256": "9be1d41de65b486b66669c5cb74729cb553056e27d2e208dfd6b404aa9552dc5"
+                },
+                {
+                  "id": "meeting-time-options",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/lines/13"
+                  },
+                  "sha256": "9577e61834e8f5eaa3601684a9c3d3fd6fe0efa05ed8709810ed5b5e3e2742e8"
+                }
+              ]
+            }
+          ]
+        }
+      ]
     }
   ]
 }
