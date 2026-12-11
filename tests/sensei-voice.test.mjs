@@ -155,6 +155,26 @@ test('Whisper получает выбранный язык и короткий �
   await assertClean();
 });
 
+test('смешанный режим скрывает полностью латинскую фразу и сохраняет слова внутри русской и японской речи', async t => {
+  const { env, tempRoot, assertClean } = await fixture(t);
+  const piece = wave(0.35);
+  const pcm = readPcmWave(piece);
+  let decoded = 'What else we got? What else we got?';
+  const voice = createSenseiVoice(env, { tempRoot, execute: async (command, args) => {
+    if (command === env.NIHONGO_VOICE_FFMPEG) await writeFile(args.at(-1), piece);
+    else await writeFile(argument(args, '-of') + '.txt', decoded);
+  } });
+
+  await assert.rejects(voice.transcribe(piece, 'audio/wav', { language: 'mixed' }), hasStatus(422));
+  await assert.rejects(voice.transcribePcm(pcm, { language: 'mixed' }), hasStatus(422));
+  await assert.rejects(voice.transcribePcm(pcm, { language: 'mixed', final: false }), hasStatus(422));
+  for (const phrase of ['Есть Wi-Fi?', 'JRの駅です。', 'Wi-Fi', '16:00', 'はい。', 'Да.']) {
+    decoded = phrase;
+    assert.equal(await voice.transcribePcm(pcm, { language: 'mixed' }), phrase);
+  }
+  await assertClean();
+});
+
 test('границы размера и длительности, тишина, пустой и слишком длинный текст обрабатываются без утечки', async t => {
   const { env, tempRoot, assertClean } = await fixture(t);
   let decoded = wave(0.2);

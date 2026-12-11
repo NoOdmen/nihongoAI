@@ -8,6 +8,7 @@ import { setTimeout } from 'node:timers/promises';
 import { isDeepStrictEqual, parseArgs } from 'node:util';
 import { readPcmWave } from '../lib/lesson-audio.mjs';
 import { launch } from './qa-server.mjs';
+import { assessMixedTranscript, validTranscriptReferences } from './sensei-mixed-transcript.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const { positionals, values } = parseArgs({ allowPositionals: true, options: {
@@ -33,7 +34,6 @@ const streamRoute = route + '/stream';
 const inputKinds = ['continuous', 'splice', 'synthetic', 'isolated', 'unknown'];
 const legacyKinds = { 'human-recordings-spliced': 'splice', 'human-isolated': 'isolated', synthetic: 'synthetic' };
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
-const normalize = text => text.normalize('NFKC').toLowerCase();
 const safeLabel = value => typeof value === 'string' && value.trim() && value.length <= 320 && !/[\x00-\x1f\x7f]/u.test(value);
 let server;
 
@@ -52,16 +52,7 @@ function requireProtocol(condition, code) {
 
 function checkTranscript(text, item) {
   requireProtocol(typeof text === 'string' && text.trim() && text.isWellFormed(), 'missing-transcript');
-  const content = normalize(text);
-  const runs = content.replace(/[^\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Cyrillic}]/gu, '')
-    .match(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]+|\p{Script=Cyrillic}+/gu) ?? [];
-  const detectedScripts = runs.map(run => /^\p{Script=Cyrillic}/u.test(run) ? { script: 'ru', minimum: 3 } : { script: 'ja', minimum: 2 })
-    .filter(({ minimum }, index) => runs[index].length >= minimum)
-    .map(({ script }) => script).filter((script, index, scripts) => script !== scripts[index - 1]);
-  const orderMatches = isDeepStrictEqual(detectedScripts, item.scripts);
-  const anchorMatches = (item.anchors ?? []).map(choices => choices.some(anchor => content.includes(normalize(anchor))));
-  return { outcome: orderMatches && anchorMatches.every(Boolean) ? 'pass' : 'mismatch',
-    detectedScripts, orderMatches, anchorMatches };
+  return assessMixedTranscript(text, item);
 }
 
 function describeInput(item) {
@@ -82,6 +73,7 @@ async function loadClip(item, ids) {
     item.scripts.every(language => language === 'ja' || language === 'ru'), 'invalid-script-order');
   requireProtocol(item.anchors === undefined || item.anchors === null || Array.isArray(item.anchors) && item.anchors.every(choices =>
     Array.isArray(choices) && choices.length && choices.every(anchor => typeof anchor === 'string' && anchor.trim())), 'invalid-anchors');
+  requireProtocol(validTranscriptReferences(item.references, item.maximumCharacterErrorRate), 'invalid-character-reference');
   requireProtocol(item.inputKind === undefined || inputKinds.includes(item.inputKind), 'invalid-input-kind');
   requireProtocol(item.sha256 === undefined || typeof item.sha256 === 'string' && /^[a-f0-9]{64}$/iu.test(item.sha256), 'invalid-sha256');
   const path = join(dirname(manifestFile), item.file);
@@ -195,8 +187,11 @@ async function measure(format, read, leftovers) {
 
 function summarize(results) {
   const count = outcome => results.filter(row => row.outcome === outcome).length;
+  const measured = results.filter(row => Object.hasOwn(row, 'characterErrorRate'));
   return { total: results.length, passed: count('pass'), orderMismatches: results.filter(row => row.orderMatches === false).length,
     anchorMismatches: results.filter(row => row.anchorMatches?.includes(false)).length,
+    ...(measured.length ? { characterErrorMeasurements: measured.length,
+      characterErrorMismatches: measured.filter(row => row.characterErrorMatches === false).length } : {}),
     decodeErrors: count('decode-error'), protocolErrors: count('protocol-error') };
 }
 
