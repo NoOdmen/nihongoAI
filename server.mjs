@@ -48,6 +48,7 @@ import { measurePitchDirection } from './lib/phonetics-pitch.mjs';
 import { applyLessonRouteAction, initialLessonRoute, lessonRouteStep, lessonRouteView, routeTransferStatus } from './lib/lesson-route-flow.mjs';
 import { loadGlossaryAudio, normalizeGlossaryQuery, openCourseGlossary } from './lib/course-glossary.mjs';
 import { loadGlossaryAccent } from './lib/glossary-accent.mjs';
+import { loadRecoveryGlossary } from './lib/glossary-recovery.mjs';
 import { openProgress } from './lib/progress.mjs';
 import { defaultProfileDir, progressFilename } from './lib/profile.mjs';
 import { openKnowledgeStore } from './lib/knowledge-store.mjs';
@@ -150,6 +151,8 @@ const glossaryAudio = loadGlossaryAudio(join(import.meta.dirname, 'knowledge', '
   join(publicDir, 'audio'), course, courseGlossary, sourceRegistry);
 const glossaryAccent = loadGlossaryAccent(join(import.meta.dirname, 'knowledge', 'glossary-accent.json'),
   sourceRegistry, courseGlossary, phonetics);
+const recoveryGlossary = loadRecoveryGlossary(join(import.meta.dirname, 'knowledge', 'glossary-recovery.json'),
+  recoveryPractice, sourceRegistry);
 const lessonIds = new Set(course.lessons.map(lesson => lesson.id));
 const diagnostics = new Map(course.diagnostic.map(exercise => [exercise.id, exercise]));
 const lessonExercises = new Map(course.lessons.flatMap(lesson =>
@@ -1534,8 +1537,10 @@ async function localRecoveryPractice(request) {
   }
   const delayed = recoveryTransfers.byTopic.get(block.topicId);
   const delayedCheck = delayed && progress.recoveryTransferProgress.status(delayed);
+  const glossary = recoveryGlossary.forBlock(block.id);
   return {
-    profileId, block: publicRecoveryPractice(block), feedback: practiceFeedback(block, latest),
+    profileId, block: { ...publicRecoveryPractice(block), ...(glossary.length ? { glossary } : {}) },
+    feedback: practiceFeedback(block, latest),
     reviews: store.reviews(block.id, block.version),
     ...(recheck ? { recheck } : {}),
     ...(delayedCheck ? { delayedCheck: { topicId: delayed.topicId, ...delayedCheck } } : {}),
@@ -2243,7 +2248,10 @@ function lookupGlossary(request) {
     const accent = glossaryAccent.forEntry(entry);
     return { ...entry, ...(pronunciation ? { pronunciation } : {}), ...(accent ? { accent } : {}) };
   });
-  const builtIn = [...teaching, ...glossaryAccent.lookup(query, 8 - teaching.length)];
+  const examples = recoveryGlossary.lookup(query, 8 - teaching.length).map(entry => ({
+    ...entry, source: { ...entry.source, canOpen: Boolean(progress.recoveryPracticeProgress) },
+  }));
+  const builtIn = [...teaching, ...examples, ...glossaryAccent.lookup(query, 8 - teaching.length - examples.length)];
   const remaining = 8 - builtIn.length;
   const personal = remaining > 0 ? progress.ankiGlossary?.(query, remaining) ?? [] : [];
   return { query: text.trim(), entries: [...builtIn, ...personal] };

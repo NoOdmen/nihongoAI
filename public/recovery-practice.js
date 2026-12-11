@@ -10,7 +10,7 @@ const feedbackLabels = {
 const dateFormat = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium', timeStyle: 'short' });
 const speakingNote = '<p class="meta">Оценка содержания устного ответа. Произношение не оценивается.</p>';
 
-export function mountRecoveryPractice(root, { blockId, profileId, request, escape, feedbackSource, profileChanged }) {
+export function mountRecoveryPractice(root, { blockId, showExample, profileId, request, escape, glossaryButton, feedbackSource, profileChanged }) {
   const controller = new AbortController();
   const path = 'recovery-practice?' + new URLSearchParams({ block: blockId });
   const view = { data: null, stage: 'learn', busy: false, error: '', draft: '', pending: null, heard: false, playbackMeasure: null };
@@ -52,11 +52,29 @@ export function mountRecoveryPractice(root, { blockId, profileId, request, escap
       </form>`;
   }
 
+  function exampleText(block) {
+    const japanese = block.example.ja;
+    let tail = 0;
+    let html = '';
+    const spans = Array.isArray(block.glossary) ? block.glossary : [];
+    for (const { start, end, text } of spans) {
+      if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start < tail || end <= start ||
+          end > japanese.length || japanese.slice(start, end) !== text) continue;
+      const punctuation = japanese.slice(end).match(/^[、。！？）」』】]+/u)?.[0] ?? '';
+      html += escape(japanese.slice(tail, start)) + `<span class="recovery-glossary-token"><button class="recovery-glossary-word" type="button"
+        data-action="glossary-open" data-glossary-query="${escape(text)}" aria-haspopup="dialog"
+        lang="ru" aria-label="Словарь · ${escape(text)}"><span lang="ja">${escape(text)}</span></button>${escape(punctuation)}</span>`;
+      tail = end + punctuation.length;
+    }
+    return html + escape(japanese.slice(tail));
+  }
+
   function learning(block) {
     return `<p>${escape(block.explanation)}</p>
-      <div class="lesson-route-example">
-        <p class="utterance-ja" lang="ja">${escape(block.example.ja)}</p>
+      <div class="lesson-route-example" data-recovery-glossary>
+        <p class="utterance-ja" id="recovery-practice-example" tabindex="-1" lang="ja" data-glossary-text>${exampleText(block)}</p>
         <p class="translation">${escape(block.example.ru)}</p>
+        ${glossaryButton()}
       </div>
       <div class="actions"><button class="button primary" type="button" data-practice-action="start">Попробовать</button></div>`;
   }
@@ -205,12 +223,13 @@ export function mountRecoveryPractice(root, { blockId, profileId, request, escap
       const result = await request(path, { signal });
       if (!current()) return;
       view.data = checked(result);
-      if (view.data.feedback) view.stage = 'result';
+      if (view.data.feedback && !showExample) view.stage = 'result';
     } catch (error) {
       view.error = error.status ? error.message : 'Не удалось загрузить учебный блок.';
     } finally {
       view.busy = false;
-      render(focus && (view.error ? '#recovery-practice-error' : '#recovery-practice-title'));
+      render(focus && (view.error ? '#recovery-practice-error' :
+        showExample ? '#recovery-practice-example' : '#recovery-practice-title'));
     }
   }
 
@@ -292,7 +311,7 @@ export function mountRecoveryPractice(root, { blockId, profileId, request, escap
     view.draft = String(new FormData(event.target).get('answer') ?? '');
     void send({ answer: view.draft });
   }, events);
-  if (profileId) void load();
+  if (profileId) void load(showExample);
   else {
     view.error = 'Практика восстановления доступна в локальном профиле.';
     render();

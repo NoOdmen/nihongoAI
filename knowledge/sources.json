@@ -4373,6 +4373,44 @@
       ]
     },
     {
+      "id": "nihongoai-glossary-recovery",
+      "title": "Словарь авторских блоков восстановления",
+      "owner": "NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-glossary-v1",
+          "locator": "knowledge/glossary-recovery.json",
+          "sha256": "3ff654e396033e50fe7f0debebb91aa24aac440582ccc15c447bb08579f4d54d",
+          "rights": {
+            "status": "approved",
+            "study": true,
+            "assessment": false,
+            "redistribution": true,
+            "evidence": "Авторские русские и японские объяснения. Чтения и значения сверены по ссылкам в манифесте. Примеры взяты из ранее допущенных авторских блоков, с привязкой к версии и SHA-256."
+          },
+          "chapters": [
+            {
+              "id": "examples",
+              "title": "Словарные статьи по учебным блокам N4 и N3",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "entries",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/entries"
+                  },
+                  "sha256": "eefd3411f60bfdbedc12c164440c6670a67381f59a1e72d2d679f62e4e8b63a2"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
       "id": "unidic-cwj-accent",
       "title": "UniDic CWJ 2025.12. Выборка словарного ударения",
       "owner": "National Institute for Japanese Language and Linguistics",

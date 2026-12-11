@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { mkdtemp, mkdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -277,11 +277,66 @@ try {
     }
   }
 
+  const blockId = 'practice-n4-reschedule';
+  const practiceApi = server.url + '/api/recovery-practice';
+  const { profileId, block } = await (await fetch(practiceApi + '?block=' + blockId)).json();
+  const submission = await fetch(practiceApi, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ profileId, blockId, version: block.version, exerciseId: block.exercise.id,
+      requestId: randomUUID(), answer: 'Экскурсия отменена' }),
+  });
+  assert.equal(submission.status, 200);
+  assert.equal((await submission.json()).feedback.status, 'correct');
+  const beforeRecoveryGlossary = (await exportedHistory()).recoveryPractice;
+  const practiceHref = '#/recovery-practice/' + blockId;
+  await page.goto(server.url + '/' + practiceHref);
+  const practice = page.locator('#recovery-practice-workspace');
+  await practice.getByText('Верно', { exact: true }).waitFor();
+
+  await page.goto(server.url + '/#/lesson/introductions');
+  await lessonButton.press('Enter');
+  await field.fill('えんきします');
+  const [sentenceForm] = await Promise.all([glossaryResponse('えんきします'), field.press('Enter')]);
+  assert.equal(sentenceForm.status(), 200);
+  await entries.getByText(/Найденная форма 延期します/u).waitFor();
+  await entries.locator('[lang="ja"].glossary-definition-ja').filter({ hasText: /予定/u }).waitFor();
+  await entries.getByText('/blocks/13/example/ja', { exact: true }).waitFor();
+  const exampleLink = entries.getByRole('link', { name: 'Перенос и отмена события', exact: true });
+  assert.equal(await exampleLink.getAttribute('href'), practiceHref + '?view=example');
+  await exampleLink.press('Enter');
+  await dialog.waitFor({ state: 'hidden' });
+  const sentence = practice.locator('#recovery-practice-example');
+  await sentence.waitFor();
+  assert.equal(await sentence.textContent(), block.example.ja);
+  assert.equal(await sentence.evaluate(element => element === document.activeElement), true);
+  assert.equal(await practice.getByText('Верно', { exact: true }).count(), 0);
+
+  const inlineWord = button(practice, 'Словарь · 延期します');
+  const [inline] = await Promise.all([glossaryResponse('延期します'), inlineWord.press('Enter')]);
+  assert.equal(inline.status(), 200);
+  assert.equal(await field.inputValue(), '延期します');
+  await exampleLink.press('Enter');
+  await dialog.waitFor({ state: 'hidden' });
+  assert.equal(await inlineWord.evaluate(element => element === document.activeElement), true);
+  assert.equal(await selectText(sentence, '延期します'), true);
+  await Promise.all([glossaryResponse('延期します'), button(practice, 'Словарь').click()]);
+  await button(entries, 'В карточку').press('Enter');
+  const exampleDraft = page.locator('#card-editor-form');
+  await exampleDraft.waitFor();
+  assert.equal(await exampleDraft.locator('#card-editor-prompt').inputValue(), '延期します');
+  assert.ok((await exampleDraft.locator('#card-editor-answer').inputValue()).includes(block.example.ja));
+  assert.match(await exampleDraft.locator('#card-editor-source').inputValue(), /\/blocks\/13\/example\/ja/u);
+  await button(exampleDraft, 'Отмена').press('Enter');
+  await exampleDraft.waitFor({ state: 'hidden' });
+  assert.deepEqual((await exportedHistory()).recoveryPractice, beforeRecoveryGlossary);
+  await page.goto(server.url + '/' + practiceHref);
+  await practice.getByText('Верно', { exact: true }).waitFor();
+
   assert.deepEqual(errors, []);
   const history = await (await fetch(server.url + '/api/progress/export')).json();
   assert.deepEqual(history.attempts, []);
   assert.deepEqual(history.memory.reviews, []);
-  console.log('Словарь: выделение в уроке, библиотеке и разговорах Sensei, Anki, безопасный текст, черновик, пауза и клавиатура на 320 px.');
+  console.log('Словарь на 320 px: урок, библиотека, Sensei и переходы между статьёй и примером N4. Проверены Anki, клавиатура, черновик и сохранность прогресса.');
 } finally {
   if (browser) await browser.close();
   if (server) await server.stop();

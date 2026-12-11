@@ -172,6 +172,34 @@ test('словарная справка объединяет авторские 
       }
     }
 
+    const recoveryGlossary = JSON.parse(await readFile(join(root, 'knowledge', 'glossary-recovery.json'), 'utf8'));
+    const recoveryCatalog = JSON.parse(await readFile(join(root, 'knowledge', 'recovery-practice-basics.json'), 'utf8'));
+    assert.equal(recoveryGlossary.entries.length, 8);
+    for (const { term, reading, definitionJa, reference, form } of recoveryGlossary.entries) {
+      const { blockId, version, position } = reference;
+      const { example, title, topicId } = recoveryCatalog.blocks.find(block => block.id === blockId);
+      for (const q of [term, reading, ...(form ? [form.text, form.reading] : [])]) {
+        const { entries } = (await lookup(second, q)).data;
+        const article = entries.find(entry => entry.term === term);
+        assert.ok(article, q);
+        assert.equal(article.definitionJa, definitionJa);
+        assert.deepEqual(article.source, {
+          kind: 'recovery-practice', blockId, level: topicId.slice(0, 2).toUpperCase(), title,
+          version, position, example, canOpen: true,
+        });
+        assert.equal(article.matchedForm, form && [form.text, form.reading].includes(q) ? form.text : undefined);
+        assert.match(article.verificationUrl, /^https:\/\/(?:kotobank\.jp|ind\.nihongodecarenavi\.jp)\//u);
+      }
+      const publicBlock = await (await fetch(second.url + '/api/recovery-practice?block=' + blockId)).json();
+      assert.deepEqual(publicBlock.block.example, example);
+      assert.equal(Object.hasOwn(publicBlock.block.exercise, 'answers'), false);
+      assert.equal(Object.hasOwn(publicBlock.block.exercise, 'explanation'), false);
+      const span = publicBlock.block.glossary.find(candidate => candidate.text === (form?.text ?? term));
+      assert.equal(example.ja.slice(span.start, span.end), form?.text ?? term);
+    }
+    const { entries: postpone } = (await lookup(second, 'перенести событие')).data;
+    assert.equal(postpone[0].term, '延期する');
+
     const anki = (await lookup(first, 'БЕРЕГ　ОЗЕРА')).data.entries[0];
     assert.equal(anki.term, '湖畔');
     assert.equal(anki.meaning, 'берег озера');
@@ -183,6 +211,8 @@ test('словарная справка объединяет авторские 
     const history = await (await fetch(first.url + '/api/progress/export')).json();
     assert.deepEqual(history.attempts, []);
     assert.deepEqual(history.memory.reviews, []);
+    const secondHistory = await (await fetch(second.url + '/api/progress/export')).json();
+    assert.deepEqual(secondHistory.recoveryPractice?.attempts ?? [], []);
   } finally {
     await Promise.all([first?.stop(), second?.stop()]);
     await rm(directory, { recursive: true, force: true, maxRetries: 3 });

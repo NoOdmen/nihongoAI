@@ -1536,7 +1536,8 @@ function readRoute() {
   if (page === 'foundations') return { page, unitId: id || '', limit: id ? null : limit };
   if (page === 'recovery') return { page, skillId: /^[a-z]+$/u.test(id ?? '') ? id : '',
     preferredLevel: params.get('level'), preferredTopic: /^[a-z][a-z0-9-]*$/u.test(params.get('topic') ?? '') ? params.get('topic') : null };
-  if (page === 'recovery-practice') return { page, blockId: /^[a-z][a-z0-9-]+$/u.test(id ?? '') ? id : '' };
+  if (page === 'recovery-practice') return { page, blockId: /^[a-z][a-z0-9-]+$/u.test(id ?? '') ? id : '',
+    showExample: params.get('view') === 'example' };
   if (page === 'phonetics') {
     const sample = params.get('sample');
     const from = params.get('from');
@@ -1815,7 +1816,7 @@ function render(focus = true) {
   }
   if (page === 'recovery-practice') {
     closeRecoveryPractice = mountRecoveryPractice(main.querySelector('#recovery-practice-workspace'), {
-      blockId: route.blockId, profileId: offline.profileId, request, escape, feedbackSource,
+      blockId: route.blockId, showExample: route.showExample, profileId: offline.profileId, request, escape, glossaryButton, feedbackSource,
       profileChanged: () => loadAppSession().catch(() => {}),
     });
   }
@@ -4144,7 +4145,7 @@ async function loadKnowledgeLibrary(active, { append = false, focus } = {}) {
 }
 
 function selectedReadingText(control) {
-  const scope = control.closest('[data-library-edition-panel], [data-library-fragment], .reading, [data-conversation-glossary]');
+  const scope = control.closest('[data-library-edition-panel], [data-library-fragment], .reading, [data-conversation-glossary], [data-recovery-glossary]');
   const selection = document.getSelection();
   if (!scope || !selection || selection.isCollapsed || selection.rangeCount !== 1) return '';
   const range = selection.getRangeAt(0);
@@ -4170,8 +4171,8 @@ function baseReadingText(range) {
 }
 
 function readingTextForClick(control, click) {
-  const selected = click.detail && readingSelection?.control === control
-    ? readingSelection.text : selectedReadingText(control);
+  const selected = control.dataset.glossaryQuery ?? (click.detail && readingSelection?.control === control
+    ? readingSelection.text : selectedReadingText(control));
   readingSelection = null;
   return selected;
 }
@@ -5078,9 +5079,9 @@ function glossaryPosition(source) {
   return typeof source?.position === 'string' ? source.position : source?.position?.pointer;
 }
 
-function glossaryConversationExample(source) {
+function glossaryExample(source) {
   const example = source?.example;
-  return source?.conversationId && typeof example?.ja === 'string' && example.ja.trim() &&
+  return (source?.conversationId || source?.kind === 'recovery-practice') && typeof example?.ja === 'string' && example.ja.trim() &&
     typeof example.ru === 'string' && example.ru.trim() ? example : null;
 }
 
@@ -5103,6 +5104,13 @@ function glossarySource(source, fromMorphology) {
       ? ` · Пакет <code title="${escape(source.sourceSha256)}">${escape(source.sourceSha256.slice(0, 12))}</code>` : '';
     return `<p class="meta glossary-source">Из Anki · Совпадение текста личной карточки${card}${digest}</p>`;
   }
+  if (source?.kind === 'recovery-practice') {
+    const href = '#/recovery-practice/' + encodeURIComponent(source.blockId) + '?view=example';
+    const title = cardText(source.title);
+    return `<p class="meta glossary-source">Учебный пример · ${escape(source.level)} · ${source.canOpen ?
+      `<a class="text-link" href="${escape(href)}" data-action="glossary-source">${title}</a>` : title}
+      <code>${escape(source.position)}</code></p>`;
+  }
   return '';
 }
 
@@ -5117,11 +5125,19 @@ function glossaryMorphology(morphology) {
     <a class="text-link" href="${escape(url.href)}" target="_blank" rel="noopener noreferrer">${cardText(reference.title)}</a></p>`;
 }
 
-function lessonGlossaryDraft(entry) {
+function glossaryDraft(entry) {
   const lesson = route.page === 'lesson' ? route.lesson : null;
   const { source } = entry;
-  if (!lesson || !offline.profileId || source?.kind !== 'course' || source.lessonId !== lesson.id) return null;
-  let example = glossaryConversationExample(source);
+  if (!offline.profileId) return null;
+  let example = glossaryExample(source);
+  if (source?.kind === 'recovery-practice' && example && route.page === 'recovery-practice' && route.blockId === source.blockId) {
+    return {
+      prompt: entry.matchedForm || entry.term,
+      answer: [entry.matchedReading || entry.reading, entry.meaning, '', example.ja, example.ru].join('\n').trim(),
+      sourceLabel: `Блок «${source.title}» · ${source.position}`,
+    };
+  }
+  if (!lesson || source?.kind !== 'course' || source.lessonId !== lesson.id) return null;
   let sourceLabel;
   if (example) {
     const position = glossaryPosition(source);
@@ -5189,12 +5205,13 @@ function glossaryEntry(entry, draftIndex) {
   const forms = entry.forms?.length ? `<ul class="glossary-forms" aria-label="Другие формы">${entry.forms.map(form => `<li>
     ${cardText(form.text)}${form.reading && form.reading !== form.text ? ` ${jp(form.reading)}` : ''}
     ${form.label ? `<span class="meta">${escape(form.label)}</span>` : ''}</li>`).join('')}</ul>` : '';
-  const example = glossaryConversationExample(entry.source);
+  const example = glossaryExample(entry.source);
   const pronunciation = entry.pronunciation;
   const audioLabel = { word: 'Прослушать слово', form: 'Прослушать форму', example: 'Прослушать пример' }[pronunciation?.kind];
   return `<li class="glossary-entry">
     <h3>${cardText(entry.term)}${reading}</h3>
     <p class="glossary-meaning">${cardText(entry.meaning)}</p>
+    ${entry.definitionJa ? `<p class="glossary-definition-ja" lang="ja">${cardText(entry.definitionJa)}</p>` : ''}
     ${entry.partOfSpeech ? `<p class="meta">${escape(entry.partOfSpeech)}</p>` : ''}
     ${matched}${typeof entry.analysis === 'string' && entry.analysis ? `<p class="meta">${cardText(entry.analysis)}</p>` : ''}
     ${forms}
@@ -5204,6 +5221,8 @@ function glossaryEntry(entry, draftIndex) {
     ${example ? `<p lang="ja">${cardText(example.ja)}</p><p class="translation" lang="ru">${cardText(example.ru)}</p>
       ${glossaryPlaybackControl(example.audio, 'Прослушать реплику')}` : ''}
     ${glossarySource(entry.source, Boolean(entry.morphology))}
+    ${entry.verificationUrl ? `<p class="meta glossary-source"><a class="text-link" href="${escape(entry.verificationUrl)}"
+      target="_blank" rel="noopener noreferrer">Сверка чтения</a></p>` : ''}
     ${glossaryMorphology(entry.morphology)}
     ${draftIndex !== undefined ? `<button class="button outline" type="button" data-action="glossary-draft" data-index="${draftIndex}">В карточку</button>` : ''}
   </li>`;
@@ -5340,7 +5359,7 @@ async function lookupGlossary(active, query) {
   try {
     const { entries } = await request('glossary?' + new URLSearchParams({ q: query }), { signal: controller.signal });
     if (!current() || await loadAppSession() !== active.profileId || !current()) return;
-    active.drafts = entries.map(lessonGlossaryDraft);
+    active.drafts = entries.map(glossaryDraft);
     active.dialog.querySelector('#glossary-results').innerHTML = entries.map((entry, index) =>
       glossaryEntry(entry, active.drafts[index] ? index : undefined)).join('');
     status.textContent = entries.length ? `Найдено статей ${format(entries.length)}.` : 'По этому запросу ничего не найдено.';
