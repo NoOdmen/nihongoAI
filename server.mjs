@@ -1991,6 +1991,27 @@ async function localLibrary(request) {
   }
 }
 
+async function localLibraryGrammar(request) {
+  const { searchParams } = new URL(request.url, 'http://localhost');
+  const q = searchParams.get('q') ?? '';
+  const level = searchParams.get('level');
+  if (!isCardText(q, 200) || (level !== null && !coverageTopicsByLevel.has(level))) {
+    throw new RequestError(400, 'Проверьте поисковый запрос и уровень программы.');
+  }
+  const pagination = listPage(searchParams, 12);
+  const store = await openLocalKnowledge();
+  try {
+    const references = libraryGrammar.search(q, level);
+    const { items, hasMore } = store?.resolveLibraryAnchors(references, pagination) ?? { items: [], hasMore: false };
+    return { profileId: progress.profileId(), hasMore, items: items.map(({ reference: { note }, source, anchor }) => {
+      const block = progress.recoveryPracticeProgress && recoveryPractice.byTopicSkill.get(recoveryPracticeKey(note.topic.id, 'grammar'));
+      return { ...note, source, anchor, ...(block ? { practice: { id: block.id, title: block.title } } : {}) };
+    }) };
+  } finally {
+    store?.close();
+  }
+}
+
 async function localLibraryOffline(request, response) {
   const { searchParams } = new URL(request.url, 'http://localhost');
   const sourceId = searchParams.get('sourceId');
@@ -2362,6 +2383,8 @@ const server = createServer(async (request, response) => {
       json(response, 200, lookupGlossary(request));
     } else if (method === 'GET' && path === '/api/library') {
       json(response, 200, await localLibrary(request));
+    } else if (method === 'GET' && path === '/api/library/grammar') {
+      json(response, 200, await localLibraryGrammar(request));
     } else if (method === 'GET' && path === '/api/library/offline') {
       json(response, 200, await localLibraryOffline(request, response));
     } else if ((method === 'GET' || method === 'PUT') && path === '/api/reading/preferences') {

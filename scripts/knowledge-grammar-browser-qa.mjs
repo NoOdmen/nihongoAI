@@ -19,6 +19,9 @@ const topicId = 'n5-reference-and-possession';
 const chapterTitle = 'Демонстрационный абзац';
 const title = 'この перед названием предмета';
 const text = 'この学校は駅の近くです。';
+const prohibitionTitle = 'Запрет с ～てはいけません';
+const prohibitionText = 'この部屋で食べてはいけません。';
+const prohibitionTopic = 'n4-permission-and-prohibition';
 const digest = value => createHash('sha256').update(value).digest('hex');
 const button = (page, name) => page.getByRole('button', { name, exact: true });
 const grammar = scope => scope.locator('.library-grammar');
@@ -30,11 +33,12 @@ function stage(displayName, contents) {
   const bytes = Buffer.from(contents);
   const sourceSha256 = digest(bytes);
   const { sourceId } = store.stage({ format: 'docx', displayName, bytes, sha256: sourceSha256 });
-  const fragments = [2, 5, 6].map(index => ({ text, position: { kind: 'docx-paragraph', index } }));
+  const fragments = [[2, text], [5, text], [6, text], [7, prohibitionText]].map(([index, text]) =>
+    ({ text, position: { kind: 'docx-paragraph', index } }));
   assert.equal(store.finish(store.claim(), { extractorVersion: 'synthetic-v1', status: 'extracted', fragments, issues: [] }), true);
   const { reviewToken } = store.inspect(sourceId);
   const review = store.review({ sourceId, reviewToken, evidence: 'Авторская синтетика.',
-    scope: [{ chapterTitle, startParagraph: 5, endParagraph: 6 }] });
+    scope: [{ chapterTitle, startParagraph: 5, endParagraph: 7 }] });
   assert.equal(review.status, 'reviewed');
   return { sourceId, sourceSha256, reviewRevision: review.revision, fragmentSha256: digest(text) };
 }
@@ -66,7 +70,10 @@ try {
     ['library-grammar.json', 'sources.json', 'reference-docx-coverage.json'].map(read));
   const notes = [5, 2].map(paragraph => ({ id: 'synthetic-library-' + paragraph, sourceSha256, paragraph, fragmentSha256,
     topicId, title, explanation: 'После この назови предмет.', example: { ja: 'この花は黄色いです。', ru: 'Этот цветок жёлтый.' } }));
-  catalog.sources.push({ sha256: sourceSha256, chapters: notes.map(({ paragraph }) => ({
+  notes.push({ id: 'synthetic-library-7', sourceSha256, paragraph: 7, fragmentSha256: digest(prohibitionText),
+    topicId: prohibitionTopic, title: prohibitionTitle, explanation: 'Чтобы сообщить о запрете, поставь て-форму перед はいけません.',
+    example: { ja: 'ここで泳いではいけません。', ru: 'Здесь нельзя плавать.' } });
+  catalog.sources.push({ sha256: sourceSha256, chapters: notes.map(({ paragraph, topicId, fragmentSha256 }) => ({
     link: { topicId, position: { kind: 'docx-paragraph', index: paragraph }, fragmentSha256 },
   })) });
   manifest.notes.push(...notes);
@@ -76,12 +83,40 @@ try {
   const { url } = server;
   const { profileId } = await fetch(url + '/api/session').then(response => response.json());
   const readSource = id => fetch(url + '/api/library?' + new URLSearchParams({ sourceId: id })).then(response => response.json());
+  const search = params => fetch(url + '/api/library/grammar?' + new URLSearchParams(params));
+  const searchResults = async params => {
+    const response = await search(params);
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('cache-control'), 'no-store');
+    const results = await response.json();
+    assert.equal(results.profileId, profileId);
+    return results;
+  };
   const initial = await readSource(sourceId);
-  assert.deepEqual(initial.fragments.map(({ position, grammar: notes }) => [position.index, Boolean(notes)]), [[5, true], [6, false]]);
+  assert.deepEqual(initial.fragments.map(({ position, grammar: notes }) => [position.index, Boolean(notes)]),
+    [[5, true], [6, false], [7, true]]);
   assert.equal((await readSource(other.sourceId)).fragments.some(fragment => fragment.grammar), false);
   const anchorQuery = new URLSearchParams({ sourceId, anchorSha256: fragmentSha256,
     anchorPosition: JSON.stringify({ ...position, index: 2 }), reviewRevision: source.reviewRevision });
   assert.equal((await fetch(url + '/api/library?' + anchorQuery)).status, 404);
+  const firstSearchPage = await searchResults({ limit: 1 });
+  assert.equal(firstSearchPage.hasMore, true);
+  assert.deepEqual(firstSearchPage.items.map(item => item.id), ['synthetic-library-5']);
+  const secondSearchPage = await searchResults({ limit: 1, offset: 1 });
+  assert.equal(secondSearchPage.hasMore, false);
+  assert.deepEqual(secondSearchPage.items.map(item => item.id), ['synthetic-library-7']);
+  assert.equal((await searchResults({ offset: 2 })).items.length, 0);
+  assert.deepEqual((await searchResults({ q: 'ЖЕЛТЫЙ, この', level: 'N5' })).items.map(item => item.id), ['synthetic-library-5']);
+  assert.equal((await searchResults({ q: 'ЖЕЛТЫЙ, この', level: 'N4' })).items.length, 0);
+  const { items: prohibited } = await searchResults({ q: '～てはいけません' });
+  assert.deepEqual(prohibited.map(item => item.practice.id), ['practice-n4-prohibition']);
+  assert.equal(prohibited[0].source.id, sourceId);
+  assert.equal(prohibited[0].anchor.position.index, 7);
+  assert.equal(prohibited[0].anchor.reviewRevision, source.reviewRevision);
+  assert.equal(Object.hasOwn(prohibited[0], 'text'), false);
+  assert.equal((await searchResults({ q: '%!!' })).items.length, 0);
+  assert.equal((await search({ q: 'x'.repeat(201) })).status, 400);
+  assert.equal((await search({ level: '' })).status, 400);
 
   browser = await chromium.launchPersistentContext(join(workspace, 'browser'), {
     executablePath: process.env.NIHONGO_BROWSER, headless: true, viewport: { width: 320, height: 844 },
@@ -89,6 +124,72 @@ try {
   const page = browser.pages()[0];
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
+  await page.goto(url + '/#/library');
+  await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
+  const searchApi = '**/api/library/grammar?*';
+  await page.route(searchApi, async route => {
+    const requestUrl = new URL(route.request().url());
+    requestUrl.searchParams.set('limit', '1');
+    await route.fulfill({ response: await route.fetch({ url: requestUrl.toString() }) });
+  });
+  await page.getByRole('link', { name: 'Пояснения грамматики', exact: true }).press('Enter');
+  const results = page.locator('#library-grammar-list');
+  await results.getByRole('heading', { name: title, exact: true }).waitFor();
+  assert.equal(await results.getByRole('heading', { name: prohibitionTitle, exact: true }).count(), 0);
+  await button(page, 'Ещё пояснения').press('Enter');
+  await results.getByRole('heading', { name: prohibitionTitle, exact: true }).waitFor();
+  assert.equal(await results.getByRole('heading', { name: title, exact: true }).count(), 1);
+  await page.unroute(searchApi);
+  const query = page.getByLabel('Слово или конструкция', { exact: true });
+  const level = page.getByLabel('Уровень', { exact: true });
+  await query.fill('ЖЕЛТЫЙ');
+  await level.selectOption('N5');
+  await button(page, 'Найти').press('Enter');
+  await results.getByRole('heading', { name: title, exact: true }).waitFor();
+  await page.reload();
+  await results.getByRole('heading', { name: title, exact: true }).waitFor();
+  assert.equal(await query.inputValue(), 'ЖЕЛТЫЙ');
+  assert.equal(await level.inputValue(), 'N5');
+  assert.equal(await results.getByText('Материал.docx · Абзац 5', { exact: true }).count(), 1);
+  const firstPractice = firstSearchPage.items[0].practice;
+  assert.ok(firstPractice);
+  assert.equal(await results.getByRole('link', { name: 'К практике', exact: true }).getAttribute('href'),
+    '#/recovery-practice/' + firstPractice.id);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true);
+  await results.getByRole('link', { name: 'Открыть фрагмент', exact: true }).press('Enter');
+  const summary = page.locator('#library-fragment-grammar-target');
+  await summary.waitFor();
+  const exactHref = page.url();
+  const exactAnchor = new URL(exactHref).hash;
+  assert.match(exactAnchor, /grammar=synthetic-library-5/u);
+  await page.waitForFunction(() => document.activeElement?.id === 'library-fragment-grammar-target');
+  await page.reload();
+  await page.waitForFunction(() => document.activeElement?.id === 'library-fragment-grammar-target');
+  await page.locator('details[open].library-grammar').getByText('この花は黄色いです。', { exact: true }).waitFor();
+  await page.goBack();
+  await results.getByRole('heading', { name: title, exact: true }).waitFor();
+  assert.equal(await query.inputValue(), 'ЖЕЛТЫЙ');
+  await query.fill('～てはいけません');
+  await level.selectOption('N4');
+  await button(page, 'Найти').press('Enter');
+  await results.getByRole('heading', { name: prohibitionTitle, exact: true }).waitFor();
+  const japaneseSearch = page.url();
+  await results.getByRole('link', { name: 'К практике', exact: true }).press('Enter');
+  await page.waitForURL('**/#/recovery-practice/practice-n4-prohibition');
+  await button(page, 'Попробовать').waitFor();
+  await page.route(searchApi, route => route.fulfill({ status: 503, json: { error: 'Временный сбой поиска.' } }), { times: 1 });
+  await page.goto(japaneseSearch);
+  await page.getByText('Временный сбой поиска.', { exact: true }).waitFor();
+  await button(page, 'Повторить загрузку').press('Enter');
+  await results.getByRole('heading', { name: prohibitionTitle, exact: true }).waitFor();
+  await query.fill('несуществующая конструкция');
+  await button(page, 'Найти').press('Enter');
+  await page.getByText('По этим условиям пояснения не найдены.', { exact: true }).waitFor();
+  await button(page, 'Очистить').press('Enter');
+  await results.getByRole('heading', { name: title, exact: true }).waitFor();
+  assert.equal(await query.inputValue(), '');
+  assert.equal(await level.inputValue(), '');
+
   await page.goto(url + '/#/coverage?level=N5&topic=' + topicId);
   await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
   const topic = page.locator(`[data-coverage-topic="${topicId}"]`);
@@ -157,12 +258,16 @@ try {
   assert.ok((await copy()).fragments[0].grammar);
   assert.equal(store.quarantine(sourceId).status, 'quarantined');
   assert.equal((await fetch(url + '/api/library?' + new URLSearchParams({ sourceId }))).status, 404);
+  assert.deepEqual((await searchResults({})).items, []);
   await page.goto(offlineHref);
   await page.waitForFunction(async ({ profileId, sourceId }) =>
     !(await (await import('/offline-store.js')).loadOfflineDocument(profileId, sourceId)), { profileId, sourceId });
   assert.equal(await grammar(page).count(), 0);
+  await page.goto(exactHref);
+  await page.getByText('Источник сейчас недоступен для чтения.', { exact: true }).waitFor();
+  assert.equal(await grammar(page).count(), 0);
   assert.deepEqual(errors, []);
-  console.log('Грамматика в библиотеке: точный допуск, обе редакции, переходы по карте, офлайн и отзыв.');
+  console.log('Грамматика в библиотеке: поиск, уровни, переход к оригиналу и практике, офлайн и отзыв.');
 } finally {
   store?.close();
   await browser?.close();

@@ -432,6 +432,15 @@ textarea#lesson-route-answer { resize: vertical; }
 #library-error:empty { margin: 0; }
 .library-search-form { width: min(100%, 32rem); margin-bottom: .85rem; }
 .library-search-form label { font-weight: 650; }
+.library-grammar-search { max-width: 52rem; overflow-wrap: anywhere; }
+.library-grammar-search .library-search-form { display: grid; gap: .45rem; }
+.library-grammar-search .library-search-form > input, .library-grammar-search .library-search-form > select { max-width: 100%; }
+.library-grammar-search .memory-card h2 { font-size: clamp(1.35rem, 3vw, 1.8rem); line-height: 1.18; }
+.library-grammar-actions, .library-grammar-search .library-grammar-example { margin-top: .65rem; }
+.library-grammar-explanation { overflow-wrap: anywhere; white-space: pre-wrap; }
+.library-grammar-example dt { color: var(--muted); font-weight: 650; }
+.library-grammar-example dd { margin: .15rem 0 0; white-space: pre-wrap; }
+#library-grammar-error:empty { margin: 0; padding: 0; border: 0; }
 .library-selection-help { margin-bottom: .85rem; }
 .library-sources, .library-fragments { display: grid; gap: .7rem; list-style: none; margin: .55rem 0 0; padding: 0; }
 .library-sources h2, .library-fragment-position { font-size: clamp(1.35rem, 3vw, 1.8rem); line-height: 1.18; }
