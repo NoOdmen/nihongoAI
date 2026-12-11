@@ -584,7 +584,8 @@ function validN5Workload(data, profileId) {
     (data.workload.checks === undefined || amount(data.workload.checks)) &&
     (lessons === undefined || lessons && amount(lessons.ordinary) && amount(lessons.guided) &&
       amount(lessons.delayed) && count(lessons.legacyDelayed) &&
-      (lessons.topicDelayed === undefined || count(lessons.topicDelayed))) &&
+      (lessons.topicDelayed === undefined || count(lessons.topicDelayed)) &&
+      (lessons.topicDelayedTime === undefined || amount(lessons.topicDelayedTime))) &&
     [data.workload.audio, data.workload.speaking, data.workload.unavailable].every(count) &&
     Array.isArray(data.topics) && data.topics.every(topic => typeof topic?.id === 'string' && typeof topic.title === 'string' &&
       lesson(topic.lesson) && transfer(topic.transfer, ['ordinary', 'guided']) && transfer(topic.topicTransfer, ['recovery']) &&
@@ -594,13 +595,15 @@ function validN5Workload(data, profileId) {
           typeof skill.practice.title === 'string' && typeof skill.practice.available === 'boolean')));
 }
 
+function n5WorkloadEstimate({ estimate }) {
+  return estimate
+    ? `Ориентир ${formatStudyDuration(estimate.medianMs)}, от ${formatStudyDuration(estimate.lowerMs)} до ${formatStudyDuration(estimate.upperMs)}`
+    : 'Пока мало замеров для оценки времени';
+}
+
 function n5WorkloadAmount(title, value) {
-  const estimate = value.estimate;
   return `<p>${title} — <strong>${format(value.count)}</strong>${value.count
-    ? estimate
-      ? ` · Ориентир ${formatStudyDuration(estimate.medianMs)}, от ${formatStudyDuration(estimate.lowerMs)} до ${formatStudyDuration(estimate.upperMs)}`
-      : ' · Пока мало замеров для оценки времени'
-    : ''}</p>
+    ? ` · ${n5WorkloadEstimate(value)}` : ''}</p>
     ${value.count ? `<p class="meta">Измеренных заданий или карточек — ${format(value.samples)}, дней с замерами — ${format(value.days)}.</p>` : ''}`;
 }
 
@@ -660,11 +663,14 @@ function n5WorkloadTopicTransfer(topic) {
 
 function n5WorkloadLessonAmounts(lessons) {
   if (!lessons) return '';
+  const topicTime = lessons.topicDelayedTime;
   return `${lessons.ordinary.count ? n5WorkloadAmount('Ответы в обычных уроках', lessons.ordinary) : ''}
     ${lessons.guided.count ? n5WorkloadAmount('Ответы в пошаговых уроках', lessons.guided) : ''}
     ${lessons.delayed.count ? n5WorkloadAmount('Ответы в отложенных проверках пошаговых уроков', lessons.delayed) : ''}
     ${lessons.legacyDelayed ? `<p>Назначенные проверки после обычных уроков — <strong>${format(lessons.legacyDelayed)}</strong> · Отдельных замеров времени пока нет</p>` : ''}
-    ${lessons.topicDelayed === undefined ? '' : `<p data-n5-topic-delayed>Назначенные тематические проверки — <strong>${format(lessons.topicDelayed)}</strong> · Отдельных замеров времени пока нет</p>`}`;
+    ${lessons.topicDelayed === undefined ? '' : `<p data-n5-topic-delayed>Назначенные тематические проверки — <strong>${format(lessons.topicDelayed)}</strong>${
+      topicTime ? (topicTime.count ? ` · ${n5WorkloadEstimate(topicTime)}` : '') : ' · Отдельных замеров времени пока нет'}</p>
+       ${topicTime ? `<p class="meta" data-n5-topic-delayed-time>Измеренных проверок — ${format(topicTime.samples)}, дней с замерами — ${format(topicTime.days)}.</p>` : ''}`}`;
 }
 
 function renderN5Workload(active) {
@@ -1123,6 +1129,7 @@ const delayedCheckLabels = [
 const activityPaceLabels = new Map([
   ['lesson', 'Обычные уроки'], ['diagnostic', 'Стартовая диагностика'], ['review', 'Повторение ошибок'],
   ['guided', 'Пошаговые уроки'], ['delayed', 'Отложенные проверки'],
+  ['topicDelayed', 'Отложенные проверки по темам'],
   ['skillPractice', 'Текстовая практика по навыкам'], ['recoveryCheck', 'Самостоятельная текстовая проверка навыков'],
   ['cards', 'Карточки по расписанию'],
 ]);
@@ -1926,6 +1933,8 @@ function foundationsCurrent(active) {
 
 function renderFoundations(active, focus) {
   if (!foundationsCurrent(active)) return;
+  answerTimer?.close();
+  answerTimer = null;
   const title = main.querySelector('[data-supplemental-title]');
   const transfer = active.page === 'transfers';
   title.textContent = active.unit?.title ?? (transfer ? 'Отложенные проверки' : 'Кана и первые фразы');
@@ -2064,6 +2073,8 @@ function foundationSummary(active) {
 
 function renderFoundationPractice(active, focus) {
   if (!foundationsCurrent(active) || !active.round) return;
+  answerTimer?.close();
+  answerTimer = null;
   const { round, unit, workspace } = active;
   const practice = main.querySelector('#' + practicePanelId(active));
   const question = round.items[round.index];
@@ -2081,6 +2092,9 @@ function renderFoundationPractice(active, focus) {
   practice.innerHTML = question ? questionForm(question, round) : foundationSummary(active);
   main.querySelector('[data-supplemental-progress]').innerHTML = foundationProgress([unit], workspace.solved);
   if (keepFocus) practice.querySelector(focus)?.focus();
+  const form = question?.checkVersion && question.kind === 'input' && !round.attempt.pending &&
+    practice.querySelector('#transfer-answer-form');
+  if (form) answerTimer = mountAnswerTimer(practice, form);
 }
 
 function recordFoundationDraft(control) {
@@ -2104,7 +2118,9 @@ async function answerFoundation(active, answer) {
   }
   if (!attempt.pending) {
     attempt.answer = answer;
-    attempt.pending = { requestId: crypto.randomUUID(), answer, checkVersion: question.checkVersion };
+    attempt.pending = {
+      requestId: crypto.randomUUID(), answer, checkVersion: question.checkVersion, activeAnswerMs: answerTimer?.take(),
+    };
   }
   const pending = attempt.pending;
   pending.busy = true;
@@ -2125,6 +2141,7 @@ async function answerFoundation(active, answer) {
         answer: pending.answer,
         requestId: pending.requestId,
         checkVersion: pending.checkVersion,
+        activeAnswerMs: pending.activeAnswerMs,
       }),
     });
     if (!sameWorkspace()) return;

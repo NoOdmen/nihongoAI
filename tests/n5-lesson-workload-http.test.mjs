@@ -68,6 +68,7 @@ test('Сводка N5 учитывает этапы уроков и ровно �
     await assertTransfer(server, empty, meetingId, 'transfer-meeting-exhibition', 'ordinary', 'locked');
     assert.deepEqual(empty.workload.lessons, {
       ordinary: zeroEstimate(6), guided: zeroEstimate(8), delayed: zeroEstimate(0), legacyDelayed: 0, topicDelayed: 0,
+      topicDelayedTime: zeroEstimate(0),
     });
     const before = await call(server, 'progress/export');
     assert.deepEqual(await report(), empty);
@@ -94,6 +95,7 @@ test('Сводка N5 учитывает этапы уроков и ровно �
     await assertTransfer(server, classic, cafeId, 'transfer-cafe-soup', 'ordinary', 'waiting');
     assert.deepEqual(classic.workload.lessons, {
       ordinary: zeroEstimate(2), guided: zeroEstimate(0), delayed: zeroEstimate(0), legacyDelayed: 2, topicDelayed: 0,
+      topicDelayedTime: zeroEstimate(0),
     });
 
     await server.stop();

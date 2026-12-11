@@ -70,7 +70,10 @@ test('тематические проверки видны отдельно от
       transfers: new Map([[lessonId, schedule('meeting-review', 'Проверка урока', 'due')]]),
       topicTransfers,
     },
-    pace: [{ kind: 'lesson', samples: 8, days: 3, estimate: { medianMs: 2000, lowerMs: 1500, upperMs: 2500 } }],
+    pace: [
+      { kind: 'lesson', samples: 8, days: 3, estimate: { medianMs: 2000, lowerMs: 1500, upperMs: 2500 } },
+      { kind: 'topicDelayed', samples: 5, days: 4, estimate: { medianMs: 3000, lowerMs: 2500, upperMs: 4000 } },
+    ],
   });
   const [linked, standalone, finished, locked, unscheduled] = result.topics;
   assert.deepEqual(linked.transfer, { id: 'meeting-review', title: 'Проверка урока', status: 'due', dueAt, mode: 'ordinary' });
@@ -87,6 +90,7 @@ test('тематические проверки видны отдельно от
     delayed: { count: 0, samples: 0, days: 0, estimate: null },
     legacyDelayed: 1,
     topicDelayed: 2,
+    topicDelayedTime: { count: 2, samples: 5, days: 4, estimate: { medianMs: 6000, lowerMs: 5000, upperMs: 8000 } },
   });
 });
 

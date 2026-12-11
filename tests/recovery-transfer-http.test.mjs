@@ -106,13 +106,14 @@ test('Отложенная проверка N5 после трёх блоков 
     await request(peer, 'transfers', { ...attempt, requestId: randomUUID() }, 409);
     await post('transfers', { ...attempt, checkVersion: 'other-version', requestId: randomUUID() }, 409);
     await post('transfers', { ...attempt, answer: 'Слишком далеко', requestId: randomUUID() }, 400);
+    await post('transfers', { ...attempt, activeAnswerMs: 900_001, requestId: randomUUID() }, 400);
 
     const unknownAnswer = 'あのマフラーの持ち主はどなたですか。';
-    const pending = { ...attempt, answer: unknownAnswer, requestId: randomUUID() };
+    const pending = { ...attempt, answer: unknownAnswer, requestId: randomUUID(), activeAnswerMs: 3000 };
     const review = await post('transfers', pending);
     assert.deepEqual(review.result, { correct: false, status: 'review' });
     assert.ok(!review.solvedIds.includes(check.exercise.id));
-    assert.deepEqual(await post('transfers', pending), review);
+    assert.deepEqual(await post('transfers', { ...pending, activeAnswerMs: 12_000 }), review);
     const afterReview = await get('transfers');
     assert.equal(scheduled(afterReview.schedule).status, 'due');
     assert.equal(scheduled(afterReview.schedule).result.status, 'review');
@@ -120,12 +121,18 @@ test('Отложенная проверка N5 после трёх блоков 
     assert.equal(afterReview.units.find(item => item.id === unit.id).review.answer, unknownAnswer);
     const reviewedExport = await get('progress/export');
     assert.equal(reviewedExport.recoveryTransfers.attempts.length, 1);
+    assert.equal(reviewedExport.recoveryTransfers.attempts[0].activeAnswerMs, 3000);
     assert.equal(JSON.stringify(reviewedExport).includes(unknownAnswer), false);
     let activity = await get('study-activity?timeZone=UTC');
     const date = scheduled(afterReview.schedule).result.createdAt.slice(0, 10);
-    assert.equal(activity.days.find(day => day.date === date).delayedChecks.review, 1);
+    const reviewDay = activity.days.find(day => day.date === date);
+    assert.equal(reviewDay.delayedChecks.review, 1);
+    assert.equal(reviewDay.delayedChecks.activeMs, 3000);
+    assert.deepEqual(reviewDay.answerTime, { attempts: 1, activeMs: 3000 });
+    const { workload } = await get('n5-workload?timeZone=UTC');
+    assert.deepEqual(workload.lessons.topicDelayedTime, { count: 1, samples: 1, days: 1, estimate: null });
 
-    const correct = { ...attempt, requestId: randomUUID() };
+    const correct = { ...attempt, requestId: randomUUID(), activeAnswerMs: 5000 };
     const accepted = await post('transfers', correct);
     assert.equal(accepted.result.status, 'independent');
     assert.ok(accepted.solvedIds.includes(check.exercise.id));
@@ -135,13 +142,18 @@ test('Отложенная проверка N5 после трёх блоков 
     const completed = scheduled((await get('transfers')).schedule);
     assert.equal(completed.status, 'complete');
     const history = await get('progress/export');
-    assert.deepEqual(history.recoveryTransfers.attempts.map(({ status }) => status), ['review', 'independent']);
+    assert.deepEqual(history.recoveryTransfers.attempts.map(({ status, activeAnswerMs }) => [status, activeAnswerMs]), [
+      ['review', 3000], ['independent', 5000],
+    ]);
     assert.deepEqual(history.memory, snapshot.memory);
     assert.deepEqual(history.attempts, snapshot.attempts);
     activity = await get('study-activity?timeZone=UTC');
     const completionDay = activity.days.find(day => day.date === completed.result.createdAt.slice(0, 10));
     assert.equal(completionDay.delayedChecks.independent, 1);
     assert.equal(completionDay.delayedChecks.review, 0);
+    assert.equal(completionDay.delayedChecks.activeMs, 5000);
+    assert.equal(activity.days.reduce((total, day) => total + (day.answerTime?.activeMs ?? 0), 0), 8000);
+    assert.equal(activity.pace.periods[30].find(item => item.kind === 'topicDelayed').samples, 1);
 
     const backup = join(workspace, 'backup');
     const restoredProfile = join(workspace, 'restored');
@@ -151,6 +163,7 @@ test('Отложенная проверка N5 после трёх блоков 
     server = await launch(root, restoredProfile);
     assert.deepEqual(scheduled((await get('transfers')).schedule), completed);
     assert.deepEqual(await get('progress/export'), history);
+    assert.deepEqual((await get('study-activity?timeZone=UTC')).pace, activity.pace);
     assert.ok(!(await get(today)).steps.some(step => step.kind === 'transfers'));
   } finally {
     await Promise.all([server?.stop(), peer?.stop()]);
@@ -201,15 +214,40 @@ test('Двенадцать проверок N5 делят бюджет «Сег�
 
     await server.stop();
     {
-      const then = new Date(Date.now() - dueDelay - 3000).toISOString();
+      const dayMs = 86_400_000;
+      const now = Date.now();
+      const then = new Date(now - 7 * dayMs).toISOString();
       using database = new DatabaseSync(join(profile, progressFilename));
       const age = database.prepare('UPDATE recovery_practice_attempts SET created_at = ? WHERE request_id = ?');
       for (const id of practiceRequests) assert.equal(age.run(then, id).changes, 1);
+      const saveReview = database.prepare(`
+        INSERT INTO recovery_transfer_attempts
+          (request_id, topic_id, exercise_id, content_version, answer_sha256, status, review_answer, created_at)
+        VALUES (?, ?, ?, ?, 'fixture-hash', 'review', 'テスト', ?)
+      `);
+      const saveTime = database.prepare('INSERT INTO recovery_transfer_answer_times (request_id, active_ms) VALUES (?, ?)');
+      for (const [index, { version, units: [authored] }] of catalogs.slice(0, 5).entries()) {
+        const requestId = randomUUID();
+        const date = new Date(now - (1 + index % 3) * dayMs).toISOString();
+        saveReview.run(requestId, authored.topicId, authored.exercise.id, version, date);
+        saveTime.run(requestId, (index + 1) * 1000);
+      }
+      const { units: [authored] } = catalogs[0];
+      const retired = randomUUID();
+      saveReview.run(retired, authored.topicId, authored.exercise.id, 'retired-workload-test-v1', then);
+      saveTime.run(retired, 80_000);
     }
     server = await launch(root, profile);
     const shortPlan = await request(server, today, { minutes: 10 }, 200, 'PUT');
     assert.deepEqual(shortPlan.transfers, { due: catalogs.length, nextDueAt: null });
     await assertWorkload('due', catalogs.length);
+    const { workload } = await get('n5-workload?timeZone=UTC');
+    assert.deepEqual(workload.lessons.topicDelayedTime, {
+      count: 12, samples: 5, days: 3, estimate: { medianMs: 36_000, lowerMs: 24_000, upperMs: 48_000 },
+    });
+    assert.equal(workload.lessons.delayed.samples, 0);
+    const activity = await get('study-activity?timeZone=UTC');
+    assert.equal(activity.pace.periods[30].find(item => item.kind === 'topicDelayed').samples, 6);
     const plannedChecks = shortPlan.steps.filter(step => step.kind === 'transfers');
     assert.equal(plannedChecks.length, 1);
     assert.equal(plannedChecks[0].limit, 5);

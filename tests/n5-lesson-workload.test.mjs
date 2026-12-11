@@ -51,6 +51,7 @@ test('карта N5 показывает только связанные уро�
     delayed: { count: 0, samples: 0, days: 0, estimate: null },
     legacyDelayed: 0,
     topicDelayed: 0,
+    topicDelayedTime: { count: 0, samples: 0, days: 0, estimate: null },
   });
 });
 

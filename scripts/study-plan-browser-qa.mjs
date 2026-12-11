@@ -204,10 +204,12 @@ try {
   }
   const topicTransfer = workload.locator('[data-n5-topic-transfer]').filter({ hasText: referenceTransfer.title });
   const topicDelayed = workload.locator('[data-n5-topic-delayed]');
+  const topicTime = workload.locator('[data-n5-topic-delayed-time]');
   const showWorkload = () => page.getByText('Практика по темам N5', { exact: true }).click();
   await showWorkload();
   await topicDelayed.getByText('1', { exact: true }).waitFor();
-  await topicDelayed.filter({ hasText: 'Отдельных замеров времени пока нет' }).waitFor();
+  await topicDelayed.filter({ hasText: 'Пока мало замеров для оценки времени' }).waitFor();
+  await topicTime.filter({ hasText: 'Измеренных проверок — 0, дней с замерами — 0.' }).waitFor();
   await topicTransfer.filter({ hasText: 'Ожидает срока' }).locator('time').waitFor();
   assert.equal(await topicTransfer.getByRole('link').count(), 0);
   {
@@ -223,15 +225,43 @@ try {
   assert.equal(await checkLink.getAttribute('href'), '#/transfers/' + referenceTransfer.topicId);
   await checkLink.press('Enter');
   await page.getByRole('heading', { name: referenceTransfer.exercise.prompt, exact: true }).waitFor();
+  const submissions = [];
+  await page.route('**/api/transfers', async route => {
+    if (route.request().method() !== 'POST') return route.continue();
+    submissions.push(route.request().postDataJSON());
+    if (submissions.length !== 1) return route.continue();
+    const response = await route.fetch();
+    assert.equal(response.status(), 200);
+    await route.abort('connectionreset');
+  });
   await page.getByRole('textbox', { name: 'Ваш ответ' }).fill(referenceTransfer.exercise.answers[0]);
   await page.getByRole('button', { name: 'Проверить ответ', exact: true }).press('Enter');
+  await page.getByRole('button', { name: 'Повторить отправку', exact: true }).press('Enter');
   await page.locator('.feedback-title').getByText('Самостоятельная проверка пройдена', { exact: true }).waitFor();
+  assert.equal(submissions.length, 2);
+  assert.deepEqual(submissions[1], submissions[0]);
+  const { requestId, activeAnswerMs } = submissions[0];
+  assert.ok(Number.isInteger(activeAnswerMs) && activeAnswerMs >= 1 && activeAnswerMs <= 900000);
+  {
+    using database = new DatabaseSync(join(data, progressFilename));
+    const timings = database.prepare('SELECT request_id, active_ms FROM recovery_transfer_answer_times').all();
+    assert.equal(timings.length, 1);
+    assert.equal(timings[0].request_id, requestId);
+    assert.equal(timings[0].active_ms, activeAnswerMs);
+  }
+  await page.unroute('**/api/transfers');
   await openPlan(page);
   await showWorkload();
   await topicTransfer.filter({ hasText: 'Самостоятельная проверка пройдена' }).waitFor();
   assert.equal(await topicTransfer.getByRole('link').count(), 0);
   await topicDelayed.getByText('0', { exact: true }).waitFor();
+  await topicTime.filter({ hasText: 'Измеренных проверок — 1, дней с замерами — 1.' }).waitFor();
   assert.equal((await plan(page)).minutes, 10);
+  await page.getByRole('navigation').getByRole('link', { name: 'Прогресс', exact: true }).click();
+  await page.getByText('Темп по видам работы', { exact: true }).click();
+  await page.locator('[data-study-activity-pace-kind="topicDelayed"]')
+    .filter({ hasText: 'Отложенные проверки по темам' })
+    .getByText('Заданий с замером: 1 · Дней: 1', { exact: true }).waitFor();
 
   await server.stop();
   server = await launch(build, join(workspace, 'returning-profile'));

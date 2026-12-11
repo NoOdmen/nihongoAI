@@ -1569,6 +1569,10 @@ function localN5Workload(request) {
       const block = recoveryPractice.blocks.get(event.paceItem);
       return block?.level === 'N5' && event.paceVersion === block.version;
     }
+    if (event.paceKind === 'topicDelayed') {
+      const check = recoveryTransfers.byExercise.get(event.paceItem);
+      return Boolean(check && event.paceVersion === check.version && recoveryBank.topics.get(check.topicId)?.level === level.id);
+    }
     return event.paceVersion != null && lessonPaceItems.get(event.paceKind + ':' + event.paceItem) === event.paceVersion;
   }).map(event => event.paceKind === 'recoveryCheck' && event.paceVersion !== recoveryBank.version
     ? { ...event, paceVersion: recoveryBank.version } : event);
@@ -1773,12 +1777,15 @@ function submitSenseiRepairTransfer({ exerciseId, requestId, answer }, profileId
   }, solvedIds };
 }
 
-function submitRecoveryTransfer(check, { requestId, answer, checkVersion }, profileId, now) {
+function submitRecoveryTransfer(check, { requestId, answer, checkVersion, activeAnswerMs }, profileId, now) {
   if (checkVersion !== check.version) throw new RequestError(409, 'Проверка обновилась. Откройте её ещё раз.');
+  if (activeAnswerMs !== undefined && !isActiveAnswerMs(activeAnswerMs)) {
+    throw new RequestError(400, 'Не удалось сохранить время ответа.');
+  }
   const graded = gradeRecoveryPractice(check.exercise, answer);
   if (graded === null) throw new RequestError(400, 'Введите реплику на японском.');
   const status = graded === 'correct' ? 'independent' : 'review';
-  const receipt = progress.recoveryTransferProgress.record(check, { requestId, answer, status }, now);
+  const receipt = progress.recoveryTransferProgress.record(check, { requestId, answer, status, activeAnswerMs }, now);
   if (!receipt) throw new RequestError(409, 'Отложенная проверка ещё недоступна или уже изменилась.');
   const result = status === 'independent'
     ? { correct: true, status, explanation: check.exercise.explanation, source: check.source }

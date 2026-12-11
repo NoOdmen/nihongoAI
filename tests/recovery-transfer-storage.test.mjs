@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -23,14 +24,14 @@ const dueAt = '2026-03-30T01:00:00.000Z';
 test('перенос учитывает историю v32 и открывается через 72 часа после первого завершения всех нужных версий', () => {
   using database = new DatabaseSync(':memory:');
   migrateProgress(database);
-  database.exec('DROP TABLE recovery_transfer_attempts; PRAGMA user_version = 32;');
+  database.exec('DROP TABLE recovery_transfer_answer_times; DROP TABLE recovery_transfer_attempts; PRAGMA user_version = 32;');
   const practiceStore = openRecoveryPracticeProgress(database);
   practice(practiceStore, 1, 0, '2026-03-26T01:00:00.000Z');
   practice(practiceStore, 2, 1, '2026-03-26T14:00:00.000Z', 'correct', { id: 'block-writing', version: 'v1' });
   practice(practiceStore, 3, 1, '2026-03-26T17:00:00.000Z', 'incorrect');
   const previous = practiceStore.exportHistory();
   migrateProgress(database);
-  assert.equal(progressSchemaVersion, 33);
+  assert.equal(progressSchemaVersion, 34);
   assert.deepEqual(practiceStore.exportHistory(), previous);
 
   const store = openRecoveryTransferProgress(database);
@@ -45,6 +46,52 @@ test('перенос учитывает историю v32 и открывает
   assert.deepEqual(store.schedule([check, { ...check, requiredBlocks: [{ id: 'missing', version: 'v1' }] }], new Date(dueAt)),
     [{ status: 'due', dueAt }, { status: 'locked', dueAt: null }]);
   assert.equal(store.exportHistory(), null);
+});
+
+test('замеры v34 сохраняются вместе с обеими попытками и не обновляются при повторе', () => {
+  using database = new DatabaseSync(':memory:');
+  migrateProgress(database);
+  database.exec('DROP TABLE recovery_transfer_answer_times; PRAGMA user_version = 33;');
+  const practiceStore = openRecoveryPracticeProgress(database);
+  practice(practiceStore, 1, 0, '2026-03-26T01:00:00.000Z');
+  practice(practiceStore, 2, 1, '2026-03-27T01:00:00.000Z');
+  const earlier = attempt(3, 'review', 'ナナさんのものです');
+  database.prepare(`
+    INSERT INTO recovery_transfer_attempts
+      (request_id, topic_id, exercise_id, content_version, answer_sha256, status, review_answer, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(earlier.requestId, check.topicId, check.exercise.id, check.version,
+    createHash('sha256').update(earlier.answer).digest('hex'), earlier.status, earlier.answer, dueAt);
+  migrateProgress(database);
+  const store = openRecoveryTransferProgress(database);
+  const now = new Date('2026-03-31T12:00:00.000Z');
+  assert.deepEqual(store.record(check, { ...earlier, activeAnswerMs: 2000 }, now), { status: 'review', createdAt: dueAt });
+  assert.equal(Object.hasOwn(store.exportHistory().attempts[0], 'activeAnswerMs'), false);
+
+  const review = { ...attempt(4, 'review', 'あれはナナさんのものだと思います'), activeAnswerMs: 1 };
+  const independent = { ...attempt(5, 'independent', 'あれはナナさんのです'), activeAnswerMs: 900000 };
+  for (const activeAnswerMs of [0, -1, 900001, 1.5, '5', null]) {
+    assert.equal(store.record(check, { ...review, activeAnswerMs }, now), null);
+  }
+  assert.equal(store.exportHistory().attempts.length, 1);
+  assert.deepEqual(store.record(check, review, now), { status: 'review', createdAt: now.toISOString() });
+  assert.deepEqual(store.record(check, { ...review, activeAnswerMs: 5000 }, now), { status: 'review', createdAt: now.toISOString() });
+
+  database.exec(`
+    CREATE TEMP TRIGGER fail_transfer_time BEFORE INSERT ON recovery_transfer_answer_times
+    BEGIN SELECT RAISE(ABORT, 'fixture failure'); END;
+  `);
+  assert.throws(() => store.record(check, independent, now), /fixture failure/u);
+  assert.equal(store.status(check, now).status, 'due');
+  assert.equal(store.exportHistory().attempts.length, 2);
+  database.exec('DROP TRIGGER fail_transfer_time');
+  assert.deepEqual(store.record(check, independent, now), { status: 'independent', createdAt: now.toISOString() });
+  assert.deepEqual(store.record(check, { ...independent, activeAnswerMs: 5000 }, now),
+    { status: 'independent', createdAt: now.toISOString() });
+  assert.deepEqual(store.exportHistory().attempts.map(row => [row.status, row.activeAnswerMs]), [
+    ['review', undefined], ['review', 1], ['independent', 900000],
+  ]);
+  assert.deepEqual(database.prepare('PRAGMA foreign_key_check').all(), []);
 });
 
 test('разбор сохраняется приватно, а независимая попытка закрывает только свою версию', () => {

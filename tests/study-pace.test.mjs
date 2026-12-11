@@ -58,6 +58,32 @@ test('темп требует пять разных заданий в три р�
   assert.deepEqual(row(buildStudyPace(fourItems, local), 7), { kind: 'lesson', samples: 4, days: 3, estimate: null });
 });
 
+test('тематические проверки имеют отдельные замеры от проверок пошаговых уроков', () => {
+  const topicSamples = [
+    sample('shared', firstWeekDay, 100, { kind: 'topicDelayed' }),
+    sample('shared', '2026-12-06', 250, { kind: 'topicDelayed', id: 'later-shared' }),
+    sample('shared', '2026-12-06', 200, { kind: 'topicDelayed', id: 'current-shared', version: 'v2' }),
+    sample('next', '2026-12-07', 300, { kind: 'topicDelayed' }),
+    sample('third', '2026-12-07', 400, { kind: 'topicDelayed' }),
+  ];
+  const companion = [
+    sample('shared', firstWeekDay, 2000, { kind: 'delayed' }),
+    sample('fifth', '2026-12-07', 4000, { kind: 'delayed' }),
+  ];
+  const incomplete = buildStudyPace([...topicSamples, ...companion], local);
+  assert.deepEqual(row(incomplete, 7, 'topicDelayed'), { kind: 'topicDelayed', samples: 4, days: 3, estimate: null });
+  const complete = buildStudyPace([
+    ...topicSamples, ...companion, sample('fifth', '2026-12-07', 500, { kind: 'topicDelayed' }),
+  ], local);
+  for (const days of [7, 30]) {
+    assert.deepEqual(row(complete, days, 'topicDelayed'), {
+      kind: 'topicDelayed', samples: 5, days: 3,
+      estimate: { medianMs: 300, lowerMs: 200, upperMs: 400 },
+    });
+    assert.deepEqual(row(complete, days, 'delayed'), { kind: 'delayed', samples: 2, days: 2, estimate: null });
+  }
+});
+
 test('отчёт возвращает поддерживаемые виды в фиксированном порядке, включая пустые', () => {
   const samples = [sample('shared', firstWeekDay, 500, { kind: 'guided' }),
     sample('shared', firstWeekDay, 300, { kind: 'diagnostic' })];
@@ -67,7 +93,7 @@ test('отчёт возвращает поддерживаемые виды в �
   assert.equal(localPace.minimumDays, 3);
   for (const span of [7, 30]) {
     assert.deepEqual(localPace.periods[span].map(({ kind }) => kind),
-      ['lesson', 'diagnostic', 'review', 'guided', 'delayed', 'skillPractice', 'recoveryCheck', 'cards']);
+      ['lesson', 'diagnostic', 'review', 'guided', 'delayed', 'topicDelayed', 'skillPractice', 'recoveryCheck', 'cards']);
     assert.deepEqual(classicPace.periods[span].map(({ kind }) => kind), ['lesson', 'diagnostic', 'review']);
     assert.deepEqual(row(localPace, span, 'cards'), { kind: 'cards', samples: 0, days: 0, estimate: null });
     assert.deepEqual(row(localPace, span, 'guided'), { kind: 'guided', samples: 1, days: 1, estimate: null });
