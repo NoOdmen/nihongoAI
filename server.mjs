@@ -1431,14 +1431,18 @@ function localN5Workload(request) {
   const events = history.events.filter(event => {
     if (event.paceKind === 'cards') return true;
     if (event.paceKind === 'recoveryCheck') {
-      return event.paceVersion === recoveryBank.version && recoveryBank.questions.get(event.paceItem)?.level === 'N5';
+      const current = recoveryBank.questions.get(event.paceItem);
+      const recorded = recoveryEditions.get(event.paceVersion)?.questions.get(event.paceItem);
+      // Appended editions share the same question objects for unchanged items.
+      return current?.level === 'N5' && recorded === current;
     }
     if (event.paceKind === 'skillPractice') {
       const block = recoveryPractice.blocks.get(event.paceItem);
       return block?.level === 'N5' && event.paceVersion === block.version;
     }
     return event.paceVersion != null && lessonPaceItems.get(event.paceKind + ':' + event.paceItem) === event.paceVersion;
-  });
+  }).map(event => event.paceKind === 'recoveryCheck' && event.paceVersion !== recoveryBank.version
+    ? { ...event, paceVersion: recoveryBank.version } : event);
   const { pace } = period.summarize({ ...history, events, delayedResults: [] });
   const lessonWork = {
     course, lessonRoutes, progress: progress.snapshot(),

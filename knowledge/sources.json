@@ -6211,6 +6211,381 @@
           ]
         }
       ]
+    },
+    {
+      "id": "nihongoai-recovery-recheck-n4-requests",
+      "title": "Новые пробы N4. て-форма и просьбы",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-recheck-n4-requests-v1",
+          "locator": "knowledge/recovery-recheck-n4-requests.json",
+          "sha256": "0eb03dc5dbdb54c2d334e0d747f4d1125ac1477bf8ee1ddc74596a297ad919fe",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские ситуации, формулировки и ответы NihongoAI для независимой повторной проверки.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "Повторная диагностика N4",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-n4-recheck-requests-grammar-luggage",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "aa466bc636fc872aaa9cefaf9b59cf7ab1deb7c6af3c76d3409677c1f5cd9a5f"
+                },
+                {
+                  "id": "recovery-n4-recheck-requests-grammar-box",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "8428ddd91c05cc45ee61ca92e714166b6b989bacd7cccb0bf37dad4bd91f1532"
+                },
+                {
+                  "id": "recovery-n4-recheck-requests-vocab-sorting",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "ef9ae5390c55facaa2cba7bf7480fbb83390db502d53b23e14f4676da77a4fce"
+                },
+                {
+                  "id": "recovery-n4-recheck-requests-vocab-key",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "39ec3c6decd5a5013542df7e75095de3509277e603cfc028975731eda841ecef"
+                },
+                {
+                  "id": "recovery-n4-recheck-requests-kana-clip",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/4"
+                  },
+                  "sha256": "9a41518370429d9f932b3c4e94fe600a5b70608aac95bd1699b04b7f1cbec119"
+                },
+                {
+                  "id": "recovery-n4-recheck-requests-kana-continue",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/5"
+                  },
+                  "sha256": "872238d2d96bb8b41d38507373600737485a1503cac609ba2cd47dd384e53cdd"
+                },
+                {
+                  "id": "recovery-n4-recheck-requests-writing-deadline",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/6"
+                  },
+                  "sha256": "02f8e85d0ce4ae578e9da2e479e2be366833e4e08f8fd6668a256fd4c21ac45a"
+                },
+                {
+                  "id": "recovery-n4-recheck-requests-writing-shelf",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/7"
+                  },
+                  "sha256": "9d84efe66cf242bc8bfe7e4c6fc7abfcce15d4077f7fbd36aacef6f299e976a7"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-recheck-n4-permission",
+      "title": "Новые пробы N4. Разрешение и запрет",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-recheck-n4-permission-v1",
+          "locator": "knowledge/recovery-recheck-n4-permission.json",
+          "sha256": "9cf3df08703ef0a6c43cfe2e1996147a738e44aed5aed43123809d9e02520f9b",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские ситуации, формулировки и ответы NihongoAI для независимой повторной проверки.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "Повторная диагностика N4",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-n4-recheck-permission-close-window",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "4dc49573d1454403f76a20c807a407aca8cf9526bfaddcea46acda8c30af880e"
+                },
+                {
+                  "id": "recovery-n4-recheck-permission-bus-door",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "176956bd856d50c02a656d1212f1621a977d5bd9facadaf01c99d9cbd43b2431"
+                },
+                {
+                  "id": "recovery-n4-recheck-permission-in-use",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "2ea1c7b26c33909461d0ad9e9a65b2959f0d7b6fac731fb67c4fd65b5694b4aa"
+                },
+                {
+                  "id": "recovery-n4-recheck-permission-without-fail",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "2ca109df6c79ad45b04a46319addf93657014772c97d36bc2400d50bfbd86fc8"
+                },
+                {
+                  "id": "recovery-n4-recheck-permission-required-reading",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/4"
+                  },
+                  "sha256": "aeebc9ebf899a0c8099115d486f56d0d54d1b991670a7bd95f17064a4944f5bf"
+                },
+                {
+                  "id": "recovery-n4-recheck-permission-safety-reading",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/5"
+                  },
+                  "sha256": "315717be80c7e967dd183ed24bf48377ae962d25ba3e2a47f92a9d03f45ef39d"
+                },
+                {
+                  "id": "recovery-n4-recheck-permission-workshop-child",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/6"
+                  },
+                  "sha256": "8b3ddc141fa4cbb921e66d58ff4bc92c8e6d282f0b94439d610ebd6f0910aa69"
+                },
+                {
+                  "id": "recovery-n4-recheck-permission-lunch-rooms",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/7"
+                  },
+                  "sha256": "e72e2a6b32dcf114435dc6ca2521f067d4bb3cd6e9d02a8e2fffa9c3294975b7"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-recheck-n4-plans-reasons",
+      "title": "Новые пробы N4. Планы и причины",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-recheck-n4-plans-reasons-v1",
+          "locator": "knowledge/recovery-recheck-n4-plans-reasons.json",
+          "sha256": "ea81a580e8c94f8a8fcf46c83265e345ef236762b25e5f4b50b0236e272b88fe",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские ситуации, формулировки и ответы NihongoAI для независимой повторной проверки.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "Повторная диагностика N4",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-n4-recheck-learning-to-cook",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "faed1fd62935c354ad9d91d97cd322706e593f22375f9eeb61657d42e481c5f4"
+                },
+                {
+                  "id": "recovery-n4-recheck-shop-opening-plan",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "700316f44b46d9f89fd8d8b337c7a27c59b67e0d97cc7ab3b1354946b9c1bb96"
+                },
+                {
+                  "id": "recovery-n4-recheck-not-a-good-time",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "cba7294b8c04579820ea2f9cfd0a8b130fcd523beb3560ccb14c8bf18e18ed38"
+                },
+                {
+                  "id": "recovery-n4-recheck-earlier-preparation",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "4ba00ca8d506ef2ba9e27a34af230c95fd4a0d23dc0ed2c99b856eadd353f7b5"
+                },
+                {
+                  "id": "recovery-n4-recheck-photos-for-exhibition",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/4"
+                  },
+                  "sha256": "512fb8548b9db5d84c1c53d6fc836710fb05e661436eb7381fac65376abaca5e"
+                },
+                {
+                  "id": "recovery-n4-recheck-lunch-if-windy",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/5"
+                  },
+                  "sha256": "78f1bfd38bb8c16290f18e31bbfb110b4344ec25d233a88f55b7169eff2ad91f"
+                },
+                {
+                  "id": "recovery-n4-recheck-not-buying-a-phone",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/6"
+                  },
+                  "sha256": "f9ba32b6d22ea52ea9142931350e810cc659ab029d1e5ceb7108694ff268e4c9"
+                },
+                {
+                  "id": "recovery-n4-recheck-return-by-evening",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/7"
+                  },
+                  "sha256": "e1b64500addbcd4d7849ea26f27acc81e4a15a1ec48ec957a030252c7d750f19"
+                },
+                {
+                  "id": "recovery-n4-recheck-back-entrance-reason",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/8"
+                  },
+                  "sha256": "a589cfba4558ce2dbda110c2707e2ff01528b32e7e805f0fe41c134cd3ba7b2c"
+                },
+                {
+                  "id": "recovery-n4-recheck-dangerous-road-reason",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/9"
+                  },
+                  "sha256": "bfefb3549b497dde73aeb4f245c3c82d17d2ce83bbee729fa1463ccf3d7af1f1"
+                },
+                {
+                  "id": "recovery-n4-recheck-missing-receipt",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/10"
+                  },
+                  "sha256": "3ef75a80f22c2e3e9f14c49f45029e51bc5d4e84e8be986d305574b26bfdc09b"
+                },
+                {
+                  "id": "recovery-n4-recheck-help-carry-the-desk",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/11"
+                  },
+                  "sha256": "489bd7710bd3d1bd2964ad2f1679ba9dd386bb362042752e2c850a419539bafc"
+                },
+                {
+                  "id": "recovery-n4-recheck-camera-before-the-boat",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/12"
+                  },
+                  "sha256": "68e642a295589dde3ed5a9bb32e0ed3eaffdcddaf92435c56b02809fcc7ae21b"
+                },
+                {
+                  "id": "recovery-n4-recheck-bench-after-rain",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/13"
+                  },
+                  "sha256": "c2d06f5421812248c5ebec473ee44132b457727584dc1a678b254e1d81cb9463"
+                },
+                {
+                  "id": "recovery-n4-recheck-jacket-in-cold-hall",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/14"
+                  },
+                  "sha256": "8d5d09f39d16ffc16f9d908e1d6fd2113b53896ad8babb0c759067f79db65a0b"
+                },
+                {
+                  "id": "recovery-n4-recheck-presentation-ended-early",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/15"
+                  },
+                  "sha256": "57cc5931a1066d92db24fdf977de48437a8e3e706db8de0d7ac8c07272f22210"
+                }
+              ]
+            }
+          ]
+        }
+      ]
     }
   ]
 }

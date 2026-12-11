@@ -23,25 +23,32 @@ test('Прежние банки неизменны, а текущий покры
   const heardBank = editions.get('recovery-v3');
   const voiceBank = editions.get('recovery-v4');
   const deepBank = editions.get('recovery-v5');
+  const n5Bank = editions.get('recovery-v6');
   assert.equal(original.questions.size, 56);
   assert.equal(textBank.questions.size, 146);
   assert.equal(heardBank.questions.size, 176);
   assert.equal(voiceBank.questions.size, 204);
   assert.equal(deepBank.questions.size, 248);
-  assert.equal(current.version, 'recovery-v6');
-  assert.equal(current.questions.size, 320);
+  assert.equal(n5Bank.questions.size, 320);
+  assert.equal(current.version, 'recovery-v7');
+  assert.equal(current.questions.size, 352);
   assert.equal(assets.size, 45);
   for (const [id, question] of original.questions) assert.deepEqual(current.questions.get(id), question);
   for (const [id, question] of textBank.questions) assert.deepEqual(current.questions.get(id), question);
   for (const [id, question] of heardBank.questions) assert.deepEqual(current.questions.get(id), question);
   for (const [id, question] of voiceBank.questions) assert.deepEqual(current.questions.get(id), question);
   for (const [id, question] of deepBank.questions) assert.deepEqual(current.questions.get(id), question);
-  const fresh = [...current.questions.values()].filter(question => !deepBank.questions.has(question.id));
-  assert.equal(fresh.length, 72);
-  assert.ok(fresh.every(question => question.level === 'N5'));
-  const writing = fresh.filter(question => question.skillId === 'writing');
-  assert.equal(writing.length, 12);
-  assert.ok(writing.every(question => question.kind === 'input'));
+  for (const [id, question] of n5Bank.questions) assert.equal(current.questions.get(id), question);
+  for (const [previous, expanded, level, total, written] of [
+    [deepBank, n5Bank, 'N5', 72, 12], [n5Bank, current, 'N4', 32, 6],
+  ]) {
+    const fresh = [...expanded.questions.values()].filter(question => !previous.questions.has(question.id));
+    assert.equal(fresh.length, total);
+    assert.ok(fresh.every(question => question.level === level));
+    const writing = fresh.filter(question => question.skillId === 'writing');
+    assert.equal(writing.length, written);
+    assert.ok(writing.every(question => question.kind === 'input'));
+  }
 
   const pairs = new Map();
   for (const { topicId, skillId } of current.questions.values()) {
@@ -50,7 +57,7 @@ test('Прежние банки неизменны, а текущий покры
   }
   const expected = new Map([...current.topics.values()].flatMap(topic => topic.skillIds
     .map(skillId => [recoveryPracticeKey(topic.id, skillId),
-      topic.level === 'N5' && skillId !== 'listening' && skillId !== 'speaking' ? 4 : 2])));
+      ['N5', 'N4'].includes(topic.level) && skillId !== 'listening' && skillId !== 'speaking' ? 4 : 2])));
   assert.equal(expected.size, 124);
   assert.deepEqual(new Set(pairs.keys()), new Set(expected.keys()));
   assert.deepEqual(new Set(practice.byTopicSkill.keys()), new Set(expected.keys()));
@@ -103,7 +110,7 @@ test('Межнавыковая практика дополняет пробел 
   const target = item => item.practiceBlockId === 'practice-n4-te-request';
   const answers = [...current.questions.values()].filter(item => item.topicId === 'n4-te-form-and-requests' &&
     item.skillId === 'grammar').map(item => ({ exerciseId: item.id, topicId: item.topicId, status: 'correct' }));
-  assert.equal(answers.length, 2);
+  assert.equal(answers.length, 4);
   assert.ok(practice([]).some(target));
   assert.ok(practice([answers[0], { ...answers[1], practice: true }]).some(target));
   assert.ok(!practice(answers).some(target));

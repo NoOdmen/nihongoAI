@@ -73,7 +73,7 @@ test('Правильная практика N4 открывает явную п�
     const practiced = await call(server, 'recovery-practice', correctInput);
     assert.equal(practiced.feedback.status, 'correct');
     const topic = { id: source.topicId, title: clean.block.topicTitle, level: 'N4' };
-    const remaining = 2;
+    const remaining = 4;
     const expectedTarget = { ...topic, remaining };
     assert.deepEqual(practiced.recheck, { ...expectedTarget, active: false });
     assert.deepEqual(await call(server, 'recovery-practice', correctInput), practiced);
@@ -87,44 +87,48 @@ test('Правильная практика N4 открывает явную п�
     assert.deepEqual(preview.target, expectedTarget);
     assert.equal(preview.step, 'intro');
     assert.deepEqual(await call(server, 'progress/export'), afterPractice);
-    const start = startCommand(preview, { level: expectedTarget.level, topicId: expectedTarget.id });
-    let view = await call(server, 'recovery', start);
-    assert.deepEqual(view.targetTopic, topic);
-    assert.equal(view.progress.limit, remaining);
-    assert.deepEqual(await call(server, 'recovery', start), view);
+    let view = preview;
     const seen = new Set();
-    for (let index = 0; index < remaining; index++) {
-      assert.equal(view.step, 'question');
-      assert.equal(view.skillId, source.skillId);
-      assert.equal(view.question.level, 'N4');
-      assert.equal(view.question.topicId, source.topicId);
-      assert.equal(view.question.practice, false);
-      assert.ok(!seen.has(view.question.id));
-      seen.add(view.question.id);
-      const offered = await call(server, practicePath);
-      assert.deepEqual(offered.recheck, { ...topic, remaining: remaining - index - 1, active: true });
-      if (index === remaining - 1) {
-        await server.stop();
-        server = await launch(root, profile);
-        assert.deepEqual(await call(server, practicePath), offered);
-        const resumed = await call(server, skillPath);
-        assert.deepEqual(resumed.question, view.question);
-        assert.deepEqual(resumed.targetTopic, topic);
+    for (let session = 0; session < remaining / 2; session++) {
+      const start = startCommand(view, { level: topic.level, topicId: topic.id });
+      view = await call(server, 'recovery', start);
+      assert.deepEqual(view.targetTopic, topic);
+      assert.equal(view.progress.limit, 2);
+      if (session === 0) assert.deepEqual(await call(server, 'recovery', start), view);
+      for (let index = 0; index < 2; index++) {
+        assert.equal(view.step, 'question');
+        assert.equal(view.skillId, source.skillId);
+        assert.equal(view.question.level, 'N4');
+        assert.equal(view.question.topicId, source.topicId);
+        assert.equal(view.question.practice, false);
+        assert.ok(!seen.has(view.question.id));
+        seen.add(view.question.id);
+        const offered = await call(server, practicePath);
+        assert.deepEqual(offered.recheck, { ...topic, remaining: remaining - seen.size, active: true });
+        if (seen.size === remaining) {
+          await server.stop();
+          server = await launch(root, profile);
+          assert.deepEqual(await call(server, practicePath), offered);
+          const resumed = await call(server, skillPath);
+          assert.deepEqual(resumed.question, view.question);
+          assert.deepEqual(resumed.targetTopic, topic);
+        }
+        const answer = questions.get(view.question.id).answers[0];
+        view = await call(server, 'recovery', command(view, 'answer', { exerciseId: view.question.id, answer }));
+        assert.equal(view.feedback.status, 'correct');
+        view = await call(server, 'recovery', command(view, 'advance'));
       }
-      const answer = questions.get(view.question.id).answers[0];
-      view = await call(server, 'recovery', command(view, 'answer', { exerciseId: view.question.id, answer }));
-      assert.equal(view.feedback.status, 'correct');
-      view = await call(server, 'recovery', command(view, 'advance'));
+      assert.equal(view.step, 'complete');
+      assert.deepEqual(view.result.targetTopic, topic);
+      assert.equal(view.result.highestSupportedLevel, null);
     }
-    assert.equal(view.step, 'complete');
-    assert.deepEqual(view.result.targetTopic, topic);
-    assert.equal(view.result.highestSupportedLevel, null);
+    assert.equal(seen.size, remaining);
     const exhausted = await call(server, practicePath);
     assert.deepEqual(exhausted.recheck, { ...topic, remaining: 0, active: false });
     assert.deepEqual(await call(server, 'recovery-practice', correctInput), exhausted);
     const final = await call(server, 'progress/export');
     assert.deepEqual(final.recoveryPractice, afterPractice.recoveryPractice);
-    assert.equal(final.recovery.sessions.length, 1);
+    assert.equal(final.recovery.sessions.length, 2);
     await call(server, 'recovery', startCommand(view, { level: 'N4', topicId: topic.id }), 409);
     const ordinary = await call(server, 'recovery', startCommand(view, { level: 'N4' }));
     assert.equal(ordinary.step, 'question');

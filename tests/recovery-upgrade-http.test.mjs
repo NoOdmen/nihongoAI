@@ -19,7 +19,7 @@ const knowledge = join(root, 'knowledge');
 const course = loadCourse(join(root, 'public', 'course.json'));
 const registry = loadSourceRegistry(join(knowledge, 'sources.json'));
 const coverage = loadCourseCoverage(join(knowledge, 'coverage.json'), course, verifyCourseAssessment(course, registry));
-const { editions } = loadRecoveryEditions(knowledge, coverage, registry);
+const { current, editions } = loadRecoveryEditions(knowledge, coverage, registry);
 
 async function request(server, path, input) {
   const response = await fetch(server.url + '/api/' + path, input === undefined ? {} : {
@@ -39,7 +39,7 @@ const command = (view, action, changes) => ({
   requestId: randomUUID(), action, ...changes,
 });
 
-function seedPriorProfile(directory, oldBank, skillId, exhaustN5 = false) {
+function seedPriorProfile(directory, oldBank, skillId, { level = 'N5', topicId, exhaust = false, measure = false } = {}) {
   const progress = openProgress(join(directory, progressFilename), course);
   const store = progress.recoveryProgress;
   const profileId = progress.profileId();
@@ -47,21 +47,25 @@ function seedPriorProfile(directory, oldBank, skillId, exhaustN5 = false) {
   try {
     const accept = (action, extra) => {
       const request = command({ profileId, skillId, version: oldBank.version, revision: state?.revision ?? 0 }, action, extra);
-      const signature = JSON.stringify([action, action === 'start' ? request.level : request.exerciseId,
-        action === 'answer' ? request.answer : null]);
-      state = store.record(skillId, oldBank.version, { requestId: request.requestId, expectedRevision: request.revision, signature },
+      const signatureFields = [action, action === 'start' ? request.level : request.exerciseId,
+        action === 'answer' ? request.answer : null];
+      if (request.topicId) signatureFields.push(request.topicId);
+      const record = { requestId: request.requestId, expectedRevision: request.revision, signature: JSON.stringify(signatureFields),
+        ...(measure && action === 'answer' ? { activeAnswerMs: 1250 } : {}) };
+      state = store.record(skillId, oldBank.version, record,
         (saved, time) => applyRecoveryAction(oldBank, saved, request, time)).state;
       return request;
     };
-    if (exhaustN5) {
-      const oldN5 = new Set([...oldBank.questions.values()]
-        .filter(question => question.level === 'N5' && question.skillId === skillId).map(question => question.id));
+    const start = () => accept('start', { level, ...(topicId ? { topicId } : {}) });
+    if (exhaust) {
+      const oldQuestions = new Set([...oldBank.questions.values()].filter(question =>
+        question.level === level && question.skillId === skillId && (!topicId || question.topicId === topicId)).map(question => question.id));
       const seen = new Set();
-      while (seen.size < oldN5.size) {
-        accept('start', { level: 'N5' });
+      while (seen.size < oldQuestions.size) {
+        start();
         while (state.step === 'question') {
           const question = oldBank.questions.get(state.exerciseId);
-          assert.ok(oldN5.has(question.id) && !seen.has(question.id));
+          assert.ok(oldQuestions.has(question.id) && !seen.has(question.id));
           assert.equal(state.practice, false);
           const wrong = question.options?.find(option => !question.answers.includes(option)) ?? 'れんしゅうちゅう';
           accept('answer', { exerciseId: question.id, answer: wrong });
@@ -73,7 +77,7 @@ function seedPriorProfile(directory, oldBank, skillId, exhaustN5 = false) {
       }
       return { profileId, history: store.history(skillId), seen };
     }
-    accept('start', { level: 'N5' });
+    start();
     const exerciseId = state.exerciseId;
     const firstAnswer = accept('answer', { exerciseId, answer: oldBank.questions.get(exerciseId).answers[0] });
     return { profileId, state, firstAnswer };
@@ -82,23 +86,29 @@ function seedPriorProfile(directory, oldBank, skillId, exhaustN5 = false) {
   }
 }
 
-for (const version of ['recovery-v1', 'recovery-v2', 'recovery-v3', 'recovery-v4', 'recovery-v5']) test(`Открытая проверка ${version} сохраняется при переходе на v6`, async () => {
+for (const version of ['recovery-v1', 'recovery-v2', 'recovery-v3', 'recovery-v4', 'recovery-v5', 'recovery-v6']) test(`Открытая проверка ${version} сохраняется при переходе на v7`, async () => {
   const oldBank = editions.get(version);
   const skillId = version === 'recovery-v3' ? 'listening' : 'grammar';
   const urlPath = 'recovery?skill=' + skillId;
   const workspace = await mkdtemp(join(tmpdir(), 'nihongo-recovery-upgrade-'));
   const profile = join(workspace, 'profile');
   await mkdir(profile);
-  const previous = seedPriorProfile(profile, oldBank, skillId);
+  const measured = version === 'recovery-v6';
+  const previous = seedPriorProfile(profile, oldBank, skillId, { measure: measured });
   let server = await launch(root, profile);
   try {
     const overview = await ok(server, 'recovery');
     let view = await ok(server, urlPath);
-    assert.equal(overview.version, 'recovery-v6');
+    assert.equal(overview.version, current.version);
     assert.equal(view.version, version);
     assert.equal(view.profileId, previous.profileId);
     assert.equal(view.step, 'feedback');
     assert.deepEqual(view.feedback, previous.state.feedback);
+    if (measured) {
+      const workload = await ok(server, 'n5-workload?timeZone=UTC');
+      assert.equal(workload.workload.checks.samples, 1);
+      assert.equal(workload.workload.checks.days, 1);
+    }
     const premature = command(view, 'start', { version: view.startVersion, revision: view.startRevision, level: 'N5' });
     assert.equal((await request(server, 'recovery', premature)).status, 409);
 
@@ -116,7 +126,7 @@ for (const version of ['recovery-v1', 'recovery-v2', 'recovery-v3', 'recovery-v4
     const firstSession = view.history[0];
     const start = command(view, 'start', { version: view.startVersion, revision: view.startRevision, level: 'N5' });
     const [expanded, repeated] = await Promise.all([ok(server, 'recovery', start), ok(server, 'recovery', start)]);
-    assert.equal(expanded.version, 'recovery-v6');
+    assert.equal(expanded.version, current.version);
     assert.equal(expanded.question.level, 'N5');
     assert.equal(expanded.question.practice, false);
     assert.ok(!firstSession.attempts.some(attempt => attempt.exerciseId === expanded.question.id));
@@ -140,7 +150,7 @@ for (const version of ['recovery-v1', 'recovery-v2', 'recovery-v3', 'recovery-v4
     assert.deepEqual(view.history[1], firstSession);
     assert.deepEqual(view.result.evidenceBands, firstSession.evidenceBands);
     const exported = await ok(server, 'progress/export');
-    assert.deepEqual(exported.recovery.sessions.map(item => item.version), [version, 'recovery-v6']);
+    assert.deepEqual(exported.recovery.sessions.map(item => item.version), [version, current.version]);
   } finally {
     await server.stop();
     await rm(workspace, { recursive: true, force: true, maxRetries: 3 });
@@ -151,13 +161,12 @@ test('После исчерпания проб v5 открываются нов�
   const skillId = 'kana';
   const urlPath = 'recovery?skill=' + skillId;
   const oldBank = editions.get('recovery-v5');
-  const newBank = editions.get('recovery-v6');
   const workspace = await mkdtemp(join(tmpdir(), 'nihongo-recovery-recheck-'));
   const profile = join(workspace, 'profile');
   let server;
   try {
     await mkdir(profile);
-    const previous = seedPriorProfile(profile, oldBank, skillId, true);
+    const previous = seedPriorProfile(profile, oldBank, skillId, { exhaust: true });
     assert.equal(previous.seen.size, 12);
     server = await launch(root, profile);
     const completed = await ok(server, urlPath);
@@ -167,12 +176,12 @@ test('После исчерпания проб v5 открываются нов�
     }));
     const fresh = new Set();
     for (let attempt = 0; attempt < 2; attempt++) {
-      assert.equal(view.version, 'recovery-v6');
+      assert.equal(view.version, current.version);
       assert.equal(view.question.level, 'N5');
       assert.equal(view.question.practice, false);
       assert.ok(!oldBank.questions.has(view.question.id) && !fresh.has(view.question.id));
       fresh.add(view.question.id);
-      const question = newBank.questions.get(view.question.id);
+      const question = current.questions.get(view.question.id);
       view = await ok(server, 'recovery', command(view, 'answer', { exerciseId: question.id, answer: question.answers[0] }));
       assert.equal(view.feedback.status, 'correct');
       assert.equal(view.feedback.practice, false);
@@ -188,5 +197,50 @@ test('После исчерпания проб v5 открываются нов�
   } finally {
     await server?.stop();
     await rm(workspace, { recursive: true, force: true, maxRetries: 3 });
+  }
+});
+
+test('После двух использованных проб N4 из v6 открываются две новые по той же теме', async () => {
+  const skillId = 'writing';
+  const topicId = 'n4-te-form-and-requests';
+  const level = 'N4';
+  const oldBank = editions.get('recovery-v6');
+  const path = 'recovery?' + new URLSearchParams({ skill: skillId, level, topic: topicId });
+  const profile = await mkdtemp(join(tmpdir(), 'nihongo-recovery-n4-recheck-'));
+  let server;
+  try {
+    const previous = seedPriorProfile(profile, oldBank, skillId, { level, topicId, exhaust: true });
+    assert.equal(previous.seen.size, 2);
+    server = await launch(root, profile);
+    const saved = await ok(server, path);
+    assert.equal(saved.version, oldBank.version);
+    assert.equal(saved.target.remaining, 2);
+    assert.deepEqual(saved.history, previous.history);
+    let view = await ok(server, 'recovery', command(saved, 'start', {
+      version: saved.startVersion, revision: saved.startRevision, level, topicId,
+    }));
+    assert.equal(view.version, current.version);
+    assert.equal(view.progress.limit, 2);
+    const fresh = new Set();
+    for (let index = 0; index < 2; index++) {
+      const { id, kind, practice } = view.question;
+      assert.equal(view.question.topicId, topicId);
+      assert.equal(view.question.level, level);
+      assert.equal(kind, 'input');
+      assert.equal(practice, false);
+      assert.ok(!oldBank.questions.has(id) && !fresh.has(id));
+      fresh.add(id);
+      const answer = current.questions.get(id).answers[0];
+      view = await ok(server, 'recovery', command(view, 'answer', { exerciseId: id, answer }));
+      assert.equal(view.feedback.status, 'correct');
+      view = await ok(server, 'recovery', command(view, 'advance'));
+    }
+    assert.equal(view.step, 'complete');
+    assert.equal(view.result.targetTopic.id, topicId);
+    assert.deepEqual(view.history.slice(1), previous.history);
+    assert.equal((await ok(server, path)).target.remaining, 0);
+  } finally {
+    await server?.stop();
+    await rm(profile, { recursive: true, force: true, maxRetries: 3 });
   }
 });
