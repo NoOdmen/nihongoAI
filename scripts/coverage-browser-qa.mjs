@@ -144,24 +144,32 @@ try {
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true);
   }
   assert.deepEqual(externalRequests, []);
-  const lastPractice = practices.at(-1);
-  const source = lastPractice.sources[0];
-  await page.context().route(source.url, route => route.fulfill({ contentType: 'text/html', body: '<title>Внешний источник</title>' }));
-  const nextTab = page.context().waitForEvent('page');
-  await coverage().getByRole('link', { name: source.title, exact: true }).press('Enter');
-  const opened = await nextTab;
-  await opened.waitForURL(source.url);
-  assert.equal(await opened.evaluate(() => window.opener), null);
-  await opened.close();
-  await page.context().unroute(source.url);
+  const openedSources = [];
+  for (const practice of [practices.at(-1), practices.find(item => item.id === 'minna-first-meeting-listening')]) {
+    const level = levelByTopic.get(practice.topicId);
+    await page.goto(server.url + '/#/coverage?level=' + level + '&topic=' + practice.topicId);
+    const task = coverage().locator(`[data-coverage-external-practice="${practice.id}"]`);
+    if (!await task.evaluate(element => element.open)) await task.locator('summary').first().press('Enter');
+    const source = practice.sources[0];
+    await page.context().route(source.url, route => route.fulfill({ contentType: 'text/html', body: '<title>Внешний источник</title>' }));
+    const [opened] = await Promise.all([
+      page.waitForEvent('popup'), task.getByRole('link', { name: source.title, exact: true }).press('Enter'),
+    ]);
+    await opened.waitForURL(source.url);
+    assert.equal(await opened.evaluate(() => window.opener), null);
+    await opened.close();
+    openedSources.push(source.url);
+    await page.context().unroute(source.url);
+  }
   page.context().off('request', observeExternal);
-  assert.deepEqual(externalRequests, [source.url]);
+  assert.deepEqual(externalRequests, openedSources);
   assert.deepEqual((await session()).state, beforeExternal);
 
-  await levels().getByRole('link', { name: 'N5', exact: true }).click();
+  await page.goto(server.url + '/#/coverage?level=N5');
   const exactLesson = evidence().locator('a[href="' + lessonQuestion + '"]').first();
   await exactLesson.waitFor();
-  assert.equal(await coverage().locator('[data-coverage-external-practice]').count(), 0);
+  const n5Practice = practices.filter(item => levelByTopic.get(item.topicId) === 'N5');
+  assert.equal(await coverage().locator('[data-coverage-external-practice]').count(), n5Practice.length);
   const lessonPrompt = (await exactLesson.textContent()).trim();
   await exactLesson.click();
   await heading(lessonPrompt).waitFor();
