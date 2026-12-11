@@ -6,6 +6,7 @@ import {
   loadOfflineReadingPreferences, saveOfflineReadingPreferences,
 } from './offline-store.js';
 import { lessonRouteStatus, mountLessonRoute } from './lesson-route.js';
+import { describeLibraryReading, libraryReadingSpans } from './library-reading-guide.js';
 import { mountStudyFocus } from './study-focus.js';
 import { mountOfflinePersonalLessons, mountPersonalLessons, openPersonalLessonPicker, personalLessonId } from './personal-lessons.js';
 import { mountAnswerTimer } from './answer-timer.js';
@@ -3623,16 +3624,6 @@ function libraryReadingControls(active, fragments, label = 'Фуригана') {
   </div>`;
 }
 
-function* libraryReadingSpans({ text, readings }) {
-  let offset = 0;
-  for (const { start, end, reading } of readings?.spans ?? []) {
-    if (!Number.isInteger(start) || !Number.isInteger(end) || start < offset || start >= end ||
-        end > text.length || typeof reading !== 'string' || !reading) continue;
-    yield { start, end, reading, word: text.slice(start, end) };
-    offset = end;
-  }
-}
-
 function libraryReadingVocabulary(active, edition, cached, open = false) {
   const entries = new Map();
   for (const { word, reading } of libraryReadingSpans(edition)) {
@@ -3654,6 +3645,49 @@ function libraryReadingVocabulary(active, edition, cached, open = false) {
       ${known === undefined ? '' : `<span class="meta">${known ? 'Подтверждено в уроке' : 'Пока без подтверждения'}</span>`}
     </li>`).join('')}</ul>
   </details>`;
+}
+
+const libraryEditorialEffort = {
+  basic: 'Базовая сложность',
+  intermediate: 'Средняя сложность',
+  advanced: 'Повышенная сложность',
+};
+
+function libraryReadingGuide(edition, grammar, knownReadings, { cached = false, open = false } = {}) {
+  const guide = describeLibraryReading(edition, grammar, knownReadings);
+  if (!guide) return '';
+  const { japaneseCount, kanjiCount, markedKanji, uniqueReadings, unconfirmedReadings, editorial, grammarCount } = guide;
+  const hasReadings = Boolean(edition.readings?.spans?.length);
+  return `<details class="library-reading-guide" data-library-reading-guide${open ? ' open' : ''}>
+    <summary>Подготовка к чтению</summary>
+    ${editorial ? `<div class="library-reading-editorial">
+      <p class="meta">Редакторский ориентир для проверенного японского примера</p>
+      <p><strong>${escape(libraryEditorialEffort[editorial.effort])}</strong> · ${cardText(editorial.reason)}</p>
+    </div>` : ''}
+    <dl class="library-reading-counts">
+      <dt>Японские знаки</dt><dd>${format(japaneseCount)}</dd>
+      <dt>Кандзи с проверенным чтением</dt><dd>${format(markedKanji)} из ${format(kanjiCount)}</dd>
+    </dl>
+    <p class="meta">Считаются позиции знаков ${editorial ? 'в проверенном японском примере' : 'в этой редакции'}.
+      Проверенные чтения охватывают только размеченные места.</p>
+    ${uniqueReadings ? unconfirmedReadings === null
+      ? '<p class="meta">Данные о знакомых чтениях в уроках недоступны.</p>'
+      : `<p class="meta">Без подтверждения ${cached ? 'в сохранённом прогрессе' : 'в уроках'}
+      ${format(unconfirmedReadings)} из ${format(uniqueReadings)} проверенных пар написания и чтения.</p>` : ''}
+    <div class="actions library-reading-guide-actions">
+      ${hasReadings ? '<button class="button outline" type="button" data-action="library-guide-readings">К проверенным чтениям</button>' : ''}
+      ${grammarCount ? '<button class="button outline" type="button" data-action="library-guide-grammar">К грамматике</button>' : ''}
+    </div>
+  </details>`;
+}
+
+function openLibraryGuideTarget(control) {
+  const panel = control.closest('[data-library-edition-panel], [data-library-fragment]');
+  const selector = control.dataset.action === 'library-guide-readings' ? '[data-library-vocabulary]' : 'details.library-grammar';
+  const target = panel?.querySelector(selector);
+  if (!target) return;
+  target.open = true;
+  target.querySelector('summary').focus();
 }
 
 function libraryReadingView(active, fragment, side) {
@@ -3688,9 +3722,19 @@ function updateLibraryFragmentReading(active, fragment, container, refreshVocabu
   button.hidden = !canReveal;
   button.setAttribute('aria-pressed', String(revealed));
   if (refreshVocabulary) {
+    const adaptation = libraryAdaptationFor(active, fragment, side);
+    const edition = adaptation ?? fragment;
     const vocabulary = container.querySelector('[data-library-vocabulary]');
     if (vocabulary) vocabulary.outerHTML = libraryReadingVocabulary(active,
-      libraryAdaptationFor(active, fragment, side) ?? fragment, active === offlineReading, vocabulary.open);
+      edition, active === offlineReading, vocabulary.open);
+    const guide = container.querySelector('[data-library-reading-guide]');
+    if (guide) {
+      const focused = guide.contains(document.activeElement) ? document.activeElement.dataset.action || 'summary' : null;
+      guide.outerHTML = libraryReadingGuide(edition, adaptation ? undefined : fragment.grammar, active.knownReadings,
+        { cached: active === offlineReading, open: guide.open });
+      if (focused) container.querySelector(focused === 'summary' ? '[data-library-reading-guide] summary' :
+        `[data-library-reading-guide] [data-action="${focused}"]`)?.focus({ preventScroll: true });
+    }
   }
   readingSelection = null;
 }
@@ -3796,6 +3840,7 @@ function libraryEditionText(active, fragment, { side, cached, position }) {
       aria-pressed="${revealed}"${canReveal ? '' : ' hidden'}>Фуригана</button>`;
   const vocabulary = libraryReadingVocabulary(active, adaptation ?? fragment, cached);
   const grammar = adaptation ? '' : libraryGrammar(fragment.grammar, cached, active.grammar);
+  const guide = libraryReadingGuide(adaptation ?? fragment, adaptation ? undefined : fragment.grammar, active.knownReadings, { cached });
   if (side) {
     const label = side === 'adaptation' ? 'Адаптация' : 'Оригинал';
     return `<section class="library-edition-panel" data-library-edition-panel="${side}" aria-label="${label}">
@@ -3805,6 +3850,7 @@ function libraryEditionText(active, fragment, { side, cached, position }) {
       <div class="actions library-edition-actions">
         ${furigana}${cached ? '' : libraryStudyActions(active, position)}
       </div>
+      ${guide}
       ${vocabulary}
       ${grammar}
     </section>`;
@@ -3813,7 +3859,7 @@ function libraryEditionText(active, fragment, { side, cached, position }) {
   return `${text}${furigana}
     ${fragment.adaptation ? `<p class="meta" data-library-edition-credit${adaptation ? '' : ' hidden'}>${escape(libraryEditionCredit(adaptation))}</p>
     <button class="button outline" type="button" data-action="${action}">${adaptation ? 'Оригинал' : 'Адаптация'}</button>` : ''}
-    ${vocabulary}${grammar}`;
+    ${guide}${vocabulary}${grammar}`;
 }
 
 function libraryFragmentBody(active, fragment, cached) {
@@ -6137,6 +6183,10 @@ main.addEventListener('click', event => {
   if (action === 'library-compare') {
     const active = offlineReading ?? knowledgeLibrary;
     if (active) toggleLibraryComparison(active, control);
+    return;
+  }
+  if (action === 'library-guide-readings' || action === 'library-guide-grammar') {
+    openLibraryGuideTarget(control);
     return;
   }
   if (action === 'library-furigana-toggle' && offlineReading) {

@@ -1,3 +1,5 @@
+import { readingGuideFor } from './library-reading-guide.js';
+
 const databaseName = 'nihongoai-offline';
 const latestProfile = 'latestProfile';
 const latestLibraryProfile = 'latestLibraryProfile';
@@ -316,16 +318,18 @@ function offlineReadingOverlay(text, overlay) {
   return { readings: { revision, sha256, spans: kept } };
 }
 
-function offlineGrammarOverlay(notes) {
+function offlineGrammarOverlay(text, notes) {
   if (notes === undefined) return {};
   const isText = value => isNonemptyString(value) && value.isWellFormed() && Boolean(value.trim());
   if (!Array.isArray(notes) || !notes.length) throw new TypeError('Некорректные пояснения к офлайн-фрагменту.');
   return { grammar: notes.map(note => {
-    const { id, title, explanation, example, topic } = note ?? {};
+    const { id, title, explanation, example, topic, readingGuide } = note ?? {};
     if (![id, title, explanation, example?.ja, example?.ru, topic?.id, topic?.title].every(isText) ||
         !/^N[1-5]$/u.test(topic.level)) throw new TypeError('Некорректное пояснение к офлайн-фрагменту.');
+    const editorial = readingGuideFor(readingGuide, text);
+    if (readingGuide !== undefined && !editorial) throw new TypeError('Некорректный ориентир в офлайн-фрагменте.');
     return { id, title, explanation, example: { ja: example.ja, ru: example.ru },
-      topic: { id: topic.id, title: topic.title, level: topic.level } };
+      topic: { id: topic.id, title: topic.title, level: topic.level }, ...(editorial ? { readingGuide: editorial } : {}) };
   }) };
 }
 
@@ -344,7 +348,7 @@ export async function saveOfflineDocument(document) {
       throw new TypeError('Некорректный фрагмент офлайн-документа.');
     }
     const original = { text, position, sha256, ...(parts.readings ? offlineReadingOverlay(text, readings) : {}),
-      ...(parts.grammar ? offlineGrammarOverlay(grammar) : {}) };
+      ...(parts.grammar ? offlineGrammarOverlay(text, grammar) : {}) };
     if (!parts.adaptation || adaptation === undefined) return original;
     const { revision, sha256: digest, author, text: adapted } = adaptation ?? {};
     if (!Number.isSafeInteger(revision) || revision < 1 || !isDocumentDigest(digest) ||

@@ -240,6 +240,7 @@ const staticFiles = new Map([
   ['/study-focus.js', ['study-focus.js', 'text/javascript; charset=utf-8']],
   ['/answer-timer.js', ['answer-timer.js', 'text/javascript; charset=utf-8']],
   ['/offline-store.js', ['offline-store.js', 'text/javascript; charset=utf-8']],
+  ['/library-reading-guide.js', ['library-reading-guide.js', 'text/javascript; charset=utf-8']],
   ['/personal-lessons.js', ['personal-lessons.js', 'text/javascript; charset=utf-8']],
   ['/style.css', ['style.css', 'text/css; charset=utf-8']],
   ['/mark.svg', ['mark.svg', 'image/svg+xml']],

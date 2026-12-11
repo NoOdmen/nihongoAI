@@ -18,13 +18,15 @@ const profile = join(workspace, 'profile');
 const topicId = 'n5-reference-and-possession';
 const chapterTitle = 'Демонстрационный абзац';
 const title = 'この перед названием предмета';
-const text = 'この学校は駅の近くです。';
+const text = 'この学校は駅の近くです。朝に来ます。';
 const prohibitionTitle = 'Запрет с ～てはいけません';
 const prohibitionText = 'この部屋で食べてはいけません。';
 const prohibitionTopic = 'n4-permission-and-prohibition';
+const readingGuide = { effort: 'basic', reason: 'Короткая фраза с указанием места.', range: { start: 0, end: 12 } };
 const digest = value => createHash('sha256').update(value).digest('hex');
 const button = (page, name) => page.getByRole('button', { name, exact: true });
 const grammar = scope => scope.locator('.library-grammar');
+const preparation = scope => scope.locator('[data-library-reading-guide]');
 const read = async file => JSON.parse(await readFile(join(build, 'knowledge', file), 'utf8'));
 const write = (file, value) => writeFile(join(build, 'knowledge', file), JSON.stringify(value));
 let server, browser, store;
@@ -70,6 +72,7 @@ try {
     ['library-grammar.json', 'sources.json', 'reference-docx-coverage.json'].map(read));
   const notes = [5, 2].map(paragraph => ({ id: 'synthetic-library-' + paragraph, sourceSha256, paragraph, fragmentSha256,
     topicId, title, explanation: 'После この назови предмет.', example: { ja: 'この花は黄色いです。', ru: 'Этот цветок жёлтый.' } }));
+  notes[0].readingGuide = readingGuide;
   notes.push({ id: 'synthetic-library-7', sourceSha256, paragraph: 7, fragmentSha256: digest(prohibitionText),
     topicId: prohibitionTopic, title: prohibitionTitle, explanation: 'Чтобы сообщить о запрете, поставь て-форму перед はいけません.',
     example: { ja: 'ここで泳いではいけません。', ru: 'Здесь нельзя плавать.' } });
@@ -95,6 +98,7 @@ try {
   const initial = await readSource(sourceId);
   assert.deepEqual(initial.fragments.map(({ position, grammar: notes }) => [position.index, Boolean(notes)]),
     [[5, true], [6, false], [7, true]]);
+  assert.deepEqual(initial.fragments[0].grammar[0].readingGuide, readingGuide);
   assert.equal((await readSource(other.sourceId)).fragments.some(fragment => fragment.grammar), false);
   const anchorQuery = new URLSearchParams({ sourceId, anchorSha256: fragmentSha256,
     anchorPosition: JSON.stringify({ ...position, index: 2 }), reviewRevision: source.reviewRevision });
@@ -217,7 +221,15 @@ try {
   await button(first, 'Сравнить версии').press('Enter');
   const original = first.locator('[data-library-edition-panel="original"]');
   const adapted = first.locator('[data-library-edition-panel="adaptation"]');
-  await grammar(original).locator('summary').press('Enter');
+  await preparation(original).locator('summary').press('Enter');
+  await preparation(original).getByText('Базовая сложность', { exact: true }).waitFor();
+  await preparation(original).getByText('2 из 4', { exact: true }).waitFor();
+  await preparation(original).getByText('11', { exact: true }).waitFor();
+  assert.equal(await preparation(adapted).count(), 0);
+  await button(preparation(original), 'К проверенным чтениям').press('Enter');
+  assert.equal(await original.locator('[data-library-vocabulary] summary').evaluate(node => document.activeElement === node), true);
+  await button(preparation(original), 'К грамматике').press('Enter');
+  assert.equal(await grammar(original).locator('summary').evaluate(node => document.activeElement === node), true);
   await grammar(original).getByText(title, { exact: true }).waitFor();
   assert.equal(await grammar(adapted).count(), 0);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true);
@@ -228,12 +240,15 @@ try {
     (await import('/offline-store.js')).loadOfflineDocument(profileId, sourceId), { profileId, sourceId });
   const saved = await copy();
   assert.match(saved.version, /^[a-f0-9]{64}\.[a-f0-9]{64}\.r[a-f0-9]{64}\.g[a-f0-9]{64}$/u);
+  assert.deepEqual(saved.fragments[0].grammar[0].readingGuide, readingGuide);
   await browser.setOffline(true);
   const offlineHref = url + '/#/library/offline/' + sourceId;
   await page.goto(offlineHref);
   await page.reload();
   const offlineFirst = page.locator('#offline-library-fragments [data-library-fragment]').first();
-  await grammar(offlineFirst).locator('summary').press('Enter');
+  await preparation(offlineFirst).locator('summary').press('Enter');
+  await preparation(offlineFirst).getByText('Базовая сложность', { exact: true }).waitFor();
+  await button(preparation(offlineFirst), 'К грамматике').press('Enter');
   await grammar(offlineFirst).getByText(title, { exact: true }).waitFor();
   assert.equal(await grammar(offlineFirst).getByRole('link').count(), 0);
 
@@ -246,6 +261,9 @@ try {
   await page.goto(offlineHref);
   await page.getByText(/Пояснения грамматики изменились/u).waitFor();
   assert.equal(await grammar(offlineFirst).count(), 0);
+  await preparation(offlineFirst).locator('summary').press('Enter');
+  await preparation(offlineFirst).getByText('2 из 6', { exact: true }).waitFor();
+  assert.equal(await preparation(offlineFirst).getByText('Базовая сложность', { exact: true }).count(), 0);
   const updated = await copy();
   assert.equal(updated.version, saved.version.split('.').slice(0, -1).join('.'));
   assert.deepEqual(updated.fragments[0].readings, saved.fragments[0].readings);

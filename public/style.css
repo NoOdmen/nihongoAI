@@ -487,6 +487,13 @@ textarea#lesson-route-answer { resize: vertical; }
 .library-furigana-toggle[hidden], .library-reading-preference .form-error:empty { display: none; }
 .library-vocabulary, .library-grammar { margin-block-start: .75rem; padding-block-start: .55rem; border-block-start: 1px solid var(--line); }
 .library-vocabulary summary, .library-grammar summary { cursor: pointer; color: var(--pine-dark); font-weight: 650; }
+.library-reading-guide { margin-block-start: .75rem; padding-block-start: .55rem; border-block-start: 1px solid var(--line); overflow-wrap: anywhere; }
+.library-reading-guide summary { cursor: pointer; color: var(--pine-dark); font-weight: 650; }
+.library-reading-editorial { margin-block-start: .5rem; }
+.library-reading-counts { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .15rem .5rem; margin-block: .5rem; }
+.library-reading-counts dd { margin: 0; text-align: end; font-variant-numeric: tabular-nums; }
+.library-reading-guide .meta + .meta { margin-top: .35rem; }
+.library-reading-guide-actions { margin-top: .6rem; }
 .library-grammar ul { display: grid; gap: .75rem; margin-block: .45rem 0; padding: 0; list-style: none; }
 .library-grammar li { display: grid; min-width: 0; gap: .35rem; }
 .library-grammar-example { padding: .35rem .65rem; border-inline-start: 2px solid var(--pine); overflow-wrap: anywhere; }

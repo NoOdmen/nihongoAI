@@ -12763,13 +12763,13 @@
         {
           "version": "library-grammar-v1",
           "locator": "knowledge/library-grammar.json",
-          "sha256": "53a97bffc15901e6389f91e3e56cd31d7098c11b8ddf4cb98b1485989885a225",
+          "sha256": "4b9c8dcad75a0293bb9acbfe905c139bd56fcb1912bd7905e6db70be8f940c64",
           "rights": {
             "status": "approved",
             "study": true,
             "assessment": false,
             "redistribution": true,
-            "evidence": "Авторские пояснения и новые примеры NihongoAI. Издания Word указаны по хешам и абзацам для локального чтения. Текст оригинала в пояснения не включён."
+            "evidence": "Авторские пояснения, примеры и ориентиры чтения NihongoAI. Издания Word указаны по хешам и абзацам для локального чтения. Текст оригинала в пояснения не включён."
           },
           "chapters": [
             {
@@ -12784,7 +12784,7 @@
                     "kind": "json-pointer",
                     "pointer": "/notes"
                   },
-                  "sha256": "06774b6315b2f50d189511d96578cb73779b68d93bc862f0eecf49d9a877a910"
+                  "sha256": "994edb7816368fe50e6eb42f6a0cd92f6f4de2586196abd3122b1378d423f652"
                 }
               ]
             }
