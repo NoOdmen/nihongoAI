@@ -20,6 +20,10 @@ const freeVersion = 'sensei-conversation-free-v1';
 const now = new Date('2026-12-11T12:00:00.000Z');
 const later = new Date('2026-12-11T13:00:00.000Z');
 const privateAnswer = '合成テスト用の返事 5ee07b1f';
+const transferDrink = 'sensei-transfer-drink';
+const transferService = 'sensei-transfer-service';
+const transferSugar = 'sensei-transfer-sugar';
+const addHours = (date, hours) => new Date(date.getTime() + hours * 3600000);
 
 function sessionRequest(previousId = null, contentVersion = version) {
   return { version: contentVersion, requestId: randomUUID(), previousId };
@@ -30,7 +34,7 @@ function attempt(sessionId, stepIndex = 0, overrides = {}) {
     requestId: randomUUID(), answer: privateAnswer, assisted: false, result: 'accepted', ...overrides };
 }
 
-async function submitInParallel(file, deliveries, method = 'submit') {
+async function submitInParallel(file, deliveries, method = 'submit', when = now) {
   const moduleUrl = new URL('../lib/sensei-conversation-progress.mjs', import.meta.url).href;
   const gate = new Int32Array(new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT));
   const source = `
@@ -50,7 +54,7 @@ async function submitInParallel(file, deliveries, method = 'submit') {
     });
   `;
   const workers = deliveries.map(input => new Worker(source, {
-    eval: true, workerData: { file, gate, moduleUrl, method, input, now },
+    eval: true, workerData: { file, gate, moduleUrl, method, input, now: when },
   }));
   try {
     await Promise.all(workers.map(worker => once(worker, 'message')));
@@ -66,6 +70,10 @@ async function submitInParallel(file, deliveries, method = 'submit') {
 function practiceAttempt(sessionId, overrides = {}) {
   return { version: freeVersion, sessionId, requestId: randomUUID(), itemId: 'practice-tea',
     optionId: 'choice-for-local-test', correct: false, ...overrides };
+}
+
+function transferAttempt(sessionId, overrides = {}) {
+  return { sessionId, requestId: randomUUID(), itemId: transferDrink, answer: privateAnswer, correct: false, ...overrides };
 }
 
 test('запуск и повтор используют CAS текущего прохождения и разделяют версии', () => {
@@ -606,6 +614,160 @@ test('миграция v20 и резерв v21 сохраняют отчёты �
     } finally {
       reloaded.close();
     }
+  } finally {
+    await rm(workspace, { recursive: true, force: true, maxRetries: 3 });
+  }
+});
+
+test('перенос появляется после завершения разговора, ждёт 72 часа UTC и учитывает только трудности', () => {
+  using database = new DatabaseSync(':memory:');
+  migrateProgress(database);
+  const progress = openSenseiConversationProgress(database);
+  assert.deepEqual(progress.transferSchedule(now), []);
+  const other = progress.start(sessionRequest(null, anotherVersion), now);
+  progress.submit(attempt(other.id, 0, {
+    version: anotherVersion, stepId: 'no-sugar', stepCount: 1, assisted: true,
+  }), now);
+  const session = progress.start(sessionRequest(), now);
+  const first = { stepId: 'order-tea', stepCount: 3 };
+  const second = { stepId: 'takeaway', stepCount: 3 };
+  const third = { stepId: 'no-sugar', stepCount: 3 };
+  progress.submit(attempt(session.id, 0, { ...first, result: 'retry' }), now);
+  progress.submit(attempt(session.id, 0, first), later);
+  progress.submit(attempt(session.id, 1, { ...second, assisted: true }), later);
+  progress.submit(attempt(session.id, 2, { ...third, assisted: true, result: 'review' }), later);
+  const completed = addHours(now, 96);
+  assert.deepEqual(progress.transferSchedule(completed), []);
+  assert.equal(progress.canSubmitTransfer(transferAttempt(session.id), completed), false);
+  assert.ok(progress.submit(attempt(session.id, 2, third), completed));
+
+  const due = addHours(completed, 72);
+  const waiting = [transferDrink, transferService].map(itemId => ({
+    sessionId: session.id, itemId, status: 'waiting', dueAt: due.toISOString(),
+  }));
+  const next = progress.start(sessionRequest(null, freeVersion), completed);
+  progress.submit(attempt(next.id, 0, { version: freeVersion, ...first, result: 'retry' }), completed);
+  assert.deepEqual(progress.transferSchedule(completed), waiting);
+  assert.deepEqual(progress.transferSchedule(new Date(due.getTime() - 1)), waiting);
+  assert.deepEqual(progress.transferSchedule(due), waiting.map(row => ({ ...row, status: 'due' })));
+  assert.equal(progress.canSubmitTransfer(transferAttempt(session.id), due), true);
+  assert.equal(progress.canSubmitTransfer(transferAttempt(session.id, { itemId: transferSugar }), due), false);
+  assert.equal(progress.canSubmitTransfer(transferAttempt(next.id), due), false);
+  assert.equal(progress.canSubmitTransfer(transferAttempt(other.id, { itemId: transferSugar }), due), false);
+  assert.deepEqual(progress.transferSchedule(new Date(NaN)), []);
+  assert.equal(progress.submitPractice(practiceAttempt(session.id, { version, itemId: transferDrink }), due), null);
+  assert.equal(progress.submitPractice(practiceAttempt(session.id, { version, itemId: 'sensei-transfer-other' }), due), null);
+});
+
+test('ранний и чужой ответ не принимаются, зачёт закрывает цикл, а поздняя завершённая сессия открывает следующий', () => {
+  using database = new DatabaseSync(':memory:');
+  migrateProgress(database);
+  const progress = openSenseiConversationProgress(database);
+  const normal = progress.start(sessionRequest(), now);
+  const order = { stepId: 'order-tea', stepCount: 1 };
+  progress.submit(attempt(normal.id, 0, { ...order, result: 'retry' }), now);
+  progress.submit(attempt(normal.id, 0, order), later);
+  const due = addHours(later, 72);
+  const sameStep = progress.start(sessionRequest(normal.id), addHours(now, 20));
+  progress.submit(attempt(sameStep.id, 0, { ...order, assisted: true }), addHours(now, 21));
+  const waitsForCompletion = progress.start(sessionRequest(null, freeVersion), addHours(now, 25));
+  progress.submit(attempt(waitsForCompletion.id, 0, {
+    version: freeVersion, ...order, result: 'retry',
+  }), addHours(now, 26));
+  const wrong = transferAttempt(normal.id);
+  const pass = transferAttempt(normal.id, { correct: true });
+  assert.deepEqual(progress.transferSchedule(due), [{
+    sessionId: normal.id, itemId: transferDrink, status: 'due', dueAt: due.toISOString(),
+  }]);
+  assert.equal(progress.canSubmitTransfer(wrong, new Date(due.getTime() - 1)), false);
+  assert.equal(progress.submitTransfer(wrong, new Date(due.getTime() - 1)), null);
+  assert.equal(progress.canSubmitTransfer({ ...wrong, sessionId: sameStep.id }, due), false);
+  assert.equal(progress.submitTransfer({ ...wrong, sessionId: sameStep.id }, due), null);
+  for (const change of [
+    { answer: ' ' }, { answer: 'あ'.repeat(241) }, { correct: 'yes' },
+    { requestId: normal.id }, { sessionId: 'bad' }, { itemId: 'practice-tea' }, { itemId: 'sensei-transfer-other' },
+  ]) {
+    assert.equal(progress.submitTransfer({ ...wrong, ...change }, due), null);
+  }
+  const first = { itemId: transferDrink, correct: false, attempts: 1, passed: false };
+  const passed = { itemId: transferDrink, correct: true, attempts: 2, passed: true };
+  assert.deepEqual(progress.submitTransfer(wrong, due), first);
+  assert.deepEqual(progress.submitTransfer(wrong, due), first);
+  assert.deepEqual(progress.submitTransfer(pass, due), passed);
+  assert.deepEqual(progress.transferSchedule(due), [{
+    sessionId: normal.id, itemId: transferDrink, status: 'complete', dueAt: due.toISOString(),
+  }]);
+  assert.equal(progress.canSubmitTransfer(transferAttempt(normal.id), due), false);
+  assert.equal(progress.submitTransfer(transferAttempt(normal.id), due), null);
+  assert.equal(progress.canSubmitTransfer(pass, due), true);
+  assert.equal(progress.submitTransfer({ ...pass, answer: privateAnswer + ' ' }, due), null);
+
+  // Completion exactly at the previous pass does not open a new cycle.
+  const sameTime = progress.start(sessionRequest(sameStep.id), due);
+  progress.submit(attempt(sameTime.id, 0, { ...order, assisted: true }), due);
+  assert.equal(progress.transferSchedule(due)[0].status, 'complete');
+  const nextCompletion = addHours(due, 1);
+  progress.submit(attempt(waitsForCompletion.id, 0, { version: freeVersion, ...order }), nextCompletion);
+  const nextDue = addHours(nextCompletion, 72);
+  assert.deepEqual(progress.transferSchedule(nextCompletion), [{
+    sessionId: waitsForCompletion.id, itemId: transferDrink, status: 'waiting', dueAt: nextDue.toISOString(),
+  }]);
+  const nextPass = transferAttempt(waitsForCompletion.id, { correct: true });
+  assert.equal(progress.canSubmitTransfer(nextPass, nextCompletion), false);
+  assert.equal(progress.submitTransfer(nextPass, nextCompletion), null);
+  assert.equal(progress.canSubmitTransfer(wrong, nextCompletion), true);
+  assert.deepEqual(progress.submitTransfer(wrong, nextCompletion), { ...passed, correct: false });
+  assert.deepEqual(progress.submitTransfer(pass, nextCompletion), passed);
+  assert.equal(progress.canSubmitTransfer({ ...pass, sessionId: waitsForCompletion.id }, nextDue), false);
+  assert.equal(progress.submitTransfer({ ...pass, sessionId: waitsForCompletion.id }, nextDue), null);
+  assert.deepEqual(progress.submitTransfer(nextPass, nextDue), { ...passed, attempts: 1 });
+  assert.deepEqual(progress.transferSchedule(nextDue), [{
+    sessionId: waitsForCompletion.id, itemId: transferDrink, status: 'complete', dueAt: nextDue.toISOString(),
+  }]);
+});
+
+test('повторная доставка переноса атомарна, а его история сохраняется после перезапуска отдельно от разбора', async () => {
+  const workspace = await mkdtemp(join(tmpdir(), 'nihongo-sensei-transfer-'));
+  const file = join(workspace, progressFilename);
+  const due = addHours(now, 72);
+  let session;
+  try {
+    {
+      using database = new DatabaseSync(file);
+      migrateProgress(database);
+      const progress = openSenseiConversationProgress(database);
+      session = progress.start(sessionRequest(null, freeVersion), now);
+      progress.submit(attempt(session.id, 0, {
+        version: freeVersion, stepId: 'no-sugar', stepCount: 1, assisted: true,
+      }), now);
+      assert.ok(progress.submitPractice(practiceAttempt(session.id, { itemId: 'practice-sugar' }), now));
+    }
+
+    const wrong = transferAttempt(session.id, { itemId: transferSugar });
+    const [delivery, replay] = await submitInParallel(file, [wrong, wrong], 'submitTransfer', due);
+    assert.deepEqual(delivery, replay);
+    assert.deepEqual(delivery, { itemId: transferSugar, correct: false, attempts: 1, passed: false });
+    const first = transferAttempt(session.id, { itemId: transferSugar, correct: true });
+    const second = transferAttempt(session.id, { itemId: transferSugar, correct: true });
+    const recorded = await submitInParallel(file, [first, second], 'submitTransfer', due);
+    assert.equal(recorded.filter(Boolean).length, 1);
+
+    using reopened = new DatabaseSync(file);
+    const progress = openSenseiConversationProgress(reopened);
+    assert.equal(reopened.prepare('PRAGMA user_version').get().user_version, 21);
+    assert.deepEqual(progress.transferSchedule(due), [{
+      sessionId: session.id, itemId: transferSugar, status: 'complete', dueAt: due.toISOString(),
+    }]);
+    assert.deepEqual(progress.report(freeVersion, session.id).practice,
+      [{ itemId: 'practice-sugar', attempts: 1, passed: false }]);
+    assert.deepEqual(progress.submitTransfer(wrong, due), { itemId: transferSugar, correct: false, attempts: 2, passed: true });
+    const exported = progress.exportHistory();
+    assert.deepEqual(exported.practiceAttempts.map(({ itemId }) => itemId), ['practice-sugar', transferSugar, transferSugar]);
+    assert.doesNotMatch(JSON.stringify(exported), /5ee07b1f|hash/u);
+    assert.equal((await readFile(file)).includes(Buffer.from(privateAnswer)), false);
+    assert.equal(reopened.prepare(`
+      SELECT option_sha256 AS fingerprint FROM sensei_conversation_practice_attempts WHERE request_id = ?
+    `).get(wrong.requestId).fingerprint, createHash('sha256').update(privateAnswer).digest('hex'));
   } finally {
     await rm(workspace, { recursive: true, force: true, maxRetries: 3 });
   }

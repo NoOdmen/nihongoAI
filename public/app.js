@@ -1223,7 +1223,8 @@ function questionForm(question, current) {
     ${question.ja ? `<p class="prompt-ja" lang="ja">${escape(question.ja)}</p>` : ''}
     ${feedback ? `<div class="feedback ${feedback.correct ? 'correct' : 'incorrect'}" tabindex="-1">
       <p class="feedback-title">${feedbackLabel}</p>
-      <p>${feedback.correct ? 'Ответ' : 'Правильный ответ'} <strong>${choice(feedback.expected)}</strong></p>
+      ${typeof feedback.expected === 'string' && feedback.expected.trim()
+        ? `<p>${feedback.correct ? 'Ответ' : 'Правильный ответ'} <strong>${choice(feedback.expected)}</strong></p>` : ''}
       <p>${escape(feedback.explanation)}</p>
       ${feedback.correct && mode === 'review' ? '<p class="feedback-note">Задание закрыто в очереди.</p>' : ''}
       ${!foundation && !feedback.correct ? '<p class="feedback-note">Задание сохранено в очереди повторения.</p>' : ''}

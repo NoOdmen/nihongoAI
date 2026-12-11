@@ -129,3 +129,121 @@ test('Отложенная проверка открывается по срок
     await rm(workspace, { recursive: true, force: true, maxRetries: 3 });
   }
 });
+
+test('Отложенная практика Sensei входит в Сегодня один раз и переоткрывается после новой трудности', async () => {
+  const workspace = await mkdtemp(join(tmpdir(), 'nihongo-sensei-transfer-http-'));
+  const profile = join(workspace, 'profile');
+  let server;
+  const endpoint = 'sensei-conversation';
+  const get = async path => {
+    const response = await call(server, path);
+    assert.equal(response.status, 200, JSON.stringify(response.data));
+    return response.data;
+  };
+  const post = (body) => call(server, 'transfers', body);
+  const conversationRows = data => data.schedule.filter(item => item.senseiTransfer);
+
+  async function completeConversation(free) {
+    const scene = await get(endpoint + (free ? '?mode=free' : ''));
+    const envelope = { profileId: scene.profileId, version: scene.scene.version };
+    const start = await call(server, endpoint, { ...envelope, action: 'start', requestId: randomUUID(),
+      previousId: scene.session?.id ?? null });
+    assert.equal(start.status, 200);
+    const sessionId = start.data.session.id;
+    async function answer(stepId, text) {
+      const saved = await call(server, endpoint, { ...envelope, action: 'submit', requestId: randomUUID(),
+        sessionId, stepId, answer: text, assisted: false });
+      assert.equal(saved.status, 200, JSON.stringify(saved.data));
+      return saved.data;
+    }
+    assert.equal((await answer('order-tea', free ? '店内でお願いします。' : 'ホットティーをください。')).feedback.outcome, 'retry');
+    assert.equal((await answer('order-tea', 'アイスティーをください。')).feedback.outcome, 'accepted');
+    assert.equal((await answer('takeaway', '持ち帰りでお願いします。')).feedback.outcome, 'accepted');
+    const finished = await answer('no-sugar', '砂糖はいりません。');
+    assert.equal(finished.session.status, 'completed');
+    return finished.report;
+  }
+
+  try {
+    server = await launch(root, profile);
+    const original = await get('transfers');
+    const first = await completeConversation(false);
+    const second = await completeConversation(true);
+    const waiting = await get('transfers');
+    assert.equal(waiting.profileId, original.profileId);
+    assert.deepEqual(waiting.schedule.filter(item => !item.senseiTransfer), original.schedule);
+    const [item] = conversationRows(waiting);
+    assert.deepEqual(conversationRows(waiting), [item]);
+    assert.equal(item.senseiTransfer, 'sensei-transfer-drink');
+    assert.equal(item.exerciseId, 'sensei-transfer-drink-' + first.sessionId);
+    assert.equal(item.lessonId, item.exerciseId);
+    assert.equal(item.status, 'waiting');
+    assert.equal(item.dueAt, new Date(Date.parse(first.completedAt) + 72 * hour).toISOString());
+    assert.ok(!waiting.units.some(unit => unit.id === item.lessonId));
+    assert.deepEqual((await get('study-plan?mode=today')).transfers, { due: 0, nextDueAt: item.dueAt });
+    assert.equal((await get('study-plan')).transfers, undefined);
+
+    const answer = { profileId: original.profileId, version: original.version, exerciseId: item.exerciseId,
+      answer: '温かい紅茶を二杯お願いします。', requestId: randomUUID() };
+    assert.equal((await post(answer)).status, 409);
+    assert.equal((await post({ ...answer, answer: 'よくわかりません。' })).status, 409);
+
+    await server.stop();
+    const aged = Date.now() - 73 * hour;
+    {
+      using database = new DatabaseSync(join(profile, progressFilename));
+      assert.equal(database.prepare('UPDATE sensei_conversation_sessions SET completed_at = ? WHERE id = ?')
+        .run(new Date(aged).toISOString(), first.sessionId).changes, 1);
+    }
+    server = await launch(root, profile);
+    const ready = await get('transfers');
+    assert.deepEqual(conversationRows(ready), [{ ...item, status: 'due', dueAt: new Date(aged + 72 * hour).toISOString() }]);
+    const unit = ready.units.find(row => row.id === item.lessonId);
+    assert.match(unit.intro, /киоск/u);
+    assert.deepEqual(unit.exercises, [{ id: item.exerciseId, kind: 'input', prompt: 'Попроси по-японски две чашки горячего чёрного чая.', ja: '' }]);
+    assert.ok(!JSON.stringify(unit).includes(answer.answer));
+    const today = await get('study-plan?mode=today');
+    assert.deepEqual(today.transfers, { due: 1, nextDueAt: null });
+    assert.deepEqual(today.steps.filter(step => step.kind === 'transfers').map(step => [step.minutes, step.limit]), [[2, 1]]);
+    assert.equal((await post({ ...answer, profileId: randomUUID() })).status, 409);
+    assert.equal((await post({ ...answer, exerciseId: 'sensei-transfer-drink-' + second.sessionId })).status, 409);
+    const before = await get('progress/export');
+    assert.equal((await post({ ...answer, answer: 'よくわかりません。' })).status, 400);
+    assert.deepEqual(await get('progress/export'), before);
+
+    const wrong = await post({ ...answer, requestId: randomUUID(), answer: '温かい紅茶を一杯お願いします。' });
+    assert.equal(wrong.status, 200);
+    assert.equal(wrong.data.result.correct, false);
+    assert.equal(Object.hasOwn(wrong.data.result, 'expected'), false);
+    assert.equal(conversationRows(await get('transfers'))[0].status, 'due');
+    const [accepted, replay] = await Promise.all([post(answer), post(answer)]);
+    assert.equal(accepted.status, 200, JSON.stringify(accepted.data));
+    assert.deepEqual(accepted, replay);
+    assert.equal(accepted.data.result.correct, true);
+    assert.equal(accepted.data.result.expected, answer.answer);
+    assert.ok(accepted.data.solvedIds.includes(item.exerciseId));
+    assert.equal((await post({ ...answer, answer: '温かい紅茶を一杯お願いします。' })).status, 409);
+    assert.equal((await post({ ...answer, requestId: randomUUID() })).status, 409);
+    assert.equal(conversationRows(await get('transfers'))[0].status, 'complete');
+    assert.equal((await get('study-plan?mode=today')).transfers, undefined);
+    assert.equal((await get(endpoint)).report.practice.find(row => row.id === 'cafe-review-drink').passed, false);
+
+    const renewed = await completeConversation(false);
+    const scheduled = conversationRows(await get('transfers'));
+    assert.equal(scheduled.length, 1);
+    assert.equal(scheduled[0].status, 'waiting');
+    assert.equal(scheduled[0].exerciseId, 'sensei-transfer-drink-' + renewed.sessionId);
+    assert.deepEqual(await post(answer), accepted);
+    const history = await get('progress/export');
+    assert.deepEqual(history.attempts, before.attempts);
+    assert.deepEqual(history.memory, before.memory);
+    assert.equal(history.transfers, before.transfers);
+    assert.deepEqual(history.senseiConversation.practiceAttempts.map(row => [row.sessionId, row.itemId, row.correct]), [
+      [first.sessionId, item.senseiTransfer, false], [first.sessionId, item.senseiTransfer, true],
+    ]);
+    assert.ok(!JSON.stringify(history).includes(answer.answer));
+  } finally {
+    await server?.stop();
+    await rm(workspace, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  }
+});

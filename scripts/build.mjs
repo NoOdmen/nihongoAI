@@ -33,6 +33,7 @@ const files = [
   'knowledge/sensei-cafe.json', 'knowledge/sensei-listening.json',
   'lib/sensei-conversation.mjs', 'lib/sensei-conversation-progress.mjs', 'knowledge/sensei-conversation.json',
   'lib/sensei-conversation-voices.mjs', 'lib/sensei-free-order.mjs', 'lib/sensei-conversation-review.mjs',
+  'lib/sensei-conversation-transfer.mjs',
   'knowledge/sensei-conversation-voices.json',
   'knowledge/phonetics.json', 'lib/phonetics-content.mjs', 'lib/phonetics.mjs', 'lib/phonetics-echo.mjs', 'lib/phonetics-pitch.mjs',
   'knowledge/recovery-practice-basics.json', 'knowledge/recovery-practice-advanced.json',

@@ -15,6 +15,7 @@ import { gradeSpeaking, openSpeakingReviews } from './lib/recovery-speaking.mjs'
 import { gradeSenseiCafe, loadSenseiCafe } from './lib/sensei-cafe.mjs';
 import { gradeSenseiConversation, loadSenseiConversation } from './lib/sensei-conversation.mjs';
 import { buildSenseiConversationReview, gradeSenseiConversationPractice } from './lib/sensei-conversation-review.mjs';
+import { gradeSenseiConversationTransfer, senseiTransferItems } from './lib/sensei-conversation-transfer.mjs';
 import { loadSenseiConversationVoices } from './lib/sensei-conversation-voices.mjs';
 import { freeOrderContext, freeOrderSteps, freeOrderVersion, interpretFreeOrder } from './lib/sensei-free-order.mjs';
 import { loadSenseiListening } from './lib/sensei-listening.mjs';
@@ -76,6 +77,7 @@ const foundations = loadFoundations(join(import.meta.dirname, 'knowledge', 'foun
 const transferCourse = loadTransfers(join(import.meta.dirname, 'knowledge', 'transfers.json'), sourceRegistry, course);
 const transferMapping = transferCourse.units.map(unit => ({ lessonId: unit.id, exerciseId: unit.exercises[0].id }));
 const transferUnitByLesson = new Map(transferCourse.units.map(unit => [unit.id, unit]));
+const senseiTransferById = new Map(senseiTransferItems.map(item => [item.itemId, item]));
 const lessonRoutes = loadLessonRoutes(join(import.meta.dirname, 'knowledge', 'lesson-routes.json'), course, sourceRegistry);
 const lessonsById = new Map(course.lessons.map(lesson => [lesson.id, lesson]));
 const courseGlossary = openCourseGlossary(course);
@@ -456,7 +458,7 @@ async function localLearningEntry(request) {
   return { profileId, learningEntry };
 }
 
-async function readSupplementalAttempt(request, profileId, { version, questions }) {
+async function readSupplementalInput(request, profileId, version) {
   const input = await readJson(request, 4096);
   if (!isCardText(input?.profileId, 128) || !input.profileId || !isUuid(input.requestId) ||
       !isCardKey(input.exerciseId) || !isCardKey(input.version) || !isCardText(input.answer, 240) || !input.answer.trim()) {
@@ -464,6 +466,11 @@ async function readSupplementalAttempt(request, profileId, { version, questions 
   }
   if (input.profileId !== profileId) throw new RequestError(409, 'Открыт другой локальный профиль.');
   if (input.version !== version) throw new RequestError(409, 'Курс изменился. Откройте раздел ещё раз.');
+  return input;
+}
+
+async function readSupplementalAttempt(request, profileId, { version, questions }) {
+  const input = await readSupplementalInput(request, profileId, version);
   const question = questions.get(input.exerciseId);
   if (!question) throw new RequestError(404, 'Задание недоступно.');
   return { input, question };
@@ -1099,26 +1106,62 @@ function currentTransferSchedule(now = new Date()) {
     const replacement = guidedTransfer(lessonId, now);
     if (replacement) rows.set(lessonId, replacement);
   }
-  return [...rows.values()];
+  const conversation = progress.senseiConversationProgress?.transferSchedule(now) ?? [];
+  return [...rows.values(), ...conversation.map(({ itemId, sessionId, status, dueAt }) => {
+    const id = itemId + '-' + sessionId;
+    return { lessonId: id, exerciseId: id, title: senseiTransferById.get(itemId).title,
+      status, dueAt, senseiTransfer: itemId };
+  })];
+}
+
+function solvedTransfers(rows) {
+  return rows.filter(item => item.status === 'complete').map(item => item.exerciseId);
+}
+
+function publicTransferUnit(item) {
+  if (item.lessonRoute) return { id: item.lessonId, title: item.title, lessonRoute: true, exercises: [] };
+  if (!item.senseiTransfer) return transferUnitByLesson.get(item.lessonId);
+  const { intro, prompt } = senseiTransferById.get(item.senseiTransfer);
+  return { id: item.lessonId, title: item.title, intro, examples: [],
+    exercises: [{ id: item.exerciseId, kind: 'input', prompt, ja: '' }] };
+}
+
+function submitSenseiTransfer({ exerciseId, requestId, answer }, profileId, now) {
+  const store = progress.senseiConversationProgress;
+  const sessionId = exerciseId.slice(-36);
+  const itemId = exerciseId.slice(0, -37);
+  if (!store || !senseiTransferById.has(itemId) || !isUuid(sessionId) || exerciseId !== itemId + '-' + sessionId) {
+    throw new RequestError(404, 'Задание недоступно.');
+  }
+  const submission = { sessionId, itemId, requestId, answer };
+  if (!store.canSubmitTransfer(submission, now)) throw new RequestError(409, 'Проверка Sensei пока недоступна или уже пройдена.');
+  const result = gradeSenseiConversationTransfer(itemId, answer);
+  if (!result) throw new RequestError(400, 'Не удалось проверить эту формулировку. Попробуйте выразить тот же смысл по-японски иначе.');
+  if (!store.submitTransfer({ ...submission, correct: result.correct }, now)) {
+    throw new RequestError(409, 'Проверка Sensei уже изменилась или этот запрос сохранён с другим ответом.');
+  }
+  const solvedIds = solvedTransfers(currentTransferSchedule(now));
+  if (result.correct && !solvedIds.includes(exerciseId)) solvedIds.push(exerciseId);
+  return { profileId, result, solvedIds };
 }
 
 async function localTransfers(request) {
   if (!progress.transferStatus) throw new RequestError(501, 'Отложенные проверки доступны в локальном профиле.');
   const profileId = progress.profileId();
   const { version } = transferCourse;
-  const solvedIds = rows => rows.filter(item => item.status === 'complete').map(item => item.exerciseId);
   if (request.method === 'GET') {
     const rows = currentTransferSchedule();
     return {
-      profileId, version, solvedIds: solvedIds(rows),
+      profileId, version, solvedIds: solvedTransfers(rows),
       schedule: rows,
-      units: rows.filter(item => item.status === 'due').map(item => item.lessonRoute
-        ? { id: item.lessonId, title: item.title, lessonRoute: true, exercises: [] }
-        : transferUnitByLesson.get(item.lessonId)),
+      units: rows.filter(item => item.status === 'due').map(publicTransferUnit),
     };
   }
-  const { input, question } = await readSupplementalAttempt(request, profileId, transferCourse);
+  const input = await readSupplementalInput(request, profileId, version);
   const now = new Date();
+  if (input.exerciseId.startsWith('sensei-transfer-')) return submitSenseiTransfer(input, profileId, now);
+  const question = transferCourse.questions.get(input.exerciseId);
+  if (!question) throw new RequestError(404, 'Задание недоступно.');
   const lessonId = question.source.chapterId;
   const item = { lessonId, exerciseId: input.exerciseId };
   const [check] = progress.transferStatus(version, [item], now);
@@ -1131,7 +1174,7 @@ async function localTransfers(request) {
   }, now, () => !guidedTransfer(lessonId, now))) {
     throw new RequestError(409, 'Проверка уже обновилась или такой запрос сохранён с другим ответом.');
   }
-  return { profileId, result, solvedIds: solvedIds(currentTransferSchedule(now)) };
+  return { profileId, result, solvedIds: solvedTransfers(currentTransferSchedule(now)) };
 }
 
 async function localLessonRoute(request) {

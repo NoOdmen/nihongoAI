@@ -110,6 +110,7 @@ function mountConversationReview(root, { profileId, escape, request, network, re
           <button class="button outline" type="button" data-review-action="refresh"${active.refreshing ? ' disabled' : ''}>Обновить разбор</button>` : ''}
         ${report.practice.length ? `<section class="sensei-review-practice" aria-labelledby="sensei-review-practice">
           <h3 id="sensei-review-practice">Практика по разговору</h3>
+          <a class="text-link" href="#/transfers">Отложенные проверки</a>
           ${report.practice.map(renderItem).join('')}
         </section>` : ''}
       </div>
