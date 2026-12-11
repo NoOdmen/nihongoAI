@@ -9,6 +9,7 @@ import { launch } from '../scripts/qa-server.mjs';
 const root = resolve(import.meta.dirname, '..');
 const path = 'sensei-conversation';
 const content = JSON.parse(await readFile(join(root, 'knowledge', path + '.json'), 'utf8'));
+const voices = JSON.parse(await readFile(join(root, 'knowledge', path + '-voices.json'), 'utf8'));
 
 async function call(server, route, input) {
   const response = await fetch(server.url + '/api/' + route, input === undefined ? {} : {
@@ -38,6 +39,8 @@ test('Разговор проходит три реплики, пережива�
     assert.equal(initial.scene.stepCount, 3);
     assert.deepEqual(initial.context, []);
     assert.equal(initial.voice.transcription, false);
+    assert.deepEqual(initial.voice.languages, ['ja', 'ru', 'mixed']);
+    assert.deepEqual(initial.voice.voices.map(voice => voice.id), ['standard', 'alternate']);
     assert.deepEqual(await ok(server, 'progress/export'), baseline);
 
     const envelope = { profileId, version };
@@ -46,6 +49,15 @@ test('Разговор проходит три реплики, пережива�
     assert.deepEqual(opening, startReplay);
     assert.deepEqual(opening.session, { id: start.requestId, status: 'active', stepIndex: 0 });
     assert.equal(opening.step.id, 'order-tea');
+    const alternate = opening.step.line.voices.alternate;
+    const [openingAudio] = voices.voices[0].lines;
+    assert.equal(alternate.durationMs, openingAudio.audio.durationMs);
+    assert.equal(alternate.url, '/audio/' + openingAudio.audio.file);
+    const alternateResponse = await fetch(server.url + alternate.url);
+    assert.equal(alternateResponse.status, 200);
+    assert.equal(alternateResponse.headers.get('content-type'), 'audio/mpeg');
+    assert.equal(createHash('sha256').update(Buffer.from(await alternateResponse.arrayBuffer())).digest('hex'),
+      openingAudio.audio.sha256);
     assert.equal(Object.hasOwn(opening.step, 'answers'), false);
     assert.equal(Object.hasOwn(opening.step, 'hint'), false);
     assert.equal((await call(server, path, { ...start, requestId: randomUUID() })).status, 409);
@@ -67,6 +79,8 @@ test('Разговор проходит три реплики, пережива�
     assert.equal((await recognize('order-tea', { Origin: 'https://other.invalid' })).status, 403);
     assert.equal((await recognize('order-tea', { 'X-Nihongo-Profile-Id': randomUUID() })).status, 409);
     assert.equal((await recognize('order-tea', { 'X-Nihongo-Session-Id': 'missing' })).status, 400);
+    assert.equal((await recognize('order-tea', { 'X-Nihongo-Voice-Language': 'auto' })).status, 400);
+    assert.equal((await recognize('order-tea', { 'X-Nihongo-Voice-Language': 'ru' })).status, 503);
     assert.equal((await recognize('no-sugar')).status, 409);
     assert.equal((await recognize('order-tea', { 'Content-Type': 'application/json' })).status, 415);
     assert.equal((await recognize('order-tea')).status, 503);

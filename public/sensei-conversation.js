@@ -1,12 +1,33 @@
 import { mountSenseiVoice } from './sensei-voice.js';
 import { mountSenseiStream } from './sensei-stream.js';
+import { conversationVoiceCommand } from './sensei-voice-controls.js';
 
 const endpoint = 'sensei-conversation';
 const draftKey = 'nihongo-sensei-conversation-draft';
 const audioPath = /^\/audio\/cafe-(?:opening|closing|conversation-[a-z0-9][a-z0-9-]*)\.mp3$/u;
+const alternateAudioPath = /^\/audio\/cafe-conversation-voice-[a-z0-9][a-z0-9-]*\.mp3$/u;
 const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/u;
 const isText = value => typeof value === 'string' && Boolean(value.trim());
 const answerLimit = 240;
+const languageLabels = { ja: 'Японский', ru: 'Русский', mixed: 'Смешанный' };
+const commandLabels = {
+  repeat: 'Повторить реплику Sensei',
+  'slow-repeat': 'Повторить реплику Sensei медленнее',
+  hint: 'Показать подсказку',
+  pause: 'Поставить разговор на паузу',
+};
+
+function readPreferences(profileId) {
+  try {
+    const saved = JSON.parse(localStorage.getItem('nihongo-sensei-voice:' + profileId));
+    return {
+      language: Object.hasOwn(languageLabels, saved?.language) ? saved.language : 'ja',
+      voice: saved?.voice === 'alternate' ? 'alternate' : 'standard',
+    };
+  } catch {
+    return { language: 'ja', voice: 'standard' };
+  }
+}
 
 function readDraft() {
   try {
@@ -34,6 +55,10 @@ function validLine(line) {
   return isText(line?.ja) && isText(line.ru) && audioPath.test(line.audio?.url ?? '') && isText(line.audio.label);
 }
 
+function validAlternate(audio) {
+  return alternateAudioPath.test(audio?.url ?? '') && isText(audio.label) && Number.isFinite(audio.durationMs) && audio.durationMs > 0;
+}
+
 function control(action, label, style = 'outline') {
   return `<button class="button ${style}" type="button" data-conversation-action="${action}">${label}</button>`;
 }
@@ -43,6 +68,7 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
   const events = { signal: lifecycle.signal };
   const current = () => !lifecycle.signal.aborted && root.isConnected;
   const network = () => ({ cache: 'no-store', signal: AbortSignal.any([lifecycle.signal, AbortSignal.timeout(8000)]) });
+  const preferences = readPreferences(profileId);
   let state;
   let controls;
   let voice;
@@ -58,6 +84,43 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
   let sending = false;
   let pending = null;
   let needsReload = false;
+  let command = null;
+
+  function languages() {
+    const limits = state?.voice;
+    const available = limits?.transcription || limits?.streaming ? limits.languages : null;
+    return Array.isArray(available) ? Object.keys(languageLabels).filter(id => id === 'ja' || available.includes(id)) : ['ja'];
+  }
+
+  function voices() {
+    const available = state?.voice.voices;
+    return ['standard', 'alternate'].flatMap(id => {
+      const option = Array.isArray(available) && available.find(item => item?.id === id && isText(item.label));
+      if (option) return [option];
+      return id === 'standard' ? [{ id, label: 'Женский голос' }] : [];
+    });
+  }
+
+  function recognitionLanguage() {
+    return languages().includes(preferences.language) ? preferences.language : 'ja';
+  }
+
+  function playbackVoice() {
+    return voices().some(item => item.id === preferences.voice) ? preferences.voice : 'standard';
+  }
+
+  function lineAudio(line) {
+    const alternate = line.voices?.alternate;
+    return playbackVoice() === 'alternate' && validAlternate(alternate) ? alternate : line.audio;
+  }
+
+  function savePreferences() {
+    try {
+      localStorage.setItem('nihongo-sensei-voice:' + profileId, JSON.stringify(preferences));
+    } catch {
+      // The selected values stay available for the current visit.
+    }
+  }
 
   function verify(data) {
     if (isText(data?.profileId) && data.profileId !== profileId) {
@@ -129,11 +192,11 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
     hintRequest = null;
   }
 
-  async function playReply() {
+  async function playReply({ rate = 1, restart = false } = {}) {
     if (paused || pending || needsReload || streamBusy) return;
     if (playback) {
       stopReply();
-      return;
+      if (!restart) return;
     }
     if (voice?.captureActive()) {
       controls.replyStatus.textContent = 'Остановите запись, чтобы прослушать реплику.';
@@ -145,7 +208,10 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
     const job = { button: controls.play, audio: controls.audio };
     playback = job;
     job.button.textContent = 'Остановить озвучивание';
-    job.audio.src = line.audio.url;
+    job.audio.src = lineAudio(line).url;
+    job.audio.defaultPlaybackRate = rate;
+    job.audio.playbackRate = rate;
+    job.audio.preservesPitch = true;
     try {
       await job.audio.play();
     } catch {
@@ -160,6 +226,8 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
     if (!controls) return;
     const locked = Boolean(pending) || needsReload;
     if (controls.play) controls.play.disabled = paused || locked || streamBusy;
+    if (controls.language) controls.language.disabled = locked || streamBusy;
+    if (controls.voice) controls.voice.disabled = locked || streamBusy;
     if (controls.start) controls.start.disabled = locked;
     if (controls.form) {
       controls.answer.readOnly = paused || locked;
@@ -172,6 +240,22 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
       stream?.setDisabled(paused || locked);
     }
     controls.status.textContent = sending ? pending?.action === 'start' ? 'Открываем разговор…' : 'Проверяем ответ…' : '';
+  }
+
+  function renderSettings() {
+    const availableLanguages = languages();
+    const availableVoices = voices();
+    if (availableLanguages.length < 2 && availableVoices.length < 2) return '';
+    const select = (name, label, options, selected) => `<div>
+      <label for="sensei-conversation-${name}">${label}</label>
+      <select id="sensei-conversation-${name}" data-conversation-setting="${name}">${options.map(({ id, label: title }) =>
+        `<option value="${id}"${selected === id ? ' selected' : ''}>${escape(title)}</option>`).join('')}</select>
+    </div>`;
+    return `<div class="sensei-conversation-settings">
+      ${availableLanguages.length > 1 ? select('language', 'Язык распознавания',
+        availableLanguages.map(id => ({ id, label: languageLabels[id] })), recognitionLanguage()) : ''}
+      ${availableVoices.length > 1 ? select('voice', 'Голос Sensei', availableVoices, playbackVoice()) : ''}
+    </div>`;
   }
 
   function renderFeedback(feedback) {
@@ -194,7 +278,7 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
       <p class="utterance-ja" lang="ja">${escape(line.ja)}</p>
       <p class="translation">${escape(line.ru)}</p>
       <div class="actions">${control('play', 'Прослушать Sensei')}</div>
-      <p class="meta">${escape(line.audio.label)}</p>
+      <p class="meta" data-conversation-credit>${escape(lineAudio(line).label)}</p>
       <audio preload="none" hidden></audio>
       <p class="sensei-cafe-reply-status" role="status"></p>
     </article>`;
@@ -211,12 +295,22 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
           ? '<p class="meta">Локальное распознавание сейчас недоступно. Можно ответить текстом.</p>' : ''}
       <div class="sensei-conversation-voice"></div>
       ${state.voice.streaming === true ? '<div class="sensei-conversation-stream"></div>' : ''}
+      <section class="sensei-cafe-pause" aria-labelledby="sensei-conversation-command" data-conversation-command hidden>
+        <h3 id="sensei-conversation-command">Распознана голосовая команда</h3>
+        <p data-conversation-command-text lang="ru"></p>
+        <p class="meta" data-conversation-command-action></p>
+        <div class="actions">
+          ${control('execute-command', 'Выполнить команду', 'primary')}
+          ${control('use-command-text', 'Вставить как ответ')}
+          ${control('cancel-command', 'Отменить команду')}
+        </div>
+      </section>
       <div class="actions sensei-cafe-actions">
         <button type="submit" class="button primary">Отправить ответ</button>
         ${control('pause', 'Дай подумать')}
       </div>
     </form>
-    <section class="sensei-cafe-pause" aria-labelledby="sensei-conversation-pause" hidden>
+    <section class="sensei-cafe-pause" aria-labelledby="sensei-conversation-pause" data-conversation-pause hidden>
       <h3 id="sensei-conversation-pause" tabindex="-1">Пауза</h3>
       <p>Sensei ждёт. Продолжите, когда будете готовы.</p>
       <div class="actions">
@@ -237,15 +331,68 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
     controls.answer.focus();
   }
 
+  function clearCommand() {
+    command = null;
+    if (controls?.command) {
+      controls.command.hidden = true;
+      controls.commandText.textContent = '';
+      controls.commandAction.textContent = '';
+    }
+  }
+
+  function receiveTranscript(text) {
+    if (!current() || paused || pending || needsReload || streamBusy) return;
+    const action = recognitionLanguage() === 'ja' ? null : conversationVoiceCommand(text);
+    if (!Object.hasOwn(commandLabels, action)) {
+      clearCommand();
+      insertTranscript(text);
+      return;
+    }
+    // The original recognized text remains in the confirmation panel.
+    voice?.discard();
+    command = { action, text };
+    controls.command.hidden = false;
+    controls.commandText.textContent = text;
+    controls.commandAction.textContent = commandLabels[action];
+    controls.commandConfirm.focus();
+  }
+
+  function chooseCommand(choice) {
+    if (!command || paused || pending || needsReload || streamBusy) return;
+    const { action, text } = command;
+    clearCommand();
+    if (choice === 'use-command-text') insertTranscript(text);
+    else if (choice === 'cancel-command') controls.answer.focus();
+    else if (action === 'repeat' || action === 'slow-repeat') {
+      controls.play.focus();
+      void playReply({ rate: action === 'slow-repeat' ? 0.8 : 1, restart: true });
+    } else {
+      setPaused(true, '#sensei-conversation-pause');
+      if (action === 'hint') void showHint();
+    }
+  }
+
+  function updateAnswerLanguage() {
+    if (!controls.answer) return;
+    const language = recognitionLanguage();
+    const readingLanguage = language === 'mixed' ? '' : language;
+    controls.answer.lang = readingLanguage;
+    controls.answerLabel.textContent = language === 'ja' ? 'Ваш ответ на японском' : 'Ваш ответ';
+    const transcript = root.querySelector('.sensei-conversation-voice .sensei-voice-transcript');
+    if (transcript) transcript.lang = readingLanguage;
+  }
+
   function render(focus) {
     closeMedia();
     paused = false;
     assisted = false;
     hint = '';
+    command = null;
     const { scene, session, step, context, feedback } = state;
     const completed = session?.status === 'completed';
     root.innerHTML = `<section class="sensei-cafe-scene" aria-labelledby="sensei-conversation-title">
       <h2 id="sensei-conversation-title" tabindex="-1">${escape(scene.title)}</h2>
+      ${renderSettings()}
       ${step ? `<p class="meta">Шаг ${session.stepIndex + 1} из ${scene.stepCount}</p>` : ''}
       ${context.length ? `<section aria-label="Что уже обсудили">
         <h3>Что уже обсудили</h3>
@@ -265,12 +412,17 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
     const find = selector => root.querySelector(selector);
     controls = {
       form: find('form'), answer: find('textarea'), pause: find('[data-conversation-action="pause"]'),
+      answerLabel: find('label[for="sensei-conversation-answer"]'),
       actions: find('form .sensei-cafe-actions'), start: find('[data-conversation-action="start"]'),
       play: find('[data-conversation-action="play"]'), audio: find('audio'), replyStatus: find('.sensei-cafe-reply-status'),
-      submit: find('[type="submit"]'), pausePanel: find('.sensei-cafe-pause'), hint: find('.sensei-cafe-hint'),
+      submit: find('[type="submit"]'), pausePanel: find('[data-conversation-pause]'), hint: find('.sensei-cafe-hint'),
       hintStatus: find('.sensei-cafe-hint-status'), hintError: find('.sensei-cafe-hint-error'),
       hintButton: find('[data-conversation-action="hint"]'), status: find('.sensei-cafe-sending'),
       error: find('.sensei-conversation-error'), retry: find('[data-conversation-retry]'), reload: find('[data-conversation-reload]'),
+      language: find('[data-conversation-setting="language"]'), voice: find('[data-conversation-setting="voice"]'),
+      credit: find('[data-conversation-credit]'), command: find('[data-conversation-command]'),
+      commandText: find('[data-conversation-command-text]'), commandAction: find('[data-conversation-command-action]'),
+      commandConfirm: find('[data-conversation-action="execute-command"]'),
     };
     controls.audio?.addEventListener('ended', stopReply);
     restoreDraft();
@@ -278,15 +430,21 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
       voice = mountSenseiVoice(find('.sensei-conversation-voice'), {
         profileId,
         limits: state.voice,
-        beforeRecording: stopReply,
+        recognitionTimeout: () => recognitionLanguage() === 'mixed' ? 90000 : 60000,
+        beforeRecording() {
+          clearCommand();
+          stopReply();
+        },
         beforePlayback: stopReply,
         async request(_path, options) {
+          const language = recognitionLanguage();
           try {
             const data = await request(endpoint + '/transcribe', { ...options, cache: 'no-store', headers: {
               ...options.headers,
               'X-Nihongo-Version': scene.version,
               'X-Nihongo-Session-Id': session.id,
               'X-Nihongo-Step-Id': step.id,
+              'X-Nihongo-Voice-Language': language,
             } });
             options.signal.throwIfAborted();
             if (isText(data?.profileId) && data.profileId !== profileId) {
@@ -297,6 +455,9 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
             if (data?.sessionId !== session.id || data?.stepId !== step.id || data.profileId !== profileId) {
               throw Object.assign(new Error('Разговор изменился. Загрузите текущий шаг.'), { status: 409 });
             }
+            if (data.language !== undefined && data.language !== language) {
+              throw new Error('Сервер вернул текст на другом языке распознавания.');
+            }
             return data;
           } catch (error) {
             if (error.status === 409 && current() && state.session?.id === session.id && state.step?.id === step.id) {
@@ -306,14 +467,15 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
             throw error;
           }
         },
-        onTranscript: insertTranscript,
+        onTranscript: receiveTranscript,
       });
     }
     if (step && state.voice.streaming === true) {
       stream = mountSenseiStream(find('.sensei-conversation-stream'), {
-        request, binding: scope(),
+        request, binding: scope(), recognitionLanguage,
         beforeStart() {
           if (!current() || paused || pending || needsReload || voice?.captureActive()) return false;
+          clearCommand();
           stopReply();
           controls.replyStatus.textContent = '';
           return true;
@@ -322,7 +484,7 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
           streamBusy = active;
           if (current() && stream) updateControls();
         },
-        onText: insertTranscript,
+        onText: receiveTranscript,
         onStale(error) {
           if (!current()) return;
           stale(error.message, error.otherProfile || [401, 403].includes(error.status));
@@ -330,6 +492,7 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
         },
       });
     }
+    updateAnswerLanguage();
     updateControls();
     if (pending) showError('Можно повторить отправку сохранённого ответа.', 'retry');
     else if (focus) find(focus)?.focus();
@@ -345,6 +508,7 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
 
   function stale(message, discardDraft = false) {
     stopReply();
+    clearCommand();
     paused = false;
     hintRequest?.abort();
     hintRequest = null;
@@ -390,6 +554,7 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
     if (!state?.step || !controls || pending || needsReload) return;
     paused = next;
     if (next) {
+      clearCommand();
       stopReply();
       controls.replyStatus.textContent = '';
     } else {
@@ -468,6 +633,7 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
       }
     }
     const submitted = pending;
+    clearCommand();
     if (submitted.action === 'submit') persistDraft();
     sending = true;
     stopReply();
@@ -518,6 +684,26 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
     else if (action === 'continue') setPaused(false, '#sensei-conversation-prompt');
     else if (action === 'text') setPaused(false, '#sensei-conversation-answer');
     else if (action === 'hint') void showHint();
+    else if (['execute-command', 'use-command-text', 'cancel-command'].includes(action)) chooseCommand(action);
+  }, events);
+  root.addEventListener('change', event => {
+    if (!controls || pending || needsReload || streamBusy) return;
+    const input = event.target;
+    if (input === controls.language && languages().includes(input.value)) {
+      clearCommand();
+      voice?.discard();
+      preferences.language = input.value;
+      updateAnswerLanguage();
+    } else if (input === controls.voice && voices().some(option => option.id === input.value)) {
+      stopReply();
+      preferences.voice = input.value;
+      const line = state.step?.line ?? (state.session?.status === 'completed' ? state.scene.closing : null);
+      if (line && controls.credit) controls.credit.textContent = lineAudio(line).label;
+      if (controls.replyStatus) controls.replyStatus.textContent = '';
+    } else {
+      return;
+    }
+    savePreferences();
   }, events);
   root.addEventListener('input', event => {
     if (event.target === controls?.answer) persistDraft();

@@ -673,6 +673,14 @@ textarea#lesson-route-answer { resize: vertical; }
 .sensei-cafe-feedback .feedback { margin: 0; }
 .sensei-conversation-link { margin-block-end: 1rem; }
 .sensei-conversation-context { margin-block: .35rem 0; padding-inline-start: 1.3rem; }
+.sensei-conversation-settings { display: flex; flex-wrap: wrap; gap: .6rem 1rem; }
+.sensei-conversation-settings > div { display: grid; gap: .2rem; min-width: 0; }
+.sensei-conversation-settings label { font-weight: 650; }
+.sensei-conversation-settings select {
+  min-width: 0; width: 100%; min-height: 44px; padding: .3rem .55rem;
+  border: 1px solid var(--line); border-radius: .45rem; color: var(--ink); background: white; font: inherit;
+}
+.sensei-conversation [data-conversation-command] { margin-block-start: .7rem; }
 .sensei-conversation .sensei-cafe-line .actions { margin-block-start: .55rem; }
 .sensei-conversation .sensei-cafe-reply-status:empty { display: none; }
 .sensei-conversation-review { background: var(--sakura); border-left-color: var(--sakura-border); }

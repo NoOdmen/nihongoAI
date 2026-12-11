@@ -76,6 +76,7 @@ test('Поток проверяет текущую реплику, формат 
     await action('start', { stepId: 'takeaway' }, 409);
     await action('start', { profileId: randomUUID() }, 409);
     await action('start', { streamId: 'not-an-id' }, 400);
+    await action('start', { language: 'auto' }, 400);
     const earlyCancel = randomUUID();
     assert.equal((await action('cancel', { streamId: earlyCancel })).stream, null);
     await action('start', { streamId: earlyCancel }, 404);
@@ -108,7 +109,14 @@ test('Поток проверяет текущую реплику, формат 
     await action('status', {}, 404);
     await action('start', {}, 404);
     binding.streamId = randomUUID();
-    await action('start');
+    assert.equal((await action('start', { language: 'mixed' })).language, 'mixed');
+    await action('start', { language: 'ru' }, 409);
+    await action('status', { language: 'ru' }, 409);
+    await packet(0, original, 409);
+    const mixed = await packet(0, original, 200, { 'X-Nihongo-Voice-Language': 'mixed' });
+    assert.equal(mixed.language, 'mixed');
+    assert.equal(mixed.stream.nextSequence, 1);
+    assert.equal((await action('status', { language: 'mixed' })).stream.nextSequence, 1);
     const answer = { profileId: binding.profileId, version: binding.version, action: 'submit', requestId: randomUUID(),
       sessionId: binding.sessionId, stepId: binding.stepId, answer: 'アイスティーをください。', assisted: false };
     assert.equal((await request(server, conversation, answer)).step.id, 'takeaway');

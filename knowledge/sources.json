@@ -3994,6 +3994,44 @@
           ]
         }
       ]
+    },
+    {
+      "id": "nihongoai-sensei-conversation-voices",
+      "title": "Второй голос Sensei для разговора в кафе",
+      "owner": "NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "sensei-conversation-voices-v1",
+          "locator": "knowledge/sensei-conversation-voices.json",
+          "sha256": "be109862dd0d0793b28df76b4430cc3da41903ca419025fd7197d0a4300106ad",
+          "rights": {
+            "status": "approved",
+            "study": true,
+            "assessment": true,
+            "redistribution": true,
+            "evidence": "Авторские реплики NihongoAI. Синтез VOICEVOX Nemo, стиль 10001, атрибуция в приложении и SOURCES.md."
+          },
+          "chapters": [
+            {
+              "id": "tea-followup",
+              "title": "Заказ чая с собой",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "alternate",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/voices/0"
+                  },
+                  "sha256": "2bc952580fd1c420bbfb420e014aaea85253d0af69b5eb1d132e2e4c50505b92"
+                }
+              ]
+            }
+          ]
+        }
+      ]
     }
   ]
 }

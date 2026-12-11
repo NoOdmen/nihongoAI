@@ -1,0 +1,52 @@
+{
+  "version": "sensei-conversation-voices-v1",
+  "sceneVersion": "sensei-conversation-v1",
+  "voices": [
+    {
+      "id": "alternate",
+      "label": "Мужской голос",
+      "lines": [
+        {
+          "id": "order-tea",
+          "audio": {
+            "file": "cafe-conversation-voice-alternate-order-tea.mp3",
+            "durationMs": 907,
+            "transcript": "いらっしゃいませ。",
+            "label": "Синтезированная озвучка: VOICEVOX Nemo",
+            "sha256": "0f6e894d064f59cfb27df4e84fb5e52a98712451a02ddc700005ace5d462ab37"
+          }
+        },
+        {
+          "id": "takeaway",
+          "audio": {
+            "file": "cafe-conversation-voice-alternate-takeaway.mp3",
+            "durationMs": 2816,
+            "transcript": "店内でお召し上がりですか、お持ち帰りですか。",
+            "label": "Синтезированная озвучка: VOICEVOX Nemo",
+            "sha256": "13556a94ad56391302b584c62d7562e3bd4125397cf77e3ae23720e68acbb375"
+          }
+        },
+        {
+          "id": "no-sugar",
+          "audio": {
+            "file": "cafe-conversation-voice-alternate-no-sugar.mp3",
+            "durationMs": 1525,
+            "transcript": "お砂糖はお付けしますか。",
+            "label": "Синтезированная озвучка: VOICEVOX Nemo",
+            "sha256": "4da647b191718b815783785d955b81e97171f627df1a8b9d8143e08680e862ab"
+          }
+        },
+        {
+          "id": "closing",
+          "audio": {
+            "file": "cafe-conversation-voice-alternate-closing.mp3",
+            "durationMs": 1493,
+            "transcript": "はい、かしこまりました。",
+            "label": "Синтезированная озвучка: VOICEVOX Nemo",
+            "sha256": "2339d5efefd5348981944377894da2d92982ad0c3c9cc9aa926387dc6e2e99e4"
+          }
+        }
+      ]
+    }
+  ]
+}

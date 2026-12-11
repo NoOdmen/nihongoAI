@@ -130,6 +130,31 @@ test('Поток распознаёт проверенный PCM без FFmpeg �
   await assertClean();
 });
 
+test('Whisper получает выбранный язык и короткий контекст для смешанной записи', async t => {
+  const { env, tempRoot, assertClean } = await fixture(t);
+  const pcm = readPcmWave(wave(0.35));
+  const runs = [];
+  const voice = createSenseiVoice(env, { tempRoot, execute: async (command, args, { timeoutMs }) => {
+    assert.equal(command, env.NIHONGO_VOICE_WHISPER);
+    runs.push({ args, timeoutMs });
+    await writeFile(argument(args, '-of') + '.txt', 'Повторите. 紅茶');
+  } });
+
+  await assert.rejects(voice.transcribePcm(pcm, { language: 'en' }), hasStatus(400));
+  await voice.transcribePcm(pcm, { language: 'ru' });
+  await voice.transcribePcm(pcm, { language: 'mixed', final: false });
+  await voice.transcribePcm(pcm, { language: 'mixed' });
+
+  assert.deepEqual(runs.map(({ args }) => argument(args, '-l')), ['ru', 'auto', 'auto']);
+  assert.equal(runs[0].args.includes('-ac'), false);
+  assert.equal(argument(runs[1].args, '-bs'), '1');
+  assert.equal(runs[2].args.includes('-bs'), false);
+  assert.equal(argument(runs[2].args, '-ac'), '192');
+  assert.ok(runs[0].timeoutMs <= 45000 && runs[1].timeoutMs <= 45000);
+  assert.ok(runs[2].timeoutMs > 45000 && runs[2].timeoutMs <= 70000);
+  await assertClean();
+});
+
 test('границы размера и длительности, тишина, пустой и слишком длинный текст обрабатываются без утечки', async t => {
   const { env, tempRoot, assertClean } = await fixture(t);
   let decoded = wave(0.2);

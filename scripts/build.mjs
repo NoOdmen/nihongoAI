@@ -8,6 +8,7 @@ import { loadLessonRoutes } from '../lib/lesson-routes.mjs';
 import { loadRecoveryEditions } from '../lib/recovery-editions.mjs';
 import { loadSenseiCafe } from '../lib/sensei-cafe.mjs';
 import { loadSenseiConversation } from '../lib/sensei-conversation.mjs';
+import { loadSenseiConversationVoices } from '../lib/sensei-conversation-voices.mjs';
 import { loadSenseiListening } from '../lib/sensei-listening.mjs';
 import { loadPhonetics } from '../lib/phonetics-content.mjs';
 import { openCourseGlossary } from '../lib/course-glossary.mjs';
@@ -28,9 +29,10 @@ const files = [
   'knowledge/recovery-speaking.json', 'lib/recovery-speaking.mjs',
   'lib/recovery-practice.mjs', 'lib/recovery-practice-progress.mjs',
   'lib/sensei-cafe.mjs', 'lib/sensei-cafe-progress.mjs', 'lib/sensei-listening.mjs', 'lib/sensei-voice.mjs',
-  'lib/sensei-voice-stream.mjs',
+  'lib/sensei-voice-stream.mjs', 'lib/sensei-voice-language.mjs',
   'knowledge/sensei-cafe.json', 'knowledge/sensei-listening.json',
   'lib/sensei-conversation.mjs', 'lib/sensei-conversation-progress.mjs', 'knowledge/sensei-conversation.json',
+  'lib/sensei-conversation-voices.mjs', 'knowledge/sensei-conversation-voices.json',
   'knowledge/phonetics.json', 'lib/phonetics-content.mjs', 'lib/phonetics.mjs', 'lib/phonetics-echo.mjs', 'lib/phonetics-pitch.mjs',
   'knowledge/recovery-practice-basics.json', 'knowledge/recovery-practice-advanced.json',
   'lib/course-glossary.mjs', 'lib/anki-glossary.mjs',
@@ -50,7 +52,7 @@ const files = [
   'public/offline-store.js', 'public/lesson-route.js', 'public/study-focus.js', 'public/recovery.js',
   'public/recovery-audio.js', 'public/recovery-practice.js', 'public/sensei-cafe.js', 'public/sensei-listening.js',
   'public/sensei-voice.js', 'public/sensei-conversation.js', 'public/phonetics.js', 'public/sw.js',
-  'public/sensei-stream.js', 'public/sensei-stream-capture.js', 'public/sensei-stream-worklet.js',
+  'public/sensei-stream.js', 'public/sensei-stream-capture.js', 'public/sensei-stream-worklet.js', 'public/sensei-voice-controls.js',
 ];
 const course = loadCourse(join(root, 'public/course.json'));
 const registry = loadSourceRegistry(join(root, 'knowledge/sources.json'));
@@ -64,8 +66,11 @@ const cafe = loadSenseiCafe(join(root, 'knowledge/sensei-cafe.json'), course, re
 const listening = loadSenseiListening(join(root, 'knowledge/sensei-listening.json'), cafe, registry, join(root, 'public/audio'));
 const conversation = loadSenseiConversation(join(root, 'knowledge/sensei-conversation.json'),
   cafe, listening, registry, join(root, 'public/audio'));
+const conversationVoices = loadSenseiConversationVoices(join(root, 'knowledge/sensei-conversation-voices.json'),
+  conversation, registry, join(root, 'public/audio'));
 const phonetics = loadPhonetics(join(root, 'knowledge/phonetics.json'), registry, join(root, 'public/audio'));
-for (const file of [...listening.assets.keys(), ...conversation.assets.keys(), ...recoveryAudio.keys(), ...phonetics.assets.keys()]) {
+for (const file of [...listening.assets.keys(), ...conversation.assets.keys(), ...conversationVoices.assets.keys(),
+  ...recoveryAudio.keys(), ...phonetics.assets.keys()]) {
   files.push('public/audio/' + file);
 }
 openCourseGlossary(course);

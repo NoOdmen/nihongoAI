@@ -20,6 +20,7 @@ function openRecorder(stream) {
 
 export function mountSenseiVoice(root, {
   profileId, request, limits, onTranscript, beforeRecording, beforePlayback, speaking, comparison, capture,
+  recognitionTimeout = () => 60000,
 }) {
   const { maximumBytes, maximumSeconds, transcription } = limits ?? {};
   const canReview = comparison ? limits?.analysis === true : transcription;
@@ -270,7 +271,7 @@ export function mountSenseiVoice(root, {
     let focusError = false;
     try {
       const { blob } = clip;
-      const signal = AbortSignal.any([task.signal, AbortSignal.timeout(60000)]);
+      const signal = AbortSignal.any([task.signal, AbortSignal.timeout(recognitionTimeout())]);
       const preview = comparison?.compare ?? speaking?.preview;
       const data = preview ? await preview(blob, signal) : await request('sensei-cafe/transcribe', {
         method: 'POST',
@@ -294,6 +295,7 @@ export function mountSenseiVoice(root, {
         reviewTicket = data.ticket;
       }
       transcript = data.text.trim();
+      previewText.lang = data.language === 'ru' ? 'ru' : data.language === 'mixed' ? 'mul' : 'ja';
       status = '';
     } catch (exception) {
       if (!current() || disabled || lookup !== task) return;

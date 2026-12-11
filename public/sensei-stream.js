@@ -6,14 +6,19 @@ const maximumQueuedChunks = 24;
 const pollIntervalMs = 700;
 const requestTimeoutMs = 2500;
 const finishTimeoutMs = 75000;
+const mixedFinishTimeoutMs = 95000;
 const transient = error => !error.status || [408, 429, 500, 502, 503, 504].includes(error.status);
 const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/u;
+const voiceLanguages = new Set(['ja', 'ru', 'mixed']);
+const validLanguage = value => voiceLanguages.has(value) ? value : 'ja';
 
 function readCleanup() {
   try {
     const saved = JSON.parse(sessionStorage.getItem(cleanupKey));
     if (uuid.test(saved?.streamId ?? '') && uuid.test(saved.sessionId) &&
-        ['profileId', 'version', 'stepId'].every(key => typeof saved[key] === 'string' && saved[key])) return saved;
+        ['profileId', 'version', 'stepId'].every(key => typeof saved[key] === 'string' && saved[key])) {
+      return { ...saved, language: validLanguage(saved.language) };
+    }
   } catch {
     // A blocked or empty storage does not prevent immediate cancellation.
   }
@@ -29,7 +34,7 @@ function writeCleanup(value) {
   }
 }
 
-export function mountSenseiStream(root, { request, binding, beforeStart, onActive, onText, onStale }) {
+export function mountSenseiStream(root, { request, binding, recognitionLanguage, beforeStart, onActive, onText, onStale }) {
   const lifecycle = new AbortController();
   const supported = supportsSenseiStreamCapture();
   let disabled = false;
@@ -84,6 +89,9 @@ export function mountSenseiStream(root, { request, binding, beforeStart, onActiv
     cancel.hidden = !job;
     insert.hidden = phase !== 'done';
     draft.hidden = !['listening', 'limit', 'finishing'].includes(phase);
+    const language = job?.language === 'mixed' ? 'mul' : job?.language ?? 'ja';
+    partial.lang = job?.partial ? language : 'ru';
+    text.lang = language;
     setText(partial, job?.partial || 'Текст появится по мере распознавания.');
     preview.hidden = phase !== 'done';
     setText(text, job?.text ?? '');
@@ -103,17 +111,18 @@ export function mountSenseiStream(root, { request, binding, beforeStart, onActiv
 
   function post(active, action) {
     return request(endpoint, {
-      method: 'POST', cache: 'no-store', signal: signalFor(active), headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...binding, action, streamId: active.id,
+      method: 'POST', cache: 'no-store', signal: signalFor(active),
+      headers: { 'Content-Type': 'application/json', 'X-Nihongo-Voice-Language': active.language },
+      body: JSON.stringify({ ...binding, action, streamId: active.id, language: active.language,
         ...(action === 'finish' ? { sequence: active.sequence } : {}) }),
     });
   }
 
-  function cancelRemote({ streamId, profileId, version, sessionId, stepId }) {
+  function cancelRemote({ streamId, profileId, version, sessionId, stepId, language }) {
     return request(endpoint, {
       method: 'POST', cache: 'no-store', keepalive: true, signal: AbortSignal.timeout(requestTimeoutMs),
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'cancel', streamId, profileId, version, sessionId, stepId }),
+      headers: { 'Content-Type': 'application/json', 'X-Nihongo-Voice-Language': language },
+      body: JSON.stringify({ action: 'cancel', streamId, profileId, version, sessionId, stepId, language }),
     }).then(data => {
       if (data?.profileId === profileId && data.sessionId === sessionId && data.stepId === stepId && data.stream === null &&
           readCleanup()?.streamId === streamId) writeCleanup(null);
@@ -139,7 +148,7 @@ export function mountSenseiStream(root, { request, binding, beforeStart, onActiv
     if (tellServer && active.startSent) {
       // The cancellation is independent of the aborted uploads and carries no audio.
       active.startSent = false;
-      const record = { ...binding, streamId: active.id };
+      const record = { ...binding, streamId: active.id, language: active.language };
       writeCleanup(record);
       cleanup = cancelRemote(record);
     }
@@ -185,6 +194,10 @@ export function mountSenseiStream(root, { request, binding, beforeStart, onActiv
         !['listening', 'finishing', 'done', 'error'].includes(stream.status)) {
       throw localError('Не удалось подтвердить потоковую запись. Попробуйте ещё раз или ответьте текстом.');
     }
+    if ((data.language !== undefined && data.language !== active.language) ||
+        (stream.language !== undefined && stream.language !== active.language)) {
+      throw localError('Сервер вернул поток с другим языком распознавания.');
+    }
     if (stream.status === 'error') {
       throw localError(stream.message || 'Распознавание прервалось. Попробуйте ещё раз или ответьте текстом.');
     }
@@ -218,6 +231,7 @@ export function mountSenseiStream(root, { request, binding, beforeStart, onActiv
         'X-Nihongo-Version': binding.version,
         'X-Nihongo-Session-Id': binding.sessionId,
         'X-Nihongo-Step-Id': binding.stepId,
+        'X-Nihongo-Voice-Language': active.language,
         'X-Nihongo-Voice-Stream': active.id,
         'X-Nihongo-Chunk-Sequence': String(sequence),
       },
@@ -304,7 +318,7 @@ export function mountSenseiStream(root, { request, binding, beforeStart, onActiv
     }
     const active = {
       id: crypto.randomUUID(), controller: new AbortController(), phase: 'opening', sequence: 0,
-      partial: '', queue: [],
+      language: validLanguage(recognitionLanguage?.()), partial: '', queue: [],
     };
     problem = '';
     job = active;
@@ -358,7 +372,7 @@ export function mountSenseiStream(root, { request, binding, beforeStart, onActiv
     cancel.focus();
     active.finishTimer = setTimeout(() => {
       fail(active, localError('Не удалось вовремя получить окончательный текст. Попробуйте ещё раз или ответьте текстом.'));
-    }, finishTimeoutMs);
+    }, active.language === 'mixed' ? mixedFinishTimeoutMs : finishTimeoutMs);
     try {
       await active.capture?.stop();
       if (!current(active)) return;
