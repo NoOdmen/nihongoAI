@@ -270,7 +270,7 @@ async function checkTopicRecovery({ topicId, oldVersion, oldTopicId, unlistedAns
     server = await launch(root, profile);
     let resumed = await ok(server, checks('grammar'));
     assert.equal(resumed.version, oldVersion);
-    assert.equal(resumed.startVersion, 'recovery-v12');
+    assert.equal(resumed.startVersion, 'recovery-v13');
     assert.equal(resumed.question.id, activeQuestion);
     assert.equal(resumed.question.topicId, oldTopicId);
     assert.equal(resumed.target.remaining, 4);
@@ -314,7 +314,7 @@ async function checkTopicRecovery({ topicId, oldVersion, oldTopicId, unlistedAns
         let view = await apply(server, preview, 'start', {
           version: preview.startVersion, revision: preview.startRevision, level: 'N5', topicId,
         });
-        assert.equal(view.version, 'recovery-v12');
+        assert.equal(view.version, 'recovery-v13');
         for (let question = 0; question < 2; question++) {
           assert.equal(view.question.topicId, topicId);
           assert.equal(view.question.practice, false);
@@ -332,7 +332,7 @@ async function checkTopicRecovery({ topicId, oldVersion, oldTopicId, unlistedAns
     server = await launch(root, profile);
     const after = await ok(server, 'progress/export');
     assert.deepEqual(after.recovery.sessions[0], previous);
-    assert.deepEqual(after.recovery.sessions.slice(1).map(item => item.version), Array(6).fill('recovery-v12'));
+    assert.deepEqual(after.recovery.sessions.slice(1).map(item => item.version), Array(6).fill('recovery-v13'));
     assert.deepEqual(after.memory, before.memory);
     assert.deepEqual(after.attempts, before.attempts);
   } finally {
@@ -348,3 +348,7 @@ test('Предметы и принадлежность открываются и
 test('Место, происхождение и цена открываются из карты, дают свежие пробы и сохраняют сеанс v11', () =>
   checkTopicRecovery({ topicId: 'n5-place-origin-and-price', oldVersion: 'recovery-v11', oldTopicId: 'n5-reference-and-possession',
     unlistedAnswer: 'チケット売り場を教えていただけませんか。' }));
+
+test('Средство действия и передача предмета открываются из карты, дают свежие пробы и сохраняют сеанс v12', () =>
+  checkTopicRecovery({ topicId: 'n5-means-and-giving', oldVersion: 'recovery-v12', oldTopicId: 'n5-place-origin-and-price',
+    unlistedAnswer: 'その準備は済ませました。' }));

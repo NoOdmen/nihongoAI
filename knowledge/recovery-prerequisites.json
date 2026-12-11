@@ -2,6 +2,13 @@
   "formatVersion": 1,
   "bridges": [
     {
+      "topicId": "n5-means-and-giving",
+      "prerequisiteId": "n5-daily-actions",
+      "skillId": "reading",
+      "prerequisiteSkillId": "grammar",
+      "explanation": "Повторите вежливое прошедшее и выбор отрицания. В короткой записке эти формы помогают понять, какое действие уже выполнено и о каком ещё спрашивают."
+    },
+    {
       "topicId": "n5-movement-and-existence",
       "prerequisiteId": "n5-daily-actions",
       "skillId": "kanji",

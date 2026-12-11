@@ -109,6 +109,18 @@
       ]
     },
     {
+      "id": "n5-means-and-giving",
+      "level": "N5",
+      "title": "Средство действия и передача предмета",
+      "lessonId": null,
+      "prerequisites": ["n5-daily-actions", "n5-reference-and-possession"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] }
+      ]
+    },
+    {
       "id": "n5-movement-and-existence",
       "level": "N5",
       "title": "Движение, существование людей и предметов, простые признаки",

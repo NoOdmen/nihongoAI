@@ -158,20 +158,22 @@ test('Отложенная проверка N5 после трёх блоков 
   }
 });
 
-test('Обе проверки N5 появляются в «Сегодня» и сохраняются под своими версиями', async () => {
-  const profile = await mkdtemp(join(tmpdir(), 'nihongo-recovery-two-transfers-'));
+test('Три проверки N5 появляются в «Сегодня» и сохраняются под своими версиями', async () => {
+  const profile = await mkdtemp(join(tmpdir(), 'nihongo-recovery-joint-transfers-'));
   const placeCatalog = JSON.parse(await readFile(join(root, 'knowledge', 'recovery-transfer-place.json'), 'utf8'));
-  const placeCheck = placeCatalog.units[0];
+  const meansCatalog = JSON.parse(await readFile(join(root, 'knowledge', 'recovery-transfer-means.json'), 'utf8'));
+  const catalogs = [meansCatalog, placeCatalog, catalog];
+  const exercises = new Set(catalogs.map(item => item.units[0].exercise.id));
   const placeBlocks = await practiceBlocks('place');
-  const topicChecks = schedule => schedule.filter(row =>
-    row.exerciseId === check.exercise.id || row.exerciseId === placeCheck.exercise.id);
+  const meansBlocks = await practiceBlocks('means');
+  const topicChecks = schedule => schedule.filter(row => exercises.has(row.exerciseId));
   let server = await launch(root, profile);
   const get = path => request(server, path);
   const post = (path, data, status) => request(server, path, data, status);
   try {
     const { profileId } = await get('session');
     const practiceRequests = [];
-    for (const published of [...blocks, ...placeBlocks]) {
+    for (const published of [...blocks, ...placeBlocks, ...meansBlocks]) {
       const { block } = await get('recovery-practice?block=' + published.id);
       const requestId = randomUUID();
       const result = await post('recovery-practice', {
@@ -182,7 +184,7 @@ test('Обе проверки N5 появляются в «Сегодня» и �
       practiceRequests.push(requestId);
     }
     const waiting = (await get('transfers')).schedule;
-    assert.deepEqual(topicChecks(waiting).map(row => row.status), ['waiting', 'waiting']);
+    assert.deepEqual(topicChecks(waiting).map(row => row.status), Array(catalogs.length).fill('waiting'));
 
     await server.stop();
     {
@@ -193,11 +195,11 @@ test('Обе проверки N5 появляются в «Сегодня» и �
     }
     server = await launch(root, profile);
     const plan = await get(today);
-    assert.deepEqual(plan.transfers, { due: 2, nextDueAt: null });
+    assert.deepEqual(plan.transfers, { due: catalogs.length, nextDueAt: null });
     assert.equal(plan.steps.filter(step => step.kind === 'transfers').length, 1);
     const opened = await get('transfers');
     const resolved = [];
-    for (const [authored, version] of [[placeCheck, placeCatalog.version], [check, catalog.version]]) {
+    for (const { version, units: [authored] } of catalogs) {
       const { exercises: [exercise], examples } = opened.units.find(unit => unit.id === authored.topicId);
       assert.deepEqual(examples, []);
       assert.equal(exercise.checkVersion, version);
@@ -208,23 +210,24 @@ test('Обе проверки N5 появляются в «Сегодня» и �
       };
       const otherVersion = version === catalog.version ? placeCatalog.version : catalog.version;
       await post('transfers', { ...attempt, checkVersion: otherVersion }, 409);
-      if (authored === placeCheck) {
-        const answer = 'このマグカップはどこで作られましたか。値段はいくらですか。';
+      if (version === meansCatalog.version) {
+        const answer = '友人から写真のアルバムをもらいました。妹にはもう郵送しました。';
         const pending = await post('transfers', { ...attempt, answer, requestId: randomUUID() });
         assert.equal(pending.result.status, 'review');
-        assert.equal((await get(today)).transfers.due, 2);
+        assert.equal((await get(today)).transfers.due, catalogs.length);
       }
       const result = await post('transfers', attempt);
       assert.equal(result.result.status, 'independent');
       assert.deepEqual(await post('transfers', attempt), result);
       resolved.push({ topicId: authored.topicId, version });
-      assert.equal((await get(today)).transfers?.due ?? 0, 2 - resolved.length);
+      assert.equal((await get(today)).transfers?.due ?? 0, catalogs.length - resolved.length);
     }
     await server.stop();
     server = await launch(root, profile);
     const history = (await get('progress/export')).recoveryTransfers.attempts.filter(row => row.status === 'independent');
     assert.deepEqual(history.map(({ topicId, version }) => ({ topicId, version })), resolved);
-    assert.deepEqual(topicChecks((await get('transfers')).schedule).map(row => row.status), ['complete', 'complete']);
+    assert.deepEqual(topicChecks((await get('transfers')).schedule).map(row => row.status),
+      Array(catalogs.length).fill('complete'));
   } finally {
     await server?.stop();
     await rm(profile, { recursive: true, force: true, maxRetries: 3 });

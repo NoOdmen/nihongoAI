@@ -8141,6 +8141,266 @@
           ]
         }
       ]
+    },
+    {
+      "id": "nihongoai-recovery-n5-means-grammar",
+      "title": "Грамматика N5. Средство действия и передача предмета",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n5-means-grammar-v1",
+          "locator": "knowledge/recovery-n5-means-grammar.json",
+          "sha256": "c817565752912403ae66d8c72836e44052c5f72b523e0dc9a9cb7be22b2caeeb",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские задания, созданные для NihongoAI. Допущены для обучения, оценки и поставки с приложением.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n5",
+              "title": "Средство действия и передача предмета",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-n5-means-grammar-tool-place-object",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "027d8586f8f943d54569b404fcb86a1578ed7104d5d092957fb36344d0611f90"
+                },
+                {
+                  "id": "recovery-n5-means-grammar-language-channel",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "0015236dd80ed983a94abd2000b7fd9b81d356f307698d9c402684b865fa90b8"
+                },
+                {
+                  "id": "recovery-n5-means-grammar-giving-roles",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "adbf288233068f38bb283f4ca4297e42cdf407dc35006837e2e18fc3b6204a52"
+                },
+                {
+                  "id": "recovery-n5-means-grammar-already-not-yet",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "f171bc88e56d566fad4ed15756786c00d14aae19c4ae7be842e7da5f87555045"
+                },
+                {
+                  "id": "practice-n5-means-grammar",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "0a88b406a4ee834d9d812ebf68f8741e109c255b9884aac747dde37308c97eaa"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n5-means-reading",
+      "title": "Чтение N5. Средство действия и передача предмета",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n5-means-reading-v1",
+          "locator": "knowledge/recovery-n5-means-reading.json",
+          "sha256": "ae8783b8918c87585c8b3fbc8e01e9ce5c4dc50ca2bee803cca34ff62109b128",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские задания, созданные для NihongoAI. Допущены для обучения, оценки и поставки с приложением.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n5",
+              "title": "Средство действия и передача предмета",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-n5-means-reading-library",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "000409c0ef650e53978f62be22e76d1862d621bb1ebf9334fb15228c93a4782d"
+                },
+                {
+                  "id": "recovery-n5-means-reading-neighbors",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "900e8f86f0fe514508a495a4f350d04088d697e3ef2681f15ebb805e2734584e"
+                },
+                {
+                  "id": "recovery-n5-means-reading-volunteers",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "e4416dba2dfd462a22d1f658f0ee4f4d9ff09e5132ff6717a7590812f9574c23"
+                },
+                {
+                  "id": "recovery-n5-means-reading-hike",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "0e746f14bff118fec67cfc52095aed7267516591a6a0a3595f1ac4d6db0063bf"
+                },
+                {
+                  "id": "practice-n5-means-reading",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "41ae10ae9323562f3c029e5ed55bd20702245379b5e5f7bab6988472c3319be1"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n5-means-writing",
+      "title": "Письмо N5. Средство действия и передача предмета",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n5-means-writing-v1",
+          "locator": "knowledge/recovery-n5-means-writing.json",
+          "sha256": "b89def8d34115239b4f07ac8d2e28d48fc4e7063e2fac9582f600402c8c6a2d0",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские задания, созданные для NihongoAI. Допущены для обучения, оценки и поставки с приложением.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n5",
+              "title": "Средство действия и передача предмета",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-n5-means-writing-thread",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "14b546c03c06198f373ba848e985f1ef606a66c82db6bea1b42e69ff20b40f5b"
+                },
+                {
+                  "id": "recovery-n5-means-writing-phone-language",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "b3e64d6f8b84d7bd5aba931a58d4e2e0f97360d3e26ac50dddc02df4e6f6d2cb"
+                },
+                {
+                  "id": "recovery-n5-means-writing-received-eraser",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "7b4303b06ec200d2251f4b240963b8a643636579e15e4bbcf034c366559caed7"
+                },
+                {
+                  "id": "recovery-n5-means-writing-school-preparation",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "ff54c078e566ddbc6c9f2edbd7d151970583fc43b8f290fc84a107997891efbe"
+                },
+                {
+                  "id": "practice-n5-means-writing",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "fdcccd39087a4e6a316e9234b8078a11cc085b86e3419b6528e300ff7e2e832f"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-transfer-means",
+      "title": "Самостоятельная проверка N5. Средство действия и передача предмета",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-transfer-means-v1",
+          "locator": "knowledge/recovery-transfer-means.json",
+          "sha256": "061e9d2557e9355a316944187b5dde7cbd5691893c2bd0d4a0d3ceda368d1ca0",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские задания, созданные для NihongoAI. Допущены для обучения, оценки и поставки с приложением.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n5",
+              "title": "Средство действия и передача предмета",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-transfer-n5-means",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/0/exercise"
+                  },
+                  "sha256": "85883f403f5211b53a73275cf8de23262f92a5f1fbab1291b31bc81f52566f4b"
+                }
+              ]
+            }
+          ]
+        }
+      ]
     }
   ]
 }
