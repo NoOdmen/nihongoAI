@@ -16,6 +16,7 @@ import { gradeSenseiCafe, loadSenseiCafe } from './lib/sensei-cafe.mjs';
 import { gradeSenseiConversation, loadSenseiConversation } from './lib/sensei-conversation.mjs';
 import { loadSenseiListening } from './lib/sensei-listening.mjs';
 import { createSenseiVoice, phoneticLimits, VoiceError, voiceLimits, voiceMediaType } from './lib/sensei-voice.mjs';
+import { createSenseiVoiceStreams, VoiceStreamError, voiceStreamChunkBytes } from './lib/sensei-voice-stream.mjs';
 import { publicLessonAudio } from './lib/lesson-audio.mjs';
 import { loadPhonetics, publicPhonetics } from './lib/phonetics-content.mjs';
 import { alignPhoneticWindows, comparePhoneticIntonation, comparePhoneticTiming } from './lib/phonetics.mjs';
@@ -75,6 +76,7 @@ const databaseUrl = process.env.DATABASE_URL;
 const hosted = databaseUrl !== undefined;
 const localVoice = createSenseiVoice(hosted ? {} : process.env);
 const voiceAvailability = { transcription: localVoice.enabled, ...voiceLimits };
+const conversationStreams = createSenseiVoiceStreams({ transcribe: localVoice.transcribePcm });
 const speakingReviews = openSpeakingReviews();
 let publicOrigin;
 let credentialsHash;
@@ -121,6 +123,9 @@ const staticFiles = new Map([
   ['/recovery-practice.js', ['recovery-practice.js', 'text/javascript; charset=utf-8']],
   ['/sensei-cafe.js', ['sensei-cafe.js', 'text/javascript; charset=utf-8']],
   ['/sensei-conversation.js', ['sensei-conversation.js', 'text/javascript; charset=utf-8']],
+  ['/sensei-stream.js', ['sensei-stream.js', 'text/javascript; charset=utf-8']],
+  ['/sensei-stream-capture.js', ['sensei-stream-capture.js', 'text/javascript; charset=utf-8']],
+  ['/sensei-stream-worklet.js', ['sensei-stream-worklet.js', 'text/javascript; charset=utf-8']],
   ['/sensei-listening.js', ['sensei-listening.js', 'text/javascript; charset=utf-8']],
   ['/phonetics.js', ['phonetics.js', 'text/javascript; charset=utf-8']],
   ['/sensei-voice.js', ['sensei-voice.js', 'text/javascript; charset=utf-8']],
@@ -506,7 +511,7 @@ function conversationView(session) {
     step: step ? { id: step.id, line: publicConversationLine(step.line), instruction: step.instruction } : null,
     context: steps.slice(0, session?.stepIndex ?? 0)
       .map(({ id: stepId, acceptedContext: label }) => ({ stepId, label })),
-    voice: voiceAvailability,
+    voice: { ...voiceAvailability, streaming: localVoice.enabled },
   };
 }
 
@@ -553,6 +558,9 @@ async function localSenseiConversation(request) {
     requestId: input.requestId, answer: input.answer, assisted: input.assisted, result,
   });
   if (!saved) throw new RequestError(409, 'Разговор уже изменился. Откройте текущий шаг.');
+  if (result === 'accepted') {
+    conversationStreams.dropScope(conversationStreamScope(input.profileId, version, input.sessionId, step.id));
+  }
   return { ...conversationView(saved.session), feedback: { ...saved.feedback,
     explanation: result === 'review' ? 'Этот вариант требует разбора. Можно попробовать другую формулировку.'
       : step.explanation } };
@@ -569,6 +577,52 @@ async function transcribeSenseiConversation(request, response) {
     conversationStep(store, version, sessionId, stepId);
     return { profileId, sessionId, stepId, text };
   });
+}
+
+function conversationStreamScope(profileId, version, sessionId, stepId) {
+  return JSON.stringify([profileId, version, sessionId, stepId]);
+}
+
+function requireConversationStream(profileId, version, sessionId, stepId, streamId, cancel = false) {
+  const store = conversationStore();
+  if (profileId !== progress.profileId()) throw new RequestError(409, 'Открыт другой локальный профиль.');
+  if (!isUuid(streamId) || !isUuid(sessionId) || !isCardKey(version) || !isCardKey(stepId)) {
+    throw new RequestError(400, 'Откройте текущий голосовой ход ещё раз.');
+  }
+  if (!cancel) {
+    conversationStep(store, version, sessionId, stepId);
+    if (!localVoice.enabled) throw new RequestError(503, 'Локальное распознавание сейчас недоступно.');
+  }
+  return conversationStreamScope(profileId, version, sessionId, stepId);
+}
+
+async function localConversationStream(request) {
+  const input = await readJson(request);
+  const { action, profileId, version, sessionId, stepId, streamId, sequence } = input ?? {};
+  const scope = requireConversationStream(profileId, version, sessionId, stepId, streamId, action === 'cancel');
+  let stream = null;
+  if (action === 'start') stream = conversationStreams.open(scope, streamId);
+  else if (action === 'status') stream = conversationStreams.status(scope, streamId);
+  else if (action === 'finish') stream = conversationStreams.finish(scope, streamId, sequence);
+  else if (action === 'cancel') conversationStreams.cancel(scope, streamId);
+  else throw new RequestError(400, 'Выберите действие для голосового потока.');
+  return { profileId, sessionId, stepId, stream };
+}
+
+async function pushConversationStream(request) {
+  const { 'x-nihongo-profile-id': profileId, 'x-nihongo-version': version,
+    'x-nihongo-session-id': sessionId, 'x-nihongo-step-id': stepId, 'x-nihongo-voice-stream': streamId,
+    'x-nihongo-chunk-sequence': rawSequence } = request.headers;
+  const scope = requireConversationStream(profileId, version, sessionId, stepId, streamId);
+  if (request.headers['content-type'] !== 'audio/pcm') throw new RequestError(415, 'Ожидается звук PCM.');
+  if (typeof rawSequence !== 'string' || !/^(?:0|[1-9][0-9]{0,8})$/u.test(rawSequence)) {
+    throw new RequestError(400, 'Некорректный номер фрагмента.');
+  }
+  const pcm = await readBody(request, voiceStreamChunkBytes);
+  if (request.aborted) throw new RequestError(499, 'Получение звука отменено.');
+  conversationStep(conversationStore(), version, sessionId, stepId);
+  const stream = conversationStreams.push(scope, streamId, Number(rawSequence), pcm);
+  return { profileId, sessionId, stepId, stream };
 }
 
 function listeningFeedback(item, result) {
@@ -1308,6 +1362,10 @@ const server = createServer(async (request, response) => {
       json(response, 200, await localSenseiConversation(request));
     } else if (method === 'POST' && path === '/api/sensei-conversation/transcribe') {
       await transcribeSenseiConversation(request, response);
+    } else if (method === 'POST' && path === '/api/sensei-conversation/stream') {
+      json(response, 200, await localConversationStream(request));
+    } else if (method === 'POST' && path === '/api/sensei-conversation/stream/chunk') {
+      json(response, 200, await pushConversationStream(request));
     } else if (method === 'GET' && path === '/api/coverage') {
       json(response, 200, coverageWithPractice());
     } else if (method === 'GET' && path === '/api/skill-progress') {
@@ -1357,7 +1415,7 @@ const server = createServer(async (request, response) => {
     }
   } catch (error) {
     if (response.destroyed) return;
-    if (error instanceof RequestError) {
+    if (error instanceof RequestError || error instanceof VoiceStreamError) {
       json(response, error.status, { error: error.message });
     } else {
       console.error(error);
@@ -1368,6 +1426,7 @@ const server = createServer(async (request, response) => {
 
 server.once('close', async () => {
   try {
+    conversationStreams.close();
     await progress.close();
   } catch (error) {
     console.error('Ошибка закрытия хранилища:', error.message);

@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import test from 'node:test';
 import { createSenseiVoice, phoneticLimits, VoiceError, voiceLimits, voiceMediaType } from '../lib/sensei-voice.mjs';
+import { readPcmWave } from '../lib/lesson-audio.mjs';
 
 const phrase = '紅茶をください。';
 const sampleRate = 16000;
@@ -101,6 +102,32 @@ test('конвейер ограничивает контейнеры, преоб
     }
     await assertClean();
   }
+});
+
+test('Поток распознаёт проверенный PCM без FFmpeg и освобождает временный WAV', async t => {
+  const { env, tempRoot, assertClean } = await fixture(t);
+  const piece = wave(0.35);
+  const pcm = readPcmWave(piece);
+  const runs = [];
+  const voice = createSenseiVoice(env, { tempRoot, execute: async (command, args) => {
+    assert.equal(command, env.NIHONGO_VOICE_WHISPER);
+    assert.deepEqual(await readFile(argument(args, '-f')), piece);
+    runs.push(args);
+    await writeFile(argument(args, '-of') + '.txt', phrase);
+  } });
+
+  await assert.rejects(voice.transcribePcm(Buffer.alloc(1)), hasStatus(400));
+  await assert.rejects(voice.transcribePcm(Buffer.alloc(20 * sampleRate * 2 + 2)), hasStatus(413));
+  await assert.rejects(voice.transcribePcm(Buffer.alloc(sampleRate * 2)), hasStatus(422));
+  assert.deepEqual(runs, []);
+  assert.equal(await voice.transcribePcm(pcm, { final: false }), phrase);
+  assert.equal(await voice.transcribePcm(pcm), phrase);
+  assert.equal(argument(runs[0], '-bs'), '1');
+  assert.equal(argument(runs[0], '-bo'), '1');
+  assert.equal(argument(runs[0], '-ac'), '192');
+  assert.equal(runs[1].includes('-bs'), false);
+  assert.equal(runs[1].includes('-ac'), false);
+  await assertClean();
 });
 
 test('границы размера и длительности, тишина, пустой и слишком длинный текст обрабатываются без утечки', async t => {

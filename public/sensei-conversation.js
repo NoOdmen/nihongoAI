@@ -1,4 +1,5 @@
 import { mountSenseiVoice } from './sensei-voice.js';
+import { mountSenseiStream } from './sensei-stream.js';
 
 const endpoint = 'sensei-conversation';
 const draftKey = 'nihongo-sensei-conversation-draft';
@@ -45,6 +46,8 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
   let state;
   let controls;
   let voice;
+  let stream;
+  let streamBusy = false;
   let playback;
   let paused = false;
   let assisted = false;
@@ -116,6 +119,10 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
 
   function closeMedia() {
     stopReply();
+    const activeStream = stream;
+    stream = null;
+    streamBusy = false;
+    activeStream?.close();
     voice?.close();
     voice = null;
     hintRequest?.abort();
@@ -123,7 +130,7 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
   }
 
   async function playReply() {
-    if (paused || pending || needsReload) return;
+    if (paused || pending || needsReload || streamBusy) return;
     if (playback) {
       stopReply();
       return;
@@ -152,16 +159,17 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
   function updateControls() {
     if (!controls) return;
     const locked = Boolean(pending) || needsReload;
-    if (controls.play) controls.play.disabled = paused || locked;
+    if (controls.play) controls.play.disabled = paused || locked || streamBusy;
     if (controls.start) controls.start.disabled = locked;
     if (controls.form) {
       controls.answer.readOnly = paused || locked;
       controls.actions.hidden = paused;
-      controls.submit.disabled = locked || paused;
+      controls.submit.disabled = locked || paused || streamBusy;
       controls.pause.disabled = locked;
       controls.pausePanel.hidden = !paused;
       controls.hintButton.disabled = Boolean(hintRequest);
-      voice?.setDisabled(paused || locked);
+      voice?.setDisabled(paused || locked || streamBusy);
+      stream?.setDisabled(paused || locked);
     }
     controls.status.textContent = sending ? pending?.action === 'start' ? 'Открываем разговор…' : 'Проверяем ответ…' : '';
   }
@@ -199,8 +207,10 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
       <textarea id="sensei-conversation-answer" lang="ja" maxlength="${answerLimit}" rows="3" required></textarea>
       ${state.voice.transcription
         ? '<p class="meta">Голос распознаётся локально. Проверьте текст перед отправкой.</p>'
-        : '<p class="meta">Локальное распознавание сейчас недоступно. Можно ответить текстом.</p>'}
+        : state.voice.streaming !== true
+          ? '<p class="meta">Локальное распознавание сейчас недоступно. Можно ответить текстом.</p>' : ''}
       <div class="sensei-conversation-voice"></div>
+      ${state.voice.streaming === true ? '<div class="sensei-conversation-stream"></div>' : ''}
       <div class="actions sensei-cafe-actions">
         <button type="submit" class="button primary">Отправить ответ</button>
         ${control('pause', 'Дай подумать')}
@@ -218,6 +228,13 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
       <p class="sensei-cafe-hint" tabindex="-1" hidden></p>
       <p class="form-error sensei-cafe-hint-error" role="alert"></p>
     </section>`;
+  }
+
+  function insertTranscript(text) {
+    if (!current() || paused || pending || needsReload || streamBusy) return;
+    controls.answer.value = text.slice(0, answerLimit);
+    persistDraft();
+    controls.answer.focus();
   }
 
   function render(focus) {
@@ -289,11 +306,27 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
             throw error;
           }
         },
-        onTranscript(text) {
-          if (!current() || paused || pending || needsReload) return;
-          controls.answer.value = text.slice(0, answerLimit);
-          persistDraft();
-          controls.answer.focus();
+        onTranscript: insertTranscript,
+      });
+    }
+    if (step && state.voice.streaming === true) {
+      stream = mountSenseiStream(find('.sensei-conversation-stream'), {
+        request, binding: scope(),
+        beforeStart() {
+          if (!current() || paused || pending || needsReload || voice?.captureActive()) return false;
+          stopReply();
+          controls.replyStatus.textContent = '';
+          return true;
+        },
+        onActive(active) {
+          streamBusy = active;
+          if (current() && stream) updateControls();
+        },
+        onText: insertTranscript,
+        onStale(error) {
+          if (!current()) return;
+          stale(error.message, error.otherProfile || [401, 403].includes(error.status));
+          if (error.status === 409) void profileChanged();
         },
       });
     }
@@ -421,7 +454,7 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
   }
 
   async function send(action) {
-    if (!current() || !controls || sending || paused || needsReload) return;
+    if (!current() || !controls || sending || paused || needsReload || streamBusy) return;
     if (!pending) {
       const base = { profileId, version: state.scene.version, action, requestId: crypto.randomUUID() };
       if (action === 'start') pending = { ...base, previousId: state.session?.id ?? null };

@@ -1,6 +1,6 @@
 {
   "name": "nihongoai",
-  "version": "0.2.39",
+  "version": "0.2.40",
   "private": true,
   "type": "module",
   "engines": {
@@ -40,6 +40,7 @@
     "test:sensei-listening": "node scripts/sensei-listening-browser-qa.mjs",
     "test:sensei-voice": "node scripts/sensei-voice-browser-qa.mjs",
     "test:sensei-conversation": "node scripts/sensei-conversation-browser-qa.mjs",
+    "test:sensei-stream": "node scripts/sensei-stream-browser-qa.mjs",
     "test:coverage": "node scripts/coverage-browser-qa.mjs",
     "test:plan:postgres": "node scripts/study-plan-postgres-qa.mjs",
     "test:anki": "python -m unittest discover -s tests -p test_anki_*.py -v"

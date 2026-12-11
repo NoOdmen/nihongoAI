@@ -676,6 +676,10 @@ textarea#lesson-route-answer { resize: vertical; }
 .sensei-conversation .sensei-cafe-line .actions { margin-block-start: .55rem; }
 .sensei-conversation .sensei-cafe-reply-status:empty { display: none; }
 .sensei-conversation-review { background: var(--sakura); border-left-color: var(--sakura-border); }
+.sensei-stream-preview {
+  display: grid; gap: .3rem; padding: .6rem .7rem;
+  border: 1px solid var(--sakura-border); border-radius: .55rem; background: var(--surface);
+}
 .sensei-voice-panel {
   display: grid; gap: .55rem; margin-top: .75rem; padding: .8rem .85rem;
   background: #f8f2ed; border: 1px solid var(--sakura-border); border-radius: .65rem;
