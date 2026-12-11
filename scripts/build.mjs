@@ -34,6 +34,7 @@ const files = [
   'knowledge/recovery-listening.json',
   'knowledge/recovery-speaking.json', 'lib/recovery-speaking.mjs',
   'lib/recovery-practice.mjs', 'lib/recovery-practice-progress.mjs',
+  'lib/recovery-prerequisites.mjs', 'knowledge/recovery-prerequisites.json',
   'lib/sensei-cafe.mjs', 'lib/sensei-cafe-progress.mjs', 'lib/sensei-listening.mjs', 'lib/sensei-voice.mjs', 'lib/speech-observations.mjs',
   'lib/sensei-listening-plan.mjs',
   'lib/sensei-voice-stream.mjs', 'lib/sensei-voice-language.mjs',

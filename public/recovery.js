@@ -111,10 +111,24 @@ export function mountRecovery(root, { skillId, profileId, request, escape, feedb
           : block.lessonId ? '#/lesson/' + encodeURIComponent(block.lessonId)
             : '#/coverage?' + new URLSearchParams({ level: block.level, topic: block.topicId });
         const reason = { gap: 'к разбору', prerequisite: 'предпосылка', 'further-check': 'следующая проверка',
-          continue: 'подтверждённый диапазон' }[block.reason];
+          continue: 'подтверждённый диапазон', 'uncovered-prerequisite': 'для этого навыка нет отдельной пробы' }[block.reason];
         return `<li>${link ? `<a class="text-link" href="${escape(href)}">${label}</a>` : label}
-          ${link && reason ? `<span class="meta"> · ${reason}</span>` : ''}</li>`;
+          ${reason && (link || block.reason === 'uncovered-prerequisite') ? `<span class="meta"> · ${reason}</span>` : ''}</li>`;
       }).join('')}</ul>
+    </details>`;
+  }
+
+  function supportingPractice(blocks) {
+    if (!blocks?.length) return '';
+    return `<details class="recovery-topics recovery-supporting-practice" open>
+      <summary>Практика по смежным навыкам</summary>
+      <ul>${blocks.map(block => `<li>
+        <a class="text-link" href="#/recovery-practice/${encodeURIComponent(block.practiceBlockId)}">
+          ${escape(block.level + ' · ' + block.title)}
+        </a>
+        <p class="meta">${escape(block.skillTitle)}</p>
+        <p>${escape(block.explanation)}</p>
+      </li>`).join('')}</ul>
     </details>`;
   }
 
@@ -129,6 +143,7 @@ export function mountRecovery(root, { skillId, profileId, request, escape, feedb
         ${band.practiceCorrect || band.practiceIncorrect ? `· повторная практика ${band.practiceCorrect + band.practiceIncorrect}` : ''}
       </li>`).join('')}</ul>` : ''}
       ${topics(hasContinuation ? 'Продолжить практику' : 'Темы для восстановления', result.recommendedBlocks, true)}
+      ${supportingPractice(result.supportingPractice)}
       ${topics('Предпосылки, которые стоит проверить', result.prerequisiteTopics)}
       ${topics('Темы без результата', result.uncheckedTopics)}
       ${topics('Темы без диагностических заданий', result.uncoveredTopics)}

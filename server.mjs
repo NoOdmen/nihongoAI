@@ -11,6 +11,7 @@ import { loadLessonRoutes } from './lib/lesson-routes.mjs';
 import { loadRecoveryEditions } from './lib/recovery-editions.mjs';
 import { applyRecoveryAction, recoveryView } from './lib/recovery-flow.mjs';
 import { gradeRecoveryPractice, publicRecoveryPractice, recoveryPracticeKey } from './lib/recovery-practice.mjs';
+import { supportingRecoveryPractice } from './lib/recovery-prerequisites.mjs';
 import { gradeSpeaking, openSpeakingReviews } from './lib/recovery-speaking.mjs';
 import { gradeSenseiCafe, loadSenseiCafe } from './lib/sensei-cafe.mjs';
 import { gradeSenseiConversation, loadSenseiConversation } from './lib/sensei-conversation.mjs';
@@ -57,7 +58,8 @@ const sourceRegistry = loadSourceRegistry(join(import.meta.dirname, 'knowledge',
 const assessmentSources = verifyCourseAssessment(course, sourceRegistry);
 const coverage = loadCourseCoverage(join(import.meta.dirname, 'knowledge', 'coverage.json'), course, assessmentSources);
 const coverageTopicsByLevel = coverageTopicSkills(coverage);
-const { current: recoveryBank, editions: recoveryEditions, practice: recoveryPractice, assets: recoveryAudioAssets } =
+const { current: recoveryBank, editions: recoveryEditions, practice: recoveryPractice,
+  prerequisites: recoveryPrerequisites, assets: recoveryAudioAssets } =
   loadRecoveryEditions(join(import.meta.dirname, 'knowledge'), coverage, sourceRegistry);
 const senseiCafe = loadSenseiCafe(join(import.meta.dirname, 'knowledge', 'sensei-cafe.json'), course, sourceRegistry);
 const senseiListening = loadSenseiListening(join(import.meta.dirname, 'knowledge', 'sensei-listening.json'),
@@ -1237,12 +1239,15 @@ async function localRecovery(request) {
   }
   const view = recoveryView(bank, state, skillId, previousLevel);
   if (view.result) {
+    const supportingPractice = supportingRecoveryPractice(view.result, bank.topics, recoveryPrerequisites,
+      id => store.getLatest(id)?.state.evidence);
     view.result = {
       ...view.result,
       recommendedBlocks: view.result.recommendedBlocks.map(item => {
         const block = recoveryPractice.byTopicSkill.get(recoveryPracticeKey(item.topicId, skillId));
         return block ? { ...item, practiceBlockId: block.id } : item;
       }),
+      supportingPractice: supportingPractice.map(item => ({ ...item, skillTitle: recoverySkills.get(item.skillId) })),
     };
   }
   return {

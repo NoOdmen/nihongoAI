@@ -238,10 +238,68 @@ try {
   await activate(submit());
   await feedback().getByText('Верно', { exact: true }).waitFor();
   assert.equal(await transcript().innerText(), block.exercise.audio.transcript);
+  await page.goto(server.url + '/#/recovery/listening');
+  await heading('Результаты проверки').waitFor();
+  await assessment().getByLabel('Уровень для первого задания', { exact: true }).selectOption('N4');
+  await activate(button('Проверить ещё раз'));
+  const permissionProbe = await questionAt('N4');
+  assert.equal(permissionProbe.topicId, 'n4-permission-and-prohibition');
+  assert.equal(permissionProbe.practice, false);
+  const permissionKey = byId.get(permissionProbe.id);
+  await checkChoice(permissionProbe.options.find(option => !permissionKey.answers.includes(option)));
+  await finishPlaying();
+  await activate(submit());
+  await feedback().getByText('Разберём ответ', { exact: true }).waitFor();
+  await next();
+  for (let count = 0; count <= 6 && await heading('Проверочное задание').isVisible(); count++) await skip();
+  await heading('Результаты проверки').waitFor();
+
+  const { result: withSupporting, history } = await api();
+  const grammar = withSupporting.supportingPractice.find(entry =>
+    entry.topicId === 'n4-te-form-and-requests' && entry.skillId === 'grammar');
+  assert.equal(grammar.practiceBlockId, 'practice-n4-te-request');
+  assert.equal(grammar.skillTitle, 'Грамматика');
+  assert.ok(grammar.explanation.trim());
+  assert.ok(withSupporting.recommendedBlocks.some(entry => entry.practiceBlockId === 'restore-listening-n4-permission-and-prohibition'));
+  const supporting = assessment().locator('.recovery-supporting-practice');
+  await supporting.getByText('Практика по смежным навыкам', { exact: true }).waitFor();
+  await supporting.getByText(grammar.skillTitle, { exact: true }).waitFor();
+  await supporting.getByText(grammar.explanation, { exact: true }).waitFor();
+  const grammarHref = '#/recovery-practice/' + grammar.practiceBlockId;
+  assert.equal(await assessment().locator(`.recovery-topics:not(.recovery-supporting-practice) a[href="${grammarHref}"]`).count(), 0);
+  await assessment().locator('a[href="#/recovery-practice/restore-listening-n4-permission-and-prohibition"]').waitFor();
+  const prerequisites = assessment().locator('details').filter({ hasText: 'Предпосылки, которые стоит проверить' });
+  await prerequisites.getByText('Предпосылки, которые стоит проверить', { exact: true }).click();
+  await prerequisites.getByRole('listitem').filter({ hasText: 'て-форма и просьбы' })
+    .getByText(/для этого навыка нет отдельной пробы/u).waitFor();
+  await activate(supporting.locator(`a[href="${grammarHref}"]`));
+  await page.waitForURL(url => url.hash === grammarHref);
+  await practice().getByRole('button', { name: 'Попробовать', exact: true }).waitFor();
+  const grammarBlock = (await api('recovery-practice?block=' + grammar.practiceBlockId)).block;
+  assert.equal(grammarBlock.skillId, 'grammar');
+  assert.equal(grammarBlock.topicId, 'n4-te-form-and-requests');
+  assert.equal(Object.hasOwn(grammarBlock.exercise, 'audio'), false);
+  await activate(practice().getByRole('button', { name: 'Попробовать', exact: true }));
+  await practice().getByText(grammarBlock.exercise.prompt, { exact: true }).waitFor();
+  assert.equal(await player().count(), 0);
+  assert.deepEqual((await api()).history, history);
+  assert.deepEqual((await api('recovery?skill=grammar')).history, []);
   assert.equal(await page.evaluate(() => globalThis.recoveryListeningQa.mediaAttempts), 0);
   await noOverflow();
+
+  await page.route('**/api/recovery?skill=listening', async interception => {
+    if (interception.request().method() !== 'GET') return interception.continue();
+    const response = await interception.fetch();
+    const data = await response.json();
+    if (data.result) delete data.result.supportingPractice;
+    await interception.fulfill({ response, json: data });
+  });
+  await page.goto(server.url + '/#/recovery/listening');
+  await heading('Результаты проверки').waitFor();
+  assert.equal(await supporting.count(), 0);
+  await assessment().locator('a[href="#/recovery-practice/restore-listening-n4-permission-and-prohibition"]').waitFor();
   assert.deepEqual(errors, []);
-  console.log('На 320 px проверены встроенное аудио, клавиатура, отказ и повтор, пропуск, переход N5 → N4 и озвученное восстановление.');
+  console.log('На 320 px проверены аудио, повтор и пропуск, переход N5 → N4, отдельные рекомендации по аудированию и грамматике.');
 } finally {
   await browser?.close();
   await server?.stop();

@@ -155,6 +155,7 @@ test('Аудирование адаптируется по независимы�
     assert.notEqual(second.audio.sha256, first.audio.sha256);
     view = await apply(server, await answer(view, second, true), 'advance');
     const higher = question(view, 'N4');
+    assert.equal(higher.topicId, 'n4-permission-and-prohibition');
     const gap = await answer(view, higher, false);
 
     await server.stop();
@@ -180,6 +181,25 @@ test('Аудирование адаптируется по независимы�
     assert.equal(view.history.length, 1);
     const recommendation = view.result.recommendedBlocks.find(item => item.topicId === higher.topicId && item.reason === 'gap');
     assert.ok(recommendation?.practiceBlockId);
+    const support = view.result.supportingPractice.find(item => item.topicId === 'n4-te-form-and-requests');
+    assert.equal(support.skillId, 'grammar');
+    assert.equal(support.practiceBlockId, 'practice-n4-te-request');
+    assert.ok(support.explanation.trim());
+    assert.equal(view.history[0].supportingPractice, undefined);
+    const supportingBlock = await ok(server, 'recovery-practice?block=' + support.practiceBlockId);
+    assert.equal(supportingBlock.block.skillId, 'grammar');
+    assert.equal(supportingBlock.block.topicId, support.topicId);
+    assert.equal(supportingBlock.feedback, null);
+    const grammarBefore = await ok(server, 'recovery?skill=grammar');
+    const supported = await ok(server, 'recovery-practice', {
+      profileId: supportingBlock.profileId, blockId: supportingBlock.block.id,
+      version: supportingBlock.block.version, exerciseId: supportingBlock.block.exercise.id,
+      requestId: randomUUID(), answer: '脱いで',
+    });
+    assert.equal(supported.feedback.status, 'correct');
+    assert.deepEqual(await ok(server, 'recovery?skill=grammar'), grammarBefore);
+    assert.deepEqual(await ok(server, listening), completed);
+    assert.deepEqual(await ok(server, readingPath), reading);
 
     const rawBlock = blocks.get(recommendation.practiceBlockId);
     assert.ok(rawBlock);
@@ -226,7 +246,7 @@ test('Аудирование адаптируется по независимы�
     assert.deepEqual(exported.memory, original.memory);
     assert.deepEqual(exported.recovery.sessions.map(({ skillId }) => skillId).sort(), ['listening', 'reading']);
     assert.deepEqual(exported.recoveryPractice.attempts.map(({ blockId, status }) => ({ blockId, status })),
-      [{ blockId: rawBlock.id, status: 'correct' }]);
+      [{ blockId: support.practiceBlockId, status: 'correct' }, { blockId: rawBlock.id, status: 'correct' }]);
     assert.ok(!JSON.stringify(exported).includes(rawBlock.exercise.audio.transcript));
   } finally {
     await server?.stop();

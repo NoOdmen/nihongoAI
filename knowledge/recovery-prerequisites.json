@@ -1,0 +1,222 @@
+{
+  "formatVersion": 1,
+  "bridges": [
+    {
+      "topicId": "n5-movement-and-existence",
+      "prerequisiteId": "n5-daily-actions",
+      "skillId": "kanji",
+      "prerequisiteSkillId": "vocabulary",
+      "explanation": "Сопоставьте 毎朝 и 毎晩 по смыслу. Выделение знакомой части слова пригодится, когда встретятся составные слова о местах."
+    },
+    {
+      "topicId": "n5-movement-and-existence",
+      "prerequisiteId": "n5-daily-actions",
+      "skillId": "reading",
+      "prerequisiteSkillId": "grammar",
+      "explanation": "Разберите отрицание в короткой фразе о повседневном действии. В записке о поездке оно поможет отличить выбранный способ передвижения от отвергнутого."
+    },
+    {
+      "topicId": "n5-message-and-dialogue",
+      "prerequisiteId": "n5-movement-and-existence",
+      "skillId": "writing",
+      "prerequisiteSkillId": "vocabulary",
+      "explanation": "Разберите порядок слов в выражениях вроде 駅の右. Этот оборот поможет указать точное место в письменном предложении о встрече."
+    },
+    {
+      "topicId": "n5-message-and-dialogue",
+      "prerequisiteId": "n5-movement-and-existence",
+      "skillId": "listening",
+      "prerequisiteSkillId": "reading",
+      "explanation": "Найдите в указателе слово 入口 и место относительно него. Знакомый ориентир поможет понять, где просят подождать в голосовом сообщении."
+    },
+    {
+      "topicId": "n5-message-and-dialogue",
+      "prerequisiteId": "n5-movement-and-existence",
+      "skillId": "speaking",
+      "prerequisiteSkillId": "vocabulary",
+      "explanation": "Разберите, как назвать ориентир и сторону от него. В устной договорённости так можно уточнить место ожидания."
+    },
+    {
+      "topicId": "n5-message-and-dialogue",
+      "prerequisiteId": "n5-menus-and-schedules",
+      "skillId": "grammar",
+      "prerequisiteSkillId": "reading",
+      "explanation": "Найдите в расписании начало и конец интервала по から и まで. Это поможет отличить часы работы от точного времени встречи с に."
+    },
+    {
+      "topicId": "n5-message-and-dialogue",
+      "prerequisiteId": "n5-menus-and-schedules",
+      "skillId": "writing",
+      "prerequisiteSkillId": "reading",
+      "explanation": "Проверьте по расписанию день и часы работы. Затем в письменном предложении о встрече можно указать время, когда место открыто."
+    },
+    {
+      "topicId": "n5-message-and-dialogue",
+      "prerequisiteId": "n5-menus-and-schedules",
+      "skillId": "listening",
+      "prerequisiteSkillId": "reading",
+      "explanation": "Выделите в расписании день и время. В голосовом сообщении такой же ориентир поможет понять, когда нужно перезвонить."
+    },
+    {
+      "topicId": "n5-message-and-dialogue",
+      "prerequisiteId": "n5-menus-and-schedules",
+      "skillId": "speaking",
+      "prerequisiteSkillId": "reading",
+      "explanation": "Потренируйтесь находить открытый интервал в расписании. После этого проще предложить собеседнику подходящее время."
+    },
+    {
+      "topicId": "n4-te-form-and-requests",
+      "prerequisiteId": "n5-message-and-dialogue",
+      "skillId": "kana",
+      "prerequisiteSkillId": "reading",
+      "explanation": "В коротком заказе на ください найдите название напитка и количество. Это поможет узнавать, к какому слову относится просьба при проверке его записи."
+    },
+    {
+      "topicId": "n4-permission-and-prohibition",
+      "prerequisiteId": "n4-te-form-and-requests",
+      "skillId": "kanji",
+      "prerequisiteSkillId": "vocabulary",
+      "explanation": "Выделите написанное действие в просьбе 片付けてください. В табличке с запретом так же полезно сначала точно понять, какое действие названо."
+    },
+    {
+      "topicId": "n4-permission-and-prohibition",
+      "prerequisiteId": "n4-te-form-and-requests",
+      "skillId": "reading",
+      "prerequisiteSkillId": "grammar",
+      "explanation": "Разберите просьбу с てください, выделив действие и окончание. В объявлении это поможет отличить требуемое действие от разрешённого."
+    },
+    {
+      "topicId": "n4-permission-and-prohibition",
+      "prerequisiteId": "n4-te-form-and-requests",
+      "skillId": "listening",
+      "prerequisiteSkillId": "grammar",
+      "explanation": "В просьбе с てください выделите действие и окончание. На слух это поможет различать разрешение с てもいい и запрет с てはいけない."
+    },
+    {
+      "topicId": "n4-plain-forms-and-plans",
+      "prerequisiteId": "n4-permission-and-prohibition",
+      "skillId": "writing",
+      "prerequisiteSkillId": "grammar",
+      "explanation": "Отделите глагол действия от выражения разрешения или запрета. Затем то же действие можно записать в обычной форме, описывая свой план."
+    },
+    {
+      "topicId": "n4-plain-forms-and-plans",
+      "prerequisiteId": "n4-permission-and-prohibition",
+      "skillId": "speaking",
+      "prerequisiteSkillId": "listening",
+      "explanation": "В объявлении о велосипеде найдите условия, при которых им можно воспользоваться. Выделенное действие удобно взять за основу устного плана."
+    },
+    {
+      "topicId": "n3-conditions-and-assumptions",
+      "prerequisiteId": "n3-cause-and-result",
+      "skillId": "listening",
+      "prerequisiteSkillId": "reading",
+      "explanation": "На примере с そこで найдите событие и принятое в ответ решение. В устной инструкции так же полезно выделить обстоятельство, которое меняет план."
+    },
+    {
+      "topicId": "n3-conditions-and-assumptions",
+      "prerequisiteId": "n3-cause-and-result",
+      "skillId": "speaking",
+      "prerequisiteSkillId": "writing",
+      "explanation": "Письменно свяжите причину и действие в одной фразе. В устном запасном плане сохраните порядок и назовите сначала условие, затем действие."
+    },
+    {
+      "topicId": "n3-reported-speech",
+      "prerequisiteId": "n3-conditions-and-assumptions",
+      "skillId": "writing",
+      "prerequisiteSkillId": "grammar",
+      "explanation": "Отделите условие с なければ от самого распоряжения. Так легче сохранить обе части при письменной передаче поручения."
+    },
+    {
+      "topicId": "n3-study-and-work-registers",
+      "prerequisiteId": "n3-reported-speech",
+      "skillId": "vocabulary",
+      "prerequisiteSkillId": "grammar",
+      "explanation": "Посмотрите, как объявленную информацию вежливо передают с とのことです. Это даст контекст для формальных выражений в рабочих сообщениях."
+    },
+    {
+      "topicId": "n3-study-and-work-registers",
+      "prerequisiteId": "n3-reported-speech",
+      "skillId": "kanji",
+      "prerequisiteSkillId": "reading",
+      "explanation": "Найдите 提出 в напоминании об отчёте и выясните, когда и как его нужно сдать. Контекст поможет связать написание слова с действием."
+    },
+    {
+      "topicId": "n2-concessions-and-contrasts",
+      "prerequisiteId": "n2-conditions-and-exceptions",
+      "skillId": "writing",
+      "prerequisiteSkillId": "vocabulary",
+      "explanation": "Разведите общее правило с 原則として и оговорку после ただし. Этот способ делить высказывание на две части пригодится в собственной фразе с уступкой."
+    },
+    {
+      "topicId": "n2-evaluation-and-formal-register",
+      "prerequisiteId": "n2-concessions-and-contrasts",
+      "skillId": "vocabulary",
+      "prerequisiteSkillId": "reading",
+      "explanation": "В тексте о работе музея выделите изменение и оговорку к нему. Это поможет точнее определять, к какой части официального сообщения относится оценочное слово."
+    },
+    {
+      "topicId": "n2-evaluation-and-formal-register",
+      "prerequisiteId": "n2-concessions-and-contrasts",
+      "skillId": "kanji",
+      "prerequisiteSkillId": "reading",
+      "explanation": "Проследите, какие два эффекта связывает 反面 в примере о станции. Такой контекст помогает соотнести незнакомое слово из кандзи с той оценкой, которую оно уточняет."
+    },
+    {
+      "topicId": "n2-evaluation-and-formal-register",
+      "prerequisiteId": "n2-concessions-and-contrasts",
+      "skillId": "speaking",
+      "prerequisiteSkillId": "listening",
+      "explanation": "В отзыве на слух разделите оценку звука и оговорку о видимости. Те же две части помогут коротко сформулировать взвешенную оценку вслух."
+    },
+    {
+      "topicId": "n2-multiple-materials",
+      "prerequisiteId": "n2-evaluation-and-formal-register",
+      "skillId": "listening",
+      "prerequisiteSkillId": "reading",
+      "explanation": "Отделите в письменном отзыве позицию автора от условия после ただし. На слух так же можно выделить, что именно поддерживает каждый из говорящих."
+    },
+    {
+      "topicId": "n1-argument-and-subtext",
+      "prerequisiteId": "n2-multiple-materials",
+      "skillId": "grammar",
+      "prerequisiteSkillId": "writing",
+      "explanation": "Сведите общую цель двух предложений и их различия в одну фразу. Это подготовит к выбору связки по роли частей аргумента."
+    },
+    {
+      "topicId": "n1-abstract-vocabulary-and-style",
+      "prerequisiteId": "n1-argument-and-subtext",
+      "skillId": "kanji",
+      "prerequisiteSkillId": "vocabulary",
+      "explanation": "Сравните 論点 и 論拠 с общим знаком 論. Потренируйтесь связывать целое сочетание с его значением в тексте отчёта."
+    },
+    {
+      "topicId": "n1-lectures-and-discussions",
+      "prerequisiteId": "n1-abstract-vocabulary-and-style",
+      "skillId": "listening",
+      "prerequisiteSkillId": "vocabulary",
+      "explanation": "Найдите, какой вывод ограничивают слова 一概に〜とは言えない. Знакомство с такими формулами поможет заметить оговорку в речи лектора."
+    },
+    {
+      "topicId": "n1-lectures-and-discussions",
+      "prerequisiteId": "n1-abstract-vocabulary-and-style",
+      "skillId": "speaking",
+      "prerequisiteSkillId": "writing",
+      "explanation": "Письменно сформулируйте сдержанную оценку инициативы и её ограничение. Затем эту структуру можно использовать в короткой реплике на обсуждении."
+    },
+    {
+      "topicId": "n1-source-synthesis",
+      "prerequisiteId": "n1-lectures-and-discussions",
+      "skillId": "reading",
+      "prerequisiteSkillId": "listening",
+      "explanation": "В лекции отделите результат опроса от оговорки о выборке. При чтении двух материалов этот приём поможет понять, какие выводы поддерживает каждый источник."
+    },
+    {
+      "topicId": "n1-source-synthesis",
+      "prerequisiteId": "n1-lectures-and-discussions",
+      "skillId": "writing",
+      "prerequisiteSkillId": "listening",
+      "explanation": "Выделите в лекции результат опроса и ограничение состава опрошенных. Когда будете сводить два источника письменно, сохраните и вывод, и его границы."
+    }
+  ]
+}
