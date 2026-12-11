@@ -6,7 +6,7 @@ import {
 } from './offline-store.js';
 import { lessonRouteStatus, mountLessonRoute } from './lesson-route.js';
 import { mountStudyFocus } from './study-focus.js';
-import { mountPersonalLessons, openPersonalLessonPicker, personalLessonId } from './personal-lessons.js';
+import { mountOfflinePersonalLessons, mountPersonalLessons, openPersonalLessonPicker, personalLessonId } from './personal-lessons.js';
 import { mountAnswerTimer } from './answer-timer.js';
 import { mountRecovery } from './recovery.js';
 import { mountRecoveryPractice } from './recovery-practice.js';
@@ -151,12 +151,11 @@ function updateNav() {
   ] : [offlineLink]).map(([page, href, label]) => {
     const active = page === route.page || (page === 'home' && ['lesson', 'diagnostic'].includes(route.page)) ||
       (page === 'sensei' && ['sensei-repair', 'sensei-session'].includes(route.page)) ||
-      (page === 'library' && route.page === 'personal-lessons') ||
       (page === 'plan' && route.page === 'coverage') ||
       (page === 'progress' && ['recovery', 'recovery-practice', 'phonetics'].includes(route.page)) ||
       (page === 'today' && route.page === 'transfers') ||
       (page === 'cards' && route.page === 'candidates') ||
-      (page === 'library' && ['library-notes', 'library-offline'].includes(route.page));
+      (page === 'library' && ['library-notes', 'library-offline', 'personal-lessons', 'personal-lessons-offline'].includes(route.page));
     const count = page === 'review' && state?.pending.length
       ? ` <span class="nav-count" aria-label="${state.pending.length} заданий">${state.pending.length}</span>`
       : '';
@@ -1516,12 +1515,16 @@ function pronunciationHref(pronunciation, from) {
 
 function readRoute() {
   const [path, query] = location.hash.split('?');
-  const [, page, id, documentId] = path.split('/');
+  const [, page, id, documentId, savedLessonId, ...remaining] = path.split('/');
   const params = new URLSearchParams(query);
   const rawLimit = params.get('limit');
   const amount = Number(rawLimit);
   const limit = /^[1-9]\d*$/u.test(rawLimit ?? '') && Number.isSafeInteger(amount) ? amount : null;
   if (page === 'library' && id === 'offline') return { page: 'library-offline', sourceId: documentId || '' };
+  if (page === 'library' && id === 'personal-lessons' && documentId === 'offline') {
+    return { page: 'personal-lessons-offline', id: savedLessonId,
+      invalid: remaining.length > 0 || (savedLessonId !== undefined && !personalLessonId(savedLessonId)) };
+  }
   if (page === 'offline' || !course) return { page: 'offline' };
   if (page === 'sensei' && id === 'review') {
     const exerciseId = params.get('exercise');
@@ -1679,7 +1682,7 @@ function render(focus = true) {
   const pages = { home, plan: planPage, today: todayPage, coverage: coveragePage, review: reviewPage, lesson: lessonPage, diagnostic: diagnosticPage,
     progress: progressPage, cards: cardLibraryPage, candidates: candidatePage, offline: offlinePage,
     library: knowledgeLibraryPage, 'library-notes': annotationsPage, 'library-offline': offlineReadingPage,
-    'personal-lessons': personalLessonsPage,
+    'personal-lessons': personalLessonsPage, 'personal-lessons-offline': offlinePersonalLessonsPage,
     foundations: foundationsPage, transfers: foundationsPage, recovery: recoveryPage, 'recovery-practice': recoveryPracticePage,
     phonetics: phoneticsPage, sensei: senseiPage, 'sensei-repair': senseiRepairPage, 'sensei-session': senseiSessionPage };
   const exercises = page === 'review' ? batch?.kind !== 'cards' :
@@ -1774,6 +1777,9 @@ function render(focus = true) {
   if (offlineReading) void loadOfflineReading(offlineReading);
   if (page === 'personal-lessons') closePersonalLessons = mountPersonalLessons(main.querySelector('#personal-lessons'), {
     ...route, profileId: offline.profileId, request, escape, referenceLink: personalLessonReferenceLink, positionLabel: libraryPosition,
+  });
+  if (page === 'personal-lessons-offline') closePersonalLessons = mountOfflinePersonalLessons(main.querySelector('#offline-personal-lessons'), {
+    ...route, authorize: authorizeOfflinePersonalLessons, escape, positionLabel: libraryPosition,
   });
   if (page === 'candidates') {
     if (!candidateView || candidateView.profileId !== offline.profileId) {
@@ -3335,6 +3341,16 @@ function personalLessonsPage() {
     <section id="personal-lessons" aria-label="Личные уроки"></section>`;
 }
 
+function offlinePersonalLessonsPage() {
+  const list = '#/library/personal-lessons/offline';
+  const canOpenLibrary = course && navigator.onLine;
+  const back = route.id ? list : canOpenLibrary ? '#/library/personal-lessons' : '#/offline';
+  const label = route.id ? 'Сохранённые уроки' : canOpenLibrary ? 'Мои уроки' : 'Офлайн';
+  return `<a class="text-link back" href="${back}">${label}</a>
+    <header class="page-heading"><h1 tabindex="-1">${route.id ? 'Сохранённая копия урока' : 'Сохранённые уроки'}</h1></header>
+    <section id="offline-personal-lessons" aria-label="Сохранённые личные уроки"></section>`;
+}
+
 function personalLessonReferenceLink(reference) {
   const offset = libraryIndex(reference.offset);
   if (offset === undefined) return '';
@@ -3470,7 +3486,7 @@ async function checkOfflineLibrary() {
   return active.promise;
 }
 
-async function readOfflineLibrary(online) {
+async function offlineLibrarySession(online) {
   let profileId;
   let verifiedSession = false;
   if (online) {
@@ -3485,6 +3501,24 @@ async function readOfflineLibrary(online) {
     if (librarySessionDenied || libraryMarkerError) throw new Error('Не удалось подтвердить локальный профиль.');
     profileId = await loadOfflineLibraryProfile();
   }
+  return { profileId, verifiedSession };
+}
+
+async function validateOfflineLibrarySession(profileId, verifiedSession) {
+  if (librarySessionDenied || (verifiedSession && offline.profileId !== profileId) ||
+      (!verifiedSession && await loadOfflineLibraryProfile() !== profileId)) {
+    throw new Error('Локальный профиль изменился. Откройте список ещё раз.');
+  }
+}
+
+async function authorizeOfflinePersonalLessons() {
+  const { profileId, verifiedSession } = await offlineLibrarySession(navigator.onLine);
+  if (profileId) await validateOfflineLibrarySession(profileId, verifiedSession);
+  return profileId;
+}
+
+async function readOfflineLibrary(online) {
+  const { profileId, verifiedSession } = await offlineLibrarySession(online);
   const stripped = new Set();
   if (!profileId) return { profileId, copies: [], removed: 0, unchecked: 0, stripped };
   const stored = await listOfflineDocuments(profileId);
@@ -3536,10 +3570,7 @@ async function readOfflineLibrary(online) {
     }));
     copies.push(...batch.filter(Boolean));
   }
-  if (librarySessionDenied || (verifiedSession && offline.profileId !== profileId) ||
-      (!verifiedSession && await loadOfflineLibraryProfile() !== profileId)) {
-    throw new Error('Локальный профиль изменился. Откройте список ещё раз.');
-  }
+  await validateOfflineLibrarySession(profileId, verifiedSession);
   return { profileId, copies, removed, unchecked, stripped };
 }
 
@@ -5112,6 +5143,7 @@ function renderOffline(focus) {
         ${local && !controlled && offline.workerReady ? '<button type="button" class="button outline" data-action="offline-reload">Перезагрузить страницу</button>' : ''}
         <button type="button" class="button outline" data-action="offline-sync">Отправить оценки</button>
         ${button('#/library/offline', 'Сохранённые материалы', 'outline')}
+        ${button('#/library/personal-lessons/offline', 'Сохранённые уроки', 'outline')}
       </div>
       <p class="meta offline-storage-note">Оценки отправляются, пока приложение открыто. Браузер может удалить локальные данные.</p>
     </section>
@@ -5186,7 +5218,7 @@ function loadAppSession() {
       if (knowledgeLibrary || cardLibrary?.screen?.fromLibrary || glossaryView || annotationsView ||
           annotationEditor || offlineReading || coverageView || foundationsView || closeLessonRoute || closeRecovery ||
           closeRecoveryPractice || closeSenseiCafe || closeSenseiConversation || closeSenseiWorkspace || closeSenseiRepair ||
-          closeSenseiSession || closePhonetics ||
+          closeSenseiSession || closePhonetics || closePersonalLessons ||
           ['home', 'plan', 'today', 'progress'].includes(route.page)) {
         render(Boolean(glossaryView || annotationEditor));
       }
@@ -5680,6 +5712,7 @@ document.querySelector('.skip').addEventListener('click', event => {
 
 window.addEventListener('hashchange', () => render());
 window.addEventListener('online', () => {
+  if (route.page === 'personal-lessons-offline') render(false);
   void updateOffline('online');
   renderLibrarySaveControls(knowledgeLibrary);
   if (knowledgeLibrary?.source && knowledgeLibrary.exercises?.open) void loadLibraryExercises(knowledgeLibrary);
@@ -5697,6 +5730,7 @@ window.addEventListener('online', () => {
 });
 window.addEventListener('offline', () => {
   offline.connected = false;
+  if (route.page === 'personal-lessons-offline') render(false);
   renderOffline();
   renderLibrarySaveControls(knowledgeLibrary);
   if (knowledgeLibrary?.exercises?.open) hideUnverifiedExercises(knowledgeLibrary, 'Задания доступны при подключении к серверу.');

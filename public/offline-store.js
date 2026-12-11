@@ -5,10 +5,12 @@ const lastSequence = 'lastSequence';
 const documentDigest = /^[a-f0-9]{64}$/u;
 const combinedDocumentVersion = /^[a-f0-9]{64}\.[a-f0-9]{64}$/u;
 const documentSourceId = /^source-[a-f0-9]{64}$/u;
+const personalLessonId = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/u;
+const personalExerciseId = /^exercise-[a-f0-9]{64}$/u;
 
 function openDatabase() {
   return new Promise((resolve, reject) => {
-    const request = indexedDB.open(databaseName, 2);
+    const request = indexedDB.open(databaseName, 3);
     let blocked = false;
     request.onupgradeneeded = ({ oldVersion }) => {
       const database = request.result;
@@ -29,6 +31,7 @@ function openDatabase() {
           'document.source.format', 'document.source.sha256', 'document.source.reviewedAt', 'document.version',
         ]);
       }
+      if (oldVersion < 3) database.createObjectStore('personalLessons', { keyPath: ['profileId', 'id'] });
     };
     request.onerror = () => reject(request.error);
     request.onblocked = () => {
@@ -350,6 +353,114 @@ export async function stripOfflineDocumentAdaptations(profileId, sourceId, expec
       const { document } = saved;
       const fragments = document.fragments.map(({ adaptation, ...fragment }) => fragment);
       documents.put({ ...saved, document: { ...document, version: expectedVersion.slice(0, 64), fragments } });
+      reply(true);
+    });
+  });
+}
+
+const isPersonalLessonId = value => typeof value === 'string' && value.length === 36 && personalLessonId.test(value);
+const isSavedDate = value => typeof value === 'string' && Number.isFinite(Date.parse(value));
+const atLeast = (value, minimum) => Number.isSafeInteger(value) && value >= minimum;
+
+function offlineLessonPosition(position) {
+  const { kind, startLine, endLine, startMs, endMs, index, page, fragment } = position ?? {};
+  if (kind === 'lines' && atLeast(startLine, 1) && atLeast(endLine, startLine)) return { kind, startLine, endLine };
+  if (kind === 'time' && atLeast(startMs, 0) && atLeast(endMs, startMs + 1)) return { kind, startMs, endMs };
+  if (kind === 'docx-paragraph' && atLeast(index, 1)) return { kind, index };
+  if (kind === 'page' && atLeast(page, 1) && fragment === 'page-text') return { kind, page, fragment };
+  return null;
+}
+
+function offlineLessonReference(reference) {
+  const { kind, sourceId, sourceSha256, reviewRevision, fragmentSha256,
+    adaptationRevision, adaptationSha256, exerciseId, exerciseVersion } = reference ?? {};
+  const position = offlineLessonPosition(reference?.position);
+  if (!isDocumentSourceId(sourceId) || !isDocumentDigest(sourceSha256) || !isDocumentDigest(fragmentSha256) ||
+      !atLeast(reviewRevision, 1) || !position) return null;
+  const anchor = { kind, sourceId, sourceSha256, reviewRevision, position, fragmentSha256 };
+  if (kind === 'original') return anchor;
+  if (kind === 'adaptation' && atLeast(adaptationRevision, 1) && isDocumentDigest(adaptationSha256)) {
+    return { ...anchor, adaptationRevision, adaptationSha256 };
+  }
+  if (kind === 'exercise' && typeof exerciseId === 'string' && exerciseId.length === 73 && personalExerciseId.test(exerciseId) &&
+      isDocumentDigest(exerciseVersion)) return { ...anchor, exerciseId, exerciseVersion };
+  return null;
+}
+
+function offlineLessonSnapshot(snapshot) {
+  const { formatVersion, kind, savedAt, lesson } = snapshot ?? {};
+  const { id, revision, title, text, folder, tags, archived, changedAt, references } = lesson ?? {};
+  const validText = (value, limit) => typeof value === 'string' && value.length <= limit && value.isWellFormed();
+  if (formatVersion !== 1 || kind !== 'personal-lesson' || !isSavedDate(savedAt) || !isPersonalLessonId(id) ||
+      !atLeast(revision, 1) || !validText(title, 160) || !title.trim() || !validText(text, 8000) ||
+      !validText(folder, 80) || !Array.isArray(tags) || tags.length > 12 || !Array.from(tags).every(tag => validText(tag, 40)) ||
+      typeof archived !== 'boolean' || !isSavedDate(changedAt) || !Array.isArray(references) || references.length > 20) {
+    throw new TypeError('Некорректная офлайн-копия личного урока.');
+  }
+  const anchors = Array.from(references, offlineLessonReference);
+  if (anchors.includes(null)) throw new TypeError('Некорректная ссылка в личном уроке.');
+  return { formatVersion, kind, savedAt, lesson: { id, revision, title, text, folder, tags, archived, changedAt, references: anchors } };
+}
+
+function personalLessonTransaction(profileId, mode, fallback, action) {
+  return transact(['metadata', 'personalLessons'], mode, ({ store, receive, reply }) => {
+    receive(store('metadata').get(latestLibraryProfile), active => {
+      if (active !== profileId) {
+        reply(fallback);
+        return;
+      }
+      action({ lessons: store('personalLessons'), receive, reply });
+    });
+  });
+}
+
+export async function saveOfflinePersonalLesson(profileId, input) {
+  if (!isNonemptyString(profileId)) return false;
+  return personalLessonTransaction(profileId, 'readwrite', false, ({ lessons, receive, reply }) => {
+    const snapshot = offlineLessonSnapshot(input);
+    const { id } = snapshot.lesson;
+    receive(lessons.get([profileId, id]), previous => {
+      if (previous && Date.parse(previous.snapshot.savedAt) > Date.parse(snapshot.savedAt)) {
+        reply(false);
+        return;
+      }
+      lessons.put({ profileId, id, snapshot });
+      reply(true);
+    });
+  });
+}
+
+export async function loadOfflinePersonalLesson(profileId, id) {
+  if (!isNonemptyString(profileId) || !isPersonalLessonId(id)) return null;
+  return personalLessonTransaction(profileId, 'readonly', null, ({ lessons, receive, reply }) => {
+    receive(lessons.get([profileId, id]), saved => reply(saved?.snapshot ?? null));
+  });
+}
+
+export async function listOfflinePersonalLessons(profileId) {
+  if (!isNonemptyString(profileId)) return [];
+  const range = IDBKeyRange.bound([profileId], [profileId, []], false, true);
+  return personalLessonTransaction(profileId, 'readonly', [], ({ lessons, receive, reply }) => {
+    receive(lessons.getAll(range), rows => {
+      const snapshots = rows.map(({ snapshot: { lesson: { text, references, ...lesson }, ...metadata } }) =>
+        ({ ...metadata, lesson }));
+      snapshots.sort((left, right) => Date.parse(right.savedAt) - Date.parse(left.savedAt));
+      reply(snapshots);
+    });
+  });
+}
+
+export async function removeOfflinePersonalLesson(profileId, id, expectedSavedAt, expectedRevision) {
+  if (!isNonemptyString(profileId) || !isPersonalLessonId(id) || !isSavedDate(expectedSavedAt) ||
+      !atLeast(expectedRevision, 1)) return false;
+  return personalLessonTransaction(profileId, 'readwrite', false, ({ lessons, receive, reply }) => {
+    const key = [profileId, id];
+    receive(lessons.get(key), saved => {
+      if (saved?.snapshot.savedAt !== expectedSavedAt || saved.snapshot.lesson.revision !== expectedRevision) {
+        reply(false);
+        return;
+      }
+      lessons.delete(key);
       reply(true);
     });
   });

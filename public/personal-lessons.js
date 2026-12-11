@@ -1,5 +1,10 @@
+import {
+  saveOfflinePersonalLesson, listOfflinePersonalLessons, loadOfflinePersonalLesson, removeOfflinePersonalLesson,
+} from './offline-store.js';
+
 const endpoint = 'library/personal-lessons';
 const routePath = '#/library/personal-lessons';
+const offlineRoutePath = routePath + '/offline';
 const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/u;
 const pageSize = 30;
 const referenceLimit = 20;
@@ -7,12 +12,31 @@ const folderLimit = 80;
 const tagLimit = 12;
 const tagLength = 40;
 const kindLabels = { original: 'Оригинал', adaptation: 'Адаптация', exercise: 'Задание' };
+const savedDate = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium', timeStyle: 'short' });
 const drafts = new Map();
 
 export const personalLessonId = value => typeof value === 'string' && uuid.test(value);
 
 function lessonLink(id, revision) {
   return routePath + (id ? '/' + id : '') + (revision ? '?revision=' + revision : '');
+}
+
+function offlineLessonLink(id) {
+  return id ? offlineRoutePath + '/' + id : offlineRoutePath;
+}
+
+function organisation(entry, escape) {
+  return `${entry.folder ? `<p class="meta library-fragment-text">Папка · ${escape(entry.folder)}</p>` : ''}
+    ${entry.tags?.length ? `<p class="meta library-fragment-text">Метки · ${escape(entry.tags.join(', '))}</p>` : ''}`;
+}
+
+function lessonRevision(lesson) {
+  return `Редакция ${lesson.revision}${lesson.archived ? ' · В архиве' : ''}`;
+}
+
+function offlineLessonDate(value, escape) {
+  const date = new Date(value);
+  return Number.isFinite(date.getTime()) ? `<time datetime="${escape(value)}">${escape(savedDate.format(date))}</time>` : '';
 }
 
 function lessonDraft(profileId, id, ...replacement) {
@@ -97,12 +121,9 @@ export function mountPersonalLessons(root, { profileId, id, revision, invalid, r
   let error = '';
   let busy = false;
   let conflict = false;
+  let savingOffline = false;
+  let offlineNotice = '';
   const action = (name, label, disabled = false) => `<button class="button outline" type="button" data-personal-action="${name}"${disabled ? ' disabled' : ''}>${label}</button>`;
-
-  function organisation(entry) {
-    return `${entry.folder ? `<p class="meta library-fragment-text">Папка · ${escape(entry.folder)}</p>` : ''}
-      ${entry.tags?.length ? `<p class="meta library-fragment-text">Метки · ${escape(entry.tags.join(', '))}</p>` : ''}`;
-  }
 
   function referenceList(references, editing = false) {
     if (!references.length) return '<p>В этом уроке пока нет ссылок.</p>';
@@ -158,14 +179,15 @@ export function mountPersonalLessons(root, { profileId, id, revision, invalid, r
   function readLesson() {
     if (!lesson) return busy ? '' : action('reload', 'Повторить загрузку');
     return `<h2 tabindex="-1">${escape(lesson.title)}</h2>
-      <p class="meta">Редакция ${lesson.revision}${lesson.archived ? ' · В архиве' : ''}</p>
-      ${organisation(lesson)}
+      <p class="meta">${lessonRevision(lesson)}</p>
+      ${organisation(lesson, escape)}
       ${lesson.text ? `<p class="annotation-text">${escape(lesson.text)}</p>` : ''}
       ${referenceList(lesson.references)}
       <div class="actions">
         ${revision ? `<a class="text-link" href="${lessonLink(id)}">К текущему уроку</a>`
           : action('edit', 'Редактировать', busy) + action('archive', lesson.archived ? 'Восстановить' : 'В архив', busy)}
         ${action('export', 'Скачать JSON', busy)}
+        ${action('save-offline', 'Сохранить для офлайна', busy || savingOffline)}
       </div>`;
   }
 
@@ -194,12 +216,13 @@ export function mountPersonalLessons(root, { profileId, id, revision, invalid, r
   function list() {
     return `<div class="actions">
       ${action('new', 'Создать урок', busy)}
+      <a class="button outline" href="${offlineLessonLink()}">Сохранённые уроки</a>
       <label><input type="checkbox" data-personal-archived${includeArchived ? ' checked' : ''}${busy ? ' disabled' : ''}> Показать архивные</label>
     </div>
     ${filters()}
     ${lessons.length ? `<ul class="library-sources">${lessons.map(item =>
       `<li class="memory-card"><h2><a class="text-link" href="${lessonLink(item.id)}">${escape(item.title)}</a></h2>
-      <p class="meta">Редакция ${item.revision}${item.archived ? ' · В архиве' : ''}</p>${organisation(item)}</li>`).join('')}</ul>`
+      <p class="meta">${lessonRevision(item)}</p>${organisation(item, escape)}</li>`).join('')}</ul>`
       : busy || error ? '' : folderFilter !== null || tagFilter !== null ? '<p>По выбранным фильтрам уроков нет.</p>' : '<p>Личных уроков пока нет.</p>'}
     ${hasMore ? action('more', 'Ещё уроки', busy) : ''}
     ${error ? action('reload', 'Обновить список', busy) : ''}`;
@@ -209,13 +232,14 @@ export function mountPersonalLessons(root, { profileId, id, revision, invalid, r
     if (!current()) return;
     root.setAttribute('aria-busy', String(busy));
     root.innerHTML = `<p class="form-error" id="personal-lesson-error" role="alert" tabindex="-1">${escape(error)}</p>
+      <p class="card-notice" id="personal-offline-notice" role="status">${escape(offlineNotice)}</p>
       ${busy ? '<p role="status">Работаем с личными уроками…</p>' : ''}
       ${!profileId ? '<p>Личные уроки доступны в локальном профиле.</p>' : invalid ? '<p>Ссылка на урок недействительна.</p>'
         : id ? draft ? editor() : readLesson() : list()}
       ${id && history.length ? `<section aria-label="Редакции">
         <h2>Редакции</h2><ul>${history.map(entry => `<li>
           <a class="text-link" href="${lessonLink(id, entry.revision)}"${revision === entry.revision ? ' aria-current="page"' : ''}
-          >Редакция ${entry.revision}${entry.title ? ' · ' + escape(entry.title) : ''}</a>${organisation(entry)}
+          >Редакция ${entry.revision}${entry.title ? ' · ' + escape(entry.title) : ''}</a>${organisation(entry, escape)}
         </li>`).join('')}</ul>
         ${hasMore ? action('older', 'Ещё редакции', busy) : ''}
       </section>` : ''}`;
@@ -305,22 +329,64 @@ export function mountPersonalLessons(root, { profileId, id, revision, invalid, r
     if (update && current()) void load();
   }
 
+  async function manifestFor(selectedRevision) {
+    const params = new URLSearchParams({ id, revision: selectedRevision, export: '1' });
+    const { document: manifest } = checkedProfile(await request(endpoint + '?' + params, { signal }), profileId);
+    if (manifest?.formatVersion !== 1 || manifest.kind !== 'personal-lesson' ||
+        manifest.lesson?.id !== id || manifest.lesson.revision !== selectedRevision) {
+      throw new Error('Выгрузка не соответствует выбранной редакции.');
+    }
+    return manifest;
+  }
+
   async function exportLesson() {
     if (!lesson || busy) return;
-    const params = new URLSearchParams({ id, revision: lesson.revision, export: '1' });
+    const selectedRevision = lesson.revision;
     try {
-      const { document: manifest } = checkedProfile(await request(endpoint + '?' + params, { signal }), profileId);
+      const manifest = await manifestFor(selectedRevision);
       if (!current()) return;
       const url = URL.createObjectURL(new Blob([JSON.stringify(manifest, null, 2) + '\n'], { type: 'application/json' }));
       const link = document.createElement('a');
       link.href = url;
-      link.download = `personal-lesson-${id}-${lesson.revision}.json`;
+      link.download = `personal-lesson-${id}-${selectedRevision}.json`;
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (reason) {
       if (!current()) return;
       error = failedMessage(reason, 'Не удалось скачать личный урок.');
       render('#personal-lesson-error');
+    }
+  }
+
+  async function saveLessonOffline(control) {
+    if (!lesson || busy || savingOffline) return;
+    if (!navigator.serviceWorker?.controller) {
+      offlineNotice = '';
+      error = 'Офлайн-загрузка приложения пока недоступна.';
+      render('#personal-lesson-error');
+      return;
+    }
+    const selectedRevision = lesson.revision;
+    const restoreFocus = document.activeElement === control;
+    savingOffline = true;
+    offlineNotice = 'Сохраняем редакцию…';
+    error = '';
+    render();
+    try {
+      const manifest = await manifestFor(selectedRevision);
+      if (!current()) return;
+      const saved = await saveOfflinePersonalLesson(profileId, { ...manifest, savedAt: new Date().toISOString() });
+      if (current()) offlineNotice = saved ? `Редакция ${selectedRevision} сохранена для офлайна.`
+        : 'Не удалось подтвердить сохранение. Проверьте локальный профиль и повторите.';
+    } catch (reason) {
+      if (current()) {
+        offlineNotice = '';
+        error = failedMessage(reason, 'Не удалось сохранить урок для офлайна.');
+      }
+    } finally {
+      savingOffline = false;
+      const restore = restoreFocus && document.activeElement === document.body;
+      render(error ? '#personal-lesson-error' : restore ? '[data-personal-action="save-offline"]' : undefined);
     }
   }
 
@@ -394,6 +460,7 @@ export function mountPersonalLessons(root, { profileId, id, revision, invalid, r
       else render('[data-personal-action="edit"]');
     } else if (name === 'retry') void save();
     else if (name === 'export') void exportLesson();
+    else if (name === 'save-offline') void saveLessonOffline(control);
     else if (name === 'saved') void openSavedRevision();
     else if (draft && ['up', 'down', 'remove'].includes(name)) {
       const index = Number(control.closest('[data-personal-reference]').dataset.personalReference);
@@ -407,6 +474,132 @@ export function mountPersonalLessons(root, { profileId, id, revision, invalid, r
     }
   }, { signal });
   render(draft ? '#personal-lesson-title' : undefined);
+  void load();
+  return () => lifecycle.abort();
+}
+
+export function mountOfflinePersonalLessons(root, { id, invalid, authorize, escape, positionLabel }) {
+  const lifecycle = new AbortController();
+  const { signal } = lifecycle;
+  const current = () => !signal.aborted && root.isConnected;
+  let profileId;
+  let copies = [];
+  let copy = null;
+  let busy = false;
+  let error = '';
+  let notice = '';
+
+  function readCopy() {
+    const { lesson, savedAt } = copy;
+    return `<h2 tabindex="-1">${escape(lesson.title)}</h2>
+      <p class="meta">${lessonRevision(lesson)} · Сохранено ${offlineLessonDate(savedAt, escape)}</p>
+      ${organisation(lesson, escape)}
+      ${lesson.text ? `<p class="annotation-text library-fragment-text">${escape(lesson.text)}</p>` : ''}
+      ${lesson.references.length ? `<ol class="library-fragments" aria-label="Координаты материалов">
+        ${lesson.references.map(reference => {
+          const label = kindLabels[reference.kind] ?? 'Материал';
+          const position = positionLabel(reference.position);
+          const revision = reference.kind === 'adaptation' ? `редакция ${reference.adaptationRevision}` : '';
+          return `<li class="memory-card"><p class="library-fragment-text"
+            >${escape([label, position, revision].filter(Boolean).join(' · '))}</p></li>`;
+        }).join('')}
+      </ol>
+      <p class="meta">Чтобы проверить доступ к материалам, откройте библиотеку после подключения.</p>` : ''}
+      <div class="actions">
+        <button class="button outline" type="button" data-personal-offline-action="remove"${busy ? ' disabled' : ''}>Удалить копию</button>
+      </div>`;
+  }
+
+  function listCopies() {
+    return copies.length ? `<ul class="library-sources" aria-label="Сохранённые уроки">
+      ${copies.map(({ lesson, savedAt }) => `<li class="memory-card">
+        <h2><a class="text-link" href="${offlineLessonLink(lesson.id)}">${escape(lesson.title)}</a></h2>
+        <p class="meta">${lessonRevision(lesson)} · Сохранено ${offlineLessonDate(savedAt, escape)}</p>
+        ${organisation(lesson, escape)}
+      </li>`).join('')}
+    </ul>` : '<p>Сохранённых уроков пока нет.</p>';
+  }
+
+  function render(focus) {
+    if (!current()) return;
+    root.setAttribute('aria-busy', String(busy));
+    root.innerHTML = `<p class="form-error" id="offline-personal-error" role="alert" tabindex="-1">${escape(error)}</p>
+      ${notice ? `<p class="card-notice" id="offline-personal-notice" role="status" tabindex="-1">${escape(notice)}</p>` : ''}
+      ${invalid ? '<p>Ссылка на сохранённый урок недействительна.</p>'
+        : copy ? readCopy()
+          : busy ? '<p role="status">Загружаем сохранённые уроки…</p>'
+            : error || notice && id ? ''
+              : id ? '<p>Эта копия урока не сохранена в браузере.</p>' : listCopies()}`;
+    if (focus) root.querySelector(focus)?.focus();
+  }
+
+  async function load() {
+    if (invalid) {
+      render();
+      return;
+    }
+    busy = true;
+    error = '';
+    render();
+    try {
+      const verified = await authorize();
+      if (!current()) return;
+      if (typeof verified !== 'string' || !verified) {
+        error = 'Войдите в локальный профиль, чтобы открыть сохранённые уроки.';
+        return;
+      }
+      const items = id ? await loadOfflinePersonalLesson(verified, id) : await listOfflinePersonalLessons(verified);
+      if (!current()) return;
+      profileId = verified;
+      if (id) copy = items;
+      else copies = items;
+    } catch (reason) {
+      if (current()) error = reason.message || 'Не удалось прочитать сохранённые уроки.';
+    } finally {
+      busy = false;
+      render(error ? '#offline-personal-error' : undefined);
+    }
+  }
+
+  async function remove() {
+    if (!copy || busy) return;
+    const { savedAt, lesson: { revision } } = copy;
+    busy = true;
+    error = '';
+    notice = '';
+    render();
+    try {
+      const verified = await authorize();
+      if (!current()) return;
+      if (!verified || verified !== profileId) {
+        copy = null;
+        error = 'Локальный профиль изменился. Откройте сохранённые уроки заново.';
+        return;
+      }
+      const removed = await removeOfflinePersonalLesson(verified, id, savedAt, revision);
+      if (!current()) return;
+      copy = null;
+      if (removed) notice = 'Копия удалена из браузера.';
+      else {
+        const latest = await loadOfflinePersonalLesson(verified, id);
+        if (!current()) return;
+        copy = latest;
+        notice = 'Копия изменилась в другой вкладке. Попробуйте ещё раз.';
+      }
+    } catch (reason) {
+      if (current()) {
+        copy = null;
+        error = reason.message || 'Не удалось удалить копию из браузера.';
+      }
+    } finally {
+      busy = false;
+      render(error ? '#offline-personal-error' : '#offline-personal-notice');
+    }
+  }
+
+  root.addEventListener('click', event => {
+    if (event.target.closest('[data-personal-offline-action="remove"]')) void remove();
+  }, { signal });
   void load();
   return () => lifecycle.abort();
 }

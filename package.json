@@ -1,6 +1,6 @@
 {
   "name": "nihongoai",
-  "version": "0.2.112",
+  "version": "0.2.113",
   "private": true,
   "type": "module",
   "engines": {
@@ -22,6 +22,7 @@
     "test:library:offline": "node scripts/knowledge-offline-browser-qa.mjs",
     "test:library:practice": "node scripts/knowledge-practice-browser-qa.mjs",
     "test:library:personal-lessons": "node scripts/knowledge-personal-lessons-browser-qa.mjs",
+    "test:library:personal-lessons:offline": "node scripts/knowledge-personal-lessons-offline-browser-qa.mjs",
     "test:glossary": "node scripts/glossary-browser-qa.mjs",
     "test:annotations": "node scripts/knowledge-annotations-browser-qa.mjs",
     "test:plan": "node scripts/study-plan-browser-qa.mjs",
