@@ -36,6 +36,7 @@ test('Прежние банки неизменны, а текущий покры
   const descriptionsBank = editions.get('recovery-v14');
   const minnaTextBank = editions.get('recovery-v15');
   const minnaVoiceBank = editions.get('recovery-v16');
+  const n5VoiceBank = editions.get('recovery-v17');
   assert.equal(original.questions.size, 56);
   assert.equal(textBank.questions.size, 146);
   assert.equal(heardBank.questions.size, 176);
@@ -52,9 +53,10 @@ test('Прежние банки неизменны, а текущий покры
   assert.equal(descriptionsBank.questions.size, 510);
   assert.equal(minnaTextBank.questions.size, 582);
   assert.equal(minnaVoiceBank.questions.size, 630);
-  assert.equal(current.version, 'recovery-v17');
-  assert.equal(current.questions.size, 694);
-  assert.equal(assets.size, 113);
+  assert.equal(n5VoiceBank.questions.size, 694);
+  assert.equal(current.version, 'recovery-v18');
+  assert.equal(current.questions.size, 736);
+  assert.equal(assets.size, 135);
   for (const [id, question] of original.questions) assert.deepEqual(current.questions.get(id), question);
   for (const [id, question] of textBank.questions) assert.deepEqual(current.questions.get(id), question);
   for (const [id, question] of heardBank.questions) assert.deepEqual(current.questions.get(id), question);
@@ -68,13 +70,14 @@ test('Прежние банки неизменны, а текущий покры
   for (const [id, question] of descriptionsBank.questions) assert.equal(current.questions.get(id), question);
   for (const [id, question] of minnaTextBank.questions) assert.equal(current.questions.get(id), question);
   for (const [id, question] of minnaVoiceBank.questions) assert.equal(current.questions.get(id), question);
+  for (const [id, question] of n5VoiceBank.questions) assert.equal(current.questions.get(id), question);
   for (const [previous, expanded, level, total, written] of [
     [deepBank, n5Bank, 'N5', 72, 12], [n5Bank, n4Bank, 'N4', 32, 6],
     [n4Bank, n3Bank, 'N3', 30, 6], [n3Bank, n2Bank, 'N2', 30, 6], [n2Bank, n1Bank, 'N1', 26, 6],
     [n1Bank, referenceBank, 'N5', 12, 4], [referenceBank, placeBank, 'N5', 12, 4],
     [placeBank, meansBank, 'N5', 12, 4], [meansBank, descriptionsBank, 'N5', 36, 12],
     [descriptionsBank, minnaTextBank, 'N5', 72, 24], [minnaTextBank, minnaVoiceBank, 'N5', 48, 0],
-    [minnaVoiceBank, current, 'N5', 64, 0],
+    [minnaVoiceBank, n5VoiceBank, 'N5', 64, 0],
   ]) {
     const fresh = [...expanded.questions.values()].filter(question => !previous.questions.has(question.id));
     assert.equal(fresh.length, total);
@@ -83,15 +86,17 @@ test('Прежние банки неизменны, а текущий покры
     assert.equal(writing.length, written);
     assert.ok(writing.every(question => question.kind === 'input'));
   }
+  const advanced = [...current.questions.values()].filter(question => !n5VoiceBank.questions.has(question.id));
+  assert.ok(advanced.every(question => ['listening', 'speaking'].includes(question.skillId)));
+  assert.deepEqual(['N4', 'N3', 'N2', 'N1'].map(level => advanced.filter(item => item.level === level).length), [12, 12, 10, 8]);
 
   const pairs = new Map();
   for (const { topicId, skillId } of current.questions.values()) {
     const key = recoveryPracticeKey(topicId, skillId);
     pairs.set(key, (pairs.get(key) ?? 0) + 1);
   }
-  const expected = new Map([...current.topics.values()].flatMap(topic => topic.skillIds
-    .map(skillId => [recoveryPracticeKey(topic.id, skillId),
-      topic.level !== 'N5' && ['listening', 'speaking'].includes(skillId) ? 2 : 4])));
+  const expected = new Set([...current.topics.values()].flatMap(topic => topic.skillIds
+    .map(skillId => recoveryPracticeKey(topic.id, skillId))));
   const referenceId = 'n5-reference-and-possession';
   const placeId = 'n5-place-origin-and-price';
   const meansId = 'n5-means-and-giving';
@@ -129,10 +134,10 @@ test('Прежние банки неизменны, а текущий покры
     }
   }
   assert.equal(expected.size, 184);
-  assert.deepEqual(new Set(pairs.keys()), new Set(expected.keys()));
-  assert.deepEqual(new Set(practice.byTopicSkill.keys()), new Set(expected.keys()));
-  for (const [key, count] of expected) {
-    assert.equal(pairs.get(key), count, key);
+  assert.deepEqual(new Set(pairs.keys()), expected);
+  assert.deepEqual(new Set(practice.byTopicSkill.keys()), expected);
+  for (const key of expected) {
+    assert.equal(pairs.get(key), 4, key);
     if (key.endsWith(':listening')) {
       assert.ok(practice.byTopicSkill.get(key).exercise.audio);
     }
@@ -144,10 +149,10 @@ test('Прежние банки неизменны, а текущий покры
 
 test('Новая устная проверка сохраняет старые независимые ответы и проверяет содержание свежих реплик', () => {
   const { current, editions } = loadRecoveryEditions(knowledge, coverage, registry);
-  const archive = editions.get('recovery-v16');
+  const archive = editions.get('recovery-v17');
   const now = new Date('2026-03-26T01:00:00.000Z');
   const skillId = 'speaking';
-  const start = { action: 'start', skillId, level: 'N5', topicId: 'n5-presence-and-location' };
+  const start = { action: 'start', skillId, level: 'N1', topicId: 'n1-source-synthesis' };
   let state = null;
   for (const [bank, correct] of [[archive, false], [current, true]]) {
     state = applyRecoveryAction(bank, state, start, now).state;

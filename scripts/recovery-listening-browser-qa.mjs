@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -40,6 +41,15 @@ async function api(path = recoveryPath) {
   return response.json();
 }
 
+async function submitAssessment(view, action, fields = {}) {
+  const { profileId, version, skillId, revision } = view;
+  const response = await page.request.post(server.url + '/api/recovery', {
+    data: { profileId, version, skillId, revision, requestId: randomUUID(), action, ...fields },
+  });
+  assert.equal(response.status(), 200);
+  return response.json();
+}
+
 async function activate(control) {
   await control.focus();
   await page.keyboard.press('Enter');
@@ -63,9 +73,9 @@ async function startPlaying() {
   });
 }
 
-async function finishPlaying() {
+async function finishPlaying(timeout) {
   await startPlaying();
-  await player().getByRole('button', { name: 'Прослушать ещё раз', exact: true }).waitFor();
+  await player().getByRole('button', { name: 'Прослушать ещё раз', exact: true }).waitFor({ timeout });
   assert.equal(await submit().isEnabled(), true);
 }
 
@@ -341,10 +351,40 @@ try {
   await feedback().getByText('Верно', { exact: true }).waitFor();
   assert.equal(await transcript().innerText(), freshKey.audio.transcript);
   assert.ok(mediaRequests.includes(fresh.audio.url));
+
+  await next();
+  await questionAt('N5');
+  await skip();
+  const level = 'N1';
+  const topicId = 'n1-source-synthesis';
+  const scope = new URLSearchParams({ level, topic: topicId });
+  const intro = await api(recoveryPath + '&' + scope);
+  let advanced = await submitAssessment(intro, 'start', { level, topicId });
+  for (let count = 0; count < 2; count++) {
+    const previous = byId.get(advanced.question.id);
+    const answer = previous.options.find(option => !previous.answers.includes(option));
+    const checked = await submitAssessment(advanced, 'answer', { exerciseId: previous.id, answer });
+    advanced = await submitAssessment(checked, 'advance');
+  }
+  assert.equal(advanced.step, 'complete');
+  await page.goto(server.url + '/#/recovery/listening?' + scope);
+  await activate(button('Проверить эту тему'));
+  const advancedFresh = await questionAt('N1');
+  assert.match(advancedFresh.id, /^recheck-listen-n1-/u);
+  assert.equal(advancedFresh.topicId, topicId);
+  assert.equal(advancedFresh.practice, false);
+  const advancedKey = byId.get(advancedFresh.id);
+  await checkChoice(advancedKey.answers[0]);
+  assert.equal(await submit().isDisabled(), true);
+  await finishPlaying(advancedFresh.audio.durationMs + 10000);
+  await activate(submit());
+  await feedback().getByText('Верно', { exact: true }).waitFor();
+  assert.equal(await transcript().innerText(), advancedKey.audio.transcript);
+  assert.ok(mediaRequests.includes(advancedFresh.audio.url));
   assert.equal(await page.evaluate(() => globalThis.recoveryListeningQa.mediaAttempts), 0);
   await noOverflow();
   assert.deepEqual(errors, []);
-  console.log('На 320 px проверены локальное аудио Minna, свежая повторная проба после перезагрузки, переход N5 → N4 и смежные рекомендации.');
+  console.log('На 320 px проверены локальное аудио Minna, свежие повторные пробы N5 и N1, переход N5 → N4 и смежные рекомендации.');
 } finally {
   await browser?.close();
   await server?.stop();

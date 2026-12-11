@@ -12139,6 +12139,506 @@
           ]
         }
       ]
+    },
+    {
+      "id": "nihongoai-recovery-voice-recheck-listening-n4-n3",
+      "title": "Повторное аудирование N4–N3",
+      "owner": "Проект NihongoAI, синтез VOICEVOX Nemo",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-voice-recheck-listening-n4-n3-v1",
+          "locator": "knowledge/recovery-voice-recheck-listening-n4-n3.json",
+          "sha256": "86ea77e8af1b170a5863971f18512786cf1e1e9e7f8b627ca021bd6084f500ad",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские ситуации NihongoAI. Озвучка VOICEVOX Nemo 0.26.0, стили 10005 и 10001, для прослушивания. Указан кредит VOICEVOX Nemo. Условия: https://voicevox.hiroshiba.jp/nemo/term/",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "Аудирование N4",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recheck-listen-n4-permission-library",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "c7ed2d510027c19dff06e736158c0e9f0289872551813ac73f0230ed12148721"
+                },
+                {
+                  "id": "recheck-listen-n4-permission-shoes",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "84c2425de75bb32e83f3fa6eb62c0ff3fa2db8c9cbc1274c8beee85bf804e4a8"
+                },
+                {
+                  "id": "recheck-listen-n4-plans-gift",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "27e5f96b09be12401ac267d3d0659d4988d246a3d5c5971c245ca7debfd68ead"
+                },
+                {
+                  "id": "recheck-listen-n4-plans-monday",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "dc8bfd2a4aa3c69f525256ecc487689983b4af06b3c89bddae94cbf206064935"
+                },
+                {
+                  "id": "recheck-listen-n4-reasons-bicycle",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/4"
+                  },
+                  "sha256": "ced1108617e18dc5f5a993a034918861b8f90a2ed939a86ab38362efb7709123"
+                },
+                {
+                  "id": "recheck-listen-n4-reasons-parcel",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/5"
+                  },
+                  "sha256": "db7954cf8d5fb44de6305bf6557a2c29399c9a334760e2a5045417e518c42e9b"
+                }
+              ]
+            },
+            {
+              "id": "n3",
+              "title": "Аудирование N3",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recheck-listen-n3-conditions-tickets",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/6"
+                  },
+                  "sha256": "275e6318b3aa613655e22396816a9da284eef56b67ab87b4a90715277a1a5eba"
+                },
+                {
+                  "id": "recheck-listen-n3-conditions-workspace",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/7"
+                  },
+                  "sha256": "7c2d0a8a4638a67f2d9bf795d1d7d215de4a3cae982d63bb722e75872f01cf21"
+                },
+                {
+                  "id": "recheck-listen-n3-reported-poster",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/8"
+                  },
+                  "sha256": "0a6215b16eac1b8de74cb696eec2a3b85b03f61cae380b3af791f2e5f7089190"
+                },
+                {
+                  "id": "recheck-listen-n3-reported-handoff",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/9"
+                  },
+                  "sha256": "c445e6372441a157c7aa17c787f89e86689570897611cda9024dca8212db896d"
+                },
+                {
+                  "id": "recheck-listen-n3-register-attachment",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/10"
+                  },
+                  "sha256": "66485ad32ea947c083cb4c12d22068d9e69f85358e050324cdc29d609ca26d34"
+                },
+                {
+                  "id": "recheck-listen-n3-register-presenter",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/11"
+                  },
+                  "sha256": "52dafe31daaf8ec9c3d1a069864c86ade93bcd57b094337bf950055b35ea0850"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-voice-recheck-listening-n2-n1",
+      "title": "Повторное аудирование N2–N1",
+      "owner": "Проект NihongoAI, синтез VOICEVOX Nemo",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-voice-recheck-listening-n2-n1-v1",
+          "locator": "knowledge/recovery-voice-recheck-listening-n2-n1.json",
+          "sha256": "1527c85e31b151e6fb91743ade80f2c3c990b59873b1a83521482fb766c9c527",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские ситуации NihongoAI. Озвучка VOICEVOX Nemo 0.26.0, стили 10005 и 10001, для прослушивания. Указан кредит VOICEVOX Nemo. Условия: https://voicevox.hiroshiba.jp/nemo/term/",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n2",
+              "title": "Аудирование N2",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recheck-listen-n2-parcel",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "a62e569fc8b5168ede8816ae0d4dbe1f6cee1997d5d391e87c2c63eb78eccc3b"
+                },
+                {
+                  "id": "recheck-listen-n2-workshop",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "4e04cc2a67f39a19c9ce413cd6655a98eecd93f04aa3c37809a706dabd8c2036"
+                },
+                {
+                  "id": "recheck-listen-n2-map",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "ecc66d40b2ba1681b3e5279131c2de84ad5a71f35cb5914eb7e7a44ee46c15a8"
+                },
+                {
+                  "id": "recheck-listen-n2-boxes",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "8c7cca148c161a598afa970673678af594fcaa5ddd13d63fe05863249a4d093d"
+                },
+                {
+                  "id": "recheck-listen-n2-square",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/4"
+                  },
+                  "sha256": "de76049f9c8ad6b40e6ed76f873de931b9bc9009e1a61d70734d813974b5ac90"
+                },
+                {
+                  "id": "recheck-listen-n2-deadline",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/5"
+                  },
+                  "sha256": "c079318ee3e87355f0201a93e2171ee3ae3d41e994e6b8ed5c36b3fd1157724d"
+                }
+              ]
+            },
+            {
+              "id": "n1",
+              "title": "Аудирование N1",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recheck-listen-n1-waterway",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/6"
+                  },
+                  "sha256": "33a9890b22e775ede0babdb4ee0db2a3b747740799bd723773a38c235a0e7b9d"
+                },
+                {
+                  "id": "recheck-listen-n1-repair",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/7"
+                  },
+                  "sha256": "024e8c7b55b0ab6371862322fd815f8bf81f3925334d49ba24ee1d01a630e85f"
+                },
+                {
+                  "id": "recheck-listen-n1-transport",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/8"
+                  },
+                  "sha256": "28cb20a116381970caa4ab196b60346e114dc952c50857f2d02a5552453554ba"
+                },
+                {
+                  "id": "recheck-listen-n1-produce",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/9"
+                  },
+                  "sha256": "ae80d173e8524ea5da994b5acc38177342b316ea2d88c7e9bd962dd79026feda"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-voice-recheck-speaking-n4-n1",
+      "title": "Повторная проверка говорения N4–N1",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-voice-recheck-speaking-n4-n1-v1",
+          "locator": "knowledge/recovery-voice-recheck-speaking-n4-n1.json",
+          "sha256": "7c0ea6d3f5425ff774b770ffc8977ff6f39006262b008d274a620234587cb852",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские ситуации и критерии NihongoAI. Проверяется содержание подтверждённой реплики.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "Говорение N4",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recheck-speak-n4-requests-slow-address",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "426b015f31d30961fd3bef5b458b5afbbcea85017488d9594b099117438fc609"
+                },
+                {
+                  "id": "recheck-speak-n4-requests-use-socket",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "460ad86474bd54f0369c0ef7429f0d1c4d72d051e9d3ea5c0e03e013091e428c"
+                },
+                {
+                  "id": "recheck-speak-n4-plans-delayed-pickup",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "e08eca92af9d6f3f924f6d9f2e6e0e43607cdf4667fe1b3a3f269649d1167291"
+                },
+                {
+                  "id": "recheck-speak-n4-plans-dinner-at-home",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "22c1ef4fc449b3fdcfdc2c6ce6583f78c33b4495fa0bd265229c44ff18f45adb"
+                },
+                {
+                  "id": "recheck-speak-n4-reasons-book-repair",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/4"
+                  },
+                  "sha256": "f1625d6a40758c428f048ecfc89e9f719347a41aa135abf48a2042619593d1b7"
+                },
+                {
+                  "id": "recheck-speak-n4-reasons-quiet-section",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/5"
+                  },
+                  "sha256": "858c91ded1c598127a5b2ae4d4a4dd76561e3136962c102163e3e912e9c52a8a"
+                }
+              ]
+            },
+            {
+              "id": "n3",
+              "title": "Говорение N3",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recheck-speak-n3-conditions-storage-alternate",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/6"
+                  },
+                  "sha256": "390805a108f4bb0512a9737650b39b74c7891f0ee992c61fb60ce5a2776d6a53"
+                },
+                {
+                  "id": "recheck-speak-n3-conditions-guided-visit",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/7"
+                  },
+                  "sha256": "590c2e49498af1c4f5925066059e0d47aceb4984fea0db9b2dc396e7e5c2905e"
+                },
+                {
+                  "id": "recheck-speak-n3-reported-room-change",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/8"
+                  },
+                  "sha256": "fb9141c769ffb006147e323b06148bcfa0f7d0cd5947c08c405120c73f7f1203"
+                },
+                {
+                  "id": "recheck-speak-n3-reported-shipment-order",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/9"
+                  },
+                  "sha256": "cb56b954c547ce3fbb960536a47021d51445220248795e7935a210c6c7db15d7"
+                },
+                {
+                  "id": "recheck-speak-n3-registers-rehearsal-time",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/10"
+                  },
+                  "sha256": "c4eb9b87b91638b5d54b24d8864d637044aae06b98b2ef1859710cba0e6c31f8"
+                },
+                {
+                  "id": "recheck-speak-n3-registers-early-leave",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/11"
+                  },
+                  "sha256": "59f912dce39295a59bfb5f22a3f3f0e427abf4b2055b83ac2b83167b35468179"
+                }
+              ]
+            },
+            {
+              "id": "n2",
+              "title": "Говорение N2",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recheck-speak-n2-evaluation-draft-access",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/12"
+                  },
+                  "sha256": "38967146d0fc24c990c1269d171a4eb4f1d590f141e7ddd0c3481be758ae160a"
+                },
+                {
+                  "id": "recheck-speak-n2-evaluation-provisional-estimate",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/13"
+                  },
+                  "sha256": "a37d54ba11cee6424b4e066f56684ce033cd1b5eba7984e52a9227e831087077"
+                },
+                {
+                  "id": "recheck-speak-n2-materials-library-hours",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/14"
+                  },
+                  "sha256": "4d14a3924dd25f551506f8c5281edfc60e2224ec4cfac6f8bcf259b7130cee31"
+                },
+                {
+                  "id": "recheck-speak-n2-materials-food-trays",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/15"
+                  },
+                  "sha256": "bf3f53e564fdebad10d3f77a2df6f966f54a03f9123715f0c7fcbe6ff1c48c44"
+                }
+              ]
+            },
+            {
+              "id": "n1",
+              "title": "Говорение N1",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recheck-speak-n1-discussion-noise-business",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/16"
+                  },
+                  "sha256": "a052d47ba98a74a5d51a83e2c905bd9bf8ef859b13fc8ab90ed86baff4a2b86e"
+                },
+                {
+                  "id": "recheck-speak-n1-discussion-registration-caveat",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/17"
+                  },
+                  "sha256": "de974d606e6d0ddea03c0e21dcf8613dd9de1c37931c2c1b0df89e3ecc70506d"
+                },
+                {
+                  "id": "recheck-speak-n1-synthesis-shipments-denominator",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/18"
+                  },
+                  "sha256": "c28334e99b023ee4620b4325b7402ff0eadb846fbddea27a3bd71d3c71c9bb7f"
+                },
+                {
+                  "id": "recheck-speak-n1-synthesis-temperature-coverage",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/19"
+                  },
+                  "sha256": "ed4c3e8f63e39d6c84672f78ff3d8c44169891e4c5d87343241ce265644ad507"
+                }
+              ]
+            }
+          ]
+        }
+      ]
     }
   ]
 }

@@ -262,25 +262,22 @@ test('Аудирование адаптируется по независимы�
   }
 });
 
-test('После двух проб аудирования из v16 практика открывает новые задания v17, а звук доступен локально', async () => {
-  const profile = await mkdtemp(join(tmpdir(), 'nihongo-minna-listening-http-'));
+async function checkListeningRecheck({ level, topicId, previousVersion, originalPrefix, recheckPrefix, counts }) {
+  const profile = await mkdtemp(join(tmpdir(), 'nihongo-voice-recheck-http-'));
   let server;
   try {
     server = await launch(root, profile);
-    const minna = catalogs.filter(catalog => catalog.version.startsWith('recovery-minna-'));
-    const firstQuestions = minna.flatMap(({ questions }) => questions);
-    const newQuestions = catalogs.filter(catalog => catalog.version.startsWith('recovery-n5-voice-recheck-'))
+    const original = catalogs.filter(catalog => catalog.version.startsWith(originalPrefix));
+    const firstQuestions = original.flatMap(({ questions }) => questions);
+    const newQuestions = catalogs.filter(catalog => catalog.version.startsWith(recheckPrefix))
       .flatMap(({ questions }) => questions);
-    const blocks = minna.flatMap(({ blocks }) => blocks);
-    assert.equal(firstQuestions.length, 24);
-    assert.equal(newQuestions.length, 32);
-    assert.equal(blocks.length, 12);
+    const blocks = original.flatMap(({ blocks }) => blocks);
+    assert.deepEqual([firstQuestions.length, newQuestions.length, blocks.length], counts);
     for (const { audio } of [...firstQuestions, ...newQuestions, ...blocks.map(block => block.exercise)]) {
       await assertMp3(server, { url: '/audio/' + audio.file, durationMs: audio.durationMs, label: audio.label }, audio);
     }
 
-    const topicId = 'n5-presence-and-location';
-    const scopedPath = listening + '&level=N5&topic=' + topicId;
+    const scopedPath = listening + '&' + new URLSearchParams({ level, topic: topicId });
     const intro = await ok(server, scopedPath);
     assert.equal(intro.target.remaining, 4);
     await server.stop();
@@ -288,22 +285,22 @@ test('После двух проб аудирования из v16 практи�
     const knowledge = join(root, 'knowledge');
     const registry = loadSourceRegistry(join(knowledge, 'sources.json'));
     const coverage = loadCourseCoverage(join(knowledge, 'coverage.json'), course, verifyCourseAssessment(course, registry));
-    const archive = loadRecoveryEditions(knowledge, coverage, registry).editions.get('recovery-v16');
-    const start = { action: 'start', skillId: 'listening', level: 'N5', topicId };
+    const archive = loadRecoveryEditions(knowledge, coverage, registry).editions.get(previousVersion);
+    const start = { action: 'start', skillId: 'listening', level, topicId };
     let savedId;
     {
       using database = new DatabaseSync(join(profile, progressFilename));
       const store = openRecoveryProgress(database);
       const saved = store.record('listening', archive.version, {
-        requestId: randomUUID(), expectedRevision: 0, signature: JSON.stringify(['start', 'N5', null, topicId]),
+        requestId: randomUUID(), expectedRevision: 0, signature: JSON.stringify(['start', level, null, topicId]),
       }, (state, now) => applyRecoveryAction(archive, state, start, now));
       savedId = saved.state.exerciseId;
     }
     server = await launch(root, profile);
     let active = await ok(server, scopedPath);
-    assert.equal(active.version, 'recovery-v16');
+    assert.equal(active.version, previousVersion);
     assert.equal(active.question.id, savedId);
-    assert.equal(active.startVersion, 'recovery-v17');
+    assert.equal(active.startVersion, 'recovery-v18');
     async function completeRound(candidates, correct) {
       for (let count = 0; count < 2; count++) {
         const authored = candidates.find(question => question.id === active.question.id);
@@ -337,17 +334,27 @@ test('После двух проб аудирования из v16 практи�
     assert.equal(practiced.recheck?.remaining, 2);
 
     active = await apply(server, active, 'start', {
-      version: active.startVersion, revision: active.startRevision, level: 'N5', topicId,
+      version: active.startVersion, revision: active.startRevision, level, topicId,
     });
-    assert.equal(active.version, 'recovery-v17');
+    assert.equal(active.version, 'recovery-v18');
     await completeRound(newQuestions, true);
     assert.equal(active.step, 'complete');
     assert.equal(active.result.targetTopic.id, topicId);
     assert.equal((await ok(server, scopedPath)).target.remaining, 0);
     const after = await ok(server, 'progress/export');
-    assert.deepEqual(after.recovery.sessions.map(({ version }) => version), ['recovery-v16', 'recovery-v17']);
+    assert.deepEqual(after.recovery.sessions.map(({ version }) => version), [previousVersion, 'recovery-v18']);
   } finally {
     await server?.stop();
     await rm(profile, { recursive: true, force: true, maxRetries: 3 });
   }
-});
+}
+
+for (const scenario of [
+  { level: 'N5', topicId: 'n5-presence-and-location', previousVersion: 'recovery-v16',
+    originalPrefix: 'recovery-minna-', recheckPrefix: 'recovery-n5-voice-recheck-', counts: [24, 32, 12] },
+  { level: 'N1', topicId: 'n1-source-synthesis', previousVersion: 'recovery-v17',
+    originalPrefix: 'recovery-listening-v1', recheckPrefix: 'recovery-voice-recheck-', counts: [30, 22, 15] },
+]) {
+  test(scenario.level + '. После прежних проб аудирования практика открывает новые задания v18', () =>
+    checkListeningRecheck(scenario));
+}
