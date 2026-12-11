@@ -1,0 +1,555 @@
+{
+  "version": "glossary-audio-v1",
+  "voice": {
+    "engine": "VOICEVOX Nemo",
+    "version": "0.26.0",
+    "style": 10005,
+    "terms": "https://voicevox.hiroshiba.jp/nemo/term/"
+  },
+  "recordings": [
+    {
+      "id": "watashi",
+      "form": "私",
+      "reading": "わたし",
+      "audio": {
+        "file": "glossary-watashi.mp3",
+        "durationMs": 672,
+        "sha256": "49704e342fbdd7f13bb34c3494eb8ad1e8431b46974f2205ed60e640e815f61f",
+        "transcript": "私",
+        "label": "Синтез VOICEVOX Nemo"
+      }
+    },
+    {
+      "id": "daigakusei",
+      "form": "大学生",
+      "reading": "だいがくせい",
+      "audio": {
+        "file": "glossary-daigakusei.mp3",
+        "durationMs": 939,
+        "sha256": "3db390c3236115b1aeece0afbb462708890c87929f01bb2f7e91433a002d4426",
+        "transcript": "大学生",
+        "label": "Синтез VOICEVOX Nemo"
+      }
+    },
+    {
+      "id": "koukousei",
+      "form": "高校生",
+      "reading": "こうこうせい",
+      "audio": {
+        "file": "glossary-koukousei.mp3",
+        "durationMs": 960,
+        "sha256": "fb4f6ede28cfd05a669ee397a7455577a8cf26ddba392c3295c211fee70f414f",
+        "transcript": "高校生",
+        "label": "Синтез VOICEVOX Nemo"
+      }
+    },
+    {
+      "id": "hajimemashite",
+      "form": "はじめまして",
+      "reading": "はじめまして",
+      "audio": {
+        "file": "glossary-hajimemashite.mp3",
+        "durationMs": 1035,
+        "sha256": "f0819164ecf35c4ba993a29f1785bdc083bb5b158fd9ae8f85f678d96fdb64ad",
+        "transcript": "はじめまして",
+        "label": "Синтез VOICEVOX Nemo"
+      }
+    },
+    {
+      "id": "hai",
+      "form": "はい",
+      "reading": "はい",
+      "audio": {
+        "file": "glossary-hai.mp3",
+        "durationMs": 480,
+        "sha256": "62ba4c41100d6469b46cad3c4f7fed431666f85a52ccf6298f9fb810937f7b86",
+        "transcript": "はい",
+        "label": "Синтез VOICEVOX Nemo"
+      }
+    },
+    {
+      "id": "desu",
+      "form": "です",
+      "reading": "です",
+      "audio": {
+        "file": "glossary-desu.mp3",
+        "durationMs": 544,
+        "sha256": "2819ddc481e3e13b9585d0fa391f40bc69d53a0f3bf46c03086706155b70ba7f",
+        "transcript": "です",
+        "label": "Синтез VOICEVOX Nemo"
+      }
+    },
+    {
+      "id": "yoroshiku",
+      "form": "よろしくお願いします",
+      "reading": "よろしくおねがいします",
+      "audio": {
+        "file": "glossary-yoroshiku.mp3",
+        "durationMs": 1547,
+        "sha256": "4dc701fb182ae1fd03f208970398825dfd0e6bb62c43a39a74cc3ed1db5f4c5e",
+        "transcript": "よろしくお願いします",
+        "label": "Синтез VOICEVOX Nemo"
+      }
+    },
+    {
+      "id": "onegai-suru",
+      "form": "お願いする",
+      "reading": "おねがいする",
+      "audio": {
+        "file": "glossary-onegai-suru.mp3",
+        "durationMs": 917,
+        "sha256": "515bb3dab371e811d3115fd69215cbceb9273b1c894312104d115105d16229a9",
+        "transcript": "お願いする",
+        "label": "Синтез VOICEVOX Nemo"
+      }
+    },
+    {
+      "id": "irasshaimase",
+      "form": "いらっしゃいませ",
+      "reading": "いらっしゃいませ",
+      "audio": {
+        "file": "glossary-irasshaimase.mp3",
+        "durationMs": 1099,
+        "sha256": "b26ff73525105b056f84a9116bc8615d70e8231cc2c28c67fb62e3373892e84b",
+        "transcript": "いらっしゃいませ",
+        "label": "Синтез VOICEVOX Nemo"
+      }
+    },
+    {
+      "id": "sumimasen",
+      "form": "すみません",
+      "reading": "すみません",
+      "audio": {
+        "file": "glossary-sumimasen.mp3",
+        "durationMs": 939,
+        "sha256": "815e923250ee3fffabadece282d8f16b918a354cd1de9bcaf7ac662ed9b202fd",
+        "transcript": "すみません",
+        "label": "Синтез VOICEVOX Nemo"
+      }
+    },
+    {
+      "id": "ice-tea",
+      "form": "アイスティー",
+      "reading": "あいすてぃー",
+      "audio": {
+        "file": "glossary-ice-tea.mp3",
+        "durationMs": 821,
+        "sha256": "58ecee1695b79f4e9b0f0ed5c62b8b05bf53e84855edba8baa7f07ed76c47a17",
+        "transcript": "アイスティー",
+        "label": "Синтез VOICEVOX Nemo"
+      }
+    },
+    {
+      "id": "milk-tea",
+      "form": "ミルクティー",
+      "reading": "みるくてぃー",
+      "audio": {
+        "file": "glossary-milk-tea.mp3",
+        "durationMs": 821,
+        "sha256": "db69e286d5be156eef56e18c877eb79fe7188dad8414bae0a8d075ce1992f7b5",
+        "transcript": "ミルクティー",
+        "label": "Синтез VOICEVOX Nemo"
+      }
+    },
+    {
+      "id": "kudasai",
+      "form": "ください",
+      "reading": "ください",
+      "audio": {
+        "file": "glossary-kudasai.mp3",
+        "durationMs": 768,
+        "sha256": "a83c9a9996f7c14acd6566756255b0444854c790b0b4d8d4a326b7481f8f7d2d",
+        "transcript": "ください",
+        "label": "Синтез VOICEVOX Nemo"
+      }
+    },
+    {
+      "id": "kashikomarimashita",
+      "form": "かしこまりました",
+      "reading": "かしこまりました",
+      "audio": {
+        "file": "glossary-kashikomarimashita.mp3",
+        "durationMs": 1195,
+        "sha256": "7d3f756c4d54eee08a346e09b5c87281c28f952ef7188b368f8ea4d71490b02c",
+        "transcript": "かしこまりました",
+        "label": "Синтез VOICEVOX Nemo"
+      }
+    },
+    {
+      "id": "au",
+      "form": "会う",
+      "reading": "あう",
+      "audio": {
+        "file": "glossary-au.mp3",
+        "durationMs": 491,
+        "sha256": "10ead65a0ea485ff3b0124ca4edc93bd86e362327c257f9ed3b09c6623ecb072",
+        "transcript": "会う",
+        "label": "Синтез VOICEVOX Nemo"
+      }
+    },
+    {
+      "id": "nanji",
+      "form": "何時",
+      "reading": "なんじ",
+      "audio": {
+        "file": "glossary-nanji.mp3",
+        "durationMs": 651,
+        "sha256": "4cfb9b881316830500feb379087cd7fcff57ee42e8423109ac74a002da2b344a",
+        "transcript": "何時",
+        "label": "Синтез VOICEVOX Nemo"
+      }
+    },
+    {
+      "id": "doko",
+      "form": "どこ",
+      "reading": "どこ",
+      "audio": {
+        "file": "glossary-doko.mp3",
+        "durationMs": 523,
+        "sha256": "27c3cddaace4be24504efb9fdfcbaf35a81655a7bc4f65807c3b3f179b9c705f",
+        "transcript": "どこ",
+        "label": "Синтез VOICEVOX Nemo"
+      }
+    },
+    {
+      "id": "toshokan",
+      "form": "図書館",
+      "reading": "としょかん",
+      "audio": {
+        "file": "glossary-toshokan.mp3",
+        "durationMs": 757,
+        "sha256": "82ec58eb7be677cc4a4a07b2a24ed3e40f521f3ccd8014f87b361f0b88d4c499",
+        "transcript": "図書館",
+        "label": "Синтез VOICEVOX Nemo"
+      }
+    },
+    {
+      "id": "mae",
+      "form": "前",
+      "reading": "まえ",
+      "audio": {
+        "file": "glossary-mae.mp3",
+        "durationMs": 555,
+        "sha256": "7963399e4c6349f4e934683a4142cb4477e2313a74add98009647cf739851fb6",
+        "transcript": "前",
+        "label": "Синтез VOICEVOX Nemo"
+      }
+    },
+    {
+      "id": "raishuu",
+      "form": "来週",
+      "reading": "らいしゅう",
+      "audio": {
+        "file": "glossary-raishuu.mp3",
+        "durationMs": 704,
+        "sha256": "1756da87b4f84dc5a2b967b017d8c3f23751cf5b51b91ccfc4988c5639cf83e5",
+        "transcript": "来週",
+        "label": "Синтез VOICEVOX Nemo"
+      }
+    },
+    {
+      "id": "eki",
+      "form": "駅",
+      "reading": "えき",
+      "audio": {
+        "file": "glossary-eki.mp3",
+        "durationMs": 565,
+        "sha256": "f4c05f4dc00e932f18a337a5cbb38b3aba076ffb8aca6a5ae787429919692d8f",
+        "transcript": "駅",
+        "label": "Синтез VOICEVOX Nemo"
+      }
+    },
+    {
+      "id": "tennai",
+      "form": "店内",
+      "reading": "てんない",
+      "audio": {
+        "file": "glossary-tennai.mp3",
+        "durationMs": 672,
+        "sha256": "b2d6538e77755a1700c6aa70ede642fc64e9ecc3d8730173eeb0bd6cefac963b",
+        "transcript": "店内",
+        "label": "Синтез VOICEVOX Nemo"
+      }
+    },
+    {
+      "id": "meshiagaru",
+      "form": "召し上がる",
+      "reading": "めしあがる",
+      "audio": {
+        "file": "glossary-meshiagaru.mp3",
+        "durationMs": 864,
+        "sha256": "6d7e61d7362ebcae60ec97106fd821c5c9b5bfaf7e93c58b3f8db04cf03d8069",
+        "transcript": "召し上がる",
+        "label": "Синтез VOICEVOX Nemo"
+      }
+    },
+    {
+      "id": "mochikaeri",
+      "form": "持ち帰り",
+      "reading": "もちかえり",
+      "audio": {
+        "file": "glossary-mochikaeri.mp3",
+        "durationMs": 864,
+        "sha256": "a2803a17174ffd1b957e3ee7ffc6dcf47709da93c8ca3b959b199eade0a4eb66",
+        "transcript": "持ち帰り",
+        "label": "Синтез VOICEVOX Nemo"
+      }
+    },
+    {
+      "id": "satou",
+      "form": "砂糖",
+      "reading": "さとう",
+      "audio": {
+        "file": "glossary-satou.mp3",
+        "durationMs": 672,
+        "sha256": "5d43fbc7a8869020ef7ddcb8032a89bb6beae419f669539cc1bc815671529a43",
+        "transcript": "砂糖",
+        "label": "Синтез VOICEVOX Nemo"
+      }
+    },
+    {
+      "id": "mochikaeru",
+      "form": "持ち帰る",
+      "reading": "もちかえる",
+      "audio": {
+        "file": "glossary-mochikaeru.mp3",
+        "durationMs": 832,
+        "sha256": "b416cf18cfff8bd85d20e77063ef0c02be84b7d749fc4cca717ec088b0e530da",
+        "transcript": "持ち帰る",
+        "label": "Синтез VOICEVOX Nemo"
+      }
+    },
+    {
+      "id": "tsukeru",
+      "form": "付ける",
+      "reading": "つける",
+      "audio": {
+        "file": "glossary-tsukeru.mp3",
+        "durationMs": 619,
+        "sha256": "a660f38317047e6ffd301a90b942c063695036475a730fd599435f928a9ba57c",
+        "transcript": "付ける",
+        "label": "Синтез VOICEVOX Nemo"
+      }
+    },
+    {
+      "id": "machiawase",
+      "form": "待ち合わせ",
+      "reading": "まちあわせ",
+      "audio": {
+        "file": "glossary-machiawase.mp3",
+        "durationMs": 971,
+        "sha256": "4b4f681bb167e235377e12e541edd5ad7a2225edc7a84eb7ac80e23db7e5d5ae",
+        "transcript": "待ち合わせ",
+        "label": "Синтез VOICEVOX Nemo"
+      }
+    },
+    {
+      "id": "higashiguchi",
+      "form": "東口",
+      "reading": "ひがしぐち",
+      "audio": {
+        "file": "glossary-higashiguchi.mp3",
+        "durationMs": 939,
+        "sha256": "efd31990fcecb8a1fe3adfc006cb83e07f081b04b52bccb2a68bc53ad754e49d",
+        "transcript": "東口",
+        "label": "Синтез VOICEVOX Nemo"
+      }
+    },
+    {
+      "id": "gogo",
+      "form": "午後",
+      "reading": "ごご",
+      "audio": {
+        "file": "glossary-gogo.mp3",
+        "durationMs": 512,
+        "sha256": "a37bbddb96673cd924c679b636e85369134c3817c1ce4bc0f5f0f63139c0e06e",
+        "transcript": "午後",
+        "label": "Синтез VOICEVOX Nemo"
+      }
+    },
+    {
+      "id": "daijoubu",
+      "form": "大丈夫",
+      "reading": "だいじょうぶ",
+      "audio": {
+        "file": "glossary-daijoubu.mp3",
+        "durationMs": 811,
+        "sha256": "57aeadd5fe7d1b92b165a259557ec3189a294db7a51e5f7dbb1ea6c0343c41b4",
+        "transcript": "大丈夫",
+        "label": "Синтез VOICEVOX Nemo"
+      }
+    },
+    {
+      "id": "desuka",
+      "form": "ですか",
+      "reading": "ですか",
+      "audio": {
+        "file": "glossary-desuka.mp3",
+        "durationMs": 757,
+        "sha256": "b879ee3252aed4d7957c454dc2e8595f66627b99b21a17795d03a5a0b2724048",
+        "transcript": "ですか",
+        "label": "Синтез VOICEVOX Nemo"
+      }
+    },
+    {
+      "id": "aimasu",
+      "form": "会います",
+      "reading": "あいます",
+      "audio": {
+        "file": "glossary-aimasu.mp3",
+        "durationMs": 757,
+        "sha256": "5d5ef825d095ab36eeedfb96026cbb8690b6eff1c49b1e0bcea26dc7f6997159",
+        "transcript": "会います",
+        "label": "Синтез VOICEVOX Nemo"
+      }
+    },
+    {
+      "id": "aimasuka",
+      "form": "会いますか",
+      "reading": "あいますか",
+      "audio": {
+        "file": "glossary-aimasuka.mp3",
+        "durationMs": 949,
+        "sha256": "b19feefeff02aa166e8feab514a37af9e371466836846875627419920d9f0df2",
+        "transcript": "会いますか",
+        "label": "Синтез VOICEVOX Nemo"
+      }
+    },
+    {
+      "id": "aimashou",
+      "form": "会いましょう",
+      "reading": "あいましょう",
+      "audio": {
+        "file": "glossary-aimashou.mp3",
+        "durationMs": 821,
+        "sha256": "be8c37a803bd6d71a192e5ce29a3d9e02b9ba1046a211c0e2e1b32d3953b541b",
+        "transcript": "会いましょう",
+        "label": "Синтез VOICEVOX Nemo"
+      }
+    },
+    {
+      "id": "aimashita",
+      "form": "会いました",
+      "reading": "あいました",
+      "audio": {
+        "file": "glossary-aimashita.mp3",
+        "durationMs": 789,
+        "sha256": "bfd731d11fe139e78e0a39bf1157dc36ff17d9f1761dbac94c6b7bcaa166c2ef",
+        "transcript": "会いました",
+        "label": "Синтез VOICEVOX Nemo"
+      }
+    },
+    {
+      "id": "omeshiagari",
+      "form": "お召し上がり",
+      "reading": "おめしあがり",
+      "audio": {
+        "file": "glossary-omeshiagari.mp3",
+        "durationMs": 939,
+        "sha256": "850f1b0077010c0184e4b2b2a63d52a27fdfab96970940629ae28cf794559a0a",
+        "transcript": "お召し上がり",
+        "label": "Синтез VOICEVOX Nemo"
+      }
+    },
+    {
+      "id": "omochikaeri",
+      "form": "お持ち帰り",
+      "reading": "おもちかえり",
+      "audio": {
+        "file": "glossary-omochikaeri.mp3",
+        "durationMs": 907,
+        "sha256": "f19a0e982f912e68a42c3b4c0034e40d7b06b5306c7d63588192b4082fc545f8",
+        "transcript": "お持ち帰り",
+        "label": "Синтез VOICEVOX Nemo"
+      }
+    },
+    {
+      "id": "osatou",
+      "form": "お砂糖",
+      "reading": "おさとう",
+      "audio": {
+        "file": "glossary-osatou.mp3",
+        "durationMs": 683,
+        "sha256": "6b8d4b481a2ba3dbb4da6902201e47a36ee0be63958a4ed8ddd50af07ca98def",
+        "transcript": "お砂糖",
+        "label": "Синтез VOICEVOX Nemo"
+      }
+    },
+    {
+      "id": "daijoubu-desuka",
+      "form": "大丈夫ですか",
+      "reading": "だいじょうぶですか",
+      "audio": {
+        "file": "glossary-daijoubu-desuka.mp3",
+        "durationMs": 1301,
+        "sha256": "2411c258da28692b570abdc879e9f99bae0e25852b477583a409bc0f1a95843f",
+        "transcript": "大丈夫ですか",
+        "label": "Синтез VOICEVOX Nemo"
+      }
+    },
+    {
+      "id": "topic-wa",
+      "form": "は",
+      "reading": "わ",
+      "example": {
+        "lessonId": "introductions",
+        "index": 1
+      },
+      "audio": {
+        "file": "glossary-topic-wa.mp3",
+        "durationMs": 2699,
+        "sha256": "5639475f418ae98538dd5fa8a0a8530db5e9e8227fd784aba91e5e20dfb038ed",
+        "transcript": "レンです。ミラさんは大学生ですか。",
+        "label": "Синтез VOICEVOX Nemo"
+      }
+    },
+    {
+      "id": "object-o",
+      "form": "を",
+      "reading": "お",
+      "example": {
+        "lessonId": "cafe-order",
+        "index": 1
+      },
+      "audio": {
+        "file": "glossary-object-o.mp3",
+        "durationMs": 2368,
+        "sha256": "d360420a89337b0a08cee1fc30e57e4afea8760bb3b9137fe3a45346c443cbcb",
+        "transcript": "すみません、アイスティーをください。",
+        "label": "Синтез VOICEVOX Nemo"
+      }
+    },
+    {
+      "id": "time-ni",
+      "form": "に",
+      "reading": "に",
+      "example": {
+        "lessonId": "meeting-plans",
+        "index": 0
+      },
+      "audio": {
+        "file": "glossary-time-ni.mp3",
+        "durationMs": 1675,
+        "sha256": "666b685ec8576829d03463eeef6ec2b0038d562407235a52795247902598a090",
+        "transcript": "次は何時に会いますか。",
+        "label": "Синтез VOICEVOX Nemo"
+      }
+    },
+    {
+      "id": "place-de",
+      "form": "で",
+      "reading": "で",
+      "example": {
+        "lessonId": "meeting-plans",
+        "index": 2
+      },
+      "audio": {
+        "file": "glossary-place-de.mp3",
+        "durationMs": 1131,
+        "sha256": "e02413293d63cb5acab0a0efdac00531cc605fc1f1abc66d96ca965b4280ef40",
+        "transcript": "どこで会いますか。",
+        "label": "Синтез VOICEVOX Nemo"
+      }
+    }
+  ]
+}

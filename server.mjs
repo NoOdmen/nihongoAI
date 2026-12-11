@@ -46,7 +46,7 @@ import { alignPhoneticWindows, comparePhoneticPhrase, comparePhoneticRhythm, com
 import { hasAnyReferenceEcho } from './lib/phonetics-echo.mjs';
 import { measurePitchDirection } from './lib/phonetics-pitch.mjs';
 import { applyLessonRouteAction, initialLessonRoute, lessonRouteStep, lessonRouteView, routeTransferStatus } from './lib/lesson-route-flow.mjs';
-import { normalizeGlossaryQuery, openCourseGlossary } from './lib/course-glossary.mjs';
+import { loadGlossaryAudio, normalizeGlossaryQuery, openCourseGlossary } from './lib/course-glossary.mjs';
 import { openProgress } from './lib/progress.mjs';
 import { defaultProfileDir, progressFilename } from './lib/profile.mjs';
 import { openKnowledgeStore } from './lib/knowledge-store.mjs';
@@ -145,6 +145,8 @@ const repairLessonNames = new Map(course.lessons.flatMap(lesson => lesson.exerci
 const lessonRoutes = loadLessonRoutes(join(import.meta.dirname, 'knowledge', 'lesson-routes.json'), course, sourceRegistry);
 const lessonsById = new Map(course.lessons.map(lesson => [lesson.id, lesson]));
 const courseGlossary = openCourseGlossary(course, [senseiConversation, senseiMeeting]);
+const glossaryAudio = loadGlossaryAudio(join(import.meta.dirname, 'knowledge', 'glossary-audio.json'),
+  join(publicDir, 'audio'), course, courseGlossary, sourceRegistry);
 const lessonIds = new Set(course.lessons.map(lesson => lesson.id));
 const diagnostics = new Map(course.diagnostic.map(exercise => [exercise.id, exercise]));
 const lessonExercises = new Map(course.lessons.flatMap(lesson =>
@@ -237,7 +239,8 @@ for (const [file, body] of [...senseiListening.assets, ...senseiDictation.assets
   ...senseiColloquial.assets,
   ...senseiNoise.assets,
   ...senseiConversation.assets,
-  ...conversationVoices.assets, ...senseiMeeting.assets, ...clarificationAudio.assets, ...phraseParts.assets, ...recoveryAudioAssets]) {
+  ...conversationVoices.assets, ...senseiMeeting.assets, ...clarificationAudio.assets, ...phraseParts.assets,
+  ...recoveryAudioAssets, ...glossaryAudio.assets]) {
   staticFiles.set('/audio/' + file, { type: 'audio/mpeg', body });
 }
 for (const [file, body] of [...phonetics.assets, ...senseiPronunciation.assets]) {
@@ -2232,7 +2235,10 @@ function lookupGlossary(request) {
   if (!isCardText(text, 80)) throw new RequestError(400, 'Введите слово или короткое выражение до 80 знаков.');
   const query = normalizeGlossaryQuery(text);
   if (!query || query.length > 80) throw new RequestError(400, 'Введите слово или короткое выражение до 80 знаков.');
-  const builtIn = courseGlossary(query, 8);
+  const builtIn = courseGlossary(query, 8).map(entry => {
+    const pronunciation = glossaryAudio.forEntry(entry);
+    return pronunciation ? { ...entry, pronunciation } : entry;
+  });
   const remaining = 8 - builtIn.length;
   const personal = remaining > 0 ? progress.ankiGlossary?.(query, remaining) ?? [] : [];
   return { query: text.trim(), entries: [...builtIn, ...personal] };

@@ -4373,6 +4373,44 @@
       ]
     },
     {
+      "id": "nihongoai-glossary-audio",
+      "title": "Произношение в словаре NihongoAI",
+      "owner": "NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "glossary-audio-v1",
+          "locator": "knowledge/glossary-audio.json",
+          "sha256": "104c2a70b8fb3f8272db1b66685c031936010157233aca64d76437ac587ccc48",
+          "rights": {
+            "status": "approved",
+            "study": true,
+            "assessment": false,
+            "redistribution": true,
+            "evidence": "Авторский словарь и четыре примера стартового курса. Записи созданы в VOICEVOX Nemo 0.26.0, голос 女声1（ノーマル）, стиль 10005. Воспроизведение с кредитом VOICEVOX Nemo. Условия запрещают использование в машинном обучении. https://voicevox.hiroshiba.jp/nemo/term/"
+          },
+          "chapters": [
+            {
+              "id": "pronunciation",
+              "title": "Озвученные слова, формы и частицы в контексте",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recordings",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/recordings"
+                  },
+                  "sha256": "b0111b01009b06f0544b6386664cae4dfef10bff60c0e21b9ec7929dd8b38895"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
       "id": "nihongoai-sensei-pronunciation",
       "title": "Произношение в разборе Sensei",
       "owner": "NihongoAI",

@@ -79,6 +79,11 @@ try {
     const url = new URL(response.url());
     return url.pathname === '/api/glossary' && url.searchParams.get('q') === q;
   });
+  const pronunciationRequests = [];
+  page.on('request', request => {
+    const path = new URL(request.url()).pathname;
+    if (path.startsWith('/audio/glossary-')) pronunciationRequests.push(path);
+  });
 
   await page.goto(server.url + '/#/lesson/introductions');
   const reading = page.locator('.reading');
@@ -90,6 +95,13 @@ try {
   await dialog.getByText('だいがくせい', { exact: true }).waitFor();
   await entries.first().getByText(/Сверено по примеру курса/u).waitFor();
   assert.ok((await entries.first().getByRole('link').getAttribute('href')).includes('introductions'));
+  assert.deepEqual(pronunciationRequests, []);
+  await entries.getByText('Синтез VOICEVOX Nemo', { exact: true }).waitFor();
+  await button(entries, 'Прослушать слово').press('Enter');
+  await page.waitForFunction(() => document.querySelector('#glossary-dialog audio')?.currentTime > 0.02);
+  assert.deepEqual([...new Set(pronunciationRequests)], ['/audio/glossary-daigakusei.mp3']);
+  await button(entries, 'Остановить').press('Enter');
+  await dialog.locator('audio').waitFor({ state: 'detached' });
   await page.keyboard.press('Escape');
   await dialog.waitFor({ state: 'hidden' });
   assert.equal(await lessonButton.evaluate(element => document.activeElement === element), true);
@@ -129,6 +141,7 @@ try {
   assert.equal(anki.status(), 200);
   await entries.getByText(literal, { exact: true }).waitFor();
   await entries.getByText(/Из Anki · Совпадение текста личной карточки/u).waitFor();
+  assert.equal(await entries.locator('[data-glossary-audio]').count(), 0);
   assert.equal(await entries.locator('[data-glossary-fixture]').count(), 0);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true);
   await page.keyboard.press('Escape');
@@ -146,8 +159,16 @@ try {
   assert.match(await ruleSource.innerText(), /Форма построена по проверенному правилу/u);
   assert.ok((await wordSource.getByRole('link').getAttribute('href')).includes('meeting-plans'));
   assert.equal(new URL(await ruleSource.getByRole('link').getAttribute('href')).hostname, 'www.coelang.tufs.ac.jp');
+  const badAudio = '**/audio/glossary-aimashita.mp3';
+  await page.route(badAudio, route => route.abort());
+  await button(entries, 'Прослушать форму').press('Enter');
+  await entries.getByText('Не удалось воспроизвести запись. Попробуйте ещё раз.').waitFor();
+  await page.unroute(badAudio);
+  await button(entries, 'Прослушать форму').press('Enter');
+  await page.waitForFunction(() => document.querySelector('#glossary-dialog audio')?.currentTime > 0.02);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true);
   await page.keyboard.press('Escape');
+  assert.equal(await page.locator('#glossary-dialog audio').count(), 0);
   assert.equal(await button(pastFragment, 'Словарь').evaluate(element => document.activeElement === element), true);
 
   await page.goto(server.url + '/#/lesson/meeting-plans');
@@ -193,11 +214,18 @@ try {
       assert.equal(entry.reading, 'ひがしぐち');
       assert.equal(entry.source.position, '/steps/0/line/ja');
       assert.equal(entry.source.example.ja, await line.innerText());
+      assert.equal(entry.source.example.audio.url, '/audio/sensei-meeting-place.mp3');
       await entries.getByText('/steps/0/line/ja', { exact: true }).waitFor();
+      await button(entries, 'Прослушать слово').press('Enter');
+      await dialog.locator('audio[src="/audio/glossary-higashiguchi.mp3"]').waitFor({ state: 'attached' });
+      await button(entries, 'Прослушать реплику').press('Enter');
+      await dialog.locator('audio[src="/audio/sensei-meeting-place.mp3"]').waitFor({ state: 'attached' });
+      assert.equal(await dialog.locator('audio').count(), 1);
       await field.fill('会いましょう');
       const [manual] = await Promise.all([glossaryResponse('会いましょう'), field.press('Enter')]);
       assert.equal(manual.status(), 200);
       await entries.getByText(/предлагает встретиться/u).waitFor();
+      await dialog.locator('audio').waitFor({ state: 'detached' });
       await button(dialog, 'Закрыть').press('Enter');
     } else await page.keyboard.press('Escape');
     await dialog.waitFor({ state: 'hidden' });

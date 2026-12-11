@@ -525,6 +525,9 @@ textarea#lesson-route-answer { resize: vertical; }
 .glossary-forms { display: flex; flex-wrap: wrap; gap: .3rem; }
 .glossary-forms li { padding: .18rem .45rem; border-radius: .4rem; background: var(--mint); }
 .glossary-source code { overflow-wrap: anywhere; }
+.glossary-audio { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .65rem; margin-block: .4rem; }
+.glossary-audio [role="status"] { flex-basis: 100%; margin-top: 0; }
+.glossary-audio [role="status"]:empty { display: none; }
 .offline-panel { max-width: 44rem; }
 .offline-preparation p + p { margin-top: .28rem; }
 .offline-storage-note { margin-top: .8rem; }

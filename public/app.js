@@ -5141,6 +5141,17 @@ function lessonGlossaryDraft(entry) {
   };
 }
 
+const glossaryAudioPath = /^\/audio\/[a-z][a-z0-9-]*\.mp3$/u;
+
+function glossaryPlaybackControl(audio, label) {
+  if (!glossaryAudioPath.test(audio?.url ?? '')) return '';
+  return `<div class="glossary-audio">
+    <button class="button outline" type="button" data-glossary-audio="${escape(audio.url)}">${escape(label)}</button>
+    <span class="meta">${escape(audio.label)}</span>
+    <p class="meta" role="status" data-glossary-audio-status></p>
+  </div>`;
+}
+
 function glossaryEntry(entry, draftIndex) {
   const reading = entry.reading && entry.reading !== entry.term ? ` <span class="glossary-reading">${jp(entry.reading)}</span>` : '';
   const matched = entry.matchedForm && (entry.matchedForm !== entry.term || (entry.matchedReading && entry.matchedReading !== entry.reading))
@@ -5150,12 +5161,18 @@ function glossaryEntry(entry, draftIndex) {
     ${cardText(form.text)}${form.reading && form.reading !== form.text ? ` ${jp(form.reading)}` : ''}
     ${form.label ? `<span class="meta">${escape(form.label)}</span>` : ''}</li>`).join('')}</ul>` : '';
   const example = glossaryConversationExample(entry.source);
+  const pronunciation = entry.pronunciation;
+  const audioLabel = { word: 'Прослушать слово', form: 'Прослушать форму', example: 'Прослушать пример' }[pronunciation?.kind];
   return `<li class="glossary-entry">
     <h3>${cardText(entry.term)}${reading}</h3>
     <p class="glossary-meaning">${cardText(entry.meaning)}</p>
     ${entry.partOfSpeech ? `<p class="meta">${escape(entry.partOfSpeech)}</p>` : ''}
     ${matched}${typeof entry.analysis === 'string' && entry.analysis ? `<p class="meta">${cardText(entry.analysis)}</p>` : ''}
-    ${forms}${example ? `<p lang="ja">${cardText(example.ja)}</p><p class="translation" lang="ru">${cardText(example.ru)}</p>` : ''}
+    ${forms}
+    ${audioLabel ? `${pronunciation.kind === 'example' ? `<p lang="ja">${cardText(pronunciation.transcript)}</p>` : ''}
+      ${glossaryPlaybackControl(pronunciation, audioLabel)}` : ''}
+    ${example ? `<p lang="ja">${cardText(example.ja)}</p><p class="translation" lang="ru">${cardText(example.ru)}</p>
+      ${glossaryPlaybackControl(example.audio, 'Прослушать реплику')}` : ''}
     ${glossarySource(entry.source, Boolean(entry.morphology))}
     ${glossaryMorphology(entry.morphology)}
     ${draftIndex !== undefined ? `<button class="button outline" type="button" data-action="glossary-draft" data-index="${draftIndex}">В карточку</button>` : ''}
@@ -5188,6 +5205,10 @@ function openGlossary(trigger, selected) {
     event.preventDefault();
     closeGlossary();
   });
+  dialog.addEventListener('click', event => {
+    const control = event.target.closest('button[data-glossary-audio]');
+    if (control) void playGlossaryAudio(active, control);
+  });
   const form = dialog.querySelector('#glossary-form');
   const input = dialog.querySelector('#glossary-query');
   input.addEventListener('keydown', event => {
@@ -5211,6 +5232,7 @@ function closeGlossary(restoreFocus = true) {
   if (!active) return;
   glossaryView = null;
   active.request?.abort();
+  stopGlossaryAudio(active);
   active.dialog.close();
   active.dialog.remove();
   if (restoreFocus) {
@@ -5222,11 +5244,52 @@ function closeGlossary(restoreFocus = true) {
 
 function resetGlossaryOutput(active) {
   active.request?.abort();
+  stopGlossaryAudio(active);
   active.request = null;
   active.drafts = [];
   active.dialog.querySelector('#glossary-error').textContent = '';
   active.dialog.querySelector('#glossary-status').textContent = '';
   active.dialog.querySelector('#glossary-results').replaceChildren();
+}
+
+function stopGlossaryAudio(active, message = '') {
+  const playback = active.playback;
+  if (!playback) return;
+  active.playback = null;
+  const { media, events, control, label, status } = playback;
+  events.abort();
+  media.pause();
+  media.removeAttribute('src');
+  media.load();
+  media.remove();
+  control.textContent = label;
+  status.textContent = message;
+}
+
+async function playGlossaryAudio(active, control) {
+  const url = control.dataset.glossaryAudio;
+  if (glossaryView !== active || !glossaryAudioPath.test(url)) return;
+  const stopping = active.playback?.control === control;
+  stopGlossaryAudio(active);
+  if (stopping) return;
+
+  const media = document.createElement('audio');
+  const events = new AbortController();
+  const status = control.parentElement.querySelector('[data-glossary-audio-status]');
+  const playback = { media, events, control, label: control.textContent, status };
+  active.playback = playback;
+  control.textContent = 'Остановить';
+  status.textContent = 'Загружается запись.';
+  const onError = () => {
+    if (active.playback === playback) stopGlossaryAudio(active, 'Не удалось воспроизвести запись. Попробуйте ещё раз.');
+  };
+  media.addEventListener('error', onError, { signal: events.signal });
+  media.addEventListener('playing', () => { status.textContent = 'Воспроизводится запись.'; }, { signal: events.signal });
+  media.addEventListener('ended', () => stopGlossaryAudio(active), { signal: events.signal });
+  media.hidden = true;
+  active.dialog.append(media);
+  media.src = url;
+  try { await media.play(); } catch { onError(); }
 }
 
 async function lookupGlossary(active, query) {

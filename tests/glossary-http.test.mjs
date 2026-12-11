@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -44,6 +45,20 @@ test('словарная справка объединяет авторские 
     assert.equal(builtIn.entries[0].source.kind, 'course');
     assert.equal(builtIn.entries[0].source.lessonId, 'introductions');
     assert.match(builtIn.entries[0].source.position, /^\/lessons\/0\//u);
+    const audioManifest = JSON.parse(await readFile(join(root, 'knowledge', 'glossary-audio.json'), 'utf8'));
+    const dictionaryAudio = audioManifest.recordings.find(recording => recording.form === '大学生').audio;
+    assert.deepEqual(builtIn.entries[0].pronunciation, {
+      kind: 'word', transcript: '大学生', url: '/audio/' + dictionaryAudio.file,
+      label: dictionaryAudio.label, durationMs: dictionaryAudio.durationMs,
+    });
+    const audio = await fetch(second.url + builtIn.entries[0].pronunciation.url);
+    assert.equal(audio.status, 200);
+    assert.equal(audio.headers.get('content-type'), 'audio/mpeg');
+    assert.equal(createHash('sha256').update(Buffer.from(await audio.arrayBuffer())).digest('hex'), dictionaryAudio.sha256);
+
+    const particle = (await lookup(second, 'を')).data.entries[0];
+    assert.equal(particle.pronunciation.kind, 'example');
+    assert.equal(particle.pronunciation.transcript, course.lessons.find(lesson => lesson.id === 'cafe-order').examples[1].ja);
 
     const base = (await lookup(second, '会う')).data.entries[0];
     const attested = (await lookup(second, '会います')).data.entries[0];
@@ -56,6 +71,9 @@ test('словарная справка объединяет авторские 
       assert.ok(result);
       assert.equal(result.matchedForm, '会いました');
       assert.equal(result.matchedReading, 'あいました');
+      assert.equal(result.pronunciation.kind, 'form');
+      assert.equal(result.pronunciation.transcript, '会いました');
+      assert.notEqual(result.pronunciation.url, base.pronunciation.url);
       assert.match(result.analysis, /過去|прошедш|произош|завершил/iu);
       assert.deepEqual(result.source, base.source);
       assert.equal(result.morphology.label, 'Вежливая прошедшая форма');
@@ -107,12 +125,14 @@ test('словарная справка объединяет авторские 
           assert.equal(entry.matchedForm, query);
           assert.ok(entry.analysis);
         }
-        const { ja, ru } = scene.steps[stepIndex].line;
+        const { ja, ru, audio } = scene.steps[stepIndex].line;
         assert.ok(ja.includes(query));
         assert.deepEqual(entry.source, {
           kind: 'course', title: scene.title, version: scene.version, conversationId: scene.id, lessonId,
           lessonTitle: course.lessons.find(lesson => lesson.id === lessonId).title,
-          position: `/steps/${stepIndex}/line/ja`, example: { ja, ru },
+          position: `/steps/${stepIndex}/line/ja`, example: { ja, ru, audio: {
+            url: '/audio/' + audio.file, label: audio.label, durationMs: audio.durationMs,
+          } },
         });
       }
     }
@@ -123,6 +143,7 @@ test('словарная справка объединяет авторские 
     assert.equal(anki.source.kind, 'anki');
     assert.equal(anki.source.sourceSha256, sourceSha256);
     assert.equal(anki.source.sourceCardId, '51');
+    assert.equal(Object.hasOwn(anki, 'pronunciation'), false);
     assert.deepEqual((await lookup(second, '湖畔')).data.entries, []);
     const history = await (await fetch(first.url + '/api/progress/export')).json();
     assert.deepEqual(history.attempts, []);
