@@ -1736,17 +1736,21 @@ function questionForm(question, current) {
       <input id="answer" name="answer" type="text" maxlength="240" required
         lang="ja" autocomplete="off" autocapitalize="off" spellcheck="false"${attempt ? ` value="${escape(attempt.answer)}"` : ''}
         ${locked ? ' readonly' : ''}>`;
-  const feedbackLabel = feedback?.correct ? 'Верно' : 'Есть ошибка';
+  const pendingReview = mode === 'transfer' && feedback?.status === 'review';
+  const independent = mode === 'transfer' && feedback?.status === 'independent';
+  const feedbackLabel = pendingReview ? 'Ответ сохранён для разбора' : independent ? 'Самостоятельная проверка пройдена' :
+    feedback?.correct ? 'Верно' : 'Есть ошибка';
+  const feedbackClass = pendingReview ? 'feedback' : `feedback ${feedback?.correct ? 'correct' : 'incorrect'}`;
   const canAskTutor = !foundation && mode !== 'diagnostic' && !course.diagnostic.some(item => item.id === question.id);
   return `<div class="practice-top"><span class="eyebrow">Задание ${index + 1} из ${items.length}</span>
     <progress aria-label="Ход тренировки" value="${index + Number(Boolean(feedback))}" max="${items.length}"></progress></div>
     <h2 tabindex="-1" id="question-title">${escape(question.prompt)}</h2>
     ${question.ja ? `<p class="prompt-ja" lang="ja">${escape(question.ja)}</p>` : ''}
-    ${feedback ? `<div class="feedback ${feedback.correct ? 'correct' : 'incorrect'}" tabindex="-1">
+    ${feedback ? `<div class="${feedbackClass}" tabindex="-1">
       <p class="feedback-title">${feedbackLabel}</p>
-      ${typeof feedback.expected === 'string' && feedback.expected.trim()
+      ${!pendingReview && typeof feedback.expected === 'string' && feedback.expected.trim()
         ? `<p>${feedback.correct ? 'Ответ' : 'Правильный ответ'} <strong>${choice(feedback.expected)}</strong></p>` : ''}
-      <p>${escape(feedback.explanation)}</p>
+      ${typeof feedback.explanation === 'string' && feedback.explanation.trim() ? `<p>${escape(feedback.explanation)}</p>` : ''}
       ${feedback.correct && mode === 'review' ? '<p class="feedback-note">Задание закрыто в очереди.</p>' : ''}
       ${!foundation && !feedback.correct ? '<p class="feedback-note">Задание сохранено в очереди повторения.</p>' : ''}
       ${mode === 'lesson' && !feedback.correct && offline.profileId && repairExerciseIds.has(question.id)
@@ -1838,14 +1842,15 @@ function transferScheduleList(active) {
   const solved = active.workspace.solved;
   const due = schedule.some(item => item.status === 'due' && !solved.has(item.exerciseId));
   return `${due ? '' : '<p role="status">На сегодня отложенных проверок нет.</p>'}
-    ${schedule.some(item => item.status === 'locked') ? '<p class="meta">Сначала пройдите урок. Проверка откроется через три дня.</p>' : ''}
+    ${schedule.some(item => item.status === 'locked' && !item.recoveryTransfer) ? '<p class="meta">Сначала пройдите урок. Проверка откроется через три дня.</p>' : ''}
     <ul class="foundation-units" id="transfer-schedule">${schedule.map(item => {
     const status = item.status === 'due' && solved.has(item.exerciseId) ? 'complete' : item.status;
     const label = {
-      locked: 'Через три дня после урока',
+      locked: item.recoveryTransfer ? 'Через три дня после выполнения трёх блоков темы' : 'Через три дня после урока',
       waiting: item.dueAt ? 'Откроется ' + cardTime(item.dueAt) : 'Ожидает срока',
       due: item.dueAt ? 'Доступна · С ' + cardTime(item.dueAt) : 'Доступна сейчас',
-      complete: (item.lessonRoute && lessonRouteStatus({ delayed: item.result }, 'delayed')) || 'Проверка пройдена',
+      complete: item.recoveryTransfer && item.result?.status === 'independent' ? 'Самостоятельная проверка пройдена' :
+        (item.lessonRoute && lessonRouteStatus({ delayed: item.result }, 'delayed')) || 'Проверка пройдена',
     }[status] ?? '';
     const title = cardText(item.title);
     const unit = available.get(item.lessonId);
@@ -1853,9 +1858,15 @@ function transferScheduleList(active) {
     const open = (status === 'due' && unit) || (status === 'complete' && item.lessonRoute);
     return `<li class="memory-card" data-transfer-lesson="${escape(item.lessonId)}" data-status="${escape(status)}">
       <h2>${open ? `<a class="text-link" href="${escape(href)}">${title}</a>` : title}</h2>
-      <p>${label}</p>
+      <p>${label}${status === 'due' && item.recoveryTransfer && item.result?.status === 'review' ?
+        ' · Ответ сохранён для разбора' : ''}</p>
     </li>`;
   }).join('')}</ul>`;
+}
+
+function transferReviewNotice(unit) {
+  return typeof unit.review?.answer === 'string' && unit.review.answer.trim() ?
+    `<p data-transfer-review>Последний ответ на разборе<br><span lang="ja">${cardText(unit.review.answer)}</span></p>` : '';
 }
 
 function foundationUnitContent(active) {
@@ -1865,6 +1876,7 @@ function foundationUnitContent(active) {
       ${unit.intro ? `<p>${cardText(unit.intro)}</p>` : ''}
       <p id="${prefix}-unit-progress" class="foundation-progress" data-supplemental-progress>${foundationProgress([unit], workspace.solved)}</p>
       ${unit.examples?.length ? `<div id="${prefix}-examples"><h2>Примеры</h2>${foundationExamples(unit)}</div>` : ''}
+      ${active.page === 'transfers' && active.unitId ? '<div data-transfer-unit-review></div>' : ''}
       ${active.limit && !active.unitId ? `<div id="${prefix}-context"></div>` : ''}
     </section>
     <section class="practice narrow" id="${practicePanelId(active)}" aria-label="Практика раздела"></section>`;
@@ -2021,10 +2033,13 @@ function renderFoundationPractice(active, focus) {
   const question = round.items[round.index];
   round.attempt = foundationAttempt(active);
   const context = main.querySelector(active.page === 'transfers' ? '#transfer-context' : '#foundation-context');
+  const transferReview = main.querySelector('[data-transfer-unit-review]');
+  if (transferReview) transferReview.innerHTML = transferReviewNotice(unit);
   if (context) {
     const scene = question && active.data.units.find(item => item.exercises.includes(question));
     context.innerHTML = scene ? `<h2>${cardText(scene.title)}</h2><p>${cardText(scene.intro)}</p>
-      ${scene.examples?.length ? foundationExamples(scene) : ''}` : '';
+      ${scene.examples?.length ? foundationExamples(scene) : ''}
+      ${active.page === 'transfers' ? transferReviewNotice(scene) : ''}` : '';
   }
   const keepFocus = focus && (document.activeElement === document.body || practice.contains(document.activeElement));
   practice.innerHTML = question ? questionForm(question, round) : foundationSummary(active);
@@ -2053,7 +2068,7 @@ async function answerFoundation(active, answer) {
   }
   if (!attempt.pending) {
     attempt.answer = answer;
-    attempt.pending = { requestId: crypto.randomUUID(), answer };
+    attempt.pending = { requestId: crypto.randomUUID(), answer, checkVersion: question.checkVersion };
   }
   const pending = attempt.pending;
   pending.busy = true;
@@ -2067,7 +2082,14 @@ async function answerFoundation(active, answer) {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       signal: AbortSignal.timeout(8000),
-      body: JSON.stringify({ profileId, version: workspace.version, exerciseId: question.id, answer: pending.answer, requestId: pending.requestId }),
+      body: JSON.stringify({
+        profileId,
+        version: workspace.version,
+        exerciseId: question.id,
+        answer: pending.answer,
+        requestId: pending.requestId,
+        checkVersion: pending.checkVersion,
+      }),
     });
     if (!sameWorkspace()) return;
     if (data?.profileId !== profileId) {
@@ -2078,6 +2100,10 @@ async function answerFoundation(active, answer) {
     }
     data.solvedIds.forEach(id => workspace.solved.add(id));
     if (current()) {
+      if (pending.checkVersion) {
+        const scene = active.data.units.find(item => item.exercises.includes(question));
+        if (scene) scene.review = data.result.status === 'review' ? { answer: pending.answer } : null;
+      }
       attempt.pending = null;
       round.feedback = data.result;
       focus = '.feedback';

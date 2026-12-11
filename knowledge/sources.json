@@ -7843,6 +7843,44 @@
           ]
         }
       ]
+    },
+    {
+      "id": "nihongoai-recovery-transfer",
+      "title": "Отложенная проверка темы. Предметы и принадлежность",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-transfer-v1",
+          "locator": "knowledge/recovery-transfer.json",
+          "sha256": "1b120c0b8baf7d914c34f330f8cbd38c4d18eea753e9d7bc22fe5dc6c6e5ec76",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские сцены, задания и варианты ответов NihongoAI для независимой проверки после паузы.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n5",
+              "title": "Отложенная проверка N5",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-transfer-n5-reference",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/0/exercise"
+                  },
+                  "sha256": "49700405ff8433fd5e448c32d013c64f130af5afab87555a6ea4737f51aced7c"
+                }
+              ]
+            }
+          ]
+        }
+      ]
     }
   ]
 }

@@ -61,6 +61,25 @@ export function mountRecoveryPractice(root, { blockId, profileId, request, escap
       <div class="actions"><button class="button primary" type="button" data-practice-action="start">Попробовать</button></div>`;
   }
 
+  function delayedCheckNotice(check, feedback) {
+    if (!check) return '';
+    if (check.status === 'locked' && feedback.status === 'correct') {
+      return '<p class="meta" data-recovery-delayed-check>Проверка откроется через три дня после выполнения всех блоков темы.</p>';
+    }
+    if (check.status === 'waiting' && Number.isFinite(Date.parse(check.dueAt))) {
+      return `<p class="meta" data-recovery-delayed-check>Проверка откроется
+        <time datetime="${escape(check.dueAt)}">${escape(dateFormat.format(new Date(check.dueAt)))}</time>.
+        <a class="text-link" href="#/transfers">Отложенные проверки</a></p>`;
+    }
+    if (check.status === 'due') {
+      const notice = check.result?.status === 'review' ? 'Ответ сохранён для разбора. Можно попробовать ещё раз.' : 'Отложенная проверка темы доступна.';
+      return `<p class="meta" data-recovery-delayed-check>${notice}
+        <a class="text-link" href="#/transfers/${encodeURIComponent(check.topicId)}">Открыть отложенную проверку</a></p>`;
+    }
+    return check.status === 'complete' ?
+      '<p class="meta" data-recovery-delayed-check>Самостоятельная проверка пройдена.</p>' : '';
+  }
+
   function result(data) {
     const { feedback, reviews } = data;
     const { audio } = data.block.exercise;
@@ -81,6 +100,7 @@ export function mountRecoveryPractice(root, { blockId, profileId, request, escap
         <ul>${reviews.map(review => `<li><span lang="ja">${escape(review.answer)}</span>
           <time class="meta" datetime="${escape(review.createdAt)}">${escape(dateFormat.format(new Date(review.createdAt)))}</time></li>`).join('')}</ul>
       </details>` : ''}
+      ${delayedCheckNotice(data.delayedCheck, feedback)}
       ${recheck && !canCheck ? '<p class="meta">Свежие задания по этой теме закончились.</p>' : ''}
       <div class="actions">
         ${topicHref ? `<a class="button primary" href="${escape(topicHref)}">${recheck.active ? 'Продолжить проверку темы' : 'Проверить тему самостоятельно'}</a>` : ''}
@@ -158,6 +178,12 @@ export function mountRecoveryPractice(root, { blockId, profileId, request, escap
         typeof recheck.title !== 'string' || !Number.isSafeInteger(recheck.remaining) ||
         recheck.remaining < 0 || typeof recheck.active !== 'boolean')) {
       throw new Error('Сервер вернул неполные данные проверки темы.');
+    }
+    const { delayedCheck } = data;
+    if (delayedCheck != null && (delayedCheck.topicId !== data.block.topicId ||
+        !['locked', 'waiting', 'due', 'complete'].includes(delayedCheck.status) ||
+        delayedCheck.status === 'waiting' && !Number.isFinite(Date.parse(delayedCheck.dueAt)))) {
+      throw new Error('Сервер вернул неполные данные отложенной проверки.');
     }
     return data;
   }

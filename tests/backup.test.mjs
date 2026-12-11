@@ -305,7 +305,7 @@ test('восстановление v11 сохраняет историю, а м�
   }
 });
 
-test('снимки v12–v32 с неполной схемой отклоняются при копировании и восстановлении', async t => {
+test('снимки v12–v33 с неполной схемой отклоняются при копировании и восстановлении', async t => {
   for (const [version, requiredTable, requiredColumn] of [[12, 'learning_entry'], [13, 'foundation_attempts'],
     [14, 'transfer_attempts'], [15, 'lesson_route_events'], [15, 'lesson_route_preferences'],
     [16, 'recovery_events'], [17, 'recovery_practice_attempts'], [18, 'sensei_cafe_attempts'],
@@ -315,7 +315,7 @@ test('снимки v12–v32 с неполной схемой отклоняют
     [24, 'sensei_preferences'], [24, 'sensei_preferences', 'updated_at'],
     [25, 'sensei_cafe_attempts', 'needs_review'], [26, 'sensei_cafe_attempts', 'criteria_json'],
     [27, 'sensei_listening_preferences'], [27, 'sensei_listening_preferences', 'retell_rate'],
-    [32, 'card_collections']]) {
+    [32, 'card_collections'], [33, 'recovery_transfer_attempts']]) {
     const required = requiredColumn ?? requiredTable;
     await t.test(`v${version} без ${required}`, async () => {
       const workspace = await mkdtemp(join(tmpdir(), 'nihongo-missing-table-'));

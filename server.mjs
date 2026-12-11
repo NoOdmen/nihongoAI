@@ -12,6 +12,7 @@ import { loadLessonRoutes } from './lib/lesson-routes.mjs';
 import { loadRecoveryEditions } from './lib/recovery-editions.mjs';
 import { applyRecoveryAction, recoveryView } from './lib/recovery-flow.mjs';
 import { gradeRecoveryPractice, publicRecoveryPractice, recoveryPracticeKey } from './lib/recovery-practice.mjs';
+import { loadRecoveryTransfers, publicRecoveryTransfer } from './lib/recovery-transfer.mjs';
 import { supportingRecoveryPractice } from './lib/recovery-prerequisites.mjs';
 import { gradeSpeaking, openSpeakingReviews } from './lib/recovery-speaking.mjs';
 import { gradeSenseiCafe, loadSenseiCafe } from './lib/sensei-cafe.mjs';
@@ -64,6 +65,8 @@ const coverageTopicsByLevel = coverageTopicSkills(coverage);
 const { current: recoveryBank, editions: recoveryEditions, practice: recoveryPractice,
   prerequisites: recoveryPrerequisites, assets: recoveryAudioAssets } =
   loadRecoveryEditions(join(import.meta.dirname, 'knowledge'), coverage, sourceRegistry);
+const recoveryTransfers = loadRecoveryTransfers(join(import.meta.dirname, 'knowledge', 'recovery-transfer.json'),
+  sourceRegistry, recoveryBank, recoveryPractice);
 const senseiCafe = loadSenseiCafe(join(import.meta.dirname, 'knowledge', 'sensei-cafe.json'), course, sourceRegistry);
 const senseiListening = loadSenseiListening(join(import.meta.dirname, 'knowledge', 'sensei-listening.json'),
   senseiCafe, sourceRegistry, join(publicDir, 'audio'));
@@ -1479,10 +1482,13 @@ async function localRecoveryPractice(request) {
       diagnostics.getLatest(block.skillId)?.state);
     recheck = { ...recoveryTargetPreview(topic, block.skillId, reviewedIds), active: activeTopicId === topic.id };
   }
+  const delayed = recoveryTransfers.byTopic.get(block.topicId);
+  const delayedCheck = delayed && progress.recoveryTransferProgress.status(delayed);
   return {
     profileId, block: publicRecoveryPractice(block), feedback: practiceFeedback(block, latest),
     reviews: store.reviews(block.id, block.version),
     ...(recheck ? { recheck } : {}),
+    ...(delayedCheck ? { delayedCheck: { topicId: delayed.topicId, ...delayedCheck } } : {}),
     ...(block.exercise.spoken ? { voice: voiceAvailability } : {}),
   };
 }
@@ -1658,12 +1664,19 @@ function currentTransferSchedule(now = new Date()) {
   }
   const conversation = progress.senseiConversationProgress?.transferSchedule(now) ?? [];
   const repair = progress.senseiRepairProgress?.schedule(senseiRepairIds, now) ?? [];
+  const recoveryChecks = [...recoveryTransfers.byExercise.values()];
+  const recoveryRows = progress.recoveryTransferProgress?.schedule(recoveryChecks, now) ?? [];
+  const recovery = recoveryRows.flatMap((schedule, index) => {
+    if (schedule.status === 'locked') return [];
+    const check = recoveryChecks[index];
+    return [{ ...schedule, lessonId: check.topicId, exerciseId: check.exercise.id, title: check.title, recoveryTransfer: true }];
+  });
   return [...rows.values(), ...conversation.map(({ itemId, sessionId, status, dueAt }) => {
     const id = itemId + '-' + sessionId;
     return { lessonId: id, exerciseId: id, title: senseiTransferById.get(itemId).title,
       status, dueAt, senseiTransfer: itemId };
   }), ...repair.map(({ originalExerciseId, exerciseId, status, dueAt }) => ({ lessonId: exerciseId, exerciseId,
-    title: senseiRepairUnit(originalExerciseId).title, status, dueAt, senseiRepair: originalExerciseId }))];
+    title: senseiRepairUnit(originalExerciseId).title, status, dueAt, senseiRepair: originalExerciseId })), ...recovery];
 }
 
 function solvedTransfers(rows) {
@@ -1672,6 +1685,11 @@ function solvedTransfers(rows) {
 
 function publicTransferUnit(item) {
   if (item.lessonRoute) return { id: item.lessonId, title: item.title, lessonRoute: true, exercises: [] };
+  if (item.recoveryTransfer) {
+    const check = recoveryTransfers.byExercise.get(item.exerciseId);
+    const review = progress.recoveryTransferProgress.latestReview(check);
+    return { ...publicRecoveryTransfer(check), ...(review ? { review } : {}) };
+  }
   if (item.senseiRepair) {
     const { intro, prompt, ja } = senseiRepairUnit(item.senseiRepair);
     return { id: item.lessonId, title: item.title, intro, examples: [],
@@ -1720,6 +1738,19 @@ function submitSenseiRepairTransfer({ exerciseId, requestId, answer }, profileId
   }, solvedIds };
 }
 
+function submitRecoveryTransfer(check, { requestId, answer, checkVersion }, profileId, now) {
+  if (checkVersion !== check.version) throw new RequestError(409, 'Проверка обновилась. Откройте её ещё раз.');
+  const graded = gradeRecoveryPractice(check.exercise, answer);
+  if (graded === null) throw new RequestError(400, 'Введите реплику на японском.');
+  const status = graded === 'correct' ? 'independent' : 'review';
+  const receipt = progress.recoveryTransferProgress.record(check, { requestId, answer, status }, now);
+  if (!receipt) throw new RequestError(409, 'Отложенная проверка ещё недоступна или уже изменилась.');
+  const result = status === 'independent'
+    ? { correct: true, status, explanation: check.exercise.explanation, source: check.source }
+    : { correct: false, status };
+  return { profileId, result, solvedIds: solvedTransfers(currentTransferSchedule(now)) };
+}
+
 async function localTransfers(request) {
   if (!progress.transferStatus) throw new RequestError(501, 'Отложенные проверки доступны в локальном профиле.');
   const profileId = progress.profileId();
@@ -1736,6 +1767,8 @@ async function localTransfers(request) {
   const now = new Date();
   if (input.exerciseId.startsWith('sensei-transfer-')) return submitSenseiTransfer(input, profileId, now);
   if (input.exerciseId.startsWith(senseiRepairPrefix)) return submitSenseiRepairTransfer(input, profileId, now);
+  const recoveryCheck = recoveryTransfers.byExercise.get(input.exerciseId);
+  if (recoveryCheck) return submitRecoveryTransfer(recoveryCheck, input, profileId, now);
   const question = transferCourse.questions.get(input.exerciseId);
   if (!question) throw new RequestError(404, 'Задание недоступно.');
   const lessonId = question.source.chapterId;

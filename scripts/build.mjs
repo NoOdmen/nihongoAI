@@ -6,6 +6,7 @@ import { loadCourseCoverage } from '../lib/course-coverage.mjs';
 import { loadFoundations, loadTransfers } from '../lib/foundations-course.mjs';
 import { loadLessonRoutes } from '../lib/lesson-routes.mjs';
 import { loadRecoveryEditions, recoveryTextFiles } from '../lib/recovery-editions.mjs';
+import { loadRecoveryTransfers } from '../lib/recovery-transfer.mjs';
 import { loadSenseiCafe } from '../lib/sensei-cafe.mjs';
 import { loadSenseiConversation } from '../lib/sensei-conversation.mjs';
 import { loadSenseiConversationVoices } from '../lib/sensei-conversation-voices.mjs';
@@ -34,6 +35,7 @@ const files = [
   'knowledge/recovery-listening.json',
   'knowledge/recovery-speaking.json', 'lib/recovery-speaking.mjs',
   'lib/recovery-practice.mjs', 'lib/recovery-practice-progress.mjs',
+  'lib/recovery-transfer.mjs', 'lib/recovery-transfer-progress.mjs', 'knowledge/recovery-transfer.json',
   'lib/recovery-prerequisites.mjs', 'knowledge/recovery-prerequisites.json',
   'lib/sensei-cafe.mjs', 'lib/sensei-cafe-progress.mjs', 'lib/sensei-listening.mjs', 'lib/sensei-voice.mjs', 'lib/speech-observations.mjs',
   'lib/sensei-listening-plan.mjs',
@@ -82,7 +84,9 @@ const coverage = loadCourseCoverage(join(root, 'knowledge/coverage.json'), cours
 loadFoundations(join(root, 'knowledge/foundations.json'), registry);
 loadTransfers(join(root, 'knowledge/transfers.json'), registry, course);
 loadLessonRoutes(join(root, 'knowledge/lesson-routes.json'), course, registry);
-const { assets: recoveryAudio } = loadRecoveryEditions(join(root, 'knowledge'), coverage, registry);
+const { assets: recoveryAudio, current: recoveryBank, practice: recoveryPractice } =
+  loadRecoveryEditions(join(root, 'knowledge'), coverage, registry);
+loadRecoveryTransfers(join(root, 'knowledge/recovery-transfer.json'), registry, recoveryBank, recoveryPractice);
 const cafe = loadSenseiCafe(join(root, 'knowledge/sensei-cafe.json'), course, registry);
 const listening = loadSenseiListening(join(root, 'knowledge/sensei-listening.json'), cafe, registry, join(root, 'public/audio'));
 const dictation = loadSenseiDictation(join(root, 'knowledge/sensei-dictation.json'), registry, join(root, 'public/audio'));

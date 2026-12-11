@@ -187,8 +187,77 @@ try {
   await page.locator('#plan [data-today-primary][href="#/transfers?limit=1"]').click();
   await heading(due.units[1].exercises[0].prompt).waitFor();
   await page.locator('#transfer-context').getByRole('heading', { name: due.units[1].title, exact: true }).waitFor();
+
+  await page.unroute('**/api/transfers');
+  await practice().getByRole('textbox', { name: 'Ваш ответ' }).fill('をください');
+  await button('Проверить ответ').press('Enter');
+  await practice().getByText('Верно', { exact: true }).waitFor();
+
+  const { version: checkVersion, units: [reference] } = JSON.parse(await readFile(
+    join(root, 'knowledge', 'recovery-transfer.json'), 'utf8'));
+  const target = reference.topicId;
+  const written = JSON.parse(await readFile(join(root, 'knowledge', 'recovery-n5-reference-writing.json'), 'utf8')).blocks[0];
+  await page.goto(server.url + '/#/coverage?level=N5&topic=' + target);
+  await page.locator(`[data-coverage-topic="${target}"] [data-coverage-skill="writing"]`)
+    .getByRole('link', { name: 'Открыть блок восстановления', exact: true }).press('Enter');
+  await button('Попробовать').press('Enter');
+  await page.getByRole('textbox', { name: 'Ваш ответ' }).fill(written.exercise.answers[1]);
+  await button('Проверить ответ').press('Enter');
+  const delayed = page.locator('[data-recovery-delayed-check]');
+  await delayed.getByText('Проверка откроется через три дня после выполнения всех блоков темы.').waitFor();
+  const { profileId } = await api('session');
+  for (const skill of ['grammar', 'reading']) {
+    const catalog = JSON.parse(await readFile(join(root, 'knowledge', 'recovery-n5-reference-' + skill + '.json'), 'utf8'));
+    const [block] = catalog.blocks;
+    await api('recovery-practice', 'POST', { profileId, version: catalog.version, blockId: block.id,
+      exerciseId: block.exercise.id, answer: block.exercise.answers[0], requestId: randomUUID() });
+  }
+  await page.reload();
+  await delayed.locator('time').waitFor();
+  await delayed.getByRole('link', { name: 'Отложенные проверки' }).press('Enter');
+  await status(target, 'waiting').locator('time').waitFor();
+  assert.equal(await status(target, 'waiting').getByRole('link').count(), 0);
+  {
+    using database = new DatabaseSync(join(profile, progressFilename));
+    const update = database.prepare(`UPDATE recovery_practice_attempts SET created_at = ?
+      WHERE block_id LIKE 'practice-n5-reference-%' AND status = 'correct'`);
+    assert.equal(update.run(old).changes, 3);
+  }
+  await link('Сегодня').press('Enter');
+  await page.locator('#plan [data-today-primary][href="#/transfers?limit=1"]').press('Enter');
+  await heading(reference.exercise.prompt).waitFor();
+  await page.locator('#transfer-context').getByRole('heading', { name: reference.title, exact: true }).waitFor();
+  assert.equal(await practice().getByText(reference.exercise.answers[0], { exact: true }).count(), 0);
+
+  const pending = [];
+  await page.route('**/api/transfers', async route => {
+    if (route.request().method() !== 'POST') return route.continue();
+    pending.push(route.request().postDataJSON());
+    if (pending.length !== 1) return route.continue();
+    assert.equal((await route.fetch()).status(), 200);
+    await route.abort('connectionreset');
+  });
+  const alternative = 'あのマフラーの持ち主はどなたですか。';
+  await practice().getByRole('textbox', { name: 'Ваш ответ' }).fill(alternative);
+  await button('Проверить ответ').press('Enter');
+  await button('Повторить отправку').press('Enter');
+  await practice().getByText('Ответ сохранён для разбора', { exact: true }).waitFor();
+  assert.equal(await practice().locator('.feedback.incorrect').count(), 0);
+  assert.deepEqual(pending[0], pending[1]);
+  assert.equal(pending[0].checkVersion, checkVersion);
+  await page.reload();
+  await heading(reference.exercise.prompt).waitFor();
+  await page.locator('[data-transfer-review]').getByText(alternative, { exact: true }).waitFor();
+  await practice().getByRole('textbox', { name: 'Ваш ответ' }).fill(reference.exercise.answers[1]);
+  await button('Проверить ответ').press('Enter');
+  await practice().getByText('Самостоятельная проверка пройдена', { exact: true }).waitFor();
+  await button('К результату').press('Enter');
+  await link('К отложенным проверкам').press('Enter');
+  await status(target, 'complete').getByText('Самостоятельная проверка пройдена', { exact: true }).waitFor();
+  assert.equal((await api('study-plan?mode=today')).steps.filter(step => step.kind === 'transfers').length, 0);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true);
   assert.deepEqual(errors, []);
-  console.log('Короткий план «Сегодня», отложенные проверки, идемпотентный повтор и сохранение прежнего прогресса проверены на 320 px.');
+  console.log('Отложенные проверки уроков и темы N5, «Сегодня», очередь разбора и повтор отправки проверены на 320 px.');
 } finally {
   await browser?.close();
   await server?.stop();
