@@ -9,6 +9,7 @@ import { launch } from '../scripts/qa-server.mjs';
 const root = resolve(import.meta.dirname, '..');
 const content = JSON.parse(await readFile(join(root, 'knowledge', 'sensei-listening.json'), 'utf8'));
 const dictation = JSON.parse(await readFile(join(root, 'knowledge', 'sensei-dictation.json'), 'utf8'));
+const comprehension = JSON.parse(await readFile(join(root, 'knowledge', 'sensei-comprehension.json'), 'utf8'));
 
 async function api(server, path, input, status = 200) {
   const response = await fetch(server.url + '/api/' + path, input === undefined ? undefined : {
@@ -161,6 +162,99 @@ test('Диктант проверяет японский ответ, откры�
     assert.deepEqual(recovered.dictation.items.find(exercise => exercise.id === item.id).feedback, saved.feedback);
     assert.equal(recovered.dictation.items.find(exercise => exercise.id === untouched.id).feedback, null);
     assert.deepEqual(await api(server, path, first), wrong);
+    assert.deepEqual(await api(server, 'progress/export'), after);
+  } finally {
+    await server?.stop();
+    await rm(workspace, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  }
+});
+
+test('Открытая проверка аудирования сохраняет верный ответ, явную ошибку и самопроверку раздельно', async () => {
+  const workspace = await mkdtemp(join(tmpdir(), 'nihongo-comprehension-http-'));
+  const path = 'sensei-cafe/listening';
+  let server;
+  try {
+    server = await launch(root, workspace);
+    const before = await api(server, 'progress/export');
+    const initial = await api(server, path);
+    assert.equal(initial.version, content.version);
+    assert.equal(initial.dictation.version, dictation.version);
+    assert.equal(initial.comprehension.version, comprehension.version);
+    assert.deepEqual(initial.comprehension.items.map(item => item.id), comprehension.items.map(item => item.id));
+    for (const [index, item] of initial.comprehension.items.entries()) {
+      assert.deepEqual(Object.keys(item).sort(), ['audio', 'feedback', 'id', 'prompt']);
+      assert.deepEqual(Object.keys(item.audio).sort(), ['durationMs', 'label', 'url']);
+      assert.equal(item.feedback, null);
+      const { audio, expected, translation } = comprehension.items[index];
+      const publicItem = JSON.stringify(item);
+      assert.equal(publicItem.includes(audio.transcript), false);
+      assert.equal(publicItem.includes(translation), false);
+      assert.equal(publicItem.includes(expected), false);
+      assert.equal(item.audio.url, '/audio/' + audio.file);
+      assert.equal(item.audio.durationMs, audio.durationMs);
+      const clip = await fetch(server.url + item.audio.url);
+      assert.equal(clip.status, 200);
+      assert.equal(clip.headers.get('content-type'), 'audio/mpeg');
+      assert.equal(createHash('sha256').update(Buffer.from(await clip.arrayBuffer())).digest('hex'), audio.sha256);
+    }
+    const [item, untouched] = comprehension.items;
+    const body = { profileId: initial.profileId, version: initial.comprehension.version, itemId: item.id };
+    const wrong = { ...body, requestId: randomUUID(), answer: 'ОДНА чашка холодного кофе.' };
+    await api(server, path, { ...wrong, profileId: randomUUID() }, 409);
+    await api(server, path, { ...wrong, version: 'expired' }, 409);
+    await api(server, path, { ...wrong, itemId: dictation.items[0].id }, 404);
+    await api(server, path, { ...wrong, optionId: null }, 400);
+    await api(server, path, { ...wrong, requestId: 'bad-id' }, 400);
+    for (const answer of ['', '!?', '　', 'кофе\u202e', 'кофе\u0000', 'кофе\ud800', 'а'.repeat(241), 2]) {
+      await api(server, path, { ...wrong, answer }, 400);
+    }
+    assert.deepEqual(await api(server, 'progress/export'), before);
+
+    const [mismatch, replayedError] = await Promise.all([api(server, path, wrong), api(server, path, wrong)]);
+    assert.deepEqual(mismatch, replayedError);
+    assert.equal(mismatch.feedback.correct, false);
+    assert.equal(mismatch.version, comprehension.version);
+    assert.deepEqual(Object.keys(mismatch.feedback).sort(),
+      ['correct', 'createdAt', 'expected', 'explanation', 'source', 'transcript', 'translation']);
+    assert.equal(mismatch.feedback.expected, item.expected);
+    assert.equal(mismatch.feedback.transcript, item.audio.transcript);
+    assert.equal(mismatch.feedback.translation, item.translation);
+    assert.equal(mismatch.feedback.explanation, item.explanation);
+    assert.equal(mismatch.feedback.source.sourceId, 'nihongoai-sensei-comprehension');
+    assert.equal(mismatch.feedback.source.position.pointer, '/items/0');
+
+    const correct = { ...body, requestId: randomUUID(), answer: '　ДВЕ чашки — холодного кофе！　' };
+    assert.equal((await api(server, path, correct)).feedback.correct, true);
+    const pending = { ...body, requestId: randomUUID(), answer: 'холодный кофе' };
+    const review = await api(server, path, pending);
+    assert.equal(review.feedback.correct, null);
+    assert.deepEqual(await api(server, path, { ...pending, answer: '　холодный кофе　' }), review);
+    await api(server, path, { ...pending, answer: 'Холодный кофе.' }, 409);
+    await api(server, path, { ...pending, version: dictation.version, itemId: dictation.items[0].id,
+      answer: dictation.items[0].accepted[0] }, 409);
+    await api(server, path, { ...pending, optionId: 'extra' }, 400);
+
+    const after = await api(server, 'progress/export');
+    assert.deepEqual(after.attempts, before.attempts);
+    assert.deepEqual(after.memory, before.memory);
+    assert.deepEqual(after.senseiCafe.attempts.map(({ sceneId, contentVersion, correct }) => ({ sceneId, contentVersion, correct })), [
+      { sceneId: item.id, contentVersion: comprehension.version, correct: false },
+      { sceneId: item.id, contentVersion: comprehension.version, correct: true },
+      { sceneId: item.id, contentVersion: comprehension.version, correct: null },
+    ]);
+    for (const attempt of after.senseiCafe.attempts) {
+      assert.deepEqual(Object.keys(attempt).sort(), ['contentVersion', 'correct', 'createdAt', 'id', 'sceneId', 'sequence']);
+    }
+
+    await server.stop();
+    server = await launch(root, workspace);
+    const restored = await api(server, path);
+    assert.deepEqual(restored.items, initial.items);
+    assert.deepEqual(restored.dictation, initial.dictation);
+    assert.deepEqual(restored.comprehension.items.find(exercise => exercise.id === item.id).feedback, review.feedback);
+    assert.equal(restored.comprehension.items.find(exercise => exercise.id === untouched.id).feedback, null);
+    assert.deepEqual(await api(server, path, pending), review);
+    assert.deepEqual(await api(server, path, wrong), mismatch);
     assert.deepEqual(await api(server, 'progress/export'), after);
   } finally {
     await server?.stop();

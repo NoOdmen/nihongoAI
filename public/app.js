@@ -1060,10 +1060,11 @@ function readRoute() {
         : cafe && ['free', 'check-cafe', '1'].includes(conversationValue)
           ? conversationValue === '1' ? 'standard' : conversationValue : null;
       const dialogue = cafe && !conversation && params.get('dialogue') === '1';
+      const listening = params.get('listen');
       const guided = !exercise && !conversation && !dialogue && params.get('classic') !== '1' && guidedLessonIds.has(lesson.id)
         ? params.get('guided') === 'delayed' ? 'delayed' : 'main' : null;
       return { page, lesson, exercise, guided, dialogue, conversation,
-        listeningMode: dialogue && params.get('listen') === 'dictation' ? 'dictation' : undefined,
+        listeningMode: dialogue && ['dictation', 'comprehension'].includes(listening) ? listening : undefined,
         openReview: Boolean(conversation) && params.get('review') === '1' };
     }
   }

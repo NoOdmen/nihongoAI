@@ -5,7 +5,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { assessmentContentHash } from '../lib/course-assessment.mjs';
-import { gradeSenseiDictation, loadSenseiDictation, loadSenseiListening, verifySenseiDictation, verifySenseiListening } from '../lib/sensei-listening.mjs';
+import {
+  gradeSenseiComprehension, gradeSenseiDictation, loadSenseiComprehension, loadSenseiDictation, loadSenseiListening,
+  verifySenseiComprehension, verifySenseiDictation, verifySenseiListening,
+} from '../lib/sensei-listening.mjs';
 import { validateSourceRegistry } from '../lib/source-registry.mjs';
 
 const cafe = { id: 'tea-order', opening: { ja: 'いらっしゃいませ。' }, closing: { ja: 'はい、かしこまりました。' } };
@@ -13,18 +16,18 @@ const sha256 = contents => createHash('sha256').update(contents).digest('hex');
 const version = 'sensei-listening-v1';
 
 function register(raw) {
-  const dictation = raw.version === 'sensei-dictation-v1';
+  const bank = raw.version.replace(/-v\d+$/u, '');
   const rights = { status: 'approved', evidence: 'Авторские материалы для теста.', study: true, assessment: true, redistribution: true };
   return validateSourceRegistry({
     formatVersion: 1,
     sources: [{
-      id: dictation ? 'nihongoai-sensei-dictation' : 'nihongoai-sensei-listening',
+      id: 'nihongoai-' + bank,
       title: 'Аудирование в чайной', owner: 'NihongoAI', format: 'json',
       editions: [{
-        version: raw.version, locator: dictation ? 'knowledge/sensei-dictation.json' : 'knowledge/sensei-listening.json',
+        version: raw.version, locator: 'knowledge/' + bank + '.json',
         rights, sha256: assessmentContentHash(raw),
         chapters: [{
-          id: dictation ? 'sensei-dictation' : 'cafe-listening', title: 'Чайная', status: 'reviewed',
+          id: bank === 'sensei-listening' ? 'cafe-listening' : bank, title: 'Чайная', status: 'reviewed',
           fragments: raw.items.map((item, index) => ({
             id: item.id, status: 'verified', sha256: assessmentContentHash(item),
             position: { kind: 'json-pointer', pointer: '/items/' + index },
@@ -88,6 +91,74 @@ test('диктант отклоняет несовместимую расшиф�
   const registry = register(raw);
   registry.sources[0].editions[0].chapters[0].fragments[0].position.pointer = '/items/9';
   assert.throws(() => verifySenseiDictation(raw, registry, mediaDir), /зарегистрированным фрагментом/u);
+});
+
+async function comprehensionFixture(t) {
+  const mediaDir = await mkdtemp(join(tmpdir(), 'nihongo-sensei-comprehension-'));
+  t.after(() => rm(mediaDir, { recursive: true, force: true, maxRetries: 3 }));
+  const filename = join(mediaDir, 'sensei-comprehension.json');
+  const files = new Map();
+  const items = Array.from({ length: 6 }, (_, index) => {
+    const id = 'sensei-comprehension-0' + (index + 1);
+    const file = id + '.mp3';
+    const bytes = Buffer.from('synthetic MP3 bytes for ' + id);
+    files.set(file, bytes);
+    return { id, prompt: 'Что заказал посетитель?', audio: { file, durationMs: 2000, sha256: sha256(bytes),
+      transcript: '緑茶を二杯ください。', label: 'Послушать фразу' },
+      accepted: ['две чашки зелёного чая', 'два зелёных чая', '2'], misconceptions: ['одна чашка зелёного чая'],
+      expected: 'Две чашки зелёного чая.', translation: 'Две чашки зелёного чая, пожалуйста.',
+      explanation: '二杯 означает две чашки.' };
+  });
+  const raw = { version: 'sensei-comprehension-v1', items };
+  await Promise.all([...files].map(([file, bytes]) => writeFile(join(mediaDir, file), bytes)));
+  await writeFile(filename, JSON.stringify(raw));
+  return { filename, mediaDir, raw, files };
+}
+
+test('Открытая оценка сравнивает целые фразы и различает самопроверку и невалидный ввод', async t => {
+  const { filename, mediaDir, raw, files } = await comprehensionFixture(t);
+  const bank = loadSenseiComprehension(filename, register(raw), mediaDir);
+  const [item] = bank.items;
+  assert.equal(bank.version, raw.version);
+  assert.deepEqual(bank.assets, files);
+  assert.equal(item.source.sourceId, 'nihongoai-sensei-comprehension');
+  assert.equal(item.source.position.pointer, '/items/0');
+  for (const answer of ['　ДВЕ ЧАШКИ—ЗЕЛЕНОГО ЧАЯ!', 'два   зелёных чая.', '２']) {
+    assert.equal(gradeSenseiComprehension(item, answer), true);
+  }
+  assert.equal(gradeSenseiComprehension(item, 'ОДНА чашка: зеленого чая.'), false);
+  for (const answer of ['зелёный чай', 'Он заказал две чашки зелёного чая', 'одна чашка зелёного чая, затем ещё одна',
+    '茶を二杯', 'Two cups of green tea', '3']) {
+    assert.equal(gradeSenseiComprehension(item, answer), null);
+  }
+  for (const answer of ['！…', '', '　', '😀', 'чай\u202e', 'чай\n', 'чай\u0000', 'чай\ud800', 'а'.repeat(241), 2]) {
+    assert.equal(gradeSenseiComprehension(item, answer), undefined);
+  }
+});
+
+test('Манифест понимания речи отклоняет пересечения списка, негодные ключи и неподтверждённое аудио', async t => {
+  const { mediaDir, raw } = await comprehensionFixture(t);
+  for (const [change, reason] of [
+    [copy => { copy.items = []; }, /число заданий/u],
+    [copy => { copy.items[0].id = copy.items[1].id; }, /Некорректное задание/u],
+    [copy => { copy.items[0].accepted = []; }, /число проверенных ответов/u],
+    [copy => { copy.items[0].accepted = Array(25).fill('ответ'); }, /число проверенных ответов/u],
+    [copy => { copy.items[0].misconceptions = Array(25).fill('ошибка'); }, /число проверенных ответов/u],
+    [copy => { copy.items[0].misconceptions.push('ДВЕ чашки — зеленого чая!'); }, /Пересекаются списки/u],
+    [copy => { copy.items[0].accepted.push('ДВЕ чашки — зеленого чая!'); }, /формулировки ответов/u],
+    [copy => { copy.items[0].misconceptions.push('...'); }, /формулировки ответов/u],
+    [copy => { copy.items[0].expected = 'Две чашки кофе'; }, /Ожидаемый ответ/u],
+    [copy => { copy.items[0].audio.file = '../sensei-comprehension-01.mp3'; }, /имя файла/u],
+    [copy => { copy.items[0].audio.sha256 = '0'.repeat(64); }, /Контрольная сумма аудио/u],
+  ]) {
+    const copy = structuredClone(raw);
+    change(copy);
+    const registry = copy.items[0]?.id === copy.items[1]?.id ? register(raw) : register(copy);
+    assert.throws(() => verifySenseiComprehension(copy, registry, mediaDir), reason);
+  }
+  const registry = register(raw);
+  registry.sources[0].editions[0].chapters[0].fragments[0].position.pointer = '/items/8';
+  assert.throws(() => verifySenseiComprehension(raw, registry, mediaDir), /зарегистрированным фрагментом/u);
 });
 
 async function fixture(t) {

@@ -233,6 +233,8 @@ try {
       content: '#sensei-cafe details summary', text: 'Аудирование' },
     { id: 'dictation', hash: '#/lesson/cafe-order?dialogue=1&listen=dictation', heading: 'Диалог с Sensei',
       content: '#sensei-cafe details[open] #sensei-listening-dictation' },
+    { id: 'comprehension', hash: '#/lesson/cafe-order?dialogue=1&listen=comprehension', heading: 'Диалог с Sensei',
+      content: '#sensei-cafe details[open] #sensei-listening-comprehension' },
     { id: 'listening-check', hash: '#/recovery/listening', heading: 'Оценка по навыкам', content: '[data-recovery-form="start"]' },
     { id: 'phonetics', hash: '#/phonetics', heading: 'Практика произношения', content: '[data-phonetics-section]' },
     { id: 'repeat', hash: '#/review', heading: 'Повторение ошибок', content: '#cards-title' },

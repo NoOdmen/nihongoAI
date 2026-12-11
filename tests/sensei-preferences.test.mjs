@@ -130,7 +130,11 @@ test('изменение настроек после миграции v23 пер
     }
     {
       using database = new DatabaseSync(file);
-      database.exec('DROP TABLE sensei_preferences; PRAGMA user_version = 23;');
+      database.exec(`
+        ALTER TABLE sensei_cafe_attempts DROP COLUMN needs_review;
+        DROP TABLE sensei_preferences;
+        PRAGMA user_version = 23;
+      `);
     }
     let saved;
     const migrated = openProgress(file, course);
@@ -147,7 +151,6 @@ test('изменение настроек после миграции v23 пер
     for (const directory of [source, restored]) {
       const path = join(directory, progressFilename);
       using database = new DatabaseSync(path, { readOnly: true });
-      assert.equal(progressSchemaVersion, 24);
       assert.equal(database.prepare('PRAGMA user_version').get().user_version, progressSchemaVersion);
       const reloaded = openProgress(path, course);
       try {

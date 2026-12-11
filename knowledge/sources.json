@@ -4519,6 +4519,89 @@
           ]
         }
       ]
+    },
+    {
+      "id": "nihongoai-sensei-comprehension",
+      "title": "Авторские аудиоситуации Sensei",
+      "owner": "NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "sensei-comprehension-v1",
+          "locator": "knowledge/sensei-comprehension.json",
+          "sha256": "474c2933c1da20d6b915d21a8aed655e07e421aa3661aec541501f207b7f6427",
+          "rights": {
+            "status": "approved",
+            "study": true,
+            "assessment": true,
+            "redistribution": true,
+            "evidence": "Авторские аудиоситуации NihongoAI для кафе и встречи. Локальный синтез VOICEVOX Nemo 0.26.0, стили 女声1（ノーマル） 10005 и 男声1（ノーマル） 10001. Озвучка используется с атрибуцией VOICEVOX Nemo. Использование в машинном обучении запрещено. https://voicevox.hiroshiba.jp/nemo/term/"
+          },
+          "chapters": [
+            {
+              "id": "sensei-comprehension",
+              "title": "Понимание смысла реплик на слух",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "sensei-comprehension-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/0"
+                  },
+                  "sha256": "13f27d515d0ee31bc667456ee3c209a58567d7be59a780feeaf4b46db3ef13ad"
+                },
+                {
+                  "id": "sensei-comprehension-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/1"
+                  },
+                  "sha256": "a64818a8c19d2a25e1c9a3f4ca958c0b55ceaacbd21f0b0064a1be03ed64c610"
+                },
+                {
+                  "id": "sensei-comprehension-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/2"
+                  },
+                  "sha256": "b57c5d10616f14e067992baef4d50bba25608c47cc57e73f3fc2319de918e7fc"
+                },
+                {
+                  "id": "sensei-comprehension-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/3"
+                  },
+                  "sha256": "e4fee60e9c57717dcbdccee25180dd4494022c96f3726d968eb725162ad12828"
+                },
+                {
+                  "id": "sensei-comprehension-05",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/4"
+                  },
+                  "sha256": "cf5082484eefbc01158dd464083287f525152107cbc11d97ed7b4c6d8329fd91"
+                },
+                {
+                  "id": "sensei-comprehension-06",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/5"
+                  },
+                  "sha256": "b632a4bc8c526606ee5e6c469c7ed1fedd306aa1cc60742f7fb8d8259a245040"
+                }
+              ]
+            }
+          ]
+        }
+      ]
     }
   ]
 }
