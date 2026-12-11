@@ -60,6 +60,110 @@ test('явные паузы разделяют две письменности �
   }
 });
 
+test('короткий перепад выделяет две части и оставляет подтверждённый текст и порядок цельной записи', async () => {
+  const shortRu = speech(0.52, 130);
+  const shortJa = speech(0.58, 620);
+  const shortPause = Buffer.alloc(1600);
+  for (const [before, after, whole, beforeText, afterText, expected] of [
+    [shortRu, shortJa, 'Скажите, пожалуйста.', 'Пожалуйста, скажите.', ja, 'Скажите, пожалуйста. ' + ja],
+    [shortJa, shortRu, ja, '冷たい紅茶お願いします。', 'Скажите.', ja + ' Скажите.'],
+  ]) {
+    const pcm = Buffer.concat([before, shortPause, after]);
+    const { decode, calls } = decoder([whole, beforeText, afterText]);
+    assert.equal(await recognizeSenseiLanguage({ language: 'mixed', pcm, decode }), expected);
+    assert.equal(calls.length, 3);
+    assert.ok(calls.every(({ language }) => language === 'auto'));
+    assert.deepEqual(calls[1].pcm.subarray(0, before.length), before);
+    assert.deepEqual(calls[2].pcm.subarray(-after.length), after);
+  }
+});
+
+test('компактный разбор требует устойчивого перепада, двух письменностей и согласованной расшифровки', async () => {
+  const shortRu = speech(0.52, 130);
+  const shortJa = speech(0.58, 620);
+  const shortPause = Buffer.alloc(1600);
+  const pcm = Buffer.concat([shortRu, shortPause, shortJa]);
+  const whole = 'Сколько стоит?';
+  const cases = [
+    [Buffer.alloc(rate * 4), [whole]],
+    [Buffer.concat([shortRu, shortJa]), [whole]],
+    [Buffer.concat([shortRu, shortPause, shortRu]), [whole]],
+    [pcm, [whole, 'Сколько?', ja]],
+    [pcm, [whole, whole, 'Чай с собой.']],
+    [pcm, [whole, whole, 'ご注文の商品は受付でお渡ししますのでこちらで少しお待ちください。']],
+  ];
+  for (const [audio, replies] of cases) {
+    const { decode, calls } = decoder(replies);
+    assert.equal(await recognizeSenseiLanguage({ language: 'mixed', pcm: audio, decode }), whole);
+    assert.equal(calls.length, replies.length);
+  }
+});
+
+const alternateFirst = speech(0.82, 130);
+const alternateAnchor = Buffer.concat([alternateFirst, pause, speech(0.45, 130)]);
+const alternateLast = Buffer.concat([speech(0.27, 620), speech(0.29, 130)]);
+const alternatePcm = Buffer.concat([alternateAnchor, Buffer.alloc(6080), alternateLast]);
+
+test('после латиницы в первом участке один другой разрез укладывается в четыре декодирования', async () => {
+  const whole = 'Я буду пить здесь. Я буду пить здесь.';
+  const { calls, decode } = decoder([whole, "Y’a beau de pince.", 'Я буду пить здесь.', '東口。']);
+  assert.equal(await recognizeSenseiLanguage({ language: 'mixed', pcm: alternatePcm, decode }), whole + ' 東口。');
+  assert.equal(calls.length, 4);
+  assert.ok(calls.every(({ language }) => language === 'auto'));
+  assert.deepEqual(calls[1].pcm.subarray(0, alternateFirst.length), alternateFirst);
+  assert.ok(calls[1].pcm.length < alternateAnchor.length);
+  const padding = rate * 0.02 * 2;
+  assert.equal(calls[2].pcm.length, alternateAnchor.length + padding);
+  assert.equal(calls[3].pcm.length, alternateLast.length + padding);
+  assert.deepEqual(calls[2].pcm.subarray(0, alternateAnchor.length), alternateAnchor);
+  assert.deepEqual(calls[3].pcm.subarray(-alternateLast.length), alternateLast);
+
+  const primary = decoder([whole, 'Я буду пить здесь.', '東口。']);
+  assert.equal(await recognizeSenseiLanguage({ language: 'mixed', pcm: alternatePcm, decode: primary.decode }),
+    'Я буду пить здесь. 東口。');
+  assert.equal(primary.calls.length, 3);
+});
+
+test('резерв требует значимой латиницы, сильной паузы и подтверждения якоря', async () => {
+  const whole = 'Я буду пить здесь.';
+  const english = 'Y’a beau de pince.';
+  const weakPause = Buffer.concat([alternateAnchor, Buffer.alloc(4160), alternateLast]);
+  const cases = [
+    [weakPause, [whole, english]],
+    [alternatePcm, [whole, 'ok']],
+    [alternatePcm, [whole, 'Y’a beau de pince здесь.']],
+    [alternatePcm, [whole, english, whole, 'Я буду есть там.']],
+    [alternatePcm, [whole, english, 'Хочу заказать чай.', '東口。']],
+    [alternatePcm, [whole, english, whole, Object.assign(new Error('timeout'), { status: 504 })]],
+  ];
+  for (const [pcm, replies] of cases) {
+    const { decode, calls } = decoder(replies);
+    assert.equal(await recognizeSenseiLanguage({ language: 'mixed', pcm, decode }), whole);
+    assert.equal(calls.length, replies.length);
+  }
+});
+
+test('отмена на первом резервном участке не запускает второй', async () => {
+  const controller = new AbortController();
+  const waiting = Promise.withResolvers();
+  const initialized = Promise.withResolvers();
+  let calls = 0;
+  const result = recognizeSenseiLanguage({ language: 'mixed', pcm: alternatePcm, signal: controller.signal,
+    async decode(language, pcm, { signal }) {
+      assert.equal(signal, controller.signal);
+      if (++calls === 1) return ru;
+      if (calls === 2) return 'Y’a beau de pince.';
+      initialized.resolve();
+      return waiting.promise;
+    },
+  });
+  await Promise.race([initialized.promise, result]);
+  controller.abort();
+  waiting.resolve(ru);
+  await assert.rejects(result, { name: 'AbortError' });
+  assert.equal(calls, 3);
+});
+
 test('смена акустики важнее длинной паузы между словами на одном языке', async () => {
   const internalPause = Buffer.alloc(11520);
   const russianPhrase = Buffer.concat([russianPcm, internalPause, russianPcm]);

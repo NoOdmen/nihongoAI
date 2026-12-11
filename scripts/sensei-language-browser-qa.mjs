@@ -30,8 +30,11 @@ try {
   const errors = [];
   const attempts = [];
   const russianRequests = ['Повторите медленнее.', 'Дайте подсказку.'];
-  const mixed = 'Спасибо. 冷たい紅茶をお願いします。';
   const japaneseAnswer = '冷たい紅茶をお願いします。';
+  const mixedBatch = 'Повторите медленнее. ' + japaneseAnswer;
+  const mixedStream = japaneseAnswer + ' Дайте подсказку.';
+  const streamPartial = japaneseAnswer + ' Дайте';
+  const observation = { durationMs: 3200, pauseCount: 2, pauseMs: 900, longestPauseMs: 500 };
   let canTranscribe = false;
   let batchCalls = 0;
   let hintCalls = 0;
@@ -61,19 +64,23 @@ try {
   });
   await page.route('**/api/sensei-conversation/transcribe', async route => {
     const headers = route.request().headers();
-    assert.equal(headers['x-nihongo-voice-language'], 'ru');
+    const index = batchCalls++;
+    const mixed = index === russianRequests.length;
+    const expectedLanguage = mixed ? 'mixed' : 'ru';
+    assert.equal(headers['x-nihongo-voice-language'], expectedLanguage);
     assert.equal(headers['x-nihongo-step-id'], 'order-tea');
     assert.match(headers['content-type'], /^audio\/(ogg|webm|mp4)(?:;|$)/u);
     assert.ok(route.request().postDataBuffer()?.length);
-    const text = russianRequests[batchCalls++];
+    const text = mixed ? mixedBatch : russianRequests[index];
     assert.ok(text);
     await route.fulfill({ json: { profileId: headers['x-nihongo-profile-id'], sessionId: headers['x-nihongo-session-id'],
-      stepId: 'order-tea', language: 'ru', text } });
+      stepId: 'order-tea', language: expectedLanguage, text, ...(mixed ? { observation } : {}) } });
   });
   function streamPayload() {
     return { ...stream.binding, stream: { id: stream.id, status: stream.status, nextSequence: stream.sequence,
-      partial: stream.sequence >= 2 && stream.status !== 'done' ? 'Спасибо. 冷たい紅茶' : '',
-      ...(stream.status === 'done' ? { text: mixed } : {}) } };
+      partial: stream.sequence >= 2 && stream.status !== 'done' ? streamPartial : '',
+      observation,
+      ...(stream.status === 'done' ? { text: mixedStream } : {}) } };
   }
   await page.route('**/api/sensei-conversation/stream', async route => {
     const { action, language, profileId, sessionId, stepId, streamId, sequence } = route.request().postDataJSON();
@@ -92,6 +99,9 @@ try {
     }
     if (action === 'finish') {
       assert.equal(sequence, stream.sequence);
+      stream.status = 'finishing';
+      stream.finishedAt = Date.now();
+    } else if (action === 'status' && stream.status === 'finishing' && Date.now() - stream.finishedAt > 800) {
       stream.status = 'done';
     }
     await route.fulfill({ json: streamPayload() });
@@ -114,21 +124,47 @@ try {
   const draft = () => page.locator('#sensei-conversation-answer');
   const batch = () => page.locator('.sensei-conversation-voice');
   const panel = () => page.locator('.sensei-stream-panel');
+  const observations = target => target.locator('[data-speech-observation]');
   const sounds = () => page.evaluate(() => globalThis.languageQa.sounds);
   async function use(control) {
     await control.focus();
     await page.keyboard.press('Enter');
   }
-  async function requestRussianCommand() {
+  async function requestBatchPreview() {
     await use(button('Начать запись'));
     await button('Остановить запись').waitFor();
     await page.evaluate(() => new Promise(resolve => setTimeout(resolve, 350)));
     await use(button('Остановить запись'));
+    assert.equal(await observations(batch()).count(), 0);
     await use(button('Распознать на этом устройстве'));
     const insert = batch().getByRole('button', { name: 'Вставить текст', exact: true });
     await insert.waitFor();
+    return insert;
+  }
+  async function requestRussianCommand() {
+    const insert = await requestBatchPreview();
     await use(insert);
     await page.getByRole('heading', { name: 'Распознана голосовая команда', exact: true }).waitFor();
+  }
+
+  async function checkFinalObservation(target) {
+    const details = observations(target);
+    const summary = details.locator('summary');
+    await summary.waitFor();
+    assert.equal(await summary.innerText(), 'Длительность и паузы');
+    assert.equal(await details.evaluate(node => node.open), false);
+    await summary.focus();
+    await page.keyboard.press('Space');
+    await details.getByText('Длительность реплики — 3,2 с.', { exact: true }).waitFor();
+    await details.getByText('Тихие промежутки от 0,4 с внутри реплики — 2, всего 0,9 с.', { exact: true }).waitFor();
+  }
+
+  async function assertUnsubmittedMix() {
+    assert.equal(await button('Выполнить команду').count(), 0);
+    assert.equal(await page.getByRole('heading', { name: 'Пауза', exact: true }).count(), 0);
+    assert.deepEqual(await sounds(), []);
+    assert.equal(hintCalls, 1);
+    assert.equal(attempts.length, 0);
   }
 
   await page.goto(server.url + '/#/lesson/cafe-order?conversation=1');
@@ -175,17 +211,43 @@ try {
   assert.equal(await page.evaluate(() => globalThis.languageQa.microphones), 0);
 
   await language().selectOption('mixed');
+  const beforeMixed = await api('progress/export');
+  const batchInsert = await requestBatchPreview();
+  assert.equal(await batch().locator('.sensei-voice-transcript').innerText(), mixedBatch);
+  await checkFinalObservation(batch());
+  assert.equal(await draft().inputValue(), 'すみません、');
+  await assertUnsubmittedMix();
+  await use(batchInsert);
+  assert.equal(await draft().inputValue(), mixedBatch);
+  assert.equal(await observations(batch()).count(), 0);
+  await assertUnsubmittedMix();
+
   await use(button('Говорить в потоке'));
-  await panel().getByText('Спасибо. 冷たい紅茶', { exact: true }).waitFor();
+  await panel().getByText(streamPartial, { exact: true }).waitFor();
+  assert.equal(await observations(panel()).count(), 0);
+  assert.equal(await draft().inputValue(), mixedBatch);
   assert.equal(await language().isEnabled(), false);
   assert.equal(await voice().isEnabled(), false);
   await use(button('Закончить реплику'));
+  await panel().getByText('Получаем окончательный текст…', { exact: true }).waitFor();
+  assert.equal(await observations(panel()).count(), 0);
   const insert = panel().getByRole('button', { name: 'Вставить текст', exact: true });
   await insert.waitFor();
+  assert.equal(await panel().locator('[data-stream-text]').innerText(), mixedStream);
+  await checkFinalObservation(panel());
+  assert.equal(await draft().inputValue(), mixedBatch);
+  await assertUnsubmittedMix();
   await use(insert);
-  assert.equal(await draft().inputValue(), mixed);
-  assert.equal(await button('Выполнить команду').count(), 0);
-  assert.equal(attempts.length, 0);
+  assert.equal(await draft().inputValue(), mixedStream);
+  assert.equal(await observations(panel()).count(), 0);
+  await assertUnsubmittedMix();
+  await page.reload();
+  await draft().waitFor();
+  assert.equal(await draft().inputValue(), mixedStream);
+  assert.equal(await page.locator('[data-speech-observation]').count(), 0);
+  assert.equal(await language().inputValue(), 'mixed');
+  await assertUnsubmittedMix();
+  assert.deepEqual(await api('progress/export'), beforeMixed);
   await draft().fill(japaneseAnswer);
   await use(button('Отправить ответ'));
   await page.locator('.sensei-conversation p.utterance-ja')
@@ -198,7 +260,7 @@ try {
   assert.deepEqual(after.memory, baseline.memory);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true);
   assert.deepEqual(errors, []);
-  console.log('На 320 px проверены языки и голос, подтверждение русских команд, смешанный поток и одна попытка после отправки.');
+  console.log('На 320 px проверены языки, голос и команды, смешанные обычная и потоковая записи, конечные метрики и одна явная отправка.');
 } finally {
   await browser?.close();
   await server?.stop();
