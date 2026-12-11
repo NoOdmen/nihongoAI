@@ -1,8 +1,12 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { setImmediate } from 'node:timers/promises';
 import test from 'node:test';
+import { readPcmWave } from '../lib/lesson-audio.mjs';
 import { createSenseiVoiceStreams, VoiceStreamError, voiceStreamChunkBytes } from '../lib/sensei-voice-stream.mjs';
+import { measureSpeechRecording } from '../lib/speech-observations.mjs';
 
 const scope = 'profile:session:step';
 const another = 'other:session:step';
@@ -103,6 +107,48 @@ test('длинное молчание и DC не завершают запись
   calls[1].resolve(phrase);
   await setImmediate();
   assert.equal(stream.status(scope, id).text, phrase);
+});
+
+test('наблюдения в финале потока учитывают исходную паузу после сокращения тишины для распознавания', async t => {
+  const media = join(import.meta.dirname, '..', 'public', 'audio');
+  const first = readPcmWave(await readFile(join(media, 'phonetics-small-fire-statement.wav')));
+  const second = readPcmWave(await readFile(join(media, 'phonetics-office-statement.wav')));
+  const gap = 900;
+  const pcm = Buffer.concat([Buffer.alloc(32 * 1100), first, Buffer.alloc(32 * gap), second, Buffer.alloc(32 * 1200)]);
+  const expected = measureSpeechRecording(pcm);
+  assert.ok(expected?.longestPauseMs >= gap, JSON.stringify(expected));
+
+  let finalSamples = 0;
+  const stream = createSenseiVoiceStreams({
+    async transcribe(buffer, { final }) {
+      if (final) finalSamples = buffer.length;
+      return final ? phrase : '紅茶';
+    },
+  });
+  t.after(() => stream.close());
+  const id = randomUUID();
+  stream.open(scope, id);
+  let sequence = 0;
+  for (let offset = 0; offset < pcm.length; offset += 8122) {
+    const packet = pcm.subarray(offset, offset + 8122);
+    const accepted = stream.push(scope, id, sequence, packet);
+    assert.equal(Object.hasOwn(accepted, 'observation'), false);
+    if (sequence === 3) assert.deepEqual(stream.push(scope, id, sequence, packet), accepted);
+    sequence++;
+  }
+  await setImmediate();
+  const partial = stream.status(scope, id);
+  assert.equal(partial.partial, '紅茶');
+  assert.equal(Object.hasOwn(partial, 'observation'), false);
+  assert.equal(Object.hasOwn(stream.finish(scope, id, sequence), 'observation'), false);
+  await setImmediate();
+  const finished = stream.status(scope, id);
+  assert.equal(finished.status, 'done');
+  assert.deepEqual(finished.observation, expected);
+  assert.ok(finalSamples < pcm.length - 32 * (1100 + 1200 + gap));
+  assert.deepEqual(stream.finish(scope, id, sequence).observation, expected);
+  assert.equal(stream.cancel(scope, id), true);
+  assert.throws(() => stream.status(scope, id), statusCode(404));
 });
 
 test('пустая запись остаётся открытой до явного завершения и не вызывает распознаватель', t => {

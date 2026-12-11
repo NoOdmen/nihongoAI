@@ -1,3 +1,5 @@
+import { mountSpeechObservation } from './speech-observations.js';
+
 const audioTypes = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/ogg', 'audio/mp4'];
 const acceptedTypes = new Set(audioTypes.map(type => type.split(';')[0]));
 function stopTracks(stream) {
@@ -39,6 +41,7 @@ export function mountSenseiVoice(root, {
   let clip = null;
   let lookup = null;
   let transcript = '';
+  let observation = null;
   let reviewTicket = null;
   let status = '';
   let error = '';
@@ -51,6 +54,7 @@ export function mountSenseiVoice(root, {
     <div class="sensei-voice-preview" tabindex="-1" hidden>
       <p class="sensei-voice-title">Распознанный текст</p>
       <p class="sensei-voice-transcript" lang="ja"></p>
+      <div data-voice-observation hidden></div>
       <p class="sensei-voice-unscored" hidden>Для этой формулировки пока нет автоматической оценки. Можно записать другой ответ или пропустить.</p>
       <button class="button outline" type="button" data-voice="insert">${speaking ? 'Подтвердить распознавание' : 'Вставить текст'}</button>
     </div>
@@ -69,6 +73,7 @@ export function mountSenseiVoice(root, {
   const errorLine = root.querySelector('.sensei-voice-error');
   const preview = root.querySelector('.sensei-voice-preview');
   const previewText = root.querySelector('.sensei-voice-transcript');
+  const updateObservation = mountSpeechObservation(root.querySelector('[data-voice-observation]'));
   const unscored = root.querySelector('.sensei-voice-unscored');
   const buttons = new Map([...root.querySelectorAll('[data-voice]')].map(button => [button.dataset.voice, button]));
   const current = () => !events.signal.aborted && root.isConnected;
@@ -87,6 +92,7 @@ export function mountSenseiVoice(root, {
     audio.hidden = clip === null;
     preview.hidden = !transcript;
     previewText.textContent = transcript;
+    updateObservation(transcript ? observation : null);
     unscored.hidden = !speaking || reviewTicket !== null;
     buttons.get('insert').hidden = Boolean(speaking) && reviewTicket === null;
     statusLine.textContent = speaking && transcription !== true
@@ -126,6 +132,7 @@ export function mountSenseiVoice(root, {
     lookup?.abort();
     lookup = null;
     transcript = '';
+    observation = null;
     reviewTicket = null;
     if (clip) {
       audio.pause();
@@ -265,6 +272,7 @@ export function mountSenseiVoice(root, {
     const focused = panel.contains(document.activeElement);
     lookup = task;
     transcript = '';
+    observation = null;
     reviewTicket = null;
     status = comparison ? 'Сравниваем записи…' : 'Распознаём запись…';
     error = '';
@@ -297,6 +305,7 @@ export function mountSenseiVoice(root, {
         reviewTicket = data.ticket;
       }
       transcript = data.text.trim();
+      observation = data.observation ?? null;
       previewText.lang = data.language === 'ru' ? 'ru' : data.language === 'mixed' ? 'mul' : 'ja';
       status = '';
     } catch (exception) {
@@ -337,6 +346,8 @@ export function mountSenseiVoice(root, {
       void startRecording(true);
     } else if (action === 'recognize') void recognize();
     else if (action === 'insert' && transcript) {
+      observation = null;
+      updateObservation(null);
       if (speaking) {
         if (reviewTicket !== null) speaking.confirm(reviewTicket);
         return;

@@ -32,7 +32,7 @@ const files = [
   'knowledge/recovery-listening.json',
   'knowledge/recovery-speaking.json', 'lib/recovery-speaking.mjs',
   'lib/recovery-practice.mjs', 'lib/recovery-practice-progress.mjs',
-  'lib/sensei-cafe.mjs', 'lib/sensei-cafe-progress.mjs', 'lib/sensei-listening.mjs', 'lib/sensei-voice.mjs',
+  'lib/sensei-cafe.mjs', 'lib/sensei-cafe-progress.mjs', 'lib/sensei-listening.mjs', 'lib/sensei-voice.mjs', 'lib/speech-observations.mjs',
   'lib/sensei-voice-stream.mjs', 'lib/sensei-voice-language.mjs',
   'knowledge/sensei-cafe.json', 'knowledge/sensei-listening.json',
   'lib/sensei-conversation.mjs', 'lib/sensei-conversation-progress.mjs', 'knowledge/sensei-conversation.json',
@@ -60,7 +60,7 @@ const files = [
   'public/index.html', 'public/style.css', 'public/app.js', 'public/mark.svg', 'public/course.json',
   'public/offline-store.js', 'public/lesson-route.js', 'public/study-focus.js', 'public/recovery.js',
   'public/recovery-audio.js', 'public/recovery-practice.js', 'public/sensei-cafe.js', 'public/sensei-listening.js',
-  'public/sensei-voice.js', 'public/sensei-conversation.js', 'public/phonetics.js', 'public/sw.js',
+  'public/sensei-voice.js', 'public/sensei-conversation.js', 'public/phonetics.js', 'public/speech-observations.js', 'public/sw.js',
   'public/sensei-stream.js', 'public/sensei-stream-capture.js', 'public/sensei-stream-worklet.js', 'public/sensei-voice-controls.js',
 ];
 const course = loadCourse(join(root, 'public/course.json'));

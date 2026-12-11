@@ -1,4 +1,5 @@
 import { openSenseiStreamCapture, supportsSenseiStreamCapture } from './sensei-stream-capture.js';
+import { mountSpeechObservation } from './speech-observations.js';
 
 const endpoint = 'sensei-conversation/stream';
 const cleanupKey = 'nihongo-sensei-stream-cleanup';
@@ -56,6 +57,7 @@ export function mountSenseiStream(root, { request, binding, recognitionLanguage,
     <div class="sensei-stream-preview" data-stream-final hidden>
       <p class="sensei-voice-title">Распознанный текст</p>
       <p lang="ja" data-stream-text></p>
+      <div data-stream-observation hidden></div>
     </div>
     <div class="sensei-voice-actions">
       <button class="button outline" type="button" data-stream="start">Говорить в потоке</button>
@@ -72,6 +74,7 @@ export function mountSenseiStream(root, { request, binding, recognitionLanguage,
   const partial = find('[data-stream-partial]');
   const preview = find('[data-stream-final]');
   const text = find('[data-stream-text]');
+  const updateObservation = mountSpeechObservation(find('[data-stream-observation]'));
   const start = find('[data-stream="start"]');
   const finish = find('[data-stream="finish"]');
   const cancel = find('[data-stream="cancel"]');
@@ -95,6 +98,7 @@ export function mountSenseiStream(root, { request, binding, recognitionLanguage,
     setText(partial, job?.partial || 'Текст появится по мере распознавания.');
     preview.hidden = phase !== 'done';
     setText(text, job?.text ?? '');
+    updateObservation(phase === 'done' ? job.observation : null);
     setText(status, !supported ? 'Потоковая запись недоступна в этом браузере.' : {
       opening: 'Подключаем микрофон…',
       listening: 'Говорите. Закончив, нажмите «Закончить реплику».',
@@ -159,6 +163,7 @@ export function mountSenseiStream(root, { request, binding, recognitionLanguage,
     job = null;
     problem = '';
     if (active) {
+      active.observation = null;
       release(active, true);
       onActive(false);
     }
@@ -212,6 +217,7 @@ export function mountSenseiStream(root, { request, binding, recognitionLanguage,
       const focused = panel.contains(document.activeElement) || document.activeElement === document.body;
       active.phase = 'done';
       active.text = stream.text.trim();
+      active.observation = stream.observation ?? null;
       active.partial = '';
       release(active, false);
       render();

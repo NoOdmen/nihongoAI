@@ -162,6 +162,7 @@ const staticFiles = new Map([
   ['/sensei-listening.js', ['sensei-listening.js', 'text/javascript; charset=utf-8']],
   ['/phonetics.js', ['phonetics.js', 'text/javascript; charset=utf-8']],
   ['/sensei-voice.js', ['sensei-voice.js', 'text/javascript; charset=utf-8']],
+  ['/speech-observations.js', ['speech-observations.js', 'text/javascript; charset=utf-8']],
   ['/study-focus.js', ['study-focus.js', 'text/javascript; charset=utf-8']],
   ['/offline-store.js', ['offline-store.js', 'text/javascript; charset=utf-8']],
   ['/style.css', ['style.css', 'text/css; charset=utf-8']],
@@ -669,9 +670,9 @@ async function transcribeSenseiConversation(request, response) {
   if (openedProfile !== profileId) throw new RequestError(409, 'Открыт другой локальный профиль.');
   conversationStep(store, version, sessionId, stepId);
   const language = conversationLanguage(selection);
-  await transcribeLocalVoice(request, response, text => {
+  await transcribeLocalVoice(request, response, (text, observation) => {
     conversationStep(store, version, sessionId, stepId);
-    return { profileId, sessionId, stepId, language, text };
+    return { profileId, sessionId, stepId, language, text, observation };
   }, { language });
 }
 
@@ -796,8 +797,8 @@ async function respondToVoice(request, response, useAudio, { available, limits, 
 
 function transcribeLocalVoice(request, response, presentResult, { forAssessment = false, language = 'ja' } = {}) {
   return respondToVoice(request, response, async (audio, mediaType, signal) => {
-    const text = await localVoice.transcribe(audio, mediaType, { signal, forAssessment, language });
-    return signal.aborted ? null : presentResult(text);
+    const { text, observation } = await localVoice.transcribe(audio, mediaType, { signal, forAssessment, language, observe: true });
+    return signal.aborted ? null : presentResult(text, observation);
   }, { available: localVoice.enabled, limits: voiceLimits, unavailable: 'Локальное распознавание сейчас недоступно.' });
 }
 
@@ -870,7 +871,7 @@ async function transcribeSenseiCafe(request, response) {
   if (request.headers['x-nihongo-profile-id'] !== profileId) {
     throw new RequestError(409, 'Открыт другой локальный профиль.');
   }
-  await transcribeLocalVoice(request, response, text => ({ profileId, text }));
+  await transcribeLocalVoice(request, response, (text, observation) => ({ profileId, text, observation }));
 }
 
 const speakingScope = ({ profileId, version, exerciseId, revision, blockId }) =>
@@ -903,12 +904,12 @@ async function previewSpeaking(request, response) {
 
   const exercise = currentExercise();
   if (!exercise) throw new RequestError(409, 'Задание уже обновилось. Откройте текущий шаг.');
-  await transcribeLocalVoice(request, response, text => {
+  await transcribeLocalVoice(request, response, (text, observation) => {
     if (currentExercise() !== exercise) throw new RequestError(409, 'Задание уже обновилось. Откройте текущий шаг.');
     const correct = gradeSpeaking(exercise, text);
     const ticket = correct === null ? null :
       speakingReviews.issue(speakingScope({ profileId, version, exerciseId, revision, blockId }), correct);
-    return { profileId, text, ticket };
+    return { profileId, text, ticket, observation };
   }, { forAssessment: true });
 }
 
