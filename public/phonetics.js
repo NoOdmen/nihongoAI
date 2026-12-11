@@ -184,6 +184,7 @@ function phraseRhythm(result) {
 
 function unclearRhythmFeedback(reason) {
   if (reason === 'reference-echo') return 'В записи слышен образец. Попробуйте в наушниках.';
+  if (reason === 'background-noise') return 'Фоновый шум мешает измерить темп и паузы. Попробуйте записать фразу в более тихом месте.';
   if (reason === 'ambiguous-phrase' || reason === 'unaligned') return 'Не удалось надёжно сопоставить фразы. Повторите выбранный образец.';
   return 'Не удалось надёжно сравнить темп и паузы. Попробуйте произнести всю фразу ещё раз.';
 }

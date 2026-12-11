@@ -79,6 +79,11 @@ test('промежуточный сегмент и неверный звуков
   assert.deepEqual(mismatchedVowel, { status: 'unclear', reason: 'unaligned' });
 });
 
+test('долгая гласная среди других звуков не даёт совпадения со словом', () => {
+  const differentWord = pcm([[120, 190], [200, 730], [160, 1220]]);
+  assert.deepEqual(comparePhoneticTiming(differentWord, vowelReferences), { status: 'unclear', reason: 'unaligned' });
+});
+
 test('проверяет формат, длину, уровень сигнала и пригодность эталонов', () => {
   assert.deepEqual(comparePhoneticTiming(null, vowelReferences), { status: 'unclear', reason: 'invalid-samples' });
   assert.deepEqual(comparePhoneticTiming(Buffer.alloc(7), vowelReferences), { status: 'unclear', reason: 'invalid-samples' });

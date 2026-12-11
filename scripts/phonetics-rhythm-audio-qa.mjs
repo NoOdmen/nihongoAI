@@ -124,6 +124,17 @@ try {
   const otherEcho = await compare(await readFile(otherStationSource), 'audio/wav', station, eastExit);
   assert.equal(otherEcho.status, 200);
   assert.equal(otherEcho.result.reason, 'reference-echo');
+
+  const timing = catalog.pairs.find(item => item.id === 't-length');
+  const [short, long] = timing.words;
+  for (const [file, selected] of [
+    ['phonetics-otto.wav', short], ['phonetics-oto.wav', long], ['phonetics-otto-slow.wav', short],
+  ]) {
+    const recorded = await readFile(join(assets, file));
+    const comparison = await compare(recorded, 'audio/wav', timing, selected);
+    assert.deepEqual(comparison, { status: 200, result: { profileId: catalog.profileId,
+      status: 'unclear', reason: 'reference-echo' } }, file);
+  }
   assert.deepEqual(await get('progress/export'), initial);
 
   console.log('Реальный FFmpeg и HTTP проверили темп, паузу в Opus, образец встречи, другой вариант, эхо и неизменный прогресс.');

@@ -97,6 +97,19 @@ test('ритм доступен при неразличимой высоте в 
   });
 });
 
+test('постоянный шум у границ скрывает темп, сохраняя различимую интонацию', () => {
+  const { samples, windows } = phrases.find(word => word.id === 'small-fire-statement');
+  const recording = Buffer.from(samples);
+  let noise = 198901;
+  for (let offset = 0; offset < recording.length; offset += 2) {
+    noise = (Math.imul(noise, 1664525) + 1013904223) >>> 0;
+    recording.writeInt16LE(Math.round(samples.readInt16LE(offset) + 2400 * (noise / 2 ** 32 - 0.5)), offset);
+  }
+  assert.deepEqual(comparePhoneticRhythm(recording, samples, []), { status: 'unclear', reason: 'background-noise' });
+  assert.deepEqual(comparePhoneticPhrase(recording, samples, windows), { pitch: { status: 'measured', direction: 'fall' } });
+  assert.equal(comparePhoneticRhythm(samples, samples, []).rhythm.relativePace, 1);
+});
+
 test('записи других реплик и тишина не возвращают измеренный темп или уверенную высоту', () => {
   for (const reference of phrases) {
     for (const another of phrases.filter(word => word.id !== reference.id)) {

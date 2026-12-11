@@ -995,7 +995,12 @@ async function comparePronunciation(request, response) {
   await respondToVoice(request, response, async (audio, mediaType, signal) => {
     const result = await localVoice.inspectPronunciation(audio, mediaType, samples => {
       if (hasReferenceEcho(samples, reference.samples)) return { status: 'unclear', reason: 'reference-echo' };
-      if (pair) return comparePhoneticTiming(samples, pair.words);
+      if (pair) {
+        const replay = pair.words.some(word => [...word.playback.values()].some(variant =>
+          variant.samples !== reference.samples && hasReferenceEcho(samples, variant.samples)));
+        if (replay) return { status: 'unclear', reason: 'reference-echo' };
+        return comparePhoneticTiming(samples, pair.words);
+      }
       const competingWords = dialogueExercise ? dialoguePronunciationWords : exercise.words;
       const alternatives = competingWords.filter(word => word !== target).map(word => word.samples);
       if (alternatives.some(alternative => hasReferenceEcho(samples, alternative))) {
