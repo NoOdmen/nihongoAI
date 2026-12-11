@@ -564,12 +564,23 @@ function validN5Workload(data, profileId) {
     (value.estimate === null || [value.estimate?.lowerMs, value.estimate?.medianMs, value.estimate?.upperMs]
       .every(ms => Number.isFinite(ms) && ms > 0) &&
       value.estimate.lowerMs <= value.estimate.medianMs && value.estimate.medianMs <= value.estimate.upperMs);
+  const activity = value => typeof value?.id === 'string' && typeof value.title === 'string' &&
+    ['ordinary', 'guided'].includes(value.mode);
+  const lesson = value => value == null || activity(value) &&
+    ['new', 'started', 'complete'].includes(value.status) && count(value.remainingAnswers);
+  const transfer = value => value == null || activity(value) &&
+    ['locked', 'waiting', 'due', 'complete'].includes(value.status) &&
+    (value.dueAt === null || typeof value.dueAt === 'string' && Number.isFinite(Date.parse(value.dueAt)));
+  const lessons = data?.workload?.lessons;
   return data?.formatVersion === 1 && data.profileId === profileId && data.level === 'N5' &&
     [...n5WorkloadStatus.keys()].every(status => count(data.summary?.[status])) &&
     amount(data.workload?.text) && amount(data.workload?.cards) &&
     (data.workload.checks === undefined || amount(data.workload.checks)) &&
+    (lessons === undefined || lessons && amount(lessons.ordinary) && amount(lessons.guided) &&
+      amount(lessons.delayed) && count(lessons.legacyDelayed)) &&
     [data.workload.audio, data.workload.speaking, data.workload.unavailable].every(count) &&
     Array.isArray(data.topics) && data.topics.every(topic => typeof topic?.id === 'string' && typeof topic.title === 'string' &&
+      lesson(topic.lesson) && transfer(topic.transfer) &&
       Array.isArray(topic.skills) && topic.skills.every(skill => typeof skill?.id === 'string' &&
         typeof skill.title === 'string' && n5WorkloadStatus.has(skill.status) && count(skill.freshProbes) &&
         (skill.practice === null || typeof skill.practice?.id === 'string' &&
@@ -608,6 +619,30 @@ function n5WorkloadSkill(skill, topicId) {
     ${next ? `<p>${next}</p>` : ''}</li>`;
 }
 
+function n5WorkloadLesson({ lesson, transfer }) {
+  const lessonState = { new: 'Можно начать', started: 'В процессе', complete: 'Пройден' };
+  const transferState = { locked: 'Откроется через три дня после урока', waiting: 'Ожидает срока', due: 'Доступна', complete: 'Ответ сохранён' };
+  const transferHref = transfer?.mode === 'guided' && lesson ? guidedTransferLink(lesson.id) : '#/transfers';
+  return `${lesson ? `<p data-n5-lesson>
+        <a class="text-link" href="#/lesson/${encodeURIComponent(lesson.id)}${lesson.mode === 'ordinary' ? '?classic=1' : ''}">${escape(lesson.title)}</a>
+        · ${lesson.mode === 'guided' ? 'Пошаговый урок' : 'Обычный урок'} · ${lessonState[lesson.status]}
+        ${lesson.remainingAnswers ? ` · Осталось обязательных ответов — ${format(lesson.remainingAnswers)}` : ''}
+      </p>` : ''}
+      ${transfer ? `<p data-n5-transfer>
+        Отложенная проверка «${escape(transfer.title)}» · ${transferState[transfer.status]}
+        ${transfer.dueAt && ['waiting', 'due'].includes(transfer.status) ? ` · ${cardTime(transfer.dueAt)}` : ''}
+        ${transfer.status === 'due' ? ` · <a class="text-link" href="${escape(transferHref)}">Открыть проверку</a>` : ''}
+      </p>` : ''}`;
+}
+
+function n5WorkloadLessonAmounts(lessons) {
+  if (!lessons) return '';
+  return `${lessons.ordinary.count ? n5WorkloadAmount('Ответы в обычных уроках', lessons.ordinary) : ''}
+    ${lessons.guided.count ? n5WorkloadAmount('Ответы в пошаговых уроках', lessons.guided) : ''}
+    ${lessons.delayed.count ? n5WorkloadAmount('Ответы в отложенных проверках пошаговых уроков', lessons.delayed) : ''}
+    ${lessons.legacyDelayed ? `<p>Назначенные проверки после обычных уроков — <strong>${format(lessons.legacyDelayed)}</strong> · Отдельных замеров времени пока нет</p>` : ''}`;
+}
+
 function renderN5Workload(active) {
   if (planView !== active || offline.profileId !== active.profileId || readRoute().page !== 'plan') return;
   const panel = main.querySelector('#n5-workload-results');
@@ -625,12 +660,15 @@ function renderN5Workload(active) {
         Без проверенных заданий — ${format(summary.uncovered)}</p>
       ${n5WorkloadAmount('Текстовые ответы', workload.text)}
       ${workload.checks ? n5WorkloadAmount('Текстовые задания для проверки навыков', workload.checks) : ''}
+      ${n5WorkloadLessonAmounts(workload.lessons)}
+      ${workload.lessons ? '<p class="meta">Показаны уроки, связанные с темами этой карты. Ориентиры по ним охватывают время ответов.</p>' : ''}
       ${n5WorkloadAmount('Общие повторения карточек в вашем профиле', workload.cards)}
       <p class="meta">Ориентир учитывает по одному ответу на доступный текстовый блок, ${workload.checks ?
         'оставшиеся свежие задания для проверки навыков и ' : ''}по одной оценке на карточку к повторению.</p>
       <p class="meta">Слуховых блоков — ${format(workload.audio)} · Речевых — ${format(workload.speaking)} ·
         Сейчас недоступно — ${format(workload.unavailable)}</p>
       <ul class="study-activity-days">${topics.map(topic => `<li><h3>${escape(topic.title)}</h3>
+        ${n5WorkloadLesson(topic)}
         <ul class="coverage-skill-list">${topic.skills.map(skill => n5WorkloadSkill(skill, topic.id)).join('')}</ul></li>`).join('')}</ul>`;
   }
   if (restoreFocus) panel.querySelector('button, [tabindex="-1"]')?.focus();

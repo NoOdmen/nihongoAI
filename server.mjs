@@ -1392,6 +1392,22 @@ async function localStudyActivity(request) {
   return period.summarize(await progress.studyActivity(period));
 }
 
+function n5LessonPaceItems(level) {
+  const items = new Map();
+  const related = new Set(level.topics.map(topic => topic.lessonId));
+  for (const lesson of course.lessons) {
+    if (!related.has(lesson.id)) continue;
+    for (const { id } of lesson.exercises) items.set('lesson:' + id, course.version);
+    const route = lessonRoutes.get(lesson.id);
+    if (!route) continue;
+    for (const { id } of [...route.words.checks, ...route.kanji.checks, ...route.grammar.checks, route.reinforcement]) {
+      items.set(`guided:${lesson.id}/${id}`, route.version);
+    }
+    items.set(`delayed:${lesson.id}/${route.delayed.id}`, route.version);
+  }
+  return items;
+}
+
 function localN5Workload(request) {
   const diagnostics = progress.recoveryProgress;
   const practice = progress.recoveryPracticeProgress;
@@ -1399,16 +1415,24 @@ function localN5Workload(request) {
   const period = activityPeriod(request);
   const level = coverage.levels.find(item => item.id === 'N5');
   const history = progress.studyActivity(period);
+  const lessonPaceItems = n5LessonPaceItems(level);
   const events = history.events.filter(event => {
     if (event.paceKind === 'cards') return true;
     if (event.paceKind === 'recoveryCheck') {
       return event.paceVersion === recoveryBank.version && recoveryBank.questions.get(event.paceItem)?.level === 'N5';
     }
-    if (event.paceKind !== 'skillPractice') return false;
-    const block = recoveryPractice.blocks.get(event.paceItem);
-    return block?.level === 'N5' && event.paceVersion === block.version;
+    if (event.paceKind === 'skillPractice') {
+      const block = recoveryPractice.blocks.get(event.paceItem);
+      return block?.level === 'N5' && event.paceVersion === block.version;
+    }
+    return event.paceVersion != null && lessonPaceItems.get(event.paceKind + ':' + event.paceItem) === event.paceVersion;
   });
   const { pace } = period.summarize({ ...history, events, delayedResults: [] });
+  const lessonWork = {
+    course, lessonRoutes, progress: progress.snapshot(),
+    guidedStates: new Map([...lessonRoutes].map(([id, route]) => [id, progress.lessonRouteProgress.get(id, route.version)])),
+    transfers: new Map(currentTransferSchedule().map(row => [row.lessonId, row])),
+  };
   return {
     formatVersion: 1,
     profileId: history.profileId,
@@ -1419,6 +1443,7 @@ function localN5Workload(request) {
       voiceAvailable: voiceAvailability.transcription,
       dueCards: progress.listCards().summary.due,
       pace: pace.periods[30],
+      lessonWork,
     }),
   };
 }

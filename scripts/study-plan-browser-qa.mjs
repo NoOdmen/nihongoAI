@@ -116,6 +116,17 @@ try {
   const workload = page.locator('#n5-workload-results');
   await workload.getByText(/Проверить — 44/u).waitFor();
   await workload.getByText(/Текстовые задания для проверки навыков — 72 · Пока мало замеров/u).waitFor();
+  await workload.getByText(/Ответы в обычных уроках/u).waitFor();
+  await workload.getByText(/Ответы в пошаговых уроках/u).waitFor();
+  const introLesson = workload.locator('[data-n5-lesson]').filter({ has: page.locator('a[href="#/lesson/introductions?classic=1"]') });
+  await introLesson.getByText(/Обычный урок · В процессе/u).waitFor();
+  await workload.locator('[data-n5-transfer]').filter({ hasText: 'Вопрос на волонтёрской встрече' })
+    .getByText(/Откроется через три дня после урока/u).waitFor();
+  await introLesson.getByRole('link', { name: 'Знакомство', exact: true }).click();
+  await page.getByRole('heading', { level: 1, name: 'Знакомство' }).waitFor();
+  await openPlan(page);
+  assert.equal((await plan(page)).minutes, 10);
+  await page.getByText('Практика по темам N5', { exact: true }).click();
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true);
   await workload.locator('a[href="#/recovery/grammar?level=N5&topic=introductions"]').click();
   await level.waitFor();
