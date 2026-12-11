@@ -13,7 +13,9 @@ import { loadSenseiClarificationAudio } from '../lib/sensei-clarification-audio.
 import { loadSenseiPhraseParts } from '../lib/sensei-phrase-parts.mjs';
 import { loadSenseiPronunciation } from '../lib/sensei-pronunciation.mjs';
 import { loadSenseiMeeting } from '../lib/sensei-meeting.mjs';
-import { loadSenseiComprehension, loadSenseiDictation, loadSenseiListening, loadSenseiRetell } from '../lib/sensei-listening.mjs';
+import {
+  loadSenseiComprehension, loadSenseiDictation, loadSenseiListening, loadSenseiListeningTranslations, loadSenseiRetell,
+} from '../lib/sensei-listening.mjs';
 import { loadPhonetics } from '../lib/phonetics-content.mjs';
 import { openCourseGlossary } from '../lib/course-glossary.mjs';
 import { loadSourceRegistry } from '../lib/source-registry.mjs';
@@ -36,7 +38,7 @@ const files = [
   'lib/sensei-voice-stream.mjs', 'lib/sensei-voice-language.mjs',
   'lib/sensei-preferences.mjs', 'lib/sensei-workspace.mjs', 'lib/sensei-repair.mjs', 'lib/sensei-repair-progress.mjs',
   'knowledge/sensei-cafe.json', 'knowledge/sensei-listening.json', 'knowledge/sensei-dictation.json', 'knowledge/sensei-comprehension.json',
-  'knowledge/sensei-retell.json',
+  'knowledge/sensei-retell.json', 'knowledge/sensei-listening-translations.json',
   'lib/sensei-conversation.mjs', 'lib/sensei-conversation-progress.mjs', 'lib/sensei-conversation-hints.mjs', 'lib/sensei-assessment.mjs',
   'knowledge/sensei-conversation.json',
   'lib/sensei-conversation-voices.mjs', 'lib/sensei-free-order.mjs', 'lib/sensei-conversation-review.mjs',
@@ -79,6 +81,7 @@ const { assets: recoveryAudio } = loadRecoveryEditions(join(root, 'knowledge'), 
 const cafe = loadSenseiCafe(join(root, 'knowledge/sensei-cafe.json'), course, registry);
 const listening = loadSenseiListening(join(root, 'knowledge/sensei-listening.json'), cafe, registry, join(root, 'public/audio'));
 const dictation = loadSenseiDictation(join(root, 'knowledge/sensei-dictation.json'), registry, join(root, 'public/audio'));
+loadSenseiListeningTranslations(join(root, 'knowledge/sensei-listening-translations.json'), [listening, dictation], registry);
 const comprehension = loadSenseiComprehension(join(root, 'knowledge/sensei-comprehension.json'), registry, join(root, 'public/audio'));
 const retell = loadSenseiRetell(join(root, 'knowledge/sensei-retell.json'), registry, join(root, 'public/audio'));
 const conversation = loadSenseiConversation(join(root, 'knowledge/sensei-conversation.json'),

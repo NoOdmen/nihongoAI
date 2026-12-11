@@ -7,8 +7,8 @@ import test from 'node:test';
 import { assessmentContentHash } from '../lib/course-assessment.mjs';
 import {
   gradeSenseiComprehension, gradeSenseiDictation, gradeSenseiRetell, loadSenseiComprehension, loadSenseiDictation,
-  loadSenseiListening, loadSenseiRetell, verifySenseiComprehension, verifySenseiDictation, verifySenseiListening,
-  verifySenseiRetell,
+  loadSenseiListening, loadSenseiListeningTranslations, loadSenseiRetell, verifySenseiComprehension, verifySenseiDictation,
+  verifySenseiListening, verifySenseiListeningTranslations, verifySenseiRetell,
 } from '../lib/sensei-listening.mjs';
 import { validateSourceRegistry } from '../lib/source-registry.mjs';
 
@@ -249,6 +249,59 @@ test('Загрузка пересказа отклоняет пересечен�
     change(copy);
     assert.throws(() => verifySenseiRetell(copy, register(copy), mediaDir), reason);
   }
+});
+
+function translationFixture() {
+  const raw = { version: 'sensei-listening-translations-v1', items: [
+    { id: 'cafe-listening-01', version: 'sensei-listening-v1', transcript: '緑茶をください。',
+      translation: 'Дайте, пожалуйста, зелёный чай.' },
+    { id: 'sensei-dictation-01', version: 'sensei-dictation-v1', transcript: 'コーヒーをください。',
+      translation: 'Дайте, пожалуйста, кофе.', explanation: 'Частица を ставится после названия напитка.' },
+  ] };
+  const banks = raw.items.map(({ id, version, transcript }) => ({ version, items: [{ id, audio: { transcript } }] }));
+  return { raw, banks };
+}
+
+test('переводы связываются с исходной версией и точной расшифровкой обоих банков', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'nihongo-listening-translations-'));
+  t.after(() => rm(directory, { recursive: true, force: true, maxRetries: 3 }));
+  const filename = join(directory, 'sensei-listening-translations.json');
+  const { raw, banks } = translationFixture();
+  await writeFile(filename, '\uFEFF' + JSON.stringify(raw));
+  const translations = loadSenseiListeningTranslations(filename, banks, register(raw));
+  assert.deepEqual(translations, new Map(raw.items.map(({ id, version, translation, explanation }) =>
+    [version, new Map([[id, { translation, ...(explanation === undefined ? {} : { explanation }) }]])])));
+  assert.equal(Object.hasOwn(banks[0].items[0], 'translation'), false);
+
+  raw.items[0].explanation = 'Подписанная заметка не заменяет прежний разбор выбора.';
+  assert.deepEqual(verifySenseiListeningTranslations(raw, banks, register(raw)).get(raw.items[0].version).get(raw.items[0].id),
+    { translation: raw.items[0].translation });
+});
+
+test('пакет переводов отклоняет пропуски, повтор, чужие ссылки и неверную подпись', () => {
+  const { raw, banks } = translationFixture();
+  for (const [changes, reason] of [
+    [copy => { copy.items.pop(); }, /покрывать все задания/u],
+    [copy => { copy.items[1].version = 'sensei-listening-v1'; }, /точную версию/u],
+    [copy => { copy.items[1].id = 'sensei-retell-01'; }, /точную версию/u],
+    [copy => { copy.items[0].transcript = '緑茶をください'; }, /точную версию/u],
+    [copy => { copy.items[1].translation = 'Coffee, please.'; }, /русский перевод/u],
+    [copy => { copy.items[1].translation = 'Кофе\u202e'; }, /русский перевод/u],
+    [copy => { delete copy.items[1].explanation; }, /отдельное пояснение/u],
+    [copy => { copy.items[1].explanation = 'Частица を\u202e отмечает объект.'; }, /отдельное пояснение/u],
+    [copy => { copy.items[1].explanation = '«Дайте, пожалуйста, кофе!» Частица を отмечает объект.'; }, /без полного перевода/u],
+  ]) {
+    const copy = structuredClone(raw);
+    changes(copy);
+    assert.throws(() => verifySenseiListeningTranslations(copy, banks, register(copy)), reason);
+  }
+  assert.throws(() => verifySenseiListeningTranslations({ ...raw, items: [raw.items[0], raw.items[0]] }, banks, register(raw)), /Повтор перевода/u);
+  const changedFragment = register(raw);
+  changedFragment.sources[0].editions[0].chapters[0].fragments[1].sha256 = '0'.repeat(64);
+  assert.throws(() => verifySenseiListeningTranslations(raw, banks, changedFragment), /зарегистрированным фрагментом/u);
+  const changedEdition = register(raw);
+  changedEdition.sources[0].editions[0].sha256 = '0'.repeat(64);
+  assert.throws(() => verifySenseiListeningTranslations(raw, banks, changedEdition), /сумма пакета переводов/u);
 });
 
 async function fixture(t) {

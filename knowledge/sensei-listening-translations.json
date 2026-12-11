@@ -1,0 +1,65 @@
+{
+  "version": "sensei-listening-translations-v1",
+  "items": [
+    {
+      "id": "cafe-listening-01",
+      "version": "sensei-listening-v1",
+      "transcript": "お飲み物は、温かい紅茶です。",
+      "translation": "Ваш напиток — горячий чёрный чай."
+    },
+    {
+      "id": "cafe-listening-02",
+      "version": "sensei-listening-v1",
+      "transcript": "お飲み物は、冷たい水です。",
+      "translation": "Ваш напиток — холодная вода."
+    },
+    {
+      "id": "cafe-listening-03",
+      "version": "sensei-listening-v1",
+      "transcript": "こちらは、りんごジュースです。",
+      "translation": "Это яблочный сок."
+    },
+    {
+      "id": "sensei-dictation-01",
+      "version": "sensei-dictation-v1",
+      "transcript": "温かいお茶をください。",
+      "translation": "Горячий чай, пожалуйста.",
+      "explanation": "温かい читается あたたかい, а частица を звучит как お."
+    },
+    {
+      "id": "sensei-dictation-02",
+      "version": "sensei-dictation-v1",
+      "transcript": "コーヒーには砂糖を入れません。",
+      "translation": "В кофе сахар не добавляю.",
+      "explanation": "Слышится にわ, но тематическую частицу пишут は. 入れません передаёт отрицание."
+    },
+    {
+      "id": "sensei-dictation-03",
+      "version": "sensei-dictation-v1",
+      "transcript": "紅茶を二杯、持ち帰りでお願いします。",
+      "translation": "Две чашки чёрного чая с собой, пожалуйста.",
+      "explanation": "二杯 читается にはい, 持ち帰り означает «с собой»."
+    },
+    {
+      "id": "sensei-dictation-04",
+      "version": "sensei-dictation-v1",
+      "transcript": "南口で会いましょう。",
+      "translation": "Давайте встретимся у южного выхода.",
+      "explanation": "南口 читается みなみぐち, а で отмечает место встречи."
+    },
+    {
+      "id": "sensei-dictation-05",
+      "version": "sensei-dictation-v1",
+      "transcript": "午後四時に駅に着きます。",
+      "translation": "Я прибуду на станцию в четыре часа дня.",
+      "explanation": "四時 читается よじ, а 午後 указывает на время после полудня."
+    },
+    {
+      "id": "sensei-dictation-06",
+      "version": "sensei-dictation-v1",
+      "transcript": "明日の朝、駅の入口で待っています。",
+      "translation": "Завтра утром буду ждать у входа на станцию.",
+      "explanation": "入口 и 入り口 читаются いりぐち. Маленькая っ в 待っています отмечает удвоенный согласный перед て."
+    }
+  ]
+}

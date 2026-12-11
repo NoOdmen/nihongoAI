@@ -4,6 +4,9 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import test from 'node:test';
+import { loadCourse } from '../lib/course.mjs';
+import { progressFilename } from '../lib/profile.mjs';
+import { openProgress } from '../lib/progress.mjs';
 import { launch } from '../scripts/qa-server.mjs';
 
 const root = resolve(import.meta.dirname, '..');
@@ -11,10 +14,12 @@ const content = JSON.parse(await readFile(join(root, 'knowledge', 'sensei-listen
 const dictation = JSON.parse(await readFile(join(root, 'knowledge', 'sensei-dictation.json'), 'utf8'));
 const comprehension = JSON.parse(await readFile(join(root, 'knowledge', 'sensei-comprehension.json'), 'utf8'));
 const retell = JSON.parse(await readFile(join(root, 'knowledge', 'sensei-retell.json'), 'utf8'));
+const translationBank = JSON.parse(await readFile(join(root, 'knowledge', 'sensei-listening-translations.json'), 'utf8'));
+const wording = new Map(translationBank.items.map(item => [item.id, item]));
 
-async function api(server, path, input, status = 200) {
+async function api(server, path, input, status = 200, method = 'POST') {
   const response = await fetch(server.url + '/api/' + path, input === undefined ? undefined : {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input),
+    method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input),
   });
   const data = await response.json();
   assert.equal(response.status, status, JSON.stringify(data));
@@ -41,6 +46,7 @@ test('Аудирование выдаёт аудио без расшифровк
         assert.equal(item.feedback, null);
         assert.deepEqual(item.options, exercise.options);
         assert.doesNotMatch(JSON.stringify(item), new RegExp(exercise.audio.transcript, 'u'));
+        assert.equal(JSON.stringify(item).includes(wording.get(item.id).translation), false);
         return [item.audio, exercise.audio];
       }),
     ]) {
@@ -65,6 +71,8 @@ test('Аудирование выдаёт аудио без расшифровк
     assert.deepEqual(saved, retried);
     assert.equal(saved.feedback.correct, true);
     assert.equal(saved.feedback.transcript, item.audio.transcript);
+    assert.equal(saved.feedback.translation, wording.get(item.id).translation);
+    assert.equal(saved.feedback.explanation, item.explanation);
     assert.equal(saved.feedback.source.position.pointer, '/items/0');
     const otherOption = item.options.find(option => option.id !== item.answerId).id;
     await api(server, path, { ...answer, optionId: otherOption }, 409);
@@ -104,6 +112,8 @@ test('Диктант проверяет японский ответ, откры�
       assert.equal(item.feedback, null);
       const { audio } = dictation.items[index];
       assert.equal(JSON.stringify(item).includes(audio.transcript), false);
+      assert.equal(JSON.stringify(item).includes(wording.get(item.id).translation), false);
+      assert.equal(JSON.stringify(item).includes(wording.get(item.id).explanation), false);
       assert.equal(item.audio.url, '/audio/' + audio.file);
       assert.equal(item.audio.durationMs, audio.durationMs);
       const clip = await fetch(server.url + item.audio.url);
@@ -129,10 +139,11 @@ test('Диктант проверяет японский ответ, откры�
     const [wrong, replay] = await Promise.all([api(server, path, first), api(server, path, first)]);
     assert.deepEqual(wrong, replay);
     assert.equal(wrong.version, dictation.version);
-    assert.deepEqual(Object.keys(wrong.feedback).sort(), ['correct', 'createdAt', 'explanation', 'source', 'transcript']);
+    assert.deepEqual(Object.keys(wrong.feedback).sort(), ['correct', 'createdAt', 'explanation', 'source', 'transcript', 'translation']);
     assert.equal(wrong.feedback.correct, false);
     assert.equal(wrong.feedback.transcript, item.audio.transcript);
-    assert.equal(wrong.feedback.explanation, item.explanation);
+    assert.equal(wrong.feedback.translation, wording.get(item.id).translation);
+    assert.equal(wrong.feedback.explanation, wording.get(item.id).explanation);
     assert.equal(wrong.feedback.source.sourceId, 'nihongoai-sensei-dictation');
     assert.equal(wrong.feedback.source.position.pointer, '/items/0');
     assert.deepEqual(await api(server, path, { ...first, answer: '　' + first.answer + '　' }), wrong);
@@ -381,6 +392,122 @@ test('Пересказ открывает отдельные детали пос
     assert.deepEqual(await api(server, path, wrong), mismatch);
     assert.deepEqual(await api(server, path, contradictory), conflict);
     assert.deepEqual(await api(server, 'progress/export'), after);
+  } finally {
+    await server?.stop();
+    await rm(workspace, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  }
+});
+
+test('Настройки аудирования сохраняют языки и отдельные скорости, проверяют ревизию и переживают перезапуск', async () => {
+  const workspace = await mkdtemp(join(tmpdir(), 'nihongo-listening-preferences-http-'));
+  const path = 'sensei-cafe/listening';
+  let server;
+  try {
+    server = await launch(root, workspace);
+    const opening = await api(server, path);
+    const workspaceBefore = (await api(server, 'sensei-workspace')).preferences;
+    const exported = await api(server, 'progress/export');
+    const put = (body, status) => api(server, path + '/preferences', body, status, 'PUT');
+    assert.deepEqual(opening.preferences, { revision: 0, updatedAt: null, showJapanese: false, showRussian: false,
+      rates: { choice: 1, dictation: 1, comprehension: 1, retell: 1 } });
+    const first = { profileId: opening.profileId, revision: 0, showJapanese: true, showRussian: false,
+      rates: { choice: 0.8, dictation: 1, comprehension: 0.8, retell: 1 } };
+    const otherProfile = await put({ ...first, profileId: randomUUID() }, 409);
+    assert.deepEqual(Object.keys(otherProfile), ['error']);
+    for (const change of [
+      { showJapanese: 'true' }, { showRussian: null }, { showRussian: undefined }, { revision: '0' }, { revision: -1 },
+      { rates: { ...first.rates, retell: '0.8' } }, { rates: { ...first.rates, dictation: 1.15 } },
+      { rates: { choice: 1, dictation: 1, comprehension: 1 } }, { rates: { ...first.rates, other: 1 } },
+      { rates: null }, { extra: 'field' },
+    ]) await put({ ...first, ...change }, 400);
+    assert.deepEqual((await api(server, path)).preferences, opening.preferences);
+
+    const [saved, receipt] = await Promise.all([put(first), put(first)]);
+    assert.deepEqual(saved, receipt);
+    assert.equal(saved.profileId, opening.profileId);
+    assert.equal(saved.preferences.revision, 1);
+    assert.ok(Number.isFinite(Date.parse(saved.preferences.updatedAt)));
+    assert.equal(saved.preferences.showJapanese, true);
+    assert.equal(saved.preferences.showRussian, false);
+    assert.deepEqual(saved.preferences.rates, first.rates);
+    assert.deepEqual(await put({ ...first, revision: 1 }), saved);
+
+    const second = { ...first, revision: 1, showJapanese: false, showRussian: true,
+      rates: { choice: 1, dictation: 0.8, comprehension: 1, retell: 0.8 } };
+    const stale = await put({ ...second, revision: 0 }, 409);
+    assert.deepEqual(Object.keys(stale).sort(), ['error', 'preferences', 'profileId']);
+    assert.equal(stale.profileId, opening.profileId);
+    assert.deepEqual(stale.preferences, saved.preferences);
+    const updated = await put(second);
+    assert.equal(updated.preferences.revision, 2);
+    assert.equal(updated.preferences.showJapanese, false);
+    assert.equal(updated.preferences.showRussian, true);
+    assert.deepEqual(updated.preferences.rates, second.rates);
+    assert.deepEqual(await api(server, path), { ...opening, preferences: updated.preferences });
+    assert.deepEqual((await api(server, 'sensei-workspace')).preferences, workspaceBefore);
+    const after = await api(server, 'progress/export');
+    assert.deepEqual(after.preferences, exported.preferences);
+    assert.deepEqual(after.attempts, exported.attempts);
+    assert.deepEqual(after.memory, exported.memory);
+    assert.deepEqual(after.senseiCafe, exported.senseiCafe);
+
+    await server.stop();
+    server = await launch(root, workspace);
+    assert.deepEqual(await api(server, path), { ...opening, preferences: updated.preferences });
+    assert.deepEqual(await put(second), updated);
+    assert.deepEqual((await api(server, 'sensei-workspace')).preferences, workspaceBefore);
+  } finally {
+    await server?.stop();
+    await rm(workspace, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  }
+});
+
+test('Все девять прежних квитанций получают переводы без переписывания истории', async () => {
+  const workspace = await mkdtemp(join(tmpdir(), 'nihongo-listening-translations-http-'));
+  const path = 'sensei-cafe/listening';
+  const course = loadCourse(join(root, 'public', 'course.json'));
+  const time = new Date('2026-12-10T12:34:56.000Z');
+  const previous = [content, dictation].flatMap(bank => bank.items.map(item => ({
+    item, version: bank.version, requestId: randomUUID(),
+  })));
+  let server;
+  try {
+    const profile = openProgress(join(workspace, progressFilename), course);
+    try {
+      for (const { item, version, requestId } of previous) {
+        const answer = item.answerId ?? item.accepted[0].trim();
+        assert.deepEqual(profile.senseiCafeProgress.record({ sceneId: item.id, contentVersion: version,
+          requestId, answer, correct: true }, time), { correct: true, createdAt: time.toISOString() });
+      }
+    } finally {
+      profile.close();
+    }
+    server = await launch(root, workspace);
+    const opening = await api(server, path);
+    assert.equal(opening.version, content.version);
+    assert.equal(opening.dictation.version, dictation.version);
+    const history = await api(server, 'progress/export');
+    assert.equal(history.senseiCafe.attempts.length, translationBank.items.length);
+    const results = new Map([...opening.items, ...opening.dictation.items].map(item => [item.id, item.feedback]));
+    for (const { item, version, requestId } of previous) {
+      const current = results.get(item.id);
+      assert.equal(current.createdAt, time.toISOString());
+      assert.equal(current.translation, wording.get(item.id).translation);
+      if (version === dictation.version) {
+        const oldTranslation = /^«([^»]+)»\.\s*/u.exec(item.explanation);
+        assert.ok(oldTranslation);
+        assert.equal(current.explanation, wording.get(item.id).explanation);
+        assert.equal(current.explanation, item.explanation.slice(oldTranslation[0].length));
+        assert.equal(current.explanation.includes(oldTranslation[1]), false);
+        assert.equal(current.explanation.includes(current.translation), false);
+      } else {
+        assert.equal(current.explanation, item.explanation);
+      }
+      const response = await api(server, path, { profileId: opening.profileId, version, itemId: item.id, requestId,
+        ...(item.answerId ? { optionId: item.answerId } : { answer: item.accepted[0] }) });
+      assert.deepEqual(response, { profileId: opening.profileId, version, itemId: item.id, feedback: current });
+    }
+    assert.deepEqual(await api(server, 'progress/export'), history);
   } finally {
     await server?.stop();
     await rm(workspace, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });

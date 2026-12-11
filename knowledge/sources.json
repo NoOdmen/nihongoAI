@@ -4685,6 +4685,116 @@
           ]
         }
       ]
+    },
+    {
+      "id": "nihongoai-sensei-listening-translations",
+      "title": "Русские переводы реплик аудирования и диктанта Sensei",
+      "owner": "NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "sensei-listening-translations-v1",
+          "locator": "knowledge/sensei-listening-translations.json",
+          "sha256": "0ba48f9b8e51c0d648b7a19bcd8b062b69185f732198ad6c74f32925cdace468",
+          "rights": {
+            "status": "approved",
+            "study": true,
+            "assessment": true,
+            "redistribution": true,
+            "evidence": "Авторские русские переводы NihongoAI сверены с неизменёнными японскими расшифровками заданий из sensei-listening-v1 и sensei-dictation-v1."
+          },
+          "chapters": [
+            {
+              "id": "sensei-listening-translations",
+              "title": "Русские переводы реплик аудирования и диктанта Sensei",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "cafe-listening-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/0"
+                  },
+                  "sha256": "b704e1b2f4c171a9170dd3963916476c2935e6f9ef7ac57c3bc00d9450b9359c"
+                },
+                {
+                  "id": "cafe-listening-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/1"
+                  },
+                  "sha256": "d7888aa2a38434d583a4eb8c2685a11590600fe38c2818de8ab8d19cc55a3e92"
+                },
+                {
+                  "id": "cafe-listening-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/2"
+                  },
+                  "sha256": "c19ec32ed6d34076779466c6e5783b42f60741320b1a215e65b920b6f60291b7"
+                },
+                {
+                  "id": "sensei-dictation-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/3"
+                  },
+                  "sha256": "27d1335917e5909ebfb7cc02aa3ef8c3c777bcd29d6686d653b7d638075afb68"
+                },
+                {
+                  "id": "sensei-dictation-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/4"
+                  },
+                  "sha256": "f8b7f1f105fc4f51c2ed6517cf2733c5314a9830179e71a9990f68b874a3a15c"
+                },
+                {
+                  "id": "sensei-dictation-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/5"
+                  },
+                  "sha256": "8ccbed40c32c7f8f1f916b49d0e5d36f4951a5a51715c40688d39c5b09c7ead5"
+                },
+                {
+                  "id": "sensei-dictation-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/6"
+                  },
+                  "sha256": "7d25d8366725962cc9e4cb516105c50e38b5f08d0aa555c4ef627ffbe64fe9ec"
+                },
+                {
+                  "id": "sensei-dictation-05",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/7"
+                  },
+                  "sha256": "fb1b68b4d0832947d00114f6f3347076bdb2337d327d0ee426c3784e280f58ed"
+                },
+                {
+                  "id": "sensei-dictation-06",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/8"
+                  },
+                  "sha256": "ebc3141c57482305c9c5aa278c64347250b2072000eeb576d24409df0cf1d54f"
+                }
+              ]
+            }
+          ]
+        }
+      ]
     }
   ]
 }

@@ -88,6 +88,7 @@ test('миграция v11 оставляет выбор пустым и сох�
   {
     using legacy = new DatabaseSync(path);
     legacy.exec(`
+      DROP TABLE sensei_listening_preferences;
       DROP TABLE sensei_preferences;
       DROP TABLE sensei_conversation_hints;
       DROP TABLE sensei_conversation_practice_attempts;

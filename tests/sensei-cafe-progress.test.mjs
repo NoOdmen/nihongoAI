@@ -79,6 +79,7 @@ test('миграция v24 сохраняет прежнюю оценку и о�
   const incorrect = input(false);
   const oldReceipt = openSenseiCafeProgress(database).record(incorrect, now);
   database.exec(`
+    DROP TABLE sensei_listening_preferences;
     ALTER TABLE sensei_cafe_attempts DROP COLUMN criteria_json;
     ALTER TABLE sensei_cafe_attempts DROP COLUMN needs_review;
     PRAGMA user_version = 24;
@@ -106,7 +107,11 @@ test('миграция v25 и повтор пересказа сохраняют
   migrateProgress(database);
   const oldAttempt = { ...input(null), sceneId: 'sensei-comprehension-01', contentVersion: 'sensei-comprehension-v1' };
   const oldReceipt = openSenseiCafeProgress(database).record(oldAttempt, now);
-  database.exec('ALTER TABLE sensei_cafe_attempts DROP COLUMN criteria_json; PRAGMA user_version = 25;');
+  database.exec(`
+    DROP TABLE sensei_listening_preferences;
+    ALTER TABLE sensei_cafe_attempts DROP COLUMN criteria_json;
+    PRAGMA user_version = 25;
+  `);
   migrateProgress(database);
   migrateProgress(database);
 
@@ -162,6 +167,7 @@ test('миграция v17 и резерв сохраняют FSRS, прежни
     {
       using database = new DatabaseSync(file);
       database.exec(`
+        DROP TABLE sensei_listening_preferences;
         DROP TABLE sensei_preferences;
         DROP TABLE sensei_conversation_hints;
         DROP TABLE sensei_conversation_practice_attempts;

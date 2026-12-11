@@ -33,6 +33,7 @@ const addHours = (date, hours) => new Date(date.getTime() + hours * 3600000);
 const dropHintSchema = `
   ALTER TABLE sensei_cafe_attempts DROP COLUMN criteria_json;
   ALTER TABLE sensei_cafe_attempts DROP COLUMN needs_review;
+  DROP TABLE sensei_listening_preferences;
   DROP TABLE sensei_preferences;
   DROP TABLE sensei_conversation_hints;
   ALTER TABLE sensei_conversation_attempts DROP COLUMN requested_assisted;
@@ -600,6 +601,7 @@ test('миграция с v18, второе соединение, перезап
       database.exec(`
         ALTER TABLE sensei_cafe_attempts DROP COLUMN criteria_json;
         ALTER TABLE sensei_cafe_attempts DROP COLUMN needs_review;
+        DROP TABLE sensei_listening_preferences;
         DROP TABLE sensei_preferences;
         DROP TABLE sensei_conversation_hints;
         DROP TABLE sensei_conversation_practice_attempts;

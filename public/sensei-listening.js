@@ -1,4 +1,5 @@
 const path = 'sensei-cafe/listening';
+const preferencesPath = path + '/preferences';
 const timeoutMs = 8000;
 const answerLimit = 240;
 const storageKey = 'nihongo-sensei-listening:';
@@ -7,7 +8,7 @@ const isText = value => typeof value === 'string' && Boolean(value.trim());
 const audioPath = /^\/audio\/[a-z0-9-]+\.mp3$/u;
 const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/iu;
 const modeSettings = {
-  choice: { title: 'Понимание', submit: 'Отправить вариант' },
+  choice: { title: 'Понимание', submit: 'Отправить вариант', rate: 'Темп прослушивания' },
   dictation: { title: 'Диктант', label: 'Запишите услышанное по-японски', lang: 'ja',
     submit: 'Отправить диктант', rate: 'Темп диктанта' },
   comprehension: { title: 'Своими словами', label: 'Ответьте своими словами по-русски', lang: 'ru',
@@ -15,6 +16,13 @@ const modeSettings = {
   retell: { title: 'Пересказ', label: 'Перескажите услышанное двумя короткими предложениями по-русски', lang: 'ru',
     submit: 'Отправить пересказ', rate: 'Темп прослушивания' },
 };
+const preferenceFlags = { showJapanese: 'Показывать японскую расшифровку', showRussian: 'Показывать русский перевод' };
+const validRate = value => value === 0.8 || value === 1;
+const validPreferences = value => Number.isSafeInteger(value?.revision) && value.revision >= 0 &&
+  Object.keys(preferenceFlags).every(key => typeof value[key] === 'boolean') &&
+  Object.keys(modeSettings).every(key => validRate(value.rates?.[key]));
+const samePreferences = (left, right) => Object.keys(preferenceFlags).every(key => left[key] === right[key]) &&
+  Object.keys(modeSettings).every(key => left.rates[key] === right.rates[key]);
 const criterionLabels = { matched: 'Деталь передана верно', different: 'Деталь отличается', review: 'Сверьте эту деталь' };
 const validAudio = audio => audioPath.test(audio?.url ?? '') && Number.isFinite(audio.durationMs) &&
   audio.durationMs > 0 && isText(audio.label);
@@ -54,7 +62,14 @@ export function mountSenseiListening(root, { profileId, request, escape, feedbac
   const modes = new Map();
   const directMode = ['dictation', 'comprehension', 'retell'].includes(initialMode) ? initialMode : null;
   let mode = directMode ?? 'choice';
-  const rates = { dictation: 1, comprehension: 1, retell: 1 };
+  const legacyPreferences = { showJapanese: false, showRussian: false, rates: { choice: 1, dictation: 1, comprehension: 1, retell: 1 } };
+  const preferenceEdits = new Map();
+  let savedPreferences = null;
+  let savingPreferences = false;
+  let preferencesNeedRetry = false;
+  let preferenceProfileMismatch = false;
+  let preferenceStatus = '';
+  let lastChangedSetting;
   let playback;
   let busy = false;
   let error = '';
@@ -90,8 +105,9 @@ export function mountSenseiListening(root, { profileId, request, escape, feedbac
     const catalogs = Object.fromEntries([...modes].map(([key, { version, items, index, heard, drafts, pending }]) => [key, {
       version, itemId: items[index]?.id, heard: [...heard], drafts: [...drafts], pending,
     }]));
+    const { rates, showJapanese, showRussian } = savedPreferences?.revision ? savedPreferences : legacyPreferences;
     try {
-      sessionStorage.setItem(storageKey + profileId, JSON.stringify({ mode, directMode, rates, catalogs }));
+      sessionStorage.setItem(storageKey + profileId, JSON.stringify({ mode, directMode, rates, showJapanese, showRussian, catalogs }));
     } catch { /* Keep the same state in memory if storage is unavailable. */ }
   }
 
@@ -104,10 +120,7 @@ export function mountSenseiListening(root, { profileId, request, escape, feedbac
     let saved;
     try { saved = JSON.parse(sessionStorage.getItem(storageKey + profileId)); } catch { return; }
     if (!saved) return;
-    if ([0.8, 1].includes(saved.rate)) rates.dictation = saved.rate;
-    for (const key of Object.keys(rates)) {
-      if ([0.8, 1].includes(saved.rates?.[key])) rates[key] = saved.rates[key];
-    }
+    restorePreferences(saved);
     if (!directMode && !saved.directMode && !saved.directDictation && modes.has(saved.mode)) mode = saved.mode;
     for (const [key, catalog] of modes) {
       const previous = saved.catalogs?.[key];
@@ -125,6 +138,132 @@ export function mountSenseiListening(root, { profileId, request, escape, feedbac
       }
       restorePending(key, catalog, previous.pending);
     }
+  }
+
+  function selectedPreferences() {
+    const base = savedPreferences ?? legacyPreferences;
+    const result = { showJapanese: base.showJapanese, showRussian: base.showRussian, rates: { ...base.rates } };
+    for (const [key, value] of preferenceEdits) {
+      if (Object.hasOwn(preferenceFlags, key)) result[key] = value;
+      else result.rates[key] = value;
+    }
+    return result;
+  }
+
+  function restorePreferences(saved) {
+    if (savedPreferences && savedPreferences.revision !== 0) return;
+    for (const key of Object.keys(modeSettings)) {
+      const previousRate = saved.rates?.[key] ?? (key === 'dictation' ? saved.rate : undefined);
+      if (!validRate(previousRate)) continue;
+      legacyPreferences.rates[key] = previousRate;
+      if (savedPreferences && previousRate !== savedPreferences.rates[key]) preferenceEdits.set(key, previousRate);
+    }
+    if (!savedPreferences) for (const key of Object.keys(preferenceFlags)) {
+      if (typeof saved[key] === 'boolean') legacyPreferences[key] = saved[key];
+    }
+  }
+
+  function removeConfirmedPreferences() {
+    for (const [key, value] of preferenceEdits) {
+      const confirmed = Object.hasOwn(preferenceFlags, key) ? savedPreferences[key] : savedPreferences.rates[key];
+      if (confirmed === value) preferenceEdits.delete(key);
+    }
+  }
+
+  function syncPreferenceControls() {
+    const settings = selectedPreferences();
+    const rate = outlet.querySelector('#sensei-listening-rate');
+    if (rate && Number(rate.value) !== settings.rates[mode]) rate.value = String(settings.rates[mode]);
+    for (const control of outlet.querySelectorAll('[data-listening-preference]')) {
+      control.checked = settings[control.dataset.listeningPreference];
+    }
+    const japanese = outlet.querySelector('.sensei-listening-transcript');
+    const russian = outlet.querySelector('[data-listening-translation]');
+    if (japanese) japanese.hidden = !settings.showJapanese;
+    if (russian) russian.hidden = !settings.showRussian;
+    const notice = outlet.querySelector('[data-listening-preference-status]');
+    if (notice && notice.textContent !== preferenceStatus) notice.textContent = preferenceStatus;
+    const retry = outlet.querySelector('[data-listening-action="retry-preferences"]');
+    if (retry) {
+      const hide = !preferencesNeedRetry;
+      const focused = hide && document.activeElement === retry;
+      retry.hidden = hide;
+      retry.setAttribute('aria-disabled', String(savingPreferences));
+      if (focused && panel.open) {
+        const setting = outlet.querySelector(`[data-listening-preference="${lastChangedSetting}"]`);
+        (setting ?? rate)?.focus();
+      }
+    }
+  }
+
+  async function savePreferences() {
+    if (!current() || !savedPreferences || savingPreferences || !preferenceEdits.size || preferenceProfileMismatch) return;
+    const revision = savedPreferences.revision;
+    const submitted = { profileId, revision, ...selectedPreferences() };
+    savingPreferences = true;
+    preferenceStatus = 'Сохраняем настройки аудирования…';
+    syncPreferenceControls();
+    try {
+      const data = await request(preferencesPath, { ...network(), method: 'PUT',
+        headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(submitted) });
+      if (!current()) return;
+      if (data?.profileId !== profileId) throw Object.assign(new Error('Открыт другой профиль.'), { status: 409 });
+      if (!validPreferences(data.preferences) || data.preferences.revision < revision || !samePreferences(data.preferences, submitted)) {
+        throw new Error('Сервер не подтвердил сохранение настроек.');
+      }
+      savedPreferences = data.preferences;
+      removeConfirmedPreferences();
+      preferencesNeedRetry = false;
+      preferenceStatus = 'Настройки аудирования сохранены.';
+    } catch (exception) {
+      if (!current()) return;
+      if (exception.status === 409 && validPreferences(exception.preferences) && exception.preferences.revision >= revision) {
+        const previousRate = selectedPreferences().rates[mode];
+        savedPreferences = exception.preferences;
+        removeConfirmedPreferences();
+        if (previousRate !== selectedPreferences().rates[mode]) stopPlayback();
+        preferencesNeedRetry = preferenceEdits.size > 0;
+        preferenceStatus = preferencesNeedRetry
+          ? 'Настройки аудирования изменились в другой вкладке. Можно сохранить ваш выбор ещё раз.'
+          : 'Настройки аудирования обновлены.';
+      } else if (exception.status === 409 && !exception.preferences) {
+        preferencesNeedRetry = false;
+        preferenceProfileMismatch = true;
+        preferenceStatus = 'Открыт другой профиль. Обновите страницу для сохранения настроек.';
+      } else {
+        preferencesNeedRetry = true;
+        preferenceStatus = 'Настройки аудирования не сохранились. Можно повторить сохранение.';
+      }
+    } finally {
+      savingPreferences = false;
+      if (current()) {
+        remember();
+        syncPreferenceControls();
+        if (!preferencesNeedRetry && !preferenceProfileMismatch && preferenceEdits.size) void savePreferences();
+      }
+    }
+  }
+
+  function changePreference(key, value) {
+    if (preferenceProfileMismatch) {
+      syncPreferenceControls();
+      return;
+    }
+    lastChangedSetting = key;
+    if (savedPreferences) {
+      preferenceEdits.set(key, value);
+      if (!savingPreferences) {
+        removeConfirmedPreferences();
+        if (!preferenceEdits.size) {
+          preferencesNeedRetry = false;
+          preferenceStatus = '';
+        }
+      }
+    } else if (Object.hasOwn(preferenceFlags, key)) legacyPreferences[key] = value;
+    else legacyPreferences.rates[key] = value;
+    remember();
+    syncPreferenceControls();
+    if (!preferencesNeedRetry) void savePreferences();
   }
 
   function restorePending(key, catalog, stored) {
@@ -147,9 +286,14 @@ export function mountSenseiListening(root, { profileId, request, escape, feedbac
       <p class="feedback-title">${heading}</p>
       ${mode === 'choice' && expected ? `<p>${escape(expected)}</p>` : ''}
       ${hasExplanation(mode) ? `<p data-listening-expected><strong>Ожидаемый смысл</strong> ${escape(expected)}</p>` : ''}
-      <p class="sensei-listening-transcript" lang="ja">${escape(value.transcript)}</p>
-      ${hasExplanation(mode) ? `<p data-listening-translation lang="ru"><strong>Перевод</strong> ${escape(value.translation)}</p>` : ''}
       <p>${escape(value.explanation)}</p>
+      <fieldset class="sensei-listening-preferences">
+        <legend class="sr-only">Расшифровка и перевод</legend>
+        ${Object.entries(preferenceFlags).filter(([key]) => key !== 'showRussian' || isText(value.translation)).map(([key, label]) =>
+          `<label><input type="checkbox" data-listening-preference="${key}">${escape(label)}</label>`).join('')}
+      </fieldset>
+      <p class="sensei-listening-transcript" lang="ja" hidden>${escape(value.transcript)}</p>
+      ${isText(value.translation) ? `<p data-listening-translation lang="ru" hidden><strong>Перевод</strong> ${escape(value.translation)}</p>` : ''}
       ${mode === 'retell' ? `<h4 id="sensei-listening-criteria-title">Детали пересказа</h4>
         <ul class="sensei-listening-criteria" data-listening-criteria aria-labelledby="sensei-listening-criteria-title">
           ${value.criteria.map((criterion, index) => `<li data-listening-criterion-status="${criterion.status}">
@@ -231,13 +375,14 @@ export function mountSenseiListening(root, { profileId, request, escape, feedbac
           `<button type="button" class="button ${key === mode ? 'primary' : 'outline'}" aria-pressed="${key === mode}"
             data-listening-mode="${key}"${busy ? ' disabled' : ''}>${settings.title}</button>`).join('')}
       </div>` : '';
-      const rateControl = mode !== 'choice' ? `<div class="sensei-listening-select">
+      const rate = selectedPreferences().rates[mode];
+      const rateControl = `<div class="sensei-listening-select">
         <label for="sensei-listening-rate">${modeSettings[mode].rate}</label>
         <select id="sensei-listening-rate">
-          <option value="1"${rates[mode] === 1 ? ' selected' : ''}>1×</option>
-          <option value="0.8"${rates[mode] === 0.8 ? ' selected' : ''}>0,8×</option>
+          <option value="1"${rate === 1 ? ' selected' : ''}>1×</option>
+          <option value="0.8"${rate === 0.8 ? ' selected' : ''}>0,8×</option>
         </select>
-      </div>` : '';
+      </div>`;
       outlet.innerHTML = `${modeChoice}${items.length > 1 ? `<div class="sensei-listening-select">
         <label for="sensei-listening-item">Задание</label>
         <select id="sensei-listening-item"${pending ? ' disabled' : ''}>
@@ -255,10 +400,13 @@ export function mountSenseiListening(root, { profileId, request, escape, feedbac
       ${item.feedback ? feedbackContent(item.feedback) : answerForm(item, catalog)}
         ${busy && pending ? '<p role="status">Проверяем ответ…</p>' : ''}
         ${errorContent}
-        ${pending && !busy ? button('retry', 'Повторить отправку') : ''}`;
+        ${pending && !busy ? button('retry', 'Повторить отправку') : ''}
+        <p data-listening-preference-status role="status" class="meta"></p>
+        <button type="button" class="button outline" data-listening-action="retry-preferences" hidden>Повторить сохранение настроек</button>`;
       const textarea = outlet.querySelector('[data-listening-written]');
       if (textarea) textarea.value = catalog.drafts.get(item.id) ?? '';
       buttonsState();
+      syncPreferenceControls();
     } else {
       outlet.innerHTML = busy ? '<p role="status">Загружаем задания…</p>' :
         errorContent + (error && profileId ? button('reload', 'Загрузить ещё раз') : '');
@@ -281,6 +429,7 @@ export function mountSenseiListening(root, { profileId, request, escape, feedbac
       if (!current()) return;
       verifyProfile(data);
       if (!validCatalog(data, 'choice')) throw new Error('Сервер вернул неполные задания.');
+      if (validPreferences(data.preferences)) savedPreferences = data.preferences;
       for (const key of Object.keys(modeSettings)) {
         const catalog = key === 'choice' ? data : data[key];
         if (catalog?.items?.length && (key === 'choice' || validCatalog(catalog, key))) {
@@ -299,7 +448,10 @@ export function mountSenseiListening(root, { profileId, request, escape, feedbac
       if (current()) error = exception.status ? exception.message : 'Не удалось загрузить задания аудирования.';
     } finally {
       busy = false;
-      if (current()) render();
+      if (current()) {
+        render();
+        if (modes.size) void savePreferences();
+      }
     }
   }
 
@@ -348,11 +500,9 @@ export function mountSenseiListening(root, { profileId, request, escape, feedbac
     audio.preload = 'none';
     audio.hidden = true;
     audio.setAttribute('aria-label', clip.label);
-    if (mode !== 'choice') {
-      audio.defaultPlaybackRate = rates[mode];
-      audio.playbackRate = rates[mode];
-      audio.preservesPitch = true;
-    }
+    audio.defaultPlaybackRate = selectedPreferences().rates[mode];
+    audio.playbackRate = audio.defaultPlaybackRate;
+    audio.preservesPitch = true;
     const job = { audio, controller: new AbortController(), trigger, segment };
     const options = { signal: job.controller.signal };
     playback = job;
@@ -476,14 +626,16 @@ export function mountSenseiListening(root, { profileId, request, escape, feedbac
     else stopPlayback();
   }, events);
   panel.addEventListener('change', event => {
-    if (event.target.id === 'sensei-listening-item') choose(Number(event.target.value));
-    else if (mode !== 'choice' && event.target.id === 'sensei-listening-rate' && [0.8, 1].includes(Number(event.target.value))) {
+    const control = event.target;
+    const preference = control.dataset.listeningPreference;
+    if (control.id === 'sensei-listening-item') choose(Number(control.value));
+    else if (control.id === 'sensei-listening-rate' && validRate(Number(control.value))) {
       stopPlayback();
-      rates[mode] = Number(event.target.value);
       mediaError = '';
-      remember();
       buttonsState();
-    } else if (event.target.name === 'option' && event.target.checked) rememberAnswer(event.target.value);
+      changePreference(mode, Number(control.value));
+    } else if (Object.hasOwn(preferenceFlags, preference)) changePreference(preference, control.checked);
+    else if (control.name === 'option' && control.checked) rememberAnswer(control.value);
   }, events);
   panel.addEventListener('compositionstart', event => {
     if (!event.target.matches('[data-listening-written]')) return;
@@ -517,6 +669,7 @@ export function mountSenseiListening(root, { profileId, request, escape, feedbac
     } else if (action === 'skip') skip();
     else if (action === 'reload') void load();
     else if (action === 'retry') void send();
+    else if (action === 'retry-preferences') void savePreferences();
   }, events);
   panel.addEventListener('submit', event => {
     if (event.target.closest('.sensei-listening') !== panel) return;

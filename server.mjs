@@ -29,7 +29,7 @@ import { freeOrderContext, freeOrderSteps, freeOrderVersion, interpretFreeOrder 
 import { interpretSenseiMeeting, loadSenseiMeeting, meetingVersion, senseiMeetingContext } from './lib/sensei-meeting.mjs';
 import {
   gradeSenseiComprehension, gradeSenseiDictation, gradeSenseiRetell, loadSenseiComprehension, loadSenseiDictation,
-  loadSenseiListening, loadSenseiRetell,
+  loadSenseiListening, loadSenseiListeningTranslations, loadSenseiRetell,
 } from './lib/sensei-listening.mjs';
 import { createSenseiVoice, phoneticLimits, VoiceError, voiceLimits, voiceMediaType } from './lib/sensei-voice.mjs';
 import { senseiRecognitionLanguages } from './lib/sensei-voice-language.mjs';
@@ -63,6 +63,8 @@ const senseiListening = loadSenseiListening(join(import.meta.dirname, 'knowledge
   senseiCafe, sourceRegistry, join(publicDir, 'audio'));
 const senseiDictation = loadSenseiDictation(join(import.meta.dirname, 'knowledge', 'sensei-dictation.json'),
   sourceRegistry, join(publicDir, 'audio'));
+const listeningTranslations = loadSenseiListeningTranslations(join(import.meta.dirname, 'knowledge', 'sensei-listening-translations.json'),
+  [senseiListening, senseiDictation], sourceRegistry);
 const senseiComprehension = loadSenseiComprehension(join(import.meta.dirname, 'knowledge', 'sensei-comprehension.json'),
   sourceRegistry, join(publicDir, 'audio'));
 const senseiRetell = loadSenseiRetell(join(import.meta.dirname, 'knowledge', 'sensei-retell.json'),
@@ -901,9 +903,11 @@ async function pushConversationStream(request) {
   return { profileId, sessionId, stepId, language, stream };
 }
 
-function listeningFeedback(item, result) {
+function listeningFeedback(item, version, result) {
   if (!result) return null;
   const expected = item.options ? item.options.find(option => option.id === item.answerId).label : item.expected;
+  const wording = listeningTranslations.get(version)?.get(item.id);
+  const translation = wording?.translation ?? item.translation;
   const { correct, createdAt, criteria: statuses } = result;
   const criteria = item.criteria && Array.isArray(statuses) && statuses.length === item.criteria.length ?
     item.criteria.map((detail, index) => ({ id: detail.id, label: detail.label, expected: detail.expected,
@@ -912,8 +916,8 @@ function listeningFeedback(item, result) {
     correct, createdAt,
     ...(expected === undefined ? {} : { expected }),
     transcript: item.audio.transcript,
-    ...(item.translation === undefined ? {} : { translation: item.translation }),
-    explanation: item.explanation,
+    translation,
+    explanation: wording?.explanation ?? item.explanation,
     source: item.source,
     ...(criteria ? { criteria } : {}),
   };
@@ -925,8 +929,30 @@ function publicListeningBank({ version, items }, store) {
     prompt: item.prompt,
     audio: publicLessonAudio(item.audio),
     ...(item.options ? { options: item.options } : {}),
-    feedback: listeningFeedback(item, store.latest(item.id, version)),
+    feedback: listeningFeedback(item, version, store.latest(item.id, version)),
   })) };
+}
+
+async function localSenseiListeningPreferences(request, response) {
+  const store = progress.senseiListeningPreferences;
+  if (!store) throw new RequestError(501, 'Настройки аудирования доступны в локальном профиле SQLite.');
+  const profileId = progress.profileId();
+  const input = await readJson(request, 2048);
+  if (!isCardText(input?.profileId, 128) || !input.profileId) {
+    throw new RequestError(400, 'Укажите открытый локальный профиль.');
+  }
+  if (input.profileId !== profileId) throw new RequestError(409, 'Открыт другой локальный профиль.');
+  if (Object.keys(input).some(key => !['profileId', 'revision', 'showJapanese', 'showRussian', 'rates'].includes(key))) {
+    throw new RequestError(400, 'Проверьте настройки аудирования.');
+  }
+  const { revision, showJapanese, showRussian, rates } = input;
+  const result = store.update({ revision, showJapanese, showRussian, rates });
+  if (result.status === 'invalid') throw new RequestError(400, 'Проверьте настройки аудирования.');
+  if (result.status === 'conflict') {
+    json(response, 409, { error: 'Настройки аудирования изменились в другом окне.', profileId, preferences: result.preferences });
+    return;
+  }
+  json(response, 200, { profileId, preferences: result.preferences });
 }
 
 async function localSenseiListening(request) {
@@ -939,6 +965,7 @@ async function localSenseiListening(request) {
       dictation: publicListeningBank(senseiDictation, store),
       comprehension: publicListeningBank(senseiComprehension, store),
       retell: publicListeningBank(senseiRetell, store),
+      preferences: progress.senseiListeningPreferences.get(),
     };
   }
 
@@ -974,7 +1001,7 @@ async function localSenseiListening(request) {
     answer, correct, ...(criteria ? { criteria } : {}),
   });
   if (!latest) throw new RequestError(409, 'Этот запрос уже сохранён с другим ответом.');
-  return { profileId, version, itemId: item.id, feedback: listeningFeedback(item, latest) };
+  return { profileId, version, itemId: item.id, feedback: listeningFeedback(item, version, latest) };
 }
 
 async function respondToVoice(request, response, useAudio, { available, limits, unavailable }) {
@@ -1744,6 +1771,8 @@ const server = createServer(async (request, response) => {
       json(response, 200, await localRecoveryPractice(request));
     } else if ((method === 'GET' || method === 'POST') && path === '/api/sensei-cafe') {
       json(response, 200, await localSenseiCafe(request));
+    } else if (method === 'PUT' && path === '/api/sensei-cafe/listening/preferences') {
+      await localSenseiListeningPreferences(request, response);
     } else if ((method === 'GET' || method === 'POST') && path === '/api/sensei-cafe/listening') {
       json(response, 200, await localSenseiListening(request));
     } else if (method === 'POST' && path === '/api/sensei-cafe/transcribe') {
