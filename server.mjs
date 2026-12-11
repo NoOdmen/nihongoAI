@@ -639,7 +639,9 @@ function nextRecoveryStep(previousLevel) {
         get reviewedIds() { return recoveryProbeHistory(diagnostics, skillId, state).reviewedIds; },
         view: recoveryView(bank, state, skillId, previousLevel),
         latestAt: state?.attempts?.at(-1)?.at ?? state?.startedAt,
-        get assessed() { return Boolean(diagnostics.latestSummary(skillId, { targeted: false })); },
+        get assessed() {
+          return Boolean(diagnostics.latestSummary(skillId, { targeted: false, requireIndependentAnswer: true }));
+        },
       };
     },
   });

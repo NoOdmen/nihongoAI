@@ -29,8 +29,16 @@ export function mountRecovery(root, { skillId, preferredLevel, preferredTopic, p
       ? `<time datetime="${escape(value)}">${escape(timestamp.format(new Date(value)))}</time>` : '';
   }
 
+  function allSkipped(result) {
+    return result?.attempts?.length > 0 && result.attempts.every(attempt => attempt.status === 'skipped');
+  }
+
   function status(result) {
     if (result?.targetTopic) return 'Проверка темы «' + result.targetTopic.title + '» · ' + result.targetTopic.level;
+    if (allSkipped(result)) {
+      return result.highestSupportedLevel ? 'Все задания пропущены · ранее подтверждён диапазон ' + result.highestSupportedLevel
+        : 'Все задания пропущены';
+    }
     return result?.highestSupportedLevel ? 'Есть два независимых верных ответа в диапазоне ' + result.highestSupportedLevel
       : 'Пока мало подтверждённых ответов';
   }
@@ -43,7 +51,8 @@ export function mountRecovery(root, { skillId, preferredLevel, preferredTopic, p
       skill.latest?.targetTopic ? skill.latest : null;
     const bands = latestTopic?.checkedBands ?? [];
     const total = field => bands.reduce((sum, band) => sum + (band[field] ?? 0), 0);
-    return `${latestGeneral ? `<p class="meta" data-recovery-general>Последняя общая оценка · ${escape(status(latestGeneral))}</p>` :
+    const generalLabel = allSkipped(latestGeneral) ? 'Последняя общая проверка' : 'Последняя общая оценка';
+    return `${latestGeneral ? `<p class="meta" data-recovery-general>${generalLabel} · ${escape(status(latestGeneral))}</p>` :
       latestTopic ? '<p class="meta" data-recovery-general>Общей оценки навыка пока нет.</p>' :
       skill.levels.length && !active ? '<p class="meta">Проверка ещё не проводилась.</p>' : ''}
       ${latestTopic ? `<p class="meta" data-recovery-topic>${escape(status(latestTopic))}
@@ -174,9 +183,11 @@ export function mountRecovery(root, { skillId, preferredLevel, preferredTopic, p
   function resultScreen(data) {
     const result = data.result;
     const hasContinuation = result.recommendedBlocks?.some(block => block.reason === 'continue');
+    const note = result.targetTopic ? 'Результат относится к этой теме. Общий диапазон навыка оценивается отдельно.'
+      : allSkipped(result) ? 'Пропуски сохранены. Можно начать проверку снова.'
+        : 'Оценка относится к проверенным заданиям этого навыка.';
     return `<p><strong>${escape(status(result))}</strong></p>
-      <p class="meta">${result.targetTopic ? 'Результат относится к этой теме. Общий диапазон навыка оценивается отдельно.' :
-        'Оценка относится к проверенным заданиям этого навыка.'}</p>
+      <p class="meta">${note}</p>
       ${result.checkedBands?.length ? `<ul class="recovery-bands">${result.checkedBands.map(band => `<li>
         <strong>${escape(band.level)}</strong>
         · верно ${band.correct} · к разбору ${band.incorrect} · пропущено ${band.skipped}

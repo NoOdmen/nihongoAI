@@ -4,6 +4,11 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { test } from 'node:test';
+import { verifyCourseAssessment } from '../lib/course-assessment.mjs';
+import { loadCourseCoverage } from '../lib/course-coverage.mjs';
+import { loadCourse } from '../lib/course.mjs';
+import { loadRecoveryEditions } from '../lib/recovery-editions.mjs';
+import { loadSourceRegistry } from '../lib/source-registry.mjs';
 import { launch } from '../scripts/qa-server.mjs';
 
 const root = resolve(import.meta.dirname, '..');
@@ -170,6 +175,95 @@ test('Сегодня после очереди продолжает оценку
     assert.equal(checked.result.targetTopic.id, topicId);
     assert.equal(checked.result.highestSupportedLevel, null);
     assert.equal((await currentStep()).action, 'start');
+  } finally {
+    await server?.stop();
+    await rm(data, { force: true, recursive: true, maxRetries: 3 });
+  }
+});
+
+test('Сегодня сохраняет аудирование в плане после одних пропусков и учитывает более раннюю самостоятельную оценку', async () => {
+  const knowledge = join(root, 'knowledge');
+  const course = loadCourse(join(root, 'public', 'course.json'));
+  const registry = loadSourceRegistry(join(knowledge, 'sources.json'));
+  const coverage = loadCourseCoverage(join(knowledge, 'coverage.json'), course, verifyCourseAssessment(course, registry));
+  const { current: bank } = loadRecoveryEditions(knowledge, coverage, registry);
+  const data = await mkdtemp(join(tmpdir(), 'nihongo-plan-listening-skip-http-'));
+  let server;
+  const request = async (path, method, body) => {
+    const response = await json(server.url, path, method, body);
+    assert.equal(response.status, 200, JSON.stringify(response.body));
+    return response.body;
+  };
+  const skillPath = skill => 'recovery?' + new URLSearchParams({ skill });
+  const todayRecovery = async () => {
+    const plan = await request('study-plan?mode=today');
+    return plan.steps.find(step => step.kind.startsWith('recovery-')) ?? plan.nextRecovery;
+  };
+  const perform = (view, action, changes) => request('recovery', 'POST', {
+    profileId: view.profileId, version: view.version, skillId: view.skillId, revision: view.revision,
+    action, requestId: randomUUID(), ...changes,
+  });
+  async function complete(skillId, correctAnswers) {
+    const intro = await request(skillPath(skillId));
+    let view = await perform(intro, 'start', { version: intro.startVersion, revision: intro.startRevision, level: 'N1' });
+    const limit = view.progress.limit;
+    for (let index = 0; index < limit && view.step === 'question'; index++) {
+      const { id, practice } = view.question;
+      assert.equal(practice, false);
+      if (index < correctAnswers) {
+        const answer = bank.questions.get(id).answers[0];
+        view = await perform(view, 'answer', { exerciseId: id, answer });
+        assert.equal(view.feedback.status, 'correct');
+      } else {
+        view = await perform(view, 'skip', { exerciseId: id });
+        assert.equal(view.feedback.status, 'skipped');
+      }
+      view = await perform(view, 'advance');
+    }
+    assert.equal(view.step, 'complete');
+    assert.equal(view.result.attempts.filter(attempt => attempt.status === 'correct').length, correctAnswers);
+    return view;
+  }
+  try {
+    server = await launch(root, data);
+    const { profileId } = await request('session');
+    await request('learning-entry', 'PUT', { profileId, path: 'returning', previousLevel: 'N1' });
+    await request('study-plan', 'PUT', { minutes: 20 });
+
+    const { skills, voice } = await request('recovery');
+    assert.equal(voice.transcription, false);
+    for (const { id } of skills) {
+      if (id !== 'listening' && id !== 'speaking') await complete(id, id === 'reading' ? 2 : 1);
+    }
+    const reading = (await request(skillPath('reading'))).history[0];
+    assert.equal(reading.highestSupportedLevel, 'N1');
+    assert.equal((await todayRecovery()).skillId, 'listening');
+
+    const skipped = await complete('listening', 0);
+    assert.equal(skipped.result.highestSupportedLevel, null);
+    assert.ok(skipped.result.attempts.length > 0 && skipped.result.attempts.every(attempt => attempt.status === 'skipped'));
+    assert.equal(skipped.history[0].highestSupportedLevel, null);
+    const [recommendation] = skipped.result.recommendedBlocks;
+    assert.equal(recommendation.reason, 'further-check');
+    assert.equal(recommendation.level, 'N1');
+    const step = await todayRecovery();
+    assert.equal(step?.action, 'start');
+    assert.equal(step.skillId, 'listening');
+
+    const meaningful = await complete('listening', 1);
+    assert.deepEqual(meaningful.history.slice(1), skipped.history);
+    assert.equal(await todayRecovery(), undefined);
+    const skippedAgain = await complete('listening', 0);
+    assert.deepEqual(skippedAgain.history.slice(1), meaningful.history);
+    assert.equal(skippedAgain.result.highestSupportedLevel, null);
+    assert.equal(await todayRecovery(), undefined);
+
+    await server.stop();
+    server = await launch(root, data);
+    assert.equal((await request('study-plan')).minutes, 20);
+    assert.equal(await todayRecovery(), undefined);
+    assert.deepEqual((await request(skillPath('listening'))).history, skippedAgain.history);
+    assert.deepEqual((await request(skillPath('reading'))).history[0], reading);
   } finally {
     await server?.stop();
     await rm(data, { force: true, recursive: true, maxRetries: 3 });

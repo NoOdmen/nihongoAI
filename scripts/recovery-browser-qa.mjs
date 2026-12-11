@@ -246,6 +246,9 @@ try {
 
   await page.setViewportSize({ width: 320, height: 844 });
   const grammarCard = area().getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Грамматика', exact: true }) });
+  const grammarGeneral = grammarCard.locator('[data-recovery-general]').filter({
+    hasText: 'Последняя общая проверка · Все задания пропущены · ранее подтверждён диапазон N5',
+  });
   const topicRoute = '#/recovery/grammar?level=N5&topic=introductions';
   await page.goto(server.url + '/' + topicRoute);
   await button('Проверить эту тему').press('Enter');
@@ -253,7 +256,7 @@ try {
   assert.equal(scoped.topicId, 'introductions');
   await page.goto(server.url + '/#/recovery');
   await grammarCard.locator('[data-recovery-active]').filter({ hasText: /Не завершена проверка темы «Знакомство» · N5/u }).waitFor();
-  await grammarCard.locator('[data-recovery-general]').filter({ hasText: /Последняя общая оценка.*N5/u }).waitFor();
+  await grammarGeneral.waitFor();
   await grammar().click();
   assert.deepEqual(await currentQuestion(), scoped);
   while (await step('Проверочное задание').isVisible()) {
@@ -265,7 +268,7 @@ try {
   const topicSummary = grammarCard.locator('[data-recovery-topic]');
   await topicSummary.waitFor();
   assert.match(await topicSummary.textContent(), /Проверка темы «Знакомство».*верно 0.*пропущено [1-9]/su);
-  await grammarCard.locator('[data-recovery-general]').filter({ hasText: /Последняя общая оценка.*N5/u }).waitFor();
+  await grammarGeneral.waitFor();
   assert.equal(await grammarCard.locator('[data-recovery-active]').count(), 0);
   await assertNoOverflow();
   await grammar().click();
@@ -284,7 +287,7 @@ try {
   await page.goto(server.url + '/#/recovery');
   await topicSummary.waitFor();
   assert.match(await topicSummary.textContent(), /Проверка темы «Знакомство».*верно 0.*пропущено [1-9]/su);
-  await grammarCard.locator('[data-recovery-general]').filter({ hasText: /Последняя общая оценка.*N5/u }).waitFor();
+  await grammarGeneral.waitFor();
   await assertNoOverflow();
 
   await page.goto(server.url + '/#/recovery/reading');
@@ -319,6 +322,7 @@ try {
     await advance('reading');
   }
   await step('Результаты проверки', 'reading').waitFor();
+  await area().getByText('Все задания пропущены · ранее подтверждён диапазон N1', { exact: true }).waitFor();
   assert.equal(await level().inputValue(), 'N1');
   await level().selectOption('N3');
   await button('Проверить ещё раз').press('Enter');
