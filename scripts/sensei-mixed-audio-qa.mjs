@@ -31,6 +31,9 @@ const build = join(directory, 'release');
 const scratch = join(directory, 'decoder');
 const route = 'sensei-conversation';
 const streamRoute = route + '/stream';
+const wavNoSpeech = 'Не удалось различить речь. Попробуйте ещё раз или ответьте текстом.';
+const streamNoSpeech = 'Речь не удалось распознать. Можно записать реплику заново или ввести её текстом.';
+const unrecognized = Symbol('unrecognized');
 const inputKinds = ['continuous', 'splice', 'synthetic', 'isolated', 'unknown'];
 const legacyKinds = { 'human-recordings-spliced': 'splice', 'human-isolated': 'isolated', synthetic: 'synthetic' };
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -55,6 +58,10 @@ function checkTranscript(text, item) {
   return assessMixedTranscript(text, item);
 }
 
+function requireNoSpeechFields(body, code) {
+  requireProtocol(!Object.hasOwn(body, 'text') && !Object.hasOwn(body, 'observation'), code);
+}
+
 function describeInput(item) {
   const claimed = item?.inputKind ?? (Object.hasOwn(legacyKinds, item?.kind) ? legacyKinds[item.kind] : 'unknown');
   const inputKind = inputKinds.includes(claimed) ? claimed : 'unknown';
@@ -74,6 +81,7 @@ async function loadClip(item, ids) {
   requireProtocol(item.anchors === undefined || item.anchors === null || Array.isArray(item.anchors) && item.anchors.every(choices =>
     Array.isArray(choices) && choices.length && choices.every(anchor => typeof anchor === 'string' && anchor.trim())), 'invalid-anchors');
   requireProtocol(validTranscriptReferences(item.references, item.maximumCharacterErrorRate), 'invalid-character-reference');
+  requireProtocol(item.allowUnrecognized === undefined || typeof item.allowUnrecognized === 'boolean', 'invalid-unrecognized-option');
   requireProtocol(item.inputKind === undefined || inputKinds.includes(item.inputKind), 'invalid-input-kind');
   requireProtocol(item.sha256 === undefined || typeof item.sha256 === 'string' && /^[a-f0-9]{64}$/iu.test(item.sha256), 'invalid-sha256');
   const path = join(dirname(manifestFile), item.file);
@@ -93,7 +101,7 @@ async function loadClip(item, ids) {
   return { wave, pcm, digest };
 }
 
-async function request(path, options, { code, decode = false }) {
+async function request(path, options, { code, decode = false, allowUnrecognized = false }) {
   let response;
   try {
     response = await fetch(server.url + '/api/' + path, { signal: AbortSignal.timeout(100000), ...options });
@@ -102,15 +110,23 @@ async function request(path, options, { code, decode = false }) {
   }
   const { status } = response;
   requireProtocol(response.headers.get('cache-control') === 'no-store', code + '-cache');
-  if (status !== 200) {
+  const rejected = allowUnrecognized && status === 422;
+  if (status !== 200 && !rejected) {
     const outcome = decode && (status === 422 || status === 504) ? 'decode-error' : 'protocol-error';
     throw new CheckError(outcome, code + '-http', status);
   }
+  let data;
   try {
-    return await response.json();
+    data = await response.json();
   } catch {
     throw new CheckError('protocol-error', code + '-json', status);
   }
+  if (rejected) {
+    if (data?.error !== wavNoSpeech) throw new CheckError('decode-error', code + '-http', status);
+    requireNoSpeechFields(data, 'wav-rejection-fields');
+    return unrecognized;
+  }
+  return data;
 }
 
 function api(path, body, code = 'api') {
@@ -124,7 +140,7 @@ function checkBinding(result, scope) {
     result.stepId === scope.stepId && result.language === scope.language, 'wrong-conversation-binding');
 }
 
-async function fromStream(pcm, scope, headers) {
+async function fromStream(pcm, scope, headers, allowUnrecognized) {
   const streamId = randomUUID();
   const session = { ...scope, streamId };
   function checkStream(result) {
@@ -156,6 +172,11 @@ async function fromStream(pcm, scope, headers) {
       stream = checkStream(await api(streamRoute, { ...session, action: 'status' }, 'pcm-status'));
     }
     if (stream.status === 'finishing' || stream.status === 'error') {
+      if (allowUnrecognized && stream.status === 'error' && stream.message === streamNoSpeech) {
+        requireProtocol(stream.nextSequence === sequence && stream.partial === '', 'pcm-rejection-state');
+        requireNoSpeechFields(stream, 'pcm-rejection-fields');
+        return unrecognized;
+      }
       throw new CheckError('decode-error', stream.status === 'finishing' ? 'pcm-decode-timeout' : 'pcm-decode-failed');
     }
     requireProtocol(stream.status === 'done' && stream.nextSequence === sequence, 'pcm-final-state');
@@ -192,7 +213,7 @@ function summarize(results) {
     anchorMismatches: results.filter(row => row.anchorMatches?.includes(false)).length,
     ...(measured.length ? { characterErrorMeasurements: measured.length,
       characterErrorMismatches: measured.filter(row => row.characterErrorMatches === false).length } : {}),
-    decodeErrors: count('decode-error'), protocolErrors: count('protocol-error') };
+    safeRejections: count('safe-rejection'), decodeErrors: count('decode-error'), protocolErrors: count('protocol-error') };
 }
 
 async function checkClips(scope, headers, leftovers) {
@@ -210,13 +231,16 @@ async function checkClips(scope, headers, leftovers) {
     }
     if (loaded) {
       const { wave, pcm, digest } = loaded;
+      const { allowUnrecognized } = item;
       Object.assign(clip, { expectedScripts: item.scripts, sha256: digest, sha256Verified: item.sha256 !== undefined,
+        ...(allowUnrecognized ? { allowUnrecognized } : {}),
         durationMs: pcm.length / 32 });
       let wavDecoded = false;
       let wavObservation;
       clip.results.push(await measure('WAV', async () => {
         const file = await request(route + '/transcribe', { method: 'POST',
-          headers: { ...headers, 'Content-Type': 'audio/wav' }, body: wave }, { code: 'wav-transcribe', decode: true });
+          headers: { ...headers, 'Content-Type': 'audio/wav' }, body: wave }, { code: 'wav-transcribe', decode: true, allowUnrecognized });
+        if (file === unrecognized) return { outcome: 'safe-rejection', httpStatus: 422 };
         checkBinding(file, scope);
         const result = checkTranscript(file.text, item);
         wavDecoded = true;
@@ -225,7 +249,8 @@ async function checkClips(scope, headers, leftovers) {
       }, leftovers));
       if (item.stream === true) {
         clip.results.push(await measure('PCM', async () => {
-          const stream = await fromStream(pcm, scope, headers);
+          const stream = await fromStream(pcm, scope, headers, allowUnrecognized);
+          if (stream === unrecognized) return { outcome: 'safe-rejection', httpStatus: 200 };
           const result = { httpStatus: 200, ...checkTranscript(stream.text, item) };
           if (!wavDecoded) return result;
           return isDeepStrictEqual(stream.observation, wavObservation) ? { ...result, observationMatchesWav: true } :
@@ -269,11 +294,11 @@ try {
   const report = { version: 1, manifestSha256: sha256(manifest), explore: Boolean(values.explore),
     safeguards: { exportUnchanged, noTemporaryFiles }, summary, byInputKind, cases: clips };
   if (reportFile) await writeFile(reportFile, JSON.stringify(report, null, 2) + '\n');
-  console.log('Проверок ' + summary.total + ', прошло ' + summary.passed + '; несовпадения порядка ' +
-    summary.orderMismatches + ', якорей ' + summary.anchorMismatches + ', ошибки декодирования ' +
+  console.log('Проверок ' + summary.total + ', верных расшифровок ' + summary.passed + '; несовпадения порядка ' +
+    summary.orderMismatches + ', якорей ' + summary.anchorMismatches + ', корректные отказы ' + summary.safeRejections + ', ошибки декодирования ' +
     summary.decodeErrors + ', протокола ' + summary.protocolErrors + '.');
   if (!exportUnchanged || !noTemporaryFiles || summary.decodeErrors || summary.protocolErrors ||
-      !values.explore && summary.passed !== summary.total) process.exitCode = 1;
+      !values.explore && summary.passed + summary.safeRejections !== summary.total) process.exitCode = 1;
 } finally {
   await server?.stop();
   await rm(directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
