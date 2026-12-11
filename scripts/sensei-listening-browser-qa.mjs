@@ -15,6 +15,7 @@ const { items: authored } = JSON.parse(await readFile(join(root, 'knowledge', 's
 const dictationManifest = JSON.parse(await readFile(join(root, 'knowledge', 'sensei-dictation.json'), 'utf8'));
 const comprehensionManifest = JSON.parse(await readFile(join(root, 'knowledge', 'sensei-comprehension.json'), 'utf8'));
 const retellManifest = JSON.parse(await readFile(join(root, 'knowledge', 'sensei-retell.json'), 'utf8'));
+const colloquialManifest = JSON.parse(await readFile(join(root, 'knowledge', 'sensei-colloquial.json'), 'utf8'));
 const listeningTranslations = JSON.parse(await readFile(join(root, 'knowledge', 'sensei-listening-translations.json'), 'utf8'));
 const workspace = await mkdtemp(join(tmpdir(), 'nihongo-sensei-listen-browser-'));
 const build = join(workspace, 'release');
@@ -39,6 +40,7 @@ const comprehension = () => area().getByLabel('Ответьте своими с�
 const comprehensionSubmit = () => button('Отправить ответ');
 const comprehensionRoute = '/#/lesson/cafe-order?dialogue=1&listen=comprehension';
 const retellRoute = '/#/lesson/cafe-order?dialogue=1&listen=retell';
+const colloquialRoute = '/#/lesson/cafe-order?dialogue=1&listen=colloquial';
 const retell = () => area().locator('#sensei-listening-retell');
 const retellSubmit = () => button('Отправить пересказ');
 const retellRate = () => area().getByLabel('Темп прослушивания', { exact: true });
@@ -174,6 +176,18 @@ try {
   assert.equal(first.feedback, null);
   assert.equal(Object.hasOwn(first, 'answerId'), false);
   assert.equal(Object.hasOwn(first, 'transcript'), false);
+  const [colloquial] = listening.colloquial.items;
+  assert.equal(listening.colloquial.version, colloquialManifest.version);
+  assert.equal(listening.colloquial.items.length, colloquialManifest.items.length);
+  assert.equal(colloquial.id, 'sensei-colloquial-01');
+  for (const item of listening.colloquial.items) {
+    assert.equal(item.feedback, null);
+    assert.ok(!['answerId', 'form', 'translation', 'transcript'].some(key => Object.hasOwn(item, key)));
+    assert.equal(Object.hasOwn(item.audio, 'transcript'), false);
+  }
+  const colloquialSource = colloquialManifest.items.find(item => item.id === colloquial.id);
+  const colloquialCorrect = colloquial.options.find(option => option.id === colloquialSource.answerId);
+  assert.ok(colloquialCorrect);
   assert.equal(listening.dictation.version, dictationManifest.version);
   assert.equal(listening.dictation.items.length, dictationManifest.items.length);
   assert.ok(listening.dictation.items.length > 1);
@@ -288,10 +302,20 @@ try {
   assert.deepEqual(comparableProgress(await api('progress/export')), comparableProgress(baseline));
 
   const interruptedItems = new Set([firstDictation.id, firstComprehension.id, firstRetell.id]);
+  let colloquialSubmissions = 0;
   await page.route('**/api/sensei-cafe/listening', async interception => {
     if (interception.request().method() !== 'POST') return interception.continue();
     const body = interception.request().postDataJSON();
     posts.push(body);
+    if (body.itemId === colloquial.id) {
+      colloquialSubmissions++;
+      if (colloquialSubmissions === 1) return interception.abort('connectionreset');
+      if (colloquialSubmissions === 2) {
+        const accepted = await interception.fetch();
+        assert.equal(accepted.status(), 200);
+        return interception.abort('connectionreset');
+      }
+    }
     if (interruptedItems.delete(body.itemId)) {
       await interception.abort('connectionreset');
       return;
@@ -669,6 +693,106 @@ try {
     await peer.close();
   }
 
+  const setControl = area().getByLabel('Набор заданий', { exact: true });
+  const itemControl = area().getByLabel('Задание', { exact: true });
+  const fullForm = button('Прослушать полную форму');
+  const forms = area().locator('[data-listening-japanese]').filter({ hasText: 'Сокращённая форма' });
+  const colloquialPrompt = area().locator('#sensei-listening-prompt').filter({ hasText: colloquial.prompt });
+  assert.equal(await setControl.inputValue(), 'choice');
+  assert.equal(await area().getByRole('group', { name: 'Режим аудирования' }).getByRole('button').count(), 4);
+  await itemControl.selectOption('1');
+  const baseDraft = area().getByRole('radio', { name: second.options[0].label, exact: true });
+  await baseDraft.check();
+  await setControl.focus();
+  await page.keyboard.press('End');
+  await colloquialPrompt.waitFor();
+  assert.equal(await setControl.inputValue(), 'colloquial');
+  assert.equal(await setControl.evaluate(control => control === document.activeElement), true);
+  assert.equal(await choiceRate.inputValue(), '0.8');
+  assert.equal(await playback().count(), 0);
+  assert.equal(await jp().count() + await ru().count() + await forms.count() + await fullForm.count(), 0);
+  assert.deepEqual(comparableProgress(await api('progress/export')), comparableProgress(afterRetell));
+  await area().getByRole('radio', { name: colloquialCorrect.label, exact: true }).check();
+  assert.equal(await submit().isDisabled(), true);
+  await play();
+  assert.equal(await playback().evaluate(audio => new URL(audio.currentSrc).pathname), colloquial.audio.url);
+  assert.equal(await playback().evaluate(audio => audio.playbackRate), 0.8);
+  await button('Прослушать ещё раз').waitFor();
+  await activate(submit());
+  await button('Повторить отправку').waitFor();
+  assert.equal((await api('progress/export')).senseiCafe.attempts.some(attempt => attempt.sceneId === colloquial.id), false);
+  await page.goto(server.url + colloquialRoute);
+  await colloquialPrompt.waitFor();
+  assert.equal(await playback().count(), 0);
+  assert.equal(await setControl.inputValue(), 'colloquial');
+  assert.equal(await area().getByRole('radio', { name: colloquialCorrect.label, exact: true }).isChecked(), true);
+  await activate(button('Повторить отправку'));
+  await button('Повторить отправку').waitFor();
+  assert.equal((await api('progress/export')).senseiCafe.attempts.filter(attempt => attempt.sceneId === colloquial.id).length, 1);
+  await activate(button('Повторить отправку'));
+  await fullForm.waitFor();
+  const colloquialPosts = posts.filter(body => body.itemId === colloquial.id);
+  assert.equal(colloquialPosts.length, 3);
+  assert.deepEqual(colloquialPosts[0], colloquialPosts[1]);
+  assert.deepEqual(colloquialPosts[1], colloquialPosts[2]);
+  assert.equal(colloquialPosts[0].optionId, colloquialCorrect.id);
+  assert.equal(colloquialPosts[0].version, colloquialManifest.version);
+  assert.equal(Object.hasOwn(colloquialPosts[0], 'answer'), false);
+  const result = area().locator('#sensei-listening-result');
+  const colloquialResult = (await api('sensei-cafe/listening')).colloquial.items[0].feedback;
+  assert.equal(await result.getByText(colloquialCorrect.label, { exact: true }).isVisible(), true);
+  assert.equal(await result.getByText(colloquialResult.explanation, { exact: true }).isVisible(), true);
+  assert.equal(await jp().isVisible(), false);
+  assert.equal(await forms.isVisible(), false);
+  assert.equal(await ru().isVisible(), false);
+  await japanese().press('Space');
+  assert.equal(await forms.isVisible(), true);
+  assert.equal(await jp().innerText(), colloquialSource.audio.transcript);
+  assert.deepEqual(await forms.locator('[lang="ja"]').allTextContents(), [colloquialSource.form.short, colloquialSource.form.full]);
+  assert.equal(await ru().isVisible(), false);
+  await russian().press('Space');
+  assert.equal(await ru().innerText(), 'Перевод ' + colloquialSource.translation);
+  await waitPreferences(prefs => prefs.showJapanese && prefs.showRussian);
+  await noOverflow();
+
+  const afterColloquial = await api('progress/export');
+  assert.equal(afterColloquial.senseiCafe.attempts.filter(attempt => attempt.sceneId === colloquial.id).length, 1);
+  assert.deepEqual({
+    ...comparableProgress(afterColloquial),
+    senseiCafe: { ...afterColloquial.senseiCafe, attempts: afterColloquial.senseiCafe.attempts.filter(attempt => attempt.sceneId !== colloquial.id) },
+  }, comparableProgress(afterRetell));
+  await play(true);
+  const replacedAudio = await playback().elementHandle();
+  assert.equal(colloquialResult.form.audio.url, '/audio/' + colloquialSource.form.audio.file);
+  await activate(fullForm);
+  await page.waitForFunction(url => {
+    const audio = document.querySelector('.sensei-listening audio');
+    return audio && !audio.paused && audio.currentTime > 0 && new URL(audio.currentSrc).pathname === url;
+  }, colloquialResult.form.audio.url);
+  assert.equal(await playback().count(), 1);
+  assert.equal(await replacedAudio.evaluate(audio => audio.paused && !audio.isConnected), true);
+  assert.equal(await playback().evaluate(audio => audio.playbackRate === 0.8 && audio.preservesPitch), true);
+  await activate(button('Остановить полную форму'));
+  assert.equal(await playback().count(), 0);
+  await activate(fullForm);
+  await playback().waitFor({ state: 'attached' });
+  const fullPlayback = await playback().elementHandle();
+  await setControl.selectOption('choice');
+  assert.equal(await fullPlayback.evaluate(audio => audio.paused && !audio.isConnected), true);
+  assert.equal(await itemControl.inputValue(), '1');
+  assert.equal(await baseDraft.isChecked(), true);
+  await setControl.selectOption('colloquial');
+  await page.reload();
+  await fullForm.waitFor();
+  assert.equal(await forms.isVisible(), true);
+  assert.equal(await playback().count(), 0);
+  await choiceRate.selectOption('1');
+  const sharedPreferences = await waitPreferences(prefs => prefs.rates.choice === 1);
+  assert.deepEqual(sharedPreferences.rates, { choice: 1, dictation: 1, comprehension: 0.8, retell: 0.8 });
+  await setControl.selectOption('choice');
+  assert.equal(await choiceRate.inputValue(), '1');
+  assert.deepEqual(comparableProgress(await api('progress/export')), comparableProgress(afterColloquial));
+
   for (const [answer, correct] of [['одна чашка холодного кофе', false], ['холодный кофе', null]]) {
     const alternative = await launch(build, join(workspace, correct === null ? 'neutral-profile' : 'incorrect-profile'));
     alternativeServers.push(alternative);
@@ -706,7 +830,7 @@ try {
     }
   }
   assert.deepEqual(errors, []);
-  console.log('На 320 px проверены четыре режима аудирования, реальные MP3, IME, независимые черновики, настройки профиля и конфликт вкладок.');
+  console.log('На 320 px проверены четыре режима аудирования, разговорные сокращения, реальные MP3, IME, независимые черновики и настройки профиля.');
 } catch (error) {
   if (page) {
     const state = await area().evaluate(panel => {

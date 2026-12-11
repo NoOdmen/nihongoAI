@@ -13,6 +13,7 @@ const allowedActions = {
   assessment: { 'check-cafe': '#/lesson/cafe-order?conversation=check-cafe',
     'check-meeting': '#/lesson/meeting-plans?conversation=check-meeting' },
   listening: { 'listening-check': '#/recovery/listening', 'cafe-listening': '#/lesson/cafe-order?dialogue=1',
+    colloquial: '#/lesson/cafe-order?dialogue=1&listen=colloquial',
     dictation: '#/lesson/cafe-order?dialogue=1&listen=dictation',
     comprehension: '#/lesson/cafe-order?dialogue=1&listen=comprehension',
     retell: '#/lesson/cafe-order?dialogue=1&listen=retell' },

@@ -1,0 +1,239 @@
+{
+  "version": "sensei-colloquial-v1",
+  "items": [
+    {
+      "id": "sensei-colloquial-01",
+      "prompt": "Что сейчас делает говорящий?",
+      "audio": {
+        "file": "sensei-colloquial-01.mp3",
+        "durationMs": 2101,
+        "sha256": "04f90dbf7340504f851406285e77313e206c484e22f207199a2e2287e4c1b459",
+        "transcript": "今、店の前で待ってるよ。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo"
+      },
+      "options": [
+        {
+          "id": "variant-1",
+          "label": "Заходит в магазин"
+        },
+        {
+          "id": "variant-2",
+          "label": "Ждёт перед магазином"
+        },
+        {
+          "id": "variant-3",
+          "label": "Уже ушёл от магазина"
+        }
+      ],
+      "answerId": "variant-2",
+      "translation": "Я сейчас жду перед магазином.",
+      "explanation": "В непринуждённой речи один звук может выпадать из окончания. Здесь действие уже началось и всё ещё продолжается.",
+      "form": {
+        "short": "てる",
+        "full": "ている",
+        "audio": {
+          "file": "sensei-colloquial-01-full.mp3",
+          "durationMs": 2229,
+          "sha256": "0ab3b64cedb9635dc58434cd723b2d9797739cbb0c0143d450265f8c9689ff52",
+          "transcript": "今、店の前で待っているよ。",
+          "label": "Синтезированная озвучка: VOICEVOX Nemo"
+        }
+      }
+    },
+    {
+      "id": "sensei-colloquial-02",
+      "prompt": "Как говорящий доберётся до станции?",
+      "audio": {
+        "file": "sensei-colloquial-02.mp3",
+        "durationMs": 1163,
+        "sha256": "d7f3819f5fb38a669131848042e1f84d25adcb514bd2082e89f4a6b2e4d86827",
+        "transcript": "駅まで歩いてくよ。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo"
+      },
+      "options": [
+        {
+          "id": "variant-1",
+          "label": "Доедет на автобусе"
+        },
+        {
+          "id": "variant-2",
+          "label": "Поедет на велосипеде"
+        },
+        {
+          "id": "variant-3",
+          "label": "Дойдёт пешком"
+        }
+      ],
+      "answerId": "variant-3",
+      "translation": "Я дойду до станции пешком.",
+      "explanation": "В быстрой речи из сочетания может выпадать один звук. Конструкция связывает способ передвижения с движением к названной цели.",
+      "form": {
+        "short": "てく",
+        "full": "ていく",
+        "audio": {
+          "file": "sensei-colloquial-02-full.mp3",
+          "durationMs": 1227,
+          "sha256": "455925a5128528e256e4366ba1f491920913b4011d9c6ca6ae1716004f9b3f33",
+          "transcript": "駅まで歩いていくよ。",
+          "label": "Синтезированная озвучка: VOICEVOX Nemo"
+        }
+      }
+    },
+    {
+      "id": "sensei-colloquial-03",
+      "prompt": "Что говорящая планирует купить?",
+      "audio": {
+        "file": "sensei-colloquial-03.mp3",
+        "durationMs": 1579,
+        "sha256": "6d129a83ffc45d3fb9272fa0277026b4add96c497bd877f8180223839edc7cb5",
+        "transcript": "明日の分も買っとくね。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo"
+      },
+      "options": [
+        {
+          "id": "variant-1",
+          "label": "Заранее купить и на завтра"
+        },
+        {
+          "id": "variant-2",
+          "label": "Отложить всю покупку до завтра"
+        },
+        {
+          "id": "variant-3",
+          "label": "Купить только на сегодня"
+        }
+      ],
+      "answerId": "variant-1",
+      "translation": "Я заранее куплю и на завтра.",
+      "explanation": "В непринуждённой речи звуки сливаются в одно короткое окончание. Здесь речь о подготовке к будущему.",
+      "form": {
+        "short": "とく",
+        "full": "ておく",
+        "audio": {
+          "file": "sensei-colloquial-03-full.mp3",
+          "durationMs": 1685,
+          "sha256": "709c1e2ff20954841f2c3a3524893d9e0f97d7489b187bf50b782d80c83ef37e",
+          "transcript": "明日の分も買っておくね。",
+          "label": "Синтезированная озвучка: VOICEVOX Nemo"
+        }
+      }
+    },
+    {
+      "id": "sensei-colloquial-04",
+      "prompt": "О чём предупреждает говорящий?",
+      "audio": {
+        "file": "sensei-colloquial-04.mp3",
+        "durationMs": 2197,
+        "sha256": "900e39a1cada5616a3e3bf1e708c73c6373e09ab3fa68aa357185e7abafa7bab",
+        "transcript": "このままだと、バスに乗り遅れちゃうよ。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo"
+      },
+      "options": [
+        {
+          "id": "variant-1",
+          "label": "Они уже проехали свою остановку"
+        },
+        {
+          "id": "variant-2",
+          "label": "Так они не успеют на автобус"
+        },
+        {
+          "id": "variant-3",
+          "label": "Автобус пойдёт по другому маршруту"
+        }
+      ],
+      "answerId": "variant-2",
+      "translation": "Если так пойдёт и дальше, мы не успеем на автобус.",
+      "explanation": "Сокращённое окончание часто слышно в бытовом разговоре. Здесь оно подчёркивает нежелательный результат, о котором предупреждают заранее.",
+      "form": {
+        "short": "ちゃう",
+        "full": "てしまう",
+        "audio": {
+          "file": "sensei-colloquial-04-full.mp3",
+          "durationMs": 2368,
+          "sha256": "c52fc5ad3ace3e0ded97b4f3da69c890b3eb778da06325e554d5b4bf226dc9c7",
+          "transcript": "このままだと、バスに乗り遅れてしまうよ。",
+          "label": "Синтезированная озвучка: VOICEVOX Nemo"
+        }
+      }
+    },
+    {
+      "id": "sensei-colloquial-05",
+      "prompt": "Что собирается сделать говорящая?",
+      "audio": {
+        "file": "sensei-colloquial-05.mp3",
+        "durationMs": 2400,
+        "sha256": "445264b7e91306854b8b8e5591210c0847f0da985c7006f1b5fa1c85a207fe26",
+        "transcript": "じゃあ、先に店員を呼んじゃうね。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo"
+      },
+      "options": [
+        {
+          "id": "variant-1",
+          "label": "Подождать, пока сотрудник сам подойдёт"
+        },
+        {
+          "id": "variant-2",
+          "label": "Позвать сотрудника позже"
+        },
+        {
+          "id": "variant-3",
+          "label": "Сначала позвать сотрудника"
+        }
+      ],
+      "answerId": "variant-3",
+      "translation": "Тогда я сначала позову сотрудника.",
+      "explanation": "После некоторых глаголов у этого разговорного окончания слышен звонкий согласный. Здесь говорящая решает выполнить действие прежде, чем перейти к остальному.",
+      "form": {
+        "short": "じゃう",
+        "full": "でしまう",
+        "audio": {
+          "file": "sensei-colloquial-05-full.mp3",
+          "durationMs": 2592,
+          "sha256": "c108ea56e2e45dbb540328cd93f6f8f0668a4c692b3b3ba61b70544ac063da15",
+          "transcript": "じゃあ、先に店員を呼んでしまうね。",
+          "label": "Синтезированная озвучка: VOICEVOX Nemo"
+        }
+      }
+    },
+    {
+      "id": "sensei-colloquial-06",
+      "prompt": "Что говорит человек о своих планах?",
+      "audio": {
+        "file": "sensei-colloquial-06.mp3",
+        "durationMs": 1803,
+        "sha256": "08595caabbda19d836abead57994eeb2a878fa70009f78cf6af789a9de8db11b",
+        "transcript": "そろそろ家に帰らなきゃいけない。",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo"
+      },
+      "options": [
+        {
+          "id": "variant-1",
+          "label": "Ему уже пора домой"
+        },
+        {
+          "id": "variant-2",
+          "label": "Он только что вернулся домой"
+        },
+        {
+          "id": "variant-3",
+          "label": "Ему сегодня можно не возвращаться домой"
+        }
+      ],
+      "answerId": "variant-1",
+      "translation": "Мне уже пора домой.",
+      "explanation": "В разговоре условную часть сокращают. Вместе с оставшимся окончанием она выражает необходимость сделать что-то.",
+      "form": {
+        "short": "なきゃ",
+        "full": "なければ",
+        "audio": {
+          "file": "sensei-colloquial-06-full.mp3",
+          "durationMs": 1920,
+          "sha256": "7cda8865ef67ceb72f3c33ecff880630ae23442255fd71c86ae3e1e6d7d2197d",
+          "transcript": "そろそろ家に帰らなければいけない。",
+          "label": "Синтезированная озвучка: VOICEVOX Nemo"
+        }
+      }
+    }
+  ]
+}

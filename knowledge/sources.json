@@ -4795,6 +4795,89 @@
           ]
         }
       ]
+    },
+    {
+      "id": "nihongoai-sensei-colloquial",
+      "title": "Авторские задания Sensei на понимание разговорных сокращений",
+      "owner": "NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "sensei-colloquial-v1",
+          "locator": "knowledge/sensei-colloquial.json",
+          "sha256": "afe771b63d9d85c0c398ac11f0533fcda562000b03b05edacc9276fa1152ab24",
+          "rights": {
+            "status": "approved",
+            "study": true,
+            "assessment": true,
+            "redistribution": true,
+            "evidence": "Авторские реплики, переводы и варианты ответа NihongoAI. Правила сокращения сверены по The Japan Forum (https://www.tjf.or.jp/hidamari/9_jugyou/jugyou20_1.html) и japanavi (https://japanavi-talk.com/material/bunpo_chukyu10/). Локальный синтез VOICEVOX Nemo 0.26.0, стили 女声1（ノーマル） 10005 и 男声1（ノーマル） 10001, с обязательной атрибуцией. Использование в машинном обучении запрещено. https://voicevox.hiroshiba.jp/nemo/term/"
+          },
+          "chapters": [
+            {
+              "id": "sensei-colloquial",
+              "title": "Авторские задания Sensei на понимание разговорных сокращений",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "sensei-colloquial-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/0"
+                  },
+                  "sha256": "d18fa63e8ba80b38848d0c83fcddaa4639cf14ac03b5f3c83ce098d4e1f60ffa"
+                },
+                {
+                  "id": "sensei-colloquial-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/1"
+                  },
+                  "sha256": "101c06f792843a4e2b23c41a7126c65bdc9f8d71875280838d5eb565720ec14a"
+                },
+                {
+                  "id": "sensei-colloquial-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/2"
+                  },
+                  "sha256": "e67c65b9f8367427e6e92ab31ec9a9a0078909d6e95fb88679b42e72cbf4e6e2"
+                },
+                {
+                  "id": "sensei-colloquial-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/3"
+                  },
+                  "sha256": "519111df244a1bae7364b90e2b0eb5890805502f218ef27fef32e3ff875b3307"
+                },
+                {
+                  "id": "sensei-colloquial-05",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/4"
+                  },
+                  "sha256": "002f1968451ee818e4d37b5a76d76961f7fdf0da6240c12ca43c37d34235d639"
+                },
+                {
+                  "id": "sensei-colloquial-06",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/5"
+                  },
+                  "sha256": "ac3330655eaacf8c3c7a6b48bbea371d942bc8bddfcfdbca54a16954622346f6"
+                }
+              ]
+            }
+          ]
+        }
+      ]
     }
   ]
 }

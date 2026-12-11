@@ -6,9 +6,9 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { assessmentContentHash } from '../lib/course-assessment.mjs';
 import {
-  gradeSenseiComprehension, gradeSenseiDictation, gradeSenseiRetell, loadSenseiComprehension, loadSenseiDictation,
-  loadSenseiListening, loadSenseiListeningTranslations, loadSenseiRetell, verifySenseiComprehension, verifySenseiDictation,
-  verifySenseiListening, verifySenseiListeningTranslations, verifySenseiRetell,
+  gradeSenseiComprehension, gradeSenseiDictation, gradeSenseiRetell, loadSenseiColloquial, loadSenseiComprehension,
+  loadSenseiDictation, loadSenseiListening, loadSenseiListeningTranslations, loadSenseiRetell, verifySenseiColloquial,
+  verifySenseiComprehension, verifySenseiDictation, verifySenseiListening, verifySenseiListeningTranslations, verifySenseiRetell,
 } from '../lib/sensei-listening.mjs';
 import { validateSourceRegistry } from '../lib/source-registry.mjs';
 
@@ -249,6 +249,71 @@ test('Загрузка пересказа отклоняет пересечен�
     change(copy);
     assert.throws(() => verifySenseiRetell(copy, register(copy), mediaDir), reason);
   }
+});
+
+async function colloquialFixture(t) {
+  const mediaDir = await mkdtemp(join(tmpdir(), 'nihongo-sensei-colloquial-'));
+  t.after(() => rm(mediaDir, { recursive: true, force: true, maxRetries: 3 }));
+  const filename = join(mediaDir, 'sensei-colloquial.json');
+  const files = new Map();
+  function audio(name, transcript) {
+    const file = name + '.mp3';
+    const bytes = Buffer.from('synthetic MP3 bytes for ' + name);
+    files.set(file, bytes);
+    return { file, durationMs: 1800, sha256: sha256(bytes), transcript, label: 'Послушать запись' };
+  }
+  const id = 'sensei-colloquial-01';
+  const raw = { version: 'sensei-colloquial-v1', items: [{ id, prompt: 'Что делает собеседник?',
+    audio: audio(id, '今、店の前で待ってるよ。'),
+    options: [{ id: 'variant-1', label: 'Уже уходит' }, { id: 'variant-2', label: 'Ждёт перед магазином' }],
+    answerId: 'variant-2', translation: 'Я сейчас жду перед магазином.',
+    explanation: 'В разговорной речи звук い может опускаться.',
+    form: { short: 'てる', full: 'ている', audio: audio(id + '-full', '今、店の前で待っているよ。') },
+  }] };
+  await Promise.all([...files].map(([file, bytes]) => writeFile(join(mediaDir, file), bytes)));
+  await writeFile(filename, JSON.stringify(raw));
+  return { filename, mediaDir, raw, files };
+}
+
+test('Банк разговорных форм проверяет единственную замену и обе записи', async t => {
+  const { filename, mediaDir, raw, files } = await colloquialFixture(t);
+  const bank = loadSenseiColloquial(filename, register(raw), mediaDir);
+  const [item] = bank.items;
+  assert.equal(bank.version, raw.version);
+  assert.deepEqual(bank.assets, files);
+  assert.equal(item.source.sourceId, 'nihongoai-sensei-colloquial');
+  assert.equal(item.source.position.pointer, '/items/0');
+  assert.equal(item.answerId, 'variant-2');
+  assert.deepEqual(item.options, raw.items[0].options);
+  assert.deepEqual(item.form, { short: 'てる', full: 'ている',
+    audio: { ...raw.items[0].form.audio, url: '/audio/sensei-colloquial-01-full.mp3' } });
+});
+
+test('Банк разговорных форм отклоняет неоднозначную замену, неверные варианты и повреждённую запись', async t => {
+  const { mediaDir, raw } = await colloquialFixture(t);
+  for (const [change, reason] of [
+    [copy => { copy.items[0].id = 'sensei-colloquial-02'; }, /Некорректное задание/u],
+    [copy => { copy.items[0].options[0].id = 'variant-2'; }, /Повтор/u],
+    [copy => { copy.items[0].options[0].label = '  Ждёт перед магазином  '; }, /Повтор/u],
+    [copy => { copy.items[0].answerId = 'unknown'; }, /отсутствующий ключ/u],
+    [copy => { copy.items[0].form.full = 'てる。'; }, /разные разговорную/u],
+    [copy => { copy.items[0].form.short = 'じゃ'; }, /ровно одной заменой/u],
+    [copy => { copy.items[0].form.audio.transcript = '今、駅の前で待っているよ。'; }, /ровно одной заменой/u],
+    [copy => {
+      copy.items[0].audio.transcript = '待ってるよ、待ってるよ。';
+      copy.items[0].form.audio.transcript = '待っているよ、待ってるよ。';
+    }, /ровно одной заменой/u],
+    [copy => { copy.items[0].form.audio.file = '../sensei-colloquial-01-full.mp3'; }, /имя файла/u],
+    [copy => { copy.items[0].form.audio.sha256 = copy.items[0].audio.sha256; }, /отдельная запись/u],
+    [copy => { copy.items[0].form.audio.sha256 = '0'.repeat(64); }, /Контрольная сумма аудио/u],
+  ]) {
+    const copy = structuredClone(raw);
+    change(copy);
+    assert.throws(() => verifySenseiColloquial(copy, register(copy), mediaDir), reason);
+  }
+  const registry = register(raw);
+  registry.sources[0].editions[0].chapters[0].fragments[0].sha256 = '0'.repeat(64);
+  assert.throws(() => verifySenseiColloquial(raw, registry, mediaDir), /зарегистрированным фрагментом/u);
 });
 
 function translationFixture() {

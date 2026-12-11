@@ -14,6 +14,7 @@ const content = JSON.parse(await readFile(join(root, 'knowledge', 'sensei-listen
 const dictation = JSON.parse(await readFile(join(root, 'knowledge', 'sensei-dictation.json'), 'utf8'));
 const comprehension = JSON.parse(await readFile(join(root, 'knowledge', 'sensei-comprehension.json'), 'utf8'));
 const retell = JSON.parse(await readFile(join(root, 'knowledge', 'sensei-retell.json'), 'utf8'));
+const colloquial = JSON.parse(await readFile(join(root, 'knowledge', 'sensei-colloquial.json'), 'utf8'));
 const translationBank = JSON.parse(await readFile(join(root, 'knowledge', 'sensei-listening-translations.json'), 'utf8'));
 const wording = new Map(translationBank.items.map(item => [item.id, item]));
 
@@ -391,6 +392,111 @@ test('Пересказ открывает отдельные детали пос
     assert.equal((await fetch(server.url + '/audio/' + untouched.criteria[0].audio.file)).status, 404);
     assert.deepEqual(await api(server, path, wrong), mismatch);
     assert.deepEqual(await api(server, path, contradictory), conflict);
+    assert.deepEqual(await api(server, 'progress/export'), after);
+  } finally {
+    await server?.stop();
+    await rm(workspace, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  }
+});
+
+test('Разговорная форма открывает полную запись после явного выбора на том же задании', async () => {
+  const workspace = await mkdtemp(join(tmpdir(), 'nihongo-colloquial-http-'));
+  const path = 'sensei-cafe/listening';
+  let server;
+  try {
+    server = await launch(root, workspace);
+    const before = await api(server, 'progress/export');
+    const initial = await api(server, path);
+    const [item, untouched] = colloquial.items;
+    const fullPath = source => server.url + '/audio/' + source.form.audio.file;
+    assert.equal(initial.colloquial.version, colloquial.version);
+    assert.equal(initial.colloquial.items.length, 6);
+    assert.deepEqual(initial.colloquial.items.map(item => item.id), colloquial.items.map(item => item.id));
+    assert.deepEqual(Object.keys(initial.preferences.rates).sort(), ['choice', 'comprehension', 'dictation', 'retell']);
+    for (const [index, visible] of initial.colloquial.items.entries()) {
+      assert.deepEqual(Object.keys(visible).sort(), ['audio', 'feedback', 'id', 'options', 'prompt']);
+      assert.deepEqual(Object.keys(visible.audio).sort(), ['durationMs', 'label', 'url']);
+      assert.equal(visible.feedback, null);
+      const source = colloquial.items[index];
+      assert.deepEqual(visible.options, source.options);
+      assert.equal(visible.audio.url, '/audio/' + source.audio.file);
+      const serialized = JSON.stringify(visible);
+      for (const secret of [source.audio.transcript, source.form.audio.transcript, source.form.audio.file]) {
+        assert.equal(serialized.includes(secret), false);
+      }
+      const clip = await fetch(server.url + visible.audio.url);
+      assert.equal(clip.status, 200);
+      assert.equal(clip.headers.get('content-type'), 'audio/mpeg');
+      assert.equal(createHash('sha256').update(Buffer.from(await clip.arrayBuffer())).digest('hex'), source.audio.sha256);
+      for (const method of ['GET', 'HEAD']) {
+        const denied = await fetch(fullPath(source), { method, headers: { 'If-None-Match': '*', Range: 'bytes=0-31' } });
+        assert.equal(denied.status, 404);
+        assert.equal(denied.headers.get('cache-control'), 'no-store');
+        assert.notEqual(denied.headers.get('content-type'), 'audio/mpeg');
+      }
+    }
+    assert.equal(item.audio.transcript, '今、店の前で待ってるよ。');
+    assert.equal(item.form.audio.transcript, '今、店の前で待っているよ。');
+    assert.equal(item.answerId, 'variant-2');
+    const envelope = { profileId: initial.profileId, version: initial.colloquial.version, itemId: item.id };
+    const wrong = { ...envelope, requestId: randomUUID(), optionId: item.options.find(option => option.id !== item.answerId).id };
+    for (const [change, status] of [
+      [{ profileId: randomUUID() }, 409], [{ version: 'expired' }, 409], [{ itemId: retell.items[0].id }, 404],
+      [{ optionId: 'absent' }, 400], [{ requestId: 'not-an-id' }, 400],
+      [{ answer: 'Ждёт перед магазином' }, 400], [{ answer: 'Ждёт перед магазином', optionId: undefined }, 400],
+    ]) await api(server, path, { ...wrong, ...change }, status);
+    assert.equal((await fetch(fullPath(item))).status, 404);
+    assert.deepEqual(await api(server, 'progress/export'), before);
+
+    const [checked, replay] = await Promise.all([api(server, path, wrong), api(server, path, wrong)]);
+    assert.deepEqual(checked, replay);
+    assert.equal(checked.version, colloquial.version);
+    const feedback = checked.feedback;
+    assert.deepEqual(Object.keys(feedback).sort(),
+      ['correct', 'createdAt', 'expected', 'explanation', 'form', 'source', 'transcript', 'translation']);
+    assert.equal(feedback.correct, false);
+    assert.equal(feedback.expected, 'Ждёт перед магазином');
+    assert.equal(feedback.translation, 'Я сейчас жду перед магазином.');
+    assert.equal(feedback.transcript, item.audio.transcript);
+    assert.equal(feedback.explanation, item.explanation);
+    assert.equal(feedback.source.sourceId, 'nihongoai-sensei-colloquial');
+    assert.equal(feedback.source.position.pointer, '/items/0');
+    assert.deepEqual(feedback.form, { short: 'てる', full: 'ている', audio: { url: '/audio/' + item.form.audio.file,
+      durationMs: item.form.audio.durationMs, label: item.form.audio.label } });
+    const full = await fetch(server.url + feedback.form.audio.url);
+    assert.equal(full.status, 200);
+    assert.equal(full.headers.get('content-type'), 'audio/mpeg');
+    assert.equal(full.headers.get('cache-control'), 'no-store');
+    assert.equal(createHash('sha256').update(Buffer.from(await full.arrayBuffer())).digest('hex'), item.form.audio.sha256);
+    assert.equal((await fetch(server.url + feedback.form.audio.url, { method: 'HEAD' })).status, 200);
+    assert.equal((await fetch(fullPath(untouched))).status, 404);
+    assert.equal((await fetch(server.url + '/audio/' + retell.items[0].criteria[0].audio.file)).status, 404);
+    await api(server, path, { ...wrong, optionId: item.answerId }, 409);
+    await api(server, path, { ...wrong, version: content.version, itemId: content.items[0].id, optionId: content.items[0].answerId }, 409);
+    const correct = await api(server, path, { ...envelope, requestId: randomUUID(), optionId: item.answerId });
+    assert.equal(correct.feedback.correct, true);
+    const after = await api(server, 'progress/export');
+    assert.deepEqual(after.attempts, before.attempts);
+    assert.deepEqual(after.memory, before.memory);
+    assert.deepEqual(after.senseiCafe.attempts.map(({ sceneId, contentVersion, correct }) => ({ sceneId, contentVersion, correct })), [
+      { sceneId: item.id, contentVersion: colloquial.version, correct: false },
+      { sceneId: item.id, contentVersion: colloquial.version, correct: true },
+    ]);
+    for (const attempt of after.senseiCafe.attempts) {
+      assert.deepEqual(Object.keys(attempt).sort(), ['contentVersion', 'correct', 'createdAt', 'id', 'sceneId', 'sequence']);
+    }
+
+    await server.stop();
+    server = await launch(root, workspace);
+    const restored = await api(server, path);
+    for (const bank of ['items', 'dictation', 'comprehension', 'retell', 'preferences']) {
+      assert.deepEqual(restored[bank], initial[bank]);
+    }
+    assert.deepEqual(restored.colloquial.items[0].feedback, correct.feedback);
+    assert.equal(restored.colloquial.items[1].feedback, null);
+    assert.equal((await fetch(fullPath(item))).status, 200);
+    assert.equal((await fetch(fullPath(untouched))).status, 404);
+    assert.deepEqual(await api(server, path, wrong), checked);
     assert.deepEqual(await api(server, 'progress/export'), after);
   } finally {
     await server?.stop();
