@@ -1584,6 +1584,7 @@ function readRoute() {
       } : {}),
       ...(id && edition ? { edition, editionSha256: params.get('editionSha256') } : {}),
       ...(id && anchorSha256 && grammar?.length <= 120 && /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/u.test(grammar) ? { grammar } : {}),
+      ...(id && params.has('exerciseAfter') ? { exerciseAfter: params.get('exerciseAfter') } : {}),
       ...(/^exercise-[a-f0-9]{64}$/u.test(exerciseId ?? '') ? { exerciseId, exerciseVersion: params.get('exerciseVersion') } : {}),
     };
   }
@@ -3325,6 +3326,7 @@ function libraryHref(sourceId, { q = '', offset = 0, paragraph, exact = false, a
   if (exercise) {
     params.set('exercise', exercise.exerciseId);
     params.set('exerciseVersion', exercise.exerciseVersion);
+    if (exercise.after) params.set('exerciseAfter', exercise.after);
   }
   if (grammar) params.set('grammar', grammar);
   return '#/library/' + encodeURIComponent(sourceId) + (params.size ? '?' + params : '');
@@ -4218,7 +4220,7 @@ async function handleOfflineReading(control) {
 }
 
 function renderLibrarySaveControls(active) {
-  if (!active || knowledgeLibrary !== active) return;
+  if (!active || knowledgeLibrary !== active || active.exerciseAfter !== undefined) return;
   const target = main.querySelector('#library-offline-controls');
   if (!target) return;
   const hadFocus = target.contains(document.activeElement);
@@ -4304,19 +4306,22 @@ function renderKnowledgeLibrary(active, focus) {
   const keepFocus = focus && (panel.contains(document.activeElement) || title === document.activeElement ||
     ((active.paragraph || active.exact) && document.activeElement === document.body));
   const searchForm = panel.querySelector('#library-search-form');
+  const targeted = active.exerciseAfter !== undefined;
   if (searchForm) {
     title.textContent = active.source?.displayName ?? (active.unavailable ? 'Материал недоступен' : 'Материал');
     document.title = title.textContent + ' · NihongoAI';
-    searchForm.hidden = !active.source;
+    searchForm.hidden = !active.source || targeted;
   }
   const error = panel.querySelector('#library-error');
   error.textContent = active.error;
-  panel.querySelector('#library-count').textContent = active.loaded ? (active.sourceId
+  panel.querySelector('#library-count').textContent = active.loaded && !targeted ? (active.sourceId
     ? `Фрагментов ${format(active.total)}.` : `Показано материалов ${format(active.items.length)}.`) : '';
   const results = panel.querySelector('#library-results');
   if (!active.loaded) {
     results.innerHTML = active.busy ? '<p role="status">Загружаем библиотеку…</p>' : active.unsupported ? '' :
       '<button class="button outline" type="button" data-action="library-reload">Обновить</button>';
+  } else if (targeted) {
+    results.innerHTML = '';
   } else {
     const topLink = active.offset ? `<a class="text-link" href="${escape(libraryHref(active.sourceId, { q: active.q }))}">
       ${active.q ? 'К началу результатов' : 'К началу документа'}</a>` : '';
@@ -4362,6 +4367,10 @@ async function loadKnowledgeLibrary(active, { append = false, focus } = {}) {
   setKnowledgeLibraryBusy(active);
   if (!active.loaded) renderKnowledgeLibrary(active);
   try {
+    if (active.exerciseAfter !== undefined && (!active.exerciseId || active.anchorSha256 === undefined ||
+        !active.exerciseVersion || !personalLessonId(active.exerciseAfter))) {
+      throw Object.assign(new Error('Ссылка на новый пример недействительна.'), { status: 400 });
+    }
     if (active.sourceId) {
       params.set('sourceId', active.sourceId);
       if (active.q) params.set('q', active.q);
@@ -4374,7 +4383,7 @@ async function loadKnowledgeLibrary(active, { append = false, focus } = {}) {
       const { source, fragments, hasMore, total, anchorOffset } = await request('library?' + params, {
         signal: AbortSignal.timeout(8000),
       });
-      if ((!append || active.readingMode === undefined) &&
+      if (active.exerciseAfter === undefined && (!append || active.readingMode === undefined) &&
           fragments.some(fragment => fragment.readings || fragment.adaptation?.readings)) {
         await loadLibraryReadingPreference(active, true);
       }
@@ -4412,7 +4421,8 @@ async function loadKnowledgeLibrary(active, { append = false, focus } = {}) {
     active.exercises = { open: true, items: [] };
     void loadLibraryExercises(active);
   }
-  if (knowledgeLibrary === active && active.source && !active.annotations && !active.annotationRequest) void loadSourceAnnotations(active);
+  if (knowledgeLibrary === active && active.source && active.exerciseAfter === undefined &&
+      !active.annotations && !active.annotationRequest) void loadSourceAnnotations(active);
 }
 
 function selectedReadingText(control) {
@@ -4551,10 +4561,10 @@ function exercisePending(profileId) {
 }
 
 function exerciseRequestKey(active, exercise) {
-  return JSON.stringify([active.sourceId, exercise.id, exercise.version]);
+  return JSON.stringify([active.sourceId, exercise.id, exercise.version, active.exerciseAfter]);
 }
 
-function exerciseAnchorHref(active, anchor) {
+function exerciseAnchorHref(active, anchor, exercise) {
   const reviewRevision = anchor.reviewRevision ?? (active.anchorSha256 === anchor.fragmentSha256 ?
     libraryIndex(active.reviewRevision, 1) : undefined);
   return libraryHref(active.sourceId, {
@@ -4562,10 +4572,21 @@ function exerciseAnchorHref(active, anchor) {
     exact: true,
     anchor: reviewRevision ? { ...anchor, reviewRevision } : undefined,
     paragraph: anchor.position?.kind === 'docx-paragraph' ? anchor.position.index : undefined,
+    exercise,
   });
 }
 
-function libraryExerciseResult(active, result) {
+function libraryExerciseFollowUp(active, anchor, followUp) {
+  if (active.exerciseAfter !== undefined || !followUp) return '';
+  const exact = anchor.reviewRevision || (active.anchorSha256 === anchor.fragmentSha256 && libraryIndex(active.reviewRevision, 1));
+  if (!exact) return '';
+  const href = exerciseAnchorHref(active, anchor, {
+    exerciseId: followUp.exerciseId, exerciseVersion: followUp.version, after: followUp.after,
+  });
+  return `<a class="button primary" href="${escape(href)}" data-library-exercise-followup>Проверить на новом примере</a>`;
+}
+
+function libraryExerciseResult(active, result, exercise) {
   const { source } = result;
   const written = result.kind === 'input';
   const review = written && result.status === 'review';
@@ -4577,7 +4598,9 @@ function libraryExerciseResult(active, result) {
       <a class="text-link" href="${escape(exerciseAnchorHref(active, source))}">Открыть источник</a>
     </p>
     <div class="actions library-exercise-actions">
-      <button type="button" class="button outline" data-action="library-exercise-again">Пройти ещё раз</button>
+      ${libraryExerciseFollowUp(active, source.reviewRevision ? source : exercise.anchor, result.followUp)}
+      ${active.exerciseAfter === undefined ?
+        '<button type="button" class="button outline" data-action="library-exercise-again">Пройти ещё раз</button>' : ''}
       ${review ? button('#/library/written-reviews', 'Ответы на разбор', 'outline') : ''}
     </div>
   </div>`;
@@ -4593,13 +4616,18 @@ function libraryExerciseRow(active, exercise, index) {
   const written = exercise.kind === 'input';
   const draft = request?.payload.answer ?? active.exercises.drafts?.get(exerciseRequestKey(active, exercise)) ?? exercise.selected ?? '';
   const position = libraryPosition(exercise.anchor.position);
+  const targeted = active.exerciseAfter !== undefined;
   return `<li class="memory-card library-exercise" data-library-exercise="${escape(exercise.id)}" aria-labelledby="${heading}">
     <h2 class="library-exercise-question" id="${heading}" tabindex="-1">${cardText(exercise.question)}</h2>
-    <p class="library-exercise-source">${escape(position)}
+    ${targeted ? `<div class="library-exercise-passage" data-library-exercise-passage>
+      <p class="meta">Новый пример NihongoAI</p><p lang="ja">${escape(exercise.passage)}</p>
+    </div>` : `<p class="library-exercise-source">${escape(position)}
       <a class="text-link" href="${escape(exerciseAnchorHref(active, exercise.anchor))}">Открыть место</a>
     </p>
-    ${personalLessonControl(active, 'library-exercise-personal-add')}
-    <form data-library-exercise-form aria-describedby="${errorId}">
+    ${personalLessonControl(active, 'library-exercise-personal-add')}`}
+    ${!exercise.result && exercise.followUp ? `<div class="actions library-exercise-actions">
+      ${libraryExerciseFollowUp(active, exercise.anchor, exercise.followUp)}</div>` : ''}
+    ${targeted && exercise.result ? '' : `<form data-library-exercise-form aria-describedby="${errorId}">
       <fieldset${fixed ? ' disabled' : ''}>
         ${written ? `<label for="${answerId}">Ответ по-японски</label>
           <textarea id="${answerId}" name="answer" rows="3" maxlength="240" required lang="ja">\n${escape(draft)}</textarea>`
@@ -4610,12 +4638,12 @@ function libraryExerciseRow(active, exercise, index) {
         </label>`).join('')}`}
       </fieldset>
       ${fixed ? '' : '<button type="submit" class="button primary">Ответить</button>'}
-    </form>
+    </form>`}
     <p class="form-error library-exercise-error" id="${errorId}" role="alert" tabindex="-1">${escape(exercise.error || (request && !request.busy
       ? 'Подтверждение ответа потеряно. Можно повторить отправку.' : ''))}</p>
     ${request ? request.busy ? '<p role="status">Проверяем ответ…</p>' :
       '<button type="button" class="button outline" data-action="library-exercise-retry">Повторить отправку</button>' : ''}
-    ${exercise.result ? libraryExerciseResult(active, exercise.result) : ''}
+    ${exercise.result ? libraryExerciseResult(active, exercise.result, exercise) : ''}
   </li>`;
 }
 
@@ -4662,6 +4690,7 @@ function resetLibraryExerciseView(view, error = '') {
 
 async function loadLibraryExercises(active, append = false) {
   const { exercises: view, profileId, sourceId } = active;
+  const targeted = active.exerciseAfter !== undefined;
   if (!navigator.onLine) {
     hideUnverifiedExercises(active, 'Задания доступны при подключении к серверу.');
     return;
@@ -4679,6 +4708,7 @@ async function loadLibraryExercises(active, append = false) {
     if (active.exerciseId) {
       params.set('exerciseId', active.exerciseId);
       if (active.exerciseVersion) params.set('version', active.exerciseVersion);
+      if (targeted) params.set('after', active.exerciseAfter);
     }
     const [sessionProfile, data] = await Promise.all([
       loadAppSession(), request('library/exercises?' + params, {
@@ -4698,9 +4728,20 @@ async function loadLibraryExercises(active, append = false) {
           !fragment || exercise.anchor?.fragmentSha256 !== fragment.sha256 ||
           JSON.stringify(exercise.anchor.position) !== JSON.stringify(fragment.position) ||
           exercise.anchor.offset !== active.offset ||
-          (exercise.anchor.reviewRevision !== undefined && exercise.anchor.reviewRevision !== Number(active.reviewRevision))) {
+          (exercise.anchor.reviewRevision !== undefined && exercise.anchor.reviewRevision !== Number(active.reviewRevision)) ||
+          (targeted && (typeof exercise.passage !== 'string' || !exercise.passage.trim()))) {
         hideUnverifiedExercises(active, 'Задание недоступно для этого фрагмента.', '#library-exercises-error');
         return;
+      }
+      if (targeted && exercise.savedResult) {
+        const result = exercise.savedResult;
+        if (result.exerciseId !== exercise.id || result.version !== exercise.version || result.source?.id !== sourceId ||
+            result.source.fragmentSha256 !== exercise.anchor.fragmentSha256 || result.source.offset !== exercise.anchor.offset) {
+          hideUnverifiedExercises(active, 'Не удалось подтвердить версию сохранённого ответа.', '#library-exercises-error');
+          return;
+        }
+        exercisePending(profileId).delete(exerciseRequestKey(active, exercise));
+        exercise.result = result;
       }
     }
     view.items = append ? [...view.items, ...data.exercises] : data.exercises;
@@ -4736,7 +4777,8 @@ async function answerLibraryExercise(active, exercise, answer) {
   }
   if (!pending) {
     pending = { payload: { profileId: active.profileId, exerciseId: exercise.id, version: exercise.version,
-      answer, requestId: crypto.randomUUID() } };
+      answer, requestId: crypto.randomUUID(),
+      ...(active.exerciseAfter !== undefined ? { after: active.exerciseAfter } : {}) } };
     requests.set(key, pending);
     exercise.selected = answer;
   }

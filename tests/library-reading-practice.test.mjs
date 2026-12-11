@@ -88,3 +88,81 @@ test('Задания выпуска открываются без записи �
     await rm(directory, { recursive: true, force: true, maxRetries: 3 });
   }
 });
+
+test('Новый пример доступен после ошибки, а сохранённый результат восстанавливается без второй попытки', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'nihongo-reading-recheck-'));
+  const database = join(directory, 'knowledge.sqlite');
+  const text = 'ここで写真を撮ってはいけません。';
+  const bytes = Buffer.from('Учебный образец правила.');
+  const anchor = { sourceSha256: digest(bytes), fragmentSha256: digest(text), position: position(5) };
+  const primary = prepareBundledPractice({ ...anchor, question: 'Что запрещено?',
+    options: ['Снимать', 'Входить'], expected: 'Снимать', explanation: 'В примере речь о съёмке.' });
+  const passage = 'この部屋で電話をかけてはいけません。';
+  const prompt = 'Что нельзя делать в этой комнате?';
+  const recheck = prepareBundledPractice({ ...anchor, question: passage + '\n\n' + prompt,
+    options: ['Звонить', 'Входить'], expected: 'Звонить', explanation: 'Правило касается звонков.' });
+  const bundledPractice = [{ ...primary, followUp: { ...recheck, parentId: primary.id, passage, prompt } }];
+  const opens = () => openKnowledgeStore(database, { bundledPractice });
+  let store;
+  try {
+    store = opens();
+    const { sourceId } = store.stage({ format: 'docx', displayName: 'Правила.docx', sha256: anchor.sourceSha256, bytes });
+    assert.ok(store.finish(store.claim(), { extractorVersion: 'synthetic-v1', status: 'extracted',
+      fragments: [{ text, position: anchor.position }], issues: [] }));
+    const approve = () => store.review({ sourceId, reviewToken: store.inspect(sourceId).reviewToken, evidence: 'Авторская сверка.' });
+    assert.equal(approve().status, 'reviewed');
+    let [entry] = store.practiceExercises(sourceId).exercises;
+    assert.equal(entry.id, primary.id);
+    assert.equal(entry.followUp, undefined);
+    assert.equal(store.practiceExercises(sourceId, { exerciseId: recheck.id }), null);
+
+    const correct = { exerciseId: primary.id, version: entry.version, requestId: randomUUID(), answer: primary.expected };
+    const wrong = { ...correct, requestId: randomUUID(), answer: 'Входить' };
+    assert.equal(store.checkPracticeExercise(correct).result.followUp, undefined);
+    const first = store.checkPracticeExercise(wrong);
+    const { followUp } = first.result;
+    assert.equal(first.result.correct, false);
+    assert.deepEqual(followUp, { exerciseId: recheck.id, after: wrong.requestId, version: followUp.version });
+    assert.deepEqual(store.checkPracticeExercise(wrong), first);
+    assert.equal(store.practiceExercises(sourceId, { ...followUp, after: correct.requestId }), null);
+    assert.equal(store.practiceExercises(sourceId, { ...followUp, after: randomUUID() }), null);
+
+    store.close();
+    store = opens();
+    [entry] = store.practiceExercises(sourceId).exercises;
+    assert.deepEqual(entry.followUp, followUp);
+    const [available] = store.practiceExercises(sourceId, followUp).exercises;
+    assert.equal(available.passage, passage);
+    assert.equal(available.question, prompt);
+    assert.equal(available.savedResult, undefined);
+    assert.equal(Object.hasOwn(available, 'expected'), false);
+
+    const answer = { ...followUp, requestId: randomUUID(), answer: recheck.expected };
+    assert.equal(store.checkPracticeExercise({ ...answer, after: undefined }).status, 'unavailable');
+    assert.equal(store.checkPracticeExercise({ ...answer, after: correct.requestId }).status, 'unavailable');
+    const completed = store.checkPracticeExercise(answer);
+    assert.equal(completed.result.correct, true);
+    assert.deepEqual(store.checkPracticeExercise(answer), completed);
+    assert.deepEqual(store.checkPracticeExercise({ ...answer, requestId: randomUUID() }), completed);
+    assert.equal(store.checkPracticeExercise({ ...answer, answer: 'Входить', requestId: randomUUID() }).status, 'conflict');
+    assert.equal(store.practiceExercises(sourceId).exercises[0].followUp, undefined);
+    const secondWrong = store.checkPracticeExercise({ ...wrong, requestId: randomUUID() });
+    assert.equal(secondWrong.result.followUp, undefined);
+
+    store.close();
+    store = opens();
+    const [reopened] = store.practiceExercises(sourceId, followUp).exercises;
+    assert.deepEqual(reopened.savedResult, completed.result);
+    using reader = new DatabaseSync(database, { readOnly: true });
+    assert.equal(reader.prepare('SELECT count(*) AS count FROM knowledge_practice_attempts WHERE exercise_id = ?')
+      .get(recheck.id).count, 1);
+    assert.equal(store.quarantine(sourceId).status, 'quarantined');
+    assert.equal(store.practiceExercises(sourceId, followUp), null);
+    assert.equal(approve().status, 'reviewed');
+    assert.equal(store.practiceExercises(sourceId, followUp), null);
+    assert.equal(store.checkPracticeExercise(answer).status, 'unavailable');
+  } finally {
+    store?.close();
+    await rm(directory, { recursive: true, force: true, maxRetries: 3 });
+  }
+});

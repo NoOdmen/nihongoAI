@@ -520,6 +520,14 @@ textarea#lesson-route-answer { resize: vertical; }
 #library-exercises-error:empty, .library-exercise-error:empty { margin: 0; padding: 0; border: 0; }
 .library-exercise-question, .library-exercise-source, .library-exercise-result, .library-exercise-option > span { overflow-wrap: anywhere; }
 .library-exercise-question { white-space: pre-wrap; font-size: clamp(1.2rem, 3vw, 1.55rem); }
+.library-exercise-passage {
+  margin-block: .65rem;
+  padding: .5rem .75rem;
+  border-inline-start: 2px solid var(--pine);
+  background: var(--mint);
+  overflow-wrap: anywhere;
+}
+.library-exercise-passage [lang="ja"] { margin-top: .2rem; white-space: pre-wrap; }
 .library-exercise-source, .library-exercise fieldset, .library-exercise-result p + p { margin-block: .5rem; }
 .library-exercise fieldset { display: grid; min-width: 0; gap: .35rem; padding: 0; border: 0; }
 .library-exercise-option { display: flex; align-items: baseline; gap: .55rem; }

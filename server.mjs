@@ -2085,14 +2085,16 @@ async function localLibraryExercises(request) {
     const sourceId = searchParams.get('sourceId');
     const exerciseId = searchParams.get('exerciseId') ?? undefined;
     const version = searchParams.get('version') ?? undefined;
+    const after = searchParams.get('after') ?? undefined;
     if (!knowledgeSourceId.test(sourceId ?? '') || (exerciseId !== undefined && !exerciseIdPattern.test(exerciseId)) ||
-        (version !== undefined && (!exerciseId || !fragmentDigest.test(version)))) {
+        (version !== undefined && (!exerciseId || !fragmentDigest.test(version))) ||
+        (after !== undefined && (!exerciseId || !version || !isUuid(after)))) {
       throw new RequestError(400, 'Проверьте источник, задание и его версию.');
     }
     const pagination = listPage(searchParams, 30);
     const store = await openLocalKnowledge();
     try {
-      const result = store?.practiceExercises(sourceId, { ...pagination, exerciseId, version });
+      const result = store?.practiceExercises(sourceId, { ...pagination, exerciseId, version, after });
       if (!result) throw unavailable();
       return { profileId: progress.profileId(), ...result };
     } finally {
@@ -2101,16 +2103,16 @@ async function localLibraryExercises(request) {
   }
 
   const body = await readJson(request, 8 * 1024);
-  const { profileId, exerciseId, version, requestId, answer } = body ?? {};
+  const { profileId, exerciseId, version, requestId, answer, after } = body ?? {};
   if (!isCardText(profileId, 128) || !profileId || typeof exerciseId !== 'string' || !exerciseIdPattern.test(exerciseId) ||
       typeof version !== 'string' || !fragmentDigest.test(version) || !isUuid(requestId) ||
-      !isCardText(answer, 240) || !answer.trim()) {
+      !isCardText(answer, 240) || !answer.trim() || (after !== undefined && !isUuid(after))) {
     throw new RequestError(400, 'Проверьте задание, версию и ответ.');
   }
   const store = await openLocalKnowledge();
   try {
     if (profileId !== progress.profileId()) throw new RequestError(409, 'Открыт другой локальный профиль.');
-    const outcome = store?.checkPracticeExercise({ exerciseId, version, requestId, answer });
+    const outcome = store?.checkPracticeExercise({ exerciseId, version, requestId, answer, after });
     if (!outcome || outcome.status === 'unavailable') throw unavailable();
     if (outcome.status === 'conflict') throw new RequestError(409, 'Задание или отправленный ответ изменились. Обновите список.');
     if (outcome.status !== 'ok') throw new RequestError(400, 'Проверьте формат ответа в задании.');

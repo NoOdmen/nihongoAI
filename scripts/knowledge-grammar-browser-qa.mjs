@@ -25,7 +25,10 @@ const prohibitionTopic = 'n4-permission-and-prohibition';
 const readingGuide = { effort: 'basic', reason: 'Короткая фраза с указанием места.', range: { start: 0, end: 12 } };
 const understanding = { noteId: 'synthetic-library-5', range: readingGuide.range, question: 'Где находится школа?',
   options: ['Рядом со станцией', 'Рядом с парком', 'Далеко от станции'], expected: 'Рядом со станцией',
-  explanation: '駅の近く означает «около станции».' };
+  explanation: '駅の近く означает «около станции».',
+  recheck: { text: '病院は郵便局の近くです。', question: 'Где находится больница?',
+    options: ['Рядом со школой', 'Рядом с почтой', 'Далеко от центра'], expected: 'Рядом с почтой',
+    explanation: '郵便局の近く означает «около почты».' } };
 const digest = value => createHash('sha256').update(value).digest('hex');
 const button = (page, name) => page.getByRole('button', { name, exact: true });
 const grammar = scope => scope.locator('.library-grammar');
@@ -256,14 +259,41 @@ try {
   await page.waitForFunction(() => document.activeElement?.id === 'library-exercise-question-0');
   const exerciseHref = page.url();
   const request = page.waitForRequest(request => request.method() === 'POST' && request.url().endsWith('/api/library/exercises'));
-  await exercisePanel.getByRole('radio', { name: understanding.expected }).check();
+  await exercisePanel.getByRole('radio', { name: 'Рядом с парком', exact: true }).check();
   await button(exercisePanel, 'Ответить').press('Enter');
   const exerciseAttempt = (await request).postDataJSON();
+  await exercisePanel.getByText('Неверно', { exact: true }).waitFor();
+  const followUpLink = exercisePanel.getByRole('link', { name: 'Проверить на новом примере', exact: true });
+  const expectedFollowUpHref = await followUpLink.getAttribute('href');
+  await page.reload();
+  assert.equal(await followUpLink.getAttribute('href'), expectedFollowUpHref);
+  await followUpLink.press('Enter');
+  const followUpHref = page.url();
+  assert.match(new URL(followUpHref).hash, new RegExp('exerciseAfter=' + exerciseAttempt.requestId, 'u'));
+  const followUpHeading = exercisePanel.getByRole('heading', { name: understanding.recheck.question, exact: true });
+  await followUpHeading.waitFor();
+  await page.waitForFunction(() => document.activeElement?.id === 'library-exercise-question-0');
+  await exercisePanel.locator('[data-library-exercise-passage] [lang="ja"]')
+    .getByText(understanding.recheck.text, { exact: true }).waitFor();
+  assert.equal(await fragments.count(), 0);
+  assert.equal(await exercisePanel.getByText(understanding.recheck.explanation, { exact: true }).count(), 0);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true);
+  await page.reload();
+  await page.waitForFunction(() => document.activeElement?.id === 'library-exercise-question-0');
+  await exercisePanel.getByRole('radio', { name: understanding.recheck.expected, exact: true }).check();
+  await button(exercisePanel, 'Ответить').press('Enter');
   await exercisePanel.getByText('Верно', { exact: true }).waitFor();
+  assert.equal(await button(exercisePanel, 'Пройти ещё раз').count(), 0);
+  await page.reload();
+  await exercisePanel.getByText(understanding.recheck.explanation, { exact: true }).waitFor();
+  assert.equal(await exercisePanel.locator('[data-library-exercise-form]').count(), 0);
   const backToText = exercisePanel.getByRole('link', { name: 'Открыть источник', exact: true });
   assert.match(await backToText.getAttribute('href'), /reviewRevision=1/u);
   await backToText.press('Enter');
   await first.locator('.library-grammar').waitFor();
+  await page.goto(exerciseHref);
+  await exerciseHeading.waitFor();
+  assert.equal(await followUpLink.count(), 0);
   const mismatched = new URLSearchParams(new URL(exerciseHref).hash.split('?')[1]);
   mismatched.set('anchorPosition', JSON.stringify({ ...position, index: 6 }));
   mismatched.set('paragraph', '6');
@@ -319,6 +349,9 @@ try {
   const denied = await fetch(url + '/api/library/exercises', { method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(exerciseAttempt) });
   assert.equal(denied.status, 404);
+  await page.goto(followUpHref);
+  await page.getByText('Источник сейчас недоступен для чтения.', { exact: true }).waitFor();
+  assert.equal(await page.locator('[data-library-exercise-passage]').count(), 0);
   await page.goto(offlineHref);
   await page.waitForFunction(async ({ profileId, sourceId }) =>
     !(await (await import('/offline-store.js')).loadOfflineDocument(profileId, sourceId)), { profileId, sourceId });
