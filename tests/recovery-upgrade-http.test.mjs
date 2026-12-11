@@ -87,16 +87,17 @@ function seedPriorProfile(directory, oldBank, skillId, { level = 'N5', topicId, 
 }
 
 const archivedVersions = [
-  'recovery-v1', 'recovery-v2', 'recovery-v3', 'recovery-v4', 'recovery-v5', 'recovery-v6', 'recovery-v7', 'recovery-v8',
+  'recovery-v1', 'recovery-v2', 'recovery-v3', 'recovery-v4', 'recovery-v5',
+  'recovery-v6', 'recovery-v7', 'recovery-v8', 'recovery-v9',
 ];
-for (const version of archivedVersions) test(`Открытая проверка ${version} сохраняется при переходе на v9`, async () => {
+for (const version of archivedVersions) test(`Открытая проверка ${version} сохраняется при переходе на v10`, async () => {
   const oldBank = editions.get(version);
   const skillId = version === 'recovery-v3' ? 'listening' : 'grammar';
   const urlPath = 'recovery?skill=' + skillId;
   const workspace = await mkdtemp(join(tmpdir(), 'nihongo-recovery-upgrade-'));
   const profile = join(workspace, 'profile');
   await mkdir(profile);
-  const measured = ['recovery-v6', 'recovery-v7', 'recovery-v8'].includes(version);
+  const measured = ['recovery-v6', 'recovery-v7', 'recovery-v8', 'recovery-v9'].includes(version);
   const previous = seedPriorProfile(profile, oldBank, skillId, { measure: measured });
   let server = await launch(root, profile);
   try {
@@ -207,6 +208,7 @@ for (const [level, topicId, version] of [
   ['N4', 'n4-te-form-and-requests', 'recovery-v6'],
   ['N3', 'n3-reported-speech', 'recovery-v7'],
   ['N2', 'n2-multiple-materials', 'recovery-v8'],
+  ['N1', 'n1-source-synthesis', 'recovery-v9'],
 ]) test(`После двух использованных проб ${level} из ${version} открываются две новые по той же теме`, async () => {
   const skillId = 'writing';
   const oldBank = editions.get(version);
