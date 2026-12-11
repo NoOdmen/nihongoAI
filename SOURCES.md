@@ -23,6 +23,16 @@
 
 В отдельной копии `.local/reference-docx-minna` сохранены 13 прежних ссылок и добавлены три. Для темы принадлежности принятый абзац 1816 Konomi Book 1 показывает вопрос о владельце. Для темы места, происхождения и цены абзац 1815 показывает вопрос о происхождении, а уже допущенный абзац 1558 Word-тетради Irodori Starter привязан как пример вопроса о цене. Первые две новые позиции внесены в реестр. Для третьей можно повторить импорт привязки с парой `n5-place-origin-and-price` / `grammar`, используя существующие хеш и атрибуцию абзаца. [Реестр Word](knowledge/reference-docx-coverage.json) · [Как открыть профиль](MINNA_RECOVERY.md#материалы-для-тем-2-и-3).
 
+В `.local/reference-docx-minna-4-6` пять дополнительных ссылок используют существующий локальный допуск. Ниже указаны позиции для повторного импорта привязок. Исходные SHA-256 и атрибуция Konomi Book 2 и Irodori Starter сохранены в реестре. [Запуск профиля](MINNA_RECOVERY.md#материалы-для-тем-46) · [Реестр Word](knowledge/reference-docx-coverage.json).
+
+| Источник | Тема и навык | Абзац | SHA-256 фрагмента |
+|---|---|---:|---|
+| Konomi Book 2 | `n5-time-and-polite-verbs` / `grammar` | 1556 | `632b8e6dc52aa0aeb247f3437ff715e88ff9ddf2720be2f657a8764fd19a549f` |
+| Konomi Book 2 | `n5-travel-and-companions` / `reading` | 1928 | `213f167279cf0d71c6f5f8ced3ae96aca66fc083aaff14e455888fedefee0f3f` |
+| Irodori Starter | `n5-travel-and-companions` / `grammar` | 1166 | `6fc38ff2875356e1d2f0c62268e1d1396dc965e76cb07efe2853f2e6436e513b` |
+| Irodori Starter | `n5-actions-and-invitations` / `grammar` | 1115 | `e012d99ea6da66cff8c3cc84b6421faa596ed313056d4592c04b1be5c0db85e3` |
+| Irodori Starter | `n5-actions-and-invitations` / `grammar` | 1116 | `add3ef7b351855840b81f678ac017a2e628b50799a80c6985de41e3b67e32fc4` |
+
 | Word-файл | Ссылки из действующей карты N5 | Справочное чтение в библиотеке |
 |---|---|---|
 | Konomi Book 1 | Две серии указательных, абзацы 753 и 1537. Принадлежность с の, 1405. Модель знакомства, 1417. | Разбор двух серий в полных диапазонах 753–761 и 1535–1541. |
