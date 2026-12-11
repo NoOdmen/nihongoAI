@@ -157,13 +157,16 @@ test('Сегодня после очереди продолжает оценку
     assert.equal((await today()).minutes, 10);
     assert.deepEqual(await currentStep(), recheckStep);
     const recheck = await request(recovery);
-    assert.equal(recheck.target.remaining, 1);
-    const fresh = await perform(recheck, 'start', { level: 'N5', topicId });
-    assert.notEqual(fresh.question.id, exercise.id);
-    assert.equal(fresh.question.practice, false);
-    const authored = source.questions.find(item => item.id === fresh.question.id);
-    const accepted = await perform(fresh, 'answer', { exerciseId: authored.id, answer: authored.answers[0] });
-    const checked = await perform(accepted, 'advance');
+    assert.equal(recheck.target.remaining, 3);
+    const updated = JSON.parse(await readFile(join(root, 'knowledge', 'recovery-n5-voice-recheck-listening-foundations.json'), 'utf8'));
+    let checked = await perform(recheck, 'start', { level: 'N5', topicId });
+    for (let count = 0; count < 2; count++) {
+      assert.notEqual(checked.question.id, exercise.id);
+      assert.equal(checked.question.practice, false);
+      const authored = [...source.questions, ...updated.questions].find(item => item.id === checked.question.id);
+      const accepted = await perform(checked, 'answer', { exerciseId: authored.id, answer: authored.answers[0] });
+      checked = await perform(accepted, 'advance');
+    }
     assert.equal(checked.result.targetTopic.id, topicId);
     assert.equal(checked.result.highestSupportedLevel, null);
     assert.equal((await currentStep()).action, 'start');

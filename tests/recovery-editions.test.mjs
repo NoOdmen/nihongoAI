@@ -6,8 +6,10 @@ import { loadCourse } from '../lib/course.mjs';
 import { verifyCourseAssessment } from '../lib/course-assessment.mjs';
 import { loadCourseCoverage } from '../lib/course-coverage.mjs';
 import { loadRecoveryEditions } from '../lib/recovery-editions.mjs';
+import { applyRecoveryAction } from '../lib/recovery-flow.mjs';
 import { recoveryPracticeKey } from '../lib/recovery-practice.mjs';
 import { supportingRecoveryPractice, verifyRecoveryPrerequisites } from '../lib/recovery-prerequisites.mjs';
+import { gradeSpeaking } from '../lib/recovery-speaking.mjs';
 import { loadSourceRegistry } from '../lib/source-registry.mjs';
 
 const root = resolve(import.meta.dirname, '..');
@@ -33,6 +35,7 @@ test('Прежние банки неизменны, а текущий покры
   const meansBank = editions.get('recovery-v13');
   const descriptionsBank = editions.get('recovery-v14');
   const minnaTextBank = editions.get('recovery-v15');
+  const minnaVoiceBank = editions.get('recovery-v16');
   assert.equal(original.questions.size, 56);
   assert.equal(textBank.questions.size, 146);
   assert.equal(heardBank.questions.size, 176);
@@ -48,9 +51,10 @@ test('Прежние банки неизменны, а текущий покры
   assert.equal(meansBank.questions.size, 474);
   assert.equal(descriptionsBank.questions.size, 510);
   assert.equal(minnaTextBank.questions.size, 582);
-  assert.equal(current.version, 'recovery-v16');
-  assert.equal(current.questions.size, 630);
-  assert.equal(assets.size, 81);
+  assert.equal(minnaVoiceBank.questions.size, 630);
+  assert.equal(current.version, 'recovery-v17');
+  assert.equal(current.questions.size, 694);
+  assert.equal(assets.size, 113);
   for (const [id, question] of original.questions) assert.deepEqual(current.questions.get(id), question);
   for (const [id, question] of textBank.questions) assert.deepEqual(current.questions.get(id), question);
   for (const [id, question] of heardBank.questions) assert.deepEqual(current.questions.get(id), question);
@@ -63,12 +67,14 @@ test('Прежние банки неизменны, а текущий покры
   for (const [id, question] of meansBank.questions) assert.equal(current.questions.get(id), question);
   for (const [id, question] of descriptionsBank.questions) assert.equal(current.questions.get(id), question);
   for (const [id, question] of minnaTextBank.questions) assert.equal(current.questions.get(id), question);
+  for (const [id, question] of minnaVoiceBank.questions) assert.equal(current.questions.get(id), question);
   for (const [previous, expanded, level, total, written] of [
     [deepBank, n5Bank, 'N5', 72, 12], [n5Bank, n4Bank, 'N4', 32, 6],
     [n4Bank, n3Bank, 'N3', 30, 6], [n3Bank, n2Bank, 'N2', 30, 6], [n2Bank, n1Bank, 'N1', 26, 6],
     [n1Bank, referenceBank, 'N5', 12, 4], [referenceBank, placeBank, 'N5', 12, 4],
     [placeBank, meansBank, 'N5', 12, 4], [meansBank, descriptionsBank, 'N5', 36, 12],
-    [descriptionsBank, minnaTextBank, 'N5', 72, 24], [minnaTextBank, current, 'N5', 48, 0],
+    [descriptionsBank, minnaTextBank, 'N5', 72, 24], [minnaTextBank, minnaVoiceBank, 'N5', 48, 0],
+    [minnaVoiceBank, current, 'N5', 64, 0],
   ]) {
     const fresh = [...expanded.questions.values()].filter(question => !previous.questions.has(question.id));
     assert.equal(fresh.length, total);
@@ -85,7 +91,7 @@ test('Прежние банки неизменны, а текущий покры
   }
   const expected = new Map([...current.topics.values()].flatMap(topic => topic.skillIds
     .map(skillId => [recoveryPracticeKey(topic.id, skillId),
-      ['listening', 'speaking'].includes(skillId) ? 2 : 4])));
+      topic.level !== 'N5' && ['listening', 'speaking'].includes(skillId) ? 2 : 4])));
   const referenceId = 'n5-reference-and-possession';
   const placeId = 'n5-place-origin-and-price';
   const meansId = 'n5-means-and-giving';
@@ -134,6 +140,32 @@ test('Прежние банки неизменны, а текущий покры
       assert.equal(practice.byTopicSkill.get(key).exercise.spoken, true);
     }
   }
+});
+
+test('Новая устная проверка сохраняет старые независимые ответы и проверяет содержание свежих реплик', () => {
+  const { current, editions } = loadRecoveryEditions(knowledge, coverage, registry);
+  const archive = editions.get('recovery-v16');
+  const now = new Date('2026-03-26T01:00:00.000Z');
+  const skillId = 'speaking';
+  const start = { action: 'start', skillId, level: 'N5', topicId: 'n5-presence-and-location' };
+  let state = null;
+  for (const [bank, correct] of [[archive, false], [current, true]]) {
+    state = applyRecoveryAction(bank, state, start, now).state;
+    for (let count = 0; count < 2; count++) {
+      assert.equal(state.practice, false);
+      const { exerciseId } = state;
+      const question = bank.questions.get(exerciseId);
+      assert.equal(question.topicId, start.topicId);
+      assert.equal(archive.questions.has(exerciseId), !correct);
+      assert.equal(gradeSpeaking(question, '聞き直してもいいですか。'), null);
+      const marked = gradeSpeaking(question, correct ? question.answers[0] : question.missed[0]);
+      assert.equal(marked, correct);
+      const outcome = applyRecoveryAction(bank, state, { action: 'speak', exerciseId, skillId }, now, undefined, marked);
+      state = applyRecoveryAction(bank, outcome.state, { action: 'advance', skillId }, now).state;
+    }
+    assert.equal(state.step, 'complete');
+  }
+  assert.deepEqual(state.evidence.map(item => item.status), ['incorrect', 'incorrect', 'correct', 'correct']);
 });
 
 test('Для межнавыковых связей зарегистрированы доступные блоки, а непокрытая кана отображается без ссылки', () => {

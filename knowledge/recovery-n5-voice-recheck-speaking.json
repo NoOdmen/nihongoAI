@@ -1,0 +1,690 @@
+{
+  "version": "recovery-n5-voice-recheck-speaking-v1",
+  "questions": [
+    {
+      "id": "recheck-speak-introductions-morning-work",
+      "topicId": "introductions",
+      "skillId": "speaking",
+      "kind": "input",
+      "spoken": true,
+      "reviewUnlisted": true,
+      "prompt": "На первом занятии гончарного кружка представься. Скажи, что тебя зовут Мэгу и ты работаешь в книжном магазине.",
+      "ja": "",
+      "answers": [
+        "メグです。本屋で働いています",
+        "メグです。本屋で働いてます",
+        "メグといいます。本屋で働いています",
+        "メグです。書店で働いています"
+      ],
+      "missed": [
+        "メグです。花屋で働いています",
+        "アキです。本屋で働いています"
+      ],
+      "explanation": "メグです называет имя, а 本屋 или 書店 значит «книжный магазин»."
+    },
+    {
+      "id": "recheck-speak-introductions-new-neighbor",
+      "topicId": "introductions",
+      "skillId": "speaking",
+      "kind": "input",
+      "spoken": true,
+      "reviewUnlisted": true,
+      "prompt": "На вечерней встрече жильцов вежливо поздоровайся и скажи, что живёшь на втором этаже.",
+      "ja": "",
+      "answers": [
+        "こんばんは。二階に住んでいます",
+        "こんばんは。2階に住んでいます",
+        "こんばんは。にかいにすんでいます",
+        "こんばんは。二階に住んでます"
+      ],
+      "missed": [
+        "こんばんは。一階に住んでいます",
+        "おはようございます。二階に住んでいます"
+      ],
+      "explanation": "Вечером здороваются словом こんばんは. 二階に住んでいます значит «живу на втором этаже»."
+    },
+    {
+      "id": "recheck-speak-cafe-order-cold-tea",
+      "topicId": "cafe-order",
+      "skillId": "speaking",
+      "kind": "input",
+      "spoken": true,
+      "reviewUnlisted": true,
+      "prompt": "Попроси сотрудника чайной две порции холодного зелёного чая.",
+      "ja": "",
+      "answers": [
+        "冷たい緑茶を二杯ください",
+        "冷たい緑茶を2杯お願いします",
+        "つめたいりょくちゃをにはいください",
+        "冷たい緑茶を二つお願いします"
+      ],
+      "missed": [
+        "冷たい緑茶を一杯ください",
+        "温かい緑茶を二杯ください"
+      ],
+      "explanation": "冷たい означает «холодный», а 二杯 — две чашки или два стакана."
+    },
+    {
+      "id": "recheck-speak-cafe-order-takeaway-sandwich",
+      "topicId": "cafe-order",
+      "skillId": "speaking",
+      "kind": "input",
+      "spoken": true,
+      "reviewUnlisted": true,
+      "prompt": "В кофейне спрашивают, будешь ли ты есть здесь. Вежливо уточни, что сэндвич возьмёшь с собой.",
+      "ja": "",
+      "answers": [
+        "サンドイッチを持ち帰りでお願いします",
+        "サンドイッチは持ち帰りでお願いします",
+        "サンドイッチをテイクアウトでお願いします",
+        "サンドイッチはもちかえりで"
+      ],
+      "missed": [
+        "サンドイッチは店内で食べます",
+        "ケーキを持ち帰りでお願いします"
+      ],
+      "explanation": "持ち帰り и テイクアウト обозначают заказ с собой."
+    },
+    {
+      "id": "recheck-speak-meeting-plans-saturday-flower-shop",
+      "topicId": "meeting-plans",
+      "skillId": "speaking",
+      "kind": "input",
+      "spoken": true,
+      "reviewUnlisted": true,
+      "prompt": "Предложи встретиться в субботу у цветочного магазина. Время пока не уточняй.",
+      "ja": "",
+      "answers": [
+        "土曜日に花屋の前で会いましょう",
+        "土曜に花屋の前で会いましょう",
+        "どようびにはなやのまえであいましょう",
+        "土曜日は花屋の前で会いませんか"
+      ],
+      "missed": [
+        "日曜日に花屋の前で会いましょう",
+        "土曜日に本屋の前で会いましょう"
+      ],
+      "explanation": "土曜日に задаёт день, а 花屋の前で обозначает место встречи."
+    },
+    {
+      "id": "recheck-speak-meeting-plans-five-bench",
+      "topicId": "meeting-plans",
+      "skillId": "speaking",
+      "kind": "input",
+      "spoken": true,
+      "reviewUnlisted": true,
+      "prompt": "Вы уже договорились встретиться сегодня. Вежливо предложи встретиться у скамейки в парке в пять часов.",
+      "ja": "",
+      "answers": [
+        "五時に公園のベンチのところで会いましょう",
+        "5時に公園のベンチのそばで会いましょう",
+        "公園のベンチのところで五時に会いましょう",
+        "ごじにこうえんのベンチのそばであいましょう"
+      ],
+      "missed": [
+        "六時に公園のベンチのそばで会いましょう",
+        "五時に駅のベンチのところで会いましょう"
+      ],
+      "explanation": "五時に задаёт час, 公園のベンチのそばで — место встречи."
+    },
+    {
+      "id": "recheck-speak-message-front-door",
+      "topicId": "n5-message-and-dialogue",
+      "skillId": "speaking",
+      "kind": "input",
+      "spoken": true,
+      "reviewUnlisted": true,
+      "prompt": "В голосовом сообщении сообщи, что уже у главного входа. Вежливо попроси знакомого выйти.",
+      "ja": "",
+      "answers": [
+        "もう正面玄関にいます。出てきてください",
+        "正面玄関に着きました。出てきてください",
+        "もう正面の入り口にいます。出てきてください",
+        "正面玄関にいます。外に来てください"
+      ],
+      "missed": [
+        "まだ正面玄関に着いていません",
+        "もう裏口にいます。出てきてください"
+      ],
+      "explanation": "正面玄関 — главный вход. 出てきてください — просьба выйти к говорящему."
+    },
+    {
+      "id": "recheck-speak-message-found-wallet",
+      "topicId": "n5-message-and-dialogue",
+      "skillId": "speaking",
+      "kind": "input",
+      "spoken": true,
+      "reviewUnlisted": true,
+      "prompt": "Оставь сообщение знакомому. Скажи, что нашёл его кошелёк и отдашь его завтра.",
+      "ja": "",
+      "answers": [
+        "財布を見つけました。明日返します",
+        "お財布を見つけました。あした返します",
+        "さいふをみつけました。あしたかえします",
+        "落とした財布を見つけました。明日返します"
+      ],
+      "missed": [
+        "財布を見つけました。今日返します",
+        "財布は見つかりませんでした"
+      ],
+      "explanation": "財布 — кошелёк. 明日返します сообщает, что ты вернёшь его завтра."
+    },
+    {
+      "id": "recheck-speak-identity-librarian",
+      "topicId": "n5-nominal-identity",
+      "skillId": "speaking",
+      "kind": "input",
+      "spoken": true,
+      "reviewUnlisted": true,
+      "prompt": "В библиотеке тебя приняли за сотрудника. Вежливо ответь, что ты не сотрудник библиотеки.",
+      "ja": "",
+      "answers": [
+        "図書館の職員ではありません",
+        "図書館の職員じゃありません",
+        "としょかんのしょくいんではありません",
+        "図書館のスタッフじゃないです"
+      ],
+      "missed": [
+        "図書館の職員です",
+        "私も図書館の職員です"
+      ],
+      "explanation": "職員 или スタッフ обозначает сотрудника. Вежливое отрицание строится с ではありません, じゃありません или じゃないです."
+    },
+    {
+      "id": "recheck-speak-identity-first-year",
+      "topicId": "n5-nominal-identity",
+      "skillId": "speaking",
+      "kind": "input",
+      "spoken": true,
+      "reviewUnlisted": true,
+      "prompt": "Новая знакомая говорит, что учится на первом курсе. Скажи вежливо, что ты тоже на первом курсе.",
+      "ja": "",
+      "answers": [
+        "私も一年生です",
+        "わたしもいちねんせいです",
+        "僕も一年生です",
+        "私も1年生です"
+      ],
+      "missed": [
+        "私は二年生です",
+        "私も二年生です"
+      ],
+      "explanation": "も означает «тоже», 一年生 — «первокурсник» в контексте учёбы."
+    },
+    {
+      "id": "recheck-speak-reference-nearby-gloves",
+      "topicId": "n5-reference-and-possession",
+      "skillId": "speaking",
+      "kind": "input",
+      "spoken": true,
+      "reviewUnlisted": true,
+      "prompt": "Ты показываешь на перчатки рядом с собой. Вежливо спроси, чьи это перчатки.",
+      "ja": "",
+      "answers": [
+        "これは誰の手袋ですか",
+        "これはだれのてぶくろですか",
+        "この手袋は誰のですか",
+        "このてぶくろはだれのですか"
+      ],
+      "missed": [
+        "これは私の手袋です",
+        "この手袋はいくらですか"
+      ],
+      "explanation": "Указание на близкий предмет выражается これ или この перед существительным. 誰の — вопрос о владельце."
+    },
+    {
+      "id": "recheck-speak-reference-distant-suitcase",
+      "topicId": "n5-reference-and-possession",
+      "skillId": "speaking",
+      "kind": "input",
+      "spoken": true,
+      "reviewUnlisted": true,
+      "prompt": "Вы у входа и видите чемодан на другом конце зала. Скажи вежливо, что тот чемодан принадлежит Соре.",
+      "ja": "",
+      "answers": [
+        "あのスーツケースはソラさんのです",
+        "あれはソラさんのスーツケースです",
+        "あれはソラさんのです",
+        "あのスーツケースはそらさんのものです"
+      ],
+      "missed": [
+        "あのスーツケースは私のです",
+        "あれはユイさんのスーツケースです"
+      ],
+      "explanation": "あの ставится перед названием далёкого предмета, あれ употребляется самостоятельно. ソラさんの указывает владельца."
+    },
+    {
+      "id": "recheck-speak-place-price-bag",
+      "topicId": "n5-place-origin-and-price",
+      "skillId": "speaking",
+      "kind": "input",
+      "spoken": true,
+      "reviewUnlisted": true,
+      "prompt": "Ты держишь хозяйственную сумку без ценника. Вежливо спроси продавца, сколько стоит эта сумка. Назови сумку в вопросе.",
+      "ja": "",
+      "answers": [
+        "この買い物袋はいくらですか",
+        "このかいものぶくろはいくらですか",
+        "この袋はおいくらですか",
+        "このバッグはいくらですか"
+      ],
+      "missed": [
+        "この袋はどこのですか",
+        "このバッグは誰のですか"
+      ],
+      "explanation": "いくら или おいくら спрашивает цену. この перед названием сумки указывает на предмет рядом с говорящим."
+    },
+    {
+      "id": "recheck-speak-place-origin-cheese",
+      "topicId": "n5-place-origin-and-price",
+      "skillId": "speaking",
+      "kind": "input",
+      "spoken": true,
+      "reviewUnlisted": true,
+      "prompt": "В сырном магазине уточни у продавца, из какой страны сыр у тебя в руках.",
+      "ja": "",
+      "answers": [
+        "このチーズはどこの国のですか",
+        "これはどこの国のチーズですか",
+        "このチーズはどこのくにのですか",
+        "このチーズはどの国のチーズですか",
+        "このチーズはどの国のものですか"
+      ],
+      "missed": [
+        "このチーズはいくらですか",
+        "このチーズは誰のですか"
+      ],
+      "explanation": "どこの国の и どの国のもの спрашивают, из какой страны товар."
+    },
+    {
+      "id": "recheck-speak-time-start-call",
+      "topicId": "n5-time-and-polite-verbs",
+      "skillId": "speaking",
+      "kind": "input",
+      "spoken": true,
+      "reviewUnlisted": true,
+      "prompt": "Коллега спрашивает, во сколько начался звонок. Вежливо ответь, что он начался в десять часов.",
+      "ja": "",
+      "answers": [
+        "十時に始まりました",
+        "10時に始まりました",
+        "じゅうじにはじまりました",
+        "電話は十時に始まりました"
+      ],
+      "missed": [
+        "十時に終わりました",
+        "十一時に始まりました"
+      ],
+      "explanation": "Точный час обозначается 十時に. 始まりました сообщает о начале в прошлом."
+    },
+    {
+      "id": "recheck-speak-time-closed-interval",
+      "topicId": "n5-time-and-polite-verbs",
+      "skillId": "speaking",
+      "kind": "input",
+      "spoken": true,
+      "reviewUnlisted": true,
+      "prompt": "Тебя спрашивают, в какое время открыта выставка. Скажи вежливо «С одиннадцати до трёх часов».",
+      "ja": "",
+      "answers": [
+        "十一時から三時までです",
+        "11時から3時までです",
+        "じゅういちじからさんじまでです",
+        "十一時から午後三時までです",
+        "十一時から三時まで開いています"
+      ],
+      "missed": [
+        "十一時から四時までです",
+        "十時から三時までです"
+      ],
+      "explanation": "から отмечает начало интервала, а まで — конец."
+    },
+    {
+      "id": "recheck-speak-travel-airport",
+      "topicId": "n5-travel-and-companions",
+      "skillId": "speaking",
+      "kind": "input",
+      "spoken": true,
+      "reviewUnlisted": true,
+      "prompt": "Собеседник спрашивает, как ты завтра доберёшься до аэропорта. Ответь вежливо, что поедешь туда на автобусе.",
+      "ja": "",
+      "answers": [
+        "明日バスで空港に行きます",
+        "明日バスで空港へ行きます",
+        "あしたバスでくうこうにいきます",
+        "空港へはバスで行きます",
+        "バスで空港に行きます"
+      ],
+      "missed": [
+        "明日は電車で空港に行きます",
+        "明日バスで港に行きます"
+      ],
+      "explanation": "バスで обозначает транспорт. 空港に и 空港へ указывают место назначения."
+    },
+    {
+      "id": "recheck-speak-travel-older-coworker",
+      "topicId": "n5-travel-and-companions",
+      "skillId": "speaking",
+      "kind": "input",
+      "spoken": true,
+      "reviewUnlisted": true,
+      "prompt": "Скажи вежливо, что вчера ходил на почту с коллегой.",
+      "ja": "",
+      "answers": [
+        "昨日同僚と郵便局に行きました",
+        "昨日同僚と郵便局へ行きました",
+        "きのうどうりょうとゆうびんきょくにいきました",
+        "昨日会社の人と郵便局に行きました"
+      ],
+      "missed": [
+        "昨日同僚と銀行に行きました",
+        "昨日一人で郵便局に行きました"
+      ],
+      "explanation": "同僚と означает «с коллегой», а 郵便局に — «на почту»."
+    },
+    {
+      "id": "recheck-speak-actions-photo-exhibit",
+      "topicId": "n5-actions-and-invitations",
+      "skillId": "speaking",
+      "kind": "input",
+      "spoken": true,
+      "reviewUnlisted": true,
+      "prompt": "Вежливо пригласи знакомую вместе посмотреть фотографии на выставке. Сформулируй приглашение вопросом.",
+      "ja": "",
+      "answers": [
+        "展示会で一緒に写真を見ませんか",
+        "てんじかいでいっしょにしゃしんをみませんか",
+        "展示会で写真を見ませんか",
+        "一緒に展示会で写真を見ませんか"
+      ],
+      "missed": [
+        "展示会で一緒に写真を撮りませんか",
+        "家で一緒に写真を見ませんか"
+      ],
+      "explanation": "写真を見ませんか приглашает посмотреть фотографии. 展示会で называет место действия."
+    },
+    {
+      "id": "recheck-speak-actions-elevator",
+      "topicId": "n5-actions-and-invitations",
+      "skillId": "speaking",
+      "kind": "input",
+      "spoken": true,
+      "reviewUnlisted": true,
+      "prompt": "Вы уже решили подняться на третий этаж. Вежливо предложи воспользоваться лифтом.",
+      "ja": "",
+      "answers": [
+        "エレベーターを使いましょう",
+        "エレベーターをつかいましょう",
+        "エレベーターに乗りましょう",
+        "エレベーターで行きましょう"
+      ],
+      "missed": [
+        "階段を使いましょう",
+        "エレベーターは使いません"
+      ],
+      "explanation": "ましょう выражает предложение совместного действия. Можно сказать «воспользуемся лифтом» или «поедем на лифте»."
+    },
+    {
+      "id": "recheck-speak-means-towel",
+      "topicId": "n5-means-and-giving",
+      "skillId": "speaking",
+      "kind": "input",
+      "spoken": true,
+      "reviewUnlisted": true,
+      "prompt": "Тебя спрашивают, чем ты вытер руки. Ответь вежливо, что вытер их полотенцем.",
+      "ja": "",
+      "answers": [
+        "タオルで手を拭きました",
+        "タオルでてをふきました",
+        "手をタオルで拭きました",
+        "タオルで拭きました"
+      ],
+      "missed": [
+        "ハンカチで手を拭きました",
+        "タオルで顔を拭きました"
+      ],
+      "explanation": "タオルで называет средство, 手を — объект действия."
+    },
+    {
+      "id": "recheck-speak-means-transfer-map",
+      "topicId": "n5-means-and-giving",
+      "skillId": "speaking",
+      "kind": "input",
+      "spoken": true,
+      "reviewUnlisted": true,
+      "prompt": "В походе у Рё не было карты, а у тебя была запасная. Вежливо скажи, что отдал ему карту.",
+      "ja": "",
+      "answers": [
+        "リョウさんに地図をあげました",
+        "リョウさんにちずをあげました",
+        "地図をリョウさんにあげました",
+        "リョウさんに予備の地図をあげました",
+        "リョウさんに地図を渡しました"
+      ],
+      "missed": [
+        "リョウさんから地図をもらいました",
+        "リョウさんに本をあげました"
+      ],
+      "explanation": "リョウさんに называет того, кому передали карту. В этой ситуации направление передачи выражается あげました или 渡しました."
+    },
+    {
+      "id": "recheck-speak-adjective-wide-road",
+      "topicId": "n5-adjective-description",
+      "skillId": "speaking",
+      "kind": "input",
+      "spoken": true,
+      "reviewUnlisted": true,
+      "prompt": "Сделай короткое голосовое описание улицы. Вежливо скажи «Это широкая дорога». Поставь слово «широкая» перед названием дороги.",
+      "ja": "",
+      "answers": [
+        "これは広い道です",
+        "ここは広い道です",
+        "これはひろいみちです",
+        "広い道です",
+        "ひろいみちです"
+      ],
+      "missed": [
+        "これは狭い道です",
+        "これは広い川です"
+      ],
+      "explanation": "広い — い-прилагательное, перед 道 оно сохраняет い."
+    },
+    {
+      "id": "recheck-speak-adjective-not-convenient",
+      "topicId": "n5-adjective-description",
+      "skillId": "speaking",
+      "kind": "input",
+      "spoken": true,
+      "reviewUnlisted": true,
+      "prompt": "Знакомая считает пересадку удобной. Вежливо скажи, что эта пересадка неудобная, используя отрицание слова «удобный».",
+      "ja": "",
+      "answers": [
+        "この乗り換えは便利じゃありません",
+        "この乗り換えは便利ではありません",
+        "この乗り換えは便利じゃないです",
+        "こののりかえはべんりじゃないです",
+        "便利ではありません",
+        "便利じゃないです"
+      ],
+      "missed": [
+        "この乗り換えは便利です",
+        "とても便利です"
+      ],
+      "explanation": "便利 — な-прилагательное. Для отрицания подходят ではありません, じゃありません и じゃないです."
+    },
+    {
+      "id": "recheck-speak-preference-chinese",
+      "topicId": "n5-preferences-understanding-and-reasons",
+      "skillId": "speaking",
+      "kind": "input",
+      "spoken": true,
+      "reviewUnlisted": true,
+      "prompt": "Скажи вежливо, что не очень хорошо понимаешь китайский. Назови язык.",
+      "ja": "",
+      "answers": [
+        "中国語があまり分かりません",
+        "中国語はあまり分かりません",
+        "中国語があまりわかりません",
+        "ちゅうごくごはあまりわかりません",
+        "私は中国語があまり分かりません"
+      ],
+      "missed": [
+        "中国語がよく分かります",
+        "日本語があまり分かりません"
+      ],
+      "explanation": "あまり вместе с отрицанием передаёт «не очень». Китайский язык — 中国語."
+    },
+    {
+      "id": "recheck-speak-preference-winter-snow",
+      "topicId": "n5-preferences-understanding-and-reasons",
+      "skillId": "speaking",
+      "kind": "input",
+      "spoken": true,
+      "reviewUnlisted": true,
+      "prompt": "Друг спрашивает, почему тебе нравится зима. Вежливо скажи «Мне нравится зима, потому что идёт снег». Начни с причины.",
+      "ja": "",
+      "answers": [
+        "雪が降るから冬が好きです",
+        "雪が降りますから冬が好きです",
+        "ゆきがふるからふゆがすきです",
+        "雪が降るので冬が好きです",
+        "雪が降るから冬は好きです"
+      ],
+      "missed": [
+        "雪が降るから冬は好きじゃありません",
+        "暑いから冬が好きです"
+      ],
+      "explanation": "雪が降る сообщает о снеге. から связывает причину с предпочтением 冬が好きです."
+    },
+    {
+      "id": "recheck-speak-location-bag-under-chair",
+      "topicId": "n5-presence-and-location",
+      "skillId": "speaking",
+      "kind": "input",
+      "spoken": true,
+      "reviewUnlisted": true,
+      "prompt": "Собеседник ищет свой рюкзак. Вежливо скажи, что он под стулом.",
+      "ja": "",
+      "answers": [
+        "リュックは椅子の下にあります",
+        "リュックはいすのしたにあります",
+        "リュックサックは椅子の下にあります",
+        "椅子の下にあります"
+      ],
+      "missed": [
+        "リュックは椅子の上にあります",
+        "椅子の下にありません"
+      ],
+      "explanation": "椅子の下に значит «под стулом». Для рюкзака используется あります."
+    },
+    {
+      "id": "recheck-speak-location-child-by-window",
+      "topicId": "n5-presence-and-location",
+      "skillId": "speaking",
+      "kind": "input",
+      "spoken": true,
+      "reviewUnlisted": true,
+      "prompt": "Знакомая спрашивает, кто в комнате. Вежливо скажи, что рядом с окном есть ребёнок.",
+      "ja": "",
+      "answers": [
+        "窓のそばに子どもがいます",
+        "窓の近くに子供がいます",
+        "まどのそばにこどもがいます",
+        "窓の隣に子どもがいます",
+        "窓のそばに子どもが一人います"
+      ],
+      "missed": [
+        "窓のそばに子どもはいません",
+        "ドアのそばに子どもがいます"
+      ],
+      "explanation": "窓のそばに называет место. 子どもがいます сообщает о человеке, который там находится."
+    },
+    {
+      "id": "recheck-speak-quantity-four-bottles",
+      "topicId": "n5-quantity-duration-frequency",
+      "skillId": "speaking",
+      "kind": "input",
+      "spoken": true,
+      "reviewUnlisted": true,
+      "prompt": "В магазине попроси вежливо четыре бутылки сока. Используй счётное слово для бутылок.",
+      "ja": "",
+      "answers": [
+        "ジュースを四本ください",
+        "ジュースを4本ください",
+        "ジュースをよんほんください",
+        "ジュース四本お願いします",
+        "ジュース4本お願いします"
+      ],
+      "missed": [
+        "ジュースを三本ください",
+        "ジュースを五本ください"
+      ],
+      "explanation": "Бутылки считают с 本. Четыре бутылки — 四本（よんほん）."
+    },
+    {
+      "id": "recheck-speak-quantity-daily-walking",
+      "topicId": "n5-quantity-duration-frequency",
+      "skillId": "speaking",
+      "kind": "input",
+      "spoken": true,
+      "reviewUnlisted": true,
+      "prompt": "Знакомый спрашивает, как долго ты обычно гуляешь. Ответь вежливо «Я гуляю двадцать минут в день». Назови и длительность, и то, что это каждый день.",
+      "ja": "",
+      "answers": [
+        "一日に二十分散歩します",
+        "1日に20分散歩します",
+        "いちにちににじゅっぷんさんぽします",
+        "毎日二十分散歩します",
+        "毎日20分散歩します",
+        "まいにちにじゅっぷんさんぽします"
+      ],
+      "missed": [
+        "毎日十分散歩します",
+        "一週間に二十分散歩します"
+      ],
+      "explanation": "一日に или 毎日 задаёт ежедневный период. 二十分 указывает длительность."
+    },
+    {
+      "id": "recheck-speak-comparison-yesterday-room",
+      "topicId": "n5-past-descriptions-and-comparison",
+      "skillId": "speaking",
+      "kind": "input",
+      "spoken": true,
+      "reviewUnlisted": true,
+      "prompt": "Тебя спрашивают о вчерашней встрече. Скажи вежливо, что комната была тихой.",
+      "ja": "",
+      "answers": [
+        "部屋は静かでした",
+        "へやはしずかでした",
+        "昨日の部屋は静かでした",
+        "昨日、部屋は静かでした"
+      ],
+      "missed": [
+        "部屋は静かではありませんでした",
+        "部屋はにぎやかでした"
+      ],
+      "explanation": "У な-прилагательного 静か вежливое прошедшее время выражается формой でした."
+    },
+    {
+      "id": "recheck-speak-comparison-shorter-routes",
+      "topicId": "n5-past-descriptions-and-comparison",
+      "skillId": "speaking",
+      "kind": "input",
+      "spoken": true,
+      "reviewUnlisted": true,
+      "prompt": "В парке есть два размеченных маршрута. Вежливо скажи «Красный маршрут короче синего». Назови оба цвета.",
+      "ja": "",
+      "answers": [
+        "赤いコースは青いコースより短いです",
+        "青いコースより赤いコースのほうが短いです",
+        "赤いコースの方が青いコースより短いです",
+        "あかいコースはあおいコースよりみじかいです"
+      ],
+      "missed": [
+        "青いコースのほうが赤いコースより短いです",
+        "赤いコースは青いコースより長いです"
+      ],
+      "explanation": "より отмечает маршрут, с которым сравнивают. Более короткий вариант можно выделить с のほうが."
+    }
+  ]
+}

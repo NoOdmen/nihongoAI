@@ -91,6 +91,8 @@
 
 Шестнадцатый выпуск добавляет 24 самостоятельные пробы аудирования, 12 отдельных тренировочных записей, 24 устные пробы и 12 тренировок говорения по темам 1–12 Minna. Японские реплики, объяснения и варианты созданы для NihongoAI. Записи синтезированы локально через VOICEVOX Nemo Engine 0.26.0, стили 10005 и 10001, и включены с кредитом VOICEVOX Nemo для прослушивания. Устные ответы оцениваются по содержанию подтверждённой расшифровки. [Аудирование 1–6](knowledge/recovery-minna-listening-foundations.json) · [Аудирование 7–12](knowledge/recovery-minna-listening-everyday.json) · [Говорение](knowledge/recovery-minna-speaking.json) · [Условия VOICEVOX Nemo](https://voicevox.hiroshiba.jp/nemo/term/) · [Выпуск синтезатора](https://github.com/VOICEVOX/voicevox_nemo_engine/releases/tag/0.26.0).
 
+Семнадцатый выпуск добавляет 32 пробы аудирования и 32 устные пробы по 16 темам N5. Новые ситуации, расшифровки, варианты и объяснения написаны для NihongoAI. Для прослушивания локально синтезированы 32 записи VOICEVOX Nemo 0.26.0. В диалогах чередуются стили 10005 и 10001. При воспроизведении виден кредит VOICEVOX Nemo. [Знакомство и первые ситуации](knowledge/recovery-n5-voice-recheck-listening-foundations.json) · [Повседневные ситуации](knowledge/recovery-n5-voice-recheck-listening-everyday.json) · [Говорение](knowledge/recovery-n5-voice-recheck-speaking.json) · [Условия VOICEVOX Nemo](https://voicevox.hiroshiba.jp/nemo/term/).
+
 Связи между навыками опираются на предпосылки карты и существующие проверенные блоки восстановления. Каталог содержит авторские объяснения к 51 связи. При загрузке сверяются исходный навык, прямая предпосылка и целевой блок. [Связи в диагностике](knowledge/recovery-prerequisites.json).
 
 ## Исходная проверка материалов

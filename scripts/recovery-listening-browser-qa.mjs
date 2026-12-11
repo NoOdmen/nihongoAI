@@ -14,7 +14,7 @@ const { chromium } = await import(externalPackage
 const catalogs = await Promise.all(recoveryVoiceFiles.filter(file => file.includes('listening'))
   .map(async file => JSON.parse(await readFile(join(root, 'knowledge', file), 'utf8'))));
 const byId = new Map(catalogs.flatMap(({ questions }) => questions.map(question => [question.id, question])));
-const practiceById = new Map(catalogs.flatMap(({ blocks }) => blocks.map(block => [block.id, block])));
+const practiceById = new Map(catalogs.flatMap(({ blocks = [] }) => blocks.map(block => [block.id, block])));
 const workspace = await mkdtemp(join(tmpdir(), 'nihongo-recovery-listen-browser-'));
 const build = join(workspace, 'release');
 const errors = [];
@@ -314,10 +314,37 @@ try {
   await feedback().getByText('Верно', { exact: true }).waitFor();
   assert.equal(await transcript().innerText(), minnaBlock.exercise.audio.transcript);
   assert.ok(mediaRequests.includes('/audio/' + minnaBlock.exercise.audio.file));
+  await activate(practice().getByRole('link', { name: 'Проверить тему самостоятельно', exact: true }));
+  await activate(button('Проверить эту тему'));
+  for (let count = 0; count < 2; count++) {
+    const old = await questionAt('N5');
+    assert.equal(old.topicId, minnaBlock.topicId);
+    const authored = byId.get(old.id);
+    await checkChoice(authored.answers[0]);
+    await finishPlaying();
+    await activate(submit());
+    await feedback().getByText('Верно', { exact: true }).waitFor();
+    await next();
+  }
+  await heading('Результаты проверки').waitFor();
+  await activate(button('Проверить эту тему'));
+  const fresh = await questionAt('N5');
+  assert.match(fresh.id, /^recheck-listen-/u);
+  assert.equal(fresh.topicId, minnaBlock.topicId);
+  assert.equal(fresh.practice, false);
+  await page.reload();
+  assert.deepEqual(await questionAt('N5'), fresh);
+  const freshKey = byId.get(fresh.id);
+  await checkChoice(freshKey.answers[0]);
+  await finishPlaying();
+  await activate(submit());
+  await feedback().getByText('Верно', { exact: true }).waitFor();
+  assert.equal(await transcript().innerText(), freshKey.audio.transcript);
+  assert.ok(mediaRequests.includes(fresh.audio.url));
   assert.equal(await page.evaluate(() => globalThis.recoveryListeningQa.mediaAttempts), 0);
   await noOverflow();
   assert.deepEqual(errors, []);
-  console.log('На 320 px проверены локальное аудио Minna из карты N5, повтор и пропуск, переход N5 → N4 и рекомендации по смежным навыкам.');
+  console.log('На 320 px проверены локальное аудио Minna, свежая повторная проба после перезагрузки, переход N5 → N4 и смежные рекомендации.');
 } finally {
   await browser?.close();
   await server?.stop();

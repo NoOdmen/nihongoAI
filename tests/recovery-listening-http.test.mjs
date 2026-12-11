@@ -3,8 +3,16 @@ import { createHash, randomUUID } from 'node:crypto';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
-import { recoveryTextFiles, recoveryVoiceFiles } from '../lib/recovery-editions.mjs';
+import { loadCourse } from '../lib/course.mjs';
+import { verifyCourseAssessment } from '../lib/course-assessment.mjs';
+import { loadCourseCoverage } from '../lib/course-coverage.mjs';
+import { progressFilename } from '../lib/profile.mjs';
+import { loadRecoveryEditions, recoveryTextFiles, recoveryVoiceFiles } from '../lib/recovery-editions.mjs';
+import { applyRecoveryAction } from '../lib/recovery-flow.mjs';
+import { openRecoveryProgress } from '../lib/recovery-progress.mjs';
+import { loadSourceRegistry } from '../lib/source-registry.mjs';
 import { launch } from '../scripts/qa-server.mjs';
 
 const root = resolve(import.meta.dirname, '..');
@@ -79,7 +87,7 @@ function prerequisiteTopics(coverage, id) {
 
 test('Аудирование адаптируется по независимым ответам, сохраняет пропуск и предлагает отдельное аудио для практики', async () => {
   const questions = new Map(catalogs.flatMap(({ questions }) => questions.map(question => [question.id, question])));
-  const blocks = new Map(catalogs.flatMap(({ blocks }) => blocks.map(block => [block.id, block])));
+  const blocks = new Map(catalogs.flatMap(({ blocks = [] }) => blocks.map(block => [block.id, block])));
   const readingQuestions = new Map((await Promise.all(recoveryTextFiles
     .map(async file => JSON.parse(await readFile(join(root, 'knowledge', file), 'utf8')))))
     .flatMap(bank => bank.questions.map(question => [question.id, question])));
@@ -254,44 +262,90 @@ test('Аудирование адаптируется по независимы�
   }
 });
 
-test('Все записи Minna доступны локально, а новая точечная проверка не раскрывает расшифровку заранее', async () => {
+test('После двух проб аудирования из v16 практика открывает новые задания v17, а звук доступен локально', async () => {
   const profile = await mkdtemp(join(tmpdir(), 'nihongo-minna-listening-http-'));
   let server;
   try {
     server = await launch(root, profile);
-    const newQuestions = catalogs.slice(1).flatMap(({ questions }) => questions);
-    const newBlocks = catalogs.slice(1).flatMap(({ blocks }) => blocks);
-    assert.equal(newQuestions.length, 24);
-    assert.equal(newBlocks.length, 12);
-    for (const { audio } of [...newQuestions, ...newBlocks.map(block => block.exercise)]) {
+    const minna = catalogs.filter(catalog => catalog.version.startsWith('recovery-minna-'));
+    const firstQuestions = minna.flatMap(({ questions }) => questions);
+    const newQuestions = catalogs.filter(catalog => catalog.version.startsWith('recovery-n5-voice-recheck-'))
+      .flatMap(({ questions }) => questions);
+    const blocks = minna.flatMap(({ blocks }) => blocks);
+    assert.equal(firstQuestions.length, 24);
+    assert.equal(newQuestions.length, 32);
+    assert.equal(blocks.length, 12);
+    for (const { audio } of [...firstQuestions, ...newQuestions, ...blocks.map(block => block.exercise)]) {
       await assertMp3(server, { url: '/audio/' + audio.file, durationMs: audio.durationMs, label: audio.label }, audio);
     }
 
     const topicId = 'n5-presence-and-location';
     const scopedPath = listening + '&level=N5&topic=' + topicId;
     const intro = await ok(server, scopedPath);
-    assert.equal(intro.target.remaining, 2);
-    let active = await apply(server, intro, 'start', { level: 'N5', topicId });
-    for (let count = 0; count < 2; count++) {
-      const authored = newQuestions.find(question => question.id === active.question.id);
-      assert.equal(authored.topicId, topicId);
-      assertHidden(active.question, ['answers', 'explanation', 'transcript']);
-      assertPublicAudio(active.question.audio, authored.audio);
-      const answered = await apply(server, active, 'answer', { exerciseId: authored.id, answer: authored.answers[0] });
-      assert.equal(answered.feedback.status, 'correct');
-      assert.equal(answered.feedback.transcript, authored.audio.transcript);
-      active = await apply(server, answered, 'advance');
+    assert.equal(intro.target.remaining, 4);
+    await server.stop();
+    const course = loadCourse(join(root, 'public', 'course.json'));
+    const knowledge = join(root, 'knowledge');
+    const registry = loadSourceRegistry(join(knowledge, 'sources.json'));
+    const coverage = loadCourseCoverage(join(knowledge, 'coverage.json'), course, verifyCourseAssessment(course, registry));
+    const archive = loadRecoveryEditions(knowledge, coverage, registry).editions.get('recovery-v16');
+    const start = { action: 'start', skillId: 'listening', level: 'N5', topicId };
+    let savedId;
+    {
+      using database = new DatabaseSync(join(profile, progressFilename));
+      const store = openRecoveryProgress(database);
+      const saved = store.record('listening', archive.version, {
+        requestId: randomUUID(), expectedRevision: 0, signature: JSON.stringify(['start', 'N5', null, topicId]),
+      }, (state, now) => applyRecoveryAction(archive, state, start, now));
+      savedId = saved.state.exerciseId;
     }
+    server = await launch(root, profile);
+    let active = await ok(server, scopedPath);
+    assert.equal(active.version, 'recovery-v16');
+    assert.equal(active.question.id, savedId);
+    assert.equal(active.startVersion, 'recovery-v17');
+    async function completeRound(candidates, correct) {
+      for (let count = 0; count < 2; count++) {
+        const authored = candidates.find(question => question.id === active.question.id);
+        assert.equal(authored.topicId, topicId);
+        assert.equal(active.question.practice, false);
+        assertHidden(active.question, ['answers', 'explanation', 'transcript']);
+        assertPublicAudio(active.question.audio, authored.audio);
+        const answer = correct ? authored.answers[0] : authored.options.find(item => !authored.answers.includes(item));
+        const answered = await apply(server, active, 'answer', { exerciseId: authored.id, answer });
+        assert.equal(answered.feedback.status, correct ? 'correct' : 'incorrect');
+        assert.equal(answered.feedback.transcript, authored.audio.transcript);
+        active = await apply(server, answered, 'advance');
+      }
+    }
+    await completeRound(firstQuestions, false);
     assert.equal(active.step, 'complete');
     assert.equal(active.result.targetTopic.id, topicId);
     assert.equal(active.result.highestSupportedLevel, null);
-    assert.equal((await ok(server, scopedPath)).target.remaining, 0);
+    assert.equal((await ok(server, scopedPath)).target.remaining, 2);
 
-    const practiceBlock = newBlocks.find(block => block.topicId === topicId);
-    const { block } = await ok(server, 'recovery-practice?block=' + practiceBlock.id);
+    const practiceBlock = blocks.find(block => block.topicId === topicId);
+    const { profileId, block } = await ok(server, 'recovery-practice?block=' + practiceBlock.id);
     assertHidden(block.exercise, ['answers', 'explanation', 'transcript']);
     assertPublicAudio(block.exercise.audio, practiceBlock.exercise.audio);
     assert.ok(newQuestions.every(({ audio }) => audio.sha256 !== practiceBlock.exercise.audio.sha256));
+    const practiced = await ok(server, 'recovery-practice', {
+      profileId, blockId: block.id, exerciseId: block.exercise.id, version: block.version,
+      requestId: randomUUID(), answer: practiceBlock.exercise.answers[0],
+    });
+    assert.equal(practiced.feedback.status, 'correct');
+    assert.equal(practiced.recheck?.remaining, 2);
+
+    active = await apply(server, active, 'start', {
+      version: active.startVersion, revision: active.startRevision, level: 'N5', topicId,
+    });
+    assert.equal(active.version, 'recovery-v17');
+    await completeRound(newQuestions, true);
+    assert.equal(active.step, 'complete');
+    assert.equal(active.result.targetTopic.id, topicId);
+    assert.equal((await ok(server, scopedPath)).target.remaining, 0);
+    const after = await ok(server, 'progress/export');
+    assert.deepEqual(after.recovery.sessions.map(({ version }) => version), ['recovery-v16', 'recovery-v17']);
   } finally {
     await server?.stop();
     await rm(profile, { recursive: true, force: true, maxRetries: 3 });
