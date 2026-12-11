@@ -14,6 +14,7 @@ import { gradeRecoveryPractice, publicRecoveryPractice, recoveryPracticeKey } fr
 import { gradeSpeaking, openSpeakingReviews } from './lib/recovery-speaking.mjs';
 import { gradeSenseiCafe, loadSenseiCafe } from './lib/sensei-cafe.mjs';
 import { gradeSenseiConversation, loadSenseiConversation } from './lib/sensei-conversation.mjs';
+import { buildSenseiConversationReview, gradeSenseiConversationPractice } from './lib/sensei-conversation-review.mjs';
 import { loadSenseiConversationVoices } from './lib/sensei-conversation-voices.mjs';
 import { freeOrderContext, freeOrderSteps, freeOrderVersion, interpretFreeOrder } from './lib/sensei-free-order.mjs';
 import { loadSenseiListening } from './lib/sensei-listening.mjs';
@@ -519,18 +520,26 @@ function publicConversationLine({ audio, ...line }, stepId) {
     .map(voice => [voice.id, publicLessonAudio(voice.lines.get(stepId))])) };
 }
 
-function conversationView(scene, { session, facts }) {
+function conversationContext(scene, stepIndex, facts) {
+  return scene.version === freeOrderVersion ? freeOrderContext(facts)
+    : scene.steps.slice(0, stepIndex).map(({ id: stepId, acceptedContext: label }) => ({ stepId, label }));
+}
+
+function reviewFromEvidence(scene, evidence) {
+  return buildSenseiConversationReview(evidence, evidence ? conversationContext(scene, scene.steps.length, evidence.facts) : []);
+}
+
+function conversationView(store, scene, { session, facts }) {
   const { id, version, title, steps, closing } = scene;
   const step = session?.status === 'active' ? steps[session.stepIndex] : null;
-  const context = version === freeOrderVersion
-    ? freeOrderContext(facts)
-    : steps.slice(0, session?.stepIndex ?? 0).map(({ id: stepId, acceptedContext: label }) => ({ stepId, label }));
+  const completedId = session?.status === 'completed' ? session.id : undefined;
   return {
     profileId: progress.profileId(),
     scene: { id, version, title, stepCount: steps.length, closing: publicConversationLine(closing, 'closing') },
     session,
     step: step ? { id: step.id, line: publicConversationLine(step.line, step.id), instruction: step.instruction } : null,
-    context,
+    context: conversationContext(scene, session?.stepIndex ?? 0, facts),
+    report: reviewFromEvidence(scene, store.report(version, completedId)),
     voice: { ...voiceAvailability, streaming: localVoice.enabled, languages: senseiRecognitionLanguages,
       voices: conversationVoiceChoices },
   };
@@ -546,6 +555,25 @@ function conversationStep(store, version, sessionId, stepId) {
   return step;
 }
 
+function submitConversationPractice(store, scene, input) {
+  const { sessionId, requestId, itemId, optionId } = input;
+  if (!isUuid(sessionId) || !isCardKey(itemId) || !isCardKey(optionId)) {
+    throw new RequestError(400, 'Выберите вариант ответа в разборе разговора.');
+  }
+  const report = reviewFromEvidence(scene, store.report(scene.version, sessionId));
+  if (!report?.practice.some(item => item.id === itemId)) {
+    throw new RequestError(409, 'Это упражнение недоступно для выбранного разбора.');
+  }
+  const grade = gradeSenseiConversationPractice(itemId, optionId);
+  if (!grade) throw new RequestError(400, 'Выберите предложенный вариант ответа.');
+  const saved = store.submitPractice({ version: scene.version, sessionId, requestId, itemId, optionId, correct: grade.correct });
+  if (!saved) throw new RequestError(409, 'Упражнение уже завершено или отправка изменилась. Откройте разбор ещё раз.');
+  const updatedReview = reviewFromEvidence(scene, store.report(scene.version, sessionId));
+  const { attempts, passed } = updatedReview.practice.find(item => item.id === itemId);
+  return { profileId: progress.profileId(), sessionId,
+    report: updatedReview, practiceFeedback: { itemId, correct: saved.correct, attempts, passed, explanation: grade.explanation } };
+}
+
 async function localSenseiConversation(request) {
   const store = conversationStore();
   if (request.method === 'GET') {
@@ -554,7 +582,7 @@ async function localSenseiConversation(request) {
     if (mode !== null && mode !== 'free') throw new RequestError(400, 'Выберите режим разговора.');
     const scene = mode === 'free' ? senseiFreeOrder : senseiConversation;
     const { version } = scene;
-    const view = conversationView(scene, store.snapshot(version));
+    const view = conversationView(store, scene, store.snapshot(version));
     if (params.get('hint') !== '1') return view;
     const step = conversationStep(store, version, params.get('sessionId'), params.get('stepId'));
     return { ...view, hint: step.hint };
@@ -566,11 +594,12 @@ async function localSenseiConversation(request) {
   if (!scene) throw new RequestError(409, 'Разговор обновился. Откройте его ещё раз.');
   const { version, steps } = scene;
   if (!isUuid(input.requestId)) throw new RequestError(400, 'Проверьте действие и повторите.');
+  if (input.action === 'practice') return submitConversationPractice(store, scene, input);
   if (input.action === 'start') {
     if (input.previousId !== null && !isUuid(input.previousId)) throw new RequestError(400, 'Откройте разговор ещё раз.');
     const session = store.start({ version, requestId: input.requestId, previousId: input.previousId });
     if (!session) throw new RequestError(409, 'Разговор уже начат. Откройте текущий шаг.');
-    return conversationView(scene, version === freeOrderVersion ? store.snapshot(version) : { session });
+    return conversationView(store, scene, version === freeOrderVersion ? store.snapshot(version) : { session });
   }
   const stepIndex = steps.findIndex(step => step.id === input.stepId);
   if (input.action !== 'submit' || !isUuid(input.sessionId) || stepIndex < 0 ||
@@ -592,7 +621,7 @@ async function localSenseiConversation(request) {
   }
   const explanation = feedback?.explanation ?? (result === 'review'
     ? 'Этот вариант требует разбора. Можно попробовать другую формулировку.' : step.explanation);
-  return { ...conversationView(scene, saved), feedback: { ...saved.feedback, explanation,
+  return { ...conversationView(store, scene, saved), feedback: { ...saved.feedback, explanation,
     ...(feedback?.reply ? { reply: feedback.reply } : {}),
   } };
 }

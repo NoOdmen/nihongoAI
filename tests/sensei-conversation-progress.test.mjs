@@ -30,27 +30,27 @@ function attempt(sessionId, stepIndex = 0, overrides = {}) {
     requestId: randomUUID(), answer: privateAnswer, assisted: false, result: 'accepted', ...overrides };
 }
 
-async function submitInParallel(file, deliveries) {
+async function submitInParallel(file, deliveries, method = 'submit') {
   const moduleUrl = new URL('../lib/sensei-conversation-progress.mjs', import.meta.url).href;
   const gate = new Int32Array(new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT));
   const source = `
     const { parentPort, workerData } = require('node:worker_threads');
     const { DatabaseSync } = require('node:sqlite');
-    const { file, gate, moduleUrl, input, now } = workerData;
+    const { file, gate, moduleUrl, method, input, now } = workerData;
     import(moduleUrl).then(({ openSenseiConversationProgress }) => {
       const database = new DatabaseSync(file, { timeout: 5000 });
       try {
         const progress = openSenseiConversationProgress(database);
         parentPort.postMessage('ready');
         Atomics.wait(gate, 0, 0, 10_000);
-        parentPort.postMessage(progress.submit(input, now));
+        parentPort.postMessage(progress[method](input, now));
       } finally {
         database.close();
       }
     });
   `;
   const workers = deliveries.map(input => new Worker(source, {
-    eval: true, workerData: { file, gate, moduleUrl, input, now },
+    eval: true, workerData: { file, gate, moduleUrl, method, input, now },
   }));
   try {
     await Promise.all(workers.map(worker => once(worker, 'message')));
@@ -61,6 +61,11 @@ async function submitInParallel(file, deliveries) {
   } finally {
     await Promise.all(workers.map(worker => worker.terminate()));
   }
+}
+
+function practiceAttempt(sessionId, overrides = {}) {
+  return { version: freeVersion, sessionId, requestId: randomUUID(), itemId: 'practice-tea',
+    optionId: 'choice-for-local-test', correct: false, ...overrides };
 }
 
 test('запуск и повтор используют CAS текущего прохождения и разделяют версии', () => {
@@ -284,6 +289,7 @@ test('миграция с v18, второе соединение, перезап
     {
       using database = new DatabaseSync(file);
       database.exec(`
+        DROP TABLE sensei_conversation_practice_attempts;
         DROP TABLE sensei_conversation_attempts;
         DROP TABLE sensei_conversation_sessions;
         PRAGMA user_version = 18;
@@ -297,7 +303,7 @@ test('миграция с v18, второе соединение, перезап
       assert.deepEqual(profile.exportHistory(), unchanged);
       using peerDatabase = new DatabaseSync(file);
       assert.equal(peerDatabase.prepare('PRAGMA user_version').get().user_version, progressSchemaVersion);
-      assert.equal(progressSchemaVersion, 20);
+      assert.equal(progressSchemaVersion, 21);
       const peer = openSenseiConversationProgress(peerDatabase);
       const request = sessionRequest();
       const initial = profile.senseiConversationProgress.start(request, now);
@@ -336,13 +342,13 @@ test('миграция с v18, второе соединение, перезап
   }
 });
 
-test('профиль v19 и резерв v20 сохраняют прежние квитанции и факты после одновременной доставки', async () => {
+test('профиль v19 сохраняет прежние квитанции и факты после одновременной доставки и восстановления', async () => {
   const workspace = await mkdtemp(join(tmpdir(), 'nihongo-sensei-order-'));
   const source = join(workspace, 'source');
   const file = join(source, progressFilename);
   const legacyCopy = join(workspace, 'snapshot-v19');
   const invalid = join(workspace, 'invalid');
-  const snapshot = join(workspace, 'snapshot-v20');
+  const snapshot = join(workspace, 'snapshot');
   const restored = join(workspace, 'restored');
   const course = loadCourse(join(import.meta.dirname, '..', 'public', 'course.json'));
   try {
@@ -363,6 +369,7 @@ test('профиль v19 и резерв v20 сохраняют прежние �
     {
       using database = new DatabaseSync(file);
       database.exec(`
+        DROP TABLE sensei_conversation_practice_attempts;
         ALTER TABLE sensei_conversation_attempts DROP COLUMN facts_patch_sha256;
         ALTER TABLE sensei_conversation_sessions DROP COLUMN order_drink;
         ALTER TABLE sensei_conversation_sessions DROP COLUMN order_quantity;
@@ -421,6 +428,181 @@ test('профиль v19 и резерв v20 сохраняют прежние �
       assert.deepEqual(reloaded.exportHistory(), savedHistory);
       assert.deepEqual(reloaded.senseiConversationProgress.snapshot(freeVersion).facts, savedHistory.senseiConversation.sessions[1].facts);
       assert.deepEqual(reloaded.senseiConversationProgress.submit(legacySubmission, later), legacyReceipt);
+    } finally {
+      reloaded.close();
+    }
+  } finally {
+    await rm(workspace, { recursive: true, force: true, maxRetries: 3 });
+  }
+});
+
+test('разбор выбирает последнюю завершённую сессию нужной версии и возвращает только её факты и оценки', () => {
+  using database = new DatabaseSync(':memory:');
+  migrateProgress(database);
+  const progress = openSenseiConversationProgress(database);
+  assert.equal(progress.report(freeVersion), null);
+  const free = progress.start(sessionRequest(null, freeVersion), now);
+  assert.equal(progress.report(freeVersion, free.id), null);
+  assert.equal(progress.report(freeVersion), null);
+  assert.equal(progress.submitPractice(practiceAttempt(free.id), now), null);
+  const legacy = progress.start(sessionRequest(), now);
+  progress.submit(attempt(legacy.id, 0, { stepCount: 1 }), now);
+  progress.submit(attempt(free.id, 0, { version: freeVersion, result: 'review', assisted: true }), now);
+  progress.submit(attempt(free.id, 0, { version: freeVersion, facts: { sugar: 'with' } }), now);
+  progress.submit(attempt(free.id, 1, { version: freeVersion, facts: { service: 'here' } }), later);
+  const expected = {
+    sessionId: free.id, completedAt: later.toISOString(), facts: { service: 'here', sugar: 'with' },
+    attempts: [
+      { stepId: 'step-1', outcome: 'review', assisted: true },
+      { stepId: 'step-1', outcome: 'accepted', assisted: false },
+      { stepId: 'step-2', outcome: 'accepted', assisted: false },
+    ],
+    practice: [],
+  };
+  assert.deepEqual(progress.report(freeVersion), expected);
+  assert.deepEqual(progress.report(freeVersion, free.id), expected);
+  assert.equal(progress.report(freeVersion, legacy.id), null);
+  assert.equal(progress.report(version, free.id), null);
+  assert.equal(progress.report('invalid/version', free.id), null);
+  assert.equal(progress.report(freeVersion, 'invalid-id'), null);
+  assert.equal(progress.report(anotherVersion), null);
+  assert.deepEqual(progress.report(version), {
+    sessionId: legacy.id, completedAt: now.toISOString(), facts: {},
+    attempts: [{ stepId: 'step-1', outcome: 'accepted', assisted: false }], practice: [],
+  });
+  assert.equal(Object.hasOwn(progress.exportHistory(), 'practiceAttempts'), false);
+
+  const next = progress.start(sessionRequest(free.id, freeVersion), later);
+  assert.equal(progress.report(freeVersion, next.id), null);
+  assert.deepEqual(progress.report(freeVersion), expected);
+  progress.submit(attempt(next.id, 0, { version: freeVersion, stepCount: 1 }), later);
+  assert.equal(progress.report(freeVersion).sessionId, next.id);
+  assert.deepEqual(progress.report(freeVersion, free.id), expected);
+  assert.equal(progress.report(version).sessionId, legacy.id);
+});
+
+test('практика принимает точный повтор с прежней оценкой и актуальным счётчиком после зачёта', () => {
+  using database = new DatabaseSync(':memory:');
+  migrateProgress(database);
+  const progress = openSenseiConversationProgress(database);
+  const session = progress.start(sessionRequest(null, freeVersion), now);
+  const lesson = attempt(session.id, 0, { version: freeVersion, stepCount: 1, assisted: true });
+  progress.submit(lesson, now);
+  const next = progress.start(sessionRequest(session.id, freeVersion), later);
+  const wrong = practiceAttempt(session.id);
+  for (const change of [
+    { version }, { sessionId: randomUUID() }, { sessionId: next.id }, { requestId: 'not-uuid' },
+    { requestId: session.id }, { requestId: lesson.requestId }, { itemId: 'bad/item' },
+    { optionId: privateAnswer }, { optionId: 'o'.repeat(121) }, { correct: 0 },
+  ]) {
+    assert.equal(progress.submitPractice({ ...wrong, ...change }, now), null);
+  }
+  assert.equal(progress.submitPractice(wrong, new Date(NaN)), null);
+  const fail = { itemId: wrong.itemId, correct: false, attempts: 1, passed: false };
+  assert.deepEqual(progress.submitPractice(wrong, now), fail);
+  assert.deepEqual(progress.submitPractice(wrong, later), fail);
+  for (const change of [{ optionId: 'different' }, { itemId: 'another-item' }, { correct: true }]) {
+    assert.equal(progress.submitPractice({ ...wrong, ...change }, now), null);
+  }
+  assert.equal(progress.submit(attempt(next.id, 0, { version: freeVersion, requestId: wrong.requestId }), now), null);
+  assert.equal(progress.start({ ...sessionRequest(null, anotherVersion), requestId: wrong.requestId }, now), null);
+  const correct = practiceAttempt(session.id, { optionId: 'other-choice-for-local-test', correct: true });
+  const passed = { itemId: wrong.itemId, correct: true, attempts: 2, passed: true };
+  assert.deepEqual(progress.submitPractice(correct, later), passed);
+  assert.deepEqual(progress.submitPractice(wrong, later), { ...passed, correct: false });
+  assert.deepEqual(progress.submitPractice(correct, now), passed);
+  assert.equal(progress.submitPractice(practiceAttempt(session.id), later), null);
+  assert.equal(progress.submitPractice(practiceAttempt(session.id, { correct: true }), later), null);
+  const otherItem = practiceAttempt(session.id, { itemId: 'practice-sugar' });
+  assert.deepEqual(progress.submitPractice(otherItem, later),
+    { itemId: otherItem.itemId, correct: false, attempts: 1, passed: false });
+  assert.deepEqual(progress.report(freeVersion, session.id).practice, [
+    { itemId: wrong.itemId, attempts: 2, passed: true },
+    { itemId: otherItem.itemId, attempts: 1, passed: false },
+  ]);
+  assert.equal(progress.report(freeVersion, next.id), null);
+  const history = progress.exportHistory();
+  assert.equal(history.attempts.length, 1);
+  assert.equal(history.practiceAttempts.length, 3);
+  assert.equal(history.practiceAttempts[0].createdAt, now.toISOString());
+  assert.equal(history.practiceAttempts[1].createdAt, later.toISOString());
+  assert.doesNotMatch(JSON.stringify(history), /choice-for-local-test|hash|5ee07b1f/u);
+  const hashed = createHash('sha256').update(wrong.optionId).digest('hex');
+  assert.equal(database.prepare(`
+    SELECT option_sha256 AS fingerprint FROM sensei_conversation_practice_attempts WHERE request_id = ?
+  `).get(wrong.requestId).fingerprint, hashed);
+  assert.deepEqual(progress.current(freeVersion), next);
+});
+
+test('миграция v20 и резерв v21 сохраняют отчёты и параллельные квитанции практики', async () => {
+  const workspace = await mkdtemp(join(tmpdir(), 'nihongo-sensei-practice-'));
+  const source = join(workspace, 'source');
+  const file = join(source, progressFilename);
+  const v20Snapshot = join(workspace, 'snapshot-v20');
+  const v21Snapshot = join(workspace, 'snapshot-v21');
+  const restored = join(workspace, 'restored');
+  const course = loadCourse(join(import.meta.dirname, '..', 'public', 'course.json'));
+  try {
+    await mkdir(source);
+    const previous = openProgress(file, course);
+    let unchanged;
+    let legacyId;
+    try {
+      const progress = previous.senseiConversationProgress;
+      legacyId = progress.start(sessionRequest(), now).id;
+      progress.submit(attempt(legacyId, 0, { stepCount: 1 }), now);
+      unchanged = previous.exportHistory();
+    } finally {
+      previous.close();
+    }
+
+    {
+      using database = new DatabaseSync(file);
+      database.exec('DROP TABLE sensei_conversation_practice_attempts; PRAGMA user_version = 20');
+    }
+    await backupProfile(source, v20Snapshot);
+    {
+      using database = new DatabaseSync(join(v20Snapshot, progressFilename), { readOnly: true });
+      assert.equal(database.prepare('PRAGMA user_version').get().user_version, 20);
+    }
+
+    const profile = openProgress(file, course);
+    let savedHistory;
+    let wrong;
+    try {
+      const progress = profile.senseiConversationProgress;
+      assert.deepEqual(profile.exportHistory(), unchanged);
+      assert.deepEqual(progress.report(version, legacyId).practice, []);
+      wrong = practiceAttempt(legacyId, { version });
+      const [delivery, replay] = await submitInParallel(file, [wrong, wrong], 'submitPractice');
+      assert.deepEqual(delivery, replay);
+      assert.deepEqual(delivery, { itemId: wrong.itemId, correct: false, attempts: 1, passed: false });
+
+      const pass = practiceAttempt(legacyId, { version, correct: true, optionId: 'true-choice' });
+      const other = practiceAttempt(legacyId, { version, correct: true, optionId: 'another-choice' });
+      const delivered = await submitInParallel(file, [pass, other], 'submitPractice');
+      assert.equal(delivered.filter(Boolean).length, 1);
+      assert.deepEqual(progress.report(version, legacyId).practice, [{ itemId: wrong.itemId, attempts: 2, passed: true }]);
+      savedHistory = profile.exportHistory();
+      assert.equal(savedHistory.senseiConversation.practiceAttempts.length, 2);
+      assert.deepEqual(savedHistory.senseiConversation.attempts, unchanged.senseiConversation.attempts);
+      assert.deepEqual(savedHistory.memory, unchanged.memory);
+      await backupProfile(source, v21Snapshot);
+    } finally {
+      profile.close();
+    }
+
+    await restoreProfile(v21Snapshot, restored);
+    const restoredFile = join(restored, progressFilename);
+    assert.equal((await readFile(restoredFile)).includes(Buffer.from(wrong.optionId)), false);
+    const reloaded = openProgress(restoredFile, course);
+    try {
+      assert.deepEqual(reloaded.exportHistory(), savedHistory);
+      assert.deepEqual(reloaded.senseiConversationProgress.submitPractice(wrong, later),
+        { itemId: wrong.itemId, correct: false, attempts: 2, passed: true });
+      assert.deepEqual(reloaded.senseiConversationProgress.report(version, legacyId).practice,
+        [{ itemId: wrong.itemId, attempts: 2, passed: true }]);
+      assert.deepEqual(reloaded.exportHistory(), savedHistory);
     } finally {
       reloaded.close();
     }

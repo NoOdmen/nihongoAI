@@ -259,6 +259,7 @@ test('восстановление v11 сохраняет историю, а м�
     {
       using database = new DatabaseSync(sourcePath);
       database.exec(`
+        DROP TABLE sensei_conversation_practice_attempts;
         DROP TABLE sensei_conversation_attempts;
         DROP TABLE sensei_conversation_sessions;
         DROP TABLE sensei_cafe_attempts;
@@ -295,11 +296,12 @@ test('восстановление v11 сохраняет историю, а м�
   }
 });
 
-test('снимки v12–v19 без обязательной таблицы отклоняются при копировании и восстановлении', async t => {
+test('снимки v12–v21 без обязательной таблицы отклоняются при копировании и восстановлении', async t => {
   for (const [version, requiredTable] of [[12, 'learning_entry'], [13, 'foundation_attempts'],
     [14, 'transfer_attempts'], [15, 'lesson_route_events'], [15, 'lesson_route_preferences'],
     [16, 'recovery_events'], [17, 'recovery_practice_attempts'], [18, 'sensei_cafe_attempts'],
-    [19, 'sensei_conversation_sessions'], [19, 'sensei_conversation_attempts']]) {
+    [19, 'sensei_conversation_sessions'], [19, 'sensei_conversation_attempts'],
+    [21, 'sensei_conversation_practice_attempts']]) {
     await t.test(`v${version} без ${requiredTable}`, async () => {
       const workspace = await mkdtemp(join(tmpdir(), 'nihongo-missing-table-'));
       const invalid = join(workspace, 'invalid');
@@ -311,6 +313,7 @@ test('снимки v12–v19 без обязательной таблицы от
         {
           using database = new DatabaseSync(file);
           migrateProgress(database);
+          if (version < 21) database.exec('DROP TABLE sensei_conversation_practice_attempts');
           if (version < 19) database.exec('DROP TABLE sensei_conversation_attempts; DROP TABLE sensei_conversation_sessions;');
           if (version < 18) database.exec('DROP TABLE sensei_cafe_attempts');
           if (version < 17) database.exec('DROP TABLE recovery_practice_attempts');

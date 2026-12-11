@@ -684,6 +684,28 @@ textarea#lesson-route-answer { resize: vertical; }
 .sensei-conversation .sensei-cafe-line .actions { margin-block-start: .55rem; }
 .sensei-conversation .sensei-cafe-reply-status:empty { display: none; }
 .sensei-conversation-review { background: var(--sakura); border-left-color: var(--sakura-border); }
+.sensei-conversation-report {
+  max-width: 45rem; margin-block-start: 1rem; padding: clamp(1rem, 3.5vw, 2rem);
+  border: 1px solid var(--sakura-border); border-radius: 1rem; background: var(--surface);
+}
+.sensei-conversation-report > summary { cursor: pointer; font-weight: 750; color: var(--pine-dark); }
+.sensei-review-content, .sensei-review-practice { display: grid; gap: .75rem; min-width: 0; }
+.sensei-review-content { margin-block-start: .8rem; }
+.sensei-review-steps { display: grid; gap: .6rem; padding: 0; margin: 0; list-style: none; }
+.sensei-review-steps li, .sensei-review-exercise {
+  min-width: 0; padding: .75rem; border: 1px solid var(--line); border-radius: .6rem;
+  background: #f8f2ed; overflow-wrap: anywhere;
+}
+.sensei-review-steps dl {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .25rem .5rem; margin: .45rem 0 0;
+}
+.sensei-review-steps dd { margin: 0; font-weight: 650; }
+.sensei-review-exercise { display: grid; gap: .45rem; }
+.sensei-review-exercise fieldset { display: grid; gap: .4rem; min-width: 0; margin: 0; padding: 0; border: 0; }
+.sensei-review-exercise legend { max-width: 100%; margin-block-end: .25rem; padding: 0; font-weight: 700; }
+.sensei-review-choice { display: flex; align-items: flex-start; gap: .55rem; min-height: 44px; cursor: pointer; }
+.sensei-review-choice input { flex-shrink: 0; margin-block-start: .27rem; }
+.sensei-review-exercise button { justify-self: start; }
 .sensei-stream-preview {
   display: grid; gap: .3rem; padding: .6rem .7rem;
   border: 1px solid var(--sakura-border); border-radius: .55rem; background: var(--surface);

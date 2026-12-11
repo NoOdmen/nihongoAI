@@ -16,6 +16,227 @@ const commandLabels = {
   hint: 'Показать подсказку',
   pause: 'Поставить разговор на паузу',
 };
+const confirmationLabels = {
+  independent: 'Самостоятельно', assisted: 'С подсказкой', unconfirmed: 'Пока не подтверждено',
+};
+const reportDate = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium', timeStyle: 'short' });
+const isCount = value => Number.isSafeInteger(value) && value >= 0;
+
+function validReport(report) {
+  return isText(report?.sessionId) && isText(report.completedAt) && Number.isFinite(Date.parse(report.completedAt)) &&
+    Array.isArray(report.context) && report.context.every(item => isText(item?.stepId) && isText(item.label)) &&
+    Array.isArray(report.steps) && report.steps.every(step => isText(step?.stepId) && isText(step.title) &&
+      Object.hasOwn(confirmationLabels, step.confirmed) && isCount(step.retries) && isCount(step.unassessed)) &&
+    Array.isArray(report.practice) && report.practice.every(item => isText(item?.id) && isText(item.stepId) &&
+      isText(item.prompt) && isCount(item.attempts) && typeof item.passed === 'boolean' &&
+      Array.isArray(item.options) && item.options.length > 1 &&
+      item.options.every(option => isText(option?.id) && isText(option.text)));
+}
+
+function mountConversationReview(root, { profileId, escape, request, network, readPath, events, profileChanged }) {
+  const pane = () => root.querySelector('[data-conversation-report]');
+  let workspace;
+  let conversation;
+  let version;
+
+  function applyReport(report) {
+    if (report === null) {
+      workspace = null;
+    } else if (validReport(report)) {
+      if (workspace?.report.sessionId === report.sessionId) {
+        const previous = new Map(workspace.report.practice.map(item => [item.id, item]));
+        workspace.report = { ...report, practice: report.practice.map(item => {
+          const known = previous.get(item.id);
+          return known && (known.attempts > item.attempts || known.passed && !item.passed) ? known : item;
+        }) };
+      } else {
+        workspace = { report, open: conversation?.status !== 'active', selections: new Map(), feedback: new Map() };
+      }
+    }
+  }
+
+  function renderItem(item) {
+    const active = workspace.pending?.itemId === item.id;
+    const feedback = workspace.feedback.get(item.id);
+    const error = workspace.error?.itemId === item.id ? workspace.error.message : '';
+    const status = item.passed ? feedback?.correct ? 'Верно.' : 'Выполнено.'
+      : active && workspace.sending ? 'Проверяем ответ…' : feedback ? 'Попробуйте другой вариант.' : '';
+    const explanation = item.passed && !feedback?.correct ? item.explanation : feedback?.explanation;
+    const selected = workspace.selections.get(item.id);
+    const disabled = Boolean(workspace.pending) || Boolean(workspace.refreshNeeded);
+    return `<form class="sensei-review-exercise" data-review-item="${escape(item.id)}">
+      <fieldset${disabled ? ' disabled' : ''}>
+        <legend>${escape(item.prompt)}</legend>
+        <p class="meta">Попытки ${item.attempts}</p>
+        ${item.passed ? '' : item.options.map(option => `<label class="sensei-review-choice">
+          <input type="radio" name="choice" value="${escape(option.id)}"${option.id === selected ? ' checked' : ''} required>
+          <span lang="ja">${escape(option.text)}</span>
+        </label>`).join('')}
+        ${item.passed ? '' : `<button class="button outline" type="submit"${selected ? '' : ' disabled'}>Проверить ответ</button>`}
+      </fieldset>
+      ${status ? `<p role="status" tabindex="-1">${escape(status)}</p>` : ''}
+      ${isText(explanation) ? `<p data-review-explanation>${escape(explanation)}</p>` : ''}
+      ${error ? `<p class="form-error" role="alert" tabindex="-1">${escape(error)}</p>` : ''}
+      ${active && !workspace.sending ? '<button class="button outline" type="button" data-review-action="retry">Повторить проверку</button>' : ''}
+    </form>`;
+  }
+
+  function render(itemId) {
+    const mount = pane();
+    if (!mount) return;
+    if (!workspace) {
+      mount.replaceChildren();
+      return;
+    }
+    const active = workspace;
+    const { report } = active;
+    const focus = itemId && mount.contains(document.activeElement);
+    mount.innerHTML = `<details class="sensei-conversation-report"${active.open ? ' open' : ''}>
+      <summary>Разбор разговора</summary>
+      <div class="sensei-review-content">
+        <time class="meta" datetime="${escape(report.completedAt)}">${escape(reportDate.format(new Date(report.completedAt)))}</time>
+        <p>В разборе отражены содержание ответов и практика. Произношение можно потренировать отдельно.</p>
+        <a class="text-link" href="#/phonetics">Практика произношения</a>
+        ${conversation?.id !== report.sessionId && report.context.length ? `<section aria-label="Итог прошлого разговора">
+          <h3>Итог прошлого разговора</h3>
+          <ul class="sensei-conversation-context">${report.context.map(item => `<li>${escape(item.label)}</li>`).join('')}</ul>
+        </section>` : ''}
+        <ul class="sensei-review-steps">${report.steps.map(step => `<li>
+          <h3>${escape(step.title)}</h3>
+          <p>${confirmationLabels[step.confirmed]}</p>
+          <dl><dt>Повторные попытки</dt><dd>${step.retries}</dd><dt>Ответы без оценки</dt><dd>${step.unassessed}</dd></dl>
+        </li>`).join('')}</ul>
+        ${active.refreshNeeded ? `<p class="form-error" role="alert">${escape(active.refreshNeeded)}</p>
+          <button class="button outline" type="button" data-review-action="refresh"${active.refreshing ? ' disabled' : ''}>Обновить разбор</button>` : ''}
+        ${report.practice.length ? `<section class="sensei-review-practice" aria-labelledby="sensei-review-practice">
+          <h3 id="sensei-review-practice">Практика по разговору</h3>
+          ${report.practice.map(renderItem).join('')}
+        </section>` : ''}
+      </div>
+    </details>`;
+    const details = mount.querySelector('details');
+    details.addEventListener('toggle', () => {
+      if (active === workspace && details.isConnected) active.open = details.open;
+    });
+    if (focus) {
+      const item = mount.querySelector(`[data-review-item="${CSS.escape(itemId)}"]`);
+      (item?.querySelector('[data-review-action="retry"], [role="alert"], [role="status"]') ??
+        details.querySelector('summary')).focus();
+    }
+  }
+
+  const currentReview = active => root.isConnected && !events.signal.aborted && workspace === active;
+
+  async function check(active) {
+    if (!active?.pending || active.sending || active.refreshNeeded) return;
+    const submitted = active.pending;
+    active.sending = true;
+    active.error = null;
+    active.feedback.delete(submitted.itemId);
+    render(submitted.itemId);
+    try {
+      const data = await request(endpoint, { ...network(), method: 'POST',
+        headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(submitted) });
+      if (!currentReview(active)) return;
+      if (isText(data?.profileId) && data.profileId !== profileId) {
+        workspace = null;
+        render();
+        void profileChanged();
+        return;
+      }
+      const feedback = data?.practiceFeedback;
+      const item = data?.report?.practice?.find?.(entry => entry?.id === submitted.itemId);
+      if (data?.profileId !== profileId || data.sessionId !== submitted.sessionId || !validReport(data.report) ||
+          data.report.sessionId !== data.sessionId || feedback?.itemId !== submitted.itemId ||
+          typeof feedback.correct !== 'boolean' || !isText(feedback.explanation) ||
+          !item || feedback.attempts !== item.attempts || feedback.passed !== item.passed) {
+        throw new Error('Сервер не подтвердил проверку упражнения.');
+      }
+      applyReport(data.report);
+      active.pending = null;
+      active.feedback.set(submitted.itemId, feedback);
+    } catch (error) {
+      if (!currentReview(active)) return;
+      if ([401, 403, 404, 409].includes(error.status)) {
+        active.pending = null;
+        active.refreshNeeded = 'Разбор обновился. Загрузите его ещё раз.';
+        if ([401, 403].includes(error.status)) void profileChanged();
+      } else if (error.status === 400) {
+        active.pending = null;
+        active.error = { itemId: submitted.itemId, message: error.message };
+      } else {
+        active.error = { itemId: submitted.itemId, message: 'Подтверждение потеряно. Можно повторить проверку.' };
+      }
+    } finally {
+      active.sending = false;
+      if (currentReview(active)) render(submitted.itemId);
+    }
+  }
+
+  async function refresh(active) {
+    if (!active?.refreshNeeded || active.refreshing) return;
+    active.refreshing = true;
+    const button = pane()?.querySelector('[data-review-action="refresh"]');
+    if (button) button.disabled = true;
+    let updated = false;
+    try {
+      const data = await request(readPath(), network());
+      if (!currentReview(active)) return;
+      if (isText(data?.profileId) && data.profileId !== profileId) {
+        workspace = null;
+        updated = true;
+        void profileChanged();
+      } else if (data?.profileId === profileId && data.scene?.version === version &&
+          (data.report === null || validReport(data.report))) {
+        active.refreshNeeded = '';
+        active.error = null;
+        applyReport(data.report);
+        updated = true;
+      } else {
+        active.refreshNeeded = 'Не удалось обновить разбор. Попробуйте ещё раз.';
+      }
+    } catch {
+      if (currentReview(active)) active.refreshNeeded = 'Не удалось обновить разбор. Попробуйте ещё раз.';
+    } finally {
+      active.refreshing = false;
+      if (currentReview(active) || updated && root.isConnected && !events.signal.aborted) render();
+    }
+  }
+
+  root.addEventListener('change', event => {
+    const form = event.target.closest('[data-review-item]');
+    const item = workspace?.report.practice.find(entry => entry.id === form?.dataset.reviewItem);
+    if (!item || item.passed || workspace.pending || workspace.refreshNeeded ||
+        !item.options.some(option => option.id === event.target.value)) return;
+    workspace.selections.set(item.id, event.target.value);
+    form.querySelector('[type="submit"]').disabled = false;
+  }, events);
+  root.addEventListener('submit', event => {
+    const form = event.target.closest('[data-review-item]');
+    if (!form) return;
+    event.preventDefault();
+    if (!workspace || workspace.pending || workspace.refreshNeeded) return;
+    const item = workspace.report.practice.find(entry => entry.id === form.dataset.reviewItem);
+    const optionId = new FormData(form).get('choice');
+    if (!item || item.passed || !item.options.some(option => option.id === optionId)) return;
+    workspace.pending = { action: 'practice', profileId, version, sessionId: workspace.report.sessionId,
+      requestId: crypto.randomUUID(), itemId: item.id, optionId };
+    void check(workspace);
+  }, events);
+  root.addEventListener('click', event => {
+    const action = event.target.closest('[data-review-action]')?.dataset.reviewAction;
+    if (action === 'retry') void check(workspace);
+    else if (action === 'refresh') void refresh(workspace);
+  }, events);
+  return data => {
+    const startedAgain = conversation?.id !== data.session?.id && data.session?.status === 'active';
+    conversation = data.session;
+    version = data.scene.version;
+    applyReport(data.report);
+    if (startedAgain && workspace) workspace.open = false;
+    render();
+  };
+}
 
 function readPreferences(profileId) {
   try {
@@ -106,6 +327,7 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
     if (free) query.set('mode', 'free');
     return query.size ? endpoint + '?' + query : endpoint;
   }
+  const syncReview = mountConversationReview(root, { profileId, escape, request, network, readPath, events, profileChanged });
 
   function languages() {
     const limits = state?.voice;
@@ -442,7 +664,7 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
       <p class="form-error sensei-conversation-error" role="alert" tabindex="-1" hidden></p>
       <div class="actions sensei-cafe-actions" data-conversation-retry hidden>${control('retry', 'Повторить отправку')}</div>
       <div class="actions sensei-cafe-actions" data-conversation-reload hidden>${control('reload', 'Загрузить текущий шаг')}</div>
-    </section>`;
+    </section><div data-conversation-report></div>`;
     const find = selector => root.querySelector(selector);
     controls = {
       form: find('form'), answer: find('textarea'), pause: find('[data-conversation-action="pause"]'),
@@ -528,6 +750,7 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
     }
     updateAnswerLanguage();
     updateControls();
+    syncReview(state);
     if (pending) showError('Можно повторить отправку сохранённого ответа.', 'retry');
     else if (focus) find(focus)?.focus();
   }

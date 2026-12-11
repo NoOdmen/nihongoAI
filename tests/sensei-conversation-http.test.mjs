@@ -25,6 +25,103 @@ async function ok(server, route, input) {
   return data;
 }
 
+test('Разбор отличает помощь, повтор и отсутствие оценки, а практика переживает повторную доставку', async () => {
+  const workspace = await mkdtemp(join(tmpdir(), 'nihongo-conversation-review-http-'));
+  const directory = join(workspace, 'profile');
+  let server;
+  try {
+    server = await launch(root, directory);
+    const baseline = await ok(server, 'progress/export');
+    const { profileId, scene: { version }, report } = await ok(server, path);
+    assert.equal(report, null);
+    const envelope = { profileId, version };
+    const start = previousId => ({ ...envelope, action: 'start', requestId: randomUUID(), previousId });
+    const { session: { id: sessionId } } = await ok(server, path, start(null));
+    const respond = (stepId, answer, assisted = false) => ok(server, path, {
+      ...envelope, action: 'submit', requestId: randomUUID(), sessionId, stepId, answer, assisted,
+    });
+    const practice = (itemId, optionId) => ({
+      ...envelope, action: 'practice', requestId: randomUUID(), sessionId, itemId, optionId,
+    });
+    const drink = 'cafe-review-drink';
+    assert.equal((await call(server, path, practice(drink, 'option-1'))).status, 409);
+    assert.equal((await respond('order-tea', 'ホットティーをください。')).feedback.outcome, 'retry');
+    assert.equal((await respond('order-tea', 'アイスティーをください。')).report, null);
+    assert.equal((await respond('takeaway', '持ち帰りでお願いします。', true)).report, null);
+    assert.equal((await respond('no-sugar', '砂糖について詳しく教えていただけませんか。')).feedback.outcome, 'review');
+    const finished = await respond('no-sugar', '砂糖はいりません。');
+    const completeReport = finished.report;
+    assert.equal(completeReport.sessionId, sessionId);
+    assert.ok(Number.isFinite(Date.parse(completeReport.completedAt)));
+    assert.deepEqual(completeReport.context, finished.context);
+    assert.deepEqual(completeReport.steps.map(({ stepId, confirmed, retries, unassessed }) =>
+      ({ stepId, confirmed, retries, unassessed })), [
+      { stepId: 'order-tea', confirmed: 'independent', retries: 1, unassessed: 0 },
+      { stepId: 'takeaway', confirmed: 'assisted', retries: 0, unassessed: 0 },
+      { stepId: 'no-sugar', confirmed: 'independent', retries: 0, unassessed: 1 },
+    ]);
+    assert.deepEqual(completeReport.practice.map(item => item.id), [drink, 'cafe-review-service']);
+    for (const item of completeReport.practice) {
+      assert.equal(item.attempts, 0);
+      assert.equal(item.passed, false);
+      assert.deepEqual(Object.keys(item).sort(), ['attempts', 'id', 'options', 'passed', 'prompt', 'stepId']);
+      for (const option of item.options) assert.deepEqual(Object.keys(option).sort(), ['id', 'text']);
+    }
+    assert.equal((await ok(server, path + '?mode=free')).report, null);
+    const freeVersion = (await ok(server, path + '?mode=free')).scene.version;
+    assert.equal((await call(server, path, { ...practice(drink, 'option-1'), version: freeVersion })).status, 409);
+    assert.equal((await call(server, path, practice('cafe-review-sugar', 'option-1'))).status, 409);
+    assert.equal((await call(server, path, practice(drink, 'option-invalid'))).status, 400);
+
+    const wrongChoice = practice(drink, 'option-1');
+    const [wrong, replayWrong] = await Promise.all([ok(server, path, wrongChoice), ok(server, path, wrongChoice)]);
+    assert.deepEqual(wrong, replayWrong);
+    assert.equal(wrong.practiceFeedback.correct, false);
+    assert.equal(wrong.practiceFeedback.attempts, 1);
+    assert.equal(wrong.practiceFeedback.passed, false);
+    assert.equal((await call(server, path, { ...wrongChoice, optionId: 'option-2' })).status, 409);
+    const correctChoice = practice(drink, 'option-2');
+    const right = await ok(server, path, correctChoice);
+    assert.equal(right.practiceFeedback.correct, true);
+    assert.equal(right.practiceFeedback.attempts, 2);
+    assert.equal(right.practiceFeedback.passed, true);
+    const passed = right.report.practice.find(item => item.id === drink);
+    assert.equal(passed.passed, true);
+    assert.equal(passed.explanation, right.practiceFeedback.explanation);
+    assert.match(right.practiceFeedback.explanation, /[а-я]/iu);
+    const earlyReplay = await ok(server, path, wrongChoice);
+    assert.equal(earlyReplay.practiceFeedback.correct, false);
+    assert.equal(earlyReplay.practiceFeedback.attempts, 2);
+    assert.equal(earlyReplay.practiceFeedback.passed, true);
+    assert.deepEqual(earlyReplay.report, right.report);
+    assert.equal((await call(server, path, practice(drink, 'option-2'))).status, 409);
+
+    await server.stop();
+    server = await launch(root, directory);
+    assert.deepEqual((await ok(server, path)).report, right.report);
+    assert.deepEqual(await ok(server, path, correctChoice), right);
+    const next = await ok(server, path, start(sessionId));
+    assert.equal(next.session.status, 'active');
+    assert.deepEqual(next.report, right.report);
+    assert.deepEqual((await ok(server, path)).report, right.report);
+    const continued = await ok(server, path, practice('cafe-review-service', 'option-1'));
+    assert.equal(continued.sessionId, sessionId);
+    assert.equal((await ok(server, path)).session.id, next.session.id);
+
+    const history = await ok(server, 'progress/export');
+    assert.deepEqual(history.attempts, baseline.attempts);
+    assert.deepEqual(history.memory, baseline.memory);
+    assert.equal(history.senseiConversation.attempts.length, 5);
+    const practiceHistory = history.senseiConversation.practiceAttempts;
+    assert.deepEqual(practiceHistory.map(row => row.sessionId), [sessionId, sessionId, sessionId]);
+    assert.deepEqual(practiceHistory.slice(0, 2).map(row => row.correct), [false, true]);
+    assert.ok(practiceHistory.every(row => !Object.hasOwn(row, 'optionId')));
+  } finally {
+    await server?.stop();
+    await rm(workspace, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  }
+});
+
 test('Свободный заказ сохраняет исправленные детали, проясняет вопросы и изолирует обычный разговор', async () => {
   const workspace = await mkdtemp(join(tmpdir(), 'nihongo-free-order-http-'));
   const directory = join(workspace, 'profile');
@@ -103,6 +200,10 @@ test('Свободный заказ сохраняет исправленные 
     assert.deepEqual(closed, replay);
     assert.equal(closed.session.status, 'completed');
     assert.deepEqual(closed.context.map(entry => entry.label), ['Холодный кофе × 2', 'В кафе', 'Без сахара']);
+    assert.deepEqual(closed.report.context, closed.context);
+    assert.deepEqual(closed.report.practice, []);
+    assert.equal(closed.report.steps.find(step => step.stepId === 'order-tea').unassessed, 1);
+    assert.equal(closed.report.steps.find(step => step.stepId === 'no-sugar').unassessed, 1);
     assert.deepEqual((await ok(server, path, order)).context, closed.context);
     assert.equal((await call(server, path, { ...last, answer: '砂糖を入れてください。' })).status, 409);
 

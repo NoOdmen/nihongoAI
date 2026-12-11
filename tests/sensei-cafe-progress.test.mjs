@@ -101,6 +101,7 @@ test('миграция v17 и резерв сохраняют FSRS, прежни
     {
       using database = new DatabaseSync(file);
       database.exec(`
+        DROP TABLE sensei_conversation_practice_attempts;
         DROP TABLE sensei_conversation_attempts;
         DROP TABLE sensei_conversation_sessions;
         DROP TABLE sensei_cafe_attempts;
