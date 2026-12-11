@@ -116,12 +116,56 @@ try {
   const workload = page.locator('#n5-workload-results');
   await workload.getByText(/Проверить — 44/u).waitFor();
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true);
-  await workload.locator('a[href="#/recovery/grammar?level=N5"]').first().click();
+  await workload.locator('a[href="#/recovery/grammar?level=N5&topic=introductions"]').click();
   await level.waitFor();
-  assert.equal(await level.inputValue(), 'N5');
+  assert.equal(await level.inputValue(), 'N4');
+  await page.getByText('Тема «Знакомство» · N5', { exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Начать общую проверку навыка', exact: true }).waitFor();
+  const [started] = await Promise.all([
+    page.waitForRequest(request => request.method() === 'POST' && request.url().includes('/api/recovery?')),
+    page.getByRole('button', { name: 'Проверить эту тему', exact: true }).click(),
+  ]);
+  assert.equal(started.postDataJSON().topicId, 'introductions');
+  assert.equal(started.postDataJSON().level, 'N5');
+  await page.getByRole('heading', { name: /Проверочное задание/u }).waitFor();
+  await page.getByText('Тема «Знакомство» · N5', { exact: true }).waitFor();
+  await page.getByRole('radio').first().check();
+  await page.getByRole('button', { name: 'Проверить ответ', exact: true }).click();
+  await page.getByRole('heading', { name: /Результат задания/u }).waitFor();
+  await page.reload();
+  await page.getByRole('heading', { name: /Результат задания/u }).waitFor();
+  await page.getByText('Тема «Знакомство» · N5', { exact: true }).waitFor();
+  await openPlan(page);
+  await page.getByText('Практика по темам N5', { exact: true }).click();
+  await workload.getByRole('link', { name: 'Продолжить проверку', exact: true }).click();
+  await page.getByRole('heading', { name: /Результат задания/u }).waitFor();
+  await page.getByRole('button', { name: 'Продолжить', exact: true }).click();
+  const end = page.getByRole('heading', { name: /Результаты проверки/u });
+  const skip = page.getByRole('button', { name: 'Пропустить', exact: true });
+  const finishRecovery = async () => {
+    for (let count = 0; count < 10; count++) {
+      await end.or(skip).waitFor();
+      if (await end.isVisible()) break;
+      await skip.click();
+      await page.getByRole('button', { name: 'Продолжить', exact: true }).click();
+    }
+    await end.waitFor();
+  };
+  await finishRecovery();
+  await page.getByText('Результат относится к этой теме. Общий диапазон навыка оценивается отдельно.', { exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Начать общую проверку навыка', exact: true }).click();
+  await page.getByRole('heading', { name: /Проверочное задание/u }).waitFor();
+  const generalPrompt = await page.locator('#recovery-prompt').textContent();
+  await page.goto(server.url + '/#/recovery/grammar?level=N5&topic=cafe-order');
+  await page.getByText(/После текущей проверки можно выбрать тему/u).waitFor();
+  assert.equal(await page.locator('#recovery-prompt').textContent(), generalPrompt);
+  assert.equal(await page.getByRole('button', { name: 'Проверить эту тему', exact: true }).count(), 0);
+  await finishRecovery();
+  await page.getByRole('button', { name: 'Проверить эту тему', exact: true }).waitFor();
+  await openPlan(page);
   assert.equal((await plan(page)).minutes, 10);
   assert.deepEqual(errors, []);
-  console.log('План: ручные 10 минут сохранены после перезапуска, практика по темам открывает проверку N5.');
+  console.log('План: ручные 10 минут сохранены после перезапуска, проверены точечная диагностика N5 и возобновление общего запуска.');
 } finally {
   if (browser) await browser.close();
   if (server) await server.stop();

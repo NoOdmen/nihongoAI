@@ -1186,6 +1186,34 @@ async function previewSpeaking(request, response) {
   }, { forAssessment: true });
 }
 
+function recoveryProbeHistory(store, skillId, state) {
+  const { evidence = [], attempts = [] } = state ?? {};
+  const reviewedIds = new Set(store.reviewedExerciseIds(skillId));
+  for (const item of [...evidence, ...attempts]) {
+    if (item.status === 'correct' || item.status === 'incorrect') reviewedIds.add(item.exerciseId);
+  }
+  if (state?.step === 'question') reviewedIds.add(state.exerciseId);
+  const activeTopicId = ['question', 'feedback'].includes(state?.step) ? state.targetTopicId : undefined;
+  return { evidence, reviewedIds, activeTopicId };
+}
+
+function checkedRecoveryTopic(skillId, level, topicId) {
+  if (!isCardKey(topicId) || !coverageTopicsByLevel.get(level)?.get(topicId)?.has(skillId)) {
+    throw new RequestError(400, 'Укажите тему, уровень и навык из программы.');
+  }
+  return recoveryBank.topics.get(topicId);
+}
+
+function recoveryTargetPreview(topic, skillId, reviewedIds) {
+  const { id, title, level } = topic;
+  let remaining = 0;
+  for (const question of recoveryBank.questions.values()) {
+    if (question.topicId === id && question.level === level && question.skillId === skillId &&
+        !reviewedIds.has(question.id)) remaining++;
+  }
+  return { id, title, level, remaining };
+}
+
 async function localRecovery(request) {
   const store = progress.recoveryProgress;
   if (!store) throw new RequestError(501, 'Оценка навыков доступна в локальном профиле.');
@@ -1198,7 +1226,8 @@ async function localRecovery(request) {
   if (saving && input?.profileId !== profileId) {
     throw new RequestError(409, 'Открыт другой локальный профиль.');
   }
-  if (skillId == null && !saving) {
+  const previewTopicId = params.get('topic');
+  if (skillId == null && !saving && previewTopicId === null) {
     const skills = [...recoverySkills].map(([id, title]) => {
       const current = store.getLatest(id);
       const bank = recoveryEditions.get(current?.version) ?? recoveryBank;
@@ -1210,24 +1239,30 @@ async function localRecovery(request) {
   }
   const title = recoverySkills.get(skillId);
   if (!title) throw new RequestError(404, 'Такого навыка нет в программе.');
+  const previewTopic = previewTopicId === null ? null : checkedRecoveryTopic(skillId, params.get('level'), previewTopicId);
   const latest = store.getLatest(skillId);
   let bank = recoveryEditions.get(latest?.version) ?? recoveryBank;
   let state = latest?.state;
   if (saving) {
-    const { requestId, revision, level, action, exerciseId, answer, ticket } = input;
+    const { requestId, revision, level, action, exerciseId, answer, ticket, topicId } = input;
     bank = recoveryEditions.get(input.version);
     if (!bank) throw new RequestError(409, 'Банк заданий обновился. Откройте диагностику ещё раз.');
     const spoken = action === 'speak';
     const exercise = bank.questions.get(exerciseId);
     if (!isUuid(requestId) || !isCardRevision(revision) || !['start', 'answer', 'skip', 'advance', 'speak'].includes(action) ||
         (action === 'start' && level !== undefined && !coverageTopicsByLevel.has(level)) ||
+        (action !== 'start' && topicId !== undefined) ||
         (['answer', 'skip', 'speak'].includes(action) && !isCardKey(exerciseId)) ||
         (action === 'answer' && (exercise?.spoken || !isCardText(answer, 240) || !answer.trim())) ||
         (spoken && (skillId !== 'speaking' || !exercise?.spoken || !isUuid(ticket) || answer !== undefined))) {
       throw new RequestError(400, 'Проверьте действие и ответ.');
     }
-    const signature = JSON.stringify([action, action === 'start' ? level : exerciseId,
-      spoken ? ticket : action === 'answer' ? answer : null]);
+    const startTopic = topicId === undefined ? null : checkedRecoveryTopic(skillId, level, topicId);
+    const signatureFields = [action, action === 'start' ? level : exerciseId,
+      spoken ? ticket : action === 'answer' ? answer : null];
+    if (startTopic) signatureFields.push(topicId);
+    const signature = JSON.stringify(signatureFields);
+    let exhausted = false;
     const outcome = store.record(skillId, bank.version, { requestId, expectedRevision: revision, signature },
       (saved, recordedAt) => {
         const head = store.getLatest(skillId);
@@ -1240,10 +1275,17 @@ async function localRecovery(request) {
         }
         if (bank !== recoveryBank || (head?.version !== bank.version && head && head.state.step !== 'complete')) return null;
         const prior = saved ?? (head ? { ...head.state, revision: 0 } : null);
+        if (startTopic && (!prior || prior.step === 'complete')) {
+          const { reviewedIds } = recoveryProbeHistory(store, skillId, prior);
+          exhausted = recoveryTargetPreview(startTopic, skillId, reviewedIds).remaining === 0;
+          if (exhausted) return null;
+          return applyRecoveryAction(bank, { ...prior, skillId, seenIds: [...reviewedIds] }, input, recordedAt, previousLevel);
+        }
         const history = prior?.step === 'complete' ? { ...prior, seenIds: store.reviewedExerciseIds(skillId) } : prior;
         return applyRecoveryAction(bank, history, input, recordedAt, previousLevel);
       });
-    if (!outcome) throw new RequestError(409, 'Задание уже обновилось. Откройте текущий шаг.');
+    if (!outcome) throw new RequestError(409, exhausted ? 'По этой теме пока нет свежих заданий.' :
+      'Задание уже обновилось. Откройте текущий шаг.');
     if (spoken) speakingReviews.consume(ticket);
     state = outcome.state;
   }
@@ -1262,6 +1304,8 @@ async function localRecovery(request) {
   }
   return {
     profileId, version: bank.version, title, ...view, history: store.history(skillId),
+    ...(previewTopic ? { target: recoveryTargetPreview(previewTopic, skillId,
+      recoveryProbeHistory(store, skillId, saving ? store.getLatest(skillId)?.state : state).reviewedIds) } : {}),
     ...(skillId === 'speaking' ? { voice: voiceAvailability } : {}),
     startVersion: recoveryBank.version,
     startRevision: bank === recoveryBank ? view.revision : (store.get(skillId, recoveryBank.version)?.revision ?? 0),
@@ -1360,14 +1404,7 @@ function localN5Workload(request) {
     profileId: history.profileId,
     ...buildN5Workload({
       level, questions: recoveryBank.questions.values(), practice: recoveryPractice.byTopicSkill,
-      getEvidence: skillId => {
-        const state = diagnostics.getLatest(skillId)?.state;
-        const reviewedIds = diagnostics.reviewedExerciseIds(skillId);
-        for (const attempt of state?.attempts ?? []) {
-          if (attempt.status === 'correct' || attempt.status === 'incorrect') reviewedIds.push(attempt.exerciseId);
-        }
-        return { evidence: state?.evidence ?? [], reviewedIds };
-      },
+      getEvidence: skillId => recoveryProbeHistory(diagnostics, skillId, diagnostics.getLatest(skillId)?.state),
       getPractice: block => practice.latest(block.id, block.version),
       voiceAvailable: voiceAvailability.transcription,
       dueCards: progress.listCards().summary.due,

@@ -568,7 +568,7 @@ function validN5Workload(data, profileId) {
     [...n5WorkloadStatus.keys()].every(status => count(data.summary?.[status])) &&
     amount(data.workload?.text) && amount(data.workload?.cards) &&
     [data.workload.audio, data.workload.speaking, data.workload.unavailable].every(count) &&
-    Array.isArray(data.topics) && data.topics.every(topic => typeof topic?.title === 'string' &&
+    Array.isArray(data.topics) && data.topics.every(topic => typeof topic?.id === 'string' && typeof topic.title === 'string' &&
       Array.isArray(topic.skills) && topic.skills.every(skill => typeof skill?.id === 'string' &&
         typeof skill.title === 'string' && n5WorkloadStatus.has(skill.status) && count(skill.freshProbes) &&
         (skill.practice === null || typeof skill.practice?.id === 'string' &&
@@ -585,9 +585,12 @@ function n5WorkloadAmount(title, value) {
     ${value.count ? `<p class="meta">Измеренных заданий или карточек — ${format(value.samples)}, дней с замерами — ${format(value.days)}.</p>` : ''}`;
 }
 
-function n5WorkloadSkill(skill) {
+function n5WorkloadSkill(skill, topicId) {
+  const checkLink = `#/recovery/${encodeURIComponent(skill.id)}?level=N5&amp;topic=${encodeURIComponent(topicId)}`;
   let next = '';
-  if (skill.status === 'practice') {
+  if (skill.activeCheck === true) {
+    next = `<a class="text-link" href="${checkLink}">Продолжить проверку</a>`;
+  } else if (skill.status === 'practice') {
     if (skill.practice) {
       next = skill.practice.available
         ? `<a class="text-link" href="#/recovery-practice/${encodeURIComponent(skill.practice.id)}">${escape(skill.practice.title)}</a>`
@@ -597,7 +600,7 @@ function n5WorkloadSkill(skill) {
     }
   } else if (skill.status === 'check' || skill.status === 'recheck') {
     next = skill.freshProbes
-      ? `<a class="text-link" href="#/recovery/${encodeURIComponent(skill.id)}?level=N5">Проверка навыка «${escape(skill.title)}» (N5)</a>`
+      ? `<a class="text-link" href="${checkLink}">Проверка навыка «${escape(skill.title)}» (N5)</a>`
       : 'Для проверки нужны новые независимые задания.';
   }
   return `<li><strong>${escape(skill.title)}</strong> · ${n5WorkloadStatus.get(skill.status)}
@@ -625,7 +628,7 @@ function renderN5Workload(active) {
       <p class="meta">Слуховых блоков — ${format(workload.audio)} · Речевых — ${format(workload.speaking)} ·
         Сейчас недоступно — ${format(workload.unavailable)}</p>
       <ul class="study-activity-days">${topics.map(topic => `<li><h3>${escape(topic.title)}</h3>
-        <ul class="coverage-skill-list">${topic.skills.map(n5WorkloadSkill).join('')}</ul></li>`).join('')}</ul>`;
+        <ul class="coverage-skill-list">${topic.skills.map(skill => n5WorkloadSkill(skill, topic.id)).join('')}</ul></li>`).join('')}</ul>`;
   }
   if (restoreFocus) panel.querySelector('button, [tabindex="-1"]')?.focus();
 }
@@ -1332,7 +1335,8 @@ function readRoute() {
   }
   if (page === 'sensei' && id === 'session') return { page: 'sensei-session', budget: readSenseiBudget(params) };
   if (page === 'foundations') return { page, unitId: id || '', limit: id ? null : limit };
-  if (page === 'recovery') return { page, skillId: /^[a-z]+$/u.test(id ?? '') ? id : '', preferredLevel: params.get('level') };
+  if (page === 'recovery') return { page, skillId: /^[a-z]+$/u.test(id ?? '') ? id : '',
+    preferredLevel: params.get('level'), preferredTopic: /^[a-z][a-z0-9-]*$/u.test(params.get('topic') ?? '') ? params.get('topic') : null };
   if (page === 'recovery-practice') return { page, blockId: /^[a-z][a-z0-9-]+$/u.test(id ?? '') ? id : '' };
   if (page === 'phonetics') {
     const sample = params.get('sample');
@@ -1569,7 +1573,8 @@ function render(focus = true) {
   if (studyActivityView) void loadStudyActivity(studyActivityView);
   if (page === 'recovery') {
     closeRecovery = mountRecovery(main.querySelector('#recovery-workspace'), {
-      skillId: route.skillId, preferredLevel: route.preferredLevel, profileId: offline.profileId, request, escape, feedbackSource,
+      skillId: route.skillId, preferredLevel: route.preferredLevel, preferredTopic: route.preferredTopic,
+      profileId: offline.profileId, request, escape, feedbackSource,
       profileChanged: () => loadAppSession().catch(() => {}),
     });
   }

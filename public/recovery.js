@@ -5,13 +5,19 @@ const levels = ['N5', 'N4', 'N3', 'N2', 'N1'];
 const timestamp = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium', timeStyle: 'short' });
 const speakingNote = '<p class="meta">Оценка содержания устного ответа. Произношение не оценивается.</p>';
 
-export function mountRecovery(root, { skillId, preferredLevel, profileId, request, escape, feedbackSource, profileChanged }) {
-  const path = skillId ? 'recovery?' + new URLSearchParams({ skill: skillId }) : 'recovery';
+export function mountRecovery(root, { skillId, preferredLevel, preferredTopic, profileId, request, escape, feedbackSource, profileChanged }) {
+  const params = new URLSearchParams();
+  if (skillId) params.set('skill', skillId);
+  if (skillId && preferredTopic && levels.includes(preferredLevel)) {
+    params.set('level', preferredLevel);
+    params.set('topic', preferredTopic);
+  }
+  const path = skillId ? 'recovery?' + params : 'recovery';
   const controller = new AbortController();
   const view = { data: null, busy: false, error: '', draft: '', pending: null, heard: false };
   let closeAudio;
   let speaking;
-  let nextPreferredLevel = preferredLevel;
+  let nextPreferredLevel = params.has('topic') ? null : preferredLevel;
   const current = () => !controller.signal.aborted && root.isConnected;
   const actButton = (action, label, style = 'primary') =>
     `<button class="button ${style}" type="button" data-recovery-action="${action}"${view.busy || view.pending ? ' disabled' : ''}>${label}</button>`;
@@ -22,6 +28,7 @@ export function mountRecovery(root, { skillId, preferredLevel, profileId, reques
   }
 
   function status(result) {
+    if (result?.targetTopic) return 'Проверка темы «' + result.targetTopic.title + '» · ' + result.targetTopic.level;
     return result?.highestSupportedLevel ? 'Есть два независимых верных ответа в диапазоне ' + result.highestSupportedLevel
       : 'Пока мало подтверждённых ответов';
   }
@@ -47,13 +54,21 @@ export function mountRecovery(root, { skillId, preferredLevel, profileId, reques
     const choices = levels.slice(levels.indexOf(data.coveredLevels[0]));
     const suggested = data.step === 'complete' ? data.nextStartLevel : null;
     const selected = [nextPreferredLevel, suggested, data.requestedLevel].find(level => choices.includes(level)) ?? choices[0];
-    return `<form class="recovery-start" data-recovery-form="start">
+    return `${data.target ? targetForm(data.target) : ''}<form class="recovery-start" data-recovery-form="start">
       <label for="recovery-start-level">Уровень для первого задания</label>
       <select id="recovery-start-level" name="level"${view.pending ? ' disabled' : ''}>
         ${choices.map(level => `<option value="${level}"${level === selected ? ' selected' : ''}>${level}</option>`).join('')}
       </select>
-      <button class="button primary" type="submit"${view.pending ? ' disabled' : ''}>${label}</button>
+      <button class="button ${data.target ? 'outline' : 'primary'}" type="submit"${view.pending ? ' disabled' : ''}>${data.target ? 'Начать общую проверку навыка' : label}</button>
     </form>`;
+  }
+
+  function targetForm(target) {
+    return `<p><strong>Тема «${escape(target.title)}» · ${escape(target.level)}</strong></p>
+      ${target.remaining ? `<p class="meta">Новых заданий по теме — ${target.remaining}.</p>
+        <form class="recovery-start" data-recovery-form="target">
+          <button class="button primary" type="submit"${view.pending ? ' disabled' : ''}>Проверить эту тему</button>
+        </form>` : '<p class="meta">Для проверки этой темы нужны новые независимые задания. Можно открыть общую проверку навыка.</p>'}`;
   }
 
   function questionScreen(data) {
@@ -137,7 +152,8 @@ export function mountRecovery(root, { skillId, preferredLevel, profileId, reques
     const result = data.result;
     const hasContinuation = result.recommendedBlocks?.some(block => block.reason === 'continue');
     return `<p><strong>${escape(status(result))}</strong></p>
-      <p class="meta">Оценка относится к проверенным заданиям этого навыка.</p>
+      <p class="meta">${result.targetTopic ? 'Результат относится к этой теме. Общий диапазон навыка оценивается отдельно.' :
+        'Оценка относится к проверенным заданиям этого навыка.'}</p>
       ${result.checkedBands?.length ? `<ul class="recovery-bands">${result.checkedBands.map(band => `<li>
         <strong>${escape(band.level)}</strong>
         · верно ${band.correct} · к разбору ${band.incorrect} · пропущено ${band.skipped}
@@ -176,6 +192,10 @@ export function mountRecovery(root, { skillId, preferredLevel, profileId, reques
     return `<a class="text-link back" href="#/recovery">Все навыки</a>
       <section class="recovery-panel narrow" aria-labelledby="recovery-step">
         <h2 id="recovery-step" tabindex="-1">${escape(title)} · ${escape(data.title)}</h2>
+        ${['question', 'feedback'].includes(data.step) && data.targetTopic
+          ? `<p class="meta">Тема «${escape(data.targetTopic.title)}» · ${escape(data.targetTopic.level)}</p>` : ''}
+        ${['question', 'feedback'].includes(data.step) && data.target && data.target.id !== data.targetTopic?.id
+          ? `<p class="meta">После текущей проверки можно выбрать тему «${escape(data.target.title)}».</p>` : ''}
         ${panel}
         ${data.uncoveredLevels?.length && ['intro', 'complete'].includes(data.step)
           ? `<p class="meta">Задания ещё готовятся для ${escape(data.uncoveredLevels.join(', '))}.</p>` : ''}
@@ -229,10 +249,17 @@ export function mountRecovery(root, { skillId, preferredLevel, profileId, reques
       void profileChanged();
       throw Object.assign(new Error('Открыт другой профиль.'), { status: 409 });
     }
+    const validTopic = topic => typeof topic?.id === 'string' && typeof topic.title === 'string' && levels.includes(topic.level);
     if (typeof data.version !== 'string' || (skillId
       ? data.skillId !== skillId || !Array.isArray(data.coveredLevels) || !Number.isSafeInteger(data.revision)
       : !Array.isArray(data.skills))) {
       throw new Error('Сервер вернул неполные данные диагностики.');
+    }
+    if ((data.target != null && (!validTopic(data.target) ||
+        !Number.isSafeInteger(data.target.remaining) || data.target.remaining < 0)) ||
+        (data.targetTopic != null && !validTopic(data.targetTopic)) ||
+        (data.result?.targetTopic != null && !validTopic(data.result.targetTopic))) {
+      throw new Error('Сервер вернул неполные данные о теме диагностики.');
     }
     return data;
   }
@@ -316,6 +343,10 @@ export function mountRecovery(root, { skillId, preferredLevel, profileId, reques
     event.preventDefault();
     const values = new FormData(event.target);
     if (form === 'start') void send('start', { level: values.get('level') });
+    else if (form === 'target') {
+      const { target } = view.data;
+      if (target?.remaining) void send('start', { level: target.level, topicId: target.id });
+    }
     else {
       view.draft = String(values.get('answer') ?? '');
       void send('answer', { exerciseId: view.data.question.id, answer: view.draft });
