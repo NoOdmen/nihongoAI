@@ -9181,6 +9181,1566 @@
           ]
         }
       ]
+    },
+    {
+      "id": "nihongoai-recovery-n5-identity-grammar",
+      "title": "Грамматика N5. Знакомство и именные формы",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n5-identity-grammar-v1",
+          "locator": "knowledge/recovery-n5-identity-grammar.json",
+          "sha256": "d48f4b8be842b6ca78355a54557dbc2d7dd3517a46abf605d9c9449ec496a6cf",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские задания, созданные для NihongoAI. Допущены для обучения, оценки и поставки с приложением.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n5",
+              "title": "Знакомство и именные формы",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-n5-identity-grammar-introduce",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "6ac598ec046028ecab98b778bd5ccf24c27d9a0e3be9e3f0c5d46cabc09999e1"
+                },
+                {
+                  "id": "recovery-n5-identity-grammar-question",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "065d82e26d051d20b7995a14e0532706a1fa3232d1d5086686f16a3f462206be"
+                },
+                {
+                  "id": "recovery-n5-identity-grammar-negative",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "25f9d618bc7dc57f1d695a44f14d5f22fa6b95d795d646c0514e9e170078f672"
+                },
+                {
+                  "id": "recovery-n5-identity-grammar-also",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "53434e6b2d60468cb9c7bcf0bc8e051217b346ef19a6ce9ab508f309766fbdac"
+                },
+                {
+                  "id": "practice-n5-identity-grammar",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "7a8371c77632efb1ce092e9030b199da577a5056c9c2f5ed8e5305baa0a85080"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n5-identity-reading",
+      "title": "Чтение N5. Знакомство и именные формы",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n5-identity-reading-v1",
+          "locator": "knowledge/recovery-n5-identity-reading.json",
+          "sha256": "2862ef2b9efe356a17eee6b601addc49ab1695f4afb27235804450e937fb283c",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские задания, созданные для NihongoAI. Допущены для обучения, оценки и поставки с приложением.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n5",
+              "title": "Знакомство и именные формы",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-n5-identity-reading-badge",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "7591dbe1f18870e0780f563f88820f4cfa1b201d87806145f28ce8c081c98a5a"
+                },
+                {
+                  "id": "recovery-n5-identity-reading-lesson",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "8caeaa34ead77eb21f429e77cc6495dfc9999c30092eaa021027fd35d2af198c"
+                },
+                {
+                  "id": "recovery-n5-identity-reading-team",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "0ef3870855ca3751a981e2478ba231b7dd03c2ccd94e327bd28fb9ec31ce8a53"
+                },
+                {
+                  "id": "recovery-n5-identity-reading-reader",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "4045f11cbfdb5f57989bdb9d92cae6cb3b992cbfcfde140bfc9f3262513b2975"
+                },
+                {
+                  "id": "practice-n5-identity-reading",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "bd82a48a61a889790adc57da51c1da0e6407a893f620cfb3a68e1369d0d27a57"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n5-identity-writing",
+      "title": "Письмо N5. Знакомство и именные формы",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n5-identity-writing-v1",
+          "locator": "knowledge/recovery-n5-identity-writing.json",
+          "sha256": "304922387fc366b8c49f713a2f5dd36f3ee01e480f88de6bc8db50d4acc9b646",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские задания, созданные для NihongoAI. Допущены для обучения, оценки и поставки с приложением.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n5",
+              "title": "Знакомство и именные формы",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-n5-identity-writing-nurse",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "e89e782c02df81332341c9e9e203ac1bd6646500c94f8d2950370a0baf737e03"
+                },
+                {
+                  "id": "recovery-n5-identity-writing-exchange-student",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "a1e7911a79081e62e9f9fecf434a82b46ea645b3e05d892243b95ce6e6ea1b5b"
+                },
+                {
+                  "id": "recovery-n5-identity-writing-classmate-question",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "651def8730421f4be70fcedb59b0a0536a380ca82f4378494dd077b52baeb0f6"
+                },
+                {
+                  "id": "recovery-n5-identity-writing-also-company-employee",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "953d6309322756935b3a58efd07545f4fc50f303f89ae20d91de3d6c8fe63352"
+                },
+                {
+                  "id": "practice-n5-identity-writing",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "6577fe89ed4623a94cbc6beef0b31ea798c1d607f6f38bbfc5ed23ba6d3d4797"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-transfer-identity",
+      "title": "Самостоятельная проверка N5. Знакомство и именные формы",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-transfer-identity-v1",
+          "locator": "knowledge/recovery-transfer-identity.json",
+          "sha256": "d03ec7e418983ff72f2dbaded0c09412a945a41b145805522769df08ed643ea4",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские задания, созданные для NihongoAI. Допущены для обучения, оценки и поставки с приложением.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n5",
+              "title": "Знакомство и именные формы",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-transfer-n5-identity",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/0/exercise"
+                  },
+                  "sha256": "223b92271d97b043dca920efe359b80810af99fe6f90d82c14cb72c3e3769e83"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n5-routine-grammar",
+      "title": "Грамматика N5. Часы работы и вежливые глагольные формы",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n5-routine-grammar-v1",
+          "locator": "knowledge/recovery-n5-routine-grammar.json",
+          "sha256": "7c9df4e54a99b8b6b806d5ab37828a72906a0b90424a1e523e80eb70a2e11446",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские задания, созданные для NihongoAI. Допущены для обучения, оценки и поставки с приложением.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n5",
+              "title": "Часы работы и вежливые глагольные формы",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-n5-routine-grammar-clock",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "11c592234487f533c1227921c4470867cf4f958c9999f776c01441f1c66aad86"
+                },
+                {
+                  "id": "recovery-n5-routine-grammar-range",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "772b9f93c6d3a1ce7b46801ab601832083e895a13a93d354c87753266b471ddd"
+                },
+                {
+                  "id": "recovery-n5-routine-grammar-nonpast",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "cb7aa1f383672237bc2a8e28f6b515797ae3843ffeabc33770390e7a95d85446"
+                },
+                {
+                  "id": "recovery-n5-routine-grammar-past",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "5d09b68240fb30df5f2b080445c7f1f8c839f24b0829ad13144a8ae8cfca3e43"
+                },
+                {
+                  "id": "practice-n5-routine-grammar",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "9934e5295943500d1875f08513e713c244cc95dfb68fe0bb17cbad295454783a"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n5-routine-reading",
+      "title": "Чтение N5. Часы работы и вежливые глагольные формы",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n5-routine-reading-v1",
+          "locator": "knowledge/recovery-n5-routine-reading.json",
+          "sha256": "d592294f0049bc394dda4c88c96f636757078ad7df9d8e78436f1cb451de6f55",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские задания, созданные для NihongoAI. Допущены для обучения, оценки и поставки с приложением.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n5",
+              "title": "Часы работы и вежливые глагольные формы",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-n5-routine-reading-morning",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "99205ca1c1ed5ffabcc393898a8360cf782255d06bc339d26bad6a0418d64f04"
+                },
+                {
+                  "id": "recovery-n5-routine-reading-pool",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "f227cf2a05ce7070a0279f974f16913de335c65e13961aea01de348bb126ac71"
+                },
+                {
+                  "id": "recovery-n5-routine-reading-journal",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "78e79688cfeb6d594b054e655a933f5a8bd43b76bc308257f594bb09fbfcfcfa"
+                },
+                {
+                  "id": "recovery-n5-routine-reading-calls",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "da153cba3fcb618f6a1d6e5248f15748209ac63c6429257949ea37302f01c28b"
+                },
+                {
+                  "id": "practice-n5-routine-reading",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "e172f3b582908d22a07bcae47cad74d00dbba515930f8577ce35040483a3f3a0"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n5-routine-writing",
+      "title": "Письмо N5. Часы работы и вежливые глагольные формы",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n5-routine-writing-v1",
+          "locator": "knowledge/recovery-n5-routine-writing.json",
+          "sha256": "60183556ec87649412fbeb526ee588403195e6931a858243c26efc7aa9077b7b",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские задания, созданные для NihongoAI. Допущены для обучения, оценки и поставки с приложением.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n5",
+              "title": "Часы работы и вежливые глагольные формы",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-n5-routine-writing-exact-bedtime",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "bdefb20e28c15b31a2e6122084d9f49c6e7c895bec044c4e12c65f107a42fdc9"
+                },
+                {
+                  "id": "recovery-n5-routine-writing-study-interval",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "da706a44b409b056c70576de16f0b8d8f73d4ba2754fc85fe4bd8de7e004554e"
+                },
+                {
+                  "id": "recovery-n5-routine-writing-no-rainy-day-walk",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "897f8317b3e5755917b68c40e33b1fbb81a91f8dc8e75bed97fe688afe920a03"
+                },
+                {
+                  "id": "recovery-n5-routine-writing-yesterday-no-cooking",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "200cb6ec3fc7d7a5d305ab4d2d42ef82842b7a8f7b299752c64cb553bf2a2dbd"
+                },
+                {
+                  "id": "practice-n5-routine-writing",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "69d05ffc0be91ac1958a922850014aaf92a5561da80d2d441ca46905c95c44ce"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-transfer-routine",
+      "title": "Самостоятельная проверка N5. Часы работы и вежливые глагольные формы",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-transfer-routine-v1",
+          "locator": "knowledge/recovery-transfer-routine.json",
+          "sha256": "7216157bd306d2c552cf32d0140dec649c701271155429b07536985871612167",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские задания, созданные для NihongoAI. Допущены для обучения, оценки и поставки с приложением.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n5",
+              "title": "Часы работы и вежливые глагольные формы",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-transfer-n5-routine",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/0/exercise"
+                  },
+                  "sha256": "64cc429ea8c9f7ec531bdbb58b0c25fe94d616333c64e5e16a67c4565778c5fc"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n5-journey-grammar",
+      "title": "Грамматика N5. Поездка, транспорт и спутник",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n5-journey-grammar-v1",
+          "locator": "knowledge/recovery-n5-journey-grammar.json",
+          "sha256": "d95c35ec5178ea8c13107e53f612fb05a1b20c2fc4b12c93b3038ead36f905d3",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские задания, созданные для NihongoAI. Допущены для обучения, оценки и поставки с приложением.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n5",
+              "title": "Поездка, транспорт и спутник",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-n5-journey-grammar-destination",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "fa4cff621b2e2e9d48b0d6fddeb95c8091b23fdabf416c91b529072897ac9f0c"
+                },
+                {
+                  "id": "recovery-n5-journey-grammar-transport",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "7ecc883db256e70428868ffbd6a3f0baa54e89b15945100deadaecb2d7bf2510"
+                },
+                {
+                  "id": "recovery-n5-journey-grammar-companion",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "b8c9935c9efbe084e58553957c8f07d5893bb1ff7d9311b9516722d3da087dea"
+                },
+                {
+                  "id": "recovery-n5-journey-grammar-when",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "59212d1172d2a751605224a60a34022c985560e0c68e0fc82aa7ded3b6d2c9e0"
+                },
+                {
+                  "id": "practice-n5-journey-grammar",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "b691d30435c00db7e5738c06cc604222f2cd12864f12f48d9e508b5722fea875"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n5-journey-reading",
+      "title": "Чтение N5. Поездка, транспорт и спутник",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n5-journey-reading-v1",
+          "locator": "knowledge/recovery-n5-journey-reading.json",
+          "sha256": "c4401480204b83329351a87785a4bb9cf3e9de1ac141ece758de07c9fa0c75a8",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские задания, созданные для NihongoAI. Допущены для обучения, оценки и поставки с приложением.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n5",
+              "title": "Поездка, транспорт и спутник",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-n5-journey-reading-pier",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "b8b1a6d2537abf8c43b0c084a13ae9e75d32568d1934c04fddd258a6b7b314be"
+                },
+                {
+                  "id": "recovery-n5-journey-reading-ferry",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "389403780cacdcc861a5484912a900855058109e568c1f1d4da10b689019004d"
+                },
+                {
+                  "id": "recovery-n5-journey-reading-concert",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "099e2b071492753f3005ba673e3b7dd4b16f57ef381a8a811fef905edb24c41f"
+                },
+                {
+                  "id": "recovery-n5-journey-reading-week",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "c86a8f9f1f73380aa6ba809ed70ce4d8520ec3e4cb1410e68f1946277ee77346"
+                },
+                {
+                  "id": "practice-n5-journey-reading",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "c658ab817bbd5e187cf1a0065435787ef778740aacc682c114b93ed6c584d66a"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n5-journey-writing",
+      "title": "Письмо N5. Поездка, транспорт и спутник",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n5-journey-writing-v1",
+          "locator": "knowledge/recovery-n5-journey-writing.json",
+          "sha256": "0b005ceb5551706a0d5c7b445a73da2542d32cf7ba942eb6bbb086e1b402c2f6",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские задания, созданные для NihongoAI. Допущены для обучения, оценки и поставки с приложением.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n5",
+              "title": "Поездка, транспорт и спутник",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-n5-journey-writing-library-sunday",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "b273dddd4224cdd82051399af793113a2d677b8686dc8e0a25ff7502a749126f"
+                },
+                {
+                  "id": "recovery-n5-journey-writing-train-coast",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "65170209b57b9487bd3149b5f1989605e0d5bfb67f3d54abdc25fcc84d62d9f8"
+                },
+                {
+                  "id": "recovery-n5-journey-writing-father-swimming-pool",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "8bbd7c09486dd5eaf9387ca853180421ac4bbef3c7e5bc383fc2730c2ab256f9"
+                },
+                {
+                  "id": "recovery-n5-journey-writing-when-return",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "8ad96f1ac575c455baa954325e75daf61f9b8dd3e8f1a047037bcadb82c1c6c1"
+                },
+                {
+                  "id": "practice-n5-journey-writing",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "b5d7fc4291ea29a05a9f9310022dc2e5542f62aeb894e10d2c5ba63e2258322c"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-transfer-journey",
+      "title": "Самостоятельная проверка N5. Поездка, транспорт и спутник",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-transfer-journey-v1",
+          "locator": "knowledge/recovery-transfer-journey.json",
+          "sha256": "c47089314acab4ffc305611000d362ed50de18491e1b43994a80f3c2aca12ca2",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские задания, созданные для NihongoAI. Допущены для обучения, оценки и поставки с приложением.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n5",
+              "title": "Поездка, транспорт и спутник",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-transfer-n5-journey",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/0/exercise"
+                  },
+                  "sha256": "18c279271296e032e18858ea26a0931fc796265a9c10a7c92d531d331b8d8333"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n5-invitation-grammar",
+      "title": "Грамматика N5. Приглашение и место действия",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n5-invitation-grammar-v1",
+          "locator": "knowledge/recovery-n5-invitation-grammar.json",
+          "sha256": "1c7efe6c6c7136a7a307febe0c7b95efd7ad89355ae3ca04f91f746a127ec8ee",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские задания, созданные для NihongoAI. Допущены для обучения, оценки и поставки с приложением.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n5",
+              "title": "Приглашение и место действия",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-n5-invitation-grammar-object",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "4c4fe59eaa0bcca1334ccf113732f29f5372279cc629fd39e1b3493b8e6536a2"
+                },
+                {
+                  "id": "recovery-n5-invitation-grammar-action-place",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "05805b1791572ceee0e4a91ce1da6de91642da04528dd02215eb2ca0e5e082c8"
+                },
+                {
+                  "id": "recovery-n5-invitation-grammar-inviting",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "a4729ef26c67eab424b94802dd11aacac00a7cac5c80a365d567e7907ffb8b5a"
+                },
+                {
+                  "id": "recovery-n5-invitation-grammar-accepting",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "6a2f1fe66036d264cfe33a62b04622617f1935f569111722050ae5495301e30f"
+                },
+                {
+                  "id": "practice-n5-invitation-grammar",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "857bb84bf76b7cb61817d893355c512a488f3b1785c29c51a675545b60767dbc"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n5-invitation-reading",
+      "title": "Чтение N5. Приглашение и место действия",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n5-invitation-reading-v1",
+          "locator": "knowledge/recovery-n5-invitation-reading.json",
+          "sha256": "4acd5adca289c2ff8f19c86fb482d364536c108392085f3250587daa1a5c35ab",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские задания, созданные для NihongoAI. Допущены для обучения, оценки и поставки с приложением.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n5",
+              "title": "Приглашение и место действия",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-n5-invitation-reading-cafe",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "8803b213ec54c839c83dd103142df3da2afee0fa35cb2d744879d2f5fa94a670"
+                },
+                {
+                  "id": "recovery-n5-invitation-reading-kitchen",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "5de8483c4b52a5ed6748d590a8b24bbf03b2ad1130398fd1e90e09d096c57076"
+                },
+                {
+                  "id": "recovery-n5-invitation-reading-pingpong",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "ff90b0e66278accfe12016a4daf4f31b654c5dcc37eb6ae889e5554a97911536"
+                },
+                {
+                  "id": "recovery-n5-invitation-reading-picnic",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "bcb4f94f3fa5dc81603bb418f909717473e7d914ee8720d34887622143226a05"
+                },
+                {
+                  "id": "practice-n5-invitation-reading",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "8d8f0c5c92830760cb76a1f7d1b97fdd164da6e813dcb3e0c1ed4ad081221f6c"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n5-invitation-writing",
+      "title": "Письмо N5. Приглашение и место действия",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n5-invitation-writing-v1",
+          "locator": "knowledge/recovery-n5-invitation-writing.json",
+          "sha256": "268dfdddb1636742ea7166e703005278b2e511904e42da01900081de82a7356d",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские задания, созданные для NihongoAI. Допущены для обучения, оценки и поставки с приложением.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n5",
+              "title": "Приглашение и место действия",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-n5-invitation-writing-drink-juice",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "3e9e91d46529006538e1f2e1106de3f0612aeb8dd02f6e359966b17a2a13eadd"
+                },
+                {
+                  "id": "recovery-n5-invitation-writing-read-on-terrace",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "cb970a9f58be26d410878e0cc4d42872ce9e6a375a86da92e588503eb9ab200b"
+                },
+                {
+                  "id": "recovery-n5-invitation-writing-invite-tennis",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "2b2c4f69f6603e902efc400293587c8b7c9386b66566c76ed9aa43a23b1e8422"
+                },
+                {
+                  "id": "recovery-n5-invitation-writing-agree-to-rest",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "6a5c8b62ac6080b74efa9592a13b5202a15bcfcd00c6be9a64f55f21c1298547"
+                },
+                {
+                  "id": "practice-n5-invitation-writing",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "100324296af86a83eee7828ab0907b862e6fed9e8095add667bf35cc307c7dd8"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-transfer-invitation",
+      "title": "Самостоятельная проверка N5. Приглашение и место действия",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-transfer-invitation-v1",
+          "locator": "knowledge/recovery-transfer-invitation.json",
+          "sha256": "d7accc9ff1e4952df7af131283f0b0b24aed71457c081cc07ec8e2b909ebde38",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские задания, созданные для NihongoAI. Допущены для обучения, оценки и поставки с приложением.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n5",
+              "title": "Приглашение и место действия",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-transfer-n5-invitation",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/0/exercise"
+                  },
+                  "sha256": "6145a13a2470f6381565d8e15e4edab7ebc4deedbea8c418e71d5cdbf3609d3f"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n5-preference-grammar",
+      "title": "Грамматика N5. Предпочтения, понимание и причина",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n5-preference-grammar-v1",
+          "locator": "knowledge/recovery-n5-preference-grammar.json",
+          "sha256": "cfee2062ef6d0d9097f365d96cb1c74c98704d961798069da77c8af69fd250d8",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские задания, созданные для NihongoAI. Допущены для обучения, оценки и поставки с приложением.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n5",
+              "title": "Предпочтения, понимание и причина",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-n5-preference-grammar-likes",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "a8f3f856c2f2802df657a05b3c4fff3145fe750da5110e650f326baa772be321"
+                },
+                {
+                  "id": "recovery-n5-preference-grammar-understanding",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "1a856da918a51acbcc9e7acd4b602bcac33f13af6f5fae14f299a09a84199ea4"
+                },
+                {
+                  "id": "recovery-n5-preference-grammar-degree",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "294899ad6c62a967656a65fc3a1f527b42328e4c010bccff4ea6078fb1ae1848"
+                },
+                {
+                  "id": "recovery-n5-preference-grammar-reason",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "487693081cf115b2541a329f5ffd78e72024516475f7af6467021a4fc5f4543a"
+                },
+                {
+                  "id": "practice-n5-preference-grammar",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "729aed3ea163ce95f0681e7bc1a6e7babedb2f49b99e01851b59bfd528cb5d30"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n5-preference-reading",
+      "title": "Чтение N5. Предпочтения, понимание и причина",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n5-preference-reading-v1",
+          "locator": "knowledge/recovery-n5-preference-reading.json",
+          "sha256": "85fa23abacbc140fc3ddc34bfebd8426a2950935acd326f57cd41c33b72450b3",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские задания, созданные для NihongoAI. Допущены для обучения, оценки и поставки с приложением.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n5",
+              "title": "Предпочтения, понимание и причина",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-n5-preference-reading-hobbies",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "c0535f9a48a1018edcbce52cbf4226934220a83fa3e3e59a6df03c88a16baf0a"
+                },
+                {
+                  "id": "recovery-n5-preference-reading-map",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "64bde0637c4fd6bb9cc41b5c1997636125f925862ac2241b2df6fac7f444a397"
+                },
+                {
+                  "id": "recovery-n5-preference-reading-menu",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "788e3ff15b0864bc65ae3d9c68f673fe024300f0b32cec6095ba4c32e1f1e656"
+                },
+                {
+                  "id": "recovery-n5-preference-reading-labels",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "76adea2cef18ef323d134c06add3e4cb568896879bb62b0cd07e8de9be02c48c"
+                },
+                {
+                  "id": "practice-n5-preference-reading",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "2d2ebad01ec07a0bdcbc8fda831df0ad37bd105142adbc97da025986440fa89c"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n5-preference-writing",
+      "title": "Письмо N5. Предпочтения, понимание и причина",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n5-preference-writing-v1",
+          "locator": "knowledge/recovery-n5-preference-writing.json",
+          "sha256": "1402ecaf7e177b6ad8d363f45be97dca392cdc7e039c5a798f51a397b2f1db77",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские задания, созданные для NihongoAI. Допущены для обучения, оценки и поставки с приложением.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n5",
+              "title": "Предпочтения, понимание и причина",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-n5-preference-writing-dog-preference",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "8c64b480a2eaf00e385038ce02516ea42b2523125b7c7b14fdcc81f24c0575de"
+                },
+                {
+                  "id": "recovery-n5-preference-writing-some-korean",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "8ca8456748f2de6d1a85ed80891f2b26925e528de9359a676ae3bedf176d604c"
+                },
+                {
+                  "id": "recovery-n5-preference-writing-directions-and-map",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "32f7af109149e8bf8aee074e7fd9854c962b38dd2bed6ad9786ffeca1926cffd"
+                },
+                {
+                  "id": "recovery-n5-preference-writing-summer-reason",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "d563b777419a1357a2c77e7785381778e5fdb3c4b2fd8dc53126fb415ec523b1"
+                },
+                {
+                  "id": "practice-n5-preference-writing",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "83196b745aa226c2d66b114f9b6f9e48d76214403fcbf86a0aa450d9dacf5e93"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-transfer-preference",
+      "title": "Самостоятельная проверка N5. Предпочтения, понимание и причина",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-transfer-preference-v1",
+          "locator": "knowledge/recovery-transfer-preference.json",
+          "sha256": "d3445018a6e9ada617c7946028a0edbcae1de39bd05304ad3ca0d003a28070cc",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские задания, созданные для NihongoAI. Допущены для обучения, оценки и поставки с приложением.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n5",
+              "title": "Предпочтения, понимание и причина",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-transfer-n5-preference",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/0/exercise"
+                  },
+                  "sha256": "77aebcf0f493a2e6504f71471c9c3cba0f20181ddc8de300a3d7b5ce3a8d1bfc"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n5-location-grammar",
+      "title": "Грамматика N5. Наличие и расположение",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n5-location-grammar-v1",
+          "locator": "knowledge/recovery-n5-location-grammar.json",
+          "sha256": "f18304597435dbe2a244728ea76aeb8b7d6a0dcfa4ef10070c354549e2b6aafc",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские задания, созданные для NihongoAI. Допущены для обучения, оценки и поставки с приложением.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n5",
+              "title": "Наличие и расположение",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-n5-location-grammar-being",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "7830d254bec559f486b610c9b459763b2ed56f6a78e5951d1dc701b132c8ec49"
+                },
+                {
+                  "id": "recovery-n5-location-grammar-new-known",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "1bf3f6510c1ef61f44611274957a588cbc15617325157cc02621efc43a76640c"
+                },
+                {
+                  "id": "recovery-n5-location-grammar-position",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "42bd3c13aa4c2159964cd1233118aa8f8ea918af2985be9a9fa5859b41934527"
+                },
+                {
+                  "id": "recovery-n5-location-grammar-question-negative",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "1b005aa190acc6038bfb3a4fd2481cb9b15144af3d8a1003d5e026c691cf488b"
+                },
+                {
+                  "id": "practice-n5-location-grammar",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "b2880c63756d20623719a09bb771db3c3bcbd1b50229056b8c622d9467ab7003"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n5-location-reading",
+      "title": "Чтение N5. Наличие и расположение",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n5-location-reading-v1",
+          "locator": "knowledge/recovery-n5-location-reading.json",
+          "sha256": "2fb22f53e38c03f39ccc50465e0bc8d1094d4e665336ae6403734577c7cf79aa",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские задания, созданные для NihongoAI. Допущены для обучения, оценки и поставки с приложением.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n5",
+              "title": "Наличие и расположение",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-n5-location-reading-entrance",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "dfa9cdbf1c6ba829f34a8c65e1e8139ec788f3629be629bf0dd6479d238f2d0d"
+                },
+                {
+                  "id": "recovery-n5-location-reading-bookcase",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "f4ad4527778afb46b2ba73a3deec3c589538efca88c7dc1ea7a90f89141e4876"
+                },
+                {
+                  "id": "recovery-n5-location-reading-classroom",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "061a5ee0ad41e19822b354235eb3b521bc491fa7ac7a8897923403ee4d9dda8b"
+                },
+                {
+                  "id": "recovery-n5-location-reading-garden",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "dd18b7a358d46a478888c12b3fd90e6b603f6611b1992188caf21c1a032d8a84"
+                },
+                {
+                  "id": "practice-n5-location-reading",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "963351679599a148a88dd042e1e913d75c80a939e56660bce1be847cce25554e"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n5-location-writing",
+      "title": "Письмо N5. Наличие и расположение",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n5-location-writing-v1",
+          "locator": "knowledge/recovery-n5-location-writing.json",
+          "sha256": "dd9ba90a9474b607868143f133cde965d82b6925882254de003023d597ca8874",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские задания, созданные для NihongoAI. Допущены для обучения, оценки и поставки с приложением.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n5",
+              "title": "Наличие и расположение",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-n5-location-writing-drawer-pen",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "2d3cd3d48b99889874f1fd95753d557f2fc4aee693aa41daf9b26f20bb94e0d8"
+                },
+                {
+                  "id": "recovery-n5-location-writing-behind-the-shop",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "6a5aa0985a13583b5ce15f15c4b67fe0c9afa5bda9f56e7ddcbc3354dccb53bb"
+                },
+                {
+                  "id": "recovery-n5-location-writing-bank-left-of-hotel",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "1e9642cd8cadf8c5cf2c8816d259d2843b882b318f5c2a0d560920d973a4f606"
+                },
+                {
+                  "id": "recovery-n5-location-writing-no-driver-next-to-bus",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "9051de1c53fa06fff678fd9c73d876a06ec3a7ab3e08e5320b1ee7e9b93c1462"
+                },
+                {
+                  "id": "practice-n5-location-writing",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "4753ca0459b16b9aa7e1b982b40875bdbf69f4ebd3362f8503f5c5d8b5e61191"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-transfer-location",
+      "title": "Самостоятельная проверка N5. Наличие и расположение",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-transfer-location-v1",
+          "locator": "knowledge/recovery-transfer-location.json",
+          "sha256": "371fab1d6f07b3d9fd900474bbf3ab5bb6bb3a8f0d64ce314eef2e0e1020fc28",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские задания, созданные для NihongoAI. Допущены для обучения, оценки и поставки с приложением.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n5",
+              "title": "Наличие и расположение",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-transfer-n5-location",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/0/exercise"
+                  },
+                  "sha256": "630b008b5c54b48cd048f323661bd8f08d2d7795d6e1de0487b84b4a6ce84531"
+                }
+              ]
+            }
+          ]
+        }
+      ]
     }
   ]
 }

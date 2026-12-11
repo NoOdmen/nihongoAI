@@ -2,6 +2,34 @@
   "formatVersion": 1,
   "bridges": [
     {
+      "topicId": "n5-time-and-polite-verbs",
+      "prerequisiteId": "n5-daily-actions",
+      "skillId": "reading",
+      "prerequisiteSkillId": "grammar",
+      "explanation": "Повторите вежливое прошедшее и отрицание. В объявлении эти формы помогут отличить вчерашние действия от сегодняшнего распорядка."
+    },
+    {
+      "topicId": "n5-time-and-polite-verbs",
+      "prerequisiteId": "n5-menus-and-schedules",
+      "skillId": "grammar",
+      "prerequisiteSkillId": "reading",
+      "explanation": "Найдите в расписании время перед から и まで. Это поможет собрать фразу о времени начала и окончания работы."
+    },
+    {
+      "topicId": "n5-time-and-polite-verbs",
+      "prerequisiteId": "n5-menus-and-schedules",
+      "skillId": "writing",
+      "prerequisiteSkillId": "reading",
+      "explanation": "Прочитайте часы работы в готовом объявлении. Затем укажите своё время начала и окончания работы с から и まで."
+    },
+    {
+      "topicId": "n5-presence-and-location",
+      "prerequisiteId": "n5-movement-and-existence",
+      "skillId": "writing",
+      "prerequisiteSkillId": "vocabulary",
+      "explanation": "Повторите, как назвать сторону относительно ориентира через の. Затем попробуйте письменно описать новое расположение предмета."
+    },
+    {
       "topicId": "n5-quantity-duration-frequency",
       "prerequisiteId": "n5-menus-and-schedules",
       "skillId": "grammar",

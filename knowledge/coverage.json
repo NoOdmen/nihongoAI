@@ -27,6 +27,18 @@
       ]
     },
     {
+      "id": "n5-nominal-identity",
+      "level": "N5",
+      "title": "Знакомство и именные формы",
+      "lessonId": null,
+      "prerequisites": ["introductions"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] }
+      ]
+    },
+    {
       "id": "n5-reference-and-possession",
       "level": "N5",
       "title": "Предметы и принадлежность",
@@ -109,6 +121,42 @@
       ]
     },
     {
+      "id": "n5-time-and-polite-verbs",
+      "level": "N5",
+      "title": "Часы работы и вежливые глагольные формы",
+      "lessonId": null,
+      "prerequisites": ["n5-daily-actions", "n5-menus-and-schedules"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] }
+      ]
+    },
+    {
+      "id": "n5-travel-and-companions",
+      "level": "N5",
+      "title": "Поездка, транспорт и спутник",
+      "lessonId": null,
+      "prerequisites": ["n5-time-and-polite-verbs", "n5-place-origin-and-price"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] }
+      ]
+    },
+    {
+      "id": "n5-actions-and-invitations",
+      "level": "N5",
+      "title": "Приглашение и место действия",
+      "lessonId": null,
+      "prerequisites": ["cafe-order", "n5-time-and-polite-verbs"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] }
+      ]
+    },
+    {
       "id": "n5-means-and-giving",
       "level": "N5",
       "title": "Средство действия и передача предмета",
@@ -133,6 +181,18 @@
       ]
     },
     {
+      "id": "n5-preferences-understanding-and-reasons",
+      "level": "N5",
+      "title": "Предпочтения, понимание и причина",
+      "lessonId": null,
+      "prerequisites": ["n5-nominal-identity", "n5-adjective-description"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] }
+      ]
+    },
+    {
       "id": "n5-movement-and-existence",
       "level": "N5",
       "title": "Движение, существование людей и предметов, простые признаки",
@@ -143,6 +203,18 @@
         { "id": "vocabulary", "exerciseIds": [] },
         { "id": "kanji", "exerciseIds": [] },
         { "id": "reading", "exerciseIds": [] }
+      ]
+    },
+    {
+      "id": "n5-presence-and-location",
+      "level": "N5",
+      "title": "Наличие и расположение",
+      "lessonId": null,
+      "prerequisites": ["n5-place-origin-and-price", "n5-movement-and-existence"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] }
       ]
     },
     {

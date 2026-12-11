@@ -19,7 +19,7 @@ const root = resolve(import.meta.dirname, '..');
 const catalogs = await Promise.all(recoveryTextFiles.map(async file => JSON.parse(await readFile(join(root, 'knowledge', file), 'utf8'))));
 const questions = new Map(catalogs.flatMap(({ questions }) => questions.map(question => [question.id, question])));
 const recoveryPath = 'recovery?skill=';
-const currentVersion = 'recovery-v14';
+const currentVersion = 'recovery-v15';
 
 async function call(server, path, body, method = body === undefined ? 'GET' : 'POST') {
   const response = await fetch(server.url + '/api/' + path, {
@@ -361,4 +361,16 @@ for (const [name, topicId, unlistedAnswer] of [
 ]) {
   test(name + ' · открывается из карты, даёт свежие пробы и сохраняет сеанс v13', () =>
     checkTopicRecovery({ topicId, oldVersion: 'recovery-v13', oldTopicId: 'n5-means-and-giving', unlistedAnswer }));
+}
+
+for (const [name, topicId, unlistedAnswer] of [
+  ['Знакомство и именные формы', 'n5-nominal-identity', '学生として来ました。'],
+  ['Часы работы и вежливые глагольные формы', 'n5-time-and-polite-verbs', '昨日の分はもう終わりました。'],
+  ['Поездка, транспорт и спутник', 'n5-travel-and-companions', '途中で乗り換えて着きました。'],
+  ['Приглашение и место действия', 'n5-actions-and-invitations', '近くで一緒に過ごしませんか。'],
+  ['Предпочтения, понимание и причина', 'n5-preferences-understanding-and-reasons', '興味があって続けています。'],
+  ['Наличие и расположение', 'n5-presence-and-location', '手前の棚を見てみてください。'],
+]) {
+  test(name + ' · открывается из карты, даёт свежие пробы и сохраняет сеанс v14', () =>
+    checkTopicRecovery({ topicId, oldVersion: 'recovery-v14', oldTopicId: 'n5-adjective-description', unlistedAnswer }));
 }

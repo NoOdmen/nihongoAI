@@ -21,9 +21,9 @@ const practiceBlocks = topic => Promise.all(skills.map(async skill => {
 }));
 const blocks = await practiceBlocks('reference');
 
-async function request(server, path, body, status = 200) {
+async function request(server, path, body, status = 200, method = 'POST') {
   const response = await fetch(server.url + '/api/' + path, body === undefined ? undefined : {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+    method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
   });
   const data = await response.json();
   assert.equal(response.status, status, JSON.stringify(data));
@@ -158,9 +158,12 @@ test('Отложенная проверка N5 после трёх блоков 
   }
 });
 
-test('Шесть проверок N5 появляются в «Сегодня» и сохраняются под своими версиями', async () => {
+test('Двенадцать проверок N5 делят бюджет «Сегодня» и сохраняются под своими версиями', async () => {
   const profile = await mkdtemp(join(tmpdir(), 'nihongo-recovery-joint-transfers-'));
-  const suffixes = ['comparison', 'quantity', 'adjective', 'means', 'place'];
+  const suffixes = [
+    'location', 'preference', 'invitation', 'journey', 'routine', 'identity',
+    'comparison', 'quantity', 'adjective', 'means', 'place',
+  ];
   const loaded = await Promise.all(suffixes.map(async suffix => JSON.parse(await readFile(
     join(root, 'knowledge', 'recovery-transfer-' + suffix + '.json'), 'utf8'))));
   const catalogs = [...loaded, catalog];
@@ -194,9 +197,12 @@ test('Шесть проверок N5 появляются в «Сегодня» 
       for (const id of practiceRequests) assert.equal(age.run(then, id).changes, 1);
     }
     server = await launch(root, profile);
-    const plan = await get(today);
-    assert.deepEqual(plan.transfers, { due: catalogs.length, nextDueAt: null });
-    assert.equal(plan.steps.filter(step => step.kind === 'transfers').length, 1);
+    const shortPlan = await request(server, today, { minutes: 10 }, 200, 'PUT');
+    assert.deepEqual(shortPlan.transfers, { due: catalogs.length, nextDueAt: null });
+    const plannedChecks = shortPlan.steps.filter(step => step.kind === 'transfers');
+    assert.equal(plannedChecks.length, 1);
+    assert.equal(plannedChecks[0].limit, 5);
+    assert.equal(plannedChecks[0].limit + shortPlan.deferred.transfers, catalogs.length);
     const opened = await get('transfers');
     const resolved = [];
     for (const { version, units: [authored] } of catalogs) {
@@ -210,8 +216,8 @@ test('Шесть проверок N5 появляются в «Сегодня» 
       };
       const otherVersion = catalogs.find(item => item.version !== version).version;
       await post('transfers', { ...attempt, checkVersion: otherVersion }, 409);
-      if (authored.exercise.id === 'recovery-transfer-n5-comparison') {
-        const answer = '青い部屋は賑やかで、緑の部屋のほうが広く感じました。';
+      if (authored.exercise.id === 'recovery-transfer-n5-location') {
+        const answer = 'ベンチのすぐ近くに猫が一匹います。ケージは椅子の裏側です。';
         const pending = await post('transfers', { ...attempt, answer, requestId: randomUUID() });
         assert.equal(pending.result.status, 'review');
         assert.equal((await get(today)).transfers.due, catalogs.length);
@@ -224,6 +230,7 @@ test('Шесть проверок N5 появляются в «Сегодня» 
     }
     await server.stop();
     server = await launch(root, profile);
+    assert.equal((await get(today)).minutes, 10);
     const history = (await get('progress/export')).recoveryTransfers.attempts.filter(row => row.status === 'independent');
     assert.deepEqual(history.map(({ topicId, version }) => ({ topicId, version })), resolved);
     assert.deepEqual(topicChecks((await get('transfers')).schedule).map(row => row.status),

@@ -257,7 +257,11 @@ try {
   assert.equal((await api('study-plan?mode=today')).steps.filter(step => step.kind === 'transfers').length, 0);
 
   const completedTopics = [target];
-  for (const suffix of ['place', 'means', 'adjective', 'quantity', 'comparison']) {
+  const otherTopics = [
+    'place', 'means', 'adjective', 'quantity', 'comparison',
+    'identity', 'routine', 'journey', 'invitation', 'preference', 'location',
+  ];
+  for (const suffix of otherTopics) {
     const { version, units: [check] } = JSON.parse(await readFile(
       join(root, 'knowledge', 'recovery-transfer-' + suffix + '.json'), 'utf8'));
     const practiceIds = [];
@@ -277,7 +281,10 @@ try {
     await link('Сегодня').press('Enter');
     await page.locator('#plan [data-today-primary][href="#/transfers?limit=1"]').press('Enter');
     await heading(check.exercise.prompt).waitFor();
-    await practice().getByRole('textbox', { name: 'Ваш ответ' }).fill(check.exercise.answers[1]);
+    const answer = suffix === 'invitation'
+      ? '学校で一緒に短い映画を見ませんか？飲み物を買います。'
+      : check.exercise.answers[1];
+    await practice().getByRole('textbox', { name: 'Ваш ответ' }).fill(answer);
     await button('Проверить ответ').press('Enter');
     await practice().getByText('Самостоятельная проверка пройдена', { exact: true }).waitFor();
     assert.equal(pending.at(-1).checkVersion, version);
@@ -291,7 +298,7 @@ try {
   assert.equal((await api('study-plan?mode=today')).steps.filter(step => step.kind === 'transfers').length, 0);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true);
   assert.deepEqual(errors, []);
-  console.log('Отложенные проверки уроков и шести тем N5, «Сегодня», очередь разбора и повтор отправки проверены на 320 px.');
+  console.log('Отложенные проверки уроков и 12 тем N5, «Сегодня», очередь разбора и повтор отправки проверены на 320 px.');
 } finally {
   await browser?.close();
   await server?.stop();
