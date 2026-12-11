@@ -64,6 +64,34 @@
             },
             "fragmentSha256": "24024241af503657de83f96549ec48025cc1c2acd2ddd13207cb973b2ec6685e"
           }
+        },
+        {
+          "chapterTitle": "2.5. Вопрос о происхождении предмета",
+          "startParagraph": 1815,
+          "endParagraph": 1815,
+          "link": {
+            "topicId": "n5-place-origin-and-price",
+            "skillId": "grammar",
+            "position": {
+              "kind": "docx-paragraph",
+              "index": 1815
+            },
+            "fragmentSha256": "e3155f7cc547b6e6578fd604aeb19b33d08bf16c4ff63cdf5e6def7adc7d9e19"
+          }
+        },
+        {
+          "chapterTitle": "2.5. Вопрос о владельце",
+          "startParagraph": 1816,
+          "endParagraph": 1816,
+          "link": {
+            "topicId": "n5-reference-and-possession",
+            "skillId": "reading",
+            "position": {
+              "kind": "docx-paragraph",
+              "index": 1816
+            },
+            "fragmentSha256": "eb27d73798d78205159548a087d365b017b77fa927f954dda608ded4a4bb9f74"
+          }
         }
       ]
     },
