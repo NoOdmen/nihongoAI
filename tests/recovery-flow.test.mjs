@@ -170,20 +170,93 @@ test('Пропуски не повышают, не понижают и не со
   session.answer();
   session.advance();
   session.answer();
+  session.advance();
+  assert.equal(session.view.question.id, 'c');
+  assert.equal(session.view.question.practice, false);
+  session.skip();
   assert.equal(session.advance().summary.highestSupportedLevel, 'N5');
+  assert.ok(session.view.result.uncheckedTopics.some(topic => topic.topicId === 'upper'));
 
   const reloaded = client(bank, { saved: JSON.parse(JSON.stringify(session.state)) });
   reloaded.start('N5');
-  while (reloaded.view.step !== 'complete') {
-    assert.equal(reloaded.view.question.practice, true);
-    reloaded.answer(reloaded.view.question.id === 'c' ? 'で' : key);
-    reloaded.advance();
-  }
+  assert.equal(reloaded.view.question.practice, true);
+  reloaded.answer();
+  reloaded.advance();
+  assert.equal(reloaded.view.question.id, 'c');
+  assert.equal(reloaded.view.question.practice, false);
+  reloaded.answer('で');
+  reloaded.advance();
   assert.equal(reloaded.view.result.highestSupportedLevel, 'N5');
-  assert.deepEqual(reloaded.view.result.evidenceBands, [{ level: 'N5', correct: 2, incorrect: 0 }]);
-  assert.equal(reloaded.view.result.checkedBands[0].practiceCorrect, 2);
+  assert.deepEqual(reloaded.view.result.evidenceBands, [
+    { level: 'N5', correct: 2, incorrect: 0 }, { level: 'N4', correct: 1, incorrect: 0 },
+  ]);
+  assert.equal(reloaded.view.result.checkedBands[0].practiceCorrect, 1);
   assert.equal(reloaded.view.result.checkedBands[0].correct, 0);
-  assert.ok(reloaded.view.result.uncheckedTopics.some(topic => topic.topicId === 'upper'));
+  assert.ok(!reloaded.view.result.uncheckedTopics.some(topic => topic.topicId === 'upper'));
+});
+
+test('Сильный навык предлагает свой диапазон для практики и следующей оценки, ручной выбор сохраняется', () => {
+  const bank = bankFrom([
+    ['basic-reading', 'N5', 'basics', 'reading'], ['middle-reading', 'N3', 'middle', 'reading'],
+    ['reading-n2-a', 'N2', 'advanced', 'reading'], ['reading-n2-b', 'N2', 'advanced', 'reading'],
+    ['reading-n1-a', 'N1', 'proficient', 'reading'], ['reading-n1-b', 'N1', 'proficient', 'reading'],
+    ['basic-listening', 'N5', 'basics', 'listening'],
+  ]);
+  const reading = client(bank, { skillId: 'reading', previousLevel: 'N2' });
+  reading.start();
+  while (reading.view.step !== 'complete') {
+    reading.answer();
+    reading.advance();
+  }
+  assert.equal(reading.view.result.highestSupportedLevel, 'N1');
+  assert.equal(reading.view.result.requestedLevel, 'N2');
+  assert.equal(reading.view.nextStartLevel, 'N1');
+  assert.deepEqual(reading.view.result.recommendedBlocks.map(item => [item.topicId, item.reason]), [['proficient', 'continue']]);
+  assert.ok(reading.view.result.uncheckedTopics.some(item => item.topicId === 'basics'));
+
+  const defaultRun = client(bank, { saved: reading.state, skillId: 'reading', previousLevel: 'N2' });
+  defaultRun.start();
+  assert.equal(defaultRun.view.currentLevel, 'N1');
+  assert.equal(defaultRun.view.question.practice, true);
+  const manual = client(bank, { saved: reading.state, skillId: 'reading', previousLevel: 'N2' });
+  manual.start('N3');
+  assert.equal(manual.view.question.id, 'middle-reading');
+  assert.equal(manual.view.question.practice, false);
+  assert.equal(client(bank, { skillId: 'listening', previousLevel: 'N2' }).view.currentLevel, 'N5');
+});
+
+test('Более свежие независимые ошибки требуют перепроверить полосу, прежние ответы остаются в истории', () => {
+  const bank = bankFrom([
+    ['basic', 'N5', 'basics'],
+    ...Array.from({ length: 4 }, (_, index) => ['upper-' + index, 'N4', 'upper']),
+  ], { upper: { level: 'N4', prerequisites: ['basics'] } });
+  const session = client(bank);
+  const skipToEnd = () => {
+    while (session.view.step !== 'complete') {
+      session.skip();
+      session.advance();
+    }
+  };
+  session.start('N4');
+  session.answer();
+  session.advance();
+  session.answer();
+  session.advance();
+  skipToEnd();
+  assert.equal(session.view.result.highestSupportedLevel, 'N4');
+
+  for (const [confirmed, next] of [['N4', 'N4'], [null, 'N5']]) {
+    session.start();
+    assert.equal(session.view.currentLevel, 'N4');
+    assert.equal(session.view.question.practice, false);
+    session.answer('wrong');
+    session.advance();
+    assert.equal(session.view.question.id, 'basic');
+    skipToEnd();
+    assert.equal(session.view.result.highestSupportedLevel, confirmed);
+    assert.equal(session.view.nextStartLevel, next);
+  }
+  assert.deepEqual(session.view.result.evidenceBands, [{ level: 'N4', correct: 2, incorrect: 2 }]);
 });
 
 test('Новая версия предпочитает незнакомые задания, а новый прогон ограничен шестью ответами', () => {

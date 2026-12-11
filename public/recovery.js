@@ -34,7 +34,9 @@ export function mountRecovery(root, { skillId, profileId, request, escape, feedb
         <p>${skill.levels.length ? 'Задания ' + escape(skill.levels.join(', ')) : 'Проверяемые задания ещё готовятся.'}</p>
         ${skill.id === 'speaking' && skill.levels.length && !voice?.transcription
           ? '<p class="meta">Локальное распознавание речи недоступно.</p>' : ''}
-        ${skill.latest ? `<p class="meta">${escape(status(skill.latest))}</p>` : ''}
+        ${skill.latest ? `<p class="meta">${escape(status(skill.latest))}</p>` :
+          skill.levels.length && !['question', 'feedback'].includes(skill.step) ?
+            '<p class="meta">Проверка ещё не проводилась.</p>' : ''}
         ${['question', 'feedback'].includes(skill.step) ? '<p class="meta">Есть незаконченная проверка</p>' : ''}
       </li>`).join('')}</ul>`;
   }
@@ -42,7 +44,8 @@ export function mountRecovery(root, { skillId, profileId, request, escape, feedb
   function startForm(data, label) {
     if (!data.coveredLevels?.length) return '';
     const choices = levels.slice(levels.indexOf(data.coveredLevels[0]));
-    const selected = choices.includes(data.requestedLevel) ? data.requestedLevel : choices[0];
+    const suggested = data.step === 'complete' ? data.nextStartLevel : null;
+    const selected = [suggested, data.requestedLevel].find(level => choices.includes(level)) ?? choices[0];
     return `<form class="recovery-start" data-recovery-form="start">
       <label for="recovery-start-level">Уровень для первого задания</label>
       <select id="recovery-start-level" name="level"${view.pending ? ' disabled' : ''}>
@@ -107,7 +110,8 @@ export function mountRecovery(root, { skillId, profileId, request, escape, feedb
         const href = block.practiceBlockId ? '#/recovery-practice/' + encodeURIComponent(block.practiceBlockId)
           : block.lessonId ? '#/lesson/' + encodeURIComponent(block.lessonId)
             : '#/coverage?' + new URLSearchParams({ level: block.level, topic: block.topicId });
-        const reason = { gap: 'к разбору', prerequisite: 'предпосылка', 'further-check': 'следующая проверка' }[block.reason];
+        const reason = { gap: 'к разбору', prerequisite: 'предпосылка', 'further-check': 'следующая проверка',
+          continue: 'подтверждённый диапазон' }[block.reason];
         return `<li>${link ? `<a class="text-link" href="${escape(href)}">${label}</a>` : label}
           ${link && reason ? `<span class="meta"> · ${reason}</span>` : ''}</li>`;
       }).join('')}</ul>
@@ -116,6 +120,7 @@ export function mountRecovery(root, { skillId, profileId, request, escape, feedb
 
   function resultScreen(data) {
     const result = data.result;
+    const hasContinuation = result.recommendedBlocks?.some(block => block.reason === 'continue');
     return `<p><strong>${escape(status(result))}</strong></p>
       <p class="meta">Оценка относится к проверенным заданиям этого навыка.</p>
       ${result.checkedBands?.length ? `<ul class="recovery-bands">${result.checkedBands.map(band => `<li>
@@ -123,11 +128,18 @@ export function mountRecovery(root, { skillId, profileId, request, escape, feedb
         · верно ${band.correct} · к разбору ${band.incorrect} · пропущено ${band.skipped}
         ${band.practiceCorrect || band.practiceIncorrect ? `· повторная практика ${band.practiceCorrect + band.practiceIncorrect}` : ''}
       </li>`).join('')}</ul>` : ''}
-      ${topics('Темы для восстановления', result.recommendedBlocks, true)}
+      ${topics(hasContinuation ? 'Продолжить практику' : 'Темы для восстановления', result.recommendedBlocks, true)}
       ${topics('Предпосылки, которые стоит проверить', result.prerequisiteTopics)}
       ${topics('Темы без результата', result.uncheckedTopics)}
       ${topics('Темы без диагностических заданий', result.uncoveredTopics)}
       ${startForm(data, 'Проверить ещё раз')}`;
+  }
+
+  function historyEntry(result) {
+    const bands = result.checkedBands;
+    const details = bands?.length ? ' · Диапазоны ' + bands.map(({ level }) => level).join(', ') +
+      ' · Пропущено ' + bands.reduce((total, { skipped }) => total + (skipped ?? 0), 0) : '';
+    return `<li>${date(result.completedAt)} · ${escape(status(result) + details)}</li>`;
   }
 
   function skillScreen(data) {
@@ -154,8 +166,7 @@ export function mountRecovery(root, { skillId, profileId, request, escape, feedb
       </section>
       ${data.history?.length ? `<details class="recovery-history narrow">
         <summary>История проверок</summary>
-        <ol>${data.history.map(result =>
-          `<li>${date(result.completedAt)} · ${escape(status(result))}</li>`).join('')}</ol>
+        <ol>${data.history.map(historyEntry).join('')}</ol>
       </details>` : ''}`;
   }
 

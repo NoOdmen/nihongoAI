@@ -21,7 +21,8 @@ let server, browser, page;
 
 const area = () => page.locator('#recovery-workspace');
 const button = name => area().getByRole('button', { name, exact: true });
-const step = title => area().getByRole('heading', { name: title + ' · Грамматика', exact: true });
+const skillNames = { grammar: 'Грамматика', reading: 'Чтение' };
+const step = (title, skill = 'grammar') => area().getByRole('heading', { name: title + ' · ' + skillNames[skill], exact: true });
 const grammar = () => area().getByRole('link', { name: 'Грамматика', exact: true });
 const level = () => area().getByLabel('Уровень для первого задания', { exact: true });
 const feedback = () => area().locator('.feedback');
@@ -37,9 +38,9 @@ async function assertNoOverflow() {
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true);
 }
 
-async function currentQuestion() {
-  await step('Проверочное задание').waitFor();
-  const view = await api();
+async function currentQuestion(skill = 'grammar') {
+  await step('Проверочное задание', skill).waitFor();
+  const view = await api('recovery?skill=' + skill);
   assert.equal(view.step, 'question');
   assert.ok(byId.has(view.question.id));
   assert.equal(await area().locator('#recovery-prompt').innerText(), byId.get(view.question.id).prompt);
@@ -75,9 +76,9 @@ async function skip() {
   assert.equal(await feedback().evaluate(node => node.classList.contains('incorrect')), false);
 }
 
-async function advance() {
+async function advance(skill = 'grammar') {
   await button('Продолжить').click();
-  await area().locator('#recovery-step').filter({ hasText: /^(Проверочное задание|Результаты проверки) · Грамматика$/u }).waitFor();
+  await step('Проверочное задание', skill).or(step('Результаты проверки', skill)).waitFor();
 }
 
 try {
@@ -95,6 +96,7 @@ try {
   const listening = area().getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Аудирование', exact: true }) });
   await listening.getByRole('link', { name: 'Аудирование', exact: true }).waitFor();
   await listening.getByText('Задания N5, N4, N3, N2, N1', { exact: true }).waitFor();
+  await listening.getByText('Проверка ещё не проводилась.', { exact: true }).waitFor();
   const speaking = area().getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Говорение', exact: true }) });
   await speaking.getByRole('link', { name: 'Говорение', exact: true }).waitFor();
   await speaking.getByText('Задания N5, N4, N3, N2, N1', { exact: true }).waitFor();
@@ -174,14 +176,19 @@ try {
   await step('Результаты проверки').waitFor();
   await history().getByText('История проверок', { exact: true }).click();
   assert.equal(await history().getByRole('listitem').count(), 1);
+  const firstSkipped = firstRun.checkedBands.reduce((total, { skipped }) => total + skipped, 0);
+  const firstBands = firstRun.checkedBands.map(({ level }) => level).join(', ');
+  assert.ok((await history().getByRole('listitem').innerText()).includes(`Диапазоны ${firstBands} · Пропущено ${firstSkipped}`));
   await assertNoOverflow();
 
   await page.setViewportSize({ width: 1440, height: 900 });
-  await level().selectOption('N5');
+  await level().selectOption('N4');
   await button('Проверить ещё раз').click();
   const retest = await currentQuestion();
   assert.equal(retest.practice, false);
-  assert.ok(!firstRun.attempts.some(attempt => attempt.exerciseId === retest.id));
+  assert.equal(retest.level, 'N4');
+  assert.equal(retest.id, skipped.id);
+  assert.notEqual(retest.id, missed.id);
   while (await step('Проверочное задание').isVisible()) {
     await skip();
     await advance();
@@ -196,10 +203,48 @@ try {
   assert.equal(await history().getByRole('listitem').count(), 2);
   await assertNoOverflow();
 
+  await page.setViewportSize({ width: 320, height: 844 });
+  await page.goto(server.url + '/#/recovery/reading');
+  await step('Начать проверку', 'reading').waitFor();
+  assert.equal(await level().inputValue(), 'N3');
+  await level().selectOption('N2');
+  await button('Начать проверку').press('Enter');
+  await step('Проверочное задание', 'reading').waitFor();
+  while (await step('Проверочное задание', 'reading').isVisible()) {
+    await answer(await currentQuestion('reading'), true);
+    await advance('reading');
+  }
+  await step('Результаты проверки', 'reading').waitFor();
+  const strongReading = await api('recovery?skill=reading');
+  assert.equal(strongReading.result.highestSupportedLevel, 'N1');
+  assert.equal(strongReading.nextStartLevel, 'N1');
+  assert.equal(await level().inputValue(), 'N1');
+  const continuity = strongReading.result.recommendedBlocks.find(block => block.reason === 'continue');
+  assert.equal(continuity.level, 'N1');
+  assert.ok(continuity.practiceBlockId);
+  const continueLink = area().locator('.recovery-topics[open]').getByRole('link', { name: 'N1 · ' + continuity.title, exact: true });
+  await continueLink.waitFor();
+  assert.equal(await continueLink.getAttribute('href'), '#/recovery-practice/' + continuity.practiceBlockId);
+  await assertNoOverflow();
+  await page.reload();
+  await step('Результаты проверки', 'reading').waitFor();
+  assert.equal(await level().inputValue(), 'N1');
+  await button('Проверить ещё раз').press('Enter');
+  assert.equal((await currentQuestion('reading')).level, 'N1');
+  while (await step('Проверочное задание', 'reading').isVisible()) {
+    await skip();
+    await advance('reading');
+  }
+  await step('Результаты проверки', 'reading').waitFor();
+  assert.equal(await level().inputValue(), 'N1');
+  await level().selectOption('N3');
+  await button('Проверить ещё раз').press('Enter');
+  assert.equal((await currentQuestion('reading')).level, 'N3');
+
   const exported = await api('progress/export');
   assert.deepEqual(exported.attempts, []);
   assert.deepEqual(errors, []);
-  console.log('Вход по навыкам, адаптация N5 → N4, пропуск, возобновление и рекомендации проверены на 320 px. Переоценка и история проверены на 1440 px.');
+  console.log('На 320 px проверены старт сильного навыка, ручной выбор, практика и история. На 1440 px проверено возвращение к пропущенной пробе.');
 } finally {
   await browser?.close();
   await server?.stop();

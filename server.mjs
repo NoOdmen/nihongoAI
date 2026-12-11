@@ -1228,7 +1228,8 @@ async function localRecovery(request) {
         }
         if (bank !== recoveryBank || (head?.version !== bank.version && head && head.state.step !== 'complete')) return null;
         const prior = saved ?? (head ? { ...head.state, revision: 0 } : null);
-        return applyRecoveryAction(bank, prior, input, recordedAt, previousLevel);
+        const history = prior?.step === 'complete' ? { ...prior, seenIds: store.reviewedExerciseIds(skillId) } : prior;
+        return applyRecoveryAction(bank, history, input, recordedAt, previousLevel);
       });
     if (!outcome) throw new RequestError(409, 'Задание уже обновилось. Откройте текущий шаг.');
     if (spoken) speakingReviews.consume(ticket);

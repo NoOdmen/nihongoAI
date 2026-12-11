@@ -125,10 +125,10 @@ test('Оценка разделяет навыки, учитывает слож�
     assert.equal(independentSkill.question.level, 'N2');
     assert.equal((await ok(server, grammar)).history.length, 1);
 
-    const attempted = new Set(view.result.attempts.map(item => item.exerciseId));
+    const reviewed = new Set(view.result.attempts.filter(item => item.status !== 'skipped').map(item => item.exerciseId));
     view = await apply(server, view, 'start', { level: 'N4' });
     assert.equal(view.question.practice, false);
-    assert.equal(attempted.has(view.question.id), false);
+    assert.equal(reviewed.has(view.question.id), false);
     const repeated = await answer(server, view, true);
     assert.equal(repeated.feedback.practice, false);
     view = await apply(server, repeated, 'advance');

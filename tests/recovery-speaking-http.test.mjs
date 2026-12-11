@@ -65,6 +65,28 @@ test('Устный ответ требует подтверждённой зап
     const skipped = await api(server, 'recovery', { ...pending, requestId: randomUUID(), action: 'skip' });
     assert.equal(skipped.feedback.status, 'skipped');
     assert.equal(Object.hasOwn(skipped.feedback, 'expected'), false);
+
+    const skippedIds = new Set([exerciseId]);
+    let active = skipped;
+    while (active.step !== 'complete') {
+      active = await api(server, 'recovery', { ...envelope, revision: active.revision,
+        requestId: randomUUID(), action: 'advance' });
+      if (active.step === 'complete') break;
+      assert.equal(skippedIds.has(active.question.id), false);
+      skippedIds.add(active.question.id);
+      active = await api(server, 'recovery', { ...envelope, revision: active.revision, requestId: randomUUID(),
+        exerciseId: active.question.id, action: 'skip' });
+    }
+    assert.deepEqual(active.result.evidenceBands, []);
+    assert.equal(active.result.highestSupportedLevel, null);
+    await server.stop();
+    server = await launch(root, directory);
+    const resumed = await api(server, speaking);
+    assert.deepEqual(resumed.history, active.history);
+    const retry = await api(server, 'recovery', { ...envelope, revision: resumed.revision,
+      requestId: randomUUID(), action: 'start' });
+    assert.equal(retry.question.id, exerciseId);
+    assert.equal(retry.question.practice, false);
   } finally {
     await server?.stop();
     await rm(directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });

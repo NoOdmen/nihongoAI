@@ -90,6 +90,44 @@ test('завершённые переоценки всех версий сохр
   assert.equal(progress.exportHistory().sessions.length, 54);
 });
 
+test('раскрытые задания учитываются по завершённым оценкам всех выпусков отдельно для каждого навыка', () => {
+  using database = new DatabaseSync(':memory:');
+  migrateProgress(database);
+  const progress = openRecoveryProgress(database);
+  const latestVersion = 'recovery-v4';
+  const complete = (skillId, edition, revision, attempts) => {
+    assert.ok(progress.record(skillId, edition, request(revision), () => ({
+      state: { step: 'complete' }, summary: { attempts },
+    }), now));
+  };
+  complete(skill, version, 0, [
+    { exerciseId: 'old-skipped', status: 'skipped', practice: false },
+    { exerciseId: 'seen-before-skipping', status: 'incorrect', practice: false },
+    { exerciseId: 'old-reviewed', status: 'correct', practice: false },
+  ]);
+  complete(skill, latestVersion, 0, [
+    { exerciseId: 'seen-before-skipping', status: 'skipped', practice: true },
+    { exerciseId: 'practice-with-review', status: 'correct', practice: true },
+    { exerciseId: 'practice-skipped', status: 'skipped', practice: true },
+    { exerciseId: 'old-reviewed', status: 'incorrect', practice: true },
+    { exerciseId: 'not-an-exercise', status: 'unverified' },
+    { exerciseId: '../invalid', status: 'correct' },
+    { exerciseId: 42, status: 'correct' },
+    { status: 'incorrect' },
+    'legacy-value',
+  ]);
+  complete('reading', latestVersion, 0, [{ exerciseId: 'reading-only', status: 'correct' }]);
+  assert.ok(progress.record(skill, latestVersion, request(1), () => ({
+    state: { step: 'feedback', attempts: [{ exerciseId: 'unfinished-session', status: 'correct' }] },
+  }), now));
+  const history = progress.exportHistory();
+  assert.deepEqual(progress.reviewedExerciseIds(skill), ['old-reviewed', 'practice-with-review', 'seen-before-skipping']);
+  assert.deepEqual(progress.reviewedExerciseIds('reading'), ['reading-only']);
+  assert.deepEqual(progress.reviewedExerciseIds('kanji'), []);
+  assert.deepEqual(progress.reviewedExerciseIds(null), []);
+  assert.deepEqual(progress.exportHistory(), history);
+});
+
 test('миграция v15 сохраняет прежний профиль, а резерв v16 восстанавливает оценки и незаконченный сеанс', async () => {
   const workspace = await mkdtemp(join(tmpdir(), 'nihongo-recovery-progress-'));
   const source = join(workspace, 'source');
