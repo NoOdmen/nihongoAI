@@ -42,9 +42,17 @@ test('очередь, завершение урока и идемпотентн�
     assert.equal((await send({ ...wrong, answer: 'は' })).status, 409);
     assert.equal((await send(await prepare(id, 'lesson', ''))).status, 400);
     assert.equal((await send(await prepare('introductions-question', 'review', 'ですか'))).status, 409);
-    const good = await send(await prepare('introductions-affirmative', 'lesson', 'だいがくせいです'));
+    const written = await prepare('introductions-affirmative', 'lesson', 'だいがくせいです');
+    const writtenRequests = [written, { ...written, requestId: randomUUID() }];
+    const writtenResults = await Promise.all(writtenRequests.map(send));
+    assert.deepEqual(writtenResults.map(result => result.status).sort(), [200, 409]);
+    const writtenWinner = writtenResults.findIndex(result => result.status === 200);
+    const good = writtenResults[writtenWinner];
     assert.equal(good.result.correct, true);
     assert.deepEqual(good.state.pending, [id]);
+    const accepted = writtenRequests[writtenWinner];
+    assert.equal((await send(accepted)).state.attempts, 2);
+    assert.equal((await send({ ...accepted, answer: '大学生です' })).status, 409);
     assert.equal((await send(await prepare('introductions-question', 'lesson', 'ですか'))).result.correct, true);
     await server.stop();
 

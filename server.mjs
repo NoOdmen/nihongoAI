@@ -2891,8 +2891,9 @@ server.on('error', error => {
   process.exitCode = 1;
 });
 server.listen(port, hosted ? process.env.NIHONGO_BIND || '127.0.0.1' : '127.0.0.1', () => {
-  console.log('NihongoAI v' + version + ' — ' + (publicOrigin?.origin ?? 'http://127.0.0.1:' + server.address().port));
-  if (sqliteLan) console.log('HTTP для прокси — http://127.0.0.1:' + server.address().port);
+  const { address, port } = server.address();
+  console.log('NihongoAI v' + version + ' — ' + (publicOrigin?.origin ?? 'http://127.0.0.1:' + port));
+  if (publicOrigin && address === '127.0.0.1') console.log('HTTP для прокси — http://127.0.0.1:' + port);
   console.log('Прогресс — ' + (hosted ? 'PostgreSQL' : progressPath));
 });
 
