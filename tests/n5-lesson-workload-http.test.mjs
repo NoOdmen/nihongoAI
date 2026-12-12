@@ -111,7 +111,7 @@ test('Сводка N5 учитывает этапы уроков и ровно �
     assert.equal(dueClassic.workload.lessons.legacyDelayed, 2);
     const transfers = await call(server, 'transfers');
     const cafeAnswer = await call(server, 'transfers', {
-      profileId: transfers.profileId, version: transfers.version, requestId: randomUUID(), exerciseId: 'transfer-cafe-soup', answer: 'をください',
+      profileId: transfers.profileId, attemptContext: transfers.attemptContext, version: transfers.version, requestId: randomUUID(), exerciseId: 'transfer-cafe-soup', answer: 'をください',
     });
     assert.equal(cafeAnswer.result.correct, true);
     assert.equal((await report()).workload.lessons.legacyDelayed, 1);

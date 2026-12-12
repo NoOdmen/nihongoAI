@@ -47,7 +47,7 @@ test('Отложенная проверка N5 после трёх блоков 
     const snapshot = await get('progress/export');
     const initial = await get('transfers');
     const attempt = {
-      profileId, version: initial.version, checkVersion: catalog.version,
+      profileId, attemptContext: initial.attemptContext, version: initial.version, checkVersion: catalog.version,
       exerciseId: check.exercise.id, answer: check.exercise.answers[0],
     };
     assert.equal(scheduled(initial.schedule), undefined);
@@ -103,6 +103,8 @@ test('Отложенная проверка N5 после трёх блоков 
     assert.equal(plan.steps[0].kind, 'transfers');
     assert.equal(plan.steps[0].limit, 1);
     const opened = await get('transfers');
+    await post('transfers', { ...attempt, requestId: randomUUID() }, 409);
+    attempt.attemptContext = opened.attemptContext;
     assert.equal(scheduled(opened.schedule).status, 'due');
     const unit = opened.units.find(item => item.id === check.topicId);
     assert.deepEqual(unit.examples, []);
@@ -269,7 +271,7 @@ test('Двенадцать проверок N5 делят бюджет «Сег�
       assert.equal(exercise.checkVersion, version);
       assert.equal(Object.hasOwn(exercise, 'answers'), false);
       const attempt = {
-        profileId, version: opened.version, checkVersion: version,
+        profileId, attemptContext: opened.attemptContext, version: opened.version, checkVersion: version,
         exerciseId: exercise.id, answer: authored.exercise.answers[0], requestId: randomUUID(),
       };
       const otherVersion = catalogs.find(item => item.version !== version).version;
@@ -320,9 +322,9 @@ test('N2 и N1 назначают отложенное письмо по сво�
     server = await launch(root, profile);
     const { profileId } = await get('session');
     const before = await get('progress/export');
-    const { version } = await get('transfers');
+    let { version, attemptContext } = await get('transfers');
     const answerPayload = ({ exercise }, answer = exercise.answers[0]) => ({
-      profileId, version, checkVersion: checks.version, exerciseId: exercise.id, requestId: randomUUID(), answer,
+      profileId, attemptContext, version, checkVersion: checks.version, exerciseId: exercise.id, requestId: randomUUID(), answer,
     });
     const row = (snapshot, unit) => snapshot.schedule.find(item => item.exerciseId === unit.exercise.id);
     const toAge = [];
@@ -372,6 +374,7 @@ test('N2 и N1 назначают отложенное письмо по сво�
       assert.deepEqual(publicUnit.exercises[0], { id: unit.exercise.id, kind: 'input',
         prompt: unit.exercise.prompt, ja: '', checkVersion: checks.version, multiline: true });
     }
+    attemptContext = due.attemptContext;
     const reviewPayload = answerPayload(n1, unknown);
     const review = await post('transfers', reviewPayload);
     assert.deepEqual(review.result, { correct: false, status: 'review' });
@@ -379,6 +382,7 @@ test('N2 и N1 назначают отложенное письмо по сво�
     await server.stop();
     server = await launch(root, profile);
     const reopened = await get('transfers');
+    attemptContext = reopened.attemptContext;
     assert.equal(row(reopened, n1).result.status, 'review');
     assert.equal(reopened.units.find(item => item.id === n1.topicId).review.answer, unknown);
     assert.equal(row(reopened, n2).status, 'due');

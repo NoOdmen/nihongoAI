@@ -45,6 +45,7 @@ try {
   const [first, second, third] = hiragana.exercises;
   await page.goto(server.url + '/#/');
   await button('Я не знаю японский вообще').click();
+  await page.getByText('Выбрать другой шаг', { exact: true }).click();
   await page.getByRole('link', { name: 'Начать с каны', exact: true }).click();
   await heading('Кана и первые фразы').waitFor();
   await page.locator('#foundation-units [data-foundation-unit]').nth(2).waitFor();
@@ -83,6 +84,10 @@ try {
   const port = new URL(server.url).port;
   await server.stop();
   server = await launch(build, profile, port);
+  await answerChoice('いお').check();
+  await button('Проверить ответ').click();
+  await page.locator('[data-supplemental-error]').filter({ hasText: 'Занятие изменилось' }).waitFor();
+  assert.equal((await get('progress/export')).foundations.attempts.length, 2);
   await page.reload();
   assert.deepEqual((await get('foundations')).solvedIds, [second.id]);
   await heading(first.prompt).waitFor();

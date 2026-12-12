@@ -2433,13 +2433,14 @@ async function loadFoundations(active, focus = false) {
     }
     const transfer = active.page === 'transfers';
     if (typeof data.version !== 'string' || !Array.isArray(data.units) || !Array.isArray(data.solvedIds) ||
+        !data.attemptContext || (!transfer && !data.attemptRevisions) ||
         (transfer && !Array.isArray(data.schedule))) {
       active.error = 'Сервер вернул некорректный тренажёр.';
       return;
     }
     const previous = practiceWorkspaces.get(active.page);
-    if (previous?.profileId !== profileId || previous.version !== data.version) {
-      practiceWorkspaces.set(active.page, { profileId, version: data.version, attempts: new Map(), solved: new Set() });
+    if (previous?.profileId !== profileId || previous.version !== data.version || previous.context !== data.attemptContext) {
+      practiceWorkspaces.set(active.page, { profileId, version: data.version, context: data.attemptContext, attempts: new Map(), solved: new Set() });
     }
     active.workspace = practiceWorkspaces.get(active.page);
     data.solvedIds.forEach(id => active.workspace.solved.add(id));
@@ -2558,6 +2559,8 @@ async function answerFoundation(active, answer) {
   if (!attempt.pending) {
     attempt.answer = answer;
     attempt.pending = {
+      attemptContext: active.data.attemptContext,
+      attemptRevision: active.page === 'foundations' ? active.data.attemptRevisions[question.id] ?? 0 : undefined,
       requestId: crypto.randomUUID(), answer, checkVersion: question.checkVersion, activeAnswerMs: answerTimer?.take(),
     };
   }
@@ -2579,6 +2582,8 @@ async function answerFoundation(active, answer) {
         exerciseId: question.id,
         answer: pending.answer,
         requestId: pending.requestId,
+        attemptContext: pending.attemptContext,
+        attemptRevision: pending.attemptRevision,
         checkVersion: pending.checkVersion,
         activeAnswerMs: pending.activeAnswerMs,
       }),
@@ -2593,6 +2598,7 @@ async function answerFoundation(active, answer) {
     recordSessionAnswer(sessionBudget, profileId, question.id);
     data.solvedIds.forEach(id => workspace.solved.add(id));
     if (current()) {
+      if (active.page === 'foundations') active.data.attemptRevisions[question.id] = data.attemptRevision;
       if (pending.checkVersion) {
         const scene = active.data.units.find(item => item.exercises.includes(question));
         if (scene) scene.review = data.result.status === 'review' ? { answer: pending.answer } : null;
@@ -2604,7 +2610,7 @@ async function answerFoundation(active, answer) {
   } catch (error) {
     if (!sameWorkspace()) return;
     if ([401, 403, 404, 409].includes(error.status)) {
-      workspace.attempts.delete(question.id);
+      attempt.pending = null;
       if (current()) {
         Object.assign(active, { data: null, round: null, unit: null, error: error.message });
         renderFoundations(active, '[data-supplemental-error]');

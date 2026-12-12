@@ -27,21 +27,31 @@ test('Ответ по кане сохраняется один раз, а тре
   try {
     server = await launch(root, profile);
     const before = await get('progress/export');
-    const { profileId, version, units, solvedIds } = await get('foundations');
+    const { profileId, version, units, solvedIds, attemptContext, attemptRevisions } = await get('foundations');
     assert.deepEqual(solvedIds, []);
     assert.equal(units.length, 3);
     assert.equal(profileId, (await get('session')).profileId);
     const options = units[0].exercises[0].options;
     assert.ok(options.includes('あ'));
-    const body = { profileId, version, exerciseId: 'hiragana-letter-a', answer: 'あ', requestId: randomUUID() };
+    assert.deepEqual(attemptRevisions, {});
+    const body = { profileId, version, attemptContext, attemptRevision: 0, exerciseId: 'hiragana-letter-a', answer: 'あ', requestId: randomUUID() };
     assert.equal((await submit({ ...body, answer: 'unknown' })).status, 400);
     assert.equal((await submit({ ...body, version: 'foundations-v0' })).status, 409);
     assert.equal((await submit({ ...body, exerciseId: 'unknown' })).status, 404);
     const wrong = { ...body, requestId: randomUUID(), answer: options.find(option => option !== 'あ') };
+    assert.equal((await submit({ ...body, attemptContext: undefined })).status, 409);
+    assert.equal((await submit({ ...body, attemptRevision: undefined })).status, 409);
+    const rival = { ...wrong, requestId: randomUUID() };
+    const pair = await Promise.all([submit(wrong), submit(rival)]);
+    assert.deepEqual(pair.map(item => item.status).sort(), [200, 409]);
+    if (pair[1].status === 200) wrong.requestId = rival.requestId;
     const incorrect = await submit(wrong);
     assert.equal(incorrect.status, 200);
     assert.equal(incorrect.data.result.correct, false);
     assert.deepEqual(incorrect.data.solvedIds, []);
+    assert.equal((await submit(body)).status, 409);
+    body.attemptRevision = incorrect.data.attemptRevision;
+    assert.equal(body.attemptRevision, (await get('foundations')).attemptRevisions[body.exerciseId]);
     const [accepted, replay] = await Promise.all([submit(body), submit(body)]);
     assert.equal(accepted.status, 200);
     assert.deepEqual(replay, accepted);
@@ -65,7 +75,11 @@ test('Ответ по кане сохраняется один раз, а тре
     await server.stop();
     server = await launch(root, profile, port);
     assert.deepEqual((await get('foundations')).solvedIds, ['hiragana-letter-a']);
-    assert.deepEqual(await submit(body), accepted);
+    assert.equal((await submit(body)).status, 409);
+    const reopened = await get('foundations');
+    assert.notEqual(reopened.attemptContext, attemptContext);
+    assert.deepEqual(await submit({ ...body, attemptContext: reopened.attemptContext }), accepted);
+    assert.equal((await get('progress/export')).foundations.attempts.length, 2);
   } finally {
     await Promise.all([server?.stop(), peer?.stop()]);
     await rm(workspace, { recursive: true, force: true, maxRetries: 3 });

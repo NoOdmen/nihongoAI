@@ -50,7 +50,7 @@ test('Отложенная проверка открывается по срок
     assert.deepEqual(locked.solvedIds, []);
     assert.equal(locked.schedule.length, 3);
     assert.ok(locked.schedule.every(item => item.status === 'locked' && item.dueAt === null));
-    const answer = { profileId, version: locked.version, exerciseId: schedule(locked).exerciseId, answer: 'ですか', requestId: randomUUID() };
+    const answer = { profileId, attemptContext: locked.attemptContext, version: locked.version, exerciseId: schedule(locked).exerciseId, answer: 'ですか', requestId: randomUUID() };
     assert.equal((await post(answer)).status, 409);
 
     for (const [exerciseId, value] of [
@@ -118,7 +118,11 @@ test('Отложенная проверка открывается по срок
     assert.deepEqual((await call(peer, 'transfers')).data.solvedIds, []);
     await server.stop();
     server = await launch(root, profile);
-    assert.deepEqual(await get('transfers'), done);
+    const reopened = await get('transfers');
+    assert.notEqual(reopened.attemptContext, done.attemptContext);
+    assert.deepEqual(reopened, { ...done, attemptContext: reopened.attemptContext });
+    assert.equal((await post(answer)).status, 409);
+    answer.attemptContext = reopened.attemptContext;
     assert.deepEqual(await post(answer), accepted);
     const restored = await get('progress/export');
     assert.deepEqual(restored.attempts, before.attempts);
@@ -185,7 +189,7 @@ test('Отложенная практика Sensei входит в Сегодн�
     assert.deepEqual((await get('study-plan?mode=today')).transfers, { due: 0, nextDueAt: item.dueAt });
     assert.equal((await get('study-plan')).transfers, undefined);
 
-    const answer = { profileId: original.profileId, version: original.version, exerciseId: item.exerciseId,
+    const answer = { profileId: original.profileId, attemptContext: original.attemptContext, version: original.version, exerciseId: item.exerciseId,
       answer: '温かい紅茶を二杯お願いします。', requestId: randomUUID() };
     assert.equal((await post(answer)).status, 409);
     assert.equal((await post({ ...answer, answer: 'よくわかりません。' })).status, 409);
@@ -199,6 +203,8 @@ test('Отложенная практика Sensei входит в Сегодн�
     }
     server = await launch(root, profile);
     const ready = await get('transfers');
+    assert.equal((await post(answer)).status, 409);
+    answer.attemptContext = ready.attemptContext;
     assert.deepEqual(conversationRows(ready), [{ ...item, status: 'due', dueAt: new Date(aged + 72 * hour).toISOString() }]);
     const unit = ready.units.find(row => row.id === item.lessonId);
     assert.match(unit.intro, /киоск/u);
@@ -337,7 +343,7 @@ test('Отложенные проверки встречи и кафе деля�
     assert.equal(manual.minutes, 10);
     assert.equal(manual.transfers, undefined);
 
-    const input = (exerciseId, answer) => ({ profileId: due.profileId, version: due.version, exerciseId, answer,
+    const input = (exerciseId, answer) => ({ profileId: due.profileId, attemptContext: due.attemptContext, version: due.version, exerciseId, answer,
       requestId: randomUUID() });
     const post = body => call(server, 'transfers', body);
     const correct = input(meetingId, intended);

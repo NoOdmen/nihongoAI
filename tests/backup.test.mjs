@@ -80,10 +80,11 @@ test('онлайн-копия сохраняет маршрут, начальн�
     const foundationAttempts = [];
     for (const [answer, correct] of [['い', false], ['あ', true]]) {
       const requestId = randomUUID();
+      const { attemptContext, attemptRevisions } = await (await fetch(server.url + '/api/foundations')).json();
       const response = await fetch(server.url + '/api/foundations', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ profileId, version: foundationVersion, exerciseId: foundationExerciseId, answer, requestId }),
+        body: JSON.stringify({ profileId, attemptContext, attemptRevision: attemptRevisions[foundationExerciseId] ?? 0, version: foundationVersion, exerciseId: foundationExerciseId, answer, requestId }),
       });
       assert.equal(response.status, 200);
       const { result, solvedIds } = await response.json();

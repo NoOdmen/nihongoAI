@@ -114,7 +114,9 @@ test('Проверки общения скрывают подсказки и р�
     const meetingDone = await ok(server, path, submit(confirm, 'やっぱり午後四時にしましょう。それで大丈夫です。'));
     assert.deepEqual(meetingDone.assessmentReport.steps.map(({ status }) => status), ['confirmed', 'confirmed', 'mismatch']);
     assert.deepEqual(await ok(server, practiceRoute), practiceAfterHint);
-    assert.deepEqual(await ok(server, 'transfers'), ordinaryProjection);
+    const refreshed = await ok(server, 'transfers');
+    assert.notEqual(refreshed.attemptContext, ordinaryProjection.attemptContext);
+    assert.deepEqual(refreshed, { ...ordinaryProjection, attemptContext: refreshed.attemptContext });
     const archived = await ok(server, 'progress/export');
     assert.deepEqual(archived.attempts, openingExport.attempts);
     assert.deepEqual(archived.memory, openingExport.memory);

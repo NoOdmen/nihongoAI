@@ -44,8 +44,9 @@ test('После вводного курса новичку доступны в�
   await request('learning-entry', { profileId, path: 'beginner', previousLevel: null }, 'PUT');
   const foundations = JSON.parse(await readFile(join(knowledge, 'foundations.json'), 'utf8'));
   assert.equal((await request('study-plan?mode=today')).steps[0].kind, 'foundations');
+  const { attemptContext } = await request('foundations');
   for (const unit of foundations.units) for (const item of unit.exercises) {
-    await request('foundations', { profileId, version: foundations.version, requestId: randomUUID(),
+    await request('foundations', { profileId, attemptContext, attemptRevision: 0, version: foundations.version, requestId: randomUUID(),
       exerciseId: item.id, answer: item.answers[0] });
   }
   for (const lesson of course.lessons) for (const item of lesson.exercises) {

@@ -243,8 +243,8 @@ test('Сводка N5 считает отложенную проверку те�
       count: 1, transfer: { ...transfer, status: 'due', dueAt },
     });
 
-    const { version } = await call(server, 'transfers');
-    const answer = { profileId, version, checkVersion, exerciseId: check.exercise.id, answer: check.exercise.answers[0],
+    const { version, attemptContext } = await call(server, 'transfers');
+    const answer = { profileId, attemptContext, version, checkVersion, exerciseId: check.exercise.id, answer: check.exercise.answers[0],
       requestId: randomUUID() };
     const review = await call(server, 'transfers', {
       ...answer, requestId: randomUUID(), answer: 'あのマフラーの持ち主はどなたですか。',

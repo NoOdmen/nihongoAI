@@ -1870,13 +1870,19 @@ async function localFoundations(request) {
   if (!progress.foundationProgress) throw new RequestError(501, 'Тренажёр каны доступен в локальном профиле.');
   const profileId = progress.profileId();
   const { version, units } = foundations;
-  if (request.method === 'GET') return { profileId, version, units, solvedIds: progress.foundationProgress(version) };
+  const context = attemptContext([profileId, 'foundations', version]);
+  if (request.method === 'GET') return { profileId, version, units, attemptContext: context, ...progress.foundationState(version) };
   const { input, question } = await readSupplementalAttempt(request, profileId, foundations);
   const result = gradeSupplemental(question, input.answer);
+  if (input.attemptContext !== context || !Number.isSafeInteger(input.attemptRevision) || input.attemptRevision < 0) {
+    throw new RequestError(409, 'Занятие изменилось. Откройте раздел ещё раз.', 'stale_session');
+  }
   if (!progress.recordFoundationAttempt({
+    profileId, attemptRevision: input.attemptRevision,
     requestId: input.requestId, exerciseId: input.exerciseId, contentVersion: version, answer: input.answer, correct: result.correct,
-  })) throw new RequestError(409, 'Попытка с этим идентификатором уже сохранена.');
-  return { profileId, result, solvedIds: progress.foundationProgress(version) };
+  })) throw new RequestError(409, 'Ответ уже изменился. Обновите тренажёр.', 'practice_changed');
+  const { solvedIds, attemptRevisions } = progress.foundationState(version);
+  return { profileId, result, solvedIds, attemptRevision: attemptRevisions[input.exerciseId] };
 }
 
 function guidedTransfer(lessonId, now) {
@@ -1992,15 +1998,19 @@ async function localTransfers(request) {
   if (!progress.transferStatus) throw new RequestError(501, 'Отложенные проверки доступны в локальном профиле.');
   const profileId = progress.profileId();
   const { version } = transferCourse;
+  const context = attemptContext([profileId, 'transfers', version]);
   if (request.method === 'GET') {
     const rows = currentTransferSchedule();
     return {
-      profileId, version, solvedIds: solvedTransfers(rows),
+      profileId, version, attemptContext: context, solvedIds: solvedTransfers(rows),
       schedule: rows,
       units: rows.filter(item => item.status === 'due').map(publicTransferUnit),
     };
   }
   const input = await readSupplementalInput(request, profileId, version);
+  if (input.attemptContext !== context || profileId !== progress.profileId()) {
+    throw new RequestError(409, 'Профиль или проверка изменились. Обновите задание.', 'stale_session');
+  }
   const now = new Date();
   if (input.exerciseId.startsWith('sensei-transfer-')) return submitSenseiTransfer(input, profileId, now);
   if (input.exerciseId.startsWith(senseiRepairPrefix)) return submitSenseiRepairTransfer(input, profileId, now);

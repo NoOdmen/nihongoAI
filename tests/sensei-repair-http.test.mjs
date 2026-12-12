@@ -84,7 +84,7 @@ test('Разбор Sensei сохраняет исправление и назн�
     const item = waiting.schedule.find(entry => entry.senseiRepair === originalExerciseId);
     assert.equal(item.status, 'waiting');
     assert.ok(!waiting.units.some(unit => unit.id === item.exerciseId));
-    const followup = { profileId, version: waiting.version, exerciseId: item.exerciseId,
+    const followup = { profileId, attemptContext: waiting.attemptContext, version: waiting.version, exerciseId: item.exerciseId,
       answer: '姉は先生です。', requestId: randomUUID() };
     assert.equal((await call('transfers', followup)).status, 409);
     {
@@ -98,6 +98,7 @@ test('Разбор Sensei сохраняет исправление и назн�
     const today = await ok('study-plan?mode=today');
     assert.equal(today.transfers.due, 1);
     const due = await ok('transfers');
+    followup.attemptContext = due.attemptContext;
     const unit = due.units.find(entry => entry.id === item.exerciseId);
     assert.ok(unit);
     assert.equal(unit.exercises.length, 1);
