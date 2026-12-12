@@ -10,7 +10,7 @@ import { coverageTopicSkills } from './lib/course-coverage.mjs';
 import { applyRecoveryAction, recoveryView } from './lib/recovery-flow.mjs';
 import { gradeRecoveryPractice, publicRecoveryPractice, recoveryPracticeKey } from './lib/recovery-practice.mjs';
 import { nextRecoveryPracticeVariant } from './lib/recovery-practice-variants.mjs';
-import { selectCourseContinuation, selectRecoveryNextStep } from './lib/recovery-next-step.mjs';
+import { coursePracticeRoute, selectCourseContinuation, selectRecoveryNextStep } from './lib/recovery-next-step.mjs';
 import { publicRecoveryTransfer } from './lib/recovery-transfer.mjs';
 import { confirmsTopic, recentTopicProbes, supportingRecoveryPractice } from './lib/recovery-prerequisites.mjs';
 import { gradeSpeaking, openSpeakingReviews } from './lib/recovery-speaking.mjs';
@@ -702,22 +702,32 @@ function planFromState(state, minutes, mode, reviewOnly) {
   const transfers = useTodayQueue && progress.transferStatus ? currentTransferSchedule() : undefined;
   const entry = progress.learningEntry?.();
   const beginnerFoundations = remainingBeginnerFoundations(entry);
-  const practice = progress.recoveryPracticeProgress;
-  const courseStep = (level, attemptRevision) => selectCourseContinuation({
-    topics: recoveryBank.topics, level, attemptRevision, completed: state.completed,
-    checks: recoveryTransfers.byTopic, blocks: recoveryPractice.blocks,
-    passed: practice.passed, latest: block => practice.latest(block.id, block.version),
-  });
-  const continuation = !reviewOnly && practice
-    ? courseStep('N4', block => practice.revision(block.id, block.version)) : undefined;
-  let recoveryStep = continuation || entry?.path === 'returning'
+  const continuation = reviewOnly ? undefined : activeRecoveryCourseStep(state, entry);
+  const recoveryStep = continuation || entry?.path === 'returning'
     ? nextRecoveryStep(entry?.previousLevel, continuation) : undefined;
-  if (!recoveryStep && !reviewOnly && practice && entry?.path === 'beginner' &&
-      course.lessons.every(lesson => state.completed.includes(lesson.id))) {
-    recoveryStep = courseStep('N5');
-  }
   return buildStudyPlan({ course, state, memory: progress.cardStudyQueue?.() ?? null, minutes, mode, transfers, beginnerFoundations,
     recoveryStep, reviewOnly, guidedLessonIds: [...lessonRoutes.keys()] });
+}
+
+function recoveryCourseRoute(topic, writtenOnly = false) {
+  const written = recoveryTransfers.byTopic.get(topic.id)?.requiredBlocks;
+  return coursePracticeRoute({ topic, written, writtenOnly, byTopicSkill: recoveryPractice.byTopicSkill,
+    voiceAvailable: voiceAvailability.transcription });
+}
+
+function activeRecoveryCourseStep(state, entry, writtenOnly = false) {
+  const practice = progress.recoveryPracticeProgress;
+  if (!practice) return undefined;
+  const courseStep = (level, attemptRevision) => selectCourseContinuation({
+    topics: recoveryBank.topics, level, attemptRevision, completed: state.completed,
+    getRoute: topic => recoveryCourseRoute(topic, writtenOnly), blocks: recoveryPractice.blocks,
+    passed: practice.passed, latest: block => practice.latest(block.id, block.version),
+  });
+  const continuation = courseStep('N4', block => practice.revision(block.id, block.version));
+  if (continuation) return continuation;
+  if (entry?.path === 'beginner' && course.lessons.every(lesson => state.completed.includes(lesson.id))) {
+    return courseStep('N5');
+  }
 }
 
 function nextRecoveryStep(previousLevel, continuation) {
@@ -1720,10 +1730,16 @@ async function localRecoveryPractice(request) {
   }
   const delayed = recoveryTransfers.byTopic.get(block.topicId);
   const delayedCheck = delayed && progress.recoveryTransferProgress.status(delayed);
-  const steps = delayed?.requiredBlocks ?? [];
+  const courseRoute = recoveryCourseRoute(recoveryBank.topics.get(block.topicId));
+  const steps = courseRoute?.steps ?? [];
   const position = steps.findIndex(item => item.id === base.id);
   const next = steps.slice(position + 1).find(item => !store.passed(item));
   const nextBlock = position < 0 ? null : recoveryPractice.blocks.get(next?.id);
+  const isMedia = block.skillId === 'listening' || block.skillId === 'speaking';
+  const fallback = position >= 0 && isMedia && !nextBlock
+    ? activeRecoveryCourseStep(progress.snapshot(), progress.learningEntry?.(), true) : null;
+  const skipBlock = isMedia ? nextBlock ?? recoveryPractice.blocks.get(fallback?.blockId) : null;
+  const speakingPending = courseRoute?.unavailableSpeaking && !store.passed(courseRoute.unavailableSpeaking);
   const glossary = recoveryGlossary.forBlock(base.id);
   const textAlternative = recoveryTextAlternative(block.topicId, block.skillId);
   const deck = recoveryVariants.byBase.get(base.id);
@@ -1743,7 +1759,10 @@ async function localRecoveryPractice(request) {
     ...(delayedCheck ? { delayedCheck: { topicId: delayed.topicId,
       requiredSkills: delayed.requiredBlocks.map(({ skillId }) => skillId), ...delayedCheck } } : {}),
     ...(position >= 0 ? { route: { position: position + 1, total: steps.length,
-      ...(nextBlock ? { next: { id: nextBlock.id, title: nextBlock.title } } : {}) } } : {}),
+      ...(nextBlock ? { next: { id: nextBlock.id, title: nextBlock.title } } : {}),
+      ...(position === courseRoute.written.length - 1 ? { lastWritten: true } : {}),
+      ...(skipBlock ? { skip: { id: skipBlock.id, title: skipBlock.title } } : {}),
+      ...(speakingPending ? { speakingPending: true } : {}) } } : {}),
     ...(block.exercise.spoken ? { voice: voiceAvailability } : {}),
   };
 }

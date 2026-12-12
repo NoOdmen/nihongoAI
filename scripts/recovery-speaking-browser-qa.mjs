@@ -444,9 +444,46 @@ try {
     assert.deepEqual(await api('progress/export'), beforeReading);
     await page.unroute(media);
   }
+
+  const topic = 'n4-plain-forms-and-plans';
+  const n4Voice = previous.blocks.find(block => block.topicId === topic);
+  const n4Listening = JSON.parse(await readFile(join(root, 'knowledge', 'recovery-listening.json'), 'utf8'))
+    .blocks.find(block => block.topicId === topic);
+  for (const item of [...pilotBlocks.filter(block => block.topicId === topic && ['grammar', 'reading'].includes(block.skillId)), n4Listening]) {
+    const view = await api('recovery-practice?block=' + item.id);
+    const response = await page.request.post(server.url + '/api/recovery-practice', { data: {
+      profileId, blockId: item.id, version: view.block.version, exerciseId: view.block.exercise.id,
+      requestId: randomUUID(), attemptContext: view.attemptContext, attemptRevision: view.attemptRevision,
+      answer: item.exercise.answers[0],
+    } });
+    assert.equal(response.status(), 200);
+  }
+  const beforeCourseSpeech = await api('progress/export');
+  await page.goto(server.url + '/#/sensei/session?minutes=10');
+  const planned = page.locator('[data-sensei-session-next][href*="' + n4Voice.id + '"]');
+  await activate(planned);
+  assert.match(page.url(), /from=course/u);
+  await activate(button('Попробовать'));
+  const simulatedError = 'Локальное распознавание сейчас недоступно.';
+  await page.route('**/api/recovery/speaking-preview', route => {
+    assert.equal(route.request().headers()['x-nihongo-block-id'], n4Voice.id);
+    return route.fulfill({ status: 503, json: { error: simulatedError } });
+  });
+  await record();
+  await activate(button('Распознать запись'));
+  await voice().getByText(simulatedError, { exact: true }).waitFor();
+  assert.equal(await confirm().count(), 0);
+  await practice().getByRole('link', { name: 'Перейти к практике письма', exact: true }).waitFor();
+  await activate(practice().getByRole('link', { name: 'Пропустить и открыть повторение', exact: true }));
+  const reviews = page.getByRole('link', { name: 'Только повторение', exact: true });
+  await reviews.waitFor();
+  assert.equal(await reviews.getAttribute('aria-current'), 'true');
+  assert.match(await page.locator('[data-sensei-budget]').innerText(), /Осталось 10 мин/u);
+  assert.deepEqual(await api('progress/export'), beforeCourseSpeech);
+
   await assertNoOverflow();
   assert.deepEqual(errors, []);
-  console.log('На 320 px проверены подтверждение речи, отказ микрофона, сбой аудио и текстовый переход в пилотах N5 и N4.');
+  console.log('На 320 px проверены подтверждение речи, отказ микрофона, сбой аудио и выход из голосового шага плана без зачёта и списания минут.');
 } finally {
   await browser?.close();
   await server?.stop();

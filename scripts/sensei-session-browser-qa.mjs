@@ -354,7 +354,7 @@ async function continuationScenario(page, course) {
   try {
     await desktop.goto(server.url + '/#/today');
     await use(desktop.locator('[data-today-primary]'));
-    await desktop.getByText(/Блок 2 из 3/u).waitFor();
+    await desktop.getByText(/Блок 2 из 4/u).waitFor();
     await use(button(desktop, 'Попробовать'));
     await desktop.getByRole('radio', { name: 'Тай и Ан', exact: true }).check();
     await use(button(desktop, 'Проверить ответ'));
@@ -363,12 +363,21 @@ async function continuationScenario(page, course) {
   await page.goto(server.url + '/#/today');
   await use(page.locator('[data-today-primary]'));
   await page.reload();
-  await workspace.getByText(/Блок 3 из 3/u).waitFor();
+  await workspace.getByText(/Блок 3 из 4/u).waitFor();
   await answer({ text: '先生じゃありません。生徒です。' });
   await workspace.locator('[data-recovery-delayed-check] time').waitFor();
-  await use(workspace.getByRole('link', { name: 'К дневному плану' }));
+  const hearing = workspace.getByRole('link', { name: /^Дальше ·/u });
+  assert.match(await hearing.getAttribute('href'), /practice-minna-listen-identity/u);
+  await use(hearing);
+  await workspace.getByText(/Блок 4 из 4/u).waitFor();
+  await use(button(workspace, 'Попробовать'));
+  const skip = workspace.getByRole('link', { name: /^Пропустить ·/u });
+  await skip.waitFor();
+  assert.ok(!(await skip.getAttribute('href')).includes('practice-minna-listen-identity'));
+  await use(skip);
+  await page.goto(server.url + '/#/today');
   await page.locator('[data-today-primary]').waitFor();
-  assert.ok(!(await page.locator('[data-today-primary]').getAttribute('href')).includes('practice-n5-identity'));
+  assert.match(await page.locator('[data-today-primary]').getAttribute('href'), /practice-minna-listen-identity/u);
   await assertWidth(page, 320);
 }
 

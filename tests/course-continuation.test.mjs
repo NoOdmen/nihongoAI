@@ -11,6 +11,7 @@ import { verifyCourseAssessment } from '../lib/course-assessment.mjs';
 import { loadCourseCoverage } from '../lib/course-coverage.mjs';
 import { loadRecoveryEditions } from '../lib/recovery-editions.mjs';
 import { loadRecoveryTransfers } from '../lib/recovery-transfer.mjs';
+import { coursePracticeRoute } from '../lib/recovery-next-step.mjs';
 import { launch } from '../scripts/qa-server.mjs';
 import { bindAttempt } from './fixtures/attempt.mjs';
 import { practiceBinding } from './fixtures/recovery-practice.mjs';
@@ -23,7 +24,7 @@ const coverage = loadCourseCoverage(join(knowledge, 'coverage.json'), course, ve
 const { current: bank, practice } = loadRecoveryEditions(knowledge, coverage, registry);
 const checks = loadRecoveryTransfers(knowledge, registry, bank, practice).byTopic;
 
-test('После вводного курса новичку доступны все текстовые цепочки N5 с соблюдением предпосылок', async t => {
+test('После вводного курса новичку доступны письменные цепочки и аудирование N5 с соблюдением предпосылок', async t => {
   const dir = await mkdtemp(join(tmpdir(), 'nihongo-continuation-'));
   let server = await launch(root, dir);
   t.after(async () => {
@@ -55,7 +56,9 @@ test('После вводного курса новичку доступны в�
       mode: 'lesson', exerciseId: item.id, answer: item.answers[0] }));
   }
   const targets = [...bank.topics.values()].filter(topic => topic.level === 'N5' && !topic.lessonId);
-  const remaining = new Set(targets.flatMap(topic => checks.get(topic.id).requiredBlocks.map(item => item.id)));
+  const remaining = new Set(targets.flatMap(topic => coursePracticeRoute({
+    topic, written: checks.get(topic.id).requiredBlocks, byTopicSkill: practice.byTopicSkill, voiceAvailable: false,
+  }).steps.map(item => item.id)));
   const finished = new Set(course.lessons.map(item => item.id));
   const originalCount = remaining.size;
   let previous;
@@ -90,8 +93,9 @@ test('После вводного курса новичку доступны в�
       previous = await request('recovery-practice', body);
     }
     assert.equal(previous.feedback.status, 'correct');
-    if (!previous.route.next) {
-      assert.equal(previous.delayedCheck.status, 'waiting');
+    const written = checks.get(step.topicId).requiredBlocks;
+    assert.deepEqual(previous.delayedCheck.requiredSkills, written.map(item => item.skillId));
+    if (previous.delayedCheck.status === 'waiting') {
       finished.add(step.topicId);
     }
   }
