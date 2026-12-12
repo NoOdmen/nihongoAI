@@ -85,6 +85,8 @@ const libraryAnswerModes = {
   unknown: 'Способ ввода не зафиксирован',
 };
 let pendingCardDraft;
+const retainedCardEditors = new Map();
+const retainedCardCollections = new Map();
 let annotationsView;
 let annotationEditor;
 let annotationWorkspace;
@@ -2044,6 +2046,8 @@ function render(focus = true) {
     ? { cards: [], filter: {}, collections: null, collectionId: '', hasMore: false,
         loaded: false, busy: false, screen: null, notice: '', error: '' } : null;
   const draft = cardLibrary && pendingCardDraft?.profileId === offline.profileId ? pendingCardDraft : null;
+  const retainedCard = cardLibrary && !draft && retainedCardEditors.get(offline.profileId);
+  if (retainedCard) retainedCardEditors.delete(offline.profileId);
   pendingCardDraft = null;
   knowledgeLibrary = page === 'library' ? { ...route, profileId: offline.profileId, items: [], error: '', busy: true } : null;
   offlineReading = page === 'library-offline' ? { ...route, copies: [], offset: 0, busy: true, error: '', notice: '' } : null;
@@ -2131,8 +2135,12 @@ function render(focus = true) {
     void loadCards(cardsView);
   }
   if (draft) {
-    cardLibrary.screen = { mode: 'edit', draft: draft.values, fromLibrary: draft.origin };
+    cardLibrary.screen = { mode: 'edit', draft: draft.values, fromLibrary: draft.origin, context: cardContext(draft) };
     if (draft.values.prompt.length > 2000) cardLibrary.error = libraryPromptLimit;
+    renderCardLibrary(cardLibrary);
+  } else if (retainedCard) {
+    Object.assign(cardLibrary, retainedCard);
+    cardLibrary.error = 'Черновик сохранён. Проверьте текущий профиль и карточку перед записью.';
     renderCardLibrary(cardLibrary);
   } else if (cardLibrary) void loadCardLibrary(cardLibrary);
   if (knowledgeLibrary) void loadKnowledgeLibrary(knowledgeLibrary,
@@ -3360,8 +3368,10 @@ function cardEditor(screen) {
       ${cardEditorDetails(screen, details)}
       <div class="actions">
         ${screen.stale
-          ? '<button type="button" class="button primary" data-action="card-library-reload">Загрузить текущую версию</button>'
+          ? `<button type="button" class="button primary" data-action="card-library-reload">${screen.card ? 'Загрузить текущую версию' : 'Проверить профиль'}</button>`
           : '<button type="submit" class="button primary">Сохранить</button>'}
+        ${!screen.stale && screen.savedDraft ?
+          '<button type="button" class="button outline" data-action="card-library-draft">Вернуть черновик</button>' : ''}
         ${!screen.stale && reversibleCard(screen.card) ?
           '<button type="button" class="button outline" data-action="card-library-reverse">Создать обратную карточку</button>' : ''}
         <button type="button" class="button outline" data-action="card-library-cancel">Отмена</button>
@@ -3422,18 +3432,27 @@ async function loadCardLibrary(active, { append = false, focus } = {}) {
   if (!active.loaded) main.querySelector('#card-library-results').innerHTML = cardLibraryResults(active);
   try {
     const params = new URLSearchParams({ ...active.filter, offset, limit: 30 });
-    if (!active.collections) void loadCardCollections(active);
     const result = await request('cards/editor?' + params);
     if (cardLibrary !== active) return;
     if (!cardSnapshotMatchesSession(result)) await loadAppSession();
     if (cardLibrary !== active) return;
     verifyCardSnapshot(result);
     if (append && result.attemptContext !== active.context?.attemptContext) return loadCardLibrary(active, { focus: '#card-search' });
+    const refreshCollections = active.collectionContext && active.collectionContext.attemptContext !== result.attemptContext;
+    if (refreshCollections) retainCardCollectionDraft(active);
     const { cards, hasMore } = result;
     active.cards = append ? [...active.cards, ...cards] : cards;
     active.context = cardContext(result);
     active.hasMore = hasMore;
     active.loaded = true;
+    if (refreshCollections) {
+      active.collectionContext = null;
+      active.collections = null;
+      renderCardCollections(active);
+      if (await loadCardCollections(active)) return loadCardLibrary(active, { focus });
+    } else if (!active.collections) {
+      void loadCardCollections(active);
+    }
   } catch (error) {
     active.unsupported = error.status === 501;
     active.error = error.status ? error.message : 'Не удалось загрузить карточки. Попробуйте ещё раз.';
@@ -3447,17 +3466,72 @@ function renderCardCollections(active, focus) {
   if (cardLibrary !== active) return;
   const controls = main.querySelector('#card-collection-controls');
   controls.innerHTML = collectionControls(active, escape);
+  if (active.collectionContext && retainedCardCollections.has(active.collectionContext.profileId)) {
+    controls.querySelector('#card-collection-form .actions')?.insertAdjacentHTML('beforeend',
+      '<button type="button" class="button outline" data-action="card-collection-draft">Вернуть черновик подборки</button>');
+  }
   if (focus) controls.querySelector(focus)?.focus();
 }
 
 async function loadCardCollections(active) {
   try {
-    const { collections } = await request('cards/collections');
+    const result = await request('cards/collections');
+    if (cardLibrary !== active) return false;
+    if (!cardSnapshotMatchesSession(result)) await loadAppSession();
     if (cardLibrary !== active) return;
+    verifyCardSnapshot(result);
+    const { collections } = result;
+    const synchronizing = Boolean(active.collectionId);
     active.collections = collections;
-    if (!collections.some(item => item.id === active.collectionId)) active.collectionId = '';
+    active.collectionContext = cardContext(result);
+    if (synchronizing) applyCardCollectionSelection(active, collections.find(item => item.id === active.collectionId));
     renderCardCollections(active);
+    return synchronizing;
   } catch { /* The existing library and its ad hoc search are available independently. */ }
+  return false;
+}
+
+function applyCardCollectionSelection(active, collection) {
+  active.collectionId = collection?.id ?? '';
+  active.filter = collection?.filter ?? {};
+  applyCardFilter(main.querySelector('#card-search-form'), active.filter);
+}
+
+function retainCardCollectionDraft(active) {
+  const profileId = active?.collectionContext?.profileId;
+  const form = main.querySelector('#card-collection-form');
+  if (!profileId || !form) return;
+  const selected = active.collections.find(item => item.id === active.collectionId);
+  const name = form.elements.name.value.trim();
+  const filter = readCardFilter(main.querySelector('#card-search-form'));
+  const currentFilter = selected?.filter ?? {};
+  if (name === (selected?.name ?? '') &&
+      Object.keys({ ...filter, ...currentFilter }).every(key => filter[key] === currentFilter[key])) return;
+  const previous = retainedCardCollections.get(profileId);
+  const pending = active.pendingCollection ??
+    (previous?.pending?.signature === JSON.stringify([name, filter]) ? previous.pending : null);
+  if (selected || name) retainedCardCollections.set(profileId, { selection: selected?.id, name, filter, pending });
+}
+
+function restoreCardCollectionDraft(active) {
+  if (!active || active.busy || !active.collectionContext || !cardSnapshotMatchesSession(active.collectionContext)) return;
+  const { profileId } = active.collectionContext;
+  const draft = retainedCardCollections.get(profileId);
+  if (!draft) return;
+  const selected = active.collections.find(item => item.id === draft.selection);
+  if (draft.selection && !selected) {
+    active.error = 'Подборка из черновика больше недоступна.';
+    renderCardLibrary(active, '#card-library-error');
+    return;
+  }
+  retainedCardCollections.delete(profileId);
+  active.collectionId = selected?.id ?? '';
+  active.filter = draft.filter;
+  active.pendingCollection = draft.pending;
+  renderCardCollections(active, '#card-collection-name');
+  main.querySelector('#card-collection-name').value = draft.name;
+  applyCardFilter(main.querySelector('#card-search-form'), draft.filter);
+  void loadCardLibrary(active, { focus: '#card-collection-name' });
 }
 
 function chooseCardCollection(active, id) {
@@ -3467,15 +3541,14 @@ function chooseCardCollection(active, id) {
   active.pendingCollection = null;
   renderCardCollections(active, '#card-collection-select');
   if (!collection) return;
-  active.filter = collection.filter;
+  applyCardCollectionSelection(active, collection);
   active.notice = '';
   active.error = '';
-  applyCardFilter(main.querySelector('#card-search-form'), active.filter);
   void loadCardLibrary(active, { focus: '#card-collection-select' });
 }
 
 async function saveCardCollection(active, action, form) {
-  if (!active?.collections || active.busy) return;
+  if (!active?.collectionContext || active.busy) return;
   const selected = active.collections.find(item => item.id === active.collectionId);
   if (action === 'remove' && !selected) return;
   const filter = readCardFilter(main.querySelector('#card-search-form'));
@@ -3484,38 +3557,43 @@ async function saveCardCollection(active, action, form) {
     form.elements.name.focus();
     return;
   }
-  const id = selected?.id ?? active.pendingCollection?.id ?? crypto.randomUUID();
-  const data = action === 'remove' ? { action, id, revision: selected.revision }
-    : { action, id, revision: selected?.revision, name, filter };
-  active.pendingCollection = selected ? null : data;
+  const signature = JSON.stringify([name, filter]);
+  const pendingId = active.pendingCollection?.signature === signature ? active.pendingCollection.id : undefined;
+  const id = selected?.id ?? pendingId ?? crypto.randomUUID();
+  const context = active.collectionContext;
+  const data = action === 'remove' ? { ...context, action, id, revision: selected.revision }
+    : { ...context, action, id, revision: selected?.revision, name, filter };
+  active.pendingCollection = selected ? null : { id, signature };
   active.notice = '';
   active.error = '';
   setCardLibraryBusy(active);
   try {
     const { collection, removed } = await postCard('cards/collections', data);
     if (cardLibrary !== active) return;
+    verifyCardSnapshot(context);
     active.pendingCollection = null;
     if (collection) {
-      active.collectionId = collection.id;
       active.collections = selected ? active.collections.map(item => item.id === collection.id ? collection : item)
-        : [...active.collections, collection];
-      active.filter = collection.filter;
+        : [...active.collections.filter(item => item.id !== collection.id), collection];
+      applyCardCollectionSelection(active, collection);
       active.notice = 'Подборка сохранена.';
     } else {
-      active.collectionId = '';
       active.collections = active.collections.filter(item => item.id !== removed);
+      active.collectionId = '';
       active.notice = 'Подборка удалена.';
     }
     renderCardCollections(active, '#card-collection-select');
     await loadCardLibrary(active, { focus: '#card-collection-select' });
   } catch (error) {
     if (cardLibrary !== active) return;
+    active.error = error.status ? error.message : 'Не удалось сохранить изменение подборки. Попробуйте ещё раз.';
     if (error.status === 409) {
+      retainCardCollectionDraft(active);
       active.pendingCollection = null;
-      await loadCardCollections(active);
+      if (await loadCardCollections(active)) return loadCardLibrary(active, { focus: '#card-library-error' });
+      if (cardLibrary !== active) return;
     }
     active.busy = false;
-    active.error = error.status ? error.message : 'Не удалось сохранить изменение подборки. Попробуйте ещё раз.';
     renderCardLibrary(active, '#card-library-error');
   }
 }
@@ -3585,29 +3663,72 @@ function captureCardEditor(screen, form) {
   screen.detailsOpen = form.querySelector('#card-editor-details').open;
 }
 
-async function openManagedCard(active, card, early = false) {
+function retainCardEditor(active) {
+  const screen = active?.screen;
+  if (screen?.mode !== 'edit' || !screen.context?.profileId) return;
+  const form = main.querySelector('#card-editor-form');
+  if (form && !active.busy) captureCardEditor(screen, form);
+  screen.stale = true;
+  retainedCardEditors.set(screen.context.profileId, { screen, pending: active.pending });
+}
+
+async function openManagedCard(active, card, action) {
+  const reloading = action === 'reload';
+  const screen = active.screen;
+  const context = reloading ? screen.context : active.context;
+  if (reloading) captureCardEditor(screen, main.querySelector('#card-editor-form'));
   setCardLibraryBusy(active);
   active.error = '';
   active.notice = '';
-  active.pending = null;
+  if (!reloading) active.pending = null;
   let focus = '#card-editor-prompt';
   try {
-    if (early) {
-      const context = active.context;
+    if (action === 'early') {
       const { answer, details } = await postCard('cards/reveal', { ...cardIdentity(card), ...context, early: true });
       if (cardLibrary !== active) return;
       verifyCardSnapshot(context);
       active.screen = { mode: 'review', card, context, answer, details };
       focus = '#managed-card-answer';
     } else {
-      const details = await request('cards/editor?' + new URLSearchParams({ cardId: card.id }));
+      const path = card ? 'cards/editor?' + new URLSearchParams({ cardId: card.id }) : 'cards/editor?limit=1';
+      const details = await request(path);
       if (cardLibrary !== active) return;
-      active.screen = { mode: 'edit', ...details };
+      if (reloading && !cardSnapshotMatchesSession(details)) await loadAppSession();
+      if (cardLibrary !== active) return;
+      verifyCardSnapshot(details);
+      if (details.profileId !== context.profileId || (!reloading && details.attemptContext !== context.attemptContext)) {
+        verifyCardSnapshot(context);
+      }
+      if (reloading && active.pending) {
+        const { body, requestId } = active.pending;
+        try {
+          await postCard('cards/editor', { ...body, ...cardContext(details), requestId, receiptOnly: true });
+          if (cardLibrary !== active) return;
+          verifyCardSnapshot(details);
+          active.pending = null;
+          active.screen = null;
+          active.notice = editorNotices[body.action];
+          return loadCardLibrary(active, { focus: '#card-library-notice' });
+        } catch (error) {
+          if (error.status !== 409 || error.code === 'stale_session') throw error;
+          active.pending = null;
+        }
+      }
+      if (card) {
+        active.screen = { mode: 'edit', card: details.card, versions: details.versions, context: cardContext(details),
+          ...(reloading ? { savedDraft: screen.savedDraft ?? screen.draft } : {}) };
+      } else {
+        if (screen.reverseOf && screen.context.attemptContext !== details.attemptContext) screen.reverseOf.stale = true;
+        screen.context = cardContext(details);
+        screen.stale = false;
+      }
     }
   } catch (error) {
     if (cardLibrary !== active) return;
     active.error = error.status ? error.message : 'Не удалось открыть карточку. Попробуйте ещё раз.';
-    if (error.status === 409 || error.status === 404) return loadCardLibrary(active, { focus: '#card-library-error' });
+    if (!reloading && (error.status === 409 || error.status === 404)) {
+      return loadCardLibrary(active, { focus: '#card-library-error' });
+    }
     focus = '#card-library-error';
   }
   active.busy = false;
@@ -3620,32 +3741,17 @@ const editorNotices = {
 };
 
 async function saveManagedCard(active, body, review = false) {
-  if (active.screen?.fromLibrary) {
-    if (body.prompt.length > 2000) {
-      active.error = libraryPromptLimit;
-      renderCardLibrary(active, '#card-editor-prompt');
-      return;
-    }
-    const { profileId } = active.screen.fromLibrary;
-    setCardLibraryBusy(active);
-    try {
-      if (await loadAppSession() !== profileId || cardLibrary !== active) return;
-    } catch {
-      active.busy = false;
-      active.error = 'Не удалось проверить локальный профиль. Черновик остался в редакторе.';
-      renderCardLibrary(active, '#card-library-error');
-      return;
-    }
-  }
+  const context = active.screen?.context ?? active.context;
+  body = { ...context, ...body };
   const signature = JSON.stringify(body);
-  if (active.pending?.signature !== signature) active.pending = { signature, requestId: crypto.randomUUID(), rating: body.rating };
+  if (active.pending?.signature !== signature) active.pending = { signature, body, requestId: crypto.randomUUID(), rating: body.rating };
   setCardLibraryBusy(active);
   active.error = '';
   active.notice = '';
   try {
     const { card } = await postCard(review ? 'cards/review' : 'cards/editor', { ...body, requestId: active.pending.requestId });
     if (cardLibrary !== active) return;
-    if (review) verifyCardSnapshot(body);
+    verifyCardSnapshot(body);
     active.pending = null;
     active.screen = null;
     active.notice = review ? `Оценка сохранена. Следующий повтор ${cardTime(card.dueAt)}.` : editorNotices[body.action];
@@ -3655,11 +3761,17 @@ async function saveManagedCard(active, body, review = false) {
     if (cardLibrary !== active) return;
     active.error = error.status ? error.message : 'Не удалось подтвердить сохранение. Попробуйте ещё раз.';
     if (error.status === 409 || error.status === 404) {
-      active.pending = null;
-      if (active.screen?.mode === 'edit' && active.screen.card) {
+      if (active.screen?.mode === 'edit' && (active.screen.card || error.code === 'stale_session')) {
         active.screen.stale = true;
-        active.error = 'Карточка изменилась. Загрузите текущую версию перед сохранением.';
+        if (error.code === 'stale_session') {
+          await loadAppSession().catch(() => {});
+          if (cardLibrary !== active) return;
+        } else {
+          active.pending = null;
+          active.error = 'Карточка изменилась. Загрузите текущую версию перед сохранением.';
+        }
       } else {
+        active.pending = null;
         active.screen = null;
         await loadCardLibrary(active, { focus: '#card-library-error' });
         return;
@@ -3678,7 +3790,8 @@ function handleCardLibrary(control) {
   const card = active.screen?.card ?? active.cards.find(item => item.id === id);
   switch (action) {
     case 'create':
-      active.screen = { mode: 'edit' };
+      if (!active.context) break;
+      active.screen = { mode: 'edit', context: active.context };
       active.pending = null;
       active.error = '';
       active.notice = '';
@@ -3699,7 +3812,8 @@ function handleCardLibrary(control) {
       active.screen = null;
       active.pending = null;
       active.error = '';
-      renderCardLibrary(active, managedCardFocus(card));
+      if (active.loaded) renderCardLibrary(active, managedCardFocus(card));
+      else void loadCardLibrary(active, { focus: managedCardFocus(card) });
       break;
     case 'more':
       active.error = '';
@@ -3708,7 +3822,13 @@ function handleCardLibrary(control) {
     case 'open':
     case 'reload':
     case 'early':
-      void openManagedCard(active, card, action === 'early');
+      void openManagedCard(active, card, action);
+      break;
+    case 'draft':
+      if (!active.screen?.savedDraft) break;
+      active.screen.draft = active.screen.savedDraft;
+      active.screen.savedDraft = null;
+      renderCardLibrary(active, '#card-editor-prompt');
       break;
     case 'pause':
     case 'resume':
@@ -3726,7 +3846,7 @@ function handleCardLibrary(control) {
       captureCardEditor(source, main.querySelector('#card-editor-form'));
       source.historyOpen = main.querySelector('#card-text-versions')?.open;
       const { prompt, answer, direction } = source.draft;
-      active.screen = { mode: 'edit', reverseOf: source, detailsOpen: source.detailsOpen,
+      active.screen = { mode: 'edit', reverseOf: source, context: source.context, detailsOpen: source.detailsOpen,
         draft: { ...source.draft, prompt: answer, answer: prompt, direction: direction === 'ja-ru' ? 'ru-ja' : 'ja-ru' } };
       active.pending = null;
       active.error = '';
@@ -3736,7 +3856,7 @@ function handleCardLibrary(control) {
     }
     case 'rate':
       if (active.screen?.mode === 'review') {
-        void saveManagedCard(active, { ...cardIdentity(card), ...active.screen.context, rating: control.dataset.rating, early: true }, true);
+        void saveManagedCard(active, { ...cardIdentity(card), rating: control.dataset.rating, early: true }, true);
       }
       break;
   }
@@ -5594,7 +5714,7 @@ async function openLibraryDraft(active, index, selected, side) {
       paragraph: fragment.position.kind === 'docx-paragraph' ? fragment.position.index : undefined,
       edition: adaptation && { adaptationRevision: adaptation.revision, adaptationSha256: adaptation.sha256 },
     }) };
-    pendingCardDraft = { profileId: active.profileId, origin, values: {
+    pendingCardDraft = { profileId: active.profileId, attemptContext, origin, values: {
       prompt: selected.trim() ? selected : adaptation ? current.adaptation.text : current.text,
       answer: '',
       sourceLabel: librarySourceLabel(latest.source, adaptation ? `${position} · Адаптация, редакция ${adaptation.revision}` : position),
@@ -7208,7 +7328,7 @@ async function openGlossaryDraft(control) {
   control.disabled = true;
   try {
     if (await loadAppSession() !== active.profileId || glossaryView !== active || location.hash !== active.hash) return;
-    pendingCardDraft = { profileId: active.profileId, values };
+    pendingCardDraft = { profileId: active.profileId, attemptContext, values };
     location.hash = '#/cards';
   } catch {
     if (glossaryView === active) {
@@ -7595,6 +7715,10 @@ function loadAppSession() {
       }
     }
     if (!showNewSession && newerAttempt && route.page === 'home') applyHomeProgress(data);
+    if (profileChanged || courseChanged) {
+      retainCardEditor(cardLibrary);
+      retainCardCollectionDraft(cardLibrary);
+    }
     checkProfileChange(profileId);
     offline.profileId = profileId;
     if (showNewSession) updateNav();
@@ -7775,6 +7899,10 @@ main.addEventListener('click', event => {
   const action = control?.dataset.action;
   if (action === 'card-collection-remove') {
     void saveCardCollection(cardLibrary, 'remove', control.form);
+    return;
+  }
+  if (action === 'card-collection-draft') {
+    restoreCardCollectionDraft(cardLibrary);
     return;
   }
   if (action === 'skill-progress-reload' && skillProgressView) {
@@ -8191,7 +8319,7 @@ main.addEventListener('submit', async event => {
       const { card } = active.screen;
       captureCardEditor(active.screen, event.target);
       active.screen.historyOpen = main.querySelector('#card-text-versions')?.open;
-      if (active.screen.reverseOf && active.screen.draft.prompt.length > 2000) {
+      if ((active.screen.reverseOf || active.screen.fromLibrary) && active.screen.draft.prompt.length > 2000) {
         active.error = libraryPromptLimit;
         renderCardLibrary(active, '#card-editor-prompt');
         return;

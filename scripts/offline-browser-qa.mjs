@@ -64,8 +64,9 @@ try {
   execFileSync(process.execPath, [join(root, 'scripts', 'build.mjs'), build], { stdio: 'inherit' });
   server = await launch(build, join(workspace, 'profile'));
   const profileId = (await api('session')).profileId;
+  const { attemptContext } = await api('cards/editor');
   for (const prompt of ['一つ目', '二つ目', '三つ目']) {
-    await api('cards/editor', { action: 'create', requestId: randomUUID(), prompt, answer: '答え',
+    await api('cards/editor', { profileId, attemptContext, action: 'create', requestId: randomUUID(), prompt, answer: '答え',
       cardType: 'kanji-reading', details: { reading: 'こたえ' } });
   }
 

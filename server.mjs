@@ -397,6 +397,14 @@ function cardContext() {
   return { profileId, attemptContext: attemptContext(profileId) };
 }
 
+function requireCardContext(body) {
+  const context = cardContext();
+  if (body?.profileId !== context.profileId || body?.attemptContext !== context.attemptContext) {
+    throw new RequestError(409, 'Профиль или список карточек изменился. Откройте карточку заново.', 'stale_session');
+  }
+  return context.profileId;
+}
+
 async function cardAction(request, path) {
   if (!progress.revealCard) throw new RequestError(501, 'Карточки доступны в локальной версии.');
   const body = await readJson(request);
@@ -410,10 +418,7 @@ async function cardAction(request, path) {
   if (body.receiptOnly !== undefined && (path === '/api/cards/reveal' || typeof body.receiptOnly !== 'boolean')) {
     throw new RequestError(400, 'Проверьте режим сверки оценки.');
   }
-  const context = cardContext();
-  if (body.profileId !== context.profileId || body.attemptContext !== context.attemptContext) {
-    throw new RequestError(409, 'Профиль или список карточек изменился. Откройте карточку заново.', 'stale_session');
-  }
+  requireCardContext(body);
   if (path === '/api/cards/undo') {
     if (!isUuid(body.requestId) || !isUuid(body.reviewRequestId) ||
         !isCardRevision(body.revision) || !isCardKey(body.contentVersion)) {
@@ -546,20 +551,23 @@ function cardCollectionFor(request) {
 async function cardCollectionAction(request) {
   const collections = progress.cardCollections;
   if (!collections) throw new RequestError(501, 'Подборки карточек доступны в локальном профиле.');
-  if (request.method === 'GET') return { collections: collections.list() };
+  if (request.method === 'GET') {
+    return progress.readSnapshot(() => ({ collections: collections.list(), ...cardContext() }));
+  }
   const body = await readJson(request);
   if (!isUuid(body?.id) || !['save', 'remove'].includes(body.action) ||
       (body.revision !== undefined && (!isCardRevision(body.revision) || body.revision < 1))) {
     throw new RequestError(400, 'Проверьте запрос к подборке.');
   }
+  const profileId = requireCardContext(body);
   const id = body.id.toLowerCase();
   if (body.action === 'remove') {
     if (body.revision === undefined) throw new RequestError(400, 'Укажите версию подборки.');
-    if (!collections.remove(id, body.revision)) throw new RequestError(409, 'Подборка уже изменилась.');
+    if (!collections.remove(id, body.revision, undefined, profileId)) throw new RequestError(409, 'Подборка уже изменилась.');
     return { removed: id };
   }
   if (!isCardText(body.name, 80) || !body.name.trim()) throw new RequestError(400, 'Введите название подборки.');
-  const collection = collections.save({ id, revision: body.revision, name: body.name.trim(), filter: cardFilter(body.filter) });
+  const collection = collections.save({ id, revision: body.revision, name: body.name.trim(), filter: cardFilter(body.filter), profileId });
   if (!collection) throw new RequestError(409, 'Подборка уже изменилась.');
   return { collection };
 }
@@ -586,9 +594,11 @@ async function cardEditorAction(request) {
     const cardId = params.get('cardId');
     if (cardId !== null) {
       if (!isCardKey(cardId)) throw new RequestError(400, 'Укажите карточку.');
-      const detail = editor.detail(cardId);
-      if (!detail) throw new RequestError(404, 'Карточка не найдена.');
-      return detail;
+      return progress.readSnapshot(() => {
+        const detail = editor.detail(cardId);
+        if (!detail) throw new RequestError(404, 'Карточка не найдена.');
+        return { ...detail, ...cardContext() };
+      });
     }
     const filter = cardFilter(Object.fromEntries(filterKeys.filter(key => params.has(key)).map(key => [key, params.get(key)])));
     const page = listPage(params, 100);
@@ -600,7 +610,11 @@ async function cardEditorAction(request) {
   if (!editorActions.has(action) || !isUuid(body.requestId)) {
     throw new RequestError(400, 'Укажите действие редактора и идентификатор запроса.');
   }
-  const data = { requestId: body.requestId };
+  const profileId = requireCardContext(body);
+  if (body.receiptOnly !== undefined && typeof body.receiptOnly !== 'boolean') {
+    throw new RequestError(400, 'Проверьте режим сверки изменения.');
+  }
+  const data = { requestId: body.requestId, profileId, receiptOnly: body.receiptOnly === true };
   if (action !== 'create') {
     if (!isCardKey(body.cardId) || !isCardRevision(body.revision) || !isCardKey(body.contentVersion)) {
       throw new RequestError(400, 'Укажите карточку и её версию.');
