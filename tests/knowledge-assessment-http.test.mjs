@@ -11,7 +11,6 @@ import { bindAttempt } from './fixtures/attempt.mjs';
 const root = resolve(import.meta.dirname, '..');
 const manifestPath = directory => join(directory, 'knowledge', 'sources.json');
 const coursePath = directory => join(directory, 'public', 'course.json');
-const readJson = async path => JSON.parse(await readFile(path, 'utf8'));
 const writeJson = (path, value) => writeFile(path, JSON.stringify(value, null, 2) + '\n', 'utf8');
 const sourceId = 'nihongoai-starter';
 const exerciseId = 'introductions-topic';
@@ -41,14 +40,17 @@ test('локальная сборка оценивает только упраж
   t.after(() => rm(workspace, { recursive: true, force: true, maxRetries: 3 }));
   const release = join(workspace, 'release');
   execFileSync(process.execPath, [join(root, 'scripts', 'build.mjs'), release], { cwd: root });
-  const course = await readJson(coursePath(release));
-  const manifest = await readJson(manifestPath(release));
+  // Subtests run sequentially. Restore the exact build bytes before the next mutation,
+  // keeping independent profiles without duplicating every audio file for each case.
+  const courseBytes = await readFile(coursePath(release));
+  const manifestBytes = await readFile(manifestPath(release));
+  const course = JSON.parse(courseBytes);
+  const manifest = JSON.parse(manifestBytes);
   const source = manifest.sources.find(entry => entry.id === sourceId);
   assert.ok(source?.title);
 
-  await t.test('штатная оценка скрывает ключи и работает при карантине стороннего источника', async () => {
-    const validCopy = join(workspace, 'valid-release');
-    await cp(release, validCopy, { recursive: true });
+  await t.test('штатная оценка скрывает ключи и работает при карантине стороннего источника', async sub => {
+    sub.after(() => writeFile(manifestPath(release), manifestBytes));
     const registry = structuredClone(manifest);
     registry.sources.push({
       id: 'synthetic-unreviewed',
@@ -63,8 +65,8 @@ test('локальная сборка оценивает только упраж
         chapters: [{ id: 'unreviewed', title: 'Несверенная глава', status: 'quarantined', fragments: [] }],
       }],
     });
-    await writeJson(manifestPath(validCopy), registry);
-    const server = await launch(validCopy, join(workspace, 'valid-profile'));
+    await writeJson(manifestPath(release), registry);
+    const server = await launch(release, join(workspace, 'valid-profile'));
     try {
       const { course: publicCourse } = await request(server, 'session');
       const publicExercises = [...publicCourse.diagnostic, ...publicCourse.lessons.flatMap(lesson => lesson.exercises)];
@@ -134,36 +136,40 @@ test('локальная сборка оценивает только упраж
     },
   ];
   for (const { name, key, reason, changeManifest, changeCourse } of mutations) {
-    await t.test(name, async () => {
-      const copy = join(workspace, key);
+    await t.test(name, async sub => {
       const profileDir = join(workspace, key + '-profile');
-      await cp(release, copy, { recursive: true });
       if (changeManifest) {
-        const changed = await readJson(manifestPath(copy));
+        sub.after(() => writeFile(manifestPath(release), manifestBytes));
+        const changed = structuredClone(manifest);
         const edition = changed.sources.find(entry => entry.id === sourceId)
           .editions.find(entry => entry.version === course.version);
         changeManifest(edition.chapters.find(entry => entry.id === 'introductions'));
-        await writeJson(manifestPath(copy), changed);
+        await writeJson(manifestPath(release), changed);
       } else {
-        const changed = await readJson(coursePath(copy));
+        sub.after(() => writeFile(coursePath(release), courseBytes));
+        const changed = structuredClone(course);
         changeCourse(changed);
         assert.equal(changed.version, course.version);
-        await writeJson(coursePath(copy), changed);
+        await writeJson(coursePath(release), changed);
       }
-      assertRejectedProcess(spawnSync(process.execPath, [join(copy, 'server.mjs')], {
-        cwd: copy, windowsHide: true, encoding: 'utf8', timeout: 10_000,
+      assertRejectedProcess(spawnSync(process.execPath, [join(release, 'server.mjs')], {
+        cwd: release, windowsHide: true, encoding: 'utf8', timeout: 10_000,
         env: { SystemRoot: process.env.SystemRoot, NIHONGO_DATA_DIR: profileDir, NIHONGO_PORT: '0' },
       }), reason);
       await assert.rejects(access(profileDir), { code: 'ENOENT' });
       if (key === 'quarantined') {
-        const builder = join(copy, 'scripts', 'build.mjs');
+        const builder = join(release, 'scripts', 'build.mjs');
         const target = join(workspace, 'quarantined-build');
+        await assert.rejects(access(builder), { code: 'ENOENT' });
+        sub.after(() => rm(builder, { force: true }));
         await cp(join(root, 'scripts', 'build.mjs'), builder);
         assertRejectedProcess(spawnSync(process.execPath, [builder, target], {
-          cwd: copy, windowsHide: true, encoding: 'utf8', timeout: 10_000,
+          cwd: release, windowsHide: true, encoding: 'utf8', timeout: 10_000,
         }), reason);
         await assert.rejects(access(target), { code: 'ENOENT' });
       }
     });
   }
+  assert.deepEqual(await readFile(coursePath(release)), courseBytes);
+  assert.deepEqual(await readFile(manifestPath(release)), manifestBytes);
 });
