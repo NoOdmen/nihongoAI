@@ -413,7 +413,8 @@ export function mountRecovery(root, { skillId, preferredLevel, preferredTopic, p
       view.data = validate(data);
       if (['answer', 'speak'].includes(view.pending.action)) onAnswer?.(view.pending.exerciseId);
       if (view.pending.action === 'start') nextPreferredLevel = null;
-      view.finishedEntry = view.pending.action === 'advance' && data.step === 'complete' && data.purpose === 'n4-entry';
+      view.finishedEntry = view.pending.action === 'advance' && data.step === 'complete' && data.purpose === 'n4-entry' &&
+        data.target?.entryStatus !== 'entry-check-changed';
       view.pending = null;
       view.draft = '';
       view.heard = false;

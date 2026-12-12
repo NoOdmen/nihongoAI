@@ -15315,6 +15315,526 @@
           ]
         }
       ]
+    },
+    {
+      "id": "nihongoai-recovery-n4-minna-14-grammar",
+      "title": "Minna I/2, урок 14. Грамматика",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n4-minna-14-grammar-v1",
+          "locator": "knowledge/recovery-n4-minna-14-grammar.json",
+          "sha256": "8153f939b4b813993f5f50fb4606631fe5cc712118da356a7fcab71b31ef96a6",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские задания, созданные для NihongoAI. Допущены для обучения, оценки и поставки с приложением.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "Просьба, помощь и действие сейчас",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-n4-minna-14-grammar-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "a8f38f5a5304b267c5b89f1417bddd3180bd9e0b1c9d6d0d753d9b3eeb8fe040"
+                },
+                {
+                  "id": "recovery-n4-minna-14-grammar-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "717871f274a0cafc25dca67a6799478e13c087b5e97672ed630f53809ddd3aaf"
+                },
+                {
+                  "id": "recovery-n4-minna-14-grammar-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "181fa6ee0850e6445b765b6f95b186c4468820482e95dff94c717410139c0e32"
+                },
+                {
+                  "id": "recovery-n4-minna-14-grammar-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "79fee3501d58b27209b0e3adc0519ad7ed130b770e047b35d46b2ac3106aac9a"
+                },
+                {
+                  "id": "practice-n4-minna-14-grammar",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "148018c8689f4cde85d8548900aba1b0f91e1b64388ce56e227c6ec066e6ab5d"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n4-minna-14-reading",
+      "title": "Minna I/2, урок 14. Чтение",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n4-minna-14-reading-v1",
+          "locator": "knowledge/recovery-n4-minna-14-reading.json",
+          "sha256": "c5d2319b477eb4ba535d647e5f22aff6255c6b57cec1a61faa9caa1f967d3659",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские задания, созданные для NihongoAI. Допущены для обучения, оценки и поставки с приложением.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "Просьба, помощь и действие сейчас",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-n4-minna-14-reading-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "28a7d2916c616523b2964ce5532e12eac8e0a56e2cc6e33ad086f28d102c7d94"
+                },
+                {
+                  "id": "recovery-n4-minna-14-reading-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "17addfbca7ebee6bb4cd3e2832bbae3464a270b0f988da059d41bbe1c9dc1491"
+                },
+                {
+                  "id": "recovery-n4-minna-14-reading-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "db4425063a94459ee4e0147e27e5c87370ed12ad3a33fd511bb9fb45fdb638ea"
+                },
+                {
+                  "id": "recovery-n4-minna-14-reading-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "8d35021f8ebfb46ec44d6d6a2592fe4fc5e4cbe9448936651d0f8ca896504585"
+                },
+                {
+                  "id": "practice-n4-minna-14-reading",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "1d2b91bddadc8bcb056ce11fabbc6d012f3f26cd6a285a25dcaeef8680374f14"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n4-minna-14-writing",
+      "title": "Minna I/2, урок 14. Письмо",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n4-minna-14-writing-v1",
+          "locator": "knowledge/recovery-n4-minna-14-writing.json",
+          "sha256": "6df19ec9b367f4cc77eb76a2c1d6d799806eb9097a98c2c866e49e77793e3c86",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские задания, созданные для NihongoAI. Допущены для обучения, оценки и поставки с приложением.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "Просьба, помощь и действие сейчас",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-n4-minna-14-writing-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "6766961adf6e6c23903fa2a04108f87054bcec6bbfc7ba1bb81b15f463c11820"
+                },
+                {
+                  "id": "recovery-n4-minna-14-writing-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "b9b2a643aad406128faa50f9c9cee1323cb7b2b8dbdf64e7edb30c7ff9831c75"
+                },
+                {
+                  "id": "recovery-n4-minna-14-writing-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "ba997d877638a76c119e0ebe89527733cc9fe3404c2462eb50e07ac39afb8e64"
+                },
+                {
+                  "id": "recovery-n4-minna-14-writing-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "adcdf061e31ca78e3ca38fb1a3354112e39a584506a46eeb1746a9142ac800b3"
+                },
+                {
+                  "id": "practice-n4-minna-14-writing",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "e4cca89997151c9b39af0fe569c909c9c2be85f35f6bc61e071e4a8222d16cb4"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n4-minna-14-transfer",
+      "title": "Minna I/2, урок 14. Перенос",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n4-minna-14-transfer-v1",
+          "locator": "knowledge/recovery-n4-minna-14-transfer.json",
+          "sha256": "490b310446b8d24bfce69947a3dba2f1181775eb21db8de6b584885246a15264",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские задания, созданные для NihongoAI. Допущены для обучения, оценки и поставки с приложением.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "Просьба, помощь и действие сейчас",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-transfer-n4-minna-14",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/0/exercise"
+                  },
+                  "sha256": "2141ae6bd63f39baa6d18faec4c52729db015a0aa3c02f6d190f68a7d7485083"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n4-minna-15-grammar",
+      "title": "Minna I/2, урок 15. Грамматика",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n4-minna-15-grammar-v1",
+          "locator": "knowledge/recovery-n4-minna-15-grammar.json",
+          "sha256": "0dc2a340f5ff925898b49897f1f31c7d5a0aa9dc67c707449a58efad0515c219",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские задания, созданные для NihongoAI. Допущены для обучения, оценки и поставки с приложением.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "Разрешение, запрет и состояние",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-n4-minna-15-grammar-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "7048ee2d5cff1942bedbb4f67f298ca5e5e098475221f8c84677d79b41a7a9e4"
+                },
+                {
+                  "id": "recovery-n4-minna-15-grammar-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "211d44b663acf809a610bd7abc58b269cf061e5bbfedd94de3649a00d3a1acbd"
+                },
+                {
+                  "id": "recovery-n4-minna-15-grammar-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "dd1cee8b1c6750cea7e92a0ae43265718e39bbbae1ce8d6f8ada779f4dc4f2f1"
+                },
+                {
+                  "id": "recovery-n4-minna-15-grammar-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "a5f5e31fef3f81163de2a1bc0c9fca067239ee4da673fb9ce9818e3a46f3c325"
+                },
+                {
+                  "id": "practice-n4-minna-15-grammar",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "97cd14a23aab2f4f373ef757489fd79c0545f612f3593c05389a4bcf93493350"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n4-minna-15-reading",
+      "title": "Minna I/2, урок 15. Чтение",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n4-minna-15-reading-v1",
+          "locator": "knowledge/recovery-n4-minna-15-reading.json",
+          "sha256": "071ed807ea3a9787dce67fda0028e51824ff922870971044ecbf9a5da8b798f6",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские задания, созданные для NihongoAI. Допущены для обучения, оценки и поставки с приложением.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "Разрешение, запрет и состояние",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-n4-minna-15-reading-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "95072ea23ee47ec87e0b650bfb34e4328b29d9a669bb3d8cf56fa416392e6d0f"
+                },
+                {
+                  "id": "recovery-n4-minna-15-reading-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "dcf0c7a2556c32ffda7488fa19d06d1297d6b6c3f843155566be5eb9a3bc0b2b"
+                },
+                {
+                  "id": "recovery-n4-minna-15-reading-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "27ea19db8051e59c54dd11d345d5737cbfe087c8940fed1dadc678127d388b78"
+                },
+                {
+                  "id": "recovery-n4-minna-15-reading-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "86d6036e4110e72ff03f6de7c7c16b6e05f44063e3f95ad677ee620eab5aa074"
+                },
+                {
+                  "id": "practice-n4-minna-15-reading",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "64db9d2174eb3346d6d666bac5a4fee87623091cf5ee4be65ab1d8c6c94abe14"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n4-minna-15-writing",
+      "title": "Minna I/2, урок 15. Письмо",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n4-minna-15-writing-v1",
+          "locator": "knowledge/recovery-n4-minna-15-writing.json",
+          "sha256": "5cebac75f34b0f6e361553549735574f8ecf09d78a156c64e01eaee79088000a",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские задания, созданные для NihongoAI. Допущены для обучения, оценки и поставки с приложением.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "Разрешение, запрет и состояние",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-n4-minna-15-writing-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "feef33e53a5098560054d22ecba87e6e8d46b1c3be018d19952ab29fad953570"
+                },
+                {
+                  "id": "recovery-n4-minna-15-writing-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "b74ed972732979a80f27d201c1a212873b174c9f30cac7fba25faf13e5f21f02"
+                },
+                {
+                  "id": "recovery-n4-minna-15-writing-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "893659854894ce3e63be2ee4288901c600ad79f916e7921ce59513417aeed5aa"
+                },
+                {
+                  "id": "recovery-n4-minna-15-writing-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "f916e3159c3c84ee2854f92ebaf61e260f856385663bd5d66145b7252d1c4ae7"
+                },
+                {
+                  "id": "practice-n4-minna-15-writing",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "14c5f3c4a7d5fa629f04ab0eac26d90351f32c48433b1846fc6086ce30f7132a"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n4-minna-15-transfer",
+      "title": "Minna I/2, урок 15. Перенос",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n4-minna-15-transfer-v1",
+          "locator": "knowledge/recovery-n4-minna-15-transfer.json",
+          "sha256": "f4e2345bbdd4be1d2fdb0f8cd122f94adf29205e8b8cf4e572de34ab3cf72da6",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские задания, созданные для NihongoAI. Допущены для обучения, оценки и поставки с приложением.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "Разрешение, запрет и состояние",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-transfer-n4-minna-15",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/0/exercise"
+                  },
+                  "sha256": "01580fe9d446ab762e0ce30d2ac647c1fc303efc1648a35c528aa00d619005a0"
+                }
+              ]
+            }
+          ]
+        }
+      ]
     }
   ]
 }

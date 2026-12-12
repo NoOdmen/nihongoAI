@@ -341,10 +341,10 @@ async function attemptSnapshot() {
 async function hasTutorAttempt({ exerciseId, attemptId, attemptContext: context }) {
   const localProfile = progress.profileId?.();
   if (localProfile && context !== attemptContext(localProfile)) return false;
-  const { profile, attempts } = await progress.exportHistory();
-  if (context !== attemptContext(profile.id)) return false;
-  const attempt = attempts.findLast(item => item.exerciseId === exerciseId);
-  return attempt?.id === attemptId && attempt.contentVersion === course.version &&
+  const { profileId, attempt } = await progress.lookupTutorAttempt(exerciseId);
+  if (!profileId || context !== attemptContext(profileId)) return false;
+  // A newer attempt with an incompatible mode or version invalidates older proofs.
+  return attempt !== null && attempt.id === attemptId && attempt.contentVersion === course.version &&
     (attempt.mode === 'lesson' || attempt.mode === 'review');
 }
 
@@ -858,8 +858,8 @@ function planFromState(state, minutes, mode, reviewOnly) {
   const continuation = reviewOnly || selected ? undefined : activeRecoveryCourseStep(state, entry);
   let ordinary = selected ?? continuation;
   if (!reviewOnly && !selected) {
-    if (automaticCourse && continuation?.kind === 'recovery-check' && continuation.purpose === n4EntryPurpose) {
-      ordinary = nextRecoveryStep(entry.previousLevel, continuation, n4EntryPurpose);
+    if (automaticCourse && continuation) {
+      ordinary = assignedTransitionStep(continuation);
     } else if (!automaticCourse && (continuation || entry?.path === 'returning')) {
       ordinary = nextRecoveryStep(entry?.previousLevel, continuation);
     }
@@ -892,6 +892,11 @@ function recoveryCourseRoute(topic, writtenOnly = false) {
   const written = recoveryTransfers.byTopic.get(topic.id)?.requiredBlocks;
   return coursePracticeRoute({ topic, written, writtenOnly, byTopicSkill: recoveryPractice.byTopicSkill,
     voiceAvailable: voiceAvailability.transcription });
+}
+
+function assignedTransitionStep(continuation = activeRecoveryCourseStep(progress.snapshot(), progress.learningEntry?.())) {
+  if (!continuation) return;
+  return nextRecoveryStep(progress.learningEntry()?.previousLevel, continuation, n4EntryPurpose);
 }
 
 function currentN4EntryCheck(onlySkill) {
@@ -1801,14 +1806,14 @@ function checkedRecoveryTopic(skillId, level, topicId) {
   return recoveryBank.topics.get(topicId);
 }
 
-function recoveryTargetPreview(topic, skillId, { reviewedIds, reveals, evidence }, now = new Date(), matches = () => true) {
+function recoveryTargetPreview(topic, skillId, { reviewedIds, reveals, evidence }, now = new Date(), matches) {
   const { id, title, level } = topic;
   let remaining = 0;
   let availableAt;
   for (const question of recoveryBank.questions.values()) {
     if (question.topicId !== id || question.level !== level || question.skillId !== skillId ||
-        reviewedIds.has(question.id) || !matches(question)) continue;
-    const eligibility = recoveryProbeEligibility(question, evidence, reveals, now);
+        reviewedIds.has(question.id) || (matches && !matches(question))) continue;
+    const eligibility = recoveryProbeEligibility(question, evidence, reveals, now, matches === isN4EntryProbe);
     if (eligibility.eligible) remaining++;
     else if (eligibility.availableAt && (!availableAt || eligibility.availableAt < availableAt)) {
       availableAt = eligibility.availableAt;
@@ -1955,7 +1960,7 @@ async function localRecovery(request) {
             return null;
           }
           if (entryCheck) {
-            const step = activeRecoveryCourseStep(progress.snapshot(), progress.learningEntry?.());
+            const step = assignedTransitionStep();
             if (step?.kind !== 'recovery-check' || step.purpose !== purpose || step.skillId !== skillId ||
                 step.topicId !== topicId) {
               throw new RequestError(409, 'Следующий шаг изменился. Вернитесь к плану.', 'recovery_changed');
@@ -2007,7 +2012,7 @@ async function localRecovery(request) {
   }
   let entryTarget = previewPurpose ? currentN4EntryCheck(skillId) : undefined;
   if (previewPurpose && (legacyEntry || entryTarget?.kind === 'recovery-check')) {
-    const assigned = activeRecoveryCourseStep(progress.snapshot(), progress.learningEntry?.());
+    const assigned = assignedTransitionStep();
     if (legacyEntry || assigned?.purpose !== previewPurpose || assigned.skillId !== skillId ||
         assigned.topicId !== previewTopicId || assigned.kind !== 'recovery-check') {
       entryTarget = { kind: 'entry-check-changed' };
