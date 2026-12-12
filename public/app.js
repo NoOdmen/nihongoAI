@@ -7524,7 +7524,8 @@ function candidateList(active) {
       <button type="button" class="button outline" data-action="candidate-refresh">Обновить список</button>
     </div>
     ${active.candidates.length ? `<ul class="managed-cards">${active.candidates.map((candidate, index) => `<li class="memory-card"
-        data-candidate-id="${escape(candidate.id)}" aria-labelledby="candidate-prompt-${index}">
+        data-candidate-id="${escape(candidate.id)}" data-candidate-revision="${escape(candidate.candidateRevision)}"
+        aria-labelledby="candidate-prompt-${index}">
       ${candidateSource(candidate)}
       <p class="meta candidate-question-label">${candidate.reading ? 'Авторский пример NihongoAI' : 'Вопрос'}</p>
       <h3 id="candidate-prompt-${index}" class="managed-card-prompt" tabindex="-1">${cardText(candidate.prompt)}</h3>
@@ -7568,19 +7569,33 @@ function setCandidateBusy(active) {
 }
 
 async function loadCandidates(active, { append = false, focus } = {}) {
+  if (active !== candidateView) return;
   const offset = append ? active.candidates.length : 0;
   active.error = '';
   setCandidateBusy(active);
   if (!active.workload) renderCandidates(active);
   try {
     const params = new URLSearchParams({ offset, limit: 30 });
-    const { candidates, hasMore, workload } = await request('cards/candidates?' + params, { signal: AbortSignal.timeout(8000) });
+    const snapshot = await request('cards/candidates?' + params, { signal: AbortSignal.timeout(8000) });
+    if (active !== candidateView) return;
+    if (!cardSnapshotMatchesSession(snapshot)) await loadAppSession();
+    if (active !== candidateView) return;
+    verifyCardSnapshot(snapshot);
+    const sameContext = active.context?.attemptContext === snapshot.attemptContext;
+    if (append && !sameContext) return loadCandidates(active, { focus });
+    if (!sameContext || active.limitRevision !== snapshot.limitRevision) active.limitDraft = undefined;
+    if (active.pending && !cardSnapshotMatchesSession(active.pending.body)) active.pending = null;
+    const { candidates, hasMore, workload, limitRevision } = snapshot;
     active.candidates = append ? [...active.candidates, ...candidates] : candidates;
     active.hasMore = hasMore;
     active.workload = workload;
+    active.context = cardContext(snapshot);
+    active.limitRevision = limitRevision;
     active.stale = false;
     active.unsupported = false;
   } catch (error) {
+    if (active !== candidateView) return;
+    if (error.status === 409) active.stale = true;
     active.unsupported = error.status === 501;
     active.error = error.status ? error.message : 'Не удалось загрузить кандидатов. Обновите список, чтобы повторить запрос.';
     focus = '#candidate-error';
@@ -7594,13 +7609,16 @@ const candidateNotices = {
 };
 
 async function saveCandidateAction(active, body) {
-  const pending = active.pending ??= { body, requestId: crypto.randomUUID() };
+  const pending = active.pending ??= { body: { ...active.context, ...body }, requestId: crypto.randomUUID() };
   active.error = '';
   active.notice = '';
   setCandidateBusy(active);
   try {
     await postCard('cards/candidates', { ...pending.body, requestId: pending.requestId }, AbortSignal.timeout(8000));
+    if (active !== candidateView) return;
+    verifyCardSnapshot(pending.body);
   } catch (error) {
+    if (active !== candidateView) return;
     if (!error.status || error.status >= 500 && error.status !== 501) {
       active.error = 'Не удалось подтвердить действие. Повторите отправку.';
     } else {
@@ -7608,6 +7626,10 @@ async function saveCandidateAction(active, body) {
       active.stale = error.status === 409;
       active.unsupported = error.status === 501;
       active.error = error.message;
+      if (error.code === 'stale_session') {
+        await loadAppSession().catch(() => {});
+        if (active !== candidateView) return;
+      }
     }
     active.busy = false;
     renderCandidates(active, '#candidate-error');
@@ -7631,8 +7653,8 @@ function handleCandidateAction(control) {
   } else if (action === 'retry' && active.pending) {
     void saveCandidateAction(active);
   } else if (!active.stale && !active.pending && (action === 'approve' || action === 'dismiss')) {
-    const { candidateId } = control.closest('[data-candidate-id]').dataset;
-    void saveCandidateAction(active, { action, candidateId });
+    const { candidateId, candidateRevision } = control.closest('[data-candidate-id]').dataset;
+    void saveCandidateAction(active, { action, candidateId, candidateRevision });
   }
 }
 
@@ -7851,15 +7873,24 @@ function loadAppSession() {
       libraryExercisePending = null;
       annotationWorkspace = null;
       practiceWorkspaces.clear();
+      candidateView = null;
       if (knowledgeLibrary || writtenReviewsView || readingHistoryView || libraryGrammarView || librarySearchView || cardLibrary || cardsView ||
           glossaryView || annotationsView ||
           annotationEditor || offlineReading || coverageView || foundationsView || closeLessonRoute || closeRecovery ||
           closeRecoveryPractice || closeSenseiCafe || closeSenseiConversation || closeSenseiWorkspace || closeSenseiRepair ||
           closeSenseiSession || closePhonetics || closePersonalLessons || practiceDraft ||
-          ['home', 'plan', 'today', 'progress'].includes(route.page)) {
+          ['home', 'plan', 'today', 'progress', 'candidates'].includes(route.page)) {
         render(Boolean(glossaryView || annotationEditor));
       }
-    } else if (changedAttemptContext && closeTutorHybrid) render(false);
+    } else if (changedAttemptContext) {
+      if (candidateView?.context && !cardSnapshotMatchesSession(candidateView.context)) {
+        candidateView.stale = true;
+        candidateView.pending = null;
+        candidateView.limitDraft = undefined;
+        renderCandidates(candidateView);
+      }
+      if (closeTutorHybrid) render(false);
+    }
     if (profileId) registerOfflineWorker();
     return profileId;
   }).catch(async error => {
@@ -8426,10 +8457,10 @@ main.addEventListener('submit', async event => {
   if (event.target.id === 'candidate-limit-form') {
     event.preventDefault();
     const active = candidateView;
-    if (!active || active.busy || active.stale || active.pending) return;
+    if (!active?.context || active.busy || active.stale || active.pending) return;
     const dailyLimit = event.target.elements.dailyLimit.valueAsNumber;
     if (Number.isInteger(dailyLimit) && dailyLimit >= 0 && dailyLimit <= 100) {
-      await saveCandidateAction(active, { action: 'set-limit', dailyLimit });
+      await saveCandidateAction(active, { action: 'set-limit', dailyLimit, limitRevision: active.limitRevision });
     }
     return;
   }
