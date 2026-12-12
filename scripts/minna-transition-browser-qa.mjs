@@ -143,7 +143,7 @@ async function completePracticeInBrowser(page, block) {
   await panel.locator('[data-practice-action="start"]').click();
   await assertText(panel.locator('#recovery-practice-prompt'), block.exercise.prompt);
   await fillAnswer(panel, block.exercise);
-  const saved = waitForPost(page, 'recovery-practice');
+  const saved = waitForPost(page, practicePath(block.id));
   await panel.locator('[data-recovery-practice-answer] button[type="submit"]').click();
   const response = await saved;
   assert.equal(response.status(), 200);

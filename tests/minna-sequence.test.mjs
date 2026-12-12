@@ -31,9 +31,9 @@ test('тематические связи продолжаются после 12
   assert.deepEqual(links(1), ['n5-nominal-identity']);
   assert.deepEqual(links(12), ['n5-past-descriptions-and-comparison']);
   assert.deepEqual(links(13), ['n5-wishes-and-purpose']);
-  assert.deepEqual(links(14), ['n4-te-form-and-requests']);
-  assert.deepEqual(links(15), ['n4-permission-and-prohibition']);
-  assert.deepEqual(links(17), ['n4-te-form-and-requests', 'n4-permission-and-prohibition']);
+  assert.deepEqual(links(14), ['n4-requests-help-and-actions']);
+  assert.deepEqual(links(15), ['n4-permission-and-state']);
+  assert.deepEqual(links(17), []);
   assert.deepEqual(links(21), ['n3-reported-speech']);
   assert.deepEqual(links(25), ['n3-conditions-and-assumptions']);
   assert.deepEqual(links(26), ['n3-study-and-work-registers']);
@@ -70,6 +70,8 @@ test('поздние ссылки ведут к действующим учеб�
 
 test('старые темы сохраняют ID и различают техническую основу, применения и открытые позиции', () => {
   const expected = new Map([
+    ['n4-te-form-and-requests', null],
+    ['n4-permission-and-prohibition', null],
     ['introductions', { lesson: 1, kind: 'application' }],
     ['cafe-order', null],
     ['meeting-plans', { lesson: 6, kind: 'application' }],
@@ -122,7 +124,7 @@ test('обязательные позиции сохраняют пробелы 
   assert.deepEqual(positions.map(({ volume, lesson }) => [volume, lesson]),
     minnaSequence.map(({ volume, lesson }) => [volume, lesson]));
   const goalsOf17 = positions.find(position => position.lesson === 17).topicIds;
-  assert.ok(!goalsOf17.includes('n4-te-form-and-requests') && !goalsOf17.includes('n4-permission-and-prohibition'));
+  assert.ok(!goalsOf17.includes('n4-requests-help-and-actions') && !goalsOf17.includes('n4-permission-and-state'));
   const firstInSecondVolume = positions.find(position => position.volume === 'II');
   assert.equal(firstInSecondVolume.lesson, 26);
   assert.deepEqual(firstInSecondVolume.topicIds, ['n3-study-and-work-registers']);
@@ -130,8 +132,8 @@ test('обязательные позиции сохраняют пробелы 
 
 test('цель I/2 13 удерживает автоход до своего результата, затем действует явный рубеж I/2 14', () => {
   const wishes = 'n5-wishes-and-purpose';
-  const firstN4 = 'n4-te-form-and-requests';
-  const following = 'n4-permission-and-prohibition';
+  const firstN4 = 'n4-requests-help-and-actions';
+  const following = 'n4-permission-and-state';
   const rows = minnaSequence.filter(({ lesson }) => lesson >= 13 && lesson <= 15)
     .map(position => position.lesson === 13 ? { ...position, topicIds: [wishes] } : position);
   const positions = minnaCoursePositions(rows);
