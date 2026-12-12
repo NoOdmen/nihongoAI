@@ -7,7 +7,8 @@ import { loadCourse } from '../lib/course.mjs';
 import { verifyCourseAssessment } from '../lib/course-assessment.mjs';
 import { loadCourseCoverage } from '../lib/course-coverage.mjs';
 import { loadRecoveryBank } from '../lib/recovery-bank.mjs';
-import { gradeRecoveryPractice, loadRecoveryPractice, publicRecoveryPractice, recoveryPracticeKey } from '../lib/recovery-practice.mjs';
+import { gradeRecoveryPractice, loadRecoveryPractice, publicRecoveryPractice,
+  recoveryGuidedInputFile, recoveryPracticeKey } from '../lib/recovery-practice.mjs';
 import { loadSourceRegistry } from '../lib/source-registry.mjs';
 
 const root = resolve(import.meta.dirname, '..');
@@ -47,6 +48,49 @@ test('Письмо принимает проверенные варианты, �
   const choice = [...practice.blocks.values()].find(item => item.exercise.kind === 'choice').exercise;
   assert.equal(gradeRecoveryPractice(choice, choice.answers[0]), 'correct');
   assert.equal(gradeRecoveryPractice(choice, choice.options.find(option => option !== choice.answers[0])), 'incorrect');
+});
+
+test('Отдельный учебный ввод сохраняет исторический блок и показывает в его публичном представлении только доступность', () => {
+  const practice = loadRecoveryPractice(directory, diagnosis, registry);
+  const base = practice.byTopicSkill.get('n5-kana-and-input:kana');
+  assert.equal(base.id, 'practice-n5-hiragana-no');
+  assert.equal(base.version, 'recovery-practice-basics-v1');
+  assert.match(base.explanation, /ね — ne/u);
+  const published = publicRecoveryPractice(base);
+  assert.equal(published.guidedInput, true);
+  assert.doesNotMatch(JSON.stringify(published), /ね — ne|Сверьтесь|петелька|シマウマ|クレヨン/u);
+  assert.equal(practice.guidedInputByBlock.size, 1);
+  const input = practice.guidedInputByBlock.get(base.id);
+  assert.equal(input.id, 'practice-n5-kana-confusable-forms');
+  assert.equal(practice.blocks.has(input.id), false);
+  assert.deepEqual(input.pairs.map(({ script, signs }) => [script, signs.map(({ reading, answer }) => [reading, answer])]), [
+    ['hiragana', [['ne', 'ね'], ['re', 'れ']]],
+    ['hiragana', [['nu', 'ぬ'], ['me', 'め']]],
+    ['katakana', [['shi', 'シ'], ['tsu', 'ツ']]],
+    ['katakana', [['so', 'ソ'], ['n', 'ン']]],
+  ]);
+  assert.match(input.ime, /У ン чтение n\..+через nn/u);
+  assert.doesNotMatch(JSON.stringify(input.pairs).replace(/[【】]/gu, ''), /こねこ|れっしゃ|ぬの|つめ|シール|ツナ|ソーダ|リボン/u);
+});
+
+test('Учебный ввод требует зарегистрированный фрагмент с правами на поставку и отвергает изменение материала', async () => {
+  const temp = await mkdtemp(join(tmpdir(), 'nihongo-recovery-guided-input-'));
+  try {
+    for (const file of [basics, advanced, recoveryGuidedInputFile]) {
+      await copyFile(join(directory, file), join(temp, file));
+    }
+    const restricted = structuredClone(registry);
+    const source = restricted.sources.find(item => item.id === 'nihongoai-recovery-practice-kana-confusable');
+    source.editions[0].rights.redistribution = false;
+    assert.throws(() => loadRecoveryPractice(temp, diagnosis, restricted), /Учебный ввод не совпадает/u);
+    const target = join(temp, recoveryGuidedInputFile);
+    const input = JSON.parse(await readFile(target, 'utf8'));
+    input.pairs[0].distinction += ' Изменение без сверки.';
+    await writeFile(target, JSON.stringify(input), 'utf8');
+    assert.throws(() => loadRecoveryPractice(temp, diagnosis, registry), /Учебный ввод не совпадает/u);
+  } finally {
+    await rm(temp, { recursive: true, force: true, maxRetries: 3 });
+  }
 });
 
 test('Изменение авторского примера и перенос задания из диагностики закрывают сборку блока', async () => {

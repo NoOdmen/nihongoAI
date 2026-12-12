@@ -1658,6 +1658,24 @@ function practiceFeedback(block, attempt) {
     ...(audio ? { transcript: audio.transcript } : {}) };
 }
 
+async function localGuidedInput(request) {
+  const store = progress.recoveryPracticeProgress;
+  if (!store) throw new RequestError(501, 'Учебный ввод доступен в локальном профиле.');
+  const input = await readJson(request);
+  const block = recoveryPractice.blocks.get(input?.blockId);
+  const guidedInput = recoveryPractice.guidedInputByBlock?.get(input?.blockId);
+  if (!block || !guidedInput) throw new RequestError(404, 'Для этого задания нет вводного упражнения.');
+  if (!isUuid(input.requestId)) throw new RequestError(400, 'Не указан идентификатор запроса.');
+  const profileId = progress.profileId();
+  if (input.profileId !== profileId || input.attemptContext !== attemptContext([profileId, block.id, block.version, block.exercise.id])) {
+    throw new RequestError(409, 'Профиль или занятие изменились. Откройте блок ещё раз.', 'stale_session');
+  }
+  const result = store.revealGuidedInput(input, block, guidedInput);
+  if (!result) throw new RequestError(409, 'Обновите блок и откройте упражнение ещё раз.', 'practice_changed');
+  if (result.active) throw new RequestError(409, 'Сначала завершите текущую проверку навыка.', 'recovery_active');
+  return { guidedInput };
+}
+
 async function localRecoveryPractice(request) {
   const store = progress.recoveryPracticeProgress;
   if (!store) throw new RequestError(501, 'Практика восстановления доступна в локальном профиле.');
@@ -2832,6 +2850,8 @@ const server = createServer(async (request, response) => {
         voice: { analysis: localVoice.analysis, ...phoneticLimits } });
     } else if (method === 'POST' && path === '/api/phonetics/compare') {
       await comparePronunciation(request, response);
+    } else if (method === 'POST' && path === '/api/recovery-practice/guided-input') {
+      json(response, 200, await localGuidedInput(request));
     } else if ((method === 'GET' || method === 'POST') && path === '/api/recovery-practice') {
       json(response, 200, await localRecoveryPractice(request));
     } else if ((method === 'GET' || method === 'POST') && path === '/api/sensei-cafe') {
