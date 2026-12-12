@@ -244,7 +244,7 @@ test('Сводка N5 считает отложенную проверку те�
     });
 
     const { version, attemptContext } = await call(server, 'transfers');
-    const answer = { profileId, attemptContext, version, checkVersion, exerciseId: check.exercise.id, answer: check.exercise.answers[0],
+    const answer = { profileId, attemptContext, attemptRevision: 0, version, checkVersion, exerciseId: check.exercise.id, answer: check.exercise.answers[0],
       requestId: randomUUID() };
     const review = await call(server, 'transfers', {
       ...answer, requestId: randomUUID(), answer: 'あのマフラーの持ち主はどなたですか。',
@@ -253,6 +253,7 @@ test('Сводка N5 считает отложенную проверку те�
     assert.deepEqual(project(await call(server, workloadPath)), {
       count: 1, transfer: { ...transfer, status: 'due', dueAt },
     });
+    answer.attemptRevision = review.attemptRevision;
     const completed = await call(server, 'transfers', answer);
     assert.equal(completed.result.status, 'independent');
     assert.deepEqual(await call(server, 'transfers', answer), completed);

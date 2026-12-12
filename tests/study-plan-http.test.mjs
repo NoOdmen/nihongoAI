@@ -43,6 +43,7 @@ test('план адаптируется к диагностике, ошибка�
     server = await launch(root, data);
     const initial = await plan();
     assert.equal(initial.minutes, 60);
+    assert.equal(initial.stateRevision, 0);
     assert.equal(initial.steps[0].kind, 'diagnostic');
     assert.ok(initial.remainingMinutes > 0);
 
@@ -69,6 +70,15 @@ test('план адаптируется к диагностике, ошибка�
     const fixed = await record('introductions-topic', 'review', 'は');
     assert.deepEqual(fixed.state.pending, ['diagnostic-introductions']);
     const afterFix = await plan();
+    const home = (await json(server.url, 'study-plan?mode=today&home=1')).body;
+    const session = (await json(server.url, 'session')).body;
+    assert.ok(home.stateRevision > saved.body.stateRevision);
+    assert.equal(home.stateRevision, afterFix.stateRevision);
+    assert.equal(home.homeSnapshot.stateRevision, session.stateRevision);
+    assert.deepEqual(home.homeSnapshot.state, session.state);
+    assert.deepEqual(home.homeSnapshot.attemptRevisions, session.attemptRevisions);
+    assert.equal(home.homeSnapshot.attemptContext, session.attemptContext);
+    assert.equal(home.homeSnapshot.stateRevision, home.stateRevision);
     assert.equal(afterFix.steps.find(step => step.kind === 'cards').limit, 1);
     assert.equal(afterFix.usedMinutes + afterFix.remainingMinutes, 10);
 

@@ -84,7 +84,7 @@ test('Разбор Sensei сохраняет исправление и назн�
     const item = waiting.schedule.find(entry => entry.senseiRepair === originalExerciseId);
     assert.equal(item.status, 'waiting');
     assert.ok(!waiting.units.some(unit => unit.id === item.exerciseId));
-    const followup = { profileId, attemptContext: waiting.attemptContext, version: waiting.version, exerciseId: item.exerciseId,
+    const followup = { profileId, attemptRevision: 0, attemptContext: waiting.attemptContext, version: waiting.version, exerciseId: item.exerciseId,
       answer: '姉は先生です。', requestId: randomUUID() };
     assert.equal((await call('transfers', followup)).status, 409);
     {
@@ -108,6 +108,9 @@ test('Разбор Sensei сохраняет исправление и назн�
     assert.equal(failure.result.correct, false);
     assert.equal(Object.hasOwn(failure.result, 'expected'), false);
     assert.equal((await ok('study-plan?mode=today')).transfers.due, 1);
+    assert.equal((await call('transfers', { ...followup, requestId: randomUUID(), answer: '姉を先生です。' })).status, 409);
+    followup.attemptRevision = failure.attemptRevision;
+    assert.equal(followup.attemptRevision, 1);
     const [passed, replayPassed] = await Promise.all([ok('transfers', followup), ok('transfers', followup)]);
     assert.deepEqual(passed, replayPassed);
     assert.equal(passed.result.correct, true);

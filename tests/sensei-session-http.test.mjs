@@ -79,7 +79,9 @@ test('Оценка времени Sensei ограничивает задания
     await server.stop();
     server = await launch(root, temp);
     assert.equal((await ok(server, endpoint)).duration, 30);
-    assert.deepEqual(await ok(server, endpoint + '?minutes=5'), smallLesson);
+    const updated = await ok(server, endpoint + '?minutes=5');
+    assert.ok(updated.stateRevision > smallLesson.stateRevision);
+    assert.deepEqual(updated, { ...smallLesson, stateRevision: updated.stateRevision });
     assert.equal((await ok(server, 'study-plan')).minutes, 30);
     assert.equal((await ok(server, 'progress/export')).preferences.studyMinutes, 30);
   } finally {

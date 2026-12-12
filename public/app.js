@@ -120,6 +120,7 @@ let studyActivityView;
 let sessionRequest;
 let attemptContext;
 let attemptRevisions = {};
+let stateRevision = 0;
 let offlineReading;
 let offlineLibraryCheck;
 let libraryCopyNotice;
@@ -450,6 +451,22 @@ function homeStepButton({ href, label }) {
   return button(escape(href), `${escape(label)} <span aria-hidden="true">→</span>`);
 }
 
+function applyHomeProgress(data) {
+  state = data.state;
+  const section = main.querySelector('.route-section');
+  if (section) {
+    const template = document.createElement('template');
+    template.innerHTML = home();
+    const refreshed = template.content.querySelector('.route-section');
+    if (section.innerHTML !== refreshed.innerHTML) {
+      const focus = section.contains(document.activeElement) ? document.activeElement.href : null;
+      section.replaceWith(refreshed);
+      if (focus) Array.from(refreshed.querySelectorAll('a')).find(link => link.href === focus)?.focus({ preventScroll: true });
+    }
+  }
+  updateNav();
+}
+
 async function loadHomeStep(useFallback = false) {
   const panel = main.querySelector('#home-next-step');
   if (!panel) return;
@@ -467,11 +484,22 @@ async function loadHomeStep(useFallback = false) {
   const controller = new AbortController();
   homePlanRequest = controller;
   try {
-    const data = await request('study-plan?mode=today', {
+    const generation = learningEntryGeneration;
+    const data = await request('study-plan?mode=today&home=1', {
       signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]),
     });
     if (!panel.isConnected || controller.signal.aborted || offline.profileId !== profileId ||
         !Array.isArray(data?.steps)) return;
+    if (data.homeSnapshot) {
+      const snapshot = data.homeSnapshot;
+      if (snapshot.attemptContext !== attemptContext || snapshot.stateRevision < stateRevision ||
+          generation !== learningEntryGeneration) return;
+      stateRevision = snapshot.stateRevision;
+      attemptRevisions = snapshot.attemptRevisions;
+      readLearningEntry(profileId, snapshot.learningEntry, generation);
+      applyHomeProgress(snapshot);
+      renderHomeIntro();
+    }
     const step = data.steps[0] ?? data.nextRecovery ?? (data.nextLesson && {
       kind: 'lesson', lessonId: data.nextLesson.id,
     });
@@ -2433,7 +2461,7 @@ async function loadFoundations(active, focus = false) {
     }
     const transfer = active.page === 'transfers';
     if (typeof data.version !== 'string' || !Array.isArray(data.units) || !Array.isArray(data.solvedIds) ||
-        !data.attemptContext || (!transfer && !data.attemptRevisions) ||
+        !data.attemptContext || !data.attemptRevisions ||
         (transfer && !Array.isArray(data.schedule))) {
       active.error = 'Сервер вернул некорректный тренажёр.';
       return;
@@ -2560,7 +2588,7 @@ async function answerFoundation(active, answer) {
     attempt.answer = answer;
     attempt.pending = {
       attemptContext: active.data.attemptContext,
-      attemptRevision: active.page === 'foundations' ? active.data.attemptRevisions[question.id] ?? 0 : undefined,
+      attemptRevision: active.data.attemptRevisions[question.id] ?? 0,
       requestId: crypto.randomUUID(), answer, checkVersion: question.checkVersion, activeAnswerMs: answerTimer?.take(),
     };
   }
@@ -2598,7 +2626,7 @@ async function answerFoundation(active, answer) {
     recordSessionAnswer(sessionBudget, profileId, question.id);
     data.solvedIds.forEach(id => workspace.solved.add(id));
     if (current()) {
-      if (active.page === 'foundations') active.data.attemptRevisions[question.id] = data.attemptRevision;
+      active.data.attemptRevisions[question.id] = data.attemptRevision;
       if (pending.checkVersion) {
         const scene = active.data.units.find(item => item.exercises.includes(question));
         if (scene) scene.review = data.result.status === 'review' ? { answer: pending.answer } : null;
@@ -7398,9 +7426,11 @@ function loadAppSession() {
       libraryMarkerError = true;
     }
     librarySessionDenied = false;
+    if (!showNewSession && data.attemptContext === attemptContext && data.stateRevision < stateRevision) return profileId;
     const newerAttempt = data.attemptContext !== attemptContext ||
       !Object.entries(attemptRevisions).some(([id, revision]) => revision > (data.attemptRevisions?.[id] ?? 0));
     if (showNewSession || newerAttempt) {
+      stateRevision = data.stateRevision ?? 0;
       attemptContext = data.attemptContext;
       attemptRevisions = data.attemptRevisions ?? {};
     }
@@ -7416,21 +7446,7 @@ function loadAppSession() {
         offline.events = [];
       }
     }
-    if (!showNewSession && newerAttempt && route.page === 'home') {
-      state = data.state;
-      const section = main.querySelector('.route-section');
-      if (section) {
-        const template = document.createElement('template');
-        template.innerHTML = home();
-        const refreshed = template.content.querySelector('.route-section');
-        if (section.innerHTML !== refreshed.innerHTML) {
-          const focus = section.contains(document.activeElement) ? document.activeElement.href : null;
-          section.replaceWith(refreshed);
-          if (focus) Array.from(refreshed.querySelectorAll('a')).find(link => link.href === focus)?.focus({ preventScroll: true });
-        }
-      }
-      updateNav();
-    }
+    if (!showNewSession && newerAttempt && route.page === 'home') applyHomeProgress(data);
     checkProfileChange(profileId);
     offline.profileId = profileId;
     if (showNewSession) updateNav();
@@ -8101,9 +8117,12 @@ main.addEventListener('submit', async event => {
     }
     recordSessionAnswer(sessionBudget, profileId, exerciseId);
     pendingDraft?.accepted(answer);
-    attemptRevisions = data.attemptRevisions;
-    state = data.state;
-    updateNav();
+    if (data.stateRevision === undefined || data.stateRevision >= stateRevision) {
+      stateRevision = data.stateRevision ?? 0;
+      attemptRevisions = data.attemptRevisions;
+      state = data.state;
+      updateNav();
+    }
     if (round === active) {
       round.feedback = data.result;
       round.tutor = null;

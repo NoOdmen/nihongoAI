@@ -47,7 +47,7 @@ test('Отложенная проверка N5 после трёх блоков 
     const snapshot = await get('progress/export');
     const initial = await get('transfers');
     const attempt = {
-      profileId, attemptContext: initial.attemptContext, version: initial.version, checkVersion: catalog.version,
+      profileId, attemptRevision: 0, attemptContext: initial.attemptContext, version: initial.version, checkVersion: catalog.version,
       exerciseId: check.exercise.id, answer: check.exercise.answers[0],
     };
     assert.equal(scheduled(initial.schedule), undefined);
@@ -124,7 +124,10 @@ test('Отложенная проверка N5 после трёх блоков 
     assert.deepEqual(review.result, { correct: false, status: 'review' });
     assert.ok(!review.solvedIds.includes(check.exercise.id));
     assert.deepEqual(await post('transfers', { ...pending, activeAnswerMs: 12_000 }), review);
+    await post('transfers', { ...pending, requestId: randomUUID() }, 409);
     const afterReview = await get('transfers');
+    attempt.attemptRevision = afterReview.attemptRevisions[attempt.exerciseId];
+    assert.equal(attempt.attemptRevision, 1);
     assert.equal(scheduled(afterReview.schedule).status, 'due');
     assert.equal(scheduled(afterReview.schedule).result.status, 'review');
     assert.equal(JSON.stringify(afterReview.schedule).includes(unknownAnswer), false);
@@ -271,7 +274,7 @@ test('Двенадцать проверок N5 делят бюджет «Сег�
       assert.equal(exercise.checkVersion, version);
       assert.equal(Object.hasOwn(exercise, 'answers'), false);
       const attempt = {
-        profileId, attemptContext: opened.attemptContext, version: opened.version, checkVersion: version,
+        profileId, attemptRevision: opened.attemptRevisions[exercise.id], attemptContext: opened.attemptContext, version: opened.version, checkVersion: version,
         exerciseId: exercise.id, answer: authored.exercise.answers[0], requestId: randomUUID(),
       };
       const otherVersion = catalogs.find(item => item.version !== version).version;
@@ -280,6 +283,7 @@ test('Двенадцать проверок N5 делят бюджет «Сег�
         const answer = 'ベンチのすぐ近くに猫が一匹います。ケージは椅子の裏側です。';
         const pending = await post('transfers', { ...attempt, answer, requestId: randomUUID() });
         assert.equal(pending.result.status, 'review');
+        attempt.attemptRevision = pending.attemptRevision;
         assert.equal((await get(today)).transfers.due, catalogs.length);
       }
       const result = await post('transfers', attempt);
@@ -322,9 +326,9 @@ test('N2 и N1 назначают отложенное письмо по сво�
     server = await launch(root, profile);
     const { profileId } = await get('session');
     const before = await get('progress/export');
-    let { version, attemptContext } = await get('transfers');
+    let { version, attemptContext, attemptRevisions } = await get('transfers');
     const answerPayload = ({ exercise }, answer = exercise.answers[0]) => ({
-      profileId, attemptContext, version, checkVersion: checks.version, exerciseId: exercise.id, requestId: randomUUID(), answer,
+      profileId, attemptContext, attemptRevision: attemptRevisions[exercise.id] ?? 0, version, checkVersion: checks.version, exerciseId: exercise.id, requestId: randomUUID(), answer,
     });
     const row = (snapshot, unit) => snapshot.schedule.find(item => item.exerciseId === unit.exercise.id);
     const toAge = [];
@@ -382,7 +386,7 @@ test('N2 и N1 назначают отложенное письмо по сво�
     await server.stop();
     server = await launch(root, profile);
     const reopened = await get('transfers');
-    attemptContext = reopened.attemptContext;
+    ({ attemptContext, attemptRevisions } = reopened);
     assert.equal(row(reopened, n1).result.status, 'review');
     assert.equal(reopened.units.find(item => item.id === n1.topicId).review.answer, unknown);
     assert.equal(row(reopened, n2).status, 'due');

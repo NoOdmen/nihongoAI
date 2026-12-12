@@ -50,7 +50,7 @@ test('Отложенная проверка открывается по срок
     assert.deepEqual(locked.solvedIds, []);
     assert.equal(locked.schedule.length, 3);
     assert.ok(locked.schedule.every(item => item.status === 'locked' && item.dueAt === null));
-    const answer = { profileId, attemptContext: locked.attemptContext, version: locked.version, exerciseId: schedule(locked).exerciseId, answer: 'ですか', requestId: randomUUID() };
+    const answer = { profileId, attemptRevision: 0, attemptContext: locked.attemptContext, version: locked.version, exerciseId: schedule(locked).exerciseId, answer: 'ですか', requestId: randomUUID() };
     assert.equal((await post(answer)).status, 409);
 
     for (const [exerciseId, value] of [
@@ -91,11 +91,18 @@ test('Отложенная проверка открывается по срок
     assert.equal((await post({ ...answer, version: 'transfers-v0' })).status, 409);
     const before = await get('progress/export');
 
-    const wrong = await post({ ...answer, requestId: randomUUID(), answer: 'です' });
+    assert.equal((await post({ ...answer, attemptRevision: undefined })).status, 409);
+    assert.equal(ready.attemptRevisions[answer.exerciseId], 0);
+    const race = await Promise.all([1, 2].map(() => post({ ...answer, requestId: randomUUID(), answer: 'です' })));
+    assert.deepEqual(race.map(r => r.status).sort(), [200, 409]);
+    const wrong = race.find(r => r.status === 200);
     assert.equal(wrong.status, 200);
     assert.equal(wrong.data.result.correct, false);
     assert.deepEqual(wrong.data.solvedIds, []);
     assert.equal(schedule(await get('transfers')).status, 'due');
+    assert.equal((await post(answer)).status, 409);
+    answer.attemptRevision = wrong.data.attemptRevision;
+    assert.equal(answer.attemptRevision, 1);
     const [accepted, replay] = await Promise.all([post(answer), post(answer)]);
     assert.equal(accepted.status, 200);
     assert.deepEqual(replay, accepted);
@@ -189,7 +196,7 @@ test('Отложенная практика Sensei входит в Сегодн�
     assert.deepEqual((await get('study-plan?mode=today')).transfers, { due: 0, nextDueAt: item.dueAt });
     assert.equal((await get('study-plan')).transfers, undefined);
 
-    const answer = { profileId: original.profileId, attemptContext: original.attemptContext, version: original.version, exerciseId: item.exerciseId,
+    const answer = { profileId: original.profileId, attemptRevision: 0, attemptContext: original.attemptContext, version: original.version, exerciseId: item.exerciseId,
       answer: '温かい紅茶を二杯お願いします。', requestId: randomUUID() };
     assert.equal((await post(answer)).status, 409);
     assert.equal((await post({ ...answer, answer: 'よくわかりません。' })).status, 409);
@@ -224,6 +231,9 @@ test('Отложенная практика Sensei входит в Сегодн�
     assert.equal(wrong.data.result.correct, false);
     assert.equal(Object.hasOwn(wrong.data.result, 'expected'), false);
     assert.equal(conversationRows(await get('transfers'))[0].status, 'due');
+    assert.equal((await post({ ...answer, requestId: randomUUID(), answer: '温かい紅茶を一杯お願いします。' })).status, 409);
+    answer.attemptRevision = wrong.data.attemptRevision;
+    assert.equal(answer.attemptRevision, 1);
     const [accepted, replay] = await Promise.all([post(answer), post(answer)]);
     assert.equal(accepted.status, 200, JSON.stringify(accepted.data));
     assert.deepEqual(accepted, replay);
@@ -343,7 +353,7 @@ test('Отложенные проверки встречи и кафе деля�
     assert.equal(manual.minutes, 10);
     assert.equal(manual.transfers, undefined);
 
-    const input = (exerciseId, answer) => ({ profileId: due.profileId, attemptContext: due.attemptContext, version: due.version, exerciseId, answer,
+    const input = (exerciseId, answer) => ({ profileId: due.profileId, attemptRevision: due.attemptRevisions[exerciseId] ?? 0, attemptContext: due.attemptContext, version: due.version, exerciseId, answer,
       requestId: randomUUID() });
     const post = body => call(server, 'transfers', body);
     const correct = input(meetingId, intended);
@@ -357,6 +367,8 @@ test('Отложенные проверки встречи и кафе деля�
     assert.equal(wrong.data.result.correct, false);
     assert.equal(Object.hasOwn(wrong.data.result, 'expected'), false);
 
+    assert.equal((await post(correct)).status, 409);
+    correct.attemptRevision = wrong.data.attemptRevision;
     const [passed, replay] = await Promise.all([post(correct), post(correct)]);
     assert.equal(passed.status, 200, JSON.stringify(passed.data));
     assert.equal(passed.data.result.correct, true);
@@ -371,7 +383,8 @@ test('Отложенные проверки встречи и кафе деля�
     const end = await get('study-plan?mode=today');
     assert.deepEqual(end.transfers, { due: 0, nextDueAt: ordinaryDueAt });
     assert.ok(!end.steps.some(item => item.kind === 'transfers'));
-    assert.deepEqual(await get('study-plan'), manual);
+    assert.equal(end.stateRevision, manual.stateRevision + 3);
+    assert.deepEqual(await get('study-plan'), { ...manual, stateRevision: end.stateRevision });
     const history = await get('progress/export');
     assert.deepEqual(history.attempts, before.attempts);
     assert.deepEqual(history.memory, before.memory);
