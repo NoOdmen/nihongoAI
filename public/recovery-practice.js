@@ -15,6 +15,10 @@ export function mountRecoveryPractice(root, { blockId, showExample, fromCourse, 
   const controller = new AbortController();
   const path = 'recovery-practice?' + new URLSearchParams({ block: blockId });
   const view = { data: null, stage: 'learn', busy: false, error: '', draft: '', pending: null, heard: false, playbackMeasure: null };
+  let guidedInput;
+  let guidedRequest;
+  let guidedReturnStage;
+  let guidedRecoveryActive = false;
   let closeAudio;
   let speaking;
   let answerTimer;
@@ -89,6 +93,44 @@ export function mountRecoveryPractice(root, { blockId, showExample, fromCourse, 
     return html + escape(japanese.slice(tail));
   }
 
+  function guidedInputButton(block) {
+    return block.guidedInput ? '<button class="button outline" type="button" data-practice-action="guided">Потренировать похожие знаки</button>' : '';
+  }
+
+  function guidedInputScreen() {
+    return `<h3 id="recovery-guided-title" tabindex="-1">${escape(guidedInput.title)}</h3>
+      <p>${escape(guidedInput.ime)}</p>
+      ${guidedInput.pairs.map(({ id, title, script, distinction, signs }) => {
+        const alphabet = script === 'hiragana' ? 'хираганой' : 'катаканой';
+        return `<section aria-labelledby="guided-${escape(id)}">
+          <h4 id="guided-${escape(id)}" lang="ja">${escape(title)}</h4><p>${escape(distinction)}</p>
+          ${signs.map(({ reading, example }, index) => {
+            const fieldId = `guided-${id}-${index}`;
+            return `<div class="lesson-route-example" data-guided-sign="${escape(id)}:${index}">
+              <p class="prompt-ja" lang="ja">${escape(example.ja)}</p><p class="translation">${escape(example.ru)}</p>
+              <label class="answer-label" for="${escape(fieldId)}">Введите ${alphabet} один знак с чтением <span lang="ja-Latn">${escape(reading)}</span></label>
+              <input id="${escape(fieldId)}" lang="ja" autocomplete="off" autocapitalize="off" spellcheck="false"
+                aria-describedby="${escape(fieldId)}-status" maxlength="8">
+              <div class="actions"><button class="button outline" type="button" data-guided-check>Проверить знак <span lang="ja-Latn">${escape(reading)}</span></button></div>
+              <p id="${escape(fieldId)}-status" data-guided-status role="status"></p>
+            </div>`;
+          }).join('')}
+        </section>`;
+      }).join('')}
+      <div class="actions"><button class="button outline" type="button" data-practice-action="leave-guided">Вернуться к блоку</button></div>`;
+  }
+
+  function checkGuidedSign(cell) {
+    const [pairId, index] = cell.dataset.guidedSign.split(':');
+    const { answer } = guidedInput.pairs.find(pair => pair.id === pairId).signs[Number(index)];
+    const field = cell.querySelector('input');
+    const raw = field.value.trim();
+    const value = /^[\uFF66-\uFF9D]$/u.test(raw) ? raw.normalize('NFKC') : raw.normalize('NFC');
+    const status = cell.querySelector('[data-guided-status]');
+    status.textContent = !value ? 'Введите один японский знак.' : value === answer ? 'Верно.' : 'Сверьтесь с примером и попробуйте ещё раз.';
+    if (value !== answer) field.focus();
+  }
+
   function learning(block) {
     return `<p>${escape(block.explanation)}</p>
       <div class="lesson-route-example" data-recovery-glossary>
@@ -96,7 +138,9 @@ export function mountRecoveryPractice(root, { blockId, showExample, fromCourse, 
         <p class="translation">${escape(block.example.ru)}</p>
         ${glossaryButton()}
       </div>
-      <div class="actions"><button class="button primary" type="button" data-practice-action="start">Попробовать</button></div>`;
+      <div class="actions"><button class="button primary" type="button" data-practice-action="start">Попробовать</button>
+        ${guidedInputButton(block)}
+      </div>`;
   }
 
   function delayedCheckNotice(check, feedback) {
@@ -146,6 +190,7 @@ export function mountRecoveryPractice(root, { blockId, showExample, fromCourse, 
           ${alternate ? `<a class="button outline" href="${escape(alternate.href)}">${escape(alternate.label)}</a>
             ${recoveryTextPractice(data.textAlternative)}` : ''}
           ${baseLink}${extraLink}
+          ${guidedInputButton(data.block)}
           <button class="button outline" type="button" data-practice-action="learn">К объяснению</button>
         </div>`;
     }
@@ -174,6 +219,7 @@ export function mountRecoveryPractice(root, { blockId, showExample, fromCourse, 
         ${topicHref ? `<a class="button ${nextPrimary ? 'outline' : 'primary'}" href="${escape(topicHref)}">${topicLabel}</a>` : ''}
         <a class="button ${topicHref || nextHref ? 'outline' : 'primary'}" href="${skillHref}">К оценке навыка</a>
         ${baseLink}${extraLink}
+        ${guidedInputButton(data.block)}
         <button class="button outline" type="button" data-practice-action="start">Попробовать ещё раз</button>
         <button class="button outline" type="button" data-practice-action="learn">К объяснению</button>
       </div>`}`;
@@ -190,12 +236,13 @@ export function mountRecoveryPractice(root, { blockId, showExample, fromCourse, 
     root.setAttribute('aria-busy', String(view.busy));
     const { data } = view;
     const error = view.error ? `<p class="form-error" id="recovery-practice-error" role="alert" tabindex="-1">${escape(view.error)}</p>
+      ${guidedRecoveryActive ? '<p><a class="text-link" href="#/recovery/kana">Продолжить проверку каны</a></p>' : ''}
       ${view.pending ? '<button class="button outline" type="button" data-practice-action="retry">Повторить отправку</button>'
         : !data && profileId ? '<button class="button outline" type="button" data-practice-action="reload">Загрузить ещё раз</button>' : ''}` : '';
     if (data) {
       const { block } = data;
       const screen = view.stage === 'learn' ? learning(block) :
-        view.stage === 'question' ? question(block.exercise) : result(data);
+        view.stage === 'question' ? question(block.exercise) : view.stage === 'guided' ? guidedInputScreen() : result(data);
       root.innerHTML = `<section class="recovery-panel narrow" aria-labelledby="recovery-practice-title">
         <p class="meta">${escape(block.level)} · ${escape(block.topicTitle)}${data.route ? ` · Блок ${data.route.position} из ${data.route.total}` : ''}</p>
         <h2 tabindex="-1" id="recovery-practice-title">${escape(block.title)}</h2>
@@ -249,6 +296,7 @@ export function mountRecoveryPractice(root, { blockId, showExample, fromCourse, 
     }
     if (typeof data.attemptContext !== 'string' || !Number.isSafeInteger(data.attemptRevision) || data.attemptRevision < 0 ||
         data.block?.id !== blockId || typeof data.block.version !== 'string' || !data.block.exercise ||
+        (data.block.guidedInput !== undefined && data.block.guidedInput !== true) ||
         !Array.isArray(data.reviews) || (data.feedback && !Object.hasOwn(feedbackLabels, data.feedback.status))) {
       throw new Error('Сервер вернул неполные данные блока.');
     }
@@ -286,6 +334,8 @@ export function mountRecoveryPractice(root, { blockId, showExample, fromCourse, 
 
   async function load(focus = false) {
     if (!current() || view.busy) return;
+    guidedRequest = undefined;
+    guidedRecoveryActive = false;
     Object.assign(view, { data: null, stage: 'learn', busy: true, error: '', draft: '', pending: null, heard: false, playbackMeasure: null });
     render();
     try {
@@ -300,6 +350,47 @@ export function mountRecoveryPractice(root, { blockId, showExample, fromCourse, 
       view.busy = false;
       render(focus && (view.error ? '#recovery-practice-error' :
         showExample ? '#recovery-practice-example' : '#recovery-practice-title'));
+    }
+  }
+
+  async function openGuidedInput() {
+    if (!current() || view.busy || !view.data?.block.guidedInput) return;
+    const { attemptContext, attemptRevision } = view.data;
+    guidedRequest ??= { blockId, profileId, attemptContext, attemptRevision, requestId: crypto.randomUUID() };
+    view.busy = true;
+    view.error = '';
+    guidedRecoveryActive = false;
+    render();
+    let focus = '#recovery-guided-title';
+    try {
+      const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]);
+      const data = await request('recovery-practice/guided-input', {
+        signal, method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(guidedRequest),
+      });
+      if (!current()) return;
+      const input = data?.guidedInput;
+      if (input?.blockId !== blockId || typeof input.title !== 'string' || typeof input.ime !== 'string' ||
+          !Array.isArray(input.pairs) || input.pairs.length !== 4 || input.pairs.some(pair =>
+            !pair || typeof pair.id !== 'string' || typeof pair.title !== 'string' || typeof pair.distinction !== 'string' ||
+            !['hiragana', 'katakana'].includes(pair.script) || !Array.isArray(pair.signs) || pair.signs.length !== 2 ||
+            pair.signs.some(sign => typeof sign?.answer !== 'string' || typeof sign?.reading !== 'string' ||
+              typeof sign.example?.ja !== 'string' || typeof sign.example?.ru !== 'string'))) {
+        throw new Error('Сервер вернул неполные данные учебного ввода.');
+      }
+      guidedInput = input;
+      guidedRequest = undefined;
+      guidedReturnStage = view.stage;
+      view.stage = 'guided';
+    } catch (error) {
+      focus = '#recovery-practice-error';
+      guidedRecoveryActive = error.code === 'recovery_active';
+      if (error.status && error.status < 500) guidedRequest = undefined;
+      if (error.code === 'stale_session' || error.code === 'practice_changed') view.data = null;
+      if (error.code === 'profile_changed') void profileChanged();
+      view.error = error.status ? error.message : 'Не удалось открыть учебный ввод. Попробуйте ещё раз.';
+    } finally {
+      view.busy = false;
+      render(focus);
     }
   }
 
@@ -362,17 +453,32 @@ export function mountRecoveryPractice(root, { blockId, showExample, fromCourse, 
   const events = { signal: controller.signal };
   root.addEventListener('click', event => {
     const action = event.target.closest('[data-practice-action]')?.dataset.practiceAction;
-    if (view.busy || !action) return;
+    if (view.busy) return;
+    const guidedCheck = event.target.closest('[data-guided-check]');
+    if (guidedCheck && view.stage === 'guided') checkGuidedSign(guidedCheck.closest('[data-guided-sign]'));
+    if (!action) return;
     if (action === 'reload') void load(true);
     else if (action === 'retry') void send();
-    else if (view.data && !view.pending) {
+    else if (action === 'guided') void openGuidedInput();
+    else if (action === 'leave-guided') {
+      guidedInput = undefined;
+      view.stage = guidedReturnStage;
+      render('[data-practice-action="guided"]');
+    } else if (view.data && !view.pending) {
       view.stage = action === 'start' ? 'question' : 'learn';
       view.error = '';
+      guidedRecoveryActive = false;
       view.draft = '';
       view.heard = false;
       view.playbackMeasure = null;
       render(action === 'start' ? '#recovery-practice-focus' : '#recovery-practice-title');
     }
+  }, events);
+  root.addEventListener('keydown', event => {
+    if (view.stage !== 'guided' || event.key !== 'Enter' || event.isComposing || event.keyCode === 229 ||
+        !event.target.matches('[data-guided-sign] input')) return;
+    event.preventDefault();
+    checkGuidedSign(event.target.closest('[data-guided-sign]'));
   }, events);
   root.addEventListener('input', event => {
     if (event.target.name === 'answer') view.draft = event.target.value;
