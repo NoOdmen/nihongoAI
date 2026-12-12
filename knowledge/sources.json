@@ -12801,13 +12801,13 @@
         {
           "version": "library-reading-practice-v1",
           "locator": "knowledge/library-reading-practice.json",
-          "sha256": "3120ea7471015d158d479fc6449f3589ee754844f8679d752b60af402bf1c995",
+          "sha256": "82d3558bd337e2b7370a507a7da383e9890b573d985e60d932bdcabf7c50ad0e",
           "rights": {
             "status": "approved",
             "study": true,
             "assessment": true,
             "redistribution": true,
-            "evidence": "Авторские вопросы, разборы и новые японские примеры NihongoAI. Исходные японские отрывки доступны из проверенной локальной копии Word."
+            "evidence": "Авторские вопросы, разборы, повторные проверки и карточки NihongoAI. Исходные японские отрывки доступны из проверенной локальной копии Word."
           },
           "chapters": [
             {
@@ -12822,7 +12822,7 @@
                     "kind": "json-pointer",
                     "pointer": "/exercises"
                   },
-                  "sha256": "18901da050b16f4f29305e8b572403a809e7df31a153cc9c77b99ff6bc88eb5e"
+                  "sha256": "d3752c1999a74ce1bc6522db09f2de60e0a5a995c24447e21d0411805e3dafcb"
                 }
               ]
             }

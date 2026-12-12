@@ -579,14 +579,26 @@ const candidateConflicts = {
   limit: 'Дневной лимит исчерпан. Завершите часть повторений или измените лимит.',
   duplicate: 'Такая карточка уже есть в профиле. Можно скрыть это предложение.',
   changed: 'Другой запрос уже изменил кандидата или занял этот идентификатор. Обновите список.',
+  source: 'Сохранённый разбор чтения больше недоступен. Обновите список кандидатов.',
 };
+
+async function localReadingCandidateOffers() {
+  const store = await openLocalKnowledge();
+  if (!store) return [];
+  try {
+    return store.readingCandidateOffers();
+  } finally {
+    store.close();
+  }
+}
 
 async function cardCandidateAction(request) {
   const candidates = progress.cardCandidates;
   if (!candidates) throw new RequestError(501, 'Кандидаты в карточки доступны в локальном профиле.');
   if (request.method === 'GET') {
     const params = new URL(request.url, 'http://localhost').searchParams;
-    return candidates.list(listPage(params, 20));
+    const page = listPage(params, 20);
+    return candidates.list(page, new Date(), await localReadingCandidateOffers());
   }
 
   const body = await readJson(request);
@@ -604,7 +616,8 @@ async function cardCandidateAction(request) {
     }
     data.candidateId = body.candidateId;
   }
-  const result = candidates.mutate(action, data);
+  const readingOffers = action === 'approve' ? await localReadingCandidateOffers() : [];
+  const result = candidates.mutate(action, data, new Date(), readingOffers);
   if (result.error) throw new RequestError(409, candidateConflicts[result.error]);
   return result;
 }

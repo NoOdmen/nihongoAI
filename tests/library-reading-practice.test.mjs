@@ -101,7 +101,8 @@ test('Новый пример доступен после ошибки, а со�
   const prompt = 'Что нельзя делать в этой комнате?';
   const recheck = prepareBundledPractice({ ...anchor, question: passage + '\n\n' + prompt,
     options: ['Звонить', 'Входить'], expected: 'Звонить', explanation: 'Правило касается звонков.' });
-  const bundledPractice = [{ ...primary, followUp: { ...recheck, parentId: primary.id, passage, prompt } }];
+  const candidate = { prompt: 'ここに自転車を置いてはいけません。', answer: 'Здесь нельзя оставлять велосипед.' };
+  const bundledPractice = [{ ...primary, candidate, followUp: { ...recheck, parentId: primary.id, passage, prompt, candidate } }];
   const opens = () => openKnowledgeStore(database, { bundledPractice });
   let store;
   try {
@@ -119,11 +120,18 @@ test('Новый пример доступен после ошибки, а со�
     const correct = { exerciseId: primary.id, version: entry.version, requestId: randomUUID(), answer: primary.expected };
     const wrong = { ...correct, requestId: randomUUID(), answer: 'Входить' };
     assert.equal(store.checkPracticeExercise(correct).result.followUp, undefined);
+    assert.deepEqual(store.readingCandidateOffers(), []);
     const first = store.checkPracticeExercise(wrong);
     const { followUp } = first.result;
     assert.equal(first.result.correct, false);
+    assert.equal(first.result.readingCandidate, true);
     assert.deepEqual(followUp, { exerciseId: recheck.id, after: wrong.requestId, version: followUp.version });
     assert.deepEqual(store.checkPracticeExercise(wrong), first);
+    const [offer] = store.readingCandidateOffers();
+    assert.deepEqual(offer.reading, { requestId: wrong.requestId, exerciseId: primary.id,
+      version: entry.version, source: first.result.source });
+    assert.equal(offer.prompt, candidate.prompt);
+    assert.equal(offer.answer, candidate.answer);
     assert.equal(store.practiceExercises(sourceId, { ...followUp, after: correct.requestId }), null);
     assert.equal(store.practiceExercises(sourceId, { ...followUp, after: randomUUID() }), null);
 
@@ -160,6 +168,8 @@ test('Новый пример доступен после ошибки, а со�
     const [details] = store.practiceExercises(sourceId, { exerciseId: primary.id, version: entry.version,
       attempt: wrong.requestId }).exercises;
     assert.equal(details.savedResult.correct, false);
+    assert.equal(details.savedResult.readingCandidate, true);
+    assert.deepEqual(store.readingCandidateOffers(), [offer]);
     assert.equal(details.savedAnswer, wrong.answer);
     assert.equal(store.practiceExercises(sourceId, { ...followUp, attempt: wrong.requestId }), null);
 
@@ -180,11 +190,13 @@ test('Новый пример доступен после ошибки, а со�
     assert.equal(reader.prepare('SELECT count(*) AS count FROM knowledge_practice_attempts WHERE exercise_id = ?')
       .get(recheck.id).count, 1);
     assert.equal(store.quarantine(sourceId).status, 'quarantined');
+    assert.deepEqual(store.readingCandidateOffers(), []);
     assert.equal(store.practiceExercises(sourceId, followUp), null);
     assert.deepEqual(store.readingHistory({ status: 'correct' }).attempts.map(({ available, stage }) => [available, stage]),
       [[false, 'follow-up'], [false, 'initial']]);
     assert.equal(store.readingHistory().attempts.some(row => row.question || row.source || row.after || row.followUp), false);
     assert.equal(approve().status, 'reviewed');
+    assert.deepEqual(store.readingCandidateOffers(), []);
     assert.equal(store.practiceExercises(sourceId, followUp), null);
     assert.equal(store.checkPracticeExercise(answer).status, 'unavailable');
   } finally {

@@ -28,7 +28,8 @@ const understanding = { noteId: 'synthetic-library-5', range: readingGuide.range
   explanation: '駅の近く означает «около станции».',
   recheck: { text: '病院は郵便局の近くです。', question: 'Где находится больница?',
     options: ['Рядом со школой', 'Рядом с почтой', 'Далеко от центра'], expected: 'Рядом с почтой',
-    explanation: '郵便局の近く означает «около почты».' } };
+    explanation: '郵便局の近く означает «около почты».' },
+  candidate: { prompt: '公園は銀行の近くです。', answer: 'Парк рядом с банком.' } };
 const digest = value => createHash('sha256').update(value).digest('hex');
 const button = (page, name) => page.getByRole('button', { name, exact: true });
 const grammar = scope => scope.locator('.library-grammar');
@@ -263,6 +264,22 @@ try {
   await button(exercisePanel, 'Ответить').press('Enter');
   const exerciseAttempt = (await request).postDataJSON();
   await exercisePanel.getByText('Неверно', { exact: true }).waitFor();
+  const cardLink = exercisePanel.getByRole('link', { name: 'К кандидатам в карточки', exact: true });
+  await cardLink.press('Enter');
+  const candidateRow = page.locator('[data-candidate-id]').filter({
+    has: page.getByText(understanding.candidate.prompt, { exact: true }),
+  });
+  await candidateRow.waitFor();
+  assert.equal(await candidateRow.count(), 1);
+  await candidateRow.locator('.candidate-answer').filter({ hasText: understanding.candidate.answer }).waitFor();
+  const candidateId = await candidateRow.getAttribute('data-candidate-id');
+  const cards = async () => (await (await fetch(url + '/api/cards')).json()).cards;
+  assert.equal((await cards()).some(card => card.prompt === understanding.candidate.prompt), false);
+  const readingAttemptLink = candidateRow.getByRole('link', { name: 'Открыть разбор', exact: true });
+  assert.ok((await readingAttemptLink.getAttribute('href')).includes('exerciseAttempt=' + exerciseAttempt.requestId));
+  await readingAttemptLink.press('Enter');
+  await exercisePanel.locator('.library-exercise-own-answer').getByText(exerciseAttempt.answer, { exact: false }).waitFor();
+  await page.goto(exerciseHref);
   const followUpLink = exercisePanel.getByRole('link', { name: 'Проверить на новом примере', exact: true });
   const expectedFollowUpHref = await followUpLink.getAttribute('href');
   await page.reload();
@@ -384,7 +401,14 @@ try {
   await button(page, 'Сохранить для чтения без сети').click();
   await page.getByText('Копия сохранена для чтения без сети.', { exact: true }).waitFor();
   assert.ok((await copy()).fragments[0].grammar);
+  await page.goto(url + '/#/cards/candidates');
+  await candidateRow.waitFor();
+  await button(candidateRow, 'Добавить в повторение').press('Enter');
+  await candidateRow.waitFor({ state: 'detached' });
+  const cardId = candidateId.replace(/^candidate-/u, 'approved-');
+  assert.equal((await cards()).filter(card => card.id === cardId).length, 1);
   assert.equal(store.quarantine(sourceId).status, 'quarantined');
+  assert.equal((await cards()).filter(card => card.id === cardId).length, 1);
   assert.equal((await fetch(url + '/api/library?' + new URLSearchParams({ sourceId }))).status, 404);
   assert.deepEqual((await searchResults({})).items, []);
   const denied = await fetch(url + '/api/library/exercises', { method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -408,7 +432,7 @@ try {
   await page.getByText('Источник сейчас недоступен для чтения.', { exact: true }).waitFor();
   assert.equal(await grammar(page).count(), 0);
   assert.deepEqual(errors, []);
-  console.log('Грамматика в библиотеке: поиск, уровни, переход к оригиналу и практике, офлайн и отзыв.');
+  console.log('Библиотека: грамматика, чтение, кандидаты из ошибки, офлайн и отзыв.');
 } finally {
   store?.close();
   await browser?.close();

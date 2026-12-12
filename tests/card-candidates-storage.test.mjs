@@ -155,3 +155,50 @@ test('нагрузка учитывает границы дня UTC, проср�
   queue.mutate('set-limit', { requestId: 'higher-limit', dailyLimit: 5 }, tomorrow);
   assert.equal(queue.mutate('approve', second, tomorrow).status, 'approved');
 });
+
+test('кандидаты чтения ждут подтверждения и действующего разбора, принятые карточки сохраняются', () => {
+  using database = new DatabaseSync(':memory:');
+  const { queue, cards, editor, offer } = openTestQueue(database);
+  offer('one', 'lesson-attempt');
+  const readingOffer = (requestId, prompt, answer) => ({
+    prompt, answer, sourceLabel: 'Разбор чтения · Образец.docx', offeredAt: now.toISOString(),
+    reading: { requestId, exerciseId: 'reading-exercise', version: 'reading-v1',
+      source: { id: 'word-source', reviewRevision: 1 } },
+  });
+  const first = readingOffer('reading-attempt', '駅の近くです。', 'Это рядом со станцией.');
+  const repeat = readingOffer('reading-repeat', first.prompt, first.answer);
+  const other = readingOffer('reading-other', '公園の近くです。', 'Это рядом с парком.');
+  const duplicate = readingOffer('reading-duplicate', 'A です', 'Ответ');
+  const offers = [first, repeat, other, duplicate];
+  const candidates = queue.list({}, now, offers).candidates.filter(card => card.reading);
+  assert.equal(candidates.length, 2);
+  const accepted = candidates.find(card => card.prompt === first.prompt);
+  const pending = candidates.find(card => card.prompt === other.prompt);
+  assert.deepEqual(accepted.reading, first.reading);
+  assert.equal(accepted.lessonId, null);
+  assert.equal(cards.exportMemory().cards.length, 0);
+
+  const approve = { requestId: 'approve', candidateId: accepted.id };
+  queue.mutate('set-limit', { requestId: 'limit-zero', dailyLimit: 0 }, now);
+  assert.deepEqual(queue.mutate('approve', approve, now, offers), { error: 'limit' });
+  queue.mutate('set-limit', { requestId: 'limit-one', dailyLimit: 1 }, now);
+  const receipt = queue.mutate('approve', approve, now, offers);
+  assert.equal(receipt.status, 'approved');
+  assert.equal(queue.list({}, now, offers).workload.dueToday, 1);
+  const detail = editor.detail(receipt.cardId);
+  assert.equal(detail.card.linkedLessonId, null);
+  assert.equal(detail.card.sourceLabel, first.sourceLabel);
+  assert.equal(detail.card.prompt, first.prompt);
+
+  assert.deepEqual(queue.list({}, now).candidates.filter(card => card.reading), []);
+  const secondApproval = { requestId: 'unavailable-approval', candidateId: pending.id };
+  assert.deepEqual(queue.mutate('approve', secondApproval, now), { error: 'source' });
+  assert.deepEqual(queue.mutate('approve', approve, now), receipt);
+  assert.equal(cards.exportMemory().cards.length, 1);
+  assert.equal(queue.list({}, now).workload.dueToday, 1);
+  const exported = queue.exportCandidates().candidates.find(card => card.id === accepted.id);
+  assert.equal(exported.decision, 'approved');
+  assert.deepEqual(exported.reading, first.reading);
+  assert.equal(queue.mutate('dismiss', { ...secondApproval, requestId: 'dismiss' }, now).status, 'dismissed');
+  assert.deepEqual(queue.list({}, now, offers).candidates.filter(card => card.reading), []);
+});

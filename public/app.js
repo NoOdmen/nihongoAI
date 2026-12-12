@@ -4623,6 +4623,7 @@ function libraryExerciseResult(active, result, exercise) {
     </p>
     <div class="actions library-exercise-actions">
       ${libraryExerciseFollowUp(active, source.reviewRevision ? source : exercise.anchor, result.followUp)}
+      ${result.readingCandidate === true ? '<a class="button outline" href="#/cards/candidates" data-library-reading-candidates>К кандидатам в карточки</a>' : ''}
       ${active.exerciseAfter === undefined && active.exerciseAttempt === undefined ?
         '<button type="button" class="button outline" data-action="library-exercise-again">Пройти ещё раз</button>' : ''}
       ${review ? button('#/library/written-reviews', 'Ответы на разбор', 'outline') : ''}
@@ -4911,7 +4912,7 @@ function readingHistoryPage() {
     </section>`;
 }
 
-function readingHistoryHref(source, exercise) {
+function libraryReadingAttemptHref(source, exercise) {
   return libraryHref(source.id, {
     offset: source.offset, exact: true, anchor: source, exercise,
     paragraph: source.position?.kind === 'docx-paragraph' ? source.position.index : undefined,
@@ -4929,10 +4930,10 @@ function readingHistoryRow(attempt) {
       · ${escape(kind)} · <strong>${escape(readingHistoryStatuses[status])}</strong></p>
     ${accessible ? `<p class="meta">${cardText(source.displayName)} · ${escape(libraryPosition(source.position))}</p>
       <div class="actions library-reading-history-actions">
-        <a class="text-link" href="${escape(readingHistoryHref(source, {
+        <a class="text-link" href="${escape(libraryReadingAttemptHref(source, {
           exerciseId, exerciseVersion: version, after, attempt: attempt.requestId,
         }))}">Открыть результат</a>
-        ${followUp ? `<a class="button primary" href="${escape(readingHistoryHref(source, {
+        ${followUp ? `<a class="button primary" href="${escape(libraryReadingAttemptHref(source, {
           exerciseId: followUp.exerciseId, exerciseVersion: followUp.version, after: followUp.after,
         }))}" data-library-exercise-followup>Проверить на новом примере</a>` : ''}
       </div>` : ''}
@@ -5902,7 +5903,17 @@ function candidateWorkload({ workload, limitDraft, stale, pending }) {
   </section>`;
 }
 
-function candidateSource({ lessonId, sourceLabel }) {
+function candidateSource({ lessonId, sourceLabel, reading }) {
+  if (reading?.source) {
+    const { source, exerciseId, version, after, requestId } = reading;
+    const href = libraryReadingAttemptHref(source, {
+      exerciseId, exerciseVersion: version, after, attempt: requestId,
+    });
+    const label = sourceLabel || [source.displayName, libraryPosition(source.position)].filter(Boolean).join(' · ');
+    return `<p class="meta candidate-source candidate-reading-source">Источник ${cardText(label)}
+      <a class="text-link" href="${escape(href)}" data-candidate-reading-attempt>Открыть разбор</a>
+    </p>`;
+  }
   const lesson = course.lessons.find(item => item.id === lessonId);
   const label = sourceLabel || lesson?.title;
   const source = lesson ? `<a class="text-link" href="${lessonLink(lesson)}">${cardText(label)}</a>` : label ? cardText(label) : '';
@@ -5920,9 +5931,9 @@ function candidateList(active) {
     ${active.candidates.length ? `<ul class="managed-cards">${active.candidates.map((candidate, index) => `<li class="memory-card"
         data-candidate-id="${escape(candidate.id)}" aria-labelledby="candidate-prompt-${index}">
       ${candidateSource(candidate)}
-      <p class="meta candidate-question-label">Вопрос</p>
+      <p class="meta candidate-question-label">${candidate.reading ? 'Авторский пример NihongoAI' : 'Вопрос'}</p>
       <h3 id="candidate-prompt-${index}" class="managed-card-prompt" tabindex="-1">${cardText(candidate.prompt)}</h3>
-      <p class="candidate-answer managed-card-prompt"><strong>Ответ</strong> ${cardText(candidate.answer)}</p>
+      <p class="candidate-answer managed-card-prompt"><strong>${candidate.reading ? 'Подсказка и перевод' : 'Ответ'}</strong> ${cardText(candidate.answer)}</p>
       <div class="actions">
         <button type="button" class="button primary" data-action="candidate-approve"${full ? ' aria-describedby="candidate-limit-note"' : ''}${full || blocked ? ' disabled' : ''}>Добавить в повторение</button>
         <button type="button" class="button outline" data-action="candidate-dismiss"${blocked ? ' disabled' : ''}>Скрыть</button>

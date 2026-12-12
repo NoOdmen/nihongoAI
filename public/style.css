@@ -422,6 +422,8 @@ textarea#lesson-route-answer { resize: vertical; }
 .candidate-retry .button { margin-top: .3rem; }
 .candidates-section button:disabled, .candidate-limit-form button:disabled { cursor: default; }
 .candidate-question-label, .candidate-answer { margin-top: .55rem; }
+.candidate-reading-source { overflow-wrap: anywhere; }
+.candidate-reading-source a { display: block; margin-top: .2rem; }
 #candidate-notice:empty, #candidate-error:empty { margin: 0; padding: 0; border: 0; }
 #knowledge-library { max-width: 52rem; }
 #library-title, .library-fragment-text { overflow-wrap: anywhere; }
