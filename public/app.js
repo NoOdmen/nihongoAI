@@ -3934,7 +3934,8 @@ function addPersonalLessonReference(active, control, reference) {
   closePersonalLessonPicker?.();
   closePersonalLessonPicker = openPersonalLessonPicker(control, {
     ...reference, sourceId: active.sourceId, displayName: active.source.displayName, available: true,
-  }, { profileId: active.profileId, request, escape });
+  }, { profileId: active.profileId, request, escape,
+    returnHref: personalLessonReferenceLink({ ...reference, sourceId: active.sourceId }) });
 }
 
 function personalLessonControl(active, action) {

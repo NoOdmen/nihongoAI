@@ -22,7 +22,8 @@ try {
   execFileSync(process.execPath, [join(root, 'scripts', 'build.mjs'), build], { stdio: 'inherit' });
   server = await launch(build, profile);
   store = openKnowledgeStore(join(profile, 'knowledge.sqlite'));
-  const bytes = Buffer.from('猫が庭にいます。\n\n犬が部屋にいます。');
+  const bytes = Buffer.from(['猫が庭にいます。', '犬が部屋にいます。',
+    ...Array.from({ length: 31 }, (_, i) => '例 ' + i)].join('\n\n'));
   const sha256 = createHash('sha256').update(bytes).digest('hex');
   const { sourceId } = store.stage({ format: 'txt', displayName: 'Авторский пример.txt', bytes, sha256 });
   assert.equal(store.finish(store.claim(), extractSource('txt', bytes)), true);
@@ -41,6 +42,35 @@ try {
   const page = await browser.newPage({ viewport: { width: 320, height: 844 }, acceptDownloads: true });
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
+  await page.goto(server.url + '/#/library');
+  await link(page, 'Мои уроки').click();
+  for (const folder of ['Токио', 'Киото']) {
+    await button(page, 'Создать урок').click();
+    await page.getByLabel('Название', { exact: true }).fill('Сцена на рынке');
+    await page.getByLabel('Свой текст', { exact: true }).fill('Рынок · ' + folder);
+    await page.getByLabel('Папка', { exact: true }).fill(folder);
+    await link(page, 'Мои уроки').click();
+  }
+  await page.reload();
+  const draftTitle = 'Сцена на рынке · Киото · Черновик';
+  await link(page, 'Сцена на рынке · Токио · Черновик').waitFor();
+  await link(page, draftTitle).click();
+  const draftUrl = page.url();
+  await link(page, 'Добавить материал из библиотеки').click();
+  await link(page, 'Авторский пример.txt').click();
+  await button(page, 'Ещё фрагменты').click();
+  const late = page.locator('#library-fragments [data-library-fragment]').nth(32);
+  await button(late, 'В личный урок').click();
+  const picker = page.getByRole('dialog', { name: 'В личный урок' });
+  await picker.getByLabel('Урок', { exact: true }).selectOption({ label: draftTitle });
+  await button(picker, 'Открыть редактор').click();
+  await page.waitForURL(draftUrl);
+  await page.reload();
+  assert.equal(await page.getByLabel('Свой текст', { exact: true }).inputValue(), 'Рынок · Киото');
+  await page.locator('[data-personal-reference] a').waitFor();
+  await page.goBack();
+  const first = page.locator('#library-fragments [data-library-fragment]').first();
+  assert.ok((await first.textContent()).includes('例 30'));
   await page.goto(server.url + '/#/library');
   await link(page, 'Авторский пример.txt').click();
   const second = page.locator('#library-fragments [data-library-fragment]').nth(1);
@@ -77,7 +107,7 @@ try {
   await button(exact, 'Сравнить версии').click();
   await button(exact.getByRole('region', { name: 'Адаптация', exact: true }), 'В личный урок').click();
   async function addToExisting() {
-    await dialog.getByLabel('Урок', { exact: true }).selectOption({ label: 'Личный пример' });
+    await dialog.getByLabel('Урок', { exact: true }).selectOption({ label: 'Личный пример · Практика' });
     await button(dialog, 'Открыть редактор').click();
     await button(page, 'Сохранить урок').click();
     await page.getByRole('heading', { name: 'Личный пример', exact: true }).waitFor();
@@ -116,7 +146,7 @@ try {
   await button(page, 'В архив').click();
   await button(page, 'Восстановить').waitFor();
   await link(page, 'Мои уроки').click();
-  await page.getByText('Личных уроков пока нет.', { exact: true }).waitFor();
+  await page.getByText('Сохранённых личных уроков пока нет.', { exact: true }).waitFor();
   await page.getByLabel('Показать архивные').check();
   await link(page, 'Личный пример').click();
   await button(page, 'Восстановить').click();

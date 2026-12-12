@@ -58,6 +58,36 @@ function lessonDraft(profileId, id, ...replacement) {
   return null;
 }
 
+function visibleDrafts(profileId) {
+  const prefix = 'nihongo-personal-lesson:' + profileId + ':';
+  const keys = new Set(drafts.keys());
+  try {
+    for (let index = 0; index < sessionStorage.length; index++) keys.add(sessionStorage.key(index));
+  } catch { /* Use the drafts still in memory. */ }
+  const items = [];
+  for (const key of keys) {
+    if (!key?.startsWith(prefix)) continue;
+    const id = key.slice(prefix.length);
+    if (!personalLessonId(id)) continue;
+    const item = lessonDraft(profileId, id);
+    if (item && typeof item.title === 'string' && typeof item.text === 'string' &&
+        typeof (item.folder ?? '') === 'string') items.push(item);
+  }
+  return items;
+}
+
+function draftLabel(item) {
+  return [item.title.trim() || 'Без названия', item.folder?.trim() || 'Без папки', 'Черновик'].join(' · ');
+}
+
+function draftLinks(profileId, escape) {
+  const items = visibleDrafts(profileId);
+  if (!items.length) return '';
+  return `<section aria-label="Черновики этой вкладки"><h2>Черновики этой вкладки</h2>
+    <p>Останутся после обновления страницы, пока открыта вкладка и доступно хранилище браузера.</p>
+    <ul>${items.map(item => `<li><a class="text-link" href="${lessonLink(item.id)}">${escape(draftLabel(item))}</a></li>`).join('')}</ul></section>`;
+}
+
 function draftFrom(lesson) {
   const { id, revision, title, text, references, archived, folder = '', tags = [] } = lesson;
   return { id, revision, title, text, references: [...references], archived, folder, tags: [...tags] };
@@ -219,11 +249,12 @@ export function mountPersonalLessons(root, { profileId, id, revision, invalid, r
       <a class="button outline" href="${offlineLessonLink()}">Сохранённые уроки</a>
       <label><input type="checkbox" data-personal-archived${includeArchived ? ' checked' : ''}${busy ? ' disabled' : ''}> Показать архивные</label>
     </div>
+    ${draftLinks(profileId, escape)}
     ${filters()}
     ${lessons.length ? `<ul class="library-sources">${lessons.map(item =>
       `<li class="memory-card"><h2><a class="text-link" href="${lessonLink(item.id)}">${escape(item.title)}</a></h2>
       <p class="meta">${lessonRevision(item)}</p>${organisation(item, escape)}</li>`).join('')}</ul>`
-      : busy || error ? '' : folderFilter !== null || tagFilter !== null ? '<p>По выбранным фильтрам уроков нет.</p>' : '<p>Личных уроков пока нет.</p>'}
+      : busy || error ? '' : folderFilter !== null || tagFilter !== null ? '<p>По выбранным фильтрам уроков нет.</p>' : '<p>Сохранённых личных уроков пока нет.</p>'}
     ${hasMore ? action('more', 'Ещё уроки', busy) : ''}
     ${error ? action('reload', 'Обновить список', busy) : ''}`;
   }
@@ -611,7 +642,7 @@ export function mountOfflinePersonalLessons(root, { id, invalid, authorize, esca
   return () => lifecycle.abort();
 }
 
-export function openPersonalLessonPicker(trigger, reference, { profileId, request, escape }) {
+export function openPersonalLessonPicker(trigger, reference, { profileId, request, escape, returnHref }) {
   if (!profileId) return () => {};
   const controller = new AbortController();
   const { signal } = controller;
@@ -626,6 +657,9 @@ export function openPersonalLessonPicker(trigger, reference, { profileId, reques
         <button type="button" class="button outline" data-personal-picker="more" hidden>Ещё уроки</button></div>
     </form><p class="form-error" role="alert"></p>`;
   const select = dialog.querySelector('select');
+  const local = visibleDrafts(profileId);
+  const localIds = new Set(local.map(item => item.id));
+  for (const item of local) select.add(new Option(draftLabel(item), item.id));
   const more = dialog.querySelector('[data-personal-picker="more"]');
   const submit = dialog.querySelector('[type="submit"]');
   const errorOutput = dialog.querySelector('[role="alert"]');
@@ -648,8 +682,8 @@ export function openPersonalLessonPicker(trigger, reference, { profileId, reques
     try {
       const data = checkedProfile(await request(endpoint + '?' + new URLSearchParams({ offset, limit: pageSize }), { signal }), profileId);
       if (signal.aborted) return;
-      select.insertAdjacentHTML('beforeend', data.lessons.map(item =>
-        `<option value="${escape(item.id)}">${escape(item.title)}</option>`).join(''));
+      select.insertAdjacentHTML('beforeend', data.lessons.filter(item => !localIds.has(item.id)).map(item =>
+        `<option value="${escape(item.id)}">${escape(item.title)} · ${escape(item.folder || 'Без папки')}</option>`).join(''));
       offset += data.lessons.length;
       more.hidden = !data.hasMore;
     } catch (reason) {
@@ -703,6 +737,7 @@ export function openPersonalLessonPicker(trigger, reference, { profileId, reques
       }
       lessonDraft(profileId, next.id, next);
       close();
+      if (returnHref) history.replaceState(history.state, "", returnHref);
       location.hash = lessonLink(next.id);
     } catch (reason) {
       if (!signal.aborted) errorOutput.textContent = failedMessage(reason, 'Не удалось открыть выбранный урок.');
