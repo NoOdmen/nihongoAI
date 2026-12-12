@@ -227,6 +227,19 @@ Emiko Konomi, Beginning Japanese for Professionals: Book 3, Portland State Unive
 
 Все шесть источников доступны по внешней ссылке. В сборку включены авторские вопросы и критерии самопроверки. Для локального подключения оригиналов нужна отдельная проверка условий использования и редакции файла.
 
+### Локальные главы Word N2–N1
+
+| Автор или организация | Издание и точная позиция | Доступ и учебная роль |
+| --- | --- | --- |
+| Город Тиба, подразделение административной реформы | «千葉市オープンデータの推進に関する指針», редакция от 19.12.2014. Абзацы 68–72, формат и временные правила. Абзацы 20–28, цели открытых данных. | Открытый DOCX с CC BY 4.0. N2, условие и исключение. N1, отвлечённая лексика и стиль. Используется историческая редакция. [Карточка и лицензия](https://www.city.chiba.jp/opendata/?data_num=1&mode=preview&page_id=15967) · [Word](https://www.city.chiba.jp/somu/joho/kaikaku/documents/opendata_guideline_d.docx). |
+| Город Тиба, комитет административной реформы | «令和元年度第１回千葉市行政改革推進委員会議事録», заседание 24.12.2019. Абзацы 263–267, предложение о централизации и его обоснование. | Открытый DOCX с CC BY 4.0. N1, восстановление аргумента и оговорки к выводу. [Карточка и лицензия](https://www.city.chiba.jp/opendata/?data_num=6&mode=preview&page_id=9000) · [Word](https://www.city.chiba.jp/somu/joho/kaikaku/documents/r-1_gijiroku.docx). |
+| 東京つながり創生財団, Tokyo Intercultural Portal Site | «やさしい日本語リーダー» 養成研修, сборник K-08 演習問題集. Q5 «出席のお願い», абзацы 120–121, исходная письменная просьба. | Открытый DOCX. N2, чтение официального сообщения и выбор устной формулировки. [Издание и условия](https://tabunka.tokyo-tsunagari.or.jp/download.html) · [Word](https://tabunka.tokyo-tsunagari.or.jp/yasanichi_leader/k-08_enshumondai.docx). |
+| 東京つながり創生財団, Tokyo Intercultural Portal Site | Та же серия, K-09 FAQ集. Вопрос 4, абзацы 65–69, границы применения простого японского и машинного перевода. | Открытый DOCX. N2, различение тезиса и оговорки. [Издание и условия](https://tabunka.tokyo-tsunagari.or.jp/download.html) · [Word](https://tabunka.tokyo-tsunagari.or.jp/yasanichi_leader/k-09_faq.docx). |
+
+Для открытых данных Тибы реестр фиксирует автора, редакцию, ссылку на CC BY 4.0 и формат учебной выдержки. Условия портала требуют отдельно учитывать права третьих лиц. TIPS разрешает использование для популяризации простого японского с указанием источника и просит воздержаться от коммерческого использования. Для TIPS выбран локальный некоммерческий учебный профиль. Данные в сборке содержат атрибуцию, ссылки, авторские задания и контрольные суммы. Оригиналы и текст фрагментов хранятся в отдельном локальном профиле. [Условия портала Тибы](https://www.city.chiba.jp/somu/joho/kaikaku/chibadataportal_siterule.html) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) · [Условия TIPS](https://tabunka.tokyo-tsunagari.or.jp/download.html) · [Диапазоны и вопросы](knowledge/reference-docx-coverage.json).
+
+У средних и продвинутых учебников TUFS в проверенном каталоге открытые оригиналы DOCX для выбранных навыков не найдены. Для QUARTET действуют доступ и условия издателя, приведённые в реестре. [Каталог TUFS](https://www.tufs.ac.jp/institutions/jlc/jlcmaterials.html) · [QUARTET](#источники-для-упражнений-n2n1).
+
 ## Словарь стартовых уроков
 
 Статьи написаны для авторского курса NihongoAI и ссылаются на видимые японские реплики, правила или текст задания. Чтение и формы `会う` сверены с OJAD Токийского университета. Употребление вежливых форм и формул обслуживания сверено по веб-примерам Japan Foundation. [OJAD](https://www.gavo.t.u-tokyo.ac.jp/ojad/search/index/display:print/textbook:8/section:4/order:name) · [Заказ в кафе](https://www.kyozai.jpf.go.jp/kyozai/material/KTS00140/ja/render.do) · [Примеры вежливых форм](https://www.kyozai.jpf.go.jp/kyozai/material/BMA00088/ja/render.do) · [Подтверждение просьбы](https://www.kyozai.jpf.go.jp/kyozai/material/BMA00018/ja/render.do).
