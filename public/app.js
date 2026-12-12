@@ -77,6 +77,7 @@ let annotationEditor;
 let annotationWorkspace;
 let glossaryView;
 let readingSelection;
+let libraryQuestion;
 let planView;
 let planDurationRequest;
 let learningEntryView;
@@ -1679,6 +1680,7 @@ function render(focus = true) {
   answerTimer = null;
   cardsView?.timer?.close();
   closeGlossary(false);
+  closeLibraryQuestion(false);
   closeAnnotationEditor(false);
   knowledgeLibrary?.annotationRequest?.abort();
   knowledgeLibrary?.exercises?.controller?.abort();
@@ -3956,6 +3958,11 @@ function libraryEditionText(active, fragment, { side, cached, position }) {
     <p class="meta">Редакция ${format(fragment.translation.revision)} · ${cardText(fragment.translation.author)}</p>
     <p class="library-translation-text" lang="ru">${escape(fragment.translation.text)}</p>
   </details>` : '';
+  const questionControl = !adaptation && !cached && active.profileId && active.sourceReviewRevision && position
+    ? `<div class="library-question-control" data-library-question-control${navigator.onLine ? '' : ' hidden'}>
+      <button class="button outline" type="button" data-action="library-question-open" aria-haspopup="dialog">Задать вопрос</button>
+      <p class="meta" role="status" data-library-question-status></p>
+    </div>` : '';
   const guide = libraryReadingGuide(active, adaptation ?? fragment, adaptation ? undefined : fragment.grammar, {
     cached, preparationExercises: cached || adaptation ? undefined : fragment.preparationExercises,
   });
@@ -3963,7 +3970,7 @@ function libraryEditionText(active, fragment, { side, cached, position }) {
     const label = side === 'adaptation' ? 'Адаптация' : 'Оригинал';
     return `<section class="library-edition-panel" data-library-edition-panel="${side}" aria-label="${label}">
       <h3>${label}</h3>
-      ${text}${grammarSelectionControl}
+      ${text}${grammarSelectionControl}${questionControl}
       ${adaptation ? `<p class="meta">${escape(libraryEditionCredit(adaptation))}</p>` : ''}
       <div class="actions library-edition-actions">
         ${furigana}${cached ? '' : libraryStudyActions(active, position)}
@@ -3975,7 +3982,7 @@ function libraryEditionText(active, fragment, { side, cached, position }) {
     </section>`;
   }
   const action = cached ? 'offline-library-edition' : 'library-edition';
-  return `${text}${grammarSelectionControl}${furigana}
+  return `${text}${grammarSelectionControl}${questionControl}${furigana}
     ${fragment.adaptation ? `<p class="meta" data-library-edition-credit${adaptation ? '' : ' hidden'}>${escape(libraryEditionCredit(adaptation))}</p>
     <button class="button outline" type="button" data-action="${action}">${adaptation ? 'Оригинал' : 'Адаптация'}</button>` : ''}
     ${translation}${guide}${vocabulary}${grammar}`;
@@ -4002,6 +4009,7 @@ function toggleLibraryComparison(active, control) {
   const container = control.closest('[data-library-fragment]');
   const fragment = (active.copy?.fragments ?? active.items)[Number(container.dataset.libraryFragment)];
   if (!fragment?.adaptation) return;
+  closeLibraryQuestion(false);
   const comparisons = active.comparisons ??= new Map();
   const key = libraryEditionKey(active, fragment);
   if (libraryIsComparing(active, fragment)) comparisons.delete(key);
@@ -4013,6 +4021,7 @@ function toggleLibraryComparison(active, control) {
 
 function toggleLibraryEdition(active, fragment, control) {
   if (!fragment?.adaptation) return;
+  closeLibraryQuestion(false);
   const editions = active.editions ??= new Map();
   const key = libraryEditionKey(active, fragment);
   if (libraryActiveAdaptation(active, fragment)) editions.delete(key);
@@ -4396,6 +4405,7 @@ function libraryFragmentList(active) {
 
 function renderKnowledgeLibrary(active, focus) {
   if (knowledgeLibrary !== active) return;
+  closeLibraryQuestion(false);
   const panel = main.querySelector('#knowledge-library');
   const title = main.querySelector('#library-title');
   const keepFocus = focus && (panel.contains(document.activeElement) || title === document.activeElement ||
@@ -4483,11 +4493,17 @@ async function loadKnowledgeLibrary(active, { append = false, focus } = {}) {
         params.set('limit', '1');
         for (const key of ['anchorSha256', 'anchorPosition', 'reviewRevision']) params.set(key, active[key]);
       }
-      const { source, fragments: loadedFragments, hasMore, total, anchorOffset, profileId } = await request('library?' + params, {
+      const { source, fragments: loadedFragments, hasMore, total, anchorOffset, profileId, reviewRevision } = await request('library?' + params, {
         signal: AbortSignal.timeout(8000),
       });
       const sameProfile = active.profileId === profileId && offline.profileId === profileId && Boolean(profileId);
       const fragments = sameProfile ? loadedFragments : loadedFragments.map(libraryWithoutGrammarChecks);
+      const revision = libraryIndex(reviewRevision, 1);
+      if (append && revision !== active.sourceReviewRevision) {
+        active.offset = 0;
+        await loadKnowledgeLibrary(active, { focus: '#library-search' });
+        return;
+      }
       if ((!sameProfile && profileId) || offline.profileId !== active.profileId) {
         active.items = active.items.map(libraryWithoutGrammarChecks);
         if (knowledgeLibrary === active) void loadAppSession().catch(() => {});
@@ -4497,6 +4513,7 @@ async function loadKnowledgeLibrary(active, { append = false, focus } = {}) {
         await loadLibraryReadingPreference(active, true);
       }
       active.source = source;
+      active.sourceReviewRevision = revision;
       if (libraryIndex(anchorOffset) !== undefined) active.offset = anchorOffset;
       active.items = append ? [...active.items, ...fragments] : fragments;
       active.hasMore = hasMore;
@@ -4577,11 +4594,16 @@ function selectedLibraryGrammarRange(control) {
   return { status: 'selected', start, end: start + selected.length, baseText };
 }
 
-function explainLibraryGrammarSelection(active, control, click) {
-  const snapshot = readingSelection?.control === control ? readingSelection.grammar : null;
+function libraryRangeForClick(control, click) {
+  const scope = control.closest('[data-library-edition-panel], [data-library-fragment]');
+  const snapshot = readingSelection?.scope === scope ? readingSelection.range : null;
   const live = selectedLibraryGrammarRange(control);
-  const selected = snapshot && (click.detail || live.status === 'empty') ? snapshot : live;
   readingSelection = null;
+  return snapshot && (click.detail || live.status === 'empty') ? snapshot : live;
+}
+
+function explainLibraryGrammarSelection(active, control, click) {
+  const selected = libraryRangeForClick(control, click);
   const scope = control.closest('[data-library-edition-panel], [data-library-fragment]');
   const container = control.closest('[data-library-fragment]');
   const fragment = (active.copy?.fragments ?? active.items)[Number(container.dataset.libraryFragment)];
@@ -4607,6 +4629,162 @@ function explainLibraryGrammarSelection(active, control, click) {
   output.textContent = notes.length === 1 ? 'Проверенное пояснение открыто.' :
     `Найдено пояснений: ${format(notes.length)}. Открыто первое.`;
   heading?.focus();
+}
+
+function openLibraryQuestion(control, click) {
+  const active = knowledgeLibrary;
+  if (!active?.source || active.busy || !active.profileId || !active.sourceReviewRevision || !navigator.onLine ||
+      libraryQuestion || glossaryView || annotationEditor) return;
+  const selected = libraryRangeForClick(control, click);
+  const container = control.closest('[data-library-fragment]');
+  const index = Number(container.dataset.libraryFragment);
+  const fragment = active.items[index];
+  const output = control.closest('[data-library-question-control]').querySelector('[data-library-question-status]');
+  output.textContent = '';
+  if (selected.status === 'empty') {
+    output.textContent = 'Сначала выделите японский текст в оригинале.';
+    return;
+  }
+  if (selected.status === 'outside' || selected.baseText !== fragment?.text) {
+    output.textContent = 'Выделите текст целиком внутри этого оригинала.';
+    return;
+  }
+  const { start, end } = selected;
+  const text = fragment.text.slice(start, end);
+  if (!/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(text)) {
+    output.textContent = 'В выделении нужен японский текст.';
+    return;
+  }
+  if (!text.isWellFormed() || text.length > 2000) {
+    output.textContent = 'Выделите до 2000 знаков, не разделяя знаки пополам.';
+    return;
+  }
+  main.insertAdjacentHTML('beforeend', `<dialog id="library-question-dialog" class="glossary-dialog library-question-dialog"
+    aria-labelledby="library-question-title">
+    <header class="glossary-header">
+      <h2 id="library-question-title">Вопрос по выделению</h2>
+      <button type="button" class="button outline" data-action="library-question-close">Закрыть</button>
+    </header>
+    <p class="library-question-excerpt" lang="ja">${escape(text)}</p>
+    <form id="library-question-form" class="library-question-form">
+      <label for="library-question-input">Ваш вопрос</label>
+      <textarea id="library-question-input" name="question" rows="3" maxlength="200" required
+        placeholder="Как это читается? Что это значит? Как устроена грамматика?"></textarea>
+      <button type="submit" class="button primary">Задать вопрос</button>
+    </form>
+    <p id="library-question-error" class="form-error" role="alert"></p>
+    <p id="library-question-progress" class="meta" role="status"></p>
+    <div id="library-question-result" tabindex="-1"></div>
+  </dialog>`);
+  const dialog = main.querySelector('#library-question-dialog');
+  libraryQuestion = {
+    active, control, dialog, fragment, index, hash: location.hash, start, end,
+    profileId: active.profileId, sourceId: active.sourceId,
+    anchor: { fragmentSha256: fragment.sha256, position: fragment.position, reviewRevision: active.sourceReviewRevision },
+  };
+  dialog.addEventListener('cancel', event => {
+    event.preventDefault();
+    closeLibraryQuestion();
+  });
+  dialog.showModal();
+  dialog.querySelector('#library-question-input').focus();
+}
+
+function closeLibraryQuestion(restoreFocus = true) {
+  const view = libraryQuestion;
+  if (!view) return;
+  libraryQuestion = null;
+  view.request?.abort();
+  view.dialog.close();
+  view.dialog.remove();
+  if (restoreFocus && view.control.isConnected) view.control.focus();
+}
+
+const libraryQuestionAnswerKinds = {
+  reading: 'Чтение',
+  meaning: 'Значение',
+  grammar: 'Грамматика',
+  translation: 'Перевод на русский',
+};
+
+function libraryQuestionAnswerItem(kind, item) {
+  if (kind === 'grammar') return `<strong>${cardText(item.title)}</strong><p>${cardText(item.explanation)}</p>`;
+  if (kind === 'translation') return `<span class="meta">Редакция ${format(item.revision)} · ${cardText(item.author)}</span>
+    <p class="library-translation-text" lang="ru">${escape(item.text)}</p>`;
+  return `${jp(item.text)}${item.reading && item.reading !== item.text ? ` · ${jp(item.reading)}` : ''}
+    ${kind === 'meaning' ? `<p>${cardText(item.meaning)}</p>` : ''}`;
+}
+
+function renderLibraryQuestionAnswer(result, target) {
+  const { source } = result;
+  const href = libraryHref(source.id, { anchor: source, offset: source.offset, exact: true,
+    paragraph: source.position.kind === 'docx-paragraph' ? source.position.index : undefined });
+  const detail = result.status === 'clarify'
+    ? '<p>Задайте короткий вопрос о чтении, значении, грамматике или русском переводе.</p>'
+    : result.answers.filter(group => Object.hasOwn(libraryQuestionAnswerKinds, group.kind)).map(({ kind, items }) =>
+      `<section class="library-question-answer" data-library-question-answer="${kind}">
+        <h3>${libraryQuestionAnswerKinds[kind]}</h3>
+        ${items.length ? `<ul>${items.map(item => `<li>${libraryQuestionAnswerItem(kind, item)}</li>`).join('')}</ul>` :
+          '<p>Для этой части вопроса нет подтверждённых данных.</p>'}
+      </section>`).join('') || '<p>Для этого выделения нет подтверждённого ответа.</p>';
+  target.innerHTML = `${detail}
+    <p class="meta library-question-source">${cardText(source.displayName)} · ${escape(libraryPosition(source.position))}
+      <a class="text-link" href="${escape(href)}" data-action="library-question-source">Открыть фрагмент</a></p>`;
+}
+
+async function submitLibraryQuestion(view) {
+  if (view.request) return;
+  const { dialog, active, anchor, profileId, sourceId, start, end } = view;
+  const input = dialog.querySelector('#library-question-input');
+  const submit = dialog.querySelector('[type="submit"]');
+  const errorOutput = dialog.querySelector('#library-question-error');
+  const progress = dialog.querySelector('#library-question-progress');
+  const target = dialog.querySelector('#library-question-result');
+  const question = input.value.trim();
+  if (!question || question.length > 200) {
+    errorOutput.textContent = 'Введите вопрос длиной до 200 знаков.';
+    input.focus();
+    return;
+  }
+  const controller = view.request = new AbortController();
+  const current = () => libraryQuestion === view && view.request === controller && knowledgeLibrary === active &&
+    location.hash === view.hash && offline.profileId === profileId && active.items[view.index] === view.fragment &&
+    active.sourceReviewRevision === anchor.reviewRevision && view.control.isConnected;
+  input.readOnly = true;
+  submit.disabled = true;
+  errorOutput.textContent = '';
+  progress.textContent = 'Ищем подтверждённый ответ…';
+  target.replaceChildren();
+  try {
+    const data = await request('library/questions', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]),
+      body: JSON.stringify({ profileId, sourceId, anchor, start, end, question }),
+    });
+    if (!current()) return;
+    const source = data.source;
+    if (data.profileId !== profileId || source?.id !== sourceId || source.fragmentSha256 !== anchor.fragmentSha256 ||
+        libraryPosition(source.position) !== libraryPosition(anchor.position) || source.reviewRevision !== anchor.reviewRevision ||
+        libraryIndex(source.offset) === undefined || !['answer', 'unavailable', 'clarify'].includes(data.status) ||
+        !Array.isArray(data.answers)) {
+      throw new Error('Не удалось подтвердить связь ответа с этим фрагментом.');
+    }
+    renderLibraryQuestionAnswer(data, target);
+    target.focus();
+  } catch (error) {
+    if (current()) {
+      errorOutput.textContent = error instanceof TypeError || error.name === 'TimeoutError' ?
+        'Связь прервалась. Вопрос сохранён в поле, его можно отправить снова.' : error.message;
+      input.focus();
+    }
+  } finally {
+    if (current()) {
+      view.request = null;
+      input.readOnly = false;
+      submit.disabled = false;
+      progress.textContent = '';
+    }
+  }
 }
 
 function readingTextForClick(control, click) {
@@ -6629,6 +6807,22 @@ main.addEventListener('click', event => {
     }
     return;
   }
+  if (action === 'library-question-open') {
+    openLibraryQuestion(control, event);
+    return;
+  }
+  if (action === 'library-question-close') {
+    closeLibraryQuestion();
+    return;
+  }
+  if (action === 'library-question-source') {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    if (control.getAttribute('href') === location.hash) {
+      event.preventDefault();
+      closeLibraryQuestion();
+    }
+    return;
+  }
   if (action === 'library-furigana-toggle' && offlineReading) {
     toggleLibraryFragmentReading(offlineReading, control);
     return;
@@ -6707,26 +6901,32 @@ main.addEventListener('click', event => {
 });
 
 main.addEventListener('pointerdown', event => {
-  const control = event.target.closest('[data-action="library-draft"], [data-action="glossary-open"], [data-action="library-grammar-selection"]');
+  const control = event.target.closest('[data-action="library-draft"], [data-action="glossary-open"], [data-action="library-grammar-selection"], [data-action="library-question-open"]');
   readingSelection = null;
   if (control && control.getAttribute('aria-disabled') !== 'true') {
     // The browser may collapse the selection when it moves focus to the button.
-    readingSelection = control.dataset.action === 'library-grammar-selection'
-      ? { control, grammar: selectedLibraryGrammarRange(control) } : { control, text: selectedReadingText(control) };
+    const usesRange = ['library-grammar-selection', 'library-question-open'].includes(control.dataset.action);
+    const scope = usesRange && control.closest('[data-library-edition-panel], [data-library-fragment]');
+    readingSelection = usesRange ? { scope, range: selectedLibraryGrammarRange(control) } :
+      { control, text: selectedReadingText(control) };
   }
 });
 
 document.addEventListener('keydown', event => {
   if (event.key !== 'Tab') return;
-  readingSelection = null;
   const selection = document.getSelection();
-  if (!selection || selection.isCollapsed || selection.rangeCount !== 1) return;
+  if (!selection || selection.isCollapsed || selection.rangeCount !== 1) {
+    const button = document.activeElement?.matches('[data-action="library-grammar-selection"], [data-action="library-question-open"]');
+    if (!button) readingSelection = null;
+    return;
+  }
+  readingSelection = null;
   const start = selection.getRangeAt(0).startContainer;
   const element = start.nodeType === Node.ELEMENT_NODE ? start : start.parentElement;
   const scope = element?.closest('[data-library-edition-panel], [data-library-fragment]');
-  const control = scope?.querySelector('[data-action="library-grammar-selection"]');
+  const control = scope?.querySelector('[data-action="library-grammar-selection"], [data-action="library-question-open"]');
   if (control && element.closest('[data-glossary-text]')) {
-    readingSelection = { control, grammar: selectedLibraryGrammarRange(control) };
+    readingSelection = { scope, range: selectedLibraryGrammarRange(control) };
   }
 });
 
@@ -6801,6 +7001,11 @@ main.addEventListener('change', event => {
 });
 
 main.addEventListener('submit', async event => {
+  if (event.target.id === 'library-question-form') {
+    event.preventDefault();
+    if (libraryQuestion) await submitLibraryQuestion(libraryQuestion);
+    return;
+  }
   if (event.target.id === 'card-collection-form') {
     event.preventDefault();
     await saveCardCollection(cardLibrary, 'save', event.target);
@@ -6997,6 +7202,7 @@ document.querySelector('.skip').addEventListener('click', event => {
 
 window.addEventListener('hashchange', () => render());
 window.addEventListener('online', () => {
+  main.querySelectorAll('[data-library-question-control]').forEach(control => { control.hidden = false; });
   if (route.page === 'personal-lessons-offline') render(false);
   void updateOffline('online');
   renderLibrarySaveControls(knowledgeLibrary);
@@ -7017,6 +7223,8 @@ window.addEventListener('online', () => {
   }
 });
 window.addEventListener('offline', () => {
+  closeLibraryQuestion(false);
+  main.querySelectorAll('[data-library-question-control]').forEach(control => { control.hidden = true; });
   offline.connected = false;
   if (route.page === 'personal-lessons-offline') render(false);
   renderOffline();

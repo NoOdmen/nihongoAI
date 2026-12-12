@@ -120,6 +120,9 @@ try {
   const { url } = server;
   const { profileId } = await fetch(url + '/api/session').then(response => response.json());
   const readSource = id => fetch(url + '/api/library?' + new URLSearchParams({ sourceId: id })).then(response => response.json());
+  const questionPath = url + '/api/library/questions';
+  const ask = (body, target = questionPath) => fetch(target, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body) });
   const search = params => fetch(url + '/api/library/grammar?' + new URLSearchParams(params));
   const searchResults = async params => {
     const response = await search(params);
@@ -131,6 +134,37 @@ try {
   };
   const initial = await readSource(sourceId);
   assert.equal(initial.profileId, profileId);
+  assert.equal(initial.reviewRevision, source.reviewRevision);
+  const askPayload = { profileId, sourceId, anchor: { fragmentSha256, position, reviewRevision: initial.reviewRevision } };
+  const readingQuestion = { ...askPayload, start: 2, end: 4, question: 'Как это читается?' };
+  const readingReply = await ask(readingQuestion);
+  assert.equal(readingReply.status, 200);
+  assert.equal(readingReply.headers.get('cache-control'), 'no-store');
+  const groundedReading = await readingReply.json();
+  assert.equal(groundedReading.profileId, profileId);
+  assert.deepEqual(groundedReading.answers, [{ kind: 'reading', items: [{ text: '学校', reading: 'がっこう' }] }]);
+  assert.deepEqual(groundedReading.source, { id: sourceId, displayName: 'Материал.docx', position, fragmentSha256,
+    offset: 0, reviewRevision: initial.reviewRevision });
+  const meaning = await (await ask({ ...askPayload, start: 5, end: 6, question: 'Что означает это слово?' })).json();
+  assert.ok(meaning.answers[0].items.some(item => item.text === '駅' && item.reading === 'えき'));
+  const grammarReply = await (await ask({ ...askPayload, start: 0, end: 2, question: 'Почему грамматика такая?' })).json();
+  assert.deepEqual(grammarReply.answers, [{ kind: 'grammar', items: [{ id: notes[0].id, title, explanation: notes[0].explanation }] }]);
+  const translationReply = await (await ask({ ...askPayload, start: 0, end: text.length, question: 'Переведи на русский.' })).json();
+  assert.deepEqual(translationReply.answers, [{ kind: 'translation',
+    items: [{ author: translation.author, revision: 1, text: translation.text }] }]);
+  const partialReply = await (await ask({ ...askPayload, start: 0, end: 2, question: 'Как перевести выделение?' })).json();
+  assert.equal(partialReply.answers[0].items.length, 0);
+  const unsupported = await (await ask({ ...askPayload, start: 2, end: 4, question: 'Кто автор этой книги?' })).json();
+  assert.equal(unsupported.status, 'clarify');
+  assert.equal((await ask({ ...readingQuestion, profileId: randomUUID() })).status, 409);
+  assert.equal((await ask({ ...readingQuestion, end: text.length + 1 })).status, 400);
+  assert.equal((await ask({ ...readingQuestion, anchor: { ...askPayload.anchor, reviewRevision: initial.reviewRevision + 1 } })).status, 404);
+  assert.equal((await ask({ ...readingQuestion, anchor: { ...askPayload.anchor, position: { ...position, index: 2 } } })).status, 404);
+  const secondOccurrence = await (await ask({
+    ...readingQuestion, anchor: { ...askPayload.anchor, position: { ...position, index: 6 } },
+  })).json();
+  assert.equal(secondOccurrence.status, 'unavailable');
+  assert.equal(secondOccurrence.source.position.index, 6);
   assert.deepEqual(initial.fragments.map(({ position, grammar: notes }) => [position.index, Boolean(notes)]),
     [[5, true], [6, false], [7, true]]);
   assert.deepEqual(initial.fragments[0].grammar[0].readingGuide, readingGuide);
@@ -280,6 +314,32 @@ try {
   assert.equal(await translationView(adapted).count(), 0);
   await translationView(original).locator('summary').press('Enter');
   assert.equal(await translationBody(original).textContent(), translation.text);
+  const askButton = original.locator('[data-action="library-question-open"]');
+  assert.equal(await adapted.locator('[data-action="library-question-open"]').count(), 0);
+  await askButton.press('Enter');
+  await original.locator('[data-library-question-status]').getByText('Сначала выделите японский текст в оригинале.',
+    { exact: true }).waitFor();
+  await selectText(original, 'all');
+  await askButton.click();
+  const questionDialog = page.getByRole('dialog', { name: 'Вопрос по выделению', exact: true });
+  const questionInput = questionDialog.getByLabel('Ваш вопрос', { exact: true });
+  const submittedQuestion = 'Как это читается и что означает?';
+  await questionInput.fill(submittedQuestion);
+  await page.route(questionPath, route => route.abort('failed'), { times: 1 });
+  await button(questionDialog, 'Задать вопрос').press('Enter');
+  await questionDialog.locator('#library-question-error').getByText(/Вопрос сохранён в поле/u).waitFor();
+  assert.equal(await questionInput.inputValue(), submittedQuestion);
+  assert.equal(await questionInput.evaluate(node => node === document.activeElement), true);
+  const outgoingQuestion = page.waitForRequest(request => request.url() === questionPath && request.method() === 'POST');
+  await button(questionDialog, 'Задать вопрос').press('Enter');
+  assert.deepEqual((await outgoingQuestion).postDataJSON(), { ...askPayload, start: 0, end: text.length, question: submittedQuestion });
+  await questionDialog.locator('[data-library-question-answer="reading"]').getByText('がっこう', { exact: true }).waitFor();
+  const linkedSource = questionDialog.getByRole('link', { name: 'Открыть фрагмент', exact: true });
+  assert.match(await linkedSource.getAttribute('href'), /reviewRevision=1/u);
+  await page.keyboard.press('Escape');
+  await questionDialog.waitFor({ state: 'detached' });
+  assert.equal(await askButton.evaluate(node => node === document.activeElement), true);
+  await page.evaluate(() => document.getSelection().removeAllRanges());
   await selectionButton(original).press('Enter');
   await selectionStatus(original).getByText('Сначала выделите текст в оригинале.', { exact: true }).waitFor();
   assert.equal(await selectionButton(adapted).count(), 0);
@@ -532,6 +592,7 @@ try {
   await page.goto(offlineHref);
   await page.reload();
   const offlineFirst = page.locator('#offline-library-fragments [data-library-fragment]').first();
+  assert.equal(await offlineFirst.locator('[data-action="library-question-open"]').count(), 0);
   await translationView(offlineFirst).locator('summary').press('Enter');
   assert.equal(await translationBody(offlineFirst).textContent(), translation.text);
   await selectionButton(offlineFirst).waitFor();
@@ -599,6 +660,7 @@ try {
   const cardId = candidateId.replace(/^candidate-/u, 'approved-');
   assert.equal((await cards()).filter(card => card.id === cardId).length, 1);
   assert.equal(store.quarantine(sourceId).status, 'quarantined');
+  assert.equal((await ask(readingQuestion)).status, 404);
   assert.equal((await cards()).filter(card => card.id === cardId).length, 1);
   assert.equal((await fetch(url + '/api/library?' + new URLSearchParams({ sourceId }))).status, 404);
   assert.deepEqual((await searchResults({})).items, []);

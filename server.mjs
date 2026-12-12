@@ -51,6 +51,7 @@ import { loadGlossaryAccent } from './lib/glossary-accent.mjs';
 import { loadRecoveryGlossary } from './lib/glossary-recovery.mjs';
 import { loadLibraryGrammar } from './lib/library-grammar.mjs';
 import { loadLibraryReadingPractice } from './lib/library-reading-practice.mjs';
+import { answerLibraryQuestion } from './lib/library-questions.mjs';
 import { openProgress } from './lib/progress.mjs';
 import { defaultProfileDir, progressFilename } from './lib/profile.mjs';
 import { openKnowledgeStore } from './lib/knowledge-store.mjs';
@@ -2069,6 +2070,36 @@ async function localLibraryGrammar(request) {
   }
 }
 
+async function localLibraryQuestion(request) {
+  const body = await readJson(request);
+  const profileId = progress.profileId?.();
+  if (!profileId) throw new RequestError(501, 'Вопросы по выделению доступны в локальном профиле.');
+  if (body?.profileId !== profileId) throw new RequestError(409, 'Открыт другой локальный профиль.');
+  const { sourceId, anchor, start, end, question } = body;
+  if (typeof sourceId !== 'string' || !knowledgeSourceId.test(sourceId) ||
+      typeof anchor?.fragmentSha256 !== 'string' || !fragmentDigest.test(anchor.fragmentSha256) ||
+      !anchor.position || typeof anchor.position !== 'object' || Array.isArray(anchor.position) ||
+      !isCardRevision(anchor.reviewRevision) || !anchor.reviewRevision ||
+      !Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start < 0 || end <= start || end - start > 2000 ||
+      !isCardText(question, 200) || !question.trim()) {
+    throw new RequestError(400, 'Проверьте выделение и вопрос до 200 знаков.');
+  }
+  const store = await openLocalKnowledge();
+  try {
+    const { fragmentSha256, reviewRevision, position } = anchor;
+    const page = store?.libraryPage(sourceId, { anchor: { fragmentSha256, reviewRevision, position } });
+    if (!page) throw new RequestError(404, 'Исходный фрагмент изменился или больше недоступен.');
+    const [fragment] = libraryGrammar.annotate(page.source, page.fragments);
+    const answer = answerLibraryQuestion(fragment, { start, end, question }, query =>
+      [...courseGlossary(query, 8), ...recoveryGlossary.lookup(query, 8)]);
+    if (!answer) throw new RequestError(400, 'Выделите японский текст внутри исходного фрагмента.');
+    return { profileId, ...answer, source: { id: page.source.id, displayName: page.source.displayName,
+      position: fragment.position, fragmentSha256: fragment.sha256, offset: page.anchorOffset, reviewRevision: page.reviewRevision } };
+  } finally {
+    store?.close();
+  }
+}
+
 async function localLibraryOffline(request, response) {
   const { searchParams } = new URL(request.url, 'http://localhost');
   const sourceId = searchParams.get('sourceId');
@@ -2474,6 +2505,8 @@ const server = createServer(async (request, response) => {
       json(response, 200, await localLibrary(request));
     } else if (method === 'GET' && path === '/api/library/grammar') {
       json(response, 200, await localLibraryGrammar(request));
+    } else if (method === 'POST' && path === '/api/library/questions') {
+      json(response, 200, await localLibraryQuestion(request));
     } else if (method === 'GET' && path === '/api/library/offline') {
       json(response, 200, await localLibraryOffline(request, response));
     } else if ((method === 'GET' || method === 'PUT') && path === '/api/reading/preferences') {

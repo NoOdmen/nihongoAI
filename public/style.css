@@ -513,6 +513,15 @@ textarea#lesson-route-answer { resize: vertical; }
 .library-translation summary { cursor: pointer; color: var(--pine-dark); font-weight: 650; }
 .library-translation .meta, .library-translation-text { margin-top: .4rem; }
 .library-translation-text { white-space: pre-wrap; }
+.library-question-control { margin-block: .55rem; overflow-wrap: anywhere; }
+.library-question-control [role="status"]:not(:empty) { margin-top: .35rem; }
+.library-question-dialog { overflow-wrap: anywhere; }
+.library-question-excerpt { margin-block: .65rem; padding-inline-start: .65rem; border-inline-start: 2px solid var(--pine); white-space: pre-wrap; }
+.library-question-form { display: grid; justify-items: start; gap: .45rem; }
+.library-question-form textarea { width: 100%; max-width: 100%; resize: vertical; font: inherit; }
+.library-question-answer, .library-question-source { margin-block-start: .75rem; }
+.library-question-answer ul { padding-inline-start: 1.15rem; }
+.library-question-answer li + li { margin-block-start: .3rem; }
 .library-grammar-example { padding: .35rem .65rem; border-inline-start: 2px solid var(--pine); overflow-wrap: anywhere; }
 .library-vocabulary ul { display: grid; gap: .25rem; margin-block: .4rem 0; padding: 0; list-style: none; }
 .library-vocabulary li { display: flex; flex-wrap: wrap; align-items: baseline; gap: .15rem .6rem; }

@@ -401,6 +401,7 @@ test('локальная библиотека перечисляет тольк�
   assert.equal(store.libraryPage('missing'), null);
   assert.deepEqual(store.libraryPage(first.sourceId), {
     source: metadata,
+    reviewRevision: 1,
     fragments: [{ text: '最初の文', position: { kind: 'docx-paragraph', index: 7 }, sha256: digest('最初の文') }],
     hasMore: false,
     total: 1,

@@ -88,6 +88,23 @@ test('Чтения привязаны к позиции, редакции и д�
     }
 
     const { profileId } = await fetch(server.url + '/api/session').then(response => response.json());
+    const ask = body => fetch(server.url + '/api/library/questions', { method: 'POST',
+      headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    const question = { profileId, sourceId, anchor: { fragmentSha256: second.sha256, position: second.position,
+      reviewRevision: page.data.reviewRevision }, start: 2, end: 3, question: 'Как это произносится?' };
+    const reply = await ask(question);
+    assert.equal(reply.status, 200);
+    assert.equal(reply.headers.get('cache-control'), 'no-store');
+    const grounded = await reply.json();
+    assert.equal(grounded.status, 'answer');
+    assert.deepEqual(grounded.answers, [{ kind: 'reading', items: [{ text: '猫', reading: 'ねこ' }] }]);
+    assert.equal(grounded.source.offset, 1);
+    assert.equal((await ask({ ...question, start: 1 })).status, 400);
+    assert.equal((await ask({ ...question, profileId: randomUUID() })).status, 409);
+    const unrelated = await (await ask({ ...question, question: 'Почему кошка во дворе?' })).json();
+    assert.equal(unrelated.status, 'clarify');
+    const otherPosition = await (await ask({ ...question, anchor: { ...question.anchor, position: first.position } })).json();
+    assert.deepEqual(otherPosition.answers, [{ kind: 'reading', items: [] }]);
     const preferences = () => fetch(server.url + '/api/reading/preferences').then(response => response.json());
     assert.ok(Array.isArray((await preferences()).knownWords));
     for (const mode of ['always', 'unfamiliar', 'on-demand']) {
@@ -129,6 +146,7 @@ test('Чтения привязаны к позиции, редакции и д�
     assert.equal(stale.data.version, retained.data.version);
     assert.equal(store.quarantine(sourceId).status, 'quarantined');
     assert.equal((await get('', { sourceId })).status, 404);
+    assert.equal((await ask(question)).status, 404);
     assert.equal(store.review({ sourceId, reviewToken: store.inspect(sourceId).reviewToken, evidence: 'Авторский образец.' }).status, 'reviewed');
     const readmitted = await get('', { sourceId });
     assert.equal(Object.hasOwn(readmitted.data.fragments[1], 'readings'), false);
