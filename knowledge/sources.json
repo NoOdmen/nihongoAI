@@ -17965,7 +17965,7 @@
         {
           "version": "lesson-recordings-v1",
           "locator": "knowledge/lesson-recordings.json",
-          "sha256": "dc24d6b260d0393fc97d29ea0cbf3ab74094d4b33639ec4225a9967f05ec081a",
+          "sha256": "9161b78faa1a9df5cad86d8487215faff3d3a81d0bac5a82ef45dd823065f098",
           "rights": {
             "status": "approved",
             "evidence": "Авторские задания NihongoAI. Озвучка VOICEVOX Nemo 0.26.0, стиль 10005, для прослушивания с указанием авторства. https://voicevox.hiroshiba.jp/nemo/term/",
@@ -17986,7 +17986,7 @@
                     "kind": "json-pointer",
                     "pointer": "/recordings"
                   },
-                  "sha256": "560e3d47995d3d6a2f8df427893775a012e99278b7c7c30b46c30025a1489a45"
+                  "sha256": "8f088bc599b8f536cc4b727a000e5635899783091c80b45ba21561c7165d7cc5"
                 }
               ]
             }
@@ -25061,6 +25061,1914 @@
                     "pointer": "/lines"
                   },
                   "sha256": "cb098cbd94d0ac9a9aabee9bef3e0bf7eb1d1e161213680b46031b267373b36d"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n4-minna-20-grammar",
+      "title": "Грамматика · Обычные формы в разговоре",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n4-minna-20-grammar-v1",
+          "locator": "knowledge/recovery-n4-minna-20-grammar.json",
+          "sha256": "f6e4d049bff4f9ae7df26ff6b16081c07953311f79cfe7ec90a0aba10b899efd",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "Грамматика · Обычные формы в разговоре · N4",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-n4-minna-20-grammar-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "75acad9642f604d52df7447e32f36c9872305d48926e37ffc6f969409d32758f"
+                },
+                {
+                  "id": "recovery-n4-minna-20-grammar-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "0a363ffc54ce797a75a1def1887304fbdb746139ea9b2732a67e2e1d61465a1f"
+                },
+                {
+                  "id": "recovery-n4-minna-20-grammar-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "89a5531b89439dd8006d4027b39ee09122fe5a54c26207eeeb9f8809a6cd4cf8"
+                },
+                {
+                  "id": "recovery-n4-minna-20-grammar-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "521012418d4f453304310936e1504185e514e0c161a6c9b88bd9bd04a2463281"
+                },
+                {
+                  "id": "practice-n4-minna-20-grammar",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "ba8e8fb3f465f03f9cef3192750538f86ed30677e313e3eac64156c35b6989d8"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n4-minna-20-reading",
+      "title": "Чтение · Обычные формы в разговоре",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n4-minna-20-reading-v1",
+          "locator": "knowledge/recovery-n4-minna-20-reading.json",
+          "sha256": "553e33f2cb0478e87a8d18d81b6a21c5204a35fa8d275b0ec612e9c95eb161ca",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "Чтение · Обычные формы в разговоре · N4",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-n4-minna-20-reading-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "4a8abf03339e2d28a58f1ebec3c0bc65de6c12bfee2f3ee9318f480a77d92454"
+                },
+                {
+                  "id": "recovery-n4-minna-20-reading-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "50df7b018b002d6bc057887b9f27fd1e561ce6de73cc77f6656e765a84cb1c32"
+                },
+                {
+                  "id": "recovery-n4-minna-20-reading-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "647d3be12cd2933ee5327a09249adbaecd4223f7cc79ba77aa9808e609ec67bd"
+                },
+                {
+                  "id": "recovery-n4-minna-20-reading-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "99fd8bc0cba0d7f84d8845fc257a13ed88e12f8ab81825c9347ac203a870df80"
+                },
+                {
+                  "id": "practice-n4-minna-20-reading",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "5328fe26588d10ec612edc12e97d4466f3f8731673f094ecbf0fcdfa4ffb3f7a"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n4-minna-20-writing",
+      "title": "Письмо · Обычные формы в разговоре",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n4-minna-20-writing-v1",
+          "locator": "knowledge/recovery-n4-minna-20-writing.json",
+          "sha256": "2950a591638e1098556c4e672dfdbce310e9825b4633e4de843aa26eeb24a47a",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "Письмо · Обычные формы в разговоре · N4",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-n4-minna-20-writing-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "62674d9c9590a6719194f2a26603f70afe2912b767c0a57c72598d86a0fda2d5"
+                },
+                {
+                  "id": "recovery-n4-minna-20-writing-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "d6aeeb1818912adb6bda27900bf8766c819408f6710c1d33ff820d4f6d64185d"
+                },
+                {
+                  "id": "recovery-n4-minna-20-writing-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "c9d982b359ee5b692031a6ea6f02a4a3c746714e493c14379fb824df43c27a99"
+                },
+                {
+                  "id": "recovery-n4-minna-20-writing-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "8eac21d2d960b62ec9e7a7f3b9878c2655a6cb80dbc6861bc04c608648b0cf65"
+                },
+                {
+                  "id": "practice-n4-minna-20-writing",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "430961293bdebb79e4765b2a18006df6d4b7d67459f7dc1e0f44f71a52ebdb5d"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n4-minna-20-listening",
+      "title": "Аудирование · Обычные формы в разговоре",
+      "owner": "Проект NihongoAI, синтез VOICEVOX Nemo",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n4-minna-20-listening-v1",
+          "locator": "knowledge/recovery-n4-minna-20-listening.json",
+          "sha256": "e3cc8db520bb7d25068b65fa5c6241b0459d751782fe433a660cba14ee9a6f70",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские задания NihongoAI. Озвучка VOICEVOX Nemo 0.26.0, стили 10005 и 10001, для прослушивания с указанием авторства. https://voicevox.hiroshiba.jp/nemo/term/",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "Аудирование · Обычные формы в разговоре · N4",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "listen-minna-20-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "d35e00307702f096bd22ab17b7804cd8981cd1e4904db6ce03e7dc69c910d441"
+                },
+                {
+                  "id": "listen-minna-20-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "e01fcabccaa520f4a4ef4f3371e79cff7f45b855c46842c8c64c21e3fcccd0fd"
+                },
+                {
+                  "id": "listen-minna-20-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "93dcfd9cf8bb334441887a7734a86ca47d71cf182dc21c64c9e91b66228efa99"
+                },
+                {
+                  "id": "listen-minna-20-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "8ced7f3ada1d75b36532160d770b9a417fd2ff322b3d3c24cc61ed56102827a3"
+                },
+                {
+                  "id": "practice-n4-minna-20-listening",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "4adedf33abf2e1172a1576be02d5938f83ec8f3ddf0f94245a10caeed254b2e7"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n4-minna-20-speaking",
+      "title": "Говорение · Обычные формы в разговоре",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n4-minna-20-speaking-v1",
+          "locator": "knowledge/recovery-n4-minna-20-speaking.json",
+          "sha256": "e8daf68ec52376c0f09ce64648432156fe3e717ed4d9553410b3027557d26bb2",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "Говорение · Обычные формы в разговоре · N4",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "speak-minna-20-no-taxi",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "10f12315c31d1c40992d96a3a9688d6a3a29cb27432930dbc6a0707fbe0376c6"
+                },
+                {
+                  "id": "speak-minna-20-soup-temperature",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "ce7c4451b5587bdc10f0e921423f519e9c6e0fe0938b048a41711d22d69b0629"
+                },
+                {
+                  "id": "speak-minna-20-chair-sturdiness",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "0fa9f259ce329251b9af18e7fbbf6fa5956af5a70c347d356f2905a914ad87d3"
+                },
+                {
+                  "id": "speak-minna-20-thursday-option",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "4ea0efe51a3facb6210c8548c15701972ac322b0d81dd95c27199b130eedb23c"
+                },
+                {
+                  "id": "practice-n4-minna-20-speaking",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "d1183d775791f6043bfa2a2bb499a49a16e9788bb4dc44afa0d61227b6849a7b"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n4-minna-20-transfer",
+      "title": "Отложенное письмо · Обычные формы в разговоре",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n4-minna-20-transfer-v1",
+          "locator": "knowledge/recovery-n4-minna-20-transfer.json",
+          "sha256": "57d06e8e410ed00b6f65e98c8fe8386fdbf3e41b20df66959b4970ac5b8853c3",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "Отложенное письмо · Обычные формы в разговоре · N4",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-transfer-n4-minna-20",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/0/exercise"
+                  },
+                  "sha256": "09fc339fdd2ba249e3b2151ca34cd9297b002fb6532f67edb24aa9a3cdbafd3a"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-lesson-readings-20-grammar",
+      "title": "Чтения примеров I/2 20 · Грамматика",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "lesson-readings-20-grammar-v1",
+          "locator": "knowledge/lesson-readings-20-grammar.json",
+          "sha256": "6bda49558ae9838be32342ef54ff31f4c343ba7a7c7162b3f37461009aefd3e2",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": false,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "pronunciation",
+              "title": "Чтения примеров I/2 20 · Грамматика",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "lines",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/lines"
+                  },
+                  "sha256": "3aa86783788fba01627ba1fa3fd991c0ce59674a930ceb80a970735d47fb7905"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-lesson-readings-20-reading",
+      "title": "Чтения примеров I/2 20 · Чтение",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "lesson-readings-20-reading-v1",
+          "locator": "knowledge/lesson-readings-20-reading.json",
+          "sha256": "24ac0f4b4fdbabbb53fc62dad4ca0a77fd1fce4c9bcd17415de3d5cf10c722be",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": false,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "pronunciation",
+              "title": "Чтения примеров I/2 20 · Чтение",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "lines",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/lines"
+                  },
+                  "sha256": "8ed33e8de2eb76e4d009ec300e19226b6c33a736a8c89ef379ae6573572e40e3"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-lesson-readings-20-writing",
+      "title": "Чтения примеров I/2 20 · Письмо",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "lesson-readings-20-writing-v1",
+          "locator": "knowledge/lesson-readings-20-writing.json",
+          "sha256": "b0916c1e2b5b67ae37d7d15c73af1fc366493f86e91c3ac49e72a3dd017e3757",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": false,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "pronunciation",
+              "title": "Чтения примеров I/2 20 · Письмо",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "lines",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/lines"
+                  },
+                  "sha256": "3aab1f3b9803a76a2df50b12890d5da717b6559498942ef78f838ff45224f18d"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-lesson-readings-20-listening",
+      "title": "Чтения примеров I/2 20 · Аудирование",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "lesson-readings-20-listening-v1",
+          "locator": "knowledge/lesson-readings-20-listening.json",
+          "sha256": "4cc9fb59ad7447358344aac18b6d102740526c66d4a9474b8dfa3397ac1c72fa",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": false,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "pronunciation",
+              "title": "Чтения примеров I/2 20 · Аудирование",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "lines",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/lines"
+                  },
+                  "sha256": "5e1911414f7ce156c267748e201388daf26c8737934ee8e8d687f1949bda04b1"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-lesson-readings-20-speaking",
+      "title": "Чтения примеров I/2 20 · Говорение",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "lesson-readings-20-speaking-v1",
+          "locator": "knowledge/lesson-readings-20-speaking.json",
+          "sha256": "a72c6f06360112c18c4688e5f877798c105a3fb993c33aad5993596353a2ff6e",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": false,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "pronunciation",
+              "title": "Чтения примеров I/2 20 · Говорение",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "lines",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/lines"
+                  },
+                  "sha256": "bd378440dc8d78d3e6e818971301220de25512304901b1f5e3472bc323029af2"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-minna-20-words",
+      "title": "Слова и кандзи I/2 20 · Обычные формы в разговоре",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "minna-20-words-v1",
+          "locator": "knowledge/minna-20-words.json",
+          "sha256": "b711cf1a8d1834453aab81eefb83349447f047607151d33bfa390555dc48eb03",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": false,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "pronunciation",
+              "title": "Слова и кандзи I/2 20 · Обычные формы в разговоре",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "cards",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/cards"
+                  },
+                  "sha256": "7cbe2c50a4805c10c8ded4acf3d402c82926336e847fd284cf5f0e15c9774282"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n4-minna-21-grammar",
+      "title": "Грамматика · Мнение, чужая реплика и подтверждение",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n4-minna-21-grammar-v1",
+          "locator": "knowledge/recovery-n4-minna-21-grammar.json",
+          "sha256": "99ea2ae47c4a0df1d588127c1a141ceb0a9018e94f2587328f440da0b3f1a46b",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "Грамматика · Мнение, чужая реплика и подтверждение · N4",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-n4-minna-21-grammar-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "186777ef79a7fb8d47b191dfd6bc5464f89120b4b7f5701701e4d38c512fabe2"
+                },
+                {
+                  "id": "recovery-n4-minna-21-grammar-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "29b20669f17a3ac3e36fafb109d273f2425afaf1a17aa61b389badf5bd0922e9"
+                },
+                {
+                  "id": "recovery-n4-minna-21-grammar-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "2c63261ded460d08669deb392841b4145125898a528c3dd0d922b23f001c4ad9"
+                },
+                {
+                  "id": "recovery-n4-minna-21-grammar-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "da9ab77526f02c00b4a268dbdf3f17de5f341ab6cba8e893b7b00251a5ccc228"
+                },
+                {
+                  "id": "practice-n4-minna-21-grammar",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "313d9410268fc2b0d324b699d1c1399003529504e36940d658945f642f39c8b5"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n4-minna-21-reading",
+      "title": "Чтение · Мнение, чужая реплика и подтверждение",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n4-minna-21-reading-v1",
+          "locator": "knowledge/recovery-n4-minna-21-reading.json",
+          "sha256": "e6d74947919a8f4bd920a0a08858f566697b8eee7125d2c1b710e81ae522824d",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "Чтение · Мнение, чужая реплика и подтверждение · N4",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-n4-minna-21-reading-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "0c05f1f4eb3f7d6133e025508b36697bbebe9f86cda8e3c4480c33b226f9bf55"
+                },
+                {
+                  "id": "recovery-n4-minna-21-reading-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "6b20e96d749bb71ad559a59c3f2a56899256ea95b9218d838f87eba1322c8f9b"
+                },
+                {
+                  "id": "recovery-n4-minna-21-reading-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "db4f1819f27d01c43f60a0120f8c1dcc5167f6eac3b5cb87aadc68615da530ef"
+                },
+                {
+                  "id": "recovery-n4-minna-21-reading-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "134289ef3390b8078f06aff081d15370f059319e5cb07b76d7d99669614a204e"
+                },
+                {
+                  "id": "practice-n4-minna-21-reading",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "a2c5b81876d8632a018aa5428ae3313b34a0e5c771b63fa24fb8bd9f9a2c4093"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n4-minna-21-writing",
+      "title": "Письмо · Мнение, чужая реплика и подтверждение",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n4-minna-21-writing-v1",
+          "locator": "knowledge/recovery-n4-minna-21-writing.json",
+          "sha256": "b6a1716e2d530b2e3c1de730f812403b0e2049f9b4407b3e475fe12f955d3aa7",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "Письмо · Мнение, чужая реплика и подтверждение · N4",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-n4-minna-21-writing-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "20ba0b500fd0e2c51f6d11c2ecc23094d02666564b8db5afa09076034552f38d"
+                },
+                {
+                  "id": "recovery-n4-minna-21-writing-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "42308be6f27dad0853b60878bebb8800eda53a65eb2fd88c461ee968665f95f3"
+                },
+                {
+                  "id": "recovery-n4-minna-21-writing-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "02e3edf98062745845e971aa7f87416da261d547b6b07cd01605a64816f5b3d7"
+                },
+                {
+                  "id": "recovery-n4-minna-21-writing-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "637a4658137d698927be76dbb7376e4fceddfd9d3b31f7288cd9401495341c8f"
+                },
+                {
+                  "id": "practice-n4-minna-21-writing",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "02592eb0dffaf56827693ca505a93c8d70d3c70be101defeb25320899024310a"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n4-minna-21-listening",
+      "title": "Аудирование · Мнение, чужая реплика и подтверждение",
+      "owner": "Проект NihongoAI, синтез VOICEVOX Nemo",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n4-minna-21-listening-v1",
+          "locator": "knowledge/recovery-n4-minna-21-listening.json",
+          "sha256": "dda2240b9683ccb997e9218d508081cfcea6a77fdd8c08c67b82a97146ccc2b4",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские задания NihongoAI. Озвучка VOICEVOX Nemo 0.26.0, стили 10005 и 10001, для прослушивания с указанием авторства. https://voicevox.hiroshiba.jp/nemo/term/",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "Аудирование · Мнение, чужая реплика и подтверждение · N4",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "listen-minna-21-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "632e8a2b317d8f32fe1265bd35269e76b628e812466e530cc1ec106d61d27c27"
+                },
+                {
+                  "id": "listen-minna-21-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "6ff2896717389f1b446e04501dc51bdfaffd54cd81f737b25315a1b8c0d6972a"
+                },
+                {
+                  "id": "listen-minna-21-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "72e6b3bb09b76e77614e6b73cf589f9d2642c36f26a6a2d7c3b867965eddfc1f"
+                },
+                {
+                  "id": "listen-minna-21-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "51882c0d1a5da9f86440b0770b0eda834f619e6c67e79dbd773f0c17018601ae"
+                },
+                {
+                  "id": "practice-n4-minna-21-listening",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "a2bcb41dd231ea826d65dbe245887a04a03141605c5cd77406e9b92776c4e522"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n4-minna-21-speaking",
+      "title": "Говорение · Мнение, чужая реплика и подтверждение",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n4-minna-21-speaking-v1",
+          "locator": "knowledge/recovery-n4-minna-21-speaking.json",
+          "sha256": "cafe0322479843e3fa6deb7020dbe149ddd54a4467b15fea2bd8ca993e9c76c2",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "Говорение · Мнение, чужая реплика и подтверждение · N4",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "speak-minna-21-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "56a9d4a715abfc4b7dcc96729ba5df5c67d41e1a654f6a86163860e2f2783304"
+                },
+                {
+                  "id": "speak-minna-21-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "f02f862f64b07aa16c3f91005d76c3de7217e21ffa8b7530bc97ef5fc87e14f2"
+                },
+                {
+                  "id": "speak-minna-21-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "85347a32d144973a238a7095a0367ca23087e68854e2d6a5413a3af7f0559001"
+                },
+                {
+                  "id": "speak-minna-21-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "b750e47c4044f99ebc3a9c03d59a0204e64a24039add57904d2960bee853ea36"
+                },
+                {
+                  "id": "practice-n4-minna-21-speaking",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "bdca64338d409ce17b996c752d2b8025459ebd2fb61aa99899145636cd963938"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n4-minna-21-transfer",
+      "title": "Отложенное письмо · Мнение, чужая реплика и подтверждение",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n4-minna-21-transfer-v1",
+          "locator": "knowledge/recovery-n4-minna-21-transfer.json",
+          "sha256": "86d22b1a9c69393db65be19043d2f40d8516e5d955291be6dc9c9f0a75288330",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "Отложенное письмо · Мнение, чужая реплика и подтверждение · N4",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-transfer-n4-minna-21",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/0/exercise"
+                  },
+                  "sha256": "8cc9b65aa19359aeaf5f7883f5ff81e7aedd2e731921e8b04e7e3c29c24eb6ba"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-lesson-readings-21-grammar",
+      "title": "Чтения примеров I/2 21 · Грамматика",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "lesson-readings-21-grammar-v1",
+          "locator": "knowledge/lesson-readings-21-grammar.json",
+          "sha256": "f7a6baa5ece22ff06ac5c59513b06ab787c2cc6c2b8e2c818f9f4172c3783ee1",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": false,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "pronunciation",
+              "title": "Чтения примеров I/2 21 · Грамматика",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "lines",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/lines"
+                  },
+                  "sha256": "7da339e3007234f7a43e19a50c9f1033e647fe358636a789698c4ccceb63cae7"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-lesson-readings-21-reading",
+      "title": "Чтения примеров I/2 21 · Чтение",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "lesson-readings-21-reading-v1",
+          "locator": "knowledge/lesson-readings-21-reading.json",
+          "sha256": "5fa984c6b547dda5a36dd535211695ca8d7eb9bdd3135349f5b8d4ff5be9fcbf",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": false,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "pronunciation",
+              "title": "Чтения примеров I/2 21 · Чтение",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "lines",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/lines"
+                  },
+                  "sha256": "0fe3eaac66ecae028fbbc9309554eb03cd034e98c2934152deb2da1f32f74c38"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-lesson-readings-21-writing",
+      "title": "Чтения примеров I/2 21 · Письмо",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "lesson-readings-21-writing-v1",
+          "locator": "knowledge/lesson-readings-21-writing.json",
+          "sha256": "1c7f0379e5de1f92a917436975273bb9181696770607ce5ef2139ba9f5f0d614",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": false,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "pronunciation",
+              "title": "Чтения примеров I/2 21 · Письмо",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "lines",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/lines"
+                  },
+                  "sha256": "1da68e8c2fca6fe12008011a1b201d8e27b36c16f7676a081a1ea76818cde4ad"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-lesson-readings-21-listening",
+      "title": "Чтения примеров I/2 21 · Аудирование",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "lesson-readings-21-listening-v1",
+          "locator": "knowledge/lesson-readings-21-listening.json",
+          "sha256": "67284b95f4ea547f8857d4bbb9642b7f3187c8b6c284d442340c8cc92b4f4f9c",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": false,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "pronunciation",
+              "title": "Чтения примеров I/2 21 · Аудирование",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "lines",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/lines"
+                  },
+                  "sha256": "7d6953ed619cce5ac8e2f84303869491beefed7201012d70935716cedda3a78e"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-lesson-readings-21-speaking",
+      "title": "Чтения примеров I/2 21 · Говорение",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "lesson-readings-21-speaking-v1",
+          "locator": "knowledge/lesson-readings-21-speaking.json",
+          "sha256": "6f5eb4d9b1b1d0f958ba1af9e60ae5d272ca07f54da2a775a0e0ba2468d51263",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": false,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "pronunciation",
+              "title": "Чтения примеров I/2 21 · Говорение",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "lines",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/lines"
+                  },
+                  "sha256": "c5809f748103377ec34dbed6b188d9a9d9136b2d167d9244115c9f71a62adc89"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-minna-21-words",
+      "title": "Слова и кандзи I/2 21 · Мнение, чужая реплика и подтверждение",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "minna-21-words-v1",
+          "locator": "knowledge/minna-21-words.json",
+          "sha256": "736719d32c3c9720274c38799d038a8648a9a9c7302730efcf410de265a26e7f",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": false,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "pronunciation",
+              "title": "Слова и кандзи I/2 21 · Мнение, чужая реплика и подтверждение",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "cards",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/cards"
+                  },
+                  "sha256": "7d05e0f8bf4fcaadd9b4275501eee36d6310163786e945c0fb5006f5878405eb"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n4-minna-22-grammar",
+      "title": "Грамматика · Как уточнить, о ком или о чём идёт речь",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n4-minna-22-grammar-v1",
+          "locator": "knowledge/recovery-n4-minna-22-grammar.json",
+          "sha256": "2c1b992a1c313e5e1c13d5cd7d8e610b4d86d72aba0f1417443bf92b789674e3",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "Грамматика · Как уточнить, о ком или о чём идёт речь · N4",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-n4-minna-22-grammar-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "3db3a2a1abe6e8f46ce146257856529647f2707ae1d8d085fd8dc64c8c3f2162"
+                },
+                {
+                  "id": "recovery-n4-minna-22-grammar-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "a03efe9b9a4929c50e643876326b7631b03de5b05555eae20e1b72acf6ff9ed2"
+                },
+                {
+                  "id": "recovery-n4-minna-22-grammar-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "d0d74d0cff01752a2144dcb58e764c2ec440511224d883db07e7cbfce710ac60"
+                },
+                {
+                  "id": "recovery-n4-minna-22-grammar-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "de3d0511e260d7265374c7fd893782eefa825ce85bc149260a6e5346a8a79508"
+                },
+                {
+                  "id": "practice-n4-minna-22-grammar",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "7c85b1d7edb250009866421da74b2e6291039043e7ba34a54b084e2a957df977"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n4-minna-22-reading",
+      "title": "Чтение · Как уточнить, о ком или о чём идёт речь",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n4-minna-22-reading-v1",
+          "locator": "knowledge/recovery-n4-minna-22-reading.json",
+          "sha256": "8addffd56217809c6843fa434ff62db83e1324d3c4cd1dda918e1c485b18f70a",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "Чтение · Как уточнить, о ком или о чём идёт речь · N4",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-n4-minna-22-reading-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "8012ed2695370cad1c6d0f1610afb3e4a3497b6ef7c454d3c784a53d37bbae2c"
+                },
+                {
+                  "id": "recovery-n4-minna-22-reading-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "1189b340d880985a30fcd9df24f31f29319048b3e7ab6e9a95bfb7ba287ce4d1"
+                },
+                {
+                  "id": "recovery-n4-minna-22-reading-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "a8dd74e3fa0be4aa2c14f898dee2578074ace9706115b5c3ac45b35dc8dcc010"
+                },
+                {
+                  "id": "recovery-n4-minna-22-reading-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "d05350fcaebb8ed75442fcb91fb0cc5cce492b394c526fd2e50f3e12f2df233a"
+                },
+                {
+                  "id": "practice-n4-minna-22-reading",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "1c72f8d141b117efea947e63381fcb7de1fab09c3ca0e57e83da5563c44e779f"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n4-minna-22-writing",
+      "title": "Письмо · Как уточнить, о ком или о чём идёт речь",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n4-minna-22-writing-v1",
+          "locator": "knowledge/recovery-n4-minna-22-writing.json",
+          "sha256": "dcf37434ae36531c12c2a20dd9bac8c9b12a515ec4b8fa4f7e8708c7df3da42f",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "Письмо · Как уточнить, о ком или о чём идёт речь · N4",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-n4-minna-22-writing-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "bdcadb0d83d541c6d1bdd4620b2464a9b35e1a461b7708db2be0371a18fea51e"
+                },
+                {
+                  "id": "recovery-n4-minna-22-writing-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "527cb06c2bfd8ae78d2c7ede5303846a13a32581faea22d3530cc878f23e9e40"
+                },
+                {
+                  "id": "recovery-n4-minna-22-writing-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "a40a0412aed1aa11729b859102811b6ccd72653d95df72ce5325b440537a91f2"
+                },
+                {
+                  "id": "recovery-n4-minna-22-writing-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "97ea3f1d9d6437ac6cbeec3b7643acaaf3b9a37978944803f715de47e525e926"
+                },
+                {
+                  "id": "practice-n4-minna-22-writing",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "add7e3db4627d0a683e0c200acd414fb3287ed341d182654791e67f20ef826f9"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n4-minna-22-listening",
+      "title": "Аудирование · Как уточнить, о ком или о чём идёт речь",
+      "owner": "Проект NihongoAI, синтез VOICEVOX Nemo",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n4-minna-22-listening-v1",
+          "locator": "knowledge/recovery-n4-minna-22-listening.json",
+          "sha256": "8684390756db7e99e50229e7e8dd6efa20f8b16d3347d89e4837faf58ef3b206",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские задания NihongoAI. Озвучка VOICEVOX Nemo 0.26.0, стили 10005 и 10001, для прослушивания с указанием авторства. https://voicevox.hiroshiba.jp/nemo/term/",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "Аудирование · Как уточнить, о ком или о чём идёт речь · N4",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "listen-minna-22-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "9cd14dc24e4aa6ef2755c5807686413e2ca3882d376cafad7eb9996233f06e18"
+                },
+                {
+                  "id": "listen-minna-22-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "88fbbdc9dcb5eee974b7b850cba5d051f2bdd077a8a42923cd74b20a8b451e75"
+                },
+                {
+                  "id": "listen-minna-22-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "801a9062f6bf44d3522dd79140d2bf1ca584953779317e4fbdafcc67661febd8"
+                },
+                {
+                  "id": "listen-minna-22-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "b3a15a256b78939c4613b3b6da8cc72db44a18baa4bdb89f284936d9174abd6d"
+                },
+                {
+                  "id": "practice-n4-minna-22-listening",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "0bfdc4022d3e1ba1e786a6f48e362ba61fca0740a1f2dcb6136aaa856b678631"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n4-minna-22-speaking",
+      "title": "Говорение · Как уточнить, о ком или о чём идёт речь",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n4-minna-22-speaking-v1",
+          "locator": "knowledge/recovery-n4-minna-22-speaking.json",
+          "sha256": "8575cf20b010427baec0e633ff69e56da2ad11b3557253ddbb9db4fff0abc152",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "Говорение · Как уточнить, о ком или о чём идёт речь · N4",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "speak-minna-22-painted-stone",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "9f1e28b248acc27a841807fccec7b1ec9ef3acebf4d56ef310a3f2f7fbd66b0f"
+                },
+                {
+                  "id": "speak-minna-22-waiting-rain",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "337cb3cc4df58693d7f37164c7e867777b02e4b044efe6aa2ca982c6b3eaa611"
+                },
+                {
+                  "id": "speak-minna-22-share-expression",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "207ce5469b291d1a14b418563ba339df65e5056c7eac33e3fa2d9676b470b188"
+                },
+                {
+                  "id": "speak-minna-22-water-plants",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "e2d8f5c59847792c6dbc7cd2e6177512e84196532ba1c6189af551cdaff9e281"
+                },
+                {
+                  "id": "practice-n4-minna-22-speaking",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "0cfec3ba2521ad438d39834d9ae29e6cb167d9e51238b540e4175ef32a57f5aa"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n4-minna-22-transfer",
+      "title": "Отложенное письмо · Как уточнить, о ком или о чём идёт речь",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n4-minna-22-transfer-v1",
+          "locator": "knowledge/recovery-n4-minna-22-transfer.json",
+          "sha256": "3d5553443bdf699c548414187876c4523c8561783331a76442c436fe25fe12be",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "Отложенное письмо · Как уточнить, о ком или о чём идёт речь · N4",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-transfer-n4-minna-22",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/0/exercise"
+                  },
+                  "sha256": "ebe10982476aea276c4f7401da876587e396eba0f9329668dfcc89350c4b3a8f"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-lesson-readings-22-grammar",
+      "title": "Чтения примеров I/2 22 · Грамматика",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "lesson-readings-22-grammar-v1",
+          "locator": "knowledge/lesson-readings-22-grammar.json",
+          "sha256": "862106d61e1127fc5343db57368872b33e1fb7b16e272f161f9dc75266ad38c8",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": false,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "pronunciation",
+              "title": "Чтения примеров I/2 22 · Грамматика",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "lines",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/lines"
+                  },
+                  "sha256": "abc53ec266e0c9d40eb0789d755941cf961112ec51963a508362c77c4bc2b3e6"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-lesson-readings-22-reading",
+      "title": "Чтения примеров I/2 22 · Чтение",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "lesson-readings-22-reading-v1",
+          "locator": "knowledge/lesson-readings-22-reading.json",
+          "sha256": "66ec004c8f2502798e083b9e44824c23dda7413a5a6f797471fba309bec51129",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": false,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "pronunciation",
+              "title": "Чтения примеров I/2 22 · Чтение",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "lines",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/lines"
+                  },
+                  "sha256": "80c76c0ae7be2bc5becbdf6f1066498d361cb0fbc8c3402dbd2658e6e7dd491e"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-lesson-readings-22-writing",
+      "title": "Чтения примеров I/2 22 · Письмо",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "lesson-readings-22-writing-v1",
+          "locator": "knowledge/lesson-readings-22-writing.json",
+          "sha256": "d791608ffadda7cacba7f14e7f09e7e9f149846e0dfa1f0942845d97a29c3adf",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": false,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "pronunciation",
+              "title": "Чтения примеров I/2 22 · Письмо",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "lines",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/lines"
+                  },
+                  "sha256": "118197f50a82d6a1f3462660a09ced8ce04b64c36aba771e121d9f270d00ef7f"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-lesson-readings-22-listening",
+      "title": "Чтения примеров I/2 22 · Аудирование",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "lesson-readings-22-listening-v1",
+          "locator": "knowledge/lesson-readings-22-listening.json",
+          "sha256": "3b6ba05f03d29e5f519b32a5588a64794d25de9d36f474bf2ac4dae0b1d7ae55",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": false,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "pronunciation",
+              "title": "Чтения примеров I/2 22 · Аудирование",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "lines",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/lines"
+                  },
+                  "sha256": "ac420d6320b5c3cb8cbe84c62473ea98e996466be4472b33014fef040c9177a0"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-lesson-readings-22-speaking",
+      "title": "Чтения примеров I/2 22 · Говорение",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "lesson-readings-22-speaking-v1",
+          "locator": "knowledge/lesson-readings-22-speaking.json",
+          "sha256": "67503038f47da7975f34d8703ec050e9f1fcd95ce51ec1d65d483d20ac982602",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": false,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "pronunciation",
+              "title": "Чтения примеров I/2 22 · Говорение",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "lines",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/lines"
+                  },
+                  "sha256": "7685dc835f7502ebb689c549111e2634242b39fb4cbd3d152c5db2b936f4b946"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-minna-22-words",
+      "title": "Слова и кандзи I/2 22 · Как уточнить, о ком или о чём идёт речь",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "minna-22-words-v1",
+          "locator": "knowledge/minna-22-words.json",
+          "sha256": "951413b797d9f12b74ee1be38788f66a66b434444b4c42b06c8394f6c6c550e6",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": false,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "pronunciation",
+              "title": "Слова и кандзи I/2 22 · Как уточнить, о ком или о чём идёт речь",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "cards",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/cards"
+                  },
+                  "sha256": "3495629d211b47f9e9451de77a7fae2aa758f787eee6d691ed4e04f8627c8320"
                 }
               ]
             }

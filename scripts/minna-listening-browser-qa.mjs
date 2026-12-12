@@ -12,11 +12,11 @@ const root = resolve(import.meta.dirname, '..');
 const playwright = process.env.NIHONGO_PLAYWRIGHT_PATH;
 const { chromium } = await import(playwright
   ? pathToFileURL(resolve(playwright, 'index.mjs')).href : 'playwright-core');
-const authored = await Promise.all(['recovery-minna-13-15-listening.json', 'recovery-n4-minna-19-listening.json']
+const authored = await Promise.all(['recovery-minna-13-15-listening.json', 'recovery-n4-minna-22-listening.json']
   .map(async file => JSON.parse(await readFile(join(root, 'knowledge', file), 'utf8'))));
 const questions = new Map(authored.flatMap(({ questions }) => questions.map(question => [question.id, question])));
 const n5 = { level: 'N5', topicId: 'n5-wishes-and-purpose', firstId: 'listen-minna-wishes-clock' };
-const n4 = { level: 'N4', topicId: 'n4-experience-and-changes' };
+const n4 = { level: 'N4', topicId: 'n4-noun-modifiers' };
 const shared = process.argv[2] === '--shared-release';
 if (shared && !process.argv[3]) throw Error('Укажите путь к общей сборке');
 const workspace = await mkdtemp(join(tmpdir(), 'nihongo-minna-listening-'));
@@ -152,7 +152,7 @@ async function start(page, scope, title) {
   await layout(page, control, 320);
   const { view, sent } = await act(page, scope, 'start', control);
   assert.deepEqual([sent.topicId, sent.level, sent.skillId], [scope.topicId, scope.level, 'listening']);
-  assert.equal(view.version, 'recovery-v36');
+  assert.equal(view.version, 'recovery-v37');
   if (scope.firstId) assert.equal(view.question.id, scope.firstId);
   return view;
 }
@@ -263,11 +263,11 @@ async function failAudioAndOpenReading(page, scope, view, reading) {
 try {
   if (!shared) execFileSync(process.execPath, [join(root, 'scripts', 'build.mjs'), build], { stdio: 'inherit' });
   const { recoveryBank, recoveryPractice } = loadLearningContent(build);
-  assert.equal(recoveryBank.version, 'recovery-v36', 'Сценарий приёмки активного банка Minna v36');
+  assert.equal(recoveryBank.version, 'recovery-v37', 'Сценарий приёмки активного банка Minna v37');
   const n5Topic = recoveryBank.topics.get(n5.topicId);
   const n4Topic = recoveryBank.topics.get(n4.topicId);
   const reading = recoveryPractice.byTopicSkill.get(recoveryPracticeKey(n4.topicId, 'reading'));
-  assert.ok(reading, 'Текстовый выход должен вести в чтение урока 19');
+  assert.ok(reading, 'Текстовый выход должен вести в чтение урока 22');
   server = await launch(build, join(workspace, 'profile'));
   browser = await chromium.launch({ executablePath: process.env.NIHONGO_BROWSER, headless: true });
   const mobile = await newPage(320, 844);

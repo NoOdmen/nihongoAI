@@ -457,6 +457,48 @@
       ]
     },
     {
+      "id": "n4-plain-conversation",
+      "level": "N4",
+      "title": "Обычные формы в разговоре",
+      "lessonId": null,
+      "prerequisites": ["n4-experience-and-changes", "n4-negative-requests-and-obligations"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
+      "id": "n4-opinions-and-quotes",
+      "level": "N4",
+      "title": "Мнение, чужая реплика и подтверждение",
+      "lessonId": null,
+      "prerequisites": ["n4-plain-conversation"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
+      "id": "n4-noun-modifiers",
+      "level": "N4",
+      "title": "Как уточнить, о ком или о чём идёт речь",
+      "lessonId": null,
+      "prerequisites": ["n4-plain-conversation", "n4-opinions-and-quotes"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
       "id": "n3-cause-and-result",
       "level": "N3",
       "title": "Связки причины и результата",

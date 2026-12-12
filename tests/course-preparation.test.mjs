@@ -18,9 +18,23 @@ const createOptions = overrides => ({
   preparationFor: () => words, hasEarlierWork: () => false, ...overrides,
 });
 
-test('Каждый из уроков Minna I/2 13–17 добавляет поля подготовки только к первому блоку', () => {
-  const positions = minnaCoursePositions().filter(({ lesson }) => lesson >= 13 && lesson <= 17);
-  assert.deepEqual(positions.map(({ lesson }) => lesson), [13, 14, 15, 16, 17]);
+test('Ручные пробы смешанных тем не скрывают новый ввод и сохраняют историю других тем', () => {
+  const isLater = id => courseTopicPosition(id)?.kind === 'goal' && courseTopicPosition(id).lesson >= 20;
+  for (const targetTopicId of ['n4-plain-forms-and-plans', 'n3-reported-speech']) {
+    for (const step of ['question', 'feedback']) {
+      const state = { step, targetTopicId, practice: false, attempts: [{ topicId: targetTopicId, status: 'correct' }] };
+      assert.equal(hasRecoveryWorkBeforePreparation([state], isLater), false);
+      assert.equal(hasRecoveryWorkBeforePreparation([{ ...state, targetTopicId: undefined }], isLater), true);
+      assert.equal(hasRecoveryWorkBeforePreparation([{ ...state, targetTopicId: 'n4-plain-conversation' }], isLater), true);
+      const evidence = [{ topicId: 'n4-opinions-and-quotes', status: 'incorrect' }];
+      assert.equal(hasRecoveryWorkBeforePreparation([{ ...state, evidence }], isLater), true);
+    }
+  }
+});
+
+test('Каждый из уроков Minna I/2 13–22 добавляет поля подготовки только к первому блоку', () => {
+  const positions = minnaCoursePositions().filter(({ lesson }) => lesson >= 13 && lesson <= 22);
+  assert.deepEqual(positions.map(({ lesson }) => lesson), [13, 14, 15, 16, 17, 18, 19, 20, 21, 22]);
   for (const { lesson, topicIds: [topicId] } of positions) {
     const step = Object.freeze({ ...grammar, topicId, level: lesson === 13 ? 'N5' : 'N4',
       ...(lesson !== 14 && { purpose: undefined }) });

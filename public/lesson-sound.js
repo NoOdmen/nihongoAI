@@ -74,6 +74,13 @@ function* japaneseFragments(text, splitSentences, sentence) {
     // are already visible and do not belong to the Japanese expression.
     for (const match of text.matchAll(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}々〆ヶー〜～／…]+(?:、[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}々〆ヶー〜～／…]+)*/gu)) {
       if (!japanese.test(match[0])) continue;
+      // The final mark is part of an approved spoken question, including its intonation.
+      // Keep surrounding prose unchanged when the catalogue only names a bare expression.
+      const mark = text[match.index + match[0].length];
+      if (/[。！？]/u.test(mark) && lessonPhrase(match[0] + mark)) {
+        yield { phrase: match[0] + mark, index: match.index };
+        continue;
+      }
       const parts = match[0].split(lessonLine(match[0]) ? '／' : /[、／]/u);
       if (parts.length > 1 && (parts.every(lessonPhrase) || !lessonLine(match[0]))) {
         let start = match.index;

@@ -65,6 +65,17 @@ test('В смешанном объяснении остаются без соб�
   }
 });
 
+test('В русском объяснении вопрос со знаком сохраняет чтения и отдельную запись интонации', () => {
+  for (const phrase of ['今日、ひま？', '今日はどう？', '今度は土曜日でしょう？', '今日は休みでしょう？']) {
+    const buttons = controls(lessonText('Спроси собеседника «' + phrase + '»', { sentence: false }));
+    assert.deepEqual(buttons.filter(row => row[1] === 'sentence').map(row => row[2]), [phrase]);
+    assert.deepEqual(buttons.filter(row => row[1] === 'word').map(row => row.slice(2)),
+      lessonLine(phrase).filter(([, reading]) => reading));
+  }
+  assert.deepEqual(controls(lessonText('Вопрос «今日、ひま»', { sentence: false }))
+    .filter(row => row[1] === 'sentence'), []);
+});
+
 test('Чтение знака берётся из слова, без заимствований из другой карточки', () => {
   const terms = lessonCards.flatMap(card => [[card.term, card.reading], ...card.kanji.map(k => [k.character, k.reading])]);
   for (const route of lessonRoutes.values()) {
@@ -83,6 +94,7 @@ test('Чтение знака берётся из слова, без заимс�
   assert.equal(lessonClip('鉢', 'はち', 'kanji').synthesis, '鉢');
   assert.equal(lessonClip('ハーブ', 'はーぶ', 'word').synthesis, 'ハーブ');
   assert.equal(lessonClip('私の趣味は魚の絵を描くことです', '', 'sentence').synthesis, '私の趣味は魚の絵をかくことです');
+  assert.equal(lessonClip('これは先輩が描いた地図です', '', 'sentence').synthesis, 'これは先輩がかいた地図です');
   assert.equal(lessonClip('姉の趣味は川の近くで水鳥を観察することです。', '', 'sentence').synthesis,
     '姉の趣味は川の近くでみずどりを観察することです。');
   assert.equal(lessonLine('未公開の設問です。'), null);
@@ -99,19 +111,19 @@ test('Загрузка останавливается при смене прав
   assert.throws(() => loadLessonSound(dir, temp, sourceRegistry, context), /Повреждена запись/u);
 });
 
-test('Примеры в карточках и библиотеке не повторяют целые ответы, условия или реплики контроля I/2 13–19', () => {
+test('Примеры в карточках и библиотеке не повторяют целые ответы, условия или реплики контроля I/2 13–22', () => {
   const normalize = text => text.normalize('NFKC').replace(/[\p{P}\s]/gu, '');
   const notes = JSON.parse(readFileSync(join(dir, 'library-grammar.json'), 'utf8')).notes;
   const visible = new Set([...notes.map(note => note.example.ja), ...lessonCards.map(card => card.example)]
     .flatMap(text => [text, ...text.split(/[。！？\n]/u)]).map(normalize).filter(Boolean));
-  assert.deepEqual([...lessonWords.values()].map(cards => cards.length), [12, 15, 15, 15, 15, 15, 15]);
+  assert.deepEqual([...lessonWords.values()].map(cards => cards.length), [12, 15, 15, 15, 15, 15, 15, 15, 15, 15]);
   const checks = [
     ...[...context.recoveryBank.questions.values()].filter(item => lessonWords.has(item.topicId)),
     ...[...context.practices.values()].flatMap(({ bank }) => [...bank.values()])
       .filter(item => ['final', 'delayed'].includes(item.section)),
     ...Array.from(lessonWords.keys(), topic => context.recoveryTransfers.byTopic.get(topic).exercise),
   ];
-  assert.equal(checks.length, 301);
+  assert.equal(checks.length, 364);
   for (const item of checks) {
     for (const text of [item.ja, item.prompt, item.audio?.transcript, ...item.answers].filter(Boolean)) {
       for (const piece of [text, ...text.split(/[。！？\n]/u)]) {
