@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -118,8 +118,10 @@ try {
   const voiceHeaders = (await voiceRequest).headers();
   assert.equal(voiceHeaders['x-nihongo-source-id'], sourceId);
   assert.equal(voiceHeaders['x-nihongo-exercise-id'], imported.exerciseId);
-  const { voiceDraftId } = await (await voiceResponse).json();
+  const { voiceDraftId, attemptContext, attemptRevision } = await (await voiceResponse).json();
   assert.match(voiceDraftId, /^[0-9a-f-]{36}$/u);
+  assert.equal(voiceHeaders['x-nihongo-attempt-context'], attemptContext);
+  assert.equal(voiceHeaders['x-nihongo-attempt-revision'], String(attemptRevision));
   await voice.locator('.sensei-voice-transcript').getByText(ownAnswer.slice(0, -1), { exact: true }).waitFor();
   assert.equal(await draft.inputValue(), '。');
   await voiceButton('Вставить текст').press('Enter');
@@ -136,8 +138,22 @@ try {
   await exercise.getByText('Ответ сохранён для разбора', { exact: true }).waitFor();
   assert.deepEqual(posts[0], posts[1]);
   assert.equal(posts[0].voiceDraftId, voiceDraftId);
+  assert.equal(posts[0].attemptContext, attemptContext);
+  assert.equal(posts[0].attemptRevision, attemptRevision);
   await exercise.locator('[data-library-answer-mode="dictated-edited"]').waitFor();
   assert.equal(reader.prepare('SELECT count(*) AS count FROM knowledge_practice_attempts').get().count, 1);
+  assert.equal(reader.prepare('SELECT count(*) AS count FROM knowledge_voice_drafts').get().count, 0);
+  const staleVoice = await page.request.post(server.url + '/api/library/exercises/voice', {
+    headers: {
+      'Content-Type': 'audio/wav', 'X-Nihongo-Profile-Id': voiceHeaders['x-nihongo-profile-id'],
+      'X-Nihongo-Source-Id': sourceId, 'X-Nihongo-Exercise-Id': imported.exerciseId,
+      'X-Nihongo-Version': voiceHeaders['x-nihongo-version'], 'X-Nihongo-Attempt-Context': attemptContext,
+      'X-Nihongo-Attempt-Revision': String(attemptRevision),
+    },
+    data: await readFile(join(workspace, 'voice.wav')),
+  });
+  assert.equal(staleVoice.status(), 409);
+  assert.equal((await staleVoice.json()).code, 'library_exercise_changed');
   assert.equal(reader.prepare('SELECT count(*) AS count FROM knowledge_voice_drafts').get().count, 0);
   await page.getByRole('link', { name: 'Ответы на разбор', exact: true }).first().click();
   const review = page.locator('[data-library-written-review]').filter({ hasText: ownAnswer });

@@ -1,13 +1,17 @@
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { access, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { extractSource } from '../lib/knowledge-extract.mjs';
 import { openKnowledgeStore } from '../lib/knowledge-store.mjs';
 import { launch } from '../scripts/qa-server.mjs';
+import { writePcmWave } from '../lib/lesson-audio.mjs';
+import { restoreKnowledge, transferLocalProfile } from '../lib/backup.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const digest = value => createHash('sha256').update(value).digest('hex');
@@ -61,9 +65,11 @@ test('Письменный ответ не штрафуется за незна�
     assert.equal(Object.hasOwn(input, 'example'), false);
     assert.equal(Object.hasOwn(input, 'explanation'), false);
     assert.ok(Array.isArray(choice.options));
+    const voiceBinding = await binding(input.id);
     const voice = (extra = {}) => fetch(server.url + '/api/library/exercises/voice', {
       method: 'POST', headers: { 'Content-Type': 'audio/wav', 'X-Nihongo-Profile-Id': profileId,
-        'X-Nihongo-Source-Id': sourceId, 'X-Nihongo-Exercise-Id': input.id, 'X-Nihongo-Version': input.version, ...extra },
+        'X-Nihongo-Source-Id': sourceId, 'X-Nihongo-Exercise-Id': input.id, 'X-Nihongo-Version': input.version,
+        'X-Nihongo-Attempt-Context': voiceBinding.attemptContext, 'X-Nihongo-Attempt-Revision': String(voiceBinding.attemptRevision), ...extra },
       body: Buffer.alloc(60),
     });
     assert.equal((await voice({ 'X-Nihongo-Profile-Id': randomUUID() })).status, 409);
@@ -194,20 +200,18 @@ test('Письменный ответ не штрафуется за незна�
     const firstPost = { ...check, ...await binding(input.id), requestId: randomUUID(), voiceDraftId: recording };
     const [first, duplicate] = await Promise.all([answer(firstPost), answer(firstPost)]);
     assert.deepEqual(first, duplicate);
-    assert.equal(first.data.result.answerMode, 'dictated');
-    assert.equal(reader.prepare('SELECT count(*) AS count FROM knowledge_voice_drafts').get().count, 0);
+    assert.equal(first.data.result.answerMode, 'unknown');
+    assert.ok(reader.prepare('SELECT id FROM knowledge_voice_drafts WHERE id = ?').get(recording));
     assert.equal((await newAnswer({ voiceDraftId: recording })).data.result.answerMode, 'unknown');
 
     const edit = store.issueLibraryVoiceDraft(scope);
     const editedId = randomUUID();
     const edited = await newAnswer({ voiceDraftId: edit, answer: unknown.answer, requestId: editedId });
-    assert.equal(edited.data.result.answerMode, 'dictated-edited');
-    assert.equal((await get('written-reviews')).data.answers.find(item => item.requestId === editedId).answerMode, 'dictated-edited');
+    assert.equal(edited.data.result.answerMode, 'unknown');
+    assert.equal((await get('written-reviews')).data.answers.find(item => item.requestId === editedId).answerMode, 'unknown');
     const modes = (await get('reading-history')).data.breakdown.answerModes;
     assert.deepEqual(modes, [{ mode: 'typed', correct: 1, incorrect: 0, review: 1 },
-      { mode: 'dictated', correct: 1, incorrect: 0, review: 0 },
-      { mode: 'dictated-edited', correct: 0, incorrect: 0, review: 1 },
-      { mode: 'unknown', correct: 5, incorrect: 0, review: 0 }]);
+      { mode: 'unknown', correct: 6, incorrect: 0, review: 1 }]);
     await server.stop();
     server = await launch(root, profile);
     assert.deepEqual(await answer({ ...firstPost, ...await binding(input.id) }), first);
@@ -216,4 +220,196 @@ test('Письменный ответ не штрафуется за незна�
     await Promise.all([server?.stop(), isolated?.stop()]);
     await rm(workspace, { recursive: true, force: true, maxRetries: 3 });
   }
+});
+
+test('Голосовая метка в библиотеке привязана к профилю, поколению и ревизии выдачи', async t => {
+  const workspace = await mkdtemp(join(tmpdir(), 'nihongo-writing-voice-scope-'));
+  const original = join(workspace, 'original');
+  const other = join(workspace, 'other');
+  const backup = join(workspace, 'backup');
+  const restored = join(workspace, 'restored');
+  const audioFile = join(workspace, 'voice.wav');
+  const preload = join(workspace, 'preload.mjs');
+  const tool = join(workspace, 'tool.mjs');
+  const model = join(workspace, 'model.bin');
+  const gate = join(workspace, 'hold-asr');
+  const started = join(workspace, 'asr-started');
+  const transcript = '駅の前で会いましょう。';
+  const altered = '駅で会いましょう。';
+  let server;
+  t.after(async () => {
+    await rm(gate, { force: true });
+    await server?.stop();
+    await rm(workspace, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  });
+  const samples = Buffer.alloc(32_000);
+  for (let index = 0; index < samples.length / 2; index++) {
+    samples.writeInt16LE(Math.round(1800 * Math.sin(2 * Math.PI * 147 * index / 16_000)), index * 2);
+  }
+  const audio = writePcmWave(samples);
+  await Promise.all([
+    writeFile(audioFile, audio),
+    writeFile(model, 'Синтетический ASR.'),
+    writeFile(preload, `import childProcess from 'node:child_process';
+      import { syncBuiltinESMExports } from 'node:module';
+      const { spawn } = childProcess;
+      childProcess.spawn = (command, args, options) => {
+        const voiceTool = command === process.execPath && ['-hide_banner', '-m'].includes(args[0]);
+        return spawn(command, voiceTool ? [${JSON.stringify(tool)}, ...args] : args, options);
+      };
+      syncBuiltinESMExports();`),
+    writeFile(tool, `import { access, copyFile, writeFile } from 'node:fs/promises';
+      import { setTimeout as sleep } from 'node:timers/promises';
+      const args = process.argv.slice(2);
+      const gate = ${JSON.stringify(gate)};
+      const paused = () => access(gate).then(() => true, error => {
+        if (error.code === 'ENOENT') return false;
+        throw error;
+      });
+      if (args[0] === '-hide_banner') await copyFile(${JSON.stringify(audioFile)}, args.at(-1));
+      else if (args[0] === '-m') {
+        if (await paused()) {
+          await writeFile(${JSON.stringify(started)}, '');
+          while (await paused()) await sleep(20);
+        }
+        await writeFile(args[args.indexOf('-of') + 1] + '.txt', ${JSON.stringify(transcript)});
+      } else throw new Error('Unsupported voice command');`),
+  ]);
+  const env = { NODE_OPTIONS: '--import=' + pathToFileURL(preload).href, NIHONGO_VOICE_FFMPEG: process.execPath,
+    NIHONGO_VOICE_WHISPER: process.execPath, NIHONGO_VOICE_MODEL: model };
+  server = await launch(root, original, '0', undefined, env);
+  const origin = server.url;
+  const port = new URL(origin).port;
+  const switchTo = async profile => {
+    await server.stop();
+    server = undefined;
+    server = await launch(root, profile, port, undefined, env);
+    assert.equal(server.url, origin);
+  };
+  function seed(profile) {
+    const store = openKnowledgeStore(join(profile, 'knowledge.sqlite'));
+    try {
+      const bytes = Buffer.from('駅の前で待ちます。');
+      const { sourceId } = store.stage({ format: 'txt', displayName: 'Авторский пример.txt', bytes, sha256: digest(bytes) });
+      assert.equal(store.finish(store.claim(), extractSource('txt', bytes)), true);
+      const snapshot = store.inspect(sourceId);
+      assert.equal(store.review({ sourceId, reviewToken: snapshot.reviewToken, evidence: 'Авторская синтетика.' }).status, 'reviewed');
+      const fragment = snapshot.fragments[0];
+      const imported = store.importPracticeExercise({ sourceId, fragmentSha256: fragment.sha256, position: fragment.position,
+        kind: 'input', question: 'Предложите встретиться у станции.', answers: [transcript, altered], explanation: 'Указано место встречи.' });
+      assert.equal(imported.status, 'imported');
+      return { sourceId, exerciseId: imported.exerciseId };
+    } finally { store.close(); }
+  }
+  const anchor = seed(original);
+  const endpoint = origin + '/api/library/exercises';
+  const snapshot = async () => {
+    const response = await fetch(endpoint + '?' + new URLSearchParams(anchor));
+    assert.equal(response.status, 200);
+    const { profileId, attemptContext, exercises: [exercise], voice } = await response.json();
+    assert.equal(voice.transcription, true);
+    return { ...anchor, profileId, attemptContext, version: exercise.version, attemptRevision: exercise.attemptRevision };
+  };
+  const voice = async (form, extra = {}) => {
+    const response = await fetch(endpoint + '/voice', {
+      method: 'POST', headers: { 'Content-Type': 'audio/wav', 'X-Nihongo-Profile-Id': form.profileId,
+        'X-Nihongo-Source-Id': form.sourceId, 'X-Nihongo-Exercise-Id': form.exerciseId, 'X-Nihongo-Version': form.version,
+        'X-Nihongo-Attempt-Context': form.attemptContext, 'X-Nihongo-Attempt-Revision': String(form.attemptRevision), ...extra },
+      body: audio, signal: AbortSignal.timeout(10_000),
+    });
+    return { status: response.status, data: await response.json() };
+  };
+  const answer = async form => {
+    const response = await fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(form) });
+    return { status: response.status, data: await response.json() };
+  };
+  const answerForm = (form, voiceDraftId, text = transcript) => ({ ...form, voiceDraftId, requestId: randomUUID(), answer: text });
+  const records = profile => {
+    using db = new DatabaseSync(join(profile, 'knowledge.sqlite'), { readOnly: true, timeout: 5000 });
+    return {
+      drafts: db.prepare('SELECT id FROM knowledge_voice_drafts ORDER BY id').all().map(row => row.id),
+      attempts: db.prepare('SELECT count(*) AS total FROM knowledge_practice_attempts').get().total,
+    };
+  };
+
+  const originalForm = await snapshot();
+  assert.equal((await voice(originalForm, { 'X-Nihongo-Attempt-Context': '' })).data.code, 'stale_session');
+  assert.equal((await voice(originalForm, { 'X-Nihongo-Attempt-Revision': '' })).data.code, 'stale_session');
+  const initial = await voice(originalForm);
+  assert.equal(initial.status, 200, JSON.stringify(initial.data));
+  assert.equal(initial.data.attemptContext, originalForm.attemptContext);
+  assert.equal(initial.data.attemptRevision, originalForm.attemptRevision);
+  assert.equal(initial.data.text, transcript);
+  const heldId = initial.data.voiceDraftId;
+  assert.deepEqual(records(original), { drafts: [heldId], attempts: 0 });
+  await transferLocalProfile(original, backup, false);
+
+  await writeFile(gate, '');
+  const delayedRecognition = voice(originalForm);
+  try {
+    for (let poll = 0; poll < 200; poll++) {
+      if (await access(started).then(() => true, () => false)) break;
+      await sleep(20);
+    }
+    await access(started);
+    const typed = await answer(answerForm(originalForm));
+    assert.equal(typed.status, 200);
+    assert.equal(typed.data.result.answerMode, 'typed');
+  } finally { await rm(gate, { force: true }); }
+  const delayed = await delayedRecognition;
+  assert.equal(delayed.status, 409);
+  assert.equal(delayed.data.code, 'library_exercise_changed');
+  assert.equal(Object.hasOwn(delayed.data, 'voiceDraftId'), false);
+  assert.deepEqual(records(original), { drafts: [heldId], attempts: 1 });
+  const moved = await snapshot();
+  assert.equal((await answer(answerForm(moved, heldId))).data.result.answerMode, 'unknown');
+  assert.deepEqual(records(original), { drafts: [heldId], attempts: 2 });
+
+  await restoreKnowledge(backup, other);
+  await switchTo(other);
+  const foreign = await snapshot();
+  assert.notEqual(foreign.profileId, originalForm.profileId);
+  assert.equal(foreign.version, originalForm.version);
+  assert.equal(foreign.attemptRevision, originalForm.attemptRevision);
+  assert.equal((await voice(originalForm)).data.code, 'profile_changed');
+  assert.equal((await answer(answerForm(originalForm, heldId))).data.code, 'profile_changed');
+  assert.deepEqual(records(other), { drafts: [heldId], attempts: 0 });
+  assert.equal((await answer(answerForm(foreign, heldId))).data.result.answerMode, 'unknown');
+  assert.deepEqual(records(other), { drafts: [heldId], attempts: 1 });
+
+  await transferLocalProfile(backup, restored, true);
+  await switchTo(restored);
+  const recovered = await snapshot();
+  assert.equal(recovered.profileId, originalForm.profileId);
+  assert.notEqual(recovered.attemptContext, originalForm.attemptContext);
+  assert.equal(recovered.version, originalForm.version);
+  assert.equal(recovered.attemptRevision, originalForm.attemptRevision);
+  assert.equal((await voice(originalForm)).data.code, 'stale_session');
+  assert.equal((await answer(answerForm(originalForm, heldId))).data.code, 'stale_session');
+  assert.deepEqual(records(restored), { drafts: [heldId], attempts: 0 });
+  assert.equal((await answer(answerForm(recovered, heldId))).data.result.answerMode, 'unknown');
+  assert.deepEqual(records(restored), { drafts: [heldId], attempts: 1 });
+
+  const fresh = await snapshot();
+  const freshVoice = await voice(fresh);
+  const secondVoice = await voice(fresh);
+  assert.equal(freshVoice.status, 200);
+  assert.equal(secondVoice.status, 200);
+  assert.notEqual(freshVoice.data.voiceDraftId, secondVoice.data.voiceDraftId);
+  const candidates = [freshVoice, secondVoice].map(result => answerForm(fresh, result.data.voiceDraftId));
+  const results = await Promise.all(candidates.map(answer));
+  assert.deepEqual(results.map(result => result.status).sort(), [200, 409]);
+  const winner = results.findIndex(result => result.status === 200);
+  const remaining = [heldId, candidates[1 - winner].voiceDraftId].sort();
+  assert.equal(results[winner].data.result.answerMode, 'dictated');
+  assert.deepEqual(await answer(candidates[winner]), results[winner]);
+  assert.deepEqual(records(restored), { drafts: remaining, attempts: 2 });
+  const forEdit = await snapshot();
+  const another = await voice(forEdit);
+  assert.equal(another.status, 200);
+  const edited = await answer(answerForm(forEdit, another.data.voiceDraftId, altered));
+  assert.equal(edited.status, 200);
+  assert.equal(edited.data.result.answerMode, 'dictated-edited');
+  assert.deepEqual(records(restored), { drafts: remaining, attempts: 3 });
 });

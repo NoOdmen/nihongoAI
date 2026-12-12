@@ -22,7 +22,7 @@ import { mountSenseiWorkspace } from './sensei-workspace.js';
 import { mountTutorHybrid } from './tutor-hybrid.js';
 import { mountSenseiRepair } from './sensei-repair.js';
 import { mountSenseiSession, readSenseiBudget, recordSenseiWork, senseiBalance, senseiSessionHref,
-  studyEnding, studyStep, withSenseiBudget } from './sensei-session.js';
+  isStudyRouteNotice, studyEnding, studyStep, withSenseiBudget } from './sensei-session.js';
 import { mountPhonetics, validPhoneticsId } from './phonetics.js';
 import { cardTypes, cardDirections, cardDetailFields, cardLevels } from './card-format.js';
 import { applyCardFilter, cardFilterControls, collectionControls, readCardFilter } from './card-collection-view.js';
@@ -53,6 +53,7 @@ const conversationReviewLinks = {
 };
 
 let course;
+let serverBuild;
 let state;
 let questions;
 let route = { page: 'home' };
@@ -670,10 +671,10 @@ async function loadHomeStep(useFallback = false) {
     const ending = studyEnding(data.ending, course);
     const action = step ? studyStep(step, course) ?? homeStep() : ending.href
       ? ending : { href: '#/progress', label: 'Посмотреть прогресс' };
-    const exhausted = data.ending?.status === 'entry-check-exhausted';
-    const description = exhausted ? ending.text
+    const routeNotice = isStudyRouteNotice(data.ending);
+    const description = routeNotice ? ending.text
       : step?.purpose === 'n4-entry' || step?.level === 'N4' && step.kind === 'recovery-practice' ? step.reason : '';
-    show({ ...action, description, followUp: exhausted && step ? ending : null });
+    show({ ...action, description, followUp: routeNotice && step ? ending : null });
   } catch {
     // The local route remains available while the recommendation cannot be loaded.
   } finally {
@@ -1166,7 +1167,8 @@ function planContent(active) {
 
   const { durations, minutes, usedMinutes, remainingMinutes, steps, deferred, nextDueAt, transfers, nextLesson, nextRecovery, ending } = active.data;
   const today = active.page === 'today';
-  const endingView = ending && (today || ending.status === 'entry-check-exhausted')
+  const routeNotice = isStudyRouteNotice(ending);
+  const endingView = ending && (today || routeNotice)
     ? studyEnding(ending, course) : null;
   const optionalCards = today && active.data.optionalCards && studyStep(active.data.optionalCards, course);
   const recoveryLink = today && nextRecovery ? studyStep(nextRecovery, course) : null;
@@ -1193,7 +1195,7 @@ function planContent(active) {
       ${!today || index === 0 ? planStepLink(step, today) : ''}
     </li>`).join('')}</ol>` : `<p id="plan-steps">${escape(endingView?.text ?? 'На сейчас шагов нет.')}</p>
       ${endingView?.href ? `<a class="button primary" href="${escape(endingView.href)}" data-today-primary>${escape(endingView.label)}</a>` : ''}`}
-    ${steps.length && ending?.status === 'entry-check-exhausted' ? `<p>${escape(endingView.text)}
+    ${steps.length && routeNotice ? `<p>${escape(endingView.text)}
       <a class="text-link" href="${escape(endingView.href)}">${escape(endingView.label)}</a></p>` : ''}
     ${evolving ? '<p class="meta">После ответа план дополнится по результату.</p>' : ''}
     ${active.data.optionalContrast ? `<p><a class="text-link" href="#/particle-practice">${active.data.optionalContrast.waiting
@@ -6538,11 +6540,13 @@ function openLibraryExerciseVoice(active, exercise, toggle) {
     return;
   }
   const { profileId, sourceId } = active;
-  const { id: exerciseId, version } = exercise;
+  const { id: exerciseId, version, attemptContext: exerciseContext, attemptRevision } = exercise;
+  const sessionContext = attemptContext;
   const limits = active.exercises.voice;
   const input = toggle.closest('[data-library-exercise]').querySelector('textarea[name="answer"]');
   if (!navigator.onLine || !limits?.transcription || !input || input.disabled || exercise.result ||
-      profileId !== offline.profileId || !profileId || active.exerciseAttempt !== undefined) return;
+      profileId !== offline.profileId || !profileId || !exerciseContext || !Number.isSafeInteger(attemptRevision) ||
+      active.exerciseAttempt !== undefined) return;
   closeLibraryExerciseVoice();
   const panel = toggle.parentElement.querySelector('[data-library-exercise-voice-panel]');
   panel.innerHTML = '<p class="form-error library-exercise-voice-error" data-library-voice-insert-error role="alert" tabindex="-1"></p><div data-library-exercise-recorder></div>';
@@ -6552,16 +6556,20 @@ function openLibraryExerciseVoice(active, exercise, toggle) {
   let recognizedDraftId;
   libraryExerciseVoice = view;
   const current = () => libraryExerciseVoice === view && knowledgeLibrary === active && offline.profileId === profileId &&
+    attemptContext === sessionContext && exercise.attemptContext === exerciseContext && exercise.attemptRevision === attemptRevision &&
     active.exercises.open && active.exercises.items.includes(exercise) && !exercise.result && input.isConnected && !input.disabled;
   view.recorder = mountSenseiVoice(panel.querySelector('[data-library-exercise-recorder]'), {
     profileId, limits, beforeRecording: stopLibraryAudio, beforePlayback: stopLibraryAudio,
     request: async (_path, options) => {
       recognizedDraftId = undefined;
       const headers = { ...options.headers, 'X-Nihongo-Source-Id': sourceId,
-        'X-Nihongo-Exercise-Id': exerciseId, 'X-Nihongo-Version': version };
+        'X-Nihongo-Exercise-Id': exerciseId, 'X-Nihongo-Version': version,
+        'X-Nihongo-Attempt-Context': exerciseContext, 'X-Nihongo-Attempt-Revision': String(attemptRevision) };
       const data = await request('library/exercises/voice', { ...options, headers });
       if (!current() || data?.profileId !== profileId || data.sourceId !== sourceId || data.exerciseId !== exerciseId ||
-          data.version !== version) throw new Error('Не удалось подтвердить, к какому заданию относится распознавание.');
+          data.version !== version || data.attemptContext !== exerciseContext || data.attemptRevision !== attemptRevision) {
+        throw new Error('Не удалось подтвердить, к какому заданию относится распознавание.');
+      }
       recognizedDraftId = personalLessonId(data.voiceDraftId) ? data.voiceDraftId : undefined;
       return data;
     },
@@ -8025,6 +8033,8 @@ function renderOffline(focus) {
     <section class="memory-card offline-preparation" aria-label="Подготовка офлайн-набора">
       <p><strong>${connected}</strong></p>
       ${profile}
+      ${serverBuild && offline.connected ? `<details class="meta"><summary>Сборка сервера · ${escape(serverBuild.version)}</summary>
+        <p>SHA-256 по манифесту</p><code style="overflow-wrap:anywhere">${escape(serverBuild.buildId)}</code></details>` : ''}
       ${offline.pack ? `<p>Набор подготовлен ${cardTime(offline.pack.preparedAt)}</p>` : '<p>Офлайн-набор ещё не подготовлен.</p>'}
       ${offline.profileId === null && offline.connected ? '<p>Подготовка набора доступна в локальном профиле.</p>' : ''}
       ${offline.otherProfile ? '<p>На этом устройстве есть набор другого профиля. Его оценки сохраняются отдельно.</p>' : ''}
@@ -8118,6 +8128,7 @@ function loadAppSession() {
     const profileId = data.profileId ?? null;
     const profileChanged = Boolean(course) && offline.profileId !== profileId;
     if (retiredAttemptContexts.has(data.attemptContext)) return offline.profileId;
+    serverBuild = data.build ?? null;
     const nextDraftVersion = typeof data.draftCourseVersion === 'string' ? data.draftCourseVersion : null;
     const courseChanged = Boolean(course) && nextDraftVersion !== draftCourseVersion;
     const showNewSession = !course || profileChanged || courseChanged;
