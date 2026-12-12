@@ -4,9 +4,11 @@ import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { backup, DatabaseSync } from 'node:sqlite';
 import { pathToFileURL } from 'node:url';
 import { assessmentContentHash } from '../lib/course-assessment.mjs';
 import { openKnowledgeStore } from '../lib/knowledge-store.mjs';
+import { recoveryTextFiles } from '../lib/recovery-editions.mjs';
 import { launch } from './qa-server.mjs';
 
 const root = resolve(import.meta.dirname, '..');
@@ -37,6 +39,7 @@ const preparation = scope => scope.locator('[data-library-reading-guide]');
 const selectionButton = scope => button(scope, 'Пояснить выделение');
 const selectionStatus = scope => scope.locator('[data-library-grammar-selection-status]');
 const grammarHeading = scope => grammar(scope).locator('[data-library-grammar-note="synthetic-library-5"] [data-library-grammar-heading]');
+const grammarCheck = scope => preparation(scope).locator('[data-library-grammar-check="' + topicId + '"]');
 const selectText = (scope, mode) => scope.locator('[data-glossary-text]').evaluate((fragment, mode) => {
   const range = document.createRange();
   range.selectNodeContents(fragment);
@@ -121,9 +124,14 @@ try {
     return results;
   };
   const initial = await readSource(sourceId);
+  assert.equal(initial.profileId, profileId);
   assert.deepEqual(initial.fragments.map(({ position, grammar: notes }) => [position.index, Boolean(notes)]),
     [[5, true], [6, false], [7, true]]);
   assert.deepEqual(initial.fragments[0].grammar[0].readingGuide, readingGuide);
+  const [initialCheck] = initial.fragments[0].grammarChecks;
+  assert.deepEqual([initialCheck.topicId, initialCheck.status], [topicId, 'unchecked']);
+  assert.ok(initialCheck.remaining >= 4);
+  assert.equal(initial.fragments[1].grammarChecks, undefined);
   const [prepared] = initial.fragments[0].preparationExercises;
   assert.equal(prepared.question, understanding.question);
   assert.deepEqual(prepared.anchor, { fragmentSha256, position, reviewRevision: source.reviewRevision });
@@ -271,6 +279,10 @@ try {
   await preparation(original).getByText('2 из 4', { exact: true }).waitFor();
   await preparation(original).getByText('11', { exact: true }).waitFor();
   assert.equal(await preparation(adapted).count(), 0);
+  assert.equal(await grammarCheck(original).getAttribute('data-status'), 'unchecked');
+  assert.equal(await grammarCheck(adapted).count(), 0);
+  const diagnostic = grammarCheck(original).locator('[data-grammar-check-link="diagnostic"]');
+  assert.equal(await diagnostic.getAttribute('href'), '#/recovery/grammar?level=N5&topic=' + topicId);
   await button(preparation(original), 'К проверенным чтениям').press('Enter');
   assert.equal(await original.locator('[data-library-vocabulary] summary').evaluate(node => document.activeElement === node), true);
   await button(preparation(original), 'К грамматике').press('Enter');
@@ -386,7 +398,88 @@ try {
   await page.goto(url + '/#/library/' + sourceId + '?' + mismatched);
   await page.getByText('Задание недоступно для этого фрагмента.', { exact: true }).waitFor();
   assert.equal(await exercisePanel.count(), 0);
+
+  const catalogues = await Promise.all(recoveryTextFiles.map(async file =>
+    JSON.parse((await readFile(join(build, 'knowledge', file), 'utf8')).replace(/^\uFEFF/u, '')).questions));
+  const grammarQuestions = new Map(catalogues.flat().map(question => [question.id, question]));
+  const recoveryPath = url + '/api/recovery';
+  const targetParams = new URLSearchParams({ skill: 'grammar', topic: topicId, level: 'N5' });
+  let probe = await fetch(recoveryPath + '?' + targetParams).then(response => response.json());
+  const act = async (action, data = {}) => {
+    const response = await fetch(recoveryPath, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ profileId, skillId: 'grammar', requestId: randomUUID(), version: probe.version,
+        revision: probe.revision, action, ...data }) });
+    const result = await response.json();
+    assert.equal(response.status, 200, JSON.stringify(result));
+    probe = result;
+  };
+  const start = () => act('start', { level: 'N5', topicId });
+  const answer = async correct => {
+    const authored = grammarQuestions.get(probe.question.id);
+    assert.equal(probe.question.topicId, topicId);
+    assert.equal(probe.question.practice, false);
+    const answer = correct ? authored.answers[0] :
+      authored.options?.find(option => !authored.answers.includes(option)) ?? 'れんしゅうちゅう';
+    await act('answer', { exerciseId: authored.id, answer });
+    assert.equal(probe.feedback.status, correct ? 'correct' : 'incorrect');
+  };
+  const libraryCheck = async expected => {
+    const fragment = (await readSource(sourceId)).fragments[0];
+    const [check] = fragment.grammarChecks;
+    assert.equal(check.status, expected);
+    assert.equal(check.topicId, topicId);
+    return check;
+  };
+  await start();
+  assert.equal((await libraryCheck('unchecked')).resume, true);
+  await answer(false);
+  assert.equal((await libraryCheck('needs-review')).resume, true);
+  await act('advance');
+  await answer(true);
+  await libraryCheck('partial');
+  await act('advance');
+  assert.equal(probe.step, 'complete');
+  await start();
+  await answer(true);
+  await libraryCheck('confirmed');
+  await act('advance');
+  await act('skip', { exerciseId: probe.question.id });
+  await act('advance');
+
   await page.goto(materialHref);
+  await preparation(first).locator('summary').press('Enter');
+  await grammarCheck(first).waitFor();
+  assert.equal(await grammarCheck(first).getAttribute('data-status'), 'confirmed');
+  assert.equal(await grammarCheck(first).locator('[data-grammar-check-link="diagnostic"]').count(), 0);
+  while ((await readSource(sourceId)).fragments[0].grammarChecks[0].remaining > 0) {
+    await start();
+    do {
+      await answer(false);
+      assert.equal((await libraryCheck('needs-review')).resume, true);
+      await act('advance');
+    } while (probe.step === 'question');
+  }
+  const exhausted = await libraryCheck('needs-review');
+  assert.equal(exhausted.remaining, 0);
+  assert.equal(exhausted.resume, undefined);
+  await page.reload();
+  await preparation(first).locator('summary').press('Enter');
+  await grammarCheck(first).getByText('Свежих заданий для проверки темы пока нет.', { exact: true }).waitFor();
+  assert.equal(await grammarCheck(first).locator('[data-grammar-check-link="diagnostic"]').count(), 0);
+  const secondProfile = join(workspace, 'second-profile');
+  await mkdir(secondProfile);
+  {
+    using knowledge = new DatabaseSync(join(profile, 'knowledge.sqlite'), { readOnly: true });
+    await backup(knowledge, join(secondProfile, 'knowledge.sqlite'));
+  }
+  const secondServer = await launch(build, secondProfile);
+  try {
+    const isolated = await fetch(secondServer.url + '/api/library?' + new URLSearchParams({ sourceId })).then(response => response.json());
+    assert.notEqual(isolated.profileId, profileId);
+    assert.equal(isolated.fragments[0].grammarChecks[0].status, 'unchecked');
+  } finally {
+    await secondServer.stop();
+  }
 
   await button(page, 'Сохранить для чтения без сети').click();
   await page.getByText('Копия сохранена для чтения без сети.', { exact: true }).waitFor();
@@ -396,6 +489,7 @@ try {
   assert.match(saved.version, /^[a-f0-9]{64}\.[a-f0-9]{64}\.r[a-f0-9]{64}\.g[a-f0-9]{64}$/u);
   assert.deepEqual(saved.fragments[0].grammar[0].readingGuide, readingGuide);
   assert.deepEqual(saved.fragments[0].grammar[0].selectionRange, selectionRange);
+  assert.equal(saved.fragments[0].grammarChecks, undefined);
   await browser.setOffline(true);
   const offlineHref = url + '/#/library/offline/' + sourceId;
   await page.goto(offlineHref);
@@ -408,6 +502,8 @@ try {
   assert.equal(await grammarHeading(offlineFirst).evaluate(heading => heading === document.activeElement), true);
   await preparation(offlineFirst).locator('summary').press('Enter');
   await preparation(offlineFirst).getByText('Базовая сложность', { exact: true }).waitFor();
+  await preparation(offlineFirst).getByText('Проверка грамматических тем доступна при подключении к серверу.', { exact: true }).waitFor();
+  assert.equal(await grammarCheck(offlineFirst).count(), 0);
   await button(preparation(offlineFirst), 'К грамматике').press('Enter');
   await grammar(offlineFirst).getByText(title, { exact: true }).waitFor();
   assert.equal(await grammar(offlineFirst).getByRole('link').count(), 0);

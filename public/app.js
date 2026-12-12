@@ -3690,16 +3690,69 @@ function libraryPreparationExercises(sourceId, exercises) {
     `<p>Проверить понимание</p><ul>${exercises.map(entry => `<li>${link(entry, true)}</li>`).join('')}</ul>`}</div>`;
 }
 
+const libraryGrammarCheckStatuses = {
+  confirmed: 'Тема подтверждена двумя самостоятельными пробами.',
+  'needs-review': 'В последней самостоятельной пробе по теме была ошибка.',
+  partial: 'По теме нужна ещё одна самостоятельная проба.',
+  unchecked: 'Самостоятельных ответов по теме пока нет.',
+  uncovered: 'В текущем банке нет диагностических проб по теме.',
+};
+
+function libraryGrammarChecks(grammar, checks, cached) {
+  if (!grammar?.length) return '';
+  if (cached) return `<p class="meta library-grammar-checks" data-library-grammar-checks>
+    Проверка грамматических тем доступна при подключении к серверу.</p>`;
+  if (!checks?.length) return '';
+  const topics = new Map(grammar.map(({ topic }) => [topic.id, topic]));
+  const byTopic = new Map(checks.map(check => [check.topicId, check]));
+  const items = [...topics.values()].flatMap(topic => {
+    const check = byTopic.get(topic.id);
+    if (!check || !Object.hasOwn(libraryGrammarCheckStatuses, check.status)) return [];
+    const { status, remaining, practiceId } = check;
+    const resume = check.resume === true;
+    const canCheck = resume || (remaining > 0 && status !== 'confirmed' && status !== 'uncovered');
+    const canPractice = practiceId && status !== 'confirmed';
+    const href = '#/recovery/grammar?' + new URLSearchParams({ level: topic.level, topic: topic.id });
+    return [`<li data-library-grammar-check="${escape(topic.id)}" data-status="${escape(status)}">
+      <p><strong>${cardText(topic.title)}</strong> <span class="meta">${escape(topic.level)}</span></p>
+      <p class="meta">${libraryGrammarCheckStatuses[status]}</p>
+      ${!resume && remaining === 0 && status !== 'uncovered' && status !== 'confirmed'
+        ? '<p class="meta">Свежих заданий для проверки темы пока нет.</p>' : ''}
+      ${canCheck || canPractice ? `<div class="actions library-grammar-check-actions">
+        ${canCheck ? `<a class="text-link" href="${escape(href)}" data-grammar-check-link="diagnostic">${resume ?
+          'Продолжить проверку' : 'Проверить тему'}</a>` : ''}
+        ${canPractice ? `<a class="text-link" href="#/recovery-practice/${encodeURIComponent(practiceId)}"
+          data-grammar-check-link="practice">К практике</a>` : ''}
+      </div>` : ''}
+    </li>`];
+  });
+  return items.length ? `<div class="library-grammar-checks" data-library-grammar-checks>
+    <p><strong>Грамматические темы в диагностике</strong></p><ul>${items.join('')}</ul>
+  </div>` : '';
+}
+
 function libraryReadingGuide(active, edition, grammar, { preparationExercises, cached = false, open = false } = {}) {
   const preparation = libraryPreparationExercises(active.sourceId, preparationExercises);
+  const grammarChecks = libraryGrammarChecks(grammar, edition.grammarChecks, cached);
   const { knownReadings } = active;
   const guide = describeLibraryReading(edition, grammar, knownReadings);
-  if (!guide) return preparation;
-  const { japaneseCount, kanjiCount, markedKanji, uniqueReadings, unconfirmedReadings, editorial, grammarCount } = guide;
+  if (!guide && !grammarChecks) return preparation;
   const hasReadings = Boolean(edition.readings?.spans?.length);
   return `<details class="library-reading-guide" data-library-reading-guide${open ? ' open' : ''}>
     <summary>Подготовка к чтению</summary>
-    ${editorial ? `<div class="library-reading-editorial">
+    ${guide ? libraryReadingGuideSummary(guide, cached) : ''}
+    <div class="actions library-reading-guide-actions">
+      ${hasReadings ? '<button class="button outline" type="button" data-action="library-guide-readings">К проверенным чтениям</button>' : ''}
+      ${grammar?.length ? '<button class="button outline" type="button" data-action="library-guide-grammar">К грамматике</button>' : ''}
+    </div>
+    ${grammarChecks}
+    ${preparation}
+  </details>`;
+}
+
+function libraryReadingGuideSummary(guide, cached) {
+  const { japaneseCount, kanjiCount, markedKanji, uniqueReadings, unconfirmedReadings, editorial } = guide;
+  return `${editorial ? `<div class="library-reading-editorial">
       <p class="meta">Редакторский ориентир для проверенного японского примера</p>
       <p><strong>${escape(libraryEditorialEffort[editorial.effort])}</strong> · ${cardText(editorial.reason)}</p>
     </div>` : ''}
@@ -3712,13 +3765,7 @@ function libraryReadingGuide(active, edition, grammar, { preparationExercises, c
     ${uniqueReadings ? unconfirmedReadings === null
       ? '<p class="meta">Данные о знакомых чтениях в уроках недоступны.</p>'
       : `<p class="meta">Без подтверждения ${cached ? 'в сохранённом прогрессе' : 'в уроках'}
-      ${format(unconfirmedReadings)} из ${format(uniqueReadings)} проверенных пар написания и чтения.</p>` : ''}
-    <div class="actions library-reading-guide-actions">
-      ${hasReadings ? '<button class="button outline" type="button" data-action="library-guide-readings">К проверенным чтениям</button>' : ''}
-      ${grammarCount ? '<button class="button outline" type="button" data-action="library-guide-grammar">К грамматике</button>' : ''}
-    </div>
-    ${preparation}
-  </details>`;
+      ${format(unconfirmedReadings)} из ${format(uniqueReadings)} проверенных пар написания и чтения.</p>` : ''}`;
 }
 
 function openLibraryGuideTarget(control) {
@@ -3774,10 +3821,14 @@ function updateLibraryFragmentReading(active, fragment, container, refreshVocabu
         { cached: active === offlineReading, open: guide.open,
           preparationExercises: active === offlineReading || adaptation ? undefined : fragment.preparationExercises });
       if (focused) {
-        const { action, preparationExercise } = focused.dataset;
+        const { action, preparationExercise, grammarCheckLink } = focused.dataset;
+        const topic = focused.closest('[data-library-grammar-check]')?.dataset.libraryGrammarCheck;
+        const checkSelector = grammarCheckLink && topic
+          ? `[data-library-grammar-check="${CSS.escape(topic)}"] [data-grammar-check-link="${CSS.escape(grammarCheckLink)}"]` : null;
         const selector = preparationExercise ? `[data-preparation-exercise="${CSS.escape(preparationExercise)}"]` :
-          action ? `[data-action="${CSS.escape(action)}"]` : '[data-library-reading-guide] summary';
-        container.querySelector(selector)?.focus({ preventScroll: true });
+          action ? `[data-action="${CSS.escape(action)}"]` : checkSelector;
+        ((selector && container.querySelector(selector)) || container.querySelector('[data-library-reading-guide] summary'))
+          ?.focus({ preventScroll: true });
       }
     }
   }
@@ -4384,6 +4435,10 @@ function knowledgeLibraryLoadError(active, error, fallback) {
   active.error = error.status && error.message ? error.message : fallback;
 }
 
+function libraryWithoutGrammarChecks({ grammarChecks, ...fragment }) {
+  return fragment;
+}
+
 async function loadKnowledgeLibrary(active, { append = false, focus } = {}) {
   const offset = active.offset + (append ? active.items.length : 0);
   const params = new URLSearchParams({ offset, limit: 30 });
@@ -4408,9 +4463,15 @@ async function loadKnowledgeLibrary(active, { append = false, focus } = {}) {
         params.set('limit', '1');
         for (const key of ['anchorSha256', 'anchorPosition', 'reviewRevision']) params.set(key, active[key]);
       }
-      const { source, fragments, hasMore, total, anchorOffset } = await request('library?' + params, {
+      const { source, fragments: loadedFragments, hasMore, total, anchorOffset, profileId } = await request('library?' + params, {
         signal: AbortSignal.timeout(8000),
       });
+      const sameProfile = active.profileId === profileId && offline.profileId === profileId && Boolean(profileId);
+      const fragments = sameProfile ? loadedFragments : loadedFragments.map(libraryWithoutGrammarChecks);
+      if ((!sameProfile && profileId) || offline.profileId !== active.profileId) {
+        active.items = active.items.map(libraryWithoutGrammarChecks);
+        if (knowledgeLibrary === active) void loadAppSession().catch(() => {});
+      }
       if (active.exerciseAfter === undefined && (!append || active.readingMode === undefined) &&
           fragments.some(fragment => fragment.readings || fragment.adaptation?.readings)) {
         await loadLibraryReadingPreference(active, true);
@@ -4574,7 +4635,8 @@ async function openLibraryDraft(active, index, selected, side) {
       const key = libraryEditionKey(active, fragment);
       active.editions?.delete(key);
       active.comparisons?.delete(key);
-      active.items[index] = current;
+      active.items[index] = latest.profileId === profileId && offline.profileId === profileId
+        ? current : libraryWithoutGrammarChecks(current);
       active.busy = false;
       active.error = 'Адаптация изменилась или больше недоступна. Черновик не создан.';
       renderKnowledgeLibrary(active, '#library-error');

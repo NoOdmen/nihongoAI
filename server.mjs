@@ -15,7 +15,7 @@ import { applyRecoveryAction, recoveryView } from './lib/recovery-flow.mjs';
 import { gradeRecoveryPractice, publicRecoveryPractice, recoveryPracticeKey } from './lib/recovery-practice.mjs';
 import { selectRecoveryNextStep } from './lib/recovery-next-step.mjs';
 import { loadRecoveryTransfers, publicRecoveryTransfer } from './lib/recovery-transfer.mjs';
-import { supportingRecoveryPractice } from './lib/recovery-prerequisites.mjs';
+import { confirmsTopic, recentTopicProbes, supportingRecoveryPractice } from './lib/recovery-prerequisites.mjs';
 import { gradeSpeaking, openSpeakingReviews } from './lib/recovery-speaking.mjs';
 import { gradeSenseiCafe, loadSenseiCafe } from './lib/sensei-cafe.mjs';
 import { gradeSenseiConversation, loadSenseiConversation } from './lib/sensei-conversation.mjs';
@@ -1963,6 +1963,44 @@ async function openLocalKnowledge() {
   return openKnowledgeStore(database, { bundledPractice: libraryReadingPractice });
 }
 
+function libraryGrammarChecks(fragments) {
+  const skillId = 'grammar';
+  const topics = new Map(fragments.flatMap(({ grammar = [] }) => grammar.map(({ topic }) => [topic.id, topic])));
+  const store = progress.recoveryProgress;
+  if (!topics.size || !store) return null;
+  const head = store.getLatest(skillId);
+  const { evidence, reviewedIds } = recoveryProbeHistory(store, skillId, head?.state);
+  const activeQuestion = ['question', 'feedback'].includes(head?.state.step)
+    ? recoveryEditions.get(head.version)?.questions.get(head.state.exerciseId) : null;
+  const byTopic = recentTopicProbes(evidence.filter(({ exerciseId, topicId, level, practice }) => {
+    const question = recoveryBank.questions.get(exerciseId);
+    return practice === false && question?.skillId === skillId && question.topicId === topicId &&
+      question.level === level && topics.get(topicId)?.level === level;
+  }));
+  const remainingByTopic = new Map();
+  for (const { id, topicId, level, skillId: questionSkill } of recoveryBank.questions.values()) {
+    if (questionSkill !== skillId || topics.get(topicId)?.level !== level) continue;
+    const remaining = remainingByTopic.get(topicId) ?? 0;
+    remainingByTopic.set(topicId, remaining + Number(!reviewedIds.has(id)));
+  }
+  const checks = new Map();
+  for (const [topicId, { level }] of topics) {
+    const remaining = remainingByTopic.get(topicId) ?? 0;
+    const probes = byTopic.get(topicId);
+    let status = 'unchecked';
+    if (!remainingByTopic.has(topicId)) status = 'uncovered';
+    else if (confirmsTopic(probes)) status = 'confirmed';
+    else if (probes?.at(-1) === 'incorrect') status = 'needs-review';
+    else if (probes?.length) status = 'partial';
+    const resume = activeQuestion?.skillId === skillId && activeQuestion.topicId === topicId && activeQuestion.level === level;
+    const practice = recoveryPractice.byTopicSkill.get(recoveryPracticeKey(topicId, skillId));
+    checks.set(topicId, { topicId, status, remaining, ...(resume ? { resume } : {}),
+      ...(practice ? { practiceId: practice.id } : {}) });
+  }
+  return fragments.map(fragment => fragment.grammar?.length ? { ...fragment,
+    grammarChecks: [...new Set(fragment.grammar.map(({ topic }) => topic.id))].map(id => checks.get(id)) } : fragment);
+}
+
 async function localLibrary(request) {
   const { searchParams } = new URL(request.url, 'http://localhost');
   const sourceId = searchParams.get('sourceId');
@@ -2002,7 +2040,9 @@ async function localLibrary(request) {
     if (sourceId === null) return store.librarySources(pagination);
     const result = store.libraryPage(sourceId, { ...pagination, q, anchor, includePractice: true });
     if (!result) throw unavailable();
-    return { ...result, fragments: libraryGrammar.annotate(result.source, result.fragments) };
+    const fragments = libraryGrammar.annotate(result.source, result.fragments);
+    const withChecks = libraryGrammarChecks(fragments);
+    return withChecks ? { ...result, fragments: withChecks, profileId: progress.profileId() } : { ...result, fragments };
   } finally {
     store.close();
   }
