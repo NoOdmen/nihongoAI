@@ -165,3 +165,80 @@ test('Локальные задания скрывают ключ до отве�
     await rm(workspace, { recursive: true, force: true, maxRetries: 3 });
   }
 });
+
+test('Откат часов сохраняет монотонную ревизию ответа библиотеки', async t => {
+  const profile = await mkdtemp(join(tmpdir(), 'nihongo-library-clock-rollback-'));
+  let server;
+  t.after(async () => {
+    await server?.stop();
+    await rm(profile, { recursive: true, force: true, maxRetries: 3 });
+  });
+  server = await launch(root, profile);
+  const database = join(profile, 'knowledge.sqlite');
+  const future = new Date(Date.now() + 24 * 60 * 60 * 1000);
+  const originalId = randomUUID();
+  const answer = '駅の前で会いましょう。';
+  let sourceId, exerciseId, originalRevision;
+  {
+    const store = openKnowledgeStore(database);
+    try {
+      const bytes = Buffer.from('毎朝、駅まで歩きます。');
+      ({ sourceId } = store.stage({ format: 'txt', displayName: 'Авторский пример.txt', sha256: digest(bytes), bytes }));
+      assert.equal(store.finish(store.claim(), extractSource('txt', bytes)), true);
+      const inspected = store.inspect(sourceId);
+      assert.equal(store.review({ sourceId, reviewToken: inspected.reviewToken, evidence: 'Авторская синтетика.' }).status, 'reviewed');
+      const [{ sha256: fragmentSha256, position }] = inspected.fragments;
+      const imported = store.importPracticeExercise({ sourceId, fragmentSha256, position, kind: 'input',
+        question: 'Предложите встретиться у станции.', answers: [answer, '駅で会いましょう。'], explanation: 'Указано место встречи.' });
+      assert.equal(imported.status, 'imported');
+      ({ exerciseId } = imported);
+      const [{ version }] = store.practiceExercises(sourceId, { exerciseId }).exercises;
+      // Simulate an existing answer captured before the system clock moved backward.
+      const original = store.checkPracticeExercise({ exerciseId, version, attemptRevision: 0, requestId: originalId, answer }, future);
+      assert.equal(original.status, 'ok');
+      originalRevision = original.attemptRevision;
+    } finally { store.close(); }
+  }
+  const url = server.url + endpoint;
+  async function getForm() {
+    const response = await fetch(url + '?' + new URLSearchParams({ sourceId, exerciseId }));
+    assert.equal(response.status, 200);
+    const { profileId, attemptContext, exercises: [{ version, attemptRevision }] } = await response.json();
+    return { profileId, attemptContext, exerciseId, version, attemptRevision };
+  }
+  async function send(body) {
+    const response = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    return { status: response.status, data: await response.json() };
+  }
+  const opened = await getForm();
+  assert.equal(opened.attemptRevision, originalRevision);
+  const commands = Array.from({ length: 2 }, () => ({ ...opened, answer, requestId: randomUUID() }));
+  const outcomes = await Promise.all(commands.map(send));
+  assert.deepEqual(outcomes.map(({ status }) => status).sort(), [200, 409]);
+  const winner = outcomes.findIndex(({ status }) => status === 200);
+  const saved = outcomes[winner];
+  assert.equal(outcomes[1 - winner].data.code, 'library_exercise_changed');
+  assert.ok(saved.data.attemptRevision > originalRevision);
+  const current = await getForm();
+  assert.equal(current.attemptRevision, saved.data.attemptRevision);
+  assert.deepEqual(await send(commands[winner]), saved);
+
+  const preview = form => fetch(url + '/voice', {
+    method: 'POST', body: Buffer.alloc(60), headers: {
+      'Content-Type': 'audio/wav', 'X-Nihongo-Profile-Id': form.profileId, 'X-Nihongo-Source-Id': sourceId,
+      'X-Nihongo-Exercise-Id': exerciseId, 'X-Nihongo-Version': form.version, 'X-Nihongo-Attempt-Context': form.attemptContext,
+      'X-Nihongo-Attempt-Revision': String(form.attemptRevision),
+    },
+  });
+  const staleVoice = await preview(opened);
+  assert.equal(staleVoice.status, 409);
+  assert.equal((await staleVoice.json()).code, 'library_exercise_changed');
+  assert.equal((await preview(current)).status, 503);
+
+  const response = await fetch(server.url + '/api/library/reading-history?' + new URLSearchParams({ sourceId }));
+  assert.equal(response.status, 200);
+  const { attempts } = await response.json();
+  assert.deepEqual(attempts.map(({ requestId }) => requestId), [commands[winner].requestId, originalId]);
+  assert.ok(Date.parse(attempts[0].answeredAt) < +future);
+  assert.equal(attempts[1].answeredAt, future.toISOString());
+});
