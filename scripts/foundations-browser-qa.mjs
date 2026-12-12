@@ -41,6 +41,8 @@ try {
   page = await browser.newPage({ viewport: { width: 320, height: 844 } });
   page.on('pageerror', error => errors.push(error.stack ?? error.message));
   const { units } = await get('foundations');
+  const routeApi = 'foundations?route=kana';
+  const expanded = await get(routeApi);
   const [hiragana, katakana, phrases] = units;
   const [first, second, third] = hiragana.exercises;
   await page.goto(server.url + '/#/');
@@ -48,8 +50,9 @@ try {
   await page.getByText('Выбрать другой шаг', { exact: true }).click();
   await page.getByRole('link', { name: 'Начать с каны', exact: true }).click();
   await heading('Кана и первые фразы').waitFor();
-  await page.locator('#foundation-units [data-foundation-unit]').nth(2).waitFor();
-  assert.equal(await page.locator('#foundation-units [data-foundation-unit]').count(), 3);
+  await page.locator('#foundation-units [data-foundation-unit]').nth(expanded.units.length - 1).waitFor();
+  assert.deepEqual(await page.locator('#foundation-units [data-foundation-unit]')
+    .evaluateAll(rows => rows.map(row => row.dataset.foundationUnit)), expanded.units.map(unit => unit.id));
   await page.getByRole('link', { name: hiragana.title, exact: true }).click();
   await heading(hiragana.title).waitFor();
   await page.locator('#foundation-examples').getByText('あ', { exact: true }).waitFor();
@@ -61,7 +64,7 @@ try {
   await button('Дальше').click();
   await heading(second.prompt).waitFor();
 
-  await page.route('**/api/foundations', async route => {
+  await page.route(/\/api\/foundations\?route=kana$/u, async route => {
     if (route.request().method() !== 'POST') return route.continue();
     posts.push(route.request().postDataJSON());
     if (posts.length !== 1) return route.continue();
@@ -117,8 +120,40 @@ try {
   assert.equal(stored.attempts.length, 0);
   assert.equal(stored.memory.reviews.length, 0);
   assert.equal(stored.foundations.attempts.length, 6);
+
+  const [hiraganaK, hiraganaS] = expanded.units.slice(2, 4);
+  await page.goto(server.url + '/#/foundations/' + hiraganaK.id);
+  await heading(hiraganaK.exercises[0].prompt).waitFor();
+  assert.equal(await page.locator('#foundation-examples').count(), 0);
+  await textAnswer().fill('けかこきく');
+  await submit();
+  await button('К результату').click();
+  await heading('Ряд зачтён короткой пробой').waitFor();
+  const skipped = (await get(routeApi)).units.find(unit => unit.id === hiraganaK.id);
+  assert.equal(skipped.stage, 'skipped');
+
+  await page.goto(server.url + '/#/foundations/' + hiraganaS.id);
+  await heading(hiraganaS.exercises[0].prompt).waitFor();
+  assert.equal(await page.locator('#foundation-examples').count(), 0);
+  await textAnswer().fill('あ');
+  await submit();
+  await button('Изучить ряд').click();
+  await page.locator('#foundation-examples').getByText('し', { exact: true }).waitFor();
+  await textAnswer().fill('せすそさし');
+  await submit();
+  await button('К результату').click();
+  await heading('Раздел завершён').waitFor();
+  const noted = (await get(routeApi)).units.find(unit => unit.id === hiraganaS.id);
+  assert.equal(noted.stage, 'study');
+  assert.equal(noted.remaining, 0);
+
+  await page.goto(server.url + '/#/foundations/reading-small-tsu');
+  await heading('Маленькие っ и ッ').waitFor();
+  await page.locator('#foundation-examples').getByText('おっと', { exact: true }).waitFor();
+  assert.equal(await button('Прослушать おっと').getAttribute('data-kana-recording'), '/audio/phonetics-otto.wav');
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true);
   assert.deepEqual(errors, []);
-  console.log('Кана и первые фразы проверены на 320 px. После потери подтверждения и перезапуска ответы сохранились без дублей.');
+  console.log('Кана, первые фразы, пропуск, учебный ряд и разбор слова проверены на 320 px. Ответы без дублей.');
 } finally {
   await browser?.close();
   await server?.stop();
