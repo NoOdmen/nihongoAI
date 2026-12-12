@@ -16,8 +16,9 @@ async function request(server, path, body) {
 }
 
 async function createCard(server, prompt) {
+  const { profileId, attemptContext } = (await request(server, 'cards/editor')).data;
   const result = await request(server, 'cards/editor', {
-    action: 'create', requestId: randomUUID(), prompt, answer: '答え',
+    profileId, attemptContext, action: 'create', requestId: randomUUID(), prompt, answer: '答え',
   });
   assert.equal(result.status, 200);
   return result.data.card;
@@ -121,7 +122,9 @@ test('подготовленная офлайн-оценка сохраняет 
       ...event, reviewedAt: new Date(Date.now() + 3600000).toISOString(),
     })).status, 409);
     assert.equal((await request(first, 'cards/offline/review', { ...event, batchId: randomUUID() })).status, 409);
-    assert.equal((await request(first, 'cards/editor', { ...identity(other), action: 'edit', requestId: randomUUID(),
+    const binding = (await request(first, 'cards/editor?cardId=' + other.id)).data;
+    assert.equal((await request(first, 'cards/editor', { profileId: binding.profileId, attemptContext: binding.attemptContext,
+      ...identity(other), action: 'edit', requestId: randomUUID(),
       prompt: '更新済み', answer: 'ответ' })).status, 200);
     await first.stop();
     first = await launch(root, firstProfile);

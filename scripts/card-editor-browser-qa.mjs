@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { launch } from './qa-server.mjs';
+import { backupProfile, restoreProfile } from '../lib/backup.mjs';
 const externalPackage = process.env.NIHONGO_PLAYWRIGHT_PATH;
 const { chromium } = await import(externalPackage
   ? pathToFileURL(resolve(externalPackage, 'index.mjs')).href
@@ -91,12 +92,14 @@ try {
   assert.equal(exportResult.memory.reviews.length, 2);
   assert.ok(exportResult.memory.reviews.every(row => row.early));
   assert.deepEqual(new Set(exportResult.memory.editor.versions.map(row => row.prompt)), new Set([original, changed]));
-  const beforeConflict = (await listing()).cards[0];
+  const conflictList = await listing();
+  const beforeConflict = conflictList.cards[0];
   await action('Редактировать');
   const draft = page.getByLabel('Вопрос', { exact: true });
   await draft.fill('Черновик открытого редактора');
   const concurrent = 'Сохранено в другом окне';
   const remoteEdit = await post('cards/editor', { action: 'edit', requestId: randomUUID(), cardId: beforeConflict.id,
+    profileId: conflictList.profileId, attemptContext: conflictList.attemptContext,
     revision: beforeConflict.revision, contentVersion: beforeConflict.contentVersion, prompt: concurrent, answer });
   assert.equal(remoteEdit.status(), 200);
   await action('Сохранить');
@@ -104,6 +107,8 @@ try {
   assert.equal(await draft.inputValue(), 'Черновик открытого редактора');
   await action('Загрузить текущую версию');
   await page.waitForFunction(value => document.querySelector('#card-editor-prompt')?.value === value, concurrent);
+  await action('Вернуть черновик');
+  assert.equal(await draft.inputValue(), 'Черновик открытого редактора');
   await page.setViewportSize({ width: 320, height: 800 });
   assert.equal(await noOverflow(), true);
   await action('Отмена');
@@ -155,8 +160,44 @@ try {
   const after = (await get('cards')).cards;
   assert.equal(after.find(card => card.id === reverse.id).available, false);
   assert.equal(after.find(card => card.id === forward.id).available, true);
+
+  const origin = server.url;
+  const port = new URL(origin).port;
+  const backup = join(work, 'backup');
+  const restored = join(work, 'restored');
+  const switchProfile = async directory => {
+    await server.stop();
+    server = undefined;
+    server = await launch(build, directory, port);
+    assert.equal(server.url, origin);
+  };
+  await backupProfile(profile, backup);
+  await page.goto(origin + '/#/cards');
+  await action('Создать карточку');
+  const privatePrompt = 'Черновик только первого профиля';
+  await page.locator('#card-editor-prompt').fill(privatePrompt);
+  await page.locator('#card-editor-answer').fill('保留');
+  await switchProfile(join(work, 'other'));
+  const stale = page.waitForResponse(response => new URL(response.url()).pathname === '/api/cards/editor' &&
+    response.request().method() === 'POST' && response.status() === 409);
+  await action('Сохранить');
+  assert.equal((await (await stale).json()).code, 'stale_session');
+  await page.locator('#profile-change').waitFor();
+  await page.getByText('Карточек пока нет.', { exact: true }).waitFor();
+  assert.equal(await page.locator('#card-editor-prompt').count(), 0);
+  assert.deepEqual((await listing()).cards, []);
+  await restoreProfile(backup, restored);
+  await switchProfile(restored);
+  await action('Найти');
+  await page.getByRole('button', { name: 'Проверить профиль', exact: true }).waitFor();
+  assert.equal(await page.locator('#card-editor-prompt').inputValue(), privatePrompt);
+  assert.equal(await page.getByRole('button', { name: 'Сохранить', exact: true }).count(), 0);
+  await action('Проверить профиль');
+  await action('Сохранить');
+  await notice('Карточка создана.');
+  assert.equal((await listing()).cards.filter(card => card.prompt === privatePrompt).length, 1);
   assert.deepEqual(errors, []);
-  console.log('Карточки: редактор, версии, пауза, поиск, подборки и независимое расписание двух направлений. Проверки на 1440, 390 и 320 px.');
+  console.log('Карточки: редактор, версии, подборки, расписание и возврат черновика в исходный профиль. Проверки на 1440, 390 и 320 px.');
 } finally {
   if (browser) await browser.close();
   if (server) await server.stop();
