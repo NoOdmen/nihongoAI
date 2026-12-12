@@ -341,10 +341,10 @@ async function attemptSnapshot() {
 async function hasTutorAttempt({ exerciseId, attemptId, attemptContext: context }) {
   const localProfile = progress.profileId?.();
   if (localProfile && context !== attemptContext(localProfile)) return false;
-  const { profile, attempts } = await progress.exportHistory();
-  if (context !== attemptContext(profile.id)) return false;
-  const attempt = attempts.findLast(item => item.exerciseId === exerciseId);
-  return attempt?.id === attemptId && attempt.contentVersion === course.version &&
+  const { profileId, attempt } = await progress.lookupTutorAttempt(exerciseId);
+  if (!profileId || context !== attemptContext(profileId)) return false;
+  // A newer attempt with an incompatible mode or version invalidates older proofs.
+  return attempt !== null && attempt.id === attemptId && attempt.contentVersion === course.version &&
     (attempt.mode === 'lesson' || attempt.mode === 'review');
 }
 
