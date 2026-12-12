@@ -508,6 +508,7 @@ export function mountPersonalLessons(root, { profileId, id, revision, invalid, r
     if (!conflict || !reviewed || !reviewed.lesson && draft.revision !== 0) return;
     const { lesson: saved, attemptContext } = reviewed;
     if (saved) {
+      draft.archived = saved.archived;
       const references = new Map(saved.references.map(ref => [referenceKey(ref), ref]));
       draft.references = draft.references.map(ref => references.get(referenceKey(ref)) ?? ref);
     }

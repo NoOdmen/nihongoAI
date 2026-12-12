@@ -243,11 +243,12 @@ try {
   const competingText = 'Редакция другого клиента.';
   const written = await fetch(server.url + endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ ...restarted.lesson, profileId: restarted.profileId, attemptContext: restarted.attemptContext,
-      requestId: randomUUID(), text: competingText }) });
+      requestId: randomUUID(), text: competingText, archived: true }) });
   assert.equal(written.status, 200);
   const competing = (await written.json()).lesson;
   await rejectSave();
   await comparison(page).getByText(competingText, { exact: true }).waitFor();
+  await comparison(page).getByText(/В архиве/u).waitFor();
   assert.deepEqual((await activeLesson()).lesson, competing);
   await button(page, 'Продолжить в этом уроке').click();
   await button(page, 'Сохранить урок').click();
@@ -255,6 +256,7 @@ try {
   const revised = (await activeLesson()).lesson;
   assert.equal(revised.id, prior.lesson.id);
   assert.equal(revised.revision, competing.revision + 1);
+  assert.equal(revised.archived, true);
   assert.equal(revised.references[1].available, false);
   assert.equal(revised.references[1].adaptationSha256, prior.lesson.references[1].adaptationSha256);
   assert.equal((await (await getLesson(pending.id)).json()).lesson.revision, 1);
