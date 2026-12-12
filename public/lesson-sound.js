@@ -1,4 +1,4 @@
-import { lessonClip, lessonLine } from './lesson-pronunciation.js';
+import { lessonClip, lessonLine, lessonPhrase } from './lesson-pronunciation.js';
 
 const labels = {
   word: 'Прослушать слово', kanji: 'Прослушать кандзи', sentence: 'Прослушать предложение',
@@ -8,10 +8,10 @@ const tokenMark = '[data-lesson-token]';
 const triggerMark = '[data-lesson-reading-trigger]';
 const zoneMark = '[data-lesson-sound-zone]';
 const exclude = ['form', '[role="form"]', '[role="radiogroup"]', '[contenteditable]', '[hidden]', '[inert]',
-  '[aria-hidden="true"]', '[data-lesson-assessment]', '[data-lesson-sound-disabled]'].join(', ');
-const japanese = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u;
+  '[aria-hidden="true"]', 'details:not([open]) > :not(summary)', '[data-lesson-assessment]', '[data-lesson-sound-disabled]'].join(', ');
+const japanese = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ＡＢ]/u;
 const japaneseReading = /^[\p{Script=Hiragana}\p{Script=Katakana}\u3099\u309aー・、。「」！？\s]+$/u;
-const japanesePhrase = /^(?:[ABＡＢ][：:]\s*)?[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Decimal_Number}々〆ヶー、。，．・！？!?「」『』（）()\s]+$/u;
+const japanesePhrase = /^(?:[ABＡＢ][：:]\s*)?[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Decimal_Number}ＡＢ々〆ヶー：、。，．・！？!?「」『』（）()\s]+$/u;
 const audioPath = /^\/audio\/[a-z0-9][a-z0-9-]*\.(?:mp3|wav)$/u;
 const unavailable = 'Звук недоступен.';
 let nextPopupId = 0;
@@ -68,10 +68,26 @@ function formatWord(markup, { text, reading }) {
     data-lesson-display-reading="${escape(reading)}" aria-label="${escape(reading)}"></span>${lessonAudioButton(text, reading)}</span></span>`;
 }
 
-function* japaneseFragments(text, splitSentences) {
+function* japaneseFragments(text, splitSentences, sentence) {
+  if (!sentence) {
+    // Keep template markers in the lookup key. Parenthesised furigana and Russian prose
+    // are already visible and do not belong to the Japanese expression.
+    for (const match of text.matchAll(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}々〆ヶー〜～／…]+/gu)) {
+      if (!japanese.test(match[0])) continue;
+      const parts = match[0].split('／');
+      if (parts.length > 1 && (parts.every(lessonPhrase) || !lessonLine(match[0]))) {
+        let start = match.index;
+        for (const phrase of parts) {
+          yield { phrase, index: start, parent: lessonLine(match[0]) ? match[0] : null, parentStart: match.index };
+          start += phrase.length + 1;
+        }
+      } else yield { phrase: match[0], index: match.index };
+    }
+    return;
+  }
   const lines = splitSentences ? text.matchAll(/[^。！？\r\n]+(?:[。！？]+[」』）)]*)?|[。！？]+/gu) : [{ 0: text, index: 0 }];
   for (const line of lines) {
-    for (const match of line[0].matchAll(/(?:[ABＡＢ][：:][ \t\u3000]*)?[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Decimal_Number}々〆ヶー、。，．・！？!?「」『』（）()\s]+/gu)) {
+    for (const match of line[0].matchAll(/(?:[ABＡＢ][：:][ \t\u3000]*)?[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Decimal_Number}ＡＢ々〆ヶー：、。，．・！？!?「」『』（）()\s]+/gu)) {
       const phrase = match[0].trim();
       if (!japanese.test(phrase)) continue;
       yield { phrase, index: line.index + match.index + match[0].indexOf(phrase) };
@@ -79,7 +95,7 @@ function* japaneseFragments(text, splitSentences) {
   }
 }
 
-export function lessonText(text, { html, sentence = true } = {}) {
+export function lessonText(text, { html, sentence = true, reading } = {}) {
   const base = escape(text);
   const markup = html ?? base;
   if (typeof text !== 'string' || !japanese.test(text)) return markup;
@@ -98,14 +114,16 @@ export function lessonText(text, { html, sentence = true } = {}) {
     return output + base.slice(offset, end);
   }
 
-  const allWords = wordRanges(text, 0);
+  const allWords = reading && japaneseReading.test(reading) && speechText(text, 100)
+    ? [{ start: 0, end: base.length, text, reading }] : wordRanges(text, 0);
   let result = '';
   let cursor = 0;
-  for (const { phrase, index } of japaneseFragments(text, !ruby.length)) {
+  for (const { phrase, index, parent, parentStart } of japaneseFragments(text, !ruby.length, sentence)) {
     const start = escape(text.slice(0, index)).length;
     const end = start + escape(phrase).length;
     if (partialRuby(start, end)) continue;
-    const exact = allWords.filter(word => word.start >= start && word.end <= end);
+    const ranges = parent ? wordRanges(parent, escape(text.slice(0, parentStart)).length) : allWords;
+    const exact = ranges.filter(word => word.start >= start && word.end <= end);
     const words = (exact.length || phrase === text ? exact : wordRanges(phrase, start))
       .filter(word => !partialRuby(word.start, word.end));
     const remainingRuby = ruby.filter(item => item.start >= start && item.end <= end && speechText(item.text, 100) &&
@@ -118,7 +136,7 @@ export function lessonText(text, { html, sentence = true } = {}) {
       cursor = word.end;
     }
     result += slice(cursor, end);
-    if (sentence) result += lessonAudioButton(phrase, '', 'sentence');
+    if (sentence || (!reading && lessonPhrase(phrase))) result += lessonAudioButton(phrase, '', 'sentence');
     cursor = end;
   }
   return result + slice(cursor, base.length);
@@ -178,8 +196,19 @@ export function installLessonSound(root) {
     };
     control.dataset.lessonLabel = 'Остановить звук';
     control.setAttribute('aria-label', 'Остановить звук');
+    const clip = lessonClip(text, kind === 'sentence' ? '' : reading, kind);
+    function fallback() {
+      if (active !== state || state.fallback || !eligible(control)) return;
+      state.fallback = true;
+      try {
+        state.cancel?.();
+        state.cancel = undefined;
+        localVoice();
+      } catch {
+        finish(unavailable);
+      }
+    }
     try {
-      const clip = lessonClip(text, kind === 'sentence' ? '' : reading, kind);
       if (audioPath.test(clip?.url ?? '') && typeof win.Audio === 'function') {
         const media = new win.Audio();
         const playback = new AbortController();
@@ -190,16 +219,20 @@ export function installLessonSound(root) {
           media.load();
         };
         media.addEventListener('ended', () => finish(clip.label || 'Запись прослушана.'), { signal: playback.signal });
-        media.addEventListener('error', () => finish(unavailable), { signal: playback.signal });
+        media.addEventListener('error', fallback, { signal: playback.signal });
         media.src = clip.url;
         showStatus(control, clip.label || 'Воспроизводится запись.');
-        Promise.resolve(media.play()).catch(() => finish(unavailable));
+        Promise.resolve(media.play()).catch(fallback);
         return;
       }
-
+      fallback();
+    } catch {
+      fallback();
+    }
+    function localVoice() {
       const speech = win.speechSynthesis;
       const voice = speech?.getVoices().find(item => item.localService === true && /^ja(?:-|$)/iu.test(item.lang));
-      const value = kind === 'sentence' ? text : reading;
+      const value = kind === 'sentence' ? clip?.synthesis ?? text : reading;
       if (!voice || !speechText(value) || kind !== 'sentence' && !japaneseReading.test(value) ||
           typeof win.SpeechSynthesisUtterance !== 'function') {
         finish(unavailable);
@@ -216,8 +249,6 @@ export function installLessonSound(root) {
       };
       showStatus(control, 'Локальный японский голос.');
       speech.speak(utterance);
-    } catch {
-      finish(unavailable);
     }
   }
 
@@ -335,7 +366,7 @@ export function installLessonSound(root) {
   });
   const scene = root === doc ? doc.documentElement : root;
   observer?.observe(scene, { childList: true, subtree: true, attributes: true,
-    attributeFilter: ['hidden', 'inert', 'aria-hidden', 'disabled', 'contenteditable', 'data-lesson-sound-zone',
+    attributeFilter: ['open', 'hidden', 'inert', 'aria-hidden', 'disabled', 'contenteditable', 'data-lesson-sound-zone',
       'data-lesson-assessment', 'data-lesson-sound-disabled'] });
   doc.addEventListener('selectionchange', () => {
     if (openToken && doc.getSelection()?.isCollapsed === false) closePopup();
