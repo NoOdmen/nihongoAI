@@ -21,7 +21,8 @@ test('словарная справка объединяет авторские 
       assert.equal(seed.activateAnki({ sourceSha256, adapterVersion: 1, cards: [
         { cardId: '51', noteId: '52', deckId: '53', guid: 'synthetic-word', reason: null, prompt: '湖畔', answer: 'берег озера' },
         { cardId: '54', noteId: '55', deckId: '53', guid: 'synthetic-homophone', reason: null, prompt: '雨', answer: 'личная заметка' },
-      ] }).activatedCards, 2);
+        { cardId: '56', noteId: '57', deckId: '53', guid: 'synthetic-compared-word', reason: null, prompt: '中止する', answer: 'личная карточка' },
+      ] }).activatedCards, 3);
     } finally {
       seed.close();
     }
@@ -223,6 +224,35 @@ test('словарная справка объединяет авторские 
     }
     const { entries: postpone } = (await lookup(second, 'перенести событие')).data;
     assert.equal(postpone[0].term, '延期する');
+
+    const comparisons = JSON.parse(await readFile(join(root, 'knowledge', 'glossary-relations.json'), 'utf8'));
+    for (const [index, { id, title, note, members }] of comparisons.groups.entries()) {
+      for (const { term, reading, source } of members) {
+        const { entries } = (await lookup(second, term)).data;
+        const article = entries.find(entry => entry.term === term && entry.reading === reading &&
+          Object.entries(source).every(([key, value]) => entry.source[key] === value));
+        assert.ok(article, term);
+        const relation = article.relations.find(item => item.id === id);
+        const targets = members.filter(member => member.term !== term || member.reading !== reading)
+          .map(({ term, reading }) => ({ term, reading }));
+        assert.deepEqual(relation, { id, title, note, targets,
+          source: { title: 'Словарь NihongoAI', version: comparisons.version, position: '/groups/' + index } });
+      }
+    }
+    for (const [query, id] of [
+      ['会いましょう', 'meeting-and-arrangement'], ['お持ち帰り', 'eat-in-or-take-away'],
+      ['承知しました', 'acknowledging-a-request'], ['中止します', 'reschedule-or-cancel'],
+    ]) {
+      const { entries } = (await lookup(second, query)).data;
+      assert.equal(entries.find(entry => entry.matchedForm === query).relations[0].id, id);
+    }
+    const { entries: cancelled } = (await lookup(first, '中止する')).data;
+    assert.deepEqual(cancelled.map(entry => entry.source.kind), ['glossary-comparison', 'anki']);
+    assert.equal(cancelled[1].relations, undefined);
+    assert.deepEqual(cancelled[0].source.example, comparisons.articles[0].example);
+    const practice = recoveryCatalog.blocks.find(block => block.id === 'practice-n4-reschedule');
+    assert.notEqual(cancelled[0].source.example.ja, practice.exercise.ja);
+    assert.equal((await lookup(second, '飴')).data.entries[0].relations, undefined);
 
     const anki = (await lookup(first, 'БЕРЕГ　ОЗЕРА')).data.entries[0];
     assert.equal(anki.term, '湖畔');

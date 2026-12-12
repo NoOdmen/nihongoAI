@@ -77,6 +77,8 @@ try {
   const entries = dialog.locator('.glossary-entry');
   const signs = dialog.locator('[data-glossary-kanji-character]');
   const kanji = character => dialog.locator(`[data-glossary-kanji-character="${character}"]`);
+  const comparison = id => dialog.locator(`[data-glossary-relation="${id}"]`);
+  const related = term => dialog.locator(`[data-glossary-relation-target="${term}"]`);
   const glossaryResponse = q => page.waitForResponse(response => {
     const url = new URL(response.url());
     return url.pathname === '/api/glossary' && url.searchParams.get('q') === q;
@@ -275,6 +277,17 @@ try {
       await entries.getByText(/предлагает встретиться/u).waitFor();
       assert.equal(await signs.count(), 0);
       await dialog.locator('audio').waitFor({ state: 'detached' });
+      await comparison('meeting-and-arrangement').getByText(/означает место такой встречи/u).waitFor();
+      const [arrangement] = await Promise.all([glossaryResponse('待ち合わせ'), related('待ち合わせ').press('Enter')]);
+      assert.equal(arrangement.status(), 200);
+      assert.equal(await field.inputValue(), '待ち合わせ');
+      const wordHeading = entries.getByRole('heading', { name: /待ち合わせ/u }).first();
+      await wordHeading.waitFor();
+      await page.waitForFunction(() => document.activeElement?.matches('#glossary-results h3'));
+      assert.equal(await wordHeading.evaluate(element => element === document.activeElement), true);
+      assert.equal(await page.evaluate(() => location.hash), scene.path.slice(1));
+      await related('会う').press('Enter');
+      await entries.getByRole('heading', { name: /会う/u }).waitFor();
       await button(dialog, 'Закрыть').press('Enter');
     } else await page.keyboard.press('Escape');
     await dialog.waitFor({ state: 'hidden' });
@@ -328,6 +341,14 @@ try {
   await entries.getByText(/Найденная форма 延期します/u).waitFor();
   await entries.locator('[lang="ja"].glossary-definition-ja').filter({ hasText: /予定/u }).waitFor();
   await entries.getByText('/blocks/13/example/ja', { exact: true }).waitFor();
+  await comparison('reschedule-or-cancel').getByText(/перенести событие.*отменить/u).waitFor();
+  const [cancel] = await Promise.all([glossaryResponse('中止する'), related('中止する').press('Enter')]);
+  assert.equal(cancel.status(), 200);
+  await entries.getByText('強風のため、今日の練習を中止します。', { exact: true }).waitFor();
+  assert.match(await entries.locator('.glossary-source').textContent(), /Словарь NihongoAI[\s\S]*\/articles\/0/u);
+  assert.equal(await entries.getByRole('link').count(), 0);
+  assert.equal(await field.inputValue(), '中止する');
+  await related('延期する').press('Enter');
   const exampleLink = entries.getByRole('link', { name: 'Перенос и отмена события', exact: true });
   assert.equal(await exampleLink.getAttribute('href'), practiceHref + '?view=example');
   await exampleLink.press('Enter');
@@ -363,7 +384,7 @@ try {
   const history = await (await fetch(server.url + '/api/progress/export')).json();
   assert.deepEqual(history.attempts, []);
   assert.deepEqual(history.memory.reviews, []);
-  console.log('Словарь на 320 px: кандзи урока, обычные статьи, Anki, Sensei, переходы к источникам и сохранность прогресса.');
+  console.log('Словарь на 320 px: кандзи, связанные статьи, Anki, Sensei, переходы к источникам и сохранность прогресса.');
 } finally {
   if (browser) await browser.close();
   if (server) await server.stop();

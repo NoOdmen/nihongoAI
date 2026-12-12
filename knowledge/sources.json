@@ -4411,6 +4411,47 @@
       ]
     },
     {
+      "id": "nihongoai-glossary-relations",
+      "title": "Сопоставления учебных слов NihongoAI",
+      "owner": "NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "glossary-relations-v1",
+          "locator": "knowledge/glossary-relations.json",
+          "sha256": "3f846790a1eebc2b840cac1b1df7b6fc405f10a506cc8c9a3c2feeb1f1823af1",
+          "rights": {
+            "status": "approved",
+            "study": true,
+            "assessment": false,
+            "redistribution": true,
+            "evidence": "Авторские пояснения и дополнительный учебный пример NihongoAI. Сопоставления указывают на точные версии статей из стартового курса, учебных диалогов и блоков восстановления."
+          },
+          "chapters": [
+            {
+              "id": "comparisons",
+              "title": "Слова и различия в употреблении",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "groups",
+                  "status": "verified",
+                  "position": { "kind": "json-pointer", "pointer": "/groups" },
+                  "sha256": "9e23069e7d4b3d6ed815de75dc180c681298959a4be826f7c1ac7d1268d22ec1"
+                },
+                {
+                  "id": "articles",
+                  "status": "verified",
+                  "position": { "kind": "json-pointer", "pointer": "/articles" },
+                  "sha256": "a6ab2aed96bf315d062a275f5baac4e295b7be15bbb058027820f8cb7aa2490d"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
       "id": "unidic-cwj-accent",
       "title": "UniDic CWJ 2025.12. Выборка словарного ударения",
       "owner": "National Institute for Japanese Language and Linguistics",

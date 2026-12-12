@@ -6270,7 +6270,8 @@ function glossaryPosition(source) {
 
 function glossaryExample(source) {
   const example = source?.example;
-  return (source?.conversationId || source?.kind === 'recovery-practice') && typeof example?.ja === 'string' && example.ja.trim() &&
+  return (source?.conversationId || ['recovery-practice', 'glossary-comparison'].includes(source?.kind)) &&
+    typeof example?.ja === 'string' && example.ja.trim() &&
     typeof example.ru === 'string' && example.ru.trim() ? example : null;
 }
 
@@ -6299,6 +6300,11 @@ function glossarySource(source, fromMorphology) {
     return `<p class="meta glossary-source">Учебный пример · ${escape(source.level)} · ${source.canOpen ?
       `<a class="text-link" href="${escape(href)}" data-action="glossary-source">${title}</a>` : title}
       <code>${escape(source.position)}</code></p>`;
+  }
+  if (source?.kind === 'glossary-comparison') {
+    const position = glossaryPosition(source);
+    return `<p class="meta glossary-source">${cardText(source.title)} · версия ${escape(source.version)}
+      ${position ? `<code>${escape(position)}</code>` : ''}</p>`;
   }
   return '';
 }
@@ -6386,6 +6392,20 @@ function glossaryAccent(accent) {
   </div>`;
 }
 
+function glossaryRelations(relations) {
+  if (!relations?.length) return '';
+  return relations.map(({ id, title, note, targets }) => `<div class="glossary-relation" data-glossary-relation="${escape(id)}">
+    <h4>${cardText(title)}</h4>
+    <p>${cardText(note)}</p>
+    <div class="actions">
+      ${targets.map(({ term, reading }) => `<button class="button outline" type="button" data-action="glossary-relation"
+        data-glossary-relation-target="${escape(term)}" data-glossary-relation-reading="${escape(reading)}">
+        ${jp(term)} ${jp(reading)}
+      </button>`).join('')}
+    </div>
+  </div>`).join('');
+}
+
 function glossaryEntry(entry, draftIndex) {
   const reading = entry.reading && entry.reading !== entry.term ? ` <span class="glossary-reading">${jp(entry.reading)}</span>` : '';
   const matched = entry.matchedForm && (entry.matchedForm !== entry.term || (entry.matchedReading && entry.matchedReading !== entry.reading))
@@ -6413,6 +6433,7 @@ function glossaryEntry(entry, draftIndex) {
     ${entry.verificationUrl ? `<p class="meta glossary-source"><a class="text-link" href="${escape(entry.verificationUrl)}"
       target="_blank" rel="noopener noreferrer">Сверка чтения</a></p>` : ''}
     ${glossaryMorphology(entry.morphology)}
+    ${glossaryRelations(entry.relations)}
     ${draftIndex !== undefined ? `<button class="button outline" type="button" data-action="glossary-draft" data-index="${draftIndex}">В карточку</button>` : ''}
   </li>`;
 }
@@ -6556,7 +6577,7 @@ async function playGlossaryAudio(active, control) {
   try { await media.play(); } catch { onError(); }
 }
 
-async function lookupGlossary(active, query, reading) {
+async function lookupGlossary(active, query, reading, { focusResult = false } = {}) {
   resetGlossaryOutput(active);
   if (!query) return;
   const errorOutput = active.dialog.querySelector('#glossary-error');
@@ -6570,6 +6591,10 @@ async function lookupGlossary(active, query, reading) {
   const current = () => glossaryView === active && active.request === controller &&
     active.hash === location.hash && active.profileId === offline.profileId;
   const timeout = setTimeout(() => controller.abort(), 8000);
+  const input = focusResult ? active.dialog.querySelector('#glossary-query') : null;
+  let canFocus = input === document.activeElement;
+  const releaseFocus = () => { canFocus = false; };
+  input?.addEventListener('blur', releaseFocus, { once: true });
   status.textContent = 'Ищем в локальном словаре…';
   try {
     const { entries, kanji = [] } = await request('glossary?' + new URLSearchParams({ q: query }), { signal: controller.signal });
@@ -6590,12 +6615,20 @@ async function lookupGlossary(active, query, reading) {
     ].filter(Boolean).join(' ');
     status.textContent = resultCounts || (reading ? `Для чтения ${reading} ничего не найдено. Можно изменить запрос.` :
       'По этому запросу ничего не найдено.');
+    if (canFocus && document.activeElement === input) {
+      const heading = active.dialog.querySelector('#glossary-results h3, #glossary-kanji-results h4');
+      if (heading) {
+        heading.tabIndex = -1;
+        heading.focus();
+      }
+    }
   } catch (error) {
     if (!current()) return;
     status.textContent = '';
     errorOutput.textContent = error.status && error.message ? error.message : 'Не удалось загрузить словарную справку. Попробуйте ещё раз.';
   } finally {
     clearTimeout(timeout);
+    input?.removeEventListener('blur', releaseFocus);
     if (active.request === controller) active.request = null;
   }
 }
@@ -7234,6 +7267,14 @@ main.addEventListener('click', event => {
   }
   if (action === 'glossary-draft') {
     void openGlossaryDraft(control);
+    return;
+  }
+  if (action === 'glossary-relation' && glossaryView?.dialog.contains(control)) {
+    const active = glossaryView;
+    const input = active.dialog.querySelector('#glossary-query');
+    input.value = control.dataset.glossaryRelationTarget;
+    input.focus();
+    void lookupGlossary(active, input.value, control.dataset.glossaryRelationReading, { focusResult: true });
     return;
   }
   if (action === 'glossary-source') {

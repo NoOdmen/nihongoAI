@@ -637,6 +637,9 @@ textarea#lesson-route-answer { resize: vertical; }
 .glossary-forms { display: flex; flex-wrap: wrap; gap: .3rem; }
 .glossary-forms li { padding: .18rem .45rem; border-radius: .4rem; background: var(--mint); }
 .glossary-source code { overflow-wrap: anywhere; }
+.glossary-relation { margin-block: .6rem; padding-inline-start: .65rem; border-inline-start: 2px solid var(--line); overflow-wrap: anywhere; }
+.glossary-relation h4 { margin: 0 0 .25rem; }
+.glossary-relation .actions { margin-top: .35rem; gap: .35rem; }
 .glossary-accent { display: grid; justify-items: start; gap: .3rem; margin-block: .45rem; }
 .glossary-accent .meta { margin: 0; }
 .glossary-accent-pattern { max-width: 100%; }

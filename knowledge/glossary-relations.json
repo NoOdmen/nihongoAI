@@ -1,0 +1,80 @@
+{
+  "version": "glossary-relations-v1",
+  "articles": [
+    {
+      "term": "中止する",
+      "reading": "ちゅうしする",
+      "partOfSpeech": "Глагол на する",
+      "meaning": "Отменить проведение события.",
+      "definitionJa": "予定していたことを取りやめる。",
+      "aliases": ["中止", "ちゅうし", "отменить событие", "отменить проведение"],
+      "form": { "text": "中止します", "reading": "ちゅうしします" },
+      "example": {
+        "ja": "強風のため、今日の練習を中止します。",
+        "ru": "Из-за сильного ветра отменяем сегодняшнюю тренировку."
+      }
+    }
+  ],
+  "groups": [
+    {
+      "id": "reschedule-or-cancel",
+      "title": "Перенос и отмена",
+      "note": "延期する означает перенести событие на более поздний срок. 中止する означает отменить его проведение.",
+      "members": [
+        {
+          "term": "延期する", "reading": "えんきする",
+          "source": { "kind": "recovery-practice", "blockId": "practice-n4-reschedule", "version": "recovery-practice-basics-v1", "position": "/blocks/13/example/ja" }
+        },
+        {
+          "term": "中止する", "reading": "ちゅうしする",
+          "source": { "kind": "glossary-comparison", "version": "glossary-relations-v1", "position": "/articles/0" }
+        }
+      ]
+    },
+    {
+      "id": "acknowledging-a-request",
+      "title": "Как подтвердить просьбу",
+      "note": "В кафе сотрудник принимает заказ словами かしこまりました. В рабочем примере 承知しました подтверждает, что сотрудник понял изменение расписания.",
+      "members": [
+        {
+          "term": "かしこまりました", "reading": "かしこまりました",
+          "source": { "kind": "course", "lessonId": "cafe-order", "version": "starter-v1", "position": "/lessons/1/examples/3/ja" }
+        },
+        {
+          "term": "承知する", "reading": "しょうちする",
+          "source": { "kind": "recovery-practice", "blockId": "practice-n3-business-acknowledgement", "version": "recovery-practice-basics-v1", "position": "/blocks/24/example/ja" }
+        }
+      ]
+    },
+    {
+      "id": "eat-in-or-take-away",
+      "title": "Заказ в зале или с собой",
+      "note": "В вопросе сотрудника 店内で значит «здесь, в зале». 持ち帰り означает заказ с собой. Сотрудник использует вежливую форму お持ち帰り.",
+      "members": [
+        {
+          "term": "店内", "reading": "てんない",
+          "source": { "kind": "course", "lessonId": "cafe-order", "conversationId": "tea-followup", "version": "sensei-conversation-v1", "position": "/steps/1/line/ja" }
+        },
+        {
+          "term": "持ち帰り", "reading": "もちかえり",
+          "source": { "kind": "course", "lessonId": "cafe-order", "conversationId": "tea-followup", "version": "sensei-conversation-v1", "position": "/steps/1/line/ja" }
+        }
+      ]
+    },
+    {
+      "id": "meeting-and-arrangement",
+      "title": "Встреча и договорённость",
+      "note": "会う называет действие «встретиться». 待ち合わせ относится к встрече, о которой заранее договорились. В диалоге 待ち合わせ場所 означает место такой встречи.",
+      "members": [
+        {
+          "term": "会う", "reading": "あう",
+          "source": { "kind": "course", "lessonId": "meeting-plans", "version": "starter-v1", "position": "/lessons/2/points/0/pattern" }
+        },
+        {
+          "term": "待ち合わせ", "reading": "まちあわせ",
+          "source": { "kind": "course", "lessonId": "meeting-plans", "conversationId": "station-meeting", "version": "sensei-meeting-v1", "position": "/steps/0/line/ja" }
+        }
+      ]
+    }
+  ]
+}

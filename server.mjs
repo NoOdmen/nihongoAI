@@ -49,6 +49,7 @@ import { applyLessonRouteAction, initialLessonRoute, lessonRouteStep, lessonRout
 import { loadGlossaryAudio, normalizeGlossaryQuery, openCourseGlossary, openCourseKanjiGlossary } from './lib/course-glossary.mjs';
 import { loadGlossaryAccent } from './lib/glossary-accent.mjs';
 import { loadRecoveryGlossary } from './lib/glossary-recovery.mjs';
+import { loadGlossaryRelations } from './lib/glossary-relations.mjs';
 import { loadLibraryGrammar } from './lib/library-grammar.mjs';
 import { loadLibraryReadingPractice } from './lib/library-reading-practice.mjs';
 import { answerLibraryQuestion } from './lib/library-questions.mjs';
@@ -161,6 +162,8 @@ const glossaryAccent = loadGlossaryAccent(join(import.meta.dirname, 'knowledge',
   sourceRegistry, courseGlossary, phonetics);
 const recoveryGlossary = loadRecoveryGlossary(join(import.meta.dirname, 'knowledge', 'glossary-recovery.json'),
   recoveryPractice, sourceRegistry);
+const glossaryRelations = loadGlossaryRelations(join(import.meta.dirname, 'knowledge', 'glossary-relations.json'),
+  sourceRegistry, [courseGlossary, recoveryGlossary.lookup]);
 const lessonIds = new Set(course.lessons.map(lesson => lesson.id));
 const diagnostics = new Map(course.diagnostic.map(exercise => [exercise.id, exercise]));
 const lessonExercises = new Map(course.lessons.flatMap(lesson =>
@@ -2490,11 +2493,13 @@ function lookupGlossary(request) {
   const examples = recoveryGlossary.lookup(query, 8 - teaching.length).map(entry => ({
     ...entry, source: { ...entry.source, canOpen: Boolean(progress.recoveryPracticeProgress) },
   }));
-  const builtIn = [...teaching, ...examples, ...glossaryAccent.lookup(query, 8 - teaching.length - examples.length)];
+  const supplemental = glossaryRelations.lookup(query, 8 - teaching.length - examples.length);
+  const builtIn = [...teaching, ...examples, ...supplemental,
+    ...glossaryAccent.lookup(query, 8 - teaching.length - examples.length - supplemental.length)];
   const remaining = 8 - builtIn.length;
   const personal = remaining > 0 ? progress.ankiGlossary?.(query, remaining) ?? [] : [];
   const kanji = courseKanjiGlossary(query);
-  return { query: text.trim(), entries: [...builtIn, ...personal], ...(kanji.length ? { kanji } : {}) };
+  return { query: text.trim(), entries: [...builtIn.map(glossaryRelations.annotate), ...personal], ...(kanji.length ? { kanji } : {}) };
 }
 
 const server = createServer(async (request, response) => {
