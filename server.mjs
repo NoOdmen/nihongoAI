@@ -202,6 +202,7 @@ const askTutor = createTutor({
   course,
   hybrid,
   ledger: progress.tutorLedger,
+  authorizeExplanation: hasTutorAttempt,
   provider: tutorMode.startsWith('simulated-') ? createSimulatedTutorProvider(tutorMode.slice('simulated-'.length)) : null,
   shadow: tutorShadow,
 });
@@ -335,6 +336,16 @@ async function attemptSnapshot() {
   const context = { attemptRevisions: Object.create(null) };
   const state = await progress.snapshot(context);
   return { state, attemptContext: attemptContext(context.profileId), attemptRevisions: context.attemptRevisions };
+}
+
+async function hasTutorAttempt({ exerciseId, attemptId, attemptContext: context }) {
+  const localProfile = progress.profileId?.();
+  if (localProfile && context !== attemptContext(localProfile)) return false;
+  const { profile, attempts } = await progress.exportHistory();
+  if (context !== attemptContext(profile.id)) return false;
+  const attempt = attempts.findLast(item => item.exerciseId === exerciseId);
+  return attempt?.id === attemptId && attempt.contentVersion === course.version &&
+    (attempt.mode === 'lesson' || attempt.mode === 'review');
 }
 
 async function recordAttempt(request) {

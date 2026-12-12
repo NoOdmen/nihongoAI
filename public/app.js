@@ -2528,7 +2528,8 @@ function questionForm(question, current) {
   const feedbackLabel = pendingReview ? 'Ответ сохранён для разбора' : independent ? 'Самостоятельная проверка пройдена' :
     feedback?.correct ? 'Верно' : 'Есть ошибка';
   const feedbackClass = pendingReview ? 'feedback' : `feedback ${feedback?.correct ? 'correct' : 'incorrect'}`;
-  const canAskTutor = !foundation && mode !== 'diagnostic' && !course.diagnostic.some(item => item.id === question.id);
+  const canAskTutor = !foundation && mode !== 'diagnostic' && (!feedback || current.request?.id) &&
+    !course.diagnostic.some(item => item.id === question.id);
   const progress = current.courseProgress ?? { count: index + Number(Boolean(feedback)), total: items.length };
   const progressText = current.courseProgress ? `Решено ${progress.count} из ${progress.total}` : `Задание ${index + 1} из ${items.length}`;
   const spokenWord = feedback && kanaRoute && question.id.startsWith('reading-')
@@ -3145,7 +3146,8 @@ async function handleTutor(control) {
   const active = round;
   const exerciseId = active.items[active.index].id;
   const intent = control.dataset.intent;
-  active.tutor ??= { requestId: crypto.randomUUID(), exerciseId, intent };
+  active.tutor ??= { requestId: crypto.randomUUID(), exerciseId, intent,
+    ...(intent === 'explain' && { attemptId: active.request.id, attemptContext: active.attemptContext }) };
   const status = main.querySelector('#tutor-status');
   const output = main.querySelector('#tutor-text');
   control.setAttribute('aria-disabled', 'true');
@@ -3164,8 +3166,8 @@ async function handleTutor(control) {
     output.textContent = data.text;
   } catch (error) {
     if (!control.isConnected) return;
-    status.textContent = error.status === 409 ? 'Ответ ещё готовится. Попробуйте чуть позже.' :
-      'Не удалось получить ответ. Нажмите кнопку ещё раз.';
+    status.textContent = error.status === 403 ? error.message :
+      error.status === 409 ? 'Ответ ещё готовится. Попробуйте чуть позже.' : 'Не удалось получить ответ. Нажмите кнопку ещё раз.';
     control.removeAttribute('aria-disabled');
   }
 }
