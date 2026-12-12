@@ -1,4 +1,4 @@
-import { spawnSync } from 'node:child_process';
+import { execFile, spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -252,7 +252,36 @@ function safeFailure(output, error) {
   return markers.find(marker => error?.code === marker || output.includes(marker)) ?? 'команда завершилась с ошибкой';
 }
 
-function main(root, args) {
+function runCheck(root, check) {
+  return new Promise(resolveResult => {
+    const child = execFile(check.command, check.args, {
+      cwd: root, encoding: 'utf8', windowsHide: true, maxBuffer: maximumOutput,
+    }, (error, stdout, stderr) => {
+      resolveResult({ status: !error ? 0 : Number.isInteger(error.code) ? error.code : null, error, stdout, stderr });
+    });
+    child.stdin?.end();
+  });
+}
+
+export async function runChecks(checks, execute, parallel) {
+  async function sequence(group) {
+    for (const check of group) {
+      if (!await execute(check)) return false;
+    }
+    return true;
+  }
+  const split = checks.findIndex(check => check.args[0] === 'scripts/verify.mjs');
+  if (!parallel || split < 0) return sequence(checks);
+  if (!await sequence(checks.slice(0, split))) return false;
+  // Verify builds in a temporary directory. Keep the Anki dependency check before Python tests.
+  const results = await Promise.allSettled([
+    sequence([checks[split]]), sequence(checks.slice(split + 1)),
+  ]);
+  for (const result of results) if (result.status === 'rejected') throw result.reason;
+  return results.every(result => result.value);
+}
+
+async function main(root, args) {
   const started = performance.now();
   const logDir = join(root, '.checkpoint');
   const log = join(logDir, new Date().toISOString().replaceAll(':', '-') + '-' + randomUUID().slice(0, 8) + '.log');
@@ -276,9 +305,11 @@ function main(root, args) {
       for (const check of checks) report('Запланировано · ' + check.title);
       report('Проверки не запускались.');
     } else {
-      for (const check of checks) {
+      const parallel = plan.tier === 'full' && process.env.NIHONGO_CHECKPOINT_SERIAL !== '1';
+      if (parallel) report('Параллельная проверка Node.js и Python.');
+      failed = !await runChecks(checks, async check => {
         const time = performance.now();
-        const result = run(root, check.command, check.args);
+        const result = await runCheck(root, check);
         const output = (result.stdout ?? '') + '\n' + (result.stderr ?? '');
         const pythonReport = check.format === 'python' ?
           pythonTestReport(root, result.stdout ?? '', check.args.at(-1)) : null;
@@ -306,11 +337,10 @@ function main(root, args) {
             if (locations.length) report('Не пройдены · ' + locations.join(', '));
           }
           if (result.status === 1 && pythonReport?.ids.length) report('Не пройдены · ' + pythonReport.ids.join(', '));
-          failed = true;
-          break;
         }
-      }
-      if (failed) report('Последующие проверки этого запуска пропущены.');
+        return ok;
+      }, parallel);
+      if (failed) report('Сбой проверки. Зависимые шаги остановлены.');
     }
     if (plan.tier !== 'full') report('Полный verify, сборка выпуска и Python-наборы не запускались.');
     report('Браузер, PostgreSQL и физические устройства проверяются отдельными сценариями.');
@@ -324,5 +354,5 @@ function main(root, args) {
 }
 
 if (resolve(process.argv[1] ?? '') === fileURLToPath(import.meta.url)) {
-  process.exitCode = main(process.cwd(), process.argv.slice(2));
+  process.exitCode = await main(process.cwd(), process.argv.slice(2));
 }
