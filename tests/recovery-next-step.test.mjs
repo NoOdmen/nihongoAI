@@ -269,7 +269,7 @@ test('Начатые цепочки сравниваются по свежему
   const correct = new Set();
   const key = ({ id, version }) => id + '/' + version;
   let revision = 0;
-  const run = () => selectCourseContinuation({ topics, completed: [], blocks, level: 'N4',
+  const run = () => selectCourseContinuation({ topics, blocks,
     getRoute: topic => coursePracticeRoute({ topic, written: checks.get(topic.id).requiredBlocks, byTopicSkill: new Map() }),
     attemptRevision: block => answers.get(key(block))?.revision ?? 0,
     passed: block => correct.has(key(block)), latest: block => answers.get(key(block)) });
@@ -312,7 +312,11 @@ test('Слух и речь следуют за письменными блока
   const route = (candidate, voiceAvailable) => coursePracticeRoute({ topic: candidate, byTopicSkill, voiceAvailable,
     written: candidate.id === topic.id ? written : [next, finish] });
   const select = voiceAvailable => selectCourseContinuation({
-    topics: new Map([[topic.id, topic], [another.id, another]]), completed: [], blocks, level: topic.level,
+    topics: new Map([[topic.id, topic], [another.id, another]]), blocks,
+    positions: [
+      { edition: 2, volume: 'I', lesson: 1, title: topic.title, topicIds: [topic.id] },
+      { edition: 2, volume: 'I', lesson: 2, title: another.title, topicIds: [another.id] },
+    ],
     getRoute: candidate => route(candidate, voiceAvailable), latest: () => null, passed: item => correct.has(item.id),
   });
   assert.deepEqual(route(topic, true).steps, [...written, listening, speaking]);
@@ -323,8 +327,9 @@ test('Слух и речь следуют за письменными блока
   assert.equal(select(true).blockId, speaking.id);
   assert.equal(select(false).blockId, next.id);
   correct.add(next.id);
+  assert.equal(select(true).blockId, speaking.id);
+  correct.add(speaking.id);
   assert.equal(select(true).blockId, finish.id);
   correct.delete(next.id);
-  correct.add(speaking.id);
   assert.equal(select(true).blockId, next.id);
 });

@@ -22,7 +22,7 @@ import { mountSenseiWorkspace } from './sensei-workspace.js';
 import { mountTutorHybrid } from './tutor-hybrid.js';
 import { mountSenseiRepair } from './sensei-repair.js';
 import { mountSenseiSession, readSenseiBudget, recordSenseiWork, senseiBalance, senseiSessionHref,
-  studyEnding, studyStep, withSenseiBudget } from './sensei-session.js';
+  isStudyRouteNotice, studyEnding, studyStep, withSenseiBudget } from './sensei-session.js';
 import { mountPhonetics, validPhoneticsId } from './phonetics.js';
 import { cardTypes, cardDirections, cardDetailFields, cardLevels } from './card-format.js';
 import { applyCardFilter, cardFilterControls, collectionControls, readCardFilter } from './card-collection-view.js';
@@ -670,10 +670,10 @@ async function loadHomeStep(useFallback = false) {
     const ending = studyEnding(data.ending, course);
     const action = step ? studyStep(step, course) ?? homeStep() : ending.href
       ? ending : { href: '#/progress', label: 'Посмотреть прогресс' };
-    const exhausted = data.ending?.status === 'entry-check-exhausted';
-    const description = exhausted ? ending.text
+    const routeNotice = isStudyRouteNotice(data.ending);
+    const description = routeNotice ? ending.text
       : step?.purpose === 'n4-entry' || step?.level === 'N4' && step.kind === 'recovery-practice' ? step.reason : '';
-    show({ ...action, description, followUp: exhausted && step ? ending : null });
+    show({ ...action, description, followUp: routeNotice && step ? ending : null });
   } catch {
     // The local route remains available while the recommendation cannot be loaded.
   } finally {
@@ -1166,7 +1166,8 @@ function planContent(active) {
 
   const { durations, minutes, usedMinutes, remainingMinutes, steps, deferred, nextDueAt, transfers, nextLesson, nextRecovery, ending } = active.data;
   const today = active.page === 'today';
-  const endingView = ending && (today || ending.status === 'entry-check-exhausted')
+  const routeNotice = isStudyRouteNotice(ending);
+  const endingView = ending && (today || routeNotice)
     ? studyEnding(ending, course) : null;
   const optionalCards = today && active.data.optionalCards && studyStep(active.data.optionalCards, course);
   const recoveryLink = today && nextRecovery ? studyStep(nextRecovery, course) : null;
@@ -1193,7 +1194,7 @@ function planContent(active) {
       ${!today || index === 0 ? planStepLink(step, today) : ''}
     </li>`).join('')}</ol>` : `<p id="plan-steps">${escape(endingView?.text ?? 'На сейчас шагов нет.')}</p>
       ${endingView?.href ? `<a class="button primary" href="${escape(endingView.href)}" data-today-primary>${escape(endingView.label)}</a>` : ''}`}
-    ${steps.length && ending?.status === 'entry-check-exhausted' ? `<p>${escape(endingView.text)}
+    ${steps.length && routeNotice ? `<p>${escape(endingView.text)}
       <a class="text-link" href="${escape(endingView.href)}">${escape(endingView.label)}</a></p>` : ''}
     ${evolving ? '<p class="meta">После ответа план дополнится по результату.</p>' : ''}
     ${active.data.optionalContrast ? `<p><a class="text-link" href="#/particle-practice">${active.data.optionalContrast.waiting
