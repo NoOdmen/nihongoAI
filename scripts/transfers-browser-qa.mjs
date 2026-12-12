@@ -190,8 +190,9 @@ try {
   assert.deepEqual(after.transfers.attempts.map(item => item.correct), [false, true]);
 
   for (const exercise of meeting.exercises) await record(exercise);
-  const reviewed = (await api('cards')).cards.find(item => item.id === card.id);
-  await api('cards/editor', 'POST', { ...identity, revision: reviewed.revision, action: 'pause', requestId: randomUUID() });
+  const detail = await api('cards/editor?cardId=' + card.id);
+  await api('cards/editor', 'POST', { cardId: detail.card.id, revision: detail.card.revision, contentVersion: detail.card.contentVersion,
+    profileId: detail.profileId, attemptContext: detail.attemptContext, action: 'pause', requestId: randomUUID() });
   await link('Сегодня').click();
   await page.locator('#plan [data-today-primary][href="#/transfers?limit=1"]').click();
   await heading(due.units[1].exercises[0].prompt).waitFor();

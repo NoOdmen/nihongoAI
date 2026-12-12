@@ -54,10 +54,20 @@ test('образцы каны выдаются по явному запросу 
     assert.deepEqual(shown.recoveryPractice.attempts, []);
     assert.deepEqual(shown.recovery, before.recovery);
     assert.deepEqual(shown.memory, before.memory);
+    const target = 'recovery?skill=kana&level=N5&topic=n5-kana-and-input';
+    const release = new Date(Date.parse(shown.recoveryPractice.guidedInputs[0].createdAt) + 86_400_000).toISOString();
+    const preview = (await ok(server, target)).target;
+    assert.equal(preview.availableAt, release);
+    assert.equal(preview.remaining, 4);
+    const load = (await ok(server, 'n5-workload')).topics.find(topic => topic.id === preview.id)
+      .skills.find(skill => skill.id === 'kana');
+    assert.equal(load.availableAt, release);
+    assert.equal(load.freshProbes, preview.remaining);
     await backupProfile(profile, backup);
     await restoreProfile(backup, restored);
     peer = await launch(root, restored);
     assert.equal((await call(peer, reveal, request)).data.code, 'stale_session');
+    assert.deepEqual((await ok(peer, target)).target, preview);
     assert.deepEqual(await ok(peer, 'progress/export'), shown);
     const view = await ok(server, 'recovery?skill=kana');
     await ok(server, 'recovery', { action: 'start', level: 'N5', skillId: 'kana', profileId: view.profileId,

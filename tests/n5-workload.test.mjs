@@ -52,8 +52,8 @@ test('две старые пробы не закрывают парные фор
   const snapshot = at => report({
     questions: [...probes.slice(0, 2), ...forms], now: new Date(at),
     getEvidence: () => ({ evidence, reviewedIds: [], reveals: [wrongAt] }),
-    probeAvailableAt: (question, reveals, now) => question.pairedProbeId && reveals.includes(wrongAt) &&
-      now.toISOString() < availableAt ? availableAt : undefined,
+    probeEligibility: (question, evidence, reveals, now) => question.pairedProbeId && reveals.includes(wrongAt) &&
+      now.toISOString() < availableAt ? { eligible: false, availableAt } : { eligible: true },
   });
   const waiting = snapshot(Date.parse(availableAt) - 1);
   assert.equal(skill(waiting, 'grammar').status, 'check');
@@ -61,9 +61,11 @@ test('две старые пробы не закрывают парные фор
   assert.equal(skill(waiting, 'grammar').availableAt, availableAt);
   assert.equal(waiting.workload.checks.count, 0);
   assert.equal(snapshot(availableAt).workload.checks.count, 2);
-  evidence.push(answer('a'));
+  evidence.push(answer('a', 'correct', { bankVersion: 'recovery-v27' }));
   assert.equal(snapshot(availableAt).workload.checks.count, 1);
-  evidence.push(answer('b'));
+  evidence.push(answer('b', 'correct', { bankVersion: 'recovery-v26' }));
+  assert.equal(skill(snapshot(availableAt), 'grammar').forms.correct, 1);
+  evidence.push(answer('b', 'correct', { bankVersion: 'recovery-v27' }));
   assert.equal(skill(snapshot(availableAt), 'grammar').status, 'confirmed');
 });
 

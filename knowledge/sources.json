@@ -271,6 +271,570 @@
               ]
             }
           ]
+        },
+        {
+          "version": "foundations-reading-v1",
+          "locator": "knowledge/foundations-reading.json",
+          "sha256": "5a117359c38abcd0910a19371a905c988cba876ef3e7f672ff93e8add8913ccf",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские пояснения и задания NihongoAI для базовых рядов каны и чтения слов.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "hiragana-row-k",
+              "title": "Ряд K хираганы",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "hiragana-row-k-probe",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/0/exercises/0"
+                  },
+                  "sha256": "e081b4f33c5d62cb2314339454b45970a6dc593abc80d1886c7c333e1d51ed32"
+                },
+                {
+                  "id": "hiragana-row-k-practice",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/0/exercises/1"
+                  },
+                  "sha256": "cdc3263f1864e458f087ac49b7367980b99a8a4b578bb8056e4f9c521354952b"
+                }
+              ]
+            },
+            {
+              "id": "hiragana-row-s",
+              "title": "Ряд S хираганы",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "hiragana-row-s-probe",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/1/exercises/0"
+                  },
+                  "sha256": "5d749636ef381d6f35fecdccdd5b7138ebe5e673d8f473f90c5303f30858085d"
+                },
+                {
+                  "id": "hiragana-row-s-practice",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/1/exercises/1"
+                  },
+                  "sha256": "e37c6b34344f5ad44e259f38214351f573af4d7e37d33d787f90d6a06932719f"
+                }
+              ]
+            },
+            {
+              "id": "hiragana-row-t",
+              "title": "Ряд T хираганы",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "hiragana-row-t-probe",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/2/exercises/0"
+                  },
+                  "sha256": "a0b7160f513534258f7ef662fc59cd4884cf5e4ef9e6fc069aa7a02ac5ee1a48"
+                },
+                {
+                  "id": "hiragana-row-t-practice",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/2/exercises/1"
+                  },
+                  "sha256": "4aace1ac9e31081821c5c18dd5b3cb8c10dcba6bd3b469108488a6e4d76a4d04"
+                }
+              ]
+            },
+            {
+              "id": "hiragana-row-n",
+              "title": "Ряд N хираганы",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "hiragana-row-n-probe",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/3/exercises/0"
+                  },
+                  "sha256": "72626efd176029b478887b5595e3f7f313969b2cf6568156ddabb80cbcb02827"
+                },
+                {
+                  "id": "hiragana-row-n-practice",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/3/exercises/1"
+                  },
+                  "sha256": "b113115f76932e6153980f1b873e7c9ed09080682af73a586da4dfb5bfcdaccb"
+                }
+              ]
+            },
+            {
+              "id": "hiragana-row-h",
+              "title": "Ряд H хираганы",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "hiragana-row-h-probe",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/4/exercises/0"
+                  },
+                  "sha256": "b159588a31d5877b4bd2ff83b89832f7d4ffe19279362da357448bb63f3bcf95"
+                },
+                {
+                  "id": "hiragana-row-h-practice",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/4/exercises/1"
+                  },
+                  "sha256": "f21846aaabf1d04b9f45ff8e3bf57c87ce2fe47efdacec3dab3d74cf9e850507"
+                }
+              ]
+            },
+            {
+              "id": "hiragana-row-m",
+              "title": "Ряд M хираганы",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "hiragana-row-m-probe",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/5/exercises/0"
+                  },
+                  "sha256": "50a1871c1a6dbe7ad62176d860788f8e13f694199801bfc3cde97daebfd97e83"
+                },
+                {
+                  "id": "hiragana-row-m-practice",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/5/exercises/1"
+                  },
+                  "sha256": "a8b06c6597913ed8e7a38bbdc5165993e5a82dd32a174ce80e726ebfffd13786"
+                }
+              ]
+            },
+            {
+              "id": "hiragana-row-y",
+              "title": "Ряд Y хираганы",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "hiragana-row-y-probe",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/6/exercises/0"
+                  },
+                  "sha256": "38aadb3fe892cca54ba377a460d617531bd41d4fb2750ef18c1623ae5e79bc77"
+                },
+                {
+                  "id": "hiragana-row-y-practice",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/6/exercises/1"
+                  },
+                  "sha256": "bc55219dd263d1f7eeab9a4bf8fd3132188a741940c6f3e9e66d2bd79cedf8b6"
+                }
+              ]
+            },
+            {
+              "id": "hiragana-row-r",
+              "title": "Ряд R хираганы",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "hiragana-row-r-probe",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/7/exercises/0"
+                  },
+                  "sha256": "35268966c5fdbaaed11b33418a09dd4ed351109c361a3438a90b8f390b5f4afc"
+                },
+                {
+                  "id": "hiragana-row-r-practice",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/7/exercises/1"
+                  },
+                  "sha256": "ec3d418bc83d0e3ba3e7aed0f155bacc7855a34b9b5eec3ba067b5a5a472d7f4"
+                }
+              ]
+            },
+            {
+              "id": "hiragana-row-w-n",
+              "title": "Ряд W и отдельное N хираганы",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "hiragana-row-w-n-probe",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/8/exercises/0"
+                  },
+                  "sha256": "018a92c766f1a161e1e33ff4130d63cc0ad705f01c81aa81f5b8a74c2c51262a"
+                },
+                {
+                  "id": "hiragana-row-w-n-practice",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/8/exercises/1"
+                  },
+                  "sha256": "d917c2b21d8b3458cc9939e40927f56691d57e518f9a0812ba04f319adaf7ac4"
+                }
+              ]
+            },
+            {
+              "id": "katakana-row-k",
+              "title": "Ряд K катаканы",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "katakana-row-k-probe",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/9/exercises/0"
+                  },
+                  "sha256": "94f07a255bc320b19564d8218213a1725bb5262f8f85383666c994b6295d0837"
+                },
+                {
+                  "id": "katakana-row-k-practice",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/9/exercises/1"
+                  },
+                  "sha256": "e425e3ed827fccab466e3c8d48eac167ad3f36844d68402c05d33c9b08315c56"
+                }
+              ]
+            },
+            {
+              "id": "katakana-row-s",
+              "title": "Ряд S катаканы",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "katakana-row-s-probe",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/10/exercises/0"
+                  },
+                  "sha256": "3fcbaed58d05582d9939e3c1a362ce26b49d228cbde3d4a3d7cc33af6a28bfd4"
+                },
+                {
+                  "id": "katakana-row-s-practice",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/10/exercises/1"
+                  },
+                  "sha256": "9f50b087077735b1adb1ea81ae5323eab016055d9bfb8985a56e7b4859de1740"
+                }
+              ]
+            },
+            {
+              "id": "katakana-row-t",
+              "title": "Ряд T катаканы",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "katakana-row-t-probe",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/11/exercises/0"
+                  },
+                  "sha256": "81386fdc61cfde567e1717d3f6fc9374cbe430c4298bab592749766a1ced393e"
+                },
+                {
+                  "id": "katakana-row-t-practice",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/11/exercises/1"
+                  },
+                  "sha256": "d4fc6b79da48478c24eae4bde74e7f13ec49cef770fdd232499f3f5edb94aac0"
+                }
+              ]
+            },
+            {
+              "id": "katakana-row-n",
+              "title": "Ряд N катаканы",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "katakana-row-n-probe",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/12/exercises/0"
+                  },
+                  "sha256": "91c2628c470cc0aa46ad3e15c31485844ddb249592b94ed38f538a7b7006d469"
+                },
+                {
+                  "id": "katakana-row-n-practice",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/12/exercises/1"
+                  },
+                  "sha256": "2da23450859b04895a39b249f36d9312093aa036e07e6bd5e65aadf0f6906c59"
+                }
+              ]
+            },
+            {
+              "id": "katakana-row-h",
+              "title": "Ряд H катаканы",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "katakana-row-h-probe",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/13/exercises/0"
+                  },
+                  "sha256": "3c0a8ac38fd26397bc052829a24ab81f34566c18d1904dce3d786120ea74d5f6"
+                },
+                {
+                  "id": "katakana-row-h-practice",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/13/exercises/1"
+                  },
+                  "sha256": "ab42fe322bdfc66494b709732a82b5310c874318a95f71237f5da1eac19affaa"
+                }
+              ]
+            },
+            {
+              "id": "katakana-row-m",
+              "title": "Ряд M катаканы",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "katakana-row-m-probe",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/14/exercises/0"
+                  },
+                  "sha256": "84b4f15ac363922e35fc15bf3c613d876bbe80bd3c3ef707917e8ede1a719a87"
+                },
+                {
+                  "id": "katakana-row-m-practice",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/14/exercises/1"
+                  },
+                  "sha256": "09e2375f964ae936f28ca294d17442b94f1b870dc6a23e0c572f91104f14eafd"
+                }
+              ]
+            },
+            {
+              "id": "katakana-row-y",
+              "title": "Ряд Y катаканы",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "katakana-row-y-probe",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/15/exercises/0"
+                  },
+                  "sha256": "0cf6b976c0e00af36e77cc91cb8703bb2a4f77feed88dca8e8d426ed870c0b52"
+                },
+                {
+                  "id": "katakana-row-y-practice",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/15/exercises/1"
+                  },
+                  "sha256": "eb639222ed76dafc6e6b260f4fd26f4e2c1eec9972758f2d14605587924a669d"
+                }
+              ]
+            },
+            {
+              "id": "katakana-row-r",
+              "title": "Ряд R катаканы",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "katakana-row-r-probe",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/16/exercises/0"
+                  },
+                  "sha256": "d3115bc5c7de8c2cc19ec9405b5f13f42a2a2a4e93376cdb8252e97da5d68b55"
+                },
+                {
+                  "id": "katakana-row-r-practice",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/16/exercises/1"
+                  },
+                  "sha256": "fcfde0d699f5a444db8f3b58ea1fa5747901eb59569f065c3117538d14075d94"
+                }
+              ]
+            },
+            {
+              "id": "katakana-row-w-n",
+              "title": "Ряд W и отдельное N катаканы",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "katakana-row-w-n-probe",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/17/exercises/0"
+                  },
+                  "sha256": "e04e209e746124c7a56a1fca94e332511f337d4bd45ba4395edb4c19bf64cc65"
+                },
+                {
+                  "id": "katakana-row-w-n-practice",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/17/exercises/1"
+                  },
+                  "sha256": "4e119a9f6de2c6325cc5d46420e0614fe99c2a0a81d2fe2f1bc88f1b9e026bd4"
+                }
+              ]
+            },
+            {
+              "id": "reading-kana-words",
+              "title": "Первые слова из каны",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "reading-kana-words-read",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/18/exercises/0"
+                  },
+                  "sha256": "cf2f1d0e5914f227aa7f753b5415c3a14048a6a405167d70ab189249daea79a9"
+                },
+                {
+                  "id": "reading-kana-words-type",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/18/exercises/1"
+                  },
+                  "sha256": "ca5db94f623d28eabfa5651f49e0d7ec2712a7ed49283ff46b6f77f6bd6dcf38"
+                }
+              ]
+            },
+            {
+              "id": "reading-small-tsu",
+              "title": "Маленькие っ и ッ",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "reading-small-tsu-read",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/19/exercises/0"
+                  },
+                  "sha256": "39bdc62df3427b3ee72dd97910536f99dba810e355be923b28b8470cd98634e2"
+                },
+                {
+                  "id": "reading-small-tsu-type",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/19/exercises/1"
+                  },
+                  "sha256": "f37ca6d97624f686e7307b17e65a4d0d4ab0ace00c256de44a6856a2aad1527e"
+                }
+              ]
+            },
+            {
+              "id": "reading-small-y",
+              "title": "Маленькие ゃ, ゅ, ょ и ャ, ュ, ョ",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "reading-small-y-read",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/20/exercises/0"
+                  },
+                  "sha256": "2e967e52701ffb1fa623a81a56144271b808a4c881f833a5214080c1d8d30c22"
+                },
+                {
+                  "id": "reading-small-y-type",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/20/exercises/1"
+                  },
+                  "sha256": "27e565153fd4217b47422b3c9d5875831d01508ba0f1a6d6332276151b80adca"
+                }
+              ]
+            },
+            {
+              "id": "reading-long-vowels",
+              "title": "Долгие гласные в словах",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "reading-long-vowels-read",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/21/exercises/0"
+                  },
+                  "sha256": "e2129ece030ca117b7f60d9c0922953a18bc584606341c6a5f4883e016f8ee30"
+                },
+                {
+                  "id": "reading-long-vowels-type",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/21/exercises/1"
+                  },
+                  "sha256": "6c378ad02da64735ef5a46276056e68baf3f680fc7f809e0f6cf4cdc7e7be59c"
+                }
+              ]
+            }
+          ]
         }
       ]
     },
@@ -1043,6 +1607,41 @@
                   "status": "verified",
                   "position": { "kind": "json-pointer", "pointer": "" },
                   "sha256": "d9d570900cb25b813bc1ac98aad4ec46a9d98e56f08125d80d990fce10aff7d8"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-kana-independent",
+      "title": "Самостоятельные пробы похожих знаков каны N5",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-kana-independent-v1",
+          "locator": "knowledge/recovery-kana-independent.json",
+          "sha256": "e8fb57a88eaa3025c8fbdef8924c13858818ff2ad0e6cae947263295616db8f0",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские формулировки и разборы NihongoAI для новой пробы после ошибки и отложенной проверки. Допущены для обучения, оценки и поставки с приложением.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n5",
+              "title": "N5",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-kana-independent",
+                  "status": "verified",
+                  "position": { "kind": "json-pointer", "pointer": "" },
+                  "sha256": "e8fb57a88eaa3025c8fbdef8924c13858818ff2ad0e6cae947263295616db8f0"
                 }
               ]
             }
@@ -4471,13 +5070,19 @@
                 {
                   "id": "groups",
                   "status": "verified",
-                  "position": { "kind": "json-pointer", "pointer": "/groups" },
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/groups"
+                  },
                   "sha256": "9e23069e7d4b3d6ed815de75dc180c681298959a4be826f7c1ac7d1268d22ec1"
                 },
                 {
                   "id": "articles",
                   "status": "verified",
-                  "position": { "kind": "json-pointer", "pointer": "/articles" },
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/articles"
+                  },
                   "sha256": "a6ab2aed96bf315d062a275f5baac4e295b7be15bbb058027820f8cb7aa2490d"
                 }
               ]
@@ -6835,6 +7440,344 @@
                     "pointer": "/questions/3"
                   },
                   "sha256": "eaf4a2dddf9e6528e92d80f57a1299a00965b027ea9bac229ac28c27cbe7c7d9"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n5-kana-confusable-forms",
+      "title": "Новые пробы N5. Чтение и ввод похожих знаков каны",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n5-kana-confusable-forms-v1",
+          "locator": "knowledge/recovery-n5-kana-confusable-forms-v1.json",
+          "sha256": "7856d59a7d35982d49e64a69ba34dffed190079ddc5fd91fd19a67c5f6d04c1c",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские формулировки и набор слов NihongoAI для отдельной самостоятельной проверки знаков каны.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n5",
+              "title": "Чтение и ввод похожих знаков каны",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-n5-kana-confusable-read-ne",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "252291e8f048ce51f58d00ee06f4117c1e7b329885293b47e6e3a97953a51213"
+                },
+                {
+                  "id": "recovery-n5-kana-confusable-read-re",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "165ef8b354e2899f735e7b1e929fee241f2c084702445567a4311cb2763f2c5c"
+                },
+                {
+                  "id": "recovery-n5-kana-confusable-read-nu",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "14db047883d5c485836bf7f0739d6990a9e1ba50237caddf9da707bdd9d3b887"
+                },
+                {
+                  "id": "recovery-n5-kana-confusable-read-me",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "217a34abb7869ce8b2e69cf941bca97edfce2345148fd25e2ef877b8c39c8251"
+                },
+                {
+                  "id": "recovery-n5-kana-confusable-read-shi",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/4"
+                  },
+                  "sha256": "e76a387ef2d2e539c03200807a2ba10a6c57356b79b7bd7c57411f62205f28ca"
+                },
+                {
+                  "id": "recovery-n5-kana-confusable-read-tsu",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/5"
+                  },
+                  "sha256": "98f0628538c070a1e64fe1ebae50f62499d9646ebeb7ee387edcd6fd2d6844a4"
+                },
+                {
+                  "id": "recovery-n5-kana-confusable-read-so",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/6"
+                  },
+                  "sha256": "150a808a655c4b1d49cf78965e4c1e8fe43df95af82dfe12d2340995dc1f4c34"
+                },
+                {
+                  "id": "recovery-n5-kana-confusable-read-n",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/7"
+                  },
+                  "sha256": "346243773933786c58dd827c3bf1f8179c6013a5cf9a37779d08da2b68aa20cd"
+                },
+                {
+                  "id": "recovery-n5-kana-confusable-type-ne",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/8"
+                  },
+                  "sha256": "1cb3be641d771cb3bbbfd4345c080f8b67b4fe3335351afee18e86ff74422d90"
+                },
+                {
+                  "id": "recovery-n5-kana-confusable-type-re",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/9"
+                  },
+                  "sha256": "eea46d8a68c5ab55d699f33518ac5ad8abd4b84428201d171f4be75e4de996b5"
+                },
+                {
+                  "id": "recovery-n5-kana-confusable-type-nu",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/10"
+                  },
+                  "sha256": "de89406b80695341f9d5c4b104ff43b812f1780fa828e13278d057a627e350d3"
+                },
+                {
+                  "id": "recovery-n5-kana-confusable-type-me",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/11"
+                  },
+                  "sha256": "8b460317423cc5788f8965c09f8257948b48c9c3db180f31ce464ed5591709e8"
+                },
+                {
+                  "id": "recovery-n5-kana-confusable-type-shi",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/12"
+                  },
+                  "sha256": "fe448e7511b699858a12a7dedab11ed31e5bd795145e410c840170a70ab22174"
+                },
+                {
+                  "id": "recovery-n5-kana-confusable-type-tsu",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/13"
+                  },
+                  "sha256": "e5dca8a59eb625fcff7b1318fef896cc312536fba65a1233890bd4842d772ac1"
+                },
+                {
+                  "id": "recovery-n5-kana-confusable-type-so",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/14"
+                  },
+                  "sha256": "d66d7a067cf5e1302f4aacfe4a8111fec67c3a5ed95153965f3a6c0f1efe77ed"
+                },
+                {
+                  "id": "recovery-n5-kana-confusable-type-n",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/15"
+                  },
+                  "sha256": "0768b1140d7dcfb1bc0b04b8e193acbe8655d516ed864c21ab5d592e9af781b5"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "version": "recovery-n5-kana-confusable-forms-v2",
+          "locator": "knowledge/recovery-n5-kana-confusable-forms.json",
+          "sha256": "ca2f9fc40c162212e306ade6d9a2d6cb4a506f4b4531e30b200405bb36aa4484",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские формулировки и набор слов NihongoAI для отдельной самостоятельной проверки знаков каны.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n5",
+              "title": "Чтение и ввод похожих знаков каны",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-n5-kana-confusable-read-ne",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "f2085b40e7cafa68711f6582f7c7dd3792f7238a4347d04ed7bb3a5acfd50812"
+                },
+                {
+                  "id": "recovery-n5-kana-confusable-read-re",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "53c796ed149ba4239bea7a03051fef05db274e692b248bcb40b584e94201532a"
+                },
+                {
+                  "id": "recovery-n5-kana-confusable-read-nu",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "349d487dcfe36797c63d2281ef7aec00d6c211c126fc3d5c6f0f4b0f33ff3d75"
+                },
+                {
+                  "id": "recovery-n5-kana-confusable-read-me",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "e6e9306108467d34207333f8836a19bc3c2f98d90f9521373d505ecc5cadda37"
+                },
+                {
+                  "id": "recovery-n5-kana-confusable-read-shi",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/4"
+                  },
+                  "sha256": "3e1b42a81164e0d764476051afc77faf270c56d75d51e5851eeebbb4857117c5"
+                },
+                {
+                  "id": "recovery-n5-kana-confusable-read-tsu",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/5"
+                  },
+                  "sha256": "63930e2599815f86343c7da2b70bd738637cae81169d4dc2c618e3bc5b202269"
+                },
+                {
+                  "id": "recovery-n5-kana-confusable-read-so",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/6"
+                  },
+                  "sha256": "d2a3eec3c0d7119d03c24048e5ff114c523b72e829bed6d157e16ddb455d0366"
+                },
+                {
+                  "id": "recovery-n5-kana-confusable-read-n",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/7"
+                  },
+                  "sha256": "cbbdb4b01c9bc131a87d5cb2167eeddac0b653e332f1a7c0d32325ff7e974a61"
+                },
+                {
+                  "id": "recovery-n5-kana-confusable-type-re",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/8"
+                  },
+                  "sha256": "d6724fdfb4b3648d804854c5edf0f2f1112c65d958c87a1c52f35069457b052e"
+                },
+                {
+                  "id": "recovery-n5-kana-confusable-type-n",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/9"
+                  },
+                  "sha256": "f806d0e1d84f359a1d4de9d2dd2604aeb0d2dd684f11088d8a306f5d56a089b1"
+                },
+                {
+                  "id": "recovery-n5-kana-confusable-type-tsu",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/10"
+                  },
+                  "sha256": "2c5fe38d652df3cbd930f5de72112280d4a99e075c569df40fbe8c460af31e3a"
+                },
+                {
+                  "id": "recovery-n5-kana-confusable-type-me",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/11"
+                  },
+                  "sha256": "2400332e503986379e3f7dd5fdc538c369c550d4a51933873853a3f33a27dc62"
+                },
+                {
+                  "id": "recovery-n5-kana-confusable-type-so",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/12"
+                  },
+                  "sha256": "d101f94f3d6ce75d8f59bb1a9be22f76c371c1a3b75dd4790064acc82811b4e9"
+                },
+                {
+                  "id": "recovery-n5-kana-confusable-type-ne",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/13"
+                  },
+                  "sha256": "840bb49314949c3b74d27262156602b8c94c6e29f677459c8491bc87f307ce38"
+                },
+                {
+                  "id": "recovery-n5-kana-confusable-type-shi",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/14"
+                  },
+                  "sha256": "4ed1d638662b99fd442f8c56189bfd933ccd5036054718f5cb0b1fca19f98b4a"
+                },
+                {
+                  "id": "recovery-n5-kana-confusable-type-nu",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/15"
+                  },
+                  "sha256": "d34d52b019d8c3cc7f0597934b6b3a15acd90fbc1eb63e850941835b36c7d34f"
                 }
               ]
             }

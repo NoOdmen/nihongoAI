@@ -104,11 +104,13 @@ export function mountRecovery(root, { skillId, preferredLevel, preferredTopic, p
 
   function targetForm(target, textAlternative) {
     const textPractice = recoveryTextPractice(textAlternative);
+    const availableAt = date(target.availableAt);
     return `<p><strong>Тема «${escape(target.title)}» · ${escape(target.level)}</strong></p>
       ${target.remaining ? `<p class="meta">Новых заданий по теме — ${target.remaining}.</p>
         <form class="recovery-start" data-recovery-form="target">
           <button class="button primary" type="submit"${view.pending ? ' disabled' : ''}>${purpose === 'n4-entry' ? 'Начать самостоятельную пробу' : 'Проверить эту тему'}</button>
-        </form>` : purpose === 'n4-entry' ? '<p class="meta">Для проверки нужны новые задания. Дневной план покажет доступное продолжение.</p>'
+        </form>` : availableAt ? `<p class="meta">Следующая проба станет доступна ${availableAt}.</p>`
+          : purpose === 'n4-entry' ? '<p class="meta">Для проверки нужны новые задания. Дневной план покажет доступное продолжение.</p>'
           : '<p class="meta">Для проверки этой темы нужны новые независимые задания. Можно открыть общую проверку навыка.</p>'}
       ${textPractice ? `<p>${textPractice}</p>` : ''}`;
   }
@@ -177,11 +179,13 @@ export function mountRecovery(root, { skillId, preferredLevel, preferredTopic, p
         const fallbackHref = block.practiceBlockId ? '#/recovery-practice/' + encodeURIComponent(block.practiceBlockId)
           : block.lessonId ? '#/lesson/' + encodeURIComponent(block.lessonId)
             : '#/coverage?' + new URLSearchParams({ level: block.level, topic: block.topicId });
-        const href = check?.remaining > 0
+        const href = check?.remaining > 0 || check?.availableAt
           ? '#/recovery/' + encodeURIComponent(skillId) + '?' + new URLSearchParams({ level: check.level, topic: check.id })
           : fallbackHref;
         const reason = { gap: 'к разбору', prerequisite: 'предпосылка',
-          'further-check': check?.remaining === 0 ? 'свежих заданий для проверки пока нет' : 'следующая проверка',
+          'further-check': check?.remaining === 0
+            ? check.availableAt ? 'следующая проба доступна позже' : 'свежих заданий для проверки пока нет'
+            : 'следующая проверка',
           continue: 'предварительный ориентир сложности', 'uncovered-prerequisite': 'для этого навыка нет отдельной пробы' }[block.reason];
         return `<li>${link ? `<a class="text-link" href="${escape(href)}">${label}</a>` : label}
           ${reason && (link || block.reason === 'uncovered-prerequisite') ? `<span class="meta"> · ${reason}</span>` : ''}</li>`;
@@ -247,12 +251,15 @@ export function mountRecovery(root, { skillId, preferredLevel, preferredTopic, p
   }
 
   function skillScreen(data) {
-    const title = {
+    const title = data.availableAt ? 'Пауза перед проверкой' : {
       intro: 'Начать проверку', unavailable: 'Доступность заданий', question: 'Проверочное задание',
       feedback: 'Результат задания', complete: 'Результаты проверки',
     }[data.step];
     let panel;
-    if (data.step === 'question') panel = questionScreen(data);
+    if (data.step === 'question') panel = data.availableAt
+      ? `<p>Проверка продолжится после паузы. Задание станет доступно ${date(data.availableAt)}.</p>
+        <div class="actions">${actButton('reload', 'Проверить доступность', 'outline')}</div>`
+      : questionScreen(data);
     else if (data.step === 'feedback') panel = feedbackScreen(data);
     else if (data.step === 'complete') panel = resultScreen(data);
     else panel = `${data.coveredLevels.length
@@ -345,8 +352,10 @@ export function mountRecovery(root, { skillId, preferredLevel, preferredTopic, p
       throw new Error('Сервер вернул неполные данные диагностики.');
     }
     if ((data.target != null && (!validTopic(data.target) ||
-        !Number.isSafeInteger(data.target.remaining) || data.target.remaining < 0)) ||
+        !Number.isSafeInteger(data.target.remaining) || data.target.remaining < 0 ||
+        data.target.availableAt !== undefined && !Number.isFinite(Date.parse(data.target.availableAt)))) ||
         (data.targetTopic != null && !validTopic(data.targetTopic)) ||
+        (data.availableAt !== undefined && (data.step !== 'question' || !Number.isFinite(Date.parse(data.availableAt)))) ||
         (data.result?.targetTopic != null && !validTopic(data.result.targetTopic))) {
       throw new Error('Сервер вернул неполные данные о теме диагностики.');
     }
