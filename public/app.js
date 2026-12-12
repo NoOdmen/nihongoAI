@@ -790,6 +790,7 @@ function validN5Workload(data, profileId) {
         typeof skill.title === 'string' && n5WorkloadStatus.has(skill.status) && count(skill.freshProbes) &&
         (skill.availableAt === undefined || typeof skill.availableAt === 'string' && Number.isFinite(Date.parse(skill.availableAt))) &&
         (skill.forms === undefined || count(skill.forms?.correct) && count(skill.forms?.total) && skill.forms.correct <= skill.forms.total) &&
+        (skill.transferForms === undefined || count(skill.transferForms) && skill.transferForms <= skill.forms?.total) &&
         (skill.checkAvailable === undefined || typeof skill.checkAvailable === 'boolean') &&
         (skill.practice === null || typeof skill.practice?.id === 'string' &&
           typeof skill.practice.title === 'string' && typeof skill.practice.available === 'boolean')));
@@ -856,6 +857,7 @@ function n5WorkloadSkill(skill, topicId) {
   }
   return `<li><strong>${escape(skill.title)}</strong> · ${n5WorkloadStatus.get(skill.status)}
     ${skill.forms ? `<p>Чтение и ввод похожих знаков · верно ${format(skill.forms.correct)} из ${format(skill.forms.total)}</p>` : ''}
+    ${skill.transferForms !== undefined ? `<p>Через 72 часа в новых словах · верно ${format(skill.transferForms)} из ${format(skill.forms.total)}</p>` : ''}
     ${next ? `<p>${next}</p>` : ''}${action ? `<p>${action}</p>` : ''}</li>`;
 }
 

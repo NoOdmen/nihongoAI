@@ -8,7 +8,7 @@ import { loadLearningContent } from './lib/learning-content.mjs';
 import { grade, publicCourse } from './lib/course.mjs';
 import { coverageTopicSkills } from './lib/course-coverage.mjs';
 import { applyRecoveryAction, publicRecoverySummary, recoveryKanaQuestionRevealId,
-  recoveryProbeAvailableAt, recoveryView } from './lib/recovery-flow.mjs';
+  recoveryProbeEligibility, recoveryView } from './lib/recovery-flow.mjs';
 import { gradeRecoveryPractice, publicRecoveryPractice, recoveryPracticeKey } from './lib/recovery-practice.mjs';
 import { nextRecoveryPracticeVariant } from './lib/recovery-practice-variants.mjs';
 import { coursePracticeRoute, selectCourseContinuation, selectRecoveryNextStep } from './lib/recovery-next-step.mjs';
@@ -808,9 +808,11 @@ function nextRecoveryStep(previousLevel, continuation) {
       return {
         evidence: state?.evidence ?? [],
         get reviewedIds() {
-          const { reviewedIds, reveals } = recoveryProbeHistory(diagnostics, skillId, state, now);
+          const { reviewedIds, reveals, evidence } = recoveryProbeHistory(diagnostics, skillId, state, now);
           for (const question of recoveryBank.questions.values()) {
-            if (question.skillId === skillId && recoveryProbeAvailableAt(question, reveals, now)) reviewedIds.add(question.id);
+            if (question.skillId === skillId && !recoveryProbeEligibility(question, evidence, reveals, now).eligible) {
+              reviewedIds.add(question.id);
+            }
           }
           return reviewedIds;
         },
@@ -1573,16 +1575,18 @@ function checkedRecoveryTopic(skillId, level, topicId) {
   return recoveryBank.topics.get(topicId);
 }
 
-function recoveryTargetPreview(topic, skillId, { reviewedIds, reveals }, now = new Date()) {
+function recoveryTargetPreview(topic, skillId, { reviewedIds, reveals, evidence }, now = new Date()) {
   const { id, title, level } = topic;
   let remaining = 0;
   let availableAt;
   for (const question of recoveryBank.questions.values()) {
     if (question.topicId !== id || question.level !== level || question.skillId !== skillId ||
         reviewedIds.has(question.id)) continue;
-    const release = recoveryProbeAvailableAt(question, reveals, now);
-    if (!release) remaining++;
-    else if (!availableAt || release < availableAt) availableAt = release;
+    const eligibility = recoveryProbeEligibility(question, evidence, reveals, now);
+    if (eligibility.eligible) remaining++;
+    else if (eligibility.availableAt && (!availableAt || eligibility.availableAt < availableAt)) {
+      availableAt = eligibility.availableAt;
+    }
   }
   return { id, title, level, remaining, ...(availableAt ? { availableAt } : {}) };
 }
@@ -1688,8 +1692,8 @@ async function localRecovery(request) {
             profileId, version: bank.version, exerciseId, revision,
           })) : undefined;
           const reveals = recentRecoveryReveals(store, skillId, recordedAt);
-          const release = saved?.step === 'question' && saved.exerciseId === exerciseId &&
-            recoveryProbeAvailableAt(exercise, reveals, recordedAt);
+          const release = saved?.step === 'question' && saved.exerciseId === exerciseId && exercise &&
+            recoveryProbeEligibility(exercise, saved.evidence ?? [], reveals, recordedAt).availableAt;
           if (release) {
             boundary = { availableAt: release };
             return null;
@@ -1987,7 +1991,7 @@ function localN5Workload(request) {
     profileId: history.profileId,
     ...buildN5Workload({
       level, questions: recoveryBank.questions.values(), practice: recoveryPractice.byTopicSkill,
-      getEvidence, now, probeAvailableAt: recoveryProbeAvailableAt,
+      getEvidence, now, probeEligibility: recoveryProbeEligibility,
       getPractice: block => practice.latest(block.id, block.version),
       voiceAvailable: voiceAvailability.transcription,
       dueCards: progress.listCards().summary.due,
