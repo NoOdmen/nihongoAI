@@ -1,3 +1,5 @@
+import { lessonAudioButton, lessonText } from './lesson-sound.js';
+import { wishesWords } from './lesson-pronunciation.js';
 import { nextStudyDate } from './sensei-session.js';
 
 export const wishesTopicId = 'n5-wishes-and-purpose';
@@ -113,11 +115,26 @@ export function mountWishes(root, { profileId, sessionContext, refreshSession, r
     </label>`;
   }
 
+  function vocabulary() {
+    const term = (text, reading, kind) => `<span lang="ja">${lessonText(text, { reading, sentence: false })}</span>
+      ${lessonAudioButton(text, reading, kind)} <span lang="ja">${escape(reading)}</span>`;
+    return `<details class="wishes-vocabulary" data-lesson-sound-zone>
+      <summary>Слова и кандзи · ${wishesWords.length} примеров</summary>
+      <p>Наведите указатель на слово или коснитесь его, чтобы увидеть чтение. Кандзи звучат так, как в этом слове.</p>
+      ${wishesWords.map(card => `<article class="lesson-route-card">
+        <h3>${term(card.term, card.reading, 'word')} — ${escape(card.meaning)}</h3>
+        ${card.kanji.map(sign => `<p>${term(sign.character, sign.reading, 'kanji')} — ${escape(sign.meaning)}</p>`).join('')}
+        <p class="utterance-ja" lang="ja">${lessonText(card.example)}</p>
+        <p>${escape(card.translation)}</p>
+      </article>`).join('')}
+    </details>`;
+  }
+
   function helpContent(help) {
-    return `<aside class="lesson-route-hint wishes-help" tabindex="-1" aria-labelledby="wishes-help-title">
+    return `<aside data-lesson-sound-zone class="lesson-route-hint wishes-help" tabindex="-1" aria-labelledby="wishes-help-title">
       <h3 id="wishes-help-title">${view.step === 'feedback' ? 'Разбор формы' : 'Подсказка'}</h3>
-      <p>${escape(help.text)}</p>
-      ${help.example ? `<p class="prompt-ja wishes-ja" lang="ja">${escape(help.example)}</p>` : ''}
+      <p>${lessonText(help.text, { sentence: false })}</p>
+      ${help.example ? `<p class="prompt-ja wishes-ja" lang="ja">${lessonText(help.example)}</p>` : ''}
       ${help.translation ? `<p>${escape(help.translation)}</p>` : ''}
     </aside>`;
   }
@@ -177,10 +194,11 @@ export function mountWishes(root, { profileId, sessionContext, refreshSession, r
       question?.skillId === 'listening' || question?.section === 'listening' || Boolean(question?.audio));
     root.setAttribute('aria-busy', String(busy));
     root.innerHTML = `${header}
+      ${step === 'intro' || step === 'summary' ? vocabulary() : ''}
       ${question && ['question', 'feedback'].includes(step) ? questionContent(question) : ''}
       ${step === 'feedback' ? feedbackContent(feedback) : ''}
       ${step === 'summary' ? summary(view) : ''}
-      ${help && ['question', 'feedback'].includes(step) ? helpContent(help) : ''}
+      ${help && !['final', 'delayed'].includes(question?.section) && ['question', 'feedback'].includes(step) ? helpContent(help) : ''}
       ${serverNotice ? `<p class="meta">${escape(serverNotice)}</p>` : ''}
       ${hasAnswer ? `<form data-wishes-answer aria-describedby="wishes-prompt">${answerFields(question)}${buttons}</form>` : buttons}
       ${step === 'summary' ? corrections(view.corrections) : ''}

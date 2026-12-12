@@ -311,6 +311,10 @@ textarea#lesson-route-answer { resize: vertical; }
 #particle-practice { max-width: 46rem; }
 #wishes { max-width: 47rem; }
 #wishes > p, #wishes .wishes-question, #wishes .feedback, #wishes form { margin-block-start: .7rem; }
+.wishes-vocabulary { margin-block: 1rem; }
+.wishes-vocabulary summary { color: var(--pine-dark); font-weight: 650; cursor: pointer; padding-block: .65rem; }
+.wishes-vocabulary .lesson-route-card { margin-block-start: .65rem; }
+.wishes-vocabulary .lesson-route-card p + p { margin-block-start: .35rem; }
 .wishes-ja { white-space: pre-wrap; }
 .wishes-audio { max-width: 24rem; margin: .75rem 0 0; }
 .wishes-audio audio { display: block; width: 100%; margin: .3rem 0; }
