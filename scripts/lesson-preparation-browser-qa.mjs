@@ -110,9 +110,17 @@ try {
       const resumed = desktop.locator('a[href^="#/lesson-preparation/n4-requests-help-and-actions?"]').first();
       await resumed.waitFor();
       const fromSensei = await resumed.getAttribute('href');
+      const returnTo = link => new URLSearchParams(link.split('?')[1]).get('origin');
+      const current = new URL(returnTo(fromSensei).slice(1), server.url);
+      assert.equal(current.pathname, '/recovery-practice/' + block);
+      assert.equal(current.searchParams.get('from'), 'course');
+      assert.equal(current.searchParams.get('session'), '10');
+      assert.equal(current.searchParams.get('remaining'), '10');
+      assert.ok(current.searchParams.get('run'));
+      assert.ok(!current.searchParams.has('step'));
       await desktop.goto(server.url + '/#/today');
       await resumed.waitFor();
-      assert.equal(await resumed.getAttribute('href'), fromSensei);
+      assert.equal(returnTo(await resumed.getAttribute('href')), destination);
       await resumed.click();
       await area(desktop).getByRole('heading', { name: 'Кандзи', exact: true }).waitFor();
     }

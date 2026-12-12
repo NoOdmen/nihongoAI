@@ -102,7 +102,13 @@ async function useLimitedStep(page, target, count, minutes, remaining) {
 async function answer(panel, prompt, value, position, retry = false) {
   const question = panel.getByRole('heading', { name: prompt, exact: true });
   await question.waitFor();
-  await panel.getByText(position, { exact: true }).waitFor();
+  if (typeof position === 'string') await panel.getByText(position, { exact: true }).waitFor();
+  else {
+    const solved = `Решено ${position.solved} из ${position.total}`;
+    await panel.getByText(solved, { exact: true }).waitFor();
+    assert.equal(await panel.page().locator('#foundation-unit-progress').textContent(),
+      `${solved} · Осталось ${position.total - position.solved}`);
+  }
   const input = panel.getByLabel('Ваш ответ', { exact: true });
   if (await input.count()) await input.fill(value);
   else {
@@ -205,7 +211,7 @@ async function foundationsScenario(page) {
   await page.goto(server.url + '/#/');
   await use(button(page, 'Я не знаю японский вообще'));
   await page.locator('#home-next-step').getByRole('link', { name: 'Кана и первые фразы', exact: false }).waitFor();
-  const { units } = await api('foundations');
+  const { units } = await api('foundations?route=kana');
   const [first, second, third] = units[0].exercises;
   await openSession(page);
   await use(duration(page, 5));
@@ -217,9 +223,9 @@ async function foundationsScenario(page) {
   await useLimitedStep(page, '#/foundations', 2, 5, 5);
   const practice = page.locator('#foundation-practice');
   const total = units.reduce((sum, unit) => sum + unit.exercises.length, 0);
-  await answer(practice, first.prompt, 'あ', `Решено 0 из ${total}`);
+  await answer(practice, first.prompt, 'あ', { solved: 0, total });
   await use(button(page, 'Дальше'));
-  await answer(practice, second.prompt, 'うえ', `Решено 1 из ${total}`);
+  await answer(practice, second.prompt, 'うえ', { solved: 1, total });
   await use(button(page, 'К результату'));
   await heading(page, 'Шаг занятия завершён').waitFor();
   assert.equal(await heading(page, third.prompt).count(), 0);
