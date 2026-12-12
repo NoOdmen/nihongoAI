@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import test from 'node:test';
 import { loadLearningContent } from '../lib/learning-content.mjs';
+import { minnaSequence } from '../lib/minna-sequence.mjs';
 import { buildGoalSourceReport, formatGoalSourceReport } from '../scripts/goal-source-report.mjs';
 
 const root = resolve(import.meta.dirname, '..');
@@ -88,6 +89,72 @@ test('права авторской пробы не дают разрешени�
   }
 });
 
+test('последовательность содержит 50 координат, отличает первый ввод от повторных и отсутствующих связей', () => {
+  const { minnaSequence: rows } = report;
+  assert.equal(rows.length, 50);
+  assert.deepEqual(rows.map(({ edition, volume, lesson }) => [edition, volume, lesson]),
+    minnaSequence.map(({ edition, volume, lesson }) => [edition, volume, lesson]));
+  const positions = new Set();
+  for (const [index, { status, introducedTopics, repeatedTopics }] of rows.entries()) {
+    const { topicIds } = minnaSequence[index];
+    assert.deepEqual(introducedTopics.map(({ id }) => id), topicIds.filter(id => !positions.has(id)));
+    assert.deepEqual(repeatedTopics.map(({ id }) => id), topicIds.filter(id => positions.has(id)));
+    if (!topicIds.length) assert.equal(status, 'unlinked');
+    else if (!introducedTopics.length) assert.equal(status, 'repeat');
+    else assert.equal(status, repeatedTopics.length ? 'mixed' : 'introduction');
+    assert.ok(repeatedTopics.every(({ id }) => positions.has(id)));
+    for (const { id } of introducedTopics) {
+      assert.ok(!positions.has(id));
+      positions.add(id);
+    }
+  }
+  const delayedPlans = rows.find(row => row.volume === 'II' && row.lesson === 31);
+  assert.equal(delayedPlans.status, 'repeat');
+  assert.deepEqual(delayedPlans.introducedTopics, []);
+  assert.deepEqual(delayedPlans.repeatedTopics.map(({ id }) => id), ['n4-plain-forms-and-plans']);
+
+  const [first, second] = minnaSequence;
+  const mixed = { ...second, topicIds: [...first.topicIds, ...second.topicIds] };
+  const mixedReport = buildGoalSourceReport({ root, content, sequence: [first, mixed] });
+  const row = mixedReport.minnaSequence[1];
+  assert.equal(row.status, 'mixed');
+  assert.deepEqual(row.introducedTopics.map(({ id }) => id), second.topicIds);
+  assert.deepEqual(row.repeatedTopics.map(({ id }) => id), first.topicIds);
+});
+
+test('Minna I/2 13 отражает четыре навыка из шести, собственную опору и отложенное письмо', () => {
+  const row = report.minnaSequence.find(item => item.volume === 'I' && item.lesson === 13);
+  assert.equal(row.status, 'introduction');
+  const [wishes] = row.introducedTopics;
+  assert.equal(wishes.id, 'n5-wishes-and-purpose');
+  assert.deepEqual(wishes.skillCoverage, { available: 4, declared: 6 });
+  assert.deepEqual(wishes.skills.map(({ id, learningBlocks, independentProbes, delayedChecks, status }) =>
+    [id, learningBlocks, independentProbes, delayedChecks, status]), [
+    ['grammar', 1, 4, 0, 'available'],
+    ['vocabulary', 1, 4, 0, 'available'],
+    ['reading', 1, 4, 0, 'available'],
+    ['writing', 1, 4, 1, 'available'],
+    ['listening', 0, 0, 0, 'unavailable'],
+    ['speaking', 0, 0, 0, 'unavailable'],
+  ]);
+  const mapped = goal(wishes.id);
+  assert.equal(mapped.scope, 'minna');
+  assert.equal(mapped.basis.minnaStatus, 'editorial-coordinate');
+  assert.equal(mapped.basis.status, 'documented-reference');
+  const minna = mapped.basis.references.filter(source => source.kind === 'minna');
+  assert.ok(minna.length && minna.every(source => source.volume === 'I' && source.lessons[0] === 13 &&
+    source.rights === '3a' && source.evidence.startsWith('PROGRAM_N5_N4.md#')));
+  assert.ok(skill(mapped, 'writing').independent.every(item =>
+    item.provenance === 'registered' && item.source.rights.status === 'approved'));
+  assert.deepEqual(mapped.transfer.map(({ skill, provenance, source }) => [skill, provenance, source.rights.status]),
+    [['writing', 'registered', 'approved']]);
+
+  const withoutTransfers = { ...content, recoveryTransfers: { byTopic: new Map() } };
+  const missing = buildGoalSourceReport({ root, content: withoutTransfers }).minnaSequence[12].introducedTopics[0];
+  assert.deepEqual(missing.skillCoverage, wishes.skillCoverage);
+  assert.equal(skill(missing, 'writing').delayedChecks, 0);
+});
+
 test('недостающие варианты не меняют известное основание, неизвестное основание остаётся отдельным', () => {
   const mapping = JSON.parse(readFileSync(join(root, 'knowledge/goal-source-pilots.json'), 'utf8'));
   const meeting = mapping.goals.find(item => item.topicId === 'meeting-plans');
@@ -112,6 +179,10 @@ test('недостающие варианты не меняют известно
   } }).goals[0];
   assert.equal(supplementaryOnly.basis.status, 'documented-reference');
   assert.equal(supplementaryOnly.basis.minnaStatus, 'gap');
+
+  const invalid = { ...meeting, minna: [{ ...meeting.minna[0], volume: 'II' }] };
+  assert.throws(() => buildGoalSourceReport({ root, content, mapping: { ...mapping, goals: [invalid] } }),
+    /Некорректная цель в карте источников/u);
 });
 
 test('CLI выводит репозиторные координаты без текста ключей, внешний доступ не проверяется', () => {
@@ -119,12 +190,17 @@ test('CLI выводит репозиторные координаты без т
   assert.equal(output.status, 0, output.stderr);
   const decoded = JSON.parse(output.stdout);
   assert.equal(decoded.recoveryVersion, content.recoveryBank.version);
+  assert.equal(decoded.minnaSequence.length, 50);
   const check = goal('meeting-plans', decoded).transfer[0];
   assert.equal(check.source.path, 'knowledge/lesson-routes.json');
   assert.match(check.source.position.pointer, /^\/routes\//u);
-  assert.doesNotMatch(output.stdout, /"(?:answers|expected|prompt|selfCheck)"\s*:/u);
+  assert.doesNotMatch(output.stdout, /"(?:answers|expected|prompt|selfCheck|ja|example)"\s*:/u);
   const markdown = formatGoalSourceReport(decoded);
   assert.match(markdown, /^### N5 · Время и место встречи/mu);
   assert.match(markdown, /Перенос — 72 ч · письмо/u);
   assert.match(markdown, /доступность внешних страниц/u);
+  assert.equal((markdown.match(/^\| (?:I|II)-\d+ \|/gmu) ?? []).length, 50);
+  assert.match(markdown, /\| I-13 .*4\/6 навыков.*Аудирование — недоступно.*Говорение — недоступно/u);
+  assert.match(markdown, /\| II-31 .*Повторная связь \| — \|/u);
+  assert.match(markdown, /\| II-50 .*Связи отсутствуют \| — \| — \|/u);
 });
