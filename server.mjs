@@ -66,6 +66,38 @@ import { createHybridTutor } from './lib/tutor-hybrid.mjs';
 import { courseTopicPosition, minnaCoursePositions, orderCourseTopics } from './lib/minna-sequence.mjs';
 
 import { readBuildIdentity } from './lib/build-identity.mjs';
+// Reject invalid network settings before reading the course or touching a profile.
+const portText = process.env.NIHONGO_PORT ?? '4173';
+const port = Number(portText);
+if (!/^\d+$/u.test(portText) || !Number.isInteger(port) || port > 65535) {
+  throw new Error('NIHONGO_PORT должен быть целым числом от 0 до 65535.');
+}
+const databaseUrl = process.env.DATABASE_URL;
+const hosted = databaseUrl !== undefined;
+const sqliteLanOption = process.env.NIHONGO_SQLITE_LAN ?? '0';
+if (!['0', '1'].includes(sqliteLanOption)) throw new Error('NIHONGO_SQLITE_LAN должен быть 0 или 1.');
+const sqliteLan = sqliteLanOption === '1';
+if (sqliteLan && (hosted || process.env.NIHONGO_BIND)) {
+  throw new Error('Режим SQLite для домашней сети использует 127.0.0.1. Уберите DATABASE_URL и NIHONGO_BIND.');
+}
+let publicOrigin;
+let credentialsHash;
+if (hosted && !/^postgres(?:ql)?:\/\//u.test(databaseUrl)) throw new Error('Ожидается DATABASE_URL для PostgreSQL.');
+if (hosted || sqliteLan) {
+  const originText = process.env.NIHONGO_PUBLIC_ORIGIN;
+  try { publicOrigin = new URL(originText); } catch { /* Проверяется ниже. */ }
+  if (publicOrigin?.protocol !== 'https:' || publicOrigin.origin !== originText) {
+    throw new Error('NIHONGO_PUBLIC_ORIGIN должен быть HTTPS-адресом без завершающего слеша.');
+  }
+  const password = process.env.NIHONGO_PASSWORD ?? '';
+  if (!/^[a-f0-9]{64}$/u.test(password)) {
+    throw new Error('NIHONGO_PASSWORD должен содержать 64 шестнадцатеричных символа.');
+  }
+  credentialsHash = hash('Basic ' + Buffer.from('nihongo:' + password).toString('base64'));
+} else if (process.env.NIHONGO_PUBLIC_ORIGIN || process.env.NIHONGO_PASSWORD || process.env.NIHONGO_BIND) {
+  throw new Error('Для доступа по HTTPS задайте DATABASE_URL или NIHONGO_SQLITE_LAN=1.');
+}
+
 const publicDir = join(import.meta.dirname, 'public');
 const { version } = JSON.parse(readFileSync(join(import.meta.dirname, 'package.json'), 'utf8'));
 const build = readBuildIdentity(import.meta.dirname);
@@ -131,19 +163,7 @@ const lessonIds = new Set(course.lessons.map(lesson => lesson.id));
 const diagnostics = new Map(course.diagnostic.map(exercise => [exercise.id, exercise]));
 const lessonExercises = new Map(course.lessons.flatMap(lesson =>
   lesson.exercises.map(exercise => [exercise.id, exercise])));
-const portText = process.env.NIHONGO_PORT ?? '4173';
-const port = Number(portText);
-if (!/^\d+$/u.test(portText) || !Number.isInteger(port) || port > 65535) {
-  throw new Error('NIHONGO_PORT должен быть целым числом от 0 до 65535.');
-}
-const databaseUrl = process.env.DATABASE_URL;
-const hosted = databaseUrl !== undefined;
-const sqliteLanOption = process.env.NIHONGO_SQLITE_LAN ?? '0';
-if (!['0', '1'].includes(sqliteLanOption)) throw new Error('NIHONGO_SQLITE_LAN должен быть 0 или 1.');
-const sqliteLan = sqliteLanOption === '1';
-if (sqliteLan && (hosted || process.env.NIHONGO_BIND)) {
-  throw new Error('Режим SQLite для домашней сети использует 127.0.0.1. Уберите DATABASE_URL и NIHONGO_BIND.');
-}
+
 const tutorKey = process.env.DEEPSEEK_API_KEY;
 delete process.env.DEEPSEEK_API_KEY;
 const localVoice = createSenseiVoice(hosted ? {} : process.env);
@@ -152,23 +172,7 @@ const conversationVoiceAvailability = { ...voiceAvailability, streaming: localVo
   languages: senseiRecognitionLanguages, voices: conversationVoiceChoices };
 const conversationStreams = createSenseiVoiceStreams({ transcribe: localVoice.transcribePcm });
 const speakingReviews = openSpeakingReviews();
-let publicOrigin;
-let credentialsHash;
-if (hosted && !/^postgres(?:ql)?:\/\//u.test(databaseUrl)) throw new Error('Ожидается DATABASE_URL для PostgreSQL.');
-if (hosted || sqliteLan) {
-  const originText = process.env.NIHONGO_PUBLIC_ORIGIN;
-  try { publicOrigin = new URL(originText); } catch { /* Проверяется ниже. */ }
-  if (publicOrigin?.protocol !== 'https:' || publicOrigin.origin !== originText) {
-    throw new Error('NIHONGO_PUBLIC_ORIGIN должен быть HTTPS-адресом без завершающего слеша.');
-  }
-  const password = process.env.NIHONGO_PASSWORD ?? '';
-  if (!/^[a-f0-9]{64}$/u.test(password)) {
-    throw new Error('NIHONGO_PASSWORD должен содержать 64 шестнадцатеричных символа.');
-  }
-  credentialsHash = hash('Basic ' + Buffer.from('nihongo:' + password).toString('base64'));
-} else if (process.env.NIHONGO_PUBLIC_ORIGIN || process.env.NIHONGO_PASSWORD || process.env.NIHONGO_BIND) {
-  throw new Error('Для доступа по HTTPS задайте DATABASE_URL или NIHONGO_SQLITE_LAN=1.');
-}
+
 const dataDir = defaultProfileDir();
 const progressPath = join(dataDir, progressFilename);
 let progress;
