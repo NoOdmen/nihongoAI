@@ -136,9 +136,18 @@ try {
     await coverage().locator('#coverage-results h2').waitFor();
     const catalogIds = await coverage().locator('[data-coverage-external-practice]')
       .evaluateAll(entries => entries.map(entry => entry.dataset.coverageExternalPractice));
-    const expectedIds = practices.filter(item => levelByTopic.get(item.topicId) === id).map(item => item.id);
-    assert.deepEqual(catalogIds.sort(), expectedIds.sort());
-    if (!expectedIds.length) await coverage().getByText(`Для уровня ${id} пока нет внешних заданий.`).waitFor();
+    const levelPractices = practices.filter(item => levelByTopic.get(item.topicId) === id);
+    assert.deepEqual(catalogIds.sort(), levelPractices.map(item => item.id).sort());
+    if (levelPractices.length) {
+      const topics = new Set(levelPractices.map(item => item.topicId));
+      const links = new Set(levelPractices.flatMap(item => item.sources.map(source => source.url)));
+      await coverage().locator('#coverage-external-summary').getByText(
+        `Внешние задания — ${levelPractices.length} · Темы — ${topics.size} · Уникальные ссылки — ${links.size}`, { exact: true },
+      ).waitFor();
+    } else {
+      await coverage().getByText(`Для уровня ${id} пока нет внешних заданий.`).waitFor();
+      assert.equal(await coverage().locator('#coverage-external-summary').count(), 0);
+    }
   }
   await page.reload();
   await heading('Материалы курса').waitFor();

@@ -31,7 +31,9 @@ import { loadSourceRegistry } from '../lib/source-registry.mjs';
 const root = resolve(import.meta.dirname, '..');
 const target = resolve(process.argv[2] ?? join(root, 'dist'));
 const files = [
-  'package.json', 'package-lock.json', 'server.mjs', 'Caddyfile.sqlite-lan', 'HOSTING.md', 'lib/course.mjs', 'lib/progress.mjs', 'lib/progress-state.mjs',
+  'package.json', 'package-lock.json', 'server.mjs', 'Caddyfile.sqlite-lan', 'HOSTING.md',
+  'MINNA_RECOVERY.md', 'SOURCES.md', 'TESTING.md',
+  'lib/course.mjs', 'lib/progress.mjs', 'lib/progress-state.mjs',
   'lib/course-assessment.mjs', 'lib/course-coverage.mjs', 'lib/source-registry.mjs', 'knowledge/sources.json', 'knowledge/coverage.json',
   'knowledge/glossary-audio.json', 'knowledge/glossary-accent.json', 'lib/glossary-accent.mjs',
   'knowledge/glossary-recovery.json', 'lib/glossary-recovery.mjs',

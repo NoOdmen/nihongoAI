@@ -1017,6 +1017,12 @@ function libraryCourseTopics(level) {
   });
 }
 
+function libraryCourseSummary(level, topicCount) {
+  const practices = level.topics.flatMap(topic => topic.skills.flatMap(skill => skill.externalPractice ?? []));
+  const links = new Set(practices.flatMap(practice => practice.sources.map(source => source.url)));
+  return `<p class="meta" id="coverage-external-summary">Внешние задания — ${practices.length} · Темы — ${topicCount} · Уникальные ссылки — ${links.size}</p>`;
+}
+
 function renderCoverage(active) {
   if (coverageView !== active) return;
   const inLibrary = active.page === 'library-course-materials';
@@ -1030,6 +1036,7 @@ function renderCoverage(active) {
     const topics = inLibrary ? libraryCourseTopics(level) : (level?.topics ?? []).map(coverageTopic);
     output.innerHTML = `<p class="meta">Версия программы ${escape(active.data.courseVersion)}</p>
       <h2 tabindex="-1">${cardText(level?.title || active.level)}</h2>
+      ${inLibrary && topics.length ? libraryCourseSummary(level, topics.length) : ''}
       ${topics.length ? `<ul id="coverage-topics" class="coverage-topic-list">${topics.join('')}</ul>` :
         `<p class="coverage-gap">Для уровня ${active.level} пока нет ${inLibrary ? 'внешних заданий' : 'проверенных тем'}.</p>`}`;
   } else {
