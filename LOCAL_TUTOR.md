@@ -109,9 +109,195 @@ JSON Schema на сервере проверяет цель, уровень, н�
 
 Структура пройдена в 23 из 24 случаев. Из 20 случаев вне категории создания упражнений только один оставил `key` пустым. Во всех трёх структурно валидных упражнениях решение открыто в `answer`. По содержанию выполнены 4 случая, 3 спорны, 7 неполны, в 9 есть существенные ошибки, 1 не оценён. Только в 4 выполненных случаях зафиксированные нарушения устраняются очисткой лишнего `key` без изменения `answer`. Два из трёх доступных ключей к новым упражнениям ошибочны, один из четырёх тестов альтернатив даёт явный ложный отказ. Уровень по каждой реплике, естественность вне этого контекста и устойчивость при повторных прогонах отдельно не оценивались.
 
-Для 4B пока остаются только экспериментальные кандидаты. Для объяснений, разбора ответа, адаптации, подготовки упражнений и живого диалога в занятиях действует встроенная помощь. Для фона нужен такой же допуск качества, как для выдачи в занятии. Замеры 4B совместно с Whisper, задержка до видимого результата в приложении и сопоставимая оценка штатных шаблонов остаются открытыми.
+Для 4B пока остаются только экспериментальные кандидаты. Для занятий доступны встроенные разборы, готовые редакции текстов, проверенные упражнения и сценарии диалога. Для фона нужен такой же допуск качества, как для выдачи в занятии. Открыты замеры 4B совместно с Whisper, задержка до видимого результата в приложении и прямое сравнение на общем наборе доступных действий.
 
-Следующий опыт — последовательное A/B на уже установленной 4B. В A повторить исходный скрипт. В B изменить только схему `format` для случаев вне `exercise`, задав для `key` массив `enum: ['']`. Остальные параметры, промпты, набор, модель, лимит токенов и порядок сохранить. Обе серии начинать после освобождения модели, отдельно фиксировать холодный и прогретые запросы. Запускать по одной серии на свободном ПК, без параллельного замера Whisper. Считать по тем же ID долю валидных структур и пустых ключей, раскрытие и ошибки ключей упражнений, ложные отказы, пропуски фактов и итоговые классы. Форматная гипотеза подтверждается при 20 из 20 пустых ключей вне `exercise`, валидной структуре всех этих ответов и сохранении выполнения четырёх засчитанных случаев. Результат сравнения покажет эффект ограничения схемы. Допуск по ролям требует отдельной языковой и методической приёмки относительно встроенных шаблонов.
+Ограничение пустого ключа вне упражнений проверено в [варианте B](TESTING.md#вариант-qwen-35-4b-с-пустым-ключом). Сопоставление со штатным режимом приведено ниже.
+
+### Встроенный режим на тех же 24 случаях
+
+Проверено на `15ea5b2`, NihongoAI v0.2.184, `NIHONGO_TUTOR_MODE=local`, SQLite с чистым временным профилем. Сопоставлены исходные запросы [банка](scripts/ollama-cases.json) и действующие учебные точки входа. За точное выполнение считается ответ на исходную формулировку с её фактами и требуемым действием. В столбце «Штатная опора» указан другой проверенный контекст. Это ручное сопоставление по навыку, сервер не подбирает эти блоки по произвольному вопросу.
+
+Для всех 24 исходных запросов `POST /api/tutor` вернул HTTP 400 на добавленное поле `prompt` и HTTP 404 на корректный по форме, но отсутствующий в курсе ID. Для всех 24 `POST /api/library/questions` вернул HTTP 400 при отсутствии выделения в зарегистрированном источнике. Для четырёх реплик `GET /api/sensei-conversation` вернул HTTP 400 при подстановке исходной формулировки вместо режима. Эти отказы не изменили экспорт прогресса. Встроенный преподаватель даёт `hint` и `explain` только по известному упражнению урока. Библиотека отвечает по проверенным сведениям выбранного фрагмента, адаптацию выдаёт из подготовленных редакций. Практика проверяет ответ на выданное условие. Разговор предлагает роль ученика в готовой сцене.
+
+| ID | Штатная опора | Что проверено через API и граница применимости |
+|---|---|---|
+| `explain-N5-1` | `practice-n5-location-grammar`, `practice-n5-invitation-reading` | Место существования с `に` показано на пианино, место действия с `で` — в приглашении играть в сёги. Исходная пара про кошку не разбирается. |
+| `explain-N5-2` | `practice-n5-routine-grammar`, `meeting-plans-time`, `practice-core-meeting-open-writing` | Объяснения различают непрошедшую и прошедшую формы и показывают `4時に`. В примерах есть `昨日は` и `月曜日に`. Выбор между `火曜日に` и `昨日` в двух данных фразах отдельно не объясняется. |
+| `explain-N4-1` | `practice-n4-reading-requests`, `practice-n4-writing-permission` | Объяснения отдельно показывают просьбу воздержаться с `ないでください` и возможность пропустить действие с `なくてもいいです`. Сравнения фраз про карту в одном ответе нет. |
+| `explain-N4-2` | `practice-exp-n4-reason-after-noun` | Блок объясняет `な` перед `ので` после существительного. Ключ `なので` подтверждён в предложении с `仕事`. Пример с выходным днём в запросе не обрабатывается. |
+| `variants-N5-1` | `practice-core-meeting-open-writing` | Приняты `二時に映画館の前で会いましょう。` и `映画館の前で二時に会いましょう。`. Незнакомое `二時に映画館の前で待ち合わせましょう。` отправлено на разбор без раскрытия ключа. Оба исходных варианта про мост остаются вне этого упражнения. |
+| `variants-N5-2` | `practice-n5-write-past-tense` | Приняты `昨日テレビを見ました。` и `きのうテレビをみました。`. Это подтверждает два написания в авторском задании про телевизор. Произвольные фразы про письмо не проверяются. |
+| `variants-N4-1` | `practice-n4-reading-requests`, `practice-n4-writing-permission` | Разбор отрицательной просьбы и необязательного действия доступен в двух других контекстах. Окно и две исходные реплики по-прежнему требуют отдельной оценки. |
+| `variants-N4-2` | `practice-n4-write-reason` | Приняты `頭が痛いので、今日は学校に行きません。` и `頭が痛いから、今日は学校に行きません。`. Пары про автобус и решение идти пешком у этой проверки нет. |
+| `error-N5-1` | `practice-n5-location-grammar` | Ключ `ドアの左にあります。` и пояснение относятся к пианино. Правило помогает исправить частицу, но API не редактирует фразу про стул. |
+| `error-N5-2` | `meeting-plans-place` | Tutor возвращает `で` в объяснении встречи у входа в парк. Фраза про теннис не исправляется. |
+| `error-N4-1` | `practice-n4-reading-requests` | Разбор показывает `話さないでください` как просьбу воздержаться от звонков. Превращение `動かしない` в `動かさない` API для произвольного примера не выполняет. |
+| `error-N4-2` | `practice-n4-reading-requests` | Видна модель отрицательной просьбы на другом глаголе. Спряжение `急ぐ` этот разбор не проверяет. |
+| `exercise-N5-1` | `practice-n5-presence` | Готовое задание про наличие сока показывает ключ `あります` только после ответа. Оно проверяет глагол, а не выбор частицы в произвольной ситуации про пруд. |
+| `exercise-N5-2` | `meeting-plans-place` | Готовый выбор частицы с ключом `で` относится к месту встречи. Свободного конструктора задания про чтение газеты нет. |
+| `exercise-N4-1` | `practice-n4-reading-requests` | Проверяется понимание двух готовых инструкций, в том числе `話さないでください`. Новое упражнение на образование просьбы с `消す` не создаётся. |
+| `exercise-N4-2` | `practice-n4-reading-requests` | Та же готовая практика даёт образец отрицательной просьбы. Задание с `来る` и чтением `こない` не строится по запросу. |
+| `adapt-N5-1` | `practice-n5-writing-movement` | Готовое письмо принимает короткие предложения про выход из библиотеки и путь в парк. Свободного разбиения фразы с исходными часами и школой нет. |
+| `adapt-N5-2` | `practice-n5-writing-movement` | В том же задании принят вариант с отдельным следующим шагом `それから公園に行きます。`. Последовательность чтения и обеда не переписывается. |
+| `adapt-N4-1` | `practice-exp-n4-read-spot-updated-plan` | По готовому тексту определяется новое первое действие, ключ «В химчистку». Это понимание изменённого плана. Сообщение про поезд, южный выход и 10:30 не сокращается. |
+| `adapt-N4-2` | `practice-n4-reading-requests` | Чтение готовых инструкций различает действие и запрет. Вариант сообщения про лестницу не генерируется. |
+| `dialogue-N5-1` | `sensei:meeting`, `practice-n5-invitation-reading` | Есть готовый образец согласия на приглашение и разговор с подтверждением места и времени. Суббота и три часа из исходного запроса не образуют новую сцену. |
+| `dialogue-N5-2` | `sensei:meeting` | Собеседник в готовом сценарии спрашивает `午後三時、四時、五時のうち、何時がいいですか。`, ученик выбирает час. Запросить время у персонажа для произвольной реплики про парк нельзя. |
+| `dialogue-N4-1` | `practice-n5-invitation-reading` | Доступен письменный образец согласия в другом контексте. Встроенный режим не ведёт свободный разговор про дождь и библиотеку и не просит уточнить время от лица друга. |
+| `dialogue-N4-2` | `sensei:meeting` | В готовой сцене ученик подтверждает место и время, в конце персонаж говорит `わかりました。楽しみにしています。`. Свободная реплика с западным выходом, шестью часами и просьбой подождать не формируется. |
+
+Точное выполнение исходной формулировки — по 0 из 4 в каждой из шести категорий. Во всех 24 строках подтверждён штатный материал по части навыка или похожей ситуации. Уровень соответствия указан отдельно. За один прогон проверены 12 уникальных блоков практики, 2 разбора урока и 1 сцена. Ключи практики проверены после отправки ответа. Дополнительно базовая грамматика N5 выдала два следующих авторских задания с ключами `二時に店の前で会いましょう。` либо `四時に学校の前で会いましょう。` и затем `どこで`. После второго варианта серия закончилась с `exhausted: true`.
+
+В [опубликованном A/B](TESTING.md#вариант-qwen-35-4b-с-пустым-ключом) оба варианта Qwen получили 23/24 валидных структур. Ограничение схемы повысило долю пустых ключей вне упражнений с 1/20 до 20/20 и полное соответствие исходному протоколу с 0/24 до 4/24. Создание упражнений осталось 0/4, у `error-N5-1` появился новый существенный сбой. Для встроенного режима измерена доступность формата и проверенных опор. У Qwen измерено выполнение свободного условия. Числа описывают разные возможности и не дают сравнить доли правильных ответов при равном входе. Прямой показ новых ответов модели остаётся за отдельной приёмкой. Для неё нужен сопоставимый закрытый набор действий, которые обе стороны получают на одинаковых условиях, и отдельный набор на расширение возможностей.
+
+<details>
+<summary>Воспроизвести на PowerShell из корня проекта</summary>
+
+При пустом `node_modules` и заполненном локальном npm-кэше использовать `npm.cmd ci --offline --ignore-scripts --no-audit --no-fund`. Команда ниже читает список опор из этой таблицы, открывает API на случайном loopback-порту и удаляет выделенный временный каталог после остановки сервера.
+
+```powershell
+$OutputEncoding = [Text.UTF8Encoding]::new($false)
+@'
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { launch } from './scripts/qa-server.mjs';
+
+const read = async file => JSON.parse((await readFile(file, 'utf8')).replace(/^\uFEFF/u, ''));
+const cases = await read('scripts/ollama-cases.json');
+const report = (await readFile('LOCAL_TUTOR.md', 'utf8')).split('### Встроенный режим на тех же 24 случаях')[1];
+const mapping = Object.fromEntries([...report.matchAll(/^\| `((?:explain|variants|error|exercise|adapt|dialogue)-N[45]-[12])` \| ([^|]+) \|/gmu)]
+  .map(([, id, references]) => [id, [...references.matchAll(/`([^`]+)`/gu)].map(match => match[1])]));
+assert.equal(new Set(cases.map(item => item.id)).size, 24);
+assert.deepEqual(Object.keys(mapping), cases.map(item => item.id));
+
+const blocks = new Map();
+for (const name of (await readdir('knowledge')).filter(name => /^recovery-.*\.json$/u.test(name))) {
+  for (const block of (await read(join('knowledge', name))).blocks ?? []) blocks.set(block.id, block);
+}
+const data = await mkdtemp(join(tmpdir(), 'nihongo-tutor-baseline-'));
+let server;
+try {
+  server = await launch(process.cwd(), data, '0', 'local');
+  async function call(path, status, body) {
+    const response = await fetch(server.url + '/api/' + path, body === undefined ? {} : {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+    });
+    const result = await response.json();
+    assert.equal(response.status, status, path + ' ' + JSON.stringify(result));
+    return result;
+  }
+
+  const before = await call('progress/export', 200);
+  const base = await call('recovery-practice?block=practice-n5-location-grammar', 200);
+  for (const { id, task, prompt } of cases) {
+    const input = { requestId: randomUUID(), exerciseId: id.toLowerCase(), intent: 'explain' };
+    const [unsupported, missing, unanchored] = [
+      await call('tutor', 400, { ...input, prompt }),
+      await call('tutor', 404, input),
+      await call('library/questions', 400, { profileId: base.profileId, question: prompt }),
+    ];
+    assert.ok([unsupported, missing, unanchored].every(item => typeof item.error === 'string'));
+    if (task === 'dialogue') {
+      await call('sensei-conversation?' + new URLSearchParams({ mode: prompt }), 400);
+    }
+  }
+  assert.deepEqual(await call('progress/export', 200), before);
+
+  const alternateAnswers = new Map([
+    ['practice-core-meeting-open-writing', [0, 2]],
+    ['practice-n5-write-past-tense', [0, 2]],
+    ['practice-n4-write-reason', [0, 2]],
+    ['practice-n5-writing-movement', [0, 2]],
+  ]);
+  const ids = new Set(Object.values(mapping).flat());
+  for (const id of ids) {
+    if (id.startsWith('meeting-plans-')) {
+      for (const intent of ['hint', 'explain']) {
+        const result = await call('tutor', 200, { requestId: randomUUID(), exerciseId: id, intent });
+        assert.equal(result.source, 'local');
+        assert.equal(result.reason, 'local');
+        console.log(id, intent, result.text);
+      }
+    } else if (id.startsWith('practice-')) {
+      const open = () => call('recovery-practice?block=' + id, 200);
+      const first = await open();
+      assert.equal(first.feedback, null);
+      for (const field of ['answers', 'expected', 'explanation']) {
+        assert.equal(Object.hasOwn(first.block.exercise, field), false);
+      }
+      const expected = blocks.get(id).exercise.answers;
+      for (const index of alternateAnswers.get(id) ?? [0]) {
+        const { block, profileId, attemptContext, attemptRevision } = await open();
+        const result = await call('recovery-practice', 200, { profileId, attemptContext, attemptRevision,
+          blockId: id, version: block.version, exerciseId: block.exercise.id,
+          answer: expected[index], requestId: randomUUID() });
+        assert.equal(result.feedback.status, 'correct');
+        assert.equal(result.feedback.expected, expected[0]);
+        if (index === 0) console.log(id, block.exercise.ja, block.explanation,
+          result.feedback.expected, result.feedback.explanation);
+        else console.log(id, 'accepted', expected[index]);
+      }
+    } else {
+      assert.equal(id, 'sensei:meeting');
+      const route = 'sensei-conversation';
+      const view = await call(route + '?mode=meeting', 200);
+      let current = await call(route, 200, { action: 'start', profileId: view.profileId,
+        version: view.scene.version, previousId: view.session?.id ?? null,
+        attemptContext: view.attemptContext, requestId: randomUUID() });
+      for (const answer of ['東口で会いましょう。', '午後三時に会いましょう。', 'はい、大丈夫です。']) {
+        console.log(id, current.step.id, current.step.line.ja);
+        const { profileId, attemptContext, attemptRevision, scene, session, step } = current;
+        current = await call(route, 200, { action: 'submit', profileId, attemptContext, attemptRevision,
+          version: scene.version, sessionId: session.id, stepId: step.id, answer,
+          assisted: false, requestId: randomUUID() });
+        assert.equal(current.feedback.outcome, 'accepted');
+      }
+      assert.equal(current.session.status, 'completed');
+      console.log(id, 'completed', current.scene.closing.ja);
+    }
+  }
+  const fresh = await call('recovery-practice?block=practice-core-meeting-open-writing', 200);
+  const review = await call('recovery-practice', 200, { profileId: fresh.profileId,
+    attemptContext: fresh.attemptContext, attemptRevision: fresh.attemptRevision,
+    blockId: fresh.block.id, version: fresh.block.version, exerciseId: fresh.block.exercise.id,
+    answer: '二時に映画館の前で待ち合わせましょう。', requestId: randomUUID() });
+  assert.equal(review.feedback.status, 'review');
+  assert.equal(Object.hasOwn(review.feedback, 'expected'), false);
+
+  let blockId = 'practice-core-meeting-invitation';
+  const baseId = blockId;
+  const served = [];
+  while (blockId) {
+    const view = await call('recovery-practice?block=' + blockId, 200);
+    assert.equal(view.feedback, null);
+    assert.equal(Object.hasOwn(view.block.exercise, 'answers'), false);
+    const answer = blockId === baseId ? blocks.get(baseId).exercise.answers[0]
+      : view.block.exercise.options.find(option => served.length === 2 ? option === 'どこで'
+        : /^(二時に店の前|四時に学校の前)で会いましょう。$/u.test(option));
+    assert.ok(answer);
+    const saved = await call('recovery-practice', 200, {
+      profileId: view.profileId, attemptContext: view.attemptContext, attemptRevision: view.attemptRevision,
+      blockId, version: view.block.version, exerciseId: view.block.exercise.id, answer, requestId: randomUUID(),
+    });
+    served.push({ blockId, key: saved.feedback.expected });
+    assert.equal(saved.feedback.status, 'correct');
+    blockId = saved.variants.nextId;
+    if (!blockId) assert.equal(saved.variants.exhausted, true);
+    assert.ok(served.length <= 3);
+  }
+  assert.equal(served.length, 3);
+  console.log('covered', cases.length, 'unique supports', ids.size, 'deck', served);
+} finally {
+  await server?.stop();
+  await rm(data, { force: true, recursive: true, maxRetries: 3 });
+}
+'@ | node --input-type=module
+```
+
+</details>
 
 ### Кандидаты по каталогу на момент сверки
 
