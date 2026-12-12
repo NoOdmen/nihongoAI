@@ -10,6 +10,7 @@ import { loadSourceRegistry } from '../lib/source-registry.mjs';
 import { verifyCourseAssessment } from '../lib/course-assessment.mjs';
 import { loadCourseCoverage } from '../lib/course-coverage.mjs';
 import { loadRecoveryEditions } from '../lib/recovery-editions.mjs';
+import { recoveryPracticeKey } from '../lib/recovery-practice.mjs';
 import { loadRecoveryTransfers } from '../lib/recovery-transfer.mjs';
 import { coursePracticeRoute } from '../lib/recovery-next-step.mjs';
 import { courseTopicPosition, minnaCoursePositions } from '../lib/minna-sequence.mjs';
@@ -418,9 +419,19 @@ test('После вводного курса план следует Minna до 
   assert.deepEqual(afterN4.recovery, beforeN4.recovery);
   const routeN4 = coursePracticeRoute({ topic: bank.topics.get(next.topicId), voiceAvailable: false,
     written: checks.get(next.topicId).requiredBlocks, byTopicSkill: practice.byTopicSkill }).steps;
-  for (const item of routeN4.slice(1)) await solveN4(item.id);
+  const listening14 = practice.byTopicSkill.get(recoveryPracticeKey(next.topicId, 'listening'));
+  assert.equal(routeN4.at(-1).id, listening14.id);
+  for (const item of routeN4.slice(1, -1)) await solveN4(item.id);
+  const beforeFallback = await courseEvidence();
+  const media = await request('recovery-practice?block=' + listening14.id);
+  assert.equal(media.feedback, null);
+  assert.deepEqual(await courseEvidence(), beforeFallback);
+  await solveN4(listening14.id);
   const nextTopic = await assertPlan('recovery-practice', 'grammar', 'course', null);
   assert.equal(nextTopic.topicId, 'n4-permission-and-state');
+  assert.equal(media.route.skip.id, nextTopic.blockId);
+  assert.deepEqual(media.route.skip.step.preparation, nextTopic.preparation);
+  assert.equal(assertPreparationLink(media.route.skip.step), coursePracticeHref(nextTopic));
 
   for (const topicId of ['n4-permission-and-state', 'n4-sequences-and-descriptions', obligationsTopic]) {
     const steps = coursePracticeRoute({ topic: bank.topics.get(topicId), voiceAvailable: false,
@@ -442,9 +453,10 @@ test('После вводного курса план следует Minna до 
         assert.deepEqual(resumed.preparation, { phase: 'words', action: 'resume' });
 
         const opened = await request('recovery-practice?block=' + block.id);
-        const answer = block.exercise.options.find(option => !block.exercise.answers.includes(option));
+        const { exercise, version } = practice.blocks.get(block.id);
+        const answer = exercise.options.find(option => !exercise.answers.includes(option));
         const attempted = await request('recovery-practice', {
-          profileId, blockId: block.id, version: block.version, exerciseId: block.exercise.id,
+          profileId, blockId: block.id, version, exerciseId: exercise.id,
           requestId: randomUUID(), answer, ...practiceBinding(opened),
         });
         assert.equal(attempted.feedback.status, 'incorrect');
