@@ -276,6 +276,7 @@ test('После вводного курса план следует Minna до 
   assert.equal(writing.question.ja, '');
   const failed = await answerCheck(writing, 'おはようございます。');
   assert.equal(failed.feedback.status, 'incorrect');
+  await assertPlan('recovery-check', 'writing', 'resume');
   assert.equal((await act(failed, 'advance')).step, 'complete');
   const practiceStep = await assertPlan('recovery-practice', 'writing');
   assert.match(studyStep(practiceStep, course).href, /[?&]purpose=n4-entry$/u);
@@ -307,6 +308,7 @@ test('После вводного курса план следует Minna до 
   assert.ok(!writing.question.prompt.includes(correct(writing).replace(/[。？?]$/u, '')));
   const passed = await answerCheck(writing, correct(writing));
   assert.equal(passed.feedback.status, 'correct');
+  await assertPlan('recovery-check', 'writing', 'resume');
   assert.equal((await act(passed, 'advance')).step, 'complete');
 
   const next = await assertPlan('recovery-practice', 'grammar', 'course');

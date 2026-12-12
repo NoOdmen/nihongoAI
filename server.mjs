@@ -858,7 +858,7 @@ function planFromState(state, minutes, mode, reviewOnly) {
   const continuation = reviewOnly || selected ? undefined : activeRecoveryCourseStep(state, entry);
   let ordinary = selected ?? continuation;
   if (!reviewOnly && !selected) {
-    if (automaticCourse && continuation?.kind === 'recovery-check' && continuation.purpose === n4EntryPurpose) {
+    if (automaticCourse && continuation) {
       ordinary = assignedTransitionStep(continuation);
     } else if (!automaticCourse && (continuation || entry?.path === 'returning')) {
       ordinary = nextRecoveryStep(entry?.previousLevel, continuation);
@@ -895,7 +895,7 @@ function recoveryCourseRoute(topic, writtenOnly = false) {
 }
 
 function assignedTransitionStep(continuation = activeRecoveryCourseStep(progress.snapshot(), progress.learningEntry?.())) {
-  if (continuation?.kind !== 'recovery-check' || continuation.purpose !== n4EntryPurpose) return;
+  if (!continuation) return;
   return nextRecoveryStep(progress.learningEntry()?.previousLevel, continuation, n4EntryPurpose);
 }
 

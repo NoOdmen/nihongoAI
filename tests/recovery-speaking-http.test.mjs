@@ -136,7 +136,9 @@ test('Длительность реплик N5 отделена от други�
   const coverage = loadCourseCoverage(join(knowledge, 'coverage.json'), course, verifyCourseAssessment(course, registry));
   const { current, practice } = loadRecoveryEditions(knowledge, coverage, registry);
   const topics = coverage.levels.find(level => level.id === 'N5').topics.filter(topic => topic.skills.some(skill => skill.id === 'speaking'));
-  assert.equal(topics.length, 16);
+  assert.equal(topics.length, 17);
+  assert.deepEqual(topics.filter(topic => !practice.byTopicSkill.has(recoveryPracticeKey(topic.id, 'speaking')))
+    .map(topic => topic.id), ['n5-wishes-and-purpose']);
   const questions = [...current.questions.values()].filter(question => question.level === 'N5' && question.spoken);
   assert.equal(questions.length, 64);
   const voice = { NIHONGO_VOICE_FFMPEG: process.execPath, NIHONGO_VOICE_WHISPER: process.execPath, NIHONGO_VOICE_MODEL: process.execPath };
