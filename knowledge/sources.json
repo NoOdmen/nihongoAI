@@ -19565,6 +19565,44 @@
           ]
         }
       ]
+    },
+    {
+      "id": "nihongoai-recovery-n4-minna-18-transfer",
+      "title": "Отложенное письмо · Умения, увлечения и действия до события",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n4-minna-18-transfer-v1",
+          "locator": "knowledge/recovery-n4-minna-18-transfer.json",
+          "sha256": "48a87f275f7aba6d2e802a2667dd45d2f3ca9d5b4ff2bb297f0d72403783917f",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "Отложенное письмо · Умения, увлечения и действия до события · N4",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-transfer-n4-minna-18",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/0/exercise"
+                  },
+                  "sha256": "870bd74129f78710eebf9ccad4095e1e99a07f47c9234da3f68130e9cb9c4c17"
+                }
+              ]
+            }
+          ]
+        }
+      ]
     }
   ]
 }
