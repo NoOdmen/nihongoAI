@@ -114,18 +114,21 @@ function evictVersion(pack, event) {
   return cards.length === pack.cards.length ? pack : { ...pack, cards };
 }
 
-export async function saveOfflinePack(pack) {
+export async function saveOfflinePack(pack, isCurrent = () => true) {
   return transact(['metadata', 'packs', 'receipts'], 'readwrite', ({ store, receive, reply }) => {
     const packs = store('packs');
     receive(packs.get(pack.profileId), previous => {
-      store('metadata').put(pack.profileId, latestProfile);
+      if (!isCurrent()) return reply(null);
       if (previous?.batchId === pack.batchId || previous?.preparedAt > pack.preparedAt) {
+        store('metadata').put(pack.profileId, latestProfile);
         reply(previous);
         return;
       }
 
       const write = cards => {
+        if (!isCurrent()) return reply(null);
         const saved = { ...pack, cards };
+        store('metadata').put(pack.profileId, latestProfile);
         packs.put(saved);
         reply(saved);
       };
@@ -272,17 +275,20 @@ export async function loadOfflineLibraryProfile() {
   });
 }
 
-export async function saveOfflineReadingPreferences(profileId, preference) {
-  const { mode, knownWords } = preference ?? {};
+export async function saveOfflineReadingPreferences(profileId, preference, isCurrent = () => true) {
+  const { mode, knownWords, attemptContext, stateRevision } = preference ?? {};
   if (!isNonemptyString(profileId) || !furiganaModes.has(mode) || !Array.isArray(knownWords) ||
       !knownWords.every(word => isNonemptyString(word?.text) && isNonemptyString(word.reading))) return;
   const key = 'library-reading:' + profileId;
   return transact(['metadata'], 'readwrite', ({ store, receive }) => {
     const metadata = store('metadata');
     receive(metadata.get(latestLibraryProfile), active => {
-      if (active === profileId) {
-        metadata.put({ mode, knownWords: knownWords.map(({ text, reading }) => ({ text, reading })) }, key);
-      }
+      if (active !== profileId) return;
+      receive(metadata.get(key), previous => {
+        if (!isCurrent() || (previous?.attemptContext === attemptContext && previous?.stateRevision > stateRevision)) return;
+        metadata.put({ mode, knownWords: knownWords.map(({ text, reading }) => ({ text, reading })),
+          ...(attemptContext && Number.isSafeInteger(stateRevision) ? { attemptContext, stateRevision } : {}) }, key);
+      });
     });
   });
 }

@@ -530,12 +530,25 @@ async function cardAction(request, path) {
 
 async function offlineCardAction(request, path) {
   if (!progress.prepareOfflineCards) throw new RequestError(501, 'Офлайн-карточки доступны в локальном профиле.');
+  if (request.method === 'GET') {
+    return progress.readSnapshot(() => {
+      const context = cardContext();
+      return { ...context, previousBatchId: progress.offlinePreparationRevision(context.profileId) };
+    });
+  }
   const body = await readJson(request);
   if (!body || typeof body !== 'object' || Array.isArray(body)) throw new RequestError(400, 'Проверьте запрос.');
   if (path.endsWith('/prepare')) {
     const limit = body.limit ?? 40;
     if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw new RequestError(400, 'Выберите от 1 до 100 карточек.');
-    return progress.prepareOfflineCards(limit);
+    const profileId = requireCardContext(body);
+    const { requestId, previousBatchId } = body;
+    if (!isUuid(requestId) || (previousBatchId !== null && !isUuid(previousBatchId))) {
+      throw new RequestError(400, 'Не удалось прочитать редакцию подготовки набора.');
+    }
+    const prepared = progress.prepareOfflineCards(limit, undefined, { profileId, requestId, previousBatchId });
+    if (!prepared) throw new RequestError(409, 'Набор или карточки изменились. Обновите подготовку.', 'offline_preparation_changed');
+    return prepared;
   }
 
   const { requestId, batchId, profileId, cardId, rating, revision, contentVersion, reviewedAt } = body;
@@ -2558,17 +2571,26 @@ async function localLessonRoute(request) {
     if (action === 'preference' && !['always', 'unfamiliar', 'on-demand'].includes(value)) {
       throw new RequestError(400, 'Выберите режим фуриганы.');
     }
-    const signature = JSON.stringify([part, step, action, action === 'answer' ? answer : value ?? null]);
+    const fields = [part, step, action, action === 'answer' ? answer : value ?? null];
+    if (action === 'preference') {
+      if (!isCardRevision(input.stateRevision)) {
+        throw new RequestError(409, 'Настройка фуриганы или шаг изменились. Откройте текущий шаг.', 'stale_furigana');
+      }
+      fields.push(input.stateRevision);
+    }
+    const signature = JSON.stringify(fields);
     const event = { requestId, expectedRevision: revision, signature, activeAnswerMs,
       ...(action === 'answer' ? { draftAnswer: { answer, draft, part } } : {}) };
     const update = store.record(lessonId, route.version, event, (saved, recordedAt) => {
       if (action !== 'preference') return applyLessonRouteAction(route, saved, input, recordedAt);
       const current = saved ?? initialLessonRoute();
       if (lessonRouteStep(route, current, part, recordedAt) !== step) return null;
-      store.setFuriganaMode(value);
+      if (!store.setFuriganaMode(value, { profileId, stateRevision: input.stateRevision })) return null;
       return { state: current };
     }, now);
-    if (!update) throw new RequestError(409, 'Шаг уже обновился. Откройте текущий шаг.');
+    if (!update) throw (action === 'preference'
+      ? new RequestError(409, 'Настройка фуриганы или шаг изменились. Откройте текущий шаг.', 'stale_furigana')
+      : new RequestError(409, 'Шаг уже обновился. Откройте текущий шаг.'));
     format = update.format;
   }
   // A retry can arrive after another device has already moved on.
@@ -2873,20 +2895,29 @@ async function localLibraryOffline(request, response) {
 async function localReadingPreferences(request) {
   const store = progress.lessonRouteProgress;
   if (!store) throw new RequestError(501, 'Настройки чтения доступны в локальном профиле.');
-  const profileId = progress.profileId();
   if (request.method === 'PUT') {
     const body = await readJson(request, 2048);
-    if (body?.profileId !== profileId) throw new RequestError(409, 'Открыт другой локальный профиль.');
-    if (!store.setFuriganaMode(body.mode)) throw new RequestError(400, 'Выберите режим фуриганы.');
-  }
-  const knownWords = new Map();
-  for (const { lessonId, version, words } of lessonRoutes.values()) {
-    const remembered = new Set(store.get(lessonId, version)?.knownWords);
-    for (const { id, term: text, reading } of words.cards) {
-      if (remembered.has(id)) knownWords.set(JSON.stringify([text, reading]), { text, reading });
+    if (!['always', 'unfamiliar', 'on-demand'].includes(body?.mode)) throw new RequestError(400, 'Выберите режим фуриганы.');
+    const profileId = progress.profileId();
+    if (body.profileId !== profileId || body.attemptContext !== attemptContext(profileId)) {
+      throw new RequestError(409, 'Профиль или настройка фуриганы изменились. Откройте материал заново.', 'stale_session');
+    }
+    if (!isCardRevision(body.stateRevision) || !store.setFuriganaMode(body.mode, { profileId, stateRevision: body.stateRevision })) {
+      throw new RequestError(409, 'Настройка фуриганы уже изменилась. Проверьте текущий режим.', 'stale_furigana');
     }
   }
-  return { profileId, mode: store.furiganaMode(), knownWords: [...knownWords.values()] };
+  return progress.readSnapshot(() => {
+    const knownWords = new Map();
+    for (const { lessonId, version, words } of lessonRoutes.values()) {
+      const remembered = new Set(store.get(lessonId, version)?.knownWords);
+      for (const { id, term: text, reading } of words.cards) {
+        if (remembered.has(id)) knownWords.set(JSON.stringify([text, reading]), { text, reading });
+      }
+    }
+    const profileId = progress.profileId();
+    return { profileId, attemptContext: attemptContext(profileId), stateRevision: progress.stateRevision(),
+      mode: store.furiganaMode(), knownWords: [...knownWords.values()] };
+  });
 }
 
 async function localLibraryExercises(request) {
@@ -3349,7 +3380,8 @@ const server = createServer(async (request, response) => {
       json(response, 200, await cardCollectionAction(request));
     } else if ((method === 'GET' || method === 'POST') && path === '/api/cards/candidates') {
       json(response, 200, await cardCandidateAction(request));
-    } else if (method === 'POST' && ['/api/cards/offline/prepare', '/api/cards/offline/review'].includes(path)) {
+    } else if (((method === 'GET' || method === 'POST') && path === '/api/cards/offline/prepare') ||
+        (method === 'POST' && path === '/api/cards/offline/review')) {
       json(response, 200, await offlineCardAction(request, path));
     } else if (method === 'POST' && ['/api/cards/reveal', '/api/cards/review', '/api/cards/correct', '/api/cards/undo'].includes(path)) {
       json(response, 200, await cardAction(request, path));
