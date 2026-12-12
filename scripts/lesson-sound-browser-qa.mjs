@@ -264,7 +264,7 @@ try {
   await phone.locator('#wishes-prompt').waitFor();
   assert.equal(await phone.locator('#wishes [data-lesson-audio], #wishes [data-lesson-reading-trigger]').count(), 0);
   const practice = phone.locator('#recovery-practice-workspace');
-  for (const id of [14, 15, 16, 17]) {
+  for (const id of [14, 15, 16, 17, 18]) {
     const block = 'practice-n4-minna-' + id + '-grammar';
     await phone.goto(server.url + '/#/recovery-practice/' + block);
     await practice.locator('.wishes-vocabulary summary').tap();
@@ -300,7 +300,7 @@ try {
   await practice.locator('[data-practice-action="start"]').tap();
   await practice.locator('.recovery-speaking').waitFor({ state: 'attached' });
   assert.equal(await practice.locator('[data-lesson-audio], [data-lesson-reading-trigger]').count(), 0);
-  console.log('Уроки 14–17. Карточки на 320 px, прослушивание задания 16 до ответа и переход к говорению без подсказок.');
+  console.log('Уроки 14–18. Карточки на 320 px, прослушивание задания 16 до ответа и переход к говорению без подсказок.');
   assert.deepEqual(errors, []);
   console.log('Урок 13. На 320 px проверены 12 слов, 10 контекстов кандзи, 12 предложений, чтение 図 в 地図 и закрытие карточек.');
   console.log('Урок meeting-plans. Проверены 8 слов, 11 кандзи, чтения 四時 и 四, наведение на ПК, касание на 320 px и три отдельных MP3.');
