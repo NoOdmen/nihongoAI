@@ -13,7 +13,7 @@ import { loadLessonRoutes } from './lib/lesson-routes.mjs';
 import { loadRecoveryEditions } from './lib/recovery-editions.mjs';
 import { applyRecoveryAction, recoveryView } from './lib/recovery-flow.mjs';
 import { gradeRecoveryPractice, publicRecoveryPractice, recoveryPracticeKey } from './lib/recovery-practice.mjs';
-import { selectRecoveryNextStep } from './lib/recovery-next-step.mjs';
+import { selectCourseContinuation, selectRecoveryNextStep } from './lib/recovery-next-step.mjs';
 import { loadRecoveryTransfers, publicRecoveryTransfer } from './lib/recovery-transfer.mjs';
 import { confirmsTopic, recentTopicProbes, supportingRecoveryPractice } from './lib/recovery-prerequisites.mjs';
 import { gradeSpeaking, openSpeakingReviews } from './lib/recovery-speaking.mjs';
@@ -735,8 +735,16 @@ async function planForMinutes(minutes, mode, reviewOnly = false) {
   const transfers = useTodayQueue && progress.transferStatus ? currentTransferSchedule() : undefined;
   const entry = progress.learningEntry?.();
   const beginnerFoundations = remainingBeginnerFoundations(entry);
-  const recoveryStep = entry?.path === 'returning'
+  let recoveryStep = entry?.path === 'returning'
     ? nextRecoveryStep(entry.previousLevel) : undefined;
+  if (!reviewOnly && entry?.path === 'beginner' && course.lessons.every(lesson => state.completed.includes(lesson.id))) {
+    const practice = progress.recoveryPracticeProgress;
+    recoveryStep = selectCourseContinuation({
+      topics: recoveryBank.topics, level: 'N5', completed: state.completed,
+      checks: recoveryTransfers.byTopic, blocks: recoveryPractice.blocks,
+      passed: practice.passed, latest: block => practice.latest(block.id, block.version),
+    });
+  }
   return buildStudyPlan({ course, state, memory: progress.cardStudyQueue?.() ?? null, minutes, mode, transfers, beginnerFoundations,
     recoveryStep, reviewOnly, guidedLessonIds: [...lessonRoutes.keys()] });
 }
@@ -1621,6 +1629,7 @@ async function localRecoveryPractice(request) {
   }
   const block = recoveryPractice.blocks.get(saving ? input?.blockId : params.get('block'));
   if (!block) throw new RequestError(404, 'Такого блока нет в программе.');
+  const context = attemptContext([profileId, block.id, block.version, block.exercise.id]);
   let latest;
   if (saving) {
     if (input.version !== block.version) throw new RequestError(409, 'Блок обновился. Откройте его ещё раз.');
@@ -1634,7 +1643,11 @@ async function localRecoveryPractice(request) {
           Boolean(block.exercise.audio) !== (block.skillId === 'listening') || !isActiveAnswerMs(activeAnswerMs))) {
       throw new RequestError(400, 'Не удалось прочитать замер времени ответа.');
     }
-    const attempt = { requestId: input.requestId, blockId: block.id, contentVersion: block.version };
+    if (input.attemptContext !== context || !Number.isSafeInteger(input.attemptRevision) || input.attemptRevision < 0) {
+      throw new RequestError(409, 'Сессия изменилась. Откройте блок ещё раз.', 'stale_session');
+    }
+    const attempt = { requestId: input.requestId, blockId: block.id, contentVersion: block.version,
+      attemptRevision: input.attemptRevision };
     if (block.exercise.spoken) {
       if (!isUuid(input.ticket) || input.answer !== undefined) throw new RequestError(400, 'Подтвердите распознанную реплику.');
       attempt.answer = 'voice:' + input.ticket;
@@ -1654,7 +1667,7 @@ async function localRecoveryPractice(request) {
       if (status === null) throw new RequestError(400, 'Введите или выберите ответ в указанном формате.');
       latest = store.record({ ...attempt, answer: input.answer, status, activeAnswerMs, answerTimeMode, playbackMs });
     }
-    if (!latest) throw new RequestError(409, 'Этот запрос уже сохранён с другим ответом.');
+    if (!latest) throw new RequestError(409, 'Ответ или блок уже изменился. Откройте блок ещё раз.', 'practice_changed');
   } else {
     latest = store.latest(block.id, block.version);
   }
@@ -1668,20 +1681,22 @@ async function localRecoveryPractice(request) {
   }
   const delayed = recoveryTransfers.byTopic.get(block.topicId);
   const delayedCheck = delayed && progress.recoveryTransferProgress.status(delayed);
-  const pilotSteps = delayed?.topicId === 'n4-plain-forms-and-plans' ? delayed.requiredBlocks : [];
-  const position = pilotSteps.findIndex(item => item.id === block.id);
-  const nextBlock = position < 0 ? null : recoveryPractice.blocks.get(pilotSteps[position + 1]?.id);
+  const steps = delayed?.requiredBlocks ?? [];
+  const position = steps.findIndex(item => item.id === block.id);
+  const next = steps.slice(position + 1).find(item => !store.passed(item));
+  const nextBlock = position < 0 ? null : recoveryPractice.blocks.get(next?.id);
   const glossary = recoveryGlossary.forBlock(block.id);
   const textAlternative = recoveryTextAlternative(block.topicId, block.skillId);
   return {
-    profileId, block: { ...publicRecoveryPractice(block), ...(glossary.length ? { glossary } : {}) },
+    profileId, attemptContext: context, attemptRevision: store.revision(block.id, block.version),
+    block: { ...publicRecoveryPractice(block), ...(glossary.length ? { glossary } : {}) },
     feedback: practiceFeedback(block, latest),
     reviews: store.reviews(block.id, block.version),
     ...(textAlternative ? { textAlternative } : {}),
     ...(recheck ? { recheck } : {}),
     ...(delayedCheck ? { delayedCheck: { topicId: delayed.topicId,
       requiredSkills: delayed.requiredBlocks.map(({ skillId }) => skillId), ...delayedCheck } } : {}),
-    ...(position >= 0 ? { route: { position: position + 1, total: pilotSteps.length,
+    ...(position >= 0 ? { route: { position: position + 1, total: steps.length,
       ...(nextBlock ? { next: { id: nextBlock.id, title: nextBlock.title } } : {}) } } : {}),
     ...(block.exercise.spoken ? { voice: voiceAvailability } : {}),
   };

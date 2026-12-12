@@ -10,7 +10,7 @@ const feedbackLabels = {
 const dateFormat = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium', timeStyle: 'short' });
 const speakingNote = '<p class="meta">Оценка содержания устного ответа. Произношение не оценивается.</p>';
 
-export function mountRecoveryPractice(root, { blockId, showExample, profileId, request, escape, glossaryButton, feedbackSource, profileChanged, onAnswer }) {
+export function mountRecoveryPractice(root, { blockId, showExample, fromCourse, sessionReturn, profileId, request, escape, glossaryButton, feedbackSource, profileChanged, onAnswer }) {
   const controller = new AbortController();
   const path = 'recovery-practice?' + new URLSearchParams({ block: blockId });
   const view = { data: null, stage: 'learn', busy: false, error: '', draft: '', pending: null, heard: false, playbackMeasure: null };
@@ -108,7 +108,18 @@ export function mountRecoveryPractice(root, { blockId, showExample, profileId, r
     const skillHref = '#/recovery/' + encodeURIComponent(data.block.skillId);
     const topicHref = canCheck ? skillHref + '?' + new URLSearchParams({ level: recheck.level, topic: recheck.id }) : null;
     const nextBlock = data.route?.next;
-    const nextHref = nextBlock ? '#/recovery-practice/' + encodeURIComponent(nextBlock.id) : null;
+    const nextHref = nextBlock ? '#/recovery-practice/' + encodeURIComponent(nextBlock.id) +
+      (fromCourse ? '?from=course' : '') : null;
+    function courseActions() {
+      const completed = feedback.status === 'correct';
+      const href = sessionReturn ? sessionReturn() : completed && nextHref ? nextHref : '#/today';
+      const label = sessionReturn ? 'К занятию Sensei' : completed && nextHref ? 'Дальше · ' + nextBlock.title : 'К дневному плану';
+      return `<div class="actions">
+          ${!completed ? '<button class="button primary" type="button" data-practice-action="start">Попробовать ещё раз</button>' : ''}
+          <a class="button ${completed ? 'primary' : 'outline'}" href="${escape(href)}">${escape(label)}</a>
+          <button class="button outline" type="button" data-practice-action="learn">К объяснению</button>
+        </div>`;
+    }
     const nextPrimary = nextHref && feedback.status === 'correct';
     return `<div class="feedback${feedback.status === 'incorrect' ? ' incorrect' : ''}" id="recovery-practice-focus" tabindex="-1">
         <p class="feedback-title">${feedbackLabels[feedback.status]}</p>
@@ -116,6 +127,7 @@ export function mountRecoveryPractice(root, { blockId, showExample, profileId, r
         ${feedback.expected ? `<p class="prompt-ja" lang="${audio ? 'ru' : 'ja'}">${escape(feedback.expected)}</p>` : ''}
         ${recoveryAudioTranscript(feedback, audio, escape)}
         ${feedback.explanation ? `<p>${escape(feedback.explanation)}</p>` : ''}
+        ${feedback.status === 'review' ? '<p>Этот вариант пока не оценён. Ответ сохранён без штрафа.</p>' : ''}
         ${feedbackSource(feedback.source)}
       </div>
       ${reviews.length ? `<details class="recovery-topics">
@@ -125,13 +137,13 @@ export function mountRecoveryPractice(root, { blockId, showExample, profileId, r
       </details>` : ''}
       ${delayedCheckNotice(data.delayedCheck, feedback)}
       ${recheck && !canCheck ? '<p class="meta">Свежие задания по этой теме закончились.</p>' : ''}
-      <div class="actions">
+      ${fromCourse ? courseActions() : `<div class="actions">
         ${nextHref ? `<a class="button ${nextPrimary ? 'primary' : 'outline'}" href="${nextHref}">Дальше · ${escape(nextBlock.title)}</a>` : ''}
         ${topicHref ? `<a class="button ${nextPrimary ? 'outline' : 'primary'}" href="${escape(topicHref)}">${recheck.active ? 'Продолжить проверку темы' : 'Проверить тему самостоятельно'}</a>` : ''}
         <a class="button ${topicHref || nextHref ? 'outline' : 'primary'}" href="${skillHref}">К оценке навыка</a>
         <button class="button outline" type="button" data-practice-action="start">Попробовать ещё раз</button>
         <button class="button outline" type="button" data-practice-action="learn">К объяснению</button>
-      </div>`;
+      </div>`}`;
   }
 
   function render(focus) {
@@ -201,7 +213,8 @@ export function mountRecoveryPractice(root, { blockId, showExample, profileId, r
       void profileChanged();
       throw Object.assign(new Error('Открыт другой профиль.'), { status: 409 });
     }
-    if (data.block?.id !== blockId || typeof data.block.version !== 'string' || !data.block.exercise ||
+    if (typeof data.attemptContext !== 'string' || !Number.isSafeInteger(data.attemptRevision) || data.attemptRevision < 0 ||
+        data.block?.id !== blockId || typeof data.block.version !== 'string' || !data.block.exercise ||
         !Array.isArray(data.reviews) || (data.feedback && !Object.hasOwn(feedbackLabels, data.feedback.status))) {
       throw new Error('Сервер вернул неполные данные блока.');
     }
@@ -259,6 +272,7 @@ export function mountRecoveryPractice(root, { blockId, showExample, profileId, r
         playbackMs = view.playbackMeasure.read();
       }
       view.pending = { profileId, blockId, version, exerciseId: exercise.id, ...response,
+        attemptContext: view.data.attemptContext, attemptRevision: view.data.attemptRevision,
         ...(activeAnswerMs === undefined ? {} : { activeAnswerMs }),
         ...(playbackMs === undefined ? {} : { playbackMs }),
         requestId: crypto.randomUUID() };

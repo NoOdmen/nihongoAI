@@ -14,6 +14,7 @@ import { applyRecoveryAction } from '../lib/recovery-flow.mjs';
 import { openRecoveryProgress } from '../lib/recovery-progress.mjs';
 import { loadSourceRegistry } from '../lib/source-registry.mjs';
 import { launch } from '../scripts/qa-server.mjs';
+import { practiceBinding } from './fixtures/recovery-practice.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const listening = 'recovery?skill=listening';
@@ -202,7 +203,7 @@ test('Аудирование адаптируется по независимы�
     const supported = await ok(server, 'recovery-practice', {
       profileId: supportingBlock.profileId, blockId: supportingBlock.block.id,
       version: supportingBlock.block.version, exerciseId: supportingBlock.block.exercise.id,
-      requestId: randomUUID(), answer: '脱いで',
+      requestId: randomUUID(), answer: '脱いで', ...practiceBinding(supportingBlock),
     });
     assert.equal(supported.feedback.status, 'correct');
     assert.deepEqual(await ok(server, 'recovery?skill=grammar'), grammarBefore);
@@ -229,6 +230,7 @@ test('Аудирование адаптируется по независимы�
     const submit = {
       profileId: available.profileId, blockId: rawBlock.id, exerciseId: rawBlock.exercise.id,
       version: available.block.version, requestId: randomUUID(), answer: rawBlock.exercise.answers[0],
+      ...practiceBinding(available),
     };
     const [checked, replay] = await Promise.all([
       ok(server, 'recovery-practice', submit), ok(server, 'recovery-practice', submit),
@@ -244,8 +246,10 @@ test('Аудирование адаптируется по независимы�
 
     await server.stop();
     server = await launch(root, profile);
-    assert.deepEqual(await ok(server, practicePath), checked);
-    assert.deepEqual(await ok(server, 'recovery-practice', submit), checked);
+    const restored = await ok(server, practicePath);
+    assert.deepEqual(restored, { ...checked, attemptContext: restored.attemptContext });
+    const replayAfterRestart = { ...submit, ...practiceBinding(restored) };
+    assert.deepEqual(await ok(server, 'recovery-practice', replayAfterRestart), restored);
     assert.deepEqual(await ok(server, listening), completed);
     assert.deepEqual(await ok(server, readingPath), reading);
 
@@ -322,13 +326,14 @@ async function checkListeningRecheck({ level, topicId, previousVersion, original
     assert.equal((await ok(server, scopedPath)).target.remaining, 2);
 
     const practiceBlock = blocks.find(block => block.topicId === topicId);
-    const { profileId, block } = await ok(server, 'recovery-practice?block=' + practiceBlock.id);
+    const practice = await ok(server, 'recovery-practice?block=' + practiceBlock.id);
+    const { profileId, block } = practice;
     assertHidden(block.exercise, ['answers', 'explanation', 'transcript']);
     assertPublicAudio(block.exercise.audio, practiceBlock.exercise.audio);
     assert.ok(newQuestions.every(({ audio }) => audio.sha256 !== practiceBlock.exercise.audio.sha256));
     const practiced = await ok(server, 'recovery-practice', {
       profileId, blockId: block.id, exerciseId: block.exercise.id, version: block.version,
-      requestId: randomUUID(), answer: practiceBlock.exercise.answers[0],
+      requestId: randomUUID(), answer: practiceBlock.exercise.answers[0], ...practiceBinding(practice),
     });
     assert.equal(practiced.feedback.status, 'correct');
     assert.equal(practiced.recheck?.remaining, 2);

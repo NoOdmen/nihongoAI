@@ -6,6 +6,7 @@ import { join, resolve } from 'node:path';
 import test from 'node:test';
 import { recoveryTextFiles } from '../lib/recovery-editions.mjs';
 import { launch } from '../scripts/qa-server.mjs';
+import { practiceBinding } from './fixtures/recovery-practice.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const pathForSkill = skill => 'recovery?' + new URLSearchParams({ skill });
@@ -39,8 +40,10 @@ function startCommand(view, changes) {
   return command(view, 'start', { version: view.startVersion, revision: view.startRevision, ...changes });
 }
 
-function practiceCommand({ profileId, block }, answer) {
-  return { profileId, blockId: block.id, exerciseId: block.exercise.id, version: block.version, requestId: randomUUID(), answer };
+function practiceCommand(view, answer) {
+  const { profileId, block } = view;
+  return { profileId, blockId: block.id, exerciseId: block.exercise.id, version: block.version,
+    requestId: randomUUID(), answer, ...practiceBinding(view) };
 }
 
 test('Правильная практика N4 открывает явную проверку той же темы, включая последний активный вопрос', async () => {
@@ -69,7 +72,8 @@ test('Правильная практика N4 открывает явную п�
     assert.equal(review.feedback.status, 'review');
     assert.equal(Object.hasOwn(review, 'recheck'), false);
 
-    const correctInput = practiceCommand(clean, source.exercise.answers[0]);
+    const ready = await call(server, practicePath);
+    const correctInput = practiceCommand(ready, source.exercise.answers[0]);
     const practiced = await call(server, 'recovery-practice', correctInput);
     assert.equal(practiced.feedback.status, 'correct');
     const topic = { id: source.topicId, title: clean.block.topicTitle, level: 'N4' };
@@ -108,7 +112,8 @@ test('Правильная практика N4 открывает явную п�
         if (seen.size === remaining) {
           await server.stop();
           server = await launch(root, profile);
-          assert.deepEqual(await call(server, practicePath), offered);
+          const restored = await call(server, practicePath);
+          assert.deepEqual(restored, { ...offered, attemptContext: restored.attemptContext });
           const resumed = await call(server, skillPath);
           assert.deepEqual(resumed.question, view.question);
           assert.deepEqual(resumed.targetTopic, topic);
@@ -125,7 +130,7 @@ test('Правильная практика N4 открывает явную п�
     assert.equal(seen.size, remaining);
     const exhausted = await call(server, practicePath);
     assert.deepEqual(exhausted.recheck, { ...topic, remaining: 0, active: false });
-    assert.deepEqual(await call(server, 'recovery-practice', correctInput), exhausted);
+    assert.deepEqual(await call(server, 'recovery-practice', { ...correctInput, ...practiceBinding(exhausted) }), exhausted);
     const final = await call(server, 'progress/export');
     assert.deepEqual(final.recoveryPractice, afterPractice.recoveryPractice);
     assert.equal(final.recovery.sessions.length, 2);

@@ -230,9 +230,14 @@ try {
     practiceRows.push({ version, blockId: block.id, exerciseId: block.exercise.id,
       answer: block.exercise.answers[0], requestId: randomUUID() });
   }
-  const { profileId } = await (await page.request.get(server.url + '/api/session')).json();
   for (const practiceRow of practiceRows) {
-    const response = await page.request.post(server.url + '/api/recovery-practice', { data: { profileId, ...practiceRow } });
+    const practiceUrl = server.url + '/api/recovery-practice';
+    const opened = await page.request.get(practiceUrl, { params: { block: practiceRow.blockId } });
+    assert.ok(opened.ok());
+    const { profileId, attemptContext, attemptRevision } = await opened.json();
+    const response = await page.request.post(practiceUrl, {
+      data: { ...practiceRow, profileId, attemptContext, attemptRevision },
+    });
     assert.ok(response.ok());
     assert.equal((await response.json()).feedback.status, 'correct');
   }

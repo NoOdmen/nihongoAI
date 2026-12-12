@@ -14,6 +14,7 @@ import { applyRecoveryAction } from '../lib/recovery-flow.mjs';
 import { openRecoveryProgress } from '../lib/recovery-progress.mjs';
 import { loadSourceRegistry } from '../lib/source-registry.mjs';
 import { launch } from '../scripts/qa-server.mjs';
+import { practiceBinding } from './fixtures/recovery-practice.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const catalogs = await Promise.all(recoveryTextFiles.map(async file => JSON.parse(await readFile(join(root, 'knowledge', file), 'utf8'))));
@@ -347,7 +348,9 @@ async function checkTopicRecovery({ topicId, oldVersion, oldTopicId, unlistedAns
     for (const { id, recoveryPracticeId } of topic.skills.filter(skill => skills.includes(skill.id))) {
       const practiceFile = catalogs.find(catalog => catalog.blocks?.some(block => block.id === recoveryPracticeId));
       const authored = practiceFile.blocks.find(block => block.id === recoveryPracticeId);
-      const { block, profileId, feedback } = await ok(server, 'recovery-practice?block=' + recoveryPracticeId);
+      const practicePath = 'recovery-practice?block=' + recoveryPracticeId;
+      let practice = await ok(server, practicePath);
+      const { block, profileId, feedback } = practice;
       assert.equal(feedback, null);
       assert.equal(block.skillId, id);
       assert.equal(block.topicId, topicId);
@@ -355,12 +358,13 @@ async function checkTopicRecovery({ topicId, oldVersion, oldTopicId, unlistedAns
       const savePractice = { blockId: block.id, version: block.version, exerciseId: block.exercise.id, profileId };
       if (id === 'writing') {
         const unlisted = await ok(server, 'recovery-practice', { ...savePractice, requestId: randomUUID(),
-          answer: unlistedAnswer });
+          answer: unlistedAnswer, ...practiceBinding(practice) });
         assert.equal(unlisted.feedback.status, 'review');
         assert.equal(Object.hasOwn(unlisted.feedback, 'expected'), false);
+        practice = await ok(server, practicePath);
       }
       const saved = await ok(server, 'recovery-practice', { ...savePractice, requestId: randomUUID(),
-        answer: authored.exercise.answers.at(-1) });
+        answer: authored.exercise.answers.at(-1), ...practiceBinding(practice) });
       assert.equal(saved.feedback.status, 'correct');
       assert.equal(saved.recheck.remaining, 4);
       const used = new Set([authored.exercise.id]);

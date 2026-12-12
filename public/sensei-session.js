@@ -138,7 +138,9 @@ export function studyStep(step, course) {
     return { href: path + (params.size ? '?' + params : ''), label };
   }
   if (kind === 'recovery-practice' && idPattern.test(blockId ?? '')) {
-    return { href: '#/recovery-practice/' + blockId, label: 'Открыть практику' };
+    return action === 'course'
+      ? { href: '#/recovery-practice/' + blockId + '?from=course', label: 'Продолжить курс' }
+      : { href: '#/recovery-practice/' + blockId, label: 'Открыть практику' };
   }
   if (kind === 'recovery-check' && idPattern.test(skillId ?? '')) {
     const scope = idPattern.test(topicId ?? '') && /^N[1-5]$/u.test(level ?? '')

@@ -37,11 +37,11 @@ export function mountRecovery(root, { skillId, preferredLevel, preferredTopic, p
   function status(result) {
     if (result?.targetTopic) return 'Проверка темы «' + result.targetTopic.title + '» · ' + result.targetTopic.level;
     if (allSkipped(result)) {
-      return result.highestSupportedLevel ? 'Все задания пропущены · ранее подтверждён диапазон ' + result.highestSupportedLevel
+      return result.highestSupportedLevel ? 'Все задания пропущены · прежний ориентир сложности ' + result.highestSupportedLevel
         : 'Все задания пропущены';
     }
-    return result?.highestSupportedLevel ? 'Есть два независимых верных ответа в диапазоне ' + result.highestSupportedLevel
-      : 'Пока мало подтверждённых ответов';
+    return result?.highestSupportedLevel ? 'Ориентир для следующих заданий · ' + result.highestSupportedLevel
+      : 'Пока мало ответов для выбора сложности';
   }
 
   function skillOverview(skill) {
@@ -172,7 +172,7 @@ export function mountRecovery(root, { skillId, preferredLevel, preferredTopic, p
           : fallbackHref;
         const reason = { gap: 'к разбору', prerequisite: 'предпосылка',
           'further-check': check?.remaining === 0 ? 'свежих заданий для проверки пока нет' : 'следующая проверка',
-          continue: 'подтверждённый диапазон', 'uncovered-prerequisite': 'для этого навыка нет отдельной пробы' }[block.reason];
+          continue: 'предварительный ориентир сложности', 'uncovered-prerequisite': 'для этого навыка нет отдельной пробы' }[block.reason];
         return `<li>${link ? `<a class="text-link" href="${escape(href)}">${label}</a>` : label}
           ${reason && (link || block.reason === 'uncovered-prerequisite') ? `<span class="meta"> · ${reason}</span>` : ''}</li>`;
       }).join('')}</ul>
@@ -198,7 +198,7 @@ export function mountRecovery(root, { skillId, preferredLevel, preferredTopic, p
     const hasContinuation = result.recommendedBlocks?.some(block => block.reason === 'continue');
     const note = result.targetTopic ? 'Результат относится к этой теме. Общий диапазон навыка оценивается отдельно.'
       : allSkipped(result) ? 'Пропуски сохранены. Можно начать проверку снова.'
-        : 'Оценка относится к проверенным заданиям этого навыка.';
+        : 'Эти ответы помогают выбрать сложность. Самостоятельное применение проверяется на новой задаче без подсказки, удержание — после перерыва.';
     return `<p><strong>${escape(status(result))}</strong></p>
       <p class="meta">${note}</p>
       ${result.checkedBands?.length ? `<ul class="recovery-bands">${result.checkedBands.map(band => `<li>

@@ -109,9 +109,16 @@ test('после трёх уроков новые карточки доступ�
     }
 
     const before = await request('progress/export');
-    const optional = async () => {
+    const optional = async (continuing = false) => {
       const today = await request('study-plan?mode=today');
       const sensei = await request('sensei-session');
+      if (continuing) {
+        assert.equal(today.steps[0].action, 'course');
+        assert.deepEqual(sensei.steps[0], today.steps[0]);
+        assert.equal(today.optionalCards.kind, 'new-cards');
+        assert.deepEqual(sensei.optionalCards, today.optionalCards);
+        return today.optionalCards.limit;
+      }
       assert.deepEqual(today.steps, []);
       assert.deepEqual(sensei.ending, today.ending);
       assert.equal(today.ending.step.kind, 'new-cards');
@@ -120,7 +127,7 @@ test('после трёх уроков новые карточки доступ�
     assert.equal(await optional(), 3);
     assert.deepEqual(await request('progress/export'), before);
     await request('learning-entry', 'PUT', { profileId, path: 'beginner', previousLevel: null });
-    assert.equal(await optional(), 3);
+    assert.equal(await optional(true), 3);
     await request('learning-entry', 'PUT', { profileId, path: 'returning', previousLevel: 'N5' });
     for (const path of ['study-plan?mode=today', 'sensei-session']) {
       const planned = await request(path);
@@ -132,7 +139,7 @@ test('после трёх уроков новые карточки доступ�
     const { cards } = await request('cards?new=1');
     assert.equal(cards.length, 3);
     await request('cards/candidates', 'POST', { requestId: randomUUID(), action: 'set-limit', dailyLimit: 1 });
-    assert.equal(await optional(), 1);
+    assert.equal(await optional(true), 1);
     assert.equal((await request('cards?new=1')).cards.length, 1);
     const responses = await Promise.all(cards.slice(0, 2).map(async ({ id, revision, contentVersion }) => {
       const input = { requestId: randomUUID(), cardId: id, revision, contentVersion, rating: 'good', newPractice: true };
@@ -144,8 +151,9 @@ test('после трёх уроков новые карточки доступ�
     assert.equal((await request('cards?new=1')).cards.length, 0);
     assert.equal((await request('cards?due=1')).cards.length, 0);
     const closed = await request('study-plan?mode=today');
-    assert.equal(closed.ending.status, 'limit');
-    assert.equal(closed.ending.nextAt, [accepted.body.card.dueAt, closed.transfers.nextDueAt].sort()[0]);
+    assert.equal(closed.steps[0].action, 'course');
+    assert.equal(closed.optionalCards, undefined);
+    assert.equal(closed.nextAt, [accepted.body.card.dueAt, closed.transfers.nextDueAt].sort()[0]);
     assert.equal((await request('progress/export')).memory.reviews.length, 1);
   } finally {
     await server?.stop();
@@ -217,6 +225,7 @@ test('Сегодня после очереди продолжает оценку
     const practiced = await request('recovery-practice', 'POST', {
       profileId, blockId: block.id, exerciseId: block.exercise.id, version: visible.block.version,
       requestId: randomUUID(), answer: block.exercise.answers[0],
+      attemptContext: visible.attemptContext, attemptRevision: visible.attemptRevision,
     });
     assert.equal(practiced.feedback.status, 'correct');
     const recheckStep = await currentStep();

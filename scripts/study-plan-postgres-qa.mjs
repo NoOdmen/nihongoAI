@@ -77,6 +77,8 @@ try {
     /настройки аудирования Sensei/u);
   assert.throws(() => second.importHistory({ ...exported, transfers: { attempts: [{ contentVersion: 'sensei-repair-v1' }] } }),
     /проверки разбора ошибок Sensei/u);
+  assert.throws(() => second.importHistory({ ...exported, foundations: { attempts: [{}] },
+    preferences: { ...exported.preferences, learningEntry: { path: 'beginner' } } }), /каны.*выбор маршрута/u);
   assert.deepEqual(await second.exportHistory(), secondBeforeImport);
   await second.importHistory(exported);
   assert.equal(await second.studyMinutes(), 20);
@@ -127,6 +129,13 @@ try {
   assert.equal(await second.importHistory(timedHistory), 0);
   assert.deepEqual(period.summarize(await second.studyActivity(period)), activity);
   console.log('PostgreSQL: сводка и выборки темпа за 7 и 30 дней сохраняются при переносе и повторном импорте истории.');
+
+  const retry = { requestId: randomUUID(), exerciseId, mode: 'lesson', correct: true,
+    assessment: { entered: '七時', status: 'correct' } };
+  const before = (await first.exportHistory()).attempts.length;
+  assert.deepEqual(await Promise.all([first.record(retry), first.record(retry)]), [true, true]);
+  assert.equal(await first.record({ ...retry, assessment: { ...retry.assessment, entered: '７時' } }), false);
+  assert.equal((await first.exportHistory()).attempts.length, before + 1);
 
   const provider = { type: 'simulated', units: 6, async answer() {
     await delay(50);

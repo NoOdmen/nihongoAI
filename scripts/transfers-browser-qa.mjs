@@ -45,6 +45,14 @@ async function record(exercise, answer = exercise.answers[0]) {
   return submitAttempt(server.url, { exerciseId: exercise.id, mode: 'lesson', answer, requestId: randomUUID() });
 }
 
+async function recordRecoveryPractice(block, version, requestId) {
+  const { profileId, attemptContext, attemptRevision } = await api('recovery-practice?' + new URLSearchParams({ block: block.id }));
+  return api('recovery-practice', 'POST', {
+    profileId, version, blockId: block.id, exerciseId: block.exercise.id, answer: block.exercise.answers[0],
+    requestId, attemptContext, attemptRevision,
+  });
+}
+
 async function finishLesson(lesson) {
   for (const exercise of lesson.exercises) {
     assert.equal((await record(exercise)).result.correct, true);
@@ -206,12 +214,10 @@ try {
   await button('Проверить ответ').press('Enter');
   const delayed = page.locator('[data-recovery-delayed-check]');
   await delayed.getByText('Письменная проверка откроется через три дня после успешной практики грамматики, чтения и письма по теме.').waitFor();
-  const { profileId } = await api('session');
   for (const skill of ['grammar', 'reading']) {
     const catalog = JSON.parse(await readFile(join(root, 'knowledge', 'recovery-n5-reference-' + skill + '.json'), 'utf8'));
     const [block] = catalog.blocks;
-    await api('recovery-practice', 'POST', { profileId, version: catalog.version, blockId: block.id,
-      exerciseId: block.exercise.id, answer: block.exercise.answers[0], requestId: randomUUID() });
+    await recordRecoveryPractice(block, catalog.version, randomUUID());
   }
   await page.reload();
   await delayed.locator('time').waitFor();
@@ -271,8 +277,7 @@ try {
       const [block] = catalog.blocks;
       const requestId = randomUUID();
       practiceIds.push(requestId);
-      await api('recovery-practice', 'POST', { profileId, version: catalog.version, blockId: block.id,
-        exerciseId: block.exercise.id, answer: block.exercise.answers[0], requestId });
+      await recordRecoveryPractice(block, catalog.version, requestId);
     }
     {
       using database = new DatabaseSync(join(profile, progressFilename));

@@ -16,6 +16,7 @@ import { applyRecoveryAction } from '../lib/recovery-flow.mjs';
 import { recoveryPracticeKey } from '../lib/recovery-practice.mjs';
 import { loadSourceRegistry } from '../lib/source-registry.mjs';
 import { launch } from '../scripts/qa-server.mjs';
+import { practiceBinding } from './fixtures/recovery-practice.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 
@@ -76,7 +77,7 @@ test('Устный ответ требует подтверждения, а пр
     assert.equal(blockView.voice.transcription, false);
     assert.equal(blockView.feedback, null);
     const practice = { profileId: intro.profileId, version: blockView.block.version, blockId: blockView.block.id,
-      requestId: randomUUID(), exerciseId: blockView.block.exercise.id };
+      requestId: randomUUID(), exerciseId: blockView.block.exercise.id, ...practiceBinding(blockView) };
     await api(server, 'recovery-practice', { ...practice, answer: '京都出身です' }, 400);
     await api(server, 'recovery-practice', { ...practice, ticket: randomUUID() }, 409);
     assert.deepEqual(await api(server, speaking), activeBefore);

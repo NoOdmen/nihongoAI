@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import test from 'node:test';
 import { launch } from '../scripts/qa-server.mjs';
+import { practiceBinding } from './fixtures/recovery-practice.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 
@@ -48,6 +49,7 @@ test('Блок из карты принимает проверенный вар�
     const request = {
       profileId: practice.profileId, blockId: item.id, exerciseId: practice.block.exercise.id,
       version: practice.block.version, requestId: randomUUID(), answer: item.exercise.answers[1], activeAnswerMs: 4800,
+      ...practiceBinding(practice),
     };
     assert.equal((await call(server, submitPath, { ...request, activeAnswerMs: 0 })).status, 400);
     const [valid, replay] = await Promise.all([ok(server, submitPath, request), ok(server, submitPath, request)]);
@@ -59,13 +61,16 @@ test('Блок из карты принимает проверенный вар�
     assert.equal((await call(server, submitPath, { ...request, answer: 'ちがう答えです' })).status, 409);
 
     const alternative = 'この文章の書き方について確認したいです。';
+    const fresh = await ok(server, getPath);
     const pending = await ok(server, submitPath, {
-      ...request, requestId: randomUUID(), answer: alternative, activeAnswerMs: undefined,
+      ...request, requestId: randomUUID(), answer: alternative, activeAnswerMs: undefined, ...practiceBinding(fresh),
     });
     assert.equal(pending.feedback.status, 'review');
     assert.equal(Object.hasOwn(pending.feedback, 'expected'), false);
     assert.equal(pending.reviews[0].answer, alternative);
-    assert.equal((await call(server, submitPath, { ...request, requestId: randomUUID(), answer: 'no Japanese' })).status, 400);
+    const current = await ok(server, getPath);
+    const invalid = { ...request, requestId: randomUUID(), answer: 'no Japanese', ...practiceBinding(current) };
+    assert.equal((await call(server, submitPath, invalid)).status, 400);
 
     const after = await ok(server, 'progress/export');
     for (const key of ['attempts', 'memory', 'preferences', 'recovery']) assert.deepEqual(after[key], before[key]);

@@ -9,6 +9,7 @@ import { progressFilename } from '../lib/profile.mjs';
 import { recoveryTextFiles } from '../lib/recovery-editions.mjs';
 import { openRecoveryPracticeProgress } from '../lib/recovery-practice-progress.mjs';
 import { launch } from '../scripts/qa-server.mjs';
+import { practiceBinding } from './fixtures/recovery-practice.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const workloadPath = 'n5-workload?timeZone=Asia%2FKrasnoyarsk';
@@ -117,7 +118,7 @@ test('Сводка N5 ведёт от независимой ошибки к б�
     assert.ok(block);
     const practiceInput = {
       profileId, blockId: block.id, exerciseId: practice.block.exercise.id, version: practice.block.version,
-      requestId: randomUUID(), answer: block.exercise.answers[0],
+      requestId: randomUUID(), answer: block.exercise.answers[0], ...practiceBinding(practice),
     };
     const practiced = await call(server, 'recovery-practice', practiceInput);
     assert.equal(practiced.feedback.status, 'correct');
@@ -206,10 +207,11 @@ test('Сводка N5 считает отложенную проверку те�
     const practiceRequests = [];
     const correctAt = [];
     for (const [index, published] of authored.entries()) {
-      const { block } = await call(server, 'recovery-practice?block=' + encodeURIComponent(published.id));
+      const view = await call(server, 'recovery-practice?block=' + encodeURIComponent(published.id));
+      const { block } = view;
       const input = {
         profileId, blockId: block.id, exerciseId: block.exercise.id, version: block.version,
-        requestId: randomUUID(), answer: published.exercise.answers[0],
+        requestId: randomUUID(), answer: published.exercise.answers[0], ...practiceBinding(view),
       };
       const outcome = await call(server, 'recovery-practice', input);
       assert.equal(outcome.feedback.status, 'correct');

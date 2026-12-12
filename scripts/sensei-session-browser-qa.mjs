@@ -314,6 +314,64 @@ async function optionalCardsScenario(page, course) {
   await assertSessionBudget(page, 60, 59);
 }
 
+async function continuationScenario(page, course) {
+  const { profileId } = await api('session');
+  const select = await fetch(server.url + '/api/learning-entry', {
+    method: 'PUT', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ profileId, path: 'beginner', previousLevel: null }),
+  });
+  assert.equal(select.status, 200);
+  for (const lesson of course.lessons) for (const exercise of lesson.exercises) {
+    await submitAttempt(server.url, { requestId: crypto.randomUUID(), exerciseId: exercise.id,
+      mode: 'lesson', answer: exercise.answers[0] });
+  }
+  const route = '#/recovery-practice/practice-n5-identity-grammar?from=course';
+  for (const [hash, selector] of [['#/', '#home-next-step'], ['#/plan', '#plan-steps'], ['#/today', '#plan-steps']]) {
+    await page.goto(server.url + '/' + hash);
+    await page.locator(selector + ' a[href="' + route + '"]').waitFor();
+    await assertWidth(page, 320);
+  }
+  await page.getByRole('link', { name: /Дополнительно · Новые карточки/u }).waitFor();
+  await openSession(page);
+  await use(sessionNext(page));
+  await heading(page, 'Практика по теме').waitFor();
+  await use(page.locator('[data-sensei-session-back]'));
+  await assertSessionBudget(page, 60, 60);
+  await use(sessionNext(page));
+  const workspace = page.locator('#recovery-practice-workspace');
+  const answer = async value => {
+    await use(button(workspace, 'Попробовать'));
+    if (typeof value === 'string') await workspace.getByRole('radio', { name: value, exact: true }).check();
+    else await workspace.getByLabel('Ваш ответ').fill(value.text);
+    await use(button(workspace, 'Проверить ответ'));
+    await workspace.getByText('Верно', { exact: true }).waitFor();
+  };
+  await answer('も・じゃありません');
+  await use(workspace.getByRole('link', { name: 'К занятию Sensei' }));
+  const plan = await assertSessionBudget(page, 60, 58);
+  assert.equal(plan.steps[0].skillId, 'reading');
+  const desktop = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  try {
+    await desktop.goto(server.url + '/#/today');
+    await use(desktop.locator('[data-today-primary]'));
+    await desktop.getByText(/Блок 2 из 3/u).waitFor();
+    await use(button(desktop, 'Попробовать'));
+    await desktop.getByRole('radio', { name: 'Тай и Ан', exact: true }).check();
+    await use(button(desktop, 'Проверить ответ'));
+    await desktop.getByRole('link', { name: /Дальше · Представить себя/u }).waitFor();
+  } finally { await desktop.close(); }
+  await page.goto(server.url + '/#/today');
+  await use(page.locator('[data-today-primary]'));
+  await page.reload();
+  await workspace.getByText(/Блок 3 из 3/u).waitFor();
+  await answer({ text: '先生じゃありません。生徒です。' });
+  await workspace.locator('[data-recovery-delayed-check] time').waitFor();
+  await use(workspace.getByRole('link', { name: 'К дневному плану' }));
+  await page.locator('[data-today-primary]').waitFor();
+  assert.ok(!(await page.locator('[data-today-primary]').getAttribute('href')).includes('practice-n5-identity'));
+  await assertWidth(page, 320);
+}
+
 async function backlogScenario(page, profile) {
   const past = new Date(Date.now() - 8 * 86_400_000);
   {
@@ -355,7 +413,7 @@ try {
   browser = await chromium.launch({ executablePath: process.env.NIHONGO_BROWSER, headless: true });
   const scenarios = [[320, page => diagnosticScenario(page, course.diagnostic)],
     [390, page => guidedScenario(page, course.diagnostic)], [1280, foundationsScenario],
-    [390, page => optionalCardsScenario(page, course)], [390, backlogScenario]];
+    [390, page => optionalCardsScenario(page, course)], [390, backlogScenario], [320, page => continuationScenario(page, course)]];
   for (const [index, [width, scenario]] of scenarios.entries()) {
     const profile = join(workspace, `profile-${index}`);
     server = await launch(build, profile);

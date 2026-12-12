@@ -165,7 +165,9 @@ try {
   await page.reload();
   await assertReview();
   await assertNoOverflow();
-  assert.deepEqual(await api(apiPath), savedReview);
+  const restoredReview = await api(apiPath);
+  assert.notEqual(restoredReview.attemptContext, savedReview.attemptContext);
+  assert.deepEqual(restoredReview, { ...savedReview, attemptContext: restoredReview.attemptContext });
 
   const exported = await api('progress/export');
   const { recoveryPractice, ...unchanged } = exported;

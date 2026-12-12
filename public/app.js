@@ -926,6 +926,7 @@ function planContent(active) {
   const { durations, minutes, usedMinutes, remainingMinutes, steps, deferred, nextDueAt, transfers, nextLesson, nextRecovery, ending } = active.data;
   const today = active.page === 'today';
   const endingView = today && ending ? studyEnding(ending, course) : null;
+  const optionalCards = today && active.data.optionalCards && studyStep(active.data.optionalCards, course);
   const recoveryLink = today && nextRecovery ? studyStep(nextRecovery, course) : null;
   const evolving = steps.some(step => ['foundations', 'diagnostic', 'recovery-check', 'recovery-practice'].includes(step.kind));
   return `${today ? '' : `<section class="plan-budget" aria-labelledby="plan-budget-title">
@@ -951,6 +952,7 @@ function planContent(active) {
     </li>`).join('')}</ol>` : `<p id="plan-steps">${escape(endingView?.text ?? 'На сейчас шагов нет.')}</p>
       ${endingView?.href ? `<a class="button primary" href="${escape(endingView.href)}" data-today-primary>${escape(endingView.label)}</a>` : ''}`}
     ${evolving ? '<p class="meta">После ответа план дополнится по результату.</p>' : ''}
+    ${optionalCards ? `<p><a class="text-link" href="${escape(optionalCards.href)}">Дополнительно · Новые карточки (${format(active.data.optionalCards.limit)})</a></p>` : ''}
   </section>
   ${recoveryLink ? `<p id="today-next-recovery">Следующий шаг <a class="text-link" href="${escape(recoveryLink.href)}">${cardText(nextRecovery.title)}</a></p>` : ''}
   ${today && nextLesson ? `<p id="today-next-lesson">Следующая тема <a class="text-link" href="${escape(lessonLink(nextLesson))}">${cardText(nextLesson.title)}</a></p>` : ''}
@@ -1681,6 +1683,9 @@ function recoveryPage() {
 }
 
 function recoveryPracticePage() {
+  if (route.fromCourse) return `${route.sessionBudget ? '' : '<a class="text-link back" href="#/today">К дневному плану</a>'}
+    <header class="page-heading"><h1 tabindex="-1">Практика по теме</h1></header>
+    <div id="recovery-practice-workspace"><p role="status">Загружаем учебный блок…</p></div>`;
   return `<a class="text-link back" href="#/recovery">Оценка по навыкам</a>
     <header class="page-heading"><h1 tabindex="-1">Восстановление навыка</h1></header>
     <div id="recovery-practice-workspace"><p role="status">Загружаем учебный блок…</p></div>`;
@@ -1753,7 +1758,7 @@ function readRoute() {
   if (page === 'recovery') return { page, skillId: /^[a-z]+$/u.test(id ?? '') ? id : '',
     preferredLevel: params.get('level'), preferredTopic: /^[a-z][a-z0-9-]*$/u.test(params.get('topic') ?? '') ? params.get('topic') : null };
   if (page === 'recovery-practice') return { page, blockId: /^[a-z][a-z0-9-]+$/u.test(id ?? '') ? id : '',
-    showExample: params.get('view') === 'example' };
+    fromCourse: params.get('from') === 'course', showExample: params.get('view') === 'example' };
   if (page === 'phonetics') {
     const sample = params.get('sample');
     const from = params.get('from');
@@ -2087,6 +2092,8 @@ function render(focus = true) {
   }
   if (page === 'recovery-practice') {
     closeRecoveryPractice = mountRecoveryPractice(main.querySelector('#recovery-practice-workspace'), {
+      fromCourse: route.fromCourse,
+      sessionReturn: sessionBudget ? () => senseiSessionHref(senseiBalance(sessionProfile, sessionBudget)) : null,
       blockId: route.blockId, showExample: route.showExample, profileId: offline.profileId, request, escape, glossaryButton, feedbackSource, onAnswer,
       profileChanged: () => loadAppSession().catch(() => {}),
     });

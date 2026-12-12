@@ -137,6 +137,7 @@ try {
   await page.getByRole('button', { name: 'Я уже изучал японский', exact: true }).click();
   await page.getByLabel('Прошлый уровень', { exact: true }).selectOption('N3');
   await page.getByRole('button', { name: 'Сохранить маршрут', exact: true }).click();
+  await page.getByText('Выбрать другой шаг', { exact: true }).click();
   await page.getByRole('link', { name: 'Проверить навыки', exact: true }).click();
   await grammar().click();
   await step('Начать проверку').waitFor();
@@ -192,12 +193,13 @@ try {
     await advance();
   }
   await step('Результаты проверки').waitFor();
-  await area().getByText('Есть два независимых верных ответа в диапазоне N5', { exact: true }).first().waitFor();
+  await area().getByText('Ориентир для следующих заданий · N5', { exact: true }).first().waitFor();
   const firstFinished = await api();
   const firstRun = firstFinished.result;
   const firstHistory = firstFinished.history[0];
   assert.equal(firstFinished.history.length, 1);
   assert.equal(firstRun.highestSupportedLevel, 'N5');
+  await area().getByText(/Самостоятельное применение проверяется на новой задаче без подсказки/u).waitFor();
   const band = firstRun.checkedBands.find(item => item.level === 'N4');
   const skippedInN4 = firstRun.attempts.filter(item => item.level === 'N4' && item.status === 'skipped');
   assert.ok(skippedInN4.some(item => item.exerciseId === skipped.id));
@@ -247,7 +249,7 @@ try {
   await page.setViewportSize({ width: 320, height: 844 });
   const grammarCard = area().getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Грамматика', exact: true }) });
   const grammarGeneral = grammarCard.locator('[data-recovery-general]').filter({
-    hasText: 'Последняя общая проверка · Все задания пропущены · ранее подтверждён диапазон N5',
+    hasText: 'Последняя общая проверка · Все задания пропущены · прежний ориентир сложности N5',
   });
   const topicRoute = '#/recovery/grammar?level=N5&topic=introductions';
   await page.goto(server.url + '/' + topicRoute);
@@ -322,7 +324,7 @@ try {
     await advance('reading');
   }
   await step('Результаты проверки', 'reading').waitFor();
-  await area().getByText('Все задания пропущены · ранее подтверждён диапазон N1', { exact: true }).waitFor();
+  await area().getByText('Все задания пропущены · прежний ориентир сложности N1', { exact: true }).waitFor();
   assert.equal(await level().inputValue(), 'N1');
   await level().selectOption('N3');
   await button('Проверить ещё раз').press('Enter');

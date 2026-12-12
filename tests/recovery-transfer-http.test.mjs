@@ -6,6 +6,7 @@ import { join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { launch } from '../scripts/qa-server.mjs';
+import { practiceBinding } from './fixtures/recovery-practice.mjs';
 import { backupProfile, restoreProfile } from '../lib/backup.mjs';
 import { progressFilename } from '../lib/profile.mjs';
 
@@ -54,16 +55,19 @@ test('Отложенная проверка N5 после трёх блоков 
 
     const firstPractice = [];
     for (const [index, published] of blocks.entries()) {
-      const { block } = await get('recovery-practice?block=' + published.id);
+      const path = 'recovery-practice?block=' + published.id;
+      const view = await get(path);
+      const { block } = view;
       const payload = {
         profileId, blockId: block.id, version: block.version, exerciseId: block.exercise.id,
-        requestId: randomUUID(), answer: published.exercise.answers[0],
+        requestId: randomUUID(), answer: published.exercise.answers[0], ...practiceBinding(view),
       };
       if (published.skillId === 'writing') {
         const unlisted = await post('recovery-practice', { ...payload, requestId: randomUUID(),
           answer: '私にはそう見えます。' });
         assert.equal(unlisted.feedback.status, 'review');
         assert.equal(unlisted.delayedCheck.status, 'locked');
+        Object.assign(payload, practiceBinding(await get(path)));
       }
       const outcome = await post('recovery-practice', payload);
       firstPractice.push({ ...payload, at: outcome.feedback.createdAt });
@@ -78,7 +82,11 @@ test('Отложенная проверка N5 после трёх блоков 
     assert.equal((await get(today)).transfers.nextDueAt, waiting.dueAt);
     assert.ok(!(await get(today)).steps.some(step => step.kind === 'transfers'));
     await post('transfers', { ...attempt, requestId: randomUUID() }, 409);
-    const repeatPractice = await post('recovery-practice', { ...firstPractice[2], requestId: randomUUID() });
+    const repeatedBlock = firstPractice[2];
+    const ready = await get('recovery-practice?block=' + repeatedBlock.blockId);
+    const repeatPractice = await post('recovery-practice', {
+      ...repeatedBlock, requestId: randomUUID(), ...practiceBinding(ready),
+    });
     assert.equal(repeatPractice.delayedCheck.dueAt, waiting.dueAt);
 
     await server.stop();
@@ -199,11 +207,12 @@ test('Двенадцать проверок N5 делят бюджет «Сег�
     const { profileId } = await get('session');
     const practiceRequests = [];
     for (const published of [...blocks, ...newBlocks.flat()]) {
-      const { block } = await get('recovery-practice?block=' + published.id);
+      const view = await get('recovery-practice?block=' + published.id);
+      const { block } = view;
       const requestId = randomUUID();
       const result = await post('recovery-practice', {
         profileId, blockId: block.id, version: block.version, exerciseId: block.exercise.id,
-        requestId, answer: published.exercise.answers[0],
+        requestId, answer: published.exercise.answers[0], ...practiceBinding(view),
       });
       assert.equal(result.feedback.status, 'correct');
       practiceRequests.push(requestId);
@@ -324,9 +333,10 @@ test('N2 и N1 назначают отложенное письмо по сво�
       for (const [index, skill] of requiredSkills.entries()) {
         const published = [...advanced.blocks, ...expansion.blocks].find(block =>
           block.topicId === unit.topicId && block.skillId === skill);
-        const { block } = await get('recovery-practice?block=' + published.id);
+        const view = await get('recovery-practice?block=' + published.id);
+        const { block } = view;
         const payload = { profileId, blockId: block.id, version: block.version, exerciseId: block.exercise.id,
-          answer: published.exercise.answers[0], requestId: randomUUID() };
+          answer: published.exercise.answers[0], requestId: randomUUID(), ...practiceBinding(view) };
         const recorded = await post('recovery-practice', payload);
         assert.equal(recorded.feedback.status, 'correct');
         assert.deepEqual(recorded.delayedCheck.requiredSkills, requiredSkills);
@@ -336,7 +346,11 @@ test('N2 и N1 назначают отложенное письмо по сво�
       const dueAt = new Date(Math.max(...first.map(item => Date.parse(item.at))) + dueDelay).toISOString();
       assert.equal(row(await get('transfers'), unit).dueAt, dueAt);
       await post('transfers', answerPayload(unit), 409);
-      const repeat = await post('recovery-practice', { ...first.at(-1), requestId: randomUUID() });
+      const repeatedBlock = first.at(-1);
+      const ready = await get('recovery-practice?block=' + repeatedBlock.blockId);
+      const repeat = await post('recovery-practice', {
+        ...repeatedBlock, requestId: randomUUID(), ...practiceBinding(ready),
+      });
       assert.equal(repeat.delayedCheck.dueAt, dueAt);
       toAge.push(...first.map(({ requestId }) => requestId));
     }

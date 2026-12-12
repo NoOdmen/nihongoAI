@@ -319,11 +319,11 @@ try {
 
   const blockId = 'practice-n4-reschedule';
   const practiceApi = server.url + '/api/recovery-practice';
-  const { profileId, block } = await (await fetch(practiceApi + '?block=' + blockId)).json();
+  const { profileId, block, attemptContext, attemptRevision } = await (await fetch(practiceApi + '?block=' + blockId)).json();
   const submission = await fetch(practiceApi, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ profileId, blockId, version: block.version, exerciseId: block.exercise.id,
-      requestId: randomUUID(), answer: 'Экскурсия отменена' }),
+      requestId: randomUUID(), answer: 'Экскурсия отменена', attemptContext, attemptRevision }),
   });
   assert.equal(submission.status, 200);
   assert.equal((await submission.json()).feedback.status, 'correct');

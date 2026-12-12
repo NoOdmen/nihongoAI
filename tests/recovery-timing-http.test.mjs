@@ -9,6 +9,7 @@ import { backupProfile, restoreProfile } from '../lib/backup.mjs';
 import { progressFilename } from '../lib/profile.mjs';
 import { recoveryTextFiles, recoveryVoiceFiles } from '../lib/recovery-editions.mjs';
 import { launch } from '../scripts/qa-server.mjs';
+import { practiceBinding } from './fixtures/recovery-practice.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const timeZone = '?timeZone=Asia%2FKrasnoyarsk';
@@ -250,12 +251,14 @@ test('Ответы после прослушивания измеряются р
     const timedPractice = [];
     for (const topic of topics.slice(4, 9)) {
       const blockId = topic.skills.find(skill => skill.id === 'listening').practice.id;
-      const { profileId, block } = await call(server, 'recovery-practice?' + new URLSearchParams({ block: blockId }));
+      const practice = await call(server, 'recovery-practice?' + new URLSearchParams({ block: blockId }));
+      const { profileId, block } = practice;
       assert.equal(block.skillId, 'listening');
       const sample = timedPractice.length + 1;
       const send = {
         profileId, blockId, version: block.version, exerciseId: block.exercise.id, requestId: randomUUID(),
         answer: practiceById.get(blockId).exercise.answers[0], activeAnswerMs: 2000 * sample, playbackMs: 4000 * sample,
+        ...practiceBinding(practice),
       };
       if (!timedPractice.length) {
         await call(server, 'recovery-practice', { ...send, activeAnswerMs: undefined }, 400);
