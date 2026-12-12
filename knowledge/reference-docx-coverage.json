@@ -572,6 +572,112 @@
           }
         }
       ]
+    },
+    {
+      "file": "MEXT_NEWS_744_Flyers_2014.docx",
+      "sha256": "75bce16d4e176bb0f51ac2d81ce66b51c9671505b84c66cd427a2cb5373ec6c3",
+      "sourceUrl": "https://www.nihongo-ews.mext.go.jp/contents/view?id=744",
+      "downloadUrl": "https://www.nihongo-ews.mext.go.jp/contents_files/download/?cfid=263&content_id=744",
+      "termsUrl": "https://www.nihongo-ews.mext.go.jp/information/agreement",
+      "attribution": "SIL札幌日本語学校, «チラシを読みましょう», март 2014. Правообладатель — 文化庁. Локальное личное учебное использование, текст Word. https://www.nihongo-ews.mext.go.jp/contents/view?id=744 https://www.nihongo-ews.mext.go.jp/information/agreement",
+      "chapters": [
+        {
+          "chapterTitle": "Соседское объединение",
+          "startParagraph": 93,
+          "endParagraph": 94,
+          "link": {
+            "topicId": "n4-reasons-and-short-story",
+            "skillId": "reading",
+            "position": {
+              "kind": "docx-paragraph",
+              "index": 94
+            },
+            "fragmentSha256": "06d1246a2889f0259b4eb96f3033e7233b9a20b163e3d7b3a4356c7adcdcb8a3"
+          },
+          "exercise": {
+            "question": "Чем пособие объясняет, что соседское объединение теперь ещё и присматривает за пожилыми жителями?",
+            "options": [
+              "Жители района стареют",
+              "Соседи перестали устраивать совместные праздники",
+              "В районе закрыли парк"
+            ],
+            "expected": "Жители района стареют",
+            "explanation": "В объяснении названа причина 高齢化のため, «из-за старения населения». Совместные праздники и уборка приведены как другие занятия объединения."
+          }
+        },
+        {
+          "chapterTitle": "Диалог о предупреждении для велосипедистов",
+          "startParagraph": 313,
+          "endParagraph": 325,
+          "link": {
+            "topicId": "n4-reasons-and-short-story",
+            "skillId": "reading",
+            "position": {
+              "kind": "docx-paragraph",
+              "index": 319
+            },
+            "fragmentSha256": "2308761b880e83aa0447ca895258a597e4186d6fd15597f870a649eb3716b519"
+          },
+          "exercise": {
+            "question": "Чем Риса подтверждает причину совета не оставлять вещи в велосипедной корзине?",
+            "options": [
+              "Она увидела новое правило об оставленных велосипедах",
+              "У одного из её друзей ворона унесла покупку",
+              "Кимура сказал, что все корзины заменят"
+            ],
+            "expected": "У одного из её друзей ворона унесла покупку",
+            "explanation": "В конце Риса пересказывает случай со знакомым: ворона унесла покупку. Это конкретный случай, который помогает понять совет."
+          }
+        },
+        {
+          "chapterTitle": "Бон-одори и место действия",
+          "startParagraph": 388,
+          "endParagraph": 389,
+          "link": {
+            "topicId": "n5-movement-and-existence",
+            "skillId": "reading",
+            "position": {
+              "kind": "docx-paragraph",
+              "index": 389
+            },
+            "fragmentSha256": "420f1e65269c6d6ad1af0af984dc57055a05b82fddc2f9b4b660d8f9411fa4dd"
+          },
+          "exercise": {
+            "question": "Где, по объяснению, люди собираются танцевать бон-одори?",
+            "options": [
+              "Например, у святилищ и в парках",
+              "Только в спортивных залах",
+              "У станций и на автобусных остановках"
+            ],
+            "expected": "Например, у святилищ и в парках",
+            "explanation": "В абзаце 神社 и 公園 приведены как примеры мест. Частица で связывает их с действием, а など показывает, что список открытый."
+          }
+        },
+        {
+          "chapterTitle": "Просьба в объявлении об уборке снега",
+          "startParagraph": 650,
+          "endParagraph": 652,
+          "link": {
+            "topicId": "n4-permission-and-prohibition",
+            "skillId": "reading",
+            "position": {
+              "kind": "docx-paragraph",
+              "index": 650
+            },
+            "fragmentSha256": "ce47f7f5f95069db37ef9263188602d31ee47d1419252247576461fe00922820"
+          },
+          "exercise": {
+            "question": "Почему в учебном объявлении просят не выбрасывать снег на проезжую часть или тротуар?",
+            "options": [
+              "Снег сужает дорогу, что может вызвать пробки или аварии",
+              "Снег загораживает только входы в дома",
+              "Снег мешает узнать, когда закончат уборку"
+            ],
+            "expected": "Снег сужает дорогу, что может вызвать пробки или аварии",
+            "explanation": "Объявление связывает сугробы с сужением дороги и описывает возможные последствия. Последняя фраза выражает просьбу отказаться от такой практики."
+          }
+        }
+      ]
     }
   ]
 }
