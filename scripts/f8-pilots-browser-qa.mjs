@@ -80,7 +80,7 @@ async function answer(area, exercise) {
 async function completePractice(page, block, position) {
   const area = practice(page);
   await heading(area, block.title).waitFor();
-  await area.getByText(new RegExp('Блок ' + position + ' из 3', 'u')).waitFor();
+  await area.getByText(new RegExp('Блок ' + position + ' из 4', 'u')).waitFor();
   await button(area, 'Попробовать').press('Enter');
   await area.getByText(block.exercise.prompt, { exact: true }).waitFor();
   await answer(area, block.exercise);
@@ -95,6 +95,7 @@ try {
   const [firstWord, secondWord] = lessonRoutes.get(n5).words.checks;
   const [grammar, reading, writing] = ['grammar', 'reading', 'writing'].map(skill =>
     recoveryPractice.byTopicSkill.get(recoveryPracticeKey(n4, skill)));
+  const listening = recoveryPractice.byTopicSkill.get(recoveryPracticeKey(n4, 'listening'));
   server = await launch(build, join(workspace, 'profile'));
   browser = await chromium.launch({ executablePath: process.env.NIHONGO_BROWSER, headless: true });
   const desktop = await newPage(1440, 900);
@@ -192,6 +193,28 @@ try {
   assert.deepEqual(afterWriting.memory, afterHandoff.memory);
   assert.deepEqual(afterWriting.recoveryPractice.attempts.map(({ blockId, status }) => [blockId, status]),
     [grammar, reading, writing].map(({ id }) => [id, 'correct']));
+  assert.equal(writingResult.route.next.id, listening.id);
+  assert.equal(writingResult.route.speakingPending, true);
+  await link(practice(desktop), 'Проверить тему самостоятельно').waitFor();
+
+  await mobile.goto(server.url + '/#/sensei/session?minutes=10');
+  await mobile.locator('[data-sensei-session-next][href^="' + courseHash(listening) + '"]').press('Enter');
+  await heading(practice(mobile), listening.title).waitFor();
+  await practice(mobile).getByText(/Говорение по этой теме ещё предстоит проверить/u).waitFor();
+  const media = url => url.pathname === listening.exercise.audio.url;
+  await mobile.route(media, route => route.abort('failed'));
+  await button(practice(mobile), 'Попробовать').press('Enter');
+  await button(practice(mobile), 'Прослушать').press('Enter');
+  await practice(mobile).getByText(/Не удалось воспроизвести запись/u).waitFor();
+  assert.equal(await button(practice(mobile), 'Проверить ответ').isDisabled(), true);
+  assert.equal(await link(practice(mobile), 'Перейти к практике чтения').getAttribute('href'), practiceHash(reading));
+  await link(practice(mobile), 'Пропустить и открыть повторение').press('Enter');
+  await link(mobile.locator('main'), 'Только повторение').waitFor();
+  assert.equal(await link(mobile.locator('main'), 'Только повторение').getAttribute('aria-current'), 'true');
+  assert.match(await mobile.locator('[data-sensei-budget]').innerText(), /Осталось 10 мин/u);
+  assert.equal(await mobile.locator('[data-sensei-session-next][href*="' + listening.id + '"]').count(), 0);
+  assert.deepEqual(await api(mobile, 'progress/export'), afterWriting);
+  await mobile.unroute(media);
 
   assert.ok(desktop.url().endsWith(courseHash(writing)));
   const checkLink = link(practice(desktop), 'Проверить тему самостоятельно');
@@ -205,6 +228,8 @@ try {
   assert.equal(current.targetTopic.id, n4);
   assert.equal(current.question.level, 'N4');
   assert.equal(current.question.practice, false);
+  const checkPlan = (await api(desktop, homeApi)).steps[0];
+  assert.deepEqual([checkPlan.kind, checkPlan.action, checkPlan.skillId], ['recovery-check', 'resume', 'writing']);
   assert.notEqual(current.question.prompt, writing.exercise.prompt);
   assert.equal(Object.hasOwn(current.question, 'answers'), false);
 
@@ -228,7 +253,7 @@ try {
   assert.notEqual(next.question.id, current.question.id);
   assert.equal(next.question.practice, false);
   assert.deepEqual(errors, []);
-  console.log('N4: из карты и общей главной через 320/390 px обратно на ПК. Поздний снимок отклонён, планы совпали, свежая проба и перенос сохранены.');
+  console.log('N4: цепочка через 320/390 px, поздний снимок, аудирование после письма, отказ звука без потери минут, независимые проверки.');
 } finally {
   await browser?.close();
   await server?.stop();

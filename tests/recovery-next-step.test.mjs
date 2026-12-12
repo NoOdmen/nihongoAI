@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { selectCourseContinuation, selectRecoveryNextStep } from '../lib/recovery-next-step.mjs';
+import { coursePracticeRoute, selectCourseContinuation, selectRecoveryNextStep } from '../lib/recovery-next-step.mjs';
 import { recoveryPracticeKey } from '../lib/recovery-practice.mjs';
 
 const early = '2026-01-03T08:00:00.000Z';
@@ -154,7 +154,8 @@ test('Начатые цепочки сравниваются по свежему
   const correct = new Set();
   const key = ({ id, version }) => id + '/' + version;
   let revision = 0;
-  const run = () => selectCourseContinuation({ topics, completed: [], checks, blocks, level: 'N4',
+  const run = () => selectCourseContinuation({ topics, completed: [], blocks, level: 'N4',
+    getRoute: topic => coursePracticeRoute({ topic, written: checks.get(topic.id).requiredBlocks, byTopicSkill: new Map() }),
     attemptRevision: block => answers.get(key(block))?.revision ?? 0,
     passed: block => correct.has(key(block)), latest: block => answers.get(key(block)) });
   const save = (id, status, createdAt, version = 'v2') => {
@@ -179,4 +180,36 @@ test('Начатые цепочки сравниваются по свежему
   save('second-reading', 'correct', late);
   save('second-writing', 'correct', late);
   assert.equal(run(), undefined);
+});
+
+test('Слух и речь следуют за письменными блоками, с отдельными результатами и доступностью', () => {
+  const topic = { id: 'one', level: 'N5', title: 'Планы', prerequisites: [] };
+  const another = { id: 'two', level: 'N5', title: 'Действия', prerequisites: [topic.id] };
+  const block = (topicId, skillId) => ({ id: topicId + '-' + skillId, skillId, version: 'v1', title: skillId });
+  const written = Object.freeze(['grammar', 'reading', 'writing'].map(skill => block(topic.id, skill)));
+  const listening = block(topic.id, 'listening');
+  const speaking = block(topic.id, 'speaking');
+  const next = block(another.id, 'reading');
+  const finish = block(another.id, 'writing');
+  const byTopicSkill = new Map([['one:listening', listening], ['one:speaking', speaking]]);
+  const blocks = new Map([...written, listening, speaking, next, finish].map(item => [item.id, item]));
+  const correct = new Set(written.map(item => item.id));
+  const route = (candidate, voiceAvailable) => coursePracticeRoute({ topic: candidate, byTopicSkill, voiceAvailable,
+    written: candidate.id === topic.id ? written : [next, finish] });
+  const select = voiceAvailable => selectCourseContinuation({
+    topics: new Map([[topic.id, topic], [another.id, another]]), completed: [], blocks, level: topic.level,
+    getRoute: candidate => route(candidate, voiceAvailable), latest: () => null, passed: item => correct.has(item.id),
+  });
+  assert.deepEqual(route(topic, true).steps, [...written, listening, speaking]);
+  assert.deepEqual(route(topic, false), { written, steps: [...written, listening], unavailableSpeaking: speaking });
+  assert.equal(select(true).blockId, listening.id);
+  assert.equal(select(false).blockId, listening.id);
+  correct.add(listening.id);
+  assert.equal(select(true).blockId, speaking.id);
+  assert.equal(select(false).blockId, next.id);
+  correct.add(next.id);
+  assert.equal(select(true).blockId, finish.id);
+  correct.delete(next.id);
+  correct.add(speaking.id);
+  assert.equal(select(true).blockId, next.id);
 });

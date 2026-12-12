@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { pathToFileURL } from 'node:url';
 import { fsrsConfig, newSchedule } from '../lib/fsrs.mjs';
+import { loadLearningContent } from '../lib/learning-content.mjs';
 import { progressFilename } from '../lib/profile.mjs';
 import { submitAttempt } from './qa-attempt.mjs';
 import { launch } from './qa-server.mjs';
@@ -314,7 +315,7 @@ async function optionalCardsScenario(page, course) {
   await assertSessionBudget(page, 60, 59);
 }
 
-async function continuationScenario(page, course) {
+async function continuationScenario(page, { course, recoveryPractice, recoveryTransfers }) {
   const { profileId, attemptContext, learningEntry: previousEntry } = await api('session');
   const select = await fetch(server.url + '/api/learning-entry', {
     method: 'PUT', headers: { 'Content-Type': 'application/json' },
@@ -354,7 +355,7 @@ async function continuationScenario(page, course) {
   try {
     await desktop.goto(server.url + '/#/today');
     await use(desktop.locator('[data-today-primary]'));
-    await desktop.getByText(/Блок 2 из 3/u).waitFor();
+    await desktop.getByText(/Блок 2 из 4/u).waitFor();
     await use(button(desktop, 'Попробовать'));
     await desktop.getByRole('radio', { name: 'Тай и Ан', exact: true }).check();
     await use(button(desktop, 'Проверить ответ'));
@@ -363,13 +364,52 @@ async function continuationScenario(page, course) {
   await page.goto(server.url + '/#/today');
   await use(page.locator('[data-today-primary]'));
   await page.reload();
-  await workspace.getByText(/Блок 3 из 3/u).waitFor();
+  await workspace.getByText(/Блок 3 из 4/u).waitFor();
   await answer({ text: '先生じゃありません。生徒です。' });
   await workspace.locator('[data-recovery-delayed-check] time').waitFor();
-  await use(workspace.getByRole('link', { name: 'К дневному плану' }));
-  await page.locator('[data-today-primary]').waitFor();
-  assert.ok(!(await page.locator('[data-today-primary]').getAttribute('href')).includes('practice-n5-identity'));
+  const hearing = workspace.getByRole('link', { name: /^Дальше ·/u });
+  const listening = recoveryPractice.blocks.get('practice-minna-listen-identity');
+  const [grammar, reading] = recoveryTransfers.byTopic.get('n5-reference-and-possession').requiredBlocks
+    .map(({ id }) => recoveryPractice.blocks.get(id));
+  const blockRoute = block => '#/recovery-practice/' + block.id;
+  const blockApi = block => 'recovery-practice?block=' + block.id;
+  assert.equal(await hearing.getAttribute('href'), blockRoute(listening) + '?from=course');
+  const beforeSkip = await api('progress/export');
+  await page.goto(server.url + '/#/sensei/session?minutes=10');
+  const planWithListening = await assertSessionBudget(page, 10, 10, { reset: true });
+  assert.equal(planWithListening.steps[0].blockId, listening.id);
+  await use(sessionNext(page));
+  await workspace.getByText(/Блок 4 из 4/u).waitFor();
+  const media = url => url.pathname === listening.exercise.audio.url;
+  await page.route(media, route => route.abort('failed'));
+  await use(button(workspace, 'Попробовать'));
+  await use(button(workspace, 'Прослушать'));
+  await workspace.getByText(/Не удалось воспроизвести запись/u).waitFor();
+  assert.equal(await button(workspace, 'Проверить ответ').isDisabled(), true);
+  const skip = workspace.getByRole('link', { name: /^Пропустить ·/u });
+  await skip.waitFor();
+  const listeningLocation = parseHash(new URL(page.url()).hash);
+  const skipLocation = parseHash(await skip.getAttribute('href'));
+  assert.equal(skipLocation.route, blockRoute(grammar));
+  assert.deepEqual(Object.fromEntries(skipLocation.query), Object.fromEntries(listeningLocation.query));
+  assert.equal(skipLocation.query.get('remaining'), '10');
+  await use(skip);
+  await heading(workspace, grammar.title).waitFor();
+  const back = page.locator('[data-sensei-session-back]');
+  assert.equal(parseHash(await back.getAttribute('href')).query.get('remaining'), '10');
+  assert.deepEqual(await api('progress/export'), beforeSkip);
+  assert.equal((await api(blockApi(listening))).feedback, null);
+  await page.unroute(media);
+
+  await answer(grammar.exercise.answers[0]);
+  const afterAnswer = await api('progress/export');
+  assert.equal(afterAnswer.recoveryPractice.attempts.length, beforeSkip.recoveryPractice.attempts.length + 1);
+  assert.equal(afterAnswer.recoveryPractice.attempts.some(attempt => attempt.blockId === listening.id), false);
+  assert.equal((await api(blockApi(grammar))).feedback.status, 'correct');
+  await page.goto(server.url + '/#/today');
+  await page.locator(`[data-today-primary][href="${blockRoute(reading)}?from=course"]`).waitFor();
   await assertWidth(page, 320);
+  console.log('N5: отказ аудио, переход к письменному блоку без попытки и списания минут, ответ и продолжение чтения в «Сегодня».');
 }
 
 async function backlogScenario(page, profile) {
@@ -409,11 +449,12 @@ async function backlogScenario(page, profile) {
 
 try {
   execFileSync(process.execPath, [join(root, 'scripts', 'build.mjs'), build], { stdio: 'inherit' });
-  const course = JSON.parse(await readFile(join(build, 'public', 'course.json'), 'utf8'));
+  const learningContent = loadLearningContent(build);
+  const { course } = learningContent;
   browser = await chromium.launch({ executablePath: process.env.NIHONGO_BROWSER, headless: true });
   const scenarios = [[320, page => diagnosticScenario(page, course.diagnostic)],
     [390, page => guidedScenario(page, course.diagnostic)], [1280, foundationsScenario],
-    [390, page => optionalCardsScenario(page, course)], [390, backlogScenario], [320, page => continuationScenario(page, course)]];
+    [390, page => optionalCardsScenario(page, course)], [390, backlogScenario], [320, page => continuationScenario(page, learningContent)]];
   for (const [index, [width, scenario]] of scenarios.entries()) {
     const profile = join(workspace, `profile-${index}`);
     server = await launch(build, profile);

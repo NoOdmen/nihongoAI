@@ -1,6 +1,7 @@
 import { createRecoveryPlaybackMeasure, mountRecoveryAudio, recoveryAudioTranscript, recoveryTextPractice } from './recovery-audio.js';
 import { mountRecoverySpeaking } from './sensei-voice.js';
 import { mountAnswerTimer } from './answer-timer.js';
+import { readSenseiBudget, senseiSessionHref, withSenseiBudget } from './sensei-session.js';
 
 const feedbackLabels = {
   correct: 'Верно',
@@ -18,13 +19,29 @@ export function mountRecoveryPractice(root, { blockId, showExample, fromCourse, 
   let speaking;
   let answerTimer;
   const current = () => !controller.signal.aborted && root.isConnected;
+  const practiceHref = id => '#/recovery-practice/' + encodeURIComponent(id) + (fromCourse ? '?from=course' : '');
+
+  function mediaSkip(data) {
+    if (!fromCourse || !['listening', 'speaking'].includes(data.block.skillId)) return null;
+    if (data.route?.skip) {
+      const href = practiceHref(data.route.skip.id);
+      const query = new URLSearchParams(location.hash.split('?')[1]);
+      return { href: withSenseiBudget(href, readSenseiBudget(query, 'session')), label: 'Пропустить · ' + data.route.skip.title };
+    }
+    if (sessionReturn) {
+      const params = new URLSearchParams(sessionReturn().split('?')[1]);
+      return { href: senseiSessionHref({ ...readSenseiBudget(params), reviewOnly: true }), label: 'Пропустить и открыть повторение' };
+    }
+    return { href: '#/coverage?' + new URLSearchParams({ level: data.block.level }), label: 'Пропустить и выбрать тему' };
+  }
 
   function question(exercise) {
     const prompt = `<h3 id="recovery-practice-focus" tabindex="-1">Новое задание</h3>
       <p class="question-prompt" id="recovery-practice-prompt">${escape(exercise.prompt)}</p>`;
     const skillHref = '#/recovery/' + encodeURIComponent(view.data.block.skillId);
-    const skipHref = view.data.variants?.baseId ? sessionReturn?.() ?? (fromCourse ? '#/today' : skillHref) : skillHref;
-    const skip = `<a class="button outline" href="${escape(skipHref)}">Пропустить</a>`;
+    const alternate = mediaSkip(view.data);
+    const skipHref = alternate?.href ?? (view.data.variants?.baseId ? sessionReturn?.() ?? (fromCourse ? '#/today' : skillHref) : skillHref);
+    const skip = `<a class="button outline" href="${escape(skipHref)}">${escape(alternate?.label ?? 'Пропустить')}</a>`;
     const textPractice = recoveryTextPractice(view.data.textAlternative);
     if (view.data.block.skillId === 'speaking' || exercise.spoken) return `${prompt}${speakingNote}
       ${view.pending ? '' : `<div class="recovery-speaking"></div><div class="actions">${skip}${textPractice}</div>`}`;
@@ -111,7 +128,6 @@ export function mountRecoveryPractice(root, { blockId, showExample, fromCourse, 
     const topicHref = canCheck ? skillHref + '?' + new URLSearchParams({ level: recheck.level, topic: recheck.id }) : null;
     const topicLabel = recheck?.active ? 'Продолжить проверку темы' : 'Проверить тему самостоятельно';
     const nextBlock = data.route?.next;
-    const practiceHref = id => '#/recovery-practice/' + encodeURIComponent(id) + (fromCourse ? '?from=course' : '');
     const nextHref = nextBlock ? practiceHref(nextBlock.id) : null;
     const extraLink = variants?.nextId ? `<a class="button outline" href="${practiceHref(variants.nextId)}">Дай ещё упражнение</a>` : '';
     const baseLink = variants?.baseId ? `<a class="button outline" href="${practiceHref(variants.baseId)}">К основному упражнению</a>` : '';
@@ -120,12 +136,15 @@ export function mountRecoveryPractice(root, { blockId, showExample, fromCourse, 
       const continuation = sessionReturn ? { href: sessionReturn(), label: 'К занятию Sensei' }
         : completed && nextHref ? { href: nextHref, label: 'Дальше · ' + nextBlock.title }
         : { href: '#/today', label: 'К дневному плану' };
-      const checkPrimary = completed && topicHref && !nextHref && !sessionReturn;
+      const checkPrimary = completed && topicHref && !sessionReturn && (!nextHref || data.route?.lastWritten);
+      const alternate = completed ? null : mediaSkip(data);
       return `<div class="actions">
           ${!completed && !variants?.baseId ? '<button class="button primary" type="button" data-practice-action="start">Попробовать ещё раз</button>' : ''}
           ${checkPrimary ? `<a class="button primary" href="${escape(topicHref)}">${topicLabel}</a>` : ''}
           <a class="button ${completed && !checkPrimary ? 'primary' : 'outline'}" href="${escape(continuation.href)}">${escape(continuation.label)}</a>
           ${topicHref && !checkPrimary ? `<a class="button outline" href="${escape(topicHref)}">${topicLabel}</a>` : ''}
+          ${alternate ? `<a class="button outline" href="${escape(alternate.href)}">${escape(alternate.label)}</a>
+            ${recoveryTextPractice(data.textAlternative)}` : ''}
           ${baseLink}${extraLink}
           <button class="button outline" type="button" data-practice-action="learn">К объяснению</button>
         </div>`;
@@ -180,6 +199,7 @@ export function mountRecoveryPractice(root, { blockId, showExample, fromCourse, 
       root.innerHTML = `<section class="recovery-panel narrow" aria-labelledby="recovery-practice-title">
         <p class="meta">${escape(block.level)} · ${escape(block.topicTitle)}${data.route ? ` · Блок ${data.route.position} из ${data.route.total}` : ''}</p>
         <h2 tabindex="-1" id="recovery-practice-title">${escape(block.title)}</h2>
+        ${data.route?.speakingPending ? '<p class="meta">Распознавание речи недоступно. Говорение по этой теме ещё предстоит проверить.</p>' : ''}
         ${screen}${error}
       </section>`;
     } else {
@@ -245,9 +265,12 @@ export function mountRecoveryPractice(root, { blockId, showExample, fromCourse, 
       throw new Error('Сервер вернул неполные данные отложенной проверки.');
     }
     const { route } = data;
+    const invalidLink = item => item && (typeof item.id !== 'string' || typeof item.title !== 'string');
     if (route != null && (!Number.isSafeInteger(route.position) || !Number.isSafeInteger(route.total) ||
         route.position < 1 || route.position > route.total ||
-        route.next && (typeof route.next.id !== 'string' || typeof route.next.title !== 'string'))) {
+        invalidLink(route.next) || invalidLink(route.skip) ||
+        route.lastWritten !== undefined && typeof route.lastWritten !== 'boolean' ||
+        route.speakingPending !== undefined && typeof route.speakingPending !== 'boolean')) {
       throw new Error('Сервер вернул неполные данные последовательности блоков.');
     }
     const { variants } = data;

@@ -9,10 +9,12 @@ const run = promisify(execFile);
 const model = process.argv[2] ?? 'gemma3:4b';
 const context = Number(process.argv[3] ?? 1024);
 const cpuOnly = process.argv[4] === 'cpu';
-const evaluate = process.argv[5] === '--cases';
+const emptyKey = process.argv[5] === '--cases-empty-key';
+const evaluate = process.argv[5] === '--cases' || emptyKey;
 if (process.argv[4] && !['cpu', 'auto'].includes(process.argv[4])) throw Error('Режим cpu или auto.');
 const schema = { type: 'object', additionalProperties: false, required: ['answer', 'key'],
   properties: { answer: { type: 'string' }, key: { type: 'string' } } };
+const emptyKeySchema = { ...schema, properties: { ...schema.properties, key: { type: 'string', enum: [''] } } };
 const port = Number(process.env.NIHONGO_OLLAMA_PROBE_PORT ?? 11434);
 const { installed, api, list } = await openLocalProbe(model, context, fetch, port);
 const loaded = await list('ps');
@@ -60,7 +62,7 @@ for (const [index, task] of tasks.entries()) {
   try {
     const response = await api('generate', { model, stream: true, keep_alive: '90s',
       ...(model.startsWith('qwen') && { think: false }),
-      ...(evaluate && { format: schema }),
+      ...(evaluate && { format: emptyKey && task.task !== 'exercise' ? emptyKeySchema : schema }),
       prompt: evaluate ? 'Уровень ' + task.level + '. Ответь кратко. В answer дай ответ или условие. Объясняй на русском, реплики на японском. В key только решение созданного упражнения, иначе пустая строка. ' + task.prompt : task.prompt,
       options: { num_ctx: context, num_predict: evaluate ? 256 : 48, temperature: 0, seed: 1, num_batch: 32,
         ...(cpuOnly && { num_gpu: 0 }) } }, 95000);
@@ -118,6 +120,8 @@ if (evaluate) {
   const folder = new URL('../.checkpoint/', import.meta.url);
   await mkdir(folder, { recursive: true });
   const file = 'ollama-' + Date.now() + '.json';
-  await writeFile(new URL(file, folder), JSON.stringify({ model, digest: installed.digest, context, cpuOnly, results }, null, 2), { flag: 'wx' });
+  await writeFile(new URL(file, folder), JSON.stringify({
+    model, digest: installed.digest, context, cpuOnly, ...(emptyKey ? { emptyKey: true } : {}), results,
+  }, null, 2), { flag: 'wx' });
   console.log({ file, total: results.length, valid: results.filter(row => row.valid).length });
 }

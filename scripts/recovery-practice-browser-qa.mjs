@@ -224,7 +224,7 @@ try {
 
   for (const [index, item] of pilot.entries()) {
     await area().getByRole('heading', { name: item.title, exact: true }).waitFor();
-    await area().getByText(new RegExp(`Блок ${index + 1} из 3`, 'u')).waitFor();
+    await area().getByText(new RegExp(`Блок ${index + 1} из 4`, 'u')).waitFor();
     assert.deepEqual((await api('progress/export')).memory, savedProgress.memory);
     await button('Попробовать').press('Enter');
     if (item.skillId === 'writing') {

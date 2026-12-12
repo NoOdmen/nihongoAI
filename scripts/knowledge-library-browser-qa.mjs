@@ -144,15 +144,18 @@ try {
   const { profileId } = await page.request.get(server.url + '/api/session').then(response => response.json());
   const noteText = 'Мой маршрут 駅へ.';
   const second = inspected.fragments[1];
+  const { attemptContext } = await page.request.get(server.url + '/api/library/annotations').then(response => response.json());
   const noteResponse = await page.request.post(server.url + '/api/library/annotations', { data: {
-    action: 'save', sourceId: reviewed.sourceId, fragmentSha256: second.sha256, position: second.position,
+    action: 'save', attemptContext, sourceId: reviewed.sourceId, fragmentSha256: second.sha256, position: second.position,
     text: noteText, kind: 'note', revision: 0, requestId: randomUUID(),
   } });
   assert.equal(noteResponse.status(), 200);
   const { id: noteId } = await noteResponse.json();
   for (const title of ['Маршрут до станции', 'Первая встреча', 'Куда идти', 'Дорога к вокзалу']) {
-    const lesson = await page.request.post(server.url + '/api/library/personal-lessons', { data: {
-      profileId, id: randomUUID(), revision: 0, requestId: randomUUID(),
+    const endpoint = server.url + '/api/library/personal-lessons';
+    const { attemptContext } = await page.request.get(endpoint).then(response => response.json());
+    const lesson = await page.request.post(endpoint, { data: {
+      profileId, attemptContext, id: randomUUID(), revision: 0, requestId: randomUUID(),
       title, text: 'Читаем выражение 駅へ.', references: [], archived: false, folder: 'Чтение', tags: ['дневник'],
     } });
     assert.equal(lesson.status(), 200);

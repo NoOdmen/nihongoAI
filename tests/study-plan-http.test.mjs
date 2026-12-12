@@ -102,6 +102,74 @@ test('Начатая из карты текстовая цепочка N4 воз
   })));
 });
 
+test('После письма план назначает слух и учитывает доступность речи без изменения срока переноса', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'nihongo-plan-resume-voice-'));
+  let server = await launch(root, dir);
+  t.after(async () => {
+    await server.stop();
+    await rm(dir, { recursive: true, force: true, maxRetries: 3 });
+  });
+  const topic = 'n4-plain-forms-and-plans';
+  const catalog = async name => JSON.parse((await readFile(join(root, 'knowledge', name + '.json'), 'utf8'))
+    .replace(/^\uFEFF/u, '')).blocks.filter(item => item.topicId === topic);
+  const [written, audio, speech] = await Promise.all(['recovery-expansion-n5-n4', 'recovery-listening', 'recovery-speaking'].map(catalog));
+  const listening = audio.find(item => item.skillId === 'listening');
+  const speaking = speech.find(item => item.skillId === 'speaking');
+  const request = async (path, body = undefined, status = 200) => {
+    const result = await json(server.url, path, body === undefined ? 'GET' : 'POST', body);
+    assert.equal(result.status, status, JSON.stringify(result.body));
+    return result.body;
+  };
+  const open = item => request('recovery-practice?block=' + item.id);
+  const save = async (item, status) => {
+    const view = await open(item);
+    return request('recovery-practice', {
+      profileId: view.profileId, blockId: item.id, version: view.block.version, exerciseId: view.block.exercise.id,
+      requestId: randomUUID(), ...practiceBinding(view), answer: item.exercise.answers[0],
+    }, status);
+  };
+  const plan = () => request('study-plan?mode=today&home=1');
+
+  assert.ok((await plan()).steps.every(step => step.level !== 'N4'));
+  for (const skill of ['grammar', 'reading']) await save(written.find(item => item.skillId === skill));
+  const writing = await save(written.find(item => item.skillId === 'writing'));
+  assert.deepEqual(writing.delayedCheck.requiredSkills, ['grammar', 'reading', 'writing']);
+  assert.equal(writing.delayedCheck.status, 'waiting');
+  assert.equal(Date.parse(writing.delayedCheck.dueAt) - Date.parse(writing.feedback.createdAt), 72 * 60 * 60 * 1000);
+  assert.equal(writing.route.total, 4);
+  assert.deepEqual(writing.route.next, { id: listening.id, title: listening.title });
+  assert.equal(writing.route.speakingPending, true);
+  assert.ok(writing.recheck.remaining > 0);
+  assert.equal((await plan()).steps[0].blockId, listening.id);
+  const notYet = await open(listening);
+  assert.equal(notYet.feedback, null);
+  assert.equal(notYet.route.next, undefined);
+  assert.equal((await open(speaking)).voice.transcription, false);
+  assert.equal((await open(speaking)).feedback, null);
+
+  const listened = await save(listening);
+  assert.equal(listened.feedback.status, 'correct');
+  assert.deepEqual(listened.delayedCheck, writing.delayedCheck);
+  assert.ok((await plan()).steps.every(step => step.level !== 'N4'));
+  await server.stop();
+  const enabled = { NIHONGO_VOICE_FFMPEG: process.execPath, NIHONGO_VOICE_WHISPER: process.execPath,
+    NIHONGO_VOICE_MODEL: process.execPath };
+  server = await launch(root, dir, '0', undefined, enabled);
+  const after = await open(listening);
+  assert.equal(after.route.total, 5);
+  assert.equal(after.route.speakingPending, undefined);
+  assert.deepEqual(after.route.next, { id: speaking.id, title: speaking.title });
+  assert.equal((await plan()).steps[0].blockId, speaking.id);
+  assert.equal((await open(speaking)).voice.transcription, true);
+  assert.equal((await open(speaking)).feedback, null);
+  await save(speaking, 400);
+  assert.equal((await open(speaking)).attemptRevision, 0);
+  assert.deepEqual((await open(speaking)).delayedCheck, writing.delayedCheck);
+  const exportAfter = await request('progress/export');
+  assert.deepEqual(exportAfter.recoveryPractice.attempts.map(({ blockId }) => blockId).sort(),
+    [...written.map(({ id }) => id), listening.id].sort());
+});
+
 test('план адаптируется к диагностике, ошибкам и карточкам и помнит длительность после рестарта', async () => {
   const data = await mkdtemp(join(tmpdir(), 'nihongo-plan-http-'));
   let server;

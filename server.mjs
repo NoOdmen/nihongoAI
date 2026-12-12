@@ -10,7 +10,7 @@ import { coverageTopicSkills } from './lib/course-coverage.mjs';
 import { applyRecoveryAction, recoveryView } from './lib/recovery-flow.mjs';
 import { gradeRecoveryPractice, publicRecoveryPractice, recoveryPracticeKey } from './lib/recovery-practice.mjs';
 import { nextRecoveryPracticeVariant } from './lib/recovery-practice-variants.mjs';
-import { selectCourseContinuation, selectRecoveryNextStep } from './lib/recovery-next-step.mjs';
+import { coursePracticeRoute, selectCourseContinuation, selectRecoveryNextStep } from './lib/recovery-next-step.mjs';
 import { publicRecoveryTransfer } from './lib/recovery-transfer.mjs';
 import { confirmsTopic, recentTopicProbes, supportingRecoveryPractice } from './lib/recovery-prerequisites.mjs';
 import { gradeSpeaking, openSpeakingReviews } from './lib/recovery-speaking.mjs';
@@ -702,22 +702,32 @@ function planFromState(state, minutes, mode, reviewOnly) {
   const transfers = useTodayQueue && progress.transferStatus ? currentTransferSchedule() : undefined;
   const entry = progress.learningEntry?.();
   const beginnerFoundations = remainingBeginnerFoundations(entry);
-  const practice = progress.recoveryPracticeProgress;
-  const courseStep = (level, attemptRevision) => selectCourseContinuation({
-    topics: recoveryBank.topics, level, attemptRevision, completed: state.completed,
-    checks: recoveryTransfers.byTopic, blocks: recoveryPractice.blocks,
-    passed: practice.passed, latest: block => practice.latest(block.id, block.version),
-  });
-  const continuation = !reviewOnly && practice
-    ? courseStep('N4', block => practice.revision(block.id, block.version)) : undefined;
-  let recoveryStep = continuation || entry?.path === 'returning'
+  const continuation = reviewOnly ? undefined : activeRecoveryCourseStep(state, entry);
+  const recoveryStep = continuation || entry?.path === 'returning'
     ? nextRecoveryStep(entry?.previousLevel, continuation) : undefined;
-  if (!recoveryStep && !reviewOnly && practice && entry?.path === 'beginner' &&
-      course.lessons.every(lesson => state.completed.includes(lesson.id))) {
-    recoveryStep = courseStep('N5');
-  }
   return buildStudyPlan({ course, state, memory: progress.cardStudyQueue?.() ?? null, minutes, mode, transfers, beginnerFoundations,
     recoveryStep, reviewOnly, guidedLessonIds: [...lessonRoutes.keys()] });
+}
+
+function recoveryCourseRoute(topic, writtenOnly = false) {
+  const written = recoveryTransfers.byTopic.get(topic.id)?.requiredBlocks;
+  return coursePracticeRoute({ topic, written, writtenOnly, byTopicSkill: recoveryPractice.byTopicSkill,
+    voiceAvailable: voiceAvailability.transcription });
+}
+
+function activeRecoveryCourseStep(state, entry, writtenOnly = false) {
+  const practice = progress.recoveryPracticeProgress;
+  if (!practice) return undefined;
+  const courseStep = (level, attemptRevision) => selectCourseContinuation({
+    topics: recoveryBank.topics, level, attemptRevision, completed: state.completed,
+    getRoute: topic => recoveryCourseRoute(topic, writtenOnly), blocks: recoveryPractice.blocks,
+    passed: practice.passed, latest: block => practice.latest(block.id, block.version),
+  });
+  const continuation = courseStep('N4', block => practice.revision(block.id, block.version));
+  if (continuation) return continuation;
+  if (entry?.path === 'beginner' && course.lessons.every(lesson => state.completed.includes(lesson.id))) {
+    return courseStep('N5');
+  }
 }
 
 function nextRecoveryStep(previousLevel, continuation) {
@@ -1720,10 +1730,16 @@ async function localRecoveryPractice(request) {
   }
   const delayed = recoveryTransfers.byTopic.get(block.topicId);
   const delayedCheck = delayed && progress.recoveryTransferProgress.status(delayed);
-  const steps = delayed?.requiredBlocks ?? [];
+  const courseRoute = recoveryCourseRoute(recoveryBank.topics.get(block.topicId));
+  const steps = courseRoute?.steps ?? [];
   const position = steps.findIndex(item => item.id === base.id);
   const next = steps.slice(position + 1).find(item => !store.passed(item));
   const nextBlock = position < 0 ? null : recoveryPractice.blocks.get(next?.id);
+  const isMedia = block.skillId === 'listening' || block.skillId === 'speaking';
+  const fallback = position >= 0 && isMedia && !nextBlock
+    ? activeRecoveryCourseStep(progress.snapshot(), progress.learningEntry?.(), true) : null;
+  const skipBlock = isMedia ? nextBlock ?? recoveryPractice.blocks.get(fallback?.blockId) : null;
+  const speakingPending = courseRoute?.unavailableSpeaking && !store.passed(courseRoute.unavailableSpeaking);
   const glossary = recoveryGlossary.forBlock(base.id);
   const textAlternative = recoveryTextAlternative(block.topicId, block.skillId);
   const deck = recoveryVariants.byBase.get(base.id);
@@ -1743,7 +1759,10 @@ async function localRecoveryPractice(request) {
     ...(delayedCheck ? { delayedCheck: { topicId: delayed.topicId,
       requiredSkills: delayed.requiredBlocks.map(({ skillId }) => skillId), ...delayedCheck } } : {}),
     ...(position >= 0 ? { route: { position: position + 1, total: steps.length,
-      ...(nextBlock ? { next: { id: nextBlock.id, title: nextBlock.title } } : {}) } } : {}),
+      ...(nextBlock ? { next: { id: nextBlock.id, title: nextBlock.title } } : {}),
+      ...(position === courseRoute.written.length - 1 ? { lastWritten: true } : {}),
+      ...(skipBlock ? { skip: { id: skipBlock.id, title: skipBlock.title } } : {}),
+      ...(speakingPending ? { speakingPending: true } : {}) } } : {}),
     ...(block.exercise.spoken ? { voice: voiceAvailability } : {}),
   };
 }
@@ -2598,6 +2617,8 @@ async function localCoverage(request) {
 }
 
 async function localAnnotations(request) {
+  if (hosted) throw new RequestError(501, 'Библиотека доступна в локальном профиле.');
+  const context = attemptContext([progress.profileId(), 'library-annotations']);
   if (request.method === 'GET') {
     const { searchParams } = new URL(request.url, 'http://localhost');
     const sourceId = searchParams.get('sourceId');
@@ -2610,11 +2631,13 @@ async function localAnnotations(request) {
     const pagination = listPage(searchParams, 30);
     const store = await openLocalKnowledge();
     try {
-      if (id === null) return store?.annotationList({ ...pagination, sourceId: sourceId ?? undefined, includeArchived: archived === '1' }) ??
-        { annotations: [], hasMore: false };
+      if (id === null) {
+        const page = store?.annotationList({ ...pagination, sourceId: sourceId ?? undefined, includeArchived: archived === '1' });
+        return { attemptContext: context, ...(page ?? { annotations: [], hasMore: false }) };
+      }
       const result = store?.annotation(id, pagination);
       if (!result) throw new RequestError(404, 'Запись не найдена.');
-      return result;
+      return { attemptContext: context, ...result };
     } finally {
       store?.close();
     }
@@ -2641,6 +2664,9 @@ async function localAnnotations(request) {
     payload = { sourceId, kind, fragmentSha256, position, revision, text, requestId };
   }
 
+  if (body.attemptContext !== context) {
+    throw new RequestError(409, 'Профиль обновился. Загрузите текущую версию записи.', 'stale_session');
+  }
   const store = await openLocalKnowledge();
   try {
     const receipt = action === 'save' ? store?.saveAnnotation(payload) : store?.archiveAnnotation(payload);
@@ -2654,6 +2680,7 @@ async function localAnnotations(request) {
 async function localPersonalLessons(request) {
   if (hosted) throw new RequestError(501, 'Личные уроки доступны в локальном профиле.');
   const profileId = progress.profileId();
+  const context = attemptContext([profileId, 'library-personal-lessons']);
   const unavailable = () => new RequestError(404, 'Личный урок или связанный материал сейчас недоступны.');
   if (request.method === 'GET') {
     const { searchParams } = new URL(request.url, 'http://localhost');
@@ -2661,6 +2688,7 @@ async function localPersonalLessons(request) {
     const revision = searchParams.get('revision');
     const includeArchived = searchParams.get('includeArchived');
     const exportOption = searchParams.get('export');
+    const forEdit = searchParams.get('forEdit');
     const rawFolder = searchParams.get('folder');
     const rawTag = searchParams.get('tag');
     const facets = searchParams.get('facets');
@@ -2668,7 +2696,8 @@ async function localPersonalLessons(request) {
     const tag = rawTag === null ? undefined : normalizePersonalLessonTag(rawTag);
     if ((id !== null && !isUuid(id)) || (revision !== null && (!id || !positiveRevision(revision))) ||
         (includeArchived !== null && (id !== null || includeArchived !== '1')) ||
-        (exportOption !== null && (!id || exportOption !== '1')) || folder === null || tag === null ||
+        (exportOption !== null && (!id || exportOption !== '1')) ||
+        (forEdit !== null && (!id || revision !== null || exportOption !== null || forEdit !== '1')) || folder === null || tag === null ||
         (facets !== null && facets !== '1') || (id !== null && (folder !== undefined || tag !== undefined || facets !== null))) {
       throw new RequestError(400, 'Проверьте ссылку или фильтры личных уроков.');
     }
@@ -2678,7 +2707,7 @@ async function localPersonalLessons(request) {
       if (id === null) {
         const page = store?.personalLessons({ ...options, includeArchived: includeArchived === '1', folder, tag, facets: facets === '1' });
         const empty = { lessons: [], hasMore: false, ...(facets === '1' ? { folders: [], tags: [] } : {}) };
-        return { profileId, ...(page ?? empty) };
+        return { profileId, attemptContext: context, ...(page ?? empty) };
       }
       if (exportOption === '1') {
         const document = store?.exportPersonalLesson(id, options);
@@ -2686,8 +2715,8 @@ async function localPersonalLessons(request) {
         return { profileId, document };
       }
       const detail = store?.personalLesson(id, options);
-      if (!detail) throw unavailable();
-      return { profileId, ...detail };
+      if (!detail && forEdit === null) throw unavailable();
+      return { profileId, attemptContext: context, ...(detail ?? { lesson: null, history: [], hasMore: false }) };
     } finally {
       store?.close();
     }
@@ -2702,7 +2731,10 @@ async function localPersonalLessons(request) {
       tags.length > 12 || tags.some(tag => normalizePersonalLessonTag(tag) === null)) {
     throw new RequestError(400, 'Проверьте название, текст, ссылки, папку и теги личного урока.');
   }
-  if (submittedProfileId !== profileId) throw new RequestError(409, 'Открыт другой локальный профиль.');
+  if (submittedProfileId !== profileId) throw new RequestError(409, 'Открыт другой локальный профиль.', 'profile_changed');
+  if (body.attemptContext !== context) {
+    throw new RequestError(409, 'Профиль обновился. Проверьте сохранённую редакцию урока.', 'stale_session');
+  }
   let store = await openLocalKnowledge();
   if (!store) {
     if (revision !== 0 || references.length) throw unavailable();

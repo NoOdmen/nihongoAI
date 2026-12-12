@@ -4,6 +4,7 @@ import { access, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import test from 'node:test';
+import { transferLocalProfile } from '../lib/backup.mjs';
 import { extractSource } from '../lib/knowledge-extract.mjs';
 import { openKnowledgeStore } from '../lib/knowledge-store.mjs';
 import { launch } from '../scripts/qa-server.mjs';
@@ -13,7 +14,7 @@ const root = resolve(import.meta.dirname, '..');
 test('заметки и закладки сохраняют позицию, историю и личный текст после отзыва источника', async () => {
   const profile = await mkdtemp(join(tmpdir(), 'nihongo-annotations-http-'));
   const path = join(profile, 'knowledge.sqlite');
-  let server, isolated, store;
+  let server, isolated, restoredServer, store;
   async function request(query = {}, body, instance = server) {
     const response = await fetch(`${instance.url}/api/library/annotations?${new URLSearchParams(query)}`, body === undefined ? undefined : {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
@@ -23,7 +24,9 @@ test('заметки и закладки сохраняют позицию, ис
   }
   try {
     server = await launch(root, profile);
-    assert.deepEqual((await request()).data, { annotations: [], hasMore: false });
+    const { attemptContext, ...initial } = (await request()).data;
+    assert.match(attemptContext, /^[0-9a-f]{64}$/u);
+    assert.deepEqual(initial, { annotations: [], hasMore: false });
     await assert.rejects(access(path), { code: 'ENOENT' });
     assert.equal((await request({ includeArchived: 'all' })).status, 400);
 
@@ -35,7 +38,7 @@ test('заметки и закладки сохраняют позицию, ис
     const snapshot = store.inspect(sourceId);
     const second = snapshot.fragments[1];
     const anchor = { sourceId, fragmentSha256: second.sha256, position: second.position };
-    const save = { action: 'save', kind: 'note', revision: 0, text: 'Первая заметка.', ...anchor, requestId: randomUUID() };
+    const save = { action: 'save', kind: 'note', revision: 0, text: 'Первая заметка.', ...anchor, requestId: randomUUID(), attemptContext };
     assert.equal((await request({}, save)).status, 409);
     assert.equal(store.review({ sourceId, reviewToken: snapshot.reviewToken, evidence: 'Авторский образец, проверен.' }).status, 'reviewed');
     assert.equal((await request({}, { ...save, position: snapshot.fragments[0].position })).status, 409);
@@ -54,10 +57,12 @@ test('заметки и закладки сохраняют позицию, ис
     assert.deepEqual(note.position, second.position);
     assert.equal(note.readable, true);
     assert.ok(!JSON.stringify(listing).includes(second.text));
+    const backup = join(profile, 'backup');
+    await transferLocalProfile(profile, backup, false);
 
-    const edits = await Promise.all(['Правка A.', 'Правка B.'].map(text => request({}, {
-      ...save, revision: 1, requestId: randomUUID(), text,
-    })));
+    const edit = { ...save, revision: 1, requestId: randomUUID(), text: 'Правка A.' };
+    const edits = await Promise.all([request({}, edit),
+      request({}, { ...edit, requestId: randomUUID(), text: 'Правка B.' })]);
     assert.deepEqual(edits.map(result => result.status).sort(), [200, 409]);
     assert.deepEqual(await request({}, save), created);
 
@@ -78,7 +83,8 @@ test('заметки и закладки сохраняют позицию, ис
     assert.deepEqual(historyPage.history.map(item => item.revision), [2]);
     assert.equal(historyPage.hasMore, true);
 
-    const archive = await request({}, { action: 'archive', id: bookmark.data.id, revision: 1, requestId: randomUUID() });
+    const archiveRequest = { action: 'archive', id: bookmark.data.id, revision: 1, requestId: randomUUID(), attemptContext };
+    const archive = await request({}, archiveRequest);
     assert.equal(archive.status, 200);
     assert.equal(archive.data.archived, true);
     assert.deepEqual((await request()).data.annotations.map(item => item.id), [noteId]);
@@ -86,9 +92,27 @@ test('заметки и закладки сохраняют позицию, ис
     assert.equal(archived.archived, true);
     assert.equal(archived.revision, 2);
     assert.ok((await request({ includeArchived: '1' })).data.annotations.some(item => item.id === bookmark.data.id));
+
+    const restored = join(profile, 'restored');
+    await transferLocalProfile(backup, restored, true);
+    restoredServer = await launch(root, restored);
+    const restoredNote = await request({ id: noteId }, undefined, restoredServer);
+    assert.equal(restoredNote.data.annotation.revision, edit.revision);
+    assert.notEqual(restoredNote.data.attemptContext, attemptContext);
+    const staleEdit = await request({}, edit, restoredServer);
+    assert.equal(staleEdit.status, 409);
+    assert.equal(staleEdit.data.code, 'stale_session');
+    assert.equal((await request({}, { ...edit, attemptContext: undefined }, restoredServer)).data.code, 'stale_session');
+    assert.equal((await request({}, archiveRequest, restoredServer)).data.code, 'stale_session');
+    assert.deepEqual(await request({ id: noteId }, undefined, restoredServer), restoredNote);
+    const freshEdit = { ...edit, attemptContext: restoredNote.data.attemptContext, requestId: randomUUID() };
+    const fresh = await request({}, freshEdit, restoredServer);
+    assert.equal(fresh.status, 200);
+    assert.equal(fresh.data.revision, 2);
+    assert.deepEqual(await request({}, freshEdit, restoredServer), fresh);
   } finally {
     store?.close();
-    await Promise.all([server?.stop(), isolated?.stop()]);
+    await Promise.all([server?.stop(), isolated?.stop(), restoredServer?.stop()]);
     await rm(profile, { recursive: true, force: true, maxRetries: 3 });
   }
 });

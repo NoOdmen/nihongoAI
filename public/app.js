@@ -119,6 +119,8 @@ let lastSkillProgressLevel;
 let studyActivityView;
 let sessionRequest;
 let attemptContext;
+const attemptContextByProfile = new Map();
+const retiredAttemptContexts = new Set();
 let attemptRevisions = {};
 let stateRevision = 0;
 let offlineReading;
@@ -6299,6 +6301,7 @@ function annotationKey({ sourceId, kind, fragmentSha256, position }) {
 function annotationTarget(active, fragment, kind, index) {
   const anchor = { sourceId: active.sourceId, kind, fragmentSha256: fragment.sha256, position: fragment.position };
   return active.annotations?.get(annotationKey(anchor)) ?? { ...anchor,
+    attemptContext: active.annotationContext,
     displayName: active.source.displayName, revision: 0, text: '', offset: active.offset + index, readable: true };
 }
 
@@ -6332,13 +6335,16 @@ function refreshFragmentAnnotationControls(active, focusIndex) {
 
 async function sourceAnnotationIndex(sourceId, signal) {
   const found = new Map();
+  let context;
   let offset = 0;
   while (true) {
     const params = new URLSearchParams({ sourceId, includeArchived: 1, offset, limit: 100 });
-    const { annotations, hasMore } = await request('library/annotations?' + params,
+    const { annotations, hasMore, attemptContext } = await request('library/annotations?' + params,
       { signal: AbortSignal.any([signal, AbortSignal.timeout(8000)]) });
-    for (const entry of annotations) found.set(annotationKey(entry), entry);
-    if (!hasMore) return found;
+    if (context !== undefined && context !== attemptContext) throw new Error('Профиль обновился. Загрузите заметки ещё раз.');
+    context = attemptContext;
+    for (const entry of annotations) found.set(annotationKey(entry), { ...entry, attemptContext });
+    if (!hasMore) return { index: found, attemptContext };
     if (!annotations.length) throw new Error('Пустая страница заметок.');
     offset += annotations.length;
   }
@@ -6351,9 +6357,10 @@ async function loadSourceAnnotations(active) {
   active.annotationLoadFailed = false;
   const current = () => knowledgeLibrary === active && active.annotationRequest === controller;
   try {
-    const index = await sourceAnnotationIndex(active.sourceId, controller.signal);
+    const { index, attemptContext } = await sourceAnnotationIndex(active.sourceId, controller.signal);
     if (!current() || await loadAppSession() !== active.profileId || !current()) return;
     active.annotations = index;
+    active.annotationContext = attemptContext;
   } catch (error) {
     if (controller.signal.aborted || knowledgeLibrary !== active) return;
     active.annotationLoadFailed = error.status !== 501;
@@ -6443,7 +6450,11 @@ async function loadAnnotationsPage(active, { append = false, focus } = {}) {
     if (detail && (data.annotation?.id !== active.noteId || data.annotation.kind !== 'note')) {
       throw Object.assign(new Error('Заметка не найдена.'), { status: 404 });
     }
-    const annotations = detail ? [data.annotation] : data.annotations;
+    if (append && active.records[0]?.attemptContext !== data.attemptContext) {
+      throw Object.assign(new Error('Профиль обновился. Загрузите список ещё раз.'), { status: 409 });
+    }
+    const annotations = (detail ? [data.annotation] : data.annotations)
+      .map(entry => ({ ...entry, attemptContext: data.attemptContext }));
     active.records = append ? [...active.records, ...annotations] : annotations;
     active.hasMore = !detail && data.hasMore;
     active.loaded = true;
@@ -6484,8 +6495,9 @@ function showAnnotationEditor(target, trigger) {
   const dialog = main.querySelector('#annotation-dialog');
   const remembered = workspace.drafts.get(key);
   const editor = { dialog, trigger, focusSelector, workspace, key, target,
-    draft: remembered ?? { text: target.text, revision: target.revision }, history: [], notice: '', error: '',
-    loading: Boolean(target.id), stale: Boolean(remembered && remembered.revision !== target.revision) };
+    draft: remembered ?? { text: target.text, revision: target.revision, attemptContext: target.attemptContext },
+    history: [], notice: '', error: '', loading: Boolean(target.id),
+    stale: Boolean(remembered && (remembered.revision !== target.revision || remembered.attemptContext !== target.attemptContext)) };
   annotationEditor = editor;
   dialog.addEventListener('cancel', event => {
     event.preventDefault();
@@ -6558,30 +6570,40 @@ async function loadAnnotationDetail(editor, { refresh = false, append = false, f
   try {
     const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]);
     const offset = append ? editor.history.length : 0;
-    let id = editor.target.id;
-    if (!id) id = (await sourceAnnotationIndex(editor.target.sourceId, controller.signal)).get(editor.key)?.id;
+    const snapshot = refresh || !editor.target.id ? await sourceAnnotationIndex(editor.target.sourceId, controller.signal) : null;
+    const id = snapshot ? snapshot.index.get(editor.key)?.id : editor.target.id;
     const latest = id ? await request('library/annotations?' + new URLSearchParams({ id, offset, limit: 30 }), { signal }) : null;
     if (!current() || await loadAppSession() !== editor.workspace.profileId || !current()) return;
     if (latest) {
-      editor.target = latest.annotation;
+      if (append && editor.target.attemptContext !== latest.attemptContext) {
+        throw Object.assign(new Error('Профиль обновился. Загрузите текущую версию записи.'), { status: 409 });
+      }
+      editor.target = { ...latest.annotation, attemptContext: latest.attemptContext };
       editor.history = append ? [...editor.history, ...latest.history] : latest.history;
       editor.historyHasMore = latest.hasMore;
+    } else {
+      editor.target = { ...editor.target, id: undefined, revision: 0, text: '', archived: false,
+        attemptContext: snapshot.attemptContext };
+      editor.history = [];
+      editor.historyHasMore = false;
     }
     const localDraft = editor.workspace.drafts.get(editor.key);
+    const { text, revision, attemptContext } = editor.target;
     if (refresh) {
-      editor.draft.revision = editor.target.revision;
+      editor.draft = { text: localDraft?.text ?? text, revision, attemptContext };
+      if (localDraft) editor.workspace.drafts.set(editor.key, editor.draft);
       editor.stale = false;
       editor.notice = localDraft ? 'Версия обновлена. Ваш текст остался в поле.' : 'Версия обновлена.';
     } else if (localDraft) {
-      editor.stale = editor.draft.revision !== editor.target.revision;
+      editor.stale = editor.draft.revision !== revision || editor.draft.attemptContext !== attemptContext;
       if (editor.stale) editor.error = 'У заметки есть более свежая версия. Обновите версию перед сохранением.';
     } else {
-      editor.draft = { text: editor.target.text, revision: editor.target.revision };
+      editor.draft = { text, revision, attemptContext };
     }
   } catch (error) {
     if (annotationEditor !== editor || editor.controller !== controller) return;
     editor.loadFailed = true;
-    editor.stale = editor.stale || refresh || !editor.history.length;
+    editor.stale = editor.stale || refresh || !editor.history.length || error.status === 409;
     editor.error = error.status && error.message ? error.message : 'Не удалось прочитать версию заметки.';
     focus = '#annotation-dialog-error';
   }
@@ -6591,9 +6613,9 @@ async function loadAnnotationDetail(editor, { refresh = false, append = false, f
 }
 
 function annotationBody(entry, action, text = '', revision = entry.revision) {
-  if (action === 'archive') return { action, id: entry.id, revision };
-  const { sourceId, kind, fragmentSha256, position } = entry;
-  return { action, sourceId, kind, fragmentSha256, position, revision, text };
+  const { attemptContext, sourceId, kind, fragmentSha256, position } = entry;
+  if (action === 'archive') return { action, id: entry.id, revision, attemptContext };
+  return { action, sourceId, kind, fragmentSha256, position, revision, text, attemptContext };
 }
 
 function displayAnnotationMutation(entry, notice, error, sourceIndex) {
@@ -6669,7 +6691,8 @@ async function mutateAnnotation(entry, nextBody, sourceIndex) {
     if (annotationEditor?.key === key) {
       const current = annotationEditor;
       current.target = updated;
-      current.draft = workspace.drafts.get(key) ?? { text: updated.text, revision: updated.revision };
+      current.draft = workspace.drafts.get(key) ?? { text: updated.text, revision: updated.revision,
+        attemptContext: updated.attemptContext };
       current.stale = false;
       current.error = '';
       current.notice = notice;
@@ -7463,11 +7486,14 @@ function loadAppSession() {
   const entryGeneration = learningEntryGeneration;
   if (!sessionRequest) sessionRequest = request('session', { signal: AbortSignal.timeout(6000) }).then(async data => {
     if (!Array.isArray(data?.course?.lessons) || !Array.isArray(data.course.diagnostic) ||
-        (data.profileId != null && typeof data.profileId !== 'string')) {
+        typeof data.attemptContext !== 'string' || !/^[a-f0-9]{64}$/u.test(data.attemptContext) ||
+        (data.profileId != null && (typeof data.profileId !== 'string' ||
+          !Number.isSafeInteger(data.stateRevision) || data.stateRevision < 0))) {
       throw Object.assign(new Error('Сервер вернул недоступную сессию.'), { status: 502 });
     }
     const profileId = data.profileId ?? null;
     const profileChanged = Boolean(course) && offline.profileId !== profileId;
+    if (retiredAttemptContexts.has(data.attemptContext)) return offline.profileId;
     const nextDraftVersion = typeof data.draftCourseVersion === 'string' ? data.draftCourseVersion : null;
     const courseChanged = Boolean(course) && nextDraftVersion !== draftCourseVersion;
     const showNewSession = !course || profileChanged || courseChanged;
@@ -7485,6 +7511,11 @@ function loadAppSession() {
     const newerAttempt = data.attemptContext !== attemptContext ||
       !Object.entries(attemptRevisions).some(([id, revision]) => revision > (data.attemptRevisions?.[id] ?? 0));
     if (showNewSession || newerAttempt) {
+      if (profileId && data.attemptContext) {
+        const previousContext = attemptContextByProfile.get(profileId);
+        if (previousContext && previousContext !== data.attemptContext) retiredAttemptContexts.add(previousContext);
+        attemptContextByProfile.set(profileId, data.attemptContext);
+      }
       stateRevision = data.stateRevision ?? 0;
       attemptContext = data.attemptContext;
       attemptRevisions = data.attemptRevisions ?? {};
