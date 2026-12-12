@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { selectRecoveryNextStep } from '../lib/recovery-next-step.mjs';
+import { selectCourseContinuation, selectRecoveryNextStep } from '../lib/recovery-next-step.mjs';
 import { recoveryPracticeKey } from '../lib/recovery-practice.mjs';
 
 const early = '2026-01-03T08:00:00.000Z';
@@ -33,9 +33,9 @@ function fixture() {
   }]));
   const results = new Map();
   const getPractice = block => results.get(block.id + '/' + block.version) ?? null;
-  const run = (voiceAvailable, getVariation) => selectRecoveryNextStep({
+  const run = (voiceAvailable, getVariation, continuation) => selectRecoveryNextStep({
     bank: { topics, questions }, skills, getProgress: skill => snapshots.get(skill), practice, getPractice, voiceAvailable,
-    getVariation,
+    getVariation, continuation,
   });
   const answer = (id, at, fields) => {
     const { skillId, topicId, level } = questions.get(id);
@@ -125,4 +125,58 @@ test('предлагает дополнительную практику тол�
   assert.equal(run(false, extra).action, 'start');
   snapshots.get('writing').assessed = true;
   assert.equal(run(false, () => undefined), null);
+});
+
+test('Начатая цепочка уступает активной самостоятельной пробе и опережает общее назначение', () => {
+  const { run, snapshots } = fixture();
+  const resume = { kind: 'recovery-practice', action: 'resume', blockId: 'n4-writing' };
+  snapshots.get('grammar').assessed = false;
+  assert.equal(run(false, undefined, resume), resume);
+  const grammar = snapshots.get('grammar');
+  grammar.view = { step: 'question', question: { practice: true } };
+  assert.equal(run(false, undefined, resume), resume);
+  grammar.view.question.practice = false;
+  assert.equal(run(false, undefined, resume).kind, 'recovery-check');
+});
+
+test('Начатые цепочки сравниваются по свежему принятому ответу текущих блоков', () => {
+  const topics = new Map([
+    ['first', { id: 'first', level: 'N4', title: 'Планы', prerequisites: ['earlier'] }],
+    ['second', { id: 'second', level: 'N4', title: 'Рассказ', prerequisites: ['first'] }],
+  ]);
+  const blocks = new Map([...topics.keys()].flatMap(topicId => ['grammar', 'reading', 'writing'].map(skillId => {
+    const id = topicId + '-' + skillId;
+    return [id, { id, topicId, skillId, title: id, version: 'v2' }];
+  })));
+  const checks = new Map([...topics.keys()].map(id => [id, { requiredBlocks: [...blocks.values()]
+    .filter(block => block.topicId === id).map(({ id, version }) => ({ id, version })) }]));
+  const answers = new Map();
+  const correct = new Set();
+  const key = ({ id, version }) => id + '/' + version;
+  let revision = 0;
+  const run = () => selectCourseContinuation({ topics, completed: [], checks, blocks, level: 'N4',
+    attemptRevision: block => answers.get(key(block))?.revision ?? 0,
+    passed: block => correct.has(key(block)), latest: block => answers.get(key(block)) });
+  const save = (id, status, createdAt, version = 'v2') => {
+    const item = key({ id, version });
+    answers.set(item, { status, createdAt, revision: ++revision });
+    if (status === 'correct') correct.add(item);
+  };
+  save('second-grammar', 'correct', late, 'v1');
+  save('practice-variant-first-grammar', 'correct', late);
+  assert.equal(run(), undefined);
+  save('first-grammar', 'correct', early);
+  assert.deepEqual(action(run()), { kind: 'recovery-practice', action: 'resume', blockId: 'first-reading',
+    topicId: 'first', level: 'N4', skillId: 'reading', title: 'first-reading' });
+  save('second-writing', 'review', early);
+  assert.equal(run().blockId, 'second-grammar');
+  save('second-grammar', 'incorrect', late);
+  assert.match(run().reason, /Вернитесь к разбору/u);
+  save('first-reading', 'correct', late);
+  save('first-writing', 'correct', late);
+  assert.equal(run().blockId, 'second-grammar');
+  save('second-grammar', 'correct', late);
+  save('second-reading', 'correct', late);
+  save('second-writing', 'correct', late);
+  assert.equal(run(), undefined);
 });

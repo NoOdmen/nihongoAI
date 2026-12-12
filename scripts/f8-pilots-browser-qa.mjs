@@ -17,7 +17,9 @@ const build = join(workspace, 'release');
 const n5 = 'meeting-plans';
 const n4 = 'n4-plain-forms-and-plans';
 const lessonApi = 'lesson-route?lesson=' + n5 + '&part=main';
+const homeApi = 'study-plan?mode=today&home=1';
 const practiceHash = block => '#/recovery-practice/' + block.id;
+const courseHash = block => practiceHash(block) + '?from=course';
 const practiceApi = block => 'recovery-practice?block=' + block.id;
 const errors = [];
 let server, browser;
@@ -27,6 +29,7 @@ const heading = (area, name) => area.getByRole('heading', { name, exact: true })
 const link = (area, name) => area.getByRole('link', { name, exact: true });
 const lesson = page => page.locator('#lesson-route');
 const practice = page => page.locator('#recovery-practice-workspace');
+const homeAction = (page, block) => page.locator('#home-next-step a[href="' + courseHash(block) + '"]');
 
 async function api(page, path) {
   const response = await page.request.get(server.url + '/api/' + path);
@@ -36,11 +39,18 @@ async function api(page, path) {
 }
 
 async function newPage(width, height) {
-  const context = await browser.newContext({ viewport: { width, height } });
+  const context = await browser.newContext({ viewport: { width, height }, serviceWorkers: 'block' });
   const page = await context.newPage();
   page.setDefaultTimeout(15000);
   page.on('pageerror', error => errors.push(error.stack ?? error.message));
   return page;
+}
+
+async function refreshHome(page) {
+  const loaded = page.waitForResponse(response => response.url().endsWith('/api/' + homeApi));
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await (await loaded).finished();
+  await page.waitForLoadState('networkidle');
 }
 
 async function mobileLayout(page, action, width) {
@@ -130,20 +140,48 @@ try {
   assert.equal(grammarResult.delayedCheck.status, 'locked');
   const beforeReading = await api(desktop, 'progress/export');
 
-  await mobile.goto(server.url + '/' + practiceHash(grammar));
-  const nextReading = link(practice(mobile), 'Дальше · ' + reading.title);
+  await desktop.goto(server.url + '/#/');
+  await homeAction(desktop, reading).waitFor();
+  const oldHome = await api(desktop, homeApi);
+  const oldSession = await api(desktop, 'session');
+  await mobile.setViewportSize({ width: 320, height: 844 });
+  await mobile.goto(server.url + '/#/');
+  const nextReading = homeAction(mobile, reading);
   await nextReading.waitFor();
-  await mobileLayout(mobile, nextReading, 390);
+  await mobileLayout(mobile, nextReading, 320);
   assert.deepEqual((await api(mobile, practiceApi(grammar))).feedback, grammarResult.feedback);
   assert.deepEqual(await api(mobile, 'progress/export'), beforeReading);
   await nextReading.press('Enter');
+  await mobile.setViewportSize({ width: 390, height: 844 });
+  await button(practice(mobile), 'Попробовать').waitFor();
+  await mobileLayout(mobile, button(practice(mobile), 'Попробовать'), 390);
   const readingResult = await completePractice(mobile, reading, 2);
   assert.equal(readingResult.delayedCheck.status, 'locked');
 
-  await desktop.goto(server.url + '/' + practiceHash(reading));
-  const nextWriting = link(practice(desktop), 'Дальше · ' + writing.title);
+  await refreshHome(desktop);
+  const nextWriting = homeAction(desktop, writing);
   await nextWriting.waitFor();
+  const currentHome = await api(desktop, homeApi);
+  assert.ok(currentHome.homeSnapshot.stateRevision > oldHome.homeSnapshot.stateRevision);
+  const homeUrl = url => url.href.endsWith('/api/' + homeApi);
+  await desktop.route('**/api/session', route => route.fulfill({ json: oldSession }));
+  await desktop.route(homeUrl, route => route.fulfill({ json: oldHome }));
+  await refreshHome(desktop);
+  assert.equal(await nextWriting.isVisible(), true);
+  assert.equal(await homeAction(desktop, reading).count(), 0);
+  await desktop.unroute('**/api/session');
+  await desktop.unroute(homeUrl);
   assert.deepEqual((await api(desktop, practiceApi(reading))).feedback, readingResult.feedback);
+  for (const [hash, selector] of [
+    ['#/today', '#plan-steps [data-today-primary]'],
+    ['#/plan', '#plan-steps a'],
+    ['#/sensei/session', '[data-sensei-session-next]'],
+  ]) {
+    await mobile.goto(server.url + '/' + hash);
+    const planned = mobile.locator(selector + '[href^="' + courseHash(writing) + '"]');
+    await planned.waitFor();
+    await mobileLayout(mobile, planned, 390);
+  }
   await nextWriting.press('Enter');
   const writingResult = await completePractice(desktop, writing, 3);
   assert.equal(writingResult.delayedCheck.status, 'waiting');
@@ -155,6 +193,7 @@ try {
   assert.deepEqual(afterWriting.recoveryPractice.attempts.map(({ blockId, status }) => [blockId, status]),
     [grammar, reading, writing].map(({ id }) => [id, 'correct']));
 
+  await desktop.goto(server.url + '/' + practiceHash(writing));
   await link(practice(desktop), 'Проверить тему самостоятельно').press('Enter');
   const fresh = desktop.locator('.recovery-panel');
   await button(fresh, 'Проверить эту тему').press('Enter');
@@ -187,7 +226,7 @@ try {
   assert.notEqual(next.question.id, current.question.id);
   assert.equal(next.question.practice, false);
   assert.deepEqual(errors, []);
-  console.log('N4: грамматика → чтение → письмо, назначен срок +72 ч, свежая проба начата на ПК и принята на 320 px.');
+  console.log('N4: из карты и общей главной через 320/390 px обратно на ПК. Поздний снимок отклонён, планы совпали, свежая проба и перенос сохранены.');
 } finally {
   await browser?.close();
   await server?.stop();

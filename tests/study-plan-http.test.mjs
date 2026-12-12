@@ -12,6 +12,7 @@ import { loadRecoveryEditions } from '../lib/recovery-editions.mjs';
 import { loadSourceRegistry } from '../lib/source-registry.mjs';
 import { launch } from '../scripts/qa-server.mjs';
 import { bindAttempt } from './fixtures/attempt.mjs';
+import { practiceBinding } from './fixtures/recovery-practice.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 
@@ -25,6 +26,81 @@ async function json(url, path, method = 'GET', body) {
   });
   return { status: response.status, body: await response.json() };
 }
+
+test('Начатая из карты текстовая цепочка N4 возобновляется во всех планах', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'nihongo-plan-resume-n4-'));
+  let server = await launch(root, dir);
+  t.after(async () => {
+    await server.stop();
+    await rm(dir, { recursive: true, force: true, maxRetries: 3 });
+  });
+  const catalog = JSON.parse((await readFile(join(root, 'knowledge', 'recovery-expansion-n5-n4.json'), 'utf8'))
+    .replace(/^\uFEFF/u, ''));
+  const topicId = 'n4-plain-forms-and-plans';
+  const level = 'N4';
+  const block = skill => catalog.blocks.find(item => item.topicId === topicId && item.skillId === skill);
+  const [grammar, reading, writing] = ['grammar', 'reading', 'writing'].map(block);
+  const plans = ['study-plan?mode=today&home=1', 'study-plan?mode=today', 'study-plan', 'sensei-session'];
+  const request = async (path, body) => {
+    const result = await json(server.url, path, body === undefined ? 'GET' : 'POST', body);
+    assert.equal(result.status, 200, JSON.stringify(result.body));
+    return result.body;
+  };
+  const open = id => request('recovery-practice?block=' + id);
+  const record = (view, answer) => request('recovery-practice', {
+    profileId: view.profileId, blockId: view.block.id, version: view.block.version, exerciseId: view.block.exercise.id,
+    requestId: randomUUID(), ...practiceBinding(view), answer,
+  });
+  const assertResume = async item => {
+    const snapshots = await Promise.all(plans.map(path => request(path)));
+    if (!item) {
+      assert.ok(snapshots.every(plan => plan.steps.every(step => step.level !== level)));
+      return;
+    }
+    const steps = snapshots.map(plan => plan.steps.find(step => step.action === 'resume'));
+    assert.deepEqual(steps, steps.map(() => steps[0]));
+    assert.deepEqual(steps[0], {
+      kind: 'recovery-practice', action: 'resume', blockId: item.id, topicId, level, title: item.title,
+      skillId: item.skillId, reason: steps[0].reason, minutes: 2,
+    });
+    assert.equal(snapshots[0].homeSnapshot.stateRevision, snapshots[0].stateRevision);
+    return snapshots[0];
+  };
+  const before = await request(plans[0]);
+  // Opening the last block and reading its example does not reserve a route.
+  await open(writing.id);
+  await assertResume();
+  const review = await record(await open(writing.id), '日本語を勉強します。');
+  assert.equal(review.feedback.status, 'review');
+  const selected = await assertResume(grammar);
+  assert.ok(selected.stateRevision > before.stateRevision);
+
+  const wrong = grammar.exercise.options.find(option => !grammar.exercise.answers.includes(option));
+  const extra = await record(await open(grammar.id), wrong);
+  const variant = await open(extra.variants.nextId);
+  const variantAnswer = variant.block.exercise.options.find(option => /^(使わない|見ない)$/u.test(option));
+  assert.equal((await record(variant, variantAnswer)).feedback.status, 'correct');
+  const afterVariant = await assertResume(grammar);
+  assert.match(afterVariant.steps[0].reason, /Вернитесь к разбору/u);
+  const accepted = await record(await open(grammar.id), grammar.exercise.answers[0]);
+  assert.equal(accepted.delayedCheck.status, 'locked');
+  await assertResume(reading);
+  await server.stop();
+  server = await launch(root, dir);
+  await assertResume(reading);
+  assert.ok((await request('sensei-session?review=1')).steps.every(step => step.action !== 'resume'));
+
+  const preview = await request('recovery?skill=grammar&' + new URLSearchParams({ topic: topicId, level }));
+  const { profileId, skillId, attemptContext, startVersion: version, startRevision: revision } = preview;
+  const active = await request('recovery', { profileId, skillId, attemptContext, version, revision,
+    requestId: randomUUID(), action: 'start', topicId, level });
+  assert.equal(active.question.practice, false);
+  const steps = await Promise.all(plans.map(path => request(path).then(plan => plan.steps[0])));
+  assert.deepEqual(steps, steps.map(() => ({
+    kind: 'recovery-check', action: 'resume', skillId, topicId, level,
+    title: active.targetTopic.title, reason: steps[0].reason, minutes: 2,
+  })));
+});
 
 test('план адаптируется к диагностике, ошибкам и карточкам и помнит длительность после рестарта', async () => {
   const data = await mkdtemp(join(tmpdir(), 'nihongo-plan-http-'));

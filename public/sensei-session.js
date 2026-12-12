@@ -138,7 +138,7 @@ export function studyStep(step, course) {
     return { href: path + (params.size ? '?' + params : ''), label };
   }
   if (kind === 'recovery-practice' && idPattern.test(blockId ?? '')) {
-    return action === 'course'
+    return action === 'course' || action === 'resume'
       ? { href: '#/recovery-practice/' + blockId + '?from=course', label: 'Продолжить курс' }
       : { href: '#/recovery-practice/' + blockId,
         label: action === 'variation' ? 'Дополнительное упражнение' : 'Открыть практику' };

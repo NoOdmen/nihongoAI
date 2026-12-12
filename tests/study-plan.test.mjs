@@ -134,6 +134,25 @@ test('дополнительный шаблон появляется после 
   assert.equal(unfinished.ending, undefined);
 });
 
+test('Начатая цепочка N4 следует после обязательных ошибок и сроков', () => {
+  const active = course.lessons[0].exercises[0];
+  const state = progress([[active, 'lesson', false]]);
+  const recoveryStep = { kind: 'recovery-practice', action: 'resume', blockId: 'n4-writing',
+    title: 'Планы', reason: 'Продолжите тему с этого задания.' };
+  const input = { course, state, recoveryStep, minutes: 10, memory: memory(1, 20, 0), transfers: [{ status: 'due' }] };
+  for (const mode of ['today', 'session']) {
+    const plan = buildStudyPlan({ ...input, mode });
+    assert.deepEqual(plan.steps.map(step => step.kind), ['errors', 'cards', 'transfers', 'recovery-practice']);
+    assert.deepEqual(plan.steps.at(-1), { ...recoveryStep, minutes: 2 });
+  }
+  assert.equal(buildStudyPlan({ ...input, transfers: undefined }).steps.at(-1).blockId, recoveryStep.blockId);
+  const defer = buildStudyPlan({ ...input, mode: 'session', minutes: 4 });
+  assert.equal(defer.nextRecovery.blockId, recoveryStep.blockId);
+  const review = buildStudyPlan({ ...input, mode: 'session', reviewOnly: true });
+  assert.ok(review.steps.every(step => step.kind !== 'recovery-practice'));
+  assert.equal(review.nextRecovery, undefined);
+});
+
 test('Сегодня ставит ошибки и наступившие сроки перед переносом и уроком', () => {
   const [intro, cafe] = course.lessons;
   const rows = intro.exercises.map(question => [question, 'lesson', true]);

@@ -702,28 +702,33 @@ function planFromState(state, minutes, mode, reviewOnly) {
   const transfers = useTodayQueue && progress.transferStatus ? currentTransferSchedule() : undefined;
   const entry = progress.learningEntry?.();
   const beginnerFoundations = remainingBeginnerFoundations(entry);
-  let recoveryStep = entry?.path === 'returning'
-    ? nextRecoveryStep(entry.previousLevel) : undefined;
-  if (!reviewOnly && entry?.path === 'beginner' && course.lessons.every(lesson => state.completed.includes(lesson.id))) {
-    const practice = progress.recoveryPracticeProgress;
-    recoveryStep = selectCourseContinuation({
-      topics: recoveryBank.topics, level: 'N5', completed: state.completed,
-      checks: recoveryTransfers.byTopic, blocks: recoveryPractice.blocks,
-      passed: practice.passed, latest: block => practice.latest(block.id, block.version),
-    });
+  const practice = progress.recoveryPracticeProgress;
+  const courseStep = (level, attemptRevision) => selectCourseContinuation({
+    topics: recoveryBank.topics, level, attemptRevision, completed: state.completed,
+    checks: recoveryTransfers.byTopic, blocks: recoveryPractice.blocks,
+    passed: practice.passed, latest: block => practice.latest(block.id, block.version),
+  });
+  const continuation = !reviewOnly && practice
+    ? courseStep('N4', block => practice.revision(block.id, block.version)) : undefined;
+  let recoveryStep = continuation || entry?.path === 'returning'
+    ? nextRecoveryStep(entry?.previousLevel, continuation) : undefined;
+  if (!recoveryStep && !reviewOnly && practice && entry?.path === 'beginner' &&
+      course.lessons.every(lesson => state.completed.includes(lesson.id))) {
+    recoveryStep = courseStep('N5');
   }
   return buildStudyPlan({ course, state, memory: progress.cardStudyQueue?.() ?? null, minutes, mode, transfers, beginnerFoundations,
     recoveryStep, reviewOnly, guidedLessonIds: [...lessonRoutes.keys()] });
 }
 
-function nextRecoveryStep(previousLevel) {
+function nextRecoveryStep(previousLevel, continuation) {
   const diagnostics = progress.recoveryProgress;
   const practice = progress.recoveryPracticeProgress;
-  if (!diagnostics || !practice) return undefined;
+  if (!diagnostics || !practice) return continuation;
   const latest = block => practice.latest(block.id, block.version);
   return selectRecoveryNextStep({
     bank: recoveryBank, skills: recoverySkills, practice: recoveryPractice.byTopicSkill,
     voiceAvailable: voiceAvailability.transcription,
+    continuation,
     getPractice: latest,
     getVariation: block => nextRecoveryPracticeVariant(recoveryVariants, block, latest),
     getProgress: skillId => {
