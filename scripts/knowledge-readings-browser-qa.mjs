@@ -57,9 +57,9 @@ try {
   let lesson = await readLesson();
   for (const [action, answer] of [['advance'], ['advance'], ['answer', '図書館'], ['advance'], ['answer', '四時'],
     ['advance'], ['advance'], ['answer', 'なんじ']]) {
-    const { lessonId, version, part, step, revision } = lesson;
+    const { lessonId, version, part, step, revision, attemptContext } = lesson;
     const response = await fetch(lessonUrl, { method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ profileId, lessonId, version, part, step, revision, requestId: randomUUID(), action, answer }) });
+      body: JSON.stringify({ profileId, lessonId, version, part, step, revision, attemptContext, requestId: randomUUID(), action, answer }) });
     assert.equal(response.status, 200);
     lesson = await response.json();
   }

@@ -121,9 +121,9 @@ test('Чтения привязаны к позиции, редакции и д�
     let lesson = await fetch(server.url + '/api/lesson-route?lesson=meeting-plans&part=main').then(response => response.json());
     assert.equal(lesson.mode, 'on-demand');
     async function lessonAction(action, fields = {}) {
-      const { lessonId, version, part, step, revision } = lesson;
+      const { lessonId, version, part, step, revision, attemptContext } = lesson;
       const response = await fetch(server.url + '/api/lesson-route', { method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ profileId, lessonId, version, part, step, revision, requestId: randomUUID(), action, ...fields }) });
+        body: JSON.stringify({ profileId, lessonId, version, part, step, revision, attemptContext, requestId: randomUUID(), action, ...fields }) });
       assert.equal(response.status, 200);
       lesson = await response.json();
     }

@@ -325,7 +325,7 @@ export function mountLessonRoute(root, { lesson, part, resume, profileId, attemp
       void profileChanged();
       throw Object.assign(new Error('Открыт другой профиль. Обновите урок.'), { status: 409, profileChanged: true });
     }
-    if (data.lessonId !== lesson.id || data.part !== part || typeof data.version !== 'string' ||
+    if (!data.attemptContext || !Number.isSafeInteger(data.stateRevision) || data.lessonId !== lesson.id || data.part !== part || typeof data.version !== 'string' ||
         !stepTitle(data.step) || !Number.isInteger(data.revision) || !Object.hasOwn(modes, data.mode) ||
         !data.progress || (data.feedback && !Object.hasOwn(feedbackLabels, data.feedback.status))) {
       throw new Error('Сервер вернул неполные данные урока.');
@@ -344,6 +344,7 @@ export function mountLessonRoute(root, { lesson, part, resume, profileId, attemp
       const data = await request(path, { signal });
       if (!current()) return;
       view.data = validated(data);
+      attemptContext = data.attemptContext;
       restoreDraft();
     } catch (error) {
       if (!current()) return;
@@ -366,7 +367,7 @@ export function mountLessonRoute(root, { lesson, part, resume, profileId, attemp
       return;
     }
     if (!view.pending) {
-      view.pending = { profileId, lessonId: lesson.id, version, part, step, revision, action: name,
+      view.pending = { profileId, attemptContext, lessonId: lesson.id, version, part, step, revision, action: name,
         requestId: crypto.randomUUID(), ...supplied };
       if (name === 'answer') {
         const draft = sharedDraft?.receipt();
@@ -409,7 +410,7 @@ export function mountLessonRoute(root, { lesson, part, resume, profileId, attemp
       if (changed || mode !== data.mode) view.revealed.clear();
       focus = name === 'hint' ? '#lesson-route-hint' : data.feedback ? '#lesson-route-feedback' :
         name === 'preference' ? '#lesson-route-furigana' : '#lesson-route-step';
-      if (data.state) updateState(data.state);
+      if (data.state) updateState(data);
     } catch (error) {
       if (!current()) return;
       if ([401, 403, 404, 409].includes(error.status)) {

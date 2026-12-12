@@ -2078,8 +2078,10 @@ function render(focus = true) {
     closeLessonRoute = mountLessonRoute(main.querySelector('#lesson-route'), {
       lesson, part: route.guided, resume: route.resume, profileId: offline.profileId, attemptContext, request, escape, glossaryButton, feedbackSource, onAnswer,
       profileChanged: () => loadAppSession().catch(() => {}),
-      updateState(value) {
-        state = value;
+      updateState(data) {
+        if (data.attemptContext !== attemptContext || data.stateRevision < stateRevision) return;
+        stateRevision = data.stateRevision;
+        state = data.state;
         updateNav();
       },
     });

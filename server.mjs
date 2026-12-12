@@ -949,7 +949,7 @@ async function localSenseiCafe(request) {
   if (!store) throw new RequestError(501, 'Диалог с Sensei доступен в локальном профиле.');
   const profileId = progress.profileId();
   const { id, version, title, opening, closing, exercise, source } = senseiCafe;
-  let latest;
+  const context = attemptContext([profileId, id, version, exercise.id]);
   let hint;
   if (request.method === 'POST') {
     const input = await readJson(request);
@@ -960,16 +960,21 @@ async function localSenseiCafe(request) {
     }
     const status = gradeSenseiCafe(exercise, input.answer);
     if (status === null) throw new RequestError(400, 'Введите реплику на японском.');
-    latest = store.record({
-      requestId: input.requestId, sceneId: id, contentVersion: version, answer: input.answer, correct: status === 'correct',
+    if (input.attemptContext !== context || !isCardRevision(input.attemptRevision) || progress.profileId() !== profileId) {
+      throw new RequestError(409, 'Профиль или сцена изменились. Загрузите диалог ещё раз.', 'stale_session');
+    }
+    const saved = store.record({
+      attemptRevision: input.attemptRevision, requestId: input.requestId, sceneId: id, contentVersion: version, answer: input.answer, correct: status === 'correct',
     });
-    if (!latest) throw new RequestError(409, 'Этот запрос уже сохранён с другим ответом.');
-  } else {
-    latest = store.latest(id, version);
-    if (new URL(request.url, 'http://localhost').searchParams.get('hint') === '1') hint = exercise.hint;
+    if (!saved) throw new RequestError(409, 'Ответ уже изменился. Откройте текущую реплику.', 'cafe_changed');
+  } else if (new URL(request.url, 'http://localhost').searchParams.get('hint') === '1') {
+    hint = exercise.hint;
   }
+  const { latest, attemptRevision } = progress.readSnapshot(() => ({
+    latest: store.latest(id, version), attemptRevision: store.revision(id, version),
+  }));
   return {
-    profileId,
+    profileId, attemptContext: context, attemptRevision,
     scene: { id, version, title, opening, closing, exercise: { id: exercise.id, prompt: exercise.prompt } },
     playback: { opening: publicLessonAudio(senseiListening.opening), closing: publicLessonAudio(senseiListening.closing) },
     voice: voiceAvailability,
@@ -2093,9 +2098,12 @@ async function localLessonRoute(request) {
   if (!route) throw new RequestError(404, 'Маршрут урока недоступен.');
   if (part !== 'main' && part !== 'delayed') throw new RequestError(400, 'Неизвестный раздел урока.');
   const now = new Date();
-  let state;
   let format;
+  const context = attemptContext(profileId);
   if (saving) {
+    if (input.attemptContext !== context || profileId !== progress.profileId()) {
+      throw new RequestError(409, 'Профиль или занятие изменились. Откройте текущий шаг.', 'stale_session');
+    }
     if (input.profileId !== profileId) throw new RequestError(409, 'Открыт другой локальный профиль.');
     if (input.version !== route.version) throw new RequestError(409, 'Урок обновился. Откройте его ещё раз.');
     const { requestId, revision, step, action, answer, value, activeAnswerMs, draft } = input;
@@ -2125,19 +2133,22 @@ async function localLessonRoute(request) {
       return { state: current };
     }, now);
     if (!update) throw new RequestError(409, 'Шаг уже обновился. Откройте текущий шаг.');
-    state = update.state;
     format = update.format;
   }
-  state ??= store.get(lessonId, route.version);
-  const view = showSavedAnswerAssessment(lessonRouteView(route, lessonsById.get(lessonId), state, part, now));
-  if (view.step === 'complete' || view.step === 'delayed-complete') {
-    view.progress.reviews = store.reviews(lessonId, route.version).filter(review => review.part === part);
-  }
-  return {
-    profileId, lessonId, version: route.version, part, mode: store.furiganaMode(), ...view,
-    ...(format ? { format } : {}),
-    ...(saving ? { state: progress.snapshot() } : {}),
-  };
+  // A retry can arrive after another device has already moved on.
+  return progress.readSnapshot(() => {
+    const state = store.get(lessonId, route.version);
+    const view = showSavedAnswerAssessment(lessonRouteView(route, lessonsById.get(lessonId), state, part, now));
+    if (view.step === 'complete' || view.step === 'delayed-complete') {
+      view.progress.reviews = store.reviews(lessonId, route.version).filter(review => review.part === part);
+    }
+    return {
+      profileId, lessonId, version: route.version, part, mode: store.furiganaMode(), ...view,
+      attemptContext: context, stateRevision: progress.stateRevision(),
+      ...(format && view.revision === input.revision ? { format } : {}),
+      ...(saving ? { state: progress.snapshot() } : {}),
+    };
+  });
 }
 
 const knowledgeSourceId = /^source-[0-9a-f]{64}$/u;

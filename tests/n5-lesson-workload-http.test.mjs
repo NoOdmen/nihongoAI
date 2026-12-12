@@ -32,8 +32,8 @@ async function call(server, path, body, method = body === undefined ? 'GET' : 'P
 }
 
 function command(view, action, changes) {
-  const { profileId, lessonId, version, part, step, revision } = view;
-  return { profileId, lessonId, version, part, step, revision, requestId: randomUUID(), action, ...changes };
+  const { profileId, lessonId, version, part, step, revision, attemptContext } = view;
+  return { profileId, lessonId, version, part, step, revision, attemptContext, requestId: randomUUID(), action, ...changes };
 }
 
 function assertLesson(report, id, mode, status, remainingAnswers) {

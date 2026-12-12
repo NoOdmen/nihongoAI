@@ -44,6 +44,7 @@ test('Реплика и подсказка доступны без попытк�
     assert.deepEqual(await ok(server, 'progress/export'), before);
 
     const envelope = {
+      attemptContext: initial.attemptContext, attemptRevision: initial.attemptRevision,
       profileId: initial.profileId, sceneId: initial.scene.id, version: initial.scene.version,
       exerciseId: initial.scene.exercise.id, requestId: randomUUID(),
     };
@@ -54,6 +55,8 @@ test('Реплика и подсказка доступны без попытк�
     const [saved, retry] = await Promise.all([ok(server, 'sensei-cafe', answer), ok(server, 'sensei-cafe', answer)]);
     assert.deepEqual(saved, retry);
     assert.equal(saved.feedback.correct, true);
+    assert.equal(saved.attemptRevision, 1);
+    assert.equal((await call(server, 'sensei-cafe', { ...answer, requestId: randomUUID() })).status, 409);
     assert.deepEqual(saved.scene.closing, source.closing);
     assert.equal(saved.feedback.source.position.pointer, '/exercise');
     assert.equal((await call(server, 'sensei-cafe', { ...answer, answer: 'コーヒーをください。' })).status, 409);
@@ -68,8 +71,11 @@ test('Реплика и подсказка доступны без попытк�
 
     await server.stop();
     server = await launch(root, profile);
-    assert.deepEqual(await ok(server, 'sensei-cafe'), saved);
-    assert.deepEqual(await ok(server, 'sensei-cafe', answer), saved);
+    const reopened = await ok(server, 'sensei-cafe');
+    assert.notEqual(reopened.attemptContext, saved.attemptContext);
+    assert.deepEqual(reopened, { ...saved, attemptContext: reopened.attemptContext });
+    assert.equal((await call(server, 'sensei-cafe', answer)).status, 409);
+    assert.deepEqual(await ok(server, 'sensei-cafe', { ...answer, attemptContext: reopened.attemptContext }), reopened);
     peer = await launch(root, join(workspace, 'peer'));
     assert.equal((await call(peer, 'sensei-cafe', answer)).status, 409);
     assert.equal((await ok(peer, 'sensei-cafe')).feedback, null);

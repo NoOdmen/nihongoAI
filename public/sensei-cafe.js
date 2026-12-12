@@ -9,7 +9,7 @@ export function mountSenseiCafe(root, { profileId, request, escape, feedbackSour
   const events = { signal: controller.signal };
   const current = () => !controller.signal.aborted && root.isConnected;
   const networkOptions = () => ({ signal: AbortSignal.any([controller.signal, AbortSignal.timeout(timeoutMs)]) });
-  let scene;
+  let scene, attemptContext, attemptRevision, conflictDraft;
   let feedback;
   let playback;
   let replyPlayback;
@@ -49,7 +49,7 @@ export function mountSenseiCafe(root, { profileId, request, escape, feedbackSour
     }
     const reply = value => typeof value?.ja === 'string' && typeof value.ru === 'string';
     const next = data.scene;
-    if (!next || typeof next.id !== 'string' || typeof next.version !== 'string' || typeof next.title !== 'string' ||
+    if (!data.attemptContext || !Number.isSafeInteger(data.attemptRevision) || !next || typeof next.id !== 'string' || typeof next.version !== 'string' || typeof next.title !== 'string' ||
         typeof next.exercise?.id !== 'string' || typeof next.exercise.prompt !== 'string' ||
         !reply(next.opening) || !reply(next.closing) ||
         (data.feedback !== null && typeof data.feedback?.correct !== 'boolean')) {
@@ -248,11 +248,15 @@ export function mountSenseiCafe(root, { profileId, request, escape, feedbackSour
     try {
       const data = await request(path, networkOptions());
       if (!current()) return;
-      ({ scene, feedback, playback, voice: voiceLimits } = verify(data));
+      ({ scene, feedback, playback, voice: voiceLimits, attemptContext, attemptRevision } = verify(data));
       paused = false;
       hint = '';
       askingHint = false;
       renderScene(focus);
+      if (conflictDraft?.context === attemptContext && !feedback?.correct) {
+        controls.answer.value = conflictDraft.answer;
+      }
+      conflictDraft = null;
     } catch (error) {
       if (current()) loadError(error.status ? error.message : 'Не удалось загрузить диалог. Проверьте подключение.', focus);
     } finally {
@@ -313,7 +317,7 @@ export function mountSenseiCafe(root, { profileId, request, escape, feedbackSour
         submissionError('Введите ответ длиной до 240 знаков.', false);
         return;
       }
-      pending = { profileId, sceneId: scene.id, version: scene.version,
+      pending = { profileId, attemptContext, attemptRevision, sceneId: scene.id, version: scene.version,
         exerciseId: scene.exercise.id, answer, requestId: crypto.randomUUID() };
     }
     sending = true;
@@ -327,12 +331,14 @@ export function mountSenseiCafe(root, { profileId, request, escape, feedbackSour
       const data = verify(response);
       if (!data.feedback) throw new Error('Сервер не подтвердил результат.');
       pending = null;
+      attemptRevision = data.attemptRevision;
       feedback = data.feedback;
       showFeedback();
       controls.feedback.focus();
     } catch (error) {
       if (!current()) return;
       if ([401, 403, 404, 409].includes(error.status)) {
+        if (error.code === 'cafe_changed') conflictDraft = { context: attemptContext, answer: controls.answer.value };
         controls.answer.value = '';
         closeMedia();
         scene = null;

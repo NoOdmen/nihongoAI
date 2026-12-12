@@ -28,8 +28,8 @@ async function ok(server, path, body) {
 }
 
 function command(view, action, fields = {}) {
-  const { profileId, lessonId, version, part, step, revision } = view;
-  return { profileId, lessonId, version, part, step, revision, requestId: randomUUID(), action, ...fields };
+  const { profileId, lessonId, version, part, step, revision, attemptContext } = view;
+  return { profileId, lessonId, version, part, step, revision, attemptContext, requestId: randomUUID(), action, ...fields };
 }
 
 const lessonPath = part => 'lesson-route?lesson=' + lessonId + '&part=' + part;
@@ -55,7 +55,13 @@ async function finishPreparation(server, view) {
       assert.equal(format.feedback, null);
       assert.deepEqual(format.format, { entered: '何時', status: 'format', issues: ['reading-required'] });
     }
+    const previous = view;
     view = await stepAction(server, view, action, answer ? { answer } : {});
+    if (step === 'kanji-check' && action === 'hint') {
+      const stale = command(previous, 'answer', { answer: 'なんじ' });
+      assert.equal((await call(server, 'lesson-route', stale)).status, 409);
+      assert.equal((await ok(server, lessonPath('main'))).revision, view.revision);
+    }
     if (step === 'kanji-check' && action === 'hint') assert.equal(view.content.hint.reading, 'なんじ');
     if (step === 'kanji-check' && answer === 'なんじ') assert.equal(view.feedback.status, 'assisted');
     if (view.step === 'kanji') assert.equal(view.content.cards.find(card => card.term === '図書館').known, true);
@@ -129,11 +135,20 @@ test('Четыре шага, сохранение места, повтор за�
     assert.ok(first.content.cards.every(card => !card.known));
     const onDemand = await stepAction(server, first, 'preference', { value: 'on-demand' });
     assert.equal(onDemand.mode, 'on-demand');
-    assert.equal((await ok(server, 'lesson-route', always)).mode, 'on-demand');
+    const late = await ok(server, 'lesson-route', always);
+    assert.equal(late.mode, 'on-demand');
+    assert.equal(late.step, onDemand.step);
+    assert.equal(late.revision, onDemand.revision);
+    assert.equal(late.stateRevision, onDemand.stateRevision);
+    const stale = command(onDemand, 'advance');
     assert.equal((await call(server, 'lesson-route', command(first, 'advance'))).status, 409);
     await server.stop();
     server = await launch(root, profile);
     const resumed = await ok(server, lessonPath('main'));
+    assert.notEqual(stale.attemptContext, resumed.attemptContext);
+    assert.equal((await call(server, 'lesson-route', stale)).status, 409);
+    assert.equal((await call(server, 'lesson-route', { ...stale, attemptContext: undefined })).status, 409);
+    assert.deepEqual(await ok(server, lessonPath('main')), resumed);
     assert.equal(resumed.step, 'words');
     assert.equal(resumed.mode, 'on-demand');
 
