@@ -2,7 +2,7 @@ import { createRecoveryPlaybackMeasure, mountRecoveryAudio, recoveryAudioTranscr
 import { mountRecoverySpeaking } from './sensei-voice.js';
 import { mountAnswerTimer } from './answer-timer.js';
 import { preparationOrigin, readSenseiBudget, senseiSessionHref, studyStep, withSenseiBudget } from './sensei-session.js';
-import { wishesLink, wishesTopicId } from './wishes.js';
+import { deepLessonHref, wishesLink } from './wishes.js';
 import { lessonText, lessonVocabulary } from './lesson-sound.js';
 
 const feedbackLabels = {
@@ -141,7 +141,7 @@ export function mountRecoveryPractice(root, { blockId, showExample, fromCourse, 
   }
 
   function learning(block) {
-    const deepPractice = block.topicId === wishesTopicId;
+    const deepPractice = deepLessonHref(block.topicId);
     const origin = preparationOrigin(sourceHash, id => id === block.id);
     return `${lessonVocabulary(block.topicId, escape, origin)}
       <p data-lesson-sound-zone>${lessonText(block.explanation, { sentence: false })}</p>
@@ -152,7 +152,7 @@ export function mountRecoveryPractice(root, { blockId, showExample, fromCourse, 
         ${glossaryButton()}
       </div>
       <div class="actions">
-        ${deepPractice ? wishesLink('primary') : ''}
+        ${wishesLink('primary', block.topicId, sessionReturn)}
         <button class="button ${deepPractice ? 'outline' : 'primary'}" type="button" data-practice-action="start">Попробовать</button>
         ${guidedInputButton(block)}
       </div>`;
@@ -267,7 +267,7 @@ export function mountRecoveryPractice(root, { blockId, showExample, fromCourse, 
         <h2 tabindex="-1" id="recovery-practice-title">${label(block.title)}</h2>
         ${data.route?.speakingPending ? '<p class="meta">Распознавание речи недоступно. Говорение по этой теме ещё предстоит проверить.</p>' : ''}
         ${screen}${error}
-        ${block.topicId === wishesTopicId && view.stage === 'result' ? `<div class="actions">${wishesLink()}</div>` : ''}
+        ${deepLessonHref(block.topicId) && view.stage === 'result' ? `<div class="actions">${wishesLink('outline', block.topicId, sessionReturn)}</div>` : ''}
       </section>`;
     } else {
       root.innerHTML = view.busy ? '<p role="status">Загружаем учебный блок…</p>' : error;

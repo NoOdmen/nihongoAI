@@ -21,6 +21,7 @@ const link = name => page.getByRole('link', { name, exact: true });
 const heading = name => page.getByRole('heading', { name, exact: true });
 const entry = () => page.locator('#learning-entry');
 const label = name => entry().getByLabel(name, { exact: true });
+const homeNext = () => page.locator('#home-next-step a.button.primary');
 const beginner = { path: 'beginner', previousLevel: null };
 const returning = { path: 'returning', previousLevel: 'N4' };
 
@@ -32,9 +33,10 @@ async function get(path, instance = server) {
 
 const session = (instance = server) => get('session', instance);
 
-async function openPage(instance, path, width) {
-  page = await browser.newPage({ viewport: { width, height: 844 }, serviceWorkers: 'block' });
+async function openPage(instance, path, width, { touch = false, beforeNavigation } = {}) {
+  page = await browser.newPage({ viewport: { width, height: 844 }, hasTouch: touch, isMobile: touch, serviceWorkers: 'block' });
   page.on('pageerror', error => errors.push(error.stack ?? error.message));
+  if (beforeNavigation) await beforeNavigation(page);
   await page.goto(instance.url + path);
 }
 
@@ -84,6 +86,170 @@ async function checkExportedTarget(instance, previous, next) {
   // The route preference is the only expected export difference before a check starts.
   delete exported.preferences.learningEntry;
   assert.deepEqual(exported, previous);
+}
+
+const homeTarget = selection => homeNext().and(page.locator(`[href="${targetHref(selection)}"]`));
+
+async function chooseN4Grammar(excludeTopic) {
+  const catalog = await get('learning-entry?catalog=1');
+  const topic = catalog.topics.find(({ id, level, skills }) => level === 'N4' && id !== excludeTopic &&
+    skills.some(skill => skill.id === 'grammar' && skill.available));
+  assert.ok(topic, 'Нужна доступная тема грамматики N4.');
+  return targetEntry(topic, { id: 'grammar' });
+}
+
+async function checkImmediateHomeEntry() {
+  const selection = await chooseN4Grammar();
+  await openPage(server, '/#/', 320, { touch: true });
+  await homeNext().waitFor();
+  assert.notEqual(await homeNext().getAttribute('href'), targetHref(selection));
+  await openTopicEntry();
+  await label('Уровень темы').selectOption('N4');
+  await label('Тема').selectOption(selection.target.topicId);
+  await label('Навык').selectOption('grammar');
+  const url = page.url();
+  const timeOrigin = await page.evaluate(() => {
+    window.entryQAFocusEvents = 0;
+    window.addEventListener('focus', () => { window.entryQAFocusEvents++; });
+    return performance.timeOrigin;
+  });
+  const saved = page.waitForResponse(response => response.url() === server.url + '/api/learning-entry' &&
+    response.request().method() === 'PUT');
+  await button('Сохранить маршрут').tap();
+  const result = await saved;
+  assert.equal(result.status(), 200);
+  assert.deepEqual((await result.json()).learningEntry, selection);
+  await homeTarget(selection).waitFor({ timeout: 8000 });
+  assert.equal(page.url(), url);
+  assert.deepEqual(await page.evaluate(() => [performance.timeOrigin, window.entryQAFocusEvents]), [timeOrigin, 0]);
+  return selection;
+}
+
+async function checkPendingSessionAfterRestart(selection) {
+  const old = await session();
+  assert.deepEqual(old.learningEntry, selection);
+  const sessionUrl = server.url + '/api/session';
+  const planUrl = server.url + '/api/study-plan';
+  const captured = Promise.withResolvers();
+  const release = Promise.withResolvers();
+  await page.route(sessionUrl, async route => {
+    try {
+      const response = await route.fetch();
+      assert.equal(response.status(), 200);
+      captured.resolve(await response.json());
+      await release.promise;
+      await route.fulfill({ response });
+    } catch (error) {
+      captured.reject(error);
+      throw error;
+    }
+  }, { times: 1 });
+
+  const timeOrigin = await page.evaluate(() => performance.timeOrigin);
+  const originalPlan = page.waitForResponse(planUrl);
+  const originalRequest = page.waitForRequest(sessionUrl);
+  try {
+    await page.evaluate(() => { location.hash = '#/plan'; });
+    const [oldPlan, held, issued] = await Promise.all([
+      originalPlan.then(response => response.json()), captured.promise, originalRequest,
+    ]);
+    assert.equal(issued.method(), 'GET');
+    assert.equal(held.attemptContext, old.attemptContext);
+    assert.equal(oldPlan.attemptContext, old.attemptContext);
+    assert.deepEqual(held.learningEntry, selection);
+
+    const port = new URL(server.url).port;
+    await server.stop();
+    server = await launch(build, profile, port);
+    const current = await session();
+    assert.equal(current.profileId, old.profileId);
+    assert.notEqual(current.attemptContext, old.attemptContext);
+    const replacement = await chooseN4Grammar(selection.target.topicId);
+    const changed = await page.request.put(server.url + '/api/learning-entry', {
+      data: { profileId: current.profileId, previousEntry: selection, attemptContext: current.attemptContext, ...replacement },
+    });
+    assert.equal(changed.status(), 200);
+    const before = await get('progress/export');
+
+    const homeUrl = planUrl + '?mode=today&home=1';
+    await page.evaluate(({ url, context }) => {
+      const readJson = Response.prototype.json;
+      Response.prototype.json = async function (...args) {
+        const data = await readJson.apply(this, args);
+        if (this.url === url && data.attemptContext === context) {
+          Response.prototype.json = readJson;
+          // Give the plan handler a turn to join the still-pending session request.
+          setTimeout(() => { window.entryQAObservedPlan = context; }, 0);
+        }
+        return data;
+      };
+    }, { url: homeUrl, context: current.attemptContext });
+    const home = page.waitForResponse(homeUrl);
+    const startedSession = context => page.waitForResponse(async response => response.url() === sessionUrl &&
+      response.status() === 200 && (await response.json()).attemptContext === context);
+    const late = startedSession(old.attemptContext);
+    const fresh = startedSession(current.attemptContext);
+    await page.evaluate(() => { location.hash = '#/'; });
+    const homeData = await (await home).json();
+    assert.equal(homeData.attemptContext, current.attemptContext);
+    assert.deepEqual(homeData.homeSnapshot.learningEntry, replacement);
+    await page.waitForFunction(context => window.entryQAObservedPlan === context, current.attemptContext);
+    release.resolve();
+
+    assert.deepEqual((await (await late).json()).learningEntry, selection);
+    assert.deepEqual((await (await fresh).json()).learningEntry, replacement);
+    await homeTarget(replacement).waitFor();
+    assert.equal(await page.evaluate(() => performance.timeOrigin), timeOrigin);
+    assert.deepEqual(await get('progress/export'), before);
+  } finally {
+    release.resolve();
+  }
+  await page.close();
+}
+
+async function checkUnknownPreparationTopic() {
+  const topicId = 'n4-permission-and-state';
+  const origin = '#/recovery-practice/practice-n4-minna-15-grammar?from=course&session=10&remaining=7';
+  const hash = '#/lesson-preparation/' + topicId + '?' + new URLSearchParams({ origin });
+  const before = await get('progress/export');
+  const preparation = await get('lesson-preparation?topic=' + topicId);
+  assert.deepEqual([preparation.topicId, preparation.phase, preparation.step], [topicId, 'words', 'study']);
+  let intercepted = 0;
+  await openPage(server, '/' + hash, 320, {
+    touch: true,
+    beforeNavigation: target => target.route(server.url + '/lesson-pronunciation.js', async route => {
+      const response = await route.fetch();
+      assert.equal(response.status(), 200);
+      const source = await response.text();
+      intercepted++;
+      // Drop a shipped topic from this document's catalog to simulate an older shell.
+      const body = source + `\nwindow.entryQARemovedTopic = lessonTopics.delete(${JSON.stringify(topicId)});\n`;
+      await route.fulfill({ body, contentType: 'text/javascript; charset=utf-8', headers: { 'cache-control': 'no-store' } });
+    }, { times: 1 }),
+  });
+
+  const reload = button('Обновить страницу').and(page.locator('[data-action="preparation-reload"]'));
+  await reload.waitFor();
+  assert.equal(intercepted, 1);
+  assert.equal(await page.evaluate(() => window.entryQARemovedTopic), true);
+  assert.equal(await page.locator('#lesson-preparation').count(), 0);
+  assert.equal(new URL(page.url()).hash, hash);
+  const oldDocument = await page.evaluate(() => performance.timeOrigin);
+  const navigation = page.waitForEvent('load');
+  await reload.tap();
+  await navigation;
+  const preparationPanel = page.locator('#lesson-preparation');
+  await preparationPanel.getByRole('heading', { name: 'Слова', exact: true }).waitFor();
+  assert.notEqual(await page.evaluate(() => performance.timeOrigin), oldDocument);
+  assert.equal(await reload.count(), 0);
+  assert.equal(new URL(page.url()).hash, hash);
+  const back = await link('К занятию Sensei').getAttribute('href');
+  const [backPage, backQuery] = back.split('?');
+  assert.equal(backPage, '#/sensei/session');
+  const budget = new URLSearchParams(backQuery);
+  assert.deepEqual([budget.get('minutes'), budget.get('remaining')], ['10', '7']);
+  assert.deepEqual(await get('progress/export'), before);
+  await page.close();
 }
 
 async function checkTopicEntry(instance) {
@@ -271,8 +437,12 @@ try {
   assert.deepEqual((await session()).learningEntry, returning);
   await page.close();
   await checkTopicEntry(peer);
+  const homeSelection = await checkImmediateHomeEntry();
+  await checkPendingSessionAfterRestart(homeSelection);
+  await checkUnknownPreparationTopic();
   assert.deepEqual(errors, []);
   console.log('Вход с нуля и диагностика проверены на 320 и 1440 px. На 390 px проверены выбор темы и навыка, сохранение, точная ссылка, отсутствие зачёта и конфликт старой формы.');
+  console.log('На 320 px главная обновляет целевой маршрут после сохранения и после поздней сессии. Устаревший каталог предлагает явное обновление и открывает подготовку по тому же адресу.');
 } finally {
   await browser?.close();
   await Promise.all([server?.stop(), peer?.stop()]);
