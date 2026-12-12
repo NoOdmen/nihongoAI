@@ -51,6 +51,7 @@ import { isActiveAnswerMs, studyActivityPeriod, validRecoveryPlaybackMs } from '
 import { buildN5Workload } from './lib/n5-workload.mjs';
 import { buildStudyPlan, senseiSessionDurations, studyDurations } from './lib/study-plan.mjs';
 import { createSimulatedTutorProvider, createTutor } from './lib/tutor.mjs';
+import { createTutorShadow } from './lib/tutor-shadow.mjs';
 
 const publicDir = join(import.meta.dirname, 'public');
 const { version } = JSON.parse(readFileSync(join(import.meta.dirname, 'package.json'), 'utf8'));
@@ -158,13 +159,16 @@ if (hosted) {
   progress = openProgress(progressPath, course, lessonRoutes);
 }
 const tutorMode = process.env.NIHONGO_TUTOR_MODE ?? 'local';
-if (!['local', 'simulated-ok', 'simulated-timeout', 'simulated-failure'].includes(tutorMode)) {
-  throw new Error('NIHONGO_TUTOR_MODE должен быть local, simulated-ok, simulated-timeout или simulated-failure.');
+if (!['local', 'simulated-ok', 'simulated-timeout', 'simulated-failure', 'qwen-shadow'].includes(tutorMode)) {
+  throw new Error('NIHONGO_TUTOR_MODE должен быть local, simulated-ok, simulated-timeout, simulated-failure или qwen-shadow.');
 }
+const tutorShadow = tutorMode === 'qwen-shadow' && !hosted && !sqliteLan && !localVoice.enabled
+  ? createTutorShadow({ port: Number(process.env.NIHONGO_TUTOR_OLLAMA_PORT ?? 11438) }) : null;
 const askTutor = createTutor({
   course,
   ledger: progress.tutorLedger,
-  provider: tutorMode === 'local' ? null : createSimulatedTutorProvider(tutorMode.slice('simulated-'.length)),
+  provider: tutorMode.startsWith('simulated-') ? createSimulatedTutorProvider(tutorMode.slice('simulated-'.length)) : null,
+  shadow: tutorShadow,
 });
 const staticFiles = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
