@@ -462,8 +462,10 @@ function homeStep() {
     : { href: lessonLink(next), label: 'Продолжить маршрут' };
 }
 
-function homeStepButton({ href, label }) {
-  return button(escape(href), `${escape(label)} <span aria-hidden="true">→</span>`);
+function homeStepButton({ href, label, description, followUp }) {
+  return button(escape(href), `${escape(label)} <span aria-hidden="true">→</span>`) +
+    (description ? `<p class="meta">${escape(description)}
+      ${followUp ? `<a class="text-link" href="${escape(followUp.href)}">${escape(followUp.label)}</a>` : ''}</p>` : '');
 }
 
 function applyHomeProgress(data) {
@@ -489,9 +491,12 @@ async function loadHomeStep(useFallback = false) {
   const show = action => {
     const markup = homeStepButton(action);
     if (panel.innerHTML === markup) return;
-    const focused = panel.contains(document.activeElement);
+    const focused = panel.contains(document.activeElement) ? document.activeElement.href : null;
     panel.innerHTML = markup;
-    if (focused) panel.querySelector('a').focus({ preventScroll: true });
+    if (focused) {
+      const links = [...panel.querySelectorAll('a')];
+      (links.find(link => link.href === focused) ?? links[0])?.focus({ preventScroll: true });
+    }
   };
   if (useFallback) show(homeStep());
   if (!profileId) return;
@@ -519,8 +524,12 @@ async function loadHomeStep(useFallback = false) {
       kind: 'lesson', lessonId: data.nextLesson.id,
     });
     const ending = studyEnding(data.ending, course);
-    show(step ? studyStep(step, course) ?? homeStep() : ending.href
-      ? ending : { href: '#/progress', label: 'Посмотреть прогресс' });
+    const action = step ? studyStep(step, course) ?? homeStep() : ending.href
+      ? ending : { href: '#/progress', label: 'Посмотреть прогресс' };
+    const exhausted = data.ending?.status === 'entry-check-exhausted';
+    const description = exhausted ? ending.text
+      : step?.purpose === 'n4-entry' || step?.level === 'N4' && step.kind === 'recovery-practice' ? step.reason : '';
+    show({ ...action, description, followUp: exhausted && step ? ending : null });
   } catch {
     // The local route remains available while the recommendation cannot be loaded.
   } finally {
@@ -973,7 +982,8 @@ function planContent(active) {
 
   const { durations, minutes, usedMinutes, remainingMinutes, steps, deferred, nextDueAt, transfers, nextLesson, nextRecovery, ending } = active.data;
   const today = active.page === 'today';
-  const endingView = today && ending ? studyEnding(ending, course) : null;
+  const endingView = ending && (today || ending.status === 'entry-check-exhausted')
+    ? studyEnding(ending, course) : null;
   const optionalCards = today && active.data.optionalCards && studyStep(active.data.optionalCards, course);
   const recoveryLink = today && nextRecovery ? studyStep(nextRecovery, course) : null;
   const evolving = steps.some(step => ['foundations', 'diagnostic', 'recovery-check', 'recovery-practice'].includes(step.kind));
@@ -999,6 +1009,8 @@ function planContent(active) {
       ${!today || index === 0 ? planStepLink(step, today) : ''}
     </li>`).join('')}</ol>` : `<p id="plan-steps">${escape(endingView?.text ?? 'На сейчас шагов нет.')}</p>
       ${endingView?.href ? `<a class="button primary" href="${escape(endingView.href)}" data-today-primary>${escape(endingView.label)}</a>` : ''}`}
+    ${steps.length && ending?.status === 'entry-check-exhausted' ? `<p>${escape(endingView.text)}
+      <a class="text-link" href="${escape(endingView.href)}">${escape(endingView.label)}</a></p>` : ''}
     ${evolving ? '<p class="meta">После ответа план дополнится по результату.</p>' : ''}
     ${optionalCards ? `<p><a class="text-link" href="${escape(optionalCards.href)}">Дополнительно · Новые карточки (${format(active.data.optionalCards.limit)})</a></p>` : ''}
   </section>
@@ -1757,7 +1769,7 @@ function progressPage() {
 function recoveryPage() {
   return `<a class="text-link back" href="#/progress">Учебный прогресс</a>
     ${route.skillId === 'listening' ? senseiBack() : ''}
-    <header class="page-heading"><h1 tabindex="-1">Оценка по навыкам</h1></header>
+    <header class="page-heading"><h1 tabindex="-1">${route.purpose === 'n4-entry' ? 'Проверка основы N5' : 'Оценка по навыкам'}</h1></header>
     <div id="recovery-workspace"><p role="status">Загружаем диагностику…</p></div>`;
 }
 
@@ -1835,9 +1847,11 @@ function readRoute() {
   if (page === 'sensei' && id === 'session') return { page: 'sensei-session', budget: readSenseiBudget(params) };
   if (page === 'foundations') return { page, unitId: id || '', limit: id ? null : limit };
   if (page === 'recovery') return { page, skillId: /^[a-z]+$/u.test(id ?? '') ? id : '',
-    preferredLevel: params.get('level'), preferredTopic: /^[a-z][a-z0-9-]*$/u.test(params.get('topic') ?? '') ? params.get('topic') : null };
+    preferredLevel: params.get('level'), preferredTopic: /^[a-z][a-z0-9-]*$/u.test(params.get('topic') ?? '') ? params.get('topic') : null,
+    purpose: params.get('purpose') === 'n4-entry' ? 'n4-entry' : null };
   if (page === 'recovery-practice') return { page, blockId: /^[a-z][a-z0-9-]+$/u.test(id ?? '') ? id : '',
-    fromCourse: params.get('from') === 'course', showExample: params.get('view') === 'example' };
+    fromCourse: params.get('from') === 'course', showExample: params.get('view') === 'example',
+    purpose: params.get('purpose') === 'n4-entry' ? 'n4-entry' : null };
   if (page === 'phonetics') {
     const sample = params.get('sample');
     const from = params.get('from');
@@ -2171,6 +2185,8 @@ function render(focus = true) {
   if (page === 'recovery') {
     closeRecovery = mountRecovery(main.querySelector('#recovery-workspace'), {
       skillId: route.skillId, preferredLevel: route.preferredLevel, preferredTopic: route.preferredTopic,
+      purpose: route.purpose,
+      sessionReturn: sessionBudget ? () => senseiSessionHref(senseiBalance(sessionProfile, sessionBudget)) : null,
       profileId: offline.profileId, request, escape, feedbackSource, onAnswer,
       profileChanged: () => loadAppSession().catch(() => {}),
     });
@@ -2178,6 +2194,7 @@ function render(focus = true) {
   if (page === 'recovery-practice') {
     closeRecoveryPractice = mountRecoveryPractice(main.querySelector('#recovery-practice-workspace'), {
       fromCourse: route.fromCourse,
+      purpose: route.purpose,
       sessionReturn: sessionBudget ? () => senseiSessionHref(senseiBalance(sessionProfile, sessionBudget)) : null,
       blockId: route.blockId, showExample: route.showExample, profileId: offline.profileId, request, escape, glossaryButton, feedbackSource, onAnswer,
       profileChanged: () => loadAppSession().catch(() => {}),
