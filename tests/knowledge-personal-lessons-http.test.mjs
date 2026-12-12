@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
-import { backupKnowledge, restoreKnowledge } from '../lib/backup.mjs';
+import { transferLocalProfile } from '../lib/backup.mjs';
 import { extractSource } from '../lib/knowledge-extract.mjs';
 import { openKnowledgeStore } from '../lib/knowledge-store.mjs';
 import { launch } from '../scripts/qa-server.mjs';
@@ -38,7 +38,9 @@ test('Личный урок хранит собственный текст и т
       return progress.prepare('SELECT count(*) AS count FROM attempts').get().count;
     }
     const before = attempts();
-    assert.deepEqual((await get()).data, { profileId, lessons: [], hasMore: false });
+    const { attemptContext, ...initial } = (await get()).data;
+    assert.match(attemptContext, /^[a-f0-9]{64}$/u);
+    assert.deepEqual(initial, { profileId, lessons: [], hasMore: false });
     assert.equal((await post({})).status, 400);
     store = openKnowledgeStore(join(profile, 'knowledge.sqlite'));
     const bytes = Buffer.from('猫が庭にいます。\n\n犬が部屋にいます。');
@@ -56,7 +58,7 @@ test('Личный урок хранит собственный текст и т
     const adapted = { sourceId, fragmentSha256: second.sha256, position: second.position, kind: 'adaptation',
       adaptationRevision: 1, adaptationSha256: digest(adaptationInput.text) };
     const id = randomUUID();
-    const create = { profileId, id, revision: 0, requestId: randomUUID(), title: 'Мой урок',
+    const create = { profileId, id, attemptContext, revision: 0, requestId: randomUUID(), title: 'Мой урок',
       text: 'Моя собственная заметка.', references: [original, adapted], archived: false };
     const created = await post(create);
     assert.equal(created.status, 200);
@@ -67,6 +69,7 @@ test('Личный урок хранит собственный текст и т
     assert.equal((await post({ ...create, requestId: randomUUID() })).status, 409);
     const one = await get({ id, revision: 1 });
     assert.equal(one.status, 200);
+    assert.equal(one.data.attemptContext, attemptContext);
     assert.equal(one.data.lesson.text, create.text);
     assert.equal(one.data.lesson.references.length, 2);
     assert.ok(one.data.lesson.references.every(ref => ref.available));
@@ -91,17 +94,58 @@ test('Личный урок хранит собственный текст и т
     isolated = await launch(root, join(directory, 'isolated'));
     const otherProfile = await fetch(isolated.url + '/api/session').then(response => response.json());
     assert.notEqual(otherProfile.profileId, profileId);
-    assert.equal((await post({ ...create, profileId: otherProfile.profileId, requestId: randomUUID() })).status, 409);
+    const crossProfile = await post({ ...create, profileId: otherProfile.profileId, requestId: randomUUID() });
+    assert.equal(crossProfile.status, 409);
+    assert.equal(crossProfile.data.code, 'profile_changed');
     assert.equal((await get({ id }, isolated)).status, 404);
     assert.equal((await get({}, isolated)).data.lessons.length, 0);
     assert.equal((await post({ ...update, revision: 2, requestId: randomUUID() }, isolated)).status, 409);
 
     const backup = join(directory, 'backup');
     const restored = join(directory, 'restored');
-    await backupKnowledge(profile, backup);
-    await restoreKnowledge(backup, restored);
+    await transferLocalProfile(profile, backup, false);
+    await transferLocalProfile(backup, restored, true);
     restoredServer = await launch(root, restored);
-    assert.equal((await get({ id }, restoredServer)).data.lesson.text, update.text);
+    const restoredResult = await get({ id }, restoredServer);
+    assert.equal(restoredResult.status, 200, JSON.stringify(restoredResult.data));
+    const restoredDetail = restoredResult.data;
+    assert.equal(restoredDetail.profileId, profileId);
+    assert.deepEqual(restoredDetail.lesson, updated.data.lesson);
+    assert.notEqual(restoredDetail.attemptContext, attemptContext);
+    const newDraft = { ...create, id: randomUUID(), requestId: randomUUID(), text: 'Мой новый черновик.' };
+    const edit = { ...update, revision: 2, requestId: randomUUID(), text: 'Мой несохранённый черновик.' };
+    const archive = { ...edit, requestId: randomUUID(), archived: true };
+    for (const payload of [update, edit, archive, newDraft, { ...edit, attemptContext: undefined }]) {
+      const rejected = await post(payload, restoredServer);
+      assert.equal(rejected.status, 409);
+      assert.equal(rejected.data.code, 'stale_session');
+    }
+    assert.equal((await get({ id: newDraft.id }, restoredServer)).status, 404);
+    assert.deepEqual(await get({ id: newDraft.id, forEdit: '1' }, restoredServer), {
+      status: 200, data: { profileId, attemptContext: restoredDetail.attemptContext, lesson: null, history: [], hasMore: false },
+    });
+    assert.equal((await get({ id, revision: 1, forEdit: '1' }, restoredServer)).status, 400);
+    assert.deepEqual((await get({ id, forEdit: '1' }, restoredServer)).data, restoredDetail);
+    assert.deepEqual((await get({ id }, restoredServer)).data.lesson, restoredDetail.lesson);
+    const fresh = { ...edit, attemptContext: restoredDetail.attemptContext, requestId: randomUUID() };
+    const accepted = await post(fresh, restoredServer);
+    assert.equal(accepted.status, 200);
+    assert.equal(accepted.data.lesson.revision, 3);
+    assert.equal(accepted.data.lesson.text, fresh.text);
+    assert.deepEqual(accepted.data.lesson.references, restoredDetail.lesson.references);
+    assert.deepEqual(await post(fresh, restoredServer), accepted);
+    assert.equal((await post({ ...fresh, requestId: randomUUID() }, restoredServer)).status, 409);
+    const newLesson = { ...newDraft, attemptContext: restoredDetail.attemptContext, requestId: randomUUID() };
+    const added = await post(newLesson, restoredServer);
+    assert.equal(added.status, 200);
+    assert.equal(added.data.lesson.revision, 1);
+    assert.deepEqual(await post(newLesson, restoredServer), added);
+    assert.equal((await get({ id: newDraft.id, forEdit: '1' }, restoredServer)).data.lesson.revision, 1);
+    const freshArchive = { ...fresh, revision: 3, requestId: randomUUID(), archived: true };
+    const archived = await post(freshArchive, restoredServer);
+    assert.equal(archived.status, 200);
+    assert.equal(archived.data.lesson.archived, true);
+    assert.deepEqual(await post(freshArchive, restoredServer), archived);
 
     assert.equal(store.revokeAdaptation({ ...adaptationInput, expectedRevision: 1, requestId: randomUUID() }).status, 'ok');
     const revoked = await get({ id });
@@ -150,8 +194,8 @@ test('Папки и метки относятся к редакции и фил�
   }
   try {
     server = await launch(root, directory);
-    const { profileId } = await fetch(server.url + '/api/session').then(response => response.json());
-    const base = { profileId, revision: 0, requestId: randomUUID(), id: randomUUID(),
+    const { profileId, attemptContext } = (await get()).data;
+    const base = { profileId, attemptContext, revision: 0, requestId: randomUUID(), id: randomUUID(),
       title: 'Без папки', text: 'Свой текст', references: [], archived: false };
     const unfiled = await post(base);
     assert.equal(unfiled.status, 200);
