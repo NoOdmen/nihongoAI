@@ -13093,6 +13093,118 @@
           ]
         }
       ]
+    },
+    {
+      "id": "nihongoai-recovery-n4-requests-reading",
+      "title": "Чтение просьб N4",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n4-requests-reading-v1",
+          "locator": "knowledge/recovery-n4-requests-reading.json",
+          "sha256": "fbd4f788226051acdb87e2903a4ce6915786f28b890ecdb476ab795aadd5c2b3",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские учебные примеры и вымышленные ситуации NihongoAI. Допущены для обучения, оценки и поставки с приложением.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "Чтение просьб N4",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-n4-read-request-workshop-material",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "5c19563b03fa1edd862c74ff7e7b22db88848af9f1618d0fb367361cacad0ff9"
+                },
+                {
+                  "id": "recovery-n4-read-request-leave-window-closed",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "589d4dc6917a102befed40a1def47692296910dc8a6f206754b5cd3ac03a59e2"
+                },
+                {
+                  "id": "recovery-n4-read-request-move-label",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "a44622682df3631b27c6f4a523bc1f2d9dae7cfc354d08e7f1d19c6cb6d18e21"
+                },
+                {
+                  "id": "recovery-n4-read-request-switch-sequence",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "fd447cf66d3e74d77a1ce75be86ff2ad4b4b3cf1d3be432c127bf0e3444d9c20"
+                },
+                {
+                  "id": "practice-n4-reading-requests",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "bc56f49888095d52a663dc8e32501a1d27b9c3676ea233b8d34c76d1c61d13c9"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-transfer-n4-requests",
+      "title": "Отложенная проверка N4. Просьбы",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-transfer-n4-requests-v1",
+          "locator": "knowledge/recovery-transfer-n4-requests.json",
+          "sha256": "4b5344213965ea3b8405b927c7b7e5745f5cf83dce99295ddfdac1234670f914",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские учебные примеры и вымышленные ситуации NihongoAI. Допущены для обучения, оценки и поставки с приложением.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "Отложенная проверка N4. Просьбы",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-transfer-n4-return-key",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/0/exercise"
+                  },
+                  "sha256": "eb5ea4e27a9bf106c53484afc933a063e59a2259063bb30e9a3452753b2f186f"
+                }
+              ]
+            }
+          ]
+        }
+      ]
     }
   ]
 }
