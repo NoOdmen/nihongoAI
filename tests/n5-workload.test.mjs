@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { buildN5Workload } from '../lib/n5-workload.mjs';
+import { recoveryKanaTopicId } from '../lib/recovery-flow.mjs';
 import { recoveryPracticeKey } from '../lib/recovery-practice.mjs';
 
 const topicId = 'meeting';
@@ -67,6 +68,76 @@ test('две старые пробы не закрывают парные фор
   assert.equal(skill(snapshot(availableAt), 'grammar').forms.correct, 1);
   evidence.push(answer('b', 'correct', { bankVersion: 'recovery-v27' }));
   assert.equal(skill(snapshot(availableAt), 'grammar').status, 'confirmed');
+});
+
+function kanaWorkload(evidence, reveals = [], reviewedIds = []) {
+  const topic = { id: recoveryKanaTopicId, title: 'Кана', skills: [{ id: 'kana', title: 'Кана' }] };
+  const roles = [
+    { roleId: 'read', pairedProbeId: 'type' },
+    { roleId: 'type', pairedProbeId: 'read' },
+  ];
+  const relatedProbeIds = roles.flatMap(({ roleId }) => [roleId, roleId + '-repair', roleId + '-transfer']);
+  const questions = roles.flatMap(role => {
+    const { roleId } = role;
+    const probe = { ...role, relatedProbeIds, topicId: topic.id, level: 'N5', skillId: 'kana',
+      repairProbeId: roleId + '-repair' };
+    return [{ ...probe, id: roleId }, { ...probe, id: probe.repairProbeId, kanaStage: 'repair' },
+      { ...probe, id: roleId + '-transfer', kanaStage: 'transfer72h' }];
+  });
+  const practice = new Map([[recoveryPracticeKey(topic.id, 'kana'), { id: 'kana-practice', title: 'Практика каны' }]]);
+  return at => report({ level: { id: 'N5', topics: [topic] }, questions, practice, now: new Date(at),
+    getEvidence: () => ({ evidence, reveals, reviewedIds }) });
+}
+
+function kanaAnswer(exerciseId, at, status = 'correct', bankVersion = 'recovery-v28') {
+  return answer(exerciseId, status, { topicId: recoveryKanaTopicId, at, bankVersion });
+}
+
+test('ранний v27 не засчитывает роль после показа v26, а новая самостоятельная проба восстанавливает зачёт', () => {
+  const readAt = '2026-12-11T12:00:00.000Z';
+  const typeAt = '2026-12-12T12:00:00.000Z';
+  const repairAt = '2026-12-13T12:00:00.000Z';
+  const evidence = [kanaAnswer('read', readAt, 'correct', 'recovery-v27'), kanaAnswer('type', typeAt)];
+  const legacy = { exerciseId: 'type', bankVersion: 'recovery-v26', at: '2026-12-10T12:00:00.001Z' };
+  const snapshot = kanaWorkload(evidence, [legacy]);
+  const before = skill(snapshot(Date.parse(repairAt) - 1), 'kana');
+  assert.deepEqual(before.forms, { correct: 1, total: 2 });
+  assert.equal(before.status, 'check');
+  assert.equal(before.availableAt, repairAt);
+  assert.equal(before.freshProbes, 0);
+  const spaced = kanaWorkload(evidence, [{ ...legacy, at: '2026-12-10T12:00:00.000Z' }]);
+  assert.deepEqual(skill(spaced(repairAt), 'kana').forms, { correct: 2, total: 2 });
+  assert.equal(skill(snapshot(repairAt), 'kana').freshProbes, 1);
+  evidence.push(kanaAnswer('read-repair', repairAt));
+  const after = skill(snapshot(repairAt), 'kana');
+  assert.deepEqual(after.forms, { correct: 2, total: 2 });
+  assert.equal(after.status, 'check');
+  assert.equal(after.transferForms, 0);
+  const firstTransferAt = '2026-12-15T12:00:00.000Z';
+  evidence.push(kanaAnswer('type-transfer', firstTransferAt));
+  assert.equal(skill(snapshot(firstTransferAt), 'kana').transferForms, 1);
+  const lastTransferAt = '2026-12-16T12:00:00.000Z';
+  evidence.push(kanaAnswer('read-transfer', lastTransferAt));
+  const complete = skill(snapshot(lastTransferAt), 'kana');
+  assert.equal(complete.transferForms, 2);
+  assert.equal(complete.status, 'confirmed');
+});
+
+test('после ошибки готовая новая проба каны заменяет практику в нагрузке', () => {
+  const dueAt = '2026-12-12T12:00:00.000Z';
+  const evidence = [kanaAnswer('type', '2026-12-10T12:00:00.000Z'), kanaAnswer('read', wrongAt, 'incorrect')];
+  const snapshot = kanaWorkload(evidence);
+  const waiting = snapshot(Date.parse(dueAt) - 1);
+  assert.equal(skill(waiting, 'kana').status, 'practice');
+  assert.equal(skill(waiting, 'kana').availableAt, dueAt);
+  assert.equal(waiting.workload.text.count, 1);
+  const ready = snapshot(dueAt);
+  assert.equal(skill(ready, 'kana').status, 'recheck');
+  assert.equal(ready.workload.text.count, 0);
+  assert.equal(ready.workload.checks.count, 1);
+  const alreadyShown = kanaWorkload(evidence, [], ['read-repair'])(dueAt);
+  assert.equal(skill(alreadyShown, 'kana').status, 'practice');
+  assert.equal(alreadyShown.workload.checks.count, 0);
 });
 
 test('тематические проверки видны отдельно от проверок уроков и учитываются по теме', () => {
