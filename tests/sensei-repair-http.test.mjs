@@ -45,7 +45,9 @@ test('Разбор Sensei сохраняет исправление и назн�
     assert.deepEqual(queue.items.map(item => item.id), [originalExerciseId]);
     assert.equal(queue.items[0].kind, 'choice');
     assert.deepEqual(Object.keys(queue.items[0]).sort(), ['id', 'ja', 'kind', 'lessonTitle', 'options', 'prompt']);
-    const recommendation = await ok('sensei-workspace', { profileId, focus: 'review', scene: 'any', revision: 0 }, 'PUT');
+    const { attemptContext: workspaceContext } = await ok('sensei-workspace');
+    const recommendation = await ok('sensei-workspace', { profileId, attemptContext: workspaceContext,
+      focus: 'review', scene: 'any', revision: 0 }, 'PUT');
     assert.equal(recommendation.recommendation.actionId, 'repair-errors');
 
     const before = await ok('progress/export');

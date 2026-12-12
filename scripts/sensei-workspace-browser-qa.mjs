@@ -262,6 +262,19 @@ try {
   const { senseiPreferences, ...after } = await api('progress/export');
   assert.deepEqual(senseiPreferences, resolved.data.preferences);
   assert.deepEqual(after, baseline, 'Настройки Sensei изменили обычный прогресс.');
+  const port = new URL(server.url).port;
+  const oldWorkspace = await api(workspaceApi);
+  await focus(peer).selectOption(oldWorkspace.preferences.focus === 'listening' ? 'review' : 'listening');
+  await server.stop();
+  server = await launch(build, join(workspace, 'profile'), port);
+  const stale = await save(peer, 409);
+  assert.equal(stale.data.code, 'stale_session');
+  assert.equal(stale.sent.attemptContext, oldWorkspace.attemptContext);
+  await peer.getByRole('alert').getByText('Сессия Sensei обновилась. Откройте настройки ещё раз.', { exact: true }).waitFor();
+  await use(button(peer, 'Открыть текущий профиль'));
+  await hub(peer);
+  assert.equal(await focus(peer).inputValue(), oldWorkspace.preferences.focus);
+  assert.deepEqual((await api('progress/export')).senseiPreferences, senseiPreferences);
   console.log('В Chromium на 320 и 1280 px проверены навигация, рабочие ссылки, независимые черновики, сохранение выбора и реальный конфликт вкладок 409.');
 } finally {
   await browser?.close();

@@ -672,10 +672,10 @@ test('Настройки аудирования сохраняют языки и
     const put = (body, status) => api(server, path + '/preferences', body, status, 'PUT');
     assert.deepEqual(opening.preferences, { revision: 0, updatedAt: null, showJapanese: false, showRussian: false,
       rates: { choice: 1, dictation: 1, comprehension: 1, retell: 1 } });
-    const first = { profileId: opening.profileId, revision: 0, showJapanese: true, showRussian: false,
+    const first = { profileId: opening.profileId, attemptContext: opening.attemptContext, revision: 0, showJapanese: true, showRussian: false,
       rates: { choice: 0.8, dictation: 1, comprehension: 0.8, retell: 1 } };
     const otherProfile = await put({ ...first, profileId: randomUUID() }, 409);
-    assert.deepEqual(Object.keys(otherProfile), ['error']);
+    assert.equal(otherProfile.code, 'profile_changed');
     for (const change of [
       { showJapanese: 'true' }, { showRussian: null }, { showRussian: undefined }, { revision: '0' }, { revision: -1 },
       { rates: { ...first.rates, retell: '0.8' } }, { rates: { ...first.rates, dictation: 1.15 } },
@@ -719,7 +719,10 @@ test('Настройки аудирования сохраняют языки и
     assert.match(restored.attemptContext, /^[a-f0-9]{64}$/u);
     assert.notEqual(restored.attemptContext, opening.attemptContext);
     assert.deepEqual(restored, { ...opening, attemptContext: restored.attemptContext, preferences: updated.preferences });
-    assert.deepEqual(await put(second), updated);
+    const staleSession = await put({ ...first, revision: restored.preferences.revision }, 409);
+    assert.equal(staleSession.code, 'stale_session');
+    assert.deepEqual(await api(server, 'progress/export'), after);
+    assert.deepEqual(await put({ ...second, attemptContext: restored.attemptContext }), updated);
     assert.deepEqual((await api(server, 'sensei-workspace')).preferences, workspaceBefore);
   } finally {
     await server?.stop();

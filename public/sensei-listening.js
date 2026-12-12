@@ -216,9 +216,11 @@ export function mountSenseiListening(root, { profileId, request, escape, feedbac
   }
 
   async function savePreferences() {
-    if (!current() || !savedPreferences || savingPreferences || !preferenceEdits.size || preferenceProfileMismatch) return;
+    const attemptContext = activeMode()?.attemptContext;
+    if (!current() || !attemptContext || !savedPreferences || savingPreferences ||
+        !preferenceEdits.size || preferenceProfileMismatch) return;
     const revision = savedPreferences.revision;
-    const submitted = { profileId, revision, ...selectedPreferences() };
+    const submitted = { profileId, attemptContext, revision, ...selectedPreferences() };
     savingPreferences = true;
     preferenceStatus = 'Сохраняем настройки аудирования…';
     syncPreferenceControls();
@@ -248,7 +250,8 @@ export function mountSenseiListening(root, { profileId, request, escape, feedbac
       } else if (exception.status === 409 && !exception.preferences) {
         preferencesNeedRetry = false;
         preferenceProfileMismatch = true;
-        preferenceStatus = 'Открыт другой профиль. Обновите страницу для сохранения настроек.';
+        preferenceStatus = exception.code === 'stale_session' ? 'Сессия аудирования обновилась. Откройте настройки ещё раз.' :
+          'Открыт другой профиль. Обновите страницу для сохранения настроек.';
       } else {
         preferencesNeedRetry = true;
         preferenceStatus = 'Настройки аудирования не сохранились. Можно повторить сохранение.';

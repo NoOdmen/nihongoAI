@@ -9,7 +9,7 @@ import { grade, publicCourse } from './lib/course.mjs';
 import { coverageTopicSkills } from './lib/course-coverage.mjs';
 import { applyRecoveryAction, recoveryView } from './lib/recovery-flow.mjs';
 import { gradeRecoveryPractice, publicRecoveryPractice, recoveryPracticeKey } from './lib/recovery-practice.mjs';
-import { loadRecoveryPracticeVariants, nextRecoveryPracticeVariant } from './lib/recovery-practice-variants.mjs';
+import { nextRecoveryPracticeVariant } from './lib/recovery-practice-variants.mjs';
 import { selectCourseContinuation, selectRecoveryNextStep } from './lib/recovery-next-step.mjs';
 import { publicRecoveryTransfer } from './lib/recovery-transfer.mjs';
 import { confirmsTopic, recentTopicProbes, supportingRecoveryPractice } from './lib/recovery-prerequisites.mjs';
@@ -55,7 +55,7 @@ const publicDir = join(import.meta.dirname, 'public');
 const { version } = JSON.parse(readFileSync(join(import.meta.dirname, 'package.json'), 'utf8'));
 const {
   course, assessmentSources, coverage, libraryGrammar, libraryReadingPractice, publishedCoverage,
-  recoveryBank, recoveryEditions, recoveryPractice, recoveryPrerequisites, recoveryAudioAssets,
+  recoveryBank, recoveryEditions, recoveryPractice, recoveryVariants, recoveryPrerequisites, recoveryAudioAssets,
   recoveryTransfers, senseiCafe, senseiListening, senseiDictation, listeningTranslations,
   senseiComprehension, senseiRetell, senseiColloquial, senseiNoise, senseiConversation, senseiMeeting,
   conversationVoices, clarificationAudio, phraseParts, phonetics, senseiPronunciation, foundations,
@@ -716,8 +716,6 @@ function planFromState(state, minutes, mode, reviewOnly) {
     recoveryStep, reviewOnly, guidedLessonIds: [...lessonRoutes.keys()] });
 }
 
-const recoveryVariants = loadRecoveryPracticeVariants(recoveryPractice);
-
 function nextRecoveryStep(previousLevel) {
   const diagnostics = progress.recoveryProgress;
   const practice = progress.recoveryPracticeProgress;
@@ -791,18 +789,22 @@ async function localLearningEntry(request) {
 async function localSenseiWorkspace(request, response) {
   const store = progress.senseiPreferences;
   if (!store) throw new RequestError(501, 'Раздел Sensei доступен в локальном профиле SQLite.');
+  const saving = request.method === 'PUT';
+  const input = saving ? await readJson(request, 2048) : null;
   const profileId = progress.profileId();
+  const context = attemptContext([profileId, 'sensei-workspace']);
   let preferences;
-  if (request.method === 'PUT') {
-    const input = await readJson(request, 2048);
+  if (saving) {
     if (!isCardText(input?.profileId, 128) || !input.profileId) {
       throw new RequestError(400, 'Укажите открытый локальный профиль.');
     }
-    if (input.profileId !== profileId) throw new RequestError(409, 'Открыт другой локальный профиль.');
-    if (Object.keys(input).some(key => !['profileId', 'focus', 'scene', 'revision'].includes(key))) {
+    if (input.profileId !== profileId) throw new RequestError(409, 'Открыт другой локальный профиль.', 'profile_changed');
+    if (input.attemptContext !== context) throw new RequestError(409, 'Откройте настройки Sensei ещё раз.', 'stale_session');
+    if (Object.keys(input).some(key => !['profileId', 'attemptContext', 'focus', 'scene', 'revision'].includes(key))) {
       throw new RequestError(400, 'Проверьте выбранные настройки Sensei.');
     }
-    const result = store.update({ focus: input.focus, scene: input.scene, revision: input.revision });
+    const result = store.update({ profileId, focus: input.focus, scene: input.scene, revision: input.revision });
+    if (result.status === 'profile_changed') throw new RequestError(409, 'Открыт другой локальный профиль.', 'profile_changed');
     if (result.status === 'invalid') throw new RequestError(400, 'Проверьте выбранные настройки Sensei.');
     if (result.status === 'conflict') {
       json(response, 409, { error: 'Настройки Sensei изменились в другом окне.', preferences: result.preferences });
@@ -817,7 +819,7 @@ async function localSenseiWorkspace(request, response) {
   const conversations = Object.fromEntries([...conversationModes].map(([mode, scene]) =>
     [mode ?? 'standard', progress.senseiConversationProgress.current(scene.version)]));
   const state = progress.snapshot();
-  json(response, 200, { profileId, ...buildSenseiWorkspace({ preferences, learningEntry, state,
+  json(response, 200, { profileId, attemptContext: context, ...buildSenseiWorkspace({ preferences, learningEntry, state,
     course, studyMinutes: progress.studyMinutes(), foundationPending: remainingBeginnerFoundations(learningEntry) > 0,
     conversations, repairPending: repairQuestions(state).length > 0 }) });
 }
@@ -1220,20 +1222,28 @@ function listeningRecommendation(store) {
   return recommendSenseiListening(senseiListeningBanks, store.listeningEvidence(senseiListeningVersions));
 }
 
+function listeningContext(profileId) {
+  return attemptContext([profileId, 'listening', ...senseiListeningVersions]);
+}
+
 async function localSenseiListeningPreferences(request, response) {
   const store = progress.senseiListeningPreferences;
   if (!store) throw new RequestError(501, 'Настройки аудирования доступны в локальном профиле SQLite.');
-  const profileId = progress.profileId();
   const input = await readJson(request, 2048);
+  const profileId = progress.profileId();
   if (!isCardText(input?.profileId, 128) || !input.profileId) {
     throw new RequestError(400, 'Укажите открытый локальный профиль.');
   }
-  if (input.profileId !== profileId) throw new RequestError(409, 'Открыт другой локальный профиль.');
-  if (Object.keys(input).some(key => !['profileId', 'revision', 'showJapanese', 'showRussian', 'rates'].includes(key))) {
+  if (input.profileId !== profileId) throw new RequestError(409, 'Открыт другой локальный профиль.', 'profile_changed');
+  if (input.attemptContext !== listeningContext(profileId)) {
+    throw new RequestError(409, 'Откройте настройки аудирования ещё раз.', 'stale_session');
+  }
+  if (Object.keys(input).some(key => !['profileId', 'attemptContext', 'revision', 'showJapanese', 'showRussian', 'rates'].includes(key))) {
     throw new RequestError(400, 'Проверьте настройки аудирования.');
   }
   const { revision, showJapanese, showRussian, rates } = input;
-  const result = store.update({ revision, showJapanese, showRussian, rates });
+  const result = store.update({ profileId, revision, showJapanese, showRussian, rates });
+  if (result.status === 'profile_changed') throw new RequestError(409, 'Открыт другой локальный профиль.', 'profile_changed');
   if (result.status === 'invalid') throw new RequestError(400, 'Проверьте настройки аудирования.');
   if (result.status === 'conflict') {
     json(response, 409, { error: 'Настройки аудирования изменились в другом окне.', profileId, preferences: result.preferences });
@@ -1249,7 +1259,7 @@ async function localSenseiListening(request) {
     return progress.readSnapshot(() => {
       const profileId = progress.profileId();
       return {
-        profileId, attemptContext: attemptContext([profileId, 'listening', ...senseiListeningVersions]),
+        profileId, attemptContext: listeningContext(profileId),
         ...publicListeningBank(senseiListening, store),
         dictation: publicListeningBank(senseiDictation, store),
         comprehension: publicListeningBank(senseiComprehension, store),
@@ -1267,7 +1277,7 @@ async function localSenseiListening(request) {
   if (input?.profileId !== profileId) throw new RequestError(409, 'Открыт другой локальный профиль.', 'profile_changed');
   const bank = Object.values(senseiListeningBanks).find(candidate => candidate.version === input.version);
   if (!bank) throw new RequestError(409, 'Задание обновилось. Откройте его ещё раз.', 'stale_session');
-  if (input.attemptContext !== attemptContext([profileId, 'listening', ...senseiListeningVersions]) ||
+  if (input.attemptContext !== listeningContext(profileId) ||
       !isCardRevision(input.attemptRevision)) {
     throw new RequestError(409, 'Обновите задания на слух перед отправкой ответа.', 'stale_session');
   }
@@ -2466,7 +2476,8 @@ async function localLibraryExercises(request) {
     const pagination = listPage(searchParams, 30);
     const store = await openLocalKnowledge();
     try {
-      const result = store?.practiceExercises(sourceId, { ...pagination, exerciseId, version, after, attempt });
+      const result = store?.practiceExercises(sourceId, { ...pagination, exerciseId, version, after, attempt,
+        includeAttemptRevision: true });
       if (!result) throw unavailable();
       const voice = voiceAvailability.transcription && attempt === undefined && result.exercises.some(item => item.kind === 'input');
       const profileId = progress.profileId();

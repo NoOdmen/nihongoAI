@@ -60,7 +60,7 @@ test('Sensei продолжает занятия из разных режимо�
     const exam = await answer(await start('check-meeting'), '東口で会いましょう。');
     const before = await ok('progress/export');
 
-    const change = { profileId, focus: 'conversation', scene: 'meeting', revision: 0 };
+    const change = { profileId, attemptContext: opening.attemptContext, focus: 'conversation', scene: 'meeting', revision: 0 };
     const invalid = await call(endpoint, { ...change, interest: 'Пользовательский текст' }, 'PUT');
     assert.equal(invalid.status, 400);
     assert.equal((await call(endpoint, { ...change, focus: 'administrator' }, 'PUT')).status, 400);
@@ -88,7 +88,13 @@ test('Sensei продолжает занятия из разных режимо�
 
     await server.stop();
     server = await launch(root, directory);
-    assert.deepEqual(await ok(endpoint), checked);
+    const restored = await ok(endpoint);
+    assert.notEqual(restored.attemptContext, checked.attemptContext);
+    assert.deepEqual(restored, { ...checked, attemptContext: restored.attemptContext });
+    const stale = await call(endpoint, { ...change, revision: checked.preferences.revision }, 'PUT');
+    assert.equal(stale.status, 409);
+    assert.equal(stale.data.code, 'stale_session');
+    assert.deepEqual(await ok('progress/export'), { ...before, senseiPreferences: checked.preferences });
     for (const [mode, previous] of [['meeting', meeting], ['free', free], ['check-meeting', exam]]) {
       const current = await ok(route + '?mode=' + mode);
       assert.notEqual(current.attemptContext, previous.attemptContext);
@@ -99,7 +105,7 @@ test('Sensei продолжает занятия из разных режимо�
     assert.notEqual(other.profileId, profileId);
     assert.deepEqual(other.preferences, opening.preferences);
     const rejected = await call(endpoint, { ...change, revision: 2 }, 'PUT', peer);
-    assert.deepEqual(rejected, { status: 409, data: { error: 'Открыт другой локальный профиль.' } });
+    assert.deepEqual(rejected, { status: 409, data: { error: 'Открыт другой локальный профиль.', code: 'profile_changed' } });
   } finally {
     await Promise.all([server?.stop(), peer?.stop()]);
     await rm(workspace, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });

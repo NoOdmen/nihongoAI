@@ -32,8 +32,8 @@ function validPreferences(preferences) {
 
 function readWorkspace(data, profileId, lessonLinks) {
   if (text(data?.profileId) && data.profileId !== profileId) throw Object.assign(new Error(), { status: 409 });
-  const { preferences, profile, roles, recommendation } = data ?? {};
-  if (data?.profileId !== profileId || !validPreferences(preferences) || !profile ||
+  const { attemptContext, preferences, profile, roles, recommendation } = data ?? {};
+  if (data?.profileId !== profileId || !text(attemptContext) || !validPreferences(preferences) || !profile ||
       !(profile.learningPath === null || Object.hasOwn(pathLabels, profile.learningPath)) ||
       !(profile.previousLevel === null || previousLevels.includes(profile.previousLevel)) ||
       ![profile.minutes, profile.completedLessons, profile.totalLessons, profile.pendingErrors].every(count) ||
@@ -52,7 +52,7 @@ function readWorkspace(data, profileId, lessonLinks) {
   });
   const recommended = availableRoles.find(role => role.id === recommendation?.roleId)?.actions
     .find(action => action.id === recommendation.actionId);
-  return { preferences, profile, roles: availableRoles,
+  return { attemptContext, preferences, profile, roles: availableRoles,
     recommendation: recommended && text(recommendation.reason) ? { ...recommendation, action: recommended } : null };
 }
 
@@ -148,9 +148,10 @@ export function mountSenseiWorkspace(root, { profileId, request, escape, lessons
     if (focus) root.querySelector(focus)?.focus();
   }
 
-  function showProfileError() {
+  function showProfileError(failure) {
     changedProfile = true;
-    error = 'Профиль изменился. Настройки на этой странице не сохранены.';
+    error = failure.code === 'stale_session' ? 'Сессия Sensei обновилась. Откройте настройки ещё раз.' :
+      'Профиль изменился. Настройки на этой странице не сохранены.';
   }
 
   async function load() {
@@ -169,9 +170,10 @@ export function mountSenseiWorkspace(root, { profileId, request, escape, lessons
       view = readWorkspace(value, profileId, lessonLinks);
       saved = view.preferences;
       draft = { ...saved };
+      conflict = false;
     } catch (failure) {
       if (!current()) return;
-      if ([401, 403, 409].includes(failure.status)) showProfileError();
+      if ([401, 403, 409].includes(failure.status)) showProfileError(failure);
       else error = 'Не удалось загрузить учебный профиль. Попробуйте ещё раз.';
     } finally {
       busy = false;
@@ -182,7 +184,7 @@ export function mountSenseiWorkspace(root, { profileId, request, escape, lessons
   async function save() {
     if (!current() || !view || busy || changedProfile || (!conflict && fields.every(field => saved[field] === draft[field]))) return;
     const { focus, scene } = draft;
-    const submitted = { profileId, focus, scene, revision: saved.revision };
+    const submitted = { profileId, attemptContext: view.attemptContext, focus, scene, revision: saved.revision };
     busy = true;
     error = '';
     notice = 'Сохраняем настройки…';
@@ -210,7 +212,7 @@ export function mountSenseiWorkspace(root, { profileId, request, escape, lessons
         saved = failure.preferences;
         conflict = true;
         error = 'Настройки изменились в другой вкладке. Ваши правки сохранены в форме. Проверьте выбор и подтвердите сохранение.';
-      } else if ([401, 403, 409].includes(failure.status)) showProfileError();
+      } else if ([401, 403, 409].includes(failure.status)) showProfileError(failure);
       else error = 'Не удалось сохранить настройки. Можно повторить с тем же выбором.';
     } finally {
       busy = false;
