@@ -52,6 +52,7 @@ import { buildN5Workload } from './lib/n5-workload.mjs';
 import { buildStudyPlan, senseiSessionDurations, studyDurations } from './lib/study-plan.mjs';
 import { createSimulatedTutorProvider, createTutor } from './lib/tutor.mjs';
 import { createTutorShadow } from './lib/tutor-shadow.mjs';
+import { createHybridTutor } from './lib/tutor-hybrid.mjs';
 
 const publicDir = join(import.meta.dirname, 'public');
 const { version } = JSON.parse(readFileSync(join(import.meta.dirname, 'package.json'), 'utf8'));
@@ -125,6 +126,8 @@ const sqliteLan = sqliteLanOption === '1';
 if (sqliteLan && (hosted || process.env.NIHONGO_BIND)) {
   throw new Error('Режим SQLite для домашней сети использует 127.0.0.1. Уберите DATABASE_URL и NIHONGO_BIND.');
 }
+const tutorKey = process.env.DEEPSEEK_API_KEY;
+delete process.env.DEEPSEEK_API_KEY;
 const localVoice = createSenseiVoice(hosted ? {} : process.env);
 const voiceAvailability = { transcription: localVoice.enabled, ...voiceLimits };
 const conversationVoiceAvailability = { ...voiceAvailability, streaming: localVoice.enabled,
@@ -159,13 +162,35 @@ if (hosted) {
   progress = openProgress(progressPath, course, lessonRoutes);
 }
 const tutorMode = process.env.NIHONGO_TUTOR_MODE ?? 'local';
-if (!['local', 'simulated-ok', 'simulated-timeout', 'simulated-failure', 'qwen-shadow'].includes(tutorMode)) {
-  throw new Error('NIHONGO_TUTOR_MODE должен быть local, simulated-ok, simulated-timeout, simulated-failure или qwen-shadow.');
+if (!['local', 'hybrid', 'simulated-ok', 'simulated-timeout', 'simulated-failure', 'qwen-shadow'].includes(tutorMode)) {
+  throw new Error('NIHONGO_TUTOR_MODE должен быть local, hybrid, simulated-ok, simulated-timeout, simulated-failure или qwen-shadow.');
 }
-const tutorShadow = tutorMode === 'qwen-shadow' && !hosted && !sqliteLan && !localVoice.enabled
+const shadowEnabled = tutorMode === 'qwen-shadow' || (tutorMode === 'hybrid' && process.env.NIHONGO_QWEN_SHADOW === '1');
+const tutorShadow = shadowEnabled && !hosted && !sqliteLan && !localVoice.enabled
   ? createTutorShadow({ port: Number(process.env.NIHONGO_TUTOR_OLLAMA_PORT ?? 11438) }) : null;
+const hybrid = createHybridTutor({
+  env: hosted ? {} : {
+    NIHONGO_TUTOR_MODE: tutorMode, DEEPSEEK_API_KEY: tutorKey,
+    NIHONGO_DEEPSEEK_ENABLED: process.env.NIHONGO_DEEPSEEK_ENABLED,
+    NIHONGO_DEEPSEEK_MONTHLY_CENTS: process.env.NIHONGO_DEEPSEEK_MONTHLY_CENTS,
+  },
+  version: course.version, profileDir: dataDir, fetchImpl: globalThis.fetch,
+  current() {
+    const profileId = progress.profileId?.() ?? '';
+    return { profileId, attemptContext: attemptContext([profileId, 'tutor/hybrid']) };
+  },
+  exerciseLevels() {
+    const attempted = block => progress.recoveryPracticeProgress.latest(block.id, block.version);
+    const decks = [...recoveryVariants.byBase].map(([id, variants]) => [recoveryPractice.blocks.get(id), ...variants]);
+    return ['N5', 'N4'].filter(level => {
+      const available = decks.filter(([base]) => base.level === level);
+      return available.length && available.every(deck => deck.every(attempted));
+    });
+  },
+});
 const askTutor = createTutor({
   course,
+  hybrid,
   ledger: progress.tutorLedger,
   provider: tutorMode.startsWith('simulated-') ? createSimulatedTutorProvider(tutorMode.slice('simulated-'.length)) : null,
   shadow: tutorShadow,
@@ -173,6 +198,7 @@ const askTutor = createTutor({
 const staticFiles = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
   ['/app.js', ['app.js', 'text/javascript; charset=utf-8']],
+  ['/tutor-hybrid.js', ['tutor-hybrid.js', 'text/javascript; charset=utf-8']],
   ['/card-format.js', ['card-format.js', 'text/javascript; charset=utf-8']],
   ['/card-collection-view.js', ['card-collection-view.js', 'text/javascript; charset=utf-8']],
   ['/lesson-route.js', ['lesson-route.js', 'text/javascript; charset=utf-8']],
@@ -2991,6 +3017,11 @@ const server = createServer(async (request, response) => {
       json(response, result.conflict ? 409 : 200, result.conflict ? { ...result, error: 'Черновик или задание уже изменились.' } : result);
     } else if (method === 'POST' && path === '/api/attempts') {
       json(response, 200, await recordAttempt(request));
+    } else if (method === 'GET' && path === '/api/tutor/hybrid') {
+      json(response, 200, hybrid.describe());
+    } else if (method === 'POST' && path === '/api/tutor/hybrid') {
+      const result = await askTutor(await readJson(request), 'hybrid');
+      json(response, result.status, result.body);
     } else if (method === 'POST' && path === '/api/tutor') {
       const result = await askTutor(await readJson(request));
       json(response, result.status, result.body);
@@ -3073,6 +3104,7 @@ const server = createServer(async (request, response) => {
 server.once('close', async () => {
   try {
     conversationStreams.close();
+    hybrid.close();
     await progress.close();
   } catch (error) {
     console.error('Ошибка закрытия хранилища:', error.message);
