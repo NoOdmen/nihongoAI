@@ -2,7 +2,8 @@ import { createRecoveryPlaybackMeasure, mountRecoveryAudio, recoveryAudioTranscr
 import { assessmentDetails } from './answer-assessment.js';
 import { mountRecoverySpeaking } from './sensei-voice.js';
 import { mountAnswerTimer } from './answer-timer.js';
-import { deepLessonHref, requestsTopicId, wishesLink } from './wishes.js';
+import { practiceTopics } from './practice-topics.js';
+import { deepLessonHref, wishesLink } from './wishes.js';
 
 const levels = ['N5', 'N4', 'N3', 'N2', 'N1'];
 const timestamp = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium', timeStyle: 'short' });
@@ -72,15 +73,10 @@ export function mountRecovery(root, { skillId, preferredLevel, preferredTopic, p
   }
 
   function listSkills({ skills, voice }) {
-    return `<section class="lesson-route-panel wishes-recovery-entry" aria-labelledby="wishes-entry-title">
-        <h2 id="wishes-entry-title">Желания и цель движения</h2>
-        <p>Потренируйте, как сказать, чего хочется и зачем вы куда-то идёте.</p>
-        <div class="actions">${wishesLink('primary', undefined, sessionReturn)}</div>
-      </section>
-      <section class="lesson-route-panel wishes-recovery-entry" aria-labelledby="requests-entry-title">
-        <h2 id="requests-entry-title">Просьбы, предложение помощи и действия сейчас</h2>
-        <p>Попросите собеседника о действии, предложите помощь и расскажите, что происходит сейчас.</p>
-        <div class="actions">${wishesLink('primary', requestsTopicId, sessionReturn)}</div>
+    return `<section class="lesson-route-panel wishes-recovery-entry" aria-labelledby="practice-entry-title">
+        <h2 id="practice-entry-title">Углублённая практика по теме</h2>
+        <ul>${practiceTopics.map(({ topicId, title }) =>
+          `<li><a class="text-link" href="${escape(deepLessonHref(topicId, sessionReturn))}">${escape(title)}</a></li>`).join('')}</ul>
       </section>
       <p class="subheading">Выберите навык для короткой проверки. Сложность подбирается для каждого навыка отдельно.</p>
       <ul class="recovery-skills">${skills.map(skill => `<li class="memory-card">
@@ -289,7 +285,7 @@ export function mountRecovery(root, { skillId, preferredLevel, preferredTopic, p
           ? `<p class="meta">После текущей проверки можно выбрать тему «${escape(data.target.title)}».</p>` : ''}
         ${panel}
         ${['intro', 'complete', 'feedback'].includes(data.step)
-          ? [data.targetTopic?.id, data.target?.id, data.result?.targetTopic?.id].filter(deepLessonHref).slice(0, 1)
+          ? [data.targetTopic?.id, data.target?.id, data.result?.targetTopic?.id].filter(id => deepLessonHref(id)).slice(0, 1)
             .map(id => `<div class="actions">${wishesLink('outline', id, sessionReturn)}</div>`).join('') : ''}
         ${data.uncoveredLevels?.length && ['intro', 'complete'].includes(data.step)
           ? `<p class="meta">Задания ещё готовятся для ${escape(data.uncoveredLevels.join(', '))}.</p>` : ''}
