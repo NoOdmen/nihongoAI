@@ -4,7 +4,7 @@ import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import test from 'node:test';
-import { collectChangedPaths, selectCheckpoint } from '../scripts/checkpoint.mjs';
+import { collectChangedPaths, pythonFailureIds, selectCheckpoint } from '../scripts/checkpoint.mjs';
 
 const runner = resolve(import.meta.dirname, '../scripts/checkpoint.mjs');
 
@@ -87,4 +87,54 @@ test('CLI проверяет синтаксис до тестов и не сох
     assert.match(logs, /(?:node\s+--check|syntax|синтакс)/iu);
     assert.doesNotMatch(logs, new RegExp(marker));
   } finally { await f.cleanup(); }
+});
+
+test('сбой Python сообщает только ограниченный список объявленных идентификаторов unittest', async t => {
+  const f = await fixture();
+  t.after(f.cleanup);
+  const anki = 'test_anki_fixture';
+  const word = 'test_knowledge_docx_fixture';
+  const tests = ['test_retry', 'test_restore', 'test_sync', 'test_archive', 'test_import', 'test_export'];
+  const source = [
+    'class Cases(unittest.TestCase):',
+    ...tests.flatMap(method => ['    def ' + method + '(self):', '        pass']),
+    '',
+  ].join('\n');
+  await f.file('tests/' + anki + '.py', source);
+  await f.file('tests/' + word + '.py', source);
+
+  const separator = '='.repeat(70);
+  const tracebackSeparator = '-'.repeat(70);
+  const privateMarker = 'CHECKPOINT_PRIVATE_MARKER_78142';
+  const heading = (moduleName, method, status = 'FAIL') =>
+    status + ': ' + method + ' (' + moduleName + '.Cases.' + method + ')';
+  const block = (title, declaration = []) => [
+    separator, title, ...declaration, tracebackSeparator,
+    'Traceback (most recent call last):',
+    '  File "C:/private/' + privateMarker + '", line 7',
+    'AssertionError: ' + privateMarker, '',
+  ].join('\r\n');
+  const valid = tests.map((method, index) => block(
+    heading(anki, method, index === 1 ? 'ERROR' : 'FAIL'),
+    index === 1 ? ['Описание с ' + privateMarker] : [],
+  ));
+  const malformed = [
+    'token=' + privateMarker,
+    heading(anki, tests[5]),
+    block(heading('test_anki_' + privateMarker.toLowerCase(), tests[0])),
+    block(heading(anki, 'test_' + privateMarker)),
+    block('FAIL: test_retry (' + anki + '.Unknown.test_retry)'),
+    block('FAIL: test_retry (../' + anki + '.Cases.test_retry)'),
+    block('FAIL: test_retry (' + anki + '.Cases.test_restore)'),
+    block(heading(anki, tests[0]) + ' ' + privateMarker),
+    block('\x1b[31m' + heading(anki, tests[0])),
+    block(heading(anki, tests[0], 'SKIP')),
+  ].join('\r\n');
+  assert.deepEqual(pythonFailureIds(f.root, malformed, 'test_anki_*.py'), []);
+  const output = [malformed, block(heading(word, tests[0])), valid[0], ...valid].join('\r\n');
+  const ids = pythonFailureIds(f.root, output, 'test_anki_*.py');
+  assert.deepEqual(ids, tests.slice(0, 5).map(method => anki + '.Cases.' + method));
+  assert.doesNotMatch(ids.join('\n'), new RegExp(privateMarker, 'iu'));
+  assert.deepEqual(pythonFailureIds(f.root, output, 'test_knowledge_docx*.py'), [word + '.Cases.test_retry']);
+  assert.deepEqual(pythonFailureIds(f.root, 'AssertionError: ' + privateMarker, 'test_anki_*.py'), []);
 });

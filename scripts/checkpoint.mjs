@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { appendFileSync, existsSync, mkdirSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
@@ -187,6 +187,38 @@ function testCounts(output, format) {
     cancelled: count('cancelled'), todo: count('todo') };
 }
 
+export function pythonFailureIds(root, stderr, pattern) {
+  const prefix = pattern.slice(0, -'*.py'.length);
+  const separator = '='.repeat(70);
+  const tracebackSeparator = '-'.repeat(70);
+  const lines = stderr.split(/\r?\n/u);
+  const ids = new Set();
+  for (let index = 1; index < lines.length - 1; index++) {
+    if (lines[index - 1] !== separator) continue;
+    const heading = /^(?:FAIL|ERROR): (test_[A-Za-z0-9_]{1,91}) \(([a-z][a-z0-9_]{1,95})\.([A-Za-z_][A-Za-z0-9_]{0,95})\.\1\)$/u
+      .exec(lines[index]);
+    if (!heading || ![lines[index + 1], lines[index + 2]].includes(tracebackSeparator)) continue;
+    const [, method, moduleName, className] = heading;
+    if (!moduleName.startsWith(prefix)) continue;
+    const id = moduleName + '.' + className + '.' + method;
+    if (ids.has(id)) continue;
+
+    // Test output can include arbitrary strings. Confirm the identifier in the discovered source.
+    let source;
+    try {
+      source = readFileSync(join(root, 'tests', moduleName + '.py'), 'utf8');
+    } catch {
+      continue;
+    }
+    const declaredTest = new RegExp('^class ' + className + '\\([^\\r\\n]*\\):[^\\r\\n]*\\r?\\n' +
+      '(?:[ \\t][^\\r\\n]*\\r?\\n|\\r?\\n)*?    (?:async )?def ' + method + '\\(', 'mu');
+    if (!declaredTest.test(source)) continue;
+    ids.add(id);
+    if (ids.size === 5) break;
+  }
+  return [...ids];
+}
+
 function safeFailure(output, error) {
   const markers = ['SyntaxError', 'AssertionError', 'ERR_MODULE_NOT_FOUND', 'ModuleNotFoundError',
     'PackageNotFoundError', 'EACCES', 'ENOENT', 'ETIMEDOUT', 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER'];
@@ -233,6 +265,10 @@ function main(root, args) {
         report((ok ? 'Пройдено' : 'Сбой') + ' · ' + check.title + ' · ' + Math.round(performance.now() - time) + ' мс' +
           summary + (ok ? '' : ' · ' + failure + ' · код ' + (result.status ?? 'нет')));
         if (!ok) {
+          if (check.format === 'python' && result.status === 1) {
+            const ids = pythonFailureIds(root, result.stderr ?? '', check.args.at(-2));
+            if (ids.length) report('Не пройдены · ' + ids.join(', '));
+          }
           failed = true;
           break;
         }
