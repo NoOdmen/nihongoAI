@@ -249,12 +249,13 @@ async function run([action, ...args]) {
     return { formats: docx ? { ...sourceFormats, docx: 'supported' } : sourceFormats, maxSourceBytes };
   }
   const directory = defaultProfileDir();
+  const { assertProfilePublished, backupKnowledge, restoreKnowledge } = await import('../lib/backup.mjs');
   if (action === 'backup' || action === 'restore') {
-    const { backupKnowledge, restoreKnowledge } = await import('../lib/backup.mjs');
     if (action === 'backup') await backupKnowledge(directory, args[0]);
     else await restoreKnowledge(...args);
     return { status: action === 'backup' ? 'backed_up' : 'restored' };
   }
+  assertProfilePublished(directory);
   const original = action === 'stage' ? await readOriginal(args[0]) : null;
   const exercise = action === 'exercise-import' ? await readAuthorRecord(args[0], 'exercise') : null;
   const coverageLink = action === 'coverage-import' ? await readAuthorRecord(args[0], 'coverage_link') : null;
@@ -273,6 +274,7 @@ async function run([action, ...args]) {
   }
   const database = join(directory, 'knowledge.sqlite');
   if (original) {
+    assertProfilePublished(directory);
     await mkdir(directory, { recursive: true });
   } else {
     try { await access(database); } catch (error) {
@@ -292,6 +294,7 @@ async function run([action, ...args]) {
   }
   const audio = action === 'audio-publish' ? await readLibraryAudio(args[1]) : null;
   const { openKnowledgeStore } = await import('../lib/knowledge-store.mjs');
+  assertProfilePublished(directory);
   const store = openKnowledgeStore(database);
   try {
     if (action === 'stage') return store.stage(original);
@@ -336,7 +339,7 @@ async function run([action, ...args]) {
 try {
   process.stdout.write(JSON.stringify(await run(process.argv.slice(2))) + '\n');
 } catch (error) {
-  const { code, message } = error instanceof CommandError ? error
+  const { code, message } = error instanceof CommandError || error.code === 'profile_publication_incomplete' ? error
     : new CommandError('storage_error', 'Не удалось выполнить операцию с хранилищем источников.');
   process.stderr.write(JSON.stringify({ error: code, message }) + '\n');
   process.exitCode = 1;
