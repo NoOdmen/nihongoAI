@@ -222,6 +222,32 @@ try {
     await page.goto(server.url + '/#/library');
     await link(page, 'Чтение.txt').click();
   }
+  const preferencesUrl = server.url + '/api/reading/preferences';
+  const earlierPreference = await fetch(preferencesUrl).then(response => response.json());
+  await page.waitForFunction(expected => document.querySelector('#library-furigana-mode')?.value === expected, earlierPreference.mode);
+  const lessonPreference = await readLesson();
+  const { lessonId, version, part, step, revision, attemptContext, stateRevision } = lessonPreference;
+  const winningMode = earlierPreference.mode === 'always' ? 'on-demand' : 'always';
+  const winner = await fetch(lessonUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ profileId, lessonId, version, part, step, revision, attemptContext, stateRevision,
+      requestId: randomUUID(), action: 'preference', value: winningMode }) });
+  assert.equal(winner.status, 200);
+  const staleReading = page.waitForResponse(response => response.url() === preferencesUrl && response.request().method() === 'PUT');
+  const staleMode = ['always', 'unfamiliar', 'on-demand'].find(value => value !== earlierPreference.mode && value !== winningMode);
+  await mode.selectOption(staleMode);
+  const stale = await staleReading;
+  assert.equal(stale.status(), 409);
+  assert.equal((await stale.json()).code, 'stale_furigana');
+  await page.locator('#library-furigana-error').filter({ hasText: /изменил/u }).waitFor();
+  assert.equal(await mode.inputValue(), winningMode);
+
+  await page.route('**/api/reading/preferences', route => route.fulfill({ json: earlierPreference }), { times: 1 });
+  await page.reload();
+  await page.waitForFunction(expected => document.querySelector('#library-furigana-mode')?.value === expected, winningMode);
+  const cachedPreference = await page.evaluate(id => import('/offline-store.js').then(module => module.loadOfflineReadingPreferences(id)),
+    profileId);
+  assert.equal(cachedPreference.mode, winningMode);
+  assert.ok(cachedPreference.stateRevision > earlierPreference.stateRevision);
   await button(page, 'Сохранить для чтения без сети').click();
   await page.getByText('Копия сохранена для чтения без сети.', { exact: true }).waitFor();
   await page.waitForFunction(async ({ profileId, sourceId }) => Boolean((await (await import('/offline-store.js')).loadOfflineDocument(profileId, sourceId))?.fragments?.[1]?.readings), { profileId, sourceId });
