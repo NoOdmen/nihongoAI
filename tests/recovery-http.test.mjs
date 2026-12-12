@@ -22,10 +22,11 @@ const root = resolve(import.meta.dirname, '..');
 const catalogs = await Promise.all(recoveryTextFiles.map(async file => JSON.parse(await readFile(join(root, 'knowledge', file), 'utf8'))));
 const questions = new Map(catalogs.flatMap(({ questions }) => questions.map(question => [question.publicId ?? question.id, question])));
 const recoveryPath = 'recovery?skill=';
-const currentVersion = 'recovery-v34';
+const currentVersion = 'recovery-v35';
 const sequenceTopic = 'n4-sequences-and-descriptions';
 const obligationsTopic = 'n4-negative-requests-and-obligations';
-const minnaN4Topics = ['n4-requests-help-and-actions', 'n4-permission-and-state', sequenceTopic, obligationsTopic];
+const abilitiesTopic = 'n4-abilities-and-hobbies';
+const minnaN4Topics = ['n4-requests-help-and-actions', 'n4-permission-and-state', sequenceTopic, obligationsTopic, abilitiesTopic];
 
 async function call(server, path, body, method = body === undefined ? 'GET' : 'POST') {
   const response = await fetch(server.url + '/api/' + path, {
@@ -461,9 +462,13 @@ async function checkTopicRecovery({ topicId, oldVersion, oldTopicId, unlistedAns
   }
 }
 
-test('Урок 17 открывает пробы v34 после завершения восстановленного сеанса v33', () =>
+test('Урок 17 доступен после завершения восстановленного сеанса v33', () =>
   checkTopicRecovery({ topicId: obligationsTopic, oldVersion: 'recovery-v33', oldTopicId: sequenceTopic, level: 'N4',
     unlistedAnswer: '明日は友達に会うつもりです。' }));
+
+test('Урок 18 открывает пробы v35 после завершения восстановленного сеанса v34', () =>
+  checkTopicRecovery({ topicId: abilitiesTopic, oldVersion: 'recovery-v34', oldTopicId: obligationsTopic, level: 'N4',
+    unlistedAnswer: '週末は図書館で静かに勉強します。' }));
 
 test('Предметы и принадлежность открываются из карты, дают свежие пробы и сохраняют сеанс v10', () =>
   checkTopicRecovery({ topicId: 'n5-reference-and-possession', oldVersion: 'recovery-v10', oldTopicId: 'introductions',
@@ -903,7 +908,7 @@ test('HTTP восстановления по Minna I/2 13 показывает �
   }
 });
 
-test('HTTP восстановления по Minna I/2 14–17 показывает доступные текстовые и голосовые пробы', async t => {
+test('HTTP восстановления по Minna I/2 14–18 показывает доступные текстовые и голосовые пробы', async t => {
   const profile = await mkdtemp(join(tmpdir(), 'nihongo-n4-minna-topics-'));
   let server;
   t.after(async () => {
