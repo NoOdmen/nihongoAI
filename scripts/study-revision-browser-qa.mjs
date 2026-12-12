@@ -4,6 +4,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { backupProfile, restoreProfile } from '../lib/backup.mjs';
 import { launch } from './qa-server.mjs';
 
 const root = resolve(import.meta.dirname, '..');
@@ -13,6 +14,8 @@ const { chromium } = await import(externalPackage
 const workspace = await mkdtemp(join(tmpdir(), 'nihongo-revision-browser-'));
 const build = join(workspace, 'release');
 const profile = join(workspace, 'profile');
+const backup = join(workspace, 'backup');
+const restored = join(workspace, 'restored');
 const errors = [];
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
@@ -38,22 +41,25 @@ try {
     await submitAttempt(server.url, { requestId: randomUUID(), mode: 'lesson',
       exerciseId: exercise.id, answer: exercise.answers[0] });
   }
-  async function refresh() {
+  async function refresh(completed = 1, href = '#/lesson/cafe-order') {
     const reply = page.waitForResponse(response => response.url().endsWith(path));
     await page.evaluate(() => window.dispatchEvent(new Event('focus')));
     await (await reply).finished();
     await page.waitForLoadState('networkidle');
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-    assert.match(await progress.innerText(), /1 из 3/u);
-    assert.equal(await next.getAttribute('href'), '#/lesson/cafe-order');
+    assert.ok((await progress.innerText()).includes(completed + ' из 3'));
+    if (href) assert.equal(await next.getAttribute('href'), href);
   }
   await refresh();
   assert.notEqual(oldHref, await next.getAttribute('href'));
   const current = await (await fetch(server.url + path)).json();
   assert.ok(current.stateRevision > before.stateRevision);
+  await backupProfile(profile, backup);
   await page.route('**/api/session', route => route.fulfill({ json: oldSession }));
   await page.route(url => url.href.endsWith(path), route => route.fulfill({ json: before }));
   await refresh();
+  await page.unroute('**/api/session');
+  await page.unroute(url => url.href.endsWith(path));
   const mobile = await browser.newPage({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
   mobile.on('pageerror', error => errors.push(error.message));
   mobile.setDefaultTimeout(10000);
@@ -95,6 +101,7 @@ try {
   await mobile.goto(server.url + '/#/today');
   await mobile.locator('#plan-steps li:first-child a[href*="meeting-plans"]').waitFor();
   assert.equal(deliveries, 2);
+  await refresh(2, null);
   await mobile.goto(server.url + '/#/plan');
   await mobile.getByRole('button', { name: 'Я уже изучал японский', exact: true }).click();
   await mobile.getByLabel('Прошлый уровень', { exact: true }).selectOption('N4');
@@ -110,9 +117,34 @@ try {
   const after = await (await fetch(server.url + '/api/session')).json();
   assert.equal(after.learningEntry.path, 'beginner');
   assert.equal(after.state.completed.length, 2);
+
+  const latePlan = await (await fetch(server.url + path)).json();
+  assert.equal(latePlan.stateRevision, after.stateRevision);
+  const { port } = new URL(server.url);
+  await server.stop();
+  await restoreProfile(backup, restored);
+  server = await launch(build, restored, port);
+  const restoredSession = await (await fetch(server.url + '/api/session')).json();
+  assert.equal(restoredSession.profileId, after.profileId);
+  assert.equal(restoredSession.stateRevision, current.stateRevision);
+  assert.notEqual(restoredSession.attemptContext, after.attemptContext);
+  await refresh();
+
+  await page.route('**/api/session', route => route.fulfill({ json: after }));
+  await page.route(url => url.href.endsWith(path), route => route.fulfill({ json: latePlan }));
+  await refresh();
+  await page.unroute('**/api/session');
+  await page.unroute(url => url.href.endsWith(path));
+
+  await server.stop();
+  server = await launch(build, join(workspace, 'isolated'), port);
+  await refresh(0, oldHref);
+  await page.route('**/api/session', route => route.fulfill({ json: after }));
+  await page.route(url => url.href.endsWith(path), route => route.fulfill({ json: latePlan }));
+  await refresh(0, oldHref);
   assert.deepEqual(errors, []);
   console.log('На 390 px сохранена длительность второго устройства, Sensei обновил урок без потери минут и фокуса.');
-  console.log('Главная сохранила счётчик и следующую тему после доставки устаревших сессии и плана.');
+  console.log('Главная сохранила счётчик и следующую тему после доставки устаревших сессии и плана, включая смену поколения.');
 } finally {
   await browser?.close();
   await server?.stop();

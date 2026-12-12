@@ -119,6 +119,8 @@ let lastSkillProgressLevel;
 let studyActivityView;
 let sessionRequest;
 let attemptContext;
+const attemptContextByProfile = new Map();
+const retiredAttemptContexts = new Set();
 let attemptRevisions = {};
 let stateRevision = 0;
 let offlineReading;
@@ -7484,11 +7486,14 @@ function loadAppSession() {
   const entryGeneration = learningEntryGeneration;
   if (!sessionRequest) sessionRequest = request('session', { signal: AbortSignal.timeout(6000) }).then(async data => {
     if (!Array.isArray(data?.course?.lessons) || !Array.isArray(data.course.diagnostic) ||
-        (data.profileId != null && typeof data.profileId !== 'string')) {
+        typeof data.attemptContext !== 'string' || !/^[a-f0-9]{64}$/u.test(data.attemptContext) ||
+        (data.profileId != null && (typeof data.profileId !== 'string' ||
+          !Number.isSafeInteger(data.stateRevision) || data.stateRevision < 0))) {
       throw Object.assign(new Error('Сервер вернул недоступную сессию.'), { status: 502 });
     }
     const profileId = data.profileId ?? null;
     const profileChanged = Boolean(course) && offline.profileId !== profileId;
+    if (retiredAttemptContexts.has(data.attemptContext)) return offline.profileId;
     const nextDraftVersion = typeof data.draftCourseVersion === 'string' ? data.draftCourseVersion : null;
     const courseChanged = Boolean(course) && nextDraftVersion !== draftCourseVersion;
     const showNewSession = !course || profileChanged || courseChanged;
@@ -7506,6 +7511,11 @@ function loadAppSession() {
     const newerAttempt = data.attemptContext !== attemptContext ||
       !Object.entries(attemptRevisions).some(([id, revision]) => revision > (data.attemptRevisions?.[id] ?? 0));
     if (showNewSession || newerAttempt) {
+      if (profileId && data.attemptContext) {
+        const previousContext = attemptContextByProfile.get(profileId);
+        if (previousContext && previousContext !== data.attemptContext) retiredAttemptContexts.add(previousContext);
+        attemptContextByProfile.set(profileId, data.attemptContext);
+      }
       stateRevision = data.stateRevision ?? 0;
       attemptContext = data.attemptContext;
       attemptRevisions = data.attemptRevisions ?? {};
