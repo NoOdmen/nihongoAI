@@ -118,7 +118,8 @@ try {
   const beforeExternal = (await session()).state;
   const { levels: publishedLevels } = await page.request.get(server.url + '/api/coverage').then(response => response.json());
   const levelByTopic = new Map(publishedLevels.flatMap(({ id, topics }) => topics.map(topic => [topic.id, id])));
-  const sourceUrls = new Set(practices.flatMap(item => item.sources.map(source => source.url)));
+  const sourceRequestUrl = url => url.split('#', 1)[0];
+  const sourceUrls = new Set(practices.flatMap(item => item.sources.map(source => sourceRequestUrl(source.url))));
   const externalRequests = [];
   const observeExternal = request => {
     if (sourceUrls.has(request.url())) externalRequests.push(request.url());
@@ -218,15 +219,16 @@ try {
     const task = coverage().locator(`[data-coverage-external-practice="${practice.id}"]`);
     if (!await task.evaluate(element => element.open)) await task.locator('summary').first().press('Enter');
     const source = practice.sources[0];
-    await page.context().route(source.url, route => route.fulfill({ contentType: 'text/html', body: '<title>Внешний источник</title>' }));
+    const requestUrl = sourceRequestUrl(source.url);
+    await page.context().route(requestUrl, route => route.fulfill({ contentType: 'text/html', body: '<title>Внешний источник</title>' }));
     const [opened] = await Promise.all([
       page.waitForEvent('popup'), task.getByRole('link', { name: source.title, exact: true }).press('Enter'),
     ]);
     await opened.waitForURL(source.url);
     assert.equal(await opened.evaluate(() => window.opener), null);
     await opened.close();
-    openedSources.push(source.url);
-    await page.context().unroute(source.url);
+    openedSources.push(requestUrl);
+    await page.context().unroute(requestUrl);
   }
   page.context().off('request', observeExternal);
   assert.deepEqual(externalRequests, openedSources);
