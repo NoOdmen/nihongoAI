@@ -9,6 +9,7 @@ import { grade, publicCourse } from './lib/course.mjs';
 import { coverageTopicSkills } from './lib/course-coverage.mjs';
 import { particlePracticeVersion } from './lib/particle-practice.mjs';
 import { createLessonPreparation } from './lib/lesson-preparation.mjs';
+import { hasRecoveryWorkBeforePreparation, withCoursePreparation } from './lib/course-preparation.mjs';
 import { preparationOrigin } from './public/sensei-session.js';
 import { advanceWishes, initialWishes, wishesTopic, wishesVersion, wishesView } from './lib/wishes.mjs';
 import { applyRecoveryAction, publicRecoverySummary, recoveryKanaQuestionRevealId,
@@ -950,6 +951,34 @@ async function planForMinutes(minutes, mode, reviewOnly = false, home = false) {
   return { ...planFromState(state, minutes, mode, reviewOnly), attemptContext: attemptContext(context.profileId) };
 }
 
+function coursePreparationFor(topicId) {
+  const engine = preparationLessons.get(topicId);
+  if (!progress.wishes || !engine) return null;
+  const state = progress.wishes.get(topicId).state;
+  const { snapshot, editionNotice } = preparationEdition(engine, state);
+  const origin = preparationOrigin(state?.preparationOrigin, id => recoveryPractice.blocks.get(id)?.topicId === topicId);
+  return { view: engine.view(snapshot), snapshot, editionChanged: Boolean(editionNotice),
+    originBlockId: snapshot ? origin?.split('?')[0].split('/').at(-1) : undefined };
+}
+
+function hasCourseWorkBeforePreparation(topicId, lesson) {
+  const wishesState = progress.wishes.get(wishesTopic).state;
+  if (['question', 'feedback'].includes(wishesState?.step) ||
+      topicId === wishesTopic && wishesState?.step && wishesState.step !== 'intro') return true;
+
+  const atOrAfter = id => {
+    const position = courseTopicPosition(id);
+    return position?.kind === 'goal' && position.lesson >= lesson;
+  };
+  const states = [...recoverySkills.keys()].map(skillId => progress.recoveryProgress?.getLatest(skillId)?.state);
+  if (hasRecoveryWorkBeforePreparation(states, atOrAfter)) return true;
+  // Match by stable block ID so attempts on older editions still keep their place.
+  const history = progress.recoveryPracticeProgress?.exportHistory();
+  return history?.attempts.some(({ blockId }) => atOrAfter(
+    (recoveryPractice.blocks.get(blockId) ?? recoveryVariants.byId.get(blockId)?.base)?.topicId,
+  )) ?? false;
+}
+
 function planFromState(state, minutes, mode, reviewOnly) {
   const useTodayQueue = mode === 'today' || mode === 'session';
   const transfers = useTodayQueue && progress.transferStatus ? currentTransferSchedule() : undefined;
@@ -979,8 +1008,15 @@ function planFromState(state, minutes, mode, reviewOnly) {
     reason: contrast.actions.includes('start-transfer') ? 'Прошло три дня. Попробуйте применить に и で в новой ситуации.' :
       'В разных заданиях возникла одна и та же ошибка. Сравните частицы に и で.',
   } : ordinary;
+  const recoveryStep = entryNotice ? undefined : withCoursePreparation(recommendation, {
+    automaticCourse: automaticCourse && !reviewOnly && !entry?.target,
+    positionFor: courseTopicPosition,
+    firstBlockFor: topicId => recoveryTransfers.byTopic.get(topicId)?.requiredBlocks[0]?.id,
+    preparationFor: coursePreparationFor,
+    hasEarlierWork: hasCourseWorkBeforePreparation,
+  });
   const plan = buildStudyPlan({ course, state, memory: progress.cardStudyQueue?.() ?? null, minutes, mode, transfers, beginnerFoundations,
-    recoveryStep: entryNotice ? undefined : recommendation, entryNotice, automaticCourse, reviewOnly,
+    recoveryStep, entryNotice, automaticCourse, reviewOnly,
     guidedLessonIds: [...lessonRoutes.keys()] });
   if (pendingContrast && !plan.steps.some(step => step.kind === 'particle-practice') &&
       plan.nextRecovery?.kind !== 'particle-practice') {
