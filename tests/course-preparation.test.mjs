@@ -42,6 +42,22 @@ test('Каждый из уроков Minna I/2 13–17 добавляет пол
     { ...grammar, preparation: { phase: 'kanji', action: 'resume' } });
 });
 
+test('Будущий урок подключается по позиции и наличию колоды', () => {
+  const future = { ...grammar, topicId: 'future-minna-topic', blockId: 'future-grammar', purpose: undefined };
+  const options = createOptions({
+    positionFor: () => ({ lesson: 18, kind: 'goal' }),
+    firstBlockFor: () => future.blockId,
+  });
+  assert.deepEqual(withCoursePreparation(future, options),
+    { ...future, preparation: { phase: 'words', action: 'start' } });
+  assert.equal(withCoursePreparation(future, { ...options, preparationFor: () => null }), future);
+  for (const position of [{ lesson: 18, kind: 'application' }, { lesson: 0, kind: 'goal' }, { lesson: 18.5, kind: 'goal' }]) {
+    assert.equal(withCoursePreparation(future, { ...options, positionFor: () => position }), future);
+  }
+  const earlier = { ...grammar, topicId: 'n5-past-descriptions-and-comparison', level: 'N5', purpose: undefined };
+  assert.equal(withCoursePreparation(earlier, createOptions({ preparationFor: () => null })), earlier);
+});
+
 test('Ручной выбор, диагностика, перенос и последующие блоки сохраняют прежний шаг', () => {
   const unexpected = () => assert.fail('Подготовку для этого шага читать не нужно.');
   const options = createOptions({ preparationFor: unexpected });
@@ -56,8 +72,6 @@ test('Ручной выбор, диагностика, перенос и пос�
     { ...grammar, selected: true },
     { ...grammar, skillId: 'reading' },
     { ...grammar, topicId: 'n5-actions-and-invitations', action: undefined },
-    { ...grammar, topicId: 'n5-past-descriptions-and-comparison' },
-    { ...grammar, topicId: 'n4-plain-forms-and-plans' },
     { ...grammar, blockId: 'another-grammar-block' },
   ]) assert.equal(withCoursePreparation(step, options), step);
   assert.equal(withCoursePreparation(grammar, { ...options, automaticCourse: false }), grammar);
