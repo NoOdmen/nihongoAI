@@ -10,8 +10,10 @@ const root = resolve(import.meta.dirname, '..');
 const externalPackage = process.env.NIHONGO_PLAYWRIGHT_PATH;
 const { chromium } = await import(externalPackage
   ? pathToFileURL(resolve(externalPackage, 'index.mjs')).href : 'playwright-core');
+const shared = process.argv[2] === '--shared-release';
+if (shared && !process.argv[3]) throw Error('Укажите путь к общей сборке');
 const workspace = await mkdtemp(join(tmpdir(), 'nihongo-learning-entry-browser-'));
-const build = join(workspace, 'release');
+const build = shared ? resolve(process.argv[3]) : join(workspace, 'release');
 const profile = join(workspace, 'profile');
 const errors = [];
 let server, peer, browser, page;
@@ -358,7 +360,7 @@ async function checkTopicEntry(instance) {
 }
 
 try {
-  execFileSync(process.execPath, [join(root, 'scripts', 'build.mjs'), build], { stdio: 'inherit' });
+  if (!shared) execFileSync(process.execPath, [join(root, 'scripts', 'build.mjs'), build], { stdio: 'inherit' });
   server = await launch(build, profile);
   browser = await chromium.launch({ executablePath: process.env.NIHONGO_BROWSER, headless: true });
   await openPage(server, '/#/', 320);

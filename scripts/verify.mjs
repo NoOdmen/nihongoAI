@@ -1,3 +1,4 @@
+import { existsSync, mkdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 import { verifyBuild } from '../lib/build-identity.mjs';
@@ -10,7 +11,20 @@ const root = resolve(import.meta.dirname, '..');
 const workspace = await mkdtemp(join(tmpdir(), 'nihongo-verify-'));
 try {
   const options = { cwd: root, stdio: 'inherit' };
-  execFileSync(process.execPath, ['--test'], options);
+  const args = ['--test'];
+  const jobs = process.env.NIHONGO_TEST_JOBS;
+  if (jobs) {
+    assert.match(jobs, /^[1-9]\d?$/);
+    args.push('--test-concurrency=' + jobs);
+  }
+  if (existsSync(join(root, 'scripts/slow-tests.mjs'))) {
+    mkdirSync(join(root, '.checkpoint'), { recursive: true });
+    const output = '.checkpoint/slow-' + Date.now() + '-' + process.pid + '.json';
+    args.push('--test-reporter=spec', '--test-reporter-destination=stdout',
+      '--test-reporter=./scripts/slow-tests.mjs', '--test-reporter-destination=' + output);
+    console.log('Slow tests: ' + output);
+  }
+  execFileSync(process.execPath, args, options);
   const dist = join(workspace, 'dist');
   execFileSync(process.execPath, ['scripts/build.mjs', dist], options);
   const { version, buildId } = verifyBuild(dist);
