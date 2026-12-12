@@ -86,6 +86,7 @@ export function mountRecovery(root, { skillId, preferredLevel, preferredTopic, p
   function startForm(data, label) {
     if (!data.coveredLevels?.length) return '';
     if (purpose === 'n4-entry' && data.target) {
+      if (data.target.entryStatus === 'entry-check-changed') return '<p>Эта проба сейчас не назначена. Продолжите с текущего шага плана.</p>' + planLink('primary');
       if (data.target.entryStatus === 'entry-check-confirmed') return '<p>Этот навык подтверждён.</p>' + planLink('primary');
       if (data.target.entryStatus === 'recovery-practice') return '<p>После ошибки план предложил практику по этому навыку.</p>' + planLink('primary');
       return targetForm(data.target, data.textAlternative) + planLink();

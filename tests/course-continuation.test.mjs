@@ -93,6 +93,17 @@ test('После вводного курса план следует Minna до 
   await request('learning-entry', { ...await entryGuard(server), profileId, path: 'beginner', previousLevel: null }, 'PUT');
   const foundations = JSON.parse(await readFile(join(knowledge, 'foundations.json'), 'utf8'));
   assert.equal((await request('study-plan?mode=today')).steps[0].kind, 'foundations');
+  const earlyPath = 'recovery?skill=reading&level=N5&purpose=n4-entry&topic=';
+  const earlyTopic = 'n5-actions-and-invitations';
+  const early = await request(earlyPath + earlyTopic);
+  assert.equal(early.target.entryStatus, 'entry-check-changed');
+  const earlyStart = { profileId, skillId: 'reading', attemptContext: early.attemptContext,
+    version: early.startVersion, revision: early.startRevision, requestId: randomUUID(), action: 'start',
+    topicId: earlyTopic, level: 'N5', purpose: 'n4-entry' };
+  assert.equal((await send(earlyPath + earlyTopic, earlyStart)).status, 409);
+  const legacy = 'n5-message-and-dialogue';
+  assert.equal((await request(earlyPath + legacy)).target.entryStatus, 'entry-check-changed');
+  assert.equal((await send(earlyPath + legacy, { ...earlyStart, topicId: legacy })).status, 400);
   const { attemptContext } = await request('foundations');
   for (const unit of foundations.units) for (const item of unit.exercises) {
     await request('foundations', { profileId, attemptContext, attemptRevision: 0, version: foundations.version, requestId: randomUUID(),
@@ -165,7 +176,7 @@ test('После вводного курса план следует Minna до 
     for (const path of ['study-plan?mode=today&home=1', 'study-plan?mode=today', 'study-plan', 'sensei-session']) {
       const plan = await request(path);
       assert.deepEqual(plan.ending.minna, {
-        edition: 2, volume: 'I', lesson: 13, title: positionsBeforeN4[opening].title,
+        edition: 2, volume: 'I', lesson: positionsBeforeN4[opening].lesson, title: positionsBeforeN4[opening].title,
       });
       assert.equal(plan.ending.status, 'course-gap');
       assert.equal(studyEnding(plan.ending, course).href, '#/coverage');
@@ -189,7 +200,7 @@ test('После вводного курса план следует Minna до 
     return;
   }
 
-  const topicId = 'n5-message-and-dialogue';
+  const topicId = 'n5-actions-and-invitations';
   const level = 'N5';
   const purpose = 'n4-entry';
   const planPaths = ['study-plan?mode=today&home=1', 'study-plan?mode=today', 'study-plan', 'sensei-session'];
@@ -225,13 +236,13 @@ test('После вводного курса план следует Minna до 
   const first = await assertPlan('recovery-check', 'reading', 'start');
   assert.equal(first.topicId, topicId);
   assert.equal(studyStep(first, course).href, '#/recovery/reading?' + new URLSearchParams({ level, topic: topicId, purpose }));
-  // The optional old scene remains available without credit from the automatic route.
+  // Two voluntary full answers cannot substitute for a later assigned writing check.
   const ordinary = await request(path('writing', false));
   assert.equal(ordinary.target.remaining, 4);
   let writing = await openCheck(ordinary, false);
   assert.equal(writing.progress.limit, 2);
   for (let count = 0; count < 2; count++) {
-    assert.match(writing.question.ja, /＿＿/u);
+    assert.equal(writing.question.ja, '');
     writing = await act(await answerCheck(writing, correct(writing), false), 'advance', {}, false);
   }
   assert.equal(writing.step, 'complete');
@@ -250,7 +261,7 @@ test('После вводного курса план следует Minna до 
   }
   await assertPlan('recovery-check', 'writing', 'start');
   writing = await openCheck(await request(path('writing', true)));
-  assert.equal(writing.question.id, 'recovery-recheck-n5-lesson-start-question');
+  assert.equal(writing.question.id, 'recovery-n5-invitation-writing-invite-tennis');
   assert.equal(writing.question.ja, '');
   const failed = await answerCheck(writing, 'おはようございます。');
   assert.equal(failed.feedback.status, 'incorrect');
@@ -279,7 +290,7 @@ test('После вводного курса план следует Minna до 
   server = await launch(root, dir);
   assert.deepEqual(await assertPlan('recovery-check', 'writing', 'recheck'), recheck);
   writing = await openCheck(await request(path('writing', true)));
-  assert.equal(writing.question.id, 'recovery-recheck-n5-seat-permission');
+  assert.equal(writing.question.id, 'recovery-n5-invitation-writing-agree-to-rest');
   assert.equal(writing.question.practice, false);
   assert.equal(writing.question.ja, '');
   assert.ok(!writing.question.prompt.includes(correct(writing).replace(/[。？?]$/u, '')));
@@ -310,7 +321,7 @@ test('После вводного курса план следует Minna до 
     return accepted;
   };
   await solveN4(next.blockId);
-  const n4Reading = await assertPlan('recovery-practice', 'reading', 'resume', null);
+  const n4Reading = await assertPlan('recovery-practice', 'reading', 'course', null);
   assert.equal(n4Reading.topicId, next.topicId);
   assert.equal(n4Reading.level, 'N4');
   const afterN4 = await request('progress/export');

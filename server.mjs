@@ -59,8 +59,11 @@ import { createTutorShadow } from './lib/tutor-shadow.mjs';
 import { createHybridTutor } from './lib/tutor-hybrid.mjs';
 import { minnaCoursePositions, orderCourseTopics } from './lib/minna-sequence.mjs';
 
+import { readBuildIdentity } from './lib/build-identity.mjs';
 const publicDir = join(import.meta.dirname, 'public');
 const { version } = JSON.parse(readFileSync(join(import.meta.dirname, 'package.json'), 'utf8'));
+const build = readBuildIdentity(import.meta.dirname);
+if (build && build.version !== version) throw new Error('Версия манифеста сборки не совпадает с package.json.');
 const {
   course, assessmentSources, coverage, libraryGrammar, libraryReadingPractice, publishedCoverage,
   recoveryBank, recoveryEditions, recoveryPractice, recoveryVariants, recoveryPrerequisites, recoveryAudioAssets,
@@ -199,6 +202,7 @@ const askTutor = createTutor({
   course,
   hybrid,
   ledger: progress.tutorLedger,
+  authorizeExplanation: hasTutorAttempt,
   provider: tutorMode.startsWith('simulated-') ? createSimulatedTutorProvider(tutorMode.slice('simulated-'.length)) : null,
   shadow: tutorShadow,
 });
@@ -275,7 +279,7 @@ function json(response, status, data) {
 async function reportReadiness(response) {
   try {
     if (await progress.isReady()) {
-      json(response, 200, { status: 'ready', version });
+      json(response, 200, { status: 'ready', version, ...(build && { buildId: build.buildId }) });
       return;
     }
   } catch (error) {
@@ -332,6 +336,16 @@ async function attemptSnapshot() {
   const context = { attemptRevisions: Object.create(null) };
   const state = await progress.snapshot(context);
   return { state, attemptContext: attemptContext(context.profileId), attemptRevisions: context.attemptRevisions };
+}
+
+async function hasTutorAttempt({ exerciseId, attemptId, attemptContext: context }) {
+  const localProfile = progress.profileId?.();
+  if (localProfile && context !== attemptContext(localProfile)) return false;
+  const { profile, attempts } = await progress.exportHistory();
+  if (context !== attemptContext(profile.id)) return false;
+  const attempt = attempts.findLast(item => item.exerciseId === exerciseId);
+  return attempt?.id === attemptId && attempt.contentVersion === course.version &&
+    (attempt.mode === 'lesson' || attempt.mode === 'review');
 }
 
 async function recordAttempt(request) {
@@ -1830,8 +1844,12 @@ async function localRecovery(request) {
   }
   const previewTopicId = params.get('topic');
   const previewPurpose = params.get('purpose');
+  // Keep old deep links usable to finish an existing run. A new start still
+  // requires the current scope and an assigned step in the same transaction.
+  const legacyEntry = previewTopicId === 'n5-message-and-dialogue' && params.get('level') === 'N5' &&
+    ['reading', 'listening', 'writing'].includes(skillId);
   if (previewPurpose !== null && (previewPurpose !== n4EntryPurpose ||
-      !isN4EntryScope(skillId, params.get('level'), previewTopicId))) {
+      !legacyEntry && !isN4EntryScope(skillId, params.get('level'), previewTopicId))) {
     throw new RequestError(400, 'Укажите навык и тему для проверки основы N5.');
   }
   if (skillId == null && !saving && previewTopicId === null) {
@@ -1936,8 +1954,12 @@ async function localRecovery(request) {
             boundary = target;
             return null;
           }
-          if (entryCheck && currentN4EntryCheck(skillId)?.kind !== 'recovery-check') {
-            throw new RequestError(409, 'Следующий шаг изменился. Вернитесь к плану.', 'recovery_changed');
+          if (entryCheck) {
+            const step = activeRecoveryCourseStep(progress.snapshot(), progress.learningEntry?.());
+            if (step?.kind !== 'recovery-check' || step.purpose !== purpose || step.skillId !== skillId ||
+                step.topicId !== topicId) {
+              throw new RequestError(409, 'Следующий шаг изменился. Вернитесь к плану.', 'recovery_changed');
+            }
           }
           return applyRecoveryAction(bank, { ...prior, skillId, seenIds: [...history.reviewedIds] }, input, recordedAt,
             previousLevel, undefined, history.reveals, entryCheck);
@@ -1983,7 +2005,14 @@ async function localRecovery(request) {
       supportingPractice: supportingPractice.map(item => ({ ...item, skillTitle: recoverySkills.get(item.skillId) })),
     };
   }
-  const entryTarget = previewPurpose ? currentN4EntryCheck(skillId) : undefined;
+  let entryTarget = previewPurpose ? currentN4EntryCheck(skillId) : undefined;
+  if (previewPurpose && (legacyEntry || entryTarget?.kind === 'recovery-check')) {
+    const assigned = activeRecoveryCourseStep(progress.snapshot(), progress.learningEntry?.());
+    if (legacyEntry || assigned?.purpose !== previewPurpose || assigned.skillId !== skillId ||
+        assigned.topicId !== previewTopicId || assigned.kind !== 'recovery-check') {
+      entryTarget = { kind: 'entry-check-changed' };
+    }
+  }
   return {
     profileId, attemptContext: context, version: bank.version, title, ...view,
     history: store.history(skillId).map(summary => publicRecoverySummary(recoveryBank, summary)),
@@ -2923,6 +2952,10 @@ async function localReadingPreferences(request) {
   });
 }
 
+const libraryExercisesContext = profileId => attemptContext([profileId, 'library-exercises']);
+const libraryVoiceDraftVersion = (context, exerciseId, version, attemptRevision) =>
+  createHash('sha256').update(JSON.stringify(['library-voice', context, exerciseId, version, attemptRevision])).digest('hex');
+
 async function localLibraryExercises(request) {
   const unavailable = () => new RequestError(404, 'Источник или задание сейчас недоступны.');
   if (request.method === 'GET') {
@@ -2945,7 +2978,7 @@ async function localLibraryExercises(request) {
       if (!result) throw unavailable();
       const voice = voiceAvailability.transcription && attempt === undefined && result.exercises.some(item => item.kind === 'input');
       const profileId = progress.profileId();
-      return { profileId, attemptContext: attemptContext([profileId, 'library-exercises']),
+      return { profileId, attemptContext: libraryExercisesContext(profileId),
         ...result, ...(voice ? { voice: voiceAvailability } : {}) };
     } finally {
       store?.close();
@@ -2963,10 +2996,12 @@ async function localLibraryExercises(request) {
   const store = await openLocalKnowledge();
   try {
     if (profileId !== progress.profileId()) throw new RequestError(409, 'Открыт другой локальный профиль.', 'profile_changed');
-    if (body.attemptContext !== attemptContext([profileId, 'library-exercises']) || !isCardRevision(attemptRevision)) {
+    const context = libraryExercisesContext(profileId);
+    if (body.attemptContext !== context || !isCardRevision(attemptRevision)) {
       throw new RequestError(409, 'Загрузите задания библиотеки ещё раз перед ответом.', 'stale_session');
     }
-    const outcome = store?.checkPracticeExercise({ exerciseId, version, requestId, answer, after, voiceDraftId, attemptRevision });
+    const draftVersion = voiceDraftId === undefined ? undefined : libraryVoiceDraftVersion(context, exerciseId, version, attemptRevision);
+    const outcome = store?.checkPracticeExercise({ exerciseId, version, requestId, answer, after, voiceDraftId, attemptRevision, draftVersion });
     if (!outcome || outcome.status === 'unavailable') throw unavailable();
     if (outcome.status === 'conflict') {
       throw new RequestError(409, 'Задание или отправленный ответ изменились. Обновите список.', 'library_exercise_changed');
@@ -2982,8 +3017,18 @@ async function previewLibraryVoiceAnswer(request, response) {
   const profileId = progress.profileId?.();
   if (!profileId) throw new RequestError(501, 'Голосовой ответ доступен в локальном профиле.');
   const { 'x-nihongo-profile-id': openedProfile, 'x-nihongo-source-id': sourceId,
-    'x-nihongo-exercise-id': exerciseId, 'x-nihongo-version': version } = request.headers;
-  if (openedProfile !== profileId) throw new RequestError(409, 'Открыт другой локальный профиль.');
+    'x-nihongo-exercise-id': exerciseId, 'x-nihongo-version': version,
+    'x-nihongo-attempt-context': context, 'x-nihongo-attempt-revision': rawRevision } = request.headers;
+  const attemptRevision = typeof rawRevision === 'string' && /^(?:0|[1-9]\d*)$/u.test(rawRevision) ? Number(rawRevision) : NaN;
+  const requireCurrentContext = () => {
+    if (openedProfile !== profileId || profileId !== progress.profileId()) {
+      throw new RequestError(409, 'Открыт другой локальный профиль.', 'profile_changed');
+    }
+    if (context !== libraryExercisesContext(profileId) || !isCardRevision(attemptRevision)) {
+      throw new RequestError(409, 'Загрузите задания библиотеки ещё раз перед записью.', 'stale_session');
+    }
+  };
+  requireCurrentContext();
   if (typeof sourceId !== 'string' || !knowledgeSourceId.test(sourceId) ||
       typeof exerciseId !== 'string' || !exerciseIdPattern.test(exerciseId) ||
       typeof version !== 'string' || !fragmentDigest.test(version)) {
@@ -2991,14 +3036,23 @@ async function previewLibraryVoiceAnswer(request, response) {
   }
   const store = await openLocalKnowledge();
   try {
-    const available = () => store?.practiceExercises(sourceId, { exerciseId, version })?.exercises[0]?.kind === 'input';
     const unavailable = () => new RequestError(404, 'Источник или задание со свободным ответом сейчас недоступны.');
-    if (!available()) throw unavailable();
+    const updated = () => new RequestError(409, 'Задание изменилось. Обновите список перед записью.', 'library_exercise_changed');
+    const requireCurrentExercise = () => {
+      const exercise = store?.practiceExercises(sourceId, { exerciseId, version, includeAttemptRevision: true })?.exercises[0];
+      if (exercise?.kind !== 'input') throw unavailable();
+      if (exercise.attemptRevision !== attemptRevision) throw updated();
+    };
+    requireCurrentContext();
+    requireCurrentExercise();
     await transcribeLocalVoice(request, response, text => {
+      requireCurrentContext();
+      requireCurrentExercise();
       if (!isCardText(text, 240) || !text.trim()) throw new RequestError(422, 'Запишите более короткую реплику или введите ответ текстом.');
-      const voiceDraftId = store.issueLibraryVoiceDraft({ sourceId, exerciseId, version, text });
-      if (!voiceDraftId) throw unavailable();
-      return { profileId, sourceId, exerciseId, version, text, voiceDraftId };
+      const draftVersion = libraryVoiceDraftVersion(context, exerciseId, version, attemptRevision);
+      const voiceDraftId = store.issueLibraryVoiceDraft({ sourceId, exerciseId, version, text, attemptRevision, draftVersion });
+      if (!voiceDraftId) throw updated();
+      return { profileId, sourceId, exerciseId, version, attemptContext: context, attemptRevision, text, voiceDraftId };
     });
   } finally {
     store?.close();
@@ -3243,6 +3297,7 @@ const server = createServer(async (request, response) => {
       const profileId = progress.profileId?.();
       json(response, 200, {
         course: publicCourse(course), ...await attemptSnapshot(),
+        ...(build && { build }),
         ...(profileId ? { profileId } : {}),
         ...(progress.lessonRouteProgress ? { guidedLessonIds: [...lessonRoutes.keys()] } : {}),
         ...(progress.answerDrafts ? { draftCourseVersion: course.version } : {}),

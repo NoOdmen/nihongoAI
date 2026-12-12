@@ -53,6 +53,7 @@ const conversationReviewLinks = {
 };
 
 let course;
+let serverBuild;
 let state;
 let questions;
 let route = { page: 'home' };
@@ -2528,7 +2529,8 @@ function questionForm(question, current) {
   const feedbackLabel = pendingReview ? 'Ответ сохранён для разбора' : independent ? 'Самостоятельная проверка пройдена' :
     feedback?.correct ? 'Верно' : 'Есть ошибка';
   const feedbackClass = pendingReview ? 'feedback' : `feedback ${feedback?.correct ? 'correct' : 'incorrect'}`;
-  const canAskTutor = !foundation && mode !== 'diagnostic' && !course.diagnostic.some(item => item.id === question.id);
+  const canAskTutor = !foundation && mode !== 'diagnostic' && (!feedback || current.request?.id) &&
+    !course.diagnostic.some(item => item.id === question.id);
   const progress = current.courseProgress ?? { count: index + Number(Boolean(feedback)), total: items.length };
   const progressText = current.courseProgress ? `Решено ${progress.count} из ${progress.total}` : `Задание ${index + 1} из ${items.length}`;
   const spokenWord = feedback && kanaRoute && question.id.startsWith('reading-')
@@ -3145,7 +3147,8 @@ async function handleTutor(control) {
   const active = round;
   const exerciseId = active.items[active.index].id;
   const intent = control.dataset.intent;
-  active.tutor ??= { requestId: crypto.randomUUID(), exerciseId, intent };
+  active.tutor ??= { requestId: crypto.randomUUID(), exerciseId, intent,
+    ...(intent === 'explain' && { attemptId: active.request.id, attemptContext: active.attemptContext }) };
   const status = main.querySelector('#tutor-status');
   const output = main.querySelector('#tutor-text');
   control.setAttribute('aria-disabled', 'true');
@@ -3164,8 +3167,8 @@ async function handleTutor(control) {
     output.textContent = data.text;
   } catch (error) {
     if (!control.isConnected) return;
-    status.textContent = error.status === 409 ? 'Ответ ещё готовится. Попробуйте чуть позже.' :
-      'Не удалось получить ответ. Нажмите кнопку ещё раз.';
+    status.textContent = error.status === 403 ? error.message :
+      error.status === 409 ? 'Ответ ещё готовится. Попробуйте чуть позже.' : 'Не удалось получить ответ. Нажмите кнопку ещё раз.';
     control.removeAttribute('aria-disabled');
   }
 }
@@ -6537,11 +6540,13 @@ function openLibraryExerciseVoice(active, exercise, toggle) {
     return;
   }
   const { profileId, sourceId } = active;
-  const { id: exerciseId, version } = exercise;
+  const { id: exerciseId, version, attemptContext: exerciseContext, attemptRevision } = exercise;
+  const sessionContext = attemptContext;
   const limits = active.exercises.voice;
   const input = toggle.closest('[data-library-exercise]').querySelector('textarea[name="answer"]');
   if (!navigator.onLine || !limits?.transcription || !input || input.disabled || exercise.result ||
-      profileId !== offline.profileId || !profileId || active.exerciseAttempt !== undefined) return;
+      profileId !== offline.profileId || !profileId || !exerciseContext || !Number.isSafeInteger(attemptRevision) ||
+      active.exerciseAttempt !== undefined) return;
   closeLibraryExerciseVoice();
   const panel = toggle.parentElement.querySelector('[data-library-exercise-voice-panel]');
   panel.innerHTML = '<p class="form-error library-exercise-voice-error" data-library-voice-insert-error role="alert" tabindex="-1"></p><div data-library-exercise-recorder></div>';
@@ -6551,16 +6556,20 @@ function openLibraryExerciseVoice(active, exercise, toggle) {
   let recognizedDraftId;
   libraryExerciseVoice = view;
   const current = () => libraryExerciseVoice === view && knowledgeLibrary === active && offline.profileId === profileId &&
+    attemptContext === sessionContext && exercise.attemptContext === exerciseContext && exercise.attemptRevision === attemptRevision &&
     active.exercises.open && active.exercises.items.includes(exercise) && !exercise.result && input.isConnected && !input.disabled;
   view.recorder = mountSenseiVoice(panel.querySelector('[data-library-exercise-recorder]'), {
     profileId, limits, beforeRecording: stopLibraryAudio, beforePlayback: stopLibraryAudio,
     request: async (_path, options) => {
       recognizedDraftId = undefined;
       const headers = { ...options.headers, 'X-Nihongo-Source-Id': sourceId,
-        'X-Nihongo-Exercise-Id': exerciseId, 'X-Nihongo-Version': version };
+        'X-Nihongo-Exercise-Id': exerciseId, 'X-Nihongo-Version': version,
+        'X-Nihongo-Attempt-Context': exerciseContext, 'X-Nihongo-Attempt-Revision': String(attemptRevision) };
       const data = await request('library/exercises/voice', { ...options, headers });
       if (!current() || data?.profileId !== profileId || data.sourceId !== sourceId || data.exerciseId !== exerciseId ||
-          data.version !== version) throw new Error('Не удалось подтвердить, к какому заданию относится распознавание.');
+          data.version !== version || data.attemptContext !== exerciseContext || data.attemptRevision !== attemptRevision) {
+        throw new Error('Не удалось подтвердить, к какому заданию относится распознавание.');
+      }
       recognizedDraftId = personalLessonId(data.voiceDraftId) ? data.voiceDraftId : undefined;
       return data;
     },
@@ -8024,6 +8033,8 @@ function renderOffline(focus) {
     <section class="memory-card offline-preparation" aria-label="Подготовка офлайн-набора">
       <p><strong>${connected}</strong></p>
       ${profile}
+      ${serverBuild && offline.connected ? `<details class="meta"><summary>Сборка сервера · ${escape(serverBuild.version)}</summary>
+        <p>SHA-256 по манифесту</p><code style="overflow-wrap:anywhere">${escape(serverBuild.buildId)}</code></details>` : ''}
       ${offline.pack ? `<p>Набор подготовлен ${cardTime(offline.pack.preparedAt)}</p>` : '<p>Офлайн-набор ещё не подготовлен.</p>'}
       ${offline.profileId === null && offline.connected ? '<p>Подготовка набора доступна в локальном профиле.</p>' : ''}
       ${offline.otherProfile ? '<p>На этом устройстве есть набор другого профиля. Его оценки сохраняются отдельно.</p>' : ''}
@@ -8117,6 +8128,7 @@ function loadAppSession() {
     const profileId = data.profileId ?? null;
     const profileChanged = Boolean(course) && offline.profileId !== profileId;
     if (retiredAttemptContexts.has(data.attemptContext)) return offline.profileId;
+    serverBuild = data.build ?? null;
     const nextDraftVersion = typeof data.draftCourseVersion === 'string' ? data.draftCourseVersion : null;
     const courseChanged = Boolean(course) && nextDraftVersion !== draftCourseVersion;
     const showNewSession = !course || profileChanged || courseChanged;

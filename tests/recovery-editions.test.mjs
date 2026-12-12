@@ -6,7 +6,10 @@ import { loadCourse } from '../lib/course.mjs';
 import { verifyCourseAssessment } from '../lib/course-assessment.mjs';
 import { loadCourseCoverage } from '../lib/course-coverage.mjs';
 import { loadRecoveryEditions } from '../lib/recovery-editions.mjs';
-import { applyRecoveryAction, recoveryProbeAvailableAt } from '../lib/recovery-flow.mjs';
+import { requiredCourseTopics } from '../lib/minna-sequence.mjs';
+import { coursePracticeRoute, selectCourseContinuation } from '../lib/recovery-next-step.mjs';
+import { loadRecoveryTransfers, publicRecoveryTransfer } from '../lib/recovery-transfer.mjs';
+import { applyRecoveryAction, recoveryProbeAvailableAt, recoveryView } from '../lib/recovery-flow.mjs';
 import { gradeRecoveryPractice, recoveryPracticeKey } from '../lib/recovery-practice.mjs';
 import { supportingRecoveryPractice, verifyRecoveryPrerequisites } from '../lib/recovery-prerequisites.mjs';
 import { gradeSpeaking } from '../lib/recovery-speaking.mjs';
@@ -17,6 +20,8 @@ const knowledge = join(root, 'knowledge');
 const course = loadCourse(join(root, 'public', 'course.json'));
 const registry = loadSourceRegistry(join(knowledge, 'sources.json'));
 const coverage = loadCourseCoverage(join(knowledge, 'coverage.json'), course, verifyCourseAssessment(course, registry));
+const wishesId = 'n5-wishes-and-purpose';
+const pendingWishesSkills = ['listening', 'speaking'];
 
 test('Прежние банки неизменны, а текущий покрывает текстовые и голосовые темы карты', () => {
   const { current, editions, practice, assets } = loadRecoveryEditions(knowledge, coverage, registry);
@@ -47,6 +52,7 @@ test('Прежние банки неизменны, а текущий покры
   const contrastBank = editions.get('recovery-v25');
   const kanaArchive = editions.get('recovery-v26');
   const kanaOriginal = editions.get('recovery-v27');
+  const kanaIndependent = editions.get('recovery-v28');
   const orderedBanks = [...editions.values()];
   assert.equal(original.questions.size, 56);
   assert.equal(textBank.questions.size, 146);
@@ -75,9 +81,10 @@ test('Прежние банки неизменны, а текущий покры
   assert.equal(contrastBank.questions.size, 772);
   assert.equal(kanaArchive.questions.size, 788);
   assert.equal(kanaOriginal.questions.size, 788);
-  assert.equal(current.version, 'recovery-v28');
-  assert.equal(current.questions.size, 820);
-  assert.equal(editions.size, 28);
+  assert.equal(kanaIndependent.questions.size, 820);
+  assert.equal(current.version, 'recovery-v29');
+  assert.equal(current.questions.size, 836);
+  assert.equal(editions.size, 29);
   assert.equal(assets.size, 135);
   for (const [id, question] of original.questions) assert.deepEqual(current.questions.get(id), question);
   for (const [id, question] of textBank.questions) assert.deepEqual(current.questions.get(id), question);
@@ -101,7 +108,11 @@ test('Прежние банки неизменны, а текущий покры
   for (const [id, question] of movementBank.questions) assert.equal(current.questions.get(id), question);
   for (const [id, question] of kanaBank.questions) assert.equal(current.questions.get(id), question);
   for (const [id, question] of contrastBank.questions) assert.equal(current.questions.get(id), question);
-  assert.deepEqual(current.topics, kanaBank.topics);
+  assert.deepEqual(kanaIndependent.topics, kanaBank.topics);
+  assert.deepEqual(new Map([...current.topics].filter(([id]) => id !== wishesId)), kanaIndependent.topics);
+  for (const [id, question] of kanaIndependent.questions) assert.equal(current.questions.get(id), question);
+  assert.deepEqual(current.publicProbeIds, kanaIndependent.publicProbeIds);
+  assert.deepEqual(current.protectedRevealIds, kanaIndependent.protectedRevealIds);
   for (const [previous, expanded, level, total, written] of [
     [deepBank, n5Bank, 'N5', 72, 12], [n5Bank, n4Bank, 'N4', 32, 6],
     [n4Bank, n3Bank, 'N3', 30, 6], [n3Bank, n2Bank, 'N2', 30, 6], [n2Bank, n1Bank, 'N1', 26, 6],
@@ -182,7 +193,12 @@ test('Прежние банки неизменны, а текущий покры
       assert.deepEqual(current.topics.get(id).prerequisites, prerequisites);
     }
   }
-  assert.equal(expected.size, 192);
+  assert.equal(expected.size, 198);
+  for (const skillId of pendingWishesSkills) {
+    const key = recoveryPracticeKey(wishesId, skillId);
+    assert.ok(expected.delete(key));
+  }
+  assert.equal(expected.size, 196);
   assert.deepEqual(new Set(pairs.keys()), expected);
   assert.deepEqual(new Set(practice.byTopicSkill.keys()), expected);
   const plansTopic = 'n4-plain-forms-and-plans';
@@ -360,11 +376,12 @@ test('Для межнавыковых связей зарегистрирова�
     for (const prerequisiteId of topic.prerequisites) {
       const prerequisite = current.topics.get(prerequisiteId);
       for (const skillId of topic.skillIds) {
+        if (topic.id === wishesId && pendingWishesSkills.includes(skillId)) continue;
         if (!prerequisite.skillIds.includes(skillId)) missing.add(`${topic.id}:${skillId}:${prerequisiteId}`);
       }
     }
   }
-  assert.equal(missing.size, 39);
+  assert.equal(missing.size, 42);
   assert.ok(missing.delete('n1-abstract-vocabulary-and-style:kana:n1-argument-and-subtext'));
   const dailyFallbacks = new Map([
     ['n5-time-and-polite-verbs', 'practice-n5-past-negative'],
@@ -388,7 +405,7 @@ test('Для межнавыковых связей зарегистрирова�
     ...n5WritingFallbacks.map(([topicId, prerequisiteId]) => topicId + ':writing:' + prerequisiteId),
   ]);
   assert.deepEqual(new Set([...prerequisites.keys()].filter(key => !historicalBridges.has(key))), missing);
-  assert.equal(prerequisites.size, 51);
+  assert.equal(prerequisites.size, 54);
   const result = { skillId: 'reading', recommendedBlocks: [{ topicId: 'n4-permission-and-prohibition', reason: 'gap' }] };
   assert.deepEqual(supportingRecoveryPractice(result, editions.get('recovery-v18').topics, prerequisites, () => [])
     .map(item => item.practiceBlockId), ['practice-n4-te-request']);
@@ -465,4 +482,87 @@ test('Межнавыковая практика дополняет пробел 
   assert.deepEqual(result, saved);
   const kana = { skillId: 'kana', recommendedBlocks: [{ topicId: 'n1-abstract-vocabulary-and-style', reason: 'gap' }] };
   assert.deepEqual(supportingRecoveryPractice(kana, current.topics, prerequisites, () => []), []);
+});
+
+test('Урок 13 входит в общий маршрут N5 с тремя обязательными письменными блоками', () => {
+  const { current, editions, practice } = loadRecoveryEditions(knowledge, coverage, registry);
+  const transfers = loadRecoveryTransfers(knowledge, registry, current, practice);
+  const check = transfers.byTopic.get(wishesId);
+  const topics = requiredCourseTopics(current.topics.values());
+  const topic = topics.find(({ id }) => id === wishesId);
+  assert.deepEqual(topics.slice(topics.indexOf(topic) - 1, topics.indexOf(topic) + 1).map(({ id }) => id),
+    ['n5-past-descriptions-and-comparison', wishesId]);
+  for (const archive of [...editions.values()].slice(0, -1)) assert.ok(!archive.topics.has(wishesId), archive.version);
+  assert.deepEqual(topic.prerequisites, ['n5-nominal-identity', 'n5-actions-and-invitations', 'n5-travel-and-companions']);
+  const completedTopics = new Set(topics.slice(0, topics.indexOf(topic)).map(({ id }) => id));
+  const passed = new Set([...practice.blocks.values()].filter(block => completedTopics.has(block.topicId))
+    .map(({ id }) => id));
+  const select = () => selectCourseContinuation({
+    topics, completed: [], level: 'N5', blocks: practice.blocks, passed: block => passed.has(block.id),
+    latest: () => undefined,
+    getRoute: item => coursePracticeRoute({ topic: item, written: transfers.byTopic.get(item.id)?.requiredBlocks,
+      byTopicSkill: practice.byTopicSkill, voiceAvailable: true }),
+  });
+  assert.deepEqual(check.requiredBlocks.map(({ skillId }) => skillId), ['grammar', 'reading', 'writing']);
+  for (const { id, skillId } of check.requiredBlocks) {
+    const next = select();
+    assert.equal(next.topicId, wishesId);
+    assert.equal(next.skillId, skillId);
+    assert.equal(next.blockId, id);
+    passed.add(id);
+  }
+  assert.notEqual(select()?.topicId, wishesId);
+  const vocabulary = practice.byTopicSkill.get(recoveryPracticeKey(wishesId, 'vocabulary'));
+  assert.equal(vocabulary.id, 'practice-n5-wishes-vocabulary');
+  for (const skillId of pendingWishesSkills) {
+    const uncovered = recoveryView(current, null, skillId).uncoveredTopics.find(item => item.topicId === wishesId);
+    assert.equal(uncovered.reason, 'uncovered');
+    assert.ok(!practice.byTopicSkill.has(recoveryPracticeKey(wishesId, skillId)));
+  }
+  const transfer = publicRecoveryTransfer(check);
+  assert.equal(transfer.exercises[0].id, 'recovery-transfer-n5-wishes');
+  assert.equal(Object.hasOwn(transfer.exercises[0], 'answers'), false);
+  assert.equal(gradeRecoveryPractice(check.exercise, '小さいなべが欲しいです。スープが作りたいです。いちばに野菜を買いに行きます。'), 'correct');
+  assert.equal(gradeRecoveryPractice(check.exercise, '小さい鍋がほしいです。'), 'review');
+});
+
+test('Урок 13 использует разные самостоятельные пробы в двух заходах, а разбор не создаёт зачёт', () => {
+  const { current, practice } = loadRecoveryEditions(knowledge, coverage, registry);
+  const now = new Date('2026-12-13T04:05:06.000Z');
+  for (const skillId of ['grammar', 'reading', 'writing', 'vocabulary']) {
+    const start = { action: 'start', topicId: wishesId, level: 'N5', skillId };
+    const probes = [...current.questions.values()].filter(item => item.topicId === wishesId && item.skillId === skillId);
+    const block = practice.byTopicSkill.get(recoveryPracticeKey(wishesId, skillId));
+    let state = null;
+    const seen = new Set();
+    for (let run = 0; run < 2; run++) {
+      state = applyRecoveryAction(current, state, start, now).state;
+      for (let index = 0; index < 2; index++) {
+        const { exerciseId } = state;
+        const question = current.questions.get(exerciseId);
+        assert.ok(probes.includes(question));
+        assert.ok(!seen.has(exerciseId));
+        assert.notEqual(question.prompt, block.exercise.prompt);
+        if (skillId === 'writing') {
+          assert.equal(question.ja, '');
+          assert.equal(question.kind, 'input');
+          assert.ok(!question.answers.some(answer => block.exercise.answers.includes(answer)));
+        }
+        seen.add(exerciseId);
+        const unlisted = skillId === 'writing' && run === 0 && index === 0;
+        const answer = unlisted ? 'ラジオをください。' : question.answers[0];
+        const shown = recoveryView(current, state, skillId).question;
+        assert.equal(shown.practice, false);
+        assert.equal(Object.hasOwn(shown, 'answers'), false);
+        state = applyRecoveryAction(current, state, { ...start, action: 'answer', exerciseId, answer }, now).state;
+        assert.equal(state.feedback.status, unlisted ? 'review' : 'correct');
+        state = applyRecoveryAction(current, state, { ...start, action: 'advance' }, now).state;
+      }
+      assert.equal(state.step, 'complete');
+      assert.equal(state.result.highestSupportedLevel, null);
+    }
+    assert.equal(seen.size, 4);
+    assert.equal(state.evidence.length, skillId === 'writing' ? 3 : 4);
+    assert.equal(applyRecoveryAction(current, state, start, now), null);
+  }
 });

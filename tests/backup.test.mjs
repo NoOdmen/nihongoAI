@@ -222,7 +222,7 @@ test('онлайн-копия сохраняет маршрут, начальн�
     assert.deepEqual(await (await fetch(restoredServer.url + '/api/learning-entry')).json(), { profileId, learningEntry });
     assert.deepEqual((await (await fetch(restoredServer.url + '/api/foundations')).json()).solvedIds, [foundationExerciseId]);
     assert.deepEqual(await (await askTutor(restoredServer.url, tutorRequest)).json(), savedHint);
-    assert.equal((await askTutor(restoredServer.url, { ...tutorRequest, intent: 'explain' })).status, 409);
+    assert.equal((await askTutor(restoredServer.url, { ...tutorRequest, intent: 'explain' })).status, 403);
     assert.equal((await (await fetch(restoredServer.url + '/api/study-plan')).json()).minutes, 20);
     assert.equal((await (await fetch(restoredServer.url + '/api/cards')).json()).summary.nextDueAt,
       scheduled.card.dueAt);
