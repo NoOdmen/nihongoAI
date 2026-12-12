@@ -940,6 +940,7 @@ textarea#lesson-route-answer { resize: vertical; }
 }
 .tutor-hybrid-answer h3 { font-size: 1.2rem; }
 .tutor-hybrid-answer p + p { margin-block-start: .3rem; white-space: pre-wrap; }
+.tutor-hybrid-preview { min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-weight: 650; }
 .tutor-hybrid-budget summary { min-height: 44px; align-content: center; cursor: pointer; }
 .tutor-hybrid-budget dl { display: grid; gap: .35rem; margin-block: .4rem 0; }
 .tutor-hybrid-budget dt { font-weight: 650; }

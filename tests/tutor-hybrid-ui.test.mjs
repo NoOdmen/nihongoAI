@@ -198,23 +198,47 @@ test('изменение уровня отменяет оценку, уход и
   assert.equal(ui.root.innerHTML, '');
 });
 
-test('внешнее упражнение доступно только на разрешённом уровне, ответ остаётся черновиком', async t => {
+test('упражнение передаёт только фиксированную тему уровня и сохраняет черновик других ролей', async t => {
   const ui = await fixture(t, { exerciseAvailable: true, exerciseLevels: ['N4'] });
   ui.enableRemote();
-  ui.change(ui.role, 'exercise');
-  ui.change(ui.text, '駅で勉強する。');
+  const draft = '  駅で勉強する。\n<b>Пример</b> ';
+  ui.change(ui.text, draft);
+  assert.equal(ui.node('preview').textContent, draft);
+  assert.match(ui.node('consent-label').textContent, /проверен и обезличен/u);
   ui.agree();
+  ui.change(ui.role, 'exercise');
+  assert.equal(ui.consent.checked, false);
+  assert.equal(ui.node('text-field').hidden, true);
+  assert.equal(ui.text.disabled, true);
+  assert.match(ui.node('topic').textContent, /あります и います/u);
+  assert.equal(ui.node('preview').textContent, '');
+  assert.equal(ui.node('quote').hidden, true);
   assert.equal(ui.node('exercise').hidden, false);
+  await ui.click('quote');
+  assert.equal(ui.requests.length, 0);
   await ui.submit();
+  assert.equal(ui.requests[0].text, 'presence');
   assert.equal(ui.requests[0].consent, false);
   ui.change(ui.level, 'N4');
+  assert.match(ui.node('topic').textContent, /Два действия с ながら/u);
   assert.equal(ui.node('exercise').hidden, true);
+  assert.match(ui.node('consent-label').textContent, /только тему «Два действия с ながら»/u);
+  await ui.submit();
+  assert.equal(ui.requests.length, 1);
   ui.agree();
   ui.responses.push(() => ({ ...localResponse, source: 'deepseek-flash' }));
   await ui.submit();
+  assert.equal(ui.requests[1].text, 'simultaneous-actions');
   assert.equal(ui.requests[1].consent, true);
   assert.match(ui.node('answer-title').textContent, /Черновик упражнения/u);
   assert.match(ui.node('source').textContent, /Без зачёта/u);
+  ui.change(ui.role, 'feedback');
+  assert.equal(ui.node('text-field').hidden, false);
+  assert.equal(ui.text.disabled, false);
+  assert.equal(ui.node('topic').hidden, true);
+  assert.equal(ui.text.value, draft);
+  assert.equal(ui.node('preview').textContent, draft);
+  assert.equal(ui.consent.checked, false);
 });
 
 test('без ключа и при исчерпании бюджета пользователь сохраняет локальную помощь', async t => {
