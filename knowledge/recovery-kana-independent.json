@@ -1,0 +1,367 @@
+{
+  "version": "recovery-kana-independent-v1",
+  "topicId": "n5-kana-and-input",
+  "skillId": "kana",
+  "sets": {
+    "repair": [
+      {
+        "id": "ki-268466a59c72",
+        "roleId": "recovery-n5-kana-confusable-read-ne",
+        "kind": "input",
+        "prompt": "Запиши латиницей строчными буквами чтение только выделенного знака.",
+        "ja": "【ね】ぎ",
+        "answers": [
+          "ne"
+        ],
+        "explanation": "В слове ねぎ («зелёный лук») знак ね читается ne. У ね справа внизу замкнутая петелька, у れ конец штриха открыт."
+      },
+      {
+        "id": "ki-b7c12a082024",
+        "roleId": "recovery-n5-kana-confusable-read-re",
+        "kind": "input",
+        "prompt": "Запиши латиницей строчными буквами чтение только выделенного знака.",
+        "ja": "【れ】いぞうこ",
+        "answers": [
+          "re"
+        ],
+        "explanation": "В слове れいぞうこ («холодильник») знак れ читается re. У れ конец штриха открыт, у ね справа внизу замкнутая петелька."
+      },
+      {
+        "id": "ki-756a914b52a4",
+        "roleId": "recovery-n5-kana-confusable-read-nu",
+        "kind": "input",
+        "prompt": "Запиши латиницей строчными буквами чтение только выделенного знака.",
+        "ja": "【ぬ】りえ",
+        "answers": [
+          "nu"
+        ],
+        "explanation": "В слове ぬりえ («раскраска») знак ぬ читается nu. У ぬ конец штриха образует петельку, у め он открыт."
+      },
+      {
+        "id": "ki-adf66697df82",
+        "roleId": "recovery-n5-kana-confusable-read-me",
+        "kind": "input",
+        "prompt": "Запиши латиницей строчными буквами чтение только выделенного знака.",
+        "ja": "ゆ【め】",
+        "answers": [
+          "me"
+        ],
+        "explanation": "В слове ゆめ («сон, мечта») знак め читается me. У め конец штриха открыт, у ぬ он образует петельку."
+      },
+      {
+        "id": "ki-c61446e2f049",
+        "roleId": "recovery-n5-kana-confusable-read-shi",
+        "kind": "input",
+        "prompt": "Запиши латиницей строчными буквами чтение только выделенного знака.",
+        "ja": "【シ】チュー",
+        "answers": [
+          "shi",
+          "si"
+        ],
+        "explanation": "В слове シチュー («рагу») знак シ читается shi или si. У シ длинный штрих идёт снизу вверх вправо, у ツ сверху вниз влево."
+      },
+      {
+        "id": "ki-da0ef65e7d1f",
+        "roleId": "recovery-n5-kana-confusable-read-tsu",
+        "kind": "input",
+        "prompt": "Запиши латиницей строчными буквами чтение только выделенного знака.",
+        "ja": "キャベ【ツ】",
+        "answers": [
+          "tsu",
+          "tu"
+        ],
+        "explanation": "В слове キャベツ («капуста») знак ツ читается tsu или tu. У ツ длинный штрих идёт сверху вниз влево, у シ снизу вверх вправо."
+      },
+      {
+        "id": "ki-11b1c5b1115b",
+        "roleId": "recovery-n5-kana-confusable-read-so",
+        "kind": "input",
+        "prompt": "Запиши латиницей строчными буквами чтение только выделенного знака.",
+        "ja": "【ソ】ース",
+        "answers": [
+          "so"
+        ],
+        "explanation": "В слове ソース («соус») знак ソ читается so. У ソ длинный штрих идёт сверху вниз влево, у ン снизу вверх вправо."
+      },
+      {
+        "id": "ki-8369a12a5ee8",
+        "roleId": "recovery-n5-kana-confusable-read-n",
+        "kind": "input",
+        "prompt": "Запиши латиницей строчными буквами чтение только выделенного знака.",
+        "ja": "レモ【ン】",
+        "answers": [
+          "n"
+        ],
+        "explanation": "В слове レモン («лимон») знак ン читается n. У ン длинный штрих идёт снизу вверх вправо, у ソ сверху вниз влево."
+      },
+      {
+        "id": "ki-31ddc0457ef8",
+        "roleId": "recovery-n5-kana-confusable-type-ne",
+        "kind": "input",
+        "prompt": "Впиши вместо пропуска один знак хираганы с чтением ne.",
+        "ja": "や【＿】",
+        "answers": [
+          "ね"
+        ],
+        "explanation": "В слове やね («крыша») на месте пропуска стоит ね. У ね справа внизу замкнутая петелька, у れ конец штриха открыт."
+      },
+      {
+        "id": "ki-64e92e5ee5e6",
+        "roleId": "recovery-n5-kana-confusable-type-re",
+        "kind": "input",
+        "prompt": "Впиши вместо пропуска один знак хираганы с чтением re.",
+        "ja": "は【＿】",
+        "answers": [
+          "れ"
+        ],
+        "explanation": "В слове はれ («ясная погода») на месте пропуска стоит れ. У れ конец штриха открыт, у ね справа внизу замкнутая петелька."
+      },
+      {
+        "id": "ki-2fcf748ef163",
+        "roleId": "recovery-n5-kana-confusable-type-nu",
+        "kind": "input",
+        "prompt": "Впиши вместо пропуска один знак хираганы с чтением nu.",
+        "ja": "【＿】るい",
+        "answers": [
+          "ぬ"
+        ],
+        "explanation": "В слове ぬるい («чуть тёплый») на месте пропуска стоит ぬ. У ぬ конец штриха образует петельку, у め он открыт."
+      },
+      {
+        "id": "ki-2552ad7a591d",
+        "roleId": "recovery-n5-kana-confusable-type-me",
+        "kind": "input",
+        "prompt": "Впиши вместо пропуска один знак хираганы с чтением me.",
+        "ja": "こ【＿】",
+        "answers": [
+          "め"
+        ],
+        "explanation": "В слове こめ («рисовая крупа») на месте пропуска стоит め. У め конец штриха открыт, у ぬ он образует петельку."
+      },
+      {
+        "id": "ki-680b132c3788",
+        "roleId": "recovery-n5-kana-confusable-type-shi",
+        "kind": "input",
+        "prompt": "Впиши вместо пропуска один знак катаканы с чтением shi.",
+        "ja": "【＿】カ",
+        "answers": [
+          "シ"
+        ],
+        "explanation": "В слове シカ («олень») на месте пропуска стоит シ. У シ длинный штрих идёт снизу вверх вправо, у ツ сверху вниз влево."
+      },
+      {
+        "id": "ki-9e51811edd69",
+        "roleId": "recovery-n5-kana-confusable-type-tsu",
+        "kind": "input",
+        "prompt": "Впиши вместо пропуска один знак катаканы с чтением tsu.",
+        "ja": "ブー【＿】",
+        "answers": [
+          "ツ"
+        ],
+        "explanation": "В слове ブーツ («сапоги») на месте пропуска стоит ツ. У ツ длинный штрих идёт сверху вниз влево, у シ снизу вверх вправо."
+      },
+      {
+        "id": "ki-e5008ae86794",
+        "roleId": "recovery-n5-kana-confusable-type-so",
+        "kind": "input",
+        "prompt": "Впиши вместо пропуска один знак катаканы с чтением so.",
+        "ja": "【＿】ックス",
+        "answers": [
+          "ソ"
+        ],
+        "explanation": "В слове ソックス («носки») на месте пропуска стоит ソ. У ソ длинный штрих идёт сверху вниз влево, у ン снизу вверх вправо."
+      },
+      {
+        "id": "ki-fbc30e69cba4",
+        "roleId": "recovery-n5-kana-confusable-type-n",
+        "kind": "input",
+        "prompt": "Впиши вместо пропуска один знак катаканы с чтением n.",
+        "ja": "メロ【＿】",
+        "answers": [
+          "ン"
+        ],
+        "explanation": "В слове メロン («дыня») на месте пропуска стоит ン. У ン длинный штрих идёт снизу вверх вправо, у ソ сверху вниз влево."
+      }
+    ],
+    "transfer72h": [
+      {
+        "id": "ki-16085dec39f3",
+        "roleId": "recovery-n5-kana-confusable-read-ne",
+        "kind": "input",
+        "prompt": "Запиши латиницей строчными буквами чтение только выделенного знака.",
+        "ja": "きつ【ね】",
+        "answers": [
+          "ne"
+        ],
+        "explanation": "В слове きつね («лиса») знак ね читается ne."
+      },
+      {
+        "id": "ki-fb9e076bc50c",
+        "roleId": "recovery-n5-kana-confusable-read-re",
+        "kind": "input",
+        "prompt": "Запиши латиницей строчными буквами чтение только выделенного знака.",
+        "ja": "い【れ】もの",
+        "answers": [
+          "re"
+        ],
+        "explanation": "В слове いれもの («ёмкость») знак れ читается re."
+      },
+      {
+        "id": "ki-8461e4765610",
+        "roleId": "recovery-n5-kana-confusable-read-nu",
+        "kind": "input",
+        "prompt": "Запиши латиницей строчными буквами чтение только выделенного знака.",
+        "ja": "【ぬ】ま",
+        "answers": [
+          "nu"
+        ],
+        "explanation": "В слове ぬま («болото») знак ぬ читается nu."
+      },
+      {
+        "id": "ki-3841223afa9f",
+        "roleId": "recovery-n5-kana-confusable-read-me",
+        "kind": "input",
+        "prompt": "Запиши латиницей строчными буквами чтение только выделенного знака.",
+        "ja": "ま【め】",
+        "answers": [
+          "me"
+        ],
+        "explanation": "В слове まめ («бобы») знак め читается me."
+      },
+      {
+        "id": "ki-83d9ae1cebfd",
+        "roleId": "recovery-n5-kana-confusable-read-shi",
+        "kind": "input",
+        "prompt": "Запиши латиницей строчными буквами чтение только выделенного знака.",
+        "ja": "【シ】ルク",
+        "answers": [
+          "shi",
+          "si"
+        ],
+        "explanation": "В слове シルク («шёлк») знак シ читается shi или si."
+      },
+      {
+        "id": "ki-5722983ab556",
+        "roleId": "recovery-n5-kana-confusable-read-tsu",
+        "kind": "input",
+        "prompt": "Запиши латиницей строчными буквами чтение только выделенного знака.",
+        "ja": "ドイ【ツ】",
+        "answers": [
+          "tsu",
+          "tu"
+        ],
+        "explanation": "В слове ドイツ («Германия») знак ツ читается tsu или tu."
+      },
+      {
+        "id": "ki-d05d1dd72003",
+        "roleId": "recovery-n5-kana-confusable-read-so",
+        "kind": "input",
+        "prompt": "Запиши латиницей строчными буквами чтение только выделенного знака.",
+        "ja": "【ソ】プラノ",
+        "answers": [
+          "so"
+        ],
+        "explanation": "В слове ソプラノ («сопрано») знак ソ читается so."
+      },
+      {
+        "id": "ki-510cf67404d1",
+        "roleId": "recovery-n5-kana-confusable-read-n",
+        "kind": "input",
+        "prompt": "Запиши латиницей строчными буквами чтение только выделенного знака.",
+        "ja": "キリ【ン】",
+        "answers": [
+          "n"
+        ],
+        "explanation": "В слове キリン («жираф») знак ン читается n."
+      },
+      {
+        "id": "ki-00ef992c3b1e",
+        "roleId": "recovery-n5-kana-confusable-type-ne",
+        "kind": "input",
+        "prompt": "Впиши вместо пропуска один знак хираганы с чтением ne.",
+        "ja": "【＿】だん",
+        "answers": [
+          "ね"
+        ],
+        "explanation": "В слове ねだん («цена») на месте пропуска стоит ね."
+      },
+      {
+        "id": "ki-03212e0ceeba",
+        "roleId": "recovery-n5-kana-confusable-type-re",
+        "kind": "input",
+        "prompt": "Впиши вместо пропуска один знак хираганы с чтением re.",
+        "ja": "お【＿】い",
+        "answers": [
+          "れ"
+        ],
+        "explanation": "В слове おれい («благодарность») на месте пропуска стоит れ."
+      },
+      {
+        "id": "ki-ce2ef3ece53b",
+        "roleId": "recovery-n5-kana-confusable-type-nu",
+        "kind": "input",
+        "prompt": "Впиши вместо пропуска один знак хираганы с чтением nu.",
+        "ja": "【＿】ぐ",
+        "answers": [
+          "ぬ"
+        ],
+        "explanation": "В слове ぬぐ («снимать одежду») на месте пропуска стоит ぬ."
+      },
+      {
+        "id": "ki-a2a792208ee0",
+        "roleId": "recovery-n5-kana-confusable-type-me",
+        "kind": "input",
+        "prompt": "Впиши вместо пропуска один знак хираганы с чтением me.",
+        "ja": "はじ【＿】る",
+        "answers": [
+          "め"
+        ],
+        "explanation": "В слове はじめる («начинать») на месте пропуска стоит め."
+      },
+      {
+        "id": "ki-6e5b178d72b0",
+        "roleId": "recovery-n5-kana-confusable-type-shi",
+        "kind": "input",
+        "prompt": "Впиши вместо пропуска один знак катаканы с чтением shi.",
+        "ja": "【＿】ロップ",
+        "answers": [
+          "シ"
+        ],
+        "explanation": "В слове シロップ («сироп») на месте пропуска стоит シ."
+      },
+      {
+        "id": "ki-e14f703f06db",
+        "roleId": "recovery-n5-kana-confusable-type-tsu",
+        "kind": "input",
+        "prompt": "Впиши вместо пропуска один знак катаканы с чтением tsu.",
+        "ja": "フルー【＿】",
+        "answers": [
+          "ツ"
+        ],
+        "explanation": "В слове フルーツ («фрукты») на месте пропуска стоит ツ."
+      },
+      {
+        "id": "ki-4efd25e5dbac",
+        "roleId": "recovery-n5-kana-confusable-type-so",
+        "kind": "input",
+        "prompt": "Впиши вместо пропуска один знак катаканы с чтением so.",
+        "ja": "【＿】ロ",
+        "answers": [
+          "ソ"
+        ],
+        "explanation": "В слове ソロ («сольное выступление») на месте пропуска стоит ソ."
+      },
+      {
+        "id": "ki-6be63e0969b3",
+        "roleId": "recovery-n5-kana-confusable-type-n",
+        "kind": "input",
+        "prompt": "Впиши вместо пропуска один знак катаканы с чтением n.",
+        "ja": "パ【＿】ダ",
+        "answers": [
+          "ン"
+        ],
+        "explanation": "В слове パンダ («панда») на месте пропуска стоит ン."
+      }
+    ]
+  }
+}

@@ -1051,6 +1051,41 @@
       ]
     },
     {
+      "id": "nihongoai-recovery-kana-independent",
+      "title": "Самостоятельные пробы похожих знаков каны N5",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-kana-independent-v1",
+          "locator": "knowledge/recovery-kana-independent.json",
+          "sha256": "e8fb57a88eaa3025c8fbdef8924c13858818ff2ad0e6cae947263295616db8f0",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские формулировки и разборы NihongoAI для новой пробы после ошибки и отложенной проверки. Допущены для обучения, оценки и поставки с приложением.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n5",
+              "title": "N5",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-kana-independent",
+                  "status": "verified",
+                  "position": { "kind": "json-pointer", "pointer": "" },
+                  "sha256": "e8fb57a88eaa3025c8fbdef8924c13858818ff2ad0e6cae947263295616db8f0"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
       "id": "nihongoai-recovery-practice-basics",
       "title": "Учебные блоки восстановления N5–N3",
       "owner": "Проект NihongoAI",
