@@ -151,9 +151,20 @@ async function finish(server, bank, state, trace, section) {
     const input = questionAction(bank, state);
     assert.ok(state.actions.includes(input.action));
     count(trace, state, input.action);
+    const before = state.stats.correct;
     state = await server.view(input);
-    assert.equal(state.step, 'feedback');
-    assert.equal(state.feedback.status, input.action === 'answer' ? 'correct' : 'self');
+    if (section) {
+      assert.ok(['question', 'summary'].includes(state.step));
+      assert.equal(state.help, undefined);
+      assert.equal(state.feedback, undefined);
+      if (state.step === 'question') {
+        assert.equal(state.stats.correct, before);
+        assert.equal(state.corrections, undefined);
+      }
+    } else {
+      assert.equal(state.step, 'feedback');
+      assert.equal(state.feedback.status, input.action === 'answer' ? 'correct' : 'self');
+    }
   }
   return state;
 }

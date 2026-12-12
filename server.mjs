@@ -8,6 +8,7 @@ import { loadLearningContent } from './lib/learning-content.mjs';
 import { grade, publicCourse } from './lib/course.mjs';
 import { coverageTopicSkills } from './lib/course-coverage.mjs';
 import { particlePracticeVersion } from './lib/particle-practice.mjs';
+import { advanceWishes, wishesTopic, wishesVersion, wishesView } from './lib/wishes.mjs';
 import { applyRecoveryAction, publicRecoverySummary, recoveryKanaQuestionRevealId,
   recoveryProbeEligibility, recoveryView, selectRecoveryKanaFollowUp } from './lib/recovery-flow.mjs';
 import { gradeRecoveryPractice, publicRecoveryPractice, recoveryPracticeKey } from './lib/recovery-practice.mjs';
@@ -67,7 +68,7 @@ const build = readBuildIdentity(import.meta.dirname);
 if (build && build.version !== version) throw new Error('Версия манифеста сборки не совпадает с package.json.');
 const {
   course, assessmentSources, coverage, libraryGrammar, libraryReadingPractice, publishedCoverage,
-  recoveryBank, recoveryEditions, recoveryPractice, recoveryVariants, recoveryPrerequisites, recoveryAudioAssets,
+  recoveryBank, recoveryEditions, recoveryPractice, recoveryVariants, recoveryPrerequisites, recoveryAudioAssets, wishes,
   recoveryTransfers, senseiCafe, senseiListening, senseiDictation, listeningTranslations,
   senseiComprehension, senseiRetell, senseiColloquial, senseiNoise, senseiConversation, senseiMeeting,
   conversationVoices, clarificationAudio, phraseParts, phonetics, senseiPronunciation, foundations, foundationsRoute,
@@ -214,6 +215,7 @@ const staticFiles = new Map([
   ['/app.js', ['app.js', 'text/javascript; charset=utf-8']],
   ['/tutor-hybrid.js', ['tutor-hybrid.js', 'text/javascript; charset=utf-8']],
   ['/particle-practice.js', ['particle-practice.js', 'text/javascript; charset=utf-8']],
+  ['/wishes.js', ['wishes.js', 'text/javascript; charset=utf-8']],
   ['/card-format.js', ['card-format.js', 'text/javascript; charset=utf-8']],
   ['/card-collection-view.js', ['card-collection-view.js', 'text/javascript; charset=utf-8']],
   ['/lesson-route.js', ['lesson-route.js', 'text/javascript; charset=utf-8']],
@@ -248,7 +250,7 @@ for (const [file, body] of [...senseiListening.assets, ...senseiDictation.assets
   ...senseiNoise.assets,
   ...senseiConversation.assets,
   ...conversationVoices.assets, ...senseiMeeting.assets, ...clarificationAudio.assets, ...phraseParts.assets,
-  ...recoveryAudioAssets, ...glossaryAudio.assets]) {
+  ...recoveryAudioAssets, ...glossaryAudio.assets, ...wishes.assets]) {
   staticFiles.set('/audio/' + file, { type: 'audio/mpeg', body });
 }
 for (const [file, body] of [...phonetics.assets, ...senseiPronunciation.assets]) {
@@ -396,6 +398,32 @@ const isCardRevision = value => Number.isSafeInteger(value) && value >= 0;
 const isRating = value => ['again', 'hard', 'good', 'easy'].includes(value);
 const isCardText = (value, limit) => typeof value === 'string' && value.length <= limit &&
   value.isWellFormed() && !/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/u.test(value);
+
+async function localWishes(request) {
+  const store = progress.wishes;
+  if (!store) throw new RequestError(501, 'Практика урока доступна в локальном профиле.');
+  const context = profileId => attemptContext([profileId, 'wishes', wishesVersion]);
+  const present = (profileId, { revision, state }) => ({
+    profileId, attemptContext: context(profileId), revision, ...wishesView(wishes.bank, state),
+  });
+  if (request.method === 'GET') return progress.readSnapshot(() => present(progress.profileId(), store.get()));
+  const input = await readJson(request);
+  const profileId = progress.profileId();
+  if (input?.profileId !== profileId) throw new RequestError(409, 'Открыт другой профиль.', 'profile_changed');
+  if (input.attemptContext !== context(profileId) || input.version !== wishesVersion) {
+    throw new RequestError(409, 'Обновите урок и продолжите с сохранённого места.', 'stale_session');
+  }
+  const { action, requestId, revision, questionId, answer } = input;
+  if (!isUuid(requestId) || !isCardRevision(revision) ||
+      !['start', 'next', 'answer', 'skip', 'reveal', 'help', 'easy', 'test', 'more', 'delayed', 'review'].includes(action) ||
+      (action === 'answer' ? !isCardKey(questionId) || !isCardText(answer, 240) || !answer.trim() :
+        questionId !== undefined || answer !== undefined) ||
+      Object.keys(input).some(key => !['action', 'profileId', 'attemptContext', 'version', 'requestId',
+        'revision', 'questionId', 'answer'].includes(key))) throw new RequestError(400, 'Проверьте действие и ответ.');
+  const result = store.record(input, (state, now) => advanceWishes(wishes.bank, state, input, now));
+  if (!result) throw new RequestError(409, 'Шаг уже изменился. Откройте урок ещё раз.', 'wishes_changed');
+  return present(profileId, result);
+}
 
 async function localParticlePractice(request) {
   const store = progress.particlePractice;
@@ -887,6 +915,24 @@ function planFromState(state, minutes, mode, reviewOnly) {
       plan.nextRecovery?.kind !== 'particle-practice') {
     plan.optionalContrast = { kind: 'particle-practice', paused: contrast.step === 'paused',
       waiting: contrast.step === 'waiting' && !ready };
+  }
+  if (!reviewOnly && progress.wishes) {
+    const saved = progress.wishes.get().state;
+    const laterLesson = ['n4-requests-help-and-actions', 'n4-permission-and-state',
+      'n4-sequences-and-descriptions'].includes(ordinary?.topicId);
+    const wasPracticed = laterLesson && ['grammar', 'reading', 'writing'].some(skill => {
+      const block = recoveryPractice.byTopicSkill.get(recoveryPracticeKey(wishesTopic, skill));
+      return block && progress.recoveryPracticeProgress?.latest(block.id, block.version)?.status === 'correct';
+    });
+    if (saved || wasPracticed || ordinary?.topicId === wishesTopic || entry?.target?.topicId === wishesTopic) {
+      const lesson = wishesView(wishes.bank, saved);
+      const action = !saved ? 'start' : lesson.actions.includes('delayed') ? 'delayed' :
+        lesson.step !== 'summary' || lesson.actions.includes('test') ? 'resume' :
+          lesson.actions.includes('more') ? 'more' : 'review';
+      plan.wishes = { title: lesson.title, action,
+        description: wasPracticed && !saved ? 'Вспомните, как сказать о желаниях и цели движения в новой ситуации.' :
+          lesson.description };
+    }
   }
   return plan;
 }
@@ -3336,6 +3382,8 @@ const server = createServer(async (request, response) => {
       json(response, 200, await localLessonRoute(request));
     } else if ((method === 'GET' || method === 'POST') && path === '/api/recovery') {
       json(response, 200, await localRecovery(request));
+    } else if ((method === 'GET' || method === 'POST') && path === '/api/wishes') {
+      json(response, 200, await localWishes(request));
     } else if ((method === 'GET' || method === 'POST') && path === '/api/particle-practice') {
       json(response, 200, await localParticlePractice(request));
     } else if (method === 'POST' && path === '/api/recovery/speaking-preview') {

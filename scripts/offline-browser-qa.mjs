@@ -135,7 +135,7 @@ try {
     '/lesson-route.js', '/library-reading-guide.js', '/mark.svg', '/offline-store.js', '/particle-practice.js', '/personal-lessons.js', '/phonetics.js', '/recovery-audio.js', '/recovery-practice.js',
     '/recovery.js', '/sensei-cafe.js', '/sensei-conversation.js', '/sensei-listening.js', '/sensei-repair.js', '/sensei-session.js',
     '/sensei-stream-capture.js', '/sensei-stream-worklet.js', '/sensei-stream.js', '/sensei-voice-controls.js', '/sensei-voice.js',
-    '/sensei-workspace.js', '/speech-observations.js', '/study-focus.js', '/style.css', '/tutor-hybrid.js']);
+    '/sensei-workspace.js', '/speech-observations.js', '/study-focus.js', '/style.css', '/tutor-hybrid.js', '/wishes.js']);
 
   other = await launch(build, join(workspace, 'race-profile'));
   let wrongProfile = true;
