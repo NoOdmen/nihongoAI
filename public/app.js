@@ -782,6 +782,8 @@ function validN5Workload(data, profileId) {
       lesson(topic.lesson) && transfer(topic.transfer, ['ordinary', 'guided']) && transfer(topic.topicTransfer, ['recovery']) &&
       Array.isArray(topic.skills) && topic.skills.every(skill => typeof skill?.id === 'string' &&
         typeof skill.title === 'string' && n5WorkloadStatus.has(skill.status) && count(skill.freshProbes) &&
+        (skill.availableAt === undefined || typeof skill.availableAt === 'string' && Number.isFinite(Date.parse(skill.availableAt))) &&
+        (skill.forms === undefined || count(skill.forms?.correct) && count(skill.forms?.total) && skill.forms.correct <= skill.forms.total) &&
         (skill.checkAvailable === undefined || typeof skill.checkAvailable === 'boolean') &&
         (skill.practice === null || typeof skill.practice?.id === 'string' &&
           typeof skill.practice.title === 'string' && typeof skill.practice.available === 'boolean')));
@@ -835,7 +837,9 @@ function n5WorkloadSkill(skill, topicId) {
       next = 'Для этой темы и навыка пока нет блока практики.';
     }
   } else if (skill.status === 'check' || skill.status === 'recheck') {
-    if (!skill.freshProbes) {
+    if (!skill.freshProbes && skill.availableAt) {
+      next = `Новая проверка откроется ${cardTime(skill.availableAt)}.`;
+    } else if (!skill.freshProbes) {
       next = 'Для проверки нужны новые независимые задания.';
       action = practiceHref ? `<a class="text-link" href="${practiceHref}">Открыть практику</a>`
         : `<a class="text-link" href="#/coverage?level=N5&amp;topic=${encodeURIComponent(topicId)}">Открыть тему в программе</a>`;
@@ -845,6 +849,7 @@ function n5WorkloadSkill(skill, topicId) {
     }
   }
   return `<li><strong>${escape(skill.title)}</strong> · ${n5WorkloadStatus.get(skill.status)}
+    ${skill.forms ? `<p>Чтение и ввод похожих знаков · верно ${format(skill.forms.correct)} из ${format(skill.forms.total)}</p>` : ''}
     ${next ? `<p>${next}</p>` : ''}${action ? `<p>${action}</p>` : ''}</li>`;
 }
 
@@ -2109,8 +2114,12 @@ function render(focus = true) {
   if (page === 'sensei-repair') closeSenseiRepair = mountSenseiRepair(main.querySelector('#sensei-repair'), {
     profileId: offline.profileId, exerciseId: route.exerciseId, request, escape,
     refreshProfile: () => loadAppSession(),
-    updateState(value) {
-      state = value;
+    isCurrentSnapshot: data => data.profileId === offline.profileId && data.attemptContext === attemptContext &&
+      data.stateRevision >= stateRevision,
+    updateState(data) {
+      stateRevision = data.stateRevision;
+      attemptRevisions = data.attemptRevisions;
+      state = data.state;
       updateNav();
     },
   });

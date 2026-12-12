@@ -343,6 +343,34 @@ try {
   assert.deepEqual(afterTransfer.recoveryTransfers.attempts.map(({ status }) => status), ['review', 'independent']);
   assert.deepEqual(afterTransfer.memory, savedProgress.memory);
   await assertNoOverflow();
+  await page.setViewportSize({ width: 320, height: 844 });
+  await page.goto(server.url + '/#/recovery-practice/practice-n5-hiragana-no');
+  const guided = button('Потренировать похожие знаки');
+  await guided.waitFor();
+  assert.equal(await area().locator('[data-guided-sign]').count(), 0);
+  await guided.press('Enter');
+  await area().locator('#recovery-guided-title').waitFor();
+  const signs = area().locator('[data-guided-sign]');
+  assert.equal(await signs.count(), 8);
+  await assertNoOverflow();
+  for (const [index, answer] of [...'ねれぬめシツソン'].entries()) {
+    const cell = signs.nth(index);
+    const input = cell.locator('input');
+    if (answer === 'ン') {
+      await input.fill('nn');
+      await input.press('Enter');
+      assert.match(await cell.getByRole('status').innerText(), /попробуйте ещё раз/u);
+    }
+    await input.fill(answer);
+    await input.press('Enter');
+    assert.equal(await cell.getByRole('status').innerText(), 'Верно.');
+  }
+  await button('Вернуться к блоку').click();
+  await guided.waitFor();
+  const trained = await api('progress/export');
+  assert.deepEqual(trained.recoveryPractice.attempts, afterTransfer.recoveryPractice.attempts);
+  assert.equal(trained.recoveryPractice.guidedInputs.length, 1);
+  assert.deepEqual(trained.recovery, afterTransfer.recovery);
   assert.deepEqual(errors, []);
   console.log('Проверены практика N5, три блока N4, варианты обоих пилотов, свежая проба и самостоятельная проверка через 72 часа.');
 } finally {

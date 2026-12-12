@@ -45,6 +45,28 @@ function report(options = {}) {
 
 const skill = (result, id) => result.topics[0].skills.find(entry => entry.id === id);
 
+test('две старые пробы не закрывают парные формы, пауза исключает их из текущей нагрузки', () => {
+  const forms = ['a', 'b'].map((id, i) => ({ ...probes[0], id, pairedProbeId: i ? 'a' : 'b' }));
+  const evidence = [answer('grammar-1'), answer('grammar-2')];
+  const availableAt = '2026-12-12T12:00:00.000Z';
+  const snapshot = at => report({
+    questions: [...probes.slice(0, 2), ...forms], now: new Date(at),
+    getEvidence: () => ({ evidence, reviewedIds: [], reveals: [wrongAt] }),
+    probeAvailableAt: (question, reveals, now) => question.pairedProbeId && reveals.includes(wrongAt) &&
+      now.toISOString() < availableAt ? availableAt : undefined,
+  });
+  const waiting = snapshot(Date.parse(availableAt) - 1);
+  assert.equal(skill(waiting, 'grammar').status, 'check');
+  assert.equal(skill(waiting, 'grammar').freshProbes, 0);
+  assert.equal(skill(waiting, 'grammar').availableAt, availableAt);
+  assert.equal(waiting.workload.checks.count, 0);
+  assert.equal(snapshot(availableAt).workload.checks.count, 2);
+  evidence.push(answer('a'));
+  assert.equal(snapshot(availableAt).workload.checks.count, 1);
+  evidence.push(answer('b'));
+  assert.equal(skill(snapshot(availableAt), 'grammar').status, 'confirmed');
+});
+
 test('тематические проверки видны отдельно от проверок уроков и учитываются по теме', () => {
   const lessonId = 'meeting-lesson';
   const topics = [
