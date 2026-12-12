@@ -1827,8 +1827,12 @@ async function localRecovery(request) {
   }
   const previewTopicId = params.get('topic');
   const previewPurpose = params.get('purpose');
+  // Keep old deep links usable to finish an existing run. A new start still
+  // requires the current scope and an assigned step in the same transaction.
+  const legacyEntry = previewTopicId === 'n5-message-and-dialogue' && params.get('level') === 'N5' &&
+    ['reading', 'listening', 'writing'].includes(skillId);
   if (previewPurpose !== null && (previewPurpose !== n4EntryPurpose ||
-      !isN4EntryScope(skillId, params.get('level'), previewTopicId))) {
+      !legacyEntry && !isN4EntryScope(skillId, params.get('level'), previewTopicId))) {
     throw new RequestError(400, 'Укажите навык и тему для проверки основы N5.');
   }
   if (skillId == null && !saving && previewTopicId === null) {
@@ -1933,8 +1937,12 @@ async function localRecovery(request) {
             boundary = target;
             return null;
           }
-          if (entryCheck && currentN4EntryCheck(skillId)?.kind !== 'recovery-check') {
-            throw new RequestError(409, 'Следующий шаг изменился. Вернитесь к плану.', 'recovery_changed');
+          if (entryCheck) {
+            const step = activeRecoveryCourseStep(progress.snapshot(), progress.learningEntry?.());
+            if (step?.kind !== 'recovery-check' || step.purpose !== purpose || step.skillId !== skillId ||
+                step.topicId !== topicId) {
+              throw new RequestError(409, 'Следующий шаг изменился. Вернитесь к плану.', 'recovery_changed');
+            }
           }
           return applyRecoveryAction(bank, { ...prior, skillId, seenIds: [...history.reviewedIds] }, input, recordedAt,
             previousLevel, undefined, history.reveals, entryCheck);
@@ -1980,7 +1988,14 @@ async function localRecovery(request) {
       supportingPractice: supportingPractice.map(item => ({ ...item, skillTitle: recoverySkills.get(item.skillId) })),
     };
   }
-  const entryTarget = previewPurpose ? currentN4EntryCheck(skillId) : undefined;
+  let entryTarget = previewPurpose ? currentN4EntryCheck(skillId) : undefined;
+  if (previewPurpose && (legacyEntry || entryTarget?.kind === 'recovery-check')) {
+    const assigned = activeRecoveryCourseStep(progress.snapshot(), progress.learningEntry?.());
+    if (legacyEntry || assigned?.purpose !== previewPurpose || assigned.skillId !== skillId ||
+        assigned.topicId !== previewTopicId || assigned.kind !== 'recovery-check') {
+      entryTarget = { kind: 'entry-check-changed' };
+    }
+  }
   return {
     profileId, attemptContext: context, version: bank.version, title, ...view,
     history: store.history(skillId).map(summary => publicRecoverySummary(recoveryBank, summary)),

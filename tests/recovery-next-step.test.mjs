@@ -10,19 +10,24 @@ const middle = '2026-01-04T08:00:00.000Z';
 const late = '2026-01-05T08:00:00.000Z';
 
 test('Для входа в N4 нужны актуальные самостоятельные свидетельства чтения, слуха и ответа', () => {
-  const topic = { id: 'n5-message-and-dialogue', level: 'N5' };
+  const topic = { id: 'n5-actions-and-invitations', level: 'N5' };
+  const text = 'recovery-n5-invitation-reading-picnic';
+  const audio = 'listen-minna-invitation-drawing';
+  const first = 'recovery-n5-invitation-writing-invite-tennis';
+  const second = 'recovery-n5-invitation-writing-agree-to-rest';
   const reading = { skillId: 'reading', kind: 'choice' };
   const listening = { skillId: 'listening', kind: 'choice', audio: { file: 'dialogue.mp3' } };
   const writing = { skillId: 'writing', kind: 'input', ja: '' };
   const questions = new Map([
-    ['reading', reading], ['listening', listening], ['full-first', writing], ['full-second', writing],
+    [text, reading], [audio, listening], [first, writing], [second, writing], ['new-full', writing],
     ['cloze', { ...writing, ja: 'ここに＿＿か。' }], ['retired-level', { ...writing, level: 'N4' }],
   ].map(([id, fields]) => [id, { id, topicId: topic.id, level: topic.level, ...fields }]));
   const snapshots = new Map(['reading', 'listening', 'writing'].map(id => [id, { evidence: [], reviewedIds: new Set() }]));
   const answer = (id, fields) => {
     const { skillId, level, topicId } = questions.get(id);
     const { evidence, reviewedIds } = snapshots.get(skillId);
-    evidence.push({ exerciseId: id, level, topicId, status: 'correct', practice: false, at: middle, ...fields });
+    evidence.push({ exerciseId: id, level, topicId, status: 'correct', practice: false, at: middle,
+      purpose: 'n4-entry', topicCheck: true, ...fields });
     reviewedIds.add(id);
   };
   const block = { id: 'writing-practice', version: 'v1' };
@@ -32,20 +37,28 @@ test('Для входа в N4 нужны актуальные самостоят
     getProgress: skillId => snapshots.get(skillId), practice,
     getPractice: () => ({ status: 'correct', createdAt: practicedAt }) });
   assert.equal(select().skillId, 'reading');
-  answer('reading');
+  answer(text, { purpose: undefined });
+  assert.notEqual(select().kind, 'entry-check-confirmed');
   assert.equal(select().skillId, 'listening');
-  answer('listening');
+  snapshots.get('reading').evidence.at(-1).purpose = 'n4-entry';
+  assert.equal(select().skillId, 'listening');
+  answer(audio);
+  answer('new-full');
   answer('cloze');
   answer('retired-level');
   assert.equal(select().skillId, 'writing');
-  answer('full-first', { status: 'incorrect' });
+  answer(first, { status: 'incorrect' });
   assert.equal(select().blockId, block.id);
   practicedAt = late;
   assert.equal(select().action, 'recheck');
-  answer('full-second', { practice: true });
+  answer(second, { practice: true });
   assert.equal(select().kind, 'entry-check-exhausted');
-  answer('full-second');
+  answer(second);
   assert.equal(select().kind, 'entry-check-confirmed');
+  for (const snapshot of snapshots.values()) {
+    for (const probe of snapshot.evidence) delete probe.purpose;
+  }
+  assert.notEqual(select().kind, 'entry-check-confirmed');
 });
 
 function fixture() {
