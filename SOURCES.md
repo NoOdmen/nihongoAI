@@ -121,6 +121,20 @@
 
 Все пять позиций связываются с авторским заданием на слух и новой короткой устной ситуацией. Marugoto Plus разрешает ссылки на свои страницы и ограничивает воспроизведение материалов условиями сайта. TUFS — проект 東京外国語大学21世紀COEプログラム「言語運用を基盤とする言語情報学拠点」. Условия проекта предусматривают ссылку с атрибуцией и ограничивают рекламное и коммерческое использование. Ролики воспроизводятся у поставщиков. [Условия Marugoto Plus](https://marugotoweb.jp/en/site_policy.php) · [Условия TUFS](https://www.coelang.tufs.ac.jp/m/info.html).
 
+### GENKI и Hirogaru в практических заданиях
+
+| Источник и издание | Точная позиция и учебная роль | Доступность |
+| --- | --- | --- |
+| GENKI, The Japan Times Publishing, веб-серия Video collection of sentence patterns | N5, тема 2. Урок 2, ролик 2-4, поиск владельца телефона. | Браузерный плеер YouTube, две официальные версии. [Список издателя](https://genki3.japantimes.co.jp/site/video/en/index.html). |
+| TUFS言語モジュール, Токийский университет иностранных языков, веб-издание 日本語会話モジュール | N5, тема 4. Модуль 12, время работы библиотеки в каникулы. | [Ролик и реплики](https://www.coelang.tufs.ac.jp/mt/ja/dmod/class/ja_12.html). |
+| Hirogaru, The Japan Foundation Japanese-Language Institute, Kansai, японское веб-издание | N5, тема 9. Статья 野鳥を探して里山へ, первые три фрагмента об увлечении и сборах. | [Текст с фуриганой](https://www.hirogaru-nihongo.jpf.go.jp/outdoor/article/yachoo/index.html). |
+| Hirogaru, японское веб-издание | N5, тема 10. Статья 図書館の展示, абзац о выставках к Сэцубуну и Дню детей. | [Текст с фуриганой](https://www.hirogaru-nihongo.jpf.go.jp/book/article/tenji/). |
+| Hirogaru, японское веб-издание | N3, связки причины и результата. Статья 中古本の店で聞きました, Q1, первые два абзаца ответа. | [Интервью с фуриганой](https://www.hirogaru-nihongo.jpf.go.jp/book/article/tyukohon/). |
+
+Записи и тексты открываются по внешним ссылкам. Условия GENKI и Hirogaru ограничивают копирование материалов. У TUFS сохраняется атрибуция университетского проекта. На этих страницах NihongoAI предлагает авторские задания на слух или чтение. [Права GENKI](https://jtpublishing.co.jp/copyright-policy/) · [Условия TUFS](https://www.coelang.tufs.ac.jp/m/info.html) · [Условия Hirogaru](https://www.hirogaru-nihongo.jpf.go.jp/en/site_policy/index.html).
+
+Возможные диалоги Emiko Konomi, Beginning Japanese for Professionals: Book 1, проверены по каталогу Portland State University Library. Для тем 9 и 10 подходят Dialogue 3 урока 4.3 и Dialogue 4 урока 3.4. В браузере ссылки Pressbooks вернули HTTP 403. В реестре сохранён редактируемый оригинал Word от издателя, а задания этой партии ведут на доступные страницы Hirogaru. [Книга и Word](https://pdxscholar.library.pdx.edu/pdxopen/6/).
+
 ## Словарь стартовых уроков
 
 Статьи написаны для авторского курса NihongoAI и ссылаются на видимые японские реплики, правила или текст задания. Чтение и формы `会う` сверены с OJAD Токийского университета. Употребление вежливых форм и формул обслуживания сверено по веб-примерам Japan Foundation. [OJAD](https://www.gavo.t.u-tokyo.ac.jp/ojad/search/index/display:print/textbook:8/section:4/order:name) · [Заказ в кафе](https://www.kyozai.jpf.go.jp/kyozai/material/KTS00140/ja/render.do) · [Примеры вежливых форм](https://www.kyozai.jpf.go.jp/kyozai/material/BMA00088/ja/render.do) · [Подтверждение просьбы](https://www.kyozai.jpf.go.jp/kyozai/material/BMA00018/ja/render.do).
