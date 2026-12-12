@@ -61,7 +61,7 @@ import { buildStudyPlan, senseiSessionDurations, studyDurations } from './lib/st
 import { createSimulatedTutorProvider, createTutor } from './lib/tutor.mjs';
 import { createTutorShadow } from './lib/tutor-shadow.mjs';
 import { createHybridTutor } from './lib/tutor-hybrid.mjs';
-import { minnaCoursePositions, orderCourseTopics } from './lib/minna-sequence.mjs';
+import { courseTopicPosition, minnaCoursePositions, orderCourseTopics } from './lib/minna-sequence.mjs';
 
 import { readBuildIdentity } from './lib/build-identity.mjs';
 const publicDir = join(import.meta.dirname, 'public');
@@ -1002,8 +1002,7 @@ function planFromState(state, minutes, mode, reviewOnly) {
     }
     if (preparations.length) plan.preparations = preparations;
     const saved = progress.wishes.get().state;
-    const laterLesson = ['n4-requests-help-and-actions', 'n4-permission-and-state',
-      'n4-sequences-and-descriptions'].includes(ordinary?.topicId);
+    const laterLesson = courseTopicPosition(ordinary?.topicId)?.lesson > courseTopicPosition(wishesTopic).lesson;
     const wasPracticed = laterLesson && ['grammar', 'reading', 'writing'].some(skill => {
       const block = recoveryPractice.byTopicSkill.get(recoveryPracticeKey(wishesTopic, skill));
       return block && progress.recoveryPracticeProgress?.latest(block.id, block.version)?.status === 'correct';
