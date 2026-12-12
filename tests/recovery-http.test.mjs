@@ -22,9 +22,7 @@ const root = resolve(import.meta.dirname, '..');
 const catalogs = await Promise.all(recoveryTextFiles.map(async file => JSON.parse(await readFile(join(root, 'knowledge', file), 'utf8'))));
 const questions = new Map(catalogs.flatMap(({ questions }) => questions.map(question => [question.publicId ?? question.id, question])));
 const recoveryPath = 'recovery?skill=';
-const currentVersion = 'recovery-v32';
-const missingVoice = [{ topicId: 'n4-sequences-and-descriptions',
-      title: 'Порядок действий и описание признаков', level: 'N4', lessonId: null, reason: 'uncovered' }];
+const currentVersion = 'recovery-v33';
 const minnaN4Topics = ['n4-requests-help-and-actions', 'n4-permission-and-state', 'n4-sequences-and-descriptions'];
 
 async function call(server, path, body, method = body === undefined ? 'GET' : 'POST') {
@@ -171,7 +169,7 @@ test('Оценка разделяет навыки, учитывает слож�
     assert.deepEqual(overview.skills.find(skill => skill.id === 'speaking').levels, ['N5', 'N4', 'N3', 'N2', 'N1']);
     const speaking = await ok(server, recoveryPath + 'speaking');
     assert.equal(speaking.step, 'intro');
-    assert.deepEqual(speaking.uncoveredTopics, missingVoice);
+    assert.deepEqual(speaking.uncoveredTopics, []);
     assert.equal(speaking.voice.transcription, false);
 
     const intro = await ok(server, grammar);
@@ -898,7 +896,7 @@ test('HTTP восстановления по Minna I/2 13 показывает �
   }
 });
 
-test('HTTP восстановления по Minna I/2 14–16 показывает доступные пробы и пробелы по навыкам', async t => {
+test('HTTP восстановления по Minna I/2 14–16 показывает доступные текстовые и голосовые пробы', async t => {
   const profile = await mkdtemp(join(tmpdir(), 'nihongo-n4-minna-14-15-'));
   let server;
   t.after(async () => {
@@ -909,14 +907,13 @@ test('HTTP восстановления по Minna I/2 14–16 показыва�
   const workload = await ok(server, 'n5-workload?level=N4');
   for (const skillId of ['listening', 'speaking']) {
     const view = await ok(server, recoveryPath + skillId);
-    assert.deepEqual(view.uncoveredTopics.filter(item => item.level === 'N4'), missingVoice);
+    assert.deepEqual(view.uncoveredTopics.filter(item => item.level === 'N4'), []);
   }
   for (const topicId of minnaN4Topics) {
     const topic = workload.topics.find(item => item.id === topicId);
-    const voice = topicId === 'n4-sequences-and-descriptions' ? ['uncovered', 0] : ['check', 4];
     assert.deepEqual(topic.skills.map(({ id, status, freshProbes }) => [id, status, freshProbes]), [
       ['grammar', 'check', 4], ['reading', 'check', 4], ['writing', 'check', 4],
-      ['listening', ...voice], ['speaking', ...voice],
+      ['listening', 'check', 4], ['speaking', 'check', 4],
     ]);
     const path = recoveryPath + 'writing&' + new URLSearchParams({ level: 'N4', topic: topicId });
     const opening = await ok(server, path);
