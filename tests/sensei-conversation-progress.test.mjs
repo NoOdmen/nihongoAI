@@ -1352,3 +1352,26 @@ test('миграция v21 и последующий резерв сохраня
     await rm(workspace, { recursive: true, force: true, maxRetries: 3 });
   }
 });
+
+test('конкурирующие ответы до исправления и разбора записываются один раз на ревизию реплики', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'nihongo-reply-'));
+  const file = join(directory, progressFilename);
+  try {
+    using database = new DatabaseSync(file);
+    migrateProgress(database);
+    const store = openSenseiConversationProgress(database);
+    const session = store.start(sessionRequest(), now);
+    for (const [attemptRevision, result] of ['retry', 'review'].entries()) {
+      const first = attempt(session.id, 0, { attemptRevision, result });
+      const deliveries = [first, { ...first, requestId: randomUUID() }];
+      const receipts = await submitInParallel(file, deliveries);
+      assert.equal(receipts.filter(Boolean).length, 1);
+      const winner = receipts.findIndex(Boolean);
+      assert.deepEqual(store.submit(deliveries[winner], later), receipts[winner]);
+      assert.equal(store.attemptRevision(session.id, first.stepId), attemptRevision + 1);
+    }
+    assert.equal(store.submit(attempt(session.id, 0, { attemptRevision: 2 }), later).session.stepIndex, 1);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});

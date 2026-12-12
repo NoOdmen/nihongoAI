@@ -1039,6 +1039,7 @@ function conversationView(store, scene, { session, facts }) {
     scene: { id, version, title, stepCount: steps.length, closing: publicConversationLine(closing, 'closing') },
     session,
     step: step ? { id: step.id, line: publicConversationLine(step.line, step.id), instruction: step.instruction,
+      attemptRevision: store.attemptRevision(session.id, step.id),
       hintLevel: store.hintLevel(session.id, step.id) } : null,
     context: conversationContext(scene, session?.stepIndex ?? 0, facts),
     report: reviewFromEvidence(scene, store.report(version, completedId)),
@@ -1136,6 +1137,7 @@ async function localSenseiConversation(request) {
   const saved = store.submit({
     version, sessionId: input.sessionId, stepId: step.id, stepIndex, stepCount: steps.length,
     requestId: input.requestId, answer: input.answer, assisted: input.assisted, result,
+    attemptRevision: input.attemptRevision === undefined ? 0 : input.attemptRevision,
     ...(result === 'accepted' && feedback?.facts ? { facts: feedback.facts } : {}),
   });
   if (!saved) throw new RequestError(409, 'Разговор уже изменился. Откройте текущий шаг.');

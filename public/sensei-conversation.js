@@ -476,7 +476,7 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
     const requestId = submitted?.requestId;
     const usedHint = submitted?.assisted ?? assisted;
     const binding = scope();
-    draft = text || usedHint ? { ...binding, text, assisted: usedHint, requestId } : null;
+    draft = text || usedHint ? { ...binding, text, assisted: usedHint, requestId, attemptRevision: submitted?.attemptRevision } : null;
     writeDraft(profileId, binding.version, draft);
   }
 
@@ -495,7 +495,7 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
     const answer = controls.answer.value;
     if (answer.trim() && typeof saved.requestId === 'string' && uuid.test(saved.requestId)) {
       pending = { ...binding, action: 'submit', requestId: saved.requestId, answer,
-        assisted: !assessment && saved.assisted === true };
+        attemptRevision: saved.attemptRevision ?? 0, assisted: !assessment && saved.assisted === true };
     }
   }
 
@@ -1047,7 +1047,8 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
           showError('Введите ответ длиной до 240 знаков.');
           return;
         }
-        pending = { ...base, sessionId: state.session.id, stepId: state.step.id, answer, assisted };
+        pending = { ...base, sessionId: state.session.id, stepId: state.step.id, answer, assisted,
+          attemptRevision: state.step.attemptRevision ?? 0 };
       }
     }
     const submitted = pending;

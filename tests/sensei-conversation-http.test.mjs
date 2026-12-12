@@ -261,8 +261,13 @@ test('Длинные реплики раскрывают две проверен
       const current = await ok(server, currentPath);
       const envelope = { profileId: current.profileId, version: current.scene.version };
       const state = await ok(server, path, { ...envelope, action: 'start', requestId: randomUUID(), previousId: null });
-      const turn = (stepId, answer) => ok(server, path, { ...envelope, sessionId: state.session.id, stepId,
-        action: 'submit', requestId: randomUUID(), answer, assisted: false });
+      let next = state.step;
+      const turn = async (stepId, answer) => {
+        const result = await ok(server, path, { ...envelope, sessionId: state.session.id, stepId,
+          attemptRevision: next.attemptRevision, action: 'submit', requestId: randomUUID(), answer, assisted: false });
+        next = result.step;
+        return result;
+      };
       return { state, turn };
     }
     async function compare(id, line) {
@@ -356,14 +361,16 @@ test('Каждое уточнение даёт обе локальные зап�
       assert.equal(initial.voice.transcription, false);
       const envelope = { profileId: initial.profileId, version: initial.scene.version };
       const started = await ok(server, path, { ...envelope, action: 'start', requestId: randomUUID(), previousId: null });
+      let attemptRevision = started.step.attemptRevision;
       function turn(answer) {
-        return { ...envelope, sessionId: started.session.id, stepId, action: 'submit', requestId: randomUUID(), answer, assisted: false };
+        return { ...envelope, sessionId: started.session.id, stepId, attemptRevision, action: 'submit', requestId: randomUUID(), answer, assisted: false };
       }
       let earlier;
       for (const [id, question] of questions) {
         const request = turn(question);
         earlier ??= request;
         const state = await ok(server, path, request);
+        attemptRevision = state.step.attemptRevision;
         assert.equal(state.feedback.outcome, 'review');
         assert.equal(state.feedback.assisted, false);
         assert.equal(state.step.id, stepId);
@@ -386,6 +393,7 @@ test('Каждое уточнение даёт обе локальные зап�
         assert.deepEqual(await ok(server, 'progress/export'), afterQuestion);
       }
       const unsupported = await ok(server, path, turn('花の写真を見せてください。'));
+      attemptRevision = unsupported.step.attemptRevision;
       assert.equal(unsupported.feedback.outcome, 'review');
       assert.equal(Object.hasOwn(unsupported.feedback, 'reply'), false);
       const advanced = await ok(server, path, turn(chosen));
@@ -462,6 +470,7 @@ test('Встреча сохраняет место, время и исправл
     assert.equal(clarification.step.id, 'meeting-place');
     assert.deepEqual(clarification.context, []);
     const place = submission('meeting-place', '駅の前で会いましょう。');
+    place.attemptRevision = clarification.step.attemptRevision;
     const expectedPlace = [{ stepId: 'meeting-place', label: 'Перед станцией' }];
     const acceptedPlace = await ok(server, path, { ...place, facts: { meetingPlace: 'east-exit' } });
     assert.equal(acceptedPlace.step.id, 'meeting-time');
@@ -527,8 +536,8 @@ test('Разбор отличает помощь, повтор и отсутст
     const envelope = { profileId, version };
     const start = previousId => ({ ...envelope, action: 'start', requestId: randomUUID(), previousId });
     const { session: { id: sessionId } } = await ok(server, path, start(null));
-    const respond = (stepId, answer, assisted = false) => ok(server, path, {
-      ...envelope, action: 'submit', requestId: randomUUID(), sessionId, stepId, answer, assisted,
+    const respond = (stepId, answer, assisted = false, attemptRevision = 0) => ok(server, path, {
+      ...envelope, action: 'submit', requestId: randomUUID(), sessionId, stepId, answer, assisted, attemptRevision,
     });
     const practice = (itemId, optionId) => ({
       ...envelope, action: 'practice', requestId: randomUUID(), sessionId, itemId, optionId,
@@ -536,10 +545,12 @@ test('Разбор отличает помощь, повтор и отсутст
     const drink = 'cafe-review-drink';
     assert.equal((await call(server, path, practice(drink, 'option-1'))).status, 409);
     assert.equal((await respond('order-tea', 'ホットティーをください。')).feedback.outcome, 'retry');
-    assert.equal((await respond('order-tea', 'アイスティーをください。')).report, null);
+    assert.equal((await call(server, path, { ...envelope, action: 'submit', requestId: randomUUID(), sessionId,
+      stepId: 'order-tea', answer: 'ホットティーをください。', assisted: false, attemptRevision: 0 })).status, 409);
+    assert.equal((await respond('order-tea', 'アイスティーをください。', false, 1)).report, null);
     assert.equal((await respond('takeaway', '持ち帰りでお願いします。', true)).report, null);
     assert.equal((await respond('no-sugar', '砂糖について詳しく教えていただけませんか。')).feedback.outcome, 'review');
-    const finished = await respond('no-sugar', '砂糖はいりません。');
+    const finished = await respond('no-sugar', '砂糖はいりません。', false, 1);
     const completeReport = finished.report;
     assert.equal(completeReport.sessionId, sessionId);
     assert.ok(Number.isFinite(Date.parse(completeReport.completedAt)));
@@ -659,6 +670,7 @@ test('Свободный заказ сохраняет исправленные 
     assert.deepEqual(await ok(server, path, asking), menu);
 
     const order = submission('order-tea', '温かい紅茶を二杯お願いします。');
+    order.attemptRevision = menu.step.attemptRevision;
     const openingVoice = { ...envelope, stepId: 'order-tea', streamId: randomUUID(), action: 'start', language: 'ja' };
     assert.equal((await call(server, path + '/stream', openingVoice)).status, 503);
     assert.equal((await call(server, path + '/stream', { ...openingVoice, version: guided.scene.version })).status, 409);
@@ -686,6 +698,7 @@ test('Свободный заказ сохраняет исправленные 
     assert.deepEqual(await ok(server, path), guidedOpening);
 
     const last = submission('no-sugar', 'やっぱりアイスコーヒーにしてください。砂糖なしでお願いします。');
+    last.attemptRevision = restored.step.attemptRevision;
     const [closed, replay] = await Promise.all([ok(server, path, last), ok(server, path, last)]);
     assert.deepEqual(closed, replay);
     assert.equal(closed.session.status, 'completed');
@@ -857,9 +870,12 @@ test('Разговор проходит три реплики, пережива�
     const unrecognized = '紅茶の葉についてもう少し教えていただけませんか。';
     const needsReview = await ok(server, path, submit('order-tea', unrecognized));
     assert.equal(needsReview.feedback.outcome, 'review');
+    assert.equal(needsReview.step.attemptRevision, 1);
+    assert.equal((await call(server, path, submit('order-tea', unrecognized))).status, 409);
     assert.equal(needsReview.step.id, 'order-tea');
     assert.equal(needsReview.context.length, 0);
     const order = submit('order-tea', 'アイスティーをください。', true);
+    order.attemptRevision = needsReview.step.attemptRevision;
     const [taken, retry] = await Promise.all([ok(server, path, order), ok(server, path, order)]);
     assert.deepEqual(taken, retry);
     assert.equal(taken.feedback.assisted, true);

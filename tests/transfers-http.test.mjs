@@ -164,10 +164,12 @@ test('Отложенная практика Sensei входит в Сегодн�
       previousId: scene.session?.id ?? null });
     assert.equal(start.status, 200);
     const sessionId = start.data.session.id;
+    let step = start.data.step;
     async function answer(stepId, text) {
       const saved = await call(server, endpoint, { ...envelope, action: 'submit', requestId: randomUUID(),
-        sessionId, stepId, answer: text, assisted: false });
+        sessionId, stepId, attemptRevision: step.attemptRevision, answer: text, assisted: false });
       assert.equal(saved.status, 200, JSON.stringify(saved.data));
+      step = saved.data.step;
       return saved.data;
     }
     assert.equal((await answer('order-tea', free ? '店内でお願いします。' : 'ホットティーをください。')).feedback.outcome, 'retry');

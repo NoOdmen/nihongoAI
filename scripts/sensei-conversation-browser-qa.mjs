@@ -159,6 +159,9 @@ try {
   await draft().fill('持ち帰りでお願いします。');
   await use(button('Отправить ответ'));
   await visible('お砂糖はお付けしますか。');
+  assert.equal(pending.attemptRevision, 0);
+  assert.equal(posts.at(-1).attemptRevision, 1);
+  assert.notEqual(posts.at(-1).requestId, pending.requestId);
   await draft().fill('砂糖はいりません。');
   await use(button('Отправить ответ'));
   await button('Начать заново').waitFor();

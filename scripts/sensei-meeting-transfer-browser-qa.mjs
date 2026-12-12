@@ -63,7 +63,7 @@ async function completedCafe() {
     ['持ち帰りでお願いします。', 'accepted'], ['砂糖はいりません。', 'accepted'],
   ]) {
     cafe = await api(conversation, { ...scope, action: 'submit', requestId: randomUUID(),
-      sessionId: cafe.session.id, stepId: cafe.step.id, answer: text, assisted: false });
+      sessionId: cafe.session.id, stepId: cafe.step.id, attemptRevision: cafe.step.attemptRevision, answer: text, assisted: false });
     assert.equal(cafe.feedback.outcome, outcome);
   }
   assert.equal(cafe.session.status, 'completed');
