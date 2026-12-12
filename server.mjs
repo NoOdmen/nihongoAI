@@ -51,7 +51,7 @@ import { openKnowledgeStore } from './lib/knowledge-store.mjs';
 import { normalizePersonalLessonFolder, normalizePersonalLessonTag } from './lib/knowledge-personal-lessons.mjs';
 import { buildSkillProgress } from './lib/skill-progress.mjs';
 import { isActiveAnswerMs, studyActivityPeriod, validRecoveryPlaybackMs } from './lib/study-activity.mjs';
-import { buildN5Workload } from './lib/n5-workload.mjs';
+import { buildLevelWorkload } from './lib/n5-workload.mjs';
 import { buildStudyPlan, senseiSessionDurations, studyDurations } from './lib/study-plan.mjs';
 import { createSimulatedTutorProvider, createTutor } from './lib/tutor.mjs';
 import { createTutorShadow } from './lib/tutor-shadow.mjs';
@@ -2070,7 +2070,7 @@ async function localStudyActivity(request) {
   return period.summarize(await progress.studyActivity(period));
 }
 
-function n5LessonPaceItems(level) {
+function workloadLessonPaceItems(level) {
   const items = new Map();
   const related = new Set(level.topics.map(topic => topic.lessonId));
   for (const lesson of course.lessons) {
@@ -2089,27 +2089,33 @@ function n5LessonPaceItems(level) {
 function localN5Workload(request) {
   const diagnostics = progress.recoveryProgress;
   const practice = progress.recoveryPracticeProgress;
-  if (!diagnostics || !practice) throw new RequestError(501, 'Практика по темам N5 доступна в локальном профиле.');
+  if (!diagnostics || !practice) throw new RequestError(501, 'Практика по темам доступна в локальном профиле.');
   const period = activityPeriod(request);
-  const level = coverage.levels.find(item => item.id === 'N5');
+  const { searchParams } = new URL(request.url, 'http://localhost');
+  const levelId = searchParams.get('level') ?? 'N5';
+  const level = coverage.levels.find(item => item.id === levelId);
+  if (!level || searchParams.getAll('level').length > 1) {
+    throw new RequestError(400, 'Укажите один уровень от N5 до N1.');
+  }
   const history = progress.studyActivity(period);
-  const lessonPaceItems = n5LessonPaceItems(level);
+  const lessonPaceItems = workloadLessonPaceItems(level);
   const checkKinds = new Map([['recoveryCheck', 'text'], ['listeningCheck', 'listening'], ['speakingCheck', 'speaking']]);
   const practiceKinds = new Map([['skillPractice', 'text'], ['listeningPractice', 'listening'], ['speakingPractice', 'speaking']]);
   const exerciseMode = exercise => exercise.spoken ? 'speaking' : exercise.audio ? 'listening' : 'text';
   const sameProbeScreen = (current, recorded) => recorded === current || current?.publicId &&
-    recorded?.publicId === current.publicId && recorded.prompt === current.prompt && recorded.ja === current.ja;
+    recorded?.publicId === current.publicId && recorded.level === current.level && recorded.topicId === current.topicId &&
+    recorded.skillId === current.skillId && recorded.prompt === current.prompt && recorded.ja === current.ja;
   const events = history.events.filter(event => {
     if (event.paceKind === 'cards') return true;
     if (checkKinds.has(event.paceKind)) {
       const current = recoveryBank.questions.get(event.paceItem);
       const recorded = recoveryEditions.get(event.paceVersion)?.questions.get(event.paceItem);
       // Appended editions share the same question objects for unchanged items.
-      return current?.level === 'N5' && sameProbeScreen(current, recorded) && checkKinds.get(event.paceKind) === exerciseMode(current);
+      return current?.level === level.id && sameProbeScreen(current, recorded) && checkKinds.get(event.paceKind) === exerciseMode(current);
     }
     if (practiceKinds.has(event.paceKind)) {
       const block = recoveryPractice.blocks.get(event.paceItem) ?? recoveryVariants.byId.get(event.paceItem)?.block;
-      return block?.level === 'N5' && event.paceVersion === block.version && practiceKinds.get(event.paceKind) === exerciseMode(block.exercise);
+      return block?.level === level.id && event.paceVersion === block.version && practiceKinds.get(event.paceKind) === exerciseMode(block.exercise);
     }
     if (event.paceKind === 'topicDelayed') {
       const check = recoveryTransfers.byExercise.get(event.paceItem);
@@ -2134,19 +2140,20 @@ function localN5Workload(request) {
   const now = new Date();
   function getEvidence(skillId) {
     const head = diagnostics.getLatest(skillId);
-    const result = recoveryProbeHistory(diagnostics, skillId, head?.state, now);
-    const { step, practice, exerciseId } = head?.state ?? {};
+    const { activeTopicId, ...result } = recoveryProbeHistory(diagnostics, skillId, head?.state, now);
+    const { step, practice, exerciseId, startLevel } = head?.state ?? {};
+    if (activeTopicId && startLevel === level.id) result.activeTopicId = activeTopicId;
     if (step === 'question' && practice === false) {
       const current = recoveryBank.questions.get(exerciseId);
       const recorded = recoveryEditions.get(head.version)?.questions.get(exerciseId);
-      if (current && sameProbeScreen(current, recorded)) return { ...result, activeExerciseId: exerciseId };
+      if (current?.level === level.id && sameProbeScreen(current, recorded)) return { ...result, activeExerciseId: exerciseId };
     }
     return result;
   }
   return {
     formatVersion: 1,
     profileId: history.profileId,
-    ...buildN5Workload({
+    ...buildLevelWorkload({
       level, questions: recoveryBank.questions.values(), practice: recoveryPractice.byTopicSkill,
       getEvidence, now, probeEligibility: recoveryProbeEligibility,
       getPractice: block => practice.latest(block.id, block.version),
