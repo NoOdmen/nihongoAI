@@ -7,7 +7,7 @@ import { verifyCourseAssessment } from '../lib/course-assessment.mjs';
 import { loadCourseCoverage } from '../lib/course-coverage.mjs';
 import { loadRecoveryEditions } from '../lib/recovery-editions.mjs';
 import { applyRecoveryAction } from '../lib/recovery-flow.mjs';
-import { recoveryPracticeKey } from '../lib/recovery-practice.mjs';
+import { gradeRecoveryPractice, recoveryPracticeKey } from '../lib/recovery-practice.mjs';
 import { supportingRecoveryPractice, verifyRecoveryPrerequisites } from '../lib/recovery-prerequisites.mjs';
 import { gradeSpeaking } from '../lib/recovery-speaking.mjs';
 import { loadSourceRegistry } from '../lib/source-registry.mjs';
@@ -44,6 +44,7 @@ test('Прежние банки неизменны, а текущий покры
   const conditionsBank = editions.get('recovery-v22');
   const movementBank = editions.get('recovery-v23');
   const kanaBank = editions.get('recovery-v24');
+  const contrastBank = editions.get('recovery-v25');
   const orderedBanks = [...editions.values()];
   assert.equal(original.questions.size, 56);
   assert.equal(textBank.questions.size, 146);
@@ -69,9 +70,10 @@ test('Прежние банки неизменны, а текущий покры
   assert.equal(conditionsBank.questions.size, 756);
   assert.equal(movementBank.questions.size, 764);
   assert.equal(kanaBank.questions.size, 768);
-  assert.equal(current.version, 'recovery-v25');
-  assert.equal(current.questions.size, 772);
-  assert.equal(editions.size, 25);
+  assert.equal(contrastBank.questions.size, 772);
+  assert.equal(current.version, 'recovery-v26');
+  assert.equal(current.questions.size, 788);
+  assert.equal(editions.size, 26);
   assert.equal(assets.size, 135);
   for (const [id, question] of original.questions) assert.deepEqual(current.questions.get(id), question);
   for (const [id, question] of textBank.questions) assert.deepEqual(current.questions.get(id), question);
@@ -94,6 +96,7 @@ test('Прежние банки неизменны, а текущий покры
   for (const [id, question] of conditionsBank.questions) assert.equal(current.questions.get(id), question);
   for (const [id, question] of movementBank.questions) assert.equal(current.questions.get(id), question);
   for (const [id, question] of kanaBank.questions) assert.equal(current.questions.get(id), question);
+  for (const [id, question] of contrastBank.questions) assert.equal(current.questions.get(id), question);
   assert.deepEqual(current.topics, kanaBank.topics);
   for (const [previous, expanded, level, total, written] of [
     [deepBank, n5Bank, 'N5', 72, 12], [n5Bank, n4Bank, 'N4', 32, 6],
@@ -180,7 +183,7 @@ test('Прежние банки неизменны, а текущий покры
   assert.deepEqual(new Set(practice.byTopicSkill.keys()), expected);
   const plansTopic = 'n4-plain-forms-and-plans';
   const contrastPairs = new Set(['grammar', 'writing'].map(skill => recoveryPracticeKey(plansTopic, skill)));
-  const newProbes = [...current.questions.values()].filter(question => !kanaBank.questions.has(question.id));
+  const newProbes = [...contrastBank.questions.values()].filter(question => !kanaBank.questions.has(question.id));
   assert.equal(newProbes.length, 4);
   assert.ok(newProbes.every(question => question.topicId === plansTopic && question.independentOnly &&
     !practice.blocks.has(question.id)));
@@ -188,8 +191,9 @@ test('Прежние банки неизменны, а текущий покры
     ['grammar', 'choice', undefined], ['grammar', 'choice', undefined],
     ['writing', 'input', true], ['writing', 'input', true],
   ]);
+  const kanaPair = recoveryPracticeKey('n5-kana-and-input', 'kana');
   for (const key of expected) {
-    assert.equal(pairs.get(key), contrastPairs.has(key) ? 6 : 4, key);
+    assert.equal(pairs.get(key), key === kanaPair ? 20 : contrastPairs.has(key) ? 6 : 4, key);
     if (key.endsWith(':listening')) {
       assert.ok(practice.byTopicSkill.get(key).exercise.audio);
     }
@@ -197,6 +201,59 @@ test('Прежние банки неизменны, а текущий покры
       assert.equal(practice.byTopicSkill.get(key).exercise.spoken, true);
     }
   }
+});
+
+test('Две самостоятельные пробы на каждый из восьми похожих знаков используют раздельные ключи', () => {
+  const { current, editions, practice } = loadRecoveryEditions(knowledge, coverage, registry);
+  const archived = editions.get('recovery-v25');
+  const topicId = 'n5-kana-and-input';
+  const skillId = 'kana';
+  const fresh = new Map([...current.questions].filter(([id]) => !archived.questions.has(id)));
+  const probe = (role, roman) => fresh.get('recovery-n5-kana-confusable-' + role + '-' + roman);
+  const expectations = [
+    ['ne', 'ね', 'れ'], ['re', 'れ', 'ね'], ['nu', 'ぬ', 'め'], ['me', 'め', 'ぬ'],
+    ['shi', 'シ', 'ツ', 'si'], ['tsu', 'ツ', 'シ', 'tu'], ['so', 'ソ', 'ン'], ['n', 'ン', 'ソ'],
+  ];
+  assert.equal(fresh.size, expectations.length * 2);
+  const ordered = [...fresh.values()];
+  for (const [index, [roman, sign, confusable, alternate]] of expectations.entries()) {
+    const reading = probe('read', roman);
+    const typing = probe('type', roman);
+    assert.equal(ordered[index], reading);
+    assert.equal(ordered[index + expectations.length], typing);
+    for (const item of [reading, typing]) {
+      assert.deepEqual([item.topicId, item.skillId, item.level, item.kind, item.independentOnly],
+        [topicId, skillId, 'N5', 'input', true]);
+      assert.equal(item.options, undefined);
+      assert.equal(item.tutorHint, undefined);
+      assert.equal(practice.blocks.has(item.id), false);
+      assert.ok([...practice.blocks.values()].every(block => block.exercise.id !== item.id));
+    }
+    assert.deepEqual(reading.answers, alternate ? [roman, alternate] : [roman]);
+    assert.ok(reading.ja.includes('【' + sign + '】'));
+    assert.match(reading.ja.replace(/【.】/u, ''), /[\p{Script=Hiragana}\p{Script=Katakana}]/u);
+    assert.equal(gradeRecoveryPractice(reading, roman), 'correct');
+    if (alternate) assert.equal(gradeRecoveryPractice(reading, alternate), 'correct');
+    assert.equal(gradeRecoveryPractice(reading, sign), 'incorrect');
+    assert.equal(typing.ja, '');
+    assert.equal(typing.prompt.includes(sign), false);
+    assert.deepEqual(typing.answers, [sign]);
+    assert.equal(gradeRecoveryPractice(typing, sign), 'correct');
+    assert.equal(gradeRecoveryPractice(typing, roman), 'incorrect');
+    assert.equal(gradeRecoveryPractice(typing, confusable), 'incorrect');
+  }
+  for (const role of ['read', 'type']) assert.equal(gradeRecoveryPractice(probe(role, 'n'), 'nn'), 'incorrect');
+  const lesson = practice.byTopicSkill.get(recoveryPracticeKey(topicId, skillId));
+  assert.equal(lesson.exercise.kind, 'choice');
+  const existing = [...archived.questions.values()].find(item => item.topicId === topicId && item.skillId === skillId);
+  const bank = { ...current, questions: new Map([...fresh, [existing.id, existing]]) };
+  const snapshot = { bankVersion: bank.version, skillId, step: 'complete',
+    seenIds: [...bank.questions.keys()], evidence: [], attempts: [] };
+  const start = { action: 'start', skillId, level: 'N5' };
+  const retry = applyRecoveryAction(bank, snapshot, start);
+  assert.equal(retry.state.exerciseId, existing.id);
+  assert.equal(retry.state.practice, true);
+  assert.equal(applyRecoveryAction({ ...bank, questions: fresh }, snapshot, start), null);
 });
 
 test('После исчерпания контроль N4 не возвращается как тренировочный повтор', () => {

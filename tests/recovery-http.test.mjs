@@ -22,7 +22,7 @@ const root = resolve(import.meta.dirname, '..');
 const catalogs = await Promise.all(recoveryTextFiles.map(async file => JSON.parse(await readFile(join(root, 'knowledge', file), 'utf8'))));
 const questions = new Map(catalogs.flatMap(({ questions }) => questions.map(question => [question.id, question])));
 const recoveryPath = 'recovery?skill=';
-const currentVersion = 'recovery-v25';
+const currentVersion = 'recovery-v26';
 
 async function call(server, path, body, method = body === undefined ? 'GET' : 'POST') {
   const response = await fetch(server.url + '/api/' + path, {
@@ -488,7 +488,7 @@ for (const [name, topicId, unlistedAnswer] of [
     checkTopicRecovery({ topicId, oldVersion: 'recovery-v14', oldTopicId: 'n5-adjective-description', unlistedAnswer }));
 }
 
-test('Письмо о планах N4 возобновляет v24 и получает отдельные самостоятельные пробы в v25', async () => {
+test('Письмо о планах N4 возобновляет v24 и получает отдельные самостоятельные пробы в актуальной редакции', async () => {
   const profile = await mkdtemp(join(tmpdir(), 'nihongo-n4-plans-contrast-http-'));
   const knowledge = join(root, 'knowledge');
   const topicId = 'n4-plain-forms-and-plans';
@@ -553,6 +553,97 @@ test('Письмо о планах N4 возобновляет v24 и получ
     assert.deepEqual(view.result.attempts.map(({ status }) => status), ['correct', 'review']);
     const { recovery } = await ok(server, 'progress/export');
     assert.deepEqual(recovery.sessions.map(({ version }) => version), [archived.version, currentVersion, currentVersion]);
+  } finally {
+    await server?.stop();
+    await rm(profile, { recursive: true, force: true, maxRetries: 3 });
+  }
+});
+
+test('Похожие знаки N5 возобновляют v25 и получают новые открытые пробы в v26', async () => {
+  const profile = await mkdtemp(join(tmpdir(), 'nihongo-n5-kana-confusable-http-'));
+  const knowledge = join(root, 'knowledge');
+  const topicId = 'n5-kana-and-input';
+  const skillId = 'kana';
+  const level = 'N5';
+  const path = recoveryPath + skillId + '&' + new URLSearchParams({ level, topic: topicId });
+  const start = { action: 'start', skillId, level, topicId };
+  const course = loadCourse(join(root, 'public', 'course.json'));
+  const registry = loadSourceRegistry(join(knowledge, 'sources.json'));
+  const coverage = loadCourseCoverage(join(knowledge, 'coverage.json'), course, verifyCourseAssessment(course, registry));
+  const { current, editions, practice } = loadRecoveryEditions(knowledge, coverage, registry);
+  const archived = editions.get('recovery-v25');
+  const topicProbes = bank => [...bank.questions.values()].filter(item => item.topicId === topicId && item.skillId === skillId);
+  const old = topicProbes(archived);
+  const fresh = topicProbes(current).filter(item => !archived.questions.has(item.id));
+  let server = await launch(root, profile);
+  try {
+    await server.stop();
+    {
+      using database = new DatabaseSync(join(profile, progressFilename));
+      const saved = openRecoveryProgress(database).record(skillId, archived.version, {
+        requestId: randomUUID(), expectedRevision: 0, signature: JSON.stringify(['start', level, null, topicId]),
+      }, (state, now) => applyRecoveryAction(archived, state, start, now));
+      assert.equal(saved.state.exerciseId, old[0].id);
+    }
+
+    server = await launch(root, profile);
+    const lesson = practice.byTopicSkill.get(topicId + ':' + skillId);
+    const training = await ok(server, 'recovery-practice?block=' + lesson.id);
+    assert.equal(training.block.exercise.id, lesson.exercise.id);
+    assert.equal(training.block.exercise.kind, 'choice');
+    let view = await ok(server, path);
+    assert.equal(view.version, archived.version);
+    assert.equal(view.startVersion, currentVersion);
+    for (const item of old.slice(0, 2)) {
+      assert.equal(view.question.id, item.id);
+      assert.equal(view.question.prompt, item.prompt);
+      view = await apply(server, await answer(server, view, true), 'advance');
+    }
+    assert.equal(view.step, 'complete');
+    assert.equal((await ok(server, path)).target.remaining, 18);
+
+    const startNext = async (status = 200) => {
+      const response = await call(server, 'recovery', command(view, 'start', {
+        level, topicId, version: view.startVersion, revision: view.startRevision,
+      }));
+      assert.equal(response.status, status, JSON.stringify(response.data));
+      return response.data;
+    };
+    view = await startNext();
+    assert.equal(view.version, currentVersion);
+    for (const item of old.slice(2)) {
+      assert.equal(view.question.id, item.id);
+      view = await apply(server, await answer(server, view, true), 'advance');
+    }
+    assert.equal((await ok(server, path)).target.remaining, 16);
+    const answerById = new Map([
+      ['recovery-n5-kana-confusable-read-shi', 'si'], ['recovery-n5-kana-confusable-read-tsu', 'tu'],
+      ['recovery-n5-kana-confusable-read-n', 'n'], ['recovery-n5-kana-confusable-type-n', 'nn'],
+    ]);
+    for (const [index, item] of fresh.entries()) {
+      if (index % 2 === 0) view = await startNext();
+      assert.equal(view.question.id, item.id);
+      assert.equal(view.question.kind, 'input');
+      assert.equal(view.question.practice, false);
+      for (const field of ['answers', 'explanation', 'expected', 'options', 'tutorHint']) {
+        assert.equal(Object.hasOwn(view.question, field), false);
+      }
+      if (index === 0) {
+        const refused = await call(server, 'tutor', { requestId: randomUUID(), exerciseId: item.id, intent: 'hint' });
+        assert.equal(refused.status, 404);
+      }
+      const response = answerById.get(item.id) ?? item.answers[0];
+      view = await apply(server, view, 'answer', { exerciseId: item.id, answer: response });
+      assert.equal(view.feedback.status, response === 'nn' ? 'incorrect' : 'correct');
+      assert.equal(view.feedback.expected, item.answers[0]);
+      view = await apply(server, view, 'advance');
+    }
+    assert.equal(view.step, 'complete');
+    assert.equal((await ok(server, path)).target.remaining, 0);
+    const exhausted = await startNext(409);
+    assert.equal(exhausted.code, 'recovery_exhausted');
+    const { recovery } = await ok(server, 'progress/export');
+    assert.deepEqual(recovery.sessions.map(({ version }) => version), [archived.version, ...Array(9).fill(currentVersion)]);
   } finally {
     await server?.stop();
     await rm(profile, { recursive: true, force: true, maxRetries: 3 });
