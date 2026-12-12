@@ -17,7 +17,8 @@ import { mountSenseiConversation, syncConversationDraftProfile } from './sensei-
 import { mountSenseiVoice } from './sensei-voice.js';
 import { mountSenseiWorkspace } from './sensei-workspace.js';
 import { mountSenseiRepair } from './sensei-repair.js';
-import { mountSenseiSession, readSenseiBudget, senseiSessionHref, studyStep, withSenseiBudget } from './sensei-session.js';
+import { mountSenseiSession, readSenseiBudget, recordSenseiWork, senseiBalance, senseiSessionHref,
+  studyStep, withSenseiBudget } from './sensei-session.js';
 import { mountPhonetics, validPhoneticsId } from './phonetics.js';
 import { cardTypes, cardDirections, cardDetailFields, cardLevels } from './card-format.js';
 import { applyCardFilter, cardFilterControls, collectionControls, readCardFilter } from './card-collection-view.js';
@@ -169,6 +170,8 @@ function heading(kicker, title, description) {
 
 function updateNav() {
   const offlineLink = ['offline', '#/offline', 'Офлайн'];
+  const pending = state ? state.pending.length +
+    Object.values(state.guide ?? {}).reduce((total, guide) => total + (guide.mistakes?.length ?? 0), 0) : 0;
   nav.innerHTML = (course ? [
     ['home', '#/', 'Уроки'],
     ['today', '#/today', 'Сегодня'],
@@ -188,8 +191,8 @@ function updateNav() {
       (page === 'cards' && route.page === 'candidates') ||
       (page === 'library' && ['library-notes', 'library-offline', 'library-written-reviews', 'library-reading-history', 'library-grammar', 'library-search',
         'library-course-materials', 'personal-lessons', 'personal-lessons-offline'].includes(route.page));
-    const count = page === 'review' && state?.pending.length
-      ? ` <span class="nav-count" aria-label="${state.pending.length} заданий">${state.pending.length}</span>`
+    const count = page === 'review' && pending
+      ? ` <span class="nav-count" aria-label="${pending} заданий">${pending}</span>`
       : '';
     return `<a href="${href}"${active ? ' aria-current="page"' : ''}>${label}${count}</a>`;
   }).join('');
@@ -608,8 +611,25 @@ function lessonPage(lesson) {
   <section class="practice" id="practice" aria-label="Упражнения"></section>`;
 }
 
+function guidedReviewPage(lesson) {
+  const guide = state.guide?.[lesson.id];
+  const mistakes = guide?.mistakes ?? [];
+  return `<a class="text-link back" href="#/review">К повторению</a>
+    ${heading('Разбор пошагового урока', lesson.title, 'Здесь можно вернуться к объяснениям после ошибки.')}
+    <section class="practice narrow" aria-label="Разбор ответов">
+      ${mistakes.length ? mistakes.map(({ id, prompt, explanation, delayed }) => `<div class="rule" id="review-${escape(id)}">
+        <h2>${escape(prompt)}</h2>
+        <p>${escape(explanation)}</p>
+        ${delayed || !guide.completedAt ? button(delayed ? guidedTransferLink(lesson.id) : lessonLink(lesson) + '?resume=1',
+          delayed ? 'К отложенной проверке' : 'Продолжить урок', 'outline') : ''}
+      </div>`).join('') : '<p>Здесь пока нет ответов для разбора.</p>'}
+    </section>`;
+}
+
 function reviewPage() {
-  const { batch } = route;
+  const { batch, guidedReview } = route;
+  if (guidedReview) return guidedReviewPage(guidedReview);
+  const guided = course.lessons.filter(lesson => state.guide?.[lesson.id]?.mistakes?.length);
   const cards = `<section class="cards-section narrow" aria-labelledby="cards-title">
     <h2 id="cards-title">Карточки для повторения</h2>
     <div id="cards"></div>
@@ -627,9 +647,14 @@ function reviewPage() {
       ${errors ? practice : cards}`;
   }
   return `${senseiBack()}${heading('Тренировка', 'Повторение ошибок',
-    'Здесь собраны задания после неверных ответов. Верный ответ закрывает задание в очереди.')}
-    ${offline.profileId ? `<div class="actions sensei-repair-entry">${button('#/sensei/review', 'Разобрать ошибки с Sensei', 'outline')}</div>` : ''}
-    ${practice}${cards}`;
+    'Здесь собраны задания после неверных ответов.')}
+    ${guided.length ? `<section class="practice narrow" aria-labelledby="guided-review-title">
+      <h2 id="guided-review-title">Ошибки в пошаговых уроках</h2>
+      <ul>${guided.map(lesson => `<li><a class="text-link" href="#/review?guided=${lesson.id}">${escape(lesson.title)}</a>
+        · заданий для разбора ${format(state.guide[lesson.id].mistakes.length)}</li>`).join('')}</ul>
+    </section>` : ''}
+    ${offline.profileId && state.pending.length ? `<div class="actions sensei-repair-entry">${button('#/sensei/review', 'Разобрать ошибки с Sensei', 'outline')}</div>` : ''}
+    ${guided.length && !state.pending.length ? '' : practice}${cards}`;
 }
 
 function diagnosticPage() {
@@ -1566,27 +1591,42 @@ async function loadStudyActivity(active) {
 function progressPage() {
   const diagnostics = Object.keys(state.diagnostics).length;
   const accuracy = state.attempts ? Math.round(state.correct / state.attempts * 100) + '%' : '—';
+  const { attemptKinds } = state;
+  const guidedAnswers = Object.values(state.guide ?? {}).flatMap(({ mainAnswers, delayedAnswers }) =>
+    [mainAnswers, delayedAnswers].filter(Boolean));
+  const guidedTotal = guidedAnswers.reduce((total, outcomes) =>
+    total + Object.values(outcomes).reduce((sum, count) => sum + count, 0), 0);
   return `${heading('Стартовый маршрут · N5', 'Учебный прогресс',
     'Здесь сохраняются пройденные уроки и результаты заданий.')}
     <div class="stats">
       <div class="stat"><strong>${state.completed.length} / ${course.lessons.length}</strong><span>Уроков пройдено</span></div>
-      <div class="stat"><strong>${format(state.attempts)}</strong><span>Попыток в уроках и их повторении</span></div>
-      <div class="stat"><strong>${accuracy}</strong><span>Верных ответов в этих попытках</span></div>
+      <div class="stat"><strong>${format(state.attempts + guidedTotal)}</strong><span>Ответов в уроках, повторении и отложенных проверках пошаговых уроков</span></div>
+      <div class="stat"><strong>${format(attemptKinds?.diagnostic ?? diagnostics)}</strong><span>Ответов во входной диагностике</span></div>
     </div>
     <section class="learning-entry-progress" id="learning-entry-progress"${learningEntryView?.saved ? '' : ' hidden'}>
       ${learningEntryProfileContent()}
     </section>
     ${studyActivityPanel()}
     ${skillProgressPanel()}
+    <section class="progress-list" aria-labelledby="practice-outcomes"><h2 id="practice-outcomes">Обычные упражнения</h2>
+      ${attemptKinds ? `<p>В уроках — ${format(attemptKinds.lesson)}. При повторении — ${format(attemptKinds.review)}.</p>`
+        : `<p>В уроках и повторении — ${format(state.attempts)}.</p>`}
+      <p>Доля верных ответов в обычных упражнениях — ${accuracy}.</p>
+    </section>
     <section class="progress-list" aria-labelledby="your-lessons"><h2 id="your-lessons">Результаты по урокам</h2>
       ${course.lessons.map(lesson => {
         const guided = state.guide?.[lesson.id];
         if (guided?.step && guided.step !== 'intro') {
           const reinforcement = lessonRouteStatus(guided, 'main');
           const delayed = lessonRouteStatus(guided, 'delayed');
+          const answers = guided.mainAnswers;
           return `<div class="progress-row progress-row-guided">
             <a class="text-link" href="${lessonLink(lesson)}">${escape(lesson.title)}</a>
             <span>${guided.completedAt ? 'Урок пройден' : 'Урок в процессе'}</span>
+            ${answers ? `<p>Ответы в пошаговом уроке. Верно в промежуточных заданиях — ${format(answers.correct)}.
+              Самостоятельных закреплений — ${format(answers.independent)}. С помощью — ${format(answers.assisted)}.
+              С ошибкой — ${format(answers.incorrect)}. На сверке — ${format(answers.review)}.</p>` : ''}
+            ${guided.mistakes?.length ? button('#/review?guided=' + lesson.id, 'Разобрать ошибки урока', 'outline') : ''}
             ${reinforcement || delayed ? `<div>
               ${reinforcement ? `<div>Закрепление — <span>${escape(reinforcement)}</span></div>` : ''}
               ${delayed ? `<div>Через три дня или позже — <span>${escape(delayed)}</span></div>` : ''}
@@ -1603,7 +1643,7 @@ function progressPage() {
     </section>
     <div class="progress-summary">
       <p>Диагностика <strong>${diagnostics} из ${course.diagnostic.length}</strong></p>
-      <p>В очереди повторения <strong>${state.pending.length}</strong></p>
+      <p>В очереди повторения обычных упражнений <strong>${state.pending.length}</strong></p>
       ${button('#/review', 'Открыть повторение', 'outline')}
       ${button('/api/progress/export', 'Скачать историю', 'outline')}
     </div>`;
@@ -1650,8 +1690,15 @@ function senseiSessionPage() {
 }
 
 function senseiSessionBack(budget) {
-  return budget ? `<a class="text-link back sensei-workspace-back" href="${escape(senseiSessionHref(budget))}"
+  return budget ? `<a class="text-link back sensei-workspace-back" href="${escape(senseiSessionHref(senseiBalance(offline.profileId, budget)))}"
     data-sensei-session-back>К занятию Sensei</a>` : '';
+}
+
+function recordSessionAnswer(budget, profileId, exerciseId) {
+  if (!budget || offline.profileId !== profileId) return;
+  recordSenseiWork(profileId, budget, exerciseId);
+  const back = main.querySelector('[data-sensei-session-back]');
+  if (route.sessionBudget === budget && back) back.href = senseiSessionHref(senseiBalance(profileId, budget));
 }
 
 function pronunciationHref(pronunciation, from) {
@@ -1771,6 +1818,8 @@ function readRoute() {
     return { page, exercise, limit: exercise ? null : limit };
   }
   if (page === 'review') {
+    const guidedReview = course.lessons.find(item => item.id === params.get('guided') && guidedLessonIds.has(item.id));
+    if (guidedReview) return { page, guidedReview };
     for (const kind of ['errors', 'cards']) {
       const value = params.get(kind);
       const limit = Number(value);
@@ -1858,6 +1907,9 @@ function render(focus = true) {
     const budget = readSenseiBudget(new URLSearchParams(location.hash.split('?')[1]), 'session');
     if (budget.duration !== null && budget.remaining !== null) route.sessionBudget = budget;
   }
+  const { sessionBudget } = route;
+  const sessionProfile = offline.profileId;
+  const onAnswer = sessionBudget ? exerciseId => recordSessionAnswer(sessionBudget, sessionProfile, exerciseId) : undefined;
   const pages = { home, plan: planPage, today: todayPage, coverage: coveragePage, review: reviewPage, lesson: lessonPage, diagnostic: diagnosticPage,
     progress: progressPage, cards: cardLibraryPage, candidates: candidatePage, offline: offlinePage,
     library: knowledgeLibraryPage, 'library-notes': annotationsPage, 'library-offline': offlineReadingPage,
@@ -1869,10 +1921,12 @@ function render(focus = true) {
     'personal-lessons': personalLessonsPage, 'personal-lessons-offline': offlinePersonalLessonsPage,
     foundations: foundationsPage, transfers: foundationsPage, recovery: recoveryPage, 'recovery-practice': recoveryPracticePage,
     phonetics: phoneticsPage, sensei: senseiPage, 'sensei-repair': senseiRepairPage, 'sensei-session': senseiSessionPage };
-  const exercises = page === 'review' ? batch?.kind !== 'cards' :
+  const hasGuidedMistakes = Object.values(state?.guide ?? {}).some(guide => guide.mistakes?.length);
+  const exercises = page === 'review' ? !route.guidedReview && batch?.kind !== 'cards' &&
+    (batch || !hasGuidedMistakes || state.pending.length) :
     page === 'diagnostic' || (page === 'lesson' && !route.guided && !route.dialogue && !route.conversation);
   round = exercises ? createRound(page, lesson) : null;
-  cardsView = page === 'review' && batch?.kind !== 'errors'
+  cardsView = page === 'review' && !route.guidedReview && batch?.kind !== 'errors'
     ? { data: null, answer: null, review: null, correction: null, undo: null, notice: '', error: '',
         busy: true, batch, cardIds: null, ratedInBatch: new Set() } : null;
   cardLibrary = page === 'cards'
@@ -1918,7 +1972,7 @@ function render(focus = true) {
   if (round) renderPractice();
   if (route.guided) {
     closeLessonRoute = mountLessonRoute(main.querySelector('#lesson-route'), {
-      lesson, part: route.guided, resume: route.resume, profileId: offline.profileId, request, escape, glossaryButton, feedbackSource,
+      lesson, part: route.guided, resume: route.resume, profileId: offline.profileId, request, escape, glossaryButton, feedbackSource, onAnswer,
       profileChanged: () => loadAppSession().catch(() => {}),
       updateState(value) {
         state = value;
@@ -1999,13 +2053,13 @@ function render(focus = true) {
   if (page === 'recovery') {
     closeRecovery = mountRecovery(main.querySelector('#recovery-workspace'), {
       skillId: route.skillId, preferredLevel: route.preferredLevel, preferredTopic: route.preferredTopic,
-      profileId: offline.profileId, request, escape, feedbackSource,
+      profileId: offline.profileId, request, escape, feedbackSource, onAnswer,
       profileChanged: () => loadAppSession().catch(() => {}),
     });
   }
   if (page === 'recovery-practice') {
     closeRecoveryPractice = mountRecoveryPractice(main.querySelector('#recovery-practice-workspace'), {
-      blockId: route.blockId, showExample: route.showExample, profileId: offline.profileId, request, escape, glossaryButton, feedbackSource,
+      blockId: route.blockId, showExample: route.showExample, profileId: offline.profileId, request, escape, glossaryButton, feedbackSource, onAnswer,
       profileChanged: () => loadAppSession().catch(() => {}),
     });
   }
@@ -2446,6 +2500,7 @@ function recordFoundationDraft(control) {
 async function answerFoundation(active, answer) {
   if (!active?.round || !foundationsCurrent(active) || active.round.feedback) return;
   const { round, workspace, profileId } = active;
+  const { sessionBudget } = route;
   const question = round.items[round.index];
   const attempt = foundationAttempt(active);
   if (!question || attempt.pending?.busy) return;
@@ -2489,6 +2544,7 @@ async function answerFoundation(active, answer) {
     if (typeof data.result?.correct !== 'boolean' || !Array.isArray(data.solvedIds)) {
       throw new Error('Сервер не подтвердил результат.');
     }
+    recordSessionAnswer(sessionBudget, profileId, question.id);
     data.solvedIds.forEach(id => workspace.solved.add(id));
     if (current()) {
       if (pending.checkVersion) {
@@ -2914,6 +2970,8 @@ async function handleCards(control) {
 
   const [card] = availableCards(active);
   const revealing = action === 'card-reveal';
+  const { sessionBudget } = route;
+  const profileId = offline.profileId;
   active.error = '';
   active.notice = '';
   if (!revealing && !active.review) {
@@ -2940,6 +2998,7 @@ async function handleCards(control) {
       active.answer = data.answer;
       active.answerDetails = data.details;
     } else {
+      recordSessionAnswer(sessionBudget, profileId, card.id);
       if (active.batch) {
         active.ratedInBatch.add(card.id);
         active.cardIds = active.cardIds.filter(id => id !== card.id);
@@ -7864,6 +7923,9 @@ main.addEventListener('submit', async event => {
   if (submit.disabled) return;
   const active = round;
   const answer = new FormData(form).get('answer');
+  const { sessionBudget } = route;
+  const profileId = offline.profileId;
+  const exerciseId = active.items[active.index].id;
   const timer = answerTimer;
   if (active.request?.answer === answer) timer?.pause();
   else active.request = { answer, id: crypto.randomUUID(), activeAnswerMs: timer?.take() };
@@ -7876,12 +7938,13 @@ main.addEventListener('submit', async event => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         requestId: active.request.id,
-        exerciseId: active.items[active.index].id,
+        exerciseId,
         mode: active.mode,
         answer,
         activeAnswerMs: active.request.activeAnswerMs,
       }),
     });
+    recordSessionAnswer(sessionBudget, profileId, exerciseId);
     state = data.state;
     updateNav();
     if (round === active) {

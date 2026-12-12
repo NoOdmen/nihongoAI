@@ -136,6 +136,9 @@ test('Четыре шага, сохранение места, повтор за�
     assert.equal(result.feedback.source.chapterId, lessonId);
     assert.equal(Date.parse(result.progress.dueAt) - Date.parse(result.progress.completedAt), 72 * hour);
     assert.ok(result.state.completed.includes(lessonId));
+    assert.deepEqual(result.state.attemptKinds, { diagnostic: 0, lesson: 3, review: 0 });
+    assert.deepEqual(result.state.guide[lessonId].mainAnswers,
+      { correct: 6, independent: 1, assisted: 1, incorrect: 0, review: 0 });
     assert.equal((await ok(server, 'lesson-route', { ...finish, activeAnswerMs: 20_000 })).revision, result.revision);
     const schedule = (await ok(server, 'transfers')).schedule.filter(item => item.lessonId === lessonId);
     assert.equal(schedule.length, 1);
@@ -158,6 +161,7 @@ test('Четыре шага, сохранение места, повтор за�
     assert.equal(retry.step, 'delayed');
     assert.equal(retry.progress.delayed, null);
     assert.equal(retry.feedback.status, 'incorrect');
+    assert.deepEqual(retry.state.guide[lessonId].mistakes.map(({ id }) => id), [delayed.content.question.id]);
     assert.equal(Object.hasOwn(retry.content, 'hint'), false);
     assert.equal((await ok(server, 'lesson-route', wrongTime)).revision, retry.revision);
     assert.deepEqual((await ok(server, 'study-activity')).days.flatMap(day => day.delayedChecks ?? []), [
@@ -180,6 +184,9 @@ test('Четыре шага, сохранение места, повтор за�
       answer: '図書館の前で五時に会いましょう。', activeAnswerMs: 8_050,
     });
     assert.equal(final.progress.delayed, 'assisted');
+    assert.deepEqual(final.state.guide[lessonId].delayedAnswers,
+      { correct: 0, independent: 0, assisted: 1, incorrect: 1, review: 0 });
+    assert.deepEqual(final.state.guide[lessonId].mistakes, []);
     assert.equal(final.step, 'delayed-complete');
     assert.ok(!(await ok(server, 'study-plan?mode=today')).steps.some(step => step.kind === 'transfers'));
     const after = await ok(server, 'progress/export');

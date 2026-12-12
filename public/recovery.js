@@ -6,7 +6,7 @@ const levels = ['N5', 'N4', 'N3', 'N2', 'N1'];
 const timestamp = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium', timeStyle: 'short' });
 const speakingNote = '<p class="meta">Оценка содержания устного ответа. Произношение не оценивается.</p>';
 
-export function mountRecovery(root, { skillId, preferredLevel, preferredTopic, profileId, request, escape, feedbackSource, profileChanged }) {
+export function mountRecovery(root, { skillId, preferredLevel, preferredTopic, profileId, request, escape, feedbackSource, profileChanged, onAnswer }) {
   const params = new URLSearchParams();
   if (skillId) params.set('skill', skillId);
   if (skillId && preferredTopic && levels.includes(preferredLevel)) {
@@ -374,6 +374,7 @@ export function mountRecovery(root, { skillId, preferredLevel, preferredTopic, p
       });
       if (!current()) return;
       view.data = validate(data);
+      if (['answer', 'speak'].includes(view.pending.action)) onAnswer?.(view.pending.exerciseId);
       if (view.pending.action === 'start') nextPreferredLevel = null;
       view.pending = null;
       view.draft = '';

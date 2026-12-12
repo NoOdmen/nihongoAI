@@ -69,7 +69,7 @@ function lessonStepList(step) {
 }
 
 export function mountLessonRoute(root, { lesson, part, resume, profileId, request, escape, glossaryButton, feedbackSource,
-  profileChanged, updateState }) {
+  profileChanged, updateState, onAnswer }) {
   const params = new URLSearchParams({ lesson: lesson.id, part });
   const path = 'lesson-route?' + params;
   const controller = new AbortController();
@@ -359,6 +359,7 @@ export function mountLessonRoute(root, { lesson, part, resume, profileId, reques
         signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]), body: JSON.stringify(view.pending) });
       if (!current()) return;
       view.data = validated(data);
+      if (name === 'answer') onAnswer?.(content.question.id);
       view.pending = null;
       if (name === 'hint' && answerTiming) answerTiming.awaitingInput = true;
       const changed = step !== data.step || content?.question?.id !== data.content?.question?.id;

@@ -235,6 +235,16 @@ try {
   await page.goto(server.url + '/#/progress');
   await page.getByText('Справился самостоятельно позже', { exact: true }).waitFor();
   await page.getByText('Выполнено с помощью', { exact: true }).waitFor();
+  const totalAnswers = page.locator('.stat').filter({ hasText: 'Ответов в уроках, повторении и отложенных проверках пошаговых уроков' });
+  assert.equal(await totalAnswers.locator('strong').innerText(), '11');
+  await page.getByText(/С ошибкой — 3\./u).waitFor();
+  await page.getByRole('link', { name: 'Разобрать ошибки урока', exact: true }).click();
+  await heading('Как по-японски «библиотека»?').waitFor();
+  await page.getByText('図書館（としょかん） означает «библиотека».', { exact: true }).waitFor();
+  await assertNoOverflow();
+  await page.getByRole('link', { name: 'К повторению', exact: true }).click();
+  await heading('Ошибки в пошаговых уроках').waitFor();
+  await page.goto(server.url + '/#/progress');
   const delayedSummary = page.locator('[data-study-activity-delayed-checks]');
   await delayedSummary.getByText('Отложенные проверки: 1', { exact: true }).waitFor();
   await delayedSummary.getByText(/Самостоятельно — 1/u).waitFor();

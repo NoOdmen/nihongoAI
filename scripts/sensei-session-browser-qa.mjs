@@ -21,8 +21,10 @@ const button = (page, name) => page.getByRole('button', { name, exact: true });
 const sessionNext = page => page.locator('#sensei-session [data-sensei-session-next]');
 const duration = (page, minutes) => page.locator(`#sensei-session [data-sensei-duration="${minutes}"]`);
 
-async function api(segment) {
-  const response = await fetch(server.url + '/api/' + segment);
+async function api(segment, body) {
+  const response = await fetch(server.url + '/api/' + segment, body === undefined ? undefined : {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  });
   assert.equal(response.status, 200, segment);
   return response.json();
 }
@@ -92,7 +94,7 @@ async function useLimitedStep(page, target, count, minutes, remaining) {
   await use(sessionNext(page));
 }
 
-async function answer(panel, prompt, value, position) {
+async function answer(panel, prompt, value, position, retry = false) {
   const question = panel.getByRole('heading', { name: prompt, exact: true });
   await question.waitFor();
   await panel.getByText(position, { exact: true }).waitFor();
@@ -103,7 +105,12 @@ async function answer(panel, prompt, value, position) {
     await choice.focus();
     await choice.press('Space');
   }
-  await use(panel.getByRole('button', { name: 'Проверить ответ', exact: true }));
+  const submit = panel.getByRole('button', { name: 'Проверить ответ', exact: true });
+  await use(submit);
+  if (retry) {
+    await panel.locator('#form-error').filter({ hasText: /Связь с NihongoAI потеряна/u }).waitFor();
+    await use(submit);
+  }
   await panel.locator('.feedback-title').getByText('Верно', { exact: true }).waitFor();
 }
 
@@ -129,10 +136,34 @@ async function diagnosticScenario(page, questions) {
   assert.equal(short.steps[0].limit, 2);
   assert.equal(short.steps[0].minutes, 4);
   await assertWidth(page, 320);
-  await useLimitedStep(page, '#/diagnostic', 2, 5, 1);
+  const before = await api('progress/export');
+  for (let visit = 0; visit < 2; visit++) {
+    await useLimitedStep(page, '#/diagnostic', 2, 5, 5);
+    await heading(page, 'Входная диагностика').waitFor();
+    if (visit === 1) await page.reload();
+    await use(page.locator('[data-sensei-session-back]'));
+    await assertSessionBudget(page, 5, 5);
+  }
+  assert.deepEqual(await api('progress/export'), before);
+  const secondTab = await page.context().newPage();
+  await secondTab.goto(server.url + '/' + await sessionNext(page).getAttribute('href'));
+  await heading(secondTab, 'Входная диагностика').waitFor();
+  await useLimitedStep(page, '#/diagnostic', 2, 5, 5);
   await heading(page, 'Входная диагностика').waitFor();
   const practice = page.locator('#practice');
-  await answer(practice, questions[0].prompt, 'は・です', 'Задание 1 из 2');
+  const submissions = [];
+  await page.route('**/api/attempts', async interception => {
+    submissions.push(interception.request().postDataJSON().requestId);
+    if (submissions.length > 1) return interception.continue();
+    const accepted = await interception.fetch();
+    assert.equal(accepted.status(), 200);
+    await interception.abort('connectionreset');
+  });
+  await answer(practice, questions[0].prompt, 'は・です', 'Задание 1 из 2', true);
+  await use(secondTab.locator('[data-sensei-session-back]'));
+  await assertSessionBudget(secondTab, 5, 3);
+  await secondTab.close();
+  assert.equal(submissions[0], submissions[1]);
   await assertWidth(page, 320);
   await use(button(page, 'Дальше'));
   await answer(practice, questions[1].prompt, 'を', 'Задание 2 из 2');
@@ -155,7 +186,7 @@ async function diagnosticScenario(page, questions) {
   const expanded = await assertSessionBudget(page, 10, 10, { reset: true });
   assert.equal(expanded.steps[0].kind, 'diagnostic');
   assert.equal(expanded.steps[0].limit, 1);
-  await useLimitedStep(page, '#/diagnostic', 1, 10, 8);
+  await useLimitedStep(page, '#/diagnostic', 1, 10, 10);
   await heading(page, questions[2].prompt).waitFor();
   await practice.getByText('Задание 1 из 1', { exact: true }).waitFor();
   assert.deepEqual(await api('progress/export'), exportBefore);
@@ -175,7 +206,7 @@ async function foundationsScenario(page) {
   assert.equal(plan.steps[0].limit, 2);
   assert.equal(plan.steps[0].minutes, 4);
   await assertWidth(page, 1280);
-  await useLimitedStep(page, '#/foundations', 2, 5, 1);
+  await useLimitedStep(page, '#/foundations', 2, 5, 5);
   const practice = page.locator('#foundation-practice');
   const total = units.reduce((sum, unit) => sum + unit.exercises.length, 0);
   await answer(practice, first.prompt, 'あ', `Решено 0 из ${total}`);
@@ -205,11 +236,46 @@ async function foundationsScenario(page) {
   assert.equal(await norm(20).getAttribute('aria-pressed'), 'true');
 }
 
+async function guidedScenario(page, questions) {
+  for (const question of questions) {
+    const { result } = await api('attempts', {
+      requestId: crypto.randomUUID(), exerciseId: question.id, mode: 'diagnostic', answer: question.answers[0],
+    });
+    assert.equal(result.correct, true);
+  }
+  await openSession(page);
+  let plan = await assertSessionBudget(page, 60, 60);
+  assert.equal(plan.steps[0].lessonId, 'meeting-plans');
+  const lesson = page.locator('#lesson-route');
+  const back = page.locator('[data-sensei-session-back]');
+  for (let visit = 0; visit < 2; visit++) {
+    await use(sessionNext(page));
+    await lesson.getByRole('heading', { name: 'Маршрут урока', exact: true }).waitFor();
+    await use(back);
+    await assertSessionBudget(page, 60, 60);
+  }
+  await use(sessionNext(page));
+  await use(button(page, 'Начать урок'));
+  await use(button(page, 'Проверить слова'));
+  await use(back);
+  plan = await assertSessionBudget(page, 60, 60);
+  assert.equal(plan.steps[0].resume, true);
+  await use(sessionNext(page));
+  await lesson.getByRole('heading', { name: 'Проверка слов', exact: true }).waitFor();
+  await lesson.getByRole('radio', { name: '図書館', exact: true }).check();
+  await use(button(page, 'Проверить ответ'));
+  await lesson.getByText('Верно', { exact: true }).waitFor();
+  await use(back);
+  await assertSessionBudget(page, 60, 53);
+  await assertWidth(page, 390);
+}
+
 try {
   execFileSync(process.execPath, [join(root, 'scripts', 'build.mjs'), build], { stdio: 'inherit' });
   const { diagnostic } = JSON.parse(await readFile(join(build, 'public', 'course.json'), 'utf8'));
   browser = await chromium.launch({ executablePath: process.env.NIHONGO_BROWSER, headless: true });
-  for (const [width, scenario] of [[320, page => diagnosticScenario(page, diagnostic)], [1280, foundationsScenario]]) {
+  for (const [width, scenario] of [[320, page => diagnosticScenario(page, diagnostic)],
+    [390, page => guidedScenario(page, diagnostic)], [1280, foundationsScenario]]) {
     server = await launch(build, join(workspace, `profile-${width}`));
     const context = await browser.newContext({ viewport: { width, height: 900 } });
     try {
@@ -224,7 +290,7 @@ try {
     }
   }
   assert.deepEqual(errors, []);
-  console.log('Занятие Sensei проверено в Chromium на 320 и 1280 px: диагностика, основы, остаток, новый бюджет и отдельная норма.');
+  console.log('Занятие Sensei проверено на 320, 390 и 1280 px. Пустые возвраты, повтор подтверждения и первая попытка в пошаговом уроке меняют остаток согласно результату.');
 } finally {
   await browser?.close();
   await server?.stop();

@@ -10,7 +10,7 @@ const feedbackLabels = {
 const dateFormat = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium', timeStyle: 'short' });
 const speakingNote = '<p class="meta">Оценка содержания устного ответа. Произношение не оценивается.</p>';
 
-export function mountRecoveryPractice(root, { blockId, showExample, profileId, request, escape, glossaryButton, feedbackSource, profileChanged }) {
+export function mountRecoveryPractice(root, { blockId, showExample, profileId, request, escape, glossaryButton, feedbackSource, profileChanged, onAnswer }) {
   const controller = new AbortController();
   const path = 'recovery-practice?' + new URLSearchParams({ block: blockId });
   const view = { data: null, stage: 'learn', busy: false, error: '', draft: '', pending: null, heard: false, playbackMeasure: null };
@@ -263,6 +263,7 @@ export function mountRecoveryPractice(root, { blockId, showExample, profileId, r
       });
       if (!current()) return;
       view.data = checked(data);
+      onAnswer?.(view.pending.exerciseId);
       view.pending = null;
       view.draft = '';
       view.heard = false;
