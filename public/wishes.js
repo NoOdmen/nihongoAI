@@ -1,4 +1,5 @@
 import { lessonText, lessonVocabulary } from './lesson-sound.js';
+import { assessmentDetails } from './answer-assessment.js';
 import { createAnswerDraft } from './answer-draft.js';
 import { practiceTopicById, practiceTopics } from './practice-topics.js';
 import { nextStudyDate, readSenseiBudget, senseiSessionHref, withSenseiBudget } from './sensei-session.js';
@@ -160,8 +161,11 @@ export function mountWishes(root, { profileId, sessionContext, refreshSession, r
     const showAnswer = feedback.status !== 'skipped';
     return `<div class="feedback${feedback.status === 'incorrect' ? ' incorrect' : ''}">
       <h3 tabindex="-1">${feedbackLabels[feedback.status]}</h3>
+      ${showAnswer ? assessmentDetails({ entered: feedback.entered }, escape) : ''}
       ${showAnswer && feedback.expected
-        ? `<p class="prompt-ja wishes-ja"${japaneseLang(feedback.expected)}>${escape(feedback.expected)}</p>` : ''}
+        ? `${typeof feedback.entered === 'string' ? '<p>Образец ответа</p>' : ''}
+          <p class="prompt-ja wishes-ja"${japaneseLang(feedback.expected)}>${escape(feedback.expected)}</p>` : ''}
+      ${feedback.writingNote ? `<p>${escape(feedback.writingNote)}</p>` : ''}
       ${feedback.explanation ? `<p>${escape(feedback.explanation)}</p>` : ''}
       ${showAnswer && feedback.transcript
         ? `<p>Расшифровка</p><p class="prompt-ja wishes-ja" lang="ja">${escape(feedback.transcript)}</p>` : ''}
@@ -192,8 +196,10 @@ export function mountWishes(root, { profileId, sessionContext, refreshSession, r
         <p><strong>${feedbackLabels[row.status]}</strong></p>
         <p>${escape(row.prompt)}</p>
         ${row.ja ? `<p class="wishes-ja" lang="ja">${escape(row.ja)}</p>` : ''}
+        ${assessmentDetails({ entered: row.entered }, escape)}
         ${row.expected ? `<p>Образец ответа</p>
           <p class="wishes-ja"${japaneseLang(row.expected)}>${escape(row.expected)}</p>` : ''}
+        ${row.writingNote ? `<p>${escape(row.writingNote)}</p>` : ''}
         ${row.explanation ? `<p>${escape(row.explanation)}</p>` : ''}
       </li>`).join('')}</ol>
     </details>`;
