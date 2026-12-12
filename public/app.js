@@ -8344,7 +8344,8 @@ function loadAppSession() {
         candidateView.limitDraft = undefined;
         renderCandidates(candidateView);
       }
-      if (closeTutorHybrid || closeWishes || closePreparation) render(false);
+      if (closeTutorHybrid || closePreparation) render(false);
+      else closeWishes?.refresh();
     }
     syncWorkloadLevel(planView);
     if (profileId) registerOfflineWorker();

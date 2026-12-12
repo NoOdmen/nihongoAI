@@ -14,18 +14,26 @@ function storageSet(key, value) {
   } catch { return false; }
 }
 
-export function createAnswerDraft(binding, request, legacyText = '') {
+export function createAnswerDraft(binding, request, legacyText = '', { onStale } = {}) {
   const { profileId, version, mode, exerciseId } = binding;
-  const key = JSON.stringify(['nihongo-answer-draft', profileId, mode, exerciseId]);
-  const cached = storageGet(key);
-  const sameVersion = cached?.version === version && typeof cached.text === 'string';
   const { attemptContext, ...query } = binding;
-  const endpoint = 'answer-draft?' + new URLSearchParams(query);
-  let text = sameVersion ? cached.text : legacyText;
-  let revision = sameVersion ? cached.revision : null;
-  let generation = sameVersion ? cached.generation : null;
-  let dirty = sameVersion ? cached.dirty : Boolean(text);
-  let archived = sameVersion ? cached.archived : cached?.text || cached?.archived;
+  const practice = mode === 'practice';
+  const identity = ['nihongo-answer-draft', profileId, mode, ...(practice ? [binding.lessonId] : []), exerciseId];
+  // The unversioned practice key points to a copy-only fallback. Active writes use the full scope.
+  const latestKey = JSON.stringify(identity);
+  const key = practice ? JSON.stringify([...identity, version, attemptContext]) : latestKey;
+  const cached = storageGet(key);
+  const previous = practice && !cached ? storageGet(latestKey) : undefined;
+  const previousDraft = previous && typeof previous.version === 'string' && typeof previous.attemptContext === 'string'
+    ? storageGet(JSON.stringify([...identity, previous.version, previous.attemptContext])) : undefined;
+  const sameBinding = cached?.version === version && typeof cached.text === 'string';
+  const endpoint = 'answer-draft?' + new URLSearchParams(practice ? binding : query);
+  const cacheBinding = practice ? { version, attemptContext } : { version };
+  let text = sameBinding ? cached.text : legacyText;
+  let revision = sameBinding ? cached.revision : null;
+  let generation = sameBinding ? cached.generation : null;
+  let dirty = sameBinding ? cached.dirty : Boolean(text);
+  let archived = sameBinding ? cached.archived : cached?.text || cached?.archived || previousDraft?.text || previousDraft?.archived;
   let local = Boolean(cached);
   let remote;
   let available = true;
@@ -33,7 +41,11 @@ export function createAnswerDraft(binding, request, legacyText = '') {
   let answeredElsewhere = false;
   let disconnected = false;
   let stale = false;
+  let reportedStale = false;
+  let reportedReopen = false;
+  let retireAfterComposition;
   let saving = false;
+  let refreshAfterSave = false;
   let loading = false;
   let composing = false;
   let closed = false;
@@ -44,13 +56,17 @@ export function createAnswerDraft(binding, request, legacyText = '') {
   const events = new AbortController();
 
   function cache() {
-    local = storageSet(key, text || archived || dirty ? { version, text, revision, generation, dirty, archived } : null);
+    const item = text || archived || dirty ? { ...cacheBinding, text, revision, generation, dirty, archived } : null;
+    local = storageSet(key, item);
+    if (practice && local && item) storageSet(latestKey, cacheBinding);
   }
 
   function render() {
     if (!elements?.field.isConnected || accepted) return;
     const { status, details, previous, keep, use, reload } = elements;
-    const message = stale ? 'Профиль обновился. Скопируйте ответ и обновите страницу.' : answeredElsewhere ? 'Ответ уже принят в другом окне. Откройте текущий шаг.' :
+    const message = stale ? 'Профиль обновился. Скопируйте ответ и обновите страницу.' :
+      practice && available === false ? 'Задание изменилось. Откройте текущий шаг.' :
+      answeredElsewhere ? 'Ответ уже принят в другом окне. Откройте текущий шаг.' :
       conflict ? 'Черновик изменился в другом окне или задании.' : saving ? 'Сохраняем черновик…' :
       text ? dirty || disconnected ? local ? 'Черновик сохранён в этом браузере.' : 'Черновик находится в этом окне.'
         : 'Черновик сохранён в общем профиле.' : '';
@@ -72,6 +88,25 @@ export function createAnswerDraft(binding, request, legacyText = '') {
     if (elements?.field.isConnected && !composing && elements.field.value !== text) elements.field.value = text;
   }
 
+  function retireQuestion(reopen = false) {
+    if (practice && composing) {
+      retireAfterComposition = { reopen };
+      return;
+    }
+    retireAfterComposition = undefined;
+    clearTimeout(timer);
+    answeredElsewhere = true;
+    if (dirty || practice) archived = text || archived;
+    apply('');
+    dirty = false;
+    cache();
+    if (!closed && (reopen ? !reportedReopen : !reportedStale)) {
+      reportedStale = true;
+      reportedReopen ||= reopen;
+      onStale?.({ reopen });
+    }
+  }
+
   function schedule() {
     clearTimeout(timer);
     if (!conflict && !answeredElsewhere && dirty && revision !== null && writer) {
@@ -81,28 +116,34 @@ export function createAnswerDraft(binding, request, legacyText = '') {
   }
 
   async function refresh() {
-    if (!writer || accepted || closed || loading || saving || composing) return;
+    if (!writer || accepted || closed || loading || composing) return;
+    if (saving) {
+      refreshAfterSave = practice;
+      return;
+    }
     loading = true;
     try {
       const { draft, available: writable } = await request(endpoint, { signal: AbortSignal.timeout(6000) });
-      if (accepted || closed || composing) return;
+      if (accepted || composing || (closed && (!practice || !dirty || storageGet(key)?.text !== text))) return;
       if (!Number.isSafeInteger(draft?.revision) || !Number.isSafeInteger(draft.generation) ||
           !(draft.text === null || typeof draft.text === 'string')) return;
-      if (remote && draft.revision < remote.revision) return;
-      const receivedAfterAnswer = remote && generation !== null && draft.generation > generation;
+      const receivedAfterAnswer = (remote || practice) && generation !== null && draft.generation > generation;
+      if (remote && draft.revision < remote.revision && !(practice && writable === false)) return;
       remote = draft;
       available = writable;
       disconnected = false;
       archived ||= draft.previousText;
-      if (receivedAfterAnswer) {
-        answeredElsewhere = true;
-        if (dirty) archived = text || archived;
-        apply('');
-        dirty = false;
-        cache();
+      const reopen = practice && writable === true && (receivedAfterAnswer || answeredElsewhere);
+      if (receivedAfterAnswer || reopen || (practice && writable === false)) {
+        if (reopen) {
+          revision = draft.revision;
+          generation = draft.generation;
+        }
+        retireQuestion(reopen);
         return;
       }
       if (!dirty || text === (draft.text ?? '') && (generation === draft.generation || generation === null)) {
+        if (practice && text && text !== draft.text) archived = text;
         apply(draft.text);
         revision = draft.revision;
         generation = draft.generation;
@@ -117,7 +158,11 @@ export function createAnswerDraft(binding, request, legacyText = '') {
       }
       cache();
       schedule();
-    } catch {
+    } catch (error) {
+      if (practice && !closed && ['stale_session', 'profile_changed'].includes(error.code)) {
+        stale = true;
+        retireQuestion();
+      }
       disconnected = true;
     } finally {
       loading = false;
@@ -127,7 +172,7 @@ export function createAnswerDraft(binding, request, legacyText = '') {
 
   async function save() {
     clearTimeout(timer);
-    if (stale || !dirty || saving || conflict || answeredElsewhere || accepted || revision === null) return;
+    if (stale || (practice && composing) || !dirty || saving || conflict || answeredElsewhere || accepted || revision === null) return;
     saving = true;
     const sent = text;
     render();
@@ -136,6 +181,7 @@ export function createAnswerDraft(binding, request, legacyText = '') {
       const { draft } = await request('answer-draft', {
         method: 'PUT', keepalive: true, headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ...query, attemptContext, revision, text: sent || null, writer }),
+        ...(practice ? { signal: AbortSignal.timeout(6000) } : {}),
       });
       if (accepted || answeredElsewhere) return;
       if (remote && draft.revision < remote.revision) {
@@ -147,14 +193,22 @@ export function createAnswerDraft(binding, request, legacyText = '') {
       remote = draft;
       dirty = text !== sent;
       disconnected = false;
-      if (!closed || storageGet(key)?.text === text) cache();
+      const current = storageGet(key);
+      if (!closed || (current?.text === text && (!practice || current?.attemptContext === attemptContext))) cache();
     } catch (error) {
       stale = error.code === 'stale_session';
+      if (practice && !closed && (stale || error.code === 'profile_changed' || error.code === 'stale_question')) {
+        stale ||= error.code === 'profile_changed';
+        available = false;
+        retireQuestion();
+      }
       reread = !stale && error.status === 409;
       disconnected = true;
     } finally {
       saving = false;
-      if (reread && !closed) void refresh();
+      const readAgain = reread || refreshAfterSave;
+      refreshAfterSave = false;
+      if (readAgain && !answeredElsewhere && !closed) void refresh();
       else if (!disconnected) schedule();
       render();
     }
@@ -192,8 +246,14 @@ export function createAnswerDraft(binding, request, legacyText = '') {
       reload: panel.querySelector('[data-draft-reload]') };
     field.value = text;
     field.addEventListener('compositionstart', () => { composing = true; }, options);
-    field.addEventListener('compositionend', () => { composing = false; changed(field); }, options);
-    field.addEventListener('input', event => { if (!composing && !event.isComposing) changed(field); }, options);
+    field.addEventListener('compositionend', () => {
+      composing = false;
+      changed(field);
+      if (retireAfterComposition) retireQuestion(retireAfterComposition.reopen);
+    }, options);
+    field.addEventListener('input', event => {
+      if (!composing && !event.isComposing && (!practice || !answeredElsewhere)) changed(field);
+    }, options);
     elements.copy.addEventListener('click', () => {
       const { previous, status } = elements;
       previous.focus();
@@ -225,7 +285,7 @@ export function createAnswerDraft(binding, request, legacyText = '') {
     render();
   }
 
-  window.addEventListener('focus', refresh, { signal: events.signal });
+  if (!practice) window.addEventListener('focus', refresh, { signal: events.signal });
   window.addEventListener('online', refresh, { signal: events.signal });
   window.addEventListener('pagehide', () => void save(), { signal: events.signal });
   void refresh();
@@ -233,15 +293,26 @@ export function createAnswerDraft(binding, request, legacyText = '') {
   return {
     attach,
     blocksSubmit: () => composing || answeredElsewhere,
+    isComposing: () => composing,
+    unavailable: () => answeredElsewhere,
+    textForCopy: () => text || archived,
     receipt: () => writer ? { profileId, revision, generation, writer } : undefined,
     refresh,
     accepted(answer) {
       accepted = true;
       clearTimeout(timer);
       const current = storageGet(key);
-      if (current?.version === version && current.text === answer) {
-        storageSet(key, current.archived ? { version, text: '', revision: null, generation: null, dirty: false, archived: current.archived } : null);
-      }
+      if (current?.version !== version || (practice && current.attemptContext !== attemptContext)) return;
+      const clearText = current.text === answer;
+      const remainingArchive = practice && current.archived === answer ? undefined : current.archived;
+      if (!clearText && remainingArchive === current.archived) return;
+      const remaining = clearText
+        ? { ...cacheBinding, text: '', revision: null, generation: null, dirty: false, archived: remainingArchive }
+        : { ...current, archived: remainingArchive };
+      const keep = remaining.text || remaining.archived || remaining.dirty;
+      storageSet(key, keep ? remaining : null);
+      const latest = practice && storageGet(latestKey);
+      if (latest?.attemptContext === attemptContext && latest?.version === version && !keep) storageSet(latestKey, null);
     },
     close() {
       closed = true;
