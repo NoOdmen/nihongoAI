@@ -6417,6 +6417,31 @@ function glossaryEntry(entry, draftIndex) {
   </li>`;
 }
 
+function glossaryKanjiExample(example) {
+  const { source } = example;
+  const lesson = course.lessons.find(item => item.id === source.lessonId);
+  const title = source.lessonTitle || lesson?.title || '';
+  return `<li data-glossary-kanji-example>
+    <p>${cardText(example.meaning)}</p>
+    <dl class="glossary-kanji-terms">
+      <dt>Чтение знака в этом слове</dt><dd>${jp(example.reading)}</dd>
+      <dt>Слово и его чтение</dt><dd>${jp(example.term)} · ${jp(example.wordReading)}</dd>
+    </dl>
+    <p class="meta glossary-source">Кандзи урока · ${lesson ?
+      `<a class="text-link" href="${escape(lessonLink(lesson))}" data-action="glossary-source">${cardText(title)}</a>` : cardText(title)}
+      · версия ${escape(source.version)} · карточка <code>${escape(source.cardId)}</code></p>
+  </li>`;
+}
+
+function renderGlossaryKanji(dialog, entries) {
+  const panel = dialog.querySelector('[data-glossary-kanji]');
+  panel.hidden = !entries.length;
+  panel.querySelector('#glossary-kanji-results').innerHTML = entries.map(({ character, examples }) =>
+    `<li class="glossary-kanji-character" data-glossary-kanji-character="${escape(character)}">
+      <h4 lang="ja">${escape(character)}</h4><ul>${examples.map(glossaryKanjiExample).join('')}</ul>
+    </li>`).join('');
+}
+
 function openGlossary(trigger, selected) {
   if (trigger.getAttribute('aria-disabled') === 'true' || glossaryView || annotationEditor) return;
   main.insertAdjacentHTML('beforeend', `<dialog id="glossary-dialog" class="glossary-dialog" aria-labelledby="glossary-title">
@@ -6425,7 +6450,7 @@ function openGlossary(trigger, selected) {
       <button type="button" class="button outline" data-action="glossary-close">Закрыть</button>
     </header>
     <form id="glossary-form" class="glossary-form" role="search">
-      <label for="glossary-query">Слово или форма</label>
+      <label for="glossary-query">Слово, форма или кандзи</label>
       <div class="card-search-controls">
         <textarea id="glossary-query" name="q" rows="1" maxlength="80" required autofocus></textarea>
         <button type="submit" class="button primary">Найти</button>
@@ -6434,6 +6459,10 @@ function openGlossary(trigger, selected) {
     <p id="glossary-error" class="form-error" role="alert"></p>
     <p id="glossary-status" class="meta" role="status" aria-atomic="true"></p>
     <ul id="glossary-results" class="glossary-results"></ul>
+    <section class="glossary-kanji" aria-labelledby="glossary-kanji-title" data-glossary-kanji hidden>
+      <h3 id="glossary-kanji-title">Кандзи</h3>
+      <ul id="glossary-kanji-results" class="glossary-results"></ul>
+    </section>
   </dialog>`);
   const dialog = main.querySelector('#glossary-dialog');
   const active = { dialog, trigger, profileId: offline.profileId, hash: location.hash, request: null,
@@ -6488,6 +6517,7 @@ function resetGlossaryOutput(active) {
   active.dialog.querySelector('#glossary-error').textContent = '';
   active.dialog.querySelector('#glossary-status').textContent = '';
   active.dialog.querySelector('#glossary-results').replaceChildren();
+  renderGlossaryKanji(active.dialog, []);
 }
 
 function stopGlossaryAudio(active, message = '') {
@@ -6542,15 +6572,24 @@ async function lookupGlossary(active, query, reading) {
   const timeout = setTimeout(() => controller.abort(), 8000);
   status.textContent = 'Ищем в локальном словаре…';
   try {
-    const { entries } = await request('glossary?' + new URLSearchParams({ q: query }), { signal: controller.signal });
+    const { entries, kanji = [] } = await request('glossary?' + new URLSearchParams({ q: query }), { signal: controller.signal });
     if (!current() || await loadAppSession() !== active.profileId || !current()) return;
     const matches = reading ? entries.filter(entry => (entry.term === query && entry.reading === reading) ||
       (entry.matchedForm === query && entry.matchedReading === reading)) : entries;
+    const kanjiMatches = kanji.map(({ character, examples }) => ({
+      character, examples: reading ? examples.filter(example => example.term === query ? example.wordReading === reading :
+        character === query && example.reading === reading) : examples,
+    })).filter(entry => entry.examples.length);
     active.drafts = matches.map(glossaryDraft);
     active.dialog.querySelector('#glossary-results').innerHTML = matches.map((entry, index) =>
       glossaryEntry(entry, active.drafts[index] ? index : undefined)).join('');
-    status.textContent = matches.length ? `Найдено статей ${format(matches.length)}.` : reading
-      ? `Статья с чтением ${reading} не найдена. Можно изменить запрос.` : 'По этому запросу ничего не найдено.';
+    renderGlossaryKanji(active.dialog, kanjiMatches);
+    const resultCounts = [
+      matches.length ? `Найдено статей ${format(matches.length)}.` : '',
+      kanjiMatches.length ? `Найдено знаков ${format(kanjiMatches.length)}.` : '',
+    ].filter(Boolean).join(' ');
+    status.textContent = resultCounts || (reading ? `Для чтения ${reading} ничего не найдено. Можно изменить запрос.` :
+      'По этому запросу ничего не найдено.');
   } catch (error) {
     if (!current()) return;
     status.textContent = '';

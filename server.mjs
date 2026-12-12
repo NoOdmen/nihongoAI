@@ -46,7 +46,7 @@ import { alignPhoneticWindows, comparePhoneticPhrase, comparePhoneticRhythm, com
 import { hasAnyReferenceEcho } from './lib/phonetics-echo.mjs';
 import { measurePitchDirection } from './lib/phonetics-pitch.mjs';
 import { applyLessonRouteAction, initialLessonRoute, lessonRouteStep, lessonRouteView, routeTransferStatus } from './lib/lesson-route-flow.mjs';
-import { loadGlossaryAudio, normalizeGlossaryQuery, openCourseGlossary } from './lib/course-glossary.mjs';
+import { loadGlossaryAudio, normalizeGlossaryQuery, openCourseGlossary, openCourseKanjiGlossary } from './lib/course-glossary.mjs';
 import { loadGlossaryAccent } from './lib/glossary-accent.mjs';
 import { loadRecoveryGlossary } from './lib/glossary-recovery.mjs';
 import { loadLibraryGrammar } from './lib/library-grammar.mjs';
@@ -154,6 +154,7 @@ const repairLessonNames = new Map(course.lessons.flatMap(lesson => lesson.exerci
 const lessonRoutes = loadLessonRoutes(join(import.meta.dirname, 'knowledge', 'lesson-routes.json'), course, sourceRegistry);
 const lessonsById = new Map(course.lessons.map(lesson => [lesson.id, lesson]));
 const courseGlossary = openCourseGlossary(course, [senseiConversation, senseiMeeting]);
+const courseKanjiGlossary = openCourseKanjiGlossary(course, lessonRoutes);
 const glossaryAudio = loadGlossaryAudio(join(import.meta.dirname, 'knowledge', 'glossary-audio.json'),
   join(publicDir, 'audio'), course, courseGlossary, sourceRegistry);
 const glossaryAccent = loadGlossaryAccent(join(import.meta.dirname, 'knowledge', 'glossary-accent.json'),
@@ -2492,7 +2493,8 @@ function lookupGlossary(request) {
   const builtIn = [...teaching, ...examples, ...glossaryAccent.lookup(query, 8 - teaching.length - examples.length)];
   const remaining = 8 - builtIn.length;
   const personal = remaining > 0 ? progress.ankiGlossary?.(query, remaining) ?? [] : [];
-  return { query: text.trim(), entries: [...builtIn, ...personal] };
+  const kanji = courseKanjiGlossary(query);
+  return { query: text.trim(), entries: [...builtIn, ...personal], ...(kanji.length ? { kanji } : {}) };
 }
 
 const server = createServer(async (request, response) => {

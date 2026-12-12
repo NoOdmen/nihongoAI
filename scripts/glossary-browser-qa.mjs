@@ -73,8 +73,10 @@ try {
   page.on('pageerror', error => errors.push(error.message));
   const button = (parent, name) => parent.getByRole('button', { name, exact: true });
   const dialog = page.getByRole('dialog', { name: 'Словарь' });
-  const field = dialog.getByLabel('Слово или форма');
+  const field = dialog.getByLabel('Слово, форма или кандзи');
   const entries = dialog.locator('.glossary-entry');
+  const signs = dialog.locator('[data-glossary-kanji-character]');
+  const kanji = character => dialog.locator(`[data-glossary-kanji-character="${character}"]`);
   const glossaryResponse = q => page.waitForResponse(response => {
     const url = new URL(response.url());
     return url.pathname === '/api/glossary' && url.searchParams.get('q') === q;
@@ -151,7 +153,28 @@ try {
   assert.equal(form.status(), 200);
   await entries.getByText(/предлагает встретиться/u).waitFor();
   assert.ok((await entries.first().getByRole('link').getAttribute('href')).includes('meeting-plans'));
-  await button(dialog, 'Закрыть').click();
+  await field.fill('時');
+  await field.press('Enter');
+  await kanji('時').getByText('じ', { exact: true }).waitFor();
+  await kanji('時').getByText('なんじ', { exact: true }).waitFor();
+  assert.equal(await kanji('時').locator('[data-glossary-kanji-example]').count(), 1);
+  await field.fill('四時');
+  await field.press('Enter');
+  await kanji('四').getByText('よ', { exact: true }).waitFor();
+  await kanji('四').getByText('よじ', { exact: true }).waitFor();
+  assert.equal(await kanji('時').count(), 0);
+  await field.fill('図書館');
+  await field.press('Enter');
+  await kanji('館').getByText('かん', { exact: true }).waitFor();
+  assert.deepEqual(await signs.locator('h4').allTextContents(), ['図', '書', '館']);
+  await entries.getByText('Библиотека', { exact: true }).waitFor();
+  assert.equal(await dialog.evaluate(element => element.scrollWidth <= element.clientWidth), true);
+  const authoredLesson = kanji('館').getByRole('link', { name: 'Время и место встречи', exact: true });
+  assert.equal(await authoredLesson.getAttribute('href'), '#/lesson/meeting-plans');
+  await authoredLesson.press('Enter');
+  await dialog.waitFor({ state: 'hidden' });
+  await button(page.locator('#lesson-route'), 'Начать урок').waitFor();
+  assert.deepEqual(await exportedHistory(), beforeDraft);
 
   await page.getByRole('navigation').getByRole('link', { name: 'Библиотека', exact: true }).click();
   await page.getByRole('link', { name: sourceName, exact: true }).click();
@@ -243,10 +266,14 @@ try {
       await button(entries, 'Прослушать реплику').press('Enter');
       await dialog.locator('audio[src="/audio/sensei-meeting-place.mp3"]').waitFor({ state: 'attached' });
       assert.equal(await dialog.locator('audio').count(), 1);
+      await field.fill('駅');
+      await field.press('Enter');
+      await kanji('駅').getByText('えき', { exact: true }).first().waitFor();
       await field.fill('会いましょう');
       const [manual] = await Promise.all([glossaryResponse('会いましょう'), field.press('Enter')]);
       assert.equal(manual.status(), 200);
       await entries.getByText(/предлагает встретиться/u).waitFor();
+      assert.equal(await signs.count(), 0);
       await dialog.locator('audio').waitFor({ state: 'detached' });
       await button(dialog, 'Закрыть').press('Enter');
     } else await page.keyboard.press('Escape');
@@ -336,7 +363,7 @@ try {
   const history = await (await fetch(server.url + '/api/progress/export')).json();
   assert.deepEqual(history.attempts, []);
   assert.deepEqual(history.memory.reviews, []);
-  console.log('Словарь на 320 px: урок, библиотека, Sensei и переходы между статьёй и примером N4. Проверены Anki, клавиатура, черновик и сохранность прогресса.');
+  console.log('Словарь на 320 px: кандзи урока, обычные статьи, Anki, Sensei, переходы к источникам и сохранность прогресса.');
 } finally {
   if (browser) await browser.close();
   if (server) await server.stop();

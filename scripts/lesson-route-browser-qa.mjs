@@ -125,7 +125,7 @@ try {
   assert.ok(await lesson().locator('ruby').count() > 0);
   await lesson().getByRole('button', { name: 'Словарь', exact: true }).click();
   await page.getByRole('dialog', { name: 'Словарь' }).waitFor();
-  await page.getByLabel('Слово или форма').fill('図書館');
+  await page.getByLabel('Слово, форма или кандзи').fill('図書館');
   await page.getByRole('button', { name: 'Найти', exact: true }).click();
   await page.locator('#glossary-results').getByText('Библиотека', { exact: true }).waitFor();
   await page.keyboard.press('Escape');

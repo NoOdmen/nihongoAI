@@ -63,6 +63,30 @@ test('словарная справка объединяет авторские 
     assert.equal(particle.accent, undefined);
     assert.equal((await lookup(second, 'なんじ')).data.entries[0].accent, undefined);
 
+    const { routes } = JSON.parse(await readFile(join(root, 'knowledge', 'lesson-routes.json'), 'utf8'));
+    const meeting = routes.find(route => route.lessonId === 'meeting-plans');
+    const lessonTitle = course.lessons.find(lesson => lesson.id === meeting.lessonId).title;
+    for (const { id, character, meaning, reading, wordId } of meeting.kanji.cards) {
+      const { term, reading: wordReading } = meeting.words.cards.find(word => word.id === wordId);
+      assert.deepEqual((await lookup(second, character)).data.kanji, [{
+        character, examples: [{ meaning, reading, term, wordReading, source: {
+          lessonId: meeting.lessonId, lessonTitle, version: meeting.version, cardId: id,
+        } }],
+      }]);
+    }
+    const libraryWord = (await lookup(first, '　図書館　')).data;
+    assert.ok(libraryWord.entries.some(entry => entry.term === '図書館' && entry.reading === 'としょかん'));
+    assert.deepEqual(libraryWord.kanji.map(({ character, examples }) => [character, examples[0].reading]),
+      [['図', 'と'], ['書', 'しょ'], ['館', 'かん']]);
+    const specifiedHour = (await lookup(second, '四時')).data.kanji;
+    assert.deepEqual(specifiedHour.map(({ character, examples }) => [character, examples[0].reading, examples[0].wordReading]),
+      [['四', 'よ', 'よじ']]);
+    assert.equal((await lookup(second, '四時間')).data.kanji, undefined);
+    assert.equal((await lookup(second, '湖畔')).data.kanji, undefined);
+    const front = (await lookup(second, '前')).data;
+    assert.ok(front.entries.some(entry => entry.term === '前' && entry.reading === 'まえ'));
+    assert.equal(front.kanji[0].examples[0].wordReading, 'まえ');
+
     for (const [q, expected] of [['あめ', [['雨', 1], ['飴', 0]]], ['はし', [['箸', 1], ['橋', 2], ['端', 0]]]]) {
       const { entries } = (await lookup(second, q)).data;
       assert.deepEqual(entries.map(entry => [entry.term, ...entry.accent.drops]), expected);

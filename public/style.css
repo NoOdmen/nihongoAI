@@ -621,6 +621,13 @@ textarea#lesson-route-answer { resize: vertical; }
 #glossary-error:empty, #glossary-status:empty, .glossary-results:empty { margin: 0; }
 #glossary-status { margin-top: .65rem; }
 .glossary-results, .glossary-forms { list-style: none; margin: .55rem 0 0; padding: 0; }
+.glossary-kanji { margin-block-start: .7rem; overflow-wrap: anywhere; }
+.glossary-kanji h4 { margin: 0 0 .4rem; font-size: 1.4rem; }
+.glossary-kanji-character { padding-block: .65rem; border-block-start: 1px solid var(--line); }
+.glossary-kanji-character > ul { display: grid; gap: .55rem; margin: 0; padding: 0; list-style: none; }
+.glossary-kanji-terms { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .15rem .45rem; margin: .35rem 0; }
+.glossary-kanji-terms dt { color: var(--muted); }
+.glossary-kanji-terms dd { margin: 0; }
 .glossary-entry { padding-block: .75rem; border-top: 1px solid var(--line); }
 .glossary-entry:last-child { padding-bottom: 0; }
 .glossary-entry h3 { font-size: clamp(1.25rem, 3vw, 1.65rem); line-height: 1.18; }
