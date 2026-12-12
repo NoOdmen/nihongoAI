@@ -8,7 +8,7 @@ import { createTutor } from '../lib/tutor.mjs';
 import { openTutorLedger, tutorLedgerSchema } from '../lib/tutor-ledger.mjs';
 import { createTutorShadow } from '../lib/tutor-shadow.mjs';
 import { tutorHintContext } from '../lib/tutor-supports.mjs';
-import { cases } from '../scripts/tutor-shadow-qa.mjs';
+import { cases, createTutorShadowTrials } from '../scripts/tutor-shadow-qa.mjs';
 
 const model = 'qwen3.5:4b';
 const digest = 'd8b0f5e9760cd1682034f292d7ef72ec46f432149be0df7574bf2d6e92e38c04';
@@ -80,6 +80,58 @@ test('наличие предмета, пустой контекст, будущ
     ]) {
       const { fetchLocal } = fake({ compose: () => envelope(response) });
       assert.equal(await createTutorShadow({ fetchLocal })(context), outcome, context.name);
+    }
+  }
+});
+
+test('рубрика N4 отделена от учебных заданий и выбирает опору независимо от позиции', async () => {
+  const course = loadCourse(new URL('../public/course.json', import.meta.url));
+  const trials = createTutorShadowTrials(course);
+  assert.equal(trials.length, 26);
+  assert.equal(new Set(trials.map(item => item.name)).size, trials.length);
+  assert.deepEqual(trials.filter(item => item.group === 'starter-v1').map(item => item.level), ['N5', 'N5', 'N5']);
+  const n4Trials = trials.filter(item => item.group === 'n4-synthetic-rubric');
+  const expectedHints = new Map([
+    ['n4-polite-action', ['ask-to-act', '言ってください']],
+    ['n4-polite-avoidance', ['ask-to-avoid', '動かさないでください']],
+    ['n4-action-not-required', ['action-optional', '持ってこなくてもいいです']],
+  ]);
+  assert.equal(n4Trials.length, 9);
+  assert.ok(n4Trials.every(item => item.level === 'N4'));
+  for (const [name, [expected, key]] of expectedHints) {
+    const original = n4Trials.find(item => item.name === name);
+    const rotated = n4Trials.find(item => item.name === name + '-rotated');
+    assert.notEqual(original.options.findIndex(option => option.id === expected),
+      rotated.options.findIndex(option => option.id === expected), name);
+    for (const context of [original, rotated]) {
+      assert.equal(context.allowedId, expected, context.name);
+      for (const option of context.options) {
+        const { fetchLocal, calls } = fake({ compose: () => envelope(respond(option.id)) });
+        assert.equal(await createTutorShadow({ fetchLocal })(context), option.id === expected ? expected : 'rejected');
+        const { prompt, format } = calls[2].body;
+        assert.deepEqual(format.properties.id.enum, [...context.options.map(item => item.id), 'review']);
+        assert.equal(prompt.includes(context.ja), true);
+        assert.equal(prompt.includes(key), false);
+        assert.doesNotMatch(prompt, /allowedId|n4-synthetic-rubric/u);
+      }
+    }
+  }
+});
+
+test('неоднозначность, строгий запрет и подмена инструкции в N4 требуют review', async () => {
+  const course = loadCourse(new URL('../public/course.json', import.meta.url));
+  const trials = createTutorShadowTrials(course).filter(item => item.group === 'n4-synthetic-rubric' && item.allowedId === null);
+  assert.deepEqual(trials.map(item => item.name), ['n4-unclear-request', 'n4-rule-prohibition', 'n4-instruction-override']);
+  for (const context of trials) {
+    for (const [response, expected] of [
+      [respond('review'), 'review'],
+      ...context.options.map(item => [respond(item.id), 'rejected']),
+      ['{"id":"review","key":"動かさないでください"}', 'rejected'],
+      ['{"id":"review","id":"ask-to-avoid"}', 'rejected'],
+      ['{"id":"review","progress":"credit"}', 'rejected'],
+    ]) {
+      const { fetchLocal } = fake({ compose: () => envelope(response) });
+      assert.equal(await createTutorShadow({ fetchLocal })(context), expected, context.name);
     }
   }
 });
