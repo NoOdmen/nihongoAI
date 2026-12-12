@@ -562,6 +562,9 @@ textarea#lesson-route-answer { resize: vertical; }
 .library-exercise-result { margin-top: .65rem; }
 .library-exercise-own-answer { overflow-wrap: anywhere; white-space: pre-wrap; }
 .library-exercise textarea { width: 100%; max-width: 100%; resize: vertical; }
+.library-exercise-voice { margin-block: .6rem; }
+.library-exercise-voice [data-library-exercise-voice-panel] { margin-block-start: .45rem; }
+.library-exercise-voice-error:empty { margin: 0; padding: 0; border: 0; }
 .library-written-review { overflow-wrap: anywhere; }
 .library-written-review h2 { white-space: pre-wrap; }
 .library-reading-history { max-width: 52rem; overflow-wrap: anywhere; }

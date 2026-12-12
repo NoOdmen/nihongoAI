@@ -2248,7 +2248,8 @@ async function localLibraryExercises(request) {
     try {
       const result = store?.practiceExercises(sourceId, { ...pagination, exerciseId, version, after, attempt });
       if (!result) throw unavailable();
-      return { profileId: progress.profileId(), ...result };
+      const voice = voiceAvailability.transcription && attempt === undefined && result.exercises.some(item => item.kind === 'input');
+      return { profileId: progress.profileId(), ...result, ...(voice ? { voice: voiceAvailability } : {}) };
     } finally {
       store?.close();
     }
@@ -2269,6 +2270,32 @@ async function localLibraryExercises(request) {
     if (outcome.status === 'conflict') throw new RequestError(409, 'Задание или отправленный ответ изменились. Обновите список.');
     if (outcome.status !== 'ok') throw new RequestError(400, 'Проверьте формат ответа в задании.');
     return { profileId, result: outcome.result };
+  } finally {
+    store?.close();
+  }
+}
+
+async function previewLibraryVoiceAnswer(request, response) {
+  const profileId = progress.profileId?.();
+  if (!profileId) throw new RequestError(501, 'Голосовой ответ доступен в локальном профиле.');
+  const { 'x-nihongo-profile-id': openedProfile, 'x-nihongo-source-id': sourceId,
+    'x-nihongo-exercise-id': exerciseId, 'x-nihongo-version': version } = request.headers;
+  if (openedProfile !== profileId) throw new RequestError(409, 'Открыт другой локальный профиль.');
+  if (typeof sourceId !== 'string' || !knowledgeSourceId.test(sourceId) ||
+      typeof exerciseId !== 'string' || !exerciseIdPattern.test(exerciseId) ||
+      typeof version !== 'string' || !fragmentDigest.test(version)) {
+    throw new RequestError(400, 'Запись должна относиться к открытому заданию библиотеки.');
+  }
+  const store = await openLocalKnowledge();
+  try {
+    const available = () => store?.practiceExercises(sourceId, { exerciseId, version })?.exercises[0]?.kind === 'input';
+    const unavailable = () => new RequestError(404, 'Источник или задание со свободным ответом сейчас недоступны.');
+    if (!available()) throw unavailable();
+    await transcribeLocalVoice(request, response, text => {
+      if (!available()) throw unavailable();
+      if (!isCardText(text, 240) || !text.trim()) throw new RequestError(422, 'Запишите более короткую реплику или введите ответ текстом.');
+      return { profileId, sourceId, exerciseId, version, text };
+    });
   } finally {
     store?.close();
   }
@@ -2578,6 +2605,8 @@ const server = createServer(async (request, response) => {
       json(response, 200, await localReadingPreferences(request));
     } else if ((method === 'GET' || method === 'POST') && path === '/api/library/exercises') {
       json(response, 200, await localLibraryExercises(request));
+    } else if (method === 'POST' && path === '/api/library/exercises/voice') {
+      await previewLibraryVoiceAnswer(request, response);
     } else if (method === 'GET' && path === '/api/library/written-reviews') {
       json(response, 200, await localLibraryWrittenReviews(request));
     } else if (method === 'GET' && path === '/api/library/reading-history') {

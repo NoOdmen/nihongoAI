@@ -14,6 +14,7 @@ import { mountRecovery } from './recovery.js';
 import { mountRecoveryPractice } from './recovery-practice.js';
 import { mountSenseiCafe } from './sensei-cafe.js';
 import { mountSenseiConversation, syncConversationDraftProfile } from './sensei-conversation.js';
+import { mountSenseiVoice } from './sensei-voice.js';
 import { mountSenseiWorkspace } from './sensei-workspace.js';
 import { mountSenseiRepair } from './sensei-repair.js';
 import { mountSenseiSession, readSenseiBudget, senseiSessionHref, withSenseiBudget } from './sensei-session.js';
@@ -57,6 +58,7 @@ let cardLibrary;
 let candidateView;
 let knowledgeLibrary;
 let libraryExercisePending;
+let libraryExerciseVoice;
 let writtenReviewsView;
 let readingHistoryView;
 let libraryGrammarView;
@@ -1673,6 +1675,7 @@ function createRound(mode, lesson, restart = false) {
 }
 
 function render(focus = true) {
+  closeLibraryExerciseVoice();
   closePersonalLessonPicker?.();
   closePersonalLessonPicker = null;
   closePersonalLessons?.();
@@ -4026,6 +4029,7 @@ function toggleLibraryComparison(active, control) {
   const fragment = (active.copy?.fragments ?? active.items)[Number(container.dataset.libraryFragment)];
   if (!fragment?.adaptation) return;
   closeLibraryQuestion(false);
+  closeLibraryExerciseVoice();
   stopLibraryAudio();
   const comparisons = active.comparisons ??= new Map();
   const key = libraryEditionKey(active, fragment);
@@ -4039,6 +4043,7 @@ function toggleLibraryComparison(active, control) {
 function toggleLibraryEdition(active, fragment, control) {
   if (!fragment?.adaptation) return;
   closeLibraryQuestion(false);
+  closeLibraryExerciseVoice();
   stopLibraryAudio();
   const editions = active.editions ??= new Map();
   const key = libraryEditionKey(active, fragment);
@@ -5084,6 +5089,12 @@ function libraryExerciseRow(active, exercise, index) {
       </fieldset>
       ${fixed ? '' : '<button type="submit" class="button primary">Ответить</button>'}
     </form>`}
+    ${written && !fixed && !targeted && active.exerciseAttempt === undefined && active.exercises.voice?.transcription && navigator.onLine ?
+      `<div class="library-exercise-voice" data-library-exercise-voice>
+        <button type="button" class="button outline" data-action="library-exercise-voice" aria-expanded="false"
+          aria-controls="${answerId}-voice">Ответить голосом</button>
+        <div id="${answerId}-voice" data-library-exercise-voice-panel hidden></div>
+      </div>` : ''}
     <p class="form-error library-exercise-error" id="${errorId}" role="alert" tabindex="-1">${escape(exercise.error || (request && !request.busy
       ? 'Подтверждение ответа потеряно. Можно повторить отправку.' : ''))}</p>
     ${request ? request.busy ? '<p role="status">Проверяем ответ…</p>' :
@@ -5100,6 +5111,7 @@ function renderLibraryExercises(active, focus) {
   const keepFocus = Boolean(focus) || panel.contains(document.activeElement);
   const currentInput = !focus && panel.contains(document.activeElement) &&
     document.activeElement.matches('textarea[name="answer"]') ? document.activeElement : null;
+  closeLibraryExerciseVoice();
   panel.hidden = !active.source;
   panel.innerHTML = active.source ? `<button class="button outline" type="button" data-action="library-exercises-toggle"
     aria-expanded="${Boolean(view?.open)}" aria-controls="library-exercises-content">Задания по тексту</button>
@@ -5130,7 +5142,7 @@ function hideUnverifiedExercises(active, message, focus) {
 
 function resetLibraryExerciseView(view, error = '') {
   view.controller?.abort();
-  Object.assign(view, { controller: null, items: [], loaded: false, loading: false, hasMore: false, error });
+  Object.assign(view, { controller: null, items: [], loaded: false, loading: false, hasMore: false, voice: null, error });
 }
 
 async function loadLibraryExercises(active, append = false) {
@@ -5196,6 +5208,7 @@ async function loadLibraryExercises(active, append = false) {
       }
     }
     view.items = append ? [...view.items, ...data.exercises] : data.exercises;
+    view.voice = data.voice ?? (append ? view.voice : null);
     view.loaded = true;
     view.hasMore = data.hasMore;
     view.loading = false;
@@ -5211,6 +5224,7 @@ async function loadLibraryExercises(active, append = false) {
 
 async function answerLibraryExercise(active, exercise, answer) {
   if (!active.exercises.open || active.busy || !active.source || exercise.result) return;
+  closeLibraryExerciseVoice();
   const requests = exercisePending(active.profileId);
   const key = exerciseRequestKey(active, exercise);
   let pending = requests.get(key);
@@ -5285,6 +5299,69 @@ function libraryExerciseFor(active, control) {
   return active.exercises?.items.find(exercise => exercise.id === id);
 }
 
+function closeLibraryExerciseVoice(restoreFocus = false) {
+  const view = libraryExerciseVoice;
+  if (!view) return;
+  libraryExerciseVoice = null;
+  view.recorder.close();
+  view.panel.replaceChildren();
+  view.panel.hidden = true;
+  view.toggle.setAttribute('aria-expanded', 'false');
+  if (restoreFocus && view.toggle.isConnected) view.toggle.focus();
+}
+
+function openLibraryExerciseVoice(active, exercise, toggle) {
+  if (libraryExerciseVoice?.toggle === toggle) {
+    closeLibraryExerciseVoice(true);
+    return;
+  }
+  const { profileId, sourceId } = active;
+  const { id: exerciseId, version } = exercise;
+  const limits = active.exercises.voice;
+  const input = toggle.closest('[data-library-exercise]').querySelector('textarea[name="answer"]');
+  if (!navigator.onLine || !limits?.transcription || !input || input.disabled || exercise.result ||
+      profileId !== offline.profileId || !profileId || active.exerciseAttempt !== undefined) return;
+  closeLibraryExerciseVoice();
+  const panel = toggle.parentElement.querySelector('[data-library-exercise-voice-panel]');
+  panel.innerHTML = '<p class="form-error library-exercise-voice-error" data-library-voice-insert-error role="alert" tabindex="-1"></p><div data-library-exercise-recorder></div>';
+  panel.hidden = false;
+  toggle.setAttribute('aria-expanded', 'true');
+  const view = { toggle, panel };
+  libraryExerciseVoice = view;
+  const current = () => libraryExerciseVoice === view && knowledgeLibrary === active && offline.profileId === profileId &&
+    active.exercises.open && active.exercises.items.includes(exercise) && !exercise.result && input.isConnected && !input.disabled;
+  view.recorder = mountSenseiVoice(panel.querySelector('[data-library-exercise-recorder]'), {
+    profileId, limits, beforeRecording: stopLibraryAudio, beforePlayback: stopLibraryAudio,
+    request: async (_path, options) => {
+      const headers = { ...options.headers, 'X-Nihongo-Source-Id': sourceId,
+        'X-Nihongo-Exercise-Id': exerciseId, 'X-Nihongo-Version': version };
+      const data = await request('library/exercises/voice', { ...options, headers });
+      if (!current() || data?.profileId !== profileId || data.sourceId !== sourceId || data.exerciseId !== exerciseId ||
+          data.version !== version) throw new Error('Не удалось подтвердить, к какому заданию относится распознавание.');
+      return data;
+    },
+    onTranscript(text) {
+      if (!current()) return;
+      const { selectionStart, selectionEnd, value, maxLength } = input;
+      if (value.length - (selectionEnd - selectionStart) + text.length > maxLength) {
+        queueMicrotask(() => {
+          if (!current()) return;
+          panel.querySelector('.sensei-voice-status').textContent = '';
+          const output = panel.querySelector('[data-library-voice-insert-error]');
+          output.textContent = 'Текст не помещается в черновик. Сократите черновик или запишите более короткий ответ.';
+          output.focus();
+        });
+        return;
+      }
+      input.setRangeText(text, selectionStart, selectionEnd, 'end');
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      closeLibraryExerciseVoice();
+      input.focus();
+    },
+  });
+  panel.querySelector('[data-voice="start"]:not([hidden])')?.focus();
+}
+
 function handleLibraryExercises(active, control) {
   if (!active?.source || active.busy) return;
   const { action } = control.dataset;
@@ -5304,7 +5381,8 @@ function handleLibraryExercises(active, control) {
   }
   const exercise = libraryExerciseFor(active, control);
   if (!exercise) return;
-  if (action === 'library-exercise-personal-add') addPersonalLessonReference(active, control, {
+  if (action === 'library-exercise-voice') openLibraryExerciseVoice(active, exercise, control);
+  else if (action === 'library-exercise-personal-add') addPersonalLessonReference(active, control, {
     kind: 'exercise', fragmentSha256: exercise.anchor.fragmentSha256, position: exercise.anchor.position,
     offset: exercise.anchor.offset, exerciseId: exercise.id, exerciseVersion: exercise.version,
   });
@@ -7006,6 +7084,12 @@ main.addEventListener('click', event => {
   }
 });
 
+main.addEventListener('focusin', event => {
+  const view = libraryExerciseVoice;
+  const row = event.target.closest('[data-library-exercise]');
+  if (view && row && !row.contains(view.toggle)) closeLibraryExerciseVoice();
+});
+
 main.addEventListener('pointerdown', event => {
   const control = event.target.closest('[data-action="library-draft"], [data-action="glossary-open"], [data-action="library-grammar-selection"], [data-action="library-question-open"]');
   readingSelection = null;
@@ -7330,6 +7414,7 @@ window.addEventListener('online', () => {
   }
 });
 window.addEventListener('offline', () => {
+  closeLibraryExerciseVoice();
   closeLibraryQuestion(false);
   stopLibraryAudio();
   main.querySelectorAll('[data-library-question-control]').forEach(control => { control.hidden = true; });

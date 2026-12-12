@@ -47,6 +47,7 @@ test('Письменный ответ не штрафуется за незна�
       expected: 'У станции', explanation: 'Станция.' }).status, 'imported');
     const listing = await get('exercises', { sourceId });
     assert.equal(listing.status, 200);
+    assert.equal(listing.data.voice, undefined);
     const input = listing.data.exercises.find(exercise => exercise.id === imported.exerciseId);
     const choice = listing.data.exercises.find(exercise => exercise.id !== imported.exerciseId);
     assert.equal(input.kind, 'input');
@@ -55,6 +56,16 @@ test('Письменный ответ не штрафуется за незна�
     assert.equal(Object.hasOwn(input, 'example'), false);
     assert.equal(Object.hasOwn(input, 'explanation'), false);
     assert.ok(Array.isArray(choice.options));
+    const voice = (extra = {}) => fetch(server.url + '/api/library/exercises/voice', {
+      method: 'POST', headers: { 'Content-Type': 'audio/wav', 'X-Nihongo-Profile-Id': profileId,
+        'X-Nihongo-Source-Id': sourceId, 'X-Nihongo-Exercise-Id': input.id, 'X-Nihongo-Version': input.version, ...extra },
+      body: Buffer.alloc(60),
+    });
+    assert.equal((await voice({ 'X-Nihongo-Profile-Id': randomUUID() })).status, 409);
+    assert.equal((await voice({ 'Content-Type': 'application/json' })).status, 415);
+    assert.equal((await voice({ 'X-Nihongo-Exercise-Id': choice.id, 'X-Nihongo-Version': choice.version })).status, 404);
+    assert.equal((await voice({ 'X-Nihongo-Version': '0'.repeat(64) })).status, 404);
+    assert.equal((await voice()).status, 503);
     const check = { profileId, exerciseId: input.id, version: input.version, requestId: randomUUID(), answer: '駅の前で会いましょう。' };
     assert.equal((await answer({ ...check, answer: 'English only', requestId: randomUUID() })).status, 400);
     const correct = await answer(check);
@@ -120,6 +131,7 @@ test('Письменный ответ не штрафуется за незна�
     assert.equal((await get('exercises', detailsQuery, isolated)).status, 404);
     assert.equal((await answer(unknown, isolated)).status, 409);
     assert.equal(store.quarantine(sourceId).status, 'quarantined');
+    assert.equal((await voice()).status, 404);
     const hidden = (await get('written-reviews')).data.answers.find(item => item.requestId === unknown.requestId);
     assert.equal(hidden.answer, unknown.answer);
     assert.equal(hidden.available, false);
