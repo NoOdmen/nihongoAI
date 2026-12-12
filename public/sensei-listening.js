@@ -1,3 +1,5 @@
+import { assessmentDetails } from './answer-assessment.js';
+
 const path = 'sensei-cafe/listening';
 const preferencesPath = path + '/preferences';
 const timeoutMs = 8000;
@@ -301,6 +303,7 @@ export function mountSenseiListening(root, { profileId, request, escape, feedbac
     const comparisonAction = mode === 'colloquial' ? 'form' : mode === 'noise' ? 'clean' : null;
     return `<div id="sensei-listening-result" class="feedback${style}" tabindex="-1">
       <p class="feedback-title">${heading}</p>
+      ${assessmentDetails(value.assessment, escape)}
       ${isChoice(mode) && expected ? `<p>${escape(expected)}</p>` : ''}
       ${hasExplanation(mode) ? `<p data-listening-expected><strong>Ожидаемый смысл</strong> ${escape(expected)}</p>` : ''}
       <p>${escape(value.explanation)}</p>

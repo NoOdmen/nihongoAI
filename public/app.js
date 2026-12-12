@@ -7,6 +7,7 @@ import {
 } from './offline-store.js';
 import { lessonRouteStatus, mountLessonRoute } from './lesson-route.js';
 import { createAnswerDraft } from './answer-draft.js';
+import { assessmentDetails, assessmentNotes, mountAnswerHistory } from './answer-assessment.js';
 import { describeLibraryReading, libraryReadingSpans, recommendLibraryStudy } from './library-reading-guide.js';
 import { mountStudyFocus } from './study-focus.js';
 import { mountOfflinePersonalLessons, mountPersonalLessons, openPersonalLessonPicker, personalLessonId } from './personal-lessons.js';
@@ -1618,6 +1619,9 @@ function progressPage() {
     </section>
     ${studyActivityPanel()}
     ${skillProgressPanel()}
+    ${draftCourseVersion ? `<details class="progress-list narrow" id="answer-history">
+      <summary>Недавние варианты ответов</summary><div data-answer-history role="status"></div>
+    </details>` : ''}
     <section class="progress-list" aria-labelledby="practice-outcomes"><h2 id="practice-outcomes">Обычные упражнения</h2>
       ${attemptKinds ? `<p>В уроках — ${format(attemptKinds.lesson)}. При повторении — ${format(attemptKinds.review)}.</p>`
         : `<p>В уроках и повторении — ${format(state.attempts)}.</p>`}
@@ -2063,6 +2067,7 @@ function render(focus = true) {
   }
   if (skillProgressView) void loadSkillProgress(skillProgressView);
   if (studyActivityView) void loadStudyActivity(studyActivityView);
+  if (page === 'progress') mountAnswerHistory(main.querySelector('#answer-history'), { profileId: offline.profileId, request, escape });
   if (page === 'recovery') {
     closeRecovery = mountRecovery(main.querySelector('#recovery-workspace'), {
       skillId: route.skillId, preferredLevel: route.preferredLevel, preferredTopic: route.preferredTopic,
@@ -2189,6 +2194,7 @@ function questionForm(question, current) {
     ${question.ja ? `<p class="prompt-ja" lang="ja">${escape(question.ja)}</p>` : ''}
     ${feedback ? `<div class="${feedbackClass}" tabindex="-1">
       <p class="feedback-title">${feedbackLabel}</p>
+      ${assessmentDetails(feedback.assessment, escape)}
       ${!pendingReview && typeof feedback.expected === 'string' && feedback.expected.trim()
         ? `<p>${feedback.correct ? 'Ответ' : 'Правильный ответ'} <strong>${choice(feedback.expected)}</strong></p>` : ''}
       ${typeof feedback.explanation === 'string' && feedback.explanation.trim() ? `<p>${escape(feedback.explanation)}</p>` : ''}
@@ -7983,6 +7989,19 @@ main.addEventListener('submit', async event => {
         activeAnswerMs: active.request.activeAnswerMs,
       }),
     });
+    if (data.result.status === 'format') {
+      if (round !== active) return;
+      active.request = null;
+      errorOutput.textContent = assessmentNotes(data.result.assessment);
+      errorOutput.classList.remove('form-error');
+      submit.disabled = false;
+      if (field) {
+        field.readOnly = false;
+        field.focus();
+      }
+      timer?.resume();
+      return;
+    }
     recordSessionAnswer(sessionBudget, profileId, exerciseId);
     pendingDraft?.accepted(answer);
     state = data.state;
@@ -7999,6 +8018,7 @@ main.addEventListener('submit', async event => {
     errorOutput.textContent = error instanceof TypeError
       ? 'Связь с NihongoAI потеряна. Запустите сервер и отправьте ответ ещё раз.'
       : error.message;
+    errorOutput.classList.add('form-error');
     submit.disabled = false;
     if (field) field.readOnly = false;
     timer?.resume();

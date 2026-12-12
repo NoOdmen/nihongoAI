@@ -46,6 +46,14 @@ async function finishPreparation(server, view) {
   ]) {
     assert.equal(view.step, step);
     if (action === 'answer') assert.equal(Object.hasOwn(view.content.question, 'answers'), false);
+    if (step === 'kanji-check' && answer === 'なんじ') {
+      const mistyped = command(view, 'answer', { answer: '何時', activeAnswerMs: 1800 });
+      const format = await ok(server, 'lesson-route', mistyped);
+      assert.deepEqual(await ok(server, 'lesson-route', mistyped), format);
+      assert.equal(format.revision, view.revision);
+      assert.equal(format.feedback, null);
+      assert.deepEqual(format.format, { entered: '何時', status: 'format', issues: ['reading-required'] });
+    }
     view = await stepAction(server, view, action, answer ? { answer } : {});
     if (step === 'kanji-check' && action === 'hint') assert.equal(view.content.hint.reading, 'なんじ');
     if (step === 'kanji-check' && answer === 'なんじ') assert.equal(view.feedback.status, 'assisted');
@@ -133,6 +141,7 @@ test('Четыре шага, сохранение места, повтор за�
     const result = await ok(server, 'lesson-route', finish);
     assert.equal(result.step, 'complete');
     assert.equal(result.progress.reinforcement, 'independent');
+    assert.equal(result.feedback.assessment.entered, finish.answer);
     assert.equal(result.feedback.source.chapterId, lessonId);
     assert.equal(Date.parse(result.progress.dueAt) - Date.parse(result.progress.completedAt), 72 * hour);
     assert.ok(result.state.completed.includes(lessonId));

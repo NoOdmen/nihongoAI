@@ -118,6 +118,24 @@ test('черновик переживает перезапуск, защищае
     assert.equal((await request('answer-draft', 'PUT', second)).status, 409);
     const newer = await request('answer-draft', 'PUT', { ...second, revision: saved.draft.revision });
     assert.equal(newer.draft.text, second.text);
+    const format = {
+      requestId: randomUUID(), exerciseId, mode: 'lesson', answer: '大学生です。',
+      draft: { profileId, writer: secondWriter, revision: newer.draft.revision, generation: newer.draft.generation },
+    };
+    const [formatResult, formatReplay] = await Promise.all([
+      request('attempts', 'POST', format), request('attempts', 'POST', format),
+    ]);
+    assert.deepEqual(formatReplay, formatResult);
+    assert.equal(formatResult.result.status, 'format');
+    assert.equal(formatResult.result.correct, null);
+    assert.equal(formatResult.result.assessment.entered, format.answer);
+    assert.equal((await request('progress/export')).attempts.length, 0);
+    assert.deepEqual((await request(path)).draft, newer.draft);
+    assert.equal((await request('attempts', 'POST', { ...format, answer: '大学生です' })).status, 409);
+    const recent = await request('answer-assessments');
+    assert.equal(recent.profileId, profileId);
+    assert.equal(recent.entries.length, 1);
+    assert.equal(recent.entries[0].entered, format.answer);
     const submission = {
       requestId: randomUUID(), exerciseId, mode: 'lesson', answer: 'だいがくせいです',
       draft: { profileId, writer: firstWriter, revision: saved.draft.revision, generation: saved.draft.generation },
@@ -143,6 +161,8 @@ test('черновик переживает перезапуск, защищае
     server = await launch(root, restored);
     assert.deepEqual((await request(path)).draft, later.draft);
     assert.deepEqual(await request('progress/export'), history);
+    assert.deepEqual((await request('answer-assessments')).entries.map(({ entered, status }) => [entered, status]),
+      [[submission.answer, 'correct'], [format.answer, 'format']]);
   } finally {
     await server.stop();
     await rm(workspace, { force: true, recursive: true, maxRetries: 3 });

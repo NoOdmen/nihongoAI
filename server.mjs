@@ -33,7 +33,7 @@ import { loadSenseiConversationVoices } from './lib/sensei-conversation-voices.m
 import { freeOrderContext, freeOrderSteps, freeOrderVersion, interpretFreeOrder } from './lib/sensei-free-order.mjs';
 import { interpretSenseiMeeting, loadSenseiMeeting, meetingVersion, senseiMeetingContext } from './lib/sensei-meeting.mjs';
 import {
-  gradeSenseiComprehension, gradeSenseiDictation, gradeSenseiRetell, loadSenseiColloquial, loadSenseiComprehension, loadSenseiDictation,
+  dictationAssessment, gradeSenseiComprehension, gradeSenseiDictation, gradeSenseiRetell, loadSenseiColloquial, loadSenseiComprehension, loadSenseiDictation,
   loadSenseiListening, loadSenseiListeningTranslations, loadSenseiNoise, loadSenseiRetell,
 } from './lib/sensei-listening.mjs';
 import { recommendSenseiListening } from './lib/sensei-listening-plan.mjs';
@@ -55,6 +55,7 @@ import { loadLibraryGrammar } from './lib/library-grammar.mjs';
 import { loadLibraryReadingPractice } from './lib/library-reading-practice.mjs';
 import { answerLibraryQuestion } from './lib/library-questions.mjs';
 import { openProgress } from './lib/progress.mjs';
+import { assessCourseAnswer } from './lib/answer-format.mjs';
 import { defaultProfileDir, progressFilename } from './lib/profile.mjs';
 import { openKnowledgeStore } from './lib/knowledge-store.mjs';
 import { normalizePersonalLessonFolder, normalizePersonalLessonTag } from './lib/knowledge-personal-lessons.mjs';
@@ -231,6 +232,7 @@ const staticFiles = new Map([
   ['/card-collection-view.js', ['card-collection-view.js', 'text/javascript; charset=utf-8']],
   ['/lesson-route.js', ['lesson-route.js', 'text/javascript; charset=utf-8']],
   ['/answer-draft.js', ['answer-draft.js', 'text/javascript; charset=utf-8']],
+  ['/answer-assessment.js', ['answer-assessment.js', 'text/javascript; charset=utf-8']],
   ['/recovery.js', ['recovery.js', 'text/javascript; charset=utf-8']],
   ['/recovery-audio.js', ['recovery-audio.js', 'text/javascript; charset=utf-8']],
   ['/recovery-practice.js', ['recovery-practice.js', 'text/javascript; charset=utf-8']],
@@ -348,14 +350,18 @@ async function recordAttempt(request) {
   if (!exercise || (mode !== 'review' && mode !== (isDiagnostic ? 'diagnostic' : 'lesson'))) {
     throw new RequestError(400, 'Задание недоступно в этом режиме.');
   }
-  const correct = grade(exercise, answer);
-  if (correct === null) throw new RequestError(400, 'Проверьте, что ответ заполнен полностью.');
-  if (!await progress.record({ requestId, exerciseId, mode, correct, activeAnswerMs, draft,
-    textAnswer: exercise.kind === 'input' ? answer : undefined })) {
+  const evaluated = isCardText(answer, 240) ? assessCourseAnswer(exercise, answer) : null;
+  if (!evaluated) throw new RequestError(400, 'Проверьте, что ответ заполнен полностью.');
+  const { status, assessment } = evaluated;
+  const correct = status === 'format' ? null : status === 'correct';
+  if ((correct !== null || progress.answerAssessments) &&
+      !await progress.record({ requestId, exerciseId, mode, correct, activeAnswerMs, draft, assessment,
+        textAnswer: exercise.kind === 'input' ? answer : undefined })) {
     throw new RequestError(409, 'Это задание уже обновилось. Перезагрузите страницу.');
   }
   return {
-    result: { correct, expected: exercise.answers[0], explanation: exercise.explanation, source: assessmentSources.get(exerciseId) },
+    result: { correct, ...(status === 'format' ? { status } : { expected: exercise.answers[0],
+      explanation: exercise.explanation, source: assessmentSources.get(exerciseId) }), ...(assessment ? { assessment } : {}) },
     state: await progress.snapshot(),
   };
 }
@@ -1166,6 +1172,7 @@ function listeningFeedback(item, version, result) {
     explanation: wording?.explanation ?? item.explanation,
     source: item.source,
     ...(criteria ? { criteria } : {}),
+    ...(result.assessment ? { assessment: result.assessment } : {}),
     ...(item.form ? { form: { short: item.form.short, full: item.form.full, audio: publicLessonAudio(item.form.audio) } } : {}),
     ...(item.cleanAudio ? { cleanAudio: publicLessonAudio(item.cleanAudio) } : {}),
   };
@@ -1231,7 +1238,7 @@ async function localSenseiListening(request) {
   const { version, items } = bank;
   const item = items.find(candidate => candidate.id === input.itemId);
   if (!item) throw new RequestError(404, 'Задание на слух недоступно.');
-  let answer, correct, criteria;
+  let answer, correct, criteria, assessment;
   if (item.options) {
     if (!isUuid(input.requestId) || !item.options.some(option => option.id === input.optionId) ||
         (bank !== senseiListening && Object.hasOwn(input, 'answer'))) {
@@ -1250,11 +1257,12 @@ async function localSenseiListening(request) {
     }
     if (retell) ({ correct, criteria } = grade);
     else correct = grade;
+    if (dictation) assessment = dictationAssessment(item, input.answer, correct);
     answer = input.answer.trim();
   }
   const latest = store.record({
     requestId: input.requestId, sceneId: item.id, contentVersion: version,
-    answer, correct, ...(criteria ? { criteria } : {}),
+    answer, correct, ...(criteria ? { criteria } : {}), ...(assessment ? { assessment } : {}),
   });
   if (!latest) throw new RequestError(409, 'Этот запрос уже сохранён с другим ответом.');
   return { profileId, version, itemId: item.id, feedback: listeningFeedback(item, version, latest),
@@ -1431,6 +1439,13 @@ function recoveryTargetPreview(topic, skillId, reviewedIds) {
   return { id, title, level, remaining };
 }
 
+function showSavedAnswerAssessment(view) {
+  if (!view.feedback?.assessmentId) return view;
+  const { assessmentId, ...feedback } = view.feedback;
+  const assessment = progress.answerAssessments?.get(assessmentId);
+  return { ...view, feedback: assessment ? { ...feedback, assessment } : feedback };
+}
+
 async function localRecovery(request) {
   const store = progress.recoveryProgress;
   if (!store) throw new RequestError(501, 'Оценка навыков доступна в локальном профиле.');
@@ -1526,7 +1541,7 @@ async function localRecovery(request) {
     if (spoken) speakingReviews.consume(ticket);
     state = outcome.state;
   }
-  const view = recoveryView(bank, state, skillId, previousLevel);
+  const view = showSavedAnswerAssessment(recoveryView(bank, state, skillId, previousLevel));
   if (view.result) {
     const supportingPractice = supportingRecoveryPractice(view.result, bank.topics, recoveryPrerequisites,
       id => store.getLatest(id)?.state.evidence);
@@ -1967,6 +1982,7 @@ async function localLessonRoute(request) {
   if (part !== 'main' && part !== 'delayed') throw new RequestError(400, 'Неизвестный раздел урока.');
   const now = new Date();
   let state;
+  let format;
   if (saving) {
     if (input.profileId !== profileId) throw new RequestError(409, 'Открыт другой локальный профиль.');
     if (input.version !== route.version) throw new RequestError(409, 'Урок обновился. Откройте его ещё раз.');
@@ -1988,7 +2004,7 @@ async function localLessonRoute(request) {
     }
     const signature = JSON.stringify([part, step, action, action === 'answer' ? answer : value ?? null]);
     const event = { requestId, expectedRevision: revision, signature, activeAnswerMs,
-      ...(action === 'answer' ? { draftAnswer: { answer, draft } } : {}) };
+      ...(action === 'answer' ? { draftAnswer: { answer, draft, part } } : {}) };
     const update = store.record(lessonId, route.version, event, (saved, recordedAt) => {
       if (action !== 'preference') return applyLessonRouteAction(route, saved, input, recordedAt);
       const current = saved ?? initialLessonRoute();
@@ -1998,14 +2014,16 @@ async function localLessonRoute(request) {
     }, now);
     if (!update) throw new RequestError(409, 'Шаг уже обновился. Откройте текущий шаг.');
     state = update.state;
+    format = update.format;
   }
   state ??= store.get(lessonId, route.version);
-  const view = lessonRouteView(route, lessonsById.get(lessonId), state, part, now);
+  const view = showSavedAnswerAssessment(lessonRouteView(route, lessonsById.get(lessonId), state, part, now));
   if (view.step === 'complete' || view.step === 'delayed-complete') {
     view.progress.reviews = store.reviews(lessonId, route.version).filter(review => review.part === part);
   }
   return {
     profileId, lessonId, version: route.version, part, mode: store.furiganaMode(), ...view,
+    ...(format ? { format } : {}),
     ...(saving ? { state: progress.snapshot() } : {}),
   };
 }
@@ -2673,6 +2691,18 @@ const server = createServer(async (request, response) => {
     } else if (method === 'GET' && path === '/api/progress/export') {
       response.setHeader('Content-Disposition', 'attachment; filename="nihongoai-progress.json"');
       json(response, 200, await progress.exportHistory());
+    } else if (method === 'GET' && path === '/api/answer-assessments') {
+      if (!progress.answerAssessments) throw new RequestError(501, 'История вариантов доступна в профиле SQLite.');
+      const guided = [...lessonRoutes.values()].flatMap(route =>
+        [...route.words.checks, ...route.kanji.checks, ...route.grammar.checks, route.reinforcement, route.delayed]);
+      const entries = progress.answerAssessments.list().map(entry => {
+        const { exerciseId } = entry;
+        const question = diagnostics.get(exerciseId) ?? lessonExercises.get(exerciseId) ??
+          guided.find(item => item.id === exerciseId) ?? recoveryBank.questions.get(exerciseId) ??
+          senseiDictation.items.find(item => item.id === exerciseId);
+        return { ...entry, ...(question ? { prompt: question.prompt } : {}) };
+      });
+      json(response, 200, { profileId: progress.profileId(), entries });
     } else if ((method === 'GET' || method === 'PUT') && path === '/api/answer-draft') {
       const result = await localAnswerDraft(request);
       json(response, result.conflict ? 409 : 200, result.conflict ? { ...result, error: 'Черновик или задание уже изменились.' } : result);

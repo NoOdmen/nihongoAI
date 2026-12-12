@@ -1,4 +1,5 @@
 import { createRecoveryPlaybackMeasure, mountRecoveryAudio, recoveryAudioTranscript } from './recovery-audio.js';
+import { assessmentDetails } from './answer-assessment.js';
 import { mountRecoverySpeaking } from './sensei-voice.js';
 import { mountAnswerTimer } from './answer-timer.js';
 
@@ -135,6 +136,7 @@ export function mountRecovery(root, { skillId, preferredLevel, preferredTopic, p
     const label = { correct: 'Верно', incorrect: 'Разберём ответ', skipped: 'Задание пропущено', review: 'Нужно сверить' }[feedback.status];
     return `<div class="feedback${feedback.status === 'incorrect' ? ' incorrect' : ''}">
         <p class="feedback-title">${label}</p>
+        ${feedback.status !== 'review' ? assessmentDetails(feedback.assessment, escape) : ''}
         ${skillId === 'speaking' && feedback.status !== 'skipped' ? speakingNote : ''}
         ${feedback.practice ? '<p>Повторная практика.</p>' : ''}
         ${feedback.status === 'review' ? `<p>Ответ сохранён для сверки. Оценка навыка учитывает проверенные ответы.</p>

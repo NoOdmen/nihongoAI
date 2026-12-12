@@ -1,5 +1,6 @@
 import { mountAnswerTimer } from './answer-timer.js';
 import { createAnswerDraft } from './answer-draft.js';
+import { assessmentDetails } from './answer-assessment.js';
 
 const stages = [
   { title: 'Слова', steps: ['words', 'words-check'] },
@@ -216,6 +217,7 @@ export function mountLessonRoute(root, { lesson, part, resume, profileId, reques
     const label = feedbackLabels[result.status];
     return `<div class="feedback${result.status === 'incorrect' ? ' incorrect' : ''}" id="lesson-route-feedback" tabindex="-1">
       <p class="feedback-title">${label}</p>
+      ${assessmentDetails(result.assessment, escape)}
       ${result.explanation ? `<p>${escape(result.explanation)}</p>` : ''}
       ${feedbackSource(result.source)}
     </div>`;
@@ -278,6 +280,8 @@ export function mountLessonRoute(root, { lesson, part, resume, profileId, reques
     if (!current()) return;
     root.setAttribute('aria-busy', String(view.busy));
     const error = `<p class="form-error" id="lesson-route-error" role="alert" tabindex="-1"${view.error ? '' : ' hidden'}>${escape(view.error)}</p>`;
+    const format = view.format ? `<div id="lesson-route-format" class="rule" role="status" tabindex="-1">
+      <strong>Проверьте запись</strong>${assessmentDetails(view.format, escape)}</div>` : '';
     const recovery = view.error ? `<div class="actions">${view.pending ? action('retry', 'Повторить отправку', 'outline') :
       action('reload', 'Загрузить ещё раз', 'outline')}</div>` : '';
     const draftConflict = view.conflictDraft ? `<details class="feedback-source" open>
@@ -295,7 +299,7 @@ export function mountLessonRoute(root, { lesson, part, resume, profileId, reques
             <h2 id="lesson-route-step" tabindex="-1">${stepTitle(step)}</h2>
             ${teaching ? preferences() : ''}
           </div>
-          ${feedback()}${screen()}${error}${recovery}${draftConflict}
+          ${feedback()}${format}${screen()}${error}${recovery}${draftConflict}
           ${['intro', 'complete'].includes(step) ? `<a class="text-link lesson-route-classic" href="${lessonHref}?classic=1">Прежние упражнения урока</a>` : ''}
         </section>`;
     }
@@ -331,7 +335,7 @@ export function mountLessonRoute(root, { lesson, part, resume, profileId, reques
 
   async function load(focus = false) {
     if (!current() || view.busy) return;
-    Object.assign(view, { data: null, error: '', busy: true, draft: '', pending: null });
+    Object.assign(view, { data: null, error: '', busy: true, draft: '', pending: null, format: null });
     view.revealed.clear();
     render();
     let target = '#lesson-route-step';
@@ -374,6 +378,7 @@ export function mountLessonRoute(root, { lesson, part, resume, profileId, reques
     }
     view.busy = true;
     view.error = '';
+    view.format = null;
     render();
     let focus = '#lesson-route-error';
     try {
@@ -381,6 +386,12 @@ export function mountLessonRoute(root, { lesson, part, resume, profileId, reques
         signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]), body: JSON.stringify(view.pending) });
       if (!current()) return;
       view.data = validated(data);
+      if (data.format) {
+        view.format = data.format;
+        view.pending = null;
+        focus = '#lesson-route-format';
+        return;
+      }
       if (name === 'answer') {
         sharedDraft?.accepted(view.pending.answer);
         sharedDraft?.close();

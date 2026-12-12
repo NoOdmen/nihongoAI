@@ -117,6 +117,12 @@ try {
   await practice(mobile).getByRole('button', { name: 'Вернуть текст из общего профиля' }).click();
   await assertAnswer(mobile, '大学生です');
   assert.equal(await attemptCount(), 1);
+  await field(mobile).fill('大学生です。');
+  await submit(mobile).click();
+  await practice(mobile).getByText('Введите ответ без конечного знака, как указано в задании.', { exact: true }).waitFor();
+  await assertAnswer(mobile, '大学生です。');
+  assert.equal(await attemptCount(), 1);
+  await field(mobile).fill('大学生です');
   await submit(mobile).click();
   await practice(mobile).getByText('Верно', { exact: true }).waitFor();
   assert.equal(await attemptCount(), 2);
@@ -126,8 +132,14 @@ try {
   await practice(desktop).getByRole('heading', { name: /Спроси Миру/u }).waitFor();
   await desktop.goto(server.url + lesson + '?exercise=introductions-affirmative');
   await assertAnswer(desktop, '');
+  await mobile.goto(server.url + '/#/progress');
+  await mobile.getByText('Недавние варианты ответов', { exact: true }).click();
+  const history = mobile.locator('#answer-history');
+  await history.getByText('大学生です。', { exact: true }).waitFor();
+  await history.getByText('Проверьте запись', { exact: true }).waitFor();
+  await history.getByText('大学生です', { exact: true }).waitFor();
   assert.deepEqual(errors, []);
-  console.log('Черновики проверены на 1440, 390 и 320 px: композиция, словарь, Sensei, перезагрузка, независимые браузеры и конфликт.');
+  console.log('Проверены черновики на 1440, 390 и 320 px, замечание к записи без зачёта и исходный текст в прогрессе.');
 } finally {
   await browser?.close();
   await server?.stop();

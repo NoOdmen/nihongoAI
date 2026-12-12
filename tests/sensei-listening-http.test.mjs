@@ -141,7 +141,8 @@ test('Диктант проверяет японский ответ, откры�
     const [wrong, replay] = await Promise.all([api(server, path, first), api(server, path, first)]);
     assert.deepEqual(wrong, replay);
     assert.equal(wrong.version, dictation.version);
-    assert.deepEqual(Object.keys(wrong.feedback).sort(), ['correct', 'createdAt', 'explanation', 'source', 'transcript', 'translation']);
+    assert.deepEqual(Object.keys(wrong.feedback).sort(), ['assessment', 'correct', 'createdAt', 'explanation', 'source', 'transcript', 'translation']);
+    assert.deepEqual(wrong.feedback.assessment, { entered: first.answer, status: 'incorrect', issues: [] });
     assert.equal(wrong.feedback.correct, false);
     assert.equal(wrong.feedback.transcript, item.audio.transcript);
     assert.equal(wrong.feedback.translation, wording.get(item.id).translation);
@@ -155,6 +156,8 @@ test('Диктант проверяет японский ответ, откры�
 
     const saved = await api(server, path, { ...first, requestId: randomUUID(), answer: correctKana });
     assert.equal(saved.feedback.correct, true);
+    assert.deepEqual(saved.feedback.assessment,
+      { entered: correctKana, status: 'correct', issues: ['dictation-punctuation'] });
     const after = await api(server, 'progress/export');
     assert.deepEqual(after.attempts, before.attempts);
     assert.deepEqual(after.memory, before.memory);
