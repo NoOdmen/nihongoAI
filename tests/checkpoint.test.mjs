@@ -97,7 +97,7 @@ test('сбой Python сообщает только ограниченный с�
   const tests = ['test_retry', 'test_restore', 'test_sync', 'test_archive', 'test_import', 'test_export'];
   const source = [
     'class Cases(unittest.TestCase):',
-    ...tests.flatMap(method => ['    def ' + method + '(self):', '        pass']),
+    ...[...tests, 'test_passed', 'test_other_status'].flatMap(method => ['    def ' + method + '(self):', '        pass']),
     '',
   ].join('\n');
   await f.file('tests/' + anki + '.py', source);
@@ -106,8 +106,8 @@ test('сбой Python сообщает только ограниченный с�
   const separator = '='.repeat(70);
   const tracebackSeparator = '-'.repeat(70);
   const privateMarker = 'CHECKPOINT_PRIVATE_MARKER_78142';
-  const heading = (moduleName, method, status = 'FAIL') =>
-    status + ': ' + method + ' (' + moduleName + '.Cases.' + method + ')';
+  const descriptor = (moduleName, method) => method + ' (' + moduleName + '.Cases.' + method + ')';
+  const heading = (moduleName, method, status = 'FAIL') => status + ': ' + descriptor(moduleName, method);
   const block = (title, declaration = []) => [
     separator, title, ...declaration, tracebackSeparator,
     'Traceback (most recent call last):',
@@ -131,7 +131,20 @@ test('сбой Python сообщает только ограниченный с�
     block(heading(anki, tests[0], 'SKIP')),
   ].join('\r\n');
   assert.deepEqual(pythonFailureIds(f.root, malformed, 'test_anki_*.py'), []);
-  const output = [malformed, block(heading(word, tests[0])), valid[0], ...valid].join('\r\n');
+  const progress = [
+    descriptor(word, tests[0]) + ' ... FAIL',
+    descriptor(anki, 'test_passed') + ' ... ok',
+    descriptor(anki, 'test_other_status') + ' ... ERROR',
+    ...tests.map((method, index) => descriptor(anki, method) + (index === 1 ?
+      '\r\nОписание с ' + privateMarker + ' ... ERROR' : ' ... FAIL')),
+  ];
+  const output = [
+    ...progress, '', malformed, block(heading(word, tests[0])), valid[0],
+    // The following two headings are part of the preceding exception text.
+    descriptor(anki, 'test_passed') + ' ... FAIL',
+    block(heading(anki, 'test_passed')), block(heading(anki, 'test_other_status')),
+    ...valid,
+  ].join('\r\n');
   const ids = pythonFailureIds(f.root, output, 'test_anki_*.py');
   assert.deepEqual(ids, tests.slice(0, 5).map(method => anki + '.Cases.' + method));
   assert.doesNotMatch(ids.join('\n'), new RegExp(privateMarker, 'iu'));

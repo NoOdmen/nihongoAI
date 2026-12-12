@@ -192,13 +192,23 @@ export function pythonFailureIds(root, stderr, pattern) {
   const separator = '='.repeat(70);
   const tracebackSeparator = '-'.repeat(70);
   const lines = stderr.split(/\r?\n/u);
+  const firstFailure = lines.indexOf(separator);
+  if (firstFailure === -1) return [];
+  const descriptor = /^(test_[A-Za-z0-9_]{1,91}) \(([a-z][a-z0-9_]{1,95})\.([A-Za-z_][A-Za-z0-9_]{0,95})\.\1\)$/u;
+  const progress = new Set();
+  for (let index = 0; index < firstFailure; index++) {
+    const status = /^(.*) \.\.\. (FAIL|ERROR)$/u.exec(lines[index]);
+    if (!status) continue;
+    const identity = descriptor.test(status[1]) ? status[1] : lines[index - 1];
+    if (descriptor.test(identity)) progress.add(status[2] + ': ' + identity);
+  }
+
   const ids = new Set();
-  for (let index = 1; index < lines.length - 1; index++) {
-    if (lines[index - 1] !== separator) continue;
-    const heading = /^(?:FAIL|ERROR): (test_[A-Za-z0-9_]{1,91}) \(([a-z][a-z0-9_]{1,95})\.([A-Za-z_][A-Za-z0-9_]{0,95})\.\1\)$/u
-      .exec(lines[index]);
-    if (!heading || ![lines[index + 1], lines[index + 2]].includes(tracebackSeparator)) continue;
-    const [, method, moduleName, className] = heading;
+  for (let index = firstFailure + 1; index < lines.length - 1; index++) {
+    const title = lines[index];
+    if (lines[index - 1] !== separator || !progress.has(title) ||
+        ![lines[index + 1], lines[index + 2]].includes(tracebackSeparator)) continue;
+    const [, method, moduleName, className] = descriptor.exec(title.slice(title.indexOf(': ') + 2));
     if (!moduleName.startsWith(prefix)) continue;
     const id = moduleName + '.' + className + '.' + method;
     if (ids.has(id)) continue;
