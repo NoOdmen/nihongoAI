@@ -2114,8 +2114,12 @@ function render(focus = true) {
   if (page === 'sensei-repair') closeSenseiRepair = mountSenseiRepair(main.querySelector('#sensei-repair'), {
     profileId: offline.profileId, exerciseId: route.exerciseId, request, escape,
     refreshProfile: () => loadAppSession(),
-    updateState(value) {
-      state = value;
+    isCurrentSnapshot: data => data.profileId === offline.profileId && data.attemptContext === attemptContext &&
+      data.stateRevision >= stateRevision,
+    updateState(data) {
+      stateRevision = data.stateRevision;
+      attemptRevisions = data.attemptRevisions;
+      state = data.state;
       updateNav();
     },
   });

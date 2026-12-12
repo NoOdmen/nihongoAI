@@ -849,36 +849,47 @@ function repairQuestions(state) {
 async function localSenseiRepair(request) {
   const store = progress.senseiRepairProgress;
   if (!store) throw new RequestError(501, 'Разбор с Sensei доступен в локальном профиле SQLite.');
-  const profileId = progress.profileId();
+  const readQueue = () => {
+    const snapshot = localAttemptSnapshot();
+    return { profileId: progress.profileId(), ...snapshot, items: repairQuestions(snapshot.state) };
+  };
   if (request.method === 'GET') {
     const params = new URL(request.url, 'http://localhost').searchParams;
-    const items = repairQuestions(progress.snapshot());
-    if (!params.has('exerciseId')) return { profileId, items };
-    const exerciseId = params.get('exerciseId');
-    const hint = senseiRepairHint(exerciseId);
-    if (!hint) throw new RequestError(404, 'Разбор этого задания недоступен.');
-    if (!items.some(item => item.id === exerciseId)) throw new RequestError(409, 'Проверьте текущую очередь ошибок.');
-    return { profileId, exerciseId, hint };
+    return progress.readSnapshot(() => {
+      const queue = readQueue();
+      if (!params.has('exerciseId')) return queue;
+      const exerciseId = params.get('exerciseId');
+      const hint = senseiRepairHint(exerciseId);
+      if (!hint) throw new RequestError(404, 'Разбор этого задания недоступен.');
+      if (!queue.items.some(item => item.id === exerciseId)) throw new RequestError(409, 'Проверьте текущую очередь ошибок.');
+      return { profileId: queue.profileId, attemptContext: queue.attemptContext, stateRevision: queue.stateRevision,
+        exerciseId, attemptRevision: queue.attemptRevisions[exerciseId], hint };
+    });
   }
 
   const input = await readJson(request, 2048);
   if (!isCardText(input?.profileId, 128) || !input.profileId || !isUuid(input.requestId) || !isCardKey(input.exerciseId) ||
       !isCardText(input.answer, 240) || !input.answer.trim()) throw new RequestError(400, 'Заполните ответ на задание.');
-  if (input.profileId !== profileId) throw new RequestError(409, 'Открыт другой локальный профиль.');
-  const { exerciseId, requestId, answer } = input;
+  const profileId = progress.profileId();
+  if (input.profileId !== profileId || input.attemptContext !== attemptContext(profileId) || !isCardRevision(input.attemptRevision)) {
+    throw new RequestError(409, 'Профиль или занятие изменились. Откройте очередь ошибок ещё раз.', 'stale_session');
+  }
+  const { exerciseId, requestId, answer, attemptRevision } = input;
   const exercise = senseiRepairIds.includes(exerciseId) ? lessonExercises.get(exerciseId) : null;
   if (!exercise) throw new RequestError(404, 'Разбор этого задания недоступен.');
   const correct = grade(exercise, answer);
   if (correct === null) throw new RequestError(400, 'Проверьте, что ответ заполнен полностью.');
-  if (!progress.record({ requestId, exerciseId, mode: 'review', correct })) {
+  if (!progress.record({ requestId, exerciseId, mode: 'review', correct, attemptRevision, expectedProfile: profileId })) {
     throw new RequestError(409, 'Очередь ошибок уже изменилась. Откройте её ещё раз.');
   }
   const explanation = correct ? 'Верно. Задание закрыто в очереди ошибок.'
     : 'Ответ пока не подошёл. Сравните задание с примером или попробуйте ещё раз.';
-  const state = progress.snapshot();
-  const followup = correct ? store.schedule([exerciseId]).find(item => item.originalExerciseId === exerciseId) ?? null : null;
-  return { profileId, exerciseId, result: { correct, explanation }, items: repairQuestions(state),
-    followup: followup ? { exerciseId: followup.exerciseId, status: followup.status, dueAt: followup.dueAt } : null, state };
+  return progress.readSnapshot(() => {
+    const queue = readQueue();
+    const [followup] = correct ? store.schedule([exerciseId]) : [];
+    return { ...queue, exerciseId, result: { correct, explanation },
+      followup: followup ? { exerciseId: followup.exerciseId, status: followup.status, dueAt: followup.dueAt } : null };
+  });
 }
 
 async function readSupplementalInput(request, profileId, version) {
