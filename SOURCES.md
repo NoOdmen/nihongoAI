@@ -135,6 +135,19 @@
 
 Возможные диалоги Emiko Konomi, Beginning Japanese for Professionals: Book 1, проверены по каталогу Portland State University Library. Для тем 9 и 10 подходят Dialogue 3 урока 4.3 и Dialogue 4 урока 3.4. В браузере ссылки Pressbooks вернули HTTP 403. В реестре сохранён редактируемый оригинал Word от издателя, а задания этой партии ведут на доступные страницы Hirogaru. [Книга и Word](https://pdxscholar.library.pdx.edu/pdxopen/6/).
 
+### Источники для упражнений N4–N3
+
+| Источник и издание | Точные позиции | Учебная роль |
+| --- | --- | --- |
+| TUFS言語モジュール, Токийский университет иностранных языков, веб-издание 日本語会話モジュール | N4, модули 10 и 26, ролики о летних планах и причинах отсутствия. Модули 30, 32 и 34, японские текстовые диалоги о разрешении, запрете и просьбе. | Аудирование и чтение, затем собственная реплика или пересказ правил. |
+| TUFS言語モジュール, то же издание | N3, модули 23, 05 и 27, от условий соревнований до просьбы о рекомендации. | Аудирование, передача слов и выбор регистра в новой ситуации. |
+| Marugoto Plus, Elementary 1 A2, английская версия, The Japan Foundation Japanese-Language Institute, Kansai | N4, урок 7, Grammar Notes, раздел 1, письменные диалоги ① и ②. | Чтение диалогов о выборе места и переносе времени. [Задание](https://a2.marugotoweb.jp/en/grammar/description/007.html). |
+| GENKI, The Japan Times Publishing, веб-серия Video collection of sentence patterns | N3, ролик 8-3 из урока 8, японские субтитры. | Образец передачи слов после самостоятельного пересказа другой сцены. [Ролик](https://www.youtube.com/watch?v=BV50G_YsezM) · [Список издателя](https://genki3.japantimes.co.jp/site/video/en/index.html). |
+
+В каталоге используются внешние ссылки на страницы поставщиков и авторские критерии. Marugoto Plus разрешает ссылки. Для TUFS действуют условия атрибуции университетского проекта. Точное положение каждого ролика и текста указано в задании. [Условия TUFS](https://www.coelang.tufs.ac.jp/m/info.html) · [Условия Marugoto Plus](https://marugotoweb.jp/en/site_policy.php) · [Права GENKI](https://jtpublishing.co.jp/copyright-policy/) · [Рабочая подборка](MINNA_RECOVERY.md#внешние-задания-n4n3).
+
+Emiko Konomi, Beginning Japanese for Professionals: Book 3, Portland State University Library. Lesson 10.1 §10-1-2, Lesson 10.2 §10-2-1 и Lesson 10.3 §10-3-1 остаются в реестре. Их страницы Pressbooks в среде учебной сборки ответили HTTP 403. В уроках использованы открывшиеся альтернативы TUFS. [Издание 2019 и Word](#редактируемые-оригиналы-word).
+
 ## Словарь стартовых уроков
 
 Статьи написаны для авторского курса NihongoAI и ссылаются на видимые японские реплики, правила или текст задания. Чтение и формы `会う` сверены с OJAD Токийского университета. Употребление вежливых форм и формул обслуживания сверено по веб-примерам Japan Foundation. [OJAD](https://www.gavo.t.u-tokyo.ac.jp/ojad/search/index/display:print/textbook:8/section:4/order:name) · [Заказ в кафе](https://www.kyozai.jpf.go.jp/kyozai/material/KTS00140/ja/render.do) · [Примеры вежливых форм](https://www.kyozai.jpf.go.jp/kyozai/material/BMA00088/ja/render.do) · [Подтверждение просьбы](https://www.kyozai.jpf.go.jp/kyozai/material/BMA00018/ja/render.do).
