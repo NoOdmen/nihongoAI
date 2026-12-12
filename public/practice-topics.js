@@ -29,6 +29,24 @@ export const practiceTopics = Object.freeze([
     intro: 'Потренируйтесь просить воздержаться от действия, говорить об обязанности и объяснять, что действие можно пропустить. Начните с примеров.',
     reminder: 'Вспомните, как попросить не делать что-либо и различить обязанность и необязательное действие.',
   },
+  {
+    topicId: 'n4-abilities-and-hobbies', page: 'abilities', level: 'N4', blockPrefix: 'practice-n4-minna-18',
+    title: 'Умения, увлечения и действия до события', focuses: ['ability', 'hobby', 'before'],
+    intro: 'Потренируйтесь говорить об умениях и возможностях, рассказывать об увлечениях и объяснять, что происходит до события.',
+    reminder: 'Вспомните, как рассказать об умении, увлечении и действии до события.',
+  },
+  {
+    topicId: 'n4-experience-and-changes', page: 'experience', level: 'N4', blockPrefix: 'practice-n4-minna-19',
+    title: 'Опыт, примеры занятий и изменения', focuses: ['experience', 'examples', 'change'],
+    intro: 'Потренируйтесь рассказывать об опыте и отдельных событиях, приводить примеры занятий и описывать изменения.',
+    reminder: 'Вспомните, как отличить опыт от конкретного случая, назвать несколько занятий и описать изменение.',
+  },
+  {
+    topicId: 'n4-plain-conversation', page: 'plain', level: 'N4', blockPrefix: 'practice-n4-minna-20',
+    title: 'Обычные формы в разговоре', focuses: ['verb', 'description', 'conversation'],
+    intro: 'Потренируйтесь говорить о действиях и признаках в обычной форме, задавать вопросы друзьям и выбирать вежливую форму по ситуации.',
+    reminder: 'Вспомните обычные формы глаголов и описаний и выберите подходящий тон разговора.',
+  },
 ].map(topic => Object.freeze({ ...topic, focuses: Object.freeze(topic.focuses),
   chapterId: topic.level.toLowerCase(), version: topic.page + '-v1' })));
 

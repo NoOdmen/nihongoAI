@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 import { grade, validateExercise } from '../lib/course.mjs';
+import { practiceTopicByPage } from '../public/practice-topics.js';
 
 const knowledge = new URL('../knowledge/', import.meta.url);
 const read = file => JSON.parse(readFileSync(new URL(file, knowledge), 'utf8').replace(/^\uFEFF/u, ''));
@@ -18,6 +19,17 @@ const courses = [
   } },
   { lesson: 17, prefix: 'obligations', forms: {
     request: /ないで(?:ください|下さい)$/u, duty: /なければなりません$/u, optional: /なくてもいいです$/u,
+  } },
+  { lesson: 18, prefix: 'abilities', forms: {
+    ability: /ことができます$/u, hobby: /ことです$/u, before: /(?:前|まえ)に.+/u,
+  } },
+  { lesson: 19, prefix: 'experience', forms: {
+    experience: /(?:[ただ]ことがあります|ました)$/u, examples: /[ただ]り.+[ただ]り(?:します|しました)$/u,
+    change: /[くに]なりました$/u,
+  } },
+  { lesson: 20, prefix: 'plain', forms: {
+    verb: /[ただ]$/u, description: /(?:だった|じゃなかった|ではなかった|くない)$/u,
+    conversation: /(?:する|ない|[ただ]|ますか)$/u,
   } },
 ];
 const key = value => value.normalize('NFKC').toLowerCase().replace(/[\p{P}\s]/gu, '');
@@ -42,6 +54,9 @@ const catalogs = courses.map(info => {
 for (const { lesson, prefix, forms, files, items, help } of catalogs) {
   test(`I/2 ${lesson} покрывает три цели во всех разделах и в обеих формах каждого контроля`, () => {
     const focuses = Object.keys(forms);
+    const topic = practiceTopicByPage(prefix);
+    assert.equal(topic.blockPrefix, `practice-n4-minna-${lesson}`);
+    assert.deepEqual(topic.focuses, focuses);
     const ids = new Set();
     for (const [part, { version, items: rows }] of files) {
       assert.equal(version, `${prefix}-${part}-v1`);
@@ -114,6 +129,9 @@ for (const { lesson, prefix, forms, files, items, help } of catalogs) {
       assert.equal(transcript(item), '', item.id);
       for (const answer of item.answers) {
         assert.match(key(answer), forms[item.focus], item.id);
+        if (prefix === 'plain' && item.focus === 'conversation' && !key(answer).endsWith('か')) {
+          assert.match(answer, /[?？]$/u, item.id);
+        }
         assert.equal(grade(item, answer), true, item.id);
       }
     }
@@ -186,7 +204,7 @@ test('Итоговые и отложенные формы не переиспо�
   }
 });
 
-test('Новые японские варианты сохраняют смысл разрешения, порядка и обязанности', () => {
+test('Принятые японские варианты сохраняют смысл и регистр каждой из тем 15–20', () => {
   const cases = [
     ['permission-final-01', ['紫の毛糸を少し使ってもいいですか', 'むらさきのけいとをすこしつかってもいいですか'],
       ['紫の毛糸を少し使ってはいけません']],
@@ -205,6 +223,24 @@ test('Новые японские варианты сохраняют смысл
       ['明日の午前十時までケーキを作らなければなりません', '明日の午前十時までにケーキを作らなくてもいいです']],
     ['obligations-delayed-06', ['コーヒーは注文しなくてもいいです', 'コーヒーはちゅうもんしなくてもいいです'],
       ['コーヒーは注文してはいけません']],
+    ['abilities-final-01', ['逆立ちで歩くことができます。', 'さかだちであるくことができます。'],
+      ['逆立ちで歩くことができません。', '逆立ちで歩いてもいいです。']],
+    ['abilities-final-03', ['うさぎにえさをあげる前に、手を洗います。', 'うさぎにえさをあげるまえに、てをあらいます。'],
+      ['手を洗う前に、うさぎにえさをあげます。']],
+    ['abilities-delayed-02', ['姉の趣味はいろいろな国のレシピを読むことです。', 'あねのしゅみはいろいろなくにのレシピをよむことです。'],
+      ['姉はいろいろな国のレシピを読むことができます。']],
+    ['experience-final-01', ['犬を洗ったことがあります', 'いぬをあらったことがあります'],
+      ['犬を洗ったことがありません', '昨日、犬を洗いました']],
+    ['experience-delayed-02', ['走ったり、自転車に乗ったりします', 'はしったり、じてんしゃにのったりします'],
+      ['走ってから、自転車に乗ります']],
+    ['experience-delayed-06', ['検索が簡単になりました', 'けんさくがかんたんになりました'],
+      ['検索が簡単です', '検索が難しくなりました']],
+    ['plain-final-01', ['新聞を読まなかった', 'しんぶんをよまなかった'],
+      ['新聞を読んだ', '新聞を読みませんでした']],
+    ['plain-final-06', ['一緒にパズルをする？', 'いっしょにパズルをする？'],
+      ['一緒にパズルをする', '一緒にパズルをしますか']],
+    ['plain-delayed-05', ['ここは前は駐車場じゃなかった', 'ここはまえはちゅうしゃじょうじゃなかった'],
+      ['ここは前は駐車場だった', 'ここは駐車場じゃない']],
   ];
   const byId = new Map(catalogs.flatMap(catalog => catalog.items).map(item => [item.id, item]));
   for (const [id, accepted, rejected] of cases) {

@@ -15,8 +15,9 @@ const sample = wishesFiles.map(file => JSON.parse(fs.readFileSync(new URL('../kn
 const now = new Date('2026-01-02T10:00:00Z');
 const day = 86_400_000;
 const start = { action: 'start' };
+const newPages = ['abilities', 'experience', 'plain'];
 
-function fixture(t, { mutateHelp } = {}) {
+function fixture(t, { mutateHelp, mutateCatalog } = {}) {
   const files = new Map();
   const sources = [];
   const rights = { status: 'approved', study: true, assessment: true, redistribution: true, evidence: 'Тестовый реестр' };
@@ -37,13 +38,14 @@ function fixture(t, { mutateHelp } = {}) {
       }
       const content = { version: catalogVersion, items, ...rest };
       const name = catalogName + '.json';
-      files.set(join(directory, name), JSON.stringify(content));
       sources.push({ id: 'nihongoai-' + catalogName, editions: [{ version: catalogVersion,
         locator: 'knowledge/' + name, sha256: assessmentContentHash(content), rights,
         chapters: [{ id: chapterId, status: 'reviewed', fragments: items.map((item, index) => ({
           id: item.id, sha256: assessmentContentHash(item), status: 'verified',
           position: { kind: 'json-pointer', pointer: '/items/' + index },
         })) }] }] });
+      mutateCatalog?.(page, name, content);
+      files.set(join(directory, name), JSON.stringify(content));
     }
     if (['wishes-v1', 'requests-v1'].includes(version)) continue;
     const help = { version: page + '-help-v1', lines: [], explanations: Object.fromEntries(focuses.map(focus => [focus, {
@@ -70,12 +72,12 @@ function fixture(t, { mutateHelp } = {}) {
   return { load: () => loadPractices(directory, directory, registry), registry };
 }
 
-test('Открытая регистрация пяти тем совпадает с файлами, состояниями и API двух прежних уроков', t => {
+test('Открытая регистрация восьми тем совпадает с файлами, состояниями и API двух первых уроков', t => {
   const { load, registry } = fixture(t);
   const engines = load();
   assert.deepEqual([...engines.keys()], practiceTopics.map(({ topicId }) => topicId));
-  assert.deepEqual(practiceTopics.map(({ page }) => page), ['wishes', 'requests', 'permission', 'sequence', 'obligations']);
-  assert.equal(new Set(practiceFiles).size, 20);
+  assert.deepEqual(practiceTopics.map(({ page }) => page), ['wishes', 'requests', 'permission', 'sequence', 'obligations', ...newPages]);
+  assert.equal(new Set(practiceFiles).size, 32);
   assert.deepEqual(practiceFiles.slice(0, 8), [...wishesFiles, ...requestsFiles]);
   assert.ok(practiceFiles.every(file => /-(start|core|application|assessment)\.json$/u.test(file)));
   assert.doesNotMatch(JSON.stringify(practiceTopics), /"(?:answers|expected|explanations|bank|assets)"/u);
@@ -149,8 +151,29 @@ test('Отклоняет постороннее поле в учебном об�
   assert.throws(load, /Проверьте объяснения углублённой практики permission-help\.json/u);
 });
 
-test('Новая тема использует две неповторяющиеся итоговые формы и независимую проверку через 72 часа', t => {
-  const engine = fixture(t).load().get(practiceTopicByPage('sequence').topicId);
+for (const page of newPages) {
+  test(`${page} отклоняет контрольный файл с другим ключом при прежней регистрации`, t => {
+    let firstItemId;
+    const { load } = fixture(t, { mutateCatalog(currentPage, name, data) {
+      if (currentPage !== page || name !== page + '-assessment.json') return;
+      firstItemId = data.items[0].id;
+      data.items.find(row => row.kind === 'input').answers[0] = '別の答え';
+    } });
+    assert.ok(firstItemId?.startsWith(page + '-final-'));
+    assert.throws(load, error => error.message.endsWith('Проверьте ' + firstItemId));
+  });
+}
+
+for (const page of ['sequence', ...newPages]) {
+  test(`${page} использует две неповторяющиеся итоговые формы и независимую проверку через 72 часа`, t =>
+    exerciseIndependentForms(t, page));
+}
+
+function exerciseIndependentForms(t, page) {
+  const engines = fixture(t).load();
+  const engine = engines.get(practiceTopicByPage(page).topicId);
+  const otherPage = newPages[(newPages.indexOf(page) + 1) % newPages.length];
+  const foreign = engines.get(practiceTopicByPage(otherPage).topicId);
   const { bank, advance, view } = engine;
   let state;
   let time = now;
@@ -174,6 +197,10 @@ test('Новая тема использует две неповторяющие
         assert.equal(shown.stats.correct, initialStats.correct);
         assert.equal(shown.stats.independent, initialStats.independent);
         assert.doesNotMatch(JSON.stringify(shown), /"(?:answers|expected|feedback|help|corrections|transcript)"/u);
+        assert.equal(advance(bank, state, { action: 'help' }, time), null);
+        assert.equal(advance(bank, state, { action: 'answer', questionId: item.id.replace(page + '-', otherPage + '-'),
+          answer: item.answers[0] }, time), null);
+        assert.equal(foreign.view(foreign.bank, state, time), null);
       }
       if (skip) act('skip');
       else if (item.kind === 'speak') act('reveal');
@@ -198,6 +225,15 @@ test('Новая тема использует две неповторяющие
   time = new Date(+now + 3 * day - 1);
   assert.ok(!current().actions.includes('delayed'));
   time = new Date(+time + 1);
-  assert.equal(finish('delayed').length, 6);
+  const firstDelayed = finish('delayed', true);
+  assert.equal(firstDelayed.length, 6);
+  assert.equal(current().stats.mastered, false);
+  finish('more');
+  time = new Date(+time + 3 * day - 1);
+  assert.ok(!current().actions.includes('delayed'));
+  time = new Date(+time + 1);
+  const secondDelayed = finish('delayed');
+  assert.equal(secondDelayed.length, 6);
+  assert.equal(new Set([...failed, ...final, ...firstDelayed, ...secondDelayed]).size, 30);
   assert.equal(current().stats.mastered, true);
-});
+}
