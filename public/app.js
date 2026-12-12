@@ -228,13 +228,80 @@ function diagnosticStatus() {
 function normalizeLearningEntry(value) {
   if (value?.path === 'beginner' && value.previousLevel === null) return { path: 'beginner', previousLevel: null };
   if (value?.path === 'returning' && learningEntryLevels.includes(value.previousLevel)) {
-    return { path: 'returning', previousLevel: value.previousLevel };
+    const entry = { path: 'returning', previousLevel: value.previousLevel };
+    if (value.target === undefined) return entry;
+    const { topicId, skillId } = value.target ?? {};
+    if (!topicId || typeof topicId !== 'string' || !skillId || typeof skillId !== 'string' ||
+        !coverageLevels.includes(value.previousLevel)) return null;
+    return { ...entry, target: { topicId, skillId } };
   }
   return null;
 }
 
 function sameLearningEntry(left, right) {
-  return left?.path === right?.path && left?.previousLevel === right?.previousLevel;
+  return left?.path === right?.path && left?.previousLevel === right?.previousLevel &&
+    left?.target?.topicId === right?.target?.topicId && left?.target?.skillId === right?.target?.skillId;
+}
+
+function learningEntryTargetHref(entry) {
+  const { topicId, skillId } = entry.target;
+  return '#/recovery/' + encodeURIComponent(skillId) + '?' + new URLSearchParams({ level: entry.previousLevel, topic: topicId });
+}
+
+function learningEntrySelection(active) {
+  const { catalog, topicLevel, topicId, skillId } = active;
+  const topics = catalog?.topics.filter(item => item.level === topicLevel) ?? [];
+  const topic = topics.find(item => item.id === topicId);
+  const skill = topic?.skills.find(item => item.id === skillId);
+  return { topics, topic, skill };
+}
+
+function learningEntrySelect(name, label, options, selected, placeholder, locked) {
+  const id = 'learning-entry-' + name;
+  return `<div class="learning-entry-field"><label for="${id}">${label}</label>
+    <select id="${id}" name="${name}" required${locked ? ' disabled' : ''}>
+      ${placeholder ? `<option value="">${placeholder}</option>` : ''}
+      ${options.map(([value, title]) =>
+        `<option value="${escape(value)}"${value === selected ? ' selected' : ''}>${escape(title)}</option>`).join('')}
+    </select></div>`;
+}
+
+function learningEntryForm(active, locked) {
+  let fields;
+  let status = '';
+  let canSave = false;
+  if (active.mode === 'diagnostic') {
+    fields = learningEntrySelect('level', 'Прошлый уровень', learningEntryLevels.map(level =>
+      [level, level === 'unknown' ? 'Не знаю или не помню свой уровень' : level]), active.level, '', locked);
+    canSave = true;
+  } else {
+    if (!active.catalog) {
+      return `<div id="learning-entry-form">${active.catalogRequest
+        ? '<p role="status">Загружаем темы и навыки…</p>'
+        : `<p role="status">${escape(active.catalogError)}</p>
+        <button id="learning-entry-catalog-retry" class="button outline" type="button" data-action="learning-entry-catalog-retry">Загрузить каталог ещё раз</button>`}</div>`;
+    }
+    const { topics, topic, skill } = learningEntrySelection(active);
+    fields = learningEntrySelect('topic-level', 'Уровень темы', coverageLevels.map(level => [level, level]), active.topicLevel, '', locked);
+    if (topics.length) {
+      fields += learningEntrySelect('topic', 'Тема', topics.map(item => [item.id, item.title]), active.topicId, 'Выберите тему', locked);
+    } else status = 'Для этого уровня пока нет тем для проверки. Выберите другой уровень или диагностику.';
+    if (topic?.skills.length) {
+      fields += learningEntrySelect('skill', 'Навык', topic.skills.map(item =>
+        [item.id, item.available ? item.title : `${item.title} · пока недоступно`]), active.skillId, 'Выберите навык', locked);
+    }
+    if (topic && !topic.skills.some(item => item.available)) {
+      status = 'Для этой темы проверки пока недоступны. Выберите другую тему или диагностику.';
+    } else if (skill && !skill.available) {
+      status = 'Этот навык пока недоступен. Выберите другой навык, тему или диагностику.';
+    }
+    canSave = Boolean(skill?.available);
+  }
+  return `<form id="learning-entry-form">
+    <div class="learning-entry-fields">${fields}</div>
+    ${status ? `<p class="meta" role="status">${status}</p>` : ''}
+    ${canSave ? `<button class="button primary" type="submit"${locked ? ' aria-disabled="true"' : ''}>Сохранить маршрут</button>` : ''}
+  </form>`;
 }
 
 function learningEntryProfileContent() {
@@ -244,8 +311,8 @@ function learningEntryProfileContent() {
   return `<h2>Учебный маршрут</h2>
     <dl>
       <div><dt>Выбранный маршрут</dt><dd>${saved.path === 'beginner' ? 'Первые шаги с нуля' : 'Возвращение к японскому'}</dd></div>
-      ${saved.path === 'returning' ? `<div><dt>Прошлый уровень (самооценка)</dt><dd>${saved.previousLevel === 'unknown'
-        ? 'Не помню свой уровень' : escape(saved.previousLevel)}</dd></div>` : ''}
+      ${saved.path === 'returning' ? `<div><dt>${saved.target ? 'Уровень выбранной темы' : 'Прошлый уровень (самооценка)'}</dt><dd>${saved.previousLevel === 'unknown'
+        ? 'Не знаю или не помню свой уровень' : escape(saved.previousLevel)}</dd></div>` : ''}
       <div><dt>Входная диагностика</dt><dd>${complete ? 'Завершена' : count ? 'Начата' : 'Не начата'}
         ${count ? `<span>· Верных ответов ${correct} из ${count} проверенных</span>` : ''}</dd></div>
     </dl>`;
@@ -261,10 +328,14 @@ function learningEntryContent(active) {
     const diagnostic = complete ? button('#/progress', 'Результаты диагностики', 'outline') :
       button('#/diagnostic', count ? 'Продолжить диагностику' : 'Начать диагностику');
     const beginner = active.saved.path === 'beginner';
+    const target = active.saved.target;
     const first = course.lessons[0];
     return `${heading}
-      <p>${beginner ? 'Путь с нуля' : 'Возвращение к японскому'}${!beginner && active.saved.previousLevel !== 'unknown'
-        ? ' · самооценка ' + escape(active.saved.previousLevel) : ''}</p>
+      <p>${target ? `Целевая проверка · ${escape(active.saved.previousLevel)}` :
+        (beginner ? 'Путь с нуля' : 'Возвращение к японскому') + (!beginner && active.saved.previousLevel !== 'unknown'
+        ? ' · самооценка ' + escape(active.saved.previousLevel) : '')}</p>
+      ${target ? `<p>Пропущенные темы и навыки остаются без зачёта.</p>
+      <div class="actions">${button(escape(learningEntryTargetHref(active.saved)), 'Открыть целевую проверку')}</div>` : ''}
       <button class="button outline" type="button" data-action="learning-entry-change">Сменить маршрут</button>
       <details>
         <summary>Выбрать другой шаг</summary>
@@ -280,21 +351,20 @@ function learningEntryContent(active) {
   const retry = active.pending && !active.busy ? '<button class="button outline" type="button" data-action="learning-entry-retry">Повторить сохранение</button>' : '';
   const locked = active.pending || active.busy;
   return `${heading}
-    <div class="actions learning-entry-options" role="group" aria-labelledby="learning-entry-title">
+    <div class="learning-entry-options" role="group" aria-labelledby="learning-entry-title">
       <button id="learning-entry-beginner" class="button outline" type="button" data-action="learning-entry-beginner"${locked ? ' aria-disabled="true"' : ''}>
         Я не знаю японский вообще</button>
       <button id="learning-entry-returning" class="button outline" type="button" data-action="learning-entry-returning"
-        aria-expanded="${active.returning}" aria-controls="learning-entry-form"${locked ? ' aria-disabled="true"' : ''}>
+        aria-expanded="${Boolean(active.mode)}" aria-controls="learning-entry-fields"${locked ? ' aria-disabled="true"' : ''}>
         Я уже изучал японский</button>
     </div>
-    <form id="learning-entry-form"${active.returning ? '' : ' hidden'}>
-      <label for="learning-entry-level">Прошлый уровень</label>
-      <select id="learning-entry-level" name="previousLevel" required${locked ? ' disabled' : ''}>
-        ${learningEntryLevels.map(level => `<option value="${level}"${active.level === level ? ' selected' : ''}>
-          ${level === 'unknown' ? 'Не помню свой уровень' : level}</option>`).join('')}
-      </select>
-      <button class="button primary" type="submit"${locked ? ' aria-disabled="true"' : ''}>Сохранить маршрут</button>
-    </form>
+    <div id="learning-entry-fields"${active.mode ? '' : ' hidden'}>
+      ${active.mode ? `<div class="learning-entry-options" role="group" aria-label="Как продолжить изучение">
+        ${[['diagnostic', 'Диагностика по уровню'], ['topic', 'Выбрать тему и навык']].map(([mode, label]) =>
+          `<button id="learning-entry-${mode}-option" class="button outline" type="button" data-action="learning-entry-mode" data-mode="${mode}"
+            aria-pressed="${active.mode === mode}" aria-controls="learning-entry-form"${locked ? ' aria-disabled="true"' : ''}>${label}</button>`).join('')}
+      </div>${learningEntryForm(active, locked)}` : ''}
+    </div>
     ${active.busy ? '<p role="status">Сохраняем учебный маршрут…</p>' : ''}
     ${notice}${error}
     ${retry || (active.saved ? `<button class="button outline" type="button" data-action="learning-entry-cancel"${disabled}>Отмена</button>` : '')}`;
@@ -322,23 +392,76 @@ function renderLearningEntry(active, focus) {
 }
 
 function resetLearningEntryForm(active) {
-  Object.assign(active, { returning: false, level: active.saved?.previousLevel ?? 'unknown', error: '', notice: '', pending: null });
+  const { previousLevel, target } = active.saved ?? {};
+  Object.assign(active, {
+    mode: null, level: previousLevel ?? 'unknown', topicLevel: coverageLevels.includes(previousLevel) ? previousLevel : 'N5',
+    topicId: target?.topicId ?? '', skillId: target?.skillId ?? '', error: '', notice: '', pending: null,
+  });
 }
 
 function readLearningEntry(profileId, value, generation) {
   const saved = normalizeLearningEntry(value);
   if (learningEntryView?.profileId !== profileId) {
     learningEntryView?.controller?.abort();
+    learningEntryView?.catalogRequest?.abort();
     learningEntryView = profileId ? { profileId, saved, attemptContext, editing: false, busy: false } : null;
     if (learningEntryView) resetLearningEntryForm(learningEntryView);
     return;
   }
   const active = learningEntryView;
   if (!active || active.busy || active.pending || generation !== learningEntryGeneration) return;
-  if (!active.editing && !active.returning) active.attemptContext = attemptContext;
-  if (sameLearningEntry(active.saved, saved) || active.editing || active.returning) return;
+  if (active.editing || active.mode) return;
+  if (active.attemptContext !== attemptContext) {
+    active.catalogRequest?.abort();
+    Object.assign(active, { attemptContext, catalog: null, catalogRequest: null });
+  }
+  if (sameLearningEntry(active.saved, saved)) return;
   active.saved = saved;
   renderLearningEntry(active);
+}
+
+function validLearningEntryCatalog(data) {
+  const nonempty = value => typeof value === 'string' && value.length > 0;
+  return Array.isArray(data.topics) && data.topics.every(item => nonempty(item?.id) && nonempty(item.title) &&
+      coverageLevels.includes(item.level) && Array.isArray(item.skills) && item.skills.every(skill =>
+        nonempty(skill?.id) && nonempty(skill.title) && typeof skill.available === 'boolean'));
+}
+
+async function loadLearningEntryCatalog(active, focus) {
+  if (active.catalog || active.catalogRequest) return;
+  const controller = new AbortController();
+  active.catalogRequest = controller;
+  active.catalogError = '';
+  renderLearningEntry(active, focus);
+  const current = () => learningEntryView === active && offline.profileId === active.profileId &&
+    active.catalogRequest === controller && !controller.signal.aborted;
+  try {
+    const data = await request('learning-entry?catalog=1', {
+      signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]),
+    });
+    if (!current()) return;
+    if (data?.profileId !== active.profileId || data.attemptContext !== active.attemptContext ||
+        data.attemptContext !== attemptContext) {
+      active.catalogError = 'Профиль изменился. Обновите страницу, чтобы загрузить актуальный каталог.';
+    } else if (validLearningEntryCatalog(data)) {
+      active.catalog = data;
+    } else {
+      active.catalogError = 'Сервер вернул недоступный каталог.';
+    }
+  } catch {
+    if (current()) active.catalogError = 'Не удалось загрузить каталог. Можно продолжить с диагностики.';
+  } finally {
+    if (current()) {
+      active.catalogRequest = null;
+      if (active.mode === 'topic') {
+        const focused = document.activeElement?.id;
+        const retryFocus = focused === 'learning-entry-topic-option' ||
+          focused === 'learning-entry-catalog-retry' || document.activeElement === document.body;
+        const field = active.catalog ? 'topic-level' : 'catalog-retry';
+        renderLearningEntry(active, retryFocus ? '#learning-entry-' + field : focused ? '#' + CSS.escape(focused) : undefined);
+      }
+    }
+  }
 }
 
 async function saveLearningEntry(active, selection, focus) {
@@ -364,7 +487,7 @@ async function saveLearningEntry(active, selection, focus) {
     });
     if (!current()) return;
     const saved = normalizeLearningEntry(response?.learningEntry);
-    if (response?.profileId !== profileId || !sameLearningEntry(saved, pending)) {
+    if (response?.profileId !== profileId || active.attemptContext !== attemptContext || !sameLearningEntry(saved, pending)) {
       throw Object.assign(new Error('Сервер вернул данные другого профиля или маршрута. Проверьте сессию.'), { status: 409 });
     }
     active.saved = saved;
@@ -384,7 +507,7 @@ async function saveLearningEntry(active, selection, focus) {
     focus = retry ? '[data-action="learning-entry-retry"]' : '#learning-entry-error';
     if (error.status === 409) {
       active.editing = false;
-      active.returning = false;
+      active.mode = null;
       active.reload = true;
     }
   } finally {
@@ -412,9 +535,18 @@ function handleLearningEntry(control) {
       void saveLearningEntry(active, { path: 'beginner', previousLevel: null }, '#learning-entry-beginner');
       break;
     case 'learning-entry-returning':
-      active.returning = true;
+    case 'learning-entry-mode': {
+      const mode = control.dataset.mode ?? 'diagnostic';
+      active.mode = mode;
       active.error = '';
-      renderLearningEntry(active, '#learning-entry-level');
+      if (mode === 'diagnostic') renderLearningEntry(active, '#learning-entry-level');
+      else if (active.catalog) renderLearningEntry(active, '#learning-entry-topic-level');
+      else if (active.catalogRequest) renderLearningEntry(active, '#' + control.id);
+      else void loadLearningEntryCatalog(active, '#' + control.id);
+      break;
+    }
+    case 'learning-entry-catalog-retry':
+      void loadLearningEntryCatalog(active, '#learning-entry-' + active.mode + '-option');
       break;
     case 'learning-entry-change':
       active.editing = true;
@@ -8406,8 +8538,24 @@ main.addEventListener('change', event => {
     renderSkillProgress(skillProgressView);
     return;
   }
-  if (radio.id === 'learning-entry-level' && learningEntryView && !learningEntryView.pending) {
-    learningEntryView.level = radio.value;
+  if (radio.form?.id === 'learning-entry-form' && learningEntryView && !learningEntryView.pending) {
+    const active = learningEntryView;
+    switch (radio.name) {
+      case 'level':
+        active.level = radio.value;
+        return;
+      case 'topic-level':
+        Object.assign(active, { topicLevel: radio.value, topicId: '', skillId: '' });
+        break;
+      case 'topic':
+        Object.assign(active, { topicId: radio.value, skillId: '' });
+        break;
+      case 'skill':
+        active.skillId = radio.value;
+        break;
+    }
+    active.error = '';
+    renderLearningEntry(active, '#' + radio.id);
     return;
   }
   if (radio.form?.hasAttribute('data-library-exercise-form') && knowledgeLibrary) {
@@ -8461,10 +8609,16 @@ main.addEventListener('submit', async event => {
   if (event.target.id === 'learning-entry-form') {
     event.preventDefault();
     const active = learningEntryView;
-    if (active?.returning && !active.pending) {
-      const previousLevel = new FormData(event.target).get('previousLevel');
-      await saveLearningEntry(active, { path: 'returning', previousLevel }, '#learning-entry-form button');
+    if (!active?.mode || active.pending) return;
+    let selection;
+    if (active.mode === 'diagnostic') {
+      selection = { path: 'returning', previousLevel: new FormData(event.target).get('level') };
+    } else {
+      const { topic, skill } = learningEntrySelection(active);
+      if (!skill?.available) return;
+      selection = { path: 'returning', previousLevel: topic.level, target: { topicId: topic.id, skillId: skill.id } };
     }
+    await saveLearningEntry(active, selection, '#learning-entry-form button');
     return;
   }
   if (event.target.hasAttribute('data-library-exercise-form')) {
