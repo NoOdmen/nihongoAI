@@ -504,6 +504,11 @@ try {
   }
   const [grammar15] = routeFor('n4-permission-and-state');
   assert.equal(grammar15.skillId, 'grammar');
+  // A separate practice still in progress must not bypass the next lesson's preparation.
+  const { profileId: deepProfile, version, attemptContext, revision } = await api('requests');
+  const pending = await api('requests', { action: 'start', profileId: deepProfile, version,
+    attemptContext, revision, requestId: randomUUID() });
+  assert.equal(pending.step, 'question');
   const beforeMedia = await api('progress/export');
   const listeningView = await api(practicePath(listening14.id));
   const preparationBeforeMedia = await api(preparationPath(grammar15.topicId));

@@ -11,7 +11,8 @@ import { particlePracticeVersion } from './lib/particle-practice.mjs';
 import { createLessonPreparation } from './lib/lesson-preparation.mjs';
 import { hasRecoveryWorkBeforePreparation, withCoursePreparation } from './lib/course-preparation.mjs';
 import { preparationOrigin } from './public/sensei-session.js';
-import { advanceWishes, initialWishes, wishesTopic, wishesVersion, wishesView } from './lib/wishes.mjs';
+import { advanceWishes, initialWishes, wishesTopic, wishesVersion, wishesView,
+  advanceRequests, initialRequests, requestsTopic, requestsVersion, requestsView } from './lib/wishes.mjs';
 import { applyRecoveryAction, publicRecoverySummary, recoveryKanaQuestionRevealId,
   recoveryProbeEligibility, recoveryView, selectRecoveryKanaFollowUp } from './lib/recovery-flow.mjs';
 import { gradeRecoveryPractice, publicRecoveryPractice, recoveryPracticeKey } from './lib/recovery-practice.mjs';
@@ -71,13 +72,19 @@ const build = readBuildIdentity(import.meta.dirname);
 if (build && build.version !== version) throw new Error('Версия манифеста сборки не совпадает с package.json.');
 const {
   course, assessmentSources, coverage, libraryGrammar, libraryReadingPractice, publishedCoverage,
-  recoveryBank, recoveryEditions, recoveryPractice, recoveryVariants, recoveryPrerequisites, recoveryAudioAssets, wishes, lessonSound,
+  recoveryBank, recoveryEditions, recoveryPractice, recoveryVariants, recoveryPrerequisites, recoveryAudioAssets, wishes, requests, lessonSound,
   recoveryTransfers, senseiCafe, senseiListening, senseiDictation, listeningTranslations,
   senseiComprehension, senseiRetell, senseiColloquial, senseiNoise, senseiConversation, senseiMeeting,
   conversationVoices, clarificationAudio, phraseParts, phonetics, senseiPronunciation, foundations, foundationsRoute,
   transferCourse, lessonRoutes, courseGlossary, courseKanjiGlossary, glossaryAudio, glossaryAccent,
   recoveryGlossary, glossaryRelations,
 } = loadLearningContent(import.meta.dirname);
+const deepLessons = new Map([
+  [wishesTopic, { page: 'wishes', version: wishesVersion, initial: initialWishes, advance: advanceWishes,
+    view: wishesView, bank: wishes.bank, reminder: 'Вспомните, как сказать о желаниях и цели движения в новой ситуации.' }],
+  [requestsTopic, { page: 'requests', version: requestsVersion, initial: initialRequests, advance: advanceRequests,
+    view: requestsView, bank: requests.bank, reminder: 'Потренируйтесь просить о помощи, предлагать её и описывать происходящее.' }],
+]);
 const coverageTopicsByLevel = coverageTopicSkills(coverage);
 const orderedTopics = orderCourseTopics(recoveryBank.topics.values());
 const coursePositions = minnaCoursePositions();
@@ -255,7 +262,7 @@ for (const [file, body] of [...senseiListening.assets, ...senseiDictation.assets
   ...senseiNoise.assets,
   ...senseiConversation.assets,
   ...conversationVoices.assets, ...senseiMeeting.assets, ...clarificationAudio.assets, ...phraseParts.assets,
-  ...recoveryAudioAssets, ...glossaryAudio.assets, ...wishes.assets, ...lessonSound.assets]) {
+  ...recoveryAudioAssets, ...glossaryAudio.assets, ...wishes.assets, ...requests.assets, ...lessonSound.assets]) {
   staticFiles.set('/audio/' + file, { type: 'audio/mpeg', body });
 }
 for (const [file, body] of [...phonetics.assets, ...senseiPronunciation.assets]) {
@@ -422,6 +429,11 @@ function preparationEdition(lesson, state) {
   return { snapshot, editionNotice };
 }
 
+function lessonOrigin(value, topicId) {
+  return preparationOrigin(value, id => recoveryPractice.blocks.get(id)?.topicId === topicId,
+    undefined, deepLessons.get(topicId)?.page);
+}
+
 async function localLessonPreparation(request) {
   const store = progress.wishes;
   if (!store) throw new RequestError(501, 'Занятие доступно в локальном профиле.');
@@ -444,7 +456,7 @@ async function localLessonPreparation(request) {
     throw new RequestError(409, 'Обновите занятие и продолжите с текущего шага.', 'stale_session');
   }
   const { action, requestId, revision, itemId, answer } = input;
-  const origin = preparationOrigin(input.origin, id => recoveryPractice.blocks.get(id)?.topicId === topicId);
+  const origin = lessonOrigin(input.origin, topicId);
   if (!isUuid(requestId) || !isCardRevision(revision) || !isCardKey(itemId) ||
       (input.heard !== undefined && (action !== 'answer' || input.heard !== true)) ||
       (input.origin !== undefined && (!origin || origin !== input.origin)) ||
@@ -460,7 +472,7 @@ async function localLessonPreparation(request) {
     if (action === 'answer' && Boolean(lesson.view(snapshot)?.question?.audio) !== Boolean(input.heard)) return null;
     const preparation = lesson.advance(snapshot, { action, itemId, ...(answer !== undefined ? { answer } : {}) });
     if (!preparation) return null;
-    const saved = { ...(state ?? (topicId === wishesTopic ? initialWishes() : {})), preparationOrigin: origin };
+    const saved = { ...(state ?? deepLessons.get(topicId)?.initial() ?? {}), preparationOrigin: origin };
     if (editionNotice) {
       const archive = (saved.preparationArchive ?? []).filter(item => item.version !== lesson.version);
       return { ...saved, preparationArchive: [...archive, saved.preparation], preparation };
@@ -471,18 +483,21 @@ async function localLessonPreparation(request) {
   return present(profileId, result);
 }
 
-async function localWishes(request) {
+async function localWishes(request, topicId) {
+  const { page, version, bank, view, advance } = deepLessons.get(topicId);
   const store = progress.wishes;
   if (!store) throw new RequestError(501, 'Практика урока доступна в локальном профиле.');
-  const context = profileId => attemptContext([profileId, 'wishes', wishesVersion]);
-  const present = (profileId, { revision, state }) => ({
-    profileId, attemptContext: context(profileId), revision, ...wishesView(wishes.bank, state),
-  });
-  if (request.method === 'GET') return progress.readSnapshot(() => present(progress.profileId(), store.get()));
+  const context = profileId => attemptContext([profileId, page, version]);
+  const present = (profileId, { revision, state }) => {
+    const lesson = view(bank, state);
+    if (!lesson) throw new RequestError(409, 'Проверьте сохранённую версию практики.', 'stale_session');
+    return { profileId, attemptContext: context(profileId), revision, ...lesson };
+  };
+  if (request.method === 'GET') return progress.readSnapshot(() => present(progress.profileId(), store.get(topicId)));
   const input = await readJson(request);
   const profileId = progress.profileId();
   if (input?.profileId !== profileId) throw new RequestError(409, 'Открыт другой профиль.', 'profile_changed');
-  if (input.attemptContext !== context(profileId) || input.version !== wishesVersion) {
+  if (input.attemptContext !== context(profileId) || input.version !== version) {
     throw new RequestError(409, 'Обновите урок и продолжите с сохранённого места.', 'stale_session');
   }
   const { action, requestId, revision, questionId, answer } = input;
@@ -492,7 +507,7 @@ async function localWishes(request) {
         questionId !== undefined || answer !== undefined) ||
       Object.keys(input).some(key => !['action', 'profileId', 'attemptContext', 'version', 'requestId',
         'revision', 'questionId', 'answer'].includes(key))) throw new RequestError(400, 'Проверьте действие и ответ.');
-  const result = store.record(input, (state, now) => advanceWishes(wishes.bank, state, input, now));
+  const result = store.record(input, (state, now) => advance(bank, state, input, now), topicId);
   if (!result) throw new RequestError(409, 'Шаг уже изменился. Откройте урок ещё раз.', 'wishes_changed');
   return present(profileId, result);
 }
@@ -956,15 +971,15 @@ function coursePreparationFor(topicId) {
   if (!progress.wishes || !engine) return null;
   const state = progress.wishes.get(topicId).state;
   const { snapshot, editionNotice } = preparationEdition(engine, state);
-  const origin = preparationOrigin(state?.preparationOrigin, id => recoveryPractice.blocks.get(id)?.topicId === topicId);
+  const origin = lessonOrigin(state?.preparationOrigin, topicId);
   return { view: engine.view(snapshot), snapshot, editionChanged: Boolean(editionNotice),
-    originBlockId: snapshot ? origin?.split('?')[0].split('/').at(-1) : undefined };
+    originBlockId: snapshot && origin?.startsWith('#/recovery-practice/')
+      ? origin.split('?')[0].split('/').at(-1) : undefined };
 }
 
 function hasCourseWorkBeforePreparation(topicId, lesson) {
-  const wishesState = progress.wishes.get(wishesTopic).state;
-  if (['question', 'feedback'].includes(wishesState?.step) ||
-      topicId === wishesTopic && wishesState?.step && wishesState.step !== 'intro') return true;
+  const saved = progress.wishes.get(topicId).state;
+  if (saved?.step && saved.step !== 'intro') return true;
 
   const atOrAfter = id => {
     const position = courseTopicPosition(id);
@@ -1037,25 +1052,27 @@ function planFromState(state, minutes, mode, reviewOnly) {
       const view = engine.view(current);
       if (view && view.step !== 'summary') {
         const { phase, position, total } = view;
-        const origin = preparationOrigin(savedLesson.preparationOrigin, id => recoveryPractice.blocks.get(id)?.topicId === topicId);
+        const origin = lessonOrigin(savedLesson.preparationOrigin, topicId);
         preparations.push({ topicId, phase, position, total, origin });
       }
     }
     if (preparations.length) plan.preparations = preparations;
-    const saved = progress.wishes.get().state;
-    const laterLesson = courseTopicPosition(ordinary?.topicId)?.lesson > courseTopicPosition(wishesTopic).lesson;
-    const wasPracticed = laterLesson && ['grammar', 'reading', 'writing'].some(skill => {
-      const block = recoveryPractice.byTopicSkill.get(recoveryPracticeKey(wishesTopic, skill));
-      return block && progress.recoveryPracticeProgress?.latest(block.id, block.version)?.status === 'correct';
-    });
-    if (saved || wasPracticed || ordinary?.topicId === wishesTopic || entry?.target?.topicId === wishesTopic) {
-      const lesson = wishesView(wishes.bank, saved);
+    for (const [topicId, engine] of deepLessons) {
+      const state = progress.wishes.get(topicId).state;
+      const saved = state?.step ? state : undefined;
+      const laterLesson = courseTopicPosition(ordinary?.topicId)?.lesson > courseTopicPosition(topicId).lesson;
+      const wasPracticed = laterLesson && ['grammar', 'reading', 'writing'].some(skill => {
+        const block = recoveryPractice.byTopicSkill.get(recoveryPracticeKey(topicId, skill));
+        return block && progress.recoveryPracticeProgress?.latest(block.id, block.version)?.status === 'correct';
+      });
+      if (!state && !wasPracticed && ordinary?.topicId !== topicId && entry?.target?.topicId !== topicId) continue;
+      const lesson = engine.view(engine.bank, saved);
+      if (!lesson) continue;
       const action = lesson.step === 'intro' ? 'start' : lesson.actions.includes('delayed') ? 'delayed' :
         lesson.step !== 'summary' || lesson.actions.includes('test') ? 'resume' :
           lesson.actions.includes('more') ? 'more' : 'review';
-      plan.wishes = { title: lesson.title, action,
-        description: wasPracticed && !saved ? 'Вспомните, как сказать о желаниях и цели движения в новой ситуации.' :
-          lesson.description };
+      plan[engine.page] = { title: lesson.title, action,
+        description: wasPracticed && !state ? engine.reminder : lesson.description };
     }
   }
   return plan;
@@ -3511,8 +3528,8 @@ const server = createServer(async (request, response) => {
       json(response, 200, await localRecovery(request));
     } else if ((method === 'GET' || method === 'POST') && path === '/api/lesson-preparation') {
       json(response, 200, await localLessonPreparation(request));
-    } else if ((method === 'GET' || method === 'POST') && path === '/api/wishes') {
-      json(response, 200, await localWishes(request));
+    } else if ((method === 'GET' || method === 'POST') && (path === '/api/wishes' || path === '/api/requests')) {
+      json(response, 200, await localWishes(request, path === '/api/wishes' ? wishesTopic : requestsTopic));
     } else if ((method === 'GET' || method === 'POST') && path === '/api/particle-practice') {
       json(response, 200, await localParticlePractice(request));
     } else if (method === 'POST' && path === '/api/recovery/speaking-preview') {
