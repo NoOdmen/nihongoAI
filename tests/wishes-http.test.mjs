@@ -3,7 +3,9 @@ import { randomUUID } from 'node:crypto';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
+import { progressFilename } from '../lib/profile.mjs';
 import { launch } from '../scripts/qa-server.mjs';
 
 const root = resolve(import.meta.dirname, '..');
@@ -67,7 +69,7 @@ async function fixture(t, endpoint) {
     return data;
   }
   await start();
-  return { start, request, view };
+  return { start, request, view, profile };
 }
 
 function command(view, action, fields = {}) {
@@ -285,4 +287,51 @@ forEachPractice('Профиль с подсказкой и ошибкой про
   const continued = measure();
   await finish(server, bank, await take(server, result, 'more'), continued);
   report(t, 'Дополнительная практика', continued);
+});
+
+test('Принятый письменный ответ виден при возобновлении разбора только в своём профиле и теме', async t => {
+  const endpoint = 'wishes';
+  const server = await fixture(t, endpoint);
+  const bank = await readBank(endpoint);
+  let state = await take(server, await server.view(), 'start');
+  while (state.step === 'question' && state.question.kind !== 'input') {
+    state = await take(server, await take(server, state, 'skip'), 'next');
+  }
+  assert.equal(state.question.kind, 'input');
+  const entered = '　' + bank.get(state.question.id).answers[0] + '\n';
+  const submission = command(state, 'answer', { questionId: state.question.id, answer: entered });
+  const accepted = await server.view(submission);
+  assert.equal(accepted.feedback.status, 'correct');
+  assert.equal(accepted.feedback.entered, entered);
+  assert.deepEqual(await server.view(submission), accepted);
+  const competing = { ...submission, requestId: randomUUID(), answer: '合成テストの別の入力' };
+  assert.equal((await server.request(competing)).status, 409);
+  assert.deepEqual(await server.view(), accepted);
+
+  const scopedState = () => {
+    using database = new DatabaseSync(join(server.profile, progressFilename), { readOnly: true });
+    const row = database.prepare('SELECT state_json AS state FROM wishes_state WHERE lesson_key = ?')
+      .get('n5-wishes-and-purpose');
+    const receipts = database.prepare('SELECT * FROM wishes_receipts').all();
+    assert.ok(!JSON.stringify(receipts).includes(JSON.stringify(entered)));
+    return JSON.parse(row.state);
+  };
+  assert.equal(scopedState().feedback.entered, entered);
+  assert.equal((await server.request(undefined, 'requests')).data.step, 'intro');
+  assert.ok(!JSON.stringify((await server.request(undefined, 'progress/export')).data).includes(JSON.stringify(entered)));
+
+  await server.start();
+  const resumed = await server.view();
+  assert.notEqual(resumed.attemptContext, accepted.attemptContext);
+  assert.deepEqual(resumed, { ...accepted, attemptContext: resumed.attemptContext });
+  const other = await fixture(t, endpoint);
+  const otherView = await other.view();
+  assert.notEqual(otherView.profileId, resumed.profileId);
+  assert.equal(otherView.step, 'intro');
+  assert.equal(otherView.feedback, undefined);
+  assert.equal((await other.request({ ...submission, attemptContext: otherView.attemptContext })).data.code, 'profile_changed');
+
+  const next = await take(server, resumed, 'next');
+  assert.equal(next.feedback, undefined);
+  assert.ok(!JSON.stringify(scopedState()).includes(JSON.stringify(entered)));
 });
