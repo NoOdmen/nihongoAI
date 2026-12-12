@@ -29,6 +29,7 @@ try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, serviceWorkers: 'block' });
   page.on('pageerror', error => errors.push(error.message));
   const path = '/api/study-plan?mode=today&home=1';
+  const homePlanUrl = url => url.href.endsWith(path);
   const before = await (await fetch(server.url + path)).json();
   const oldSession = await (await fetch(server.url + '/api/session')).json();
   await page.goto(server.url + '/#/', { waitUntil: 'networkidle' });
@@ -48,7 +49,7 @@ try {
     await page.waitForLoadState('networkidle');
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     assert.ok((await progress.innerText()).includes(completed + ' из 3'));
-    if (href) assert.equal(await next.getAttribute('href'), href);
+    if (href) await page.locator('#home-next-step a[href="' + href + '"]').waitFor({ timeout: 5000 });
   }
   await refresh();
   assert.notEqual(oldHref, await next.getAttribute('href'));
@@ -56,10 +57,10 @@ try {
   assert.ok(current.stateRevision > before.stateRevision);
   await backupProfile(profile, backup);
   await page.route('**/api/session', route => route.fulfill({ json: oldSession }));
-  await page.route(url => url.href.endsWith(path), route => route.fulfill({ json: before }));
+  await page.route(homePlanUrl, route => route.fulfill({ json: before }));
   await refresh();
   await page.unroute('**/api/session');
-  await page.unroute(url => url.href.endsWith(path));
+  await page.unroute(homePlanUrl);
   const mobile = await browser.newPage({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
   mobile.on('pageerror', error => errors.push(error.message));
   mobile.setDefaultTimeout(10000);
@@ -101,7 +102,7 @@ try {
   await mobile.goto(server.url + '/#/today');
   await mobile.locator('#plan-steps li:first-child a[href*="meeting-plans"]').waitFor();
   assert.equal(deliveries, 2);
-  await refresh(2, null);
+  await refresh(2, '#/lesson/meeting-plans');
   await mobile.goto(server.url + '/#/plan');
   await mobile.getByRole('button', { name: 'Я уже изучал японский', exact: true }).click();
   await mobile.getByLabel('Прошлый уровень', { exact: true }).selectOption('N4');
@@ -131,16 +132,16 @@ try {
   await refresh();
 
   await page.route('**/api/session', route => route.fulfill({ json: after }));
-  await page.route(url => url.href.endsWith(path), route => route.fulfill({ json: latePlan }));
+  await page.route(homePlanUrl, route => route.fulfill({ json: latePlan }));
   await refresh();
   await page.unroute('**/api/session');
-  await page.unroute(url => url.href.endsWith(path));
+  await page.unroute(homePlanUrl);
 
   await server.stop();
   server = await launch(build, join(workspace, 'isolated'), port);
   await refresh(0, oldHref);
   await page.route('**/api/session', route => route.fulfill({ json: after }));
-  await page.route(url => url.href.endsWith(path), route => route.fulfill({ json: latePlan }));
+  await page.route(homePlanUrl, route => route.fulfill({ json: latePlan }));
   await refresh(0, oldHref);
   assert.deepEqual(errors, []);
   console.log('На 390 px сохранена длительность второго устройства, Sensei обновил урок без потери минут и фокуса.');

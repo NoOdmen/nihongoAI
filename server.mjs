@@ -2680,6 +2680,7 @@ async function localAnnotations(request) {
 async function localPersonalLessons(request) {
   if (hosted) throw new RequestError(501, 'Личные уроки доступны в локальном профиле.');
   const profileId = progress.profileId();
+  const context = attemptContext([profileId, 'library-personal-lessons']);
   const unavailable = () => new RequestError(404, 'Личный урок или связанный материал сейчас недоступны.');
   if (request.method === 'GET') {
     const { searchParams } = new URL(request.url, 'http://localhost');
@@ -2687,6 +2688,7 @@ async function localPersonalLessons(request) {
     const revision = searchParams.get('revision');
     const includeArchived = searchParams.get('includeArchived');
     const exportOption = searchParams.get('export');
+    const forEdit = searchParams.get('forEdit');
     const rawFolder = searchParams.get('folder');
     const rawTag = searchParams.get('tag');
     const facets = searchParams.get('facets');
@@ -2694,7 +2696,8 @@ async function localPersonalLessons(request) {
     const tag = rawTag === null ? undefined : normalizePersonalLessonTag(rawTag);
     if ((id !== null && !isUuid(id)) || (revision !== null && (!id || !positiveRevision(revision))) ||
         (includeArchived !== null && (id !== null || includeArchived !== '1')) ||
-        (exportOption !== null && (!id || exportOption !== '1')) || folder === null || tag === null ||
+        (exportOption !== null && (!id || exportOption !== '1')) ||
+        (forEdit !== null && (!id || revision !== null || exportOption !== null || forEdit !== '1')) || folder === null || tag === null ||
         (facets !== null && facets !== '1') || (id !== null && (folder !== undefined || tag !== undefined || facets !== null))) {
       throw new RequestError(400, 'Проверьте ссылку или фильтры личных уроков.');
     }
@@ -2704,7 +2707,7 @@ async function localPersonalLessons(request) {
       if (id === null) {
         const page = store?.personalLessons({ ...options, includeArchived: includeArchived === '1', folder, tag, facets: facets === '1' });
         const empty = { lessons: [], hasMore: false, ...(facets === '1' ? { folders: [], tags: [] } : {}) };
-        return { profileId, ...(page ?? empty) };
+        return { profileId, attemptContext: context, ...(page ?? empty) };
       }
       if (exportOption === '1') {
         const document = store?.exportPersonalLesson(id, options);
@@ -2712,8 +2715,8 @@ async function localPersonalLessons(request) {
         return { profileId, document };
       }
       const detail = store?.personalLesson(id, options);
-      if (!detail) throw unavailable();
-      return { profileId, ...detail };
+      if (!detail && forEdit === null) throw unavailable();
+      return { profileId, attemptContext: context, ...(detail ?? { lesson: null, history: [], hasMore: false }) };
     } finally {
       store?.close();
     }
@@ -2728,7 +2731,10 @@ async function localPersonalLessons(request) {
       tags.length > 12 || tags.some(tag => normalizePersonalLessonTag(tag) === null)) {
     throw new RequestError(400, 'Проверьте название, текст, ссылки, папку и теги личного урока.');
   }
-  if (submittedProfileId !== profileId) throw new RequestError(409, 'Открыт другой локальный профиль.');
+  if (submittedProfileId !== profileId) throw new RequestError(409, 'Открыт другой локальный профиль.', 'profile_changed');
+  if (body.attemptContext !== context) {
+    throw new RequestError(409, 'Профиль обновился. Проверьте сохранённую редакцию урока.', 'stale_session');
+  }
   let store = await openLocalKnowledge();
   if (!store) {
     if (revision !== 0 || references.length) throw unavailable();
