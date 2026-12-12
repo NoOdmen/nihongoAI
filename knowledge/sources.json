@@ -13631,6 +13631,201 @@
           ]
         }
       ]
+    },
+    {
+      "id": "nihongoai-recovery-n5-movement-writing",
+      "title": "Письменные сообщения о пути и расположении N5",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n5-movement-writing-v1",
+          "locator": "knowledge/recovery-n5-movement-writing.json",
+          "sha256": "749d73290295b29b01a1074f088144fc4d58f6e48268f60a5df5143e211b08b6",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские учебные примеры и вымышленные ситуации NihongoAI. Допущены для обучения, оценки и поставки с приложением.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n5",
+              "title": "Письменные сообщения о пути и расположении N5",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-n5-write-walk-bookshop",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "b1e18c097484708a1960ec23d70ffba63fe57a5258e6ce5acc9639df49358e88"
+                },
+                {
+                  "id": "recovery-n5-write-vending-machine-behind-stop",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "bf04093f192dd44099613ad1a0e93b41737b88a6df30b7caf6b8d88b1344f818"
+                },
+                {
+                  "id": "recovery-n5-write-dog-by-front-door",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "b5110a25fc3d3f5dfe88319baf84ddafdc7c384f904d020b3b6310fa8ec631e9"
+                },
+                {
+                  "id": "recovery-n5-write-leave-building-at-two",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "623a4220a774360ea3fd76c16d4092c6f7c33828ae144209a84a7a2f566a5322"
+                },
+                {
+                  "id": "practice-n5-writing-movement",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "b48ab9797c8b836216a2edb4cad996a5ae4d733bed278517e602c3c538c24b50"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n5-menus-writing",
+      "title": "Письменные сообщения о меню и расписаниях N5",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n5-menus-writing-v1",
+          "locator": "knowledge/recovery-n5-menus-writing.json",
+          "sha256": "75af8b633f85de934939aff3f872410234be2bd93170130d8124d18a57a81fa6",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские учебные примеры и вымышленные ситуации NihongoAI. Допущены для обучения, оценки и поставки с приложением.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n5",
+              "title": "Письменные сообщения о меню и расписаниях N5",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-n5-write-sandwich-price",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "04b148b21e24a3d7dd16b0cf61e031838eccb5eee88309329c7575e899a5e461"
+                },
+                {
+                  "id": "recovery-n5-write-tuesday-pickup",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "298efd096b14d3ba29beb563abe0a3387f2154104496dce46767845a60945fd7"
+                },
+                {
+                  "id": "recovery-n5-write-bakery-closed-monday",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "844f997e45a122901b7d2beda3a3c68946ea0d2d751a143701fa7491c8a44b44"
+                },
+                {
+                  "id": "recovery-n5-write-menu-apple-juice-only",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "6b9d73a4d05c2ff1fa786c36432a329f4644a0e482ef9704c8395c7d7d180350"
+                },
+                {
+                  "id": "practice-n5-writing-menus-and-schedules",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "48e5e3af7fd4b0b7933b57c03c727007ad87993a624bd6c8bbad7c3a1c911643"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-transfer-n5-movement-menus",
+      "title": "Отложенные письменные проверки N5. Путь, расположение и расписание",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-transfer-n5-movement-menus-v1",
+          "locator": "knowledge/recovery-transfer-n5-movement-menus.json",
+          "sha256": "8c42d09744c4b056a8ea8101ec0c54ff1a35e8db82aa720e30eaeead35c6ead8",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские учебные примеры и вымышленные ситуации NihongoAI. Допущены для обучения, оценки и поставки с приложением.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n5",
+              "title": "Отложенные письменные проверки N5. Путь, расположение и расписание",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-transfer-n5-information-desk-north-exit",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/0/exercise"
+                  },
+                  "sha256": "0a64b15af2ad62931f60615336328dcf8fe6dfd95d9c7d36746a3804cff2232a"
+                },
+                {
+                  "id": "recovery-transfer-n5-stall-hours-and-toast",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/1/exercise"
+                  },
+                  "sha256": "639353d86c8e514b8c267581877a22df32a2512747c0c1d71994fe056e80a872"
+                }
+              ]
+            }
+          ]
+        }
+      ]
     }
   ]
 }

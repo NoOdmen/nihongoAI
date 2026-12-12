@@ -221,7 +221,8 @@
         { "id": "grammar", "exerciseIds": [] },
         { "id": "vocabulary", "exerciseIds": [] },
         { "id": "kanji", "exerciseIds": [] },
-        { "id": "reading", "exerciseIds": [] }
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] }
       ]
     },
     {
@@ -248,7 +249,8 @@
         { "id": "vocabulary", "exerciseIds": [] },
         { "id": "kana", "exerciseIds": [] },
         { "id": "kanji", "exerciseIds": [] },
-        { "id": "reading", "exerciseIds": [] }
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] }
       ]
     },
     {
