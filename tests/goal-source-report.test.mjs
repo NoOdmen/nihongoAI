@@ -111,11 +111,11 @@ test('последовательность содержит 50 координа�
   const delayedPlans = rows.find(row => row.volume === 'II' && row.lesson === 31);
   const [sequence] = rows.find(row => row.volume === 'I' && row.lesson === 16).introducedTopics;
   assert.equal(sequence.id, 'n4-sequences-and-descriptions');
-  assert.deepEqual(sequence.skillCoverage, { available: 3, declared: 5 });
+  assert.deepEqual(sequence.skillCoverage, { available: 5, declared: 5 });
   assert.deepEqual(sequence.skills.map(({ id, learningBlocks, independentProbes, delayedChecks }) =>
     [id, learningBlocks, independentProbes, delayedChecks]), [
     ['grammar', 1, 4, 0], ['reading', 1, 4, 0], ['writing', 1, 4, 1],
-    ['listening', 0, 0, 0], ['speaking', 0, 0, 0],
+    ['listening', 1, 4, 0], ['speaking', 1, 4, 0],
   ]);
   assert.equal(delayedPlans.status, 'repeat');
   assert.deepEqual(delayedPlans.introducedTopics, []);
