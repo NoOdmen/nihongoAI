@@ -1,9 +1,9 @@
 import { createRecoveryPlaybackMeasure, mountRecoveryAudio, recoveryAudioTranscript, recoveryTextPractice } from './recovery-audio.js';
 import { mountRecoverySpeaking } from './sensei-voice.js';
 import { mountAnswerTimer } from './answer-timer.js';
-import { readSenseiBudget, senseiSessionHref, withSenseiBudget } from './sensei-session.js';
+import { preparationOrigin, readSenseiBudget, senseiSessionHref, withSenseiBudget } from './sensei-session.js';
 import { wishesLink, wishesTopicId } from './wishes.js';
-import { lessonText } from './lesson-sound.js';
+import { lessonText, lessonVocabulary } from './lesson-sound.js';
 
 const feedbackLabels = {
   correct: 'Верно',
@@ -140,7 +140,9 @@ export function mountRecoveryPractice(root, { blockId, showExample, fromCourse, 
 
   function learning(block) {
     const deepPractice = block.topicId === wishesTopicId;
-    return `<p data-lesson-sound-zone>${lessonText(block.explanation, { sentence: false })}</p>
+    const origin = preparationOrigin(location.hash, id => id === block.id);
+    return `${lessonVocabulary(block.topicId, escape, origin)}
+      <p data-lesson-sound-zone>${lessonText(block.explanation, { sentence: false })}</p>
       <div class="lesson-route-example" data-recovery-glossary data-lesson-sound-zone>
         <p class="utterance-ja" id="recovery-practice-example" tabindex="-1" lang="ja" data-glossary-text>${lessonText(block.example.ja)}</p>
         <p class="translation">${escape(block.example.ru)}</p>

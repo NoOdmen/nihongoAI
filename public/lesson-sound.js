@@ -1,4 +1,4 @@
-import { lessonClip, lessonLine, lessonPhrase } from './lesson-pronunciation.js';
+import { lessonClip, lessonLine, lessonPhrase, lessonWords } from './lesson-pronunciation.js';
 
 const labels = {
   word: 'Прослушать слово', kanji: 'Прослушать кандзи', sentence: 'Прослушать предложение',
@@ -72,9 +72,9 @@ function* japaneseFragments(text, splitSentences, sentence) {
   if (!sentence) {
     // Keep template markers in the lookup key. Parenthesised furigana and Russian prose
     // are already visible and do not belong to the Japanese expression.
-    for (const match of text.matchAll(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}々〆ヶー〜～／…]+/gu)) {
+    for (const match of text.matchAll(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}々〆ヶー〜～／…]+(?:、[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}々〆ヶー〜～／…]+)*/gu)) {
       if (!japanese.test(match[0])) continue;
-      const parts = match[0].split('／');
+      const parts = match[0].split(lessonLine(match[0]) ? '／' : /[、／]/u);
       if (parts.length > 1 && (parts.every(lessonPhrase) || !lessonLine(match[0]))) {
         let start = match.index;
         for (const phrase of parts) {
@@ -140,6 +140,25 @@ export function lessonText(text, { html, sentence = true, reading } = {}) {
     cursor = end;
   }
   return result + slice(cursor, base.length);
+}
+
+export function lessonVocabulary(topicId, escape, origin) {
+  const cards = lessonWords.get(topicId);
+  if (!cards?.length) return '';
+  const term = (text, reading, kind) => `<span lang="ja">${lessonText(text, { reading, sentence: false })}</span>
+    ${lessonAudioButton(text, reading, kind)} <span lang="ja">${escape(reading)}</span>`;
+  const destination = origin ? '?origin=' + encodeURIComponent(origin) : '';
+  return `<div class="actions"><a class="button primary" href="#/lesson-preparation/${escape(topicId + destination)}">Изучить слова и кандзи</a></div>
+    <details class="wishes-vocabulary" data-lesson-sound-zone>
+    <summary>Слова и кандзи · ${cards.length} примеров</summary>
+    <p>Наведите указатель на слово или коснитесь его, чтобы увидеть чтение. Кандзи звучат так, как в этом слове.</p>
+    ${cards.map(card => `<article class="lesson-route-card">
+      <h3>${term(card.term, card.reading, 'word')} — ${escape(card.meaning)}</h3>
+      ${card.kanji.map(sign => `<p>${term(sign.character, sign.reading, 'kanji')} — ${escape(sign.meaning)}</p>`).join('')}
+      <p class="utterance-ja" lang="ja">${lessonText(card.example)}</p>
+      <p>${escape(card.translation)}</p>
+    </article>`).join('')}
+  </details>`;
 }
 
 export function installLessonSound(root) {
@@ -232,7 +251,8 @@ export function installLessonSound(root) {
     function localVoice() {
       const speech = win.speechSynthesis;
       const voice = speech?.getVoices().find(item => item.localService === true && /^ja(?:-|$)/iu.test(item.lang));
-      const value = kind === 'sentence' ? clip?.synthesis ?? text : reading;
+      const value = kind === 'sentence' ? clip?.synthesis ?? text :
+        reading === 'は' || reading === 'はは' ? 'ハ'.repeat(reading.length) : reading;
       if (!voice || !speechText(value) || kind !== 'sentence' && !japaneseReading.test(value) ||
           typeof win.SpeechSynthesisUtterance !== 'function') {
         finish(unavailable);

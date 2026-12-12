@@ -26,6 +26,7 @@ const files = [
   'lib/coverage-external-practice.mjs', 'knowledge/external-practice.json',
   'lib/skill-progress.mjs', 'lib/study-activity.mjs', 'lib/study-pace.mjs', 'lib/n5-workload.mjs',
   'lib/foundations-course.mjs', 'knowledge/foundations.json', 'knowledge/foundations-reading.json', 'knowledge/transfers.json',
+  'lib/lesson-preparation.mjs', 'public/lesson-preparation.js',
   'lib/lesson-pronunciation.mjs', 'public/lesson-pronunciation.js', 'public/lesson-sound.js',
   'public/audio/lesson-recordings.bin', ...lessonSoundFiles.map(file => 'knowledge/' + file),
   'lib/lesson-route-flow.mjs', 'lib/lesson-routes.mjs', 'lib/lesson-route-progress.mjs', 'knowledge/lesson-routes.json',

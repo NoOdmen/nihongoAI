@@ -149,7 +149,7 @@ async function start(page, scope, title) {
   await layout(page, control, 320);
   const { view, sent } = await act(page, scope, 'start', control);
   assert.deepEqual([sent.topicId, sent.level, sent.skillId], [scope.topicId, scope.level, 'listening']);
-  assert.equal(view.version, 'recovery-v32');
+  assert.equal(view.version, 'recovery-v33');
   assert.equal(view.question.id, scope.firstId);
   return view;
 }
@@ -260,7 +260,7 @@ async function failAudioAndOpenReading(page, scope, view, reading) {
 try {
   execFileSync(process.execPath, [join(root, 'scripts', 'build.mjs'), build], { stdio: 'inherit' });
   const { recoveryBank, recoveryPractice } = loadLearningContent(build);
-  assert.equal(recoveryBank.version, 'recovery-v32', 'Сценарий приёмки активного банка Minna v32');
+  assert.equal(recoveryBank.version, 'recovery-v33', 'Сценарий приёмки активного банка Minna v33');
   const n5Topic = recoveryBank.topics.get(n5.topicId);
   const n4Topic = recoveryBank.topics.get(n4.topicId);
   const reading = recoveryPractice.byTopicSkill.get(recoveryPracticeKey(n4.topicId, 'reading'));

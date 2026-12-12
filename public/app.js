@@ -16,6 +16,8 @@ import { mountAnswerTimer } from './answer-timer.js';
 import { mountRecovery } from './recovery.js';
 import { mountRecoveryPractice } from './recovery-practice.js';
 import { mountParticlePractice } from './particle-practice.js';
+import { lessonTopics } from './lesson-pronunciation.js';
+import { mountLessonPreparation } from './lesson-preparation.js';
 import { mountWishes, wishesLink, wishesPlanPanel, wishesTopicId } from './wishes.js';
 import { mountSenseiCafe } from './sensei-cafe.js';
 import { mountSenseiConversation, syncConversationDraftProfile } from './sensei-conversation.js';
@@ -23,7 +25,7 @@ import { mountSenseiVoice } from './sensei-voice.js';
 import { mountSenseiWorkspace } from './sensei-workspace.js';
 import { mountTutorHybrid } from './tutor-hybrid.js';
 import { mountSenseiRepair } from './sensei-repair.js';
-import { mountSenseiSession, readSenseiBudget, recordSenseiWork, senseiBalance, senseiSessionHref,
+import { mountSenseiSession, preparationOrigin, readSenseiBudget, recordSenseiWork, senseiBalance, senseiSessionHref,
   isStudyRouteNotice, studyEnding, studyStep, withSenseiBudget } from './sensei-session.js';
 import { mountPhonetics, validPhoneticsId } from './phonetics.js';
 import { cardTypes, cardDirections, cardDetailFields, cardLevels } from './card-format.js';
@@ -110,6 +112,7 @@ let closeRecovery;
 let closeRecoveryPractice;
 let closeParticlePractice;
 let closeWishes;
+let closePreparation;
 let closeSenseiCafe;
 let closeSenseiConversation;
 let closeSenseiWorkspace;
@@ -612,10 +615,10 @@ function homeStep() {
     : { href: lessonLink(next), label: 'Продолжить маршрут' };
 }
 
-function homeStepButton({ href, label, description, followUp, wishes }) {
+function homeStepButton({ href, label, description, followUp, wishes, preparations }) {
   return button(escape(href), `${escape(label)} <span aria-hidden="true">→</span>`) +
     (description ? `<p class="meta">${escape(description)}
-      ${followUp ? `<a class="text-link" href="${escape(followUp.href)}">${escape(followUp.label)}</a>` : ''}</p>` : '') + wishesPlanPanel(wishes, escape);
+      ${followUp ? `<a class="text-link" href="${escape(followUp.href)}">${escape(followUp.label)}</a>` : ''}</p>` : '') + preparationLinks(preparations) + wishesPlanPanel(wishes, escape);
 }
 
 function applyHomeProgress(data) {
@@ -679,7 +682,7 @@ async function loadHomeStep(useFallback = false) {
     const routeNotice = isStudyRouteNotice(data.ending);
     const description = routeNotice ? ending.text
       : step?.purpose === 'n4-entry' || step?.level === 'N4' && step.kind === 'recovery-practice' ? step.reason : '';
-    show({ ...action, description, followUp: routeNotice && step ? ending : null, wishes: data.wishes });
+    show({ ...action, description, followUp: routeNotice && step ? ending : null, wishes: data.wishes, preparations: data.preparations });
   } catch {
     // The local route remains available while the recommendation cannot be loaded.
   } finally {
@@ -1208,7 +1211,7 @@ function planContent(active) {
       ? 'Когда откроется проверка に и で' : 'Вернуться к практике に и で'}</a></p>` : ''}
     ${optionalCards ? `<p><a class="text-link" href="${escape(optionalCards.href)}">Дополнительно · Новые карточки (${format(active.data.optionalCards.limit)})</a></p>` : ''}
   </section>
-  ${today ? wishesPlanPanel(active.data.wishes, escape) : ''}
+  ${today ? preparationLinks(active.data.preparations) + wishesPlanPanel(active.data.wishes, escape) : ''}
   ${recoveryLink ? `<p id="today-next-recovery">Следующий шаг <a class="text-link" href="${escape(recoveryLink.href)}">${cardText(nextRecovery.title)}</a></p>` : ''}
   ${today && nextLesson ? `<p id="today-next-lesson">Следующая тема <a class="text-link" href="${escape(lessonLink(nextLesson))}">${cardText(nextLesson.title)}</a></p>` : ''}
   <section class="plan-later" aria-labelledby="plan-later-title">
@@ -1985,6 +1988,21 @@ function particlePracticePage() {
     <section id="particle-practice" class="lesson-route-panel" aria-label="Практика частиц"></section>`;
 }
 
+function preparationPage() {
+  const title = lessonTopics.get(route.topicId)?.title;
+  if (!title) return '<p>Занятие пока недоступно.</p><a class="text-link" href="#/today">К плану</a>';
+  return `<a class="text-link back" href="#/today">К плану</a>
+    <header class="page-heading"><p class="eyebrow">Слова и кандзи</p><h1 tabindex="-1">${escape(title)}</h1></header>
+    <section id="lesson-preparation" aria-label="Слова и кандзи"><p role="status">Загружаем занятие…</p></section>`;
+}
+
+function preparationLinks(items) {
+  if (!Array.isArray(items)) return '';
+  return items.filter(item => lessonTopics.has(item.topicId)).map(({ topicId, phase, position, total, origin }) =>
+    `<a class="button outline" href="#/lesson-preparation/${escape(topicId)}${origin ? '?origin=' + encodeURIComponent(origin) : ''}">Продолжить · ${escape(lessonTopics.get(topicId).title)} ·
+      ${phase === 'kanji' ? 'Кандзи' : 'Слова'} · ${escape(position)} из ${escape(total)}</a>`).join('');
+}
+
 function wishesPage() {
   return `<a class="text-link back" href="#/recovery">К восстановлению</a>
     <header class="page-heading"><h1 tabindex="-1">Желания и цель движения</h1></header>
@@ -2059,6 +2077,13 @@ function readRoute() {
   if (page === 'recovery') return { page, skillId: /^[a-z]+$/u.test(id ?? '') ? id : '',
     preferredLevel: params.get('level'), preferredTopic: /^[a-z][a-z0-9-]*$/u.test(params.get('topic') ?? '') ? params.get('topic') : null,
     purpose: params.get('purpose') === 'n4-entry' ? 'n4-entry' : null };
+  if (page === 'lesson-preparation') {
+    const topic = lessonTopics.get(id);
+    const origin = preparationOrigin(params.get('origin'), block => topic?.blocks.includes(block));
+    const continueHref = origin ?? (id === wishesTopicId ? '#/wishes' :
+      topic ? '#/recovery-practice/' + encodeURIComponent(topic.grammar) : '#/today');
+    return { page, topicId: id, continueHref, origin };
+  }
   if (page === 'recovery-practice') return { page, blockId: /^[a-z][a-z0-9-]+$/u.test(id ?? '') ? id : '',
     fromCourse: params.get('from') === 'course', showExample: params.get('view') === 'example',
     purpose: params.get('purpose') === 'n4-entry' ? 'n4-entry' : null };
@@ -2225,6 +2250,8 @@ function render(focus = true) {
   closeRecoveryPractice = null;
   closeParticlePractice?.();
   closeParticlePractice = null;
+  closePreparation?.();
+  closePreparation = null;
   closeWishes?.();
   closeWishes = null;
   closeSenseiCafe?.();
@@ -2262,7 +2289,7 @@ function render(focus = true) {
     'library-course-materials': coveragePage,
     'personal-lessons': personalLessonsPage, 'personal-lessons-offline': offlinePersonalLessonsPage,
     foundations: foundationsPage, transfers: foundationsPage, recovery: recoveryPage, 'recovery-practice': recoveryPracticePage,
-    'particle-practice': particlePracticePage, wishes: wishesPage,
+    'particle-practice': particlePracticePage, wishes: wishesPage, 'lesson-preparation': preparationPage,
     phonetics: phoneticsPage, sensei: senseiPage, 'sensei-repair': senseiRepairPage, 'sensei-session': senseiSessionPage };
   const hasGuidedMistakes = Object.values(state?.guide ?? {}).some(guide => guide.mistakes?.length);
   const exercises = page === 'review' ? !route.guidedReview && (!batch || batch.kind === 'errors') &&
@@ -2368,6 +2395,7 @@ function render(focus = true) {
     },
   });
   if (page === 'sensei-session') closeSenseiSession = mountSenseiSession(main.querySelector('#sensei-session'), {
+    preparationLinks,
     profileId: offline.profileId, budget: route.budget, request: requestCurrentPlan, escape, course, refreshProfile: () => loadAppSession(),
   });
   if (cardsView) {
@@ -2441,6 +2469,13 @@ function render(focus = true) {
   if (page === 'phonetics') closePhonetics = mountPhonetics(main.querySelector('#phonetics-workspace'), {
     profileId: offline.profileId, request, escape, selection: route.selection,
   });
+  if (page === 'lesson-preparation' && lessonTopics.has(route.topicId)) {
+    closePreparation = mountLessonPreparation(main.querySelector('#lesson-preparation'), {
+      topicId: route.topicId, title: lessonTopics.get(route.topicId).title,
+      continueHref: route.continueHref, origin: route.origin, profileId: sessionProfile, request, escape,
+      sessionContext: () => attemptContext, refreshSession: loadAppSession,
+    });
+  }
   if (page === 'wishes') closeWishes = mountWishes(main.querySelector('#wishes'), {
     profileId: sessionProfile, sessionContext: () => attemptContext, refreshSession: loadAppSession, request, escape,
   });
@@ -8212,7 +8247,7 @@ function loadAppSession() {
       if (knowledgeLibrary || writtenReviewsView || readingHistoryView || libraryGrammarView || librarySearchView || cardLibrary || cardsView ||
           glossaryView || annotationsView ||
           annotationEditor || offlineReading || coverageView || foundationsView || closeLessonRoute || closeRecovery ||
-          closeRecoveryPractice || closeParticlePractice || closeWishes || closeSenseiCafe || closeSenseiConversation ||
+          closeRecoveryPractice || closeParticlePractice || closeWishes || closePreparation || closeSenseiCafe || closeSenseiConversation ||
           closeSenseiWorkspace || closeSenseiRepair ||
           closeSenseiSession || closePhonetics || closePersonalLessons || practiceDraft ||
           ['home', 'plan', 'today', 'progress', 'candidates'].includes(route.page)) {
@@ -8225,7 +8260,7 @@ function loadAppSession() {
         candidateView.limitDraft = undefined;
         renderCandidates(candidateView);
       }
-      if (closeTutorHybrid || closeWishes) render(false);
+      if (closeTutorHybrid || closeWishes || closePreparation) render(false);
     }
     syncWorkloadLevel(planView);
     if (profileId) registerOfflineWorker();
