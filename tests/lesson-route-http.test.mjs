@@ -8,14 +8,15 @@ import test from 'node:test';
 import { progressFilename } from '../lib/profile.mjs';
 import { launch } from '../scripts/qa-server.mjs';
 import { bindAttempt } from './fixtures/attempt.mjs';
+import { backupProfile, restoreProfile } from '../lib/backup.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const lessonId = 'meeting-plans';
 const hour = 3600000;
 
-async function call(server, path, body) {
+async function call(server, path, body, method = 'POST') {
   const response = await fetch(server.url + '/api/' + path, body === undefined ? {} : {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+    method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
   });
   assert.equal(response.headers.get('cache-control'), 'no-store');
   return { status: response.status, data: await response.json() };
@@ -29,12 +30,94 @@ async function ok(server, path, body) {
 
 function command(view, action, fields = {}) {
   const { profileId, lessonId, version, part, step, revision, attemptContext } = view;
-  return { profileId, lessonId, version, part, step, revision, attemptContext, requestId: randomUUID(), action, ...fields };
+  return { profileId, lessonId, version, part, step, revision, attemptContext, requestId: randomUUID(), action,
+    ...(action === 'preference' ? { stateRevision: view.stateRevision } : {}), ...fields };
 }
 
 const lessonPath = part => 'lesson-route?lesson=' + lessonId + '&part=' + part;
 const stepAction = (server, view, action, fields) => ok(server, 'lesson-route', command(view, action, fields));
 const skill = (profile, id) => profile.levels.find(level => level.id === 'N5').skills.find(item => item.id === id);
+
+test('фуригана в уроке и чтении сравнивает одну ревизию после гонки, смены профиля и восстановления', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'nihongo-furigana-scope-'));
+  const original = join(directory, 'original');
+  const other = join(directory, 'other');
+  const backup = join(directory, 'backup');
+  const restored = join(directory, 'restored');
+  let server;
+  t.after(async () => {
+    await server?.stop();
+    await rm(directory, { recursive: true, force: true, maxRetries: 3 });
+  });
+  server = await launch(root, original);
+  const origin = server.url;
+  const port = new URL(origin).port;
+  const switchTo = async profile => {
+    await server.stop();
+    server = undefined;
+    server = await launch(root, profile, port);
+    assert.equal(server.url, origin);
+  };
+  const reading = () => ok(server, 'reading/preferences');
+  const lesson = () => ok(server, lessonPath('main'));
+  const readingForm = ({ profileId, attemptContext, stateRevision }, mode) => ({ profileId, attemptContext, stateRevision, mode });
+  const put = body => call(server, 'reading/preferences', body, 'PUT');
+  const post = body => call(server, 'lesson-route', body);
+  const initial = await reading();
+  const intro = await lesson();
+  assert.equal(initial.stateRevision, intro.stateRevision);
+  assert.equal(initial.attemptContext, intro.attemptContext);
+  const oldReading = readingForm(initial, 'always');
+  const oldLesson = command(intro, 'preference', { value: 'on-demand' });
+  const checkStale = async () => {
+    const before = await lesson();
+    for (const result of [await put(oldReading), await post(oldLesson)]) {
+      assert.equal(result.status, 409);
+      assert.equal(result.data.code, 'stale_session');
+    }
+    assert.deepEqual(await lesson(), before);
+  };
+  await backupProfile(original, backup);
+  assert.equal((await put(oldReading)).status, 200);
+  assert.equal((await lesson()).mode, 'always');
+  assert.equal((await post(oldLesson)).data.code, 'stale_furigana');
+  assert.equal((await lesson()).revision, intro.revision);
+
+  await switchTo(other);
+  const foreign = await reading();
+  assert.notEqual(foreign.profileId, initial.profileId);
+  assert.equal(foreign.mode, initial.mode);
+  assert.equal(foreign.stateRevision, initial.stateRevision);
+  await checkStale();
+  await restoreProfile(backup, restored);
+  await switchTo(restored);
+  const restoredReading = await reading();
+  assert.equal(restoredReading.profileId, initial.profileId);
+  assert.notEqual(restoredReading.attemptContext, initial.attemptContext);
+  assert.equal(restoredReading.stateRevision, initial.stateRevision);
+  assert.equal((await lesson()).revision, intro.revision);
+  assert.equal(restoredReading.mode, initial.mode);
+  await checkStale();
+
+  const newLesson = command(await lesson(), 'preference', { value: 'on-demand' });
+  const selected = await post(newLesson);
+  assert.equal(selected.status, 200);
+  assert.equal((await reading()).mode, 'on-demand');
+  assert.equal((await put(readingForm(restoredReading, 'always'))).data.code, 'stale_furigana');
+  assert.deepEqual(await post(newLesson), selected);
+  assert.equal((await reading()).stateRevision, selected.data.stateRevision);
+
+  const simultaneous = await reading();
+  const simultaneousLesson = await lesson();
+  assert.equal(simultaneous.stateRevision, simultaneousLesson.stateRevision);
+  const [readingResult, lessonResult] = await Promise.all([
+    put(readingForm(simultaneous, 'always')), post(command(simultaneousLesson, 'preference', { value: 'unfamiliar' })),
+  ]);
+  assert.deepEqual([readingResult.status, lessonResult.status].sort(), [200, 409]);
+  const expectedMode = readingResult.status === 200 ? 'always' : 'unfamiliar';
+  assert.equal((await reading()).mode, expectedMode);
+  assert.equal((await lesson()).mode, expectedMode);
+});
 
 async function finishPreparation(server, view) {
   for (const [step, action, answer] of [

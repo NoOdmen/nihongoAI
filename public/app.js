@@ -14,6 +14,7 @@ import { mountOfflinePersonalLessons, mountPersonalLessons, openPersonalLessonPi
 import { mountAnswerTimer } from './answer-timer.js';
 import { mountRecovery } from './recovery.js';
 import { mountRecoveryPractice } from './recovery-practice.js';
+import { mountParticlePractice } from './particle-practice.js';
 import { mountSenseiCafe } from './sensei-cafe.js';
 import { mountSenseiConversation, syncConversationDraftProfile } from './sensei-conversation.js';
 import { mountSenseiVoice } from './sensei-voice.js';
@@ -103,6 +104,7 @@ let homePlanRequest;
 let foundationsView;
 let closeRecovery;
 let closeRecoveryPractice;
+let closeParticlePractice;
 let closeSenseiCafe;
 let closeSenseiConversation;
 let closeSenseiWorkspace;
@@ -138,6 +140,7 @@ let closePersonalLessonPicker;
 let practiceDraft;
 let draftCourseVersion;
 const offline = { pack: null, events: [], loaded: false, connected: false, busy: false, notice: '', error: '' };
+let furiganaSnapshot;
 
 async function apiResponse(response) {
   let data;
@@ -1167,7 +1170,7 @@ function planContent(active) {
     ? studyEnding(ending, course) : null;
   const optionalCards = today && active.data.optionalCards && studyStep(active.data.optionalCards, course);
   const recoveryLink = today && nextRecovery ? studyStep(nextRecovery, course) : null;
-  const evolving = steps.some(step => ['foundations', 'diagnostic', 'recovery-check', 'recovery-practice'].includes(step.kind));
+  const evolving = steps.some(step => ['foundations', 'diagnostic', 'recovery-check', 'recovery-practice', 'particle-practice'].includes(step.kind));
   return `${today ? '' : `<section class="plan-budget" aria-labelledby="plan-budget-title">
     <h2 id="plan-budget-title">Время на занятие</h2>
     <div class="plan-durations" role="group" aria-labelledby="plan-budget-title">
@@ -1193,6 +1196,8 @@ function planContent(active) {
     ${steps.length && ending?.status === 'entry-check-exhausted' ? `<p>${escape(endingView.text)}
       <a class="text-link" href="${escape(endingView.href)}">${escape(endingView.label)}</a></p>` : ''}
     ${evolving ? '<p class="meta">После ответа план дополнится по результату.</p>' : ''}
+    ${active.data.optionalContrast ? `<p><a class="text-link" href="#/particle-practice">${active.data.optionalContrast.waiting
+      ? 'Когда откроется проверка に и で' : 'Вернуться к практике に и で'}</a></p>` : ''}
     ${optionalCards ? `<p><a class="text-link" href="${escape(optionalCards.href)}">Дополнительно · Новые карточки (${format(active.data.optionalCards.limit)})</a></p>` : ''}
   </section>
   ${recoveryLink ? `<p id="today-next-recovery">Следующий шаг <a class="text-link" href="${escape(recoveryLink.href)}">${cardText(nextRecovery.title)}</a></p>` : ''}
@@ -1965,6 +1970,11 @@ function recoveryPracticePage() {
     <div id="recovery-practice-workspace"><p role="status">Загружаем учебный блок…</p></div>`;
 }
 
+function particlePracticePage() {
+  return `<header class="page-heading"><h1 tabindex="-1">Практика に и で</h1></header>
+    <section id="particle-practice" class="lesson-route-panel" aria-label="Практика частиц"></section>`;
+}
+
 function phoneticsPage() {
   const back = route.from ? conversationReviewLinks[route.from] : '#/progress';
   return `<a class="text-link back" href="${back}">${route.from ? 'К разбору разговора' : 'Учебный прогресс'}</a>
@@ -2136,7 +2146,7 @@ function readRoute() {
       }
     }
   }
-  if (['progress', 'plan', 'today', 'review', 'cards', 'sensei'].includes(page)) return { page };
+  if (['progress', 'plan', 'today', 'review', 'cards', 'sensei', 'particle-practice'].includes(page)) return { page };
   return { page: 'home' };
 }
 
@@ -2197,6 +2207,8 @@ function render(focus = true) {
   closeRecovery = null;
   closeRecoveryPractice?.();
   closeRecoveryPractice = null;
+  closeParticlePractice?.();
+  closeParticlePractice = null;
   closeSenseiCafe?.();
   closeSenseiCafe = null;
   closeSenseiConversation?.();
@@ -2215,7 +2227,7 @@ function render(focus = true) {
   if (route.page === 'offline') offline.revealed = null;
   route = readRoute();
   const { page, lesson, batch } = route;
-  if (offline.profileId && ['lesson', 'diagnostic', 'review', 'foundations', 'transfers', 'recovery', 'recovery-practice'].includes(page)) {
+  if (offline.profileId && ['lesson', 'diagnostic', 'review', 'foundations', 'transfers', 'recovery', 'recovery-practice', 'particle-practice'].includes(page)) {
     const budget = readSenseiBudget(new URLSearchParams(location.hash.split('?')[1]), 'session');
     if (budget.duration !== null && budget.remaining !== null) route.sessionBudget = budget;
   }
@@ -2232,6 +2244,7 @@ function render(focus = true) {
     'library-course-materials': coveragePage,
     'personal-lessons': personalLessonsPage, 'personal-lessons-offline': offlinePersonalLessonsPage,
     foundations: foundationsPage, transfers: foundationsPage, recovery: recoveryPage, 'recovery-practice': recoveryPracticePage,
+    'particle-practice': particlePracticePage,
     phonetics: phoneticsPage, sensei: senseiPage, 'sensei-repair': senseiRepairPage, 'sensei-session': senseiSessionPage };
   const hasGuidedMistakes = Object.values(state?.guide ?? {}).some(guide => guide.mistakes?.length);
   const exercises = page === 'review' ? !route.guidedReview && (!batch || batch.kind === 'errors') &&
@@ -2290,6 +2303,9 @@ function render(focus = true) {
     closeLessonRoute = mountLessonRoute(main.querySelector('#lesson-route'), {
       lesson, part: route.guided, resume: route.resume, profileId: offline.profileId, attemptContext, request, escape, glossaryButton, feedbackSource, onAnswer,
       profileChanged: () => loadAppSession().catch(() => {}),
+      rememberFuriganaSnapshot,
+      isCurrentScope: cardSnapshotMatchesSession,
+      latestFuriganaMode: () => furiganaSnapshot?.attemptContext === attemptContext ? furiganaSnapshot.mode : undefined,
       updateState(data) {
         if (data.attemptContext !== attemptContext || data.stateRevision < stateRevision) return;
         stateRevision = data.stateRevision;
@@ -2400,6 +2416,10 @@ function render(focus = true) {
       profileChanged: () => loadAppSession().catch(() => {}),
     });
   }
+  if (page === 'particle-practice') closeParticlePractice = mountParticlePractice(main.querySelector('#particle-practice'), {
+    profileId: sessionProfile, sessionContext: () => attemptContext, refreshSession: loadAppSession, request, escape,
+    sessionReturn: sessionBudget ? () => senseiSessionHref(senseiBalance(sessionProfile, sessionBudget)) : null,
+  });
   if (page === 'phonetics') closePhonetics = mountPhonetics(main.querySelector('#phonetics-workspace'), {
     profileId: offline.profileId, request, escape, selection: route.selection,
   });
@@ -4642,27 +4662,54 @@ function setLibraryReadingPreference(active, preference) {
     ? new Set(preference.knownWords.map(({ text, reading }) => libraryReadingKey(text, reading))) : null;
 }
 
-async function loadLibraryReadingPreference(active, online) {
+function currentFuriganaSnapshot(snapshot) {
+  return cardSnapshotMatchesSession(snapshot) && Number.isSafeInteger(snapshot.stateRevision) &&
+    snapshot.stateRevision >= stateRevision && (furiganaSnapshot?.attemptContext !== snapshot.attemptContext ||
+      snapshot.stateRevision >= furiganaSnapshot.stateRevision);
+}
+
+function rememberFuriganaSnapshot(snapshot) {
+  if (!currentFuriganaSnapshot(snapshot)) return false;
+  furiganaSnapshot = { attemptContext: snapshot.attemptContext, stateRevision: snapshot.stateRevision, mode: snapshot.mode };
+  return true;
+}
+
+async function applyLibraryReadingSnapshot(active, preference) {
+  const current = () => active === knowledgeLibrary || active === offlineReading;
+  if (!current() || !rememberFuriganaSnapshot(preference)) return false;
+  active.readingSnapshot = preference;
+  setLibraryReadingPreference(active, preference);
+  active.readingError = '';
+  try {
+    await saveOfflineReadingPreferences(active.profileId, preference, () => current() && currentFuriganaSnapshot(preference));
+  } catch { /* Online reading still works. */ }
+  return true;
+}
+
+async function loadLibraryReadingPreference(active, online, retry = true) {
   const { profileId } = active;
   if (!profileId) return;
   if (online) {
     try {
-      const { profileId: owner, ...preference } = await request('reading/preferences', {
+      const preference = await request('reading/preferences', {
         cache: 'no-store', signal: AbortSignal.timeout(8000),
       });
-      if (profileId !== owner) {
+      if (profileId !== preference.profileId) {
         active.studyProfileMismatch = true;
         setLibraryReadingPreference(active);
         active.readingError = 'Локальный профиль изменился. Откройте материал ещё раз.';
         if (knowledgeLibrary === active) void loadAppSession().catch(() => {});
         return false;
       }
-      setLibraryReadingPreference(active, preference);
-      active.readingError = '';
-      try { await saveOfflineReadingPreferences(profileId, preference); } catch { /* Online reading still works. */ }
+      if (!cardSnapshotMatchesSession(preference)) await loadAppSession();
+      if (!await applyLibraryReadingSnapshot(active, preference) && (knowledgeLibrary === active || offlineReading === active)) {
+        if (retry) return loadLibraryReadingPreference(active, true, false);
+        active.readingError = 'Настройка фуриганы изменилась. Откройте материал ещё раз.';
+      }
       return;
     } catch {
       active.readingError = 'Не удалось загрузить настройку фуриганы. Попробуйте открыть материал ещё раз.';
+      if (active.readingSnapshot && cardSnapshotMatchesSession(active.readingSnapshot)) return;
     }
   }
   try { setLibraryReadingPreference(active, await loadOfflineReadingPreferences(profileId)); } catch {
@@ -4973,20 +5020,29 @@ async function changeLibraryReadingPreference(active, select) {
   if (active === offlineReading) {
     active.readingMode = mode;
   } else {
+    const snapshot = active.readingSnapshot;
+    if (!snapshot) {
+      select.value = active.readingMode ?? 'unfamiliar';
+      return;
+    }
     active.readingPending = true;
     select.setAttribute('aria-disabled', 'true');
     try {
-      const { profileId: owner, ...preference } = await request('reading/preferences', {
+      const preference = await request('reading/preferences', {
         method: 'PUT', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ profileId, mode }), signal: AbortSignal.timeout(8000),
+        body: JSON.stringify({ ...cardContext(snapshot), stateRevision: snapshot.stateRevision, mode }), signal: AbortSignal.timeout(8000),
       });
       if (knowledgeLibrary !== active || offline.profileId !== profileId || active.studyProfileMismatch) return;
-      if (profileId !== owner) throw new Error('Локальный профиль изменился.');
-      setLibraryReadingPreference(active, preference);
-      active.readingError = '';
-      try { await saveOfflineReadingPreferences(profileId, preference); } catch { /* Online setting was saved. */ }
-    } catch {
-      active.readingError = 'Не удалось сохранить настройку фуриганы. Попробуйте ещё раз.';
+      if (!await applyLibraryReadingSnapshot(active, preference)) {
+        throw Object.assign(new Error('Настройка фуриганы уже изменилась. Проверьте текущий режим.'), { status: 409 });
+      }
+    } catch (error) {
+      if (error.code === 'stale_session') await loadAppSession().catch(() => {});
+      if (knowledgeLibrary !== active) return;
+      if (error.status === 409) await loadLibraryReadingPreference(active, true);
+      if (knowledgeLibrary === active) {
+        active.readingError = error.status === 409 ? error.message : 'Не удалось сохранить настройку фуриганы. Попробуйте ещё раз.';
+      }
     } finally {
       active.readingPending = false;
       if (knowledgeLibrary === active) {
@@ -7974,7 +8030,8 @@ function renderOffline(focus) {
         ? 'Обновите страницу, чтобы включить загрузку приложения без сети.' : 'Готовим приложение к работе без сети…'))}</p>` : ''}
       ${!offline.connected && !offline.pack ? '<p>Подключитесь к серверу и подготовьте набор карточек.</p>' : ''}
       <div class="actions">
-        ${local ? `<button type="button" class="button primary" data-action="offline-prepare"${controlled && offline.loaded ? '' : ' disabled'}>Подготовить офлайн-набор</button>` : ''}
+        ${local ? `<button type="button" class="button primary" data-action="offline-prepare"${controlled && offline.loaded && offline.preparation ? '' : ' disabled'}>
+          ${offline.pendingPreparation ? 'Повторить подготовку' : 'Подготовить офлайн-набор'}</button>` : ''}
         ${local && !controlled && offline.workerReady ? '<button type="button" class="button outline" data-action="offline-reload">Перезагрузить страницу</button>' : ''}
         <button type="button" class="button outline" data-action="offline-sync">Отправить оценки</button>
         ${button('#/library/offline', 'Сохранённые материалы', 'outline')}
@@ -8074,6 +8131,10 @@ function loadAppSession() {
     librarySessionDenied = false;
     if (!showNewSession && data.attemptContext === attemptContext && data.stateRevision < stateRevision) return profileId;
     const changedAttemptContext = data.attemptContext !== attemptContext;
+    if (changedAttemptContext) {
+      offline.preparation = null;
+      offline.pendingPreparation = null;
+    }
     const newerAttempt = changedAttemptContext ||
       !Object.entries(attemptRevisions).some(([id, revision]) => revision > (data.attemptRevisions?.[id] ?? 0));
     if (showNewSession || newerAttempt) {
@@ -8119,7 +8180,7 @@ function loadAppSession() {
       if (knowledgeLibrary || writtenReviewsView || readingHistoryView || libraryGrammarView || librarySearchView || cardLibrary || cardsView ||
           glossaryView || annotationsView ||
           annotationEditor || offlineReading || coverageView || foundationsView || closeLessonRoute || closeRecovery ||
-          closeRecoveryPractice || closeSenseiCafe || closeSenseiConversation || closeSenseiWorkspace || closeSenseiRepair ||
+          closeRecoveryPractice || closeParticlePractice || closeSenseiCafe || closeSenseiConversation || closeSenseiWorkspace || closeSenseiRepair ||
           closeSenseiSession || closePhonetics || closePersonalLessons || practiceDraft ||
           ['home', 'plan', 'today', 'progress', 'candidates'].includes(route.page)) {
         render(Boolean(glossaryView || annotationEditor));
@@ -8210,17 +8271,32 @@ async function syncOfflineEvents(manual) {
   if (sent) refreshAfterPractice();
 }
 
+async function loadOfflinePreparation() {
+  const snapshot = await request('cards/offline/prepare', { signal: AbortSignal.timeout(8000) });
+  if (!cardSnapshotMatchesSession(snapshot)) await loadAppSession();
+  verifyCardSnapshot(snapshot);
+  offline.preparation = snapshot;
+}
+
 async function prepareOfflinePack() {
-  const profileId = await loadAppSession();
-  if (!profileId || !navigator.serviceWorker?.controller) return;
-  const pack = await postCard('cards/offline/prepare', { limit: 40 }, AbortSignal.timeout(8000));
-  if (pack.profileId !== profileId) {
-    offline.error = 'Профиль изменился. Обновите страницу и подготовьте набор заново.';
-    return;
+  if (!offline.preparation || !navigator.serviceWorker?.controller) return;
+  const body = offline.pendingPreparation ??= { ...offline.preparation, limit: 40, requestId: crypto.randomUUID() };
+  const current = () => offline.pendingPreparation === body && cardSnapshotMatchesSession(body);
+  try {
+    const pack = await postCard('cards/offline/prepare', body, AbortSignal.timeout(8000));
+    if (!current() || pack.profileId !== body.profileId) return;
+    const saved = await saveOfflinePack(pack, current);
+    if (!saved || !current()) return;
+    offline.pendingPreparation = null;
+    offline.revealed = null;
+    offline.notice = `Офлайн-набор сохранён. Карточек в наборе ${format(saved.cards.length)}.`;
+  } catch (error) {
+    if (offline.pendingPreparation === body && error.status && error.status < 500) {
+      offline.pendingPreparation = null;
+      offline.preparation = null;
+    }
+    throw error;
   }
-  const saved = await saveOfflinePack(pack);
-  offline.revealed = null;
-  offline.notice = `Офлайн-набор сохранён. Карточек в наборе ${format(saved.cards.length)}.`;
 }
 
 async function rateOfflineCard(rating) {
@@ -8254,6 +8330,9 @@ async function updateOffline(action, value) {
   } catch (error) {
     offline.error = error.name === 'QuotaExceededError' ? 'В браузере нет места для хранения офлайн-данных.' :
       error.status ? error.message : 'Не удалось сохранить или прочитать офлайн-данные. Проверьте связь и настройки хранилища браузера.';
+  }
+  if (route.page === 'offline' && offline.profileId && offline.connected && !offline.pendingPreparation) {
+    try { await loadOfflinePreparation(); } catch { /* The existing pack remains available offline. */ }
   }
   try {
     await refreshOfflineState();
