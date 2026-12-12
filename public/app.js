@@ -6537,11 +6537,13 @@ function openLibraryExerciseVoice(active, exercise, toggle) {
     return;
   }
   const { profileId, sourceId } = active;
-  const { id: exerciseId, version } = exercise;
+  const { id: exerciseId, version, attemptContext: exerciseContext, attemptRevision } = exercise;
+  const sessionContext = attemptContext;
   const limits = active.exercises.voice;
   const input = toggle.closest('[data-library-exercise]').querySelector('textarea[name="answer"]');
   if (!navigator.onLine || !limits?.transcription || !input || input.disabled || exercise.result ||
-      profileId !== offline.profileId || !profileId || active.exerciseAttempt !== undefined) return;
+      profileId !== offline.profileId || !profileId || !exerciseContext || !Number.isSafeInteger(attemptRevision) ||
+      active.exerciseAttempt !== undefined) return;
   closeLibraryExerciseVoice();
   const panel = toggle.parentElement.querySelector('[data-library-exercise-voice-panel]');
   panel.innerHTML = '<p class="form-error library-exercise-voice-error" data-library-voice-insert-error role="alert" tabindex="-1"></p><div data-library-exercise-recorder></div>';
@@ -6551,16 +6553,20 @@ function openLibraryExerciseVoice(active, exercise, toggle) {
   let recognizedDraftId;
   libraryExerciseVoice = view;
   const current = () => libraryExerciseVoice === view && knowledgeLibrary === active && offline.profileId === profileId &&
+    attemptContext === sessionContext && exercise.attemptContext === exerciseContext && exercise.attemptRevision === attemptRevision &&
     active.exercises.open && active.exercises.items.includes(exercise) && !exercise.result && input.isConnected && !input.disabled;
   view.recorder = mountSenseiVoice(panel.querySelector('[data-library-exercise-recorder]'), {
     profileId, limits, beforeRecording: stopLibraryAudio, beforePlayback: stopLibraryAudio,
     request: async (_path, options) => {
       recognizedDraftId = undefined;
       const headers = { ...options.headers, 'X-Nihongo-Source-Id': sourceId,
-        'X-Nihongo-Exercise-Id': exerciseId, 'X-Nihongo-Version': version };
+        'X-Nihongo-Exercise-Id': exerciseId, 'X-Nihongo-Version': version,
+        'X-Nihongo-Attempt-Context': exerciseContext, 'X-Nihongo-Attempt-Revision': String(attemptRevision) };
       const data = await request('library/exercises/voice', { ...options, headers });
       if (!current() || data?.profileId !== profileId || data.sourceId !== sourceId || data.exerciseId !== exerciseId ||
-          data.version !== version) throw new Error('Не удалось подтвердить, к какому заданию относится распознавание.');
+          data.version !== version || data.attemptContext !== exerciseContext || data.attemptRevision !== attemptRevision) {
+        throw new Error('Не удалось подтвердить, к какому заданию относится распознавание.');
+      }
       recognizedDraftId = personalLessonId(data.voiceDraftId) ? data.voiceDraftId : undefined;
       return data;
     },

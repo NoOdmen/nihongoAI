@@ -2938,6 +2938,10 @@ async function localReadingPreferences(request) {
   });
 }
 
+const libraryExercisesContext = profileId => attemptContext([profileId, 'library-exercises']);
+const libraryVoiceDraftVersion = (context, exerciseId, version, attemptRevision) =>
+  createHash('sha256').update(JSON.stringify(['library-voice', context, exerciseId, version, attemptRevision])).digest('hex');
+
 async function localLibraryExercises(request) {
   const unavailable = () => new RequestError(404, 'Источник или задание сейчас недоступны.');
   if (request.method === 'GET') {
@@ -2960,7 +2964,7 @@ async function localLibraryExercises(request) {
       if (!result) throw unavailable();
       const voice = voiceAvailability.transcription && attempt === undefined && result.exercises.some(item => item.kind === 'input');
       const profileId = progress.profileId();
-      return { profileId, attemptContext: attemptContext([profileId, 'library-exercises']),
+      return { profileId, attemptContext: libraryExercisesContext(profileId),
         ...result, ...(voice ? { voice: voiceAvailability } : {}) };
     } finally {
       store?.close();
@@ -2978,10 +2982,12 @@ async function localLibraryExercises(request) {
   const store = await openLocalKnowledge();
   try {
     if (profileId !== progress.profileId()) throw new RequestError(409, 'Открыт другой локальный профиль.', 'profile_changed');
-    if (body.attemptContext !== attemptContext([profileId, 'library-exercises']) || !isCardRevision(attemptRevision)) {
+    const context = libraryExercisesContext(profileId);
+    if (body.attemptContext !== context || !isCardRevision(attemptRevision)) {
       throw new RequestError(409, 'Загрузите задания библиотеки ещё раз перед ответом.', 'stale_session');
     }
-    const outcome = store?.checkPracticeExercise({ exerciseId, version, requestId, answer, after, voiceDraftId, attemptRevision });
+    const draftVersion = voiceDraftId === undefined ? undefined : libraryVoiceDraftVersion(context, exerciseId, version, attemptRevision);
+    const outcome = store?.checkPracticeExercise({ exerciseId, version, requestId, answer, after, voiceDraftId, attemptRevision, draftVersion });
     if (!outcome || outcome.status === 'unavailable') throw unavailable();
     if (outcome.status === 'conflict') {
       throw new RequestError(409, 'Задание или отправленный ответ изменились. Обновите список.', 'library_exercise_changed');
@@ -2997,8 +3003,18 @@ async function previewLibraryVoiceAnswer(request, response) {
   const profileId = progress.profileId?.();
   if (!profileId) throw new RequestError(501, 'Голосовой ответ доступен в локальном профиле.');
   const { 'x-nihongo-profile-id': openedProfile, 'x-nihongo-source-id': sourceId,
-    'x-nihongo-exercise-id': exerciseId, 'x-nihongo-version': version } = request.headers;
-  if (openedProfile !== profileId) throw new RequestError(409, 'Открыт другой локальный профиль.');
+    'x-nihongo-exercise-id': exerciseId, 'x-nihongo-version': version,
+    'x-nihongo-attempt-context': context, 'x-nihongo-attempt-revision': rawRevision } = request.headers;
+  const attemptRevision = typeof rawRevision === 'string' && /^(?:0|[1-9]\d*)$/u.test(rawRevision) ? Number(rawRevision) : NaN;
+  const requireCurrentContext = () => {
+    if (openedProfile !== profileId || profileId !== progress.profileId()) {
+      throw new RequestError(409, 'Открыт другой локальный профиль.', 'profile_changed');
+    }
+    if (context !== libraryExercisesContext(profileId) || !isCardRevision(attemptRevision)) {
+      throw new RequestError(409, 'Загрузите задания библиотеки ещё раз перед записью.', 'stale_session');
+    }
+  };
+  requireCurrentContext();
   if (typeof sourceId !== 'string' || !knowledgeSourceId.test(sourceId) ||
       typeof exerciseId !== 'string' || !exerciseIdPattern.test(exerciseId) ||
       typeof version !== 'string' || !fragmentDigest.test(version)) {
@@ -3006,14 +3022,23 @@ async function previewLibraryVoiceAnswer(request, response) {
   }
   const store = await openLocalKnowledge();
   try {
-    const available = () => store?.practiceExercises(sourceId, { exerciseId, version })?.exercises[0]?.kind === 'input';
     const unavailable = () => new RequestError(404, 'Источник или задание со свободным ответом сейчас недоступны.');
-    if (!available()) throw unavailable();
+    const updated = () => new RequestError(409, 'Задание изменилось. Обновите список перед записью.', 'library_exercise_changed');
+    const requireCurrentExercise = () => {
+      const exercise = store?.practiceExercises(sourceId, { exerciseId, version, includeAttemptRevision: true })?.exercises[0];
+      if (exercise?.kind !== 'input') throw unavailable();
+      if (exercise.attemptRevision !== attemptRevision) throw updated();
+    };
+    requireCurrentContext();
+    requireCurrentExercise();
     await transcribeLocalVoice(request, response, text => {
+      requireCurrentContext();
+      requireCurrentExercise();
       if (!isCardText(text, 240) || !text.trim()) throw new RequestError(422, 'Запишите более короткую реплику или введите ответ текстом.');
-      const voiceDraftId = store.issueLibraryVoiceDraft({ sourceId, exerciseId, version, text });
-      if (!voiceDraftId) throw unavailable();
-      return { profileId, sourceId, exerciseId, version, text, voiceDraftId };
+      const draftVersion = libraryVoiceDraftVersion(context, exerciseId, version, attemptRevision);
+      const voiceDraftId = store.issueLibraryVoiceDraft({ sourceId, exerciseId, version, text, attemptRevision, draftVersion });
+      if (!voiceDraftId) throw updated();
+      return { profileId, sourceId, exerciseId, version, attemptContext: context, attemptRevision, text, voiceDraftId };
     });
   } finally {
     store?.close();
