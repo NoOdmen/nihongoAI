@@ -6743,6 +6743,71 @@
       ]
     },
     {
+      "id": "nihongoai-recovery-n4-plans-contrast",
+      "title": "Новые пробы N4. Прежнее намерение и новое решение",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n4-plans-contrast-v1",
+          "locator": "knowledge/recovery-n4-plans-contrast.json",
+          "sha256": "5977ba52bf9e196f0dce660678048c09ce6525c1d2c344c0675dae6d0f54e476",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские ситуации, формулировки и ответы NihongoAI для отдельной повторной проверки.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "Прежнее намерение и новое решение",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-n4-plans-contrast-show-photos",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "74ea8030bf3961e305f7bae235d9e79267b01a3d2f9a6b875a03f33173b4a399"
+                },
+                {
+                  "id": "recovery-n4-plans-contrast-use-bicycle",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "ca368157b4452e3dec8bb5301b920703ecd7f09b2377cc065431d4224d204c65"
+                },
+                {
+                  "id": "recovery-n4-plans-contrast-write-email",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "ecddc38f72c7937b073f040d33a3346bdba17bb8bbb3c71306dd154e08b62b44"
+                },
+                {
+                  "id": "recovery-n4-plans-contrast-write-dictionary",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "b1f8d10620c12cc0f61c2bce3cd183b49bb0358564f043eefa30db030140d8f1"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
       "id": "nihongoai-recovery-recheck-n3-cause",
       "title": "Новые пробы N3. Причина и результат",
       "owner": "Проект NihongoAI",

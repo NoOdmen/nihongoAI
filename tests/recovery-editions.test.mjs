@@ -43,6 +43,7 @@ test('Прежние банки неизменны, а текущий покры
   const permissionBank = editions.get('recovery-v21');
   const conditionsBank = editions.get('recovery-v22');
   const movementBank = editions.get('recovery-v23');
+  const kanaBank = editions.get('recovery-v24');
   const orderedBanks = [...editions.values()];
   assert.equal(original.questions.size, 56);
   assert.equal(textBank.questions.size, 146);
@@ -67,9 +68,10 @@ test('Прежние банки неизменны, а текущий покры
   assert.equal(permissionBank.questions.size, 748);
   assert.equal(conditionsBank.questions.size, 756);
   assert.equal(movementBank.questions.size, 764);
-  assert.equal(current.version, 'recovery-v24');
-  assert.equal(current.questions.size, 768);
-  assert.equal(editions.size, 24);
+  assert.equal(kanaBank.questions.size, 768);
+  assert.equal(current.version, 'recovery-v25');
+  assert.equal(current.questions.size, 772);
+  assert.equal(editions.size, 25);
   assert.equal(assets.size, 135);
   for (const [id, question] of original.questions) assert.deepEqual(current.questions.get(id), question);
   for (const [id, question] of textBank.questions) assert.deepEqual(current.questions.get(id), question);
@@ -91,6 +93,8 @@ test('Прежние банки неизменны, а текущий покры
   for (const [id, question] of permissionBank.questions) assert.equal(current.questions.get(id), question);
   for (const [id, question] of conditionsBank.questions) assert.equal(current.questions.get(id), question);
   for (const [id, question] of movementBank.questions) assert.equal(current.questions.get(id), question);
+  for (const [id, question] of kanaBank.questions) assert.equal(current.questions.get(id), question);
+  assert.deepEqual(current.topics, kanaBank.topics);
   for (const [previous, expanded, level, total, written] of [
     [deepBank, n5Bank, 'N5', 72, 12], [n5Bank, n4Bank, 'N4', 32, 6],
     [n4Bank, n3Bank, 'N3', 30, 6], [n3Bank, n2Bank, 'N2', 30, 6], [n2Bank, n1Bank, 'N1', 26, 6],
@@ -117,7 +121,7 @@ test('Прежние банки неизменны, а текущий покры
     [permissionBank, conditionsBank, 'n2-conditions-and-exceptions', 'writing', 'practice-n2-writing-exceptions'],
     [conditionsBank, movementBank, 'n5-movement-and-existence', 'writing', 'practice-n5-writing-movement'],
     [conditionsBank, movementBank, 'n5-menus-and-schedules', 'writing', 'practice-n5-writing-menus-and-schedules'],
-    [movementBank, current, 'n5-kana-and-input', 'reading', 'practice-n5-reading-kana-messages'],
+    [movementBank, kanaBank, 'n5-kana-and-input', 'reading', 'practice-n5-reading-kana-messages'],
   ]) {
     const fresh = [...expanded.questions.values()].filter(question =>
       question.topicId === topicId && !previous.questions.has(question.id));
@@ -174,8 +178,18 @@ test('Прежние банки неизменны, а текущий покры
   assert.equal(expected.size, 192);
   assert.deepEqual(new Set(pairs.keys()), expected);
   assert.deepEqual(new Set(practice.byTopicSkill.keys()), expected);
+  const plansTopic = 'n4-plain-forms-and-plans';
+  const contrastPairs = new Set(['grammar', 'writing'].map(skill => recoveryPracticeKey(plansTopic, skill)));
+  const newProbes = [...current.questions.values()].filter(question => !kanaBank.questions.has(question.id));
+  assert.equal(newProbes.length, 4);
+  assert.ok(newProbes.every(question => question.topicId === plansTopic && question.independentOnly &&
+    !practice.blocks.has(question.id)));
+  assert.deepEqual(newProbes.map(({ skillId, kind, reviewUnlisted }) => [skillId, kind, reviewUnlisted]), [
+    ['grammar', 'choice', undefined], ['grammar', 'choice', undefined],
+    ['writing', 'input', true], ['writing', 'input', true],
+  ]);
   for (const key of expected) {
-    assert.equal(pairs.get(key), 4, key);
+    assert.equal(pairs.get(key), contrastPairs.has(key) ? 6 : 4, key);
     if (key.endsWith(':listening')) {
       assert.ok(practice.byTopicSkill.get(key).exercise.audio);
     }
@@ -183,6 +197,21 @@ test('Прежние банки неизменны, а текущий покры
       assert.equal(practice.byTopicSkill.get(key).exercise.spoken, true);
     }
   }
+});
+
+test('После исчерпания контроль N4 не возвращается как тренировочный повтор', () => {
+  const { current } = loadRecoveryEditions(knowledge, coverage, registry);
+  const contrast = current.questions.get('recovery-n4-plans-contrast-write-email');
+  const legacy = current.questions.get('recovery-n4-recheck-not-buying-a-phone');
+  const bank = { ...current, questions: new Map([contrast, legacy].map(question => [question.id, question])) };
+  const snapshot = { bankVersion: bank.version, skillId: 'writing', step: 'complete',
+    seenIds: [contrast.id, legacy.id], evidence: [], attempts: [] };
+  const start = { action: 'start', skillId: 'writing', level: 'N4' };
+  const fallback = applyRecoveryAction(bank, snapshot, start);
+  assert.equal(fallback.state.exerciseId, legacy.id);
+  assert.equal(fallback.state.practice, true);
+  const alone = { ...bank, questions: new Map([[contrast.id, contrast]]) };
+  assert.equal(applyRecoveryAction(alone, snapshot, start), null);
 });
 
 test('Новая устная проверка сохраняет старые независимые ответы и проверяет содержание свежих реплик', () => {
