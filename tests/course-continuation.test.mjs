@@ -114,7 +114,7 @@ test('После вводного курса план следует Minna до 
       mode: 'lesson', exerciseId: item.id, answer: item.answers[0] }));
   }
   const positions = minnaCoursePositions();
-  const n4Position = positions.findIndex(position => position.topicIds.includes('n4-te-form-and-requests'));
+  const n4Position = positions.findIndex(position => position.topicIds.includes('n4-requests-help-and-actions'));
   assert.ok(n4Position > 0);
   const positionsBeforeN4 = positions.slice(0, n4Position);
   const opening = positionsBeforeN4.findIndex(position => !position.topicIds.length);
@@ -184,7 +184,7 @@ test('После вводного курса план следует Minna до 
       assert.equal(plan.nextRecovery, undefined);
       assert.equal(plan.nextLesson, undefined);
     }
-    const manualTopic = 'n4-te-form-and-requests';
+    const manualTopic = 'n4-requests-help-and-actions';
     const before = await request('progress/export');
     const manual = await request('recovery?skill=grammar&level=N4&topic=' + manualTopic);
     assert.equal(manual.target.id, manualTopic);
@@ -312,7 +312,7 @@ test('После вводного курса план следует Minna до 
   assert.equal((await act(passed, 'advance')).step, 'complete');
 
   const next = await assertPlan('recovery-practice', 'grammar', 'course');
-  assert.equal(next.topicId, 'n4-te-form-and-requests');
+  assert.equal(next.topicId, 'n4-requests-help-and-actions');
   assert.equal(next.level, 'N4');
   assert.match(next.reason, /Пройдены входные пробы чтения, аудирования и письма/u);
   assert.deepEqual(studyStep(next, course), {
@@ -344,7 +344,7 @@ test('После вводного курса план следует Minna до 
     written: checks.get(next.topicId).requiredBlocks, byTopicSkill: practice.byTopicSkill }).steps;
   for (const item of routeN4.slice(1)) await solveN4(item.id);
   const nextTopic = await assertPlan('recovery-practice', 'grammar', 'course', null);
-  assert.equal(nextTopic.topicId, 'n4-permission-and-prohibition');
+  assert.equal(nextTopic.topicId, 'n4-permission-and-state');
   assert.equal(studyStep(nextTopic, course).label, 'Продолжить курс');
 
   // Later independent errors in the same topic supersede the earlier correct result.
