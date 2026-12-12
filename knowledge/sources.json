@@ -12804,7 +12804,7 @@
         {
           "version": "library-grammar-v1",
           "locator": "knowledge/library-grammar.json",
-          "sha256": "2b06e46cdc258cbef4c74d36fd0e2b5785cd240d5af4c9027e26fc7befa2d04f",
+          "sha256": "265c3a0ab0b1c2dfcec838c9d7cfb8d426e11967906dd414ea57bc3cc810bfa5",
           "rights": {
             "status": "approved",
             "study": true,
@@ -12825,7 +12825,7 @@
                     "kind": "json-pointer",
                     "pointer": "/notes"
                   },
-                  "sha256": "d847be6ef0bede6aa099f0f3d8093e5bdee2a7f0e16fa803464e308150d2700c"
+                  "sha256": "40ddbd16bc3471a4a1fbc27b11fbab902f4b147658b54548921317cc84bb360b"
                 }
               ]
             }
@@ -12842,7 +12842,7 @@
         {
           "version": "library-reading-practice-v1",
           "locator": "knowledge/library-reading-practice.json",
-          "sha256": "82d3558bd337e2b7370a507a7da383e9890b573d985e60d932bdcabf7c50ad0e",
+          "sha256": "9b3c281447101f30f02d8d0f425b0d226e3d8737eae056799c210e068e11d2b9",
           "rights": {
             "status": "approved",
             "study": true,
@@ -12863,7 +12863,7 @@
                     "kind": "json-pointer",
                     "pointer": "/exercises"
                   },
-                  "sha256": "d3752c1999a74ce1bc6522db09f2de60e0a5a995c24447e21d0411805e3dafcb"
+                  "sha256": "250f988efba1a00bd2a0dce29d38dc7aba50050bf09814fc9fb1fc20e84f0629"
                 }
               ]
             }
