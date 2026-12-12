@@ -241,10 +241,13 @@ async function buildInfo() {
   };
   const commit = gitOutput('rev-parse', 'HEAD');
   const status = gitOutput('status', '--porcelain', '--untracked-files=normal');
+  const tracked = gitOutput('diff', '--name-only', 'HEAD', '--');
+  const untracked = gitOutput('ls-files', '--others', '--exclude-standard');
   return {
     serverSha256: digest(await readFile(join(root, 'server.mjs'))),
     commit: /^[a-f0-9]{40,64}$/u.test(commit ?? '') ? commit : null,
     dirty: status === null ? null : status.length > 0,
+    contentChanges: tracked === null || untracked === null ? null : Boolean(tracked || untracked),
   };
 }
 

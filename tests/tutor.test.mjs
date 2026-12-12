@@ -24,6 +24,10 @@ function request(overrides = {}) {
   return { requestId: randomUUID(), exerciseId: exercise.id, intent: 'hint', ...overrides };
 }
 
+const attemptContext = 'a'.repeat(64);
+const explanationRequest = () => request({ intent: 'explain', attemptId: randomUUID(), attemptContext });
+const authorizeExplanation = () => true;
+
 function makeLedger({ budget = true } = {}) {
   const rows = new Map();
   const calls = { start: [], finish: [] };
@@ -52,7 +56,7 @@ function makeLedger({ budget = true } = {}) {
 
 test('Локальный преподаватель возвращает подсказку автора, опору на тему или готовый разбор', async () => {
   const ledger = makeLedger();
-  const ask = createTutor({ course, ledger });
+  const ask = createTutor({ course, ledger, authorizeExplanation });
   assert.deepEqual(await ask(request({ exerciseId: hintedExercise.id })), {
     status: 200,
     body: {
@@ -63,7 +67,7 @@ test('Локальный преподаватель возвращает под�
   const { body: hint } = await ask(request());
   assert.match(hint.text, /Знакомство/u);
   assert.ok(exercise.answers.every(answer => !hint.text.includes(answer)));
-  const { body: explanation } = await ask(request({ intent: 'explain' }));
+  const { body: explanation } = await ask(explanationRequest());
   assert.equal(explanation.text, exercise.explanation);
   assert.equal(ledger.calls.start[0].units, 0);
   assert.equal(ledger.calls.finish.length, 0);
@@ -89,6 +93,10 @@ test('Отклоняет поля ученика, аудио и произвол
     request({ answer: 'Личные данные' }),
     request({ audio: 'AAEC' }),
     request({ learnerId: 'private' }),
+    request({ attemptId: randomUUID(), attemptContext }),
+    request({ intent: 'explain', attemptId: `${randomUUID()}\n`, attemptContext }),
+    request({ ...explanationRequest(), attemptContext: {} }),
+    request({ ...explanationRequest(), answer: 'Личные данные' }),
     request({ [Symbol('hidden')]: 'private' }),
     Object.defineProperty(input, 'intent', { get: unexpected }),
   ]) {
@@ -98,6 +106,47 @@ test('Отклоняет поля ученика, аудио и произвол
   }
   assert.equal((await ask(request({ exerciseId: course.diagnostic[0].id }))).status, 404);
   assert.equal((await ask(request({ exerciseId: 'missing-question' }))).status, 404);
+  assert.equal((await ask(explanationRequest())).status, 403);
+});
+
+test('Отклоняет утрату права на разбор во время обращения к журналу', async () => {
+  for (const status of ['cached', 'reserved']) {
+    let active = true;
+    const finished = [];
+    const ask = createTutor({ course, authorizeExplanation: () => active,
+      provider: { type: 'simulated', answer: () => assert.fail('Вызов после смены попытки') },
+      ledger: {
+        start() {
+          active = false;
+          return { status, result: { body: { text: exercise.explanation } } };
+        },
+        finish(entry) { finished.push(entry); },
+      },
+    });
+    const input = explanationRequest();
+    const denied = await ask(input);
+    assert.equal(denied.status, 403);
+    assert.deepEqual(finished, status === 'cached' ? [] : [{ requestId: input.requestId, result: denied, chargedUnits: 0 }]);
+  }
+});
+
+test('Убирает буквальный ключ из авторской, закешированной и смоделированной подсказок', async () => {
+  const unsafe = 'Поставь «は» после пропуска.';
+  const altered = { ...course, lessons: [{ ...course.lessons[0], exercises: [{ ...exercise, tutorHint: unsafe }] }] };
+  const ask = createTutor({ course: altered, ledger: makeLedger() });
+  assert.match((await ask(request())).body.text, /Знакомство/u);
+
+  const cachedAsk = createTutor({ course, ledger: {
+    start: () => ({ status: 'cached', result: { status: 200, body: { text: unsafe } } }),
+  } });
+  assert.match((await cachedAsk(request())).body.text, /Знакомство/u);
+
+  const simulatedAsk = createTutor({ course, ledger: makeLedger(),
+    provider: { type: 'simulated', answer: () => ({ text: unsafe, units: 2 }) },
+  });
+  const { body } = await simulatedAsk(request());
+  assert.equal(body.source, 'local');
+  assert.match(body.text, /Знакомство/u);
 });
 
 test('Имитатор получает только отобранные учебные поля, а журнал учитывает фактические единицы', async () => {
@@ -133,14 +182,14 @@ test('Имитатор получает только отобранные уче
 
 test('Лимит, запрет внешнего провайдера и недоступный имитатор возвращают учебный резерв', async () => {
   const unexpected = () => assert.fail('Провайдер не должен вызываться');
-  const input = request({ intent: 'explain' });
+  const input = explanationRequest();
   for (const { provider, budget, reason, units } of [
     { provider: { type: 'simulated', answer: unexpected }, budget: false, reason: 'budget', units: 6 },
     { provider: { type: 'external', answer: unexpected }, budget: true, reason: 'privacy', units: 0 },
     { provider: { type: 'simulated', units: -1, answer: unexpected }, budget: true, reason: 'unavailable', units: 0 },
   ]) {
     const ledger = makeLedger({ budget });
-    const ask = createTutor({ course, ledger, provider });
+    const ask = createTutor({ course, ledger, provider, authorizeExplanation });
     assert.deepEqual((await ask(input)).body, {
       exerciseId: exercise.id, intent: 'explain', text: exercise.explanation, source: 'local', reason,
     });
@@ -154,7 +203,7 @@ test('Параллельный повтор ожидает сохранённы�
   let release;
   let callCount = 0;
   const pending = new Promise(resolve => { release = resolve; });
-  const ask = createTutor({ course, ledger, provider: {
+  const ask = createTutor({ course, ledger, authorizeExplanation, provider: {
     type: 'simulated',
     answer() {
       callCount++;
@@ -167,7 +216,7 @@ test('Параллельный повтор ожидает сохранённы�
   release({ text: 'Подсказка.', units: 2 });
   const answer = await first;
   assert.deepEqual(await ask({ ...input, requestId: input.requestId.toUpperCase() }), answer);
-  assert.equal((await ask({ ...input, intent: 'explain' })).status, 409);
+  assert.equal((await ask({ ...explanationRequest(), requestId: input.requestId })).status, 409);
   assert.equal(callCount, 1);
   assert.equal(ledger.calls.finish.length, 1);
 });
@@ -218,8 +267,8 @@ test('Все сценарии встроенного имитатора рабо
   ]) {
     const ledger = makeLedger();
     const provider = createSimulatedTutorProvider(scenario);
-    const ask = createTutor({ course, ledger, provider, timeoutMs: scenario === 'timeout' ? 30 : 1000 });
-    const { body } = await ask(request({ intent: 'explain' }));
+    const ask = createTutor({ course, ledger, provider, authorizeExplanation, timeoutMs: scenario === 'timeout' ? 30 : 1000 });
+    const { body } = await ask(explanationRequest());
     assert.equal(body.source, source);
     assert.equal(body.reason, reason);
     assert.ok(body.text.endsWith(exercise.explanation));

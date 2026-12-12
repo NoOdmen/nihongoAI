@@ -53,6 +53,10 @@ test('Основание берётся из конкретной подмены
   assert.equal(fact(drawer, '机の引き出しでペンがいます'), null);
   assert.equal(fact(drawer, 'キッチンでペンがあります'), null);
   assert.equal(fact(drawer, '机の引き出しにペンがあります。').outcome, 'correct');
+  assert.equal(fact(drawer, '机の引き出しでペンがあります？'), null);
+  assert.equal(fact(drawer, '机の引き出しにペンがあります?'), null);
+  assert.equal(fact(drawer, '机の引き出しでペンがあります。。'), null);
+  assert.equal(fact(drawer, '机の引き出しにペンがあります。！'), null);
   assert.equal(fact(diagnostic, 'に・に').outcome, 'swap');
   assert.equal(fact(diagnostic, 'で・に'), null);
   assert.equal(fact(terrace, 'を'), null);
@@ -183,11 +187,73 @@ test('Ошибку в письменной пробе можно исправи�
   assert.equal(act(state, 'start-transfer', {}, at(74)), null);
 });
 
+test('Естественные частицы темы, запятая и подлежащее сохраняют верный смысл обеих фраз', () => {
+  const natural = [
+    { independent: '台所には、りんごがあります。 台所では、私は 昼食を作ります。',
+      transfer: 'カフェでは私はケーキを食べます\r\n部屋には、時計があります。' },
+    { independent: '公園には犬がいます.\n公園で、わたしは、絵を描きます。',
+      transfer: '庭では、私は車を洗います。 入口の近くには木があります。' },
+  ];
+  for (const [variant, prepared] of natural.entries()) {
+    let state = act({ ...startParticlePractice(facts, t), variant }, 'continue');
+    state = pass(pass(state));
+    const feedback = answer(state, prepared.independent);
+    assert.equal(particlePracticeView(feedback, t).feedback.result, 'correct');
+    state = act(feedback, 'continue');
+    state = act(state, 'start-transfer', {}, at(72));
+    const transferred = answer(state, prepared.transfer, at(72));
+    assert.equal(particlePracticeView(transferred, at(72)).feedback.result, 'correct');
+    assert.equal(act(transferred, 'continue', {}, at(72)).outcome, 'confirmed');
+  }
+});
+
+test('Вопросительный знак и лишняя пунктуация не превращаются в правильные утверждения', () => {
+  const state = pass(pass(act({ ...startParticlePractice(facts, t), variant: 1 }, 'continue')));
+  const current = particlePracticeView(state, t);
+  assert.equal(current.feedback, undefined);
+  assert.match(current.question.prompt, /утверждения.*ます/u);
+  assert.doesNotMatch(JSON.stringify(current), /公園に(?:は)?犬がいます/u);
+  const second = '公園では、私は絵を描きます';
+  for (const raw of [
+    `公園には犬がいます？\n${second}。`,
+    `公園には犬がいますか。\n${second}。`,
+    `公園には犬がいます。\n${second}?`,
+    `公園には犬がいます。。\n${second}。`,
+    `。公園には犬がいます。\n${second}。`,
+    `公園には犬がいます。\n${second}。！！`,
+    `公園には私は犬がいます。\n${second}。`,
+    `公園には、、犬がいます。\n${second}。`,
+  ]) {
+    const result = answer(state, raw);
+    const feedback = particlePracticeView(result, t).feedback;
+    assert.equal(feedback.result, 'review', raw);
+    assert.equal(feedback.expected, '公園に犬がいます。\n公園で絵を描きます。');
+    assert.match(feedback.explanation, /с образцом/u);
+    assert.ok(!JSON.stringify(result).includes(raw));
+    assert.equal(result.dueAt, undefined);
+    assert.equal(act(result, 'continue').outcome, 'needs-review');
+  }
+  const swap = answer(state, '公園では、犬がいます。\n公園では、私は絵を描きます。');
+  assert.equal(particlePracticeView(swap, t).feedback.result, 'incorrect');
+  assert.equal(swap.dueAt, undefined);
+  assert.equal(act(swap, 'continue').step, 'explanation');
+  const waiting = pass(state);
+  const transfer = act(waiting, 'start-transfer', {}, at(72));
+  const question = answer(transfer, '庭で車を洗います。\n入口の近くに木があります？', at(72));
+  assert.equal(particlePracticeView(question, at(72)).feedback.result, 'review');
+  assert.equal(act(question, 'continue', {}, at(72)).outcome, 'needs-review');
+});
+
 test('Неизвестная письменная формулировка уходит на сверку без автоматического переноса', () => {
   let state = act(startParticlePractice(facts, t), 'continue');
   state = pass(pass(state));
-  state = answer(state, '公園に猫がいます。そこで遊びます。');
-  assert.deepEqual(particlePracticeView(state, t).feedback, { result: 'review' });
+  const entered = '公園に猫がいます。そこで遊びます。';
+  state = answer(state, entered);
+  const feedback = particlePracticeView(state, t).feedback;
+  assert.equal(feedback.result, 'review');
+  assert.ok(feedback.expected);
+  assert.match(feedback.explanation, /с образцом/u);
+  assert.ok(!JSON.stringify(state).includes(entered));
   state = act(state, 'continue');
   assert.equal(state.dueAt, undefined);
   assert.equal(particlePracticeView(state, at(72)).outcome, 'needs-review');
