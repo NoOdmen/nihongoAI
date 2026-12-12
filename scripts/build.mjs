@@ -1,38 +1,15 @@
 import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import { loadCourse } from '../lib/course.mjs';
-import { verifyCourseAssessment } from '../lib/course-assessment.mjs';
-import { loadCourseCoverage } from '../lib/course-coverage.mjs';
-import { loadCoverageExternalPractice } from '../lib/coverage-external-practice.mjs';
-import { loadFoundations, loadTransfers } from '../lib/foundations-course.mjs';
-import { loadLessonRoutes } from '../lib/lesson-routes.mjs';
-import { loadRecoveryEditions, recoveryTextFiles, recoveryVoiceFiles } from '../lib/recovery-editions.mjs';
-import { loadRecoveryTransfers, recoveryTransferFiles } from '../lib/recovery-transfer.mjs';
-import { loadSenseiCafe } from '../lib/sensei-cafe.mjs';
-import { loadSenseiConversation } from '../lib/sensei-conversation.mjs';
-import { loadSenseiConversationVoices } from '../lib/sensei-conversation-voices.mjs';
-import { loadSenseiClarificationAudio } from '../lib/sensei-clarification-audio.mjs';
-import { loadSenseiPhraseParts } from '../lib/sensei-phrase-parts.mjs';
-import { loadSenseiPronunciation } from '../lib/sensei-pronunciation.mjs';
-import { loadSenseiMeeting } from '../lib/sensei-meeting.mjs';
-import {
-  loadSenseiColloquial, loadSenseiComprehension, loadSenseiDictation, loadSenseiListening, loadSenseiListeningTranslations,
-  loadSenseiNoise, loadSenseiRetell,
-} from '../lib/sensei-listening.mjs';
-import { loadPhonetics } from '../lib/phonetics-content.mjs';
-import { loadGlossaryAudio, openCourseGlossary } from '../lib/course-glossary.mjs';
-import { loadGlossaryAccent } from '../lib/glossary-accent.mjs';
-import { loadRecoveryGlossary } from '../lib/glossary-recovery.mjs';
-import { loadGlossaryRelations } from '../lib/glossary-relations.mjs';
-import { loadLibraryGrammar } from '../lib/library-grammar.mjs';
-import { loadLibraryReadingPractice } from '../lib/library-reading-practice.mjs';
-import { loadSourceRegistry } from '../lib/source-registry.mjs';
+import { loadLearningContent } from '../lib/learning-content.mjs';
+import { recoveryTextFiles, recoveryVoiceFiles } from '../lib/recovery-editions.mjs';
+import { recoveryTransferFiles } from '../lib/recovery-transfer.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const target = resolve(process.argv[2] ?? join(root, 'dist'));
 const files = [
   'package.json', 'package-lock.json', 'server.mjs', 'Caddyfile.sqlite-lan', 'HOSTING.md',
   'MINNA_RECOVERY.md', 'SOURCES.md', 'TESTING.md',
+  'scripts/content-validate.mjs', 'lib/learning-content.mjs',
   'lib/course.mjs', 'lib/progress.mjs', 'lib/progress-state.mjs', 'lib/answer-drafts.mjs', 'lib/answer-format.mjs', 'lib/answer-assessments.mjs',
   'lib/course-assessment.mjs', 'lib/course-coverage.mjs', 'lib/source-registry.mjs', 'knowledge/sources.json', 'knowledge/coverage.json',
   'knowledge/glossary-audio.json', 'knowledge/glossary-accent.json', 'lib/glossary-accent.mjs',
@@ -96,48 +73,15 @@ const files = [
   'public/sensei-workspace.js', 'public/sensei-repair.js', 'public/sensei-session.js',
   'public/sensei-stream.js', 'public/sensei-stream-capture.js', 'public/sensei-stream-worklet.js', 'public/sensei-voice-controls.js',
 ];
-const course = loadCourse(join(root, 'public/course.json'));
-const registry = loadSourceRegistry(join(root, 'knowledge/sources.json'));
-const assessmentSources = verifyCourseAssessment(course, registry);
-const coverage = loadCourseCoverage(join(root, 'knowledge/coverage.json'), course, assessmentSources);
-const libraryGrammar = loadLibraryGrammar(join(root, 'knowledge/library-grammar.json'),
-  join(root, 'knowledge/reference-docx-coverage.json'), coverage, registry);
-loadLibraryReadingPractice(join(root, 'knowledge/library-reading-practice.json'), libraryGrammar, registry);
-loadCoverageExternalPractice(join(root, 'knowledge/external-practice.json'), coverage);
-loadFoundations(join(root, 'knowledge/foundations.json'), registry);
-loadTransfers(join(root, 'knowledge/transfers.json'), registry, course);
-loadLessonRoutes(join(root, 'knowledge/lesson-routes.json'), course, registry);
-const { assets: recoveryAudio, current: recoveryBank, practice: recoveryPractice } =
-  loadRecoveryEditions(join(root, 'knowledge'), coverage, registry);
-loadRecoveryTransfers(join(root, 'knowledge'), registry, recoveryBank, recoveryPractice);
-const cafe = loadSenseiCafe(join(root, 'knowledge/sensei-cafe.json'), course, registry);
-const listening = loadSenseiListening(join(root, 'knowledge/sensei-listening.json'), cafe, registry, join(root, 'public/audio'));
-const dictation = loadSenseiDictation(join(root, 'knowledge/sensei-dictation.json'), registry, join(root, 'public/audio'));
-loadSenseiListeningTranslations(join(root, 'knowledge/sensei-listening-translations.json'), [listening, dictation], registry);
-const comprehension = loadSenseiComprehension(join(root, 'knowledge/sensei-comprehension.json'), registry, join(root, 'public/audio'));
-const retell = loadSenseiRetell(join(root, 'knowledge/sensei-retell.json'), registry, join(root, 'public/audio'));
-const colloquial = loadSenseiColloquial(join(root, 'knowledge/sensei-colloquial.json'), registry, join(root, 'public/audio'));
-const noise = loadSenseiNoise(join(root, 'knowledge/sensei-noise.json'), registry, join(root, 'public/audio'));
-const conversation = loadSenseiConversation(join(root, 'knowledge/sensei-conversation.json'),
-  cafe, listening, registry, join(root, 'public/audio'));
-const conversationVoices = loadSenseiConversationVoices(join(root, 'knowledge/sensei-conversation-voices.json'),
-  conversation, registry, join(root, 'public/audio'));
-const clarificationAudio = loadSenseiClarificationAudio(join(root, 'knowledge/sensei-clarification-audio.json'),
-  registry, join(root, 'public/audio'));
-const meeting = loadSenseiMeeting(join(root, 'knowledge/sensei-meeting.json'), registry, join(root, 'public/audio'));
-const phraseParts = loadSenseiPhraseParts(join(root, 'knowledge/sensei-phrase-parts.json'), registry,
-  { conversation, conversationVoices, meeting, clarificationAudio }, join(root, 'public/audio'));
-const phonetics = loadPhonetics(join(root, 'knowledge/phonetics.json'), registry, join(root, 'public/audio'));
-const senseiPronunciation = loadSenseiPronunciation(join(root, 'knowledge/sensei-pronunciation.json'), registry, join(root, 'public/audio'));
-const glossary = openCourseGlossary(course, [conversation, meeting]);
-const glossaryAudio = loadGlossaryAudio(join(root, 'knowledge/glossary-audio.json'), join(root, 'public/audio'), course, glossary, registry);
-loadGlossaryAccent(join(root, 'knowledge/glossary-accent.json'), registry, glossary, phonetics);
-const recoveryGlossary = loadRecoveryGlossary(join(root, 'knowledge/glossary-recovery.json'), recoveryPractice, registry);
-loadGlossaryRelations(join(root, 'knowledge/glossary-relations.json'), registry, [glossary, recoveryGlossary.lookup]);
-for (const file of [...listening.assets.keys(), ...dictation.assets.keys(), ...comprehension.assets.keys(), ...retell.assets.keys(),
-  ...colloquial.assets.keys(), ...noise.assets.keys(),
-  ...conversation.assets.keys(), ...conversationVoices.assets.keys(),
-  ...meeting.assets.keys(), ...clarificationAudio.assets.keys(), ...phraseParts.assets.keys(), ...recoveryAudio.keys(),
+const {
+  course, recoveryAudioAssets, senseiListening, senseiDictation, senseiComprehension, senseiRetell,
+  senseiColloquial, senseiNoise, senseiConversation, conversationVoices, senseiMeeting,
+  clarificationAudio, phraseParts, phonetics, senseiPronunciation, glossaryAudio,
+} = loadLearningContent(root);
+for (const file of [...senseiListening.assets.keys(), ...senseiDictation.assets.keys(), ...senseiComprehension.assets.keys(), ...senseiRetell.assets.keys(),
+  ...senseiColloquial.assets.keys(), ...senseiNoise.assets.keys(),
+  ...senseiConversation.assets.keys(), ...conversationVoices.assets.keys(),
+  ...senseiMeeting.assets.keys(), ...clarificationAudio.assets.keys(), ...phraseParts.assets.keys(), ...recoveryAudioAssets.keys(),
   ...phonetics.assets.keys(), ...senseiPronunciation.assets.keys(), ...glossaryAudio.assets.keys()]) {
   files.push('public/audio/' + file);
 }

@@ -4,21 +4,17 @@ import { readFileSync, mkdirSync } from 'node:fs';
 import { access } from 'node:fs/promises';
 import { join } from 'node:path';
 import { cardDetailFields, cardDirections, cardLevels, cardTypes } from './public/card-format.js';
-import { loadCourse, grade, publicCourse } from './lib/course.mjs';
-import { verifyCourseAssessment } from './lib/course-assessment.mjs';
-import { coverageTopicSkills, loadCourseCoverage } from './lib/course-coverage.mjs';
-import { loadCoverageExternalPractice } from './lib/coverage-external-practice.mjs';
-import { loadFoundations, loadTransfers } from './lib/foundations-course.mjs';
-import { loadLessonRoutes } from './lib/lesson-routes.mjs';
-import { loadRecoveryEditions } from './lib/recovery-editions.mjs';
+import { loadLearningContent } from './lib/learning-content.mjs';
+import { grade, publicCourse } from './lib/course.mjs';
+import { coverageTopicSkills } from './lib/course-coverage.mjs';
 import { applyRecoveryAction, recoveryView } from './lib/recovery-flow.mjs';
 import { gradeRecoveryPractice, publicRecoveryPractice, recoveryPracticeKey } from './lib/recovery-practice.mjs';
 import { selectCourseContinuation, selectRecoveryNextStep } from './lib/recovery-next-step.mjs';
-import { loadRecoveryTransfers, publicRecoveryTransfer } from './lib/recovery-transfer.mjs';
+import { publicRecoveryTransfer } from './lib/recovery-transfer.mjs';
 import { confirmsTopic, recentTopicProbes, supportingRecoveryPractice } from './lib/recovery-prerequisites.mjs';
 import { gradeSpeaking, openSpeakingReviews } from './lib/recovery-speaking.mjs';
-import { gradeSenseiCafe, loadSenseiCafe } from './lib/sensei-cafe.mjs';
-import { gradeSenseiConversation, loadSenseiConversation } from './lib/sensei-conversation.mjs';
+import { gradeSenseiCafe } from './lib/sensei-cafe.mjs';
+import { gradeSenseiConversation } from './lib/sensei-conversation.mjs';
 import { senseiConversationHint } from './lib/sensei-conversation-hints.mjs';
 import { buildSenseiAssessmentReport, buildSenseiAssessments, gradeSenseiAssessment,
   isSenseiAssessmentVersion } from './lib/sensei-assessment.mjs';
@@ -26,40 +22,28 @@ import { buildSenseiWorkspace } from './lib/sensei-workspace.mjs';
 import { gradeSenseiRepair, senseiRepairHint, senseiRepairIds, senseiRepairUnit } from './lib/sensei-repair.mjs';
 import { buildSenseiConversationReview, gradeSenseiConversationPractice } from './lib/sensei-conversation-review.mjs';
 import { gradeSenseiConversationTransfer, senseiTransferItems } from './lib/sensei-conversation-transfer.mjs';
-import { loadSenseiClarificationAudio } from './lib/sensei-clarification-audio.mjs';
-import { loadSenseiPhraseParts } from './lib/sensei-phrase-parts.mjs';
-import { loadSenseiPronunciation, publicSenseiPronunciation, senseiPronunciationTargets } from './lib/sensei-pronunciation.mjs';
-import { loadSenseiConversationVoices } from './lib/sensei-conversation-voices.mjs';
+import { publicSenseiPronunciation, senseiPronunciationTargets } from './lib/sensei-pronunciation.mjs';
 import { freeOrderContext, freeOrderSteps, freeOrderVersion, interpretFreeOrder } from './lib/sensei-free-order.mjs';
-import { interpretSenseiMeeting, loadSenseiMeeting, meetingVersion, senseiMeetingContext } from './lib/sensei-meeting.mjs';
-import {
-  dictationAssessment, gradeSenseiComprehension, gradeSenseiDictation, gradeSenseiRetell, loadSenseiColloquial, loadSenseiComprehension, loadSenseiDictation,
-  loadSenseiListening, loadSenseiListeningTranslations, loadSenseiNoise, loadSenseiRetell,
-} from './lib/sensei-listening.mjs';
+import { interpretSenseiMeeting, meetingVersion, senseiMeetingContext } from './lib/sensei-meeting.mjs';
+import { dictationAssessment, gradeSenseiComprehension, gradeSenseiDictation, gradeSenseiRetell } from './lib/sensei-listening.mjs';
 import { recommendSenseiListening } from './lib/sensei-listening-plan.mjs';
 import { createSenseiVoice, phoneticLimits, VoiceError, voiceLimits, voiceMediaType } from './lib/sensei-voice.mjs';
 import { senseiRecognitionLanguages } from './lib/sensei-voice-language.mjs';
 import { createSenseiVoiceStreams, VoiceStreamError, voiceStreamChunkBytes } from './lib/sensei-voice-stream.mjs';
 import { publicLessonAudio } from './lib/lesson-audio.mjs';
-import { loadPhonetics, publicPhonetics } from './lib/phonetics-content.mjs';
+import { publicPhonetics } from './lib/phonetics-content.mjs';
 import { alignPhoneticWindows, comparePhoneticPhrase, comparePhoneticRhythm, comparePhoneticTiming } from './lib/phonetics.mjs';
 import { hasAnyReferenceEcho } from './lib/phonetics-echo.mjs';
 import { measurePitchDirection } from './lib/phonetics-pitch.mjs';
 import { applyLessonRouteAction, initialLessonRoute, lessonRouteStep, lessonRouteView, routeTransferStatus } from './lib/lesson-route-flow.mjs';
-import { loadGlossaryAudio, normalizeGlossaryQuery, openCourseGlossary, openCourseKanjiGlossary } from './lib/course-glossary.mjs';
-import { loadGlossaryAccent } from './lib/glossary-accent.mjs';
-import { loadRecoveryGlossary } from './lib/glossary-recovery.mjs';
-import { loadGlossaryRelations } from './lib/glossary-relations.mjs';
+import { normalizeGlossaryQuery } from './lib/course-glossary.mjs';
 import { librarySearchKinds } from './lib/library-search.mjs';
-import { loadLibraryGrammar } from './lib/library-grammar.mjs';
-import { loadLibraryReadingPractice } from './lib/library-reading-practice.mjs';
 import { answerLibraryQuestion } from './lib/library-questions.mjs';
 import { openProgress } from './lib/progress.mjs';
 import { assessCourseAnswer } from './lib/answer-format.mjs';
 import { defaultProfileDir, progressFilename } from './lib/profile.mjs';
 import { openKnowledgeStore } from './lib/knowledge-store.mjs';
 import { normalizePersonalLessonFolder, normalizePersonalLessonTag } from './lib/knowledge-personal-lessons.mjs';
-import { loadSourceRegistry } from './lib/source-registry.mjs';
 import { buildSkillProgress } from './lib/skill-progress.mjs';
 import { isActiveAnswerMs, studyActivityPeriod, validRecoveryPlaybackMs } from './lib/study-activity.mjs';
 import { buildN5Workload } from './lib/n5-workload.mjs';
@@ -68,36 +52,16 @@ import { createSimulatedTutorProvider, createTutor } from './lib/tutor.mjs';
 
 const publicDir = join(import.meta.dirname, 'public');
 const { version } = JSON.parse(readFileSync(join(import.meta.dirname, 'package.json'), 'utf8'));
-const course = loadCourse(join(publicDir, 'course.json'));
-const sourceRegistry = loadSourceRegistry(join(import.meta.dirname, 'knowledge', 'sources.json'));
-const assessmentSources = verifyCourseAssessment(course, sourceRegistry);
-const coverage = loadCourseCoverage(join(import.meta.dirname, 'knowledge', 'coverage.json'), course, assessmentSources);
-const libraryGrammar = loadLibraryGrammar(join(import.meta.dirname, 'knowledge', 'library-grammar.json'),
-  join(import.meta.dirname, 'knowledge', 'reference-docx-coverage.json'), coverage, sourceRegistry);
-const libraryReadingPractice = loadLibraryReadingPractice(
-  join(import.meta.dirname, 'knowledge', 'library-reading-practice.json'), libraryGrammar, sourceRegistry);
-const publishedCoverage = loadCoverageExternalPractice(join(import.meta.dirname, 'knowledge', 'external-practice.json'), coverage);
+const {
+  course, assessmentSources, coverage, libraryGrammar, libraryReadingPractice, publishedCoverage,
+  recoveryBank, recoveryEditions, recoveryPractice, recoveryPrerequisites, recoveryAudioAssets,
+  recoveryTransfers, senseiCafe, senseiListening, senseiDictation, listeningTranslations,
+  senseiComprehension, senseiRetell, senseiColloquial, senseiNoise, senseiConversation, senseiMeeting,
+  conversationVoices, clarificationAudio, phraseParts, phonetics, senseiPronunciation, foundations,
+  transferCourse, lessonRoutes, courseGlossary, courseKanjiGlossary, glossaryAudio, glossaryAccent,
+  recoveryGlossary, glossaryRelations,
+} = loadLearningContent(import.meta.dirname);
 const coverageTopicsByLevel = coverageTopicSkills(coverage);
-const { current: recoveryBank, editions: recoveryEditions, practice: recoveryPractice,
-  prerequisites: recoveryPrerequisites, assets: recoveryAudioAssets } =
-  loadRecoveryEditions(join(import.meta.dirname, 'knowledge'), coverage, sourceRegistry);
-const recoveryTransfers = loadRecoveryTransfers(join(import.meta.dirname, 'knowledge'),
-  sourceRegistry, recoveryBank, recoveryPractice);
-const senseiCafe = loadSenseiCafe(join(import.meta.dirname, 'knowledge', 'sensei-cafe.json'), course, sourceRegistry);
-const senseiListening = loadSenseiListening(join(import.meta.dirname, 'knowledge', 'sensei-listening.json'),
-  senseiCafe, sourceRegistry, join(publicDir, 'audio'));
-const senseiDictation = loadSenseiDictation(join(import.meta.dirname, 'knowledge', 'sensei-dictation.json'),
-  sourceRegistry, join(publicDir, 'audio'));
-const listeningTranslations = loadSenseiListeningTranslations(join(import.meta.dirname, 'knowledge', 'sensei-listening-translations.json'),
-  [senseiListening, senseiDictation], sourceRegistry);
-const senseiComprehension = loadSenseiComprehension(join(import.meta.dirname, 'knowledge', 'sensei-comprehension.json'),
-  sourceRegistry, join(publicDir, 'audio'));
-const senseiRetell = loadSenseiRetell(join(import.meta.dirname, 'knowledge', 'sensei-retell.json'),
-  sourceRegistry, join(publicDir, 'audio'));
-const senseiColloquial = loadSenseiColloquial(join(import.meta.dirname, 'knowledge', 'sensei-colloquial.json'),
-  sourceRegistry, join(publicDir, 'audio'));
-const senseiNoise = loadSenseiNoise(join(import.meta.dirname, 'knowledge', 'sensei-noise.json'),
-  sourceRegistry, join(publicDir, 'audio'));
 const senseiListeningBanks = {
   choice: senseiListening, dictation: senseiDictation, comprehension: senseiComprehension,
   retell: senseiRetell, colloquial: senseiColloquial, noise: senseiNoise,
@@ -109,8 +73,6 @@ const listeningFeedbackAudio = new Map([
   ...senseiColloquial.items.map(item => [item.form.audio.url, { id: item.id, version: senseiColloquial.version }]),
   ...senseiNoise.items.map(item => [item.cleanAudio.url, { id: item.id, version: senseiNoise.version }]),
 ]);
-const senseiConversation = loadSenseiConversation(join(import.meta.dirname, 'knowledge', 'sensei-conversation.json'),
-  senseiCafe, senseiListening, sourceRegistry, join(publicDir, 'audio'));
 const senseiFreeOrder = {
   id: 'tea-free-order', version: freeOrderVersion, title: 'Свободный заказ в кафе', closing: senseiConversation.closing,
   steps: senseiConversation.steps.map(({ id, line }) => ({ id,
@@ -118,23 +80,13 @@ const senseiFreeOrder = {
     ...freeOrderSteps[id],
   })),
 };
-const senseiMeeting = loadSenseiMeeting(join(import.meta.dirname, 'knowledge', 'sensei-meeting.json'), sourceRegistry, join(publicDir, 'audio'));
 const senseiAssessments = buildSenseiAssessments(senseiFreeOrder, senseiMeeting);
 const conversationModes = new Map([[null, senseiConversation], ['free', senseiFreeOrder], ['meeting', senseiMeeting],
   ['check-cafe', senseiAssessments.cafe], ['check-meeting', senseiAssessments.meeting]]);
 const senseiConversations = new Map([...conversationModes.values()].map(scene => [scene.version, scene]));
 const conversationInterpreters = new Map([[freeOrderVersion, interpretFreeOrder], [meetingVersion, interpretSenseiMeeting]]);
-const conversationVoices = loadSenseiConversationVoices(join(import.meta.dirname, 'knowledge', 'sensei-conversation-voices.json'),
-  senseiConversation, sourceRegistry, join(publicDir, 'audio'));
-const clarificationAudio = loadSenseiClarificationAudio(join(import.meta.dirname, 'knowledge', 'sensei-clarification-audio.json'),
-  sourceRegistry, join(publicDir, 'audio'));
-const phraseParts = loadSenseiPhraseParts(join(import.meta.dirname, 'knowledge', 'sensei-phrase-parts.json'), sourceRegistry,
-  { conversation: senseiConversation, conversationVoices, meeting: senseiMeeting, clarificationAudio }, join(publicDir, 'audio'));
 const conversationVoiceChoices = [{ id: 'standard', label: 'Женский голос' },
   ...conversationVoices.voices.map(({ id, label }) => ({ id, label }))];
-const phonetics = loadPhonetics(join(import.meta.dirname, 'knowledge', 'phonetics.json'), sourceRegistry, join(publicDir, 'audio'));
-const senseiPronunciation = loadSenseiPronunciation(join(import.meta.dirname, 'knowledge', 'sensei-pronunciation.json'),
-  sourceRegistry, join(publicDir, 'audio'));
 const dialoguePronunciationWords = [...senseiPronunciation.exercises.values()].flatMap(exercise => exercise.words);
 const playbackSamples = words => words.flatMap(word => [...word.playback.values()].map(variant => variant.samples));
 const dialoguePlaybackSamples = playbackSamples(dialoguePronunciationWords);
@@ -147,25 +99,12 @@ for (const { topics } of coverage.levels) {
     coverageTopicsByLesson.set(lessonId, coverageTopicsByLesson.has(lessonId) ? null : id);
   }
 }
-const foundations = loadFoundations(join(import.meta.dirname, 'knowledge', 'foundations.json'), sourceRegistry);
-const transferCourse = loadTransfers(join(import.meta.dirname, 'knowledge', 'transfers.json'), sourceRegistry, course);
 const transferMapping = transferCourse.units.map(unit => ({ lessonId: unit.id, exerciseId: unit.exercises[0].id }));
 const transferUnitByLesson = new Map(transferCourse.units.map(unit => [unit.id, unit]));
 const senseiTransferById = new Map(senseiTransferItems.map(item => [item.itemId, item]));
 const senseiRepairPrefix = 'sensei-repair-';
 const repairLessonNames = new Map(course.lessons.flatMap(lesson => lesson.exercises.map(exercise => [exercise.id, lesson.title])));
-const lessonRoutes = loadLessonRoutes(join(import.meta.dirname, 'knowledge', 'lesson-routes.json'), course, sourceRegistry);
 const lessonsById = new Map(course.lessons.map(lesson => [lesson.id, lesson]));
-const courseGlossary = openCourseGlossary(course, [senseiConversation, senseiMeeting]);
-const courseKanjiGlossary = openCourseKanjiGlossary(course, lessonRoutes);
-const glossaryAudio = loadGlossaryAudio(join(import.meta.dirname, 'knowledge', 'glossary-audio.json'),
-  join(publicDir, 'audio'), course, courseGlossary, sourceRegistry);
-const glossaryAccent = loadGlossaryAccent(join(import.meta.dirname, 'knowledge', 'glossary-accent.json'),
-  sourceRegistry, courseGlossary, phonetics);
-const recoveryGlossary = loadRecoveryGlossary(join(import.meta.dirname, 'knowledge', 'glossary-recovery.json'),
-  recoveryPractice, sourceRegistry);
-const glossaryRelations = loadGlossaryRelations(join(import.meta.dirname, 'knowledge', 'glossary-relations.json'),
-  sourceRegistry, [courseGlossary, recoveryGlossary.lookup]);
 const lessonIds = new Set(course.lessons.map(lesson => lesson.id));
 const diagnostics = new Map(course.diagnostic.map(exercise => [exercise.id, exercise]));
 const lessonExercises = new Map(course.lessons.flatMap(lesson =>
