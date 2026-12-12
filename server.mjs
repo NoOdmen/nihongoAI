@@ -48,6 +48,7 @@ import { foundationKanaForProbe, foundationResultKana, foundationRouteState, fou
   publicFoundationUnits } from './lib/foundations-course.mjs';
 import { assessCourseAnswer } from './lib/answer-format.mjs';
 import { defaultProfileDir, progressFilename } from './lib/profile.mjs';
+import { assertProfilePublished } from './lib/backup.mjs';
 import { openKnowledgeStore } from './lib/knowledge-store.mjs';
 import { normalizePersonalLessonFolder, normalizePersonalLessonTag } from './lib/knowledge-personal-lessons.mjs';
 import { buildSkillProgress } from './lib/skill-progress.mjs';
@@ -168,7 +169,9 @@ if (hosted) {
   const { openPostgresProgress } = await import('./lib/postgres-progress.mjs');
   progress = await openPostgresProgress(databaseUrl, course);
 } else {
+  assertProfilePublished(dataDir);
   mkdirSync(dataDir, { recursive: true });
+  assertProfilePublished(dataDir);
   progress = openProgress(progressPath, course, lessonRoutes, foundationsRoute.questions);
 }
 const tutorMode = process.env.NIHONGO_TUTOR_MODE ?? 'local';

@@ -4,6 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { parseArgs } from 'node:util';
 import { restoreAnkiMemory, validMemoryProjection } from '../lib/anki-memory.mjs';
 import { defaultProfileDir, progressFilename } from '../lib/profile.mjs';
+import { assertProfilePublished } from '../lib/backup.mjs';
 import { migrateProgress, progressSchemaVersion } from '../lib/schema.mjs';
 import { prepareAnkiProjection, rejectAnkiCommand as reject } from './anki-projection.mjs';
 
@@ -33,13 +34,14 @@ function run(args) {
   if (process.env.DATABASE_URL?.trim()) return reject('unsupported_profile');
   const { sha, options } = command;
   const profile = defaultProfileDir();
-  const projection = prepareAnkiProjection('anki_memory_projection.py', profile, sha, validMemoryProjection);
-  if (projection.status === 'rejected') return projection;
-
   const path = join(profile, progressFilename);
   let database;
   try {
+    assertProfilePublished(profile);
+    const projection = prepareAnkiProjection('anki_memory_projection.py', profile, sha, validMemoryProjection);
+    if (projection.status === 'rejected') return projection;
     try {
+      assertProfilePublished(profile);
       if (!statSync(path, { throwIfNoEntry: false })?.isFile()) return reject('source_not_activated');
       database = new DatabaseSync(path, { readOnly: !options.apply, defensive: true, timeout: 5000 });
       const version = database.prepare('PRAGMA user_version').get().user_version;
@@ -49,14 +51,16 @@ function run(args) {
         return reject('source_not_activated');
       }
       if (options.apply && version < progressSchemaVersion) migrateProgress(database);
-    } catch {
-      return reject('invalid_profile');
+    } catch (error) {
+      return reject(error.code === 'profile_publication_incomplete' ? error.code : 'invalid_profile');
     }
     try {
       return restoreAnkiMemory(database, projection, options);
     } catch {
       return reject('restoration_failed');
     }
+  } catch (error) {
+    return reject(error.code === 'profile_publication_incomplete' ? error.code : 'invalid_profile');
   } finally {
     database?.close();
   }
