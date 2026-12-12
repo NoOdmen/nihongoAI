@@ -455,7 +455,9 @@ function homeStep() {
     : recommended);
   const complete = state.completed.length === course.lessons.length;
   if (current) return { href: lessonLink(current) + '?resume=1', label: 'Продолжить маршрут' };
-  if (learningEntryView?.saved?.path === 'beginner') return { href: '#/foundations?limit=3', label: 'Кана и первые фразы' };
+  if (learningEntryView?.saved?.path === 'beginner' && !state.lastLesson && !state.attempted.length) {
+    return { href: '#/foundations?limit=3', label: 'Кана и первые фразы' };
+  }
   if (learningEntryView?.saved?.path === 'returning') return { href: '#/recovery', label: 'Проверить навыки' };
   if (initial) return { href: '#/diagnostic', label: 'Пройти диагностику' };
   return complete ? { href: '#/progress', label: 'Посмотреть прогресс' }
@@ -1992,6 +1994,7 @@ function render(focus = true) {
   studyActivityView?.controller.abort();
   planView?.n5?.controller.abort();
   foundationsView?.controller?.abort();
+  foundationsView?.stopAudio?.();
   closeLessonRoute?.();
   closeLessonRoute = null;
   closeRecovery?.();
@@ -2272,7 +2275,10 @@ function questionForm(question, current) {
   const submitting = attempt?.pending?.busy;
   const isJapanese = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u;
   const choice = option => isJapanese.test(option) ? jp(option) : escape(option);
-  const answerAttrs = `id="answer" name="answer" maxlength="240" required lang="ja"
+  const kanaRoute = mode === 'foundation' && question.answerLanguage;
+  const answerLang = kanaRoute === 'en' ? 'ja-Latn' : 'ja';
+  const promptLang = kanaRoute && !isJapanese.test(question.ja) ? 'ja-Latn' : 'ja';
+  const answerAttrs = `id="answer" name="answer" maxlength="240" required lang="${answerLang}"${kanaRoute ? ' data-kana-input' : ''}
     autocomplete="off" autocapitalize="off" spellcheck="false"${locked ? ' readonly' : ''}`;
   const controls = question.kind === 'choice'
     ? `<fieldset class="choices"${locked ? ' disabled' : ''}><legend class="sr-only">Варианты ответа</legend>
@@ -2290,23 +2296,27 @@ function questionForm(question, current) {
   const canAskTutor = !foundation && mode !== 'diagnostic' && !course.diagnostic.some(item => item.id === question.id);
   const progress = current.courseProgress ?? { count: index + Number(Boolean(feedback)), total: items.length };
   const progressText = current.courseProgress ? `Решено ${progress.count} из ${progress.total}` : `Задание ${index + 1} из ${items.length}`;
+  const spokenWord = feedback && kanaRoute && question.id.startsWith('reading-')
+    ? answerLang === 'ja-Latn' ? question.ja : feedback.expected
+    : null;
   return `<div class="practice-top"><span class="eyebrow">${progressText}</span>
     <progress aria-label="Ход тренировки" value="${progress.count}" max="${progress.total}"></progress></div>
     <h2 tabindex="-1" id="question-title">${escape(question.prompt)}</h2>
-    ${question.ja ? `<p class="prompt-ja" lang="ja">${escape(question.ja)}</p>` : ''}
+    ${question.ja ? `<p class="prompt-ja" lang="${promptLang}">${escape(question.ja)}</p>` : ''}
     ${feedback ? `<div class="${feedbackClass}" tabindex="-1">
       <p class="feedback-title">${feedbackLabel}</p>
       ${assessmentDetails(feedback.assessment, escape)}
       ${!pendingReview && typeof feedback.expected === 'string' && feedback.expected.trim()
         ? `<p>${feedback.correct ? 'Ответ' : 'Правильный ответ'} <strong>${choice(feedback.expected)}</strong></p>` : ''}
       ${typeof feedback.explanation === 'string' && feedback.explanation.trim() ? `<p>${escape(feedback.explanation)}</p>` : ''}
+      ${spokenWord ? foundationAudioControl(spokenWord) : ''}
       ${feedback.correct && mode === 'review' ? '<p class="feedback-note">Задание закрыто в очереди.</p>' : ''}
       ${!foundation && !feedback.correct ? '<p class="feedback-note">Задание сохранено в очереди повторения.</p>' : ''}
       ${mode === 'lesson' && !feedback.correct && offline.profileId && repairExerciseIds.has(question.id)
         ? `<p><a class="text-link" href="#/sensei/review?exercise=${encodeURIComponent(question.id)}">Разобрать эту ошибку с Sensei</a></p>` : ''}
       ${feedbackSource(feedback.source)}
     </div>
-    <button class="button primary" type="button" data-action="${foundation ? 'foundation-next' : 'next'}">${index + 1 < items.length ? 'Дальше' : 'К результату'} <span aria-hidden="true">→</span></button>`
+    <button class="button primary" type="button" data-action="${foundation ? 'foundation-next' : 'next'}">${current.nextLabel ?? (index + 1 < items.length ? 'Дальше' : 'К результату')} <span aria-hidden="true">→</span></button>`
     : `<form id="${formId}" aria-labelledby="question-title"${foundation ? ' data-supplemental-answer' : ''}>
       ${controls}<p class="form-error" id="form-error" role="alert"${foundation ? ' tabindex="-1"' : ''}>${escape(attempt?.error || '')}</p>
       ${locked ? submitting ? '<p role="status">Проверяем ответ…</p>' :
@@ -2367,9 +2377,17 @@ function foundationsPage() {
 }
 
 function foundationCounts(units, solved) {
-  const items = units.flatMap(unit => unit.exercises);
-  const count = items.filter(item => solved.has(item.id)).length;
-  return { count, total: items.length, remaining: items.length - count };
+  let count = 0, total = 0;
+  for (const unit of units) {
+    if (unit.stage === 'skipped') {
+      count++;
+      total++;
+    } else {
+      count += unit.exercises.filter(item => solved.has(item.id)).length;
+      total += unit.exercises.length;
+    }
+  }
+  return { count, total, remaining: total - count };
 }
 
 function foundationProgress(units, solved) {
@@ -2380,9 +2398,47 @@ function foundationProgress(units, solved) {
 function foundationExamples(unit) {
   return `<ul class="foundation-examples">${unit.examples.map(item => `<li>
     <span class="foundation-glyph" lang="ja">${escape(item.ja)}</span>
-    <span>${cardText(item.reading)}</span>
-    <span class="meta">${cardText(item.meaning)}</span>
+    <span${item.breakdown || unit.stage === 'study' ? ' lang="ja-Latn"' : ''}>${cardText(item.reading)}</span>
+    ${item.meaning ? `<span class="meta">${cardText(item.meaning)}</span>` : ''}
+    ${item.breakdown ? `<span class="meta">${cardText(item.breakdown)}</span>${foundationAudioControl(item.ja, item.audio)}` : ''}
   </li>`).join('')}</ul>`;
+}
+
+function foundationAudioControl(word, audio) {
+  return `<button class="button outline" type="button" data-action="foundation-audio" data-kana-word="${escape(word)}"
+    ${audio ? `data-kana-recording="${escape(audio.url)}"` : ''} aria-label="Прослушать ${escape(word)}">Прослушать</button>
+    ${audio?.source ? `<a class="meta text-link" href="${escape(audio.source.url)}" target="_blank" rel="noopener noreferrer">${cardText(audio.label)}</a>` :
+      audio ? `<span class="meta">${cardText(audio.label)}</span>` : ''}
+    <span class="meta" role="status" data-kana-audio-status></span>`;
+}
+
+function playFoundationAudio(active, control) {
+  active.stopAudio?.();
+  const { kanaWord, kanaRecording } = control.dataset;
+  const status = control.parentElement.querySelector('[data-kana-audio-status]');
+  const unavailable = () => {
+    status.textContent = 'Звук недоступен. Чтение и разбор указаны рядом.';
+  };
+  if (kanaRecording && /^\/audio\/(?:phonetics-[a-z0-9-]+\.wav|glossary-[a-z0-9-]+\.mp3)$/u.test(kanaRecording)) {
+    const audio = new Audio(kanaRecording);
+    active.stopAudio = () => audio.pause();
+    status.textContent = '';
+    void audio.play().catch(unavailable);
+    return;
+  }
+  const speech = globalThis.speechSynthesis;
+  const voice = speech?.getVoices().find(item => item.localService === true && /^ja(?:-|$)/iu.test(item.lang));
+  if (!voice || !globalThis.SpeechSynthesisUtterance) {
+    unavailable();
+    return;
+  }
+  const utterance = new SpeechSynthesisUtterance(kanaWord);
+  utterance.voice = voice;
+  utterance.lang = voice.lang;
+  utterance.onerror = unavailable;
+  active.stopAudio = () => speech.cancel();
+  status.textContent = 'Локальный японский голос';
+  speech.speak(utterance);
 }
 
 function foundationIntro(intro) {
@@ -2390,12 +2446,13 @@ function foundationIntro(intro) {
 }
 
 function foundationUnitList(active) {
-  const { units } = active.data;
+  const { units, nextUnitId } = active.data;
   return `<p id="foundation-progress" class="foundation-progress">${foundationProgress(units, active.workspace.solved)}</p>
+    ${nextUnitId ? button(escape(foundationHref(nextUnitId)), 'Продолжить с первого незавершённого раздела') : ''}
     <ul id="foundation-units" class="foundation-units">${units.map(unit => `<li class="memory-card" data-foundation-unit="${escape(unit.id)}">
       <h2><a class="text-link" href="${escape(foundationHref(unit.id))}">${cardText(unit.title)}</a></h2>
-      <p>${cardText(unit.intro)}</p>
-      <p class="meta">${foundationProgress([unit], active.workspace.solved)}</p>
+      <p class="meta">${unit.stage === 'probe' ? 'Короткая проба' : unit.stage === 'skipped' ? 'Ряд зачтён короткой пробой' :
+        foundationProgress([unit], active.workspace.solved)}</p>
     </li>`).join('')}</ul>`;
 }
 
@@ -2436,11 +2493,11 @@ function foundationUnitContent(active) {
   const { unit, workspace } = active;
   const prefix = active.page === 'transfers' ? 'transfer' : 'foundation';
   return `<section class="foundation-lesson narrow" aria-label="Материал раздела">
-      ${foundationIntro(unit.intro)}
+      ${active.page === 'transfers' ? foundationIntro(unit.intro) : ''}
       <p id="${prefix}-unit-progress" class="foundation-progress" data-supplemental-progress>${foundationProgress([unit], workspace.solved)}</p>
-      ${unit.examples?.length ? `<div id="${prefix}-examples"><h2>Примеры</h2>${foundationExamples(unit)}</div>` : ''}
+      ${active.page === 'transfers' && unit.examples?.length ? `<div id="transfer-examples"><h2>Примеры</h2>${foundationExamples(unit)}</div>` : ''}
       ${active.page === 'transfers' && active.unitId ? '<div data-transfer-unit-review></div>' : ''}
-      ${active.limit && !active.unitId ? `<div id="${prefix}-context"></div>` : ''}
+      ${active.page === 'foundations' || active.limit && !active.unitId ? `<div id="${prefix}-context"></div>` : ''}
     </section>
     <section class="practice narrow" id="${practicePanelId(active)}" aria-label="Практика раздела"></section>`;
 }
@@ -2453,6 +2510,7 @@ function foundationsCurrent(active) {
 
 function renderFoundations(active, focus) {
   if (!foundationsCurrent(active)) return;
+  active.stopAudio?.();
   answerTimer?.close();
   answerTimer = null;
   const title = main.querySelector('[data-supplemental-title]');
@@ -2477,6 +2535,15 @@ function createFoundationRound(active) {
   const { unit, workspace } = active;
   const items = unit.exercises.filter(question => !workspace.solved.has(question.id) || workspace.attempts.get(question.id)?.pending);
   return { mode: active.page === 'transfers' ? 'transfer' : 'foundation', items, index: 0, feedback: null };
+}
+
+function foundationApi(active) {
+  return active.page === 'foundations' ? 'foundations?route=kana' : active.page;
+}
+
+function limitedFoundationQuestions(active) {
+  return active.data.units.flatMap(unit => unit.exercises).filter(question =>
+    !active.workspace.solved.has(question.id) || active.workspace.attempts.get(question.id)?.pending).slice(0, active.limit);
 }
 
 function dueTransferUnits(units, schedule, limit) {
@@ -2510,7 +2577,7 @@ async function loadFoundations(active, focus = false) {
   try {
     const profileId = await loadAppSession();
     if (!current() || profileId !== active.profileId) return;
-    const data = await request(active.page, { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]) });
+    const data = await request(foundationApi(active), { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]) });
     if (!current()) return;
     if (data?.profileId !== profileId) {
       active.error = 'Локальный профиль изменился. Откройте тренажёр ещё раз.';
@@ -2534,8 +2601,7 @@ async function loadFoundations(active, focus = false) {
     active.guidedUnits = data.units.filter(unit => unit.lessonRoute);
     const exercises = data.units.filter(unit => !unit.lessonRoute).flatMap(unit => unit.exercises);
     if (active.limit && !active.unitId && !transfer) {
-      const selected = exercises.filter(question => !active.workspace.solved.has(question.id)).slice(0, active.limit);
-      active.unit = { title: 'Кана и первые фразы', exercises: selected };
+      active.unit = { title: 'Кана и первые фразы', exercises: limitedFoundationQuestions(active) };
     } else if (transfer && active.limit && !active.unitId && exercises.length) {
       active.unit = { title: 'Отложенные проверки', exercises };
     } else active.unit = data.units.find(unit => !unit.lessonRoute && unit.id === active.unitId);
@@ -2569,24 +2635,24 @@ function foundationSummary(active) {
   const { unit, data, workspace } = active;
   const transfer = active.page === 'transfers';
   const { remaining } = foundationCounts([unit], workspace.solved);
+  const resumeHref = data.nextUnitId ? escape(foundationHref(data.nextUnitId)) : null;
   if (!transfer && active.limit && !active.unitId) {
-    const allRemaining = foundationCounts(data.units, workspace.solved).remaining;
+    const { remaining: allRemaining } = data;
     return `<h2 tabindex="-1">${unit.exercises.length ? 'Шаг занятия завершён' : 'На этот шаг заданий нет'}</h2>
-      ${unit.exercises.length ? `<p>${foundationProgress([unit], workspace.solved)}</p>` : ''}
       ${allRemaining ? `<p>Нерешённых заданий по кане и первым фразам: ${format(allRemaining)}.</p>` : ''}
       <div class="actions">
-        ${remaining ? '<button class="button primary" type="button" data-action="foundation-again">Повторить оставшиеся</button>' : ''}
+        ${resumeHref && !route.sessionBudget ? button(resumeHref, 'Продолжить') : ''}
         ${route.sessionBudget ? '' : button(foundationHref(null), 'К разделам', 'outline')}
       </div>`;
   }
-  const next = transfer ? null : data.units[data.units.indexOf(unit) + 1];
   const guided = transfer && active.limit ? active.guidedUnits : [];
   return `<h2 tabindex="-1">${transfer ? (remaining ? 'Проверка завершена' : 'Проверка пройдена') :
+    unit.stage === 'skipped' ? 'Ряд зачтён короткой пробой' :
     remaining ? 'Упражнения пройдены' : 'Раздел завершён'}</h2>
     <p>${foundationProgress([unit], workspace.solved)}</p>
     <div class="actions">
       ${remaining ? '<button class="button primary" type="button" data-action="foundation-again">Повторить оставшиеся</button>' :
-        next ? button(escape(foundationHref(next.id)), 'Следующий раздел') : ''}
+        resumeHref ? button(resumeHref, 'Следующий раздел') : ''}
       ${guided.map(item => button(escape(studyTransferLink(item.id)), cardText(item.title), 'outline')).join('')}
       ${button(foundationHref(null, active.page), transfer ? 'К отложенным проверкам' : 'К разделам', 'outline')}
     </div>`;
@@ -2594,6 +2660,7 @@ function foundationSummary(active) {
 
 function renderFoundationPractice(active, focus) {
   if (!foundationsCurrent(active) || !active.round) return;
+  active.stopAudio?.();
   answerTimer?.close();
   answerTimer = null;
   const { round, unit, workspace } = active;
@@ -2604,9 +2671,15 @@ function renderFoundationPractice(active, focus) {
   const transferReview = main.querySelector('[data-transfer-unit-review]');
   if (transferReview) transferReview.innerHTML = transferReviewNotice(unit);
   if (context) {
-    const scene = question && active.data.units.find(item => item.exercises.includes(question));
-    context.innerHTML = scene ? `<h2>${cardText(scene.title)}</h2>${foundationIntro(scene.intro)}
-      ${scene.examples?.length ? foundationExamples(scene) : ''}
+    const scene = active.unitId ? unit : question && active.data.units.find(item =>
+      item.exercises.some(({ id }) => id === question.id));
+    const proof = scene?.stage === 'probe'
+      ? '<p>Верный ответ зачтёт ряд. После ошибки откроются таблица и новое упражнение.</p>' : '';
+    context.innerHTML = scene ? `${active.unitId ? '' : `<h2>${cardText(scene.title)}</h2>`}
+      ${proof}${foundationIntro(scene.intro)}
+      ${scene.examples?.length ? active.page === 'foundations'
+        ? `<div id="foundation-examples"><h2>Примеры</h2>${foundationExamples(scene)}</div>`
+        : foundationExamples(scene) : ''}
       ${active.page === 'transfers' ? transferReviewNotice(scene) : ''}` : '';
   }
   const keepFocus = focus && (document.activeElement === document.body || practice.contains(document.activeElement));
@@ -2657,7 +2730,7 @@ async function answerFoundation(active, answer) {
   renderFoundationPractice(active);
   let focus = '#form-error';
   try {
-    const data = await request(active.page, {
+    const data = await request(foundationApi(active), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       signal: AbortSignal.timeout(8000),
@@ -2682,13 +2755,25 @@ async function answerFoundation(active, answer) {
     }
     recordSessionAnswer(sessionBudget, profileId, question.id);
     data.solvedIds.forEach(id => workspace.solved.add(id));
+    if (active.page === 'foundations') attempt.pending = null;
     if (current()) {
+      attempt.pending = null;
       active.data.attemptRevisions[question.id] = data.attemptRevision;
+      if (active.page === 'foundations') {
+        const probeUnit = active.data.units.find(unit => unit.stage === 'probe' &&
+          unit.exercises.some(({ id }) => id === question.id));
+        Object.assign(active.data, data.route);
+        const advancedUnit = probeUnit && active.data.units.find(unit => unit.id === probeUnit.id);
+        if (advancedUnit?.stage === 'study' && advancedUnit.remaining) {
+          round.items.splice(round.index + 1, 0, ...advancedUnit.exercises);
+          if (active.limit) round.items.splice(active.limit);
+          if (round.items[round.index + 1] === advancedUnit.exercises[0]) round.nextLabel = 'Изучить ряд';
+        }
+      }
       if (pending.checkVersion) {
         const scene = active.data.units.find(item => item.exercises.includes(question));
         if (scene) scene.review = data.result.status === 'review' ? { answer: pending.answer } : null;
       }
-      attempt.pending = null;
       round.feedback = data.result;
       focus = '.feedback';
     }
@@ -2717,16 +2802,21 @@ async function answerFoundation(active, answer) {
   }
 }
 
-function handleFoundationAction(action) {
+function handleFoundationAction(action, control) {
   const active = foundationsView;
   if (!active || !foundationsCurrent(active)) return;
   const { round } = active;
   if (action === 'foundation-reload') void loadFoundations(active, true);
   else if (action === 'foundation-retry-answer') void answerFoundation(active);
+  else if (action === 'foundation-audio') playFoundationAudio(active, control);
   else if (action === 'foundation-next' && round?.feedback) {
     active.workspace.attempts.delete(round.items[round.index].id);
     round.index++;
     round.feedback = null;
+    round.nextLabel = undefined;
+    if (active.page === 'foundations' && active.unitId) {
+      active.unit = active.data.units.find(unit => unit.id === active.unitId);
+    }
     renderFoundationPractice(active, 'h2');
   } else if (action === 'foundation-again') {
     active.round = createFoundationRound(active);
@@ -7799,7 +7889,7 @@ main.addEventListener('click', event => {
     return;
   }
   if (action?.startsWith('foundation-')) {
-    handleFoundationAction(action);
+    handleFoundationAction(action, control);
     return;
   }
   if (action?.startsWith('learning-entry-')) {
@@ -7989,6 +8079,13 @@ main.addEventListener('pointerdown', event => {
 });
 
 document.addEventListener('keydown', event => {
+  if ((event.key === 'Enter' || event.keyCode === 229) && (event.isComposing || event.keyCode === 229) &&
+      event.target.matches('[data-kana-input]')) {
+    const input = event.target;
+    input.dataset.kanaImeKey = '';
+    setTimeout(() => delete input.dataset.kanaImeKey, 0);
+    return;
+  }
   if (event.key !== 'Tab') return;
   const selection = document.getSelection();
   if (!selection || selection.isCollapsed || selection.rangeCount !== 1) {
@@ -8103,6 +8200,7 @@ main.addEventListener('submit', async event => {
   }
   if (event.target.hasAttribute('data-supplemental-answer')) {
     event.preventDefault();
+    if (event.target.querySelector('[data-kana-ime-key]')) return;
     if (foundationsView) await answerFoundation(foundationsView, new FormData(event.target).get('answer'));
     return;
   }

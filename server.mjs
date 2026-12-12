@@ -42,6 +42,7 @@ import { normalizeGlossaryQuery } from './lib/course-glossary.mjs';
 import { librarySearchKinds } from './lib/library-search.mjs';
 import { answerLibraryQuestion } from './lib/library-questions.mjs';
 import { openProgress } from './lib/progress.mjs';
+import { foundationRouteState } from './lib/foundations-course.mjs';
 import { assessCourseAnswer } from './lib/answer-format.mjs';
 import { defaultProfileDir, progressFilename } from './lib/profile.mjs';
 import { openKnowledgeStore } from './lib/knowledge-store.mjs';
@@ -59,7 +60,7 @@ const {
   recoveryBank, recoveryEditions, recoveryPractice, recoveryVariants, recoveryPrerequisites, recoveryAudioAssets,
   recoveryTransfers, senseiCafe, senseiListening, senseiDictation, listeningTranslations,
   senseiComprehension, senseiRetell, senseiColloquial, senseiNoise, senseiConversation, senseiMeeting,
-  conversationVoices, clarificationAudio, phraseParts, phonetics, senseiPronunciation, foundations,
+  conversationVoices, clarificationAudio, phraseParts, phonetics, senseiPronunciation, foundations, foundationsRoute,
   transferCourse, lessonRoutes, courseGlossary, courseKanjiGlossary, glossaryAudio, glossaryAccent,
   recoveryGlossary, glossaryRelations,
 } = loadLearningContent(import.meta.dirname);
@@ -715,7 +716,7 @@ function planFromState(state, minutes, mode, reviewOnly) {
   const useTodayQueue = mode === 'today' || mode === 'session';
   const transfers = useTodayQueue && progress.transferStatus ? currentTransferSchedule() : undefined;
   const entry = progress.learningEntry?.();
-  const beginnerFoundations = remainingBeginnerFoundations(entry);
+  const beginnerFoundations = remainingBeginnerFoundations(entry, state);
   const continuation = reviewOnly ? undefined : activeRecoveryCourseStep(state, entry);
   const recoveryStep = continuation || entry?.path === 'returning'
     ? nextRecoveryStep(entry?.previousLevel, continuation) : undefined;
@@ -799,10 +800,9 @@ async function localSenseiSession(request) {
   return { profileId, duration, durations: senseiSessionDurations, ...await planForMinutes(remaining, 'session', reviewOnly) };
 }
 
-function remainingBeginnerFoundations(learningEntry) {
-  if (learningEntry?.path !== 'beginner') return 0;
-  const solved = new Set(progress.foundationProgress(foundations.version));
-  return [...foundations.questions.keys()].filter(id => !solved.has(id)).length;
+function remainingBeginnerFoundations(learningEntry, state) {
+  if (learningEntry?.path !== 'beginner' || state.lastLesson || state.attempted.length) return 0;
+  return foundationRouteState(foundationsRoute, progress.foundationState).remaining;
 }
 
 async function localLearningEntry(request) {
@@ -856,7 +856,7 @@ async function localSenseiWorkspace(request, response) {
     [mode ?? 'standard', progress.senseiConversationProgress.current(scene.version)]));
   const state = progress.snapshot();
   json(response, 200, { profileId, attemptContext: context, ...buildSenseiWorkspace({ preferences, learningEntry, state,
-    course, studyMinutes: progress.studyMinutes(), foundationPending: remainingBeginnerFoundations(learningEntry) > 0,
+    course, studyMinutes: progress.studyMinutes(), foundationPending: remainingBeginnerFoundations(learningEntry, state) > 0,
     conversations, repairPending: repairQuestions(state).length > 0 }) });
 }
 
@@ -2022,21 +2022,30 @@ function coverageWithPractice() {
 
 async function localFoundations(request) {
   if (!progress.foundationProgress) throw new RequestError(501, 'Тренажёр каны доступен в локальном профиле.');
+  const route = new URLSearchParams(request.url.split('?')[1]).get('route') === 'kana';
+  const content = route ? foundationsRoute : foundations;
   const profileId = progress.profileId();
-  const { version, units } = foundations;
+  const { version, units } = content;
   const context = attemptContext([profileId, 'foundations', version]);
-  if (request.method === 'GET') return { profileId, version, units, attemptContext: context, ...progress.foundationState(version) };
-  const { input, question } = await readSupplementalAttempt(request, profileId, foundations);
+  const readState = () => route
+    ? progress.readSnapshot(() => foundationRouteState(content, progress.foundationState))
+    : progress.foundationState(version);
+  if (request.method === 'GET') return { profileId, version, units, attemptContext: context, ...readState() };
+  const { input, question } = await readSupplementalAttempt(request, profileId, content);
   const result = gradeSupplemental(question, input.answer);
   if (input.attemptContext !== context || !Number.isSafeInteger(input.attemptRevision) || input.attemptRevision < 0) {
     throw new RequestError(409, 'Занятие изменилось. Откройте раздел ещё раз.', 'stale_session');
   }
   if (!progress.recordFoundationAttempt({
     profileId, attemptRevision: input.attemptRevision,
-    requestId: input.requestId, exerciseId: input.exerciseId, contentVersion: version, answer: input.answer, correct: result.correct,
-  })) throw new RequestError(409, 'Ответ уже изменился. Обновите тренажёр.', 'practice_changed');
-  const { solvedIds, attemptRevisions } = progress.foundationState(version);
-  return { profileId, result, solvedIds, attemptRevision: attemptRevisions[input.exerciseId] };
+    requestId: input.requestId, exerciseId: input.exerciseId, contentVersion: question.source.version,
+    answer: input.answer, correct: result.correct,
+  }, undefined, route ? content.requirements.get(input.exerciseId) : null)) {
+    throw new RequestError(409, 'Ответ уже изменился. Обновите тренажёр.', 'practice_changed');
+  }
+  const state = readState();
+  return { profileId, result, solvedIds: state.solvedIds, attemptRevision: state.attemptRevisions[input.exerciseId],
+    ...(route ? { route: state } : {}) };
 }
 
 function guidedTransfer(lessonId, now) {
