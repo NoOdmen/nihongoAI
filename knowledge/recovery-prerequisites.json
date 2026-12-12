@@ -378,6 +378,20 @@
       "skillId": "vocabulary",
       "prerequisiteSkillId": "grammar",
       "explanation": "Повтори названия мест назначения и частицы направления. В пробе с посылкой выбирай место под нужное действие."
+    },
+    {
+      "topicId": "n5-wishes-and-purpose",
+      "prerequisiteId": "n5-daily-actions",
+      "skillId": "listening",
+      "prerequisiteSkillId": "vocabulary",
+      "explanation": "Вспомни глаголы повседневных действий. На слух различай само действие и желание его выполнить по окончанию たいです."
+    },
+    {
+      "topicId": "n5-wishes-and-purpose",
+      "prerequisiteId": "n5-daily-actions",
+      "skillId": "speaking",
+      "prerequisiteSkillId": "grammar",
+      "explanation": "Повтори вежливую форму знакомого глагола. Для желания замени ます на たいです, а для цели движения используй основу перед に."
     }
   ]
 }

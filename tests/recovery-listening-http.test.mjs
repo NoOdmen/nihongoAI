@@ -149,13 +149,7 @@ test('Аудирование адаптируется по независимы�
     const intro = await ok(server, listening);
     assert.equal(intro.step, 'intro');
     assert.deepEqual(intro.coveredLevels, ['N5', 'N4', 'N3', 'N2', 'N1']);
-    assert.deepEqual(intro.uncoveredTopics, [{
-      topicId: 'n5-wishes-and-purpose', title: 'Желания и цель движения', level: 'N5', lessonId: null, reason: 'uncovered',
-    }, {
-      topicId: 'n4-requests-help-and-actions', title: 'Просьба, помощь и действие сейчас', level: 'N4', lessonId: null, reason: 'uncovered',
-    }, {
-      topicId: 'n4-permission-and-state', title: 'Разрешение, запрет и состояние', level: 'N4', lessonId: null, reason: 'uncovered',
-    }]);
+    assert.deepEqual(intro.uncoveredTopics, []);
 
     let view = await apply(server, intro, 'start', { level: 'N5' });
     const initial = question(view, 'N5');
@@ -281,6 +275,14 @@ async function checkListeningRecheck({ level, topicId, previousVersion, original
   let server;
   try {
     server = await launch(root, profile);
+    if (level === 'N5') {
+      const minna = catalogs.find(catalog => catalog.version === 'recovery-minna-13-15-listening-v1');
+      const clips = [...minna.questions, ...minna.blocks.map(block => block.exercise)].map(item => item.audio);
+      assert.equal(new Set(clips.map(audio => audio.sha256)).size, 17);
+      for (const audio of clips) {
+        await assertMp3(server, { url: '/audio/' + audio.file, durationMs: audio.durationMs, label: audio.label }, audio);
+      }
+    }
     const original = catalogs.filter(catalog => catalog.version.startsWith(originalPrefix));
     const firstQuestions = original.flatMap(({ questions }) => questions);
     const newQuestions = catalogs.filter(catalog => catalog.version.startsWith(recheckPrefix))
@@ -314,7 +316,7 @@ async function checkListeningRecheck({ level, topicId, previousVersion, original
     let active = await ok(server, scopedPath);
     assert.equal(active.version, previousVersion);
     assert.equal(active.question.id, savedId);
-    assert.equal(active.startVersion, 'recovery-v30');
+    assert.equal(active.startVersion, 'recovery-v31');
     async function completeRound(candidates, correct) {
       for (let count = 0; count < 2; count++) {
         const authored = candidates.find(question => question.id === active.question.id);
@@ -351,13 +353,13 @@ async function checkListeningRecheck({ level, topicId, previousVersion, original
     active = await apply(server, active, 'start', {
       version: active.startVersion, revision: active.startRevision, level, topicId,
     });
-    assert.equal(active.version, 'recovery-v30');
+    assert.equal(active.version, 'recovery-v31');
     await completeRound(newQuestions, true);
     assert.equal(active.step, 'complete');
     assert.equal(active.result.targetTopic.id, topicId);
     assert.equal((await ok(server, scopedPath)).target.remaining, 0);
     const after = await ok(server, 'progress/export');
-    assert.deepEqual(after.recovery.sessions.map(({ version }) => version), [previousVersion, 'recovery-v30']);
+    assert.deepEqual(after.recovery.sessions.map(({ version }) => version), [previousVersion, 'recovery-v31']);
   } finally {
     await server?.stop();
     await rm(profile, { recursive: true, force: true, maxRetries: 3 });
@@ -366,7 +368,7 @@ async function checkListeningRecheck({ level, topicId, previousVersion, original
 
 for (const scenario of [
   { level: 'N5', topicId: 'n5-presence-and-location', previousVersion: 'recovery-v16',
-    originalPrefix: 'recovery-minna-', recheckPrefix: 'recovery-n5-voice-recheck-', counts: [24, 32, 12] },
+    originalPrefix: 'recovery-minna-listening-', recheckPrefix: 'recovery-n5-voice-recheck-', counts: [24, 32, 12] },
   { level: 'N1', topicId: 'n1-source-synthesis', previousVersion: 'recovery-v17',
     originalPrefix: 'recovery-listening-v1', recheckPrefix: 'recovery-voice-recheck-', counts: [30, 22, 15] },
 ]) {
