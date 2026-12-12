@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadLearningContent } from '../lib/learning-content.mjs';
+import { minnaCoursePositions, minnaSequence } from '../lib/minna-sequence.mjs';
 import { recoveryPracticeKey } from '../lib/recovery-practice.mjs';
 import { senseiTransferItems } from '../lib/sensei-conversation-transfer.mjs';
 import { findSourceFragment } from '../lib/source-registry.mjs';
@@ -11,13 +12,23 @@ const mappingPath = 'knowledge/goal-source-pilots.json';
 const wordPath = 'knowledge/reference-docx-coverage.json';
 const modalities = { reading: 'Чтение', writing: 'Письмо', listening: 'Аудирование', speaking: 'Говорение' };
 const transferSkills = { writing: 'письмо', grammar: 'грамматика' };
-const groupTitles = { pilot: 'Сквозные пилоты', related: 'Связанная самостоятельная цель', historical: 'Историческая выборка Minna I/2' };
+const groupTitles = { pilot: 'Сквозные пилоты', related: 'Связанная самостоятельная цель',
+  historical: 'Историческая выборка Minna I/2', minna: 'Новые самостоятельные цели Minna' };
 const basisLabels = {
   'documented-reference': 'есть точечная редакторская опора. Допуск и точность для каждого способа использования указаны отдельно.',
   'catalogue-only': 'подтверждена позиция в оглавлении. Содержательная опора остаётся на сверку.',
   unknown: 'неизвестно.',
 };
 const minnaBooks = { I: 'https://www.3anet.co.jp/np/books/2300/', II: 'https://www.3anet.co.jp/np/books/2400/' };
+const minnaCoordinates = new Set(minnaSequence.map(({ volume, lesson }) => volume + '-' + lesson));
+const minnaBasisLabels = {
+  'editorial-coordinate': 'модели урока указаны в редакторской сверке оглавления.',
+  'outline-only': 'позиция известна по оглавлению. Сверка оригинала по заявленной цели остаётся открытой.',
+  gap: 'разрыв, позиция в Minna не установлена.',
+};
+const minnaPositionLabels = {
+  introduction: 'Первый ввод темы', repeat: 'Повторная связь', mixed: 'Ввод и повторная связь', unlinked: 'Связи отсутствуют',
+};
 const rightsAxes = {
   localStudy: 'Локальное учебное использование', model: 'Обработка моделью', derivatives: 'Производные материалы',
   audio: 'Аудио', redistribution: 'Распространение',
@@ -39,10 +50,10 @@ function registeredEvidence(registry, id, reference, extra = {}) {
 }
 
 function publisherReferences(goal, wordSources) {
-  const minna = goal.minna.map(({ volume, lessons, section }) => ({
+  const minna = goal.minna.map(({ volume, lessons, section, evidence }) => ({
     kind: 'minna', title: `Minna no Nihongo 初級 ${volume}`, version: '2-е издание', volume, lessons, section,
     url: minnaBooks[volume], access: 'Открытое оглавление издателя. Содержание оригинала отдельно.', rights: '3a',
-    verification: 'catalogue',
+    verification: evidence ? 'editorial-coordinate' : 'catalogue', ...(evidence ? { evidence } : {}),
   }));
   const explicit = (goal.references ?? []).map(reference => ({ kind: 'editorial',
     verification: reference.bibliographicOnly ? 'bibliography' : 'editorial-note', ...reference }));
@@ -63,8 +74,36 @@ function isIrodoriWord(source) {
     new URL(source.sourceUrl).hostname === 'www.irodori.jpf.go.jp';
 }
 
+function buildMinnaSequenceReport(sequence, topics, { byTopicSkill, probesBySkill, transferForTopic }) {
+  const describeTopic = id => {
+    const topic = topics.get(id);
+    if (!topic) return { id, status: 'unavailable', skillCoverage: null, skills: [] };
+    const delayed = transferForTopic(topic);
+    const skills = topic.skills.map(({ id: skillId, title }) => {
+      const key = recoveryPracticeKey(id, skillId);
+      const learningBlocks = Number(byTopicSkill.has(key));
+      const independentProbes = probesBySkill.get(key)?.length ?? 0;
+      const delayedChecks = delayed.filter(check => check.skill === skillId).length;
+      const status = learningBlocks && independentProbes ? 'available' :
+        learningBlocks || independentProbes || delayedChecks ? 'partial' : 'unavailable';
+      return { id: skillId, title, learningBlocks, independentProbes, delayedChecks, status };
+    });
+    return { id, title: topic.title, level: topic.level, skillCoverage: {
+      available: skills.filter(skill => skill.status === 'available').length, declared: skills.length,
+    }, skills };
+  };
+  return minnaCoursePositions(sequence).map(({ edition, volume, lesson, title, topicIds }, index) => {
+    const introduced = new Set(topicIds);
+    const repeatedIds = sequence[index].topicIds.filter(id => !introduced.has(id));
+    const status = topicIds.length ? repeatedIds.length ? 'mixed' : 'introduction' :
+      repeatedIds.length ? 'repeat' : 'unlinked';
+    return { edition, volume, lesson, title, status,
+      introducedTopics: topicIds.map(describeTopic), repeatedTopics: repeatedIds.map(describeTopic) };
+  });
+}
+
 export function buildGoalSourceReport({ root = rootPath, content = loadLearningContent(root),
-  mapping = readJson(root, mappingPath), wordSources = readJson(root, wordPath).sources } = {}) {
+  mapping = readJson(root, mappingPath), wordSources = readJson(root, wordPath).sources, sequence = minnaSequence } = {}) {
   const { coverage, publishedCoverage, recoveryBank, recoveryPractice, recoveryVariants, recoveryTransfers, lessonRoutes,
     transferCourse, sourceRegistry, senseiMeeting } = content;
   if (mapping.formatVersion !== 1 || !Array.isArray(mapping.goals)) throw new Error('Неизвестная версия карты целей.');
@@ -77,13 +116,35 @@ export function buildGoalSourceReport({ root = rootPath, content = loadLearningC
     probesBySkill.get(key).push(question);
   }
   const evidence = (id, reference, extra) => registeredEvidence(sourceRegistry, id, reference, extra);
+  const transferForTopic = (topic, courseGoal, scene) => {
+    const guided = lessonRoutes.get(topic.lessonId);
+    const thematic = recoveryTransfers.byTopic.get(topic.id);
+    const transfer = [];
+    if (guided) transfer.push(evidence(guided.delayed.id, guided.delayed.source,
+      { route: 'guided', skill: 'writing', format: 'open-input', delayHours: 72 }));
+    for (const exercise of transferCourse.units.find(unit => unit.id === topic.lessonId)?.exercises ?? []) {
+      const reference = transferCourse.questions.get(exercise.id)?.source;
+      transfer.push(evidence(exercise.id, reference, { route: 'ordinary', skill: null, format: exercise.kind,
+        ...courseGoal?.ordinaryTransfer, delayHours: 72 }));
+    }
+    if (thematic) transfer.push(evidence(thematic.exercise.id, thematic.source, { route: 'thematic', skill: 'writing',
+      format: 'open-input', delayHours: 72, requiredBlocks: thematic.requiredBlocks.map(({ id }) => id) }));
+    if (scene) {
+      for (const item of senseiTransferItems.filter(item => item.versions.includes(scene.version))) {
+        transfer.push({ id: item.itemId, route: 'sensei', skill: 'writing', format: 'contextual-text', delayHours: 72,
+          provenance: 'implemented', source: { path: 'lib/sensei-conversation-transfer.mjs', version: scene.version, rights: null },
+          limit: 'Контекстный письменный ответ. Для слуха и речи нужны свои свидетельства.' });
+      }
+    }
+    return transfer;
+  };
   const ids = new Set();
   const goals = mapping.goals.map(goal => {
     const topic = covered.get(goal.topicId);
     if (!topic || ids.has(goal.topicId) || !Object.hasOwn(groupTitles, goal.scope) || !goal.objective ||
         !Array.isArray(goal.minna) || goal.minna.some(position => !Object.hasOwn(minnaBooks, position.volume) ||
           !position.section || !Array.isArray(position.lessons) || !position.lessons.length ||
-          position.lessons.some(lesson => !Number.isSafeInteger(lesson) || lesson < 1))) {
+          position.lessons.some(lesson => !Number.isSafeInteger(lesson) || !minnaCoordinates.has(position.volume + '-' + lesson)))) {
       throw new Error('Некорректная цель в карте источников: ' + goal.topicId);
     }
     ids.add(topic.id);
@@ -93,9 +154,11 @@ export function buildGoalSourceReport({ root = rootPath, content = loadLearningC
         throw new Error('Неизвестный профиль прав у ' + goal.topicId);
       }
     }
-    const basisStatus = references.some(item => item.verification === 'editorial-note') ? 'documented-reference' :
+    const hasMinnaEvidence = references.some(item => item.verification === 'editorial-coordinate');
+    const basisStatus = hasMinnaEvidence || references.some(item => item.verification === 'editorial-note') ? 'documented-reference' :
       references.some(item => item.verification === 'catalogue' || item.verification === 'coordinates-only') ? 'catalogue-only' : 'unknown';
-    const minnaStatus = references.some(item => item.kind === 'minna') ? 'outline-only' : 'gap';
+    const minnaStatus = hasMinnaEvidence ? 'editorial-coordinate' :
+      references.some(item => item.kind === 'minna') ? 'outline-only' : 'gap';
 
     const guided = lessonRoutes.get(topic.lessonId);
     const introduction = guided ? { version: guided.version,
@@ -136,28 +199,11 @@ export function buildGoalSourceReport({ root = rootPath, content = loadLearningC
         courseExercises, externalPractice };
     });
 
-    const thematic = recoveryTransfers.byTopic.get(topic.id);
     const scene = goal.sceneId && goal.sceneId === senseiMeeting.id ? { id: senseiMeeting.id, version: senseiMeeting.version,
       steps: senseiMeeting.steps.map(({ id }) => evidence(id, { sourceId: 'nihongoai-sensei-meeting', version: senseiMeeting.version,
         chapterId: senseiMeeting.id, fragmentId: id })),
     } : null;
-    const transfer = [];
-    if (guided) transfer.push(evidence(guided.delayed.id, guided.delayed.source,
-      { route: 'guided', skill: 'writing', format: 'open-input', delayHours: 72 }));
-    for (const exercise of transferCourse.units.find(unit => unit.id === topic.lessonId)?.exercises ?? []) {
-      const reference = transferCourse.questions.get(exercise.id)?.source;
-      transfer.push(evidence(exercise.id, reference, { route: 'ordinary', skill: null, format: exercise.kind,
-        ...goal.ordinaryTransfer, delayHours: 72 }));
-    }
-    if (thematic) transfer.push(evidence(thematic.exercise.id, thematic.source, { route: 'thematic', skill: 'writing',
-      format: 'open-input', delayHours: 72, requiredBlocks: thematic.requiredBlocks.map(({ id }) => id) }));
-    if (scene) {
-      for (const item of senseiTransferItems.filter(item => item.versions.includes(scene.version))) {
-        transfer.push({ id: item.itemId, route: 'sensei', skill: 'writing', format: 'contextual-text', delayHours: 72,
-          provenance: 'implemented', source: { path: 'lib/sensei-conversation-transfer.mjs', version: scene.version, rights: null },
-          limit: 'Контекстный письменный ответ. Для слуха и речи нужны свои свидетельства.' });
-      }
-    }
+    const transfer = transferForTopic(topic, goal, scene);
 
     const gaps = [...(goal.gaps ?? [])];
     if (goal.sceneId && !scene) gaps.push('Указанная сцена курса отсутствует в текущей сборке.');
@@ -175,10 +221,13 @@ export function buildGoalSourceReport({ root = rootPath, content = loadLearningC
       basis: { status: basisStatus, minnaStatus, references }, introduction, scene, skills, transfer, gaps };
   });
 
+  const documentedTransfers = new Map(goals.map(({ id, transfer }) => [id, transfer]));
+  const minna = buildMinnaSequenceReport(sequence, covered, { byTopicSkill: recoveryPractice.byTopicSkill, probesBySkill,
+    transferForTopic: topic => documentedTransfers.get(topic.id) ?? transferForTopic(topic) });
   return { formatVersion: 1, courseVersion: coverage.courseVersion, recoveryVersion: recoveryBank.version,
-    scope: 'Minna задаёт цели, последовательность тем и связи программы по изданию, тому и уроку. Другие пособия служат справкой, проверкой объяснений и источниками дополнительных упражнений по тем же целям. JLPT размечает уровень и проверку охвата. Выборка 1–12 сохраняет исторические материалы, вход возможен с любого места по отдельным навыкам. Редакторская опора — второе издание, издание владельца неизвестно. В F8 наполняются N5 и N4. Общий механизм рассчитан на N5–N1, наполнение N3–N1 относится к F11.',
+    scope: 'Minna задаёт цели, последовательность тем и связи программы по изданию, тому и уроку. Другие пособия служат справкой, проверкой объяснений и источниками дополнительных упражнений по тем же целям. JLPT размечает уровень и проверку охвата. Выборка 1–12 сохраняет исторические материалы, вход возможен с любого места по отдельным навыкам. Редакторская опора — второе издание, издание владельца неизвестно. В F8 наполняются N5 и N4. Общий механизм рассчитан на N5–N1, наполнение N3–N1 относится к F11. Доли навыков в последовательности отражают наличие локальных блоков восстановления и самостоятельных проб.',
     discrepancy: 'LOCAL_TUTOR.md обозначает просьбы N4 как пилот методики. В фактическом сквозном маршруте пилот изменения плана — n4-plain-forms-and-plans. n4-te-form-and-requests — отдельная цель и предпосылка со своим банком и переносом. Редакторская приёмка просьб остаётся открытой.',
-    rightsProfiles: mapping.rightsProfiles, goals };
+    rightsProfiles: mapping.rightsProfiles, goals, minnaSequence: minna };
 }
 
 function link(title, target) {
@@ -194,6 +243,16 @@ function evidenceLinks(items) {
   }).join(', ') : 'разрыв';
 }
 
+function formatMinnaTopics(topics) {
+  const count = value => value || 'недоступно';
+  return topics.map(({ id, title, level, skillCoverage, skills }) => {
+    if (!skillCoverage) return `\`${id}\` · тема недоступна в карте`;
+    const synopsis = `${level} · ${title} · \`${id}\` · ${skillCoverage.available}/${skillCoverage.declared} навыков`;
+    return [synopsis, ...skills.map(skill => `${skill.title} — ${count(skill.learningBlocks)} / ` +
+      `${count(skill.independentProbes)} / ${count(skill.delayedChecks)}`)].join('<br>');
+  }).join('<br><br>') || '—';
+}
+
 export function formatGoalSourceReport(report) {
   const lines = ['# Источники и пробелы учебных целей', '', `Курс \`${report.courseVersion}\`, банк \`${report.recoveryVersion}\`.`,
     '', report.scope, '', report.discrepancy, '',
@@ -201,17 +260,27 @@ export function formatGoalSourceReport(report) {
     '', 'Права из реестра авторских заданий относятся к материалу приложения. Для внешних позиций применяются условия ниже. Внешняя самопроверка не входит в число локальных независимых проб.',
     '', 'Для синтезированных локальных записей действуют условия VOICEVOX Nemo с указанием авторства и запретом обучения модели на записях. ' +
       link('Аудио и права', 'SOURCES.md#озвучка-sensei') + ' · ' + link('Условия VOICEVOX Nemo', 'https://voicevox.hiroshiba.jp/nemo/term/')];
+  lines.push('', '## Последовательность Minna no Nihongo 初級 I и II, 2-е издание', '',
+    'Ввод отмечен на первой подтверждённой позиции темы приложения. Повторная связь указывает на уже введённую тему. ' +
+      'Дополнительные модели урока требуют собственной сверки.',
+    '', 'Для каждого объявленного навыка указаны блоки восстановления / самостоятельные пробы / отложенные проверки. ' +
+      'В доле навыков учитываются пары с блоком и пробой. Отложенная проверка относится только к указанному навыку.',
+    '', '| Том и урок | Учебная цель | Связь с темами | Первый ввод | Повторные связи |', '|---|---|---|---|---|');
+  for (const { volume, lesson, title, status, introducedTopics, repeatedTopics } of report.minnaSequence) {
+    lines.push(`| ${volume}-${lesson} | ${title} | ${minnaPositionLabels[status]} | ` +
+      `${formatMinnaTopics(introducedTopics)} | ${formatMinnaTopics(repeatedTopics)} |`);
+  }
   for (const [scope, label] of Object.entries(groupTitles)) {
     lines.push('', `## ${label}`);
     for (const goal of report.goals.filter(item => item.scope === scope)) {
       lines.push('', `### ${goal.level} · ${goal.title} · \`${goal.id}\``, '', goal.objective,
-        '', 'Основание — ' + basisLabels[goal.basis.status], '', 'Опора Minna — ' + (goal.basis.minnaStatus === 'outline-only'
-          ? 'позиция известна по оглавлению. Сверка оригинала по заявленной цели остаётся открытой.' : 'разрыв, позиция в Minna не установлена.'));
+        '', 'Основание — ' + basisLabels[goal.basis.status], '', 'Опора Minna — ' + minnaBasisLabels[goal.basis.minnaStatus]);
       for (const source of goal.basis.references) {
         const title = source.title ?? report.rightsProfiles[source.rights]?.title ?? 'Внешняя опора';
         lines.push('', `- ${title} · ${source.version} · ${source.section}. ${source.access} Права — ${source.rights ?? 'неизвестно'}. ` +
           link('Позиция', source.url) + (source.localIndex ? ' · ' + link('Карта Word', source.localIndex) : '') +
-          (source.terms ? ' · ' + link('Условия', source.terms) : ''));
+          (source.terms ? ' · ' + link('Условия', source.terms) : '') +
+          (source.evidence ? ' · ' + link('Запись сверки', source.evidence) : ''));
       }
       if (goal.introduction) lines.push('', `Пошаговое введение · \`${goal.introduction.version}\`.`, ...goal.introduction.groups.map(group =>
         `- ${group.title} · ${evidenceLinks(group.items)}`));
