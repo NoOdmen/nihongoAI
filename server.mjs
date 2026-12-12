@@ -7,7 +7,8 @@ import { cardDetailFields, cardDirections, cardLevels, cardTypes } from './publi
 import { loadLearningContent } from './lib/learning-content.mjs';
 import { grade, publicCourse } from './lib/course.mjs';
 import { coverageTopicSkills } from './lib/course-coverage.mjs';
-import { applyRecoveryAction, recoveryProbeAvailableAt, recoveryView } from './lib/recovery-flow.mjs';
+import { applyRecoveryAction, publicRecoverySummary, recoveryKanaQuestionRevealId,
+  recoveryProbeAvailableAt, recoveryView } from './lib/recovery-flow.mjs';
 import { gradeRecoveryPractice, publicRecoveryPractice, recoveryPracticeKey } from './lib/recovery-practice.mjs';
 import { nextRecoveryPracticeVariant } from './lib/recovery-practice-variants.mjs';
 import { coursePracticeRoute, selectCourseContinuation, selectRecoveryNextStep } from './lib/recovery-next-step.mjs';
@@ -745,17 +746,17 @@ function nextRecoveryStep(previousLevel, continuation) {
       const current = diagnostics.getLatest(skillId);
       const { state } = current ?? {};
       const bank = recoveryEditions.get(current?.version) ?? recoveryBank;
+      const now = new Date();
       return {
         evidence: state?.evidence ?? [],
         get reviewedIds() {
-          const { reviewedIds, evidence } = recoveryProbeHistory(diagnostics, skillId, state);
-          const now = new Date();
+          const { reviewedIds, reveals } = recoveryProbeHistory(diagnostics, skillId, state, now);
           for (const question of recoveryBank.questions.values()) {
-            if (question.skillId === skillId && recoveryProbeAvailableAt(question, evidence, now)) reviewedIds.add(question.id);
+            if (question.skillId === skillId && recoveryProbeAvailableAt(question, reveals, now)) reviewedIds.add(question.id);
           }
           return reviewedIds;
         },
-        view: recoveryView(bank, state, skillId, previousLevel),
+        view: recoveryView(bank, state, skillId, previousLevel, now, recentRecoveryReveals(diagnostics, skillId, now)),
         latestAt: state?.attempts?.at(-1)?.at ?? state?.startedAt,
         get assessed() {
           return Boolean(diagnostics.latestSummary(skillId, { targeted: false, requireIndependentAnswer: true }));
@@ -1482,7 +1483,11 @@ async function previewSpeaking(request, response) {
   }, { forAssessment: true });
 }
 
-function recoveryProbeHistory(store, skillId, state) {
+function recentRecoveryReveals(store, skillId, now) {
+  return skillId === 'kana' ? store.recentProbeReveals(skillId, now) : [];
+}
+
+function recoveryProbeHistory(store, skillId, state, now = new Date()) {
   const { evidence = [], attempts = [] } = state ?? {};
   const reviewedIds = new Set(store.reviewedExerciseIds(skillId));
   for (const item of [...evidence, ...attempts]) {
@@ -1490,7 +1495,7 @@ function recoveryProbeHistory(store, skillId, state) {
   }
   if (state?.step === 'question') reviewedIds.add(state.exerciseId);
   const activeTopicId = ['question', 'feedback'].includes(state?.step) ? state.targetTopicId : undefined;
-  return { evidence, reviewedIds, activeTopicId };
+  return { evidence, reviewedIds, activeTopicId, reveals: recentRecoveryReveals(store, skillId, now) };
 }
 
 function checkedRecoveryTopic(skillId, level, topicId) {
@@ -1500,14 +1505,14 @@ function checkedRecoveryTopic(skillId, level, topicId) {
   return recoveryBank.topics.get(topicId);
 }
 
-function recoveryTargetPreview(topic, skillId, { reviewedIds, evidence }, now = new Date()) {
+function recoveryTargetPreview(topic, skillId, { reviewedIds, reveals }, now = new Date()) {
   const { id, title, level } = topic;
   let remaining = 0;
   let availableAt;
   for (const question of recoveryBank.questions.values()) {
     if (question.topicId !== id || question.level !== level || question.skillId !== skillId ||
         reviewedIds.has(question.id)) continue;
-    const release = recoveryProbeAvailableAt(question, evidence, now);
+    const release = recoveryProbeAvailableAt(question, reveals, now);
     if (!release) remaining++;
     else if (!availableAt || release < availableAt) availableAt = release;
   }
@@ -1546,12 +1551,12 @@ async function localRecovery(request) {
       const bank = recoveryEditions.get(current?.version) ?? recoveryBank;
       const { step, targetTopic } = recoveryView(bank, current?.state, id, previousLevel);
       const { coveredLevels } = recoveryView(recoveryBank, null, id, previousLevel);
-      const latest = store.history(id, 1)[0] ?? null;
+      const latest = publicRecoverySummary(recoveryBank, store.history(id, 1)[0]) ?? null;
       const targeted = Boolean(latest?.targetTopic);
       return {
         id, title, step, levels: coveredLevels, latest,
-        latestGeneral: targeted ? store.latestSummary(id, { targeted: false }) : latest,
-        latestTopic: targeted ? latest : latest && store.latestSummary(id, { targeted: true }),
+        latestGeneral: targeted ? publicRecoverySummary(recoveryBank, store.latestSummary(id, { targeted: false })) : latest,
+        latestTopic: targeted ? latest : latest && publicRecoverySummary(recoveryBank, store.latestSummary(id, { targeted: true })),
         activeTopic: ['question', 'feedback'].includes(step) ? targetTopic ?? null : null,
       };
     });
@@ -1568,16 +1573,21 @@ async function localRecovery(request) {
     if (input.attemptContext !== context) {
       throw new RequestError(409, 'Диагностика изменилась. Откройте текущий шаг.', 'stale_session');
     }
-    const { requestId, revision, level, action, exerciseId, answer, ticket, topicId, activeAnswerMs, playbackMs, skipReason } = input;
+    const { requestId, revision, level, action, exerciseId: submittedExerciseId,
+      answer, ticket, topicId, activeAnswerMs, playbackMs, skipReason } = input;
     bank = recoveryEditions.get(input.version);
     if (!bank) throw new RequestError(409, 'Банк заданий обновился. Откройте диагностику ещё раз.');
     const spoken = action === 'speak';
+    const exerciseId = bank.publicProbeIds?.get(submittedExerciseId) ?? submittedExerciseId;
     const exercise = bank.questions.get(exerciseId);
+    if (exercise?.publicId && submittedExerciseId !== exercise.publicId && !bank.acceptsLegacyProbeIds) {
+      throw new RequestError(409, 'Задание уже обновилось. Откройте текущий шаг.', 'recovery_changed');
+    }
     const answerTimeMode = skillId === 'listening' ? 'listening' : 'text';
     if (!isUuid(requestId) || !isCardRevision(revision) || !['start', 'answer', 'skip', 'advance', 'speak'].includes(action) ||
         (action === 'start' && level !== undefined && !coverageTopicsByLevel.has(level)) ||
         (action !== 'start' && topicId !== undefined) ||
-        (['answer', 'skip', 'speak'].includes(action) && !isCardKey(exerciseId)) ||
+        (['answer', 'skip', 'speak'].includes(action) && !isCardKey(submittedExerciseId)) ||
         (action === 'answer' && (exercise?.spoken || !isCardText(answer, 240) || !answer.trim())) ||
         (spoken && (skillId !== 'speaking' || !exercise?.spoken || !isUuid(ticket) || answer !== undefined)) ||
         (skipReason !== undefined && (action !== 'skip' || skillId !== 'speaking' || !exercise?.spoken ||
@@ -1609,23 +1619,31 @@ async function localRecovery(request) {
           const confirmed = spoken ? speakingReviews.get(ticket, speakingScope({
             profileId, version: bank.version, exerciseId, revision,
           })) : undefined;
-          const result = applyRecoveryAction(bank, saved, input, recordedAt, previousLevel, confirmed?.correct);
+          const reveals = recentRecoveryReveals(store, skillId, recordedAt);
+          const release = saved?.step === 'question' && saved.exerciseId === exerciseId &&
+            recoveryProbeAvailableAt(exercise, reveals, recordedAt);
+          if (release) {
+            boundary = { availableAt: release };
+            return null;
+          }
+          const result = applyRecoveryAction(bank, saved, { ...input, exerciseId }, recordedAt, previousLevel, confirmed?.correct, reveals);
           if (result && confirmed?.speechDurationMs !== undefined) return { ...result, speechDurationMs: confirmed.speechDurationMs };
           return result;
         }
         if (bank !== recoveryBank || (head?.version !== bank.version && head && head.state.step !== 'complete')) return null;
         const prior = saved ?? (head ? { ...head.state, revision: 0 } : null);
+        const history = recoveryProbeHistory(store, skillId, prior, recordedAt);
         if (startTopic && (!prior || prior.step === 'complete')) {
-          const history = recoveryProbeHistory(store, skillId, prior);
           const target = recoveryTargetPreview(startTopic, skillId, history, recordedAt);
           if (target.remaining === 0) {
             boundary = target;
             return null;
           }
-          return applyRecoveryAction(bank, { ...prior, skillId, seenIds: [...history.reviewedIds] }, input, recordedAt, previousLevel);
+          return applyRecoveryAction(bank, { ...prior, skillId, seenIds: [...history.reviewedIds] }, input, recordedAt,
+            previousLevel, undefined, history.reveals);
         }
-        const history = prior?.step === 'complete' ? { ...prior, seenIds: store.reviewedExerciseIds(skillId) } : prior;
-        return applyRecoveryAction(bank, history, input, recordedAt, previousLevel);
+        const savedRun = prior?.step === 'complete' ? { ...prior, seenIds: [...history.reviewedIds] } : prior;
+        return applyRecoveryAction(bank, savedRun, input, recordedAt, previousLevel, undefined, history.reveals);
       });
     if (!outcome) {
       if (progress.profileId() !== profileId) throw new RequestError(409, 'Открыт другой локальный профиль.', 'profile_changed');
@@ -1633,10 +1651,23 @@ async function localRecovery(request) {
       if (boundary) throw new RequestError(409, 'По этой теме пока нет свежих заданий.', 'recovery_exhausted');
       throw new RequestError(409, 'Задание уже обновилось. Откройте текущий шаг.', 'recovery_changed');
     }
+    const recorded = outcome.state;
+    const exposesPairedProbe = skillId === 'kana' && (
+      recorded.exerciseId === recoveryKanaQuestionRevealId || typeof recorded.feedback?.expected === 'string' &&
+      recoveryBank.protectedRevealIds.has(recorded.feedback.exerciseId)
+    );
+    if (exposesPairedProbe) {
+      const head = store.getLatest(skillId);
+      if (head?.version !== bank.version || head.state.revision !== recorded.revision) {
+        throw new RequestError(409, 'Задание уже обновилось. Откройте текущий шаг.', 'recovery_changed');
+      }
+    }
     if (spoken) speakingReviews.consume(ticket);
-    state = outcome.state;
+    state = recorded;
   }
-  const view = showSavedAnswerAssessment(recoveryView(bank, state, skillId, previousLevel));
+  const now = new Date();
+  const history = recoveryProbeHistory(store, skillId, saving ? store.getLatest(skillId)?.state : state, now);
+  const view = showSavedAnswerAssessment(recoveryView(bank, state, skillId, previousLevel, now, history.reveals));
   const textAlternative = recoveryTextAlternative(view.question?.topicId ?? previewTopic?.id ?? view.targetTopic?.id, skillId);
   if (view.result) {
     const supportingPractice = supportingRecoveryPractice(view.result, bank.topics, recoveryPrerequisites,
@@ -1646,18 +1677,17 @@ async function localRecovery(request) {
       recommendedBlocks: view.result.recommendedBlocks.map(item => {
         const block = recoveryPractice.byTopicSkill.get(recoveryPracticeKey(item.topicId, skillId));
         const topic = item.reason === 'further-check' && recoveryBank.topics.get(item.topicId);
-        const check = topic ? recoveryTargetPreview(topic, skillId,
-          recoveryProbeHistory(store, skillId, store.getLatest(skillId)?.state)) : null;
+        const check = topic ? recoveryTargetPreview(topic, skillId, history, now) : null;
         return { ...item, ...(block ? { practiceBlockId: block.id } : {}), ...(check ? { check } : {}) };
       }),
       supportingPractice: supportingPractice.map(item => ({ ...item, skillTitle: recoverySkills.get(item.skillId) })),
     };
   }
   return {
-    profileId, attemptContext: context, version: bank.version, title, ...view, history: store.history(skillId),
+    profileId, attemptContext: context, version: bank.version, title, ...view,
+    history: store.history(skillId).map(summary => publicRecoverySummary(recoveryBank, summary)),
     ...(textAlternative ? { textAlternative } : {}),
-    ...(previewTopic ? { target: recoveryTargetPreview(previewTopic, skillId,
-      recoveryProbeHistory(store, skillId, saving ? store.getLatest(skillId)?.state : state)) } : {}),
+    ...(previewTopic ? { target: recoveryTargetPreview(previewTopic, skillId, history, now) } : {}),
     ...(skillId === 'speaking' ? { voice: voiceAvailability } : {}),
     startVersion: recoveryBank.version,
     startRevision: bank === recoveryBank ? view.revision : (store.get(skillId, recoveryBank.version)?.revision ?? 0),
@@ -1820,13 +1850,15 @@ function localN5Workload(request) {
   const checkKinds = new Map([['recoveryCheck', 'text'], ['listeningCheck', 'listening'], ['speakingCheck', 'speaking']]);
   const practiceKinds = new Map([['skillPractice', 'text'], ['listeningPractice', 'listening'], ['speakingPractice', 'speaking']]);
   const exerciseMode = exercise => exercise.spoken ? 'speaking' : exercise.audio ? 'listening' : 'text';
+  const sameProbeScreen = (current, recorded) => recorded === current || current?.publicId &&
+    recorded?.publicId === current.publicId && recorded.prompt === current.prompt && recorded.ja === current.ja;
   const events = history.events.filter(event => {
     if (event.paceKind === 'cards') return true;
     if (checkKinds.has(event.paceKind)) {
       const current = recoveryBank.questions.get(event.paceItem);
       const recorded = recoveryEditions.get(event.paceVersion)?.questions.get(event.paceItem);
       // Appended editions share the same question objects for unchanged items.
-      return current?.level === 'N5' && recorded === current && checkKinds.get(event.paceKind) === exerciseMode(current);
+      return current?.level === 'N5' && sameProbeScreen(current, recorded) && checkKinds.get(event.paceKind) === exerciseMode(current);
     }
     if (practiceKinds.has(event.paceKind)) {
       const block = recoveryPractice.blocks.get(event.paceItem) ?? recoveryVariants.byId.get(event.paceItem)?.block;
@@ -1859,7 +1891,7 @@ function localN5Workload(request) {
     if (step === 'question' && practice === false) {
       const current = recoveryBank.questions.get(exerciseId);
       const recorded = recoveryEditions.get(head.version)?.questions.get(exerciseId);
-      if (current && recorded === current) return { ...result, activeExerciseId: exerciseId };
+      if (current && sameProbeScreen(current, recorded)) return { ...result, activeExerciseId: exerciseId };
     }
     return result;
   }

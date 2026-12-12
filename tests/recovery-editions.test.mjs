@@ -45,6 +45,7 @@ test('Прежние банки неизменны, а текущий покры
   const movementBank = editions.get('recovery-v23');
   const kanaBank = editions.get('recovery-v24');
   const contrastBank = editions.get('recovery-v25');
+  const kanaArchive = editions.get('recovery-v26');
   const orderedBanks = [...editions.values()];
   assert.equal(original.questions.size, 56);
   assert.equal(textBank.questions.size, 146);
@@ -71,9 +72,10 @@ test('Прежние банки неизменны, а текущий покры
   assert.equal(movementBank.questions.size, 764);
   assert.equal(kanaBank.questions.size, 768);
   assert.equal(contrastBank.questions.size, 772);
-  assert.equal(current.version, 'recovery-v26');
+  assert.equal(kanaArchive.questions.size, 788);
+  assert.equal(current.version, 'recovery-v27');
   assert.equal(current.questions.size, 788);
-  assert.equal(editions.size, 26);
+  assert.equal(editions.size, 27);
   assert.equal(assets.size, 135);
   for (const [id, question] of original.questions) assert.deepEqual(current.questions.get(id), question);
   for (const [id, question] of textBank.questions) assert.deepEqual(current.questions.get(id), question);
@@ -206,6 +208,7 @@ test('Прежние банки неизменны, а текущий покры
 test('Две самостоятельные пробы на каждый из восьми похожих знаков используют раздельные ключи', () => {
   const { current, editions, practice } = loadRecoveryEditions(knowledge, coverage, registry);
   const archived = editions.get('recovery-v25');
+  const previous = editions.get('recovery-v26');
   const topicId = 'n5-kana-and-input';
   const skillId = 'kana';
   const fresh = new Map([...current.questions].filter(([id]) => !archived.questions.has(id)));
@@ -222,7 +225,10 @@ test('Две самостоятельные пробы на каждый из в
     assert.ok(ordered.indexOf(typing) >= expectations.length);
     assert.equal(typing.pairedProbeId, reading.id);
     for (const item of [reading, typing]) {
-      assert.match(item.id, /^q26-[0-9]{8}$/u);
+      assert.match(item.publicId, /^q26-[0-9]{8}$/u);
+      assert.equal(current.publicProbeIds.get(item.publicId), item.id);
+      assert.equal(previous.questions.get(item.id)?.publicId, item.publicId);
+      assert.deepEqual(previous.questions.get(item.id).answers, item.answers);
       assert.deepEqual([item.topicId, item.skillId, item.level, item.kind, item.independentOnly],
         [topicId, skillId, 'N5', 'input', true]);
       assert.equal(item.options, undefined);
@@ -244,8 +250,15 @@ test('Две самостоятельные пробы на каждый из в
     assert.equal(gradeRecoveryPractice(typing, confusable), 'incorrect');
     if (roman === 'n') {
       for (const item of [reading, typing]) assert.equal(gradeRecoveryPractice(item, 'nn'), 'incorrect');
+      assert.equal(gradeRecoveryPractice(typing, 'ﾝ'), 'correct');
+      assert.equal(gradeRecoveryPractice(typing, 'ん'), 'incorrect');
+      assert.equal(gradeRecoveryPractice(previous.questions.get(typing.id), 'ﾝ'), 'incorrect');
+      assert.equal(gradeRecoveryPractice(reading, 'ｎ'), 'incorrect');
     }
   }
+  const ne = 'recovery-n5-kana-confusable-read-ne';
+  assert.equal(previous.questions.get(ne).ja, 'こ【ね】こ');
+  assert.equal(current.questions.get(ne).ja, 'おか【ね】');
   const lesson = practice.byTopicSkill.get(recoveryPracticeKey(topicId, skillId));
   assert.equal(lesson.exercise.kind, 'choice');
   const existing = [...archived.questions.values()].find(item => item.topicId === topicId && item.skillId === skillId);
@@ -285,6 +298,7 @@ test('Ответ временно закрывает только парную �
     assert.equal(recoveryProbeAvailableAt(other, answer.evidence, now), undefined);
     const expanded = { ...bank, questions: new Map([...bank.questions, [other.id, other]]) };
     assert.equal(applyRecoveryAction(expanded, answer, { ...start, action: 'advance' }, now).state.exerciseId, other.id);
+    assert.equal(applyRecoveryAction(expanded, answer, { ...start, action: 'advance' }, tomorrow).state.exerciseId, other.id);
     const complete = applyRecoveryAction(bank, answer, { ...start, action: 'advance' }, now).state;
     assert.equal(complete.step, 'complete');
     assert.equal(applyRecoveryAction(bank, complete, start, new Date(tomorrow.valueOf() - 1)), null);

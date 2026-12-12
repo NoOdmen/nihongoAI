@@ -20,9 +20,9 @@ import { practiceBinding } from './fixtures/recovery-practice.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const catalogs = await Promise.all(recoveryTextFiles.map(async file => JSON.parse(await readFile(join(root, 'knowledge', file), 'utf8'))));
-const questions = new Map(catalogs.flatMap(({ questions }) => questions.map(question => [question.id, question])));
+const questions = new Map(catalogs.flatMap(({ questions }) => questions.map(question => [question.publicId ?? question.id, question])));
 const recoveryPath = 'recovery?skill=';
-const currentVersion = 'recovery-v26';
+const currentVersion = 'recovery-v27';
 
 async function call(server, path, body, method = body === undefined ? 'GET' : 'POST') {
   const response = await fetch(server.url + '/api/' + path, {
@@ -559,7 +559,20 @@ test('Письмо о планах N4 возобновляет v24 и получ
   }
 });
 
-test('Похожие знаки N5 возобновляют v25, а пауза парных проб v26 переживает рестарт', async () => {
+function launchRecoveryAt(profile, instant) {
+  return launch(root, profile, '0', undefined, {
+    NODE_OPTIONS: '--import=data:text/javascript,' + encodeURIComponent(`
+      const RealDate = globalThis.Date;
+      const clock = RealDate.parse(${JSON.stringify(instant)});
+      globalThis.Date = class extends RealDate {
+        constructor(...args) { super(...(args.length ? args : [clock])); }
+        static now() { return clock; }
+      };
+    `),
+  });
+}
+
+test('Прежние пробы каны и парные роли v27 закрывают раскрытые знаки до точного срока', async () => {
   const profile = await mkdtemp(join(tmpdir(), 'nihongo-n5-kana-confusable-http-'));
   const knowledge = join(root, 'knowledge');
   const topicId = 'n5-kana-and-input';
@@ -575,30 +588,22 @@ test('Похожие знаки N5 возобновляют v25, а пауза �
   const topicProbes = bank => [...bank.questions.values()].filter(item => item.topicId === topicId && item.skillId === skillId);
   const old = topicProbes(archived);
   const fresh = topicProbes(current).filter(item => !archived.questions.has(item.id));
+  const legacyTime = '2026-12-09T12:00:00.000Z';
   const initialTime = '2026-12-10T12:00:00.000Z';
   const availableAt = '2026-12-11T12:00:00.000Z';
-  const at = instant => launch(root, profile, '0', undefined, {
-    NODE_OPTIONS: '--import=data:text/javascript,' + encodeURIComponent(`
-      const RealDate = globalThis.Date;
-      const clock = RealDate.parse(${JSON.stringify(instant)});
-      globalThis.Date = class extends RealDate {
-        constructor(...args) { super(...(args.length ? args : [clock])); }
-        static now() { return clock; }
-      };
-    `),
-  });
-  let server = await at(initialTime);
+  const at = instant => launchRecoveryAt(profile, instant);
+  let server = await at(legacyTime);
   try {
     await server.stop();
     {
       using database = new DatabaseSync(join(profile, progressFilename));
       const saved = openRecoveryProgress(database).record(skillId, archived.version, {
         requestId: randomUUID(), expectedRevision: 0, signature: JSON.stringify(['start', level, null, topicId]),
-      }, (state, now) => applyRecoveryAction(archived, state, start, now), new Date(initialTime));
+      }, (state, now) => applyRecoveryAction(archived, state, start, now), new Date(legacyTime));
       assert.equal(saved.state.exerciseId, old[0].id);
     }
 
-    server = await at(initialTime);
+    server = await at(legacyTime);
     const lesson = practice.byTopicSkill.get(topicId + ':' + skillId);
     const training = await ok(server, 'recovery-practice?block=' + lesson.id);
     assert.equal(training.block.exercise.id, lesson.exercise.id);
@@ -612,7 +617,8 @@ test('Похожие знаки N5 возобновляют v25, а пауза �
       view = await apply(server, await answer(server, view, true), 'advance');
     }
     assert.equal(view.step, 'complete');
-    assert.equal((await ok(server, path)).target.remaining, 18);
+    assert.deepEqual([(await ok(server, path)).target.remaining, (await ok(server, path)).target.availableAt],
+      [14, initialTime]);
 
     const startNext = async (status = 200) => {
       const response = await call(server, 'recovery', command(view, 'start', {
@@ -623,25 +629,45 @@ test('Похожие знаки N5 возобновляют v25, а пауза �
     };
     view = await startNext();
     assert.equal(view.version, currentVersion);
-    for (const item of old.slice(2)) {
-      assert.equal(view.question.id, item.id);
-      view = await apply(server, await answer(server, view, true), 'advance');
-    }
-    assert.equal((await ok(server, path)).target.remaining, 16);
+    assert.equal(view.question.id, old[2].id);
+    assert.equal(view.question.id, 'recovery-recheck-n5-basic-kana-pen');
+    assert.equal((await ok(server, path)).target.remaining, 11);
+    view = await apply(server, await apply(server, view, 'skip', { exerciseId: view.question.id }), 'advance');
+    assert.equal(view.question.id, old[3].id);
+    view = await apply(server, await answer(server, view, true), 'advance');
+    assert.deepEqual([(await ok(server, path)).target.remaining, (await ok(server, path)).target.availableAt],
+      [11, initialTime]);
+    view = await startNext();
+    assert.equal(view.question.id, 'recovery-recheck-n5-basic-kana-pen');
+    view = await apply(server, await answer(server, view, true), 'advance');
+    const skippedId = view.question.id;
+    assert.match(skippedId, /^q26-/u);
+    view = await apply(server, view, 'skip', { exerciseId: skippedId });
+    assert.equal(view.feedback.exerciseId, skippedId);
+    assert.equal(view.feedback.expected, undefined);
+    assert.equal(view.feedback.source, undefined);
+    view = await apply(server, view, 'advance');
+    assert.equal(view.step, 'complete');
+    assert.equal(view.history[0].attempts.at(-1).exerciseId, skippedId);
+    assert.ok(!JSON.stringify(view).includes('recovery-n5-kana-confusable-'));
+    await server.stop();
+    server = await at(initialTime);
+    view = await ok(server, path);
+    assert.equal(view.target.remaining, 16);
     const check = async (items, answerFor) => {
       for (const [index, item] of items.entries()) {
         if (index % 2 === 0) view = await startNext();
-        const { id, kind, prompt, ja } = item;
+        const { publicId: id, kind, prompt, ja } = item;
         assert.deepEqual(view.question, { id, level, topicId, kind, prompt, ja, practice: false });
         assert.match(view.question.id, /^q26-[0-9]{8}$/u);
         assert.ok(item.answers.every(expected =>
           ![view.question.id, view.question.prompt, view.question.ja].some(value => value.includes(expected))));
         if (item === fresh[0]) {
-          const refused = await call(server, 'tutor', { requestId: randomUUID(), exerciseId: item.id, intent: 'hint' });
+          const refused = await call(server, 'tutor', { requestId: randomUUID(), exerciseId: id, intent: 'hint' });
           assert.equal(refused.status, 404);
         }
         const response = answerFor(item);
-        view = await apply(server, view, 'answer', { exerciseId: item.id, answer: response });
+        view = await apply(server, view, 'answer', { exerciseId: id, answer: response });
         assert.equal(view.feedback.status, response === 'nn' ? 'incorrect' : 'correct');
         assert.equal(view.feedback.expected, item.answers[0]);
         view = await apply(server, view, 'advance');
@@ -670,7 +696,111 @@ test('Похожие знаки N5 возобновляют v25, а пауза �
     const exhausted = await startNext(409);
     assert.equal(exhausted.code, 'recovery_exhausted');
     const { recovery } = await ok(server, 'progress/export');
-    assert.deepEqual(recovery.sessions.map(({ version }) => version), [archived.version, ...Array(9).fill(currentVersion)]);
+    assert.deepEqual(recovery.sessions.map(({ version }) => version), [archived.version, ...Array(10).fill(currentVersion)]);
+  } finally {
+    await server?.stop();
+    await rm(profile, { recursive: true, force: true, maxRetries: 3 });
+  }
+});
+
+test('Открытая проба v26 ждёт своего срока, а переход в v27 сохраняет ответы и сопоставимые замеры', async () => {
+  const profile = await mkdtemp(join(tmpdir(), 'nihongo-n5-kana-v26-http-'));
+  const skillId = 'kana';
+  const level = 'N5';
+  const topicId = 'n5-kana-and-input';
+  const path = recoveryPath + skillId + '&' + new URLSearchParams({ level, topic: topicId });
+  const openedAt = '2026-12-10T12:00:00.000Z';
+  const release = '2026-12-11T12:00:00.000Z';
+  const knowledge = join(root, 'knowledge');
+  const course = loadCourse(join(root, 'public', 'course.json'));
+  const registry = loadSourceRegistry(join(knowledge, 'sources.json'));
+  const coverage = loadCourseCoverage(join(knowledge, 'coverage.json'), course, verifyCourseAssessment(course, registry));
+  const { editions } = loadRecoveryEditions(knowledge, coverage, registry);
+  const archive = editions.get('recovery-v26');
+  const read = archive.questions.get('recovery-n5-kana-confusable-read-ne');
+  const type = archive.questions.get(read.pairedProbeId);
+  // The transferred v26 SQLite state was created before paired questions had a waiting period.
+  const originalBank = { ...archive, questions: new Map([...archive.questions].map(([id, question]) =>
+    [id, { ...question, pairedProbeId: undefined }])) };
+  const start = { action: 'start', topicId, skillId, level };
+  const otherIds = [...archive.questions.values()].filter(item => item.topicId === topicId && item.skillId === skillId &&
+    item.id !== read.id && item.id !== type.id).map(item => item.id);
+  let server = await launchRecoveryAt(profile, openedAt);
+  try {
+    await server.stop();
+    {
+      using database = new DatabaseSync(join(profile, progressFilename));
+      const saved = openRecoveryProgress(database).record(skillId, archive.version, {
+        requestId: randomUUID(), expectedRevision: 0, signature: JSON.stringify(['start', level, null, topicId]),
+      }, (_, now) => applyRecoveryAction(originalBank, { skillId, seenIds: otherIds }, start, now), new Date(openedAt));
+      assert.equal(saved.state.exerciseId, read.id);
+    }
+
+    server = await launchRecoveryAt(profile, openedAt);
+    let view = await ok(server, path);
+    assert.equal(view.version, archive.version);
+    assert.equal(view.question.ja, 'こ【ね】こ');
+    assert.equal(view.question.id, read.publicId);
+    const oldRequest = command(view, 'answer', { exerciseId: read.id, answer: read.answers[0], activeAnswerMs: 2000 });
+    view = await ok(server, 'recovery', oldRequest);
+    assert.equal(view.feedback.exerciseId, read.publicId);
+    assert.equal(view.feedback.expected, 'ne');
+    const reopenedFeedback = await ok(server, path);
+    assert.equal(reopenedFeedback.step, 'feedback');
+    assert.deepEqual(reopenedFeedback.feedback, view.feedback);
+    assert.equal((await ok(server, 'n5-workload')).workload.checks.samples, 0);
+
+    await server.stop();
+    {
+      using database = new DatabaseSync(join(profile, progressFilename));
+      const saved = openRecoveryProgress(database).record(skillId, archive.version, {
+        requestId: randomUUID(), expectedRevision: view.revision, signature: JSON.stringify(['advance', null, null]),
+      }, (state, now) => applyRecoveryAction(originalBank, state, { skillId, action: 'advance' }, now), new Date(openedAt));
+      assert.equal(saved.state.exerciseId, type.id);
+    }
+
+    server = await launchRecoveryAt(profile, '2026-12-11T11:59:59.999Z');
+    view = await ok(server, path);
+    assert.equal(view.version, archive.version);
+    assert.equal(view.step, 'question');
+    assert.equal(view.revision, 3);
+    assert.equal(view.availableAt, release);
+    assert.equal(view.question, undefined);
+    const before = await ok(server, 'progress/export');
+    const early = await call(server, 'recovery', command(view, 'answer', { exerciseId: type.publicId, answer: 'ね' }));
+    assert.equal(early.status, 409);
+    assert.equal(early.data.code, 'recovery_waiting');
+    assert.deepEqual(await ok(server, 'progress/export'), before);
+
+    await server.stop();
+    server = await launchRecoveryAt(profile, release);
+    view = await ok(server, path);
+    assert.equal(view.revision, 3);
+    assert.equal(view.question.id, type.publicId);
+    assert.equal(view.availableAt, undefined);
+    const replay = await call(server, 'recovery', { ...oldRequest, attemptContext: view.attemptContext });
+    assert.equal(replay.status, 409);
+    assert.equal(replay.data.code, 'recovery_changed');
+    assert.equal(replay.data.feedback, undefined);
+    assert.deepEqual(await ok(server, 'progress/export'), before);
+    view = await apply(server, view, 'answer', { exerciseId: type.publicId, answer: 'ね', activeAnswerMs: 3000 });
+    assert.equal(view.feedback.status, 'correct');
+    view = await apply(server, view, 'advance');
+    assert.equal(view.step, 'complete');
+    assert.deepEqual(view.result.attempts.map(({ exerciseId }) => exerciseId), [read.publicId, type.publicId]);
+    assert.deepEqual(view.history[0].attempts, view.result.attempts);
+    const { recovery } = await ok(server, 'progress/export');
+    assert.deepEqual(recovery.sessions[0].attempts.map(({ exerciseId }) => exerciseId), [read.id, type.id]);
+    assert.equal(recovery.sessions[0].version, archive.version);
+    assert.deepEqual(recovery.events.filter(({ activeAnswerMs }) => activeAnswerMs).map(event => event.activeAnswerMs),
+      [2000, 3000]);
+    assert.equal((await ok(server, 'n5-workload')).workload.checks.samples, 1);
+    assert.equal((await ok(server, path)).target.remaining, 18);
+
+    const next = await apply(server, view, 'start', { level, topicId, version: view.startVersion, revision: view.startRevision });
+    assert.equal(next.version, currentVersion);
+    assert.equal(next.question.id, 'recovery-n5-hiragana-ne');
+    assert.equal((await ok(server, path)).target.remaining, 17);
   } finally {
     await server?.stop();
     await rm(profile, { recursive: true, force: true, maxRetries: 3 });

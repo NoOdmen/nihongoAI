@@ -239,12 +239,15 @@ export function mountRecovery(root, { skillId, preferredLevel, preferredTopic, p
   }
 
   function skillScreen(data) {
-    const title = {
+    const title = data.availableAt ? 'Пауза перед проверкой' : {
       intro: 'Начать проверку', unavailable: 'Доступность заданий', question: 'Проверочное задание',
       feedback: 'Результат задания', complete: 'Результаты проверки',
     }[data.step];
     let panel;
-    if (data.step === 'question') panel = questionScreen(data);
+    if (data.step === 'question') panel = data.availableAt
+      ? `<p>Проверка продолжится после паузы. Задание станет доступно ${date(data.availableAt)}.</p>
+        <div class="actions">${actButton('reload', 'Проверить доступность', 'outline')}</div>`
+      : questionScreen(data);
     else if (data.step === 'feedback') panel = feedbackScreen(data);
     else if (data.step === 'complete') panel = resultScreen(data);
     else panel = `${data.coveredLevels.length
@@ -340,6 +343,7 @@ export function mountRecovery(root, { skillId, preferredLevel, preferredTopic, p
         !Number.isSafeInteger(data.target.remaining) || data.target.remaining < 0 ||
         data.target.availableAt !== undefined && !Number.isFinite(Date.parse(data.target.availableAt)))) ||
         (data.targetTopic != null && !validTopic(data.targetTopic)) ||
+        (data.availableAt !== undefined && (data.step !== 'question' || !Number.isFinite(Date.parse(data.availableAt)))) ||
         (data.result?.targetTopic != null && !validTopic(data.result.targetTopic))) {
       throw new Error('Сервер вернул неполные данные о теме диагностики.');
     }

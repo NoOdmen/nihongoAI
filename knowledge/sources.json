@@ -4436,13 +4436,19 @@
                 {
                   "id": "groups",
                   "status": "verified",
-                  "position": { "kind": "json-pointer", "pointer": "/groups" },
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/groups"
+                  },
                   "sha256": "9e23069e7d4b3d6ed815de75dc180c681298959a4be826f7c1ac7d1268d22ec1"
                 },
                 {
                   "id": "articles",
                   "status": "verified",
-                  "position": { "kind": "json-pointer", "pointer": "/articles" },
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/articles"
+                  },
                   "sha256": "a6ab2aed96bf315d062a275f5baac4e295b7be15bbb058027820f8cb7aa2490d"
                 }
               ]
@@ -6815,8 +6821,8 @@
       "editions": [
         {
           "version": "recovery-n5-kana-confusable-forms-v1",
-          "locator": "knowledge/recovery-n5-kana-confusable-forms.json",
-          "sha256": "aad0e4b8cb264093c7d363aa68797d78a34085123a1510a5b83fd778de124295",
+          "locator": "knowledge/recovery-n5-kana-confusable-forms-v1.json",
+          "sha256": "7856d59a7d35982d49e64a69ba34dffed190079ddc5fd91fd19a67c5f6d04c1c",
           "rights": {
             "status": "approved",
             "evidence": "Авторские формулировки и набор слов NihongoAI для отдельной самостоятельной проверки знаков каны.",
@@ -6831,148 +6837,313 @@
               "status": "reviewed",
               "fragments": [
                 {
-                  "id": "q26-20982396",
+                  "id": "recovery-n5-kana-confusable-read-ne",
                   "status": "verified",
                   "position": {
                     "kind": "json-pointer",
                     "pointer": "/questions/0"
                   },
-                  "sha256": "7da5ab47ffe9507bd481c1d184d53e11a6b9362062343f67aa069b2a52b3d2f8"
+                  "sha256": "252291e8f048ce51f58d00ee06f4117c1e7b329885293b47e6e3a97953a51213"
                 },
                 {
-                  "id": "q26-69446917",
+                  "id": "recovery-n5-kana-confusable-read-re",
                   "status": "verified",
                   "position": {
                     "kind": "json-pointer",
                     "pointer": "/questions/1"
                   },
-                  "sha256": "705fbf898e794cfe1b7a237c38ee50ace9c597ca00327a08b9fb6b073618ac02"
+                  "sha256": "165ef8b354e2899f735e7b1e929fee241f2c084702445567a4311cb2763f2c5c"
                 },
                 {
-                  "id": "q26-33758379",
+                  "id": "recovery-n5-kana-confusable-read-nu",
                   "status": "verified",
                   "position": {
                     "kind": "json-pointer",
                     "pointer": "/questions/2"
                   },
-                  "sha256": "404bc0221f7bc8e5ed70478ecb6e23199c422de7028efd8a4d29d0d94e393c70"
+                  "sha256": "14db047883d5c485836bf7f0739d6990a9e1ba50237caddf9da707bdd9d3b887"
                 },
                 {
-                  "id": "q26-40026615",
+                  "id": "recovery-n5-kana-confusable-read-me",
                   "status": "verified",
                   "position": {
                     "kind": "json-pointer",
                     "pointer": "/questions/3"
                   },
-                  "sha256": "b2eec02d68b2239d86a8991da1dc38b27cba413594c7a53c50e17652fafb162a"
+                  "sha256": "217a34abb7869ce8b2e69cf941bca97edfce2345148fd25e2ef877b8c39c8251"
                 },
                 {
-                  "id": "q26-22407702",
+                  "id": "recovery-n5-kana-confusable-read-shi",
                   "status": "verified",
                   "position": {
                     "kind": "json-pointer",
                     "pointer": "/questions/4"
                   },
-                  "sha256": "3a9edab81212b9ba0af1df0ec767b80e605718e3d6198fe70cbd0602aa50ee6e"
+                  "sha256": "e76a387ef2d2e539c03200807a2ba10a6c57356b79b7bd7c57411f62205f28ca"
                 },
                 {
-                  "id": "q26-68886561",
+                  "id": "recovery-n5-kana-confusable-read-tsu",
                   "status": "verified",
                   "position": {
                     "kind": "json-pointer",
                     "pointer": "/questions/5"
                   },
-                  "sha256": "7fbe769f5bec8d65f0aa10f04a58ec8fd8884741af3536327f8d0ae751519f6d"
+                  "sha256": "98f0628538c070a1e64fe1ebae50f62499d9646ebeb7ee387edcd6fd2d6844a4"
                 },
                 {
-                  "id": "q26-28172488",
+                  "id": "recovery-n5-kana-confusable-read-so",
                   "status": "verified",
                   "position": {
                     "kind": "json-pointer",
                     "pointer": "/questions/6"
                   },
-                  "sha256": "85dc1f1b29ac70ab5a9aacc0bfa1a750325de2bd8f36d899f4542da0d19aba03"
+                  "sha256": "150a808a655c4b1d49cf78965e4c1e8fe43df95af82dfe12d2340995dc1f4c34"
                 },
                 {
-                  "id": "q26-26545496",
+                  "id": "recovery-n5-kana-confusable-read-n",
                   "status": "verified",
                   "position": {
                     "kind": "json-pointer",
                     "pointer": "/questions/7"
                   },
-                  "sha256": "31e220eddd248a568c900f007dc0cc26b27b9230322da1561b54351585a58f46"
+                  "sha256": "346243773933786c58dd827c3bf1f8179c6013a5cf9a37779d08da2b68aa20cd"
                 },
                 {
-                  "id": "q26-14587706",
+                  "id": "recovery-n5-kana-confusable-type-ne",
                   "status": "verified",
                   "position": {
                     "kind": "json-pointer",
                     "pointer": "/questions/8"
                   },
-                  "sha256": "ca6c31fc218b9cdc3d7524045e6f01d3d914658553115d5b6e4ae1cc41a5ae34"
+                  "sha256": "1cb3be641d771cb3bbbfd4345c080f8b67b4fe3335351afee18e86ff74422d90"
                 },
                 {
-                  "id": "q26-24710993",
+                  "id": "recovery-n5-kana-confusable-type-re",
                   "status": "verified",
                   "position": {
                     "kind": "json-pointer",
                     "pointer": "/questions/9"
                   },
-                  "sha256": "61e374f33a809d7cf9cca78b43e20561f31f29a191af790b898a4964c4746d7a"
+                  "sha256": "eea46d8a68c5ab55d699f33518ac5ad8abd4b84428201d171f4be75e4de996b5"
                 },
                 {
-                  "id": "q26-85097432",
+                  "id": "recovery-n5-kana-confusable-type-nu",
                   "status": "verified",
                   "position": {
                     "kind": "json-pointer",
                     "pointer": "/questions/10"
                   },
-                  "sha256": "6f24d348daa7702ef9b91b8b88a7055a2538fbab38d5b352735daa724e4b2ba1"
+                  "sha256": "de89406b80695341f9d5c4b104ff43b812f1780fa828e13278d057a627e350d3"
                 },
                 {
-                  "id": "q26-96833974",
+                  "id": "recovery-n5-kana-confusable-type-me",
                   "status": "verified",
                   "position": {
                     "kind": "json-pointer",
                     "pointer": "/questions/11"
                   },
-                  "sha256": "e1b792ccbc222e5a40d8f1236311b126e0cf52287fca3b7fa682bba7ac656f90"
+                  "sha256": "8b460317423cc5788f8965c09f8257948b48c9c3db180f31ce464ed5591709e8"
                 },
                 {
-                  "id": "q26-68442096",
+                  "id": "recovery-n5-kana-confusable-type-shi",
                   "status": "verified",
                   "position": {
                     "kind": "json-pointer",
                     "pointer": "/questions/12"
                   },
-                  "sha256": "ac2d5f71bfa4bca5a7f095e4136fdc98a1e00b94b783456a0cc3b8dedb5e69de"
+                  "sha256": "fe448e7511b699858a12a7dedab11ed31e5bd795145e410c840170a70ab22174"
                 },
                 {
-                  "id": "q26-11846750",
+                  "id": "recovery-n5-kana-confusable-type-tsu",
                   "status": "verified",
                   "position": {
                     "kind": "json-pointer",
                     "pointer": "/questions/13"
                   },
-                  "sha256": "3e54aad17c73ba8c8628bbef434d2536c86b8fa5cf4e39dd4f1e186190baa152"
+                  "sha256": "e5dca8a59eb625fcff7b1318fef896cc312536fba65a1233890bd4842d772ac1"
                 },
                 {
-                  "id": "q26-49620833",
+                  "id": "recovery-n5-kana-confusable-type-so",
                   "status": "verified",
                   "position": {
                     "kind": "json-pointer",
                     "pointer": "/questions/14"
                   },
-                  "sha256": "7795670508df2ecca7aee8971fc51ca44cd30f697e8077900f2c783c01b5a222"
+                  "sha256": "d66d7a067cf5e1302f4aacfe4a8111fec67c3a5ed95153965f3a6c0f1efe77ed"
                 },
                 {
-                  "id": "q26-18482892",
+                  "id": "recovery-n5-kana-confusable-type-n",
                   "status": "verified",
                   "position": {
                     "kind": "json-pointer",
                     "pointer": "/questions/15"
                   },
-                  "sha256": "a843e262233453efa201995ea1fea9d0d050d4dc6793ee5b7a533db2ffd21d16"
+                  "sha256": "0768b1140d7dcfb1bc0b04b8e193acbe8655d516ed864c21ab5d592e9af781b5"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "version": "recovery-n5-kana-confusable-forms-v2",
+          "locator": "knowledge/recovery-n5-kana-confusable-forms.json",
+          "sha256": "ca2f9fc40c162212e306ade6d9a2d6cb4a506f4b4531e30b200405bb36aa4484",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские формулировки и набор слов NihongoAI для отдельной самостоятельной проверки знаков каны.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n5",
+              "title": "Чтение и ввод похожих знаков каны",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-n5-kana-confusable-read-ne",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "f2085b40e7cafa68711f6582f7c7dd3792f7238a4347d04ed7bb3a5acfd50812"
+                },
+                {
+                  "id": "recovery-n5-kana-confusable-read-re",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "53c796ed149ba4239bea7a03051fef05db274e692b248bcb40b584e94201532a"
+                },
+                {
+                  "id": "recovery-n5-kana-confusable-read-nu",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "349d487dcfe36797c63d2281ef7aec00d6c211c126fc3d5c6f0f4b0f33ff3d75"
+                },
+                {
+                  "id": "recovery-n5-kana-confusable-read-me",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "e6e9306108467d34207333f8836a19bc3c2f98d90f9521373d505ecc5cadda37"
+                },
+                {
+                  "id": "recovery-n5-kana-confusable-read-shi",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/4"
+                  },
+                  "sha256": "3e1b42a81164e0d764476051afc77faf270c56d75d51e5851eeebbb4857117c5"
+                },
+                {
+                  "id": "recovery-n5-kana-confusable-read-tsu",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/5"
+                  },
+                  "sha256": "63930e2599815f86343c7da2b70bd738637cae81169d4dc2c618e3bc5b202269"
+                },
+                {
+                  "id": "recovery-n5-kana-confusable-read-so",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/6"
+                  },
+                  "sha256": "d2a3eec3c0d7119d03c24048e5ff114c523b72e829bed6d157e16ddb455d0366"
+                },
+                {
+                  "id": "recovery-n5-kana-confusable-read-n",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/7"
+                  },
+                  "sha256": "cbbdb4b01c9bc131a87d5cb2167eeddac0b653e332f1a7c0d32325ff7e974a61"
+                },
+                {
+                  "id": "recovery-n5-kana-confusable-type-re",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/8"
+                  },
+                  "sha256": "d6724fdfb4b3648d804854c5edf0f2f1112c65d958c87a1c52f35069457b052e"
+                },
+                {
+                  "id": "recovery-n5-kana-confusable-type-n",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/9"
+                  },
+                  "sha256": "f806d0e1d84f359a1d4de9d2dd2604aeb0d2dd684f11088d8a306f5d56a089b1"
+                },
+                {
+                  "id": "recovery-n5-kana-confusable-type-tsu",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/10"
+                  },
+                  "sha256": "2c5fe38d652df3cbd930f5de72112280d4a99e075c569df40fbe8c460af31e3a"
+                },
+                {
+                  "id": "recovery-n5-kana-confusable-type-me",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/11"
+                  },
+                  "sha256": "2400332e503986379e3f7dd5fdc538c369c550d4a51933873853a3f33a27dc62"
+                },
+                {
+                  "id": "recovery-n5-kana-confusable-type-so",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/12"
+                  },
+                  "sha256": "d101f94f3d6ce75d8f59bb1a9be22f76c371c1a3b75dd4790064acc82811b4e9"
+                },
+                {
+                  "id": "recovery-n5-kana-confusable-type-ne",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/13"
+                  },
+                  "sha256": "840bb49314949c3b74d27262156602b8c94c6e29f677459c8491bc87f307ce38"
+                },
+                {
+                  "id": "recovery-n5-kana-confusable-type-shi",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/14"
+                  },
+                  "sha256": "4ed1d638662b99fd442f8c56189bfd933ccd5036054718f5cb0b1fca19f98b4a"
+                },
+                {
+                  "id": "recovery-n5-kana-confusable-type-nu",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/15"
+                  },
+                  "sha256": "d34d52b019d8c3cc7f0597934b6b3a15acd90fbc1eb63e850941835b36c7d34f"
                 }
               ]
             }
