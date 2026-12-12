@@ -22,9 +22,14 @@ const purpose = 'n4-entry';
 const homePath = 'study-plan?mode=today&home=1';
 const recoveryPanel = page => page.locator('#recovery-workspace .recovery-panel');
 const practicePanel = page => page.locator('#recovery-practice-workspace');
+const preparationPanel = page => page.locator('#lesson-preparation');
+const preparationAction = (page, action) => preparationPanel(page).locator(`[data-preparation-action="${action}"]`);
 const submitCheck = page => recoveryPanel(page).locator('[data-recovery-form="answer"] button[type="submit"]');
 const practicePath = id => 'recovery-practice?block=' + encodeURIComponent(id);
 const practiceHash = id => '#/recovery-practice/' + encodeURIComponent(id) + '?from=course';
+const preparationPath = topic => 'lesson-preparation?topic=' + encodeURIComponent(topic);
+const preparationHash = step => '#/lesson-preparation/' + encodeURIComponent(step.topicId) +
+  '?origin=' + encodeURIComponent(practiceHash(step.blockId));
 const checkQuery = ({ skillId, level, topicId, purpose }) => new URLSearchParams({
   level, topic: topicId, ...(purpose ? { purpose } : {}),
 });
@@ -33,9 +38,9 @@ const checkHash = scope => '#/recovery/' + encodeURIComponent(scope.skillId) + '
 const errors = [];
 let server, browser;
 
-async function api(path, body) {
+async function api(path, body, method = 'POST') {
   const response = await fetch(server.url + '/api/' + path, body && {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+    method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
   });
   const result = await response.json();
   assert.equal(response.status, 200, path + ' · ' + JSON.stringify(result).slice(0, 250));
@@ -57,7 +62,8 @@ function waitForCheck(page, scope) {
 }
 
 async function newPage(viewport) {
-  const context = await browser.newContext({ viewport, serviceWorkers: 'block' });
+  const touch = viewport.width === 320;
+  const context = await browser.newContext({ viewport, hasTouch: touch, isMobile: touch, serviceWorkers: 'block' });
   const page = await context.newPage();
   page.setDefaultTimeout(15000);
   page.on('pageerror', error => errors.push(error.stack ?? error.message));
@@ -68,7 +74,7 @@ async function homeAction(page, href) {
   const url = server.url + '/#/';
   if (page.url() === url) await page.reload();
   else await page.goto(url);
-  const action = page.locator('#home-next-step a[href="' + href + '"]');
+  const action = page.locator('#home-next-step a.button.primary[href="' + href + '"]');
   await action.waitFor();
   return action;
 }
@@ -91,8 +97,60 @@ async function assertText(locator, expected) {
   assert.equal(await locator.textContent(), expected);
 }
 
-async function fillAnswer(area, question) {
-  const answer = question.answers[0];
+async function activate(page, target) {
+  if (page.viewportSize().width === 320) await target.tap();
+  else await target.click();
+}
+
+async function openPreparation(page, step, surface = 'home') {
+  const href = preparationHash(step);
+  const touch = page.viewportSize().width === 320;
+  let link;
+  if (surface === 'today') {
+    await page.goto(server.url + '/#/today');
+    link = page.locator(`[data-today-primary][href="${href}"]`);
+    await link.waitFor();
+  } else {
+    link = await homeAction(page, href);
+  }
+  const { phase, action } = step.preparation;
+  const label = phase === 'kanji' ? 'кандзи' : 'слов';
+  const name = action === 'resume' ? 'Продолжить изучение ' + label :
+    phase === 'kanji' ? 'Изучить кандзи' : 'Изучить слова';
+  await link.and(page.getByRole('link', { name, exact: true })).waitFor();
+  if (touch) await mobileLayout(page, link);
+  await activate(page, link);
+  await preparationPanel(page).getByRole('heading', { name: phase === 'kanji' ? 'Кандзи' : 'Слова', exact: true }).waitFor();
+  assert.equal(new URL(page.url()).hash, href);
+}
+
+async function pressPreparation(page, command, status = 200) {
+  if (command === 'skip-phase') await activate(page, preparationAction(page, 'skip-phase'));
+  const response = waitForPost(page, 'lesson-preparation', command);
+  await activate(page, preparationAction(page, command === 'skip-phase' ? 'confirm-skip' : command));
+  const saved = await response;
+  assert.equal(saved.status(), status, command);
+  await page.locator('#lesson-preparation[aria-busy="false"]').waitFor();
+  return saved.json();
+}
+
+async function selectEntry({ path, previousLevel, target }) {
+  const { profileId, attemptContext, learningEntry: previousEntry } = await api('session');
+  return api('learning-entry', { profileId, attemptContext, previousEntry, path, previousLevel,
+    ...(target ? { target } : {}) }, 'PUT');
+}
+
+async function assertPreparationStep(original, phase, action) {
+  const { steps: [step] } = await api(homePath);
+  assert.ok(step, original.blockId);
+  const coordinates = ({ kind, skillId, blockId, topicId, level, purpose, action }) =>
+    [kind, skillId, blockId, topicId, level, purpose, action];
+  assert.deepEqual(coordinates(step), coordinates(original));
+  assert.deepEqual(step.preparation, { phase, action });
+  return step;
+}
+
+async function fillAnswer(area, question, answer = question.answers[0]) {
   if (question.kind === 'choice') {
     await area.getByRole('radio', { name: answer, exact: true }).check();
   } else {
@@ -137,18 +195,21 @@ async function completePracticeByApi(block, profileId) {
   assert.equal(result.feedback.status, 'correct', block.id);
 }
 
-async function completePracticeInBrowser(page, block) {
+async function answerPracticeInBrowser(page, block, { answer, status = 'correct' } = {}) {
   const panel = practicePanel(page);
   await assertText(panel.locator('#recovery-practice-title'), block.title);
   await panel.locator('[data-practice-action="start"]').click();
   await assertText(panel.locator('#recovery-practice-prompt'), block.exercise.prompt);
-  await fillAnswer(panel, block.exercise);
+  await fillAnswer(panel, block.exercise, answer);
   const saved = waitForPost(page, practicePath(block.id));
   await panel.locator('[data-recovery-practice-answer] button[type="submit"]').click();
   const response = await saved;
   assert.equal(response.status(), 200);
-  assert.equal((await response.json()).feedback.status, 'correct');
-  await assertText(panel.locator('.feedback-title'), 'Верно');
+  const result = await response.json();
+  assert.equal(result.feedback.status, status);
+  if (status === 'correct') await assertText(panel.locator('.feedback-title'), 'Верно');
+  else await panel.locator('.feedback.incorrect').waitFor();
+  return result;
 }
 
 try {
@@ -213,8 +274,31 @@ try {
   const { steps: [lessonStep] } = await api(homePath);
   assert.deepEqual([lessonStep.kind, lessonStep.action, lessonStep.topicId, lessonStep.blockId],
     ['recovery-practice', 'course', lesson13, lessonBlocks[0].id]);
-  await (await homeAction(desktop, practiceHash(lessonStep.blockId))).click();
-  await completePracticeInBrowser(desktop, lessonBlocks[0]);
+  const lesson13Start = await assertPreparationStep(lessonStep, 'words', 'start');
+  await openPreparation(desktop, lesson13Start);
+  const lesson13Card = await pressPreparation(desktop, 'next');
+  assert.equal(lesson13Card.position, 2);
+  await assertPreparationStep(lessonStep, 'words', 'resume');
+
+  // An older client can already have an answer saved at the ordinary practice URL.
+  const grammar13 = lessonBlocks[0];
+  const grammar13Href = practiceHash(grammar13.id);
+  await desktop.goto(server.url + '/' + grammar13Href);
+  const wrong = grammar13.exercise.options.find(option => !grammar13.exercise.answers.includes(option));
+  assert.ok(wrong);
+  const previous = await answerPracticeInBrowser(desktop, grammar13, { answer: wrong, status: 'incorrect' });
+  const { steps: [legacyStep] } = await api(homePath);
+  assert.equal(legacyStep.blockId, grammar13.id);
+  assert.equal(legacyStep.preparation, undefined);
+  const legacyLink = await homeAction(mobile, grammar13Href);
+  await mobileLayout(mobile, legacyLink);
+  await legacyLink.tap();
+  await practicePanel(mobile).locator('.feedback.incorrect').waitFor();
+  assert.equal(new URL(mobile.url()).hash, grammar13Href);
+  const resumedPractice = await api(practicePath(grammar13.id));
+  assert.equal(resumedPractice.attemptRevision, previous.attemptRevision);
+  assert.deepEqual(resumedPractice.feedback, previous.feedback);
+  await answerPracticeInBrowser(mobile, grammar13);
   for (const block of lessonBlocks.slice(1)) {
     const { steps: [step] } = await api(homePath);
     assert.deepEqual([step?.kind, step?.topicId, step?.blockId], ['recovery-practice', lesson13, block.id]);
@@ -225,6 +309,7 @@ try {
   const { steps: [entryReading] } = await api(homePath);
   assert.deepEqual([entryReading.kind, entryReading.action, entryReading.skillId, entryReading.level, entryReading.purpose],
     ['recovery-check', 'start', 'reading', 'N5', purpose]);
+  assert.equal(entryReading.preparation, undefined);
   await (await homeAction(desktop, checkHash(entryReading))).click();
   const desktopPanel = recoveryPanel(desktop);
   await desktopPanel.locator('[data-recovery-form="target"] button[type="submit"]').click();
@@ -303,6 +388,7 @@ try {
     const { steps: [scope] } = await api(homePath);
     assert.deepEqual([scope.kind, scope.action, scope.skillId, scope.purpose],
       ['recovery-check', 'start', skillId, purpose]);
+    assert.equal(scope.preparation, undefined);
     const preview = await api(checkPath(scope));
     const active = await checkAction(scope, preview, 'start', { topicId: scope.topicId, level: scope.level, purpose });
     const exercise = assertIndependent(active, scope, recoveryBank);
@@ -317,11 +403,68 @@ try {
     ['recovery-practice', 'course', 'N4', purpose]);
   assert.ok(nextPosition.topicIds.includes(n4Step.topicId), n4Step.topicId);
   assert.equal(recoveryBank.topics.get(n4Step.topicId).level, 'N4');
-  const startN4 = await homeAction(desktop, practiceHash(n4Step.blockId));
-  assert.match(await startN4.innerText(), /Начать N4/u);
-  await startN4.click();
   const n4Block = recoveryPractice.blocks.get(n4Step.blockId);
-  await completePracticeInBrowser(desktop, n4Block);
+  assert.equal(n4Block.skillId, 'grammar');
+  const grammarHref = practiceHash(n4Block.id);
+  const grammarBefore = await api(practicePath(n4Block.id));
+  const progressBefore = await api('progress/export');
+
+  const wordsStart = await assertPreparationStep(n4Step, 'words', 'start');
+  await openPreparation(desktop, wordsStart, 'today');
+  const words = await pressPreparation(desktop, 'next');
+  assert.deepEqual([words.phase, words.step, words.position], ['words', 'study', 2]);
+
+  await selectEntry({ path: 'returning', previousLevel: 'N4', target: { topicId: n4Step.topicId, skillId: 'grammar' } });
+  const { steps: [manual] } = await api(homePath);
+  assert.deepEqual([manual.kind, manual.action, manual.topicId, manual.skillId, manual.preparation],
+    ['recovery-check', 'start', n4Step.topicId, 'grammar', undefined]);
+  await (await homeAction(mobile, checkHash(manual))).tap();
+  await mobilePanel.locator('[data-recovery-form="target"] button[type="submit"]').waitFor();
+  assert.equal(new URL(mobile.url()).hash, checkHash(manual));
+  await selectEntry({ path: 'beginner', previousLevel: null });
+
+  const wordsResume = await assertPreparationStep(n4Step, 'words', 'resume');
+  await openPreparation(mobile, wordsResume);
+  await preparationPanel(mobile).getByText(`Карточка ${words.position} из ${words.total}`, { exact: true }).waitFor();
+  assert.deepEqual(await api(preparationPath(n4Step.topicId)), words);
+  const kanji = await pressPreparation(mobile, 'skip-phase');
+  assert.deepEqual([kanji.phase, kanji.step, kanji.position], ['kanji', 'study', 1]);
+  assert.equal(kanji.stats.answered, 0);
+  assert.equal(kanji.stats.correct, 0);
+  assert.ok(kanji.stats.skipped > 0);
+
+  // The desktop still has the word card and cannot advance the newly selected kanji phase.
+  const stalePreparation = await pressPreparation(desktop, 'next', 409);
+  assert.equal(stalePreparation.code, 'preparation_changed');
+  await preparationPanel(desktop).getByRole('heading', { name: 'Кандзи', exact: true }).waitFor();
+  assert.deepEqual(await api(preparationPath(n4Step.topicId)), kanji);
+  const kanjiResume = await assertPreparationStep(n4Step, 'kanji', 'resume');
+  await openPreparation(mobile, kanjiResume, 'today');
+  const summary = await pressPreparation(mobile, 'skip-phase');
+  assert.deepEqual([summary.phase, summary.step, summary.stats.correct, summary.stats.answered], ['complete', 'summary', 0, 0]);
+  assert.ok(summary.stats.skipped > kanji.stats.skipped);
+  const { steps: [afterPreparation] } = await api(homePath);
+  assert.equal(afterPreparation.blockId, n4Block.id);
+  assert.equal(afterPreparation.preparation, undefined);
+
+  const next = preparationPanel(mobile).getByRole('link', { name: 'Перейти к грамматике', exact: true });
+  assert.equal(await next.getAttribute('href'), grammarHref);
+  await mobileLayout(mobile, next);
+  await next.tap();
+  await assertText(practicePanel(mobile).locator('#recovery-practice-title'), n4Block.title);
+  assert.equal(new URL(mobile.url()).hash, grammarHref);
+  await practicePanel(mobile).locator('[data-practice-action="start"]').waitFor();
+  const grammarAfter = await api(practicePath(n4Block.id));
+  assert.equal(grammarAfter.attemptRevision, grammarBefore.attemptRevision);
+  assert.deepEqual(grammarAfter.feedback, grammarBefore.feedback);
+  const progressAfter = await api('progress/export');
+  for (const section of ['attempts', 'recovery', 'recoveryPractice']) {
+    assert.deepEqual(progressAfter[section], progressBefore[section], section);
+  }
+  console.log('Урок 14 открыл слова и кандзи с дневного плана. ПК и экран 320 px продолжили те же карточки. Пропуски вернули в исходную грамматику без зачёта.');
+
+  await (await homeAction(desktop, grammarHref)).click();
+  await answerPracticeInBrowser(desktop, n4Block);
 
   const n4Scope = { skillId: n4Step.skillId, level: n4Step.level, topicId: n4Step.topicId };
   await practicePanel(desktop).locator('a[href="' + checkHash(n4Scope) + '"]').click();
@@ -340,8 +483,81 @@ try {
   assert.equal(mobileN4View.status(), 200);
   assert.deepEqual(questionPosition(await mobileN4View.json()), questionPosition(freshN4));
   assert.deepEqual(await api('progress/export'), beforeN4Handoff);
-  assert.deepEqual(errors, []);
   console.log('Входные пробы открывают N4. Самостоятельная проба N4 отличается от практики и возобновляется на телефоне по адресу пробы.');
+
+  // An open independent check takes priority over preparation on the next topic.
+  let probe = freshN4;
+  for (let index = 0; index < freshN4.progress.limit && probe.step === 'question'; index++) {
+    const item = assertIndependent(probe, n4Scope, recoveryBank);
+    const checked = await checkAction(n4Scope, probe, 'answer', { exerciseId: item.id, answer: item.answers[0] });
+    assert.equal(checked.feedback.status, 'correct');
+    probe = await checkAction(n4Scope, checked, 'advance');
+  }
+  assert.equal(probe.step, 'complete');
+
+  const lesson14Blocks = routeFor(n4Step.topicId);
+  const listening14 = lesson14Blocks.at(-1);
+  assert.equal(listening14.skillId, 'listening');
+  for (const block of lesson14Blocks.slice(1, -1)) {
+    assert.ok(!block.exercise.audio && !block.exercise.spoken, block.id);
+    await completePracticeByApi(block, profileId);
+  }
+  const [grammar15] = routeFor('n4-permission-and-state');
+  assert.equal(grammar15.skillId, 'grammar');
+  const beforeMedia = await api('progress/export');
+  const listeningView = await api(practicePath(listening14.id));
+  const preparationBeforeMedia = await api(preparationPath(grammar15.topicId));
+  assert.equal(listeningView.feedback, null);
+  assert.equal(preparationBeforeMedia.revision, 0);
+
+  await mobile.goto(server.url + '/#/sensei/session?minutes=20&remaining=7');
+  const mediaLink = mobile.locator(`[data-sensei-session-next][href^="${practiceHash(listening14.id)}&"]`);
+  await mediaLink.waitFor();
+  await mobileLayout(mobile, mediaLink);
+  await mediaLink.tap();
+  const mediaPanel = practicePanel(mobile);
+  await assertText(mediaPanel.locator('#recovery-practice-title'), listening14.title);
+  const mediaBudget = new URLSearchParams(new URL(mobile.url()).hash.split('?')[1]);
+  assert.deepEqual([mediaBudget.get('session'), mediaBudget.get('remaining')], ['20', '7']);
+  assert.ok(mediaBudget.get('run') && mediaBudget.get('step'));
+  await mediaPanel.locator('[data-practice-action="start"]').tap();
+  await assertText(mediaPanel.locator('#recovery-practice-prompt'), listening14.exercise.prompt);
+
+  const audioUrl = server.url + listeningView.block.exercise.audio.url;
+  await mobile.route(audioUrl, route => route.abort());
+  const failedAudio = mobile.waitForEvent('requestfailed', { predicate: request => request.url() === audioUrl });
+  await mediaPanel.locator('[data-recovery-audio-action="play"]').tap();
+  await failedAudio;
+  await mediaPanel.getByText('Не удалось воспроизвести запись. Попробуйте ещё раз или пропустите задание.', { exact: true }).waitFor();
+  assert.equal(await mediaPanel.locator('[data-recovery-practice-answer] button[type="submit"]').isDisabled(), true);
+  assert.deepEqual(await api('progress/export'), beforeMedia);
+
+  const skipMedia = mediaPanel.getByRole('link', { name: 'Пропустить · Изучить слова', exact: true });
+  await mobileLayout(mobile, skipMedia);
+  const nextHref = await skipMedia.getAttribute('href');
+  const [nextPath, nextQuery] = nextHref.split('?');
+  assert.equal(nextPath, '#/lesson-preparation/' + grammar15.topicId);
+  const params = new URLSearchParams(nextQuery);
+  assert.deepEqual([...params.keys()], ['origin']);
+  const [originPath, originQuery] = params.get('origin').split('?');
+  assert.equal(originPath, practiceHash(grammar15.id).split('?')[0]);
+  assert.deepEqual(Object.fromEntries(new URLSearchParams(originQuery)), Object.fromEntries(mediaBudget));
+
+  await skipMedia.tap();
+  await preparationPanel(mobile).getByRole('heading', { name: 'Слова', exact: true }).waitFor();
+  assert.equal(new URL(mobile.url()).hash, nextHref);
+  const senseiBack = mobile.getByRole('link', { name: 'К занятию Sensei', exact: true });
+  await mobileLayout(mobile, senseiBack);
+  const [backPath, backQuery] = (await senseiBack.getAttribute('href')).split('?');
+  const backBudget = new URLSearchParams(backQuery);
+  assert.equal(backPath, '#/sensei/session');
+  assert.deepEqual([backBudget.get('minutes'), backBudget.get('remaining'), backBudget.get('run')],
+    ['20', '7', mediaBudget.get('run')]);
+  assert.deepEqual(await api(preparationPath(grammar15.topicId)), preparationBeforeMedia);
+  assert.deepEqual(await api('progress/export'), beforeMedia);
+  await mobile.unroute(audioUrl);
+  assert.deepEqual(errors, []);
+  console.log('На 320 px сбой аудио в уроке 14 ведёт к словам урока 15. Остаток Sensei и история прогресса сохранены.');
 } finally {
   await browser?.close();
   await server?.stop();
