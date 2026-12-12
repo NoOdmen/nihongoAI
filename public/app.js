@@ -53,6 +53,7 @@ const conversationReviewLinks = {
 };
 
 let course;
+let serverBuild;
 let state;
 let questions;
 let route = { page: 'home' };
@@ -8023,6 +8024,8 @@ function renderOffline(focus) {
     <section class="memory-card offline-preparation" aria-label="Подготовка офлайн-набора">
       <p><strong>${connected}</strong></p>
       ${profile}
+      ${serverBuild && offline.connected ? `<details class="meta"><summary>Сборка сервера · ${escape(serverBuild.version)}</summary>
+        <p>SHA-256 по манифесту</p><code style="overflow-wrap:anywhere">${escape(serverBuild.buildId)}</code></details>` : ''}
       ${offline.pack ? `<p>Набор подготовлен ${cardTime(offline.pack.preparedAt)}</p>` : '<p>Офлайн-набор ещё не подготовлен.</p>'}
       ${offline.profileId === null && offline.connected ? '<p>Подготовка набора доступна в локальном профиле.</p>' : ''}
       ${offline.otherProfile ? '<p>На этом устройстве есть набор другого профиля. Его оценки сохраняются отдельно.</p>' : ''}
@@ -8116,6 +8119,7 @@ function loadAppSession() {
     const profileId = data.profileId ?? null;
     const profileChanged = Boolean(course) && offline.profileId !== profileId;
     if (retiredAttemptContexts.has(data.attemptContext)) return offline.profileId;
+    serverBuild = data.build ?? null;
     const nextDraftVersion = typeof data.draftCourseVersion === 'string' ? data.draftCourseVersion : null;
     const courseChanged = Boolean(course) && nextDraftVersion !== draftCourseVersion;
     const showNewSession = !course || profileChanged || courseChanged;

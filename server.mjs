@@ -59,8 +59,11 @@ import { createTutorShadow } from './lib/tutor-shadow.mjs';
 import { createHybridTutor } from './lib/tutor-hybrid.mjs';
 import { orderCourseTopics, requiredCourseTopics } from './lib/minna-sequence.mjs';
 
+import { readBuildIdentity } from './lib/build-identity.mjs';
 const publicDir = join(import.meta.dirname, 'public');
 const { version } = JSON.parse(readFileSync(join(import.meta.dirname, 'package.json'), 'utf8'));
+const build = readBuildIdentity(import.meta.dirname);
+if (build && build.version !== version) throw new Error('Версия манифеста сборки не совпадает с package.json.');
 const {
   course, assessmentSources, coverage, libraryGrammar, libraryReadingPractice, publishedCoverage,
   recoveryBank, recoveryEditions, recoveryPractice, recoveryVariants, recoveryPrerequisites, recoveryAudioAssets,
@@ -275,7 +278,7 @@ function json(response, status, data) {
 async function reportReadiness(response) {
   try {
     if (await progress.isReady()) {
-      json(response, 200, { status: 'ready', version });
+      json(response, 200, { status: 'ready', version, ...(build && { buildId: build.buildId }) });
       return;
     }
   } catch (error) {
@@ -3255,6 +3258,7 @@ const server = createServer(async (request, response) => {
       const profileId = progress.profileId?.();
       json(response, 200, {
         course: publicCourse(course), ...await attemptSnapshot(),
+        ...(build && { build }),
         ...(profileId ? { profileId } : {}),
         ...(progress.lessonRouteProgress ? { guidedLessonIds: [...lessonRoutes.keys()] } : {}),
         ...(progress.answerDrafts ? { draftCourseVersion: course.version } : {}),
