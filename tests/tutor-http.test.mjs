@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
+import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -91,6 +92,84 @@ test('параллельные тайм-ауты соблюдают условн
     assert.equal((await studyState(server)).attempts, 0);
   } finally {
     if (server) await server.stop();
+    await rm(data, { force: true, recursive: true, maxRetries: 3 });
+  }
+});
+
+test('режим qwen-shadow работает через HTTP с локальным двойником и выдаёт авторскую подсказку сразу', async () => {
+  const data = await mkdtemp(join(tmpdir(), 'nihongo-tutor-shadow-'));
+  const model = 'qwen3.5:4b';
+  const digest = 'd8b0f5e9760cd1682034f292d7ef72ec46f432149be0df7574bf2d6e92e38c04';
+  const generation = Promise.withResolvers();
+  const responseGate = Promise.withResolvers();
+  const calls = [];
+  async function exported(server) {
+    const response = await fetch(server.url + '/api/progress/export');
+    assert.equal(response.status, 200);
+    return response.json();
+  }
+  const ollama = createServer(async (request, response) => {
+    calls.push(request.url);
+    response.setHeader('content-type', 'application/json');
+    if (request.url === '/api/tags') {
+      response.end(JSON.stringify({ models: [{ name: model, model, digest }] }));
+    } else if (request.url === '/api/show') {
+      response.end(JSON.stringify({ capabilities: ['completion'] }));
+    } else if (request.url === '/api/generate') {
+      let payload = '';
+      request.setEncoding('utf8');
+      for await (const chunk of request) payload += chunk;
+      generation.resolve(payload);
+      await responseGate.promise;
+      response.end(JSON.stringify({ model, done: true, done_reason: 'stop', response: '{"id":"meeting-time"}' }));
+    } else {
+      response.writeHead(404).end();
+    }
+  });
+  let server;
+  try {
+    await new Promise(resolve => ollama.listen(0, '127.0.0.1', resolve));
+    const env = { NIHONGO_TUTOR_OLLAMA_PORT: String(ollama.address().port) };
+    server = await launch(root, data, '0', 'qwen-shadow', env);
+    const before = await studyState(server);
+    const historyBefore = await exported(server);
+    const input = { ...hint(), exerciseId: 'meeting-plans-time' };
+    const result = await ask(server, input);
+    assert.equal(result.status, 200);
+    assert.equal(result.body.source, 'local');
+    assert.equal(result.body.reason, 'local');
+    assert.match(result.body.text, /во сколько/u);
+    const { promise: evidence, reject } = generation;
+    const deadline = setTimeout(reject, 3000, new Error('Вызов до тестового Ollama не дошёл.'));
+    let payload;
+    try { payload = JSON.parse(await evidence); }
+    finally { clearTimeout(deadline); }
+    assert.equal(payload.model, model);
+    assert.equal(payload.keep_alive, 0);
+    assert.doesNotMatch(payload.prompt, /に|で/u);
+    assert.equal(payload.prompt.includes(input.requestId), false);
+    assert.equal(payload.prompt.includes(result.body.text), false);
+    assert.deepEqual(await ask(server, input), result);
+    assert.equal((await ask(server, { ...input, intent: 'explain' })).status, 409);
+    assert.equal((await ask(server, { ...input, answer: 'личные данные' })).status, 400);
+    assert.deepEqual(await studyState(server), before);
+    assert.deepEqual(await exported(server), historyBefore);
+    responseGate.resolve();
+
+    await server.stop();
+    server = await launch(root, data, '0', 'qwen-shadow', env);
+    assert.deepEqual(await ask(server, input), result);
+    assert.deepEqual(await studyState(server), before);
+    assert.deepEqual(await exported(server), historyBefore);
+    assert.deepEqual(calls, ['/api/tags', '/api/show', '/api/generate']);
+    const [receipt] = receipts(data);
+    assert.equal(receipt.chargedUnits, 0);
+    assert.deepEqual(JSON.parse(receipt.resultJson), result);
+  } finally {
+    responseGate.resolve();
+    if (server) await server.stop();
+    ollama.closeAllConnections();
+    await new Promise(resolve => ollama.close(resolve));
     await rm(data, { force: true, recursive: true, maxRetries: 3 });
   }
 });
