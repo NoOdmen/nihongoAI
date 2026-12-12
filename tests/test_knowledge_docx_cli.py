@@ -70,7 +70,7 @@ class KnowledgeDocxCliTest(unittest.TestCase):
             self.assertEqual(invoke('retry', job_id)['status'], 'queued')
             work = invoke('work')
             self.assertEqual(work['jobId'], job_id)
-            self.assertEqual(work['report']['extractorVersion'], 'knowledge-docx-v1')
+            self.assertEqual(work['report']['extractorVersion'], 'knowledge-docx-v2')
             self.assertEqual(work['report']['fragmentCount'], 2)
             inspection = invoke('inspect', source_id)
             self.assertEqual([(fragment['text'], fragment['position']) for fragment in inspection['fragments']], [

@@ -10,7 +10,7 @@ from xml.etree.ElementTree import TreeBuilder
 from xml.parsers import expat
 
 
-EXTRACTOR_VERSION = 'knowledge-docx-v1'
+EXTRACTOR_VERSION = 'knowledge-docx-v2'
 MAX_SOURCE_BYTES = 16 * 1024 * 1024
 MAX_PACKAGE_BYTES = 64 * 1024 * 1024
 MAX_ARCHIVE_ENTRIES = 2048
@@ -40,7 +40,18 @@ MATH_NAMESPACES = (
     '{http://schemas.openxmlformats.org/officeDocument/2006/math}',
     '{http://purl.oclc.org/ooxml/officeDocument/math}',
 )
-ALTERNATE_CONTENT = '{http://schemas.openxmlformats.org/markup-compatibility/2006}AlternateContent'
+COMPATIBILITY = '{http://schemas.openxmlformats.org/markup-compatibility/2006}'
+ALTERNATE_CONTENT = COMPATIBILITY + 'AlternateContent'
+DRAWING = '{http://schemas.openxmlformats.org/drawingml/2006/main}'
+WORD_DRAWING = '{http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing}'
+WORD_SHAPE = '{http://schemas.microsoft.com/office/word/2010/wordprocessingShape}'
+WORD_GROUP = '{http://schemas.microsoft.com/office/word/2010/wordprocessingGroup}'
+VML = '{urn:schemas-microsoft-com:vml}'
+TEXT_BOX_CONTAINERS = frozenset({WORD_SHAPE + 'txbx', VML + 'textbox'})
+SHAPE_CONTAINERS = TEXT_BOX_CONTAINERS | frozenset({
+    WORD_DRAWING + 'anchor', WORD_DRAWING + 'inline', DRAWING + 'graphic', DRAWING + 'graphicData',
+    WORD_GROUP + 'wgp', WORD_SHAPE + 'wsp', VML + 'group', VML + 'shape', VML + 'rect',
+})
 ZIP_END = struct.Struct('<4s4H2LH')
 XML_NAME_SEPARATOR = '\x1f'
 
@@ -63,6 +74,10 @@ TEXT_CONTROLS = {'tab': '\t', 'ptab': '\t', 'br': '\n', 'cr': '\n', 'noBreakHyph
 
 def issue(code, paragraph=None):
     return {'code': code} if paragraph is None else {'code': code, 'paragraph': paragraph}
+
+
+def has_text(value):
+    return bool(value.replace('\ufeff', '').strip())
 
 
 class RejectedDocument(Exception):
@@ -248,11 +263,48 @@ class DocumentText:
             return 'docx_unsupported_inline_content'
         return STORY_MARKERS.get(name)
 
-    def inline_text(self, element):
+    def shape_text_boxes(self, element):
+        for child in element:
+            if child.tag in SHAPE_CONTAINERS:
+                yield from self.shape_text_boxes(child)
+            elif element.tag in TEXT_BOX_CONTAINERS and child.tag == self.namespace + 'txbxContent':
+                yield child
+
+    def text_boxes(self, element):
+        if self.word_name(element) in ('drawing', 'pict'):
+            return list(self.shape_text_boxes(element))
+        if element.tag == ALTERNATE_CONTENT:
+            branches = element.findall(COMPATIBILITY + 'Choice') + element.findall(COMPATIBILITY + 'Fallback')
+            for branch in branches:
+                boxes = [box for child in branch if self.word_name(child) in ('drawing', 'pict')
+                         for box in self.shape_text_boxes(child)]
+                if boxes:
+                    return boxes
+        return []
+
+    def boxed_paragraphs(self, element, note):
+        for child in element:
+            name = self.word_name(child)
+            if name == 'p':
+                text = ''.join(self.inline_text(child, note))
+                if has_text(text):
+                    yield text
+            elif name in BLOCK_CONTAINERS:
+                yield from self.boxed_paragraphs(child, note)
+            elif reason := self.omitted(child, name):
+                note(reason, self.paragraph)
+
+    def inline_text(self, element, note, read_boxes=False):
         name = self.word_name(element)
         reason = self.omitted(element, name)
         if reason:
-            self.note(reason, self.paragraph)
+            boxes = self.text_boxes(element) if read_boxes else []
+            boxed = '\n'.join(text for box in boxes for text in self.boxed_paragraphs(box, note))
+            if boxed:
+                note('docx_text_box_text_extracted', self.paragraph)
+                yield boxed
+            else:
+                note(reason, self.paragraph)
         elif name == 't':
             if len(element):
                 raise RejectedDocument('docx_invalid_document', self.paragraph)
@@ -263,15 +315,15 @@ class DocumentText:
             bases = element.findall(self.namespace + 'rubyBase')
             if len(bases) != 1:
                 raise RejectedDocument('docx_invalid_document', self.paragraph)
-            self.note('docx_ruby_reading_ignored')
-            yield from self.inline_text(bases[0])
+            note('docx_ruby_reading_ignored')
+            yield from self.inline_text(bases[0], note, read_boxes)
         elif name in INLINE_CONTAINERS:
             if name == 'fldSimple':
-                self.note('docx_field_code_ignored', self.paragraph)
+                note('docx_field_code_ignored', self.paragraph)
             for child in element:
-                yield from self.inline_text(child)
+                yield from self.inline_text(child, note, read_boxes)
         elif name == 'pPr' and element.find(self.namespace + 'numPr') is not None:
-            self.note('docx_numbering_ignored')
+            note('docx_numbering_ignored')
 
     def collect(self, element, skip_revision=False):
         name = self.word_name(element)
@@ -283,8 +335,20 @@ class DocumentText:
                 self.note('docx_tracked_change_ignored', self.paragraph)
                 return
             before = len(self.issues)
-            text = ''.join(self.inline_text(element))
-            if not text.replace('\ufeff', '').strip():
+            notes = {}
+
+            def pending_note(*entry):
+                notes[entry] = None
+
+            text = ''.join(self.inline_text(element, pending_note))
+            if not has_text(text) and any(entry[0] in (
+                    'docx_embedded_content_ignored', 'docx_alternate_content_ignored') for entry in notes):
+                # Use the enclosing paragraph's position without changing the text of existing anchors.
+                text = '\n'.join(filter(has_text, self.inline_text(element, self.note, read_boxes=True)))
+            else:
+                for entry in notes:
+                    self.note(*entry)
+            if not has_text(text):
                 if len(self.issues) == before:
                     self.note('docx_paragraph_no_text', self.paragraph)
                 return

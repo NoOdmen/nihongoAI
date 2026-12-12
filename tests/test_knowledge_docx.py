@@ -76,7 +76,7 @@ class WordExtractionTests(unittest.TestCase):
         if paragraph_index is not None:
             expected['paragraph'] = paragraph_index
         self.assertEqual(self.run_worker(data), {
-            'extractorVersion': 'knowledge-docx-v1', 'status': status, 'fragments': [], 'issues': [expected],
+            'extractorVersion': 'knowledge-docx-v2', 'status': status, 'fragments': [], 'issues': [expected],
         })
 
     def test_probe_and_arguments(self):
@@ -96,7 +96,7 @@ class WordExtractionTests(unittest.TestCase):
         document = xml_document(line + '<w:p/>' + table + paragraph('Последний абзац'))
         data = create_zip(package_entries(document))
         expected = {
-            'extractorVersion': 'knowledge-docx-v1', 'status': 'extracted',
+            'extractorVersion': 'knowledge-docx-v2', 'status': 'extracted',
             'fragments': [fragment(' Начало 日本語\t<буквально>\nКонец ', 1), fragment('Первый столбец', 3),
                           fragment('Второй столбец', 4), fragment('Вложенная ячейка', 5), fragment('Последний абзац', 7)],
             'issues': [{'code': 'docx_paragraph_no_text', 'paragraph': 2}, {'code': 'docx_paragraph_no_text', 'paragraph': 6}],
@@ -120,7 +120,7 @@ class WordExtractionTests(unittest.TestCase):
         entries['word/header1.xml'] = f'<w:hdr xmlns:w="{WORD}">{paragraph("Текст колонтитула")}</w:hdr>'
         entries['word/vbaProject.bin'] = b'opaque test bytes'
         self.assertEqual(self.run_worker(create_zip(entries)), {
-            'extractorVersion': 'knowledge-docx-v1', 'status': 'extracted',
+            'extractorVersion': 'knowledge-docx-v2', 'status': 'extracted',
             'fragments': [fragment('Текст результат', 1), fragment('Обычный', 3)],
             'issues': [
                 {'code': 'docx_header_footer_ignored'}, {'code': 'docx_external_relationship_ignored'},
@@ -136,6 +136,35 @@ class WordExtractionTests(unittest.TestCase):
         result = self.run_worker(create_zip(package_entries(xml_document(line + line))))
         self.assertEqual(result['fragments'], [fragment('日本語', 1), fragment('日本語', 2)])
         self.assertEqual(result['issues'], [{'code': 'docx_numbering_ignored'}, {'code': 'docx_ruby_reading_ignored'}])
+
+    def test_text_boxes_use_one_visible_branch_and_keep_outer_paragraph_positions(self):
+        ns = ('xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" '
+              'xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" '
+              'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" '
+              'xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape" '
+              'xmlns:v="urn:schemas-microsoft-com:vml"')
+        modern = ('<w:drawing><wp:anchor><a:graphic><a:graphicData><wps:wsp><wps:txbx><w:txbxContent>'
+                  f'{paragraph("一行目")}{paragraph("二行目")}{paragraph("二行目")}'
+                  '</w:txbxContent></wps:txbx></wps:wsp></a:graphicData></a:graphic></wp:anchor></w:drawing>')
+        legacy = ('<w:pict><v:group><v:shape><v:textbox><w:txbxContent>'
+                  f'{paragraph("互換表示")}'
+                  '</w:txbxContent></v:textbox></v:shape></v:group></w:pict>')
+
+        def alternate(choice):
+            return (f'<mc:AlternateContent {ns}><mc:Choice Requires="wps">{choice}</mc:Choice>'
+                    f'<mc:Fallback>{legacy}</mc:Fallback></mc:AlternateContent>')
+
+        document = xml_document(
+            f'{paragraph("Обычный текст")}<w:p><w:r>{alternate(modern)}</w:r></w:p>'
+            f'<w:p><w:r><w:t>Обычная опора</w:t>{alternate(modern)}</w:r></w:p>'
+            f'<w:p><w:r>{alternate("<w:drawing/>")}</w:r></w:p>{paragraph("Последняя опора")}')
+        result = self.run_worker(create_zip(package_entries(document)))
+        self.assertEqual(result['fragments'], [fragment('Обычный текст', 1), fragment('一行目\n二行目\n二行目', 2),
+                                              fragment('Обычная опора', 3), fragment('互換表示', 4),
+                                              fragment('Последняя опора', 5)])
+        self.assertEqual(result['issues'], [{'code': 'docx_text_box_text_extracted', 'paragraph': 2},
+                                           {'code': 'docx_alternate_content_ignored', 'paragraph': 3},
+                                           {'code': 'docx_text_box_text_extracted', 'paragraph': 4}])
 
     def test_package_identity_requires_internal_main_relationship_and_regular_docx_type(self):
         document = xml_document(paragraph('содержимое'))
