@@ -1,5 +1,6 @@
-import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { closeSync, copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
+import { createBuildManifest, reserveBuildTarget } from '../lib/build-identity.mjs';
 import { loadLearningContent } from '../lib/learning-content.mjs';
 import { recoveryTextFiles, recoveryVoiceFiles } from '../lib/recovery-editions.mjs';
 import { recoveryKanaIndependentFile } from '../lib/recovery-kana-independent.mjs';
@@ -7,11 +8,11 @@ import { recoveryGuidedInputFile } from '../lib/recovery-practice.mjs';
 import { recoveryTransferFiles } from '../lib/recovery-transfer.mjs';
 
 const root = resolve(import.meta.dirname, '..');
-const target = resolve(process.argv[2] ?? join(root, 'dist'));
+const requestedTarget = resolve(process.argv[2] ?? join(root, 'dist'));
 const files = [
   'package.json', 'package-lock.json', 'server.mjs', 'Caddyfile.sqlite-lan', 'HOSTING.md',
   'MINNA_RECOVERY.md', 'SOURCES.md', 'TESTING.md',
-  'scripts/content-validate.mjs', 'lib/learning-content.mjs',
+  'scripts/content-validate.mjs', 'scripts/verify-build.mjs', 'lib/learning-content.mjs', 'lib/build-identity.mjs',
   'lib/course.mjs', 'lib/progress.mjs', 'lib/progress-state.mjs', 'lib/answer-drafts.mjs', 'lib/answer-format.mjs', 'lib/answer-assessments.mjs',
   'lib/course-assessment.mjs', 'lib/course-coverage.mjs', 'lib/source-registry.mjs', 'knowledge/sources.json', 'knowledge/coverage.json',
   'knowledge/glossary-audio.json', 'knowledge/glossary-accent.json', 'lib/glossary-accent.mjs',
@@ -94,13 +95,9 @@ for (const file of [...senseiListening.assets.keys(), ...senseiDictation.assets.
   files.push('public/audio/' + file);
 }
 if (course.lessons.length < 3) throw new Error('В релизе должно быть не менее трёх уроков.');
-if (root === target) throw new Error('Выберите отдельную папку сборки.');
-for (const file of files) {
-  const destination = join(target, file);
-  mkdirSync(dirname(destination), { recursive: true });
-  copyFileSync(join(root, file), destination);
-}
+if (root === requestedTarget) throw new Error('Выберите отдельную папку сборки.');
 const { packages } = JSON.parse(readFileSync(join(root, 'package-lock.json'), 'utf8'));
+const dependencies = [];
 for (const [path, dependency] of Object.entries(packages)) {
   if (!path.startsWith('node_modules/') || dependency.dev) continue;
   const source = join(root, path);
@@ -109,7 +106,23 @@ for (const [path, dependency] of Object.entries(packages)) {
   if (!existsSync(manifest) || JSON.parse(readFileSync(manifest, 'utf8')).version !== dependency.version) {
     throw new Error('Требуется установка зависимостей по lockfile: npm ci.');
   }
-  cpSync(source, join(target, path), { recursive: true });
+  dependencies.push(path);
 }
-copyFileSync(join(root, 'RELEASE.md'), join(target, 'README.md'));
-console.log('Готова локальная сборка: ' + target);
+const { target, manifestFd } = reserveBuildTarget(requestedTarget, { allowSibling: process.argv[2] === undefined });
+try {
+  for (const file of files) {
+    const destination = join(target, file);
+    mkdirSync(dirname(destination), { recursive: true });
+    copyFileSync(join(root, file), destination);
+  }
+  for (const path of dependencies) {
+    cpSync(join(root, path), join(target, path), { recursive: true });
+  }
+  copyFileSync(join(root, 'RELEASE.md'), join(target, 'README.md'));
+  const manifest = createBuildManifest(target);
+  writeFileSync(manifestFd, JSON.stringify(manifest, null, 2) + '\n');
+  console.log(`Готова локальная сборка: ${target}`);
+  console.log(`Версия ${manifest.version}, SHA-256 ${manifest.buildId}`);
+} finally {
+  closeSync(manifestFd);
+}
