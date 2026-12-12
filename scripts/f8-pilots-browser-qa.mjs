@@ -193,8 +193,10 @@ try {
   assert.deepEqual(afterWriting.recoveryPractice.attempts.map(({ blockId, status }) => [blockId, status]),
     [grammar, reading, writing].map(({ id }) => [id, 'correct']));
 
-  await desktop.goto(server.url + '/' + practiceHash(writing));
-  await link(practice(desktop), 'Проверить тему самостоятельно').press('Enter');
+  assert.ok(desktop.url().endsWith(courseHash(writing)));
+  const checkLink = link(practice(desktop), 'Проверить тему самостоятельно');
+  assert.equal(await checkLink.evaluate(element => element.classList.contains('primary')), true);
+  await checkLink.press('Enter');
   const fresh = desktop.locator('.recovery-panel');
   await button(fresh, 'Проверить эту тему').press('Enter');
   const freshApi = 'recovery?skill=writing';

@@ -109,6 +109,7 @@ export function mountRecoveryPractice(root, { blockId, showExample, fromCourse, 
     const canCheck = recheck && (recheck.active || recheck.remaining > 0);
     const skillHref = '#/recovery/' + encodeURIComponent(data.block.skillId);
     const topicHref = canCheck ? skillHref + '?' + new URLSearchParams({ level: recheck.level, topic: recheck.id }) : null;
+    const topicLabel = recheck?.active ? 'Продолжить проверку темы' : 'Проверить тему самостоятельно';
     const nextBlock = data.route?.next;
     const practiceHref = id => '#/recovery-practice/' + encodeURIComponent(id) + (fromCourse ? '?from=course' : '');
     const nextHref = nextBlock ? practiceHref(nextBlock.id) : null;
@@ -116,11 +117,15 @@ export function mountRecoveryPractice(root, { blockId, showExample, fromCourse, 
     const baseLink = variants?.baseId ? `<a class="button outline" href="${practiceHref(variants.baseId)}">К основному упражнению</a>` : '';
     function courseActions() {
       const completed = variants?.basePassed ?? feedback.status === 'correct';
-      const href = sessionReturn ? sessionReturn() : completed && nextHref ? nextHref : '#/today';
-      const label = sessionReturn ? 'К занятию Sensei' : completed && nextHref ? 'Дальше · ' + nextBlock.title : 'К дневному плану';
+      const continuation = sessionReturn ? { href: sessionReturn(), label: 'К занятию Sensei' }
+        : completed && nextHref ? { href: nextHref, label: 'Дальше · ' + nextBlock.title }
+        : { href: '#/today', label: 'К дневному плану' };
+      const checkPrimary = completed && topicHref && !nextHref && !sessionReturn;
       return `<div class="actions">
           ${!completed && !variants?.baseId ? '<button class="button primary" type="button" data-practice-action="start">Попробовать ещё раз</button>' : ''}
-          <a class="button ${completed ? 'primary' : 'outline'}" href="${escape(href)}">${escape(label)}</a>
+          ${checkPrimary ? `<a class="button primary" href="${escape(topicHref)}">${topicLabel}</a>` : ''}
+          <a class="button ${completed && !checkPrimary ? 'primary' : 'outline'}" href="${escape(continuation.href)}">${escape(continuation.label)}</a>
+          ${topicHref && !checkPrimary ? `<a class="button outline" href="${escape(topicHref)}">${topicLabel}</a>` : ''}
           ${baseLink}${extraLink}
           <button class="button outline" type="button" data-practice-action="learn">К объяснению</button>
         </div>`;
@@ -147,7 +152,7 @@ export function mountRecoveryPractice(root, { blockId, showExample, fromCourse, 
       ${fromCourse ? courseActions() : `<div class="actions">
         ${variants?.baseId && sessionReturn ? `<a class="button outline" href="${escape(sessionReturn())}">К занятию Sensei</a>` : ''}
         ${nextHref ? `<a class="button ${nextPrimary ? 'primary' : 'outline'}" href="${nextHref}">Дальше · ${escape(nextBlock.title)}</a>` : ''}
-        ${topicHref ? `<a class="button ${nextPrimary ? 'outline' : 'primary'}" href="${escape(topicHref)}">${recheck.active ? 'Продолжить проверку темы' : 'Проверить тему самостоятельно'}</a>` : ''}
+        ${topicHref ? `<a class="button ${nextPrimary ? 'outline' : 'primary'}" href="${escape(topicHref)}">${topicLabel}</a>` : ''}
         <a class="button ${topicHref || nextHref ? 'outline' : 'primary'}" href="${skillHref}">К оценке навыка</a>
         ${baseLink}${extraLink}
         <button class="button outline" type="button" data-practice-action="start">Попробовать ещё раз</button>
