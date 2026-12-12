@@ -7,7 +7,8 @@ import { verifyCourseAssessment } from '../lib/course-assessment.mjs';
 import { loadCourseCoverage } from '../lib/course-coverage.mjs';
 import { loadRecoveryEditions } from '../lib/recovery-editions.mjs';
 import { minnaCoursePositions } from '../lib/minna-sequence.mjs';
-import { coursePracticeRoute, selectCourseContinuation } from '../lib/recovery-next-step.mjs';
+import { coursePracticeRoute, selectCourseContinuation, isN4EntryProbe, n4EntryPurpose,
+  n4EntryPrerequisite } from '../lib/recovery-next-step.mjs';
 import { loadRecoveryTransfers, publicRecoveryTransfer } from '../lib/recovery-transfer.mjs';
 import { applyRecoveryAction, recoveryProbeAvailableAt, recoveryView } from '../lib/recovery-flow.mjs';
 import { gradeRecoveryPractice, recoveryPracticeKey } from '../lib/recovery-practice.mjs';
@@ -26,7 +27,48 @@ const minnaN4 = [
   [14, 'n4-requests-help-and-actions', ['n5-time-and-polite-verbs', 'n5-actions-and-invitations']],
   [15, 'n4-permission-and-state', ['n4-requests-help-and-actions']],
 ];
-const currentTopicsWithoutAudio = [wishesId, ...minnaN4.map(([, id]) => id)];
+const sequences = [16, 'n4-sequences-and-descriptions', ['n5-adjective-description', 'n4-requests-help-and-actions']];
+const voicedTopics = [wishesId, ...minnaN4.map(([, id]) => id)];
+
+test('После исчерпания прежних проб переход к N4 получает отдельную пару по каждому навыку', () => {
+  const { current, editions } = loadRecoveryEditions(knowledge, coverage, registry);
+  const archive = editions.get('recovery-v30');
+  const entry = { purpose: n4EntryPurpose, matches: isN4EntryProbe };
+  for (const skillId of ['reading', 'listening', 'writing']) {
+    let saved;
+    const start = { action: 'start', skillId, level: 'N5', topicId: n4EntryPrerequisite };
+    const apply = (bank, input, check) => applyRecoveryAction(bank, saved,
+      { skillId, ...input }, new Date(), undefined, undefined, undefined, check);
+    const issued = new Set();
+    function answer(bank) {
+      const { exerciseId } = saved;
+      assert.ok(!issued.has(exerciseId));
+      issued.add(exerciseId);
+      saved = apply(bank, { action: 'answer', exerciseId, answer: bank.questions.get(exerciseId).answers[0] }).state;
+      assert.equal(saved.feedback.status, 'correct');
+      saved = apply(bank, { action: 'advance' }).state;
+    }
+    for (let round = 0; round < 2; round++) {
+      saved = apply(archive, start).state;
+      answer(archive);
+      answer(archive);
+      assert.equal(saved.step, 'complete');
+    }
+    assert.equal(saved.evidence.length, 4);
+    for (let round = 0; round < 2; round++) {
+      assert.equal(apply(current, start), null);
+      saved = apply(current, start, entry).state;
+      assert.equal(saved.evidence.length, 4 + round);
+      assert.ok(!archive.questions.has(saved.exerciseId));
+      assert.ok(isN4EntryProbe(current.questions.get(saved.exerciseId)));
+      answer(current);
+      assert.equal(saved.step, 'complete');
+      assert.equal(saved.evidence.at(-1).purpose, n4EntryPurpose);
+    }
+    assert.equal(apply(current, start, entry), null);
+    assert.equal(issued.size, 6);
+  }
+});
 
 test('Прежние банки неизменны, а текущий покрывает текстовые и голосовые темы карты', () => {
   const { current, editions, practice, assets } = loadRecoveryEditions(knowledge, coverage, registry);
@@ -89,10 +131,16 @@ test('Прежние банки неизменны, а текущий покры
   assert.equal(kanaOriginal.questions.size, 788);
   assert.equal(kanaIndependent.questions.size, 820);
   assert.equal(wishesBank.questions.size, 836);
-  assert.equal(current.version, 'recovery-v30');
-  assert.equal(current.questions.size, 860);
-  assert.equal(editions.size, 30);
-  assert.equal(assets.size, 135);
+  const textMinna = editions.get('recovery-v30');
+  assert.equal(textMinna.questions.size, 860);
+  for (const [id, question] of textMinna.questions) assert.equal(current.questions.get(id), question);
+  const earlyVoice = editions.get('recovery-v31');
+  assert.equal(earlyVoice.questions.size, 890);
+  for (const [id, question] of earlyVoice.questions) assert.equal(current.questions.get(id), question);
+  assert.equal(current.version, 'recovery-v32');
+  assert.equal(current.questions.size, 902);
+  assert.equal(editions.size, 32);
+  assert.equal(assets.size, 152);
   for (const [id, question] of original.questions) assert.deepEqual(current.questions.get(id), question);
   for (const [id, question] of textBank.questions) assert.deepEqual(current.questions.get(id), question);
   for (const [id, question] of heardBank.questions) assert.deepEqual(current.questions.get(id), question);
@@ -202,11 +250,17 @@ test('Прежние банки неизменны, а текущий покры
       assert.deepEqual(current.topics.get(id).prerequisites, prerequisites);
     }
   }
-  assert.equal(expected.size, 208);
-  for (const topicId of currentTopicsWithoutAudio) {
-    for (const skillId of pendingAudioSkills) assert.ok(expected.delete(recoveryPracticeKey(topicId, skillId)));
+  assert.equal(expected.size, 213);
+  for (const skill of pendingAudioSkills) assert.ok(expected.delete(recoveryPracticeKey(sequences[1], skill)));
+  assert.equal(expected.size, 211);
+  for (const topicId of voicedTopics) {
+    for (const skillId of pendingAudioSkills) {
+      const row = recoveryView(textMinna, null, skillId).uncoveredTopics.find(item => item.topicId === topicId);
+      assert.equal(row.reason, 'uncovered');
+      assert.ok(!recoveryView(current, null, skillId).uncoveredTopics.some(item => item.topicId === topicId));
+      assert.ok(practice.byTopicSkill.has(recoveryPracticeKey(topicId, skillId)));
+    }
   }
-  assert.equal(expected.size, 202);
   assert.deepEqual(new Set(pairs.keys()), expected);
   assert.deepEqual(new Set(practice.byTopicSkill.keys()), expected);
   const plansTopic = 'n4-plain-forms-and-plans';
@@ -221,7 +275,9 @@ test('Прежние банки неизменны, а текущий покры
   ]);
   const kanaPair = recoveryPracticeKey('n5-kana-and-input', 'kana');
   for (const key of expected) {
-    assert.equal(pairs.get(key), key === kanaPair ? 52 : contrastPairs.has(key) ? 6 : 4, key);
+    const transitionSkill = ['reading', 'listening', 'writing'].some(skill =>
+      key === recoveryPracticeKey('n5-actions-and-invitations', skill));
+    assert.equal(pairs.get(key), key === kanaPair ? 52 : contrastPairs.has(key) || transitionSkill ? 6 : 4, key);
     if (key.endsWith(':listening')) {
       assert.ok(practice.byTopicSkill.get(key).exercise.audio);
     }
@@ -384,12 +440,12 @@ test('Для межнавыковых связей зарегистрирова�
     for (const prerequisiteId of topic.prerequisites) {
       const prerequisite = current.topics.get(prerequisiteId);
       for (const skillId of topic.skillIds) {
-        if (currentTopicsWithoutAudio.includes(topic.id) && pendingAudioSkills.includes(skillId)) continue;
+
         if (!prerequisite.skillIds.includes(skillId)) missing.add(`${topic.id}:${skillId}:${prerequisiteId}`);
       }
     }
   }
-  assert.equal(missing.size, 42);
+  assert.equal(missing.size, 44);
   assert.ok(missing.delete('n1-abstract-vocabulary-and-style:kana:n1-argument-and-subtext'));
   const dailyFallbacks = new Map([
     ['n5-time-and-polite-verbs', 'practice-n5-past-negative'],
@@ -413,7 +469,7 @@ test('Для межнавыковых связей зарегистрирова�
     ...n5WritingFallbacks.map(([topicId, prerequisiteId]) => topicId + ':writing:' + prerequisiteId),
   ]);
   assert.deepEqual(new Set([...prerequisites.keys()].filter(key => !historicalBridges.has(key))), missing);
-  assert.equal(prerequisites.size, 54);
+  assert.equal(prerequisites.size, 56);
   const result = { skillId: 'reading', recommendedBlocks: [{ topicId: 'n4-permission-and-prohibition', reason: 'gap' }] };
   assert.deepEqual(supportingRecoveryPractice(result, editions.get('recovery-v18').topics, prerequisites, () => [])
     .map(item => item.practiceBlockId), ['practice-n4-te-request']);
@@ -523,14 +579,16 @@ test('Урок 13 входит в общий маршрут N5 с тремя о�
     assert.equal(next.blockId, id);
     passed.add(id);
   }
+  for (const skill of pendingAudioSkills) {
+    const next = select();
+    assert.equal(next.topicId, wishesId);
+    assert.equal(next.skillId, skill);
+    passed.add(next.blockId);
+  }
   assert.notEqual(select()?.topicId, wishesId);
   const vocabulary = practice.byTopicSkill.get(recoveryPracticeKey(wishesId, 'vocabulary'));
   assert.equal(vocabulary.id, 'practice-n5-wishes-vocabulary');
-  for (const skillId of pendingAudioSkills) {
-    const uncovered = recoveryView(current, null, skillId).uncoveredTopics.find(item => item.topicId === wishesId);
-    assert.equal(uncovered.reason, 'uncovered');
-    assert.ok(!practice.byTopicSkill.has(recoveryPracticeKey(wishesId, skillId)));
-  }
+
   const transfer = publicRecoveryTransfer(check);
   assert.equal(transfer.exercises[0].id, 'recovery-transfer-n5-wishes');
   assert.equal(Object.hasOwn(transfer.exercises[0], 'answers'), false);
@@ -579,13 +637,13 @@ test('Урок 13 использует разные самостоятельны
   }
 });
 
-test('Minna I/2 14–15 открывают только три текстовых навыка в v30 и сохраняют архивы', () => {
+test('Minna I/2 14–16 открывают три текстовых навыка и сохраняют прежние банки', () => {
   const { current, editions, practice } = loadRecoveryEditions(knowledge, coverage, registry);
   const transfers = loadRecoveryTransfers(knowledge, registry, current, practice);
   const written = ['grammar', 'reading', 'writing'];
   assert.ok(editions.get('recovery-v29').topics.has(wishesId));
-  for (const [lesson, topicId, prerequisites] of minnaN4) {
-    for (const archive of [...editions.values()].slice(0, -1)) {
+  for (const [lesson, topicId, prerequisites] of [...minnaN4, sequences]) {
+    for (const archive of [...editions.values()].slice(0, lesson === 16 ? 31 : 29)) {
       assert.equal(archive.topics.has(topicId), false, archive.version);
       assert.ok([...archive.questions.values()].every(item => item.topicId !== topicId), archive.version);
     }
@@ -601,8 +659,9 @@ test('Minna I/2 14–15 открывают только три текстовы�
       assert.ok(probes.every(({ prompt }) => prompt !== block.exercise.prompt));
     }
     for (const skillId of pendingAudioSkills) {
-      assert.equal(recoveryView(current, null, skillId).uncoveredTopics.find(item => item.topicId === topicId)?.reason, 'uncovered');
-      assert.ok(!practice.byTopicSkill.has(recoveryPracticeKey(topicId, skillId)));
+      assert.equal(recoveryView(lesson === 16 ? current : editions.get('recovery-v30'), null, skillId).uncoveredTopics
+        .find(item => item.topicId === topicId)?.reason, 'uncovered');
+      assert.equal(practice.byTopicSkill.has(recoveryPracticeKey(topicId, skillId)), lesson !== 16);
     }
     const transfer = transfers.byTopic.get(topicId);
     assert.equal(transfer.exercise.id, `recovery-transfer-n4-minna-${lesson}`);

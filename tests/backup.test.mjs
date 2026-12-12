@@ -2,12 +2,15 @@ import { entryGuard, planChange } from './fixtures/plan.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
-import { copyFile, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import fs, { copyFile, mkdir, mkdtemp, readFile, readdir, rename, rm, symlink, writeFile } from 'node:fs/promises';
+import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { launch } from '../scripts/qa-server.mjs';
+import { transferLocalProfile } from '../lib/backup.mjs';
+import { openKnowledgeStore } from '../lib/knowledge-store.mjs';
 import { loadCourse } from '../lib/course.mjs';
 import { openProgress } from '../lib/progress.mjs';
 import { progressFilename } from '../lib/profile.mjs';
@@ -16,6 +19,30 @@ import { bindAttempt } from './fixtures/attempt.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const checksumFilename = progressFilename + '.sha256';
+
+function mockFilesystem(t, name, implementation) {
+  const mocked = t.mock.method(fs, name, implementation);
+  syncBuiltinESMExports();
+  return () => {
+    mocked.mock.restore();
+    syncBuiltinESMExports();
+  };
+}
+
+async function seedBundle(profile) {
+  await mkdir(profile);
+  using database = new DatabaseSync(join(profile, progressFilename));
+  migrateProgress(database);
+  database.exec('PRAGMA journal_mode = WAL');
+  openKnowledgeStore(join(profile, 'knowledge.sqlite')).close();
+}
+
+async function assertCannotLaunch(directory) {
+  await assert.rejects(async () => {
+    const server = await launch(root, directory);
+    await server.stop();
+  }, /Публикация копии профиля не завершена/u);
+}
 
 function runProgress(profileDir, args, appDir = root) {
   const result = spawnSync(process.execPath, [join(appDir, 'scripts', 'progress.mjs'), ...args], {
@@ -497,4 +524,225 @@ test('Единый комплект сохраняет FSRS, попытки, о�
       assert.equal(library.libraryPage(lesson.references[0].sourceId).fragments[0].text, text);
     }
   } finally { library.close(); }
+});
+
+test('Комплект отклоняется без назначения при записи WAL или подмене файла между копиями', async t => {
+  const workspace = await fs.realpath(await mkdtemp(join(tmpdir(), 'nihongo-backup-identity-')));
+  const source = join(workspace, 'source');
+  const walTarget = join(workspace, 'wal-target');
+  const replacedTarget = join(workspace, 'replaced');
+  t.after(() => rm(workspace, { recursive: true, force: true, maxRetries: 3 }));
+  await seedBundle(source);
+  using writer = new DatabaseSync(join(source, progressFilename), { timeout: 5000 });
+  assert.equal(writer.prepare('PRAGMA journal_mode').get().journal_mode, 'wal');
+  const chmod = fs.chmod;
+  const reports = [];
+  let changed = false;
+  const restoreCommitHook = mockFilesystem(t, 'chmod', async (path, mode) => {
+    if (!changed && basename(path) === progressFilename) {
+      writer.exec(`INSERT INTO study_preferences (singleton, minutes) VALUES (1, 30)
+        ON CONFLICT(singleton) DO UPDATE SET minutes = excluded.minutes`);
+      changed = true;
+    }
+    return chmod(path, mode);
+  });
+  try {
+    await assert.rejects(transferLocalProfile(source, walTarget, false, report => reports.push(report)),
+      /Данные изменились во время копирования/u);
+  } finally { restoreCommitHook(); }
+  assert.equal(changed, true);
+  assert.deepEqual(reports, []);
+  await assert.rejects(fs.lstat(walTarget), { code: 'ENOENT' });
+  assert.equal(writer.prepare('SELECT minutes FROM study_preferences').get().minutes, 30);
+
+  let replaced = false;
+  const observedPath = join(source, 'knowledge.sqlite');
+  const lstat = fs.lstat;
+  const restoreStageHook = mockFilesystem(t, 'chmod', async (path, mode) => {
+    replaced ||= basename(path) === progressFilename;
+    return chmod(path, mode);
+  });
+  const restoreIdentityHook = mockFilesystem(t, 'lstat', async (path, options) => {
+    const entry = await lstat(path, options);
+    if (replaced && path === observedPath) entry.ino += 1n;
+    return entry;
+  });
+  try {
+    await assert.rejects(transferLocalProfile(source, replacedTarget, false, report => reports.push(report)),
+      /Путь изменился во время подготовки копии.+knowledge\.sqlite/u);
+  } finally {
+    restoreIdentityHook();
+    restoreStageHook();
+  }
+  assert.equal(replaced, true);
+  assert.deepEqual(reports, []);
+  await assert.rejects(fs.lstat(replacedTarget), { code: 'ENOENT' });
+  const alias = join(workspace, 'source-alias');
+  await symlink(source, alias, process.platform === 'win32' ? 'junction' : 'dir');
+  const aliasBackup = join(workspace, 'alias-backup');
+  await transferLocalProfile(alias, aliasBackup, false);
+  const otherSource = join(workspace, 'other');
+  await seedBundle(otherSource);
+  const realpath = fs.realpath;
+  replaced = false;
+  const restoreReparseStage = mockFilesystem(t, 'chmod', async (path, mode) => {
+    replaced ||= basename(path) === progressFilename;
+    return chmod(path, mode);
+  });
+  const restoreReparseHook = mockFilesystem(t, 'realpath', (path, options) =>
+    realpath(replaced && path === alias ? otherSource : path, options));
+  try {
+    await assert.rejects(transferLocalProfile(alias, replacedTarget, false),
+      /Путь изменился во время подготовки копии.+source-alias/u);
+  } finally {
+    restoreReparseHook();
+    restoreReparseStage();
+  }
+  await assert.rejects(fs.lstat(replacedTarget), { code: 'ENOENT' });
+
+  const destinationAlias = join(workspace, 'destination-alias');
+  await symlink(otherSource, destinationAlias, process.platform === 'win32' ? 'junction' : 'dir');
+  const targetName = 'alias-target';
+  const link = fs.link;
+  replaced = false;
+  const restoreDestinationStage = mockFilesystem(t, 'link', async (from, to) => {
+    await link(from, to);
+    replaced ||= to === join(otherSource, targetName, 'knowledge.sqlite');
+  });
+  const restoreDestinationAlias = mockFilesystem(t, 'realpath', (path, options) =>
+    realpath(replaced && path === destinationAlias ? source : path, options));
+  try {
+    await assert.rejects(transferLocalProfile(source, join(destinationAlias, targetName), false, part => reports.push(part)),
+      /Путь изменился во время подготовки копии.+destination-alias/u);
+  } finally {
+    restoreDestinationAlias();
+    restoreDestinationStage();
+  }
+  assert.equal(replaced, true);
+  await assert.rejects(fs.lstat(join(otherSource, targetName)), { code: 'ENOENT' });
+  await assert.rejects(fs.lstat(join(source, targetName)), { code: 'ENOENT' });
+  assert.deepEqual(reports, []);
+});
+
+test('Профиль не открывается до завершения публикации, а существующие пути не перезаписываются', async t => {
+  const workspace = await fs.realpath(await mkdtemp(join(tmpdir(), 'nihongo-publication-state-')));
+  const source = join(workspace, 'source');
+  const snapshot = join(workspace, 'snapshot');
+  const interrupted = join(workspace, 'interrupted');
+  const recovered = join(workspace, 'recovered');
+  t.after(() => rm(workspace, { recursive: true, force: true, maxRetries: 3 }));
+  await seedBundle(source);
+  await transferLocalProfile(source, snapshot, false);
+
+  const early = join(workspace, 'early');
+  const createDirectory = fs.mkdir;
+  const unlink = fs.unlink;
+  const earlyMarker = join(workspace, '.early.nihongo-publishing');
+  const restoreMkdirHook = mockFilesystem(t, 'mkdir', async (path, options) => {
+    if (path === early) {
+      await assertCannotLaunch(early);
+      throw new Error('Синтетический обрыв до создания каталога');
+    }
+    return createDirectory(path, options);
+  });
+  const restoreEarlyMarkerHook = mockFilesystem(t, 'unlink', async path => {
+    if (path === earlyMarker) throw new Error('Синтетический сбой отката');
+    return unlink(path);
+  });
+  try {
+    await assert.rejects(transferLocalProfile(snapshot, early, true), /Синтетический обрыв до создания каталога/u);
+  } finally {
+    restoreEarlyMarkerHook();
+    restoreMkdirHook();
+  }
+  assert.ok((await readdir(workspace)).includes('.early.nihongo-publishing'));
+  await assert.rejects(fs.lstat(early), { code: 'ENOENT' });
+
+  const link = fs.link;
+  const reports = [];
+  const restoreLinkHook = mockFilesystem(t, 'link', async (from, to) => {
+    if (to === join(interrupted, 'knowledge.sqlite')) throw new Error('Синтетический обрыв публикации');
+    return link(from, to);
+  });
+  const restoreUnlinkHook = mockFilesystem(t, 'unlink', async path => {
+    if (path === join(interrupted, progressFilename)) throw new Error('Синтетический сбой отката');
+    return unlink(path);
+  });
+  try {
+    await assert.rejects(transferLocalProfile(snapshot, interrupted, true, report => reports.push(report)),
+      /Синтетический обрыв публикации/u);
+  } finally {
+    restoreUnlinkHook();
+    restoreLinkHook();
+  }
+  assert.deepEqual(reports, []);
+  assert.deepEqual((await readdir(interrupted)).sort(), ['.nihongo-publishing', progressFilename]);
+  assert.ok((await readdir(workspace)).includes('.interrupted.nihongo-publishing'));
+  await assertCannotLaunch(interrupted);
+  for (const restoring of [false, true]) {
+    await assert.rejects(transferLocalProfile(interrupted, recovered, restoring), /Публикация копии профиля не завершена/u);
+  }
+  const material = join(workspace, 'material.txt');
+  await writeFile(material, 'Авторский синтетический фрагмент.');
+  const run = (profile, script, args) => spawnSync(process.execPath, [join(root, 'scripts', script), ...args], {
+    env: { SystemRoot: process.env.SystemRoot, NIHONGO_DATA_DIR: profile,
+      NIHONGO_PYTHON: join(workspace, 'undefined.py'), NODE_NO_WARNINGS: '1' },
+    encoding: 'utf8',
+  });
+  for (const [script, args, stream, property] of [
+    ['knowledge.mjs', ['stage', material], 'stderr', 'error'],
+    ['knowledge.mjs', ['list'], 'stderr', 'error'],
+    ['anki-activate.mjs', ['0'.repeat(64)], 'stdout', 'code'],
+    ['anki-export.mjs', ['csv', join(workspace, 'interrupted.csv')], 'stdout', 'code'],
+    ['anki-export.mjs', ['apkg', join(workspace, 'interrupted.apkg')], 'stdout', 'code'],
+    ['anki-memory.mjs', ['0'.repeat(64), '--anki-version', '26.11', '--apply'], 'stdout', 'code'],
+  ]) {
+    const result = run(interrupted, script, args);
+    assert.equal(result.status, 1, result.stderr);
+    assert.equal(JSON.parse(result[stream])[property], 'profile_publication_incomplete');
+  }
+  const earlyStage = run(early, 'knowledge.mjs', ['stage', material]);
+  assert.equal(earlyStage.status, 1);
+  assert.equal(JSON.parse(earlyStage.stderr).error, 'profile_publication_incomplete');
+  await assert.rejects(fs.lstat(early), { code: 'ENOENT' });
+
+  const relocated = join(workspace, 'relocated');
+  await rename(interrupted, relocated);
+  await assertCannotLaunch(relocated);
+  const alias = join(workspace, 'relocated-alias');
+  await symlink(relocated, alias, process.platform === 'win32' ? 'junction' : 'dir');
+  await assertCannotLaunch(alias);
+  const existing = join(workspace, 'existing');
+  const empty = join(workspace, 'empty');
+  await writeFile(existing, 'Существующий файл');
+  await mkdir(empty);
+  for (const path of [existing, empty, alias]) {
+    await assert.rejects(transferLocalProfile(snapshot, path, true), /Выберите новый каталог/u);
+  }
+  assert.equal(await readFile(existing, 'utf8'), 'Существующий файл');
+  assert.deepEqual(await readdir(empty), []);
+  assert.deepEqual((await readdir(relocated)).sort(), ['.nihongo-publishing', progressFilename]);
+
+  const tampered = join(workspace, 'tampered');
+  const foreignFile = join(tampered, progressFilename);
+  const restoreTamperHook = mockFilesystem(t, 'link', async (from, to) => {
+    await link(from, to);
+    if (to === join(tampered, 'knowledge.sqlite')) {
+      await unlink(foreignFile);
+      await writeFile(foreignFile, 'Файл другого владельца', { flag: 'wx' });
+    }
+  });
+  try {
+    await assert.rejects(transferLocalProfile(snapshot, tampered, true), /Файл назначения изменился во время публикации/u);
+  } finally { restoreTamperHook(); }
+  assert.equal(await readFile(foreignFile, 'utf8'), 'Файл другого владельца');
+  await assertCannotLaunch(tampered);
+
+  const published = [];
+  await transferLocalProfile(snapshot, recovered, true, part => published.push(part.filename));
+  assert.deepEqual(published, [progressFilename, 'knowledge.sqlite']);
+  assert.deepEqual((await readdir(recovered)).sort(), ['knowledge.sqlite', progressFilename]);
+  const server = await launch(root, recovered);
+  await server.stop();
+  assert.ok(!(await readdir(workspace)).includes('.recovered.nihongo-publishing'));
 });
