@@ -278,6 +278,45 @@ textarea#answer { font: inherit; resize: vertical; }
 }
 textarea#lesson-route-answer { resize: vertical; }
 #particle-practice { max-width: 46rem; }
+#wishes { max-width: 47rem; }
+#wishes > p, #wishes .wishes-question, #wishes .feedback, #wishes form { margin-block-start: .7rem; }
+.wishes-ja { white-space: pre-wrap; }
+.wishes-audio { max-width: 24rem; margin: .75rem 0 0; }
+.wishes-audio audio { display: block; width: 100%; margin: .3rem 0; }
+.wishes-audio figcaption, .wishes-audio [role="status"] { color: var(--muted); font-size: .89rem; }
+.wishes-choices { display: grid; gap: .45rem; max-width: 32rem; }
+.wishes-choices legend { padding: 0 0 .4rem; }
+.wishes-choices label {
+  display: flex; align-items: flex-start; gap: .5rem; min-height: 44px; padding: .6rem .75rem;
+  border: 1px solid var(--line); border-radius: .55rem;
+}
+.wishes-choices label:has(input:checked) { border-color: var(--pine-dark); background: var(--mint); }
+.wishes-choices input { flex: none; margin-block-start: .26rem; accent-color: var(--pine-dark); }
+.wishes-answer { display: block; }
+.wishes-answer textarea {
+  display: block; width: min(100%, 35rem); margin-block-start: .35rem; padding: .45rem .7rem; resize: vertical;
+  border: 1px solid #a7b3a5; border-radius: .6rem; color: var(--ink); background: white; font: inherit;
+}
+.wishes-help p, .wishes-summary dd { margin-block-start: .25rem; }
+.wishes-summary { display: grid; gap: .6rem; }
+.wishes-summary dt { font-weight: 650; }
+.wishes-summary dd { margin-inline-start: 0; }
+.wishes-corrections { margin-block-start: 1rem; }
+.wishes-corrections summary { cursor: pointer; font-weight: 650; }
+.wishes-corrections ol { padding-inline-start: 1.4rem; }
+.wishes-corrections li + li { margin-block-start: .7rem; }
+.wishes-actions:empty { display: none; }
+.wishes-recovery-entry { max-width: 47rem; margin-block-end: 1.25rem; }
+.wishes-plan {
+  flex-basis: 100%; margin-block: 1rem; padding: .8rem 1rem; background: var(--surface); color: var(--ink);
+  border: 1px solid var(--line); border-radius: .75rem;
+}
+#home-next-step .wishes-plan :focus-visible { outline-color: var(--pine-dark); }
+.wishes-plan h2 { font-size: 1.14rem; }
+.wishes-plan p { margin-block: .35rem .7rem; }
+@media (max-width: 24rem) {
+  .wishes-actions .button, .wishes-exit .button { width: 100%; white-space: normal; }
+}
 #particle-practice > p, #particle-practice > details, .particle-practice-answer, .particle-practice-choices {
   margin-block-start: .65rem;
 }
