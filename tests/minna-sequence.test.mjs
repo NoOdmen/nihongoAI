@@ -29,7 +29,7 @@ test('тематические связи продолжаются после 12
   const links = lesson => minnaSequence.find(entry => entry.lesson === lesson).topicIds;
   assert.deepEqual(links(1), ['n5-nominal-identity']);
   assert.deepEqual(links(12), ['n5-past-descriptions-and-comparison']);
-  assert.deepEqual(links(13), []);
+  assert.deepEqual(links(13), ['n5-wishes-and-purpose']);
   assert.deepEqual(links(14), ['n4-te-form-and-requests']);
   assert.deepEqual(links(15), ['n4-permission-and-prohibition']);
   assert.deepEqual(links(17), ['n4-te-form-and-requests', 'n4-permission-and-prohibition']);
