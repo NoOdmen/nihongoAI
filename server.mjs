@@ -7,11 +7,12 @@ import { cardDetailFields, cardDirections, cardLevels, cardTypes } from './publi
 import { loadLearningContent } from './lib/learning-content.mjs';
 import { grade, publicCourse } from './lib/course.mjs';
 import { coverageTopicSkills } from './lib/course-coverage.mjs';
+import { particlePracticeVersion } from './lib/particle-practice.mjs';
 import { applyRecoveryAction, publicRecoverySummary, recoveryKanaQuestionRevealId,
   recoveryProbeEligibility, recoveryView, selectRecoveryKanaFollowUp } from './lib/recovery-flow.mjs';
 import { gradeRecoveryPractice, publicRecoveryPractice, recoveryPracticeKey } from './lib/recovery-practice.mjs';
 import { nextRecoveryPracticeVariant } from './lib/recovery-practice-variants.mjs';
-import { coursePracticeRoute, isN4EntryProbe, isN4EntryScope, n4EntryPrerequisite, n4EntryPurpose,
+import { coursePracticeRoute, isN4EntryProbe, isN4EntryScope, n4EntryPurpose,
   selectCourseContinuation, selectN4EntryCheck, selectRecoveryNextStep } from './lib/recovery-next-step.mjs';
 import { publicRecoveryTransfer } from './lib/recovery-transfer.mjs';
 import { confirmsTopic, recentTopicProbes, supportingRecoveryPractice } from './lib/recovery-prerequisites.mjs';
@@ -56,7 +57,7 @@ import { buildStudyPlan, senseiSessionDurations, studyDurations } from './lib/st
 import { createSimulatedTutorProvider, createTutor } from './lib/tutor.mjs';
 import { createTutorShadow } from './lib/tutor-shadow.mjs';
 import { createHybridTutor } from './lib/tutor-hybrid.mjs';
-import { orderCourseTopics } from './lib/minna-sequence.mjs';
+import { orderCourseTopics, requiredCourseTopics } from './lib/minna-sequence.mjs';
 
 const publicDir = join(import.meta.dirname, 'public');
 const { version } = JSON.parse(readFileSync(join(import.meta.dirname, 'package.json'), 'utf8'));
@@ -71,6 +72,7 @@ const {
 } = loadLearningContent(import.meta.dirname);
 const coverageTopicsByLevel = coverageTopicSkills(coverage);
 const orderedTopics = orderCourseTopics(recoveryBank.topics.values());
+const requiredTopics = requiredCourseTopics(orderedTopics);
 const senseiListeningBanks = {
   choice: senseiListening, dictation: senseiDictation, comprehension: senseiComprehension,
   retell: senseiRetell, colloquial: senseiColloquial, noise: senseiNoise,
@@ -204,6 +206,7 @@ const staticFiles = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
   ['/app.js', ['app.js', 'text/javascript; charset=utf-8']],
   ['/tutor-hybrid.js', ['tutor-hybrid.js', 'text/javascript; charset=utf-8']],
+  ['/particle-practice.js', ['particle-practice.js', 'text/javascript; charset=utf-8']],
   ['/card-format.js', ['card-format.js', 'text/javascript; charset=utf-8']],
   ['/card-collection-view.js', ['card-collection-view.js', 'text/javascript; charset=utf-8']],
   ['/lesson-route.js', ['lesson-route.js', 'text/javascript; charset=utf-8']],
@@ -359,6 +362,7 @@ async function recordAttempt(request) {
   const correct = status === 'format' ? null : status === 'correct';
   if ((correct !== null || progress.answerAssessments) &&
       !await progress.record({ requestId, exerciseId, mode, correct, activeAnswerMs, draft, assessment, attemptRevision, expectedProfile,
+        ...(mode === 'diagnostic' ? { particleAnswer: answer } : {}),
         textAnswer: exercise.kind === 'input' ? answer : undefined })) {
     throw new RequestError(409, 'Это задание уже обновилось. Перезагрузите страницу.');
   }
@@ -375,6 +379,38 @@ const isCardRevision = value => Number.isSafeInteger(value) && value >= 0;
 const isRating = value => ['again', 'hard', 'good', 'easy'].includes(value);
 const isCardText = (value, limit) => typeof value === 'string' && value.length <= limit &&
   value.isWellFormed() && !/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/u.test(value);
+
+async function localParticlePractice(request) {
+  const store = progress.particlePractice;
+  if (!store) throw new RequestError(501, 'Практика частиц доступна в локальном профиле.');
+  const contextFor = profileId => attemptContext([profileId, 'particle-practice', particlePracticeVersion]);
+  if (request.method === 'GET') {
+    return progress.readSnapshot(() => {
+      const profileId = progress.profileId();
+      return { profileId, attemptContext: contextFor(profileId), ...store.getView() };
+    });
+  }
+  const input = await readJson(request);
+  const profileId = progress.profileId();
+  const context = contextFor(profileId);
+  if (input?.profileId !== profileId) {
+    throw new RequestError(409, 'Открыт другой локальный профиль.', 'profile_changed');
+  }
+  if (input.attemptContext !== context || input.version !== particlePracticeVersion) {
+    throw new RequestError(409, 'Практика изменилась. Откройте текущий шаг.', 'stale_session');
+  }
+  const { action, requestId, revision, questionId, answer } = input;
+  if (!isUuid(requestId) || !isCardRevision(revision) ||
+      !['start', 'continue', 'answer', 'exit', 'resume', 'start-transfer'].includes(action) ||
+      (action === 'answer' ? !isCardKey(questionId) || !isCardText(answer, 240) || !answer.trim() :
+        questionId !== undefined || answer !== undefined)) {
+    throw new RequestError(400, 'Проверьте действие и ответ.');
+  }
+  const view = store.record(input);
+  if (!view) throw new RequestError(409, 'Шаг уже обновился. Откройте практику ещё раз.', 'particle_practice_changed');
+  if (view.invalidAnswer) throw new RequestError(400, 'Проверьте формат ответа.', 'particle_practice_invalid_answer');
+  return { profileId, attemptContext: context, ...view };
+}
 
 function validateDraftReceipt(draft) {
   if (draft === undefined) return;
@@ -494,12 +530,25 @@ async function cardAction(request, path) {
 
 async function offlineCardAction(request, path) {
   if (!progress.prepareOfflineCards) throw new RequestError(501, 'Офлайн-карточки доступны в локальном профиле.');
+  if (request.method === 'GET') {
+    return progress.readSnapshot(() => {
+      const context = cardContext();
+      return { ...context, previousBatchId: progress.offlinePreparationRevision(context.profileId) };
+    });
+  }
   const body = await readJson(request);
   if (!body || typeof body !== 'object' || Array.isArray(body)) throw new RequestError(400, 'Проверьте запрос.');
   if (path.endsWith('/prepare')) {
     const limit = body.limit ?? 40;
     if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw new RequestError(400, 'Выберите от 1 до 100 карточек.');
-    return progress.prepareOfflineCards(limit);
+    const profileId = requireCardContext(body);
+    const { requestId, previousBatchId } = body;
+    if (!isUuid(requestId) || (previousBatchId !== null && !isUuid(previousBatchId))) {
+      throw new RequestError(400, 'Не удалось прочитать редакцию подготовки набора.');
+    }
+    const prepared = progress.prepareOfflineCards(limit, undefined, { profileId, requestId, previousBatchId });
+    if (!prepared) throw new RequestError(409, 'Набор или карточки изменились. Обновите подготовку.', 'offline_preparation_changed');
+    return prepared;
   }
 
   const { requestId, batchId, profileId, cardId, rating, revision, contentVersion, reviewedAt } = body;
@@ -792,11 +841,29 @@ function planFromState(state, minutes, mode, reviewOnly) {
   const beginnerFoundations = remainingBeginnerFoundations(entry, state);
   const selected = !reviewOnly && entry?.target ? selectedRecoveryStep(entry) : undefined;
   const continuation = reviewOnly || selected ? undefined : activeRecoveryCourseStep(state, entry);
-  const recommendation = selected ?? (continuation || entry?.path === 'returning'
+  const ordinary = selected ?? (continuation || entry?.path === 'returning'
     ? nextRecoveryStep(entry?.previousLevel, continuation) : undefined);
+  const contrast = !reviewOnly && progress.particlePractice?.getView(new Date());
+  const pendingContrast = contrast && contrast.step !== 'unavailable' &&
+    (contrast.step !== 'complete' || contrast.actions.includes('start'));
+  const ready = pendingContrast && contrast.step !== 'paused' &&
+    (contrast.step !== 'waiting' || contrast.actions.includes('start-transfer'));
+  const prioritize = ready && !selected && ordinary?.action !== 'resume' && ordinary?.purpose !== n4EntryPurpose;
+  const recommendation = prioritize ? {
+    kind: 'particle-practice', action: contrast.actions.includes('start') ? 'start' : 'resume',
+    title: 'Где что-то есть и где что-то делают',
+    reason: contrast.actions.includes('start-transfer') ? 'Прошло три дня. Попробуйте применить に и で в новой ситуации.' :
+      'В разных заданиях возникла одна и та же ошибка. Сравните частицы に и で.',
+  } : ordinary;
   const entryNotice = recommendation?.kind === 'entry-check-exhausted' ? recommendation : undefined;
-  return buildStudyPlan({ course, state, memory: progress.cardStudyQueue?.() ?? null, minutes, mode, transfers, beginnerFoundations,
+  const plan = buildStudyPlan({ course, state, memory: progress.cardStudyQueue?.() ?? null, minutes, mode, transfers, beginnerFoundations,
     recoveryStep: entryNotice ? undefined : recommendation, entryNotice, reviewOnly, guidedLessonIds: [...lessonRoutes.keys()] });
+  if (pendingContrast && !plan.steps.some(step => step.kind === 'particle-practice') &&
+      plan.nextRecovery?.kind !== 'particle-practice') {
+    plan.optionalContrast = { kind: 'particle-practice', paused: contrast.step === 'paused',
+      waiting: contrast.step === 'waiting' && !ready };
+  }
+  return plan;
 }
 
 function recoveryCourseRoute(topic, writtenOnly = false) {
@@ -820,21 +887,22 @@ function activeRecoveryCourseStep(state, entry, writtenOnly = false) {
   const practice = progress.recoveryPracticeProgress;
   if (!practice) return undefined;
   const courseStep = (level, options) => selectCourseContinuation({
-    topics: orderedTopics, level, completed: state.completed, ...options,
+    topics: requiredTopics, level, completed: state.completed, ...options,
     getRoute: topic => recoveryCourseRoute(topic, writtenOnly), blocks: recoveryPractice.blocks,
     passed: practice.passed, latest: block => practice.latest(block.id, block.version),
   });
   const continuation = courseStep('N4', { attemptRevision: block => practice.revision(block.id, block.version) });
-  const afterN5 = entry?.path === 'beginner' && course.lessons.every(lesson => state.completed.includes(lesson.id));
-  const n5 = !continuation && afterN5 && courseStep('N5');
+  const automatic = entry?.path === 'beginner' && !remainingBeginnerFoundations(entry, state);
+  const n5 = !continuation && automatic && courseStep('N5');
   if (n5 || writtenOnly) return continuation || n5 || undefined;
-  if (!continuation && !afterN5) return undefined;
+  if (!continuation && !automatic) return undefined;
   const check = currentN4EntryCheck();
   const confirmed = check?.kind === 'entry-check-confirmed';
-  const n4 = continuation ?? (confirmed && courseStep('N4', { confirmedPrerequisites: [n4EntryPrerequisite] }));
+  const n4 = continuation ?? (confirmed && courseStep('N4'));
   if (n4) {
-    const basis = confirmed ? 'Основа N5 подтверждена.' : 'Выбранная тема N4. Основа N5 ожидает подтверждения.';
-    const entering = !continuation && recoveryBank.topics.get(n4.topicId)?.prerequisites.includes(n4EntryPrerequisite);
+    const basis = confirmed ? 'Пройдены входные пробы чтения, аудирования и письма.' :
+      'Выбранная тема N4. Входные пробы ещё не завершены.';
+    const entering = !continuation && requiredTopics.find(topic => topic.level === 'N4')?.id === n4.topicId;
     return { ...n4, ...(entering ? { purpose: n4EntryPurpose } : {}), reason: basis + ' ' + n4.reason };
   }
   return confirmed ? undefined : check;
@@ -1848,6 +1916,10 @@ async function localRecovery(request) {
             return null;
           }
           const result = applyRecoveryAction(bank, saved, { ...input, exerciseId }, recordedAt, previousLevel, confirmed?.correct, reveals);
+          if (action === 'answer' && saved?.step === 'question' && saved.practice === false &&
+              ['correct', 'incorrect'].includes(result?.state.feedback?.status)) {
+            progress.particlePractice.recordFact('recovery', requestId, exercise, answer, recordedAt);
+          }
           if (result && confirmed?.speechDurationMs !== undefined) return { ...result, speechDurationMs: confirmed.speechDurationMs };
           return result;
         }
@@ -2499,17 +2571,26 @@ async function localLessonRoute(request) {
     if (action === 'preference' && !['always', 'unfamiliar', 'on-demand'].includes(value)) {
       throw new RequestError(400, 'Выберите режим фуриганы.');
     }
-    const signature = JSON.stringify([part, step, action, action === 'answer' ? answer : value ?? null]);
+    const fields = [part, step, action, action === 'answer' ? answer : value ?? null];
+    if (action === 'preference') {
+      if (!isCardRevision(input.stateRevision)) {
+        throw new RequestError(409, 'Настройка фуриганы или шаг изменились. Откройте текущий шаг.', 'stale_furigana');
+      }
+      fields.push(input.stateRevision);
+    }
+    const signature = JSON.stringify(fields);
     const event = { requestId, expectedRevision: revision, signature, activeAnswerMs,
       ...(action === 'answer' ? { draftAnswer: { answer, draft, part } } : {}) };
     const update = store.record(lessonId, route.version, event, (saved, recordedAt) => {
       if (action !== 'preference') return applyLessonRouteAction(route, saved, input, recordedAt);
       const current = saved ?? initialLessonRoute();
       if (lessonRouteStep(route, current, part, recordedAt) !== step) return null;
-      store.setFuriganaMode(value);
+      if (!store.setFuriganaMode(value, { profileId, stateRevision: input.stateRevision })) return null;
       return { state: current };
     }, now);
-    if (!update) throw new RequestError(409, 'Шаг уже обновился. Откройте текущий шаг.');
+    if (!update) throw (action === 'preference'
+      ? new RequestError(409, 'Настройка фуриганы или шаг изменились. Откройте текущий шаг.', 'stale_furigana')
+      : new RequestError(409, 'Шаг уже обновился. Откройте текущий шаг.'));
     format = update.format;
   }
   // A retry can arrive after another device has already moved on.
@@ -2814,20 +2895,29 @@ async function localLibraryOffline(request, response) {
 async function localReadingPreferences(request) {
   const store = progress.lessonRouteProgress;
   if (!store) throw new RequestError(501, 'Настройки чтения доступны в локальном профиле.');
-  const profileId = progress.profileId();
   if (request.method === 'PUT') {
     const body = await readJson(request, 2048);
-    if (body?.profileId !== profileId) throw new RequestError(409, 'Открыт другой локальный профиль.');
-    if (!store.setFuriganaMode(body.mode)) throw new RequestError(400, 'Выберите режим фуриганы.');
-  }
-  const knownWords = new Map();
-  for (const { lessonId, version, words } of lessonRoutes.values()) {
-    const remembered = new Set(store.get(lessonId, version)?.knownWords);
-    for (const { id, term: text, reading } of words.cards) {
-      if (remembered.has(id)) knownWords.set(JSON.stringify([text, reading]), { text, reading });
+    if (!['always', 'unfamiliar', 'on-demand'].includes(body?.mode)) throw new RequestError(400, 'Выберите режим фуриганы.');
+    const profileId = progress.profileId();
+    if (body.profileId !== profileId || body.attemptContext !== attemptContext(profileId)) {
+      throw new RequestError(409, 'Профиль или настройка фуриганы изменились. Откройте материал заново.', 'stale_session');
+    }
+    if (!isCardRevision(body.stateRevision) || !store.setFuriganaMode(body.mode, { profileId, stateRevision: body.stateRevision })) {
+      throw new RequestError(409, 'Настройка фуриганы уже изменилась. Проверьте текущий режим.', 'stale_furigana');
     }
   }
-  return { profileId, mode: store.furiganaMode(), knownWords: [...knownWords.values()] };
+  return progress.readSnapshot(() => {
+    const knownWords = new Map();
+    for (const { lessonId, version, words } of lessonRoutes.values()) {
+      const remembered = new Set(store.get(lessonId, version)?.knownWords);
+      for (const { id, term: text, reading } of words.cards) {
+        if (remembered.has(id)) knownWords.set(JSON.stringify([text, reading]), { text, reading });
+      }
+    }
+    const profileId = progress.profileId();
+    return { profileId, attemptContext: attemptContext(profileId), stateRevision: progress.stateRevision(),
+      mode: store.furiganaMode(), knownWords: [...knownWords.values()] };
+  });
 }
 
 async function localLibraryExercises(request) {
@@ -3173,6 +3263,8 @@ const server = createServer(async (request, response) => {
       json(response, 200, await localLessonRoute(request));
     } else if ((method === 'GET' || method === 'POST') && path === '/api/recovery') {
       json(response, 200, await localRecovery(request));
+    } else if ((method === 'GET' || method === 'POST') && path === '/api/particle-practice') {
+      json(response, 200, await localParticlePractice(request));
     } else if (method === 'POST' && path === '/api/recovery/speaking-preview') {
       await previewSpeaking(request, response);
     } else if (method === 'GET' && path === '/api/phonetics') {
@@ -3288,7 +3380,8 @@ const server = createServer(async (request, response) => {
       json(response, 200, await cardCollectionAction(request));
     } else if ((method === 'GET' || method === 'POST') && path === '/api/cards/candidates') {
       json(response, 200, await cardCandidateAction(request));
-    } else if (method === 'POST' && ['/api/cards/offline/prepare', '/api/cards/offline/review'].includes(path)) {
+    } else if (((method === 'GET' || method === 'POST') && path === '/api/cards/offline/prepare') ||
+        (method === 'POST' && path === '/api/cards/offline/review')) {
       json(response, 200, await offlineCardAction(request, path));
     } else if (method === 'POST' && ['/api/cards/reveal', '/api/cards/review', '/api/cards/correct', '/api/cards/undo'].includes(path)) {
       json(response, 200, await cardAction(request, path));

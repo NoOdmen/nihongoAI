@@ -12,6 +12,7 @@ import { loadCourseCoverage } from '../lib/course-coverage.mjs';
 import { loadRecoveryEditions } from '../lib/recovery-editions.mjs';
 import { loadRecoveryTransfers } from '../lib/recovery-transfer.mjs';
 import { coursePracticeRoute } from '../lib/recovery-next-step.mjs';
+import { courseTopicPosition, requiredCourseTopics } from '../lib/minna-sequence.mjs';
 import { studyEnding, studyStep } from '../public/sensei-session.js';
 import { launch } from '../scripts/qa-server.mjs';
 import { bindAttempt } from './fixtures/attempt.mjs';
@@ -24,6 +25,43 @@ const registry = loadSourceRegistry(join(knowledge, 'sources.json'));
 const coverage = loadCourseCoverage(join(knowledge, 'coverage.json'), course, verifyCourseAssessment(course, registry));
 const { current: bank, practice } = loadRecoveryEditions(knowledge, coverage, registry);
 const checks = loadRecoveryTransfers(knowledge, registry, bank, practice).byTopic;
+
+test('После письменности можно начать основную цель без обязательных старых сцен', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'nihongo-intro-'));
+  const server = await launch(root, dir);
+  t.after(async () => {
+    await server.stop();
+    await rm(dir, { recursive: true, force: true, maxRetries: 3 });
+  });
+  async function api(path, body) {
+    const response = await fetch(server.url + '/api/' + path, body && {
+      method: path === 'learning-entry' ? 'PUT' : 'POST',
+      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+    });
+    const data = await response.json();
+    assert.equal(response.status, 200, JSON.stringify(data).slice(0, 150));
+    return data;
+  }
+  const { profileId } = await api('session');
+  await api('learning-entry', { ...await entryGuard(server), profileId, path: 'beginner', previousLevel: null });
+  const base = JSON.parse(await readFile(join(knowledge, 'foundations.json'), 'utf8'));
+  const reading = JSON.parse(await readFile(join(knowledge, 'foundations-reading.json'), 'utf8'));
+  const path = 'foundations?route=kana';
+  const { attemptContext, version } = await api(path);
+  for (const unit of [...base.units.slice(0, 2), ...reading.units, ...base.units.slice(2)]) {
+    for (const item of unit.probeId ? [unit.exercises[0]] : unit.exercises) {
+      await api(path, { profileId, version, attemptContext, attemptRevision: 0, exerciseId: item.id,
+        requestId: randomUUID(), answer: item.answers[0] });
+    }
+  }
+  assert.equal((await api(path)).remaining, 0);
+  for (const plan of ['study-plan?mode=today&home=1', 'study-plan?mode=today', 'study-plan', 'sensei-session']) {
+    const first = (await api(plan)).steps[0];
+    assert.equal(first.topicId, 'n5-nominal-identity');
+    assert.equal(first.action, 'course');
+  }
+  assert.deepEqual((await api('progress/export')).attempts, []);
+});
 
 test('После вводного курса план ведёт через практику N5 и независимые пробы к первой теме N4', async t => {
   const dir = await mkdtemp(join(tmpdir(), 'nihongo-continuation-'));
@@ -56,7 +94,10 @@ test('После вводного курса план ведёт через пр
     await request('attempts', await bindAttempt(server.url, { requestId: randomUUID(),
       mode: 'lesson', exerciseId: item.id, answer: item.answers[0] }));
   }
-  const targets = [...bank.topics.values()].filter(topic => topic.level === 'N5' && !topic.lessonId);
+  const targets = requiredCourseTopics(bank.topics.values()).filter(topic => topic.level === 'N5');
+  assert.ok(targets.length > 0);
+  assert.equal(targets[0].id, 'n5-nominal-identity');
+  const order = new Set();
   const remaining = new Set(targets.flatMap(topic => coursePracticeRoute({
     topic, written: checks.get(topic.id).requiredBlocks, byTopicSkill: practice.byTopicSkill, voiceAvailable: false,
   }).steps.map(item => item.id)));
@@ -68,7 +109,9 @@ test('После вводного курса план ведёт через пр
     const step = today.steps[0];
     assert.equal(step.action, 'course');
     assert.ok(remaining.delete(step.blockId), step.blockId);
-    assert.ok(bank.topics.get(step.topicId).prerequisites.every(id => finished.has(id)), step.topicId);
+    assert.equal(courseTopicPosition(step.topicId)?.kind, 'goal');
+    order.add(step.topicId);
+    assert.ok(targets.find(topic => topic.id === step.topicId).prerequisites.every(id => finished.has(id)), step.topicId);
     if (previous?.route.next) assert.equal(previous.route.next.id, step.blockId);
     const path = 'recovery-practice?block=' + step.blockId;
     let open = await request(path);
@@ -101,6 +144,7 @@ test('После вводного курса план ведёт через пр
     }
   }
   assert.equal(finished.size, course.lessons.length + targets.length);
+  assert.deepEqual([...order], targets.map(topic => topic.id));
   assert.equal((await request('progress/export')).recoveryPractice.attempts.length, originalCount);
   t.diagnostic('Тем ' + targets.length + ', блоков ' + originalCount);
 
@@ -140,7 +184,7 @@ test('После вводного курса план ведёт через пр
   const first = await assertPlan('recovery-check', 'reading', 'start');
   assert.equal(first.topicId, topicId);
   assert.equal(studyStep(first, course).href, '#/recovery/reading?' + new URLSearchParams({ level, topic: topicId, purpose }));
-  // Practice already succeeded in every available N5 block. The ordinary writing scope still serves cloze questions.
+  // The optional old scene remains available without credit from the automatic route.
   const ordinary = await request(path('writing', false));
   assert.equal(ordinary.target.remaining, 4);
   let writing = await openCheck(ordinary, false);
@@ -205,7 +249,7 @@ test('После вводного курса план ведёт через пр
   const next = await assertPlan('recovery-practice', 'grammar', 'course');
   assert.equal(next.topicId, 'n4-te-form-and-requests');
   assert.equal(next.level, 'N4');
-  assert.match(next.reason, /Основа N5 подтверждена/u);
+  assert.match(next.reason, /Пройдены входные пробы чтения, аудирования и письма/u);
   assert.deepEqual(studyStep(next, course), {
     href: '#/recovery-practice/' + next.blockId + '?from=course', label: 'Начать N4',
   });
