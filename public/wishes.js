@@ -1,5 +1,4 @@
-import { lessonAudioButton, lessonText } from './lesson-sound.js';
-import { wishesWords } from './lesson-pronunciation.js';
+import { lessonText, lessonVocabulary } from './lesson-sound.js';
 import { nextStudyDate } from './sensei-session.js';
 
 export const wishesTopicId = 'n5-wishes-and-purpose';
@@ -115,20 +114,6 @@ export function mountWishes(root, { profileId, sessionContext, refreshSession, r
     </label>`;
   }
 
-  function vocabulary() {
-    const term = (text, reading, kind) => `<span lang="ja">${lessonText(text, { reading, sentence: false })}</span>
-      ${lessonAudioButton(text, reading, kind)} <span lang="ja">${escape(reading)}</span>`;
-    return `<details class="wishes-vocabulary" data-lesson-sound-zone>
-      <summary>Слова и кандзи · ${wishesWords.length} примеров</summary>
-      <p>Наведите указатель на слово или коснитесь его, чтобы увидеть чтение. Кандзи звучат так, как в этом слове.</p>
-      ${wishesWords.map(card => `<article class="lesson-route-card">
-        <h3>${term(card.term, card.reading, 'word')} — ${escape(card.meaning)}</h3>
-        ${card.kanji.map(sign => `<p>${term(sign.character, sign.reading, 'kanji')} — ${escape(sign.meaning)}</p>`).join('')}
-        <p class="utterance-ja" lang="ja">${lessonText(card.example)}</p>
-        <p>${escape(card.translation)}</p>
-      </article>`).join('')}
-    </details>`;
-  }
 
   function helpContent(help) {
     return `<aside data-lesson-sound-zone class="lesson-route-hint wishes-help" tabindex="-1" aria-labelledby="wishes-help-title">
@@ -194,7 +179,7 @@ export function mountWishes(root, { profileId, sessionContext, refreshSession, r
       question?.skillId === 'listening' || question?.section === 'listening' || Boolean(question?.audio));
     root.setAttribute('aria-busy', String(busy));
     root.innerHTML = `${header}
-      ${step === 'intro' || step === 'summary' ? vocabulary() : ''}
+      ${step === 'intro' || step === 'summary' ? lessonVocabulary(wishesTopicId, escape) : ''}
       ${question && ['question', 'feedback'].includes(step) ? questionContent(question) : ''}
       ${step === 'feedback' ? feedbackContent(feedback) : ''}
       ${step === 'summary' ? summary(view) : ''}

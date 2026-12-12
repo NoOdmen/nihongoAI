@@ -263,6 +263,44 @@ try {
   await phone.locator('[data-wishes-action="start"]').tap();
   await phone.locator('#wishes-prompt').waitFor();
   assert.equal(await phone.locator('#wishes [data-lesson-audio], #wishes [data-lesson-reading-trigger]').count(), 0);
+  const practice = phone.locator('#recovery-practice-workspace');
+  for (const id of [14, 15, 16]) {
+    const block = 'practice-n4-minna-' + id + '-grammar';
+    await phone.goto(server.url + '/#/recovery-practice/' + block);
+    await practice.locator('.wishes-vocabulary summary').tap();
+    const deck = practice.locator('.wishes-vocabulary');
+    assert.ok(await deck.locator('h3 > .lesson-sound-control button:visible').count() >= 12);
+    assert.ok(await deck.locator('[data-lesson-audio="kanji"]:visible').count() > 0);
+    assert.equal(await phone.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth), false);
+    await assertLocalMp3(phone, deck.locator('[data-lesson-audio="sentence"]').first(), 'Прослушать предложение', true);
+    await practice.locator('[data-practice-action="start"]').tap();
+    await practice.locator('#recovery-practice-prompt').waitFor();
+    assert.equal(await practice.locator('[data-lesson-reading-trigger], [data-lesson-audio]').count(), 0);
+  }
+  await phone.goto(server.url + '/#/recovery-practice/practice-n4-minna-16-listening');
+  const sample = practice.locator('#recovery-practice-example');
+  await sample.waitFor();
+  assert.deepEqual(await sample.locator('[data-lesson-audio="sentence"]').evaluateAll(
+    buttons => buttons.map(button => button.dataset.lessonText)), [
+    'このシャツは袖が長いです。', '袖は白くて、やわらかいです。', '値段を聞いて、レジに行きます。', 'お金を払ってから、店を出ます。',
+  ]);
+  await practice.locator('[data-practice-action="start"]').tap();
+  const listen = practice.locator('[data-recovery-audio-action="play"]');
+  await listen.waitFor();
+  assert.equal(await practice.locator('[data-lesson-audio], [data-lesson-reading-trigger]').count(), 0);
+  const check = practice.getByRole('button', { name: 'Проверить ответ', exact: true });
+  assert.equal(await check.isDisabled(), true);
+  await listen.tap();
+  await practice.getByRole('radio', { name: 'На площади много скамеек. В магазин пойдут после звонка другу' }).check();
+  await check.tap();
+  await practice.getByText('Верно', { exact: true }).waitFor();
+  await phone.goto(server.url + '/#/recovery-practice/practice-minna-speak-16-sequences');
+  await sample.waitFor();
+  await assertLocalMp3(phone, sample.locator('[data-lesson-audio="sentence"]'), 'Прослушать предложение', true);
+  await practice.locator('[data-practice-action="start"]').tap();
+  await practice.locator('.recovery-speaking').waitFor({ state: 'attached' });
+  assert.equal(await practice.locator('[data-lesson-audio], [data-lesson-reading-trigger]').count(), 0);
+  console.log('Уроки 14–16. Карточки на 320 px, прослушивание задания 16 до ответа и переход к говорению без подсказок.');
   assert.deepEqual(errors, []);
   console.log('Урок 13. На 320 px проверены 12 слов, 10 контекстов кандзи, 12 предложений, чтение 図 в 地図 и закрытие карточек.');
   console.log('Урок meeting-plans. Проверены 8 слов, 11 кандзи, чтения 四時 и 四, наведение на ПК, касание на 320 px и три отдельных MP3.');
