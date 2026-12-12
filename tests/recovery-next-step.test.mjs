@@ -1,11 +1,51 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { coursePracticeRoute, selectCourseContinuation, selectRecoveryNextStep } from '../lib/recovery-next-step.mjs';
+import { coursePracticeRoute, selectCourseContinuation, selectN4EntryCheck,
+  selectRecoveryNextStep } from '../lib/recovery-next-step.mjs';
 import { recoveryPracticeKey } from '../lib/recovery-practice.mjs';
 
 const early = '2026-01-03T08:00:00.000Z';
 const middle = '2026-01-04T08:00:00.000Z';
 const late = '2026-01-05T08:00:00.000Z';
+
+test('Для входа в N4 нужны актуальные самостоятельные свидетельства чтения, слуха и ответа', () => {
+  const topic = { id: 'n5-message-and-dialogue', level: 'N5' };
+  const reading = { skillId: 'reading', kind: 'choice' };
+  const listening = { skillId: 'listening', kind: 'choice', audio: { file: 'dialogue.mp3' } };
+  const writing = { skillId: 'writing', kind: 'input', ja: '' };
+  const questions = new Map([
+    ['reading', reading], ['listening', listening], ['full-first', writing], ['full-second', writing],
+    ['cloze', { ...writing, ja: 'ここに＿＿か。' }], ['retired-level', { ...writing, level: 'N4' }],
+  ].map(([id, fields]) => [id, { id, topicId: topic.id, level: topic.level, ...fields }]));
+  const snapshots = new Map(['reading', 'listening', 'writing'].map(id => [id, { evidence: [], reviewedIds: new Set() }]));
+  const answer = (id, fields) => {
+    const { skillId, level, topicId } = questions.get(id);
+    const { evidence, reviewedIds } = snapshots.get(skillId);
+    evidence.push({ exerciseId: id, level, topicId, status: 'correct', practice: false, at: middle, ...fields });
+    reviewedIds.add(id);
+  };
+  const block = { id: 'writing-practice', version: 'v1' };
+  const practice = new Map([[recoveryPracticeKey(topic.id, 'writing'), block]]);
+  let practicedAt = early;
+  const select = () => selectN4EntryCheck({ bank: { topics: new Map([[topic.id, topic]]), questions },
+    getProgress: skillId => snapshots.get(skillId), practice,
+    getPractice: () => ({ status: 'correct', createdAt: practicedAt }) });
+  assert.equal(select().skillId, 'reading');
+  answer('reading');
+  assert.equal(select().skillId, 'listening');
+  answer('listening');
+  answer('cloze');
+  answer('retired-level');
+  assert.equal(select().skillId, 'writing');
+  answer('full-first', { status: 'incorrect' });
+  assert.equal(select().blockId, block.id);
+  practicedAt = late;
+  assert.equal(select().action, 'recheck');
+  answer('full-second', { practice: true });
+  assert.equal(select().kind, 'entry-check-exhausted');
+  answer('full-second');
+  assert.equal(select().kind, 'entry-check-confirmed');
+});
 
 function fixture() {
   const skills = new Map([

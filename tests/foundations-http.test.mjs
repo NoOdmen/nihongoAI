@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import test from 'node:test';
 import { launch } from '../scripts/qa-server.mjs';
+import { bindAttempt } from './fixtures/attempt.mjs';
+import { entryGuard } from './fixtures/plan.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 
@@ -84,4 +86,137 @@ test('Ответ по кане сохраняется один раз, а тре
     await Promise.all([server?.stop(), peer?.stop()]);
     await rm(workspace, { recursive: true, force: true, maxRetries: 3 });
   }
+});
+
+test('Новый маршрут сохраняет v1, открывает учебный ряд после ошибки и закрывает пробу один раз', async t => {
+  const workspace = await mkdtemp(join(tmpdir(), 'nihongo-foundations-route-http-'));
+  let server;
+  t.after(async () => {
+    await server?.stop();
+    await rm(workspace, { recursive: true, force: true, maxRetries: 3 });
+  });
+  server = await launch(root, workspace);
+  const path = 'foundations?route=kana';
+  async function send(endpoint, body, method = 'POST') {
+    const response = await fetch(server.url + '/api/' + endpoint, body && {
+      method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+    });
+    assert.equal(response.headers.get('cache-control'), 'no-store');
+    return { status: response.status, data: await response.json() };
+  }
+  async function ok(...args) {
+    const { status, data } = await send(...args);
+    assert.equal(status, 200, JSON.stringify(data).slice(0, 250));
+    return data;
+  }
+  function attempt(view, item, answer = item.answers[0]) {
+    return {
+      profileId: view.profileId, version: view.version, attemptContext: view.attemptContext,
+      attemptRevision: view.attemptRevisions[item.id] ?? 0, requestId: randomUUID(), exerciseId: item.id, answer,
+    };
+  }
+  async function bank(file) {
+    return JSON.parse(await readFile(join(root, file), 'utf8'));
+  }
+  const legacy = await bank('knowledge/foundations.json');
+  const reading = await bank('knowledge/foundations-reading.json');
+  const [first, second] = reading.units;
+  const { profileId } = await ok('session');
+  await ok('learning-entry', { ...await entryGuard(server), profileId, path: 'beginner', previousLevel: null }, 'PUT');
+  assert.equal((await ok('study-plan?mode=today')).steps[0].kind, 'foundations');
+  let old = await ok('foundations');
+  let view = await ok(path);
+  assert.equal(old.version, legacy.version);
+  assert.deepEqual(old.units.map(unit => unit.id), legacy.units.map(unit => unit.id));
+  assert.equal(view.version, 'foundations-route-v1');
+  assert.equal(view.nextUnitId, 'hiragana-vowels');
+  assert.equal(view.units.at(-1).id, 'first-phrases');
+  assert.notEqual(view.attemptContext, old.attemptContext);
+  const v1Answer = attempt(old, legacy.units[0].exercises[0]);
+  assert.equal((await send(path, v1Answer)).status, 409);
+  const defaultReceipt = await ok('foundations', v1Answer);
+  old = await ok('foundations');
+  view = await ok(path);
+  assert.deepEqual(view.solvedIds, old.solvedIds);
+  assert.equal(view.attemptRevisions[v1Answer.exerciseId], defaultReceipt.attemptRevision);
+
+  for (const [index, unit] of legacy.units.slice(0, 2).entries()) {
+    for (const item of unit.exercises.slice(index === 0 ? 1 : 0)) await ok(path, attempt(view, item));
+  }
+  view = await ok(path);
+  assert.equal(view.nextUnitId, first.id);
+  const unopened = view.units.find(unit => unit.id === first.id);
+  assert.equal(unopened.stage, 'probe');
+  assert.equal(unopened.exercises.length, 1);
+  assert.ok(!Object.hasOwn(unopened, 'examples'));
+  assert.ok(!Object.hasOwn(unopened, 'intro'));
+  assert.ok(!Object.hasOwn(unopened.exercises[0], 'options'));
+  assert.equal((await send(path, attempt(view, first.exercises[1]))).status, 409);
+  const body = attempt(view, first.exercises[0]);
+  assert.equal((await send(path, { ...body, attemptContext: old.attemptContext })).status, 409);
+  const receipt = await ok(path, body);
+  assert.deepEqual(await ok(path, body), receipt);
+  assert.equal(receipt.route.remaining, view.remaining - 1);
+  assert.equal(receipt.route.nextUnitId, second.id);
+  assert.equal(receipt.route.units.find(unit => unit.id === first.id).stage, 'skipped');
+  assert.equal(receipt.result.source.version, reading.version);
+  assert.ok(!receipt.route.solvedIds.includes(first.exercises[1].id));
+  const rerun = { ...body, requestId: randomUUID(), attemptRevision: receipt.attemptRevision };
+  assert.equal((await send(path, rerun)).status, 409);
+  assert.equal((await send(path, attempt(view, first.exercises[1]))).status, 409);
+
+  view = await ok(path);
+  const wrong = attempt(view, second.exercises[0], 'あ');
+  const race = await Promise.all([send(path, wrong), send(path, { ...wrong, requestId: randomUUID() })]);
+  assert.deepEqual(race.map(response => response.status).sort(), [200, 409]);
+  view = await ok(path);
+  assert.equal((await ok('study-plan?mode=today')).steps[0].kind, 'foundations');
+  assert.equal(view.nextUnitId, second.id);
+  const unlocked = view.units.find(unit => unit.id === second.id);
+  assert.equal(unlocked.stage, 'study');
+  assert.ok(unlocked.examples.length > 0);
+  assert.deepEqual(unlocked.exercises.map(item => item.id), [second.exercises[1].id]);
+  assert.equal((await send(path, attempt(view, second.exercises[0]))).status, 409);
+  const practice = attempt(view, second.exercises[1]);
+  await ok(path, practice);
+  view = await ok(path);
+  assert.equal(view.nextUnitId, reading.units[2].id);
+  assert.equal((await send(path, attempt(view, second.exercises[1]))).status, 409);
+  assert.deepEqual((await ok('foundations')).solvedIds, legacy.units.slice(0, 2).flatMap(unit => unit.exercises.map(({ id }) => id)));
+  const history = (await ok('progress/export')).foundations.attempts;
+  assert.deepEqual(history.slice(0, 6).map(row => row.contentVersion), Array(6).fill(legacy.version));
+  assert.deepEqual(history.slice(6).map(({ contentVersion, exerciseId, correct }) => [contentVersion, exerciseId, correct]), [
+    [reading.version, first.exercises[0].id, true],
+    [reading.version, second.exercises[0].id, false],
+    [reading.version, second.exercises[1].id, true],
+  ]);
+  assert.ok(history.every(row => !Object.hasOwn(row, 'answer')));
+  const port = new URL(server.url).port;
+  await server.stop();
+  server = await launch(root, workspace, port);
+  assert.equal((await send(path, practice)).status, 409);
+  view = await ok(path);
+  assert.equal(view.nextUnitId, reading.units[2].id);
+  assert.equal((await ok(path, { ...practice, attemptContext: view.attemptContext })).result.correct, true);
+  assert.equal((await ok('progress/export')).foundations.attempts.length, history.length);
+
+  const starter = await bank('public/course.json');
+  const [started] = starter.lessons[0].exercises;
+  await ok('attempts', await bindAttempt(server.url, { requestId: randomUUID(),
+    mode: 'lesson', exerciseId: started.id, answer: started.answers[0] }));
+  assert.notEqual((await ok('study-plan?mode=today')).steps[0].kind, 'foundations');
+  assert.notEqual((await ok('sensei-workspace')).recommendation.actionId, 'foundations');
+  assert.equal((await ok(path)).nextUnitId, reading.units[2].id);
+  for (const unit of reading.units.slice(2)) {
+    for (const item of unit.probeId ? [unit.exercises[0]] : unit.exercises) {
+      await ok(path, attempt(view, item));
+    }
+  }
+  view = await ok(path);
+  assert.equal(view.nextUnitId, 'first-phrases');
+  assert.equal(view.remaining, 2);
+  for (const item of legacy.units.at(-1).exercises) await ok(path, attempt(view, item));
+  view = await ok(path);
+  assert.equal(view.nextUnitId, null);
+  assert.equal(view.remaining, 0);
 });
