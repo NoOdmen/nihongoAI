@@ -37,7 +37,10 @@ test('тематические связи продолжаются после 12
   assert.deepEqual(links(17), ['n4-negative-requests-and-obligations']);
   assert.deepEqual(links(18), ['n4-abilities-and-hobbies']);
   assert.deepEqual(links(19), ['n4-experience-and-changes']);
-  assert.deepEqual(links(21), ['n3-reported-speech']);
+  assert.deepEqual(links(20), ['n4-plain-conversation', 'n4-plain-forms-and-plans']);
+  assert.deepEqual(links(21), ['n4-opinions-and-quotes', 'n3-reported-speech']);
+  assert.deepEqual(links(22), ['n4-noun-modifiers']);
+  assert.deepEqual(links(23), []);
   assert.deepEqual(links(25), ['n3-conditions-and-assumptions']);
   assert.deepEqual(links(26), ['n3-study-and-work-registers']);
   assert.deepEqual(links(31), ['n4-plain-forms-and-plans']);
@@ -92,16 +95,21 @@ test('старые темы сохраняют ID и различают техн
   assert.equal(courseTopicPosition('unknown-topic'), null);
 });
 
-test('у прямой цели сохраняется самый ранний из сверенных уроков', () => {
+test('первая сверенная позиция сохраняется и для учебных целей, и для ручных ссылок', () => {
+  const references = new Map([['n4-plain-forms-and-plans', 20], ['n3-reported-speech', 21]]);
+  for (const [id, lesson] of references) {
+    assert.ok(topics.has(id), id);
+    assert.deepEqual(courseTopicPosition(id), { lesson, kind: 'reference' });
+  }
   for (const { topicIds } of minnaSequence) {
     for (const id of topicIds) {
       const firstLesson = minnaSequence.find(entry => entry.topicIds.includes(id)).lesson;
-      assert.deepEqual(courseTopicPosition(id), { lesson: firstLesson, kind: 'goal' }, id);
+      assert.deepEqual(courseTopicPosition(id), { lesson: firstLesson, kind: references.has(id) ? 'reference' : 'goal' }, id);
     }
   }
-  const position = courseTopicPosition('n4-plain-forms-and-plans');
+  const position = courseTopicPosition('n4-plain-conversation');
   position.lesson = 50;
-  assert.deepEqual(courseTopicPosition('n4-plain-forms-and-plans'), { lesson: 20, kind: 'goal' });
+  assert.deepEqual(courseTopicPosition('n4-plain-conversation'), { lesson: 20, kind: 'goal' });
 });
 
 test('порядок сохраняет техническую основу, ввод перед применением и очередность тем без позиции', () => {
@@ -229,4 +237,41 @@ test('Отложенное медиа сохраняет входной барь
   attempts.set(key(hearing), { status: 'correct' });
   assert.equal(run().kind, 'course-gap');
   assert.equal(run().minna.lesson, 14);
+});
+
+test('Маршрут 19–22 ведёт к пробелу 23 независимо от старых ответов о планах и цитатах', () => {
+  const lessons = [
+    'n4-experience-and-changes', 'n4-plain-conversation', 'n4-opinions-and-quotes', 'n4-noun-modifiers',
+  ];
+  const manual = ['n4-plain-forms-and-plans', 'n3-reported-speech'];
+  const allPositions = minnaCoursePositions();
+  const positions = allPositions.slice(18, 23);
+  assert.deepEqual(positions.map(({ topicIds }) => topicIds), [...lessons.map(id => [id]), []]);
+  assert.ok(allPositions.every(row => manual.every(id => !row.topicIds.includes(id))));
+  const catalog = new Map([...manual, ...lessons].map(id =>
+    [id, { id, title: id, level: id.startsWith('n3-') ? 'N3' : 'N4' }]));
+  const blocks = new Map([...catalog.keys()].map(id => [id, { id, skillId: 'grammar', title: id }]));
+  const evidence = new Map([[manual[0], { status: 'correct' }], [manual[1], { status: 'incorrect' }]]);
+  const getRoute = topic => ({ written: [blocks.get(topic.id)], steps: [blocks.get(topic.id)] });
+  const select = {
+    topics: catalog, blocks, getRoute,
+    passed: block => evidence.get(block.id)?.status === 'correct', latest: block => evidence.get(block.id),
+  };
+  for (const topicId of lessons) {
+    const step = selectCourseContinuation({ ...select, positions });
+    assert.equal(step.topicId, topicId);
+    assert.equal(step.action, 'course');
+    evidence.set(topicId, { status: 'correct' });
+  }
+  const gap = selectCourseContinuation({ ...select, positions });
+  assert.equal(gap.kind, 'course-gap');
+  assert.equal(gap.minna.lesson, 23);
+  assert.equal(gap.minna.volume, 'I');
+
+  const resumed = selectCourseContinuation({ ...select,
+    attemptRevision: block => block.id === manual[1] ? 1 : 0 });
+  assert.equal(resumed.topicId, manual[1]);
+  assert.equal(resumed.action, 'resume');
+  assert.deepEqual(evidence.get(manual[0]), { status: 'correct' });
+  assert.deepEqual(evidence.get(manual[1]), { status: 'incorrect' });
 });

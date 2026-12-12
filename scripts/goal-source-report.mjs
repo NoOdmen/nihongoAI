@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadLearningContent } from '../lib/learning-content.mjs';
-import { minnaCoursePositions, minnaSequence } from '../lib/minna-sequence.mjs';
+import { courseTopicPosition, minnaCoursePositions, minnaSequence } from '../lib/minna-sequence.mjs';
 import { recoveryPracticeKey } from '../lib/recovery-practice.mjs';
 import { senseiTransferItems } from '../lib/sensei-conversation-transfer.mjs';
 import { findSourceFragment } from '../lib/source-registry.mjs';
@@ -27,7 +27,8 @@ const minnaBasisLabels = {
   gap: 'разрыв, позиция в Minna не установлена.',
 };
 const minnaPositionLabels = {
-  introduction: 'Первый ввод темы', repeat: 'Повторная связь', mixed: 'Ввод и повторная связь', unlinked: 'Связи отсутствуют',
+  introduction: 'Первый ввод темы', repeat: 'Повторная связь', mixed: 'Ввод и повторная связь',
+  reference: 'Ручная практика', unlinked: 'Связи отсутствуют',
 };
 const rightsAxes = {
   localStudy: 'Локальное учебное использование', model: 'Обработка моделью', derivatives: 'Производные материалы',
@@ -94,11 +95,14 @@ function buildMinnaSequenceReport(sequence, topics, { byTopicSkill, probesBySkil
   };
   return minnaCoursePositions(sequence).map(({ edition, volume, lesson, title, topicIds }, index) => {
     const introduced = new Set(topicIds);
-    const repeatedIds = sequence[index].topicIds.filter(id => !introduced.has(id));
+    const linkedIds = sequence[index].topicIds;
+    const referenceIds = new Set(linkedIds.filter(id => courseTopicPosition(id)?.kind === 'reference'));
+    const repeatedIds = linkedIds.filter(id => !introduced.has(id) && !referenceIds.has(id));
     const status = topicIds.length ? repeatedIds.length ? 'mixed' : 'introduction' :
-      repeatedIds.length ? 'repeat' : 'unlinked';
+      repeatedIds.length ? 'repeat' : referenceIds.size ? 'reference' : 'unlinked';
     return { edition, volume, lesson, title, status,
-      introducedTopics: topicIds.map(describeTopic), repeatedTopics: repeatedIds.map(describeTopic) };
+      introducedTopics: topicIds.map(describeTopic), repeatedTopics: repeatedIds.map(describeTopic),
+      referenceTopics: [...referenceIds].map(describeTopic) };
   });
 }
 
@@ -240,7 +244,7 @@ export function buildGoalSourceReport({ root = rootPath, content = loadLearningC
     transferForTopic: topic => documentedTransfers.get(topic.id) ?? transferForTopic(topic) });
   return { formatVersion: 1, courseVersion: coverage.courseVersion, recoveryVersion: recoveryBank.version,
     scope: 'Minna задаёт цели, последовательность тем и связи программы по изданию, тому и уроку. Другие пособия служат справкой, проверкой объяснений и источниками дополнительных упражнений по тем же целям. JLPT размечает уровень и проверку охвата. Выборка 1–12 сохраняет исторические материалы, вход возможен с любого места по отдельным навыкам. Редакторская опора — второе издание, издание владельца неизвестно. В F8 наполняются N5 и N4. Общий механизм рассчитан на N5–N1, наполнение N3–N1 относится к F11. Доли навыков в последовательности отражают наличие локальных блоков восстановления и самостоятельных проб.',
-    discrepancy: 'LOCAL_TUTOR.md обозначает просьбы N4 как пилот методики. В фактическом сквозном маршруте пилот изменения плана — n4-plain-forms-and-plans. n4-te-form-and-requests — отдельная цель и предпосылка со своим банком и переносом. Редакторская приёмка просьб остаётся открытой.',
+    discrepancy: 'LOCAL_TUTOR.md обозначает просьбы N4 как пилот методики. Пилот изменения плана n4-plain-forms-and-plans доступен по выбору темы. n4-te-form-and-requests — отдельная цель и предпосылка со своим банком и переносом. Редакторская приёмка просьб остаётся открытой.',
     rightsProfiles: mapping.rightsProfiles, goals, minnaSequence: minna };
 }
 
@@ -276,13 +280,13 @@ export function formatGoalSourceReport(report) {
       link('Аудио и права', 'SOURCES.md#озвучка-sensei') + ' · ' + link('Условия VOICEVOX Nemo', 'https://voicevox.hiroshiba.jp/nemo/term/')];
   lines.push('', '## Последовательность Minna no Nihongo 初級 I и II, 2-е издание', '',
     'Ввод отмечен на первой подтверждённой позиции темы приложения. Повторная связь указывает на уже введённую тему. ' +
-      'Дополнительные модели урока требуют собственной сверки.',
+      'Связи со смешанными темами для ручной практики показаны отдельно. Дополнительные модели урока требуют собственной сверки.',
     '', 'Для каждого объявленного навыка указаны блоки восстановления / самостоятельные пробы / отложенные проверки. ' +
       'В доле навыков учитываются пары с блоком и пробой. Отложенная проверка относится только к указанному навыку.',
-    '', '| Том и урок | Учебная цель | Связь с темами | Первый ввод | Повторные связи |', '|---|---|---|---|---|');
-  for (const { volume, lesson, title, status, introducedTopics, repeatedTopics } of report.minnaSequence) {
+    '', '| Том и урок | Учебная цель | Связь с темами | Первый ввод | Повторные связи | Ручная практика |', '|---|---|---|---|---|---|');
+  for (const { volume, lesson, title, status, introducedTopics, repeatedTopics, referenceTopics } of report.minnaSequence) {
     lines.push(`| ${volume}-${lesson} | ${title} | ${minnaPositionLabels[status]} | ` +
-      `${formatMinnaTopics(introducedTopics)} | ${formatMinnaTopics(repeatedTopics)} |`);
+      `${formatMinnaTopics(introducedTopics)} | ${formatMinnaTopics(repeatedTopics)} | ${formatMinnaTopics(referenceTopics)} |`);
   }
   for (const [scope, label] of Object.entries(groupTitles)) {
     lines.push('', `## ${label}`);

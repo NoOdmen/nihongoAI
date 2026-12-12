@@ -89,18 +89,20 @@ test('права авторской пробы не дают разрешени�
   }
 });
 
-test('последовательность содержит 50 координат, отличает первый ввод от повторных и отсутствующих связей', () => {
+test('последовательность из 50 координат отличает ввод, повторение, ручную практику и пробел', () => {
   const { minnaSequence: rows } = report;
   assert.equal(rows.length, 50);
   assert.deepEqual(rows.map(({ edition, volume, lesson }) => [edition, volume, lesson]),
     minnaSequence.map(({ edition, volume, lesson }) => [edition, volume, lesson]));
   const positions = new Set();
-  for (const [index, { status, introducedTopics, repeatedTopics }] of rows.entries()) {
+  const manual = new Set(['n4-plain-forms-and-plans', 'n3-reported-speech']);
+  for (const [index, { status, introducedTopics, repeatedTopics, referenceTopics }] of rows.entries()) {
     const { topicIds } = minnaSequence[index];
-    assert.deepEqual(introducedTopics.map(({ id }) => id), topicIds.filter(id => !positions.has(id)));
+    assert.deepEqual(introducedTopics.map(({ id }) => id), topicIds.filter(id => !manual.has(id) && !positions.has(id)));
     assert.deepEqual(repeatedTopics.map(({ id }) => id), topicIds.filter(id => positions.has(id)));
+    assert.deepEqual(referenceTopics.map(({ id }) => id), topicIds.filter(id => manual.has(id)));
     if (!topicIds.length) assert.equal(status, 'unlinked');
-    else if (!introducedTopics.length) assert.equal(status, 'repeat');
+    else if (!introducedTopics.length) assert.equal(status, repeatedTopics.length ? 'repeat' : 'reference');
     else assert.equal(status, repeatedTopics.length ? 'mixed' : 'introduction');
     assert.ok(repeatedTopics.every(({ id }) => positions.has(id)));
     for (const { id } of introducedTopics) {
@@ -108,7 +110,6 @@ test('последовательность содержит 50 координа�
       positions.add(id);
     }
   }
-  const delayedPlans = rows.find(row => row.volume === 'II' && row.lesson === 31);
   const [sequence] = rows.find(row => row.volume === 'I' && row.lesson === 16).introducedTopics;
   assert.equal(sequence.id, 'n4-sequences-and-descriptions');
   assert.deepEqual(sequence.skillCoverage, { available: 5, declared: 5 });
@@ -122,10 +123,6 @@ test('последовательность содержит 50 координа�
   assert.deepEqual(obligations.skillCoverage, { available: 5, declared: 5 });
   assert.deepEqual(obligations.skills.map(item => [item.id, item.learningBlocks, item.independentProbes, item.delayedChecks]),
     sequence.skills.map(item => [item.id, item.learningBlocks, item.independentProbes, item.delayedChecks]));
-  assert.equal(delayedPlans.status, 'repeat');
-  assert.deepEqual(delayedPlans.introducedTopics, []);
-  assert.deepEqual(delayedPlans.repeatedTopics.map(({ id }) => id), ['n4-plain-forms-and-plans']);
-
   const [first, second] = minnaSequence;
   const mixed = { ...second, topicIds: [...first.topicIds, ...second.topicIds] };
   const mixedReport = buildGoalSourceReport({ root, content, sequence: [first, mixed] });
@@ -133,6 +130,42 @@ test('последовательность содержит 50 координа�
   assert.equal(row.status, 'mixed');
   assert.deepEqual(row.introducedTopics.map(({ id }) => id), second.topicIds);
   assert.deepEqual(row.repeatedTopics.map(({ id }) => id), first.topicIds);
+});
+
+test('I/2 20–22 отражают свои локальные навыки и перенос, прежние материалы остаются ручными ссылками', () => {
+  const entries = [
+    [20, 'n4-plain-conversation', 'n4-plain-forms-and-plans'],
+    [21, 'n4-opinions-and-quotes', 'n3-reported-speech'],
+    [22, 'n4-noun-modifiers', null],
+  ];
+  const row = lesson => report.minnaSequence.find(item => item.lesson === lesson);
+  for (const [lesson, id, reference] of entries) {
+    const position = row(lesson);
+    assert.equal(position.status, 'introduction');
+    assert.deepEqual(position.repeatedTopics, []);
+    assert.deepEqual(position.referenceTopics.map(topic => topic.id), reference ? [reference] : []);
+    assert.deepEqual(position.introducedTopics.map(topic => topic.id), [id]);
+    const [topic] = position.introducedTopics;
+    assert.deepEqual(topic.skillCoverage, { available: 5, declared: 5 });
+    assert.deepEqual(topic.skills.map(({ id, learningBlocks, independentProbes, delayedChecks }) =>
+      [id, learningBlocks, independentProbes, delayedChecks]), [
+      ['grammar', 1, 4, 0], ['reading', 1, 4, 0], ['writing', 1, 4, 1],
+      ['listening', 1, 4, 0], ['speaking', 1, 4, 0],
+    ]);
+    const mapped = goal(id);
+    assert.equal(mapped.scope, 'minna');
+    assert.equal(mapped.basis.minnaStatus, 'editorial-coordinate');
+    assert.ok(mapped.basis.references.some(source => source.volume === 'I' && source.lessons.includes(lesson)));
+    assert.deepEqual(mapped.transfer.map(({ id, skill }) => [id, skill]), [['recovery-transfer-n4-minna-' + lesson, 'writing']]);
+  }
+  assert.equal(row(23).status, 'unlinked');
+  for (const [lesson, id] of [[31, 'n4-plain-forms-and-plans'], ...[33, 40, 47].map(n => [n, 'n3-reported-speech'])]) {
+    const position = row(lesson);
+    assert.equal(position.status, 'reference');
+    assert.deepEqual(position.introducedTopics, []);
+    assert.deepEqual(position.referenceTopics.map(topic => topic.id), [id]);
+    assert.ok(position.referenceTopics[0].skillCoverage.declared > 0);
+  }
 });
 
 test('Minna I/2 13 отражает все шесть заявленных навыков, собственную опору и отложенное письмо', () => {
@@ -236,6 +269,6 @@ test('CLI выводит репозиторные координаты без т
   assert.match(markdown, /доступность внешних страниц/u);
   assert.equal((markdown.match(/^\| (?:I|II)-\d+ \|/gmu) ?? []).length, 50);
   assert.match(markdown, /\| I-13 .*6\/6 навыков.*Аудирование — 1 \/ 4 \/ недоступно.*Говорение — 1 \/ 4 \/ недоступно/u);
-  assert.match(markdown, /\| II-31 .*Повторная связь \| — \|/u);
-  assert.match(markdown, /\| II-50 .*Связи отсутствуют \| — \| — \|/u);
+  assert.match(markdown, /\| II-31 .*Ручная практика \| — \| — \| .*n4-plain-forms-and-plans/u);
+  assert.match(markdown, /\| II-50 .*Связи отсутствуют \| — \| — \| — \|/u);
 });
