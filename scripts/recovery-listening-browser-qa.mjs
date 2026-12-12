@@ -45,9 +45,9 @@ async function api(path = recoveryPath) {
 }
 
 async function submitAssessment(view, action, fields = {}) {
-  const { profileId, version, skillId, revision } = view;
+  const { profileId, version, skillId, revision, attemptContext } = view;
   const response = await page.request.post(server.url + '/api/recovery', {
-    data: { profileId, version, skillId, revision, requestId: randomUUID(), action, ...fields },
+    data: { profileId, version, skillId, revision, attemptContext, requestId: randomUUID(), action, ...fields },
   });
   assert.equal(response.status(), 200);
   return response.json();

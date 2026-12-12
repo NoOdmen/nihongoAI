@@ -38,8 +38,8 @@ async function ok(server, path, body) {
 }
 
 function command(view, action, fields = {}) {
-  const { profileId, version, skillId, revision } = view;
-  return { profileId, version, skillId, revision, requestId: randomUUID(), action, ...fields };
+  const { profileId, version, skillId, revision, attemptContext } = view;
+  return { profileId, version, skillId, revision, attemptContext, requestId: randomUUID(), action, ...fields };
 }
 
 const apply = (server, view, action, fields) => ok(server, 'recovery', command(view, action, fields));
@@ -169,8 +169,9 @@ test('Аудирование адаптируется по независимы�
 
     await server.stop();
     server = await launch(root, profile);
-    assert.deepEqual(await ok(server, listening), gap);
-    view = await apply(server, gap, 'advance');
+    const resumedGap = await ok(server, listening);
+    assert.deepEqual(resumedGap, { ...gap, attemptContext: resumedGap.attemptContext });
+    view = await apply(server, resumedGap, 'advance');
     const prerequisite = question(view, 'N5');
     assert.ok(prerequisiteTopics(coverage, higher.topicId).has(prerequisite.topicId));
 
@@ -208,7 +209,8 @@ test('Аудирование адаптируется по независимы�
     assert.equal(supported.feedback.status, 'correct');
     assert.deepEqual(await ok(server, 'recovery?skill=grammar'), grammarBefore);
     assert.deepEqual(await ok(server, listening), completed);
-    assert.deepEqual(await ok(server, readingPath), reading);
+    const resumedReading = await ok(server, readingPath);
+    assert.deepEqual(resumedReading, { ...reading, attemptContext: resumedReading.attemptContext });
 
     const rawBlock = blocks.get(recommendation.practiceBlockId);
     assert.ok(rawBlock);
@@ -250,8 +252,10 @@ test('Аудирование адаптируется по независимы�
     assert.deepEqual(restored, { ...checked, attemptContext: restored.attemptContext });
     const replayAfterRestart = { ...submit, ...practiceBinding(restored) };
     assert.deepEqual(await ok(server, 'recovery-practice', replayAfterRestart), restored);
-    assert.deepEqual(await ok(server, listening), completed);
-    assert.deepEqual(await ok(server, readingPath), reading);
+    for (const [path, saved] of [[listening, completed], [readingPath, reading]]) {
+      const current = await ok(server, path);
+      assert.deepEqual(current, { ...saved, attemptContext: current.attemptContext });
+    }
 
     const exported = await ok(server, 'progress/export');
     assert.deepEqual(exported.attempts, original.attempts);

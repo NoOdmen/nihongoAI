@@ -29,8 +29,8 @@ const topicPath = (skill, level, topic) => 'recovery?' + new URLSearchParams({ s
 const overview = async (server, skillId) => (await call(server, 'recovery')).skills.find(skill => skill.id === skillId);
 
 function command(view, action, changes) {
-  const { profileId, version, skillId, revision } = view;
-  return { profileId, version, skillId, revision, requestId: randomUUID(), action, ...changes };
+  const { profileId, version, skillId, revision, attemptContext } = view;
+  return { profileId, version, skillId, revision, attemptContext, requestId: randomUUID(), action, ...changes };
 }
 
 function startCommand(view, changes) {

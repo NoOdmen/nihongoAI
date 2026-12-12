@@ -536,7 +536,7 @@ try {
   let probe = await fetch(recoveryPath + '?' + targetParams).then(response => response.json());
   const act = async (action, data = {}) => {
     const response = await fetch(recoveryPath, { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ profileId, skillId: 'grammar', requestId: randomUUID(), version: probe.version,
+      body: JSON.stringify({ profileId, skillId: 'grammar', requestId: randomUUID(), version: probe.version, attemptContext: probe.attemptContext,
         revision: probe.revision, action, ...data }) });
     const result = await response.json();
     assert.equal(response.status, 200, JSON.stringify(result));

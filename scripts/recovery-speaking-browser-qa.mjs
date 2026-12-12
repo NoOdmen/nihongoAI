@@ -55,11 +55,11 @@ async function api(segment = path) {
 async function finishCurrentSpeakingCheck() {
   let view = await api();
   while (view.step === 'question' || view.step === 'feedback') {
-    const { skillId, profileId, version, revision } = view;
+    const { skillId, profileId, version, revision, attemptContext } = view;
     const action = view.step === 'question' ? { action: 'skip', exerciseId: view.question.id } : { action: 'advance' };
     const response = await fetch(server.url + '/api/recovery', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ skillId, profileId, version, revision, requestId: randomUUID(), ...action }),
+      body: JSON.stringify({ skillId, profileId, version, revision, attemptContext, requestId: randomUUID(), ...action }),
     });
     assert.equal(response.status, 200);
     view = await response.json();

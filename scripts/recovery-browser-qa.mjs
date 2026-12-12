@@ -137,8 +137,10 @@ try {
   await page.getByRole('button', { name: 'Я уже изучал японский', exact: true }).click();
   await page.getByLabel('Прошлый уровень', { exact: true }).selectOption('N3');
   await page.getByRole('button', { name: 'Сохранить маршрут', exact: true }).click();
-  await page.getByText('Выбрать другой шаг', { exact: true }).click();
-  await page.getByRole('link', { name: 'Проверить навыки', exact: true }).click();
+  const otherStep = page.getByText('Выбрать другой шаг', { exact: true });
+  await otherStep.click();
+  await page.locator('details[open]').filter({ has: otherStep })
+    .getByRole('link', { name: 'Проверить навыки', exact: true }).click();
   await grammar().click();
   await step('Начать проверку').waitFor();
   assert.equal(await level().inputValue(), 'N3');
@@ -165,7 +167,11 @@ try {
   const port = new URL(server.url).port;
   await server.stop();
   server = await launch(build, profile, port);
-  await page.reload();
+  const beforeStale = await api('progress/export');
+  await button('Продолжить').press('Enter');
+  await area().getByRole('alert').getByText('Диагностика изменилась. Откройте текущий шаг.', { exact: true }).waitFor();
+  assert.deepEqual(await api('progress/export'), beforeStale);
+  await button('Загрузить ещё раз').press('Enter');
   await feedback().getByText('Верно', { exact: true }).waitFor();
   assert.deepEqual((await api()).feedback, feedbackBefore.feedback);
   await advance();

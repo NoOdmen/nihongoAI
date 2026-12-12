@@ -36,7 +36,7 @@ async function ok(server, path, input) {
 
 const command = (view, action, changes) => ({
   profileId: view.profileId, version: view.version, skillId: view.skillId, revision: view.revision,
-  requestId: randomUUID(), action, ...changes,
+  attemptContext: view.attemptContext, requestId: randomUUID(), action, ...changes,
 });
 
 function seedPriorProfile(directory, oldBank, skillId, { level = 'N5', topicId, exhaust = false, measure = false } = {}) {
@@ -136,7 +136,7 @@ for (const version of archivedVersions) test(`Открытая проверка 
     assert.ok(!firstSession.attempts.some(attempt => attempt.exerciseId === expanded.question.id));
     assert.deepEqual(repeated.question, expanded.question);
 
-    const delayedReceipt = await ok(server, 'recovery', previous.firstAnswer);
+    const delayedReceipt = await ok(server, 'recovery', { ...previous.firstAnswer, attemptContext: view.attemptContext });
     assert.equal(delayedReceipt.version, version);
     assert.deepEqual(delayedReceipt.feedback, previous.state.feedback);
     assert.deepEqual((await ok(server, urlPath)).question, expanded.question);

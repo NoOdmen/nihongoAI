@@ -28,8 +28,8 @@ async function call(server, path, body, status = 200) {
 }
 
 function command(view, action, changes) {
-  const { profileId, version, skillId, revision } = view;
-  return { profileId, version, skillId, revision, requestId: randomUUID(), action, ...changes };
+  const { profileId, version, skillId, revision, attemptContext } = view;
+  return { profileId, version, skillId, revision, attemptContext, requestId: randomUUID(), action, ...changes };
 }
 
 function startCommand(view, changes) {
@@ -154,8 +154,12 @@ test('Свежие текстовые пробы измеряются один �
     await call(server, recoveryPath, { ...practiced, activeAnswerMs: 2000 }, 400);
     assert.equal((await call(server, recoveryPath, practiced)).feedback.practice, true);
     const beforeReplay = await call(server, 'progress/export');
-    assert.deepEqual((await call(server, recoveryPath, { ...answers[0], activeAnswerMs: 60_000 })).feedback, firstReceipt);
-    assert.equal((await call(server, recoveryPath, { ...withoutTiming, activeAnswerMs: 7000 })).feedback.status, 'incorrect');
+    for (const [input, elapsed] of [[answers[0], 60_000], [withoutTiming, 7000]]) {
+      const { attemptContext } = await call(server, skillPath(input.skillId));
+      const { feedback } = await call(server, recoveryPath, { ...input, attemptContext, activeAnswerMs: elapsed });
+      if (input === answers[0]) assert.deepEqual(feedback, firstReceipt);
+      else assert.equal(feedback.status, 'incorrect');
+    }
     assert.deepEqual(await call(server, 'progress/export'), beforeReplay);
     assert.deepEqual(beforeReplay.recovery.events.map(event => event.activeAnswerMs).filter(value => value !== undefined),
       [1000, 2000, 3000, 4000, 5000, 50_000]);

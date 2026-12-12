@@ -56,7 +56,7 @@ try {
   const stepId = opened.step.id;
   const version = opened.scene.version;
   const recovery = await api('recovery?skill=speaking');
-  const question = await api('recovery', { profileId, version: recovery.version, skillId: 'speaking',
+  const question = await api('recovery', { profileId, version: recovery.version, skillId: 'speaking', attemptContext: recovery.attemptContext,
     revision: recovery.revision, requestId: randomUUID(), level: 'N5', action: 'start' });
   const baseline = await api('progress/export');
   const common = { 'X-Nihongo-Profile-Id': profileId };

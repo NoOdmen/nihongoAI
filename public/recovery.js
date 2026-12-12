@@ -327,7 +327,8 @@ export function mountRecovery(root, { skillId, preferredLevel, preferredTopic, p
     }
     const validTopic = topic => typeof topic?.id === 'string' && typeof topic.title === 'string' && levels.includes(topic.level);
     if (typeof data.version !== 'string' || (skillId
-      ? data.skillId !== skillId || !Array.isArray(data.coveredLevels) || !Number.isSafeInteger(data.revision)
+      ? data.skillId !== skillId || !Array.isArray(data.coveredLevels) || !Number.isSafeInteger(data.revision) ||
+        typeof data.attemptContext !== 'string'
       : !Array.isArray(data.skills))) {
       throw new Error('Сервер вернул неполные данные диагностики.');
     }
@@ -369,7 +370,7 @@ export function mountRecovery(root, { skillId, preferredLevel, preferredTopic, p
         playbackMs = view.playbackMeasure.read();
       }
       view.pending = {
-        profileId, skillId,
+        profileId, skillId, attemptContext: view.data.attemptContext,
         version: action === 'start' ? (view.data.startVersion ?? view.data.version) : view.data.version,
         revision: action === 'start' ? (view.data.startRevision ?? view.data.revision) : view.data.revision,
         action, requestId: crypto.randomUUID(), ...fields,
@@ -397,6 +398,7 @@ export function mountRecovery(root, { skillId, preferredLevel, preferredTopic, p
     } catch (error) {
       focus = '#recovery-error';
       if (error.status && error.status < 500) {
+        if (error.code === 'profile_changed') void profileChanged();
         if (error.status !== 400) {
           view.data = null;
           view.draft = '';

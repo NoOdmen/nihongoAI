@@ -198,7 +198,7 @@ test('Сегодня после очереди продолжает оценку
   };
   const today = () => request('study-plan?mode=today');
   const perform = (view, action, fields) => request('recovery', 'POST', {
-    profileId: view.profileId, version: view.version, skillId, revision: view.revision,
+    profileId: view.profileId, version: view.version, skillId, revision: view.revision, attemptContext: view.attemptContext,
     action, requestId: randomUUID(), ...fields,
   });
   const currentStep = async () => (await today()).steps.find(step => step.kind.startsWith('recovery-'));
@@ -298,7 +298,7 @@ test('Сегодня сохраняет аудирование в плане п�
     return plan.steps.find(step => step.kind.startsWith('recovery-')) ?? plan.nextRecovery;
   };
   const perform = (view, action, changes) => request('recovery', 'POST', {
-    profileId: view.profileId, version: view.version, skillId: view.skillId, revision: view.revision,
+    profileId: view.profileId, version: view.version, skillId: view.skillId, revision: view.revision, attemptContext: view.attemptContext,
     action, requestId: randomUUID(), ...changes,
   });
   async function complete(skillId, correctAnswers) {

@@ -33,8 +33,8 @@ async function call(server, path, body) {
 }
 
 function command(view, action, changes) {
-  const { profileId, version, skillId, revision } = view;
-  return { profileId, version, skillId, revision, requestId: randomUUID(), action, ...changes };
+  const { profileId, version, skillId, revision, attemptContext } = view;
+  return { profileId, version, skillId, revision, attemptContext, requestId: randomUUID(), action, ...changes };
 }
 
 async function checkTopic(server, level, topicId, replies) {

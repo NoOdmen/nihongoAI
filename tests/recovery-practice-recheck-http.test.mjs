@@ -32,8 +32,8 @@ async function call(server, path, body, status = 200) {
 }
 
 function command(view, action, changes) {
-  const { profileId, version, skillId, revision } = view;
-  return { profileId, version, skillId, revision, requestId: randomUUID(), action, ...changes };
+  const { profileId, version, skillId, revision, attemptContext } = view;
+  return { profileId, version, skillId, revision, attemptContext, requestId: randomUUID(), action, ...changes };
 }
 
 function startCommand(view, changes) {
@@ -117,6 +117,7 @@ test('Правильная практика N4 открывает явную п�
           const resumed = await call(server, skillPath);
           assert.deepEqual(resumed.question, view.question);
           assert.deepEqual(resumed.targetTopic, topic);
+          view = resumed;
         }
         const answer = questions.get(view.question.id).answers[0];
         view = await call(server, 'recovery', command(view, 'answer', { exerciseId: view.question.id, answer }));

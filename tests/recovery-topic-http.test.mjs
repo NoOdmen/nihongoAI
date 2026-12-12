@@ -21,8 +21,8 @@ async function call(server, path, body, status = 200) {
 }
 
 function command(view, action, changes) {
-  const { profileId, version, skillId, revision } = view;
-  return { profileId, version, skillId, revision, requestId: randomUUID(), action, ...changes };
+  const { profileId, version, skillId, revision, attemptContext } = view;
+  return { profileId, version, skillId, revision, attemptContext, requestId: randomUUID(), action, ...changes };
 }
 
 function startCommand(view, changes) {
@@ -101,6 +101,7 @@ test('Целевая диагностика N5 проверяет выбранн
         assert.deepEqual(resumed.question, view.question);
         assert.deepEqual(resumed.targetTopic, expectedTarget);
         assert.equal(resumed.revision, view.revision);
+        view = resumed;
       }
 
       for (let index = 0; index < expectedLimit; index++) {

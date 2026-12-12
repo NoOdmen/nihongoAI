@@ -42,7 +42,7 @@ test('Устный ответ требует подтверждения, а пр
     assert.deepEqual(workload.workload.speakingChecks, { count: 0, samples: 0, days: 0, estimate: null });
     assert.equal(workload.workload.unavailableSpeakingChecks, 32);
     assert.equal(workload.topics.find(topic => topic.id === topicId).skills.find(skill => skill.id === 'speaking').checkAvailable, false);
-    const envelope = { profileId: intro.profileId, version: intro.version, skillId: 'speaking' };
+    const envelope = { profileId: intro.profileId, version: intro.version, skillId: 'speaking', attemptContext: intro.attemptContext };
     const view = await api(server, 'recovery', { ...envelope, revision: intro.revision,
       requestId: randomUUID(), level: 'N5', topicId, action: 'start' });
     const { id: exerciseId } = view.question;
@@ -116,7 +116,7 @@ test('Устный ответ требует подтверждения, а пр
     server = await launch(root, directory);
     const resumed = await api(server, speaking);
     assert.deepEqual(resumed.history, active.history);
-    const retry = await api(server, 'recovery', { ...envelope, revision: resumed.revision,
+    const retry = await api(server, 'recovery', { ...envelope, revision: resumed.revision, attemptContext: resumed.attemptContext,
       requestId: randomUUID(), level: 'N5', topicId, action: 'start' });
     assert.equal(retry.question.id, exerciseId);
     assert.equal(retry.question.practice, false);

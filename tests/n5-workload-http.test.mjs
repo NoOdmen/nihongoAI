@@ -29,8 +29,8 @@ async function call(server, path, body, { method = body === undefined ? 'GET' : 
 }
 
 function command(view, action, fields = {}) {
-  const { profileId, version, skillId, revision } = view;
-  return { profileId, version, skillId, revision, requestId: randomUUID(), action, ...fields };
+  const { profileId, version, skillId, revision, attemptContext } = view;
+  return { profileId, version, skillId, revision, attemptContext, requestId: randomUUID(), action, ...fields };
 }
 
 async function catalog(filename, key) {

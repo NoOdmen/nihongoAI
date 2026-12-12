@@ -1489,14 +1489,14 @@ function recoveryTextAlternative(topicId, skillId) {
 async function localRecovery(request) {
   const store = progress.recoveryProgress;
   if (!store) throw new RequestError(501, 'Оценка навыков доступна в локальном профиле.');
-  const profileId = progress.profileId();
-  const previousLevel = progress.learningEntry()?.previousLevel;
   const saving = request.method === 'POST';
   const params = new URL(request.url, 'http://localhost').searchParams;
   const input = saving ? await readJson(request) : null;
+  const profileId = progress.profileId();
+  const previousLevel = progress.learningEntry()?.previousLevel;
   const skillId = saving ? input?.skillId : params.get('skill');
   if (saving && input?.profileId !== profileId) {
-    throw new RequestError(409, 'Открыт другой локальный профиль.');
+    throw new RequestError(409, 'Открыт другой локальный профиль.', 'profile_changed');
   }
   const previewTopicId = params.get('topic');
   if (skillId == null && !saving && previewTopicId === null) {
@@ -1518,11 +1518,15 @@ async function localRecovery(request) {
   }
   const title = recoverySkills.get(skillId);
   if (!title) throw new RequestError(404, 'Такого навыка нет в программе.');
+  const context = attemptContext([profileId, 'recovery', skillId]);
   const previewTopic = previewTopicId === null ? null : checkedRecoveryTopic(skillId, params.get('level'), previewTopicId);
   const latest = store.getLatest(skillId);
   let bank = recoveryEditions.get(latest?.version) ?? recoveryBank;
   let state = latest?.state;
   if (saving) {
+    if (input.attemptContext !== context) {
+      throw new RequestError(409, 'Диагностика изменилась. Откройте текущий шаг.', 'stale_session');
+    }
     const { requestId, revision, level, action, exerciseId, answer, ticket, topicId, activeAnswerMs, playbackMs, skipReason } = input;
     bank = recoveryEditions.get(input.version);
     if (!bank) throw new RequestError(409, 'Банк заданий обновился. Откройте диагностику ещё раз.');
@@ -1553,7 +1557,7 @@ async function localRecovery(request) {
     const signature = JSON.stringify(signatureFields);
     let exhausted = false;
     const timing = { activeAnswerMs, answerTimeMode, playbackMs };
-    const outcome = store.record(skillId, bank.version, { requestId, expectedRevision: revision, signature, ...timing },
+    const outcome = store.record(skillId, bank.version, { profileId, requestId, expectedRevision: revision, signature, ...timing },
       (saved, recordedAt) => {
         const head = store.getLatest(skillId);
         if (action !== 'start') {
@@ -1579,8 +1583,11 @@ async function localRecovery(request) {
         const history = prior?.step === 'complete' ? { ...prior, seenIds: store.reviewedExerciseIds(skillId) } : prior;
         return applyRecoveryAction(bank, history, input, recordedAt, previousLevel);
       });
-    if (!outcome) throw new RequestError(409, exhausted ? 'По этой теме пока нет свежих заданий.' :
-      'Задание уже обновилось. Откройте текущий шаг.');
+    if (!outcome) {
+      if (progress.profileId() !== profileId) throw new RequestError(409, 'Открыт другой локальный профиль.', 'profile_changed');
+      if (exhausted) throw new RequestError(409, 'По этой теме пока нет свежих заданий.', 'recovery_exhausted');
+      throw new RequestError(409, 'Задание уже обновилось. Откройте текущий шаг.', 'recovery_changed');
+    }
     if (spoken) speakingReviews.consume(ticket);
     state = outcome.state;
   }
@@ -1602,7 +1609,7 @@ async function localRecovery(request) {
     };
   }
   return {
-    profileId, version: bank.version, title, ...view, history: store.history(skillId),
+    profileId, attemptContext: context, version: bank.version, title, ...view, history: store.history(skillId),
     ...(textAlternative ? { textAlternative } : {}),
     ...(previewTopic ? { target: recoveryTargetPreview(previewTopic, skillId,
       recoveryProbeHistory(store, skillId, saving ? store.getLatest(skillId)?.state : state).reviewedIds) } : {}),

@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
+import { backupProfile, restoreProfile } from '../lib/backup.mjs';
 import { loadCourse } from '../lib/course.mjs';
 import { verifyCourseAssessment } from '../lib/course-assessment.mjs';
 import { loadCourseCoverage } from '../lib/course-coverage.mjs';
@@ -40,11 +41,53 @@ async function ok(server, path, body, method) {
 }
 
 function command(view, action, fields = {}) {
-  const { profileId, version, skillId, revision } = view;
-  return { profileId, version, skillId, revision, requestId: randomUUID(), action, ...fields };
+  const { profileId, version, skillId, revision, attemptContext } = view;
+  return { profileId, version, skillId, revision, attemptContext, requestId: randomUUID(), action, ...fields };
 }
 
 const apply = (server, view, action, fields) => ok(server, 'recovery', command(view, action, fields));
+
+test('Восстановленная диагностика отклоняет старую форму с тем же профилем и ревизией', async () => {
+  const workspace = await mkdtemp(join(tmpdir(), 'nihongo-recovery-guard-'));
+  const profile = join(workspace, 'profile');
+  const backup = join(workspace, 'backup');
+  const restoredProfile = join(workspace, 'restored');
+  const path = recoveryPath + 'grammar';
+  let source, restored;
+  try {
+    source = await launch(root, profile);
+    const active = await apply(source, await ok(source, path), 'start', { level: 'N5' });
+    const exercise = questions.get(active.question.id);
+    const submitted = command(active, 'answer', { exerciseId: exercise.id, answer: exercise.answers[0] });
+    await backupProfile(profile, backup);
+    assert.equal((await ok(source, 'recovery', submitted)).feedback.status, 'correct');
+
+    await restoreProfile(backup, restoredProfile);
+    restored = await launch(root, restoredProfile);
+    const before = await ok(restored, 'progress/export');
+    const opened = await ok(restored, path);
+    assert.notEqual(opened.attemptContext, active.attemptContext);
+    assert.deepEqual(opened, { ...active, attemptContext: opened.attemptContext });
+    const stale = await call(restored, 'recovery', submitted);
+    assert.equal(stale.status, 409);
+    assert.equal(stale.data.code, 'stale_session');
+    assert.deepEqual(await ok(restored, 'progress/export'), before);
+
+    const refreshed = { ...submitted, attemptContext: opened.attemptContext };
+    const requests = [refreshed, { ...refreshed, requestId: randomUUID() }];
+    const results = await Promise.all(requests.map(request => call(restored, 'recovery', request)));
+    assert.deepEqual(results.map(({ status }) => status).sort(), [200, 409]);
+    const winner = results.findIndex(({ status }) => status === 200);
+    assert.equal(results[1 - winner].data.code, 'recovery_changed');
+    const after = await ok(restored, 'progress/export');
+    assert.equal(after.recovery.events.length, before.recovery.events.length + 1);
+    assert.deepEqual(await ok(restored, 'recovery', requests[winner]), results[winner].data);
+    assert.deepEqual(await ok(restored, 'progress/export'), after);
+  } finally {
+    await Promise.all([source?.stop(), restored?.stop()]);
+    await rm(workspace, { recursive: true, force: true, maxRetries: 3 });
+  }
+});
 
 test('Письмо N4 сохраняет неизвестную формулировку для сверки без ошибки и повторной независимой пробы', async () => {
   const workspace = await mkdtemp(join(tmpdir(), 'nihongo-recovery-writing-review-'));
@@ -134,6 +177,10 @@ test('Оценка разделяет навыки, учитывает слож�
     assert.deepEqual(intro.coveredLevels, ['N5', 'N4', 'N3', 'N2', 'N1']);
     assert.deepEqual(intro.uncoveredTopics, []);
     const start = command(intro, 'start');
+    const unbound = await call(server, 'recovery', { ...start, attemptContext: undefined });
+    assert.equal(unbound.status, 409);
+    assert.equal(unbound.data.code, 'stale_session');
+    assert.deepEqual(await ok(server, 'progress/export'), before);
     const [active, replayed] = await Promise.all([ok(server, 'recovery', start), ok(server, 'recovery', start)]);
     assert.equal(active.question.id, replayed.question.id);
     assert.equal(active.question.level, 'N4');
@@ -153,9 +200,15 @@ test('Оценка разделяет навыки, учитывает слож�
     assert.equal((await call(server, 'recovery', { ...answerInput, answer: '別の答え' })).status, 409);
     await server.stop();
     server = await launch(root, profile);
-    assert.deepEqual(await ok(server, grammar), first);
+    const restored = await ok(server, grammar);
+    assert.notEqual(restored.attemptContext, first.attemptContext);
+    assert.deepEqual(restored, { ...first, attemptContext: restored.attemptContext });
+    const stale = await call(server, 'recovery', command(first, 'advance'));
+    assert.equal(stale.status, 409);
+    assert.equal(stale.data.code, 'stale_session');
+    assert.deepEqual(await ok(server, grammar), restored);
 
-    const second = await apply(server, first, 'advance');
+    const second = await apply(server, restored, 'advance');
     assert.equal(second.question.level, 'N4');
     assert.notEqual(second.question.id, active.question.id);
     const higher = await apply(server, await answer(server, second, true), 'advance');
