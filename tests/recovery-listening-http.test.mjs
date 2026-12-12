@@ -149,7 +149,8 @@ test('Аудирование адаптируется по независимы�
     const intro = await ok(server, listening);
     assert.equal(intro.step, 'intro');
     assert.deepEqual(intro.coveredLevels, ['N5', 'N4', 'N3', 'N2', 'N1']);
-    assert.deepEqual(intro.uncoveredTopics, []);
+    assert.deepEqual(intro.uncoveredTopics, [{ topicId: 'n4-sequences-and-descriptions',
+      title: 'Порядок действий и описание признаков', level: 'N4', lessonId: null, reason: 'uncovered' }]);
 
     let view = await apply(server, intro, 'start', { level: 'N5' });
     const initial = question(view, 'N5');
@@ -316,7 +317,8 @@ async function checkListeningRecheck({ level, topicId, previousVersion, original
     let active = await ok(server, scopedPath);
     assert.equal(active.version, previousVersion);
     assert.equal(active.question.id, savedId);
-    assert.equal(active.startVersion, 'recovery-v31');
+    assert.deepEqual(active.uncoveredTopics.map(item => item.topicId), ['n4-sequences-and-descriptions']);
+    assert.equal(active.startVersion, 'recovery-v32');
     async function completeRound(candidates, correct) {
       for (let count = 0; count < 2; count++) {
         const authored = candidates.find(question => question.id === active.question.id);
@@ -335,7 +337,12 @@ async function checkListeningRecheck({ level, topicId, previousVersion, original
     assert.equal(active.step, 'complete');
     assert.equal(active.result.targetTopic.id, topicId);
     assert.equal(active.result.highestSupportedLevel, null);
-    assert.equal((await ok(server, scopedPath)).target.remaining, 2);
+    const resumed = await ok(server, scopedPath);
+    assert.equal(resumed.target.remaining, 2);
+    assert.equal(resumed.version, previousVersion);
+    assert.equal(resumed.result.bankVersion, previousVersion);
+    assert.ok(!resumed.result.uncoveredTopics.some(item => item.topicId === 'n4-sequences-and-descriptions'));
+    assert.deepEqual(resumed.uncoveredTopics.map(item => item.topicId), ['n4-sequences-and-descriptions']);
 
     const practiceBlock = blocks.find(block => block.topicId === topicId);
     const practice = await ok(server, 'recovery-practice?block=' + practiceBlock.id);
@@ -353,13 +360,13 @@ async function checkListeningRecheck({ level, topicId, previousVersion, original
     active = await apply(server, active, 'start', {
       version: active.startVersion, revision: active.startRevision, level, topicId,
     });
-    assert.equal(active.version, 'recovery-v31');
+    assert.equal(active.version, 'recovery-v32');
     await completeRound(newQuestions, true);
     assert.equal(active.step, 'complete');
     assert.equal(active.result.targetTopic.id, topicId);
     assert.equal((await ok(server, scopedPath)).target.remaining, 0);
     const after = await ok(server, 'progress/export');
-    assert.deepEqual(after.recovery.sessions.map(({ version }) => version), [previousVersion, 'recovery-v31']);
+    assert.deepEqual(after.recovery.sessions.map(({ version }) => version), [previousVersion, 'recovery-v32']);
   } finally {
     await server?.stop();
     await rm(profile, { recursive: true, force: true, maxRetries: 3 });

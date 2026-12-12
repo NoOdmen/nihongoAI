@@ -347,6 +347,23 @@ test('После вводного курса план следует Minna до 
   assert.equal(nextTopic.topicId, 'n4-permission-and-state');
   assert.equal(studyStep(nextTopic, course).label, 'Продолжить курс');
 
+  for (const topicId of ['n4-permission-and-state', 'n4-sequences-and-descriptions']) {
+    const steps = coursePracticeRoute({ topic: bank.topics.get(topicId), voiceAvailable: false,
+      written: checks.get(topicId).requiredBlocks, byTopicSkill: practice.byTopicSkill }).steps;
+    assert.equal(steps[0].skillId, 'grammar');
+    for (const block of steps) {
+      const offered = await assertPlan('recovery-practice', block.skillId, 'course', null);
+      assert.equal(offered.topicId, topicId);
+      assert.equal(offered.blockId, block.id);
+      await solveN4(block.id);
+    }
+  }
+  const gap = await request('study-plan?mode=today&home=1');
+  assert.equal(gap.ending.status, 'course-gap');
+  assert.equal(gap.ending.minna.lesson, 17);
+  assert.equal(gap.nextRecovery, undefined);
+  assert.deepEqual((await request('progress/export')).recovery, beforeN4.recovery);
+
   // Later independent errors in the same topic supersede the earlier correct result.
   let readingPreview = await request(path('reading', false));
   assert.equal(readingPreview.target.remaining, 3);

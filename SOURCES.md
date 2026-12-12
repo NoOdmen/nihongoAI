@@ -360,6 +360,8 @@ SIL札幌日本語学校, «チラシを読みましょう», март 2014 го
 
 В `recovery-v31` добавлены авторские [аудирование](knowledge/recovery-minna-13-15-listening.json) и [говорение](knowledge/recovery-minna-13-15-speaking.json) для I/2 13–15, а также [входные задания](knowledge/recovery-minna-entry-text.json). Для 12 проб по урокам, трёх учебных блоков и двух входных проб синтезировано 17 MP3 локально через VOICEVOX Nemo 0.26.0, стили 10005 и 10001. При воспроизведении указывается VOICEVOX Nemo. Записи предназначены для прослушивания. Не использовать их для обучения или оценки моделей. [Условия VOICEVOX Nemo](https://voicevox.hiroshiba.jp/nemo/term/).
 
+Для `recovery-v32` по целям I/2 16 зарегистрированы авторские [грамматика](knowledge/recovery-n4-minna-16-grammar.json), [чтение](knowledge/recovery-n4-minna-16-reading.json), [письмо](knowledge/recovery-n4-minna-16-writing.json) и [отложенный перенос](knowledge/recovery-n4-minna-16-transfer.json). Задания и объяснения подготовлены для NihongoAI. [Координаты целей в оглавлении издателя](https://www.3anet.co.jp/np/books/2300/).
+
 Связи между навыками опираются на предпосылки карты и существующие проверенные блоки восстановления. Каталог содержит авторские объяснения к 51 связи. При загрузке сверяются исходный навык, прямая предпосылка и целевой блок. [Связи в диагностике](knowledge/recovery-prerequisites.json).
 
 ## Исходная проверка материалов

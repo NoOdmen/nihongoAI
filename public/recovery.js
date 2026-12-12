@@ -230,7 +230,7 @@ export function mountRecovery(root, { skillId, preferredLevel, preferredTopic, p
       ${supportingPractice(result.supportingPractice)}
       ${topics('Предпосылки, которые стоит проверить', result.prerequisiteTopics)}
       ${topics('Темы без результата', result.uncheckedTopics)}
-      ${topics('Темы без диагностических заданий', result.uncoveredTopics)}
+      ${topics('Темы без диагностических заданий', data.uncoveredTopics)}
       ${startForm(data, 'Проверить ещё раз')}`;
   }
 

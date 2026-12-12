@@ -16260,6 +16260,266 @@
           ]
         }
       ]
+    },
+    {
+      "id": "nihongoai-recovery-n4-minna-16-grammar",
+      "title": "Порядок действий и описание признаков · Грамматика",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n4-minna-16-grammar-v1",
+          "locator": "knowledge/recovery-n4-minna-16-grammar.json",
+          "sha256": "5f9c0702cd6e4d9484f76fadd3e7673b7cf17088c568f8a60e9b5edbc7351ad2",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "Порядок действий и описание признаков · Грамматика · N4",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-n4-minna-16-grammar-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "0480ba7acb98ff78f2d989c07340e8f07db849071f88c75e21fc0932c1b89ff9"
+                },
+                {
+                  "id": "recovery-n4-minna-16-grammar-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "65f0ace016248f8d0bf035a8bc4c9c086fd1fcbc571c1d9ea3bfecd54d2a48e0"
+                },
+                {
+                  "id": "recovery-n4-minna-16-grammar-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "219d06431c4eb3f9c65abb2d0d46b0e3ade57cf4d8baa369d14de75c88629b94"
+                },
+                {
+                  "id": "recovery-n4-minna-16-grammar-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "e5b1bb01e034e8eeed0227c45f75f961764d6e4face0868dc9f5e53438f84b46"
+                },
+                {
+                  "id": "practice-n4-minna-16-grammar",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "936e3220c75b29bc641aee5dbb72fa7dcbc716d39305d751b248e79dd112714c"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n4-minna-16-reading",
+      "title": "Порядок действий и описание признаков · Чтение",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n4-minna-16-reading-v1",
+          "locator": "knowledge/recovery-n4-minna-16-reading.json",
+          "sha256": "6c91f044d5183089974405388c3493fc3265c7242a70186886e9dbee7c55872e",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "Порядок действий и описание признаков · Чтение · N4",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-n4-minna-16-reading-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "1c0dafe045c1633368f35d8d110f380dc1d4f4b2e7952e07fe668c362a26dd54"
+                },
+                {
+                  "id": "recovery-n4-minna-16-reading-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "625c51817626975157ed03821a9792faf882e1422932d6ad434d53ddf41b6f71"
+                },
+                {
+                  "id": "recovery-n4-minna-16-reading-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "8e0ba3fd5fd12760862ec1146cafc171ad19448465e0c8f015cb39f69eb49a1a"
+                },
+                {
+                  "id": "recovery-n4-minna-16-reading-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "a2778e2fa60852742f0f578c22202222504bd16ed36f43a71bef6c83c00b269b"
+                },
+                {
+                  "id": "practice-n4-minna-16-reading",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "47cccdf19374c3cca9bfca2c15a1fd8f8629546bcd8023898c7c0efcb55ee8ca"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n4-minna-16-writing",
+      "title": "Порядок действий и описание признаков · Письмо",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n4-minna-16-writing-v1",
+          "locator": "knowledge/recovery-n4-minna-16-writing.json",
+          "sha256": "bcae362131fd374852f1f73783dc7c403ad627d2659d0cc400bfc1cd3425e692",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "Порядок действий и описание признаков · Письмо · N4",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-n4-minna-16-writing-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "4605df2412dce8e797b0f81aba5d720ff8197f9fb608b7eee70be4bec532fad0"
+                },
+                {
+                  "id": "recovery-n4-minna-16-writing-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "98140bca8afd7c68057aa3f214a7b4d9ef30f562ca8ad0cd94e876ce58e073e7"
+                },
+                {
+                  "id": "recovery-n4-minna-16-writing-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "4bc43412e00ad0159ea1e8c5197371e8968ce8a1306ef8e1e45b5b804e3e1a70"
+                },
+                {
+                  "id": "recovery-n4-minna-16-writing-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "67414c5facf4a7e04777a26fa6a19a0e61bfb8101c568639034b5ec455e06462"
+                },
+                {
+                  "id": "practice-n4-minna-16-writing",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "321ad970072ce3ad5fe5ad65793ce5ed5733c3cd4cd2addaf64b5b43aea880f8"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n4-minna-16-transfer",
+      "title": "Порядок действий и описание признаков · Письменный перенос",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n4-minna-16-transfer-v1",
+          "locator": "knowledge/recovery-n4-minna-16-transfer.json",
+          "sha256": "d680732ff36ecc3db92e1ddb18b3316b7c082ea74cfa7eb500bd3e51ce45569c",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "Порядок действий и описание признаков · Письменный перенос · N4",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-transfer-n4-minna-16",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/0/exercise"
+                  },
+                  "sha256": "e0b8f6bbc5ab6d3ac1ced339f27b80b00985ddb490d23aedfd40da6a675c0fe2"
+                }
+              ]
+            }
+          ]
+        }
+      ]
     }
   ]
 }

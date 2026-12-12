@@ -27,6 +27,7 @@ const minnaN4 = [
   [14, 'n4-requests-help-and-actions', ['n5-time-and-polite-verbs', 'n5-actions-and-invitations']],
   [15, 'n4-permission-and-state', ['n4-requests-help-and-actions']],
 ];
+const sequences = [16, 'n4-sequences-and-descriptions', ['n5-adjective-description', 'n4-requests-help-and-actions']];
 const voicedTopics = [wishesId, ...minnaN4.map(([, id]) => id)];
 
 test('После исчерпания прежних проб переход к N4 получает отдельную пару по каждому навыку', () => {
@@ -133,9 +134,12 @@ test('Прежние банки неизменны, а текущий покры
   const textMinna = editions.get('recovery-v30');
   assert.equal(textMinna.questions.size, 860);
   for (const [id, question] of textMinna.questions) assert.equal(current.questions.get(id), question);
-  assert.equal(current.version, 'recovery-v31');
-  assert.equal(current.questions.size, 890);
-  assert.equal(editions.size, 31);
+  const earlyVoice = editions.get('recovery-v31');
+  assert.equal(earlyVoice.questions.size, 890);
+  for (const [id, question] of earlyVoice.questions) assert.equal(current.questions.get(id), question);
+  assert.equal(current.version, 'recovery-v32');
+  assert.equal(current.questions.size, 902);
+  assert.equal(editions.size, 32);
   assert.equal(assets.size, 152);
   for (const [id, question] of original.questions) assert.deepEqual(current.questions.get(id), question);
   for (const [id, question] of textBank.questions) assert.deepEqual(current.questions.get(id), question);
@@ -246,7 +250,9 @@ test('Прежние банки неизменны, а текущий покры
       assert.deepEqual(current.topics.get(id).prerequisites, prerequisites);
     }
   }
-  assert.equal(expected.size, 208);
+  assert.equal(expected.size, 213);
+  for (const skill of pendingAudioSkills) assert.ok(expected.delete(recoveryPracticeKey(sequences[1], skill)));
+  assert.equal(expected.size, 211);
   for (const topicId of voicedTopics) {
     for (const skillId of pendingAudioSkills) {
       const row = recoveryView(textMinna, null, skillId).uncoveredTopics.find(item => item.topicId === topicId);
@@ -631,13 +637,13 @@ test('Урок 13 использует разные самостоятельны
   }
 });
 
-test('Minna I/2 14–15 открывают только три текстовых навыка в v30 и сохраняют архивы', () => {
+test('Minna I/2 14–16 открывают три текстовых навыка и сохраняют прежние банки', () => {
   const { current, editions, practice } = loadRecoveryEditions(knowledge, coverage, registry);
   const transfers = loadRecoveryTransfers(knowledge, registry, current, practice);
   const written = ['grammar', 'reading', 'writing'];
   assert.ok(editions.get('recovery-v29').topics.has(wishesId));
-  for (const [lesson, topicId, prerequisites] of minnaN4) {
-    for (const archive of [...editions.values()].slice(0, 29)) {
+  for (const [lesson, topicId, prerequisites] of [...minnaN4, sequences]) {
+    for (const archive of [...editions.values()].slice(0, lesson === 16 ? 31 : 29)) {
       assert.equal(archive.topics.has(topicId), false, archive.version);
       assert.ok([...archive.questions.values()].every(item => item.topicId !== topicId), archive.version);
     }
@@ -653,9 +659,9 @@ test('Minna I/2 14–15 открывают только три текстовы�
       assert.ok(probes.every(({ prompt }) => prompt !== block.exercise.prompt));
     }
     for (const skillId of pendingAudioSkills) {
-      assert.equal(recoveryView(editions.get('recovery-v30'), null, skillId).uncoveredTopics
+      assert.equal(recoveryView(lesson === 16 ? current : editions.get('recovery-v30'), null, skillId).uncoveredTopics
         .find(item => item.topicId === topicId)?.reason, 'uncovered');
-      assert.ok(practice.byTopicSkill.has(recoveryPracticeKey(topicId, skillId)));
+      assert.equal(practice.byTopicSkill.has(recoveryPracticeKey(topicId, skillId)), lesson !== 16);
     }
     const transfer = transfers.byTopic.get(topicId);
     assert.equal(transfer.exercise.id, `recovery-transfer-n4-minna-${lesson}`);
