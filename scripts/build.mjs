@@ -6,6 +6,7 @@ import { recoveryTextFiles, recoveryVoiceFiles } from '../lib/recovery-editions.
 import { recoveryKanaIndependentFile } from '../lib/recovery-kana-independent.mjs';
 import { recoveryGuidedInputFile } from '../lib/recovery-practice.mjs';
 import { recoveryTransferFiles } from '../lib/recovery-transfer.mjs';
+import { wishesFiles } from '../lib/wishes-bank.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const requestedTarget = resolve(process.argv[2] ?? join(root, 'dist'));
@@ -36,6 +37,8 @@ const files = [
   'lib/minna-sequence.mjs', 'lib/particle-practice.mjs', 'lib/particle-practice-progress.mjs',
   'lib/recovery-transfer.mjs', 'lib/recovery-transfer-progress.mjs',
   ...recoveryTransferFiles.map(file => 'knowledge/' + file),
+  ...wishesFiles.map(file => 'knowledge/' + file),
+  'lib/wishes.mjs', 'lib/wishes-progress.mjs', 'lib/wishes-bank.mjs', 'public/wishes.js',
   'lib/recovery-prerequisites.mjs', 'knowledge/recovery-prerequisites.json',
   'lib/sensei-cafe.mjs', 'lib/sensei-cafe-progress.mjs', 'lib/sensei-listening.mjs', 'lib/sensei-voice.mjs', 'lib/speech-observations.mjs',
   'lib/sensei-listening-plan.mjs',
@@ -83,7 +86,7 @@ const files = [
   'public/sensei-stream.js', 'public/sensei-stream-capture.js', 'public/sensei-stream-worklet.js', 'public/sensei-voice-controls.js',
 ];
 const {
-  course, recoveryAudioAssets, senseiListening, senseiDictation, senseiComprehension, senseiRetell,
+  course, wishes, recoveryAudioAssets, senseiListening, senseiDictation, senseiComprehension, senseiRetell,
   senseiColloquial, senseiNoise, senseiConversation, conversationVoices, senseiMeeting,
   clarificationAudio, phraseParts, phonetics, senseiPronunciation, glossaryAudio,
 } = loadLearningContent(root);
@@ -91,7 +94,7 @@ for (const file of [...senseiListening.assets.keys(), ...senseiDictation.assets.
   ...senseiColloquial.assets.keys(), ...senseiNoise.assets.keys(),
   ...senseiConversation.assets.keys(), ...conversationVoices.assets.keys(),
   ...senseiMeeting.assets.keys(), ...clarificationAudio.assets.keys(), ...phraseParts.assets.keys(), ...recoveryAudioAssets.keys(),
-  ...phonetics.assets.keys(), ...senseiPronunciation.assets.keys(), ...glossaryAudio.assets.keys()]) {
+  ...phonetics.assets.keys(), ...senseiPronunciation.assets.keys(), ...glossaryAudio.assets.keys(), ...wishes.assets.keys()]) {
   files.push('public/audio/' + file);
 }
 if (course.lessons.length < 3) throw new Error('В релизе должно быть не менее трёх уроков.');
