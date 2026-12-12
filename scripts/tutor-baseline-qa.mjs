@@ -16,7 +16,7 @@ const mapping = Object.fromEntries([...report.matchAll(/^\| `((?:explain|variant
 assert.equal(new Set(cases.map(item => item.id)).size, 24);
 assert.deepEqual(Object.keys(mapping), cases.map(item => item.id));
 
-const { recoveryPractice: { blocks } } = loadLearningContent(root);
+const { course, recoveryPractice: { blocks } } = loadLearningContent(root);
 const data = await mkdtemp(join(tmpdir(), 'nihongo-tutor-baseline-'));
 let server;
 try {
@@ -55,8 +55,18 @@ try {
   const ids = new Set(Object.values(mapping).flat());
   for (const id of ids) {
     if (id.startsWith('meeting-plans-')) {
+      let proof;
       for (const intent of ['hint', 'explain']) {
-        const result = await call('tutor', 200, { requestId: randomUUID(), exerciseId: id, intent });
+        if (intent === 'explain') {
+          const { attemptContext, attemptRevisions } = await call('session', 200);
+          const { answers: [answer] } = course.lessons.flatMap(lesson => lesson.exercises).find(exercise => exercise.id === id);
+          const attemptId = randomUUID();
+          const saved = await call('attempts', 200, { requestId: attemptId, exerciseId: id, mode: 'lesson', answer,
+            attemptContext, attemptRevision: attemptRevisions[id] ?? 0 });
+          assert.equal(saved.result.correct, true);
+          proof = { attemptId, attemptContext };
+        }
+        const result = await call('tutor', 200, { requestId: randomUUID(), exerciseId: id, intent, ...proof });
         assert.equal(result.source, 'local');
         assert.equal(result.reason, 'local');
         console.log(id, intent, result.text);
