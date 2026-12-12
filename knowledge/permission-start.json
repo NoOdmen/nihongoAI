@@ -1,0 +1,659 @@
+{
+  "version": "permission-start-v1",
+  "items": [
+    {
+      "id": "permission-intro-01",
+      "section": "intro",
+      "skillId": "grammar",
+      "focus": "permission",
+      "kind": "choice",
+      "prompt": "Что можно взять у стойки на ярмарке?",
+      "ja": "祭りの受付で地図を取ってもいいです。",
+      "options": [
+        "Билет",
+        "Монету",
+        "Карту"
+      ],
+      "answers": [
+        "Карту"
+      ],
+      "explanation": "地図を取ってもいいです разрешает взять карту."
+    },
+    {
+      "id": "permission-intro-02",
+      "section": "intro",
+      "skillId": "grammar",
+      "focus": "permission",
+      "kind": "choice",
+      "prompt": "Чего гость хочет согласовать у печки?",
+      "ja": "このストーブの近くで手を温めてもいいですか。",
+      "options": [
+        "Греет ли хозяин руки",
+        "Можно ли погреть руки рядом с печкой",
+        "Нужно ли выключить печку"
+      ],
+      "answers": [
+        "Можно ли погреть руки рядом с печкой"
+      ],
+      "explanation": "温めてもいいですか спрашивает разрешение погреть руки."
+    },
+    {
+      "id": "permission-intro-03",
+      "section": "intro",
+      "skillId": "grammar",
+      "focus": "prohibition",
+      "kind": "choice",
+      "prompt": "Что запрещено на этом мосту?",
+      "ja": "この橋で魚を釣ってはいけません。",
+      "options": [
+        "Ловить рыбу",
+        "Переходить мост",
+        "Фотографировать реку"
+      ],
+      "answers": [
+        "Ловить рыбу"
+      ],
+      "explanation": "釣ってはいけません запрещает ловить рыбу."
+    },
+    {
+      "id": "permission-intro-04",
+      "section": "intro",
+      "skillId": "grammar",
+      "focus": "prohibition",
+      "kind": "choice",
+      "prompt": "Что нельзя делать возле коров?",
+      "ja": "ここの牛にパンをあげてはいけません。",
+      "options": [
+        "Покупать хлеб",
+        "Подходить к воротам",
+        "Давать коровам хлеб"
+      ],
+      "answers": [
+        "Давать коровам хлеб"
+      ],
+      "explanation": "あげてはいけません запрещает кормить хлебом именно этих коров."
+    },
+    {
+      "id": "permission-intro-05",
+      "section": "intro",
+      "skillId": "grammar",
+      "focus": "state",
+      "kind": "choice",
+      "prompt": "Что сказано о велосипеде и поездках тёти на работу?",
+      "ja": "おばは赤い自転車を持っています。仕事にはバスで行きます。",
+      "options": [
+        "Велосипеда у неё нет, на работу она ездит на автобусе",
+        "У неё есть велосипед, а на работу она ездит на автобусе",
+        "У неё есть велосипед, на работу она ездит на нём"
+      ],
+      "answers": [
+        "У неё есть велосипед, а на работу она ездит на автобусе"
+      ],
+      "explanation": "持っています передаёт владение. バスで называет транспорт для поездок на работу."
+    },
+    {
+      "id": "permission-intro-06",
+      "section": "intro",
+      "skillId": "grammar",
+      "focus": "state",
+      "kind": "choice",
+      "prompt": "Как давно и где живёт Тамура?",
+      "ja": "田村さんは二十年も港の近くに住んでいます。",
+      "options": [
+        "Уже двадцать лет рядом с портом",
+        "Двадцать лет назад уехал из порта",
+        "Недавно поселился рядом с портом"
+      ],
+      "answers": [
+        "Уже двадцать лет рядом с портом"
+      ],
+      "explanation": "二十年も подчёркивает длительность. 住んでいます означает «живёт»."
+    },
+    {
+      "id": "permission-grammar-01",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "permission",
+      "kind": "choice",
+      "prompt": "Выбери вопрос о разрешении взять эту линейку на время.",
+      "ja": "この定規を＿＿。",
+      "options": [
+        "借りてはいけません",
+        "借りていますか",
+        "借りてもいいですか"
+      ],
+      "answers": [
+        "借りてもいいですか"
+      ],
+      "explanation": "借りて + もいいですか спрашивает, разрешено ли взять вещь на время."
+    },
+    {
+      "id": "permission-grammar-02",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "permission",
+      "kind": "input",
+      "prompt": "Спроси, можно ли набрать снег в эту ёмкость. Впиши глагол и окончание вопроса о разрешении. «Собирать» — 集める.",
+      "ja": "雪をこの入れ物に＿＿。",
+      "answers": [
+        "集めてもいいですか",
+        "あつめてもいいですか"
+      ],
+      "explanation": "Из 集める получается 集めて. Добавь もいいですか."
+    },
+    {
+      "id": "permission-grammar-03",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "permission",
+      "kind": "input",
+      "prompt": "В автобусе стало жарко. Спроси, можно ли снять перчатки. «Снимать» — 外す（はずす）.",
+      "ja": "バスの中で手袋を＿＿。",
+      "answers": [
+        "外してもいいですか",
+        "はずしてもいいですか"
+      ],
+      "explanation": "外す даёт 外して. もいいですか показывает, что спрашивают разрешение."
+    },
+    {
+      "id": "permission-grammar-04",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "permission",
+      "kind": "choice",
+      "prompt": "Хочешь поставить дату на своей работе. Выбери вопрос о разрешении.",
+      "ja": "作品に日付を＿＿。",
+      "options": [
+        "書いてはいけません",
+        "書きましょうか",
+        "書いてもいいですか"
+      ],
+      "answers": [
+        "書いてもいいですか"
+      ],
+      "explanation": "書いてもいいですか спрашивает, можно ли написать дату самому."
+    },
+    {
+      "id": "permission-grammar-05",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "permission",
+      "kind": "input",
+      "prompt": "Спроси, можно ли взять этот камень домой. «Взять домой» — 持って帰る.",
+      "ja": "この石を＿＿。",
+      "answers": [
+        "持って帰ってもいいですか",
+        "もってかえってもいいですか"
+      ],
+      "explanation": "Форма 帰って входит в 持って帰ってもいいですか. Смысл — разрешение забрать домой."
+    },
+    {
+      "id": "permission-grammar-06",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "permission",
+      "kind": "choice",
+      "prompt": "Сотрудник разрешает проверить вес багажа на этих весах. Выбери утвердительную фразу.",
+      "ja": "このはかりで荷物の重さを＿＿。",
+      "options": [
+        "量ってもいいです",
+        "量ってもいいですか",
+        "量ってはいけません"
+      ],
+      "answers": [
+        "量ってもいいです"
+      ],
+      "explanation": "量ってもいいです сообщает, что действие разрешено. Без か это ответ, а не вопрос."
+    },
+    {
+      "id": "permission-grammar-07",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "prohibition",
+      "kind": "choice",
+      "prompt": "На роликовых коньках нельзя кататься в коридоре. Выбери запрет. «Кататься» — 滑る（すべる）.",
+      "ja": "廊下をローラースケートで＿＿。",
+      "options": [
+        "滑ってもいいです",
+        "滑っています",
+        "滑ってはいけません"
+      ],
+      "answers": [
+        "滑ってはいけません"
+      ],
+      "explanation": "滑ってはいけません передаёт запрет кататься."
+    },
+    {
+      "id": "permission-grammar-08",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "prohibition",
+      "kind": "input",
+      "prompt": "Скажи, что на эту машину нельзя клеить наклейки. «Клеить» — 貼る（はる）.",
+      "ja": "この機械にシールを＿＿。",
+      "answers": [
+        "貼ってはいけません",
+        "はってはいけません"
+      ],
+      "explanation": "貼る меняется на 貼って. はいけません обозначает запрет."
+    },
+    {
+      "id": "permission-grammar-09",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "prohibition",
+      "kind": "input",
+      "prompt": "Памятка у клумбы запрещает выдёргивать растения. «Выдёргивать» — 抜く（ぬく）.",
+      "ja": "花だんの草を＿＿。",
+      "answers": [
+        "抜いてはいけません",
+        "ぬいてはいけません"
+      ],
+      "explanation": "抜く меняется на 抜いて. Добавь はいけません."
+    },
+    {
+      "id": "permission-grammar-10",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "prohibition",
+      "kind": "choice",
+      "prompt": "На экзамене смотреть в словарь запрещено. Выбери нужную реплику.",
+      "ja": "試験中は、辞書を＿＿。",
+      "options": [
+        "見ています",
+        "見てもいいですか",
+        "見てはいけません"
+      ],
+      "answers": [
+        "見てはいけません"
+      ],
+      "explanation": "見てはいけません означает, что во время экзамена словарём пользоваться нельзя."
+    },
+    {
+      "id": "permission-grammar-11",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "prohibition",
+      "kind": "input",
+      "prompt": "У ограждения выставки скажи, что пролезать под этой верёвкой запрещено. «Пролезать под» — くぐる.",
+      "ja": "このロープの下を＿＿。",
+      "answers": [
+        "くぐってはいけません",
+        "潜ってはいけません"
+      ],
+      "explanation": "У くぐる форма くぐって. Частица は входит в модель запрета."
+    },
+    {
+      "id": "permission-grammar-12",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "prohibition",
+      "kind": "choice",
+      "prompt": "В этой комнате нельзя вешать пальто на крючок у двери. Выбери запрет.",
+      "ja": "ドアの横のフックにコートを＿＿。",
+      "options": [
+        "掛けてはいけません",
+        "掛けています",
+        "掛けてもいいです"
+      ],
+      "answers": [
+        "掛けてはいけません"
+      ],
+      "explanation": "掛けてはいけません запрещает вешать пальто именно туда."
+    },
+    {
+      "id": "permission-grammar-13",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "state",
+      "kind": "choice",
+      "prompt": "У дяди постоянная работа в столовой на станции. Выбери нужную форму.",
+      "ja": "おじは駅の食堂で＿＿。",
+      "options": [
+        "働きました",
+        "働いてもいいです",
+        "働いています"
+      ],
+      "answers": [
+        "働いています"
+      ],
+      "explanation": "Здесь 働いています отвечает на вопрос о месте работы, а не о том, что он делает в эту минуту."
+    },
+    {
+      "id": "permission-grammar-14",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "state",
+      "kind": "input",
+      "prompt": "Дедушка уже три года живёт в этой деревне. Дополни реплику о постоянном месте жительства.",
+      "ja": "祖父はもう三年この村に＿＿。",
+      "answers": [
+        "住んでいます",
+        "すんでいます"
+      ],
+      "explanation": "住む даёт 住んで. 住んでいます сообщает место постоянной жизни."
+    },
+    {
+      "id": "permission-grammar-15",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "state",
+      "kind": "input",
+      "prompt": "У младшего брата свои коньки. Дополни фразу о владении.",
+      "ja": "弟はスケート靴を＿＿。",
+      "answers": [
+        "持っています",
+        "もっています"
+      ],
+      "explanation": "持っています сообщает, что вещь ему принадлежит. Он может сейчас не держать её в руках."
+    },
+    {
+      "id": "permission-grammar-16",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "state",
+      "kind": "choice",
+      "prompt": "Друг спрашивает, знаешь ли ты, где находится этот магазин. Скажи, что знаешь.",
+      "ja": "この店の場所は＿＿。",
+      "options": [
+        "知りました",
+        "知ってもいいです",
+        "知っています"
+      ],
+      "answers": [
+        "知っています"
+      ],
+      "explanation": "知っています обозначает имеющееся знание. 知りました — момент, когда ты узнал."
+    },
+    {
+      "id": "permission-grammar-17",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "state",
+      "kind": "input",
+      "prompt": "Скажи, что коллега уже женат, это известно давно. Дополни фразу.",
+      "ja": "同僚はもう＿＿。",
+      "answers": [
+        "結婚しています",
+        "けっこんしています"
+      ],
+      "explanation": "結婚しています описывает семейное положение после свадьбы."
+    },
+    {
+      "id": "permission-grammar-18",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "state",
+      "kind": "input",
+      "prompt": "Одной вежливой фразой скажи, что соседи держат двух попугаев как домашних животных. Используй 飼う. «Попугай» — インコ, для птиц счёт 二羽（にわ）.",
+      "ja": "",
+      "answers": [
+        "隣の人はインコを二羽飼っています",
+        "隣の人はインコを2羽飼っています",
+        "となりのひとはインコをにわかっています",
+        "隣の人は二羽のインコを飼っています"
+      ],
+      "explanation": "飼っています означает, что они держат птиц дома. 二羽 уточняет количество."
+    },
+    {
+      "id": "permission-vocabulary-01",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "permission",
+      "kind": "choice",
+      "prompt": "Спроси, можно ли сложить это большое полотнище. Выбери действие.",
+      "ja": "この大きな布を＿＿もいいですか。",
+      "options": [
+        "広げて",
+        "洗って",
+        "たたんで"
+      ],
+      "answers": [
+        "たたんで"
+      ],
+      "explanation": "たたむ значит «сложить», противоположное действие — 広げる."
+    },
+    {
+      "id": "permission-vocabulary-02",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "permission",
+      "kind": "input",
+      "prompt": "Спроси, можно ли поставить эти корзины одну на другую. Впиши форму слова «складывать в стопку».",
+      "ja": "このかごを＿＿もいいですか。",
+      "answers": [
+        "重ねて",
+        "かさねて"
+      ],
+      "explanation": "重ねる означает сложить одно поверх другого, его て-форма — 重ねて."
+    },
+    {
+      "id": "permission-vocabulary-03",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "permission",
+      "kind": "input",
+      "prompt": "В мастерской спроси, можно ли продеть нить в эту иглу. Впиши форму слова «продевать».",
+      "ja": "この針に糸を＿＿もいいですか。",
+      "answers": [
+        "通して",
+        "とおして"
+      ],
+      "explanation": "糸を通す — продевать нить. 通して соединяется с もいいですか."
+    },
+    {
+      "id": "permission-vocabulary-04",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "permission",
+      "kind": "choice",
+      "prompt": "Спроси, можно ли перевернуть страницу в альбоме. Выбери глагол.",
+      "ja": "アルバムのページを＿＿もいいですか。",
+      "options": [
+        "洗って",
+        "並べて",
+        "めくって"
+      ],
+      "answers": [
+        "めくって"
+      ],
+      "explanation": "ページをめくる — переворачивать страницу."
+    },
+    {
+      "id": "permission-vocabulary-05",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "permission",
+      "kind": "input",
+      "prompt": "У стойки проката спроси, можно ли примерить этот жилет. Впиши форму глагола «примерять». «Жилет» — ベスト.",
+      "ja": "このベストを＿＿もいいですか。",
+      "answers": [
+        "試着して",
+        "しちゃくして"
+      ],
+      "explanation": "試着する означает примерять одежду. Перед もいいですか ставится 試着して."
+    },
+    {
+      "id": "permission-vocabulary-06",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "permission",
+      "kind": "choice",
+      "prompt": "Спроси, можно ли поднять эту гирю. «Гиря» — おもり.",
+      "ja": "このおもりを＿＿もいいですか。",
+      "options": [
+        "持ち上げて",
+        "持ち帰って",
+        "下げて"
+      ],
+      "answers": [
+        "持ち上げて"
+      ],
+      "explanation": "持ち上げる означает поднять. 持ち帰る — забрать домой."
+    },
+    {
+      "id": "permission-vocabulary-07",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "prohibition",
+      "kind": "choice",
+      "prompt": "В сценическом зале запрещено трясти декорацию. Выбери действие.",
+      "ja": "舞台の大きな木を＿＿はいけません。",
+      "options": [
+        "見て",
+        "描いて",
+        "ゆらして"
+      ],
+      "answers": [
+        "ゆらして"
+      ],
+      "explanation": "ゆらす — раскачивать. Здесь дерево — декорация на сцене."
+    },
+    {
+      "id": "permission-vocabulary-08",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "prohibition",
+      "kind": "input",
+      "prompt": "Правила запрещают выбрасывать мусор перед входом. Впиши форму глагола «выбрасывать».",
+      "ja": "玄関の前にごみを＿＿はいけません。",
+      "answers": [
+        "捨てて",
+        "すてて"
+      ],
+      "explanation": "ごみを捨てる означает «выбрасывать мусор». Для запрета нужна форма 捨てて."
+    },
+    {
+      "id": "permission-vocabulary-09",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "prohibition",
+      "kind": "choice",
+      "prompt": "У катка запрещено бросать лёд. Выбери действие.",
+      "ja": "スケート場で氷を＿＿はいけません。",
+      "options": [
+        "投げて",
+        "拭いて",
+        "数えて"
+      ],
+      "answers": [
+        "投げて"
+      ],
+      "explanation": "投げる значит «бросать». 投げてはいけません запрещает действие."
+    },
+    {
+      "id": "permission-vocabulary-10",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "prohibition",
+      "kind": "input",
+      "prompt": "Скажи, что нельзя вставать позади лошади. Впиши форму глагола «встать».",
+      "ja": "馬の後ろに＿＿はいけません。",
+      "answers": [
+        "立って",
+        "たって"
+      ],
+      "explanation": "馬の後ろに обозначает место позади лошади. 立つ даёт 立って."
+    },
+    {
+      "id": "permission-vocabulary-11",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "prohibition",
+      "kind": "choice",
+      "prompt": "У полки выставлены ценники. Выбери действие для запрета менять их местами.",
+      "ja": "値札の場所を＿＿はいけません。",
+      "options": [
+        "読んで",
+        "変えて",
+        "聞いて"
+      ],
+      "answers": [
+        "変えて"
+      ],
+      "explanation": "場所を変える означает менять расположение."
+    },
+    {
+      "id": "permission-vocabulary-12",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "state",
+      "kind": "choice",
+      "prompt": "У Такахаси постоянная работа в банке у восточного выхода. Выбери нужный глагол.",
+      "ja": "高橋さんは東口の銀行に＿＿。",
+      "options": [
+        "勤めています",
+        "通っています",
+        "住んでいます"
+      ],
+      "answers": [
+        "勤めています"
+      ],
+      "explanation": "勤めています с 銀行に называет организацию, где человек работает."
+    },
+    {
+      "id": "permission-vocabulary-13",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "state",
+      "kind": "input",
+      "prompt": "У владельца есть своя парикмахерская. Впиши форму глагола «владеть» для имеющегося состояния.",
+      "ja": "自分の理髪店を＿＿。",
+      "answers": [
+        "持っています",
+        "もっています"
+      ],
+      "explanation": "店を持っています здесь означает владеть заведением."
+    },
+    {
+      "id": "permission-vocabulary-14",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "state",
+      "kind": "choice",
+      "prompt": "У семьи много лет есть аквариум с золотыми рыбками. Выбери, что сообщают о рыбках.",
+      "ja": "うちでは金魚を＿＿。",
+      "options": [
+        "借りています",
+        "飼っています",
+        "買っています"
+      ],
+      "answers": [
+        "飼っています"
+      ],
+      "explanation": "飼っています обозначает, что животных держат дома. 買う — покупать."
+    },
+    {
+      "id": "permission-vocabulary-15",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "state",
+      "kind": "input",
+      "prompt": "Друг спрашивает рецепт хлеба, и ты до сих пор его помнишь. Дополни фразу.",
+      "ja": "パンのレシピを＿＿。",
+      "answers": [
+        "覚えています",
+        "おぼえています"
+      ],
+      "explanation": "覚えています сообщает, что рецепт сохранился в памяти."
+    },
+    {
+      "id": "permission-vocabulary-16",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "state",
+      "kind": "choice",
+      "prompt": "Сестёр часто путают, потому что они очень похожи внешне. Выбери подходящий глагол.",
+      "ja": "姉と妹はよく＿＿。",
+      "options": [
+        "似ています",
+        "住んでいます",
+        "習っています"
+      ],
+      "answers": [
+        "似ています"
+      ],
+      "explanation": "似ています сообщает об устойчивом внешнем сходстве."
+    }
+  ]
+}
