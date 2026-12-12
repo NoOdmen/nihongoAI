@@ -40,7 +40,7 @@ test('Устный ответ требует подтверждения, а пр
     assert.equal(intro.voice.transcription, false);
     const workload = await api(server, 'n5-workload?timeZone=UTC');
     assert.deepEqual(workload.workload.speakingChecks, { count: 0, samples: 0, days: 0, estimate: null });
-    assert.equal(workload.workload.unavailableSpeakingChecks, 32);
+    assert.equal(workload.workload.unavailableSpeakingChecks, 34);
     assert.equal(workload.topics.find(topic => topic.id === topicId).skills.find(skill => skill.id === 'speaking').checkAvailable, false);
     const envelope = { profileId: intro.profileId, version: intro.version, skillId: 'speaking', attemptContext: intro.attemptContext };
     const view = await api(server, 'recovery', { ...envelope, revision: intro.revision,
@@ -137,17 +137,16 @@ test('Длительность реплик N5 отделена от други�
   const { current, practice } = loadRecoveryEditions(knowledge, coverage, registry);
   const topics = coverage.levels.find(level => level.id === 'N5').topics.filter(topic => topic.skills.some(skill => skill.id === 'speaking'));
   assert.equal(topics.length, 17);
-  assert.deepEqual(topics.filter(topic => !practice.byTopicSkill.has(recoveryPracticeKey(topic.id, 'speaking')))
-    .map(topic => topic.id), ['n5-wishes-and-purpose']);
+  assert.ok(topics.every(topic => practice.byTopicSkill.has(recoveryPracticeKey(topic.id, 'speaking'))));
   const questions = [...current.questions.values()].filter(question => question.level === 'N5' && question.spoken);
-  assert.equal(questions.length, 64);
+  assert.equal(questions.length, 68);
   const voice = { NIHONGO_VOICE_FFMPEG: process.execPath, NIHONGO_VOICE_WHISPER: process.execPath, NIHONGO_VOICE_MODEL: process.execPath };
   const planPath = 'n5-workload?timeZone=UTC';
   let server;
   try {
     server = await launch(root, profile, '0', undefined, voice);
     const opening = await api(server, planPath);
-    assert.deepEqual(opening.workload.speakingChecks, { count: 32, samples: 0, days: 0, estimate: null });
+    assert.deepEqual(opening.workload.speakingChecks, { count: 34, samples: 0, days: 0, estimate: null });
     assert.equal(opening.workload.unavailableSpeakingChecks, 0);
     await server.stop();
     server = null;

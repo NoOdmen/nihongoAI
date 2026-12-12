@@ -238,7 +238,7 @@ test('После вводного курса план следует Minna до 
   assert.equal(studyStep(first, course).href, '#/recovery/reading?' + new URLSearchParams({ level, topic: topicId, purpose }));
   // Two voluntary full answers cannot substitute for a later assigned writing check.
   const ordinary = await request(path('writing', false));
-  assert.equal(ordinary.target.remaining, 2);
+  assert.equal(ordinary.target.remaining, 4);
   let writing = await openCheck(ordinary, false);
   assert.equal(writing.progress.limit, 2);
   for (let count = 0; count < 2; count++) {
@@ -247,8 +247,8 @@ test('После вводного курса план следует Minna до 
   }
   assert.equal(writing.step, 'complete');
   assert.equal(writing.purpose, undefined);
-  assert.equal((await request(path('writing', false))).target.remaining, 0);
-  assert.equal((await request(path('writing', true))).target.remaining, 2);
+  assert.equal((await request(path('writing', false))).target.remaining, 2);
+  assert.equal((await request(path('writing', true))).target.remaining, 4);
 
   for (const skill of ['reading', 'listening']) {
     await assertPlan('recovery-check', skill, 'start');
@@ -347,9 +347,26 @@ test('После вводного курса план следует Minna до 
   assert.equal(nextTopic.topicId, 'n4-permission-and-state');
   assert.equal(studyStep(nextTopic, course).label, 'Продолжить курс');
 
+  for (const topicId of ['n4-permission-and-state', 'n4-sequences-and-descriptions']) {
+    const steps = coursePracticeRoute({ topic: bank.topics.get(topicId), voiceAvailable: false,
+      written: checks.get(topicId).requiredBlocks, byTopicSkill: practice.byTopicSkill }).steps;
+    assert.equal(steps[0].skillId, 'grammar');
+    for (const block of steps) {
+      const offered = await assertPlan('recovery-practice', block.skillId, 'course', null);
+      assert.equal(offered.topicId, topicId);
+      assert.equal(offered.blockId, block.id);
+      await solveN4(block.id);
+    }
+  }
+  const gap = await request('study-plan?mode=today&home=1');
+  assert.equal(gap.ending.status, 'course-gap');
+  assert.equal(gap.ending.minna.lesson, 17);
+  assert.equal(gap.nextRecovery, undefined);
+  assert.deepEqual((await request('progress/export')).recovery, beforeN4.recovery);
+
   // Later independent errors in the same topic supersede the earlier correct result.
   let readingPreview = await request(path('reading', false));
-  assert.equal(readingPreview.target.remaining, 2);
+  assert.equal(readingPreview.target.remaining, 3);
   while (readingPreview.target.remaining > 0) {
     let active = await openCheck(readingPreview, false);
     while (active.step === 'question') {
@@ -361,16 +378,19 @@ test('После вводного курса план следует Minna до 
     }
     readingPreview = await request(path('reading', false));
   }
-  // The remaining entry question survived all voluntary checks.
-  const extraRepair = await assertPlan('recovery-practice', 'reading');
-  await solveN4(extraRepair.blockId);
-  const finalCheck = await request(path('reading', true));
-  assert.equal(finalCheck.target.remaining, 1);
-  const finalQuestion = await openCheck(finalCheck);
-  const item = bank.questions.get(finalQuestion.question.id);
-  const missed = await answerCheck(finalQuestion, item.options.find(option => !item.answers.includes(option)));
-  assert.equal(missed.feedback.status, 'incorrect');
-  assert.equal((await act(missed, 'advance')).step, 'complete');
+  // Both entry questions survived all voluntary checks.
+  for (const remaining of [2, 1]) {
+    const extraRepair = await assertPlan('recovery-practice', 'reading');
+    await solveN4(extraRepair.blockId);
+    const finalCheck = await request(path('reading', true));
+    assert.equal(finalCheck.target.remaining, remaining);
+    const finalQuestion = await openCheck(finalCheck);
+    assert.match(finalQuestion.question.id, /^recovery-minna-entry-reading-/u);
+    const item = bank.questions.get(finalQuestion.question.id);
+    const missed = await answerCheck(finalQuestion, item.options.find(option => !item.answers.includes(option)));
+    assert.equal(missed.feedback.status, 'incorrect');
+    assert.equal((await act(missed, 'advance')).step, 'complete');
+  }
   const initialProblem = course.diagnostic[0];
   await request('attempts', await bindAttempt(server.url, { requestId: randomUUID(), mode: 'diagnostic',
     exerciseId: initialProblem.id, answer: initialProblem.options.find(option => !initialProblem.answers.includes(option)),
