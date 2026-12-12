@@ -142,12 +142,14 @@ export function lessonText(text, { html, sentence = true, reading } = {}) {
   return result + slice(cursor, base.length);
 }
 
-export function lessonVocabulary(topicId, escape) {
+export function lessonVocabulary(topicId, escape, origin) {
   const cards = lessonWords.get(topicId);
   if (!cards?.length) return '';
   const term = (text, reading, kind) => `<span lang="ja">${lessonText(text, { reading, sentence: false })}</span>
     ${lessonAudioButton(text, reading, kind)} <span lang="ja">${escape(reading)}</span>`;
-  return `<details class="wishes-vocabulary" data-lesson-sound-zone>
+  const destination = origin ? '?origin=' + encodeURIComponent(origin) : '';
+  return `<div class="actions"><a class="button primary" href="#/lesson-preparation/${escape(topicId + destination)}">Изучить слова и кандзи</a></div>
+    <details class="wishes-vocabulary" data-lesson-sound-zone>
     <summary>Слова и кандзи · ${cards.length} примеров</summary>
     <p>Наведите указатель на слово или коснитесь его, чтобы увидеть чтение. Кандзи звучат так, как в этом слове.</p>
     ${cards.map(card => `<article class="lesson-route-card">

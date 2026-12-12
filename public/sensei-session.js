@@ -52,6 +52,20 @@ export function senseiSessionHref(budget) {
   return '#/sensei/session' + (query ? '?' + query : '');
 }
 
+// Only an existing block of the current topic is a valid destination after preparation.
+export function preparationOrigin(value, acceptsBlock) {
+  if (typeof value !== 'string' || value.length > 550) return null;
+  const [path, query] = value.split('?');
+  const block = /^#\/recovery-practice\/([a-z][a-z0-9-]+)$/u.exec(path)?.[1];
+  if (!block || !acceptsBlock(block)) return null;
+  const input = new URLSearchParams(query);
+  const allowed = new URLSearchParams();
+  if (input.get('from') === 'course') allowed.set('from', 'course');
+  if (input.get('purpose') === 'n4-entry') allowed.set('purpose', 'n4-entry');
+  if (input.get('view') === 'example') allowed.set('view', 'example');
+  return withSenseiBudget(path + (allowed.size ? '?' + allowed : ''), readSenseiBudget(input, 'session'));
+}
+
 export function withSenseiBudget(href, budget) {
   const { duration, remaining, step, cost, item } = budget;
   if (duration === null || remaining === null) return href;
@@ -215,13 +229,14 @@ function validatePlan(data, budget, course) {
   }
   const nextTitle = course.lessons.find(lesson => lesson.id === nextLesson?.id)?.title;
   return { duration, minutes, steps, ending, nextAt, review, heavyQueue, nextTitle,
+    preparations: data.preparations,
     ...(data.optionalContrast?.kind === 'particle-practice' && {
       optionalContrast: { waiting: data.optionalContrast.waiting === true },
     }),
     durations: availableDurations.filter(value => durations.includes(value)) };
 }
 
-export function mountSenseiSession(root, { profileId, budget, request, escape, course, refreshProfile }) {
+export function mountSenseiSession(root, { profileId, budget, request, escape, course, refreshProfile, preparationLinks }) {
   const lifetime = new AbortController();
   const current = () => !lifetime.signal.aborted && root.isConnected;
   let busy = false;
@@ -260,6 +275,7 @@ export function mountSenseiSession(root, { profileId, budget, request, escape, c
         ...budget, duration, remaining: minutes, step: crypto.randomUUID(), cost: 2, item: 0 });
       root.innerHTML = `<section class="sensei-workspace-panel" aria-labelledby="sensei-session-duration-title">
         <h2 id="sensei-session-duration-title">Время на занятие</h2>
+        ${preparationLinks?.(plan.preparations) ?? ''}
         ${contrastHref ? `<p><a class="text-link" href="${escape(contrastHref)}">${plan.optionalContrast.waiting
           ? 'Когда откроется проверка に и で' : 'Вернуться к практике に и で'}</a></p>` : ''}
         <div class="plan-durations" role="group" aria-labelledby="sensei-session-duration-title">
