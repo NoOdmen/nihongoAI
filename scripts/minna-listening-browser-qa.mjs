@@ -17,8 +17,10 @@ const authored = await Promise.all(['recovery-minna-13-15-listening.json', 'reco
 const questions = new Map(authored.flatMap(({ questions }) => questions.map(question => [question.id, question])));
 const n5 = { level: 'N5', topicId: 'n5-wishes-and-purpose', firstId: 'listen-minna-wishes-clock' };
 const n4 = { level: 'N4', topicId: 'n4-experience-and-changes' };
+const shared = process.argv[2] === '--shared-release';
+if (shared && !process.argv[3]) throw Error('Укажите путь к общей сборке');
 const workspace = await mkdtemp(join(tmpdir(), 'nihongo-minna-listening-'));
-const build = join(workspace, 'release');
+const build = shared ? resolve(process.argv[3]) : join(workspace, 'release');
 const errors = [];
 let server, browser;
 
@@ -259,7 +261,7 @@ async function failAudioAndOpenReading(page, scope, view, reading) {
 }
 
 try {
-  execFileSync(process.execPath, [join(root, 'scripts', 'build.mjs'), build], { stdio: 'inherit' });
+  if (!shared) execFileSync(process.execPath, [join(root, 'scripts', 'build.mjs'), build], { stdio: 'inherit' });
   const { recoveryBank, recoveryPractice } = loadLearningContent(build);
   assert.equal(recoveryBank.version, 'recovery-v36', 'Сценарий приёмки активного банка Minna v36');
   const n5Topic = recoveryBank.topics.get(n5.topicId);

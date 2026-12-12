@@ -15,8 +15,10 @@ const root = resolve(import.meta.dirname, '..');
 const externalPackage = process.env.NIHONGO_PLAYWRIGHT_PATH;
 const { chromium } = await import(externalPackage
   ? pathToFileURL(resolve(externalPackage, 'index.mjs')).href : 'playwright-core');
+const shared = process.argv[2] === '--shared-release';
+if (shared && !process.argv[3]) throw Error('Укажите путь к общей сборке');
 const workspace = await mkdtemp(join(tmpdir(), 'nihongo-sensei-session-'));
-const build = join(workspace, 'release');
+const build = shared ? resolve(process.argv[3]) : join(workspace, 'release');
 const sessionHash = '#/sensei/session';
 const errors = [];
 let server, browser;
@@ -454,7 +456,7 @@ async function backlogScenario(page, profile) {
 }
 
 try {
-  execFileSync(process.execPath, [join(root, 'scripts', 'build.mjs'), build], { stdio: 'inherit' });
+  if (!shared) execFileSync(process.execPath, [join(root, 'scripts', 'build.mjs'), build], { stdio: 'inherit' });
   const learningContent = loadLearningContent(build);
   const { course } = learningContent;
   browser = await chromium.launch({ executablePath: process.env.NIHONGO_BROWSER, headless: true });

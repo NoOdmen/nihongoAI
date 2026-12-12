@@ -14,8 +14,10 @@ const root = resolve(import.meta.dirname, '..');
 const playwright = process.env.NIHONGO_PLAYWRIGHT_PATH;
 const { chromium } = await import(playwright
   ? pathToFileURL(resolve(playwright, 'index.mjs')).href : 'playwright-core');
+const shared = process.argv[2] === '--shared-release';
+if (shared && !process.argv[3]) throw Error('Укажите путь к общей сборке');
 const workspace = await mkdtemp(join(tmpdir(), 'nihongo-minna-transition-'));
-const build = join(workspace, 'release');
+const build = shared ? resolve(process.argv[3]) : join(workspace, 'release');
 const dataDir = join(workspace, 'profile');
 const lesson13 = 'n5-wishes-and-purpose';
 const purpose = 'n4-entry';
@@ -235,7 +237,7 @@ async function answerPracticeInBrowser(page, block, { answer, status = 'correct'
 }
 
 try {
-  execFileSync(process.execPath, [join(root, 'scripts', 'build.mjs'), build], { stdio: 'inherit' });
+  if (!shared) execFileSync(process.execPath, [join(root, 'scripts', 'build.mjs'), build], { stdio: 'inherit' });
   const { foundationsRoute, recoveryBank, recoveryPractice, recoveryTransfers } = loadLearningContent(build);
   const positions = minnaCoursePositions();
   const lessonIndex = positions.findIndex(({ topicIds }) => topicIds.includes(lesson13));
