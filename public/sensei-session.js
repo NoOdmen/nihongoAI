@@ -165,6 +165,9 @@ export function studyStep(step, course) {
 }
 
 export function studyEnding(ending, course) {
+  if (ending?.status === 'entry-check-exhausted' && /^N[1-5]$/u.test(ending.selectedLevel)) return {
+    text: ending.reason, href: '#/coverage?level=' + ending.selectedLevel, label: 'Посмотреть другие темы',
+  };
   if (ending?.status === 'entry-check-exhausted') return {
     text: ending.reason, href: '#/coverage?level=N4', label: 'Выбрать тему N4 самостоятельно',
   };
