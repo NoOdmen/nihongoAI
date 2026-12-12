@@ -12870,6 +12870,60 @@
           ]
         }
       ]
+    },
+    {
+      "id": "nihongoai-recovery-transfer-advanced-writing",
+      "title": "Отложенная письменная проверка N2 и N1",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-transfer-advanced-writing-v1",
+          "locator": "knowledge/recovery-transfer-advanced-writing.json",
+          "sha256": "e8f8ce4884d8e164d136fc03c276eccd6f8f86ce7cc2d497884ef7614781c866",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские ситуации и вымышленные материалы NihongoAI. Допущены для обучения, оценки и поставки с приложением.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n2",
+              "title": "Перегородка в мастерской",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-transfer-n2-workshop-divider",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/0/exercise"
+                  },
+                  "sha256": "0942306d86719e557e284dcf3e97c5e8fa2e83fde7f9e2118546e83f096c7873"
+                }
+              ]
+            },
+            {
+              "id": "n1",
+              "title": "Электронная очередь в библиотеках",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-transfer-n1-library-checkout",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/1/exercise"
+                  },
+                  "sha256": "805c080539dc38dc9799ade8434221119e472d21eeb11a3f3b6f7ff11e388163"
+                }
+              ]
+            }
+          ]
+        }
+      ]
     }
   ]
 }

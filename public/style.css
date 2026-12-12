@@ -210,6 +210,7 @@ progress::-moz-progress-bar { background: var(--pine); border-radius: 1rem; }
   display: block; width: min(100%, 35rem); min-height: 46px; margin-top: .35rem;
   padding: .45rem .7rem; border: 1px solid #a7b3a5; border-radius: .6rem; background: white; color: var(--ink);
 }
+textarea#answer { font: inherit; resize: vertical; }
 .form-error { color: var(--rust); margin-block: .55rem; }
 .feedback { margin-block: 1rem; padding: .85rem 1rem; border-radius: .7rem; background: #e9f1e4; border-left: 4px solid #527d50; }
 .feedback.incorrect { background: #faeee4; border-left-color: var(--rust); }

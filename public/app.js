@@ -2037,15 +2037,16 @@ function questionForm(question, current) {
   const submitting = attempt?.pending?.busy;
   const isJapanese = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u;
   const choice = option => isJapanese.test(option) ? jp(option) : escape(option);
+  const answerAttrs = `id="answer" name="answer" maxlength="240" required lang="ja"
+    autocomplete="off" autocapitalize="off" spellcheck="false"${locked ? ' readonly' : ''}`;
   const controls = question.kind === 'choice'
     ? `<fieldset class="choices"${locked ? ' disabled' : ''}><legend class="sr-only">Варианты ответа</legend>
       ${question.options.map(option => `<label class="choice">
         <input type="radio" name="answer" value="${escape(option)}" required${attempt?.answer === option ? ' checked' : ''}>
         <span>${choice(option)}</span></label>`).join('')}</fieldset>`
     : `<label class="answer-label" for="answer">Ваш ответ</label>
-      <input id="answer" name="answer" type="text" maxlength="240" required
-        lang="ja" autocomplete="off" autocapitalize="off" spellcheck="false"${attempt ? ` value="${escape(attempt.answer)}"` : ''}
-        ${locked ? ' readonly' : ''}>`;
+      ${question.multiline ? `<textarea ${answerAttrs} rows="5">\n${escape(attempt?.answer ?? '')}</textarea>` :
+        `<input ${answerAttrs} type="text"${attempt ? ` value="${escape(attempt.answer)}"` : ''}>`}`;
   const pendingReview = mode === 'transfer' && feedback?.status === 'review';
   const independent = mode === 'transfer' && feedback?.status === 'independent';
   const feedbackLabel = pendingReview ? 'Ответ сохранён для разбора' : independent ? 'Самостоятельная проверка пройдена' :
@@ -2136,6 +2137,10 @@ function foundationExamples(unit) {
   </li>`).join('')}</ul>`;
 }
 
+function foundationIntro(intro) {
+  return intro?.split(/\r?\n/u).filter(Boolean).map(paragraph => `<p>${cardText(paragraph)}</p>`).join('') ?? '';
+}
+
 function foundationUnitList(active) {
   const { units } = active.data;
   return `<p id="foundation-progress" class="foundation-progress">${foundationProgress(units, active.workspace.solved)}</p>
@@ -2156,7 +2161,7 @@ function transferScheduleList(active) {
     <ul class="foundation-units" id="transfer-schedule">${schedule.map(item => {
     const status = item.status === 'due' && solved.has(item.exerciseId) ? 'complete' : item.status;
     const label = {
-      locked: item.recoveryTransfer ? 'Через три дня после выполнения трёх блоков темы' : 'Через три дня после урока',
+      locked: item.recoveryTransfer ? 'Через три дня после успешной практики по теме' : 'Через три дня после урока',
       waiting: item.dueAt ? 'Откроется ' + cardTime(item.dueAt) : 'Ожидает срока',
       due: item.dueAt ? 'Доступна · С ' + cardTime(item.dueAt) : 'Доступна сейчас',
       complete: item.recoveryTransfer && item.result?.status === 'independent' ? 'Самостоятельная проверка пройдена' :
@@ -2183,7 +2188,7 @@ function foundationUnitContent(active) {
   const { unit, workspace } = active;
   const prefix = active.page === 'transfers' ? 'transfer' : 'foundation';
   return `<section class="foundation-lesson narrow" aria-label="Материал раздела">
-      ${unit.intro ? `<p>${cardText(unit.intro)}</p>` : ''}
+      ${foundationIntro(unit.intro)}
       <p id="${prefix}-unit-progress" class="foundation-progress" data-supplemental-progress>${foundationProgress([unit], workspace.solved)}</p>
       ${unit.examples?.length ? `<div id="${prefix}-examples"><h2>Примеры</h2>${foundationExamples(unit)}</div>` : ''}
       ${active.page === 'transfers' && active.unitId ? '<div data-transfer-unit-review></div>' : ''}
@@ -2351,7 +2356,7 @@ function renderFoundationPractice(active, focus) {
   if (transferReview) transferReview.innerHTML = transferReviewNotice(unit);
   if (context) {
     const scene = question && active.data.units.find(item => item.exercises.includes(question));
-    context.innerHTML = scene ? `<h2>${cardText(scene.title)}</h2><p>${cardText(scene.intro)}</p>
+    context.innerHTML = scene ? `<h2>${cardText(scene.title)}</h2>${foundationIntro(scene.intro)}
       ${scene.examples?.length ? foundationExamples(scene) : ''}
       ${active.page === 'transfers' ? transferReviewNotice(scene) : ''}` : '';
   }

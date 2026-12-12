@@ -1569,7 +1569,8 @@ async function localRecoveryPractice(request) {
     feedback: practiceFeedback(block, latest),
     reviews: store.reviews(block.id, block.version),
     ...(recheck ? { recheck } : {}),
-    ...(delayedCheck ? { delayedCheck: { topicId: delayed.topicId, ...delayedCheck } } : {}),
+    ...(delayedCheck ? { delayedCheck: { topicId: delayed.topicId,
+      requiredSkills: delayed.requiredBlocks.map(({ skillId }) => skillId), ...delayedCheck } } : {}),
     ...(block.exercise.spoken ? { voice: voiceAvailability } : {}),
   };
 }

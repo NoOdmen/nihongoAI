@@ -82,7 +82,8 @@ export function mountRecoveryPractice(root, { blockId, showExample, profileId, r
   function delayedCheckNotice(check, feedback) {
     if (!check) return '';
     if (check.status === 'locked' && feedback.status === 'correct') {
-      return '<p class="meta" data-recovery-delayed-check>Письменная проверка откроется через три дня после успешной практики грамматики, чтения и письма по теме.</p>';
+      const skills = check.requiredSkills && !check.requiredSkills.includes('grammar') ? 'чтения и письма' : 'грамматики, чтения и письма';
+      return `<p class="meta" data-recovery-delayed-check>Письменная проверка откроется через три дня после успешной практики ${skills} по теме.</p>`;
     }
     if (check.status === 'waiting' && Number.isFinite(Date.parse(check.dueAt))) {
       return `<p class="meta" data-recovery-delayed-check>Проверка откроется

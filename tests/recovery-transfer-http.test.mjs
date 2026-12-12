@@ -290,3 +290,98 @@ test('Двенадцать проверок N5 делят бюджет «Сег�
     await rm(profile, { recursive: true, force: true, maxRetries: 3 });
   }
 });
+
+test('N2 и N1 назначают отложенное письмо по своим навыкам и сохраняют разбор и результат', async () => {
+  const profile = await mkdtemp(join(tmpdir(), 'nihongo-advanced-writing-transfer-'));
+  const loadCatalog = async file => JSON.parse(await readFile(join(root, 'knowledge', file), 'utf8'));
+  let server;
+  const get = path => request(server, path);
+  const post = (path, data, status) => request(server, path, data, status);
+  try {
+    const [checks, advanced, expansion] = await Promise.all([
+      loadCatalog('recovery-transfer-advanced-writing.json'),
+      loadCatalog('recovery-practice-advanced.json'),
+      loadCatalog('recovery-expansion-n3-n1.json'),
+    ]);
+    const [n2, n1] = checks.units;
+    const authored = [
+      [n2, ['grammar', 'reading', 'writing']], [n1, ['reading', 'writing']],
+    ];
+    const unknown = '試行では平日に待ち時間が短くなったものの、他館や休日まで同じ結果になるかは確認されていません。';
+    server = await launch(root, profile);
+    const { profileId } = await get('session');
+    const before = await get('progress/export');
+    const { version } = await get('transfers');
+    const answerPayload = ({ exercise }, answer = exercise.answers[0]) => ({
+      profileId, version, checkVersion: checks.version, exerciseId: exercise.id, requestId: randomUUID(), answer,
+    });
+    const row = (snapshot, unit) => snapshot.schedule.find(item => item.exerciseId === unit.exercise.id);
+    const toAge = [];
+    for (const [unit, requiredSkills] of authored) {
+      assert.equal(row(await get('transfers'), unit), undefined);
+      await post('transfers', answerPayload(unit), 409);
+      const first = [];
+      for (const [index, skill] of requiredSkills.entries()) {
+        const published = [...advanced.blocks, ...expansion.blocks].find(block =>
+          block.topicId === unit.topicId && block.skillId === skill);
+        const { block } = await get('recovery-practice?block=' + published.id);
+        const payload = { profileId, blockId: block.id, version: block.version, exerciseId: block.exercise.id,
+          answer: published.exercise.answers[0], requestId: randomUUID() };
+        const recorded = await post('recovery-practice', payload);
+        assert.equal(recorded.feedback.status, 'correct');
+        assert.deepEqual(recorded.delayedCheck.requiredSkills, requiredSkills);
+        assert.equal(recorded.delayedCheck.status, index < requiredSkills.length - 1 ? 'locked' : 'waiting');
+        first.push({ ...payload, at: recorded.feedback.createdAt });
+      }
+      const dueAt = new Date(Math.max(...first.map(item => Date.parse(item.at))) + dueDelay).toISOString();
+      assert.equal(row(await get('transfers'), unit).dueAt, dueAt);
+      await post('transfers', answerPayload(unit), 409);
+      const repeat = await post('recovery-practice', { ...first.at(-1), requestId: randomUUID() });
+      assert.equal(repeat.delayedCheck.dueAt, dueAt);
+      toAge.push(...first.map(({ requestId }) => requestId));
+    }
+    assert.ok(!(await get(today)).steps.some(step => step.kind === 'transfers'));
+    await server.stop();
+    {
+      using database = new DatabaseSync(join(profile, progressFilename));
+      const earlier = new Date(Date.now() - dueDelay - 5000).toISOString();
+      const update = database.prepare('UPDATE recovery_practice_attempts SET created_at = ? WHERE request_id = ?');
+      for (const id of toAge) assert.equal(update.run(earlier, id).changes, 1);
+    }
+    server = await launch(root, profile);
+    const due = await get('transfers');
+    assert.deepEqual((await get(today)).transfers, { due: 2, nextDueAt: null });
+    for (const [unit] of authored) {
+      assert.equal(row(due, unit).status, 'due');
+      const publicUnit = due.units.find(item => item.id === unit.topicId);
+      assert.equal(publicUnit.intro, unit.intro);
+      assert.deepEqual(publicUnit.exercises[0], { id: unit.exercise.id, kind: 'input',
+        prompt: unit.exercise.prompt, ja: '', checkVersion: checks.version, multiline: true });
+    }
+    const reviewPayload = answerPayload(n1, unknown);
+    const review = await post('transfers', reviewPayload);
+    assert.deepEqual(review.result, { correct: false, status: 'review' });
+    assert.deepEqual(await post('transfers', reviewPayload), review);
+    await server.stop();
+    server = await launch(root, profile);
+    const reopened = await get('transfers');
+    assert.equal(row(reopened, n1).result.status, 'review');
+    assert.equal(reopened.units.find(item => item.id === n1.topicId).review.answer, unknown);
+    assert.equal(row(reopened, n2).status, 'due');
+    for (const [index, [unit]] of authored.entries()) {
+      const accepted = await post('transfers', answerPayload(unit, unit.exercise.answers[1]));
+      assert.equal(accepted.result.status, 'independent');
+      assert.equal(row(await get('transfers'), unit).status, 'complete');
+      assert.equal((await get(today)).transfers?.due ?? 0, authored.length - index - 1);
+    }
+    const history = await get('progress/export');
+    assert.deepEqual(history.recoveryTransfers.attempts.map(({ topicId, status }) => [topicId, status]), [
+      [n1.topicId, 'review'], [n2.topicId, 'independent'], [n1.topicId, 'independent'],
+    ]);
+    assert.deepEqual(history.memory, before.memory);
+    assert.deepEqual(history.attempts, before.attempts);
+  } finally {
+    await server?.stop();
+    await rm(profile, { recursive: true, force: true, maxRetries: 3 });
+  }
+});
