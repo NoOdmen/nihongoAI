@@ -75,10 +75,10 @@ try {
   await page.goto(server.url + '/#/today');
   await heading('Сегодня').waitFor();
   await page.locator('#plan [data-today-primary][href="#/diagnostic"]').waitFor();
+  await link('Изменить время занятия').click();
   await button('10 мин').click();
   await page.locator('#plan [data-minutes="10"][aria-pressed="true"]').waitFor();
-  await link('План занятия').click();
-  await page.locator('#plan [data-minutes="10"][aria-pressed="true"]').waitFor();
+  assert.equal((await api('study-plan?mode=today')).minutes, 10);
 
   await finishLesson(intro);
   await finishLesson(cafe);
