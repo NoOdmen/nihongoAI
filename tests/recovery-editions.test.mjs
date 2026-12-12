@@ -6,7 +6,7 @@ import { loadCourse } from '../lib/course.mjs';
 import { verifyCourseAssessment } from '../lib/course-assessment.mjs';
 import { loadCourseCoverage } from '../lib/course-coverage.mjs';
 import { loadRecoveryEditions } from '../lib/recovery-editions.mjs';
-import { requiredCourseTopics } from '../lib/minna-sequence.mjs';
+import { minnaCoursePositions } from '../lib/minna-sequence.mjs';
 import { coursePracticeRoute, selectCourseContinuation } from '../lib/recovery-next-step.mjs';
 import { loadRecoveryTransfers, publicRecoveryTransfer } from '../lib/recovery-transfer.mjs';
 import { applyRecoveryAction, recoveryProbeAvailableAt, recoveryView } from '../lib/recovery-flow.mjs';
@@ -488,17 +488,20 @@ test('Урок 13 входит в общий маршрут N5 с тремя о�
   const { current, editions, practice } = loadRecoveryEditions(knowledge, coverage, registry);
   const transfers = loadRecoveryTransfers(knowledge, registry, current, practice);
   const check = transfers.byTopic.get(wishesId);
-  const topics = requiredCourseTopics(current.topics.values());
+  const positions = minnaCoursePositions();
+  const topics = positions.flatMap(({ topicIds }) => topicIds.map(id => current.topics.get(id)));
   const topic = topics.find(({ id }) => id === wishesId);
   assert.deepEqual(topics.slice(topics.indexOf(topic) - 1, topics.indexOf(topic) + 1).map(({ id }) => id),
     ['n5-past-descriptions-and-comparison', wishesId]);
   for (const archive of [...editions.values()].slice(0, -1)) assert.ok(!archive.topics.has(wishesId), archive.version);
-  assert.deepEqual(topic.prerequisites, ['n5-nominal-identity', 'n5-actions-and-invitations', 'n5-travel-and-companions']);
   const completedTopics = new Set(topics.slice(0, topics.indexOf(topic)).map(({ id }) => id));
+  assert.deepEqual(topic.prerequisites.filter(id => completedTopics.has(id)),
+    ['n5-nominal-identity', 'n5-actions-and-invitations', 'n5-travel-and-companions']);
+  assert.deepEqual(topic.prerequisites.filter(id => !completedTopics.has(id)), ['n5-daily-actions']);
   const passed = new Set([...practice.blocks.values()].filter(block => completedTopics.has(block.topicId))
     .map(({ id }) => id));
   const select = () => selectCourseContinuation({
-    topics, completed: [], level: 'N5', blocks: practice.blocks, passed: block => passed.has(block.id),
+    topics: current.topics, positions, blocks: practice.blocks, passed: block => passed.has(block.id),
     latest: () => undefined,
     getRoute: item => coursePracticeRoute({ topic: item, written: transfers.byTopic.get(item.id)?.requiredBlocks,
       byTopicSkill: practice.byTopicSkill, voiceAvailable: true }),
