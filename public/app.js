@@ -15,6 +15,7 @@ import { mountAnswerTimer } from './answer-timer.js';
 import { mountRecovery } from './recovery.js';
 import { mountRecoveryPractice } from './recovery-practice.js';
 import { mountParticlePractice } from './particle-practice.js';
+import { mountWishes, wishesLink, wishesPlanPanel, wishesTopicId } from './wishes.js';
 import { mountSenseiCafe } from './sensei-cafe.js';
 import { mountSenseiConversation, syncConversationDraftProfile } from './sensei-conversation.js';
 import { mountSenseiVoice } from './sensei-voice.js';
@@ -106,6 +107,7 @@ let foundationsView;
 let closeRecovery;
 let closeRecoveryPractice;
 let closeParticlePractice;
+let closeWishes;
 let closeSenseiCafe;
 let closeSenseiConversation;
 let closeSenseiWorkspace;
@@ -607,10 +609,10 @@ function homeStep() {
     : { href: lessonLink(next), label: 'Продолжить маршрут' };
 }
 
-function homeStepButton({ href, label, description, followUp }) {
+function homeStepButton({ href, label, description, followUp, wishes }) {
   return button(escape(href), `${escape(label)} <span aria-hidden="true">→</span>`) +
     (description ? `<p class="meta">${escape(description)}
-      ${followUp ? `<a class="text-link" href="${escape(followUp.href)}">${escape(followUp.label)}</a>` : ''}</p>` : '');
+      ${followUp ? `<a class="text-link" href="${escape(followUp.href)}">${escape(followUp.label)}</a>` : ''}</p>` : '') + wishesPlanPanel(wishes, escape);
 }
 
 function applyHomeProgress(data) {
@@ -674,7 +676,7 @@ async function loadHomeStep(useFallback = false) {
     const routeNotice = isStudyRouteNotice(data.ending);
     const description = routeNotice ? ending.text
       : step?.purpose === 'n4-entry' || step?.level === 'N4' && step.kind === 'recovery-practice' ? step.reason : '';
-    show({ ...action, description, followUp: routeNotice && step ? ending : null });
+    show({ ...action, description, followUp: routeNotice && step ? ending : null, wishes: data.wishes });
   } catch {
     // The local route remains available while the recommendation cannot be loaded.
   } finally {
@@ -1202,6 +1204,7 @@ function planContent(active) {
       ? 'Когда откроется проверка に и で' : 'Вернуться к практике に и で'}</a></p>` : ''}
     ${optionalCards ? `<p><a class="text-link" href="${escape(optionalCards.href)}">Дополнительно · Новые карточки (${format(active.data.optionalCards.limit)})</a></p>` : ''}
   </section>
+  ${today ? wishesPlanPanel(active.data.wishes, escape) : ''}
   ${recoveryLink ? `<p id="today-next-recovery">Следующий шаг <a class="text-link" href="${escape(recoveryLink.href)}">${cardText(nextRecovery.title)}</a></p>` : ''}
   ${today && nextLesson ? `<p id="today-next-lesson">Следующая тема <a class="text-link" href="${escape(lessonLink(nextLesson))}">${cardText(nextLesson.title)}</a></p>` : ''}
   <section class="plan-later" aria-labelledby="plan-later-title">
@@ -1393,6 +1396,7 @@ function coverageExternalPractice(practice, skillId) {
 function coverageTopic(topic, index) {
   return `<li class="memory-card coverage-topic" data-coverage-topic="${escape(topic.id)}" aria-labelledby="coverage-topic-${index}">
     <h3 id="coverage-topic-${index}" tabindex="-1">${cardText(topic.title)}</h3>
+    ${topic.id === wishesTopicId ? wishesLink('primary') : ''}
     <div class="coverage-prerequisites">
       <h4>Предпосылки</h4>
       ${topic.prerequisites.length ? `<ul>${topic.prerequisites.map(item => `<li>${cardText(item.title)} · ${escape(item.level)}</li>`).join('')}</ul>` :
@@ -1977,6 +1981,12 @@ function particlePracticePage() {
     <section id="particle-practice" class="lesson-route-panel" aria-label="Практика частиц"></section>`;
 }
 
+function wishesPage() {
+  return `<a class="text-link back" href="#/recovery">К восстановлению</a>
+    <header class="page-heading"><h1 tabindex="-1">Желания и цель движения</h1></header>
+    <section id="wishes" class="lesson-route-panel" aria-label="Практика по теме"><p role="status">Загружаем занятие…</p></section>`;
+}
+
 function phoneticsPage() {
   const back = route.from ? conversationReviewLinks[route.from] : '#/progress';
   return `<a class="text-link back" href="${back}">${route.from ? 'К разбору разговора' : 'Учебный прогресс'}</a>
@@ -2148,7 +2158,7 @@ function readRoute() {
       }
     }
   }
-  if (['progress', 'plan', 'today', 'review', 'cards', 'sensei', 'particle-practice'].includes(page)) return { page };
+  if (['progress', 'plan', 'today', 'review', 'cards', 'sensei', 'particle-practice', 'wishes'].includes(page)) return { page };
   return { page: 'home' };
 }
 
@@ -2211,6 +2221,8 @@ function render(focus = true) {
   closeRecoveryPractice = null;
   closeParticlePractice?.();
   closeParticlePractice = null;
+  closeWishes?.();
+  closeWishes = null;
   closeSenseiCafe?.();
   closeSenseiCafe = null;
   closeSenseiConversation?.();
@@ -2246,7 +2258,7 @@ function render(focus = true) {
     'library-course-materials': coveragePage,
     'personal-lessons': personalLessonsPage, 'personal-lessons-offline': offlinePersonalLessonsPage,
     foundations: foundationsPage, transfers: foundationsPage, recovery: recoveryPage, 'recovery-practice': recoveryPracticePage,
-    'particle-practice': particlePracticePage,
+    'particle-practice': particlePracticePage, wishes: wishesPage,
     phonetics: phoneticsPage, sensei: senseiPage, 'sensei-repair': senseiRepairPage, 'sensei-session': senseiSessionPage };
   const hasGuidedMistakes = Object.values(state?.guide ?? {}).some(guide => guide.mistakes?.length);
   const exercises = page === 'review' ? !route.guidedReview && (!batch || batch.kind === 'errors') &&
@@ -2424,6 +2436,9 @@ function render(focus = true) {
   });
   if (page === 'phonetics') closePhonetics = mountPhonetics(main.querySelector('#phonetics-workspace'), {
     profileId: offline.profileId, request, escape, selection: route.selection,
+  });
+  if (page === 'wishes') closeWishes = mountWishes(main.querySelector('#wishes'), {
+    profileId: sessionProfile, sessionContext: () => attemptContext, refreshSession: loadAppSession, request, escape,
   });
   if (foundationsView) void loadFoundations(foundationsView);
   if (coverageView) {
@@ -8193,7 +8208,8 @@ function loadAppSession() {
       if (knowledgeLibrary || writtenReviewsView || readingHistoryView || libraryGrammarView || librarySearchView || cardLibrary || cardsView ||
           glossaryView || annotationsView ||
           annotationEditor || offlineReading || coverageView || foundationsView || closeLessonRoute || closeRecovery ||
-          closeRecoveryPractice || closeParticlePractice || closeSenseiCafe || closeSenseiConversation || closeSenseiWorkspace || closeSenseiRepair ||
+          closeRecoveryPractice || closeParticlePractice || closeWishes || closeSenseiCafe || closeSenseiConversation ||
+          closeSenseiWorkspace || closeSenseiRepair ||
           closeSenseiSession || closePhonetics || closePersonalLessons || practiceDraft ||
           ['home', 'plan', 'today', 'progress', 'candidates'].includes(route.page)) {
         render(Boolean(glossaryView || annotationEditor));
@@ -8205,7 +8221,7 @@ function loadAppSession() {
         candidateView.limitDraft = undefined;
         renderCandidates(candidateView);
       }
-      if (closeTutorHybrid) render(false);
+      if (closeTutorHybrid || closeWishes) render(false);
     }
     syncWorkloadLevel(planView);
     if (profileId) registerOfflineWorker();
