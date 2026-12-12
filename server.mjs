@@ -2049,8 +2049,7 @@ async function localLibrary(request) {
         position: JSON.stringify(fragment.position), fragmentSha256: fragment.sha256, revision, sha256, profileId });
       return { ...fragment, audio: { ...fragment.audio, url: '/api/library/audio?' + audioParams } };
     });
-    const withChecks = libraryGrammarChecks(fragments);
-    return withChecks ? { ...result, fragments: withChecks, profileId } : { ...result, fragments };
+    return { ...result, profileId, fragments: libraryGrammarChecks(fragments) ?? fragments };
   } finally {
     store.close();
   }

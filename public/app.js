@@ -6,7 +6,7 @@ import {
   loadOfflineReadingPreferences, saveOfflineReadingPreferences,
 } from './offline-store.js';
 import { lessonRouteStatus, mountLessonRoute } from './lesson-route.js';
-import { describeLibraryReading, libraryReadingSpans } from './library-reading-guide.js';
+import { describeLibraryReading, libraryReadingSpans, recommendLibraryStudy } from './library-reading-guide.js';
 import { mountStudyFocus } from './study-focus.js';
 import { mountOfflinePersonalLessons, mountPersonalLessons, openPersonalLessonPicker, personalLessonId } from './personal-lessons.js';
 import { mountAnswerTimer } from './answer-timer.js';
@@ -3642,7 +3642,13 @@ async function loadLibraryReadingPreference(active, online) {
       const { profileId: owner, ...preference } = await request('reading/preferences', {
         cache: 'no-store', signal: AbortSignal.timeout(8000),
       });
-      if (profileId !== owner) throw new Error('Локальный профиль изменился.');
+      if (profileId !== owner) {
+        active.studyProfileMismatch = true;
+        setLibraryReadingPreference(active);
+        active.readingError = 'Локальный профиль изменился. Откройте материал ещё раз.';
+        if (knowledgeLibrary === active) void loadAppSession().catch(() => {});
+        return false;
+      }
       setLibraryReadingPreference(active, preference);
       active.readingError = '';
       try { await saveOfflineReadingPreferences(profileId, preference); } catch { /* Online reading still works. */ }
@@ -3697,20 +3703,79 @@ const libraryEditorialEffort = {
   advanced: 'Повышенная сложность',
 };
 
+function libraryPreparationExerciseHref(sourceId, entry, exercise = { exerciseId: entry.id, exerciseVersion: entry.version }) {
+  const { anchor } = entry;
+  return libraryHref(sourceId, {
+    anchor, exact: true,
+    paragraph: anchor.position.kind === 'docx-paragraph' ? anchor.position.index : undefined,
+    exercise,
+  });
+}
+
 function libraryPreparationExercises(sourceId, exercises) {
   if (!exercises?.length) return '';
   const link = (entry, question = false) => {
-    const { anchor } = entry;
-    const href = libraryHref(sourceId, {
-      anchor, exact: true,
-      paragraph: anchor.position.kind === 'docx-paragraph' ? anchor.position.index : undefined,
-      exercise: { exerciseId: entry.id, exerciseVersion: entry.version },
-    });
+    const href = libraryPreparationExerciseHref(sourceId, entry);
     return `<a class="text-link" data-preparation-exercise="${escape(entry.id)}" href="${escape(href)}">${question
       ? cardText(entry.question) : 'Проверить понимание'}</a>`;
   };
   return `<div class="library-preparation-exercises">${exercises.length === 1 ? link(exercises[0]) :
     `<p>Проверить понимание</p><ul>${exercises.map(entry => `<li>${link(entry, true)}</li>`).join('')}</ul>`}</div>`;
+}
+
+function libraryStudyRecommendation(sourceId, recommendation) {
+  if (!recommendation) return '';
+  const { kind, reason, topic, count, exercise, practiceId } = recommendation;
+  const topicName = topic ? ` «${cardText(topic.title)}»` : '';
+  const reasons = {
+    resume: `Проверка темы${topicName} уже начата.`,
+    partial: `Для темы${topicName} нужна ещё одна самостоятельная проба.`,
+    unchecked: `По теме${topicName} пока нет самостоятельных ответов.`,
+    'needs-review': `В последней самостоятельной пробе по теме${topicName} была ошибка.`,
+    'grammar-available': `К фрагменту есть проверенное пояснение${topic ? ` по теме${topicName}` : ''}.`,
+    'unconfirmed-readings': `В уроках ещё не подтверждены некоторые чтения из этого фрагмента (${format(count)}).`,
+    'readings-available': 'Во фрагменте есть проверенные чтения.',
+    'ready-exercise': 'К этому фрагменту есть задание на понимание текста.',
+    'retry-in-new-context': 'После прошлой попытки доступна проверка на новом примере.',
+    'written-review': 'Письменный ответ сохранён для разбора.',
+    'previous-error': 'Можно разобрать результат предыдущей попытки.',
+    'completed-exercise': 'Проверка понимания этого фрагмента уже пройдена.',
+    'confirmed-material': 'Доступные чтения или грамматические темы этого фрагмента уже подтверждены.',
+  };
+  let action;
+  const localActions = { grammar: 'Начать с пояснения', readings: 'Начать с чтений', read: 'К отрывку' };
+  if (Object.hasOwn(localActions, kind)) {
+    action = `<button class="button primary" type="button" data-library-recommendation-action
+      data-action="library-guide-${kind}">${localActions[kind]}</button>`;
+  } else {
+    let href, label;
+    if (kind === 'diagnostic' && topic) {
+      href = '#/recovery/grammar?' + new URLSearchParams({ level: topic.level, topic: topic.id });
+      label = reason === 'resume' ? 'Продолжить диагностику' : 'Перейти к диагностике';
+    } else if (kind === 'practice' && practiceId) {
+      href = '#/recovery-practice/' + encodeURIComponent(practiceId);
+      label = 'Начать с практики';
+    } else if (kind === 'exercise' && exercise) {
+      href = libraryPreparationExerciseHref(sourceId, exercise);
+      label = 'Открыть задание';
+    } else if (kind === 'follow-up' && exercise?.followUp) {
+      const { exerciseId, version, after } = exercise.followUp;
+      href = libraryPreparationExerciseHref(sourceId, exercise, { exerciseId, exerciseVersion: version, after });
+      label = 'К новому примеру';
+    } else if (kind === 'review' && exercise?.attempt) {
+      href = libraryPreparationExerciseHref(sourceId, exercise, {
+        exerciseId: exercise.id, exerciseVersion: exercise.version, after: exercise.after, attempt: exercise.attempt,
+      });
+      label = 'Открыть прошлый разбор';
+    }
+    if (!href) return '';
+    action = `<a class="button primary" href="${escape(href)}" data-library-recommendation-action>${label}</a>`;
+  }
+  return `<div class="library-study-recommendation" data-library-recommendation="${escape(kind)}">
+    <p><strong>С чего начать</strong></p>
+    ${reasons[reason] ? `<p data-library-recommendation-reason="${escape(reason)}">${reasons[reason]}</p>` : ''}
+    ${action}
+  </div>`;
 }
 
 const libraryGrammarCheckStatuses = {
@@ -3759,15 +3824,19 @@ function libraryReadingGuide(active, edition, grammar, { preparationExercises, c
   const grammarChecks = libraryGrammarChecks(grammar, edition.grammarChecks, cached);
   const { knownReadings } = active;
   const guide = describeLibraryReading(edition, grammar, knownReadings);
-  if (!guide && !grammarChecks) return preparation;
+  const recommendation = libraryStudyRecommendation(active.sourceId, recommendLibraryStudy({
+    guide, grammar, grammarChecks: cached ? undefined : edition.grammarChecks, exercises: preparationExercises, cached,
+  }));
+  if (!guide && !grammarChecks && !recommendation) return preparation;
   const hasReadings = Boolean(edition.readings?.spans?.length);
   return `<details class="library-reading-guide" data-library-reading-guide${open ? ' open' : ''}>
     <summary>Подготовка к чтению</summary>
+    ${recommendation}
     ${guide ? libraryReadingGuideSummary(guide, cached) : ''}
-    <div class="actions library-reading-guide-actions">
+    ${hasReadings || grammar?.length ? `<div class="actions library-reading-guide-actions">
       ${hasReadings ? '<button class="button outline" type="button" data-action="library-guide-readings">К проверенным чтениям</button>' : ''}
       ${grammar?.length ? '<button class="button outline" type="button" data-action="library-guide-grammar">К грамматике</button>' : ''}
-    </div>
+    </div>` : ''}
     ${grammarChecks}
     ${preparation}
   </details>`;
@@ -3793,9 +3862,16 @@ function libraryReadingGuideSummary(guide, cached) {
 
 function openLibraryGuideTarget(control) {
   const panel = control.closest('[data-library-edition-panel], [data-library-fragment]');
-  const selector = control.dataset.action === 'library-guide-readings' ? '[data-library-vocabulary]' : 'details.library-grammar';
+  const action = control.dataset.action;
+  const selector = action === 'library-guide-read' ? '[data-glossary-text]' : action === 'library-guide-readings' ?
+    '[data-library-vocabulary]' : 'details.library-grammar';
   const target = panel?.querySelector(selector);
   if (!target) return;
+  if (action === 'library-guide-read') {
+    target.tabIndex = -1;
+    target.focus();
+    return;
+  }
   target.open = true;
   target.querySelector('summary').focus();
 }
@@ -3837,25 +3913,31 @@ function updateLibraryFragmentReading(active, fragment, container, refreshVocabu
     const vocabulary = container.querySelector('[data-library-vocabulary]');
     if (vocabulary) vocabulary.outerHTML = libraryReadingVocabulary(active,
       edition, active === offlineReading, vocabulary.open);
-    const guide = container.querySelector('[data-library-reading-guide]');
-    if (guide) {
-      const focused = guide.contains(document.activeElement) ? document.activeElement : null;
-      guide.outerHTML = libraryReadingGuide(active, edition, adaptation ? undefined : fragment.grammar,
-        { cached: active === offlineReading, open: guide.open,
-          preparationExercises: active === offlineReading || adaptation ? undefined : fragment.preparationExercises });
-      if (focused) {
-        const { action, preparationExercise, grammarCheckLink } = focused.dataset;
-        const topic = focused.closest('[data-library-grammar-check]')?.dataset.libraryGrammarCheck;
-        const checkSelector = grammarCheckLink && topic
-          ? `[data-library-grammar-check="${CSS.escape(topic)}"] [data-grammar-check-link="${CSS.escape(grammarCheckLink)}"]` : null;
-        const selector = preparationExercise ? `[data-preparation-exercise="${CSS.escape(preparationExercise)}"]` :
-          action ? `[data-action="${CSS.escape(action)}"]` : checkSelector;
-        ((selector && container.querySelector(selector)) || container.querySelector('[data-library-reading-guide] summary'))
-          ?.focus({ preventScroll: true });
-      }
-    }
+    updateLibraryReadingGuide(active, fragment, container, adaptation);
   }
   readingSelection = null;
+}
+
+function updateLibraryReadingGuide(active, fragment, container, adaptation) {
+  const guide = container.querySelector('[data-library-reading-guide]');
+  if (!guide) return;
+  const cached = active === offlineReading;
+  const focused = guide.contains(document.activeElement) ? document.activeElement : null;
+  guide.outerHTML = libraryReadingGuide(active, adaptation ?? fragment, adaptation ? undefined : fragment.grammar,
+    { cached, open: guide.open, preparationExercises: cached || adaptation ? undefined : fragment.preparationExercises });
+  if (!focused) return;
+  const { action, preparationExercise, grammarCheckLink } = focused.dataset;
+  const topic = focused.closest('[data-library-grammar-check]')?.dataset.libraryGrammarCheck;
+  const checkSelector = grammarCheckLink && topic
+    ? `[data-library-grammar-check="${CSS.escape(topic)}"] [data-grammar-check-link="${CSS.escape(grammarCheckLink)}"]` : null;
+  const recommendation = focused.matches('[data-library-recommendation-action]');
+  const selector = recommendation ? '[data-library-recommendation-action]' :
+    preparationExercise ? `[data-preparation-exercise="${CSS.escape(preparationExercise)}"]` :
+    action ? `[data-action="${CSS.escape(action)}"]` : checkSelector;
+  const next = selector && container.querySelector(selector);
+  const sameRecommendation = !recommendation || next?.getAttribute('href') === focused.getAttribute('href') &&
+    next?.dataset.action === focused.dataset.action;
+  ((sameRecommendation && next) || container.querySelector('[data-library-reading-guide] summary'))?.focus({ preventScroll: true });
 }
 
 function toggleLibraryFragmentReading(active, control) {
@@ -3875,7 +3957,7 @@ function toggleLibraryFragmentReading(active, control) {
 async function changeLibraryReadingPreference(active, select) {
   const { profileId } = active;
   const mode = select.value;
-  if (active.readingPending || active.busy) {
+  if (active.readingPending || active.busy || active.studyProfileMismatch) {
     select.value = active.readingMode ?? 'unfamiliar';
     return;
   }
@@ -3890,6 +3972,7 @@ async function changeLibraryReadingPreference(active, select) {
         method: 'PUT', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ profileId, mode }), signal: AbortSignal.timeout(8000),
       });
+      if (knowledgeLibrary !== active || offline.profileId !== profileId || active.studyProfileMismatch) return;
       if (profileId !== owner) throw new Error('Локальный профиль изменился.');
       setLibraryReadingPreference(active, preference);
       active.readingError = '';
@@ -4495,8 +4578,9 @@ function knowledgeLibraryLoadError(active, error, fallback) {
   active.error = error.status && error.message ? error.message : fallback;
 }
 
-function libraryWithoutGrammarChecks({ grammarChecks, ...fragment }) {
-  return fragment;
+function libraryWithoutStudyProgress({ grammarChecks, preparationExercises, ...fragment }) {
+  const exercises = preparationExercises?.map(({ status, attempt, followUp, ...exercise }) => exercise);
+  return exercises ? { ...fragment, preparationExercises: exercises } : fragment;
 }
 
 async function loadKnowledgeLibrary(active, { append = false, focus } = {}) {
@@ -4527,20 +4611,32 @@ async function loadKnowledgeLibrary(active, { append = false, focus } = {}) {
         signal: AbortSignal.timeout(8000),
       });
       const sameProfile = active.profileId === profileId && offline.profileId === profileId && Boolean(profileId);
-      const fragments = sameProfile ? loadedFragments : loadedFragments.map(libraryWithoutGrammarChecks);
+      let fragments = sameProfile ? loadedFragments : loadedFragments.map(libraryWithoutStudyProgress);
       const revision = libraryIndex(reviewRevision, 1);
+      const conflictingProfile = (!sameProfile && profileId) || offline.profileId !== active.profileId;
+      active.studyProfileMismatch = Boolean(conflictingProfile);
+      if (conflictingProfile) {
+        active.items = active.items.map(libraryWithoutStudyProgress);
+        setLibraryReadingPreference(active);
+        if (knowledgeLibrary === active) void loadAppSession().catch(() => {});
+      }
       if (append && revision !== active.sourceReviewRevision) {
         active.offset = 0;
+        if (conflictingProfile) renderKnowledgeLibrary(active);
         await loadKnowledgeLibrary(active, { focus: '#library-search' });
         return;
       }
-      if ((!sameProfile && profileId) || offline.profileId !== active.profileId) {
-        active.items = active.items.map(libraryWithoutGrammarChecks);
-        if (knowledgeLibrary === active) void loadAppSession().catch(() => {});
-      }
-      if (active.exerciseAfter === undefined && (!append || active.readingMode === undefined) &&
+      let readingProfileMatched;
+      if (!conflictingProfile && active.exerciseAfter === undefined && (!append || active.readingMode === undefined) &&
           fragments.some(fragment => fragment.readings || fragment.adaptation?.readings)) {
-        await loadLibraryReadingPreference(active, true);
+        readingProfileMatched = await loadLibraryReadingPreference(active, true);
+      }
+      if (knowledgeLibrary !== active) return;
+      if (readingProfileMatched === false || offline.profileId !== active.profileId) {
+        active.studyProfileMismatch = true;
+        active.items = active.items.map(libraryWithoutStudyProgress);
+        fragments = fragments.map(libraryWithoutStudyProgress);
+        setLibraryReadingPreference(active);
       }
       active.source = source;
       active.sourceReviewRevision = revision;
@@ -4936,6 +5032,15 @@ async function openLibraryDraft(active, index, selected, side) {
       render(false);
       return;
     }
+    if (latest.profileId && latest.profileId !== profileId) {
+      active.studyProfileMismatch = true;
+      active.items = active.items.map(libraryWithoutStudyProgress);
+      setLibraryReadingPreference(active);
+      active.busy = false;
+      active.error = 'Локальный профиль изменился. Откройте материал ещё раз.';
+      renderKnowledgeLibrary(active, '#library-error');
+      return;
+    }
     const current = latest.fragments[0];
     if (latest.source.id !== active.sourceId || latest.source.sha256 !== active.source.sha256 ||
         current?.sha256 !== fragment.sha256 || libraryPosition(current?.position) !== position) {
@@ -4951,7 +5056,7 @@ async function openLibraryDraft(active, index, selected, side) {
       active.editions?.delete(key);
       active.comparisons?.delete(key);
       active.items[index] = latest.profileId === profileId && offline.profileId === profileId
-        ? current : libraryWithoutGrammarChecks(current);
+        ? current : libraryWithoutStudyProgress(current);
       active.busy = false;
       active.error = 'Адаптация изменилась или больше недоступна. Черновик не создан.';
       renderKnowledgeLibrary(active, '#library-error');
@@ -5229,6 +5334,38 @@ async function loadLibraryExercises(active, append = false) {
   }
 }
 
+async function refreshLibraryPreparation(active, exercise) {
+  const index = active.items.findIndex(fragment => fragment.preparationExercises?.some(entry =>
+    entry.id === exercise.id && entry.version === exercise.version));
+  if (index < 0 || active.exerciseAfter !== undefined || active.studyProfileMismatch) return;
+  const fragment = active.items[index];
+  const reviewRevision = active.sourceReviewRevision;
+  const params = new URLSearchParams({ sourceId: active.sourceId, limit: 1, reviewRevision,
+    anchorSha256: fragment.sha256, anchorPosition: JSON.stringify(fragment.position) });
+  const refreshes = active.preparationRefreshes ??= new Map();
+  const controller = new AbortController();
+  refreshes.get(fragment)?.abort();
+  refreshes.set(fragment, controller);
+  try {
+    const data = await request('library?' + params, { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]) });
+    if (controller.signal.aborted || knowledgeLibrary !== active || active.items[index] !== fragment ||
+        active.studyProfileMismatch || offline.profileId !== active.profileId || data.profileId !== active.profileId ||
+        data.source?.id !== active.sourceId || data.reviewRevision !== reviewRevision) return;
+    const [updated] = data.fragments;
+    if (updated?.sha256 !== fragment.sha256 || libraryPosition(updated.position) !== libraryPosition(fragment.position)) return;
+    const current = { ...fragment, preparationExercises: updated.preparationExercises };
+    active.items[index] = current;
+    const row = main.querySelector(`#library-fragments [data-library-fragment="${index}"]`);
+    const original = row?.querySelector('[data-library-edition-panel="original"]') ??
+      (row?.querySelector('[data-library-edition-panel]') ? null : row);
+    if (original) updateLibraryReadingGuide(active, current, original);
+  } catch {
+    // The saved result stays available. A later source visit loads fresh preparation data.
+  } finally {
+    if (refreshes.get(fragment) === controller) refreshes.delete(fragment);
+  }
+}
+
 async function answerLibraryExercise(active, exercise, answer) {
   if (!active.exercises.open || active.busy || !active.source || exercise.result) return;
   closeLibraryExerciseVoice();
@@ -5281,6 +5418,7 @@ async function answerLibraryExercise(active, exercise, answer) {
       requests.delete(key);
       exercise.result = result;
       focus = selector + ' .library-exercise-result';
+      void refreshLibraryPreparation(active, exercise);
     }
   } catch (error) {
     if (error.status >= 400 && error.status < 500 && error.status !== 408) requests.delete(key);
@@ -7004,7 +7142,7 @@ main.addEventListener('click', event => {
     if (active) toggleLibraryComparison(active, control);
     return;
   }
-  if (action === 'library-guide-readings' || action === 'library-guide-grammar') {
+  if (['library-guide-readings', 'library-guide-grammar', 'library-guide-read'].includes(action)) {
     openLibraryGuideTarget(control);
     return;
   }

@@ -496,6 +496,8 @@ textarea#lesson-route-answer { resize: vertical; }
 .library-reading-counts dd { margin: 0; text-align: end; font-variant-numeric: tabular-nums; }
 .library-reading-guide .meta + .meta { margin-top: .35rem; }
 .library-reading-guide-actions { margin-top: .6rem; }
+.library-study-recommendation { margin-block: .6rem; padding: .5rem .65rem; border-inline-start: 2px solid var(--pine); background: var(--mint); }
+.library-study-recommendation > * + * { margin-block-start: .35rem; }
 .library-grammar-checks { margin-block-start: .65rem; }
 .library-grammar-checks ul { display: grid; gap: .45rem; list-style: none; padding: 0; margin: .35rem 0 0; }
 .library-grammar-checks li { padding: .4rem .55rem; border-inline-start: 2px solid var(--line); }

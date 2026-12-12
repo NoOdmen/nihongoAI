@@ -70,6 +70,9 @@ test('Чтения привязаны к позиции, редакции и д�
     assert.equal(store.publishReadings(adapted).status, 'ok');
     const page = await get('', { sourceId });
     assert.equal(page.status, 200);
+    const { profileId } = await fetch(server.url + '/api/session').then(response => response.json());
+    const { profileId: readingProfileId, ...sourcePage } = page.data;
+    assert.equal(readingProfileId, profileId);
     assert.equal(Object.hasOwn(page.data.fragments[0], 'readings'), false);
     assert.deepEqual(page.data.fragments[1].readings.spans, input.spans);
     assert.deepEqual(page.data.fragments[1].adaptation.readings.spans, adapted.spans);
@@ -82,12 +85,11 @@ test('Чтения привязаны к позиции, редакции и д�
     await restoreKnowledge(backup, restoredProfile);
     const restored = openKnowledgeStore(join(restoredProfile, 'knowledge.sqlite'));
     try {
-      assert.deepEqual(restored.libraryPage(sourceId), page.data);
+      assert.deepEqual(restored.libraryPage(sourceId), sourcePage);
     } finally {
       restored.close();
     }
 
-    const { profileId } = await fetch(server.url + '/api/session').then(response => response.json());
     const ask = body => fetch(server.url + '/api/library/questions', { method: 'POST',
       headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
     const question = { profileId, sourceId, anchor: { fragmentSha256: second.sha256, position: second.position,

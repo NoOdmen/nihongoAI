@@ -62,3 +62,54 @@ export function describeLibraryReading(edition, grammar = [], knownReadings) {
   return { japaneseCount, kanjiCount, markedKanji, uniqueReadings: keys.size, unconfirmedReadings,
     editorial, grammarCount: grammar.length };
 }
+
+export function recommendLibraryStudy({ guide, grammar = [], grammarChecks = [], exercises = [], cached = false }) {
+  const topics = new Map(grammar.map(({ topic }) => [topic.id, topic]));
+  if (!cached) {
+    const checks = grammarChecks.filter(check => topics.has(check.topicId));
+    const diagnostic = (check, reason) => ({ kind: 'diagnostic', topic: topics.get(check.topicId), reason });
+    const resuming = checks.find(check => check.resume);
+    if (resuming) return diagnostic(resuming, 'resume');
+
+    const weak = checks.find(check => check.status === 'needs-review' && check.practiceId) ??
+      checks.find(check => check.status === 'needs-review');
+    if (weak) {
+      const requirements = { topic: topics.get(weak.topicId), reason: 'needs-review' };
+      return weak.practiceId ? { kind: 'practice', ...requirements, practiceId: weak.practiceId } :
+        { kind: 'grammar', ...requirements };
+    }
+
+    const followUp = exercises.find(exercise => exercise.status === 'incorrect' && exercise.followUp);
+    if (followUp) return { kind: 'follow-up', exercise: followUp, reason: 'retry-in-new-context' };
+    const review = exercises.find(exercise => exercise.status === 'review' && exercise.attempt) ??
+      exercises.find(exercise => exercise.status === 'incorrect' && exercise.attempt);
+    if (review) {
+      const reason = review.status === 'review' ? 'written-review' : 'previous-error';
+      return { kind: 'review', exercise: review, reason };
+    }
+    if (guide?.unconfirmedReadings > 0) {
+      return { kind: 'readings', count: guide.unconfirmedReadings, reason: 'unconfirmed-readings' };
+    }
+
+    const partial = checks.find(check => check.status === 'partial' && check.remaining > 0);
+    if (partial) return diagnostic(partial, 'partial');
+    const fresh = exercises.find(exercise => exercise.status === 'ready');
+    if (fresh) return { kind: 'exercise', exercise: fresh, reason: 'ready-exercise' };
+    const unchecked = checks.find(check => check.status === 'unchecked' && check.remaining > 0);
+    if (unchecked) return diagnostic(unchecked, 'unchecked');
+    if (exercises.some(exercise => exercise.status === 'complete')) {
+      return { kind: 'read', reason: 'completed-exercise' };
+    }
+    const confirmedGrammar = topics.size > 0 &&
+      [...topics.keys()].every(id => checks.some(check => check.topicId === id && check.status === 'confirmed'));
+    if (guide?.uniqueReadings > 0 && guide.unconfirmedReadings === 0 && (confirmedGrammar || !topics.size)) {
+      return { kind: 'read', reason: 'confirmed-material' };
+    }
+  }
+
+  if (guide?.uniqueReadings > 0 && (cached || guide.unconfirmedReadings === null)) {
+    return { kind: 'readings', reason: 'readings-available' };
+  }
+  if (topics.size) return { kind: 'grammar', topic: topics.values().next().value, reason: 'grammar-available' };
+  return null;
+}

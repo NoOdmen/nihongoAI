@@ -90,6 +90,12 @@ test('Письменный ответ не штрафуется за незна�
     assert.equal(review.data.result.status, 'review');
     assert.equal(review.data.result.example, definition.answers[0]);
     assert.deepEqual(await answer(unknown), review);
+    const material = await fetch(server.url + '/api/library?' + new URLSearchParams({ sourceId })).then(r => r.json());
+    const suggestedReview = material.fragments[1].preparationExercises.find(item => item.id === input.id);
+    assert.equal(suggestedReview.status, 'review');
+    assert.equal(suggestedReview.attempt, unknown.requestId);
+    assert.equal(Object.hasOwn(suggestedReview, 'answer'), false);
+    assert.equal(Object.hasOwn(suggestedReview, 'example'), false);
     using reader = new DatabaseSync(join(profile, 'knowledge.sqlite'), { readOnly: true });
     assert.equal(reader.prepare('SELECT count(*) AS count FROM knowledge_practice_attempts').get().count, 3);
     const choiceResult = await answer({ profileId, exerciseId: choice.id, version: choice.version,

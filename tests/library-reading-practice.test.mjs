@@ -48,6 +48,7 @@ test('Задания выпуска открываются без записи �
     assert.deepEqual(Object.keys(entry).sort(), ['anchor', 'id', 'options', 'question', 'version']);
     assert.equal(entry.anchor.reviewRevision, 1);
     assert.equal(entry.version, page.fragments[0].preparationExercises[0].version);
+    assert.equal(page.fragments[0].preparationExercises[0].status, 'ready');
     assert.deepEqual(counts(), [0, 0]);
 
     const attempt = { exerciseId: exercise.id, version: entry.version, requestId: randomUUID(), answer: definition.expected };
@@ -57,6 +58,10 @@ test('Задания выпуска открываются без записи �
     assert.equal(first.result.source.reviewRevision, 1);
     assert.deepEqual(store.checkPracticeExercise(attempt), first);
     assert.deepEqual(counts(), [1, 1]);
+    const [prepared] = store.libraryPage(sourceId, { includePractice: true }).fragments[0].preparationExercises;
+    assert.equal(prepared.status, 'complete');
+    assert.equal(prepared.attempt, undefined);
+    assert.equal(prepared.answer, undefined);
 
     store.close();
     store = open(options);
@@ -68,6 +73,7 @@ test('Задания выпуска открываются без записи �
     assert.equal(store.checkPracticeExercise(attempt).status, 'conflict');
     const renewed = store.practiceExercises(sourceId).exercises[0];
     assert.notEqual(renewed.version, entry.version);
+    assert.equal(store.libraryPage(sourceId, { includePractice: true }).fragments[0].preparationExercises[0].status, 'ready');
 
     store.close();
     store = open();
@@ -126,6 +132,10 @@ test('Новый пример доступен после ошибки, а со�
     assert.equal(first.result.correct, false);
     assert.equal(first.result.readingCandidate, true);
     assert.deepEqual(followUp, { exerciseId: recheck.id, after: wrong.requestId, version: followUp.version });
+    const prepared = () => store.libraryPage(sourceId, { includePractice: true }).fragments[0].preparationExercises[0];
+    assert.equal(prepared().status, 'incorrect');
+    assert.equal(prepared().attempt, wrong.requestId);
+    assert.deepEqual(prepared().followUp, followUp);
     assert.deepEqual(store.checkPracticeExercise(wrong), first);
     const [offer] = store.readingCandidateOffers();
     assert.deepEqual(offer.reading, { requestId: wrong.requestId, exerciseId: primary.id,
@@ -154,8 +164,12 @@ test('Новый пример доступен после ошибки, а со�
     assert.deepEqual(store.checkPracticeExercise({ ...answer, requestId: randomUUID() }), completed);
     assert.equal(store.checkPracticeExercise({ ...answer, answer: 'Входить', requestId: randomUUID() }).status, 'conflict');
     assert.equal(store.practiceExercises(sourceId).exercises[0].followUp, undefined);
-    const secondWrong = store.checkPracticeExercise({ ...wrong, requestId: randomUUID() });
+    assert.equal(prepared().status, 'complete');
+    const retryId = randomUUID();
+    const secondWrong = store.checkPracticeExercise({ ...wrong, requestId: retryId });
     assert.equal(secondWrong.result.followUp, undefined);
+    assert.equal(prepared().status, 'incorrect');
+    assert.equal(prepared().attempt, retryId);
     const list = store.readingHistory({ status: 'correct', limit: 1 });
     assert.deepEqual(list.summary, { correct: 2, incorrect: 2, review: 0 });
     const stages = [{ stage: 'initial', correct: 1, incorrect: 2, review: 0 },

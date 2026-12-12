@@ -381,6 +381,11 @@ try {
   await preparation(original).getByText('Базовая сложность', { exact: true }).waitFor();
   await preparation(original).getByText('2 из 4', { exact: true }).waitFor();
   await preparation(original).getByText('11', { exact: true }).waitFor();
+  const recommended = scope => preparation(scope).locator('[data-library-recommendation]');
+  const recommendedAction = scope => recommended(scope).locator('[data-library-recommendation-action]');
+  await recommended(original).locator('[data-library-recommendation-reason="unconfirmed-readings"]').waitFor();
+  await recommendedAction(original).press('Enter');
+  assert.equal(await original.locator('[data-library-vocabulary] summary').evaluate(node => document.activeElement === node), true);
   assert.equal(await preparation(adapted).count(), 0);
   assert.equal(await grammarCheck(original).getAttribute('data-status'), 'unchecked');
   assert.equal(await grammarCheck(adapted).count(), 0);
@@ -427,7 +432,10 @@ try {
   const expectedFollowUpHref = await followUpLink.getAttribute('href');
   await page.reload();
   assert.equal(await followUpLink.getAttribute('href'), expectedFollowUpHref);
-  await followUpLink.press('Enter');
+  await page.goto(materialHref);
+  await preparation(first).locator('summary').press('Enter');
+  await recommended(first).locator('[data-library-recommendation-reason="retry-in-new-context"]').waitFor();
+  await recommendedAction(first).press('Enter');
   const followUpHref = page.url();
   assert.match(new URL(followUpHref).hash, new RegExp('exerciseAfter=' + exerciseAttempt.requestId, 'u'));
   const followUpHeading = exercisePanel.getByRole('heading', { name: understanding.recheck.question, exact: true });
@@ -553,6 +561,10 @@ try {
   };
   await start();
   assert.equal((await libraryCheck('unchecked')).resume, true);
+  await page.goto(materialHref);
+  await preparation(first).locator('summary').press('Enter');
+  await recommended(first).locator('[data-library-recommendation-reason="resume"]').waitFor();
+  assert.equal(await recommendedAction(first).getAttribute('href'), '#/recovery/grammar?level=N5&topic=' + topicId);
   await answer(false);
   assert.equal((await libraryCheck('needs-review')).resume, true);
   await act('advance');
@@ -567,7 +579,7 @@ try {
   await act('skip', { exerciseId: probe.question.id });
   await act('advance');
 
-  await page.goto(materialHref);
+  await page.reload();
   await preparation(first).locator('summary').press('Enter');
   await grammarCheck(first).waitFor();
   assert.equal(await grammarCheck(first).getAttribute('data-status'), 'confirmed');
@@ -587,6 +599,9 @@ try {
   await preparation(first).locator('summary').press('Enter');
   await grammarCheck(first).getByText('Свежих заданий для проверки темы пока нет.', { exact: true }).waitFor();
   assert.equal(await grammarCheck(first).locator('[data-grammar-check-link="diagnostic"]').count(), 0);
+  await recommended(first).locator('[data-library-recommendation-reason="needs-review"]').waitFor();
+  assert.equal(await recommendedAction(first).getAttribute('href'),
+    await grammarCheck(first).locator('[data-grammar-check-link="practice"]').getAttribute('href'));
   const secondProfile = join(workspace, 'second-profile');
   await mkdir(secondProfile);
   {
@@ -611,6 +626,7 @@ try {
   assert.deepEqual(saved.fragments[0].grammar[0].readingGuide, readingGuide);
   assert.deepEqual(saved.fragments[0].grammar[0].selectionRange, selectionRange);
   assert.equal(saved.fragments[0].grammarChecks, undefined);
+  assert.equal(saved.fragments[0].preparationExercises, undefined);
   await browser.setOffline(true);
   const offlineHref = url + '/#/library/offline/' + sourceId;
   await page.goto(offlineHref);
@@ -628,6 +644,7 @@ try {
   await preparation(offlineFirst).locator('summary').press('Enter');
   await preparation(offlineFirst).getByText('Базовая сложность', { exact: true }).waitFor();
   await preparation(offlineFirst).getByText('Проверка грамматических тем доступна при подключении к серверу.', { exact: true }).waitFor();
+  await recommended(offlineFirst).locator('[data-library-recommendation-reason="readings-available"]').waitFor();
   assert.equal(await grammarCheck(offlineFirst).count(), 0);
   await button(preparation(offlineFirst), 'К грамматике').press('Enter');
   await grammar(offlineFirst).getByText(title, { exact: true }).waitFor();
@@ -638,7 +655,6 @@ try {
     text: 'Эта школа находится недалеко от станции.\nПриходят утром.' };
   assert.equal(store.publishTranslation(correction).revision, 2);
   await browser.setOffline(false);
-  await page.reload();
   await page.getByText(/Редакция перевода изменилась/u).waitFor();
   assert.equal(await translationView(offlineFirst).count(), 0);
   const withoutOldTranslation = await copy();

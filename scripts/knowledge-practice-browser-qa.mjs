@@ -78,11 +78,26 @@ try {
   }), 'utf8');
   const { exerciseId } = knowledge('exercise-import', file);
   assert.match(exerciseId, /^exercise-[0-9a-f]{64}$/u);
-  await button('Задания по тексту').click();
-  await button('Задания по тексту').click();
+  await page.reload();
+  const fragment = index => page.locator('#library-fragments [data-library-fragment]').nth(index);
+  const guide = index => fragment(index).locator('[data-library-reading-guide]');
+  const recommendation = (index, kind) => guide(index).locator('[data-library-recommendation="' + kind + '"]');
+  const recommendedAction = entry => entry.locator('[data-library-recommendation-action]');
+  await guide(1).locator('summary').press('Enter');
+  const ready = recommendation(1, 'exercise');
+  await ready.locator('[data-library-recommendation-reason="ready-exercise"]').waitFor();
+  assert.equal(await fragment(0).locator('[data-library-recommendation]').count(), 0);
+  assert.equal(attempts(), 0);
+  await recommendedAction(ready).press('Enter');
   await exercise().getByRole('heading', { name: question, exact: true }).waitFor();
   const place = exercise().getByRole('link', { name: 'Открыть место', exact: true });
-  assert.equal(await place.getAttribute('href'), '#/library/' + sourceId + '?offset=1');
+  const placeHref = await place.getAttribute('href');
+  const [placePath, placeQuery] = placeHref.split('?');
+  assert.equal(placePath, '#/library/' + sourceId);
+  const placeParams = new URLSearchParams(placeQuery);
+  assert.equal(placeParams.get('offset'), '1');
+  assert.deepEqual(JSON.parse(placeParams.get('anchorPosition')), fragments[1].position);
+  assert.equal(placeParams.get('reviewRevision'), '1');
   assert.equal(await outcome().count(), 0);
   assert.equal(await page.getByText(explanation, { exact: true }).count(), 0);
 
@@ -105,6 +120,7 @@ try {
   await retry.click();
   await outcome().getByText('Верно', { exact: true }).waitFor();
   await outcome().getByText(explanation, { exact: true }).waitFor();
+  await recommendation(0, 'read').waitFor({ state: 'attached' });
   assert.equal(await page.locator('[data-practice-probe]').count(), 0);
   assert.deepEqual(posts[1], posts[0]);
   assert.equal(attempts(), 1);
@@ -112,6 +128,7 @@ try {
   await other.check();
   await exercise().getByRole('button', { name: 'Ответить', exact: true }).click();
   await outcome().getByText('Неверно', { exact: true }).waitFor();
+  await recommendation(0, 'review').waitFor({ state: 'attached' });
   assert.notEqual(posts[2].requestId, posts[0].requestId);
   assert.equal(posts[2].answer, options[1]);
   assert.equal(attempts(), 2);
@@ -119,7 +136,16 @@ try {
 
   await outcome().getByRole('link', { name: 'Открыть источник', exact: true }).click();
   await page.locator('#library-fragments').getByText('Строка 3', { exact: true }).waitFor();
-  assert.equal(new URL(page.url()).hash, '#/library/' + sourceId + '?offset=1');
+  assert.equal(new URL(page.url()).hash, placeHref);
+  await guide(0).locator('summary').press('Enter');
+  const lastError = recommendation(0, 'review');
+  await lastError.locator('[data-library-recommendation-reason="previous-error"]').waitFor();
+  assert.match(await recommendedAction(lastError).getAttribute('href'), new RegExp('exerciseAttempt=' + posts[2].requestId, 'u'));
+  await recommendedAction(lastError).press('Enter');
+  await outcome().getByText('Неверно', { exact: true }).waitFor();
+  assert.equal(await exercise().locator('[data-library-exercise-form]').count(), 0);
+  assert.equal(attempts(), 2);
+  await outcome().getByRole('link', { name: 'Открыть источник', exact: true }).click();
   await button('Задания по тексту').click();
   await exercise().getByRole('heading', { name: question, exact: true }).waitFor();
   await correct.check();
@@ -130,7 +156,7 @@ try {
   assert.equal(await exercise().count(), 0);
   assert.equal(attempts(), 2);
   approve(sourceId);
-  await page.reload();
+  await page.goto(server.url + '/#/library/' + sourceId + '?offset=1');
   await button('Задания по тексту').click();
   await exercise().getByRole('heading', { name: question, exact: true }).waitFor();
   await correct.check();
@@ -138,8 +164,15 @@ try {
   await outcome().getByText('Верно', { exact: true }).waitFor();
   assert.notEqual(posts.at(-1).version, posts[0].version);
   assert.equal(attempts(), 3);
+  await page.goto(server.url + '/#/library/' + sourceId + '?offset=1');
+  await guide(0).locator('summary').press('Enter');
+  const completed = recommendation(0, 'read');
+  await completed.locator('[data-library-recommendation-reason="completed-exercise"]').waitFor();
+  await recommendedAction(completed).press('Enter');
+  assert.equal(await fragment(0).locator('[data-glossary-text]').evaluate(node => document.activeElement === node), true);
+  assert.equal(attempts(), 3);
   assert.deepEqual(errors, []);
-  console.log('Задания библиотеки проверены на 320 px, включая потерю подтверждения и отзыв допуска.');
+  console.log('Задания библиотеки и рекомендации на 320 px: точный фрагмент, новое задание, прошлый разбор, чтение после успеха, отзыв допуска.');
 } finally {
   await browser?.close();
   await server?.stop();
