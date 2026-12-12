@@ -123,6 +123,7 @@
         { "id": "grammar", "exerciseIds": [] },
         { "id": "vocabulary", "exerciseIds": [] },
         { "id": "kana", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
         { "id": "writing", "exerciseIds": [] }
       ]
     },

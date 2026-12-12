@@ -13205,6 +13205,118 @@
           ]
         }
       ]
+    },
+    {
+      "id": "nihongoai-recovery-n5-daily-reading",
+      "title": "Чтение о повседневных действиях N5",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n5-daily-reading-v1",
+          "locator": "knowledge/recovery-n5-daily-reading.json",
+          "sha256": "05a55a6e6eb1344330da43652ff2bbd824f72a59220bbc9f1b8dd05858e0b578",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские учебные примеры и вымышленные ситуации NihongoAI. Допущены для обучения, оценки и поставки с приложением.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n5",
+              "title": "Чтение о повседневных действиях N5",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-n5-read-daily-books",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "0c9e272dd899f2e0796e0f58316c08c802ac1957aa9bcc004e83b392996b58ad"
+                },
+                {
+                  "id": "recovery-n5-read-daily-usual-tuesday",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "2c11d81f9d1deef9580dc8132573cb88e501fec2acdefa5ab38b278e06b62510"
+                },
+                {
+                  "id": "recovery-n5-read-daily-morning-milk",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "4aa9271ae76cace7551bafbf6f7a4e417767fb3504a6103024db7c3a2b5959ef"
+                },
+                {
+                  "id": "recovery-n5-read-daily-two-friends",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "47d25e7bf0f77b0b7e7c606003eb874a0f938e11f687e86c5d9043a5de77c3ee"
+                },
+                {
+                  "id": "practice-n5-reading-daily-actions",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "79350749db0b8b5c81903b228f6511a2a4d6299b8d3b319cb1d683e4736073fa"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-transfer-n5-daily",
+      "title": "Отложенная проверка N5. Повседневные действия",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-transfer-n5-daily-v1",
+          "locator": "knowledge/recovery-transfer-n5-daily.json",
+          "sha256": "c85319901f03da5e21bc7403e67c235d47da01fc174bb13319fa2534fe684d31",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские учебные примеры и вымышленные ситуации NihongoAI. Допущены для обучения, оценки и поставки с приложением.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n5",
+              "title": "Отложенная проверка N5. Повседневные действия",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-transfer-n5-send-written-email",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/0/exercise"
+                  },
+                  "sha256": "d2feaf28c8a34bf2152086f674394b81dcd1f2eea627963dbe236d82865f85cc"
+                }
+              ]
+            }
+          ]
+        }
+      ]
     }
   ]
 }
