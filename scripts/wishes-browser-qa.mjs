@@ -71,6 +71,7 @@ try {
   for (const stage of ['start', 'test']) {
     if (stage === 'test') state = await press(mobile, 'test');
     while (state.step === 'question') {
+      assert.equal(await mobile.locator('#wishes [data-lesson-audio], #wishes [data-lesson-reading-trigger]').count(), 0);
       const item = bank.get(state.question.id);
       assert.ok(!seen.has(item.id));
       seen.add(item.id);
@@ -108,6 +109,8 @@ try {
   assert.ok(help.help?.example);
   await mobile.reload();
   await mobile.locator('.wishes-help').waitFor();
+  await mobile.locator('.wishes-help .prompt-ja [data-lesson-audio="sentence"]').waitFor();
+  assert.equal(await mobile.locator('#wishes form [data-lesson-audio]').count(), 0);
   await layout(mobile);
   assert.equal((await current()).question.id, extra.question.id);
   assert.deepEqual(errors, []);

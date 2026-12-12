@@ -6,6 +6,7 @@ import {
   loadOfflineReadingPreferences, saveOfflineReadingPreferences,
 } from './offline-store.js';
 import { lessonRouteStatus, mountLessonRoute } from './lesson-route.js';
+import { installLessonSound, lessonText } from './lesson-sound.js';
 import { createAnswerDraft } from './answer-draft.js';
 import { assessmentDetails, assessmentNotes, mountAnswerHistory } from './answer-assessment.js';
 import { describeLibraryReading, libraryReadingSpans, recommendLibraryStudy } from './library-reading-guide.js';
@@ -29,6 +30,7 @@ import { cardTypes, cardDirections, cardDetailFields, cardLevels } from './card-
 import { applyCardFilter, cardFilterControls, collectionControls, readCardFilter } from './card-collection-view.js';
 
 const main = document.querySelector('#content');
+installLessonSound(main);
 const nav = document.querySelector('#nav');
 const studyFocus = mountStudyFocus(main);
 const escape = value => String(value).replace(/[&<>"']/g, character =>
@@ -179,11 +181,12 @@ function studyTransferLink(lessonId) {
   return route.sessionBudget ? withSenseiBudget(href, route.sessionBudget) : href;
 }
 
-function heading(kicker, title, description) {
+function heading(kicker, title, description, teach = false) {
   return `<header class="page-heading">
     <p class="eyebrow">${escape(kicker)}</p>
     <h1 tabindex="-1">${escape(title)}</h1>
-    <p class="subheading">${escape(description)}</p>
+      ${teach ? `<p class="subheading" data-lesson-sound-zone>${lessonText(description, { sentence: false })}</p>`
+        : `<p class="subheading">${escape(description)}</p>`}
   </header>`;
 }
 
@@ -786,15 +789,15 @@ function lessonPage(lesson) {
   }
   return `<a class="back text-link" href="${guided ? lessonLink(lesson) : '#/'}"><span aria-hidden="true">←</span> ${guided ? 'К маршруту урока' : 'Все уроки'}</a>
   ${senseiBack()}
-  ${heading(`Урок ${index + 1} из ${course.lessons.length} · ${lesson.minutes} мин`, lesson.title, lesson.goal)}
+  ${heading(`Урок ${index + 1} из ${course.lessons.length} · ${lesson.minutes} мин`, lesson.title, lesson.goal, true)}
   <div class="lesson-layout">
     <section class="reading" aria-labelledby="scene-title">
       <div class="section-top"><div><p class="eyebrow">Прочитайте диалог</p><h2 id="scene-title">Ситуация</h2></div></div>
       <p class="context">${escape(lesson.context)}</p>
-      <div class="dialogue">
+      <div class="dialogue" data-lesson-sound-zone>
         ${lesson.examples.map(example => `<div class="utterance">
           <p class="speaker">${escape(example.speaker)}</p>
-          <p class="utterance-ja" lang="ja" data-glossary-text>${escape(example.ja)}</p>
+          <p class="utterance-ja" lang="ja" data-glossary-text>${lessonText(example.ja)}</p>
           <p class="translation" data-glossary-text>${escape(example.ru)}</p>
         </div>`).join('')}
       </div>
@@ -808,10 +811,11 @@ function lessonPage(lesson) {
         ${glossaryButton()}
       </div>
     </section>
-    <aside class="rules" aria-labelledby="rules-title">
+    <aside class="rules" aria-labelledby="rules-title" data-lesson-sound-zone>
       <h2 id="rules-title">Языковая опора</h2>
       ${lesson.points.map(point => `<div class="rule">
-        <p class="pattern" lang="ja">${escape(point.pattern)}</p><p>${escape(point.explanation)}</p>
+        <p class="pattern" lang="ja">${lessonText(point.pattern, { sentence: false })}</p>
+        <p>${lessonText(point.explanation, { sentence: false })}</p>
       </div>`).join('')}
     </aside>
   </div>

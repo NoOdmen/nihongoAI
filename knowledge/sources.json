@@ -17689,6 +17689,310 @@
           ]
         }
       ]
+    },
+    {
+      "id": "nihongoai-lesson-readings",
+      "title": "Чтения диалогов и примеров",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "lesson-readings-v1",
+          "locator": "knowledge/lesson-readings.json",
+          "sha256": "61834ef36ce1779fdf82985576f8b6d53206a4fb98d011427610339972e85966",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": false,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "pronunciation",
+              "title": "Чтения диалогов и примеров",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "lines",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/lines"
+                  },
+                  "sha256": "1e23f1d455c5a0d7c5b52032647b8dcc502f27b54c63f04b5bae5f061a02348b"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-lesson-readings-n5a",
+      "title": "Чтения примеров N5, часть 1",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "lesson-readings-n5a-v1",
+          "locator": "knowledge/lesson-readings-n5a.json",
+          "sha256": "78748dcf471014a325e40c5eff631dc2fd71c3ca2d1067efad9366ddfba4d6c8",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": false,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "pronunciation",
+              "title": "Чтения примеров N5, часть 1",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "lines",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/lines"
+                  },
+                  "sha256": "b98fddbe52a52f6b12ff70937322abcdda6afa2f2d0855a4c183077041120749"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-lesson-readings-n5b",
+      "title": "Чтения примеров N5, часть 2",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "lesson-readings-n5b-v1",
+          "locator": "knowledge/lesson-readings-n5b.json",
+          "sha256": "7fcd37e06c948499b397a7a3c50ecd18ecd896fed56aa408ce19cf580761b2fe",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": false,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "pronunciation",
+              "title": "Чтения примеров N5, часть 2",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "lines",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/lines"
+                  },
+                  "sha256": "89f29ea79671ae851dd7ea9f9f37e34bbc7858473d209e863269400a06d9f704"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-lesson-readings-n4",
+      "title": "Чтения примеров N4",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "lesson-readings-n4-v1",
+          "locator": "knowledge/lesson-readings-n4.json",
+          "sha256": "5c45bc9ac8cd2e63b3ee44b594c4020f325e3e25f292c1a7e56ab7b111cdcfa7",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": false,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "pronunciation",
+              "title": "Чтения примеров N4",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "lines",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/lines"
+                  },
+                  "sha256": "2f7e2020210fafd0b236222d3f06fe2dd41ae9c6ce01f07c3c7c0a242290bc6b"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-lesson-readings-advanced",
+      "title": "Чтения доступных примеров старших уровней",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "lesson-readings-advanced-v1",
+          "locator": "knowledge/lesson-readings-advanced.json",
+          "sha256": "ca0b083b2409136a22ccab35248c79c6d911e3e5491cced6f03f75661adb8e52",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": false,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "pronunciation",
+              "title": "Чтения доступных примеров старших уровней",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "lines",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/lines"
+                  },
+                  "sha256": "35c3633ec259be2f63e8b205b7e00650cd62684af5cc5ed18d939627611403f1"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-lesson-readings-help",
+      "title": "Чтения пояснений к практике",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "lesson-readings-help-v1",
+          "locator": "knowledge/lesson-readings-help.json",
+          "sha256": "abb39603639384229467a2870ae53e59e0003e50dd756ef605ae0fcfb7abf42b",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": false,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "pronunciation",
+              "title": "Чтения пояснений к практике",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "lines",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/lines"
+                  },
+                  "sha256": "b444f0db2362feb70d43464210193c3b98b08f63f3cc578519281bab89e51ac4"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-wishes-words",
+      "title": "Слова и кандзи в теме желаний и цели движения",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "wishes-words-v1",
+          "locator": "knowledge/wishes-words.json",
+          "sha256": "a8c169212cce02d27ec3b467a7ac6dfea2216b827aaa1ce39b432532f918b968",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": false,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "pronunciation",
+              "title": "Слова и кандзи в теме желаний и цели движения",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "cards",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/cards"
+                  },
+                  "sha256": "ee0c61b39a6f03c4f74d1404be425794dce345ac9e04042dac10cd4bc200ff20"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-lesson-recordings",
+      "title": "Записи для прослушивания слов и предложений",
+      "owner": "Проект NihongoAI, синтез VOICEVOX Nemo",
+      "format": "json",
+      "editions": [
+        {
+          "version": "lesson-recordings-v1",
+          "locator": "knowledge/lesson-recordings.json",
+          "sha256": "fd20378693337ef5bedffe300918c3d6b58aafb8347e990e234f7af263fbdacf",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские задания NihongoAI. Озвучка VOICEVOX Nemo 0.26.0, стиль 10005, для прослушивания с указанием авторства. https://voicevox.hiroshiba.jp/nemo/term/",
+            "study": true,
+            "assessment": false,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "pronunciation",
+              "title": "Записи для прослушивания слов и предложений",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recordings",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/recordings"
+                  },
+                  "sha256": "e574e12bf5341aa32203bcb3682c30719fa9e435bfb0e3146d72d94bd8cba7ae"
+                }
+              ]
+            }
+          ]
+        }
+      ]
     }
   ]
 }
