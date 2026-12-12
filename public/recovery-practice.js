@@ -1,7 +1,7 @@
 import { createRecoveryPlaybackMeasure, mountRecoveryAudio, recoveryAudioTranscript, recoveryTextPractice } from './recovery-audio.js';
 import { mountRecoverySpeaking } from './sensei-voice.js';
 import { mountAnswerTimer } from './answer-timer.js';
-import { preparationOrigin, readSenseiBudget, senseiSessionHref, withSenseiBudget } from './sensei-session.js';
+import { preparationOrigin, readSenseiBudget, senseiSessionHref, studyStep, withSenseiBudget } from './sensei-session.js';
 import { wishesLink, wishesTopicId } from './wishes.js';
 import { lessonText, lessonVocabulary } from './lesson-sound.js';
 
@@ -35,9 +35,11 @@ export function mountRecoveryPractice(root, { blockId, showExample, fromCourse, 
     if (!fromCourse || !['listening', 'speaking'].includes(data.block.skillId)) return null;
     if (entryPractice) return { href: sessionReturn?.() ?? '#/today', label: 'Пропустить и вернуться к плану' };
     if (data.route?.skip) {
-      const href = practiceHref(data.route.skip.id);
-      const query = new URLSearchParams(location.hash.split('?')[1]);
-      return { href: withSenseiBudget(href, readSenseiBudget(query, 'session')), label: 'Пропустить · ' + data.route.skip.title };
+      const { id, title, step } = data.route.skip;
+      const budget = readSenseiBudget(new URLSearchParams(sourceHash?.split('?')[1]), 'session');
+      const preparation = step?.blockId === id && step.kind === 'recovery-practice' && studyStep(step, null, budget);
+      if (preparation?.preparationTopicId) return { href: preparation.href, label: 'Пропустить · ' + preparation.label };
+      return { href: withSenseiBudget(practiceHref(id), budget), label: 'Пропустить · ' + title };
     }
     if (sessionReturn) {
       const params = new URLSearchParams(sessionReturn().split('?')[1]);

@@ -205,7 +205,21 @@ export function buildGoalSourceReport({ root = rootPath, content = loadLearningC
     } : null;
     const transfer = transferForTopic(topic, goal, scene);
 
+    const deck = content.lessonSound?.decks.get(topic.id);
+    const preparation = deck ? {
+      words: deck.length,
+      withAudio: deck.filter(card => card.audio).length,
+      signs: new Set(deck.flatMap(card => card.kanji.map(sign => sign.character))).size,
+      readings: deck.reduce((count, card) => count + card.kanji.length, 0),
+    } : null;
     const gaps = [...(goal.gaps ?? [])];
+    if (goal.scope === 'minna') {
+      if (!preparation) gaps.push('Нет этапов слов и кандзи с сохранением места.');
+      if (transfer.length && transfer.every(item => item.skill === 'writing')) {
+        gaps.push('Отложенный перенос в этом маршруте охватывает только письмо.');
+      }
+      gaps.push('Открыты проверка звучания на слух и независимая оценка живой речи.');
+    }
     if (goal.sceneId && !scene) gaps.push('Указанная сцена курса отсутствует в текущей сборке.');
     if (basisStatus !== 'documented-reference') gaps.push('Содержательная опора. Сверить точность применительно к цели.');
     for (const skill of skills) {
@@ -218,7 +232,7 @@ export function buildGoalSourceReport({ root = rootPath, content = loadLearningC
     if (goal.scope === 'historical') gaps.push('Полевой перенос слуха и речи и приёмка с реальным голосом остаются открыты.');
     return { id: topic.id, title: topic.title, level: topic.level, scope: goal.scope, objective: goal.objective,
       prerequisites: topic.prerequisites.map(({ id }) => id), lessonId: topic.lessonId,
-      basis: { status: basisStatus, minnaStatus, references }, introduction, scene, skills, transfer, gaps };
+      basis: { status: basisStatus, minnaStatus, references }, preparation, introduction, scene, skills, transfer, gaps };
   });
 
   const documentedTransfers = new Map(goals.map(({ id, transfer }) => [id, transfer]));
@@ -281,6 +295,11 @@ export function formatGoalSourceReport(report) {
           link('Позиция', source.url) + (source.localIndex ? ' · ' + link('Карта Word', source.localIndex) : '') +
           (source.terms ? ' · ' + link('Условия', source.terms) : '') +
           (source.evidence ? ' · ' + link('Запись сверки', source.evidence) : ''));
+      }
+      if (goal.preparation) {
+        const { words, withAudio, signs, readings } = goal.preparation;
+        lines.push('', `Подготовка · слов с аудио ${withAudio}/${words}, знаков ${signs}, чтений в контексте ${readings}. ` +
+          'Закрепление не даёт самостоятельного зачёта.');
       }
       if (goal.introduction) lines.push('', `Пошаговое введение · \`${goal.introduction.version}\`.`, ...goal.introduction.groups.map(group =>
         `- ${group.title} · ${evidenceLinks(group.items)}`));

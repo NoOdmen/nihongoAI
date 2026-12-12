@@ -168,6 +168,25 @@ test('Minna I/2 13 отражает все шесть заявленных на�
   assert.equal(skill(missing, 'writing').delayedChecks, 0);
 });
 
+test('Отчёт Minna отделяет учебные карточки с записью от самостоятельного ответа и отложенного письма', () => {
+  const rows = report.minnaSequence.slice(12, 17);
+  const goals = rows.map(row => goal(row.introducedTopics[0].id));
+  assert.deepEqual(goals.map(({ preparation: p }) => [p.words, p.withAudio, p.signs, p.readings]), [
+    [12, 12, 9, 10], [15, 15, 17, 17], [15, 15, 15, 15], [15, 15, 17, 17], [15, 15, 17, 17],
+  ]);
+  for (const [index, item] of goals.entries()) {
+    assert.ok(item.basis.references.some(ref => ref.volume === 'I' && ref.lessons.includes(rows[index].lesson) &&
+      ref.verification === 'editorial-coordinate'));
+    assert.ok(item.gaps.some(text => text.includes('только письмо')));
+    assert.ok(!item.gaps.some(text => text.includes('Добавить аудирование')));
+    assert.equal(skill(item, 'grammar').independent.length, 4);
+  }
+  const withoutAudio = buildGoalSourceReport({ root, content: { ...content, lessonSound: null } });
+  assert.equal(goal(goals[0].id, withoutAudio).preparation, null);
+  assert.ok(goal(goals[0].id, withoutAudio).gaps.some(text => text.includes('Нет этапов слов')));
+  assert.match(formatGoalSourceReport(report), /слов с аудио 12\/12, знаков 9, чтений в контексте 10/u);
+});
+
 test('недостающие варианты не меняют известное основание, неизвестное основание остаётся отдельным', () => {
   const mapping = JSON.parse(readFileSync(join(root, 'knowledge/goal-source-pilots.json'), 'utf8'));
   const meeting = mapping.goals.find(item => item.topicId === 'meeting-plans');
@@ -199,7 +218,10 @@ test('недостающие варианты не меняют известно
 });
 
 test('CLI выводит репозиторные координаты без текста ключей, внешний доступ не проверяется', () => {
-  const output = spawnSync(process.execPath, ['scripts/goal-source-report.mjs', '--json'], { cwd: root, encoding: 'utf8' });
+  const output = spawnSync(process.execPath, ['scripts/goal-source-report.mjs', '--json'], {
+    cwd: root, encoding: 'utf8', maxBuffer: 8 * 1024 * 1024,
+  });
+  assert.ifError(output.error);
   assert.equal(output.status, 0, output.stderr);
   const decoded = JSON.parse(output.stdout);
   assert.equal(decoded.recoveryVersion, content.recoveryBank.version);

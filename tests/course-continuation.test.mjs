@@ -10,6 +10,7 @@ import { loadSourceRegistry } from '../lib/source-registry.mjs';
 import { verifyCourseAssessment } from '../lib/course-assessment.mjs';
 import { loadCourseCoverage } from '../lib/course-coverage.mjs';
 import { loadRecoveryEditions } from '../lib/recovery-editions.mjs';
+import { recoveryPracticeKey } from '../lib/recovery-practice.mjs';
 import { loadRecoveryTransfers } from '../lib/recovery-transfer.mjs';
 import { coursePracticeRoute } from '../lib/recovery-next-step.mjs';
 import { courseTopicPosition, minnaCoursePositions } from '../lib/minna-sequence.mjs';
@@ -25,6 +26,20 @@ const registry = loadSourceRegistry(join(knowledge, 'sources.json'));
 const coverage = loadCourseCoverage(join(knowledge, 'coverage.json'), course, verifyCourseAssessment(course, registry));
 const { current: bank, practice } = loadRecoveryEditions(knowledge, coverage, registry);
 const checks = loadRecoveryTransfers(knowledge, registry, bank, practice).byTopic;
+const wishesTopic = 'n5-wishes-and-purpose';
+const obligationsTopic = 'n4-negative-requests-and-obligations';
+
+function coursePracticeHref(step) {
+  return '#/recovery-practice/' + step.blockId + '?from=course';
+}
+
+function assertPreparationLink(step) {
+  const [path, query] = studyStep(step, course).href.split('?');
+  assert.equal(path, '#/lesson-preparation/' + step.topicId);
+  const origin = coursePracticeHref(step);
+  assert.equal(new URLSearchParams(query).get('origin'), origin);
+  return origin;
+}
 
 test('После письменности можно начать основную цель без обязательных старых сцен', async t => {
   const dir = await mkdtemp(join(tmpdir(), 'nihongo-intro-'));
@@ -89,6 +104,49 @@ test('После вводного курса план следует Minna до 
     assert.equal(response.status, 200, JSON.stringify(data).slice(0, 250));
     return data;
   }
+  const todayStep = async () => (await request('study-plan?mode=today')).steps[0];
+  const preparationView = topicId => request('lesson-preparation?' + new URLSearchParams({ topic: topicId }));
+  const preparationAction = (view, action, origin) => request('lesson-preparation', {
+    topicId: view.topicId, profileId: view.profileId, attemptContext: view.attemptContext,
+    version: view.version, revision: view.revision, requestId: randomUUID(), itemId: view.itemId, action, origin,
+  });
+  async function courseEvidence() {
+    const { attempts, recovery, recoveryPractice, recoveryTransfers } = await request('progress/export');
+    return { attempts, recovery, recoveryPractice, recoveryTransfers };
+  }
+  async function skipPreparation(step) {
+    const { preparation, ...grammar } = step;
+    assert.equal(grammar.kind, 'recovery-practice');
+    assert.equal(grammar.skillId, 'grammar');
+    assert.deepEqual(preparation, { phase: 'words', action: 'start' });
+    const origin = assertPreparationLink(step);
+    const before = await courseEvidence();
+    const entry = await preparationView(grammar.topicId);
+    assert.equal(entry.step, 'study');
+    assert.deepEqual(await todayStep(), step);
+
+    const words = await preparationAction(entry, 'next', origin);
+    assert.equal(words.phase, 'words');
+    const wordsStep = await todayStep();
+    assert.deepEqual(wordsStep, { ...grammar, preparation: { phase: 'words', action: 'resume' } });
+    assert.equal(assertPreparationLink(wordsStep), origin);
+
+    const kanji = await preparationAction(words, 'skip-phase', origin);
+    assert.equal(kanji.phase, 'kanji');
+    const kanjiStep = await todayStep();
+    assert.deepEqual(kanjiStep, { ...grammar, preparation: { phase: 'kanji', action: 'resume' } });
+    assert.equal(assertPreparationLink(kanjiStep), origin);
+
+    const summary = await preparationAction(kanji, 'skip-phase', origin);
+    assert.deepEqual([summary.phase, summary.step], ['complete', 'summary']);
+    assert.equal(summary.stats.answered, 0);
+    assert.equal(summary.stats.correct, 0);
+    assert.ok(summary.stats.skipped > 0);
+    assert.deepEqual(await todayStep(), grammar);
+    assert.equal(studyStep(grammar, course).href, origin);
+    assert.deepEqual(await courseEvidence(), before);
+    return grammar;
+  }
   const { profileId } = await request('session');
   await request('learning-entry', { ...await entryGuard(server), profileId, path: 'beginner', previousLevel: null }, 'PUT');
   const foundations = JSON.parse(await readFile(join(knowledge, 'foundations.json'), 'utf8'));
@@ -122,6 +180,7 @@ test('После вводного курса план следует Minna до 
   const targets = preceding.flatMap(position => position.topicIds.map(id => bank.topics.get(id)));
   assert.ok(targets.length > 0);
   assert.equal(targets[0].id, 'n5-nominal-identity');
+  assert.ok(targets.some(topic => topic.id === wishesTopic));
   const order = new Set();
   const remaining = new Set(targets.flatMap(topic => coursePracticeRoute({
     topic, written: checks.get(topic.id).requiredBlocks, byTopicSkill: practice.byTopicSkill, voiceAvailable: false,
@@ -130,14 +189,29 @@ test('После вводного курса план следует Minna до 
   const originalCount = remaining.size;
   let previous;
   while (remaining.size) {
-    const today = await request('study-plan?mode=today');
-    const step = today.steps[0];
+    const step = await todayStep();
     assert.equal(step.action, 'course');
     assert.ok(remaining.delete(step.blockId), step.blockId);
     assert.equal(courseTopicPosition(step.topicId)?.kind, 'goal');
     order.add(step.topicId);
     if (previous?.route.next) assert.equal(previous.route.next.id, step.blockId);
     const path = 'recovery-practice?block=' + step.blockId;
+    if (step.topicId === wishesTopic && step.skillId === 'grammar') {
+      const before = await courseEvidence();
+      await request('learning-entry', { ...await entryGuard(server), profileId, path: 'returning', previousLevel: 'N5',
+        target: { topicId: wishesTopic, skillId: 'grammar' } }, 'PUT');
+      const selected = (await request('study-plan?mode=today')).steps.find(item => item.selected);
+      assert.equal(selected?.kind, 'recovery-check');
+      assert.equal(selected.topicId, wishesTopic);
+      assert.equal(selected.skillId, 'grammar');
+      assert.equal(selected.preparation, undefined);
+      await request('learning-entry', { ...await entryGuard(server), profileId, path: 'beginner', previousLevel: null }, 'PUT');
+      assert.deepEqual(await courseEvidence(), before);
+      assert.deepEqual(await todayStep(), step);
+      await skipPreparation(step);
+    } else {
+      assert.equal(step.preparation, undefined);
+    }
     let open = await request(path);
     const item = practice.blocks.get(step.blockId);
     const body = { profileId, requestId: randomUUID(), blockId: item.id, version: item.version,
@@ -214,6 +288,7 @@ test('После вводного курса план следует Minna до 
       assert.equal(step.skillId, skillId);
       assert.equal(step.action, action);
       assert.equal(step.purpose, expectedPurpose ?? undefined);
+      if (action !== 'course' || skillId !== 'grammar') assert.equal(step.preparation, undefined);
     }
     assert.deepEqual(suggestions, suggestions.map(() => suggestions[0]));
     assert.equal(snapshots[0].stateRevision, snapshots[0].homeSnapshot.stateRevision);
@@ -315,11 +390,13 @@ test('После вводного курса план следует Minna до 
   assert.equal(next.topicId, 'n4-requests-help-and-actions');
   assert.equal(next.level, 'N4');
   assert.match(next.reason, /Пройдены входные пробы чтения, аудирования и письма/u);
-  assert.deepEqual(studyStep(next, course), {
-    href: '#/recovery-practice/' + next.blockId + '?from=course', label: 'Начать N4',
+  const grammar14 = await skipPreparation(next);
+  assert.deepEqual(studyStep(grammar14, course), {
+    href: coursePracticeHref(grammar14), label: 'Начать N4',
   });
   const review = await request('sensei-session?review=1');
   assert.ok(review.steps.every(step => step.purpose !== purpose));
+  assert.ok(review.steps.every(step => step.preparation === undefined));
   const isN5Practice = attempt => bank.topics.get(practice.blocks.get(attempt.blockId).topicId).level === 'N5';
   const beforeN4 = await request('progress/export');
   assert.ok(beforeN4.recoveryPractice.attempts.every(isN5Practice));
@@ -333,7 +410,7 @@ test('После вводного курса план следует Minna до 
     assert.equal(accepted.feedback.status, 'correct');
     return accepted;
   };
-  await solveN4(next.blockId);
+  await solveN4(grammar14.blockId);
   const n4Reading = await assertPlan('recovery-practice', 'reading', 'course', null);
   assert.equal(n4Reading.topicId, next.topicId);
   assert.equal(n4Reading.level, 'N4');
@@ -342,12 +419,21 @@ test('После вводного курса план следует Minna до 
   assert.deepEqual(afterN4.recovery, beforeN4.recovery);
   const routeN4 = coursePracticeRoute({ topic: bank.topics.get(next.topicId), voiceAvailable: false,
     written: checks.get(next.topicId).requiredBlocks, byTopicSkill: practice.byTopicSkill }).steps;
-  for (const item of routeN4.slice(1)) await solveN4(item.id);
+  const listening14 = practice.byTopicSkill.get(recoveryPracticeKey(next.topicId, 'listening'));
+  assert.equal(routeN4.at(-1).id, listening14.id);
+  for (const item of routeN4.slice(1, -1)) await solveN4(item.id);
+  const beforeFallback = await courseEvidence();
+  const media = await request('recovery-practice?block=' + listening14.id);
+  assert.equal(media.feedback, null);
+  assert.deepEqual(await courseEvidence(), beforeFallback);
+  await solveN4(listening14.id);
   const nextTopic = await assertPlan('recovery-practice', 'grammar', 'course', null);
   assert.equal(nextTopic.topicId, 'n4-permission-and-state');
-  assert.equal(studyStep(nextTopic, course).label, 'Продолжить курс');
+  assert.equal(media.route.skip.id, nextTopic.blockId);
+  assert.deepEqual(media.route.skip.step.preparation, nextTopic.preparation);
+  assert.equal(assertPreparationLink(media.route.skip.step), coursePracticeHref(nextTopic));
 
-  for (const topicId of ['n4-permission-and-state', 'n4-sequences-and-descriptions', 'n4-negative-requests-and-obligations']) {
+  for (const topicId of ['n4-permission-and-state', 'n4-sequences-and-descriptions', obligationsTopic]) {
     const steps = coursePracticeRoute({ topic: bank.topics.get(topicId), voiceAvailable: false,
       written: checks.get(topicId).requiredBlocks, byTopicSkill: practice.byTopicSkill }).steps;
     assert.equal(steps[0].skillId, 'grammar');
@@ -355,6 +441,32 @@ test('После вводного курса план следует Minna до 
       const offered = await assertPlan('recovery-practice', block.skillId, 'course', null);
       assert.equal(offered.topicId, topicId);
       assert.equal(offered.blockId, block.id);
+      if (block.skillId === 'grammar' && topicId !== obligationsTopic) {
+        const grammar = await skipPreparation(offered);
+        assert.equal(studyStep(grammar, course).label, 'Продолжить курс');
+      }
+      if (block.skillId === 'grammar' && topicId === obligationsTopic) {
+        assert.deepEqual(offered.preparation, { phase: 'words', action: 'start' });
+        const origin = assertPreparationLink(offered);
+        const savedPreparation = await preparationAction(await preparationView(topicId), 'next', origin);
+        const resumed = await assertPlan('recovery-practice', 'grammar', 'course', null);
+        assert.deepEqual(resumed.preparation, { phase: 'words', action: 'resume' });
+
+        const opened = await request('recovery-practice?block=' + block.id);
+        const { exercise, version } = practice.blocks.get(block.id);
+        const answer = exercise.options.find(option => !exercise.answers.includes(option));
+        const attempted = await request('recovery-practice', {
+          profileId, blockId: block.id, version, exerciseId: exercise.id,
+          requestId: randomUUID(), answer, ...practiceBinding(opened),
+        });
+        assert.equal(attempted.feedback.status, 'incorrect');
+        const kept = await assertPlan('recovery-practice', 'grammar', 'course', null);
+        assert.equal(kept.blockId, block.id);
+        assert.equal(kept.preparation, undefined);
+        assert.equal(studyStep(kept, course).href, origin);
+        assert.deepEqual((await request('recovery-practice?block=' + block.id)).feedback, attempted.feedback);
+        assert.deepEqual(await preparationView(topicId), savedPreparation);
+      }
       await solveN4(block.id);
     }
   }

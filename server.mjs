@@ -979,6 +979,16 @@ function hasCourseWorkBeforePreparation(topicId, lesson) {
   )) ?? false;
 }
 
+function prepareCourseStep(step, automaticCourse) {
+  return withCoursePreparation(step, {
+    automaticCourse,
+    positionFor: courseTopicPosition,
+    firstBlockFor: topicId => recoveryTransfers.byTopic.get(topicId)?.requiredBlocks[0]?.id,
+    preparationFor: coursePreparationFor,
+    hasEarlierWork: hasCourseWorkBeforePreparation,
+  });
+}
+
 function planFromState(state, minutes, mode, reviewOnly) {
   const useTodayQueue = mode === 'today' || mode === 'session';
   const transfers = useTodayQueue && progress.transferStatus ? currentTransferSchedule() : undefined;
@@ -1008,13 +1018,8 @@ function planFromState(state, minutes, mode, reviewOnly) {
     reason: contrast.actions.includes('start-transfer') ? 'Прошло три дня. Попробуйте применить に и で в новой ситуации.' :
       'В разных заданиях возникла одна и та же ошибка. Сравните частицы に и で.',
   } : ordinary;
-  const recoveryStep = entryNotice ? undefined : withCoursePreparation(recommendation, {
-    automaticCourse: automaticCourse && !reviewOnly && !entry?.target,
-    positionFor: courseTopicPosition,
-    firstBlockFor: topicId => recoveryTransfers.byTopic.get(topicId)?.requiredBlocks[0]?.id,
-    preparationFor: coursePreparationFor,
-    hasEarlierWork: hasCourseWorkBeforePreparation,
-  });
+  const recoveryStep = entryNotice ? undefined :
+    prepareCourseStep(recommendation, automaticCourse && !reviewOnly && !entry?.target);
   const plan = buildStudyPlan({ course, state, memory: progress.cardStudyQueue?.() ?? null, minutes, mode, transfers, beginnerFoundations,
     recoveryStep, entryNotice, automaticCourse, reviewOnly,
     guidedLessonIds: [...lessonRoutes.keys()] });
@@ -2316,6 +2321,8 @@ async function localRecoveryPractice(request) {
   const fallback = position >= 0 && isMedia && !nextBlock
     ? activeRecoveryCourseStep(progress.snapshot(), progress.learningEntry?.(), true) : null;
   const skipBlock = isMedia ? nextBlock ?? recoveryPractice.blocks.get(fallback?.blockId) : null;
+  // A text fallback can cross a lesson boundary. Use the same entry point as the course plan.
+  const skipStep = fallback && prepareCourseStep(fallback, fallback.action === 'course');
   const speakingPending = courseRoute?.unavailableSpeaking && !store.passed(courseRoute.unavailableSpeaking);
   const glossary = recoveryGlossary.forBlock(base.id);
   const textAlternative = recoveryTextAlternative(block.topicId, block.skillId);
@@ -2338,7 +2345,8 @@ async function localRecoveryPractice(request) {
     ...(position >= 0 ? { route: { position: position + 1, total: steps.length,
       ...(nextBlock ? { next: { id: nextBlock.id, title: nextBlock.title } } : {}),
       ...(position === courseRoute.written.length - 1 ? { lastWritten: true } : {}),
-      ...(skipBlock ? { skip: { id: skipBlock.id, title: skipBlock.title } } : {}),
+      ...(skipBlock ? { skip: { id: skipBlock.id, title: skipBlock.title,
+        ...(skipStep?.preparation && { step: skipStep }) } } : {}),
       ...(speakingPending ? { speakingPending: true } : {}) } } : {}),
     ...(block.exercise.spoken ? { voice: voiceAvailability } : {}),
   };
