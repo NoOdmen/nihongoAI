@@ -499,6 +499,48 @@
       ]
     },
     {
+      "id": "n4-time-and-results",
+      "level": "N4",
+      "title": "Когда происходит действие и что за ним следует",
+      "lessonId": null,
+      "prerequisites": ["n4-plain-conversation", "n4-sequences-and-descriptions"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
+      "id": "n4-favors-and-gifts",
+      "level": "N4",
+      "title": "Кто кому помог и кто получил подарок",
+      "lessonId": null,
+      "prerequisites": ["n5-means-and-giving", "n4-requests-help-and-actions"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
+      "id": "n4-conditional-plans",
+      "level": "N4",
+      "title": "Как меняется план при условии",
+      "lessonId": null,
+      "prerequisites": ["n4-plain-conversation", "n4-time-and-results"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
       "id": "n3-cause-and-result",
       "level": "N3",
       "title": "Связки причины и результата",

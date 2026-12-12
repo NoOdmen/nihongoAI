@@ -22,14 +22,16 @@ const root = resolve(import.meta.dirname, '..');
 const catalogs = await Promise.all(recoveryTextFiles.map(async file => JSON.parse(await readFile(join(root, 'knowledge', file), 'utf8'))));
 const questions = new Map(catalogs.flatMap(({ questions }) => questions.map(question => [question.publicId ?? question.id, question])));
 const recoveryPath = 'recovery?skill=';
-const currentVersion = 'recovery-v37';
+const currentVersion = 'recovery-v38';
 const sequenceTopic = 'n4-sequences-and-descriptions';
 const obligationsTopic = 'n4-negative-requests-and-obligations';
 const abilitiesTopic = 'n4-abilities-and-hobbies';
 const experienceTopic = 'n4-experience-and-changes';
 const conversationTopic = 'n4-plain-conversation';
+const timeTopic = 'n4-time-and-results';
 const minnaN4Topics = ['n4-requests-help-and-actions', 'n4-permission-and-state', sequenceTopic,
-  obligationsTopic, abilitiesTopic, experienceTopic, conversationTopic, 'n4-opinions-and-quotes', 'n4-noun-modifiers'];
+  obligationsTopic, abilitiesTopic, experienceTopic, conversationTopic, 'n4-opinions-and-quotes', 'n4-noun-modifiers',
+  timeTopic, 'n4-favors-and-gifts', 'n4-conditional-plans'];
 
 async function call(server, path, body, method = body === undefined ? 'GET' : 'POST') {
   const response = await fetch(server.url + '/api/' + path, {
@@ -481,6 +483,10 @@ test('Урок 20 доступен после завершения восста�
   checkTopicRecovery({ topicId: conversationTopic, oldVersion: 'recovery-v36', oldTopicId: experienceTopic, level: 'N4',
     unlistedAnswer: '図書館で英語の本を借りました。' }));
 
+test('Урок 23 доступен после завершения восстановленного сеанса v37', () =>
+  checkTopicRecovery({ topicId: timeTopic, oldVersion: 'recovery-v37', oldTopicId: 'n4-noun-modifiers', level: 'N4',
+    unlistedAnswer: '昨日は青い傘を買いました。' }));
+
 test('Предметы и принадлежность открываются из карты, дают свежие пробы и сохраняют сеанс v10', () =>
   checkTopicRecovery({ topicId: 'n5-reference-and-possession', oldVersion: 'recovery-v10', oldTopicId: 'introductions',
     unlistedAnswer: 'あれはナナさんのギターだと思います。' }));
@@ -919,7 +925,7 @@ test('HTTP восстановления по Minna I/2 13 показывает �
   }
 });
 
-test('HTTP восстановления по Minna I/2 14–22 показывает доступные текстовые и голосовые пробы', async t => {
+test('HTTP восстановления по Minna I/2 14–25 показывает доступные текстовые и голосовые пробы', async t => {
   const profile = await mkdtemp(join(tmpdir(), 'nihongo-n4-minna-topics-'));
   let server;
   t.after(async () => {
