@@ -18,7 +18,7 @@ import { mountRecoveryPractice } from './recovery-practice.js';
 import { mountParticlePractice } from './particle-practice.js';
 import { lessonTopics } from './lesson-pronunciation.js';
 import { mountLessonPreparation } from './lesson-preparation.js';
-import { mountWishes, wishesLink, wishesPlanPanel, wishesTopicId } from './wishes.js';
+import { deepLessonHref, mountWishes, practicePanels, requestsTopicId, wishesLink, wishesTopicId } from './wishes.js';
 import { mountSenseiCafe } from './sensei-cafe.js';
 import { mountSenseiConversation, syncConversationDraftProfile } from './sensei-conversation.js';
 import { mountSenseiVoice } from './sensei-voice.js';
@@ -485,6 +485,7 @@ async function saveLearningEntry(active, selection, focus) {
   const controller = new AbortController();
   const current = () => learningEntryView === active && offline.profileId === active.profileId && !controller.signal.aborted;
   const panelFocus = selector => originFocus && main.querySelector('#learning-entry') === origin ? selector : undefined;
+  let routeSaved = false;
   Object.assign(active, { pending, controller, busy: true, error: '', notice: '' });
   learningEntryGeneration++;
   renderLearningEntry(active, panelFocus(focus));
@@ -507,10 +508,7 @@ async function saveLearningEntry(active, selection, focus) {
     resetLearningEntryForm(active);
     active.notice = 'Учебный маршрут сохранён.';
     focus = '#learning-entry-title';
-    if (route.page === 'home') {
-      renderHomeIntro();
-      void loadHomeStep(true);
-    } else if (planView?.page === 'plan') void loadPlan(planView);
+    routeSaved = true;
   } catch (error) {
     if (!current()) return;
     const retry = !error.status || error.status >= 500 || error.status === 408 || error.status === 200;
@@ -531,7 +529,12 @@ async function saveLearningEntry(active, selection, focus) {
       active.busy = false;
       active.controller = null;
       renderLearningEntry(active, panelFocus(focus));
-      if (active.reload) {
+      if (routeSaved) {
+        if (route.page === 'home') {
+          renderHomeIntro();
+          void loadHomeStep(true);
+        } else if (planView?.page === 'plan') void loadPlan(planView);
+      } else if (active.reload) {
         active.reload = false;
         void loadAppSession().then(() => {
           if (route.page === 'home') return loadHomeStep();
@@ -615,11 +618,11 @@ function homeStep() {
     : { href: lessonLink(next), label: 'Продолжить маршрут' };
 }
 
-function homeStepButton({ href, label, description, followUp, wishes, preparations, preparationTopicId }) {
+function homeStepButton({ href, label, description, followUp, wishes, requests, preparations, preparationTopicId }) {
   return button(escape(href), `${escape(label)} <span aria-hidden="true">→</span>`) +
     (description ? `<p class="meta">${escape(description)}
       ${followUp ? `<a class="text-link" href="${escape(followUp.href)}">${escape(followUp.label)}</a>` : ''}</p>` : '') +
-    preparationLinks(preparations, [preparationTopicId]) + wishesPlanPanel(wishes, escape);
+    preparationLinks(preparations, [preparationTopicId]) + practicePanels({ wishes, requests }, escape);
 }
 
 function applyHomeProgress(data) {
@@ -683,7 +686,7 @@ async function loadHomeStep(useFallback = false) {
     const routeNotice = isStudyRouteNotice(data.ending);
     const description = routeNotice ? ending.text
       : step?.purpose === 'n4-entry' || step?.level === 'N4' && step.kind === 'recovery-practice' ? step.reason : '';
-    show({ ...action, description, followUp: routeNotice && step ? ending : null, wishes: data.wishes, preparations: data.preparations });
+    show({ ...action, description, followUp: routeNotice && step ? ending : null, wishes: data.wishes, requests: data.requests, preparations: data.preparations });
   } catch {
     // The local route remains available while the recommendation cannot be loaded.
   } finally {
@@ -1219,7 +1222,7 @@ function planContent(active) {
     ${optionalCards ? `<p><a class="text-link" href="${escape(optionalCards.href)}">Дополнительно · Новые карточки (${format(active.data.optionalCards.limit)})</a></p>` : ''}
   </section>
   ${today ? preparationLinks(active.data.preparations, [firstAction?.preparationTopicId, recoveryLink?.preparationTopicId]) +
-    wishesPlanPanel(active.data.wishes, escape) : ''}
+    practicePanels(active.data, escape) : ''}
   ${recoveryLink ? recoveryLink.preparationTopicId
     ? `<div id="today-next-recovery"><p>Следующая тема · ${cardText(nextRecovery.title)}</p>${planStepLink(recoveryLink, primaryRecovery)}</div>`
     : `<p id="today-next-recovery">Следующий шаг <a class="text-link" href="${escape(recoveryLink.href)}">${cardText(nextRecovery.title)}</a></p>` : ''}
@@ -1255,17 +1258,49 @@ function renderPlan(active) {
   }
 }
 
+async function waitWithSignal(pending, signal) {
+  if (!signal) return pending;
+  let abort;
+  const cancelled = new Promise((_, reject) => {
+    abort = () => reject(signal.reason);
+    if (signal.aborted) abort();
+    else signal.addEventListener('abort', abort, { once: true });
+  });
+  try { return await Promise.race([pending, cancelled]); }
+  finally { signal.removeEventListener('abort', abort); }
+}
+
 // A stale GET can be repeated. Never replay a duration change against a newer profile.
 async function requestCurrentPlan(path, options = {}) {
   const profileId = offline.profileId;
-  const valid = data => data.attemptContext === attemptContext &&
-    (data.stateRevision === undefined || data.stateRevision >= stateRevision);
+  const { signal, method } = options;
+  const sameProfile = () => profileId === offline.profileId;
+  const valid = data => typeof data?.attemptContext === 'string' && data.attemptContext === attemptContext &&
+    (data.stateRevision === undefined || Number.isSafeInteger(data.stateRevision) && data.stateRevision >= stateRevision);
+  signal?.throwIfAborted();
   let data = await request(path, options);
-  if (!valid(data) && !options.method && profileId === offline.profileId) {
-    if (data.attemptContext !== attemptContext) await loadAppSession();
-    if (profileId === offline.profileId) data = await request(path, options);
+  signal?.throwIfAborted();
+  if (!valid(data) && (method === undefined || method === 'GET') && sameProfile()) {
+    const observed = data?.attemptContext;
+    const needsSession = () => typeof observed === 'string' && observed !== attemptContext &&
+      !retiredAttemptContexts.has(observed);
+    if (needsSession()) {
+      const reused = Boolean(sessionRequest);
+      try {
+        await waitWithSignal(loadAppSession(), signal);
+      } catch (error) {
+        signal?.throwIfAborted();
+        if (!reused || !sameProfile()) throw error;
+      }
+      signal?.throwIfAborted();
+      // A joined request may have started before the server generation seen in the plan.
+      if (reused && sameProfile() && needsSession()) await waitWithSignal(loadAppSession(), signal);
+    }
+    signal?.throwIfAborted();
+    if (sameProfile()) data = await request(path, options);
   }
-  if (profileId !== offline.profileId || !valid(data)) {
+  signal?.throwIfAborted();
+  if (!sameProfile() || !valid(data)) {
     throw Object.assign(new Error('План изменился. Откройте его ещё раз.'), { status: 409 });
   }
   stateRevision = data.stateRevision ?? 0;
@@ -1413,7 +1448,7 @@ function coverageExternalPractice(practice, skillId) {
 function coverageTopic(topic, index) {
   return `<li class="memory-card coverage-topic" data-coverage-topic="${escape(topic.id)}" aria-labelledby="coverage-topic-${index}">
     <h3 id="coverage-topic-${index}" tabindex="-1">${cardText(topic.title)}</h3>
-    ${topic.id === wishesTopicId ? wishesLink('primary') : ''}
+    ${wishesLink('primary', topic.id)}
     <div class="coverage-prerequisites">
       <h4>Предпосылки</h4>
       ${topic.prerequisites.length ? `<ul>${topic.prerequisites.map(item => `<li>${cardText(item.title)} · ${escape(item.level)}</li>`).join('')}</ul>` :
@@ -2000,8 +2035,12 @@ function particlePracticePage() {
 
 function preparationPage() {
   const title = lessonTopics.get(route.topicId)?.title;
-  if (!title) return `<a class="text-link back" href="#/today">К дневному плану</a>
-    <header class="page-heading"><h1 tabindex="-1">Подготовка</h1></header><p>Занятие пока недоступно.</p>`;
+  if (route.awaitingSession || !title) return `<a class="text-link back" href="#/today">К дневному плану</a>
+    <header class="page-heading"><h1 tabindex="-1">Подготовка</h1></header>
+    <p>${route.awaitingSession ? 'Не удалось подключиться к серверу. Обновите страницу, чтобы продолжить подготовку.'
+      : 'Эта тема недоступна в открытой вкладке. Обновите страницу, чтобы загрузить актуальный список тем.'}</p>
+    <div class="actions"><button type="button" class="button primary" data-action="preparation-reload">Обновить страницу</button></div>
+    <p class="meta" id="preparation-reload-status" role="status"></p>`;
   const budget = route.origin && readSenseiBudget(new URLSearchParams(route.origin.split('?')[1]), 'session');
   const sensei = offline.profileId && budget && budget.duration !== null && budget.remaining !== null;
   const back = sensei ? senseiSessionHref(senseiBalance(offline.profileId, budget)) : '#/today';
@@ -2015,16 +2054,16 @@ function preparationLinks(items, hiddenTopics = [], budget) {
   return items.filter(item => lessonTopics.has(item.topicId) && !hiddenTopics.includes(item.topicId))
     .map(({ topicId, phase, position, total, origin }) => {
       const topic = lessonTopics.get(topicId);
-      const target = preparationOrigin(origin, block => topic.blocks.includes(block), budget);
+      const target = preparationOrigin(origin, block => topic.blocks.includes(block), budget, deepLessonHref(topicId)?.slice(2));
       const href = '#/lesson-preparation/' + encodeURIComponent(topicId) + (target ? '?' + new URLSearchParams({ origin: target }) : '');
       return `<a class="button outline" href="${escape(href)}">Продолжить · ${escape(topic.title)} ·
         ${phase === 'kanji' ? 'Кандзи' : 'Слова'} · ${escape(position)} из ${escape(total)}</a>`;
     }).join('');
 }
 
-function wishesPage() {
-  return `<a class="text-link back" href="#/recovery">К восстановлению</a>
-    <header class="page-heading"><h1 tabindex="-1">Желания и цель движения</h1></header>
+function wishesPage(title = 'Желания и цель движения') {
+  return `${route.sessionBudget ? '' : '<a class="text-link back" href="#/recovery">К восстановлению</a>'}
+    <header class="page-heading"><h1 tabindex="-1">${escape(title)}</h1></header>
     <section id="wishes" class="lesson-route-panel" aria-label="Практика по теме"><p role="status">Загружаем занятие…</p></section>`;
 }
 
@@ -2086,6 +2125,9 @@ function readRoute() {
     return { page: 'personal-lessons-offline', id: savedLessonId,
       invalid: remaining.length > 0 || (savedLessonId !== undefined && !personalLessonId(savedLessonId)) };
   }
+  if (!course && page === 'lesson-preparation' && /^[a-z][a-z0-9-]*$/u.test(id ?? '') && documentId === undefined) {
+    return { page, topicId: id, awaitingSession: true };
+  }
   if (page === 'offline' || !course) return { page: 'offline' };
   if (page === 'sensei' && id === 'review') {
     const exerciseId = params.get('exercise');
@@ -2098,9 +2140,8 @@ function readRoute() {
     purpose: params.get('purpose') === 'n4-entry' ? 'n4-entry' : null };
   if (page === 'lesson-preparation') {
     const topic = lessonTopics.get(id);
-    const origin = preparationOrigin(params.get('origin'), block => topic?.blocks.includes(block));
-    const continueHref = origin ?? (id === wishesTopicId ? '#/wishes' :
-      topic ? '#/recovery-practice/' + encodeURIComponent(topic.grammar) : '#/today');
+    const origin = preparationOrigin(params.get('origin'), block => topic?.blocks.includes(block), undefined, deepLessonHref(id)?.slice(2));
+    const continueHref = origin ?? deepLessonHref(id) ?? (topic ? '#/recovery-practice/' + encodeURIComponent(topic.grammar) : '#/today');
     const [target, originQuery] = origin?.split('?') ?? [];
     const courseGrammar = topic && target === '#/recovery-practice/' + topic.grammar &&
       new URLSearchParams(originQuery).get('from') === 'course';
@@ -2209,7 +2250,7 @@ function readRoute() {
       }
     }
   }
-  if (['progress', 'plan', 'today', 'review', 'cards', 'sensei', 'particle-practice', 'wishes'].includes(page)) return { page };
+  if (['progress', 'plan', 'today', 'review', 'cards', 'sensei', 'particle-practice', 'wishes', 'requests'].includes(page)) return { page };
   return { page: 'home' };
 }
 
@@ -2294,7 +2335,7 @@ function render(focus = true) {
   if (route.page === 'offline') offline.revealed = null;
   route = readRoute();
   const { page, lesson, batch } = route;
-  if (offline.profileId && ['lesson', 'diagnostic', 'review', 'foundations', 'transfers', 'recovery', 'recovery-practice', 'particle-practice'].includes(page)) {
+  if (offline.profileId && ['lesson', 'diagnostic', 'review', 'foundations', 'transfers', 'recovery', 'recovery-practice', 'particle-practice', 'wishes', 'requests'].includes(page)) {
     const budget = readSenseiBudget(new URLSearchParams(location.hash.split('?')[1]), 'session');
     if (budget.duration !== null && budget.remaining !== null) route.sessionBudget = budget;
   }
@@ -2311,7 +2352,8 @@ function render(focus = true) {
     'library-course-materials': coveragePage,
     'personal-lessons': personalLessonsPage, 'personal-lessons-offline': offlinePersonalLessonsPage,
     foundations: foundationsPage, transfers: foundationsPage, recovery: recoveryPage, 'recovery-practice': recoveryPracticePage,
-    'particle-practice': particlePracticePage, wishes: wishesPage, 'lesson-preparation': preparationPage,
+    'particle-practice': particlePracticePage, wishes: () => wishesPage(),
+    requests: () => wishesPage('Просьбы, предложение помощи и действия сейчас'), 'lesson-preparation': preparationPage,
     phonetics: phoneticsPage, sensei: senseiPage, 'sensei-repair': senseiRepairPage, 'sensei-session': senseiSessionPage };
   const hasGuidedMistakes = Object.values(state?.guide ?? {}).some(guide => guide.mistakes?.length);
   const exercises = page === 'review' ? !route.guidedReview && (!batch || batch.kind === 'errors') &&
@@ -2417,7 +2459,7 @@ function render(focus = true) {
     },
   });
   if (page === 'sensei-session') closeSenseiSession = mountSenseiSession(main.querySelector('#sensei-session'), {
-    preparationLinks,
+    preparationLinks, practicePanels,
     profileId: offline.profileId, budget: route.budget, request: requestCurrentPlan, escape, course, refreshProfile: () => loadAppSession(),
   });
   if (cardsView) {
@@ -2492,14 +2534,16 @@ function render(focus = true) {
   if (page === 'phonetics') closePhonetics = mountPhonetics(main.querySelector('#phonetics-workspace'), {
     profileId: offline.profileId, request, escape, selection: route.selection,
   });
-  if (page === 'lesson-preparation' && lessonTopics.has(route.topicId)) {
+  if (page === 'lesson-preparation' && !route.awaitingSession && lessonTopics.has(route.topicId)) {
     closePreparation = mountLessonPreparation(main.querySelector('#lesson-preparation'), {
       topicId: route.topicId, title: lessonTopics.get(route.topicId).title,
       continueHref: route.continueHref, continueLabel: route.continueLabel, origin: route.origin, profileId: sessionProfile, request, escape,
       sessionContext: () => attemptContext, refreshSession: loadAppSession,
     });
   }
-  if (page === 'wishes') closeWishes = mountWishes(main.querySelector('#wishes'), {
+  if (page === 'wishes' || page === 'requests') closeWishes = mountWishes(main.querySelector('#wishes'), {
+    topicId: page === 'requests' ? requestsTopicId : wishesTopicId,
+    budget: sessionBudget && senseiBalance(sessionProfile, sessionBudget),
     profileId: sessionProfile, sessionContext: () => attemptContext, refreshSession: loadAppSession, request, escape,
   });
   if (foundationsView) void loadFoundations(foundationsView);
@@ -8195,7 +8239,7 @@ function checkProfileChange(profileId) {
 
 function loadAppSession() {
   const entryGeneration = learningEntryGeneration;
-  if (!sessionRequest) sessionRequest = request('session', { signal: AbortSignal.timeout(6000) }).then(async data => {
+  if (!sessionRequest) sessionRequest = request('session', { cache: 'no-store', signal: AbortSignal.timeout(6000) }).then(async data => {
     if (!Array.isArray(data?.course?.lessons) || !Array.isArray(data.course.diagnostic) ||
         typeof data.attemptContext !== 'string' || !/^[a-f0-9]{64}$/u.test(data.attemptContext) ||
         (data.profileId != null && (typeof data.profileId !== 'string' ||
@@ -8458,9 +8502,56 @@ function handleOffline(control) {
   }
 }
 
+async function reloadPreparation(control) {
+  if (control.getAttribute('aria-disabled') === 'true') return;
+  const hash = location.hash;
+  const current = () => control.isConnected && location.hash === hash;
+  const status = main.querySelector('#preparation-reload-status');
+  if (navigator.onLine === false) {
+    status.textContent = 'Подключитесь к сети и попробуйте ещё раз.';
+    return;
+  }
+  control.setAttribute('aria-disabled', 'true');
+  status.textContent = 'Обновляем приложение…';
+  try {
+    const workers = navigator.serviceWorker;
+    if (workers?.controller) {
+      const signal = AbortSignal.timeout(6000);
+      const registration = await waitWithSignal(workers.getRegistration(), signal);
+      if (!current()) return;
+      if (registration) {
+        await waitWithSignal(registration.update(), signal);
+        if (!current()) return;
+        const target = registration.installing ?? registration.waiting ?? registration.active;
+        if (target && workers.controller !== target) {
+          const activated = new Promise(resolve => {
+            const changed = () => {
+              if (workers.controller !== target) return;
+              workers.removeEventListener('controllerchange', changed);
+              resolve();
+            };
+            workers.addEventListener('controllerchange', changed, { signal });
+          });
+          await waitWithSignal(activated, signal);
+        }
+      }
+    }
+    if (current()) location.reload();
+  } catch {
+    if (!current()) return;
+    control.removeAttribute('aria-disabled');
+    status.textContent = 'Не удалось обновить приложение. Попробуйте ещё раз.';
+  }
+}
+
 main.addEventListener('click', event => {
   const control = event.target.closest('[data-action]');
   const action = control?.dataset.action;
+  if (action === 'preparation-reload' && route.page === 'lesson-preparation' &&
+      (route.awaitingSession || !lessonTopics.has(route.topicId))) {
+    void reloadPreparation(control);
+    return;
+  }
   if (action === 'card-collection-remove') {
     void saveCardCollection(cardLibrary, 'remove', control.form);
     return;

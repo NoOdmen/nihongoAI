@@ -328,3 +328,49 @@ test('Подготовка уроков 13 и 14 хранится раздель
   assert.equal(repeated.step, 'study');
   sameContent(await server.ok(wishes), continued);
 });
+
+test('Практика урока 14 хранит подготовку старой версии и исключает команды урока 13', async t => {
+  const server = await fixture(t);
+  const path = '/api/requests';
+  const intro13 = await server.ok(wishes);
+  const intro14 = await server.ok(path);
+  assert.equal(intro14.version, 'requests-v1');
+  assert.equal(intro14.stats.total, 117);
+  assert.notEqual(intro13.attemptContext, intro14.attemptContext);
+  const begin = wishesCommand(intro14, 'start');
+  assert.equal((await server.request(wishes, begin)).status, 409);
+  assert.equal((await server.request(path, { ...begin, attemptContext: intro13.attemptContext })).status, 409);
+  const preparation14 = await take(server, await server.view(lesson14), 'next');
+  assert.equal((await server.request(path, begin)).status, 409);
+  const database = new DatabaseSync(join(server.directory, progressFilename));
+  try {
+    // v47 before this practice shipped only persisted the two preparation phases here.
+    const row = database.prepare('SELECT state_json FROM wishes_state WHERE lesson_key = ?').get(lesson14);
+    const { preparation, preparationOrigin } = JSON.parse(row.state_json);
+    database.prepare('UPDATE wishes_state SET state_json = ? WHERE lesson_key = ?')
+      .run(JSON.stringify({ preparation, preparationOrigin }), lesson14);
+  } finally { database.close(); }
+  await server.start();
+  const after = await server.ok(path);
+  assert.equal(after.step, 'intro');
+  assert.equal(after.revision, preparation14.revision);
+  const start = wishesCommand(after, 'start');
+  const first = await server.ok(path, start);
+  assert.deepEqual(await server.ok(path, start), first);
+  assert.equal(first.step, 'question');
+  assert.match(first.question.id, /^requests-intro-/u);
+  assert.doesNotMatch(JSON.stringify(first), forbiddenKeys);
+  const other = await server.ok(wishes);
+  const second = await server.ok(wishes, wishesCommand(other, 'start', { requestId: start.requestId }));
+  assert.match(second.question.id, /^wishes-intro-/u);
+  assert.deepEqual(await server.ok(path), first);
+  const again = await server.view(lesson14);
+  sameContent(again, { ...preparation14, attemptContext: again.attemptContext });
+  assert.equal(again.revision, first.revision);
+  const helped = await server.ok(path, wishesCommand(first, 'help'));
+  assert.ok(helped.help?.example);
+  assert.equal((await server.request(preparation, command(again, 'skip-phase'))).status, 409);
+  await take(server, await server.view(lesson14), 'skip-phase');
+  sameContent(await server.ok(path), helped);
+  assert.deepEqual(await server.ok(wishes), second);
+});
