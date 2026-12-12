@@ -7,6 +7,7 @@ import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { progressFilename } from '../lib/profile.mjs';
 import { launch } from '../scripts/qa-server.mjs';
+import { bindAttempt } from './fixtures/attempt.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const homeTimeZone = 'Asia/Krasnoyarsk';
@@ -71,7 +72,8 @@ function totals(days) {
   }), zero);
 }
 
-const attempt = (exerciseId, mode, answer) => ({ exerciseId, mode, answer, requestId: randomUUID() });
+const attempt = (server, exerciseId, mode, answer) =>
+  bindAttempt(server.url, { exerciseId, mode, answer, requestId: randomUUID() });
 
 test('Сводка показывает ровно 30 дней и отклоняет неверный часовой пояс; выбранные минуты не считаются', async () => {
   const workspace = await mkdtemp(join(tmpdir(), 'nihongo-activity-empty-'));
@@ -102,20 +104,20 @@ test('Сводка показывает ровно 30 дней и отклоня
 
 test('Сводка разделяет практику и диагностику, учитывает пояс и переживает повтор и перезапуск', async () => {
   const workspace = await mkdtemp(join(tmpdir(), 'nihongo-activity-attempts-'));
-  const failed = attempt('introductions-topic', 'lesson', 'を');
-  const corrected = attempt('introductions-topic', 'review', 'は');
-  const diagnostic = attempt('diagnostic-introductions', 'diagnostic', 'を・です');
-  const old = attempt('introductions-topic', 'lesson', 'を');
   let server;
   try {
     server = await launch(root, workspace);
     const { profileId } = await request(server, 'session');
+    const failed = await attempt(server, 'introductions-topic', 'lesson', 'を');
     const accepted = await request(server, 'attempts', failed);
     assert.equal(accepted.result.correct, false);
     assert.deepEqual(await request(server, 'attempts', failed), accepted);
     await request(server, 'attempts', { ...failed, answer: 'は' }, { status: 409 });
+    const corrected = await attempt(server, 'introductions-topic', 'review', 'は');
     assert.equal((await request(server, 'attempts', corrected)).result.correct, true);
+    const diagnostic = await attempt(server, 'diagnostic-introductions', 'diagnostic', 'を・です');
     assert.equal((await request(server, 'attempts', diagnostic)).result.correct, false);
+    const old = await attempt(server, 'introductions-topic', 'lesson', 'を');
     assert.equal((await request(server, 'attempts', old)).result.correct, false);
     assert.deepEqual(totals(await activity(server, profileId, homeTimeZone)), { practice: 3, diagnostic: 1, cards: 0 });
 
@@ -138,7 +140,7 @@ test('Сводка разделяет практику и диагностику
     assertActivity(await activity(server, profileId, homeTimeZone), { [shiftDay(utcDay, 1)]: expected });
     const history = await request(server, 'progress/export');
     assert.equal(history.attempts.length, 4);
-    await request(server, 'attempts', failed);
+    await request(server, 'attempts', await bindAttempt(server.url, failed));
     assertActivity(await activity(server, profileId, homeTimeZone), { [shiftDay(utcDay, 1)]: expected });
     assert.deepEqual(await request(server, 'progress/export'), history);
   } finally {
@@ -153,7 +155,7 @@ test('Повторная доставка и отмена оценки карт�
   try {
     server = await launch(root, workspace);
     const { profileId } = await request(server, 'session');
-    const successful = attempt('introductions-topic', 'lesson', 'は');
+    const successful = await attempt(server, 'introductions-topic', 'lesson', 'は');
     assert.equal((await request(server, 'attempts', successful)).result.correct, true);
     const cards = await request(server, 'cards');
     const card = cards.cards.find(item => item.id === 'card-introductions-topic');
@@ -211,16 +213,16 @@ test('Повторная доставка и отмена оценки карт�
 
 test('Принятый ответ сохраняет первый замер и передаёт его в сводку и экспорт после перезапуска', async () => {
   const workspace = await mkdtemp(join(tmpdir(), 'nihongo-activity-answer-time-'));
-  const timed = attempt('introductions-topic', 'lesson', 'を');
-  const withoutTiming = attempt('diagnostic-introductions', 'diagnostic', 'を・です');
   let server;
   try {
     server = await launch(root, workspace);
     const { profileId } = await request(server, 'session');
+    const timed = await attempt(server, 'introductions-topic', 'lesson', 'を');
     for (const activeAnswerMs of [null, 0, -1, 1.5, '2000', 900_001]) {
       await request(server, 'attempts', { ...timed, activeAnswerMs }, { status: 400 });
     }
     assertActivity(await activity(server, profileId, homeTimeZone), {});
+    const withoutTiming = await attempt(server, 'diagnostic-introductions', 'diagnostic', 'を・です');
     await request(server, 'attempts', withoutTiming);
     const receipt = await request(server, 'attempts', { ...timed, activeAnswerMs: 12_500 });
     assert.deepEqual(await request(server, 'attempts', { ...timed, activeAnswerMs: 25_000 }), receipt);

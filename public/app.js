@@ -118,6 +118,8 @@ let skillProgressView;
 let lastSkillProgressLevel;
 let studyActivityView;
 let sessionRequest;
+let attemptContext;
+let attemptRevisions = {};
 let offlineReading;
 let offlineLibraryCheck;
 let libraryCopyNotice;
@@ -138,7 +140,7 @@ async function apiResponse(response) {
     throw Object.assign(new Error('Некорректный ответ сервера.'), { status: response.status });
   }
   if (!response.ok) throw Object.assign(new Error(data?.error || 'Сервер отклонил запрос.'), {
-    status: response.status, ...(response.status === 409 && data?.preferences ? { preferences: data.preferences } : {}),
+    status: response.status, code: data?.code, ...(response.status === 409 && data?.preferences ? { preferences: data.preferences } : {}),
   });
   return data;
 }
@@ -1873,7 +1875,7 @@ function createRound(mode, lesson, restart = false) {
     items = restart ? lesson.exercises : unattempted.length ? unattempted :
       lesson.exercises.filter(question => !state.solved.includes(question.id));
   }
-  return { mode, lesson, batch, items, limit, targeted: Boolean(exercise), alreadyCompleted,
+  return { mode, lesson, batch, items, limit, attemptContext, attemptRevisions, targeted: Boolean(exercise), alreadyCompleted,
     index: 0, feedback: null, request: null, tutor: null };
 }
 
@@ -1997,7 +1999,7 @@ function render(focus = true) {
   if (round) renderPractice();
   if (route.guided) {
     closeLessonRoute = mountLessonRoute(main.querySelector('#lesson-route'), {
-      lesson, part: route.guided, resume: route.resume, profileId: offline.profileId, request, escape, glossaryButton, feedbackSource, onAnswer,
+      lesson, part: route.guided, resume: route.resume, profileId: offline.profileId, attemptContext, request, escape, glossaryButton, feedbackSource, onAnswer,
       profileChanged: () => loadAppSession().catch(() => {}),
       updateState(value) {
         state = value;
@@ -2243,7 +2245,7 @@ function renderPractice(focus = false) {
     const panel = document.createElement('div');
     field.after(panel);
     practiceDraft = createAnswerDraft({ profileId: offline.profileId, mode: round.mode, exerciseId: question.id,
-      version: draftCourseVersion }, request);
+      version: draftCourseVersion, attemptContext: round.attemptContext }, request);
     practiceDraft.attach(field, panel);
   }
   answerTimer = form ? mountAnswerTimer(practice, form) : null;
@@ -7383,6 +7385,12 @@ function loadAppSession() {
       libraryMarkerError = true;
     }
     librarySessionDenied = false;
+    const newerAttempt = data.attemptContext !== attemptContext ||
+      !Object.entries(attemptRevisions).some(([id, revision]) => revision > (data.attemptRevisions?.[id] ?? 0));
+    if (showNewSession || newerAttempt) {
+      attemptContext = data.attemptContext;
+      attemptRevisions = data.attemptRevisions ?? {};
+    }
     if (showNewSession) {
       ({ course, state } = data);
       questions = new Map([
@@ -7394,6 +7402,21 @@ function loadAppSession() {
         offline.pack = null;
         offline.events = [];
       }
+    }
+    if (!showNewSession && newerAttempt && route.page === 'home') {
+      state = data.state;
+      const section = main.querySelector('.route-section');
+      if (section) {
+        const template = document.createElement('template');
+        template.innerHTML = home();
+        const refreshed = template.content.querySelector('.route-section');
+        if (section.innerHTML !== refreshed.innerHTML) {
+          const focus = section.contains(document.activeElement) ? document.activeElement.href : null;
+          section.replaceWith(refreshed);
+          if (focus) Array.from(refreshed.querySelectorAll('a')).find(link => link.href === focus)?.focus({ preventScroll: true });
+        }
+      }
+      updateNav();
     }
     checkProfileChange(profileId);
     offline.profileId = profileId;
@@ -7458,7 +7481,8 @@ async function syncOfflineEvents(manual) {
     return;
   }
   if (!profileId) return;
-  const pending = (await listOfflineEvents(profileId)).filter(event => event.status === 'pending')
+  const pending = (await listOfflineEvents(profileId)).filter(event => event.status === 'pending' ||
+    (manual && event.status === 'conflict' && event.reason === 'Офлайн-ответ относится к другому профилю.'))
     .sort((left, right) => left.sequence - right.sequence);
   let sent = 0;
   let conflicts = 0;
@@ -7467,6 +7491,11 @@ async function syncOfflineEvents(manual) {
     try {
       receipt = await postCard('cards/offline/review', offlinePayload(event), AbortSignal.timeout(8000));
     } catch (error) {
+      if (error.status === 409 && (error.code === 'profile_changed' ||
+          error.message === 'Офлайн-ответ относится к другому профилю.')) {
+        offline.error = 'Сервер открыл другой профиль. Вернитесь в исходный профиль и отправьте оценки снова.';
+        break;
+      }
       if (error.status === 409) {
         if (await markOfflineConflict(event, error.message || 'Карточка или её расписание изменились.')) conflicts++;
         continue;
@@ -8031,6 +8060,8 @@ main.addEventListener('submit', async event => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         requestId: active.request.id,
+        attemptContext: active.attemptContext,
+        attemptRevision: active.attemptRevisions[exerciseId] ?? 0,
         exerciseId,
         mode: active.mode,
         answer,
@@ -8038,8 +8069,12 @@ main.addEventListener('submit', async event => {
         activeAnswerMs: active.request.activeAnswerMs,
       }),
     });
+    if (round !== active || offline.profileId !== profileId) return;
+    if (data.attemptContext !== active.attemptContext || attemptContext !== active.attemptContext ||
+        Object.entries(attemptRevisions).some(([id, revision]) => revision > (data.attemptRevisions?.[id] ?? 0))) {
+      throw new Error('Занятие изменилось. Обновите страницу для продолжения.');
+    }
     if (data.result.status === 'format') {
-      if (round !== active) return;
       active.request = null;
       errorOutput.textContent = assessmentNotes(data.result.assessment);
       errorOutput.classList.remove('form-error');
@@ -8053,6 +8088,7 @@ main.addEventListener('submit', async event => {
     }
     recordSessionAnswer(sessionBudget, profileId, exerciseId);
     pendingDraft?.accepted(answer);
+    attemptRevisions = data.attemptRevisions;
     state = data.state;
     updateNav();
     if (round === active) {
@@ -8063,7 +8099,7 @@ main.addEventListener('submit', async event => {
     }
   } catch (error) {
     if (round !== active) return;
-    if (error.status === 409) void pendingDraft?.refresh();
+    if (error.status === 409 && error.code !== 'stale_session') void pendingDraft?.refresh();
     errorOutput.textContent = error instanceof TypeError
       ? 'Связь с NihongoAI потеряна. Запустите сервер и отправьте ответ ещё раз.'
       : error.message;

@@ -7,6 +7,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { pathToFileURL } from 'node:url';
 import { fsrsConfig, newSchedule } from '../lib/fsrs.mjs';
 import { progressFilename } from '../lib/profile.mjs';
+import { submitAttempt } from './qa-attempt.mjs';
 import { launch } from './qa-server.mjs';
 
 const root = resolve(import.meta.dirname, '..');
@@ -156,7 +157,10 @@ async function diagnosticScenario(page, questions) {
   const practice = page.locator('#practice');
   const submissions = [];
   await page.route('**/api/attempts', async interception => {
-    submissions.push(interception.request().postDataJSON().requestId);
+    const submission = interception.request().postDataJSON();
+    assert.ok(typeof submission.attemptContext === 'string' && submission.attemptContext.length > 0);
+    assert.ok(Number.isInteger(submission.attemptRevision) && submission.attemptRevision >= 0);
+    submissions.push(submission);
     if (submissions.length > 1) return interception.continue();
     const accepted = await interception.fetch();
     assert.equal(accepted.status(), 200);
@@ -166,7 +170,7 @@ async function diagnosticScenario(page, questions) {
   await use(secondTab.locator('[data-sensei-session-back]'));
   await assertSessionBudget(secondTab, 5, 3);
   await secondTab.close();
-  assert.equal(submissions[0], submissions[1]);
+  assert.deepEqual(submissions[0], submissions[1]);
   await assertWidth(page, 320);
   await use(button(page, 'Дальше'));
   await answer(practice, questions[1].prompt, 'を', 'Задание 2 из 2');
@@ -241,7 +245,7 @@ async function foundationsScenario(page) {
 
 async function guidedScenario(page, questions) {
   for (const question of questions) {
-    const { result } = await api('attempts', {
+    const { result } = await submitAttempt(server.url, {
       requestId: crypto.randomUUID(), exerciseId: question.id, mode: 'diagnostic', answer: question.answers[0],
     });
     assert.equal(result.correct, true);
@@ -276,7 +280,7 @@ async function guidedScenario(page, questions) {
 async function optionalCardsScenario(page, course) {
   for (const [mode, questions] of [['diagnostic', course.diagnostic], ['lesson', course.lessons.flatMap(lesson => lesson.exercises)]]) {
     for (const question of questions) {
-      const { result } = await api('attempts', {
+      const { result } = await submitAttempt(server.url, {
         requestId: crypto.randomUUID(), exerciseId: question.id, mode, answer: question.answers[0],
       });
       assert.equal(result.correct, true);

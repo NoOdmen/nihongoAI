@@ -6,6 +6,7 @@ import { join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { launch } from '../scripts/qa-server.mjs';
+import { bindAttempt } from './fixtures/attempt.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const repair = 'sensei-repair';
@@ -35,9 +36,11 @@ test('Разбор Sensei сохраняет исправление и назн�
     assert.equal(repairExerciseIds.length, 9);
     assert.deepEqual(await ok(repair), { profileId, items: [] });
     assert.equal((await call(how)).status, 409);
-    const wrongOriginal = { requestId: randomUUID(), exerciseId: originalExerciseId, mode: 'lesson', answer: 'を' };
+    const wrongOriginal = await bindAttempt(server.url,
+      { requestId: randomUUID(), exerciseId: originalExerciseId, mode: 'lesson', answer: 'を' });
     assert.equal((await ok('attempts', wrongOriginal)).result.correct, false);
-    await ok('attempts', { requestId: randomUUID(), exerciseId: 'diagnostic-introductions', mode: 'diagnostic', answer: 'を・です' });
+    await ok('attempts', await bindAttempt(server.url,
+      { requestId: randomUUID(), exerciseId: 'diagnostic-introductions', mode: 'diagnostic', answer: 'を・です' }));
     const queue = await ok(repair);
     assert.deepEqual(queue.items.map(item => item.id), [originalExerciseId]);
     assert.equal(queue.items[0].kind, 'choice');

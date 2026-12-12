@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { test } from 'node:test';
 import { launch } from '../scripts/qa-server.mjs';
+import { bindAttempt } from './fixtures/attempt.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const manifestPath = directory => join(directory, 'knowledge', 'sources.json');
@@ -86,7 +87,8 @@ test('локальная сборка оценивает только упраж
       const recorded = [];
       for (const { exercise, answer, mode, chapterId, pointer } of cases) {
         const requestId = randomUUID();
-        const { result } = await request(server, 'attempts', { requestId, exerciseId: exercise.id, mode, answer });
+        const { result } = await request(server, 'attempts',
+          await bindAttempt(server.url, { requestId, exerciseId: exercise.id, mode, answer }));
         assert.equal(result.correct, true);
         assert.equal(result.expected, answer);
         assert.equal(result.explanation, exercise.explanation);

@@ -11,6 +11,7 @@ import { loadCourse } from '../lib/course.mjs';
 import { openProgress } from '../lib/progress.mjs';
 import { progressFilename } from '../lib/profile.mjs';
 import { migrateProgress, progressSchemaVersion } from '../lib/schema.mjs';
+import { bindAttempt } from './fixtures/attempt.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const checksumFilename = progressFilename + '.sha256';
@@ -36,10 +37,11 @@ function readAttempts(directory, version = progressSchemaVersion) {
 }
 
 async function submit(url, exerciseId, mode, answer) {
+  const attempt = await bindAttempt(url, { requestId: randomUUID(), exerciseId, mode, answer });
   const response = await fetch(url + '/api/attempts', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ requestId: randomUUID(), exerciseId, mode, answer }),
+    body: JSON.stringify(attempt),
   });
   const result = await response.json();
   assert.equal(response.status, 200, JSON.stringify(result));

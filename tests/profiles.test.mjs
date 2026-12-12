@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { test } from 'node:test';
 import { launch } from '../scripts/qa-server.mjs';
+import { bindAttempt } from './fixtures/attempt.mjs';
 
 test('диагностика готовности и история независимы у двух локальных профилей', async () => {
   const data = await mkdtemp(join(tmpdir(), 'nihongo-profiles-'));
@@ -28,12 +29,12 @@ test('диагностика готовности и история незави
     const attempt = await fetch(first.url + '/api/attempts', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
+      body: JSON.stringify(await bindAttempt(first.url, {
         requestId: randomUUID(),
         exerciseId: 'introductions-topic',
         mode: 'lesson',
         answer: 'を',
-      }),
+      })),
     });
     assert.equal(attempt.status, 200);
     const firstExport = await (await fetch(first.url + '/api/progress/export')).json();

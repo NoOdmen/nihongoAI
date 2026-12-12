@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import test from 'node:test';
 import { launch } from '../scripts/qa-server.mjs';
+import { bindAttempt } from './fixtures/attempt.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 
@@ -42,9 +43,9 @@ test('Оба учебных входа переживают перезапуск
     assert.deepEqual(await select(beginnerBody), { status: 200, data: { profileId, learningEntry: beginner } });
     assert.deepEqual((await get('session')).learningEntry, beginner);
 
-    const attempt = await submit('POST', 'attempts', {
+    const attempt = await submit('POST', 'attempts', await bindAttempt(server.url, {
       requestId: randomUUID(), exerciseId: 'introductions-topic', mode: 'lesson', answer: 'は',
-    });
+    }));
     assert.equal(attempt.status, 200);
     assert.equal(attempt.data.result.correct, true);
     const before = await get('progress/export');

@@ -5,6 +5,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { submitAttempt } from './qa-attempt.mjs';
 import { launch } from './qa-server.mjs';
 
 const root = resolve(import.meta.dirname, '..');
@@ -171,7 +172,7 @@ try {
   execFileSync(process.execPath, [join(root, 'scripts', 'build.mjs'), build], { stdio: 'inherit' });
   server = await launch(build, profile);
   assert.deepEqual((await listing()).candidates, []);
-  const attempt = await api('attempts', {
+  const attempt = await submitAttempt(server.url, {
     requestId: randomUUID(), exerciseId: 'introductions-topic', mode: 'lesson', answer: 'は',
   });
   assert.equal(attempt.result.correct, true);

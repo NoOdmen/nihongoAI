@@ -63,7 +63,7 @@ docker compose ps
 Нативный клиент может использовать тот же HTTPS-адрес. Для запросов HTTP Basic передавайте имя `nihongo` и личный пароль, введённый владельцем, и храните его в системном хранилище учётных данных. Ключи базы нужны только контейнерам сервера.
 
 - `GET /api/session` возвращает открытые данные курса и текущее состояние профиля.
-- `POST /api/attempts` принимает JSON с полями `requestId`, `exerciseId`, `mode`, `answer`. При повторной отправке одной попытки используйте тот же UUID в `requestId`. Допустимые значения `mode` — `lesson`, `diagnostic`, `review`.
+- `POST /api/attempts` принимает JSON с полями `requestId`, `exerciseId`, `mode`, `answer`, `attemptContext` и `attemptRevision`. При открытии задания возьмите из `GET /api/session` значение `attemptContext` и номер `attemptRevisions[exerciseId] ?? 0`. Повторяйте исходное тело целиком при потере ответа. После 409 перечитайте сессию и откройте актуальное задание. Автоматически перепривязывать старый ответ к новой сессии опасно. Допустимые значения `mode` — `lesson`, `diagnostic`, `review`.
 - `GET /api/progress/export` скачивает историю профиля в JSON.
 - `POST /api/tutor` принимает UUID запроса, ID задания и намерение `hint` или `explain`. Обычный сервер отвечает материалами урока, а PostgreSQL хранит журнал условных лимитов и повторов запросов.
 

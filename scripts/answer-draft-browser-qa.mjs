@@ -181,6 +181,17 @@ try {
   await history.getByText('大学生です。', { exact: true }).waitFor();
   await history.getByText('Проверьте запись', { exact: true }).waitFor();
   await history.getByText('大学生です', { exact: true }).waitFor();
+  await desktop.goto(server.url + '/#/');
+  const counter = desktop.locator('.route-section .text-link');
+  await counter.filter({ hasText: /0 из 3/u }).waitFor();
+  await mobile.goto(server.url + lesson);
+  await practice(mobile).getByRole('radio', { name: 'ですか', exact: true }).check();
+  await submit(mobile).click();
+  await practice(mobile).getByText('Верно', { exact: true }).waitFor();
+  await desktop.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await counter.filter({ hasText: /1 из 3/u }).waitFor();
+  await desktop.locator('#home-next-step a[href^="#/lesson/cafe-order"]').waitFor();
+  assert.equal(await attemptCount(), 3);
   assert.deepEqual(errors, []);
   console.log('Проверены смена профиля и возврат с FSRS, черновики на 1440, 390 и 320 px, замечание к записи без зачёта и исходный текст в прогрессе.');
 } finally {

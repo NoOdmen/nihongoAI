@@ -7,6 +7,7 @@ import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { progressFilename } from '../lib/profile.mjs';
 import { launch } from '../scripts/qa-server.mjs';
+import { bindAttempt } from './fixtures/attempt.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const hour = 3600_000;
@@ -75,9 +76,9 @@ test('Сводка N5 учитывает этапы уроков и ровно �
     assert.deepEqual(await call(server, 'progress/export'), before);
     await call(server, 'study-plan', { minutes: 20 }, 'PUT');
 
-    const answerClassic = (exerciseId, answer) => call(server, 'attempts', {
+    const answerClassic = async (exerciseId, answer) => call(server, 'attempts', await bindAttempt(server.url, {
       requestId: randomUUID(), mode: 'lesson', exerciseId, answer,
-    });
+    }));
     assert.equal((await answerClassic('introductions-topic', 'を')).result.correct, false);
     assertLesson(await report(), introId, 'ordinary', 'started', 3);
     assert.equal((await answerClassic('introductions-topic', 'は')).result.correct, true);

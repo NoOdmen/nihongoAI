@@ -195,6 +195,22 @@ test('После идеальной диагностики план пропус
   }
 });
 
+test('Исправленный диагностический пробел не назначает завершённую тему повторно', () => {
+  for (const [index, question] of course.diagnostic.entries()) {
+    const lesson = course.lessons[index];
+    const rows = diagnose(...course.diagnostic.map(item => item !== question));
+    for (const answered of [false, true]) {
+      const state = { ...progress(answered ? [...rows, [question, 'review', true]] : rows), completed: [lesson.id] };
+      for (const mode of [undefined, 'today', 'session']) {
+        const { steps } = buildStudyPlan({ course, state, minutes: 60, mode });
+        assert.ok(!steps.some(step => step.lessonId === lesson.id));
+        assert.ok(steps.some(step => step.kind === 'lesson'));
+        assert.equal(state.diagnostics[question.id], false);
+      }
+    }
+  }
+});
+
 function session(minutes, options = {}) {
   return buildStudyPlan({ course, state: progress(), minutes, mode: 'session', ...options });
 }

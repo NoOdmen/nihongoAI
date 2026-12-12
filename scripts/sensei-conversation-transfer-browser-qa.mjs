@@ -7,6 +7,7 @@ import { join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { pathToFileURL } from 'node:url';
 import { progressFilename } from '../lib/profile.mjs';
+import { submitAttempt } from './qa-attempt.mjs';
 import { launch } from './qa-server.mjs';
 
 const root = resolve(import.meta.dirname, '..');
@@ -69,7 +70,7 @@ try {
   const course = JSON.parse(await readFile(join(root, 'public', 'course.json'), 'utf8'));
   const introduction = course.lessons.find(lesson => lesson.id === 'introductions');
   for (const exercise of introduction.exercises) {
-    const saved = await api('attempts', { exerciseId: exercise.id, mode: 'lesson',
+    const saved = await submitAttempt(server.url, { exerciseId: exercise.id, mode: 'lesson',
       answer: exercise.answers[0], requestId: randomUUID() });
     assert.equal(saved.result.correct, true);
   }

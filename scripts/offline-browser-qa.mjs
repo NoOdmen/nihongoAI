@@ -14,7 +14,7 @@ const { chromium } = await import(externalPackage
 const workspace = await mkdtemp(join(tmpdir(), 'nihongo-offline-browser-'));
 const build = join(workspace, 'release');
 const errors = [];
-let server, first, second;
+let server, first, second, other;
 
 function beginBrowser(name) {
   return chromium.launchPersistentContext(join(workspace, name), {
@@ -109,8 +109,16 @@ try {
     '/sensei-stream-capture.js', '/sensei-stream-worklet.js', '/sensei-stream.js', '/sensei-voice-controls.js', '/sensei-voice.js',
     '/sensei-workspace.js', '/speech-observations.js', '/study-focus.js', '/style.css']);
 
+  other = await launch(build, join(workspace, 'race-profile'));
+  let wrongProfile = true;
   let lostResponse = false;
   await page.route('**/api/cards/offline/review', async route => {
+    if (wrongProfile) {
+      const response = await page.request.post(other.url + '/api/cards/offline/review', { data: route.request().postDataJSON() });
+      assert.equal(response.status(), 409);
+      assert.equal((await response.json()).code, 'profile_changed');
+      return route.fulfill({ response });
+    }
     if (lostResponse) return route.continue();
     const response = await route.fetch();
     assert.equal(response.status(), 200);
@@ -118,9 +126,17 @@ try {
     await route.abort('connectionreset');
   });
   await first.setOffline(false);
+  await page.locator('#offline-error').getByText(/другой профиль/u).waitFor();
+  assert.deepEqual(await events(page, profileId), stored);
+  assert.equal((await (await fetch(other.url + '/api/progress/export')).json()).memory.reviews.length, 0);
+  assert.equal((await api('progress/export')).memory.reviews.length, 0);
+  wrongProfile = false;
+  await button(page, 'Отправить оценки').click();
   await page.locator('#offline-error').getByText(/Отправка остановлена/u).waitFor();
   assert.equal((await api('progress/export')).memory.reviews.length, 1);
   assert.deepEqual(await events(page, profileId), stored);
+  assert.equal(await page.evaluate(async event => (await import('/offline-store.js')).markOfflineConflict(
+    event, 'Офлайн-ответ относится к другому профилю.'), stored[1]), true);
   await button(page, 'Отправить оценки').click();
   await notice(page, /Подтверждено оценок 2/u);
   assert.deepEqual(await events(page, profileId), []);
@@ -174,6 +190,7 @@ try {
   assert.deepEqual(errors, []);
   console.log('Офлайн: перезапуск, потеря подтверждения, конфликт второго браузера, отмена, смена профиля и очистка хранилища.');
 } finally {
+  await other?.stop();
   if (first) await first.close();
   if (second) await second.close();
   if (server) await server.stop();

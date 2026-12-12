@@ -233,7 +233,8 @@ export async function markOfflineConflict(event, reason) {
   return transact(['outbox'], 'readwrite', ({ store, receive, reply }) => {
     const outbox = store('outbox');
     receive(outbox.get(cardKey(event)), saved => {
-      if (!isSameEvent(saved, event) || saved.status !== 'pending') {
+      if (!isSameEvent(saved, event) || (saved.status !== 'pending' &&
+          !(saved.status === 'conflict' && saved.reason === 'Офлайн-ответ относится к другому профилю.'))) {
         reply(false);
         return;
       }

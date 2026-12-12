@@ -1,5 +1,5 @@
 import { createServer } from 'node:http';
-import { createHash, timingSafeEqual } from 'node:crypto';
+import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 import { readFileSync, mkdirSync } from 'node:fs';
 import { access } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -277,8 +277,9 @@ staticFiles.set('/sw.js', {
 });
 
 class RequestError extends Error {
-  constructor(status, message) {
+  constructor(status, message, code) {
     super(message);
+    this.code = code;
     this.status = status;
   }
 }
@@ -334,6 +335,18 @@ async function readJson(request, maxBytes = 4096) {
   }
 }
 
+// Restored databases may retain both profile ID and sequence numbers.
+const serverGeneration = randomUUID();
+function attemptContext(profileId) {
+  return createHash('sha256').update(JSON.stringify([serverGeneration, profileId, course.version])).digest('hex');
+}
+
+async function attemptSnapshot() {
+  const context = { attemptRevisions: Object.create(null) };
+  const state = await progress.snapshot(context);
+  return { state, attemptContext: attemptContext(context.profileId), attemptRevisions: context.attemptRevisions };
+}
+
 async function recordAttempt(request) {
   const body = await readJson(request);
   if (!body || typeof body !== 'object' ||
@@ -352,17 +365,23 @@ async function recordAttempt(request) {
   }
   const evaluated = isCardText(answer, 240) ? assessCourseAnswer(exercise, answer) : null;
   if (!evaluated) throw new RequestError(400, 'Проверьте, что ответ заполнен полностью.');
+  const expectedProfile = progress.profileId?.() ?? await progress.attemptProfile();
+  const { attemptRevision } = body;
+  if (body.attemptContext !== attemptContext(expectedProfile) ||
+      !Number.isSafeInteger(attemptRevision) || attemptRevision < 0) {
+    throw new RequestError(409, 'Профиль или занятие изменились. Обновите страницу и проверьте задание.', 'stale_session');
+  }
   const { status, assessment } = evaluated;
   const correct = status === 'format' ? null : status === 'correct';
   if ((correct !== null || progress.answerAssessments) &&
-      !await progress.record({ requestId, exerciseId, mode, correct, activeAnswerMs, draft, assessment,
+      !await progress.record({ requestId, exerciseId, mode, correct, activeAnswerMs, draft, assessment, attemptRevision, expectedProfile,
         textAnswer: exercise.kind === 'input' ? answer : undefined })) {
     throw new RequestError(409, 'Это задание уже обновилось. Перезагрузите страницу.');
   }
   return {
     result: { correct, ...(status === 'format' ? { status } : { expected: exercise.answers[0],
       explanation: exercise.explanation, source: assessmentSources.get(exerciseId) }), ...(assessment ? { assessment } : {}) },
-    state: await progress.snapshot(),
+    ...await attemptSnapshot(),
   };
 }
 
@@ -416,6 +435,9 @@ async function localAnswerDraft(request) {
   if (version !== actualVersion) throw new RequestError(409, 'Редакция задания обновилась.');
   const binding = { mode, exerciseId, version };
   if (!saving) return { draft: store.get(binding), available: available() };
+  if (input.attemptContext !== attemptContext(profileId)) {
+    throw new RequestError(409, 'Профиль обновился. Перезагрузите страницу перед сохранением.', 'stale_session');
+  }
   if (!isCardRevision(revision) || !isUuid(writer) || (text !== null && (!isCardText(text, 240) || !text.length))) {
     throw new RequestError(400, 'Не удалось сохранить черновик.');
   }
@@ -489,9 +511,9 @@ async function offlineCardAction(request, path) {
   if (!Number.isFinite(date.getTime()) || date.toISOString() !== reviewedAt) {
     throw new RequestError(400, 'Укажите время офлайн-ответа в UTC.');
   }
-  if (progress.profileId() !== profileId) throw new RequestError(409, 'Офлайн-ответ относится к другому профилю.');
+  if (progress.profileId() !== profileId) throw new RequestError(409, 'Офлайн-ответ относится к другому профилю.', 'profile_changed');
   const receipt = progress.reviewOfflineCard({ requestId, batchId, profileId, cardId, rating, revision, contentVersion, reviewedAt });
-  if (!receipt) throw new RequestError(409, 'Версия карточки, время ответа или подготовленный набор изменились.');
+  if (!receipt) throw new RequestError(409, 'Версия карточки, время ответа или подготовленный набор изменились.', 'card_conflict');
   return receipt;
 }
 
@@ -2646,7 +2668,7 @@ const server = createServer(async (request, response) => {
     } else if (method === 'GET' && path === '/api/session') {
       const profileId = progress.profileId?.();
       json(response, 200, {
-        course: publicCourse(course), state: await progress.snapshot(),
+        course: publicCourse(course), ...await attemptSnapshot(),
         ...(profileId ? { profileId, learningEntry: progress.learningEntry() } : {}),
         ...(progress.lessonRouteProgress ? { guidedLessonIds: [...lessonRoutes.keys()] } : {}),
         ...(progress.answerDrafts ? { draftCourseVersion: course.version } : {}),
@@ -2794,7 +2816,7 @@ const server = createServer(async (request, response) => {
   } catch (error) {
     if (response.destroyed) return;
     if (error instanceof RequestError || error instanceof VoiceStreamError) {
-      json(response, error.status, { error: error.message });
+      json(response, error.status, { error: error.message, code: error.code });
     } else {
       console.error(error);
       json(response, 500, { error: 'Не удалось обработать запрос. Попробуйте ещё раз.' });

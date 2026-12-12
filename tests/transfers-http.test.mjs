@@ -7,6 +7,7 @@ import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { progressFilename } from '../lib/profile.mjs';
 import { launch } from '../scripts/qa-server.mjs';
+import { bindAttempt } from './fixtures/attempt.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const hour = 3600000;
@@ -57,7 +58,8 @@ test('Отложенная проверка открывается по срок
       ['introductions-affirmative', '大学生です'],
       ['introductions-question', 'ですか'],
     ]) {
-      const saved = await call(server, 'attempts', { exerciseId, mode: 'lesson', answer: value, requestId: randomUUID() });
+      const saved = await call(server, 'attempts',
+        await bindAttempt(server.url, { exerciseId, mode: 'lesson', answer: value, requestId: randomUUID() }));
       assert.equal(saved.status, 200);
       assert.equal(saved.data.result.correct, true);
     }
@@ -292,7 +294,8 @@ test('Отложенные проверки встречи и кафе деля�
     for (const [exerciseId, answer] of [
       ['introductions-topic', 'は'], ['introductions-affirmative', '大学生です'], ['introductions-question', 'ですか'],
     ]) {
-      assert.equal((await call(server, 'attempts', { exerciseId, mode: 'lesson', answer, requestId: randomUUID() })).status, 200);
+      const submission = await bindAttempt(server.url, { exerciseId, mode: 'lesson', answer, requestId: randomUUID() });
+      assert.equal((await call(server, 'attempts', submission)).status, 200);
     }
     assert.equal((await call(server, 'study-plan?mode=today', { minutes: 10 }, 'PUT')).status, 200);
 

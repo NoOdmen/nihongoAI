@@ -7,6 +7,7 @@ import { join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { pathToFileURL } from 'node:url';
 import { progressFilename } from '../lib/profile.mjs';
+import { submitAttempt } from './qa-attempt.mjs';
 import { launch } from './qa-server.mjs';
 
 const root = resolve(import.meta.dirname, '..');
@@ -47,7 +48,7 @@ async function api(segment, body) {
 
 async function seed(exerciseId, answer) {
   const requestId = randomUUID();
-  const data = await api('attempts', { requestId, exerciseId, answer, mode: 'lesson' });
+  const data = await submitAttempt(server.url, { requestId, exerciseId, answer, mode: 'lesson' });
   assert.equal(data.result.correct, false);
   return requestId;
 }

@@ -7,6 +7,7 @@ import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { progressFilename } from '../lib/profile.mjs';
 import { launch } from '../scripts/qa-server.mjs';
+import { bindAttempt } from './fixtures/attempt.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const lessonId = 'meeting-plans';
@@ -106,7 +107,8 @@ test('Четыре шага, сохранение места, повтор за�
     for (const [exerciseId, answer] of [
       ['meeting-plans-time', 'に'], ['meeting-plans-place', 'で'], ['meeting-plans-combine', 'にで'],
     ]) {
-      const { result } = await ok(server, 'attempts', { exerciseId, answer, mode: 'lesson', requestId: randomUUID() });
+      const { result } = await ok(server, 'attempts',
+        await bindAttempt(server.url, { exerciseId, answer, mode: 'lesson', requestId: randomUUID() }));
       assert.equal(result.correct, true);
     }
     assert.equal((await ok(server, 'transfers')).schedule.find(item => item.lessonId === lessonId).exerciseId, 'transfer-meeting-exhibition');

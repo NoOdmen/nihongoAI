@@ -7,6 +7,7 @@ import { join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { pathToFileURL } from 'node:url';
 import { progressFilename } from '../lib/profile.mjs';
+import { submitAttempt } from './qa-attempt.mjs';
 import { launch } from './qa-server.mjs';
 
 const root = resolve(import.meta.dirname, '..');
@@ -41,7 +42,7 @@ async function api(path, method = 'GET', body) {
 }
 
 async function record(exercise, answer = exercise.answers[0]) {
-  return api('attempts', 'POST', { exerciseId: exercise.id, mode: 'lesson', answer, requestId: randomUUID() });
+  return submitAttempt(server.url, { exerciseId: exercise.id, mode: 'lesson', answer, requestId: randomUUID() });
 }
 
 async function finishLesson(lesson) {

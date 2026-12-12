@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import test from 'node:test';
 import { launch } from '../scripts/qa-server.mjs';
+import { bindAttempt } from './fixtures/attempt.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const course = JSON.parse(await readFile(join(root, 'public', 'course.json'), 'utf8'));
@@ -49,7 +50,8 @@ test('Оценка времени Sensei ограничивает задания
     assert.deepEqual(await ok(server, 'progress/export'), original);
 
     for (const question of course.diagnostic.slice(0, short.steps[0].limit)) {
-      await ok(server, 'attempts', { requestId: randomUUID(), exerciseId: question.id, mode: 'diagnostic', answer: question.answers[0] });
+      await ok(server, 'attempts', await bindAttempt(server.url,
+        { requestId: randomUUID(), exerciseId: question.id, mode: 'diagnostic', answer: question.answers[0] }));
     }
     for (const remaining of [0, 1]) {
       const exhausted = await ok(server, endpoint + '?minutes=5&remaining=' + remaining);
@@ -61,7 +63,8 @@ test('Оценка времени Sensei ограничивает задания
     const replanned = await ok(server, endpoint + '?minutes=10&remaining=2');
     assert.deepEqual(replanned.steps.map(({ kind, minutes, limit }) => [kind, minutes, limit]), [['diagnostic', 2, 1]]);
     const question = course.lessons[0].exercises[0];
-    await ok(server, 'attempts', { requestId: randomUUID(), exerciseId: question.id, mode: 'lesson', answer: question.answers[0] });
+    await ok(server, 'attempts', await bindAttempt(server.url,
+      { requestId: randomUUID(), exerciseId: question.id, mode: 'lesson', answer: question.answers[0] }));
     const smallLesson = await ok(server, endpoint + '?minutes=5');
     assert.deepEqual(smallLesson.steps.map(({ kind, minutes, exerciseId, lessonId }) => [kind, minutes, exerciseId, lessonId]),
       [['exercise', 2, course.lessons[0].exercises[1].id, course.lessons[0].id]]);

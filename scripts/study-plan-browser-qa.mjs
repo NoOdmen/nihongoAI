@@ -317,9 +317,15 @@ try {
   const queuedResults = await page.evaluate(async exerciseIds => {
     const results = [];
     for (const exerciseId of exerciseIds) {
+      const sessionResponse = await fetch('/api/session');
+      if (!sessionResponse.ok) throw new Error('GET /api/session: ' + sessionResponse.status);
+      const session = await sessionResponse.json();
       const response = await fetch('/api/attempts', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ exerciseId, mode: 'lesson', answer: 'んんん', requestId: crypto.randomUUID() }),
+        body: JSON.stringify({
+          exerciseId, mode: 'lesson', answer: 'んんん', requestId: crypto.randomUUID(),
+          attemptContext: session.attemptContext, attemptRevision: session.attemptRevisions[exerciseId] ?? 0,
+        }),
       });
       results.push(response.ok && (await response.json()).result.correct === false);
     }

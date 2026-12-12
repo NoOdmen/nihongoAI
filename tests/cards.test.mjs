@@ -11,6 +11,7 @@ import { newSchedule, reviewSchedule } from '../lib/fsrs.mjs';
 import { openProgress } from '../lib/progress.mjs';
 import { progressFilename } from '../lib/profile.mjs';
 import { launch } from '../scripts/qa-server.mjs';
+import { bindAttempt } from './fixtures/attempt.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const cardId = 'card-introductions-topic';
@@ -37,7 +38,8 @@ test('карточка ждёт явной оценки и сохраняет о
   try {
     server = await launch(root, data);
     assert.deepEqual((await get(server, 'cards')).cards, []);
-    const record = (mode, answer) => post(server, 'attempts', { requestId: randomUUID(), exerciseId, mode, answer });
+    const record = async (mode, answer) => post(server, 'attempts',
+      await bindAttempt(server.url, { requestId: randomUUID(), exerciseId, mode, answer }));
     const wrong = await record('lesson', 'を');
     assert.deepEqual(wrong.body.state.pending, [exerciseId]);
     assert.deepEqual((await get(server, 'cards')).cards, []);
@@ -128,7 +130,8 @@ test('конкурентное исправление меняет срок, с�
   let server;
   try {
     server = await launch(root, data);
-    const attempt = await post(server, 'attempts', { requestId: randomUUID(), exerciseId, mode: 'lesson', answer: 'は' });
+    const attempt = await post(server, 'attempts',
+      await bindAttempt(server.url, { requestId: randomUUID(), exerciseId, mode: 'lesson', answer: 'は' }));
     assert.equal(attempt.status, 200);
     const [{ dueAt, contentVersion }] = (await get(server, 'cards')).cards;
     const initialRequestId = randomUUID();

@@ -70,7 +70,7 @@ function lessonStepList(step) {
   ).join('')}</ol>`;
 }
 
-export function mountLessonRoute(root, { lesson, part, resume, profileId, request, escape, glossaryButton, feedbackSource,
+export function mountLessonRoute(root, { lesson, part, resume, profileId, attemptContext, request, escape, glossaryButton, feedbackSource,
   profileChanged, updateState, onAnswer }) {
   const params = new URLSearchParams({ lesson: lesson.id, part });
   const path = 'lesson-route?' + params;
@@ -308,7 +308,7 @@ export function mountLessonRoute(root, { lesson, part, resume, profileId, reques
     if (questionKey !== sharedQuestion) {
       sharedDraft?.close();
       sharedQuestion = questionKey;
-      sharedDraft = questionKey ? createAnswerDraft({ profileId, mode: part === 'main' ? 'guided' : 'guided-delayed',
+      sharedDraft = questionKey ? createAnswerDraft({ profileId, attemptContext, mode: part === 'main' ? 'guided' : 'guided-delayed',
         lessonId: lesson.id, exerciseId: view.data.content.question.id, version: view.data.version }, request, view.draft) : null;
     }
     if (field && sharedDraft) {

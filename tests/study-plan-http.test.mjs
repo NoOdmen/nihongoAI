@@ -10,6 +10,7 @@ import { loadCourse } from '../lib/course.mjs';
 import { loadRecoveryEditions } from '../lib/recovery-editions.mjs';
 import { loadSourceRegistry } from '../lib/source-registry.mjs';
 import { launch } from '../scripts/qa-server.mjs';
+import { bindAttempt } from './fixtures/attempt.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 
@@ -33,7 +34,8 @@ test('план адаптируется к диагностике, ошибка�
     return response.body;
   };
   const record = async (exerciseId, mode, answer) => {
-    const response = await json(server.url, 'attempts', 'POST', { exerciseId, mode, answer, requestId: randomUUID() });
+    const response = await json(server.url, 'attempts', 'POST',
+      await bindAttempt(server.url, { exerciseId, mode, answer, requestId: randomUUID() }));
     assert.equal(response.status, 200, JSON.stringify(response.body));
     return response.body;
   };
@@ -100,7 +102,8 @@ test('после трёх уроков новые карточки доступ�
     const { profileId } = await request('session');
     for (const [mode, questions] of [['diagnostic', course.diagnostic], ['lesson', course.lessons.flatMap(lesson => lesson.exercises)]]) {
       for (const { id, answers } of questions) {
-        const { result } = await request('attempts', 'POST', { exerciseId: id, mode, answer: answers[0], requestId: randomUUID() });
+        const { result } = await request('attempts', 'POST',
+          await bindAttempt(server.url, { exerciseId: id, mode, answer: answers[0], requestId: randomUUID() }));
         assert.equal(result.correct, true);
       }
     }
@@ -184,9 +187,9 @@ test('Сегодня после очереди продолжает оценку
     assert.deepEqual((await request('study-plan')).steps[0], initialStep);
     assert.deepEqual((await request('sensei-session?minutes=10')).steps[0], initialStep);
 
-    await request('attempts', 'POST', {
+    await request('attempts', 'POST', await bindAttempt(server.url, {
       exerciseId: 'diagnostic-introductions', mode: 'diagnostic', answer: 'を・です', requestId: randomUUID(),
-    });
+    }));
     const intro = await request(recovery);
     const opened = await perform(intro, 'start', { level: 'N5', topicId });
     const resumedPlan = await today();

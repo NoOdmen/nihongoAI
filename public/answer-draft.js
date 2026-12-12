@@ -19,7 +19,8 @@ export function createAnswerDraft(binding, request, legacyText = '') {
   const key = JSON.stringify(['nihongo-answer-draft', profileId, mode, exerciseId]);
   const cached = storageGet(key);
   const sameVersion = cached?.version === version && typeof cached.text === 'string';
-  const endpoint = 'answer-draft?' + new URLSearchParams(binding);
+  const { attemptContext, ...query } = binding;
+  const endpoint = 'answer-draft?' + new URLSearchParams(query);
   let text = sameVersion ? cached.text : legacyText;
   let revision = sameVersion ? cached.revision : null;
   let generation = sameVersion ? cached.generation : null;
@@ -31,6 +32,7 @@ export function createAnswerDraft(binding, request, legacyText = '') {
   let conflict = false;
   let answeredElsewhere = false;
   let disconnected = false;
+  let stale = false;
   let saving = false;
   let loading = false;
   let composing = false;
@@ -48,7 +50,7 @@ export function createAnswerDraft(binding, request, legacyText = '') {
   function render() {
     if (!elements?.field.isConnected || accepted) return;
     const { status, details, previous, keep, use, reload } = elements;
-    const message = answeredElsewhere ? 'Ответ уже принят в другом окне. Откройте текущий шаг.' :
+    const message = stale ? 'Профиль обновился. Скопируйте ответ и обновите страницу.' : answeredElsewhere ? 'Ответ уже принят в другом окне. Откройте текущий шаг.' :
       conflict ? 'Черновик изменился в другом окне или задании.' : saving ? 'Сохраняем черновик…' :
       text ? dirty || disconnected ? local ? 'Черновик сохранён в этом браузере.' : 'Черновик находится в этом окне.'
         : 'Черновик сохранён в общем профиле.' : '';
@@ -125,7 +127,7 @@ export function createAnswerDraft(binding, request, legacyText = '') {
 
   async function save() {
     clearTimeout(timer);
-    if (!dirty || saving || conflict || answeredElsewhere || accepted || revision === null) return;
+    if (stale || !dirty || saving || conflict || answeredElsewhere || accepted || revision === null) return;
     saving = true;
     const sent = text;
     render();
@@ -133,7 +135,7 @@ export function createAnswerDraft(binding, request, legacyText = '') {
     try {
       const { draft } = await request('answer-draft', {
         method: 'PUT', keepalive: true, headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...binding, revision, text: sent || null, writer }),
+        body: JSON.stringify({ ...query, attemptContext, revision, text: sent || null, writer }),
       });
       if (accepted || answeredElsewhere) return;
       if (remote && draft.revision < remote.revision) {
@@ -147,7 +149,8 @@ export function createAnswerDraft(binding, request, legacyText = '') {
       disconnected = false;
       if (!closed || storageGet(key)?.text === text) cache();
     } catch (error) {
-      reread = error.status === 409;
+      stale = error.code === 'stale_session';
+      reread = !stale && error.status === 409;
       disconnected = true;
     } finally {
       saving = false;
