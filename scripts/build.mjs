@@ -6,6 +6,7 @@ import { recoveryTextFiles, recoveryVoiceFiles } from '../lib/recovery-editions.
 import { recoveryKanaIndependentFile } from '../lib/recovery-kana-independent.mjs';
 import { recoveryGuidedInputFile } from '../lib/recovery-practice.mjs';
 import { recoveryTransferFiles } from '../lib/recovery-transfer.mjs';
+import { lessonSoundFiles } from '../lib/lesson-pronunciation.mjs';
 import { wishesFiles } from '../lib/wishes-bank.mjs';
 
 const root = resolve(import.meta.dirname, '..');
@@ -25,6 +26,9 @@ const files = [
   'lib/coverage-external-practice.mjs', 'knowledge/external-practice.json',
   'lib/skill-progress.mjs', 'lib/study-activity.mjs', 'lib/study-pace.mjs', 'lib/n5-workload.mjs',
   'lib/foundations-course.mjs', 'knowledge/foundations.json', 'knowledge/foundations-reading.json', 'knowledge/transfers.json',
+  'lib/lesson-preparation.mjs', 'public/lesson-preparation.js',
+  'lib/lesson-pronunciation.mjs', 'public/lesson-pronunciation.js', 'public/lesson-sound.js',
+  'public/audio/lesson-recordings.bin', ...lessonSoundFiles.map(file => 'knowledge/' + file),
   'lib/lesson-route-flow.mjs', 'lib/lesson-routes.mjs', 'lib/lesson-route-progress.mjs', 'knowledge/lesson-routes.json',
   'lib/recovery-bank.mjs', 'lib/recovery-flow.mjs', 'lib/recovery-progress.mjs', 'lib/lesson-audio.mjs', 'lib/recovery-editions.mjs',
   'lib/recovery-next-step.mjs',

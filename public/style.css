@@ -260,6 +260,37 @@ textarea#answer { font: inherit; resize: vertical; }
 .lesson-route-card { padding: .85rem; border: 1px solid var(--line); border-radius: .7rem; }
 .lesson-route-card h3 { margin-bottom: .35rem; padding-top: .13rem; }
 .lesson-route-example { margin-top: .7rem; padding: .6rem .75rem; border-radius: .55rem; background: #f5f2e9; }
+.lesson-sound-token { display: inline; }
+.lesson-sound-trigger {
+  border-radius: .16em; text-decoration: underline dotted; text-underline-offset: .2em;
+  cursor: pointer; user-select: text;
+}
+.lesson-sound-trigger[aria-expanded="true"] { background: var(--mint); }
+.lesson-sound-control {
+  display: inline-flex; flex-wrap: wrap; align-items: center; gap: .25rem .55rem;
+  max-inline-size: 100%; margin-inline: .35rem; vertical-align: middle; user-select: none;
+}
+.lesson-sound-play {
+  min-block-size: 44px; max-inline-size: 100%; padding: .38rem .65rem;
+  white-space: normal; text-align: center; overflow-wrap: anywhere;
+}
+.lesson-sound-play::before { content: attr(data-lesson-label); }
+.lesson-sound-status {
+  max-inline-size: 100%; color: var(--muted); font-size: .79rem; line-height: 1.3; overflow-wrap: anywhere;
+}
+.lesson-sound-status[data-lesson-status=""] { display: none; }
+.lesson-sound-status::before { content: attr(data-lesson-status); }
+.lesson-sound-popup {
+  position: fixed; z-index: 20; display: grid; gap: .45rem;
+  inline-size: max-content; max-inline-size: min(17rem, calc(100vw - 1rem));
+  max-block-size: calc(100dvh - 1rem); overflow: auto; padding: .65rem .8rem;
+  border: 1px solid var(--pine); border-radius: .65rem; background: var(--surface); color: var(--ink);
+  box-shadow: 0 .45rem 1.4rem #17291a30; font: 1rem/1.35 "Segoe UI", system-ui, sans-serif; text-align: start;
+}
+.lesson-sound-popup[hidden] { display: none; }
+.lesson-sound-popup .lesson-sound-control { margin: 0; }
+.lesson-sound-reading { overflow-wrap: anywhere; }
+.lesson-sound-reading::before { content: attr(data-lesson-display-reading); }
 .recovery-glossary-token { white-space: nowrap; }
 .recovery-glossary-word {
   padding: 0 .1em; border: 0; border-radius: .2em; background: var(--mint); color: var(--pine-dark);
@@ -277,9 +308,55 @@ textarea#answer { font: inherit; resize: vertical; }
   border: 1px solid #a7b3a5; border-radius: .6rem; color: var(--ink); background: white; font: inherit;
 }
 textarea#lesson-route-answer { resize: vertical; }
+.lesson-preparation { max-width: 47rem; }
+.lesson-preparation > :is(p, .feedback, .lesson-preparation-card, form) { margin-block-start: .7rem; }
+.lesson-preparation-edition { padding-inline-start: .7rem; border-inline-start: 2px solid var(--sakura-ink); }
+.lesson-preparation-card { display: grid; gap: .75rem; }
+.lesson-preparation-card .lesson-route-example { margin-block-start: 0; }
+.lesson-preparation-word p + p { margin-block-start: .3rem; }
+.lesson-preparation-item { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .65rem; }
+.lesson-preparation-item .lesson-sound-control { margin: 0; }
+.lesson-preparation-kanji {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: .55rem; margin: 0; padding: 0; list-style: none;
+}
+.lesson-preparation-kanji li {
+  min-width: 0; padding: .6rem .7rem; border: 1px solid var(--line); border-radius: .55rem;
+}
+.lesson-preparation-character { font-size: 1.4rem; }
+.lesson-preparation-choices { display: grid; gap: .45rem; max-width: 33rem; }
+.lesson-preparation-choices legend { padding: 0 0 .4rem; }
+.lesson-preparation-choices label {
+  display: flex; align-items: start; gap: .5rem; min-height: 44px;
+  padding: .6rem .75rem; border: 1px solid var(--line); border-radius: .55rem;
+}
+.lesson-preparation-choices label:has(input:checked) { border-color: var(--pine-dark); background: var(--mint); }
+.lesson-preparation-choices input { flex: none; margin-block-start: .26rem; accent-color: var(--pine-dark); }
+.lesson-preparation-answer { display: block; max-width: 35rem; }
+.lesson-preparation-answer input {
+  display: block; width: 100%; min-height: 46px; margin-block-start: .35rem; padding: .45rem .7rem;
+  border: 1px solid #a7b3a5; border-radius: .6rem; color: var(--ink); background: white; font: inherit;
+}
+.lesson-preparation-audio { display: grid; justify-items: start; gap: .3rem; margin-block-start: .75rem; }
+.lesson-preparation-actions:empty { display: none; }
+.lesson-preparation-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; }
+.lesson-preparation-stats div, .lesson-preparation-confirm {
+  padding: .65rem .8rem; border: 1px solid var(--line); border-radius: .55rem; background: var(--paper);
+}
+.lesson-preparation-stats dt { font-weight: 650; }
+.lesson-preparation-stats dd { margin-inline-start: 0; }
+.lesson-preparation-confirm { margin-block-start: .75rem; }
+.lesson-preparation-confirm p { margin-block-start: .45rem; }
+@media (max-width: 24rem) {
+  .lesson-preparation .actions .button { width: 100%; text-align: center; white-space: normal; }
+}
 #particle-practice { max-width: 46rem; }
 #wishes { max-width: 47rem; }
 #wishes > p, #wishes .wishes-question, #wishes .feedback, #wishes form { margin-block-start: .7rem; }
+.wishes-vocabulary { margin-block: 1rem; }
+.wishes-vocabulary summary { color: var(--pine-dark); font-weight: 650; cursor: pointer; padding-block: .65rem; }
+.wishes-vocabulary .lesson-route-card { margin-block-start: .65rem; }
+.wishes-vocabulary .lesson-route-card p + p { margin-block-start: .35rem; }
 .wishes-ja { white-space: pre-wrap; }
 .wishes-audio { max-width: 24rem; margin: .75rem 0 0; }
 .wishes-audio audio { display: block; width: 100%; margin: .3rem 0; }

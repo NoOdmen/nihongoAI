@@ -1,6 +1,7 @@
 import { mountAnswerTimer } from './answer-timer.js';
 import { createAnswerDraft } from './answer-draft.js';
 import { assessmentDetails } from './answer-assessment.js';
+import { lessonAudioButton, lessonText } from './lesson-sound.js';
 
 const stages = [
   { title: 'Слова', steps: ['words', 'words-check'] },
@@ -126,11 +127,16 @@ export function mountLessonRoute(root, { lesson, part, resume, profileId, attemp
       ? `<ruby>${escape(token.text)}<rt>${escape(token.reading)}</rt></ruby>` : escape(token.text)).join('');
   }
 
-  function example(key, tokens, translation, knownIds, contextLabel = '') {
+  function studyPhrase(tokens, revealed, knownIds, sentence, reading) {
+    const text = tokens.map(token => token.text).join('');
+    return lessonText(text, { html: phrase(tokens, revealed, knownIds), sentence, reading });
+  }
+
+  function example(key, tokens, translation, knownIds, contextLabel = '', wordReading) {
     const demand = view.data.mode === 'on-demand';
     const revealed = view.revealed.has(key);
-    return `<div class="lesson-route-example">
-      <p class="utterance-ja" lang="ja" data-glossary-text>${phrase(tokens, revealed, knownIds)}</p>
+    return `<div class="lesson-route-example" data-lesson-sound-zone>
+      <p class="utterance-ja" lang="ja" data-glossary-text>${studyPhrase(tokens, revealed, knownIds, !wordReading, wordReading)}${wordReading ? lessonAudioButton(contextLabel, wordReading) : ''}</p>
       <p class="translation" id="lesson-route-translation-${escape(key)}" data-glossary-text${demand && !revealed ? ' hidden' : ''}>${escape(translation)}</p>
       ${demand ? `<button class="lesson-route-reveal" type="button" data-route-reading="${escape(key)}"
         aria-expanded="${revealed}" aria-controls="lesson-route-translation-${escape(key)}"${contextLabel ?
@@ -147,8 +153,9 @@ export function mountLessonRoute(root, { lesson, part, resume, profileId, attemp
       const demand = view.data.mode === 'on-demand';
       const revealed = view.revealed.has(card.id);
       const tokens = card.tokens ?? termTokens(card.term, card.reading, card.id);
-      return `<li class="lesson-route-card">
-        <h3 lang="ja" data-glossary-text>${phrase(tokens, revealed, localKnown)}</h3>
+      return `<li class="lesson-route-card" data-lesson-sound-zone>
+        <h3 lang="ja" data-glossary-text>${studyPhrase(tokens, revealed, localKnown, false, card.reading)}
+          ${lessonAudioButton(card.term, card.reading)}</h3>
         <p data-glossary-text>${escape(card.meaning)}</p>
         ${(demand ? revealed : !localKnown.has(card.id) || view.data.mode === 'always') && card.term !== card.reading ?
           `<p class="meta" lang="ja" data-glossary-text>${escape(card.reading)}</p>` : ''}
@@ -167,11 +174,12 @@ export function mountLessonRoute(root, { lesson, part, resume, profileId, attemp
       const character = { text: card.character, reading: card.reading, wordId: card.wordId, known: card.known };
       const localKnown = new Set(known);
       if (card.known) localKnown.add(card.wordId);
-      return `<li class="lesson-route-card">
-        <h3 lang="ja" data-glossary-text>${phrase([character], revealed, localKnown)}</h3>
+      return `<li class="lesson-route-card" data-lesson-sound-zone>
+        <h3 lang="ja" data-glossary-text>${studyPhrase([character], revealed, localKnown, false, card.reading)}
+          ${lessonAudioButton(card.character, card.reading, 'kanji')}</h3>
         <p>${escape(card.meaning)}</p>
         ${!demand || revealed ? `<p class="meta">Чтение здесь <span lang="ja">${escape(card.reading)}</span></p>` : ''}
-        ${example(card.id, tokens, card.wordMeaning ?? card.meaning, localKnown, card.term)}
+        ${example(card.id, tokens, card.wordMeaning ?? card.meaning, localKnown, card.term, card.wordReading)}
       </li>`;
     });
     return `<ul class="lesson-route-cards">${cards.join('')}</ul>
@@ -244,7 +252,7 @@ export function mountLessonRoute(root, { lesson, part, resume, profileId, attemp
     if (step === 'intro') return `<p>${escape(content.context)}</p>${advance('Начать урок')}`;
     if (step === 'words') return words(content, known);
     if (step === 'kanji') return kanji(content, known);
-    if (step === 'grammar') return `<p class="lesson-route-explanation">${escape(content.explanation)}</p>
+    if (step === 'grammar') return `<p class="lesson-route-explanation" data-lesson-sound-zone>${lessonText(content.explanation, { sentence: false })}</p>
       ${example('grammar', content.example, content.translation, known)}
       <div class="actions">${action('advance', 'Попробовать')}${glossaryButton()}</div>`;
     if (step === 'complete' || step === 'delayed-complete') return completed(progress);
@@ -279,6 +287,14 @@ export function mountLessonRoute(root, { lesson, part, resume, profileId, attemp
   function render(focus) {
     if (!current()) return;
     root.setAttribute('aria-busy', String(view.busy));
+    const goal = root.previousElementSibling?.querySelector('.subheading');
+    if (goal) {
+      const learn = ['intro', 'words', 'kanji', 'grammar'].includes(view.data?.step);
+      if (goal.hasAttribute('data-lesson-sound-zone') !== learn) {
+        goal.toggleAttribute('data-lesson-sound-zone', learn);
+        goal.innerHTML = learn ? lessonText(lesson.goal, { sentence: false }) : escape(lesson.goal);
+      }
+    }
     const error = `<p class="form-error" id="lesson-route-error" role="alert" tabindex="-1"${view.error ? '' : ' hidden'}>${escape(view.error)}</p>`;
     const format = view.format ? `<div id="lesson-route-format" class="rule" role="status" tabindex="-1">
       <strong>Проверьте запись</strong>${assessmentDetails(view.format, escape)}</div>` : '';

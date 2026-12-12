@@ -14181,7 +14181,7 @@
         {
           "version": "library-grammar-v1",
           "locator": "knowledge/library-grammar.json",
-          "sha256": "265c3a0ab0b1c2dfcec838c9d7cfb8d426e11967906dd414ea57bc3cc810bfa5",
+          "sha256": "5a666c372c30e568f99e1acd581c6e854c73398a426ecdbcc0e87bc25525b217",
           "rights": {
             "status": "approved",
             "study": true,
@@ -14202,7 +14202,7 @@
                     "kind": "json-pointer",
                     "pointer": "/notes"
                   },
-                  "sha256": "40ddbd16bc3471a4a1fbc27b11fbab902f4b147658b54548921317cc84bb360b"
+                  "sha256": "bc189ad0b5da1d1926396b5bfe2a6111d8780ecbea7424b8d5a34f63dfc823ab"
                 }
               ]
             }
@@ -17683,6 +17683,648 @@
                     "pointer": "/items/29"
                   },
                   "sha256": "93b0daa99cefb59263e4dc3aad8bfad58f4c2cf2df451ba0cd1498a4eac4199e"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-lesson-readings",
+      "title": "Чтения диалогов и примеров",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "lesson-readings-v1",
+          "locator": "knowledge/lesson-readings.json",
+          "sha256": "61834ef36ce1779fdf82985576f8b6d53206a4fb98d011427610339972e85966",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": false,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "pronunciation",
+              "title": "Чтения диалогов и примеров",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "lines",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/lines"
+                  },
+                  "sha256": "1e23f1d455c5a0d7c5b52032647b8dcc502f27b54c63f04b5bae5f061a02348b"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-lesson-readings-n5a",
+      "title": "Чтения примеров N5, часть 1",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "lesson-readings-n5a-v1",
+          "locator": "knowledge/lesson-readings-n5a.json",
+          "sha256": "78748dcf471014a325e40c5eff631dc2fd71c3ca2d1067efad9366ddfba4d6c8",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": false,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "pronunciation",
+              "title": "Чтения примеров N5, часть 1",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "lines",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/lines"
+                  },
+                  "sha256": "b98fddbe52a52f6b12ff70937322abcdda6afa2f2d0855a4c183077041120749"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-lesson-readings-n5b",
+      "title": "Чтения примеров N5, часть 2",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "lesson-readings-n5b-v1",
+          "locator": "knowledge/lesson-readings-n5b.json",
+          "sha256": "7fcd37e06c948499b397a7a3c50ecd18ecd896fed56aa408ce19cf580761b2fe",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": false,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "pronunciation",
+              "title": "Чтения примеров N5, часть 2",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "lines",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/lines"
+                  },
+                  "sha256": "89f29ea79671ae851dd7ea9f9f37e34bbc7858473d209e863269400a06d9f704"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-lesson-readings-n4",
+      "title": "Чтения примеров N4",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "lesson-readings-n4-v1",
+          "locator": "knowledge/lesson-readings-n4.json",
+          "sha256": "5c45bc9ac8cd2e63b3ee44b594c4020f325e3e25f292c1a7e56ab7b111cdcfa7",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": false,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "pronunciation",
+              "title": "Чтения примеров N4",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "lines",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/lines"
+                  },
+                  "sha256": "2f7e2020210fafd0b236222d3f06fe2dd41ae9c6ce01f07c3c7c0a242290bc6b"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-lesson-readings-advanced",
+      "title": "Чтения доступных примеров старших уровней",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "lesson-readings-advanced-v1",
+          "locator": "knowledge/lesson-readings-advanced.json",
+          "sha256": "ca0b083b2409136a22ccab35248c79c6d911e3e5491cced6f03f75661adb8e52",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": false,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "pronunciation",
+              "title": "Чтения доступных примеров старших уровней",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "lines",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/lines"
+                  },
+                  "sha256": "35c3633ec259be2f63e8b205b7e00650cd62684af5cc5ed18d939627611403f1"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-lesson-readings-help",
+      "title": "Чтения пояснений к практике",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "lesson-readings-help-v1",
+          "locator": "knowledge/lesson-readings-help.json",
+          "sha256": "abb39603639384229467a2870ae53e59e0003e50dd756ef605ae0fcfb7abf42b",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": false,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "pronunciation",
+              "title": "Чтения пояснений к практике",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "lines",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/lines"
+                  },
+                  "sha256": "b444f0db2362feb70d43464210193c3b98b08f63f3cc578519281bab89e51ac4"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-wishes-words",
+      "title": "Слова и кандзи в теме желаний и цели движения",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "wishes-words-v1",
+          "locator": "knowledge/wishes-words.json",
+          "sha256": "a8c169212cce02d27ec3b467a7ac6dfea2216b827aaa1ce39b432532f918b968",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": false,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "pronunciation",
+              "title": "Слова и кандзи в теме желаний и цели движения",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "cards",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/cards"
+                  },
+                  "sha256": "ee0c61b39a6f03c4f74d1404be425794dce345ac9e04042dac10cd4bc200ff20"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-lesson-recordings",
+      "title": "Записи для прослушивания слов и предложений",
+      "owner": "Проект NihongoAI, синтез VOICEVOX Nemo",
+      "format": "json",
+      "editions": [
+        {
+          "version": "lesson-recordings-v1",
+          "locator": "knowledge/lesson-recordings.json",
+          "sha256": "56aab12fce3d2e660190d172f511fc0fbd8c2985e89b8302e4e05d075ee1e131",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские задания NihongoAI. Озвучка VOICEVOX Nemo 0.26.0, стиль 10005, для прослушивания с указанием авторства. https://voicevox.hiroshiba.jp/nemo/term/",
+            "study": true,
+            "assessment": false,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "pronunciation",
+              "title": "Записи для прослушивания слов и предложений",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recordings",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/recordings"
+                  },
+                  "sha256": "4af1068b17b32ee55732e7d75f37f2ca23bb19e1c34f55d93ed7e9f872698884"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n4-minna-16-listening",
+      "title": "Слух · Связь действий и признаков I/2 16",
+      "owner": "Проект NihongoAI, синтез VOICEVOX Nemo",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n4-minna-16-listening-v1",
+          "locator": "knowledge/recovery-n4-minna-16-listening.json",
+          "sha256": "817e1f71d7360bbda45875d966047a9e474e7573303935a1b4df504ed61fb7fe",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские задания NihongoAI. Озвучка VOICEVOX Nemo 0.26.0, стили 10005 и 10001, для прослушивания с указанием авторства. https://voicevox.hiroshiba.jp/nemo/term/",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "Слух · Связь действий и признаков I/2 16 · N4",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "listen-minna-16-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "d34ac31b2e752002d6f5614962c9ef8afe4006babbd43c38d3d4e4363e9da425"
+                },
+                {
+                  "id": "listen-minna-16-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "51b6c1e82087d481b940ce7c4d3e4cddcdd475ec1a6aa058aea2e4a504193762"
+                },
+                {
+                  "id": "listen-minna-16-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "0ca2f7c8e2c623e15c6e9c67534742065908b4312174ac823d7f9e93df4ba2ab"
+                },
+                {
+                  "id": "listen-minna-16-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "fb41d8cefe4a6f6798e792f28a8ae1edc749b84a6787dcdfe19be81e6eafd9dd"
+                },
+                {
+                  "id": "practice-n4-minna-16-listening",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "cfa284c3a727b3ee43bfc520be6611f15c5866b41e2b8dca4d245cc1db59d4f7"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n4-minna-16-speaking",
+      "title": "Речь · Связь действий и признаков I/2 16",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n4-minna-16-speaking-v1",
+          "locator": "knowledge/recovery-n4-minna-16-speaking.json",
+          "sha256": "a36932761c34b4bb732ae1d5758164ef6622f030f98aae62cef061e6539eeed3",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "Речь · Связь действий и признаков I/2 16 · N4",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "speak-minna-16-mail",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "7cb5ea55d19da3052fe1f53c4be376e9101bd471d4e07403bbb0ea9448c5cf86"
+                },
+                {
+                  "id": "speak-minna-16-homework",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "894e57f77523737155e21dc1fc35a9ca6293ebfe6289108e1c96394c78c074a0"
+                },
+                {
+                  "id": "speak-minna-16-car-door",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "88b6650a2e45f2b8ff1823841e767003afa98c3021c8a9a68ea3500a3c3186e0"
+                },
+                {
+                  "id": "speak-minna-16-coffee-shop",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "0adcf194edcb8dbecc7352dcdf0127b70fac544562954c01f3e196fddaee5b7e"
+                },
+                {
+                  "id": "practice-minna-speak-16-sequences",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "eaefa71b04bcabcc05f01a3a32bc7b11378227c0bc5e62ee3bd4572f13dbc23c"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-lesson-readings-16-listening",
+      "title": "Чтения пояснений к аудированию I/2 16",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "lesson-readings-16-listening-v1",
+          "locator": "knowledge/lesson-readings-16-listening.json",
+          "sha256": "195efe0a16700c29751054097c69fecbdc860d85d04e556634d52eba62187b73",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": false,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "pronunciation",
+              "title": "Чтения пояснений к аудированию I/2 16",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "lines",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/lines"
+                  },
+                  "sha256": "452ebb973531c797b0537ebcbedee829ff82216ffb59231492f617af4a414618"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-lesson-readings-16-speaking",
+      "title": "Чтения пояснений к говорению I/2 16",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "lesson-readings-16-speaking-v1",
+          "locator": "knowledge/lesson-readings-16-speaking.json",
+          "sha256": "84503ddcdd27f23b722694383ce95c69a46c4749c4f8cdbbf05fb4fc95b67221",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": false,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "pronunciation",
+              "title": "Чтения пояснений к говорению I/2 16",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "lines",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/lines"
+                  },
+                  "sha256": "7fbdb1aaf130328789c25bf32ac0308e778d5d89dfce86cdd6daad930c26ec23"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-minna-14-words",
+      "title": "Слова и знаки в просьбах и описаниях действий I/2 14",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "minna-14-words-v1",
+          "locator": "knowledge/minna-14-words.json",
+          "sha256": "02999d17b910502913580da40bc5f757d621d4782c5d19be071dcd94a3fe9250",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": false,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "pronunciation",
+              "title": "Слова и знаки в просьбах и описаниях действий I/2 14",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "cards",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/cards"
+                  },
+                  "sha256": "e8f52385c89dcd152837142f45245b9579155b06f0af7813b4e59b7f311beebc"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-minna-15-words",
+      "title": "Слова и знаки в правилах и описаниях состояния I/2 15",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "minna-15-words-v1",
+          "locator": "knowledge/minna-15-words.json",
+          "sha256": "b1367a28e74241290a2bcf1ef1b6889060d9956d45c3dd64d1776c9ab593ffce",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": false,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "pronunciation",
+              "title": "Слова и знаки в правилах и описаниях состояния I/2 15",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "cards",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/cards"
+                  },
+                  "sha256": "263a104d87f08d91ab5d1de57d7f9dc6bf05a4fe49025f1c43271df13d135b3b"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-minna-16-words",
+      "title": "Слова и знаки для последовательности действий и описания признаков I/2 16",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "minna-16-words-v1",
+          "locator": "knowledge/minna-16-words.json",
+          "sha256": "f596a8c583d6268c3905e315e1013b26843cd40316ff1d05137caad74727d904",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": false,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "pronunciation",
+              "title": "Слова и знаки для последовательности действий и описания признаков I/2 16",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "cards",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/cards"
+                  },
+                  "sha256": "9f8ff252ac2fa623d9bcafe0be734f1b7a7d168ea7bf9187332a0ad0ec3f534c"
                 }
               ]
             }
