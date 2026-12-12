@@ -78,6 +78,7 @@ let annotationWorkspace;
 let glossaryView;
 let readingSelection;
 let libraryQuestion;
+let libraryAudio;
 let planView;
 let planDurationRequest;
 let learningEntryView;
@@ -1681,6 +1682,7 @@ function render(focus = true) {
   cardsView?.timer?.close();
   closeGlossary(false);
   closeLibraryQuestion(false);
+  stopLibraryAudio();
   closeAnnotationEditor(false);
   knowledgeLibrary?.annotationRequest?.abort();
   knowledgeLibrary?.exercises?.controller?.abort();
@@ -3939,6 +3941,17 @@ function libraryGrammar(notes, cached, openId) {
   </details>`;
 }
 
+function libraryAudioControls(audio) {
+  if (!audio || !['recording', 'synthetic'].includes(audio.kind)) return '';
+  return `<div class="library-audio" data-library-audio${navigator.onLine ? '' : ' hidden'}>
+    <p><strong>${cardText(audio.label)}</strong></p>
+    <p class="meta">${audio.kind === 'synthetic' ? 'Синтезированная озвучка' : 'Запись'} · ${cardText(audio.author)}
+      · ${formatStudyDuration(audio.durationMs)}</p>
+    <button class="button outline" type="button" data-action="library-audio-play">Воспроизвести</button>
+    <p class="meta" role="status" data-library-audio-status></p>
+  </div>`;
+}
+
 function libraryEditionText(active, fragment, { side, cached, position }) {
   const adaptation = libraryAdaptationFor(active, fragment, side);
   const { canReveal, revealed, html } = libraryReadingView(active, fragment, side);
@@ -3963,6 +3976,8 @@ function libraryEditionText(active, fragment, { side, cached, position }) {
       <button class="button outline" type="button" data-action="library-question-open" aria-haspopup="dialog">Задать вопрос</button>
       <p class="meta" role="status" data-library-question-status></p>
     </div>` : '';
+  const audio = !adaptation && !cached && active.profileId && active.sourceReviewRevision
+    ? libraryAudioControls(fragment.audio) : '';
   const guide = libraryReadingGuide(active, adaptation ?? fragment, adaptation ? undefined : fragment.grammar, {
     cached, preparationExercises: cached || adaptation ? undefined : fragment.preparationExercises,
   });
@@ -3975,6 +3990,7 @@ function libraryEditionText(active, fragment, { side, cached, position }) {
       <div class="actions library-edition-actions">
         ${furigana}${cached ? '' : libraryStudyActions(active, position)}
       </div>
+      ${audio}
       ${translation}
       ${guide}
       ${vocabulary}
@@ -3985,7 +4001,7 @@ function libraryEditionText(active, fragment, { side, cached, position }) {
   return `${text}${grammarSelectionControl}${questionControl}${furigana}
     ${fragment.adaptation ? `<p class="meta" data-library-edition-credit${adaptation ? '' : ' hidden'}>${escape(libraryEditionCredit(adaptation))}</p>
     <button class="button outline" type="button" data-action="${action}">${adaptation ? 'Оригинал' : 'Адаптация'}</button>` : ''}
-    ${translation}${guide}${vocabulary}${grammar}`;
+    ${audio}${translation}${guide}${vocabulary}${grammar}`;
 }
 
 function libraryFragmentBody(active, fragment, cached) {
@@ -4010,6 +4026,7 @@ function toggleLibraryComparison(active, control) {
   const fragment = (active.copy?.fragments ?? active.items)[Number(container.dataset.libraryFragment)];
   if (!fragment?.adaptation) return;
   closeLibraryQuestion(false);
+  stopLibraryAudio();
   const comparisons = active.comparisons ??= new Map();
   const key = libraryEditionKey(active, fragment);
   if (libraryIsComparing(active, fragment)) comparisons.delete(key);
@@ -4022,6 +4039,7 @@ function toggleLibraryComparison(active, control) {
 function toggleLibraryEdition(active, fragment, control) {
   if (!fragment?.adaptation) return;
   closeLibraryQuestion(false);
+  stopLibraryAudio();
   const editions = active.editions ??= new Map();
   const key = libraryEditionKey(active, fragment);
   if (libraryActiveAdaptation(active, fragment)) editions.delete(key);
@@ -4406,6 +4424,7 @@ function libraryFragmentList(active) {
 function renderKnowledgeLibrary(active, focus) {
   if (knowledgeLibrary !== active) return;
   closeLibraryQuestion(false);
+  stopLibraryAudio();
   const panel = main.querySelector('#knowledge-library');
   const title = main.querySelector('#library-title');
   const keepFocus = focus && (panel.contains(document.activeElement) || title === document.activeElement ||
@@ -4698,6 +4717,93 @@ function closeLibraryQuestion(restoreFocus = true) {
   view.dialog.close();
   view.dialog.remove();
   if (restoreFocus && view.control.isConnected) view.control.focus();
+}
+
+function releaseReadingAudio(media, events) {
+  events.abort();
+  media.pause();
+  media.removeAttribute('src');
+  media.load();
+  media.remove();
+}
+
+function stopLibraryAudio(message = '', label = 'Воспроизвести') {
+  const playback = libraryAudio;
+  if (!playback) return;
+  libraryAudio = null;
+  releaseReadingAudio(playback.media, playback.events);
+  playback.control.textContent = label;
+  playback.status.textContent = message;
+}
+
+function libraryAudioUrl(track, active, fragment) {
+  const value = track.url;
+  if (typeof value !== 'string') return null;
+  try {
+    const url = new URL(value, location.href);
+    if (url.origin === location.origin && url.pathname === '/api/library/audio' &&
+        url.searchParams.get('profileId') === active.profileId &&
+        url.searchParams.get('sourceId') === active.sourceId && url.searchParams.get('fragmentSha256') === fragment.sha256 &&
+        url.searchParams.get('position') === JSON.stringify(fragment.position) &&
+        url.searchParams.get('revision') === String(track.revision) && url.searchParams.get('sha256') === track.sha256 &&
+        url.searchParams.get('reviewRevision') === String(active.sourceReviewRevision) &&
+        !url.hash && !url.username && !url.password) return url.href;
+  } catch { /* Malformed source. */ }
+  return null;
+}
+
+async function playLibraryAudio(control) {
+  const active = knowledgeLibrary;
+  if (!active?.source || active.busy || !active.profileId || !active.sourceReviewRevision ||
+      active.profileId !== offline.profileId || !navigator.onLine) return;
+  const container = control.closest('[data-library-fragment]');
+  const panel = control.closest('[data-library-edition-panel]');
+  const fragment = active.items[Number(container.dataset.libraryFragment)];
+  const track = fragment?.audio;
+  if (!track || libraryAdaptationFor(active, fragment, panel?.dataset.libraryEditionPanel)) return;
+  const status = control.closest('[data-library-audio]').querySelector('[data-library-audio-status]');
+  const url = libraryAudioUrl(track, active, fragment);
+  if (!url) {
+    status.textContent = 'Не удалось открыть запись для этого фрагмента.';
+    return;
+  }
+  let playback = libraryAudio;
+  if (playback?.control === control && playback.playing) {
+    playback.playing = false;
+    playback.sequence++;
+    playback.media.pause();
+    control.textContent = 'Продолжить';
+    status.textContent = 'Запись на паузе.';
+    return;
+  }
+  if (playback?.control !== control) {
+    stopLibraryAudio();
+    const media = document.createElement('audio');
+    media.hidden = true;
+    media.preload = 'none';
+    const events = new AbortController();
+    playback = { media, events, control, status, sequence: 0 };
+    libraryAudio = playback;
+    const on = (name, action) => media.addEventListener(name, () => {
+      if (libraryAudio === playback) action();
+    }, { signal: events.signal });
+    on('playing', () => { if (playback.playing) status.textContent = 'Воспроизводится запись.'; });
+    on('error', () => stopLibraryAudio('Не удалось воспроизвести запись. Попробуйте ещё раз.'));
+    on('ended', () => stopLibraryAudio('Запись завершена.', 'Воспроизвести снова'));
+    status.parentElement.append(media);
+    media.src = url;
+  }
+  playback.playing = true;
+  const sequence = ++playback.sequence;
+  control.textContent = 'Пауза';
+  status.textContent = 'Загружается запись.';
+  try {
+    await playback.media.play();
+  } catch {
+    if (libraryAudio === playback && playback.sequence === sequence) {
+      stopLibraryAudio('Не удалось воспроизвести запись. Попробуйте ещё раз.');
+    }
+  }
 }
 
 const libraryQuestionAnswerKinds = {
@@ -6145,11 +6251,7 @@ function stopGlossaryAudio(active, message = '') {
   if (!playback) return;
   active.playback = null;
   const { media, events, control, label, status } = playback;
-  events.abort();
-  media.pause();
-  media.removeAttribute('src');
-  media.load();
-  media.remove();
+  releaseReadingAudio(media, events);
   control.textContent = label;
   status.textContent = message;
 }
@@ -6811,6 +6913,10 @@ main.addEventListener('click', event => {
     openLibraryQuestion(control, event);
     return;
   }
+  if (action === 'library-audio-play') {
+    void playLibraryAudio(control);
+    return;
+  }
   if (action === 'library-question-close') {
     closeLibraryQuestion();
     return;
@@ -7203,6 +7309,7 @@ document.querySelector('.skip').addEventListener('click', event => {
 window.addEventListener('hashchange', () => render());
 window.addEventListener('online', () => {
   main.querySelectorAll('[data-library-question-control]').forEach(control => { control.hidden = false; });
+  main.querySelectorAll('[data-library-audio]').forEach(control => { control.hidden = false; });
   if (route.page === 'personal-lessons-offline') render(false);
   void updateOffline('online');
   renderLibrarySaveControls(knowledgeLibrary);
@@ -7224,7 +7331,9 @@ window.addEventListener('online', () => {
 });
 window.addEventListener('offline', () => {
   closeLibraryQuestion(false);
+  stopLibraryAudio();
   main.querySelectorAll('[data-library-question-control]').forEach(control => { control.hidden = true; });
+  main.querySelectorAll('[data-library-audio]').forEach(control => { control.hidden = true; });
   offline.connected = false;
   if (route.page === 'personal-lessons-offline') render(false);
   renderOffline();

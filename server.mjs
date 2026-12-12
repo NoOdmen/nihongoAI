@@ -2041,11 +2041,74 @@ async function localLibrary(request) {
     if (sourceId === null) return store.librarySources(pagination);
     const result = store.libraryPage(sourceId, { ...pagination, q, anchor, includePractice: true });
     if (!result) throw unavailable();
-    const fragments = libraryGrammar.annotate(result.source, result.fragments);
+    const profileId = progress.profileId();
+    const fragments = libraryGrammar.annotate(result.source, result.fragments).map(fragment => {
+      if (!fragment.audio) return fragment;
+      const { revision, sha256 } = fragment.audio;
+      const audioParams = new URLSearchParams({ sourceId, reviewRevision: result.reviewRevision,
+        position: JSON.stringify(fragment.position), fragmentSha256: fragment.sha256, revision, sha256, profileId });
+      return { ...fragment, audio: { ...fragment.audio, url: '/api/library/audio?' + audioParams } };
+    });
     const withChecks = libraryGrammarChecks(fragments);
-    return withChecks ? { ...result, fragments: withChecks, profileId: progress.profileId() } : { ...result, fragments };
+    return withChecks ? { ...result, fragments: withChecks, profileId } : { ...result, fragments };
   } finally {
     store.close();
+  }
+}
+
+function audioRange(header, length) {
+  const match = /^bytes=(\d{0,16})-(\d{0,16})$/u.exec(header);
+  if (!match || (!match[1] && !match[2])) return null;
+  const [, from, to] = match;
+  const start = from ? Number(from) : Math.max(0, length - Number(to));
+  const end = from && to ? Math.min(Number(to), length - 1) : length - 1;
+  return Number.isSafeInteger(start) && Number.isSafeInteger(end) && start <= end ? { start, end } : null;
+}
+
+async function localLibraryAudio(request, response) {
+  const { searchParams } = new URL(request.url, 'http://localhost');
+  const profileId = progress.profileId?.();
+  if (!profileId) throw new RequestError(501, 'Запись доступна в локальном профиле.');
+  if (searchParams.get('profileId') !== profileId) throw new RequestError(409, 'Открыт другой локальный профиль.');
+  const sourceId = searchParams.get('sourceId');
+  const fragmentSha256 = searchParams.get('fragmentSha256');
+  const reviewRevision = searchParams.get('reviewRevision');
+  const revision = searchParams.get('revision');
+  const sha256 = searchParams.get('sha256');
+  const positionJson = searchParams.get('position');
+  if (!knowledgeSourceId.test(sourceId ?? '') || !fragmentDigest.test(fragmentSha256 ?? '') ||
+      !fragmentDigest.test(sha256 ?? '') || !positiveRevision(reviewRevision) || !positiveRevision(revision) ||
+      !positionJson || positionJson.length > 512) throw new RequestError(400, 'Проверьте точную ссылку на запись.');
+  let position;
+  try {
+    position = JSON.parse(positionJson);
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error;
+    throw new RequestError(400, 'Проверьте позицию записи.');
+  }
+  const store = await openLocalKnowledge();
+  try {
+    const bytes = store?.readLibraryAudio({ sourceId, position, fragmentSha256, reviewRevision: Number(reviewRevision),
+      revision: Number(revision), sha256 });
+    if (!bytes) throw new RequestError(404, 'Запись изменилась или больше недоступна.');
+    const headers = { 'Content-Type': 'audio/wav', 'X-Content-Type-Options': 'nosniff', 'Accept-Ranges': 'bytes' };
+    if (request.headers.range === undefined) {
+      response.writeHead(200, { ...headers, 'Content-Length': bytes.length });
+      response.end(request.method === 'HEAD' ? undefined : bytes);
+      return;
+    }
+    const range = audioRange(request.headers.range, bytes.length);
+    if (!range) {
+      response.writeHead(416, { ...headers, 'Content-Range': 'bytes */' + bytes.length });
+      response.end();
+      return;
+    }
+    const { start, end } = range;
+    response.writeHead(206, { ...headers, 'Content-Length': end - start + 1,
+      'Content-Range': `bytes ${start}-${end}/${bytes.length}` });
+    response.end(request.method === 'HEAD' ? undefined : bytes.subarray(start, end + 1));
+  } finally {
+    store?.close();
   }
 }
 
@@ -2503,6 +2566,8 @@ const server = createServer(async (request, response) => {
       json(response, 200, lookupGlossary(request));
     } else if (method === 'GET' && path === '/api/library') {
       json(response, 200, await localLibrary(request));
+    } else if ((method === 'GET' || method === 'HEAD') && path === '/api/library/audio') {
+      await localLibraryAudio(request, response);
     } else if (method === 'GET' && path === '/api/library/grammar') {
       json(response, 200, await localLibraryGrammar(request));
     } else if (method === 'POST' && path === '/api/library/questions') {

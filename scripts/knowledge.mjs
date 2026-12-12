@@ -1,3 +1,4 @@
+import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { constants } from 'node:fs';
 import { access, mkdir, open } from 'node:fs/promises';
@@ -5,9 +6,18 @@ import { basename, extname, join, resolve } from 'node:path';
 import { defaultProfileDir } from '../lib/profile.mjs';
 import { extractSource, sourceFormats } from '../lib/knowledge-extract.mjs';
 import { docxAvailable, docxPythonCommand, extractDocx } from '../lib/knowledge-docx.mjs';
+import { pcmSampleRate, pcmSampleWidth, readPcmWave, writePcmWave } from '../lib/lesson-audio.mjs';
 
 const maxSourceBytes = 16 * 1024 * 1024;
 const maxAuthorRecordBytes = 32 * 1024;
+const maxAudioSourceBytes = 64 * 1024 * 1024;
+const maxAudioSeconds = 75;
+const pcmBytesPerSecond = pcmSampleRate * pcmSampleWidth;
+const audioActions = new Map([
+  ['audio-publish', 'publishLibraryAudio'],
+  ['audio-status', 'libraryAudioStatus'],
+  ['audio-revoke', 'revokeLibraryAudio'],
+]);
 const adaptationActions = new Map([
   ['adaptation-publish', 'publishAdaptation'],
   ['adaptation-revoke', 'revokeAdaptation'],
@@ -30,6 +40,7 @@ const argumentCounts = new Map([
   ['inspect', 1], ['review', 3], ['review-chapters', 3], ['quarantine', 1],
   ['exercise-import', 1], ['coverage-import', 1], ['backup', 1], ['restore', 2],
   ...[...adaptationActions.keys(), ...translationActions.keys(), ...readingActions.keys()].map(action => [action, 1]),
+  ['audio-publish', 2], ['audio-status', 1], ['audio-revoke', 1],
 ]);
 
 class CommandError extends Error {
@@ -89,6 +100,64 @@ async function readAuthorRecord(path, kind) {
   } catch {
     throw new CommandError(kind + '_invalid', 'Укажите файл в формате JSON UTF-8.');
   }
+}
+
+function audioTooLong() {
+  return new CommandError('audio_duration_limit', 'Длительность записи превышает 75 секунд.');
+}
+
+function decodeLibraryAudio(bytes, format) {
+  const ffmpeg = process.env.NIHONGO_VOICE_FFMPEG?.trim() || 'ffmpeg';
+  return new Promise((resolve, reject) => {
+    // Decode one extra second to detect an overlong recording without unbounded output.
+    const child = execFile(ffmpeg, [
+      '-nostdin', '-hide_banner', '-loglevel', 'error', '-xerror', '-threads', '1',
+      '-protocol_whitelist', 'pipe', '-f', format, '-i', 'pipe:0', '-map', '0:a:0',
+      '-t', String(maxAudioSeconds + 1), '-ar', String(pcmSampleRate), '-ac', '1',
+      '-c:a', 'pcm_s16le', '-f', 's16le', 'pipe:1',
+    ], { encoding: 'buffer', windowsHide: true, timeout: 30000, killSignal: 'SIGKILL',
+      maxBuffer: (maxAudioSeconds + 1) * pcmBytesPerSecond + 65536 }, (error, samples) => {
+      if (samples.length > maxAudioSeconds * pcmBytesPerSecond) return reject(audioTooLong());
+      if (!error) return resolve(samples);
+      if (error.code === 'ENOENT') {
+        return reject(new CommandError('audio_decoder_unavailable', 'Для этого формата нужен локальный FFmpeg. Укажите NIHONGO_VOICE_FFMPEG или добавьте FFmpeg в PATH.'));
+      }
+      if (error.killed || error.code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER') {
+        return reject(new CommandError('audio_decode_limit', 'Преобразование записи превысило ограничение по времени или размеру.'));
+      }
+      return reject(new CommandError('audio_invalid', 'Не удалось прочитать аудиозапись.'));
+    });
+    child.stdin?.on('error', () => {});
+    child.stdin?.end(bytes);
+  });
+}
+
+async function readLibraryAudio(path) {
+  const format = extname(path).toLowerCase().slice(1);
+  if (!['wav', 'mp3'].includes(format)) throw new CommandError('audio_invalid', 'Укажите файл WAV или MP3.');
+  const bytes = await readBoundedFile(path, { kind: 'audio', maxBytes: maxAudioSourceBytes, sizeMessage: 'Размер записи превышает 64 МиБ.' });
+  const samples = (format === 'wav' ? readPcmWave(bytes) : null) ?? await decodeLibraryAudio(bytes, format);
+  if (samples.length > maxAudioSeconds * pcmBytesPerSecond) throw audioTooLong();
+  if (!samples.length || samples.length % pcmSampleWidth !== 0) {
+    throw new CommandError('audio_invalid', 'Запись должна содержать звук в формате PCM16.');
+  }
+  return { sourceAudioSha256: createHash('sha256').update(bytes).digest('hex'), wave: writePcmWave(samples) };
+}
+
+const audioSourceUnavailable = () => new CommandError(
+  'audio_source_unavailable', 'Оригинальный фрагмент отсутствует, изменился или не допущен к чтению.',
+);
+
+function audioResult(result) {
+  if (result?.status === 'ok') return result;
+  if (result?.status === 'unavailable') throw audioSourceUnavailable();
+  if (result?.status === 'invalid') {
+    throw new CommandError('audio_invalid', 'Проверьте реквизиты фрагмента, японскую расшифровку и сведения о записи.');
+  }
+  if (result?.status === 'conflict') {
+    throw new CommandError('audio_conflict', 'Редакция или запрос изменились. Уточните состояние записи и повторите операцию.');
+  }
+  throw new Error('Неожиданный ответ хранилища аудиозаписей.');
 }
 
 const exerciseSourceUnavailable = () => new CommandError(
@@ -194,6 +263,8 @@ async function run([action, ...args]) {
   const edition = editionAction ? await readAuthorRecord(args[0], editionKind) : null;
   const readingAction = readingActions.get(action);
   const reading = readingAction ? await readAuthorRecord(args[0], 'reading') : null;
+  const audioAction = audioActions.get(action);
+  const audioManifest = audioAction ? await readAuthorRecord(args[0], 'audio') : null;
   if (action === 'coverage-import') await checkCoverageTarget(coverageLink);
   const chapterReview = action === 'review-chapters' ? await readAuthorRecord(args[2], 'chapters') : null;
   if (action === 'review-chapters' && (typeof chapterReview?.evidence !== 'string' ||
@@ -212,12 +283,14 @@ async function run([action, ...args]) {
       if (action === 'coverage-import') throw coverageSourceUnavailable();
       if (editionAction) throw editionSourceUnavailable(action, editionKind);
       if (readingAction) throw readingSourceUnavailable();
+      if (audioAction) throw audioSourceUnavailable();
       if (['inspect', 'review', 'review-chapters', 'quarantine'].includes(action)) {
         throw new CommandError('source_state_conflict', 'Источник отсутствует, не готов или изменился после просмотра.');
       }
       throw new CommandError('job_state_conflict', 'Задача отсутствует или её статус изменился.');
     }
   }
+  const audio = action === 'audio-publish' ? await readLibraryAudio(args[1]) : null;
   const { openKnowledgeStore } = await import('../lib/knowledge-store.mjs');
   const store = openKnowledgeStore(database);
   try {
@@ -226,6 +299,8 @@ async function run([action, ...args]) {
     if (action === 'work') return await runWork(store);
     if (editionAction) return editionResult(store[editionAction](edition), action, editionKind);
     if (readingAction) return readingResult(store[readingAction](reading));
+    if (audio) return audioResult(store[audioAction]({ ...audioManifest, sourceAudioSha256: audio.sourceAudioSha256 }, audio.wave));
+    if (audioAction) return audioResult(store[audioAction](audioManifest));
     if (action === 'exercise-import') {
       const imported = store.importPracticeExercise(exercise);
       if (imported.status === 'unavailable') throw exerciseSourceUnavailable();

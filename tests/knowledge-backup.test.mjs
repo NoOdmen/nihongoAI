@@ -7,6 +7,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { backupKnowledge, restoreKnowledge } from '../lib/backup.mjs';
 import { knowledgeSchemaVersion, openKnowledgeStore } from '../lib/knowledge-store.mjs';
+import { writePcmWave } from '../lib/lesson-audio.mjs';
 import { recreateLegacyPractice } from './fixtures/knowledge-practice-legacy.mjs';
 
 const filename = 'knowledge.sqlite';
@@ -60,6 +61,7 @@ function contents(path, version = knowledgeSchemaVersion) {
   if (version >= 8) tables.push('knowledge_personal_lesson_revisions', 'knowledge_personal_lesson_refs');
   if (version >= 10) tables.push('knowledge_reading_revisions');
   if (version >= 12) tables.push('knowledge_translation_revisions');
+  if (version >= 13) tables.push('knowledge_fragment_audio_revisions');
   return Object.fromEntries(tables.map(table => [table,
     database.prepare(`SELECT * FROM ${table} ORDER BY rowid`).all().map(row => ({ ...row }))]));
 }
@@ -88,6 +90,10 @@ test('онлайн-резерв знаний включает изменения
       author: 'NihongoAI', text: 'Учебный материал из вымышленного примера.', rights: 'author-owned',
       rightsEvidence: 'Авторская синтетика.', offlineAllowed: true };
     assert.equal(store.publishTranslation(translated, time(3)).status, 'ok');
+    const wave = writePcmWave(Buffer.alloc(32_000));
+    const audio = { ...translated, requestId: randomUUID(), label: 'Авторское чтение', kind: 'synthetic',
+      transcript: fragment.text, sourceAudioSha256: digest(wave) };
+    assert.equal(store.publishLibraryAudio(audio, wave, time(3)).status, 'ok');
 
     const active = stage(store, 'active', '別の資料', time(4));
     const lease = store.claim(time(5), 1_000);
@@ -96,6 +102,7 @@ test('онлайн-резерв знаний включает изменения
     const original = contents(databasePath(source));
     assert.equal(original.knowledge_reviews.length, 1);
     assert.equal(original.knowledge_translation_revisions.length, 1);
+    assert.equal(original.knowledge_fragment_audio_revisions.length, 1);
     assert.equal(original.knowledge_jobs.find(job => job.id === active.jobId).lease_id, lease.leaseId);
     assert.equal(await backupKnowledge(source, backup), databasePath(backup));
     assert.deepEqual((await readdir(backup)).sort(), [filename, checksumFilename]);
@@ -127,6 +134,7 @@ test('онлайн-резерв знаний включает изменения
     const recovered = openKnowledgeStore(databasePath(restored));
     try {
       assert.equal(recovered.exportTranslation(translated).text, translated.text);
+      assert.deepEqual(recovered.readLibraryAudio({ ...audio, revision: 1, sha256: digest(wave) }), wave);
       assert.equal(recovered.claim(time(1_004)), null);
       const resumed = recovered.claim(time(1_005));
       assert.equal(resumed.jobId, active.jobId);
@@ -145,8 +153,8 @@ test('онлайн-резерв знаний включает изменения
   }
 });
 
-test('схемы знаний v1–v11 восстанавливаются побайтно и мигрируют при открытии', async t => {
-  for (const version of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]) {
+test('схемы знаний v1–v12 восстанавливаются побайтно и мигрируют при открытии', async t => {
+  for (const version of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]) {
     await t.test('v' + version, async t => {
       const directory = await workspace(t);
       const source = join(directory, 'source');
@@ -213,7 +221,8 @@ test('схемы знаний v1–v11 восстанавливаются поб
       }
       {
         using database = new DatabaseSync(databasePath(source));
-        database.exec('DROP TABLE knowledge_translation_revisions');
+        database.exec('DROP TABLE knowledge_fragment_audio_revisions');
+        if (version < 12) database.exec('DROP TABLE knowledge_translation_revisions');
         if (version < 10) database.exec('DROP TABLE knowledge_reading_revisions');
         if (version < 8) database.exec('DROP TABLE knowledge_personal_lesson_refs; DROP TABLE knowledge_personal_lesson_revisions');
         else if (version < 9) database.exec(`
@@ -250,7 +259,8 @@ test('схемы знаний v1–v11 восстанавливаются поб
             .map(row => ({ folder: '', tags_json: '[]', ...row })),
           knowledge_personal_lesson_refs: before.knowledge_personal_lesson_refs ?? [],
           knowledge_reading_revisions: before.knowledge_reading_revisions ?? [],
-          knowledge_translation_revisions: [],
+          knowledge_translation_revisions: before.knowledge_translation_revisions ?? [],
+          knowledge_fragment_audio_revisions: [],
         });
         if (practice) {
           assert.deepEqual(migrated.practiceExercises(sourceId).exercises, [practice.exercise]);
@@ -547,6 +557,7 @@ test('повреждённые или несовместимые копии зн
     { key: 'personal-lessons', sql: 'DROP TABLE knowledge_personal_lesson_refs', reason: /knowledge_personal_lesson_refs/u },
     { key: 'readings', sql: 'DROP TABLE knowledge_reading_revisions', reason: /knowledge_reading_revisions/u },
     { key: 'translations', sql: 'DROP TABLE knowledge_translation_revisions', reason: /knowledge_translation_revisions/u },
+    { key: 'audio', sql: 'DROP TABLE knowledge_fragment_audio_revisions', reason: /knowledge_fragment_audio_revisions/u },
     { key: 'lesson-tags', sql: 'ALTER TABLE knowledge_personal_lesson_revisions DROP COLUMN tags_json', reason: /tags_json/u },
     { key: 'review-scope', sql: 'ALTER TABLE knowledge_reviews DROP COLUMN scope_json', reason: /scope_json/u },
     { key: 'foreign-key', sql: 'DELETE FROM knowledge_originals', reason: /повреждённые ссылки/u },

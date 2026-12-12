@@ -513,6 +513,9 @@ textarea#lesson-route-answer { resize: vertical; }
 .library-translation summary { cursor: pointer; color: var(--pine-dark); font-weight: 650; }
 .library-translation .meta, .library-translation-text { margin-top: .4rem; }
 .library-translation-text { white-space: pre-wrap; }
+.library-audio { margin-block-start: .75rem; padding-block-start: .55rem; border-block-start: 1px solid var(--line); overflow-wrap: anywhere; }
+.library-audio > .button { margin-block-start: .35rem; }
+.library-audio [role="status"]:not(:empty) { margin-block-start: .35rem; }
 .library-question-control { margin-block: .55rem; overflow-wrap: anywhere; }
 .library-question-control [role="status"]:not(:empty) { margin-top: .35rem; }
 .library-question-dialog { overflow-wrap: anywhere; }

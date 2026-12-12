@@ -9,6 +9,7 @@ import { pathToFileURL } from 'node:url';
 import { assessmentContentHash } from '../lib/course-assessment.mjs';
 import { openKnowledgeStore } from '../lib/knowledge-store.mjs';
 import { recoveryTextFiles } from '../lib/recovery-editions.mjs';
+import { writePcmWave } from '../lib/lesson-audio.mjs';
 import { launch } from './qa-server.mjs';
 
 const root = resolve(import.meta.dirname, '..');
@@ -88,6 +89,11 @@ try {
     text: 'Эта школа находится рядом со станцией.\nПриходят утром.', rights: 'author-owned',
     rightsEvidence: 'Проверенный перевод авторского фрагмента.', offlineAllowed: true };
   assert.equal(store.publishTranslation(translation).revision, 1);
+  const wave = writePcmWave(Buffer.alloc(96_000));
+  const recording = { ...anchor, expectedRevision: 0, requestId: randomUUID(),
+    author: 'NihongoAI', kind: 'synthetic', label: 'Авторская озвучка для проверки', transcript: text,
+    rights: 'author-owned', rightsEvidence: 'Авторский тестовый материал.', sourceAudioSha256: digest(wave) };
+  assert.equal(store.publishLibraryAudio(recording, wave).revision, 1);
   assert.equal(store.importCoverageLink({ sourceId, topicId, skillId: 'grammar', chapterTitle, fragmentSha256, position,
     attribution: 'Авторская синтетика.' }).status, 'imported');
   assert.equal(store.publishAdaptation({ ...anchor, expectedRevision: 0, requestId: randomUUID(),
@@ -170,6 +176,9 @@ try {
   assert.deepEqual(initial.fragments[0].grammar[0].readingGuide, readingGuide);
   assert.equal(initial.fragments[0].translation.text, translation.text);
   assert.equal(initial.fragments[1].translation, undefined);
+  assert.equal(initial.fragments[0].audio.author, recording.author);
+  assert.equal(initial.fragments[0].audio.kind, 'synthetic');
+  assert.equal(initial.fragments[1].audio, undefined);
   assert.equal((await readSource(other.sourceId)).fragments.some(fragment => fragment.translation), false);
   const onlineOnlyQuery = new URLSearchParams({ sourceId, adaptations: '1' });
   const withoutTranslation = await fetch(url + '/api/library/offline?' + onlineOnlyQuery).then(response => response.json());
@@ -312,6 +321,21 @@ try {
   const original = first.locator('[data-library-edition-panel="original"]');
   const adapted = first.locator('[data-library-edition-panel="adaptation"]');
   assert.equal(await translationView(adapted).count(), 0);
+  const playback = original.locator('[data-library-audio]');
+  assert.equal(await adapted.locator('[data-library-audio]').count(), 0);
+  await playback.getByText('Авторская озвучка для проверки', { exact: true }).waitFor();
+  assert.equal(await playback.locator('audio').count(), 0);
+  const recordingRequest = page.waitForRequest(request => request.url().includes('/api/library/audio?'));
+  await button(playback, 'Воспроизвести').press('Enter');
+  assert.ok((await recordingRequest).url().includes('reviewRevision=1'));
+  await playback.locator('[data-library-audio-status]').getByText('Воспроизводится запись.', { exact: true }).waitFor();
+  await button(playback, 'Пауза').press('Space');
+  assert.equal(await playback.locator('audio').evaluate(audio => audio.paused), true);
+  await button(playback, 'Продолжить').press('Enter');
+  await playback.locator('[data-library-audio-status]').getByText('Воспроизводится запись.', { exact: true }).waitFor();
+  await button(first, 'Сравнить версии').press('Enter');
+  assert.equal(await first.locator('audio').count(), 0);
+  await button(first, 'Сравнить версии').press('Enter');
   await translationView(original).locator('summary').press('Enter');
   assert.equal(await translationBody(original).textContent(), translation.text);
   const askButton = original.locator('[data-action="library-question-open"]');
@@ -592,6 +616,7 @@ try {
   await page.goto(offlineHref);
   await page.reload();
   const offlineFirst = page.locator('#offline-library-fragments [data-library-fragment]').first();
+  assert.equal(await offlineFirst.locator('[data-library-audio]').count(), 0);
   assert.equal(await offlineFirst.locator('[data-action="library-question-open"]').count(), 0);
   await translationView(offlineFirst).locator('summary').press('Enter');
   assert.equal(await translationBody(offlineFirst).textContent(), translation.text);

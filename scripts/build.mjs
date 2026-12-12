@@ -35,7 +35,7 @@ const files = [
   'knowledge/glossary-audio.json', 'knowledge/glossary-accent.json', 'lib/glossary-accent.mjs',
   'knowledge/glossary-recovery.json', 'lib/glossary-recovery.mjs',
   'knowledge/library-grammar.json', 'knowledge/reference-docx-coverage.json', 'lib/library-grammar.mjs',
-  'knowledge/library-reading-practice.json', 'lib/library-reading-practice.mjs', 'lib/library-questions.mjs',
+  'knowledge/library-reading-practice.json', 'lib/library-reading-practice.mjs', 'lib/library-questions.mjs', 'lib/library-audio.mjs',
   'knowledge/unidic-cwj-BSD.txt', 'knowledge/unidic-cwj-COPYING.txt', 'knowledge/unidic-cwj-README.md',
   'lib/coverage-external-practice.mjs', 'knowledge/external-practice.json',
   'lib/skill-progress.mjs', 'lib/study-activity.mjs', 'lib/study-pace.mjs', 'lib/n5-workload.mjs',

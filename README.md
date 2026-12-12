@@ -32,6 +32,20 @@ node scripts/knowledge.mjs translation-revoke revoke.json
 
 Для публикации укажите `author`, русский текст в поле `text`, право `rights` со значением `author-owned` или `translation-permitted`, основание в `rightsEvidence` и логическое `offlineAllowed`. Флаг `offlineAllowed: true` допускает сохранение перевода для чтения без подключения. Экспорт выводит действующую редакцию перевода в JSON.
 
+## Локальная озвучка фрагмента
+
+Для оригинального фрагмента библиотеки с действующим допуском можно опубликовать аудиозапись длиной до 75 секунд. Запись хранится в локальном профиле и воспроизводится при подключении к локальному серверу.
+
+```powershell
+node scripts/knowledge.mjs audio-status anchor.json
+node scripts/knowledge.mjs audio-publish manifest.json recording.wav
+node scripts/knowledge.mjs audio-revoke revoke.json
+```
+
+Для просмотра состояния укажите `sourceId`, `position` и `fragmentSha256`. Для публикации и отзыва добавьте `sourceSha256`, `reviewRevision` и уникальный `requestId`, например UUID. В `expectedRevision` передайте поле `revision` из результата просмотра. Перед первой публикацией это `0`.
+
+Манифест публикации также содержит `transcript` с точным японским текстом оригинала, `author`, `label`, `kind` со значением `recording` или `synthetic`, `rights` со значением `author-owned` или `audio-permitted` и основание `rightsEvidence`. WAV PCM16, моно, 16 кГц принимается напрямую. Для MP3 и WAV с другими параметрами используется локальный FFmpeg из `NIHONGO_VOICE_FFMPEG` или `PATH`. Максимальный размер исходного файла составляет 64 МиБ.
+
 ## Проверки и сборка
 
 ```powershell
