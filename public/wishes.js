@@ -1,3 +1,4 @@
+import { lessonText, lessonVocabulary } from './lesson-sound.js';
 import { nextStudyDate } from './sensei-session.js';
 
 export const wishesTopicId = 'n5-wishes-and-purpose';
@@ -113,11 +114,12 @@ export function mountWishes(root, { profileId, sessionContext, refreshSession, r
     </label>`;
   }
 
+
   function helpContent(help) {
-    return `<aside class="lesson-route-hint wishes-help" tabindex="-1" aria-labelledby="wishes-help-title">
+    return `<aside data-lesson-sound-zone class="lesson-route-hint wishes-help" tabindex="-1" aria-labelledby="wishes-help-title">
       <h3 id="wishes-help-title">${view.step === 'feedback' ? 'Разбор формы' : 'Подсказка'}</h3>
-      <p>${escape(help.text)}</p>
-      ${help.example ? `<p class="prompt-ja wishes-ja" lang="ja">${escape(help.example)}</p>` : ''}
+      <p>${lessonText(help.text, { sentence: false })}</p>
+      ${help.example ? `<p class="prompt-ja wishes-ja" lang="ja">${lessonText(help.example)}</p>` : ''}
       ${help.translation ? `<p>${escape(help.translation)}</p>` : ''}
     </aside>`;
   }
@@ -177,10 +179,11 @@ export function mountWishes(root, { profileId, sessionContext, refreshSession, r
       question?.skillId === 'listening' || question?.section === 'listening' || Boolean(question?.audio));
     root.setAttribute('aria-busy', String(busy));
     root.innerHTML = `${header}
+      ${step === 'intro' || step === 'summary' ? lessonVocabulary(wishesTopicId, escape) : ''}
       ${question && ['question', 'feedback'].includes(step) ? questionContent(question) : ''}
       ${step === 'feedback' ? feedbackContent(feedback) : ''}
       ${step === 'summary' ? summary(view) : ''}
-      ${help && ['question', 'feedback'].includes(step) ? helpContent(help) : ''}
+      ${help && !['final', 'delayed'].includes(question?.section) && ['question', 'feedback'].includes(step) ? helpContent(help) : ''}
       ${serverNotice ? `<p class="meta">${escape(serverNotice)}</p>` : ''}
       ${hasAnswer ? `<form data-wishes-answer aria-describedby="wishes-prompt">${answerFields(question)}${buttons}</form>` : buttons}
       ${step === 'summary' ? corrections(view.corrections) : ''}

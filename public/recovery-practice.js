@@ -1,8 +1,9 @@
 import { createRecoveryPlaybackMeasure, mountRecoveryAudio, recoveryAudioTranscript, recoveryTextPractice } from './recovery-audio.js';
 import { mountRecoverySpeaking } from './sensei-voice.js';
 import { mountAnswerTimer } from './answer-timer.js';
-import { readSenseiBudget, senseiSessionHref, withSenseiBudget } from './sensei-session.js';
+import { preparationOrigin, readSenseiBudget, senseiSessionHref, withSenseiBudget } from './sensei-session.js';
 import { wishesLink, wishesTopicId } from './wishes.js';
+import { lessonText, lessonVocabulary } from './lesson-sound.js';
 
 const feedbackLabels = {
   correct: 'Верно',
@@ -82,7 +83,7 @@ export function mountRecoveryPractice(root, { blockId, showExample, fromCourse, 
       </form>`;
   }
 
-  function exampleText(block) {
+  function exampleGlossary(block) {
     const japanese = block.example.ja;
     let tail = 0;
     let html = '';
@@ -90,13 +91,12 @@ export function mountRecoveryPractice(root, { blockId, showExample, fromCourse, 
     for (const { start, end, text } of spans) {
       if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start < tail || end <= start ||
           end > japanese.length || japanese.slice(start, end) !== text) continue;
-      const punctuation = japanese.slice(end).match(/^[、。！？）」』】]+/u)?.[0] ?? '';
-      html += escape(japanese.slice(tail, start)) + `<span class="recovery-glossary-token"><button class="recovery-glossary-word" type="button"
+      html += `<span class="recovery-glossary-token"><button class="recovery-glossary-word" type="button"
         data-action="glossary-open" data-glossary-query="${escape(text)}" aria-haspopup="dialog"
-        lang="ru" aria-label="Словарь · ${escape(text)}"><span lang="ja">${escape(text)}</span></button>${escape(punctuation)}</span>`;
-      tail = end + punctuation.length;
+        lang="ru" aria-label="Словарь · ${escape(text)}"><span lang="ja">${escape(text)}</span></button></span>`;
+      tail = end;
     }
-    return html + escape(japanese.slice(tail));
+    return html ? `<div class="actions">В словаре ${html}</div>` : '';
   }
 
   function guidedInputButton(block) {
@@ -140,10 +140,13 @@ export function mountRecoveryPractice(root, { blockId, showExample, fromCourse, 
 
   function learning(block) {
     const deepPractice = block.topicId === wishesTopicId;
-    return `<p>${escape(block.explanation)}</p>
-      <div class="lesson-route-example" data-recovery-glossary>
-        <p class="utterance-ja" id="recovery-practice-example" tabindex="-1" lang="ja" data-glossary-text>${exampleText(block)}</p>
+    const origin = preparationOrigin(location.hash, id => id === block.id);
+    return `${lessonVocabulary(block.topicId, escape, origin)}
+      <p data-lesson-sound-zone>${lessonText(block.explanation, { sentence: false })}</p>
+      <div class="lesson-route-example" data-recovery-glossary data-lesson-sound-zone>
+        <p class="utterance-ja" id="recovery-practice-example" tabindex="-1" lang="ja" data-glossary-text>${lessonText(block.example.ja)}</p>
         <p class="translation">${escape(block.example.ru)}</p>
+        ${exampleGlossary(block)}
         ${glossaryButton()}
       </div>
       <div class="actions">
@@ -253,11 +256,13 @@ export function mountRecoveryPractice(root, { blockId, showExample, fromCourse, 
         : !data && profileId ? '<button class="button outline" type="button" data-practice-action="reload">Загрузить ещё раз</button>' : ''}` : '';
     if (data) {
       const { block } = data;
+      const label = text => view.stage === 'learn'
+        ? `<span data-lesson-sound-zone>${lessonText(text, { sentence: false })}</span>` : escape(text);
       const screen = view.stage === 'learn' ? learning(block) :
         view.stage === 'question' ? question(block.exercise) : view.stage === 'guided' ? guidedInputScreen() : result(data);
       root.innerHTML = `<section class="recovery-panel narrow" aria-labelledby="recovery-practice-title">
-        <p class="meta">${escape(block.level)} · ${escape(block.topicTitle)}${data.route ? ` · Блок ${data.route.position} из ${data.route.total}` : ''}</p>
-        <h2 tabindex="-1" id="recovery-practice-title">${escape(block.title)}</h2>
+        <p class="meta">${escape(block.level)} · ${label(block.topicTitle)}${data.route ? ` · Блок ${data.route.position} из ${data.route.total}` : ''}</p>
+        <h2 tabindex="-1" id="recovery-practice-title">${label(block.title)}</h2>
         ${data.route?.speakingPending ? '<p class="meta">Распознавание речи недоступно. Говорение по этой теме ещё предстоит проверить.</p>' : ''}
         ${screen}${error}
         ${block.topicId === wishesTopicId && view.stage === 'result' ? `<div class="actions">${wishesLink()}</div>` : ''}

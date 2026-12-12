@@ -164,6 +164,13 @@ try {
   const wordsBefore = await savedProgress('words');
   const desktopWord = fourOClock(desktop);
   await assertTitle(desktopWord.card, '四時');
+  await desktopWord.trigger.focus();
+  await desktopWord.trigger.press('Enter');
+  await desktopWord.popup.locator('button').waitFor();
+  await desktop.keyboard.press('Escape');
+  await desktopWord.popup.waitFor({ state: 'hidden' });
+  assert.equal(await desktopWord.trigger.evaluate(el => document.activeElement === el), true);
+  await desktop.locator('h1').focus();
   await contextualReading(desktopWord, trigger => trigger.hover());
   await assertPlayCount(desktop, 0);
   const wordClip = await assertLocalMp3(desktop, desktopWord.popup.locator(
@@ -220,7 +227,82 @@ try {
   await protectedReading(phone, prompt => prompt.tap());
   await assertPlayCount(phone, 0);
   assert.deepEqual(await savedProgress('kanji-check'), readingBefore, 'Наведение и касание не меняют прогресс проверки.');
+  await phone.goto(server.url + '/#/wishes');
+  const vocabulary = phone.locator('.wishes-vocabulary');
+  await vocabulary.locator('summary').tap();
+  assert.equal(await vocabulary.locator('h3 > .lesson-sound-control button:visible').count(), 12);
+  assert.equal(await vocabulary.locator('[data-lesson-audio="kanji"]:visible').count(), 10);
+  assert.equal(await vocabulary.locator('[data-lesson-audio="sentence"]:visible').count(), 12);
+  assert.equal(await phone.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth), false);
+  const map = vocabulary.locator('article').first();
+  const sign = map.locator('p [data-lesson-token]').filter({ hasText: '図' }).first();
+  await sign.locator('[data-lesson-reading-trigger]').tap();
+  await sign.locator('[data-lesson-display-reading="ず"]').waitFor();
+  const plays = await phone.evaluate(() => window.lessonSoundQA.playback.length);
+  await assertLocalMp3(phone, sign.locator('[data-lesson-audio="word"]'), 'Прослушать слово', true);
+  await assertPlayCount(phone, plays + 1);
+  await assertLocalMp3(phone, map.locator('[data-lesson-audio="sentence"]'), 'Прослушать предложение', true);
+  await vocabulary.evaluate(node => { node.open = false; });
+  await phone.waitForFunction(() => !document.querySelector('.wishes-vocabulary [aria-label="Остановить звук"]'));
+  await phone.evaluate(() => {
+    window.fallbackReadings = [];
+    Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: {
+      getVoices: () => [{ lang: 'ja-JP', localService: false }, { lang: 'ja-JP', localService: true }],
+      speak: utterance => window.fallbackReadings.push([utterance.text, utterance.voice.localService]),
+      cancel: () => {},
+    } });
+    window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
+  });
+  await phone.route('**/audio/*.mp3', route => route.abort());
+  await vocabulary.locator('summary').tap();
+  await map.locator('h3 > .lesson-sound-control button').tap();
+  await phone.waitForFunction(() => window.fallbackReadings.length);
+  assert.deepEqual(await phone.evaluate(() => window.fallbackReadings), [['ちず', true]]);
+  await vocabulary.locator('summary').tap();
+  await phone.unroute('**/audio/*.mp3');
+  await phone.locator('[data-wishes-action="start"]').tap();
+  await phone.locator('#wishes-prompt').waitFor();
+  assert.equal(await phone.locator('#wishes [data-lesson-audio], #wishes [data-lesson-reading-trigger]').count(), 0);
+  const practice = phone.locator('#recovery-practice-workspace');
+  for (const id of [14, 15, 16]) {
+    const block = 'practice-n4-minna-' + id + '-grammar';
+    await phone.goto(server.url + '/#/recovery-practice/' + block);
+    await practice.locator('.wishes-vocabulary summary').tap();
+    const deck = practice.locator('.wishes-vocabulary');
+    assert.ok(await deck.locator('h3 > .lesson-sound-control button:visible').count() >= 12);
+    assert.ok(await deck.locator('[data-lesson-audio="kanji"]:visible').count() > 0);
+    assert.equal(await phone.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth), false);
+    await assertLocalMp3(phone, deck.locator('[data-lesson-audio="sentence"]').first(), 'Прослушать предложение', true);
+    await practice.locator('[data-practice-action="start"]').tap();
+    await practice.locator('#recovery-practice-prompt').waitFor();
+    assert.equal(await practice.locator('[data-lesson-reading-trigger], [data-lesson-audio]').count(), 0);
+  }
+  await phone.goto(server.url + '/#/recovery-practice/practice-n4-minna-16-listening');
+  const sample = practice.locator('#recovery-practice-example');
+  await sample.waitFor();
+  assert.deepEqual(await sample.locator('[data-lesson-audio="sentence"]').evaluateAll(
+    buttons => buttons.map(button => button.dataset.lessonText)), [
+    'このシャツは袖が長いです。', '袖は白くて、やわらかいです。', '値段を聞いて、レジに行きます。', 'お金を払ってから、店を出ます。',
+  ]);
+  await practice.locator('[data-practice-action="start"]').tap();
+  const listen = practice.locator('[data-recovery-audio-action="play"]');
+  await listen.waitFor();
+  assert.equal(await practice.locator('[data-lesson-audio], [data-lesson-reading-trigger]').count(), 0);
+  const check = practice.getByRole('button', { name: 'Проверить ответ', exact: true });
+  assert.equal(await check.isDisabled(), true);
+  await listen.tap();
+  await practice.getByRole('radio', { name: 'На площади много скамеек. В магазин пойдут после звонка другу' }).check();
+  await check.tap();
+  await practice.getByText('Верно', { exact: true }).waitFor();
+  await phone.goto(server.url + '/#/recovery-practice/practice-minna-speak-16-sequences');
+  await sample.waitFor();
+  await assertLocalMp3(phone, sample.locator('[data-lesson-audio="sentence"]'), 'Прослушать предложение', true);
+  await practice.locator('[data-practice-action="start"]').tap();
+  await practice.locator('.recovery-speaking').waitFor({ state: 'attached' });
+  assert.equal(await practice.locator('[data-lesson-audio], [data-lesson-reading-trigger]').count(), 0);
+  console.log('Уроки 14–16. Карточки на 320 px, прослушивание задания 16 до ответа и переход к говорению без подсказок.');
   assert.deepEqual(errors, []);
+  console.log('Урок 13. На 320 px проверены 12 слов, 10 контекстов кандзи, 12 предложений, чтение 図 в 地図 и закрытие карточек.');
   console.log('Урок meeting-plans. Проверены 8 слов, 11 кандзи, чтения 四時 и 四, наведение на ПК, касание на 320 px и три отдельных MP3.');
   console.log('Звук сохраняет ревизию и историю. В задании чтения звуковых подсказок нет.');
 } finally {
