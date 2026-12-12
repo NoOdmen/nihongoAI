@@ -659,7 +659,7 @@ async function loadHomeStep(useFallback = false) {
   homePlanRequest = controller;
   try {
     const generation = learningEntryGeneration;
-    const data = await request('study-plan?mode=today&home=1', {
+    const data = await requestCurrentPlan('study-plan?mode=today&home=1', {
       signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]),
     });
     if (!panel.isConnected || controller.signal.aborted || offline.profileId !== profileId ||
