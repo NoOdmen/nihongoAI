@@ -174,3 +174,58 @@ test('цель I/2 13 удерживает автоход до своего ре
   assert.equal(entered.blockId, firstN4);
   assert.equal(entered.purpose, 'n4-entry');
 });
+
+test('Отложенное медиа сохраняет входной барьер 14, пустую позицию и отсутствие актуальной версии блока', () => {
+  const wishes = 'n5-wishes-and-purpose';
+  const firstN4 = 'n4-requests-help-and-actions';
+  const following = 'n4-permission-and-state';
+  const positions = minnaCoursePositions(minnaSequence.filter(({ lesson }) => lesson >= 13 && lesson <= 15));
+  const catalog = new Map([[wishes, 'N5'], [firstN4, 'N4'], [following, 'N4']]
+    .map(([id, level]) => [id, { id, title: id, level }]));
+  const createBlock = (topicId, skillId) => ({ id: topicId + '-' + skillId, version: 'v2', skillId, title: skillId });
+  const hearing = createBlock(wishes, 'listening');
+  const blocks = new Map([...catalog.keys()].map(id => createBlock(id, 'grammar')).concat(hearing)
+    .map(block => [block.id, block]));
+  const key = ({ id, version }) => id + '/' + version;
+  const grammar = topicId => blocks.get(topicId + '-grammar');
+  const attempts = new Map([
+    [key(grammar(wishes)), { status: 'correct' }],
+    [key(grammar(firstN4)), { status: 'incorrect' }],
+    [key(grammar(following)), { status: 'incorrect' }],
+  ]);
+  const written = new Map([...catalog.keys()].map(id => [id, [{ ...grammar(id) }]]));
+  const check = { kind: 'recovery-check', action: 'start', purpose: 'n4-entry' };
+  let gate = check;
+  const run = (rows = positions) => selectCourseContinuation({
+    topics: catalog, positions: rows, blocks,
+    getRoute: topic => ({
+      written: written.get(topic.id),
+      steps: topic.id === wishes ? [...written.get(topic.id), hearing] : written.get(topic.id),
+    }),
+    passed: block => attempts.get(key(block))?.status === 'correct',
+    latest: block => attempts.get(key(block)),
+    getN4EntryCheck: () => gate,
+  });
+
+  assert.equal(run().blockId, hearing.id);
+  attempts.set(key(hearing), { status: 'correct' });
+  assert.equal(run(), check);
+  attempts.delete(key(hearing));
+  gate = { kind: 'entry-check-confirmed' };
+  const entry = run();
+  assert.equal(entry.blockId, grammar(firstN4).id);
+  assert.equal(entry.purpose, 'n4-entry');
+
+  const empty = positions.map(position => position.lesson === 14 ? { ...position, topicIds: [] } : position);
+  assert.equal(run(empty).blockId, hearing.id);
+  attempts.set(key(hearing), { status: 'correct' });
+  assert.equal(run(empty).minna.lesson, 14);
+  attempts.delete(key(hearing));
+
+  const actual = grammar(firstN4);
+  blocks.set(actual.id, { ...actual, version: 'v1' });
+  assert.equal(run().blockId, hearing.id);
+  attempts.set(key(hearing), { status: 'correct' });
+  assert.equal(run().kind, 'course-gap');
+  assert.equal(run().minna.lesson, 14);
+});
