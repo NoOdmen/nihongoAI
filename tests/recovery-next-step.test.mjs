@@ -1,11 +1,52 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { coursePracticeRoute, selectCourseContinuation, selectRecoveryNextStep } from '../lib/recovery-next-step.mjs';
+import { applyRecoveryAction, recoveryKanaTopicId, recoveryProbeEligibility } from '../lib/recovery-flow.mjs';
+import { coursePracticeRoute, selectCourseContinuation, selectN4EntryCheck,
+  selectRecoveryNextStep } from '../lib/recovery-next-step.mjs';
 import { recoveryPracticeKey } from '../lib/recovery-practice.mjs';
 
 const early = '2026-01-03T08:00:00.000Z';
 const middle = '2026-01-04T08:00:00.000Z';
 const late = '2026-01-05T08:00:00.000Z';
+
+test('Для входа в N4 нужны актуальные самостоятельные свидетельства чтения, слуха и ответа', () => {
+  const topic = { id: 'n5-message-and-dialogue', level: 'N5' };
+  const reading = { skillId: 'reading', kind: 'choice' };
+  const listening = { skillId: 'listening', kind: 'choice', audio: { file: 'dialogue.mp3' } };
+  const writing = { skillId: 'writing', kind: 'input', ja: '' };
+  const questions = new Map([
+    ['reading', reading], ['listening', listening], ['full-first', writing], ['full-second', writing],
+    ['cloze', { ...writing, ja: 'ここに＿＿か。' }], ['retired-level', { ...writing, level: 'N4' }],
+  ].map(([id, fields]) => [id, { id, topicId: topic.id, level: topic.level, ...fields }]));
+  const snapshots = new Map(['reading', 'listening', 'writing'].map(id => [id, { evidence: [], reviewedIds: new Set() }]));
+  const answer = (id, fields) => {
+    const { skillId, level, topicId } = questions.get(id);
+    const { evidence, reviewedIds } = snapshots.get(skillId);
+    evidence.push({ exerciseId: id, level, topicId, status: 'correct', practice: false, at: middle, ...fields });
+    reviewedIds.add(id);
+  };
+  const block = { id: 'writing-practice', version: 'v1' };
+  const practice = new Map([[recoveryPracticeKey(topic.id, 'writing'), block]]);
+  let practicedAt = early;
+  const select = () => selectN4EntryCheck({ bank: { topics: new Map([[topic.id, topic]]), questions },
+    getProgress: skillId => snapshots.get(skillId), practice,
+    getPractice: () => ({ status: 'correct', createdAt: practicedAt }) });
+  assert.equal(select().skillId, 'reading');
+  answer('reading');
+  assert.equal(select().skillId, 'listening');
+  answer('listening');
+  answer('cloze');
+  answer('retired-level');
+  assert.equal(select().skillId, 'writing');
+  answer('full-first', { status: 'incorrect' });
+  assert.equal(select().blockId, block.id);
+  practicedAt = late;
+  assert.equal(select().action, 'recheck');
+  answer('full-second', { practice: true });
+  assert.equal(select().kind, 'entry-check-exhausted');
+  answer('full-second');
+  assert.equal(select().kind, 'entry-check-confirmed');
+});
 
 function fixture() {
   const skills = new Map([
@@ -41,8 +82,74 @@ function fixture() {
     const { skillId, topicId, level } = questions.get(id);
     snapshots.get(skillId).evidence.push({ exerciseId: id, topicId, level, status: 'incorrect', practice: false, at, ...fields });
   };
-  return { run, answer, results, snapshots };
+  return { run, answer, results, snapshots, skills, topics, questions, practice };
 }
+
+test('план и старт темы отдают приоритет готовой повторной пробе каны, затем переносу', () => {
+  const { run, answer, snapshots, skills, topics, questions, practice } = fixture();
+  const topic = { id: recoveryKanaTopicId, level: 'N5', title: 'Кана', skillIds: ['kana'] };
+  const scope = { topicId: topic.id, level: topic.level, skillId: 'kana' };
+  topics.set(topic.id, topic);
+  skills.set('kana', 'Кана');
+  const relatedProbeIds = ['read', 'type', 'read-repair', 'type-transfer'];
+  const read = { ...scope, id: 'read', roleId: 'read', pairedProbeId: 'type', relatedProbeIds, repairProbeId: 'read-repair' };
+  const type = { ...scope, id: 'type', roleId: 'type', pairedProbeId: 'read', relatedProbeIds };
+  const repair = { ...read, id: 'read-repair', kanaStage: 'repair' };
+  const transfer = { ...type, id: 'type-transfer', kanaStage: 'transfer72h' };
+  const kanaQuestions = [{ ...scope, id: 'ordinary' }, read, type, transfer, repair];
+  for (const question of kanaQuestions) {
+    questions.set(question.id, question);
+  }
+  const block = { id: 'kana-practice', title: 'Практика каны', version: 'v1' };
+  practice.set(recoveryPracticeKey(topic.id, 'kana'), block);
+  const bank = { topics, questions, version: 'recovery-v28' };
+  let now = new Date(Date.parse(late) - 1);
+  const reviewed = new Set();
+  const kana = {
+    view: { step: 'complete' }, evidence: [], assessed: true,
+    get reviewedIds() {
+      return new Set([...reviewed, ...kanaQuestions
+        .filter(question => !recoveryProbeEligibility(question, this.evidence, [], now).eligible)
+        .map(question => question.id)]);
+    },
+  };
+  snapshots.set('kana', kana);
+  answer(type.id, early, { status: 'correct', bankVersion: bank.version });
+  answer(read.id, middle, { bankVersion: bank.version });
+  const open = () => applyRecoveryAction(bank, { ...scope, step: 'complete', bankVersion: bank.version,
+    attempts: [], evidence: kana.evidence, seenIds: [...reviewed] }, { ...scope, action: 'start' }, now);
+  const expected = { kind: 'recovery-check', action: 'recheck', ...scope, title: topic.title };
+
+  assert.equal(run(false).blockId, block.id);
+  now = new Date(late);
+  assert.deepEqual(action(run(false)), expected);
+  assert.equal(open().state.exerciseId, repair.id);
+  reviewed.add(repair.id);
+  assert.equal(run(false).blockId, block.id);
+  reviewed.delete(repair.id);
+
+  now = new Date('2026-01-06T08:00:00.000Z');
+  assert.equal(recoveryProbeEligibility(transfer, kana.evidence, [], now).eligible, true);
+  assert.match(run(false).reason, /новая самостоятельная проба/u);
+  assert.equal(open().state.exerciseId, repair.id);
+
+  const continuation = { kind: 'recovery-practice', action: 'resume', blockId: 'continue' };
+  assert.equal(run(false, undefined, continuation), continuation);
+  const grammar = snapshots.get('grammar');
+  grammar.view = { step: 'question' };
+  assert.equal(run(false, undefined, continuation).action, 'resume');
+  grammar.view = { step: 'complete' };
+  answer('first:grammar-1', late);
+  assert.equal(run(false).blockId, 'first:grammar');
+  grammar.evidence.length = 0;
+
+  answer(repair.id, late, { status: 'correct', bankVersion: bank.version });
+  assert.deepEqual(action(run(false)), expected);
+  assert.match(run(false).reason, /отложенная проверка/u);
+  assert.equal(open().state.exerciseId, transfer.id);
+  answer(transfer.id, now.toISOString(), { status: 'correct', bankVersion: bank.version });
+  assert.equal(run(false), null);
+});
 
 test('ожидающая проба не подменяет продолжение курса и не открывает проверку заново', () => {
   const { snapshots, run } = fixture();

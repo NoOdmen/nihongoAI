@@ -22,7 +22,7 @@ const root = resolve(import.meta.dirname, '..');
 const catalogs = await Promise.all(recoveryTextFiles.map(async file => JSON.parse(await readFile(join(root, 'knowledge', file), 'utf8'))));
 const questions = new Map(catalogs.flatMap(({ questions }) => questions.map(question => [question.publicId ?? question.id, question])));
 const recoveryPath = 'recovery?skill=';
-const currentVersion = 'recovery-v27';
+const currentVersion = 'recovery-v28';
 
 async function call(server, path, body, method = body === undefined ? 'GET' : 'POST') {
   const response = await fetch(server.url + '/api/' + path, {
@@ -572,7 +572,7 @@ function launchRecoveryAt(profile, instant) {
   });
 }
 
-test('Прежние пробы каны и парные роли v27 закрывают раскрытые знаки до точного срока', async () => {
+test('Кана v28 раздельно открывает ввод, повтор после ошибки и перенос каждой роли', async () => {
   const profile = await mkdtemp(join(tmpdir(), 'nihongo-n5-kana-confusable-http-'));
   const knowledge = join(root, 'knowledge');
   const topicId = 'n5-kana-and-input';
@@ -587,10 +587,16 @@ test('Прежние пробы каны и парные роли v27 закры
   const archived = editions.get('recovery-v25');
   const topicProbes = bank => [...bank.questions.values()].filter(item => item.topicId === topicId && item.skillId === skillId);
   const old = topicProbes(archived);
-  const fresh = topicProbes(current).filter(item => !archived.questions.has(item.id));
+  const fresh = topicProbes(current).filter(item => item.roleId === item.id);
+  const repair = topicProbes(current).find(item => item.kanaStage === 'repair' && item.answers[0] === 'ン');
+  const transfers = topicProbes(current).filter(item => item.kanaStage === 'transfer72h');
   const legacyTime = '2026-12-09T12:00:00.000Z';
   const initialTime = '2026-12-10T12:00:00.000Z';
-  const availableAt = '2026-12-11T12:00:00.000Z';
+  const typingAt = '2026-12-11T12:00:00.000Z';
+  const repairAt = '2026-12-12T12:00:00.000Z';
+  const readingTransferAt = '2026-12-13T12:00:00.000Z';
+  const typingTransferAt = '2026-12-14T12:00:00.000Z';
+  const lastTransferAt = '2026-12-15T12:00:00.000Z';
   const at = instant => launchRecoveryAt(profile, instant);
   let server = await at(legacyTime);
   try {
@@ -654,66 +660,92 @@ test('Прежние пробы каны и парные роли v27 закры
     server = await at(initialTime);
     view = await ok(server, path);
     assert.equal(view.target.remaining, 16);
-    const check = async (items, answerFor) => {
-      for (const [index, item] of items.entries()) {
-        if (index % 2 === 0) view = await startNext();
+    const assessed = new Set();
+    const check = async (items, answerFor = item => item.answers.at(-1)) => {
+      for (const item of items) {
+        if (view.step === 'complete') view = await startNext();
         const { publicId: id, kind, prompt, ja } = item;
+        assert.ok(!assessed.has(id), id);
+        assessed.add(id);
         assert.deepEqual(view.question, { id, level, topicId, kind, prompt, ja, practice: false });
-        assert.match(view.question.id, /^q26-[0-9]{8}$/u);
+        assert.match(view.question.id, item.kanaStage ? /^ki-[0-9a-f]{12}$/u : /^q26-[0-9]{8}$/u);
         assert.ok(item.answers.every(expected =>
           ![view.question.id, view.question.prompt, view.question.ja].some(value => value.includes(expected))));
-        if (item === fresh[0]) {
+        if (item === fresh[0] || item === repair || item === transfers[0]) {
           const refused = await call(server, 'tutor', { requestId: randomUUID(), exerciseId: id, intent: 'hint' });
           assert.equal(refused.status, 404);
         }
         const response = answerFor(item);
-        view = await apply(server, view, 'answer', { exerciseId: id, answer: response });
+        const submission = command(view, 'answer', { exerciseId: id, answer: response });
+        view = await ok(server, 'recovery', submission);
         assert.equal(view.feedback.status, response === 'nn' ? 'incorrect' : 'correct');
         assert.equal(view.feedback.expected, item.answers[0]);
+        assert.equal(view.feedback.bankVersion, currentVersion);
         view = await apply(server, view, 'advance');
+        assert.doesNotMatch(JSON.stringify(view), /"(?:roleId|kanaStage|pairedProbeId)"/u);
+        if (item === repair) {
+          const beforeReplay = await ok(server, 'progress/export');
+          const replay = await call(server, 'recovery', submission);
+          assert.equal(replay.status, 409);
+          assert.equal(replay.data.code, 'recovery_changed');
+          assert.equal(replay.data.feedback, undefined);
+          assert.deepEqual(await ok(server, 'progress/export'), beforeReplay);
+        }
       }
+      assert.equal(view.step, 'complete');
     };
-    await check(fresh.filter(item => item.ja), item => item.answers.at(-1));
     const workload = async () => (await ok(server, 'n5-workload')).topics.find(topic => topic.id === topicId)
       .skills.find(skill => skill.id === skillId);
-    const paused = await workload();
-    assert.deepEqual(paused.forms, { correct: 8, total: 16 });
-    assert.equal(paused.status, 'check');
-    assert.equal(paused.freshProbes, 0);
-    assert.equal(paused.availableAt, availableAt);
-    const beforePause = await ok(server, 'progress/export');
-    const waiting = (await ok(server, path)).target;
-    assert.deepEqual([waiting.remaining, waiting.availableAt], [0, availableAt]);
-    assert.equal((await startNext(409)).code, 'recovery_waiting');
-    assert.deepEqual(await ok(server, 'progress/export'), beforePause);
-    await server.stop();
-    server = await at('2026-12-11T11:59:59.999Z');
-    view = await ok(server, path);
-    assert.deepEqual(view.target, waiting);
-    assert.deepEqual(await workload(), paused);
-    assert.equal((await startNext(409)).code, 'recovery_waiting');
-    assert.deepEqual(await ok(server, 'progress/export'), beforePause);
-    await server.stop();
-    server = await at(availableAt);
-    view = await ok(server, path);
-    assert.equal(view.target.remaining, 8);
-    assert.equal(view.target.availableAt, undefined);
-    assert.equal((await workload()).freshProbes, 8);
-    assert.equal((await workload()).availableAt, undefined);
+    const expectAvailability = async (remaining, correct, delayed, next) => {
+      view = await ok(server, path);
+      assert.equal(view.target.remaining, remaining);
+      assert.equal(view.target.availableAt, next);
+      const skill = await workload();
+      assert.deepEqual(skill.forms, { correct, total: 16 });
+      assert.equal(skill.transferForms, delayed);
+      assert.equal(skill.freshProbes, remaining);
+      assert.equal(skill.availableAt, next);
+      assert.equal(skill.status === 'confirmed', correct === 16 && delayed === 16);
+    };
+    const waitFor = async (deadline, remaining, correct, delayed, next) => {
+      const beforePause = await ok(server, 'progress/export');
+      await expectAvailability(0, correct, delayed, deadline);
+      assert.equal((await startNext(409)).code, 'recovery_waiting');
+      assert.deepEqual(await ok(server, 'progress/export'), beforePause);
+      await server.stop();
+      server = await at(new Date(Date.parse(deadline) - 1).toISOString());
+      await expectAvailability(0, correct, delayed, deadline);
+      assert.equal((await startNext(409)).code, 'recovery_waiting');
+      assert.deepEqual(await ok(server, 'progress/export'), beforePause);
+      await server.stop();
+      server = await at(deadline);
+      await expectAvailability(remaining, correct, delayed, next);
+    };
+
+    await check(fresh.filter(item => item.ja));
+    await waitFor(typingAt, 8, 8, 0);
     await check(fresh.filter(item => !item.ja), item => item.answers[0] === 'ン' ? 'nn' : item.answers[0]);
-    assert.equal(view.step, 'complete');
-    assert.equal((await ok(server, path)).target.remaining, 0);
+    await waitFor(repairAt, 1, 15, 0, readingTransferAt);
+    await check([repair], () => 'ﾝ');
+    await waitFor(readingTransferAt, 8, 16, 0, typingTransferAt);
+    await check(transfers.filter(item => current.questions.get(item.roleId).ja));
+    await waitFor(typingTransferAt, 7, 16, 8, lastTransferAt);
+    await check(transfers.filter(item => !current.questions.get(item.roleId).ja && item.answers[0] !== 'ン'));
+    await waitFor(lastTransferAt, 1, 16, 15);
+    await check(transfers.filter(item => item.answers[0] === 'ン'));
+    assert.equal(assessed.size, 33);
+    await expectAvailability(0, 16, 16);
     const exhausted = await startNext(409);
     assert.equal(exhausted.code, 'recovery_exhausted');
     const { recovery } = await ok(server, 'progress/export');
-    assert.deepEqual(recovery.sessions.map(({ version }) => version), [archived.version, ...Array(10).fill(currentVersion)]);
+    assert.deepEqual(recovery.sessions.map(({ version }) => version), [archived.version, ...Array(20).fill(currentVersion)]);
   } finally {
     await server?.stop();
     await rm(profile, { recursive: true, force: true, maxRetries: 3 });
   }
 });
 
-test('Открытая проба v26 ждёт своего срока, а переход в v27 сохраняет ответы и сопоставимые замеры', async () => {
+test('Открытая проба v26 ждёт своего срока, а переход в v28 сохраняет ответы и сопоставимые замеры', async () => {
   const profile = await mkdtemp(join(tmpdir(), 'nihongo-n5-kana-v26-http-'));
   const skillId = 'kana';
   const level = 'N5';
@@ -804,7 +836,11 @@ test('Открытая проба v26 ждёт своего срока, а пе�
     assert.equal(recovery.sessions[0].version, archive.version);
     assert.deepEqual(recovery.events.filter(({ activeAnswerMs }) => activeAnswerMs).map(event => event.activeAnswerMs),
       [2000, 3000]);
-    assert.equal((await ok(server, 'n5-workload')).workload.checks.samples, 1);
+    const workload = await ok(server, 'n5-workload');
+    assert.equal(workload.workload.checks.samples, 1);
+    const skill = workload.topics.find(topic => topic.id === topicId).skills.find(skill => skill.id === skillId);
+    assert.deepEqual(skill.forms, { correct: 0, total: 16 });
+    assert.equal(skill.transferForms, 0);
     assert.equal((await ok(server, path)).target.remaining, 18);
 
     const next = await apply(server, view, 'start', { level, topicId, version: view.startVersion, revision: view.startRevision });

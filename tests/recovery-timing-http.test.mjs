@@ -184,6 +184,10 @@ test('Свежие текстовые пробы измеряются один �
     });
     assert.equal(n5.workload.text.samples, 0);
     assert.equal(n5.workload.cards.samples, 0);
+    const n4 = await call(server, 'n5-workload' + timeZone + '&level=N4');
+    assert.equal(n4.workload.checks.samples, 1);
+    assert.equal(n4.workload.checks.days, 1);
+    assert.equal(n4.workload.checks.estimate, null);
   } finally {
     await server?.stop();
     await rm(profile, { recursive: true, force: true, maxRetries: 3 });

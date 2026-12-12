@@ -110,8 +110,9 @@ test('Чтения привязаны к позиции, редакции и д�
     const preferences = () => fetch(server.url + '/api/reading/preferences').then(response => response.json());
     assert.ok(Array.isArray((await preferences()).knownWords));
     for (const mode of ['always', 'unfamiliar', 'on-demand']) {
+      const { attemptContext, stateRevision } = await preferences();
       const response = await fetch(server.url + '/api/reading/preferences', { method: 'PUT',
-        headers: { 'content-type': 'application/json' }, body: JSON.stringify({ profileId, mode }) });
+        headers: { 'content-type': 'application/json' }, body: JSON.stringify({ profileId, attemptContext, stateRevision, mode }) });
       assert.equal(response.status, 200);
       assert.equal((await preferences()).mode, mode);
     }

@@ -411,7 +411,8 @@ test('типы, направления и подборки используют 
     const revealed = (await post(server, 'cards/reveal', { ...context(queue), ...proof(queue.cards[0]) })).body;
     assert.equal(revealed.answer, fixture.prompt);
     assert.deepEqual(revealed.details, { ...details, example: details.example.trim() });
-    const offline = (await post(server, 'cards/offline/prepare', { limit: 30 })).body.cards;
+    const preparation = (await get(server, 'cards/offline/prepare')).body;
+    const offline = (await post(server, 'cards/offline/prepare', { ...preparation, requestId: randomUUID(), limit: 30 })).body.cards;
     assert.deepEqual(offline.find(item => item.id === reverse.id).details, revealed.details);
     for (const card of [...cards, reverse]) {
       const rated = await post(server, 'cards/review', { ...context(queue), ...proof(card), requestId: randomUUID(), rating: 'good' });

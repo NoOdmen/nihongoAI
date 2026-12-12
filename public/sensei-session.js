@@ -119,7 +119,7 @@ export function recordSenseiWork(profileId, budget, exerciseId) {
 }
 
 export function studyStep(step, course) {
-  const { kind, limit, lessonId, exerciseId, skillId, blockId, topicId, level, action } = step;
+  const { kind, limit, lessonId, exerciseId, skillId, blockId, topicId, level, action, purpose } = step;
   const limited = Number.isSafeInteger(limit) && limit > 0;
   const batches = {
     diagnostic: ['#/diagnostic', 'limit', 'Пройти диагностику'],
@@ -138,6 +138,9 @@ export function studyStep(step, course) {
     return { href: path + (params.size ? '?' + params : ''), label };
   }
   if (kind === 'recovery-practice' && idPattern.test(blockId ?? '')) {
+    if (purpose === 'n4-entry') return level === 'N4'
+      ? { href: '#/recovery-practice/' + blockId + '?from=course', label: 'Начать N4' }
+      : { href: '#/recovery-practice/' + blockId + '?from=course&purpose=n4-entry', label: 'Отработать навык N5' };
     return action === 'course' || action === 'resume'
       ? { href: '#/recovery-practice/' + blockId + '?from=course', label: 'Продолжить курс' }
       : { href: '#/recovery-practice/' + blockId,
@@ -145,11 +148,13 @@ export function studyStep(step, course) {
   }
   if (kind === 'recovery-check' && idPattern.test(skillId ?? '')) {
     const scope = idPattern.test(topicId ?? '') && /^N[1-5]$/u.test(level ?? '')
-      ? '?' + new URLSearchParams({ level, topic: topicId }) : '';
+      ? '?' + new URLSearchParams({ level, topic: topicId, ...(purpose === 'n4-entry' ? { purpose } : {}) }) : '';
     const label = action === 'resume' ? 'Продолжить проверку' :
-      action === 'recheck' ? 'Проверить тему' : 'Открыть проверку навыка';
+      purpose === 'n4-entry' ? 'Пройти входную пробу' :
+        action === 'recheck' ? 'Проверить тему' : 'Открыть проверку навыка';
     return { href: '#/recovery/' + skillId + scope, label };
   }
+  if (kind === 'particle-practice') return { href: '#/particle-practice', label: 'Открыть практику に и で' };
   const lesson = idPattern.test(lessonId ?? '') && course.lessons.find(item => item.id === lessonId);
   if (!lesson || (kind !== 'lesson' && kind !== 'exercise')) return null;
   const path = '#/lesson/' + lesson.id;
@@ -161,6 +166,12 @@ export function studyStep(step, course) {
 }
 
 export function studyEnding(ending, course) {
+  if (ending?.status === 'entry-check-exhausted' && /^N[1-5]$/u.test(ending.selectedLevel)) return {
+    text: ending.reason, href: '#/coverage?level=' + ending.selectedLevel, label: 'Посмотреть другие темы',
+  };
+  if (ending?.status === 'entry-check-exhausted') return {
+    text: ending.reason, href: '#/coverage?level=N4', label: 'Выбрать тему N4 самостоятельно',
+  };
   if (ending?.status === 'practice') {
     const action = studyStep(ending.step, course);
     if (ending.step.action === 'variation') return { ...action,
@@ -197,6 +208,9 @@ function validatePlan(data, budget, course) {
   }
   const nextTitle = course.lessons.find(lesson => lesson.id === nextLesson?.id)?.title;
   return { duration, minutes, steps, ending, nextAt, review, heavyQueue, nextTitle,
+    ...(data.optionalContrast?.kind === 'particle-practice' && {
+      optionalContrast: { waiting: data.optionalContrast.waiting === true },
+    }),
     durations: availableDurations.filter(value => durations.includes(value)) };
 }
 
@@ -235,8 +249,12 @@ export function mountSenseiSession(root, { profileId, budget, request, escape, c
       const item = first?.limit ? first.minutes / first.limit : 0;
       const nextHref = action ? withSenseiBudget(action.href, { ...budget, duration, remaining: minutes,
         step: crypto.randomUUID(), cost: first.minutes, item }) : null;
+      const contrastHref = plan.optionalContrast && withSenseiBudget('#/particle-practice', {
+        ...budget, duration, remaining: minutes, step: crypto.randomUUID(), cost: 2, item: 0 });
       root.innerHTML = `<section class="sensei-workspace-panel" aria-labelledby="sensei-session-duration-title">
         <h2 id="sensei-session-duration-title">Время на занятие</h2>
+        ${contrastHref ? `<p><a class="text-link" href="${escape(contrastHref)}">${plan.optionalContrast.waiting
+          ? 'Когда откроется проверка に и で' : 'Вернуться к практике に и で'}</a></p>` : ''}
         <div class="plan-durations" role="group" aria-labelledby="sensei-session-duration-title">
           ${durations.map(value => `<a class="button ${value === duration ? 'primary' : 'outline'}"
             data-sensei-duration="${value}" href="${escape(senseiSessionHref({ duration: value, remaining: null, reviewOnly: budget.reviewOnly }))}"
@@ -262,6 +280,8 @@ export function mountSenseiSession(root, { profileId, budget, request, escape, c
           ${date ? `<p>Ближайший срок повторения — ${escape(date)}.</p>` : ''}
           ${endingView.href ? `<div class="actions"><a class="button primary" href="${escape(nextHref ?? endingView.href)}"
             ${nextHref ? 'data-sensei-session-next' : ''}>${escape(endingView.label)}</a></div>` : ''}`}
+        ${steps.length && ending?.status === 'entry-check-exhausted' ? `<p>${escape(endingView.text)}
+          <a class="text-link" href="${escape(endingView.href)}">${escape(endingView.label)}</a></p>` : ''}
         ${nextTitle ? `<p class="meta">Следующая тема курса — «${escape(nextTitle)}».</p>` : ''}
         <div class="actions"><a class="button ${first || endingView.href ? 'outline' : 'primary'}"
           href="${escape(finish)}">Завершить занятие</a>

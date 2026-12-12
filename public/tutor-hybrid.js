@@ -6,6 +6,10 @@ const roles = {
   exercise: 'Упражнение',
   deep: 'Углублённый разбор',
 };
+const exerciseTopics = {
+  N5: { id: 'presence', title: 'あります и います' },
+  N4: { id: 'simultaneous-actions', title: 'Два действия с ながら' },
+};
 const sources = {
   local: 'Локальный Sensei',
   cache: 'Готовый ответ',
@@ -50,7 +54,6 @@ export function mountTutorHybrid(root, { profileId, request, refreshSession }) {
   let answer;
 
   root.innerHTML = `<h2 id="tutor-hybrid-title">Помощь с текстом</h2>
-    <p id="tutor-hybrid-privacy" class="meta">Введите обезличенный пример без имён, контактов и других личных данных.</p>
     <form class="tutor-hybrid-form" autocomplete="off">
       <div class="sensei-workspace-fields tutor-hybrid-fields">
         <div>
@@ -65,11 +68,13 @@ export function mountTutorHybrid(root, { profileId, request, refreshSession }) {
           <select id="tutor-hybrid-level" name="level"><option>N5</option><option>N4</option></select>
         </div>
       </div>
-      <div class="tutor-hybrid-text">
+      <div class="tutor-hybrid-text" data-hybrid-text-field>
         <label for="tutor-hybrid-text">Текст примера</label>
+        <p id="tutor-hybrid-privacy" class="meta">Перед отправкой удалите реальные имена, адреса, контакты, сведения о себе и своей истории, приватные материалы и ключи доступа.</p>
         <textarea id="tutor-hybrid-text" rows="4" maxlength="${maxLength}" autocomplete="off" spellcheck="false"
           aria-describedby="tutor-hybrid-privacy" name="text"></textarea>
       </div>
+      <p data-hybrid-topic aria-live="polite" hidden></p>
       <fieldset class="tutor-hybrid-mode">
         <legend>Режим помощи</legend>
         <label><input type="radio" name="mode" value="local" checked> Локальная помощь</label>
@@ -80,8 +85,12 @@ export function mountTutorHybrid(root, { profileId, request, refreshSession }) {
       <p class="meta" data-hybrid-exercise hidden>Внешнее упражнение доступно после исчерпания локальных вариантов выбранного уровня.</p>
       <div class="tutor-hybrid-permission" data-hybrid-permission hidden>
         <p id="tutor-hybrid-estimate" data-hybrid-estimate hidden></p>
-        <label><input type="checkbox" name="consent" aria-describedby="tutor-hybrid-estimate">
-          Разрешаю отправить введённый текст в DeepSeek для этого запроса.</label>
+        <div data-hybrid-preview-panel>
+          <p>Точный текст для отправки в DeepSeek</p>
+          <p class="tutor-hybrid-preview" id="tutor-hybrid-preview" data-hybrid-preview></p>
+        </div>
+        <label><input type="checkbox" name="consent" aria-describedby="tutor-hybrid-estimate tutor-hybrid-preview">
+          <span data-hybrid-consent-label></span></label>
       </div>
       <div class="actions">
         <button type="submit" class="button primary" data-hybrid-submit>Спросить локально</button>
@@ -101,6 +110,7 @@ export function mountTutorHybrid(root, { profileId, request, refreshSession }) {
     <details class="tutor-hybrid-budget" data-hybrid-budget hidden>
       <summary>Бюджет DeepSeek</summary>
       <p class="meta">Предлагаемый лимит для владельца — 5 USD в месяц.</p>
+      <p class="meta">Для лимита расходы оцениваются с запасом по пиковым тарифам. Если точная стоимость неизвестна, резерв запроса удерживается полностью.</p>
       <p data-hybrid-total></p>
       <dl>${Object.entries(roles).map(([role, label]) =>
         `<div><dt>${label}</dt><dd data-hybrid-spending="${role}"></dd></div>`).join('')}</dl>
@@ -111,27 +121,44 @@ export function mountTutorHybrid(root, { profileId, request, refreshSession }) {
   const { role, level, text, consent } = form.elements;
   const local = root.querySelector('[value="local"]');
   const remote = root.querySelector('[value="remote"]');
+  const isExercise = () => role.value === 'exercise';
+  const exerciseTopic = () => Object.hasOwn(exerciseTopics, level.value) ? exerciseTopics[level.value] : undefined;
+  const requestText = () => isExercise() ? exerciseTopic()?.id ?? '' : text.value;
+  const hasInput = value => Boolean(value.trim()) && value.length <= maxLength;
   const remoteAvailable = () => Boolean(settings?.enabled && !exhausted(settings.budget));
   const exerciseAvailable = () => Boolean(settings?.exerciseLevels.includes(level.value));
-  const canSendRemote = () => remoteAvailable() && remote.checked && (role.value !== 'exercise' || exerciseAvailable());
+  const canSendRemote = () => remoteAvailable() && remote.checked && (!isExercise() || exerciseAvailable());
 
   function render() {
     const external = remoteAvailable();
     const regular = canSendRemote();
-    const usable = Boolean(settings && !operation && text.value.trim() && text.value.length <= maxLength);
+    const exercise = isExercise();
+    const topic = exercise ? exerciseTopic() : undefined;
+    const usable = Boolean(settings && !operation && hasInput(requestText()));
     const budget = settings?.budget;
+    node('text-field').hidden = exercise;
+    text.disabled = exercise;
+    node('topic').hidden = !exercise;
+    node('topic').textContent = topic ? 'Тема упражнения · ' + topic.title : '';
     node('external').hidden = !settings?.enabled;
     remote.disabled = !external;
-    node('exercise').hidden = !(external && remote.checked && role.value === 'exercise' && !exerciseAvailable());
+    node('exercise').hidden = !(external && remote.checked && exercise && !exerciseAvailable());
     node('permission').hidden = !(regular || quote);
+    node('preview-panel').hidden = exercise;
+    node('preview').textContent = !exercise && (regular || quote) ? text.value : '';
+    node('consent-label').textContent = topic
+      ? 'Разрешаю отправить в DeepSeek только тему «' + topic.title + '» для этого запроса.'
+      : 'Текст проверен и обезличен. Разрешаю отправить его в DeepSeek для этого запроса.';
     consent.disabled = Boolean(operation);
     node('estimate').hidden = !quote;
     node('estimate').textContent = quote ? 'Верхняя оценка стоимости — ' + amount(quote.estimateNano) +
-      '. Оценка может учитывать зарезервированную сумму.' : '';
+      ' по пиковым тарифам. Оценка может учитывать зарезервированную сумму.' : '';
     node('submit').hidden = Boolean(quote);
-    node('submit').textContent = regular ? 'Отправить в DeepSeek' : 'Спросить локально';
+    node('submit').textContent = exercise
+      ? regular ? 'Запросить упражнение в DeepSeek' : 'Запросить упражнение локально'
+      : regular ? 'Отправить в DeepSeek' : 'Спросить локально';
     node('submit').disabled = !usable || (regular && !consent.checked);
-    node('quote').hidden = !(external && remote.checked && !quote);
+    node('quote').hidden = !(external && remote.checked && !quote && !exercise);
     node('quote').disabled = !usable;
     node('confirm').hidden = !quote;
     node('confirm').disabled = !usable || !consent.checked;
@@ -249,16 +276,17 @@ export function mountTutorHybrid(root, { profileId, request, refreshSession }) {
 
   async function send(action, deep = false) {
     const external = action === 'ask' && (deep || canSendRemote());
-    if (!current() || operation || !settings || !text.value.trim() || text.value.length > maxLength) return;
+    const outgoingText = requestText();
+    if (!current() || operation || !settings || !hasInput(outgoingText)) return;
     if (!deep && quote) return;
-    if (deep && (!remoteAvailable() || !remote.checked || (action === 'ask' ? !quote : quote))) return;
+    if (deep && (isExercise() || !remoteAvailable() || !remote.checked || (action === 'ask' ? !quote : quote))) return;
     if (external && !consent.checked) return;
     const savedQuote = quote;
     const activeElement = root.ownerDocument?.activeElement;
     const focusEstimate = action === 'quote' && activeElement === node('quote');
     const payload = {
       profileId, attemptContext: settings.attemptContext, role: deep ? 'deep' : role.value,
-      level: level.value, text: text.value, consent: external, action, ...(deep && quote && { quoteId: quote.id }),
+      level: level.value, text: outgoingText, consent: external, action, ...(deep && quote && { quoteId: quote.id }),
     };
     const signature = JSON.stringify(payload);
     if (retry?.signature !== signature) retry = { signature, requestId: newRequestId() };
@@ -325,7 +353,7 @@ export function mountTutorHybrid(root, { profileId, request, refreshSession }) {
     quote = pending?.quote;
     notice = pending ? 'Ожидание ответа остановлено.' : 'Оценка закрыта.';
     render();
-    text.focus();
+    (isExercise() ? role : text).focus();
   }, { signal: lifetime.signal });
   node('reload').addEventListener('click', () => void load({ retry: true }), { signal: lifetime.signal });
   void load();

@@ -25,6 +25,30 @@ function open(path) {
   return { ...progress, [Symbol.dispose]: () => progress.close() };
 }
 
+test('миграция v43 сохраняет прежний выбор и не назначает тему без решения ученика', t => {
+  const path = join(workspace(t), 'existing.sqlite');
+  const old = { path: 'returning', previousLevel: 'N4' };
+  let exported;
+  {
+    using profile = open(path);
+    profile.setLearningEntry(old);
+    profile.record({ requestId: 'earlier', exerciseId: 'diagnostic-first', mode: 'diagnostic', correct: false });
+    exported = profile.exportHistory();
+  }
+  {
+    using db = new DatabaseSync(path);
+    db.exec('ALTER TABLE learning_entry DROP COLUMN target_skill; ALTER TABLE learning_entry DROP COLUMN target_topic; PRAGMA user_version=43');
+  }
+  using updated = open(path);
+  assert.deepEqual(updated.learningEntry(), old);
+  assert.deepEqual(updated.exportHistory(), exported);
+  const next = { ...old, target: { topicId: 'n4-plain-forms-and-plans', skillId: 'writing' } };
+  assert.deepEqual(updated.setLearningEntry(next), next);
+  assert.deepEqual(updated.learningEntry(), next);
+  assert.deepEqual(updated.setLearningEntry(old), old);
+  assert.deepEqual(updated.exportHistory(), exported);
+});
+
 test('выбор учебного входа валидируется, повтор не пишет строку и профили изолированы', t => {
   const directory = workspace(t);
   const primaryPath = join(directory, 'primary.sqlite');
