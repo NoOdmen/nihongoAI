@@ -12,7 +12,7 @@ import { loadCourseCoverage } from '../lib/course-coverage.mjs';
 import { loadRecoveryEditions } from '../lib/recovery-editions.mjs';
 import { loadRecoveryTransfers } from '../lib/recovery-transfer.mjs';
 import { coursePracticeRoute } from '../lib/recovery-next-step.mjs';
-import { courseTopicPosition, requiredCourseTopics } from '../lib/minna-sequence.mjs';
+import { courseTopicPosition, minnaCoursePositions } from '../lib/minna-sequence.mjs';
 import { studyEnding, studyStep } from '../public/sensei-session.js';
 import { launch } from '../scripts/qa-server.mjs';
 import { bindAttempt } from './fixtures/attempt.mjs';
@@ -55,6 +55,14 @@ test('После письменности можно начать основну
     }
   }
   assert.equal((await api(path)).remaining, 0);
+  const lateTopic = 'n4-plain-forms-and-plans';
+  const later = practice.byTopicSkill.get(lateTopic + ':writing');
+  const view = await api('recovery-practice?block=' + later.id);
+  const accepted = await api('recovery-practice', {
+    profileId, requestId: randomUUID(), blockId: later.id, version: later.version, exerciseId: later.exercise.id,
+    answer: '日本語を勉強します。', ...practiceBinding(view),
+  });
+  assert.equal(accepted.feedback.status, 'review');
   for (const plan of ['study-plan?mode=today&home=1', 'study-plan?mode=today', 'study-plan', 'sensei-session']) {
     const first = (await api(plan)).steps[0];
     assert.equal(first.topicId, 'n5-nominal-identity');
@@ -63,7 +71,7 @@ test('После письменности можно начать основну
   assert.deepEqual((await api('progress/export')).attempts, []);
 });
 
-test('После вводного курса план ведёт через практику N5 и независимые пробы к первой теме N4', async t => {
+test('После вводного курса план следует Minna до открытого пробела или входных проб N4', async t => {
   const dir = await mkdtemp(join(tmpdir(), 'nihongo-continuation-'));
   let server = await launch(root, dir);
   t.after(async () => {
@@ -105,7 +113,13 @@ test('После вводного курса план ведёт через пр
     await request('attempts', await bindAttempt(server.url, { requestId: randomUUID(),
       mode: 'lesson', exerciseId: item.id, answer: item.answers[0] }));
   }
-  const targets = requiredCourseTopics(bank.topics.values()).filter(topic => topic.level === 'N5');
+  const positions = minnaCoursePositions();
+  const n4Position = positions.findIndex(position => position.topicIds.includes('n4-te-form-and-requests'));
+  assert.ok(n4Position > 0);
+  const positionsBeforeN4 = positions.slice(0, n4Position);
+  const opening = positionsBeforeN4.findIndex(position => !position.topicIds.length);
+  const preceding = opening < 0 ? positionsBeforeN4 : positionsBeforeN4.slice(0, opening);
+  const targets = preceding.flatMap(position => position.topicIds.map(id => bank.topics.get(id)));
   assert.ok(targets.length > 0);
   assert.equal(targets[0].id, 'n5-nominal-identity');
   const order = new Set();
@@ -122,7 +136,6 @@ test('После вводного курса план ведёт через пр
     assert.ok(remaining.delete(step.blockId), step.blockId);
     assert.equal(courseTopicPosition(step.topicId)?.kind, 'goal');
     order.add(step.topicId);
-    assert.ok(targets.find(topic => topic.id === step.topicId).prerequisites.every(id => finished.has(id)), step.topicId);
     if (previous?.route.next) assert.equal(previous.route.next.id, step.blockId);
     const path = 'recovery-practice?block=' + step.blockId;
     let open = await request(path);
@@ -158,6 +171,34 @@ test('После вводного курса план ведёт через пр
   assert.deepEqual([...order], targets.map(topic => topic.id));
   assert.equal((await request('progress/export')).recoveryPractice.attempts.length, originalCount);
   t.diagnostic('Тем ' + targets.length + ', блоков ' + originalCount);
+
+  if (opening >= 0) {
+    for (const path of ['study-plan?mode=today&home=1', 'study-plan?mode=today', 'study-plan', 'sensei-session']) {
+      const plan = await request(path);
+      assert.deepEqual(plan.ending.minna, {
+        edition: 2, volume: 'I', lesson: positionsBeforeN4[opening].lesson, title: positionsBeforeN4[opening].title,
+      });
+      assert.equal(plan.ending.status, 'course-gap');
+      assert.equal(studyEnding(plan.ending, course).href, '#/coverage');
+      assert.ok(plan.steps.every(step => ['errors', 'cards', 'transfers'].includes(step.kind)));
+      assert.equal(plan.nextRecovery, undefined);
+      assert.equal(plan.nextLesson, undefined);
+    }
+    const manualTopic = 'n4-te-form-and-requests';
+    const before = await request('progress/export');
+    const manual = await request('recovery?skill=grammar&level=N4&topic=' + manualTopic);
+    assert.equal(manual.target.id, manualTopic);
+    assert.ok(manual.target.remaining > 0);
+    const target = { topicId: manualTopic, skillId: 'grammar' };
+    await request('learning-entry', {
+      ...await entryGuard(server), profileId, path: 'returning', previousLevel: 'N4', target,
+    }, 'PUT');
+    const planned = (await request('study-plan?mode=today')).steps.find(step => step.selected);
+    assert.deepEqual([planned.kind, planned.topicId, planned.skillId], ['recovery-check', manualTopic, 'grammar']);
+    const after = await request('progress/export');
+    for (const key of ['attempts', 'recovery', 'recoveryPractice']) assert.deepEqual(after[key], before[key]);
+    return;
+  }
 
   const topicId = 'n5-actions-and-invitations';
   const level = 'N5';
@@ -280,7 +321,7 @@ test('После вводного курса план ведёт через пр
     return accepted;
   };
   await solveN4(next.blockId);
-  const n4Reading = await assertPlan('recovery-practice', 'reading', 'resume', null);
+  const n4Reading = await assertPlan('recovery-practice', 'reading', 'course', null);
   assert.equal(n4Reading.topicId, next.topicId);
   assert.equal(n4Reading.level, 'N4');
   const afterN4 = await request('progress/export');
