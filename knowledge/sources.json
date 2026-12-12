@@ -13317,6 +13317,118 @@
           ]
         }
       ]
+    },
+    {
+      "id": "nihongoai-recovery-n4-permission-writing",
+      "title": "Письменные разрешения и запреты N4",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n4-permission-writing-v1",
+          "locator": "knowledge/recovery-n4-permission-writing.json",
+          "sha256": "0ec34b8fbc18c984577ae12e39c90441fe2bc55f9a001e26e8208b2db4f15a10",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские учебные примеры и вымышленные ситуации NihongoAI. Допущены для обучения, оценки и поставки с приложением.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "Письменные разрешения и запреты N4",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-n4-write-permission-warm-soup",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "26417f114e0097b3d1e00c029460a632582287fc80918e8718c2f6edad70aa9c"
+                },
+                {
+                  "id": "recovery-n4-write-prohibition-enter-room",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "0121831ca0b07b65d3c8f78783787e947f06faeba5d95402e70dbb479b7c6e2b"
+                },
+                {
+                  "id": "recovery-n4-write-permission-optional-headphones",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "7bfbe1413ca77ea748c904d3ca35954227e2a53c7019d28ce3e77fd58022ecdd"
+                },
+                {
+                  "id": "recovery-n4-write-obligation-wipe-desk",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "e4f0a55b61288127c90af6cfa19843f52599598ae68f691aea36fdc5358a0e64"
+                },
+                {
+                  "id": "practice-n4-writing-permission",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "e958f94509811f129ab93dbb03f246938c8a0bd6110c8d74b7482764dc683771"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-transfer-n4-permission",
+      "title": "Отложенная проверка N4. Разрешение и запрет",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-transfer-n4-permission-v1",
+          "locator": "knowledge/recovery-transfer-n4-permission.json",
+          "sha256": "ae445c2891aa96098b7547576d5a6f0b00bd4d33e786f83ce67ced510122bb11",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские учебные примеры и вымышленные ситуации NihongoAI. Допущены для обучения, оценки и поставки с приложением.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "Отложенная проверка N4. Разрешение и запрет",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-transfer-n4-painting-workshop-rules",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/0/exercise"
+                  },
+                  "sha256": "13b066cf16c693bada42347eb6d290b41db54da0346c5dc48da9fda270a04549"
+                }
+              ]
+            }
+          ]
+        }
+      ]
     }
   ]
 }

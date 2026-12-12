@@ -19,7 +19,7 @@ const root = resolve(import.meta.dirname, '..');
 const catalogs = await Promise.all(recoveryTextFiles.map(async file => JSON.parse(await readFile(join(root, 'knowledge', file), 'utf8'))));
 const questions = new Map(catalogs.flatMap(({ questions }) => questions.map(question => [question.id, question])));
 const recoveryPath = 'recovery?skill=';
-const currentVersion = 'recovery-v20';
+const currentVersion = 'recovery-v21';
 
 async function call(server, path, body, method = body === undefined ? 'GET' : 'POST') {
   const response = await fetch(server.url + '/api/' + path, {
@@ -43,6 +43,61 @@ function command(view, action, fields = {}) {
 }
 
 const apply = (server, view, action, fields) => ok(server, 'recovery', command(view, action, fields));
+
+test('Письмо N4 сохраняет неизвестную формулировку для сверки без ошибки и повторной независимой пробы', async () => {
+  const workspace = await mkdtemp(join(tmpdir(), 'nihongo-recovery-writing-review-'));
+  const profile = join(workspace, 'profile');
+  const topicId = 'n4-permission-and-prohibition';
+  const path = recoveryPath + 'writing&level=N4&topic=' + topicId;
+  const draft = '台所でならスープを温めても大丈夫です。';
+  let server = await launch(root, profile);
+  try {
+    const intro = await ok(server, path);
+    assert.equal(intro.target.remaining, 4);
+    const first = await apply(server, intro, 'start', { level: 'N4', topicId });
+    const question = questions.get(first.question.id);
+    assert.equal(question.id, 'recovery-n4-write-permission-warm-soup');
+    assert.equal(first.question.kind, 'input');
+    assert.equal(Object.hasOwn(first.question, 'answers'), false);
+    const submission = command(first, 'answer', { exerciseId: question.id, answer: draft, activeAnswerMs: 1200 });
+    const review = await ok(server, 'recovery', submission);
+    assert.equal(review.feedback.status, 'review');
+    assert.equal(review.feedback.reviewAnswer, draft);
+    assert.equal(review.feedback.expected, question.answers[0]);
+    assert.deepEqual((await ok(server, 'recovery', submission)).feedback, review.feedback);
+    assert.equal((await ok(server, path)).target.remaining, 3);
+
+    await server.stop();
+    server = await launch(root, profile);
+    const restored = await ok(server, path);
+    assert.equal(restored.profileId, first.profileId);
+    assert.deepEqual(restored.feedback, review.feedback);
+    const second = await apply(server, restored, 'advance');
+    const known = questions.get(second.question.id).answers[1].replace(/。$/u, '！');
+    const scored = await apply(server, second, 'answer', { exerciseId: second.question.id, answer: known });
+    assert.equal(scored.feedback.status, 'correct');
+    const complete = await apply(server, scored, 'advance');
+    assert.deepEqual(complete.result.attempts.map(({ status }) => status), ['review', 'correct']);
+    assert.deepEqual(complete.result.checkedBands.map(({ correct, incorrect, skipped, review }) =>
+      ({ correct, incorrect, skipped, review })), [{ correct: 1, incorrect: 0, skipped: 0, review: 1 }]);
+    assert.equal(complete.history[0].attempts[0].reviewAnswer, draft);
+    assert.equal(complete.result.recommendedBlocks.some(item => item.reason === 'gap'), false);
+    {
+      using db = new DatabaseSync(join(profile, progressFilename));
+      const state = openRecoveryProgress(db).get('writing', currentVersion);
+      assert.deepEqual(state.evidence.map(({ exerciseId }) => exerciseId), [second.question.id]);
+      assert.equal(db.prepare('SELECT COUNT(*) AS count FROM recovery_answer_times WHERE request_id = ?')
+        .get(submission.requestId).count, 0);
+    }
+
+    const next = await apply(server, await ok(server, path), 'start', { level: 'N4', topicId });
+    assert.ok(![first.question.id, second.question.id].includes(next.question.id));
+    assert.equal(next.question.practice, false);
+  } finally {
+    await server.stop();
+    await rm(workspace, { recursive: true, force: true });
+  }
+});
 
 async function answer(server, view, correct) {
   const exerciseId = view.question.id;

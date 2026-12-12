@@ -1350,7 +1350,7 @@ function recoveryProbeHistory(store, skillId, state) {
   const { evidence = [], attempts = [] } = state ?? {};
   const reviewedIds = new Set(store.reviewedExerciseIds(skillId));
   for (const item of [...evidence, ...attempts]) {
-    if (item.status === 'correct' || item.status === 'incorrect') reviewedIds.add(item.exerciseId);
+    if (item.status === 'correct' || item.status === 'incorrect' || item.status === 'review') reviewedIds.add(item.exerciseId);
   }
   if (state?.step === 'question') reviewedIds.add(state.exerciseId);
   const activeTopicId = ['question', 'feedback'].includes(state?.step) ? state.targetTopicId : undefined;

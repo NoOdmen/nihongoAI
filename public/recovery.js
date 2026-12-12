@@ -57,6 +57,7 @@ export function mountRecovery(root, { skillId, preferredLevel, preferredTopic, p
       skill.levels.length && !active ? '<p class="meta">Проверка ещё не проводилась.</p>' : ''}
       ${latestTopic ? `<p class="meta" data-recovery-topic>${escape(status(latestTopic))}
         ${bands.length ? ` · верно ${total('correct')} · к разбору ${total('incorrect')} · пропущено ${total('skipped')}` : ''}
+        ${total('review') ? ` · нужна сверка ${total('review')}` : ''}
       </p>` : ''}
       ${active ? skill.activeTopic
         ? `<p class="meta" data-recovery-active>Не завершена проверка темы «${escape(skill.activeTopic.title)}» · ${escape(skill.activeTopic.level)}</p>`
@@ -131,11 +132,13 @@ export function mountRecovery(root, { skillId, preferredLevel, preferredTopic, p
   }
 
   function feedbackScreen({ feedback, question }) {
-    const label = { correct: 'Верно', incorrect: 'Разберём ответ', skipped: 'Задание пропущено' }[feedback.status];
+    const label = { correct: 'Верно', incorrect: 'Разберём ответ', skipped: 'Задание пропущено', review: 'Нужно сверить' }[feedback.status];
     return `<div class="feedback${feedback.status === 'incorrect' ? ' incorrect' : ''}">
         <p class="feedback-title">${label}</p>
         ${skillId === 'speaking' && feedback.status !== 'skipped' ? speakingNote : ''}
         ${feedback.practice ? '<p>Повторная практика.</p>' : ''}
+        ${feedback.status === 'review' ? `<p>Ответ сохранён для сверки. Оценка навыка учитывает проверенные ответы.</p>
+        <p>Ваш ответ</p><p class="prompt-ja" lang="ja">${escape(feedback.reviewAnswer)}</p><p>Пример ответа</p>` : ''}
         ${feedback.status !== 'skipped' && feedback.expected ? `<p class="prompt-ja" lang="${question?.audio ? 'ru' : 'ja'}">${escape(feedback.expected)}</p>` : ''}
         ${recoveryAudioTranscript(feedback, question?.audio, escape)}
         ${feedback.status !== 'skipped' && feedback.explanation ? `<p>${escape(feedback.explanation)}</p>` : ''}
@@ -191,8 +194,10 @@ export function mountRecovery(root, { skillId, preferredLevel, preferredTopic, p
       ${result.checkedBands?.length ? `<ul class="recovery-bands">${result.checkedBands.map(band => `<li>
         <strong>${escape(band.level)}</strong>
         · верно ${band.correct} · к разбору ${band.incorrect} · пропущено ${band.skipped}
+        ${band.review ? `· нужна сверка ${band.review}` : ''}
         ${band.practiceCorrect || band.practiceIncorrect ? `· повторная практика ${band.practiceCorrect + band.practiceIncorrect}` : ''}
       </li>`).join('')}</ul>` : ''}
+      ${reviewAnswers(result)}
       ${topics(hasContinuation ? 'Продолжить практику' : 'Темы для восстановления', result.recommendedBlocks, true)}
       ${supportingPractice(result.supportingPractice)}
       ${topics('Предпосылки, которые стоит проверить', result.prerequisiteTopics)}
@@ -201,11 +206,19 @@ export function mountRecovery(root, { skillId, preferredLevel, preferredTopic, p
       ${startForm(data, 'Проверить ещё раз')}`;
   }
 
+  function reviewAnswers(result) {
+    const answers = result.attempts?.filter(attempt => attempt.status === 'review' && attempt.reviewAnswer);
+    return answers?.length ? `<details class="recovery-topics">
+      <summary>Ответы для сверки</summary>
+      <ul>${answers.map(({ reviewAnswer }) => `<li lang="ja">${escape(reviewAnswer)}</li>`).join('')}</ul>
+    </details>` : '';
+  }
+
   function historyEntry(result) {
     const bands = result.checkedBands;
     const details = bands?.length ? ' · Диапазоны ' + bands.map(({ level }) => level).join(', ') +
       ' · Пропущено ' + bands.reduce((total, { skipped }) => total + (skipped ?? 0), 0) : '';
-    return `<li>${date(result.completedAt)} · ${escape(status(result) + details)}</li>`;
+    return `<li>${date(result.completedAt)} · ${escape(status(result) + details)}${reviewAnswers(result)}</li>`;
   }
 
   function skillScreen(data) {
