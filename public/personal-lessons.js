@@ -14,6 +14,7 @@ const tagLength = 40;
 const kindLabels = { original: 'Оригинал', adaptation: 'Адаптация', exercise: 'Задание' };
 const savedDate = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium', timeStyle: 'short' });
 const drafts = new Map();
+const contextPattern = /^[a-f0-9]{64}$/u;
 
 export const personalLessonId = value => typeof value === 'string' && uuid.test(value);
 
@@ -88,13 +89,15 @@ function draftLinks(profileId, escape) {
     <ul>${items.map(item => `<li><a class="text-link" href="${lessonLink(item.id)}">${escape(draftLabel(item))}</a></li>`).join('')}</ul></section>`;
 }
 
-function draftFrom(lesson) {
+function draftFrom(lesson, attemptContext) {
   const { id, revision, title, text, references, archived, folder = '', tags = [] } = lesson;
-  return { id, revision, title, text, references: [...references], archived, folder, tags: [...tags] };
+  return { id, revision, attemptContext, title, text, references: [...references], archived, folder, tags: [...tags] };
 }
 
-function newDraft(references = []) {
-  return { id: crypto.randomUUID(), revision: 0, title: '', text: '', references, archived: false, folder: '', tags: [] };
+function newDraft(attemptContext) {
+  return {
+    id: crypto.randomUUID(), revision: 0, attemptContext, title: '', text: '', references: [], archived: false, folder: '', tags: [],
+  };
 }
 
 function draftTags(draft) {
@@ -130,6 +133,14 @@ function checkedProfile(data, profileId) {
   return data;
 }
 
+function checkedLessonSession(data, profileId) {
+  checkedProfile(data, profileId);
+  if (typeof data.attemptContext !== 'string' || !contextPattern.test(data.attemptContext)) {
+    throw Object.assign(new Error('Не удалось проверить контекст личных уроков. Повторите загрузку.'), { status: 502 });
+  }
+  return data;
+}
+
 function failedMessage(error, fallback) {
   return error.status || error.profileChanged ? error.message : fallback;
 }
@@ -140,6 +151,7 @@ export function mountPersonalLessons(root, { profileId, id, revision, invalid, r
   const current = () => !signal.aborted && root.isConnected;
   let lessons = [];
   let lesson;
+  let attemptContext;
   let history = [];
   let hasMore = false;
   let includeArchived = false;
@@ -193,12 +205,13 @@ export function mountPersonalLessons(root, { profileId, id, revision, invalid, r
         <p id="personal-lesson-tags-hint" class="meta">По одной метке на строку. До ${tagLimit} меток по ${tagLength} знаков.</p>
         ${referenceList(draft.references, true)}
         <div class="actions">
-          <button type="submit" class="button primary"${conflict ? ' disabled' : ''}>Сохранить урок</button>
+          <button type="submit" class="button primary"${conflict || !attemptContext ? ' disabled' : ''}>Сохранить урок</button>
           ${action('discard', 'Отменить редактирование')}
           <a class="text-link" href="#/library">Добавить материал из библиотеки</a>
         </div>
       </fieldset>
-      ${draft.pending && !busy ? action('retry', 'Повторить отправку') : ''}
+      ${draft.pending && !busy && attemptContext ? action('retry', 'Повторить отправку') : ''}
+      ${!attemptContext && !busy && !conflict ? action('reload', 'Повторить загрузку') : ''}
       ${conflict ? `<div class="actions">
         ${action('copy', 'Сохранить черновик как новый урок')}
         ${action('saved', 'Открыть сохранённую редакцию')}
@@ -245,7 +258,7 @@ export function mountPersonalLessons(root, { profileId, id, revision, invalid, r
 
   function list() {
     return `<div class="actions">
-      ${action('new', 'Создать урок', busy)}
+      ${action('new', 'Создать урок', busy || !attemptContext)}
       <a class="button outline" href="${offlineLessonLink()}">Сохранённые уроки</a>
       <label><input type="checkbox" data-personal-archived${includeArchived ? ' checked' : ''}${busy ? ' disabled' : ''}> Показать архивные</label>
     </div>
@@ -284,31 +297,43 @@ export function mountPersonalLessons(root, { profileId, id, revision, invalid, r
     lessonDraft(profileId, id, draft);
   }
 
+  function preserveConflict(message) {
+    conflict = true;
+    delete draft.pending;
+    remember();
+    error = message + ' Ваш черновик сохранён.';
+  }
+
   async function load(append = false, focus) {
-    if (!profileId || busy || invalid || id && draft?.revision === 0) return;
+    if (!profileId || busy || invalid) return;
+    const newLesson = id && draft?.revision === 0;
     busy = true;
-    error = '';
+    if (!conflict) error = '';
     render();
     try {
-      const params = new URLSearchParams({ offset: append ? (id ? history : lessons).length : 0, limit: pageSize });
-      if (id) {
+      const params = new URLSearchParams({ offset: append ? (id ? history : lessons).length : 0, limit: newLesson ? 1 : pageSize });
+      if (id && !newLesson) {
         params.set('id', id);
         if (revision) params.set('revision', revision);
-      } else {
+      } else if (!newLesson) {
         params.set('facets', '1');
         if (includeArchived) params.set('includeArchived', '1');
         if (folderFilter !== null) params.set('folder', folderFilter);
         if (tagFilter !== null) params.set('tag', tagFilter);
       }
-      const data = checkedProfile(await request(endpoint + '?' + params, { signal }), profileId);
+      const data = checkedLessonSession(await request(endpoint + '?' + params, { signal }), profileId);
       if (!current()) return;
+      attemptContext = data.attemptContext;
+      if (draft && (draft.attemptContext !== attemptContext || draft.pending && draft.pending.attemptContext !== attemptContext)) {
+        preserveConflict('Профиль обновился. Проверьте сохранённую редакцию урока.');
+      }
+      if (newLesson) return;
       hasMore = data.hasMore;
       if (id) {
         lesson = data.lesson;
         history = append ? [...history, ...data.history] : data.history;
-        if (draft && !draft.pending && draft.revision !== lesson.revision) {
-          conflict = true;
-          error = 'Урок изменился в другой вкладке. Ваш черновик сохранён.';
+        if (draft && !conflict && !draft.pending && draft.revision !== lesson.revision) {
+          preserveConflict('Урок изменился в другой вкладке.');
         }
       } else {
         lessons = append ? [...lessons, ...data.lessons] : data.lessons;
@@ -316,7 +341,9 @@ export function mountPersonalLessons(root, { profileId, id, revision, invalid, r
         tags = data.tags ?? [];
       }
     } catch (reason) {
-      if (current()) error = failedMessage(reason, 'Не удалось загрузить личные уроки.');
+      if (!current()) return;
+      if (draft && reason.status === 404) preserveConflict(reason.message);
+      else error = failedMessage(reason, 'Не удалось загрузить личные уроки.');
     } finally {
       busy = false;
       render(error ? '#personal-lesson-error' : append ? '[data-personal-action="older"], [data-personal-action="more"]' : focus);
@@ -324,9 +351,9 @@ export function mountPersonalLessons(root, { profileId, id, revision, invalid, r
   }
 
   async function save() {
-    if (!draft || busy || conflict) return;
+    if (!draft || busy || conflict || !attemptContext) return;
     draft.pending ??= {
-      profileId, id, revision: draft.revision, requestId: crypto.randomUUID(),
+      profileId, id, attemptContext: draft.attemptContext, revision: draft.revision, requestId: crypto.randomUUID(),
       title: draft.title.trim(), text: draft.text, references: draft.references.map(referencePayload), archived: draft.archived,
       folder: (draft.folder ?? '').trim(), tags: draftTags(draft),
     };
@@ -346,13 +373,14 @@ export function mountPersonalLessons(root, { profileId, id, revision, invalid, r
       update = true;
     } catch (reason) {
       if (!current()) return;
-      if (reason.status && reason.status < 500) {
-        delete draft.pending;
-        conflict = reason.status === 409;
-        remember();
+      if (reason.status === 409) preserveConflict(reason.message);
+      else {
+        if (reason.status && reason.status < 500) {
+          delete draft.pending;
+          remember();
+        }
+        error = failedMessage(reason, 'Подтверждение потеряно. Можно повторить отправку.');
       }
-      error = conflict ? `${reason.message} Ваш черновик сохранён.`
-        : failedMessage(reason, 'Подтверждение потеряно. Можно повторить отправку.');
     } finally {
       busy = false;
       render(error ? '#personal-lesson-error' : 'h2');
@@ -428,6 +456,26 @@ export function mountPersonalLessons(root, { profileId, id, revision, invalid, r
     }
   }
 
+  async function copyDraft() {
+    busy = true;
+    render();
+    try {
+      const data = checkedLessonSession(await request(endpoint + '?limit=1', { signal }), profileId);
+      if (!current()) return;
+      const next = Object.assign(newDraft(data.attemptContext), {
+        title: draft.title, text: draft.text, folder: draft.folder, tags: draft.tags, tagsInput: draft.tagsInput,
+        references: [...draft.references],
+      });
+      lessonDraft(profileId, next.id, next);
+      location.hash = lessonLink(next.id);
+    } catch (reason) {
+      if (current()) error = failedMessage(reason, 'Не удалось открыть новый урок. Черновик сохранён.');
+    } finally {
+      busy = false;
+      render('#personal-lesson-error');
+    }
+  }
+
   async function openSavedRevision() {
     try {
       const { lesson: latest } = checkedProfile(await request(endpoint + '?' + new URLSearchParams({ id }), { signal }), profileId);
@@ -475,15 +523,13 @@ export function mountPersonalLessons(root, { profileId, id, revision, invalid, r
       folderFilter = null;
       tagFilter = null;
       void load(false, ['#personal-folder-filter', '#personal-tag-filter', '[data-personal-archived]']);
-    } else if (name === 'new' || name === 'copy') {
-      const next = newDraft(name === 'copy' ? [...draft.references] : []);
-      if (name === 'copy') Object.assign(next, {
-        title: draft.title, text: draft.text, folder: draft.folder, tags: draft.tags, tagsInput: draft.tagsInput,
-      });
+    } else if (name === 'new' && attemptContext) {
+      const next = newDraft(attemptContext);
       lessonDraft(profileId, next.id, next);
       location.hash = lessonLink(next.id);
-    } else if (name === 'edit' || name === 'archive') {
-      draft = draftFrom(lesson);
+    } else if (name === 'copy') void copyDraft();
+    else if (name === 'edit' || name === 'archive') {
+      draft = draftFrom(lesson, attemptContext);
       remember();
       if (name === 'archive') {
         draft.archived = !draft.archived;
@@ -714,15 +760,20 @@ export function openPersonalLessonPicker(trigger, reference, { profileId, reques
     errorOutput.textContent = '';
     try {
       const lessonId = select.value;
-      let next = lessonId ? lessonDraft(profileId, lessonId) : newDraft();
+      let next = lessonId ? lessonDraft(profileId, lessonId) : null;
+      if (!lessonId) {
+        const data = checkedLessonSession(await request(endpoint + '?limit=1', { signal }), profileId);
+        if (signal.aborted) return;
+        next = newDraft(data.attemptContext);
+      }
       if (!next) {
-        const { lesson } = checkedProfile(await request(endpoint + '?' + new URLSearchParams({ id: lessonId }), { signal }), profileId);
+        const { lesson, attemptContext } = checkedLessonSession(await request(endpoint + '?' + new URLSearchParams({ id: lessonId }), { signal }), profileId);
         if (signal.aborted) return;
         if (lesson.archived) {
           errorOutput.textContent = 'Урок в архиве. Выберите другой урок.';
           return;
         }
-        next = draftFrom(lesson);
+        next = draftFrom(lesson, attemptContext);
       }
       if (next.pending) {
         errorOutput.textContent = 'Сначала подтвердите ожидающую отправку в этом уроке.';

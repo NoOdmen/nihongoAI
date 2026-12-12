@@ -5,6 +5,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { transferLocalProfile } from '../lib/backup.mjs';
 import { extractSource } from '../lib/knowledge-extract.mjs';
 import { openKnowledgeStore } from '../lib/knowledge-store.mjs';
 import { launch } from './qa-server.mjs';
@@ -15,6 +16,8 @@ const { chromium } = await import(external ? pathToFileURL(resolve(external, 'in
 const workspace = await mkdtemp(join(tmpdir(), 'nihongo-personal-browser-'));
 const build = join(workspace, 'release');
 const profile = join(workspace, 'profile');
+const backup = join(workspace, 'backup');
+const endpoint = '/api/library/personal-lessons';
 let server, browser, store;
 const button = (page, name) => page.getByRole('button', { name, exact: true });
 const link = (page, name) => page.getByRole('link', { name, exact: true });
@@ -131,6 +134,7 @@ try {
   assert.deepEqual(downloaded.lesson.references.map(item => item.kind), ['original', 'adaptation', 'exercise']);
   assert.ok(!JSON.stringify(downloaded).includes(adaptation.text));
   assert.ok(!JSON.stringify(downloaded).includes(question));
+  await transferLocalProfile(profile, backup, false);
   assert.equal(store.publishAdaptation({ ...adaptation, text: '犬がいます。', expectedRevision: 1,
     requestId: randomUUID() }).status, 'ok');
   await page.goto(adaptationUrl);
@@ -161,8 +165,77 @@ try {
   await page.getByLabel('По метке', { exact: true }).selectOption({ label: 'чтение' });
   await link(page, 'Личный пример').waitFor();
   await button(page, 'Сбросить фильтры').click();
+  const { port } = new URL(server.url);
+  store.close();
+  store = null;
+  await server.stop();
+  const priorProfile = join(workspace, 'prior-profile');
+  await transferLocalProfile(backup, priorProfile, true);
+  server = await launch(build, priorProfile, port);
+
+  const getLesson = id => fetch(server.url + endpoint + '?' + new URLSearchParams({ id }));
+  const prior = await (await getLesson(downloaded.lesson.id)).json();
+  await page.goto(detailUrl);
+  await button(page, 'Редактировать').click();
+  const localText = 'Мой черновик до восстановления.';
+  await page.getByLabel('Свой текст', { exact: true }).fill(localText);
+
+  const other = await browser.newPage({ viewport: { width: 320, height: 844 } });
+  other.on('pageerror', error => errors.push(error.message));
+  await other.goto(server.url + '/#/library/personal-lessons');
+  await button(other, 'Создать урок').click();
+  const pendingText = 'Текст с потерянной квитанцией.';
+  await other.getByLabel('Название', { exact: true }).fill('Отдельный черновик');
+  await other.getByLabel('Свой текст', { exact: true }).fill(pendingText);
+  let pending;
+  await other.route('**/api/library/personal-lessons', async route => {
+    pending = route.request().postDataJSON();
+    const response = await route.fetch();
+    assert.equal(response.status(), 200);
+    await route.fulfill({ status: 503, json: { error: 'Ошибка доставки.' } });
+  });
+  await button(other, 'Сохранить урок').click();
+  await button(other, 'Повторить отправку').waitFor();
+  await other.unroute('**/api/library/personal-lessons');
+  assert.equal((await getLesson(pending.id)).status, 200);
+
+  await server.stop();
+  const restoredProfile = join(workspace, 'restored-profile');
+  await transferLocalProfile(backup, restoredProfile, true);
+  server = await launch(build, restoredProfile, port);
+  const restored = await (await getLesson(downloaded.lesson.id)).json();
+  assert.equal(restored.profileId, prior.profileId);
+  assert.notEqual(restored.attemptContext, prior.attemptContext);
+  assert.deepEqual(restored.lesson, prior.lesson);
+  assert.equal((await getLesson(pending.id)).status, 404);
+
+  const rejected = page.waitForResponse(response => response.url().endsWith(endpoint) && response.request().method() === 'POST');
+  await button(page, 'Сохранить урок').click();
+  assert.equal((await rejected).status(), 409);
+  await page.getByRole('alert').getByText(/Ваш черновик сохранён/u).waitFor();
+  assert.equal(await page.getByLabel('Свой текст', { exact: true }).inputValue(), localText);
+  assert.equal(await page.locator('[data-personal-reference]').count(), 3);
+  assert.deepEqual((await (await getLesson(restored.lesson.id)).json()).lesson, restored.lesson);
+  await button(page, 'Открыть сохранённую редакцию').click();
+  await page.getByText('Исправленное объяснение.', { exact: true }).waitFor();
+  await link(page, 'К текущему уроку').click();
+  await button(page, 'Сохранить черновик как новый урок').waitFor();
+  assert.equal(await page.getByLabel('Свой текст', { exact: true }).inputValue(), localText);
+  await button(page, 'Сохранить черновик как новый урок').click();
+  await page.waitForURL(url => !url.href.startsWith(detailUrl));
+  assert.equal(await page.getByLabel('Свой текст', { exact: true }).inputValue(), localText);
+  assert.equal(await page.locator('[data-personal-reference]').count(), 3);
+  await button(page, 'Сохранить урок').click();
+  await page.getByText(localText, { exact: true }).waitFor();
+
+  await other.reload();
+  await other.getByRole('alert').getByText(/Ваш черновик сохранён/u).waitFor();
+  assert.equal(await button(other, 'Повторить отправку').count(), 0);
+  assert.equal(await button(other, 'Сохранить урок').isDisabled(), true);
+  assert.equal(await other.getByLabel('Свой текст', { exact: true }).inputValue(), pendingText);
+  assert.equal((await getLesson(pending.id)).status, 404);
   assert.deepEqual(errors, []);
-  console.log('Личные уроки: оригинал, редакция адаптации, задание, история, архив, экспорт и отзыв источника.');
+  console.log('Личные уроки: оригинал, редакция адаптации, задание, история, архив, экспорт, отзыв источника и сохранность черновиков после отката обеих БД.');
 } finally {
   store?.close();
   if (browser) await browser.close();
