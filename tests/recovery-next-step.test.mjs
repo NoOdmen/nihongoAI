@@ -44,6 +44,14 @@ function fixture() {
   return { run, answer, results, snapshots };
 }
 
+test('ожидающая проба не подменяет продолжение курса и не открывает проверку заново', () => {
+  const { snapshots, run } = fixture();
+  snapshots.set('grammar', { view: { step: 'question', availableAt: late }, assessed: false, evidence: [] });
+  const continuation = { kind: 'recovery-practice', blockId: 'other' };
+  assert.equal(run(true, undefined, continuation), continuation);
+  assert.equal(run(true), null);
+});
+
 function action(step) {
   assert(step.reason.length > 0);
   const { reason, ...fields } = step;

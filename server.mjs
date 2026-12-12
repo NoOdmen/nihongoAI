@@ -392,6 +392,11 @@ async function localAnswerDraft(request) {
   return store.save({ ...binding, revision, text, writer }, available);
 }
 
+function cardContext() {
+  const profileId = progress.profileId();
+  return { profileId, attemptContext: attemptContext(profileId) };
+}
+
 async function cardAction(request, path) {
   if (!progress.revealCard) throw new RequestError(501, 'Карточки доступны в локальной версии.');
   const body = await readJson(request);
@@ -401,6 +406,13 @@ async function cardAction(request, path) {
   if (body.activeReviewMs !== undefined &&
       (path !== '/api/cards/review' || body.early === true || !isActiveAnswerMs(body.activeReviewMs))) {
     throw new RequestError(400, 'Не удалось прочитать замер времени повторения.');
+  }
+  if (body.receiptOnly !== undefined && (path === '/api/cards/reveal' || typeof body.receiptOnly !== 'boolean')) {
+    throw new RequestError(400, 'Проверьте режим сверки оценки.');
+  }
+  const context = cardContext();
+  if (body.profileId !== context.profileId || body.attemptContext !== context.attemptContext) {
+    throw new RequestError(409, 'Профиль или список карточек изменился. Откройте карточку заново.', 'stale_session');
   }
   if (path === '/api/cards/undo') {
     if (!isUuid(body.requestId) || !isUuid(body.reviewRequestId) ||
@@ -418,10 +430,10 @@ async function cardAction(request, path) {
     throw new RequestError(400, 'Проверьте режим новых карточек.');
   }
   if (path === '/api/cards/reveal') {
-    if (body.early && (!isCardRevision(body.revision) || !isCardKey(body.contentVersion))) {
+    if (!isCardRevision(body.revision) || !isCardKey(body.contentVersion)) {
       throw new RequestError(400, 'Укажите версию карточки.');
     }
-    const revealed = progress.revealCard(body.cardId, undefined, body);
+    const revealed = progress.readSnapshot(() => progress.revealCard(body.cardId, undefined, body));
     if (revealed === undefined) throw new RequestError(404, 'Карточка ещё не открыта.');
     if (revealed === null) throw new RequestError(409, 'Карточка сейчас недоступна. Обновите список.');
     return revealed;
@@ -579,7 +591,8 @@ async function cardEditorAction(request) {
       return detail;
     }
     const filter = cardFilter(Object.fromEntries(filterKeys.filter(key => params.has(key)).map(key => [key, params.get(key)])));
-    return editor.list({ ...filter, ...listPage(params, 100) });
+    const page = listPage(params, 100);
+    return progress.readSnapshot(() => ({ ...editor.list({ ...filter, ...page }), ...cardContext() }));
   }
 
   const body = await readJson(request, 64 * 1024);
@@ -1667,6 +1680,24 @@ function practiceFeedback(block, attempt) {
   return { status, createdAt, source: block.source,
     ...(status !== 'review' ? { explanation, expected: answers[0] } : {}),
     ...(audio ? { transcript: audio.transcript } : {}) };
+}
+
+async function localGuidedInput(request) {
+  const store = progress.recoveryPracticeProgress;
+  if (!store) throw new RequestError(501, 'Учебный ввод доступен в локальном профиле.');
+  const input = await readJson(request);
+  const block = recoveryPractice.blocks.get(input?.blockId);
+  const guidedInput = recoveryPractice.guidedInputByBlock?.get(input?.blockId);
+  if (!block || !guidedInput) throw new RequestError(404, 'Для этого задания нет вводного упражнения.');
+  if (!isUuid(input.requestId)) throw new RequestError(400, 'Не указан идентификатор запроса.');
+  const profileId = progress.profileId();
+  if (input.profileId !== profileId || input.attemptContext !== attemptContext([profileId, block.id, block.version, block.exercise.id])) {
+    throw new RequestError(409, 'Профиль или занятие изменились. Откройте блок ещё раз.', 'stale_session');
+  }
+  const result = store.revealGuidedInput(input, block, guidedInput);
+  if (!result) throw new RequestError(409, 'Обновите блок и откройте упражнение ещё раз.', 'practice_changed');
+  if (result.active) throw new RequestError(409, 'Сначала завершите текущую проверку навыка.', 'recovery_active');
+  return { guidedInput };
 }
 
 async function localRecoveryPractice(request) {
@@ -2843,6 +2874,8 @@ const server = createServer(async (request, response) => {
         voice: { analysis: localVoice.analysis, ...phoneticLimits } });
     } else if (method === 'POST' && path === '/api/phonetics/compare') {
       await comparePronunciation(request, response);
+    } else if (method === 'POST' && path === '/api/recovery-practice/guided-input') {
+      json(response, 200, await localGuidedInput(request));
     } else if ((method === 'GET' || method === 'POST') && path === '/api/recovery-practice') {
       json(response, 200, await localRecoveryPractice(request));
     } else if ((method === 'GET' || method === 'POST') && path === '/api/sensei-cafe') {
@@ -2927,9 +2960,12 @@ const server = createServer(async (request, response) => {
     } else if (method === 'GET' && path === '/api/cards') {
       const collection = cardCollectionFor(request);
       const { searchParams } = new URL(request.url, 'http://localhost');
-      const cards = searchParams.get('new') === '1' ? progress.listNewCards?.()
-        : progress.listCards?.(undefined, collection?.filter, { dueOnly: searchParams.get('due') === '1' });
-      json(response, 200, cards ?? {
+      const cards = progress.listCards && progress.readSnapshot(() => {
+        const list = searchParams.get('new') === '1' ? progress.listNewCards()
+          : progress.listCards(undefined, collection?.filter, { dueOnly: searchParams.get('due') === '1' });
+        return { ...list, ...cardContext() };
+      });
+      json(response, 200, cards || {
         supported: false,
         cards: [],
         summary: { due: 0, new: 0, future: 0, nextDueAt: null },

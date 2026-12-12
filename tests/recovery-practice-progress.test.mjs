@@ -17,6 +17,42 @@ const now = new Date('2026-12-11T12:00:00.000Z');
 const later = new Date('2026-12-11T13:00:00.000Z');
 const input = (status, answer) => ({ requestId: randomUUID(), blockId, contentVersion, status, answer });
 
+test('показ формы отделён от результата, учитывает профиль и ревизию, переживает переход с v41', () => {
+  using database = new DatabaseSync(':memory:');
+  migrateProgress(database);
+  database.exec('DROP TABLE recovery_guided_inputs; PRAGMA user_version = 41');
+  const before = openRecoveryPracticeProgress(database);
+  before.record(input('incorrect', 'ぬ'), now);
+  const profileId = database.prepare('SELECT id FROM profile_metadata').get().id;
+  const stateRevision = () => database.prepare('SELECT revision FROM study_revision').get().revision;
+  const initial = stateRevision();
+  migrateProgress(database);
+  const store = openRecoveryPracticeProgress(database);
+  const block = { id: blockId, skillId: 'kana', version: contentVersion };
+  const lesson = { blockId, skillId: 'kana', version: 'kana-guided-v1' };
+  const request = { requestId: randomUUID(), profileId, attemptRevision: store.revision(blockId, contentVersion) };
+  const show = (fields, at = now) => store.revealGuidedInput({ ...request, ...fields }, block, lesson, at);
+  assert.equal(show({ profileId: randomUUID() }), null);
+  assert.equal(show({ attemptRevision: 0 }), null);
+  assert.equal(stateRevision(), initial);
+  assert.deepEqual(show(), { createdAt: now.toISOString() });
+  assert.deepEqual(show(), { createdAt: now.toISOString() });
+  assert.equal(show({}, later), null);
+  assert.equal(stateRevision(), initial + 1);
+  assert.equal(store.passed(block), false);
+  assert.equal(store.revision(blockId, contentVersion), request.attemptRevision);
+  assert.equal(store.exportHistory().attempts.length, 1);
+  assert.equal(store.exportHistory().guidedInputs.length, 1);
+  const checks = openRecoveryProgress(database);
+  for (const [expectedRevision, step] of ['question', 'feedback'].entries()) {
+    checks.record('kana', 'bank-v1', { requestId: randomUUID(), expectedRevision, signature: step },
+      () => ({ state: { step } }), now);
+    assert.deepEqual(show(), { active: true });
+    assert.deepEqual(show({ requestId: randomUUID() }), { active: true });
+  }
+  assert.equal(store.exportHistory().guidedInputs.length, 1);
+});
+
 test('запись практики делает точный повтор и отделяет варианты на разбор от общих результатов', () => {
   using database = new DatabaseSync(':memory:');
   migrateProgress(database);

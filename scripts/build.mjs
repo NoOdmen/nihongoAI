@@ -2,6 +2,7 @@ import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync } from 'node:
 import { dirname, join, resolve } from 'node:path';
 import { loadLearningContent } from '../lib/learning-content.mjs';
 import { recoveryTextFiles, recoveryVoiceFiles } from '../lib/recovery-editions.mjs';
+import { recoveryGuidedInputFile } from '../lib/recovery-practice.mjs';
 import { recoveryTransferFiles } from '../lib/recovery-transfer.mjs';
 
 const root = resolve(import.meta.dirname, '..');
@@ -49,7 +50,7 @@ const files = [
   'knowledge/sensei-conversation-voices.json',
   'knowledge/phonetics.json', 'lib/phonetics-content.mjs', 'lib/phonetics-playback.mjs',
   'lib/phonetics.mjs', 'lib/phonetics-echo.mjs', 'lib/phonetics-pitch.mjs',
-  'knowledge/recovery-practice-basics.json', 'knowledge/recovery-practice-advanced.json',
+  'knowledge/recovery-practice-basics.json', 'knowledge/recovery-practice-advanced.json', 'knowledge/' + recoveryGuidedInputFile,
   'lib/course-glossary.mjs', 'lib/anki-glossary.mjs',
   'lib/knowledge-extract.mjs', 'lib/knowledge-store.mjs', 'lib/knowledge-personal-lessons.mjs', 'lib/knowledge-readings.mjs', 'scripts/knowledge.mjs',
   'lib/library-search.mjs',

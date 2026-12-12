@@ -1016,6 +1016,41 @@
       ]
     },
     {
+      "id": "nihongoai-recovery-practice-kana-confusable",
+      "title": "Учебный ввод похожих знаков каны N5",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-practice-kana-confusable-v1",
+          "locator": "knowledge/recovery-practice-kana-confusable.json",
+          "sha256": "d9d570900cb25b813bc1ac98aad4ec46a9d98e56f08125d80d990fce10aff7d8",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские объяснения, примеры и упражнения проекта NihongoAI для учебного ввода.",
+            "study": true,
+            "assessment": false,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n5",
+              "title": "N5",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "practice-n5-kana-confusable-forms",
+                  "status": "verified",
+                  "position": { "kind": "json-pointer", "pointer": "" },
+                  "sha256": "d9d570900cb25b813bc1ac98aad4ec46a9d98e56f08125d80d990fce10aff7d8"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
       "id": "nihongoai-recovery-practice-basics",
       "title": "Учебные блоки восстановления N5–N3",
       "owner": "Проект NihongoAI",

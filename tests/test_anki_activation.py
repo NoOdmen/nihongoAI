@@ -236,18 +236,19 @@ class ActivationTests(unittest.TestCase):
                         self.assertEqual(response.status, 200)
                         return json.load(response)
 
-                cards = request('/api/cards')['cards']
+                queue = request('/api/cards')
+                cards = queue['cards']
                 self.assertEqual(len(cards), 1)
                 card = cards[0]
-                reveal = request('/api/cards/reveal', {'cardId': card['id']})
+                proof = {'cardId': card['id'], 'revision': card['revision'], 'contentVersion': card['contentVersion'],
+                         'profileId': queue['profileId'], 'attemptContext': queue['attemptContext']}
+                reveal = request('/api/cards/reveal', proof)
                 self.assertIn(BACK, json.dumps(reveal, ensure_ascii=False))
                 review_id = str(uuid.uuid4())
                 rated = request('/api/cards/review', {
-                    'requestId': review_id, 'cardId': card['id'], 'revision': card['revision'],
-                    'contentVersion': card['contentVersion'], 'rating': 'good'})
+                    **proof, 'requestId': review_id, 'rating': 'good'})
                 corrected = request('/api/cards/correct', {
-                    'requestId': str(uuid.uuid4()), 'cardId': card['id'],
-                    'revision': rated['card']['revision'], 'contentVersion': card['contentVersion'],
+                    **proof, 'requestId': str(uuid.uuid4()), 'revision': rated['card']['revision'],
                     'reviewRequestId': review_id, 'rating': 'easy'})
                 self.assertEqual(corrected['card']['revision'], 2)
                 tables = ('flashcards', 'flashcard_reviews', 'flashcard_review_corrections')
