@@ -135,6 +135,7 @@ test('онлайн-копия сохраняет маршрут, начальн�
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         requestId: randomUUID(), cardId: firstCard.id, revision: firstCard.revision,
+        profileId: currentCards.profileId, attemptContext: currentCards.attemptContext,
         contentVersion: firstCard.contentVersion, rating: 'good',
       }),
     });
@@ -145,6 +146,7 @@ test('онлайн-копия сохраняет маршрут, начальн�
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         requestId: randomUUID(), cardId: firstCard.id, revision: rated.card.revision,
+        profileId: currentCards.profileId, attemptContext: currentCards.attemptContext,
         contentVersion: firstCard.contentVersion, reviewRequestId: rated.card.lastReview.requestId, rating: 'easy',
       }),
     });
@@ -309,7 +311,7 @@ test('восстановление v11 сохраняет историю, а м�
   }
 });
 
-test('снимки v12–v40 с неполной схемой отклоняются при копировании и восстановлении', async t => {
+test('снимки v12–v42 с неполной схемой отклоняются при копировании и восстановлении', async t => {
   for (const [version, requiredTable, requiredColumn] of [[12, 'learning_entry'], [13, 'foundation_attempts'],
     [14, 'transfer_attempts'], [15, 'lesson_route_events'], [15, 'lesson_route_preferences'],
     [16, 'recovery_events'], [17, 'recovery_practice_attempts'], [18, 'sensei_cafe_attempts'],
@@ -323,7 +325,7 @@ test('снимки v12–v40 с неполной схемой отклоняют
     [35, 'recovery_answer_times', 'answer_mode'], [35, 'recovery_practice_answer_times', 'answer_mode'],
     [36, 'recovery_answer_times', 'playback_ms'], [36, 'recovery_practice_answer_times', 'playback_ms'],
     [37, 'recovery_speech_times'], [37, 'recovery_practice_speech_times'], [39, 'answer_drafts'],
-    [40, 'answer_assessments']]) {
+    [40, 'answer_assessments'], [41, 'study_revision'], [42, 'recovery_guided_inputs']]) {
     const required = requiredColumn ?? requiredTable;
     await t.test(`v${version} без ${requiredColumn ? requiredTable + '.' + requiredColumn : requiredTable}`, async () => {
       const workspace = await mkdtemp(join(tmpdir(), 'nihongo-missing-table-'));
@@ -430,10 +432,12 @@ test('Единый комплект сохраняет FSRS, попытки, о�
   server = await launch(root, profile);
   await submit(server.url, 'introductions-topic', 'lesson', 'は');
   const cards = async url => (await (await fetch(url + '/api/cards')).json()).cards;
-  const card = (await cards(server.url)).find(row => row.id === 'card-introductions-topic');
+  const opened = await (await fetch(server.url + '/api/cards')).json();
+  const card = opened.cards.find(row => row.id === 'card-introductions-topic');
   const rating = await fetch(server.url + '/api/cards/review', { method: 'POST',
     headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ requestId: randomUUID(),
-      cardId: card.id, revision: card.revision, contentVersion: card.contentVersion, rating: 'good' }) });
+      cardId: card.id, revision: card.revision, contentVersion: card.contentVersion, rating: 'good',
+      profileId: opened.profileId, attemptContext: opened.attemptContext }) });
   assert.equal(rating.status, 200);
   const expectedCards = await cards(server.url);
   const store = openKnowledgeStore(join(profile, 'knowledge.sqlite'));

@@ -96,10 +96,10 @@ try {
   }
   const old = new Date(Date.now() - 80 * 3600000).toISOString();
   ageLesson(intro, old);
-  const { cards } = await api('cards');
+  const { cards, profileId, attemptContext } = await api('cards');
   const card = cards.find(item => item.lessonId === intro.id);
   assert.ok(card);
-  const identity = { cardId: card.id, revision: card.revision, contentVersion: card.contentVersion };
+  const identity = { cardId: card.id, revision: card.revision, contentVersion: card.contentVersion, profileId, attemptContext };
   await api('cards/reveal', 'POST', identity);
   await api('cards/review', 'POST', { ...identity, rating: 'good', requestId: randomUUID() });
   ageCard(card.id, old);

@@ -27,6 +27,7 @@ const posts = [];
 const transfers = [];
 let server, browser, page;
 let lostReceipt;
+let deliverOldQueue = false;
 
 const link = name => page.getByRole('link', { name, exact: true });
 const button = name => page.getByRole('button', { name, exact: true });
@@ -98,6 +99,10 @@ try {
   page.on('pageerror', error => errors.push(error.message));
   await page.route(/\/api\/sensei-repair(?:\?|$)/u, async route => {
     const request = route.request();
+    if (deliverOldQueue && request.method() === 'GET' && new URL(request.url()).search === '') {
+      deliverOldQueue = false;
+      return route.fulfill({ json: queue });
+    }
     if (request.method() !== 'POST') return route.continue();
     const input = request.postDataJSON();
     posts.push(input);
@@ -173,11 +178,35 @@ try {
   assert.equal(await text.inputValue(), 'みずをくださ');
   assert.equal(await hint().getByText('母も医者です。', { exact: true }).count(), 0);
   assert.deepEqual(await api('progress/export'), correctedWhileOffline);
+  const secondDevice = await api(endpoint);
+  const laterMistake = await api(endpoint, { profileId: secondDevice.profileId, attemptContext: secondDevice.attemptContext,
+    attemptRevision: secondDevice.attemptRevisions[cafe], exerciseId: cafe, requestId: randomUUID(), answer: '水にください' });
+  assert.equal(laterMistake.result.correct, false);
+  const beforeStale = await api('progress/export');
   await text.fill('みずをください');
   await activate(button('Проверить ответ'));
+  const staleNotice = page.locator('[data-repair-error]');
+  await staleNotice.waitFor();
+  assert.match(await staleNotice.innerText(), /очередь ошибок изменились/u);
+  assert.deepEqual(await api('progress/export'), beforeStale);
+  await activate(button('Обновить список ошибок'));
+  await text.waitFor();
+  assert.equal(await text.inputValue(), 'みずをください');
+  await activate(button('Проверить ответ'));
   await result().getByText('Ошибка исправлена', { exact: true }).waitFor();
-  await page.getByText('Сейчас нет открытых ошибок для разбора с Sensei.', { exact: true }).waitFor();
+  const noErrors = page.getByText('Сейчас нет открытых ошибок для разбора с Sensei.', { exact: true });
+  await noErrors.waitFor();
   assert.deepEqual((await api(endpoint)).items, []);
+
+  await page.evaluate(() => { location.hash = '#/sensei'; });
+  await page.locator('#sensei-workspace').waitFor();
+  deliverOldQueue = true;
+  await page.evaluate(() => { location.hash = '#/sensei/review'; });
+  await button('Обновить список ошибок').waitFor();
+  assert.equal(await picker().count(), 0);
+  assert.equal(await page.locator('a[href="#/review"] .nav-count').count(), 0);
+  await activate(button('Обновить список ошибок'));
+  await noErrors.waitFor();
 
   const dueAt = ageCorrection(mistakeId, posts[0].requestId);
   const due = await api('transfers');
@@ -190,7 +219,7 @@ try {
   assert.equal(newQuestion.kind, 'input');
   assert.ok(!JSON.stringify(secondCheck).includes(transferAnswer));
   const beforeTransfer = await api('progress/export');
-  assert.equal(beforeTransfer.attempts.length, 4);
+  assert.equal(beforeTransfer.attempts.length, 5);
   assert.equal(beforeTransfer.transfers, undefined);
   await activate(link('Сегодня'));
   await heading('Сегодня').waitFor();
@@ -225,7 +254,7 @@ try {
   assert.equal(final.transfers.attempts[0].contentVersion, 'sensei-repair-v1');
   assert.equal(final.transfers.attempts[0].correct, true);
   assert.deepEqual(errors, []);
-  console.log('В Chromium на 320 и 1280 px проверены два разбора, потеря подтверждения, повтор без дубля и отдельное отложенное задание из «Сегодня».');
+  console.log('В Chromium на 320 и 1280 px проверены два разбора, повтор без дубля, устаревшие форма и снимок, сохранение ввода и отложенное задание из «Сегодня».');
 } finally {
   await browser?.close();
   await server?.stop();

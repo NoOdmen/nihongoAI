@@ -8,6 +8,7 @@ import test from 'node:test';
 import { backupProfile, restoreProfile } from '../lib/backup.mjs';
 import { openLessonRouteProgress } from '../lib/lesson-route-progress.mjs';
 import { progressFilename } from '../lib/profile.mjs';
+import { recoveryKanaQuestionRevealId } from '../lib/recovery-flow.mjs';
 import { openRecoveryProgress } from '../lib/recovery-progress.mjs';
 import { migrateProgress, progressSchemaVersion } from '../lib/schema.mjs';
 
@@ -154,6 +155,33 @@ test('раскрытые задания учитываются по заверш
   assert.deepEqual(progress.reviewedExerciseIds('kanji'), []);
   assert.deepEqual(progress.reviewedExerciseIds(null), []);
   assert.deepEqual(progress.exportHistory(), history);
+});
+
+test('Пауза раскрытия учитывает закрытие разбора и возобновлённый пропуск ペン', () => {
+  using database = new DatabaseSync(':memory:');
+  migrateProgress(database);
+  const progress = openRecoveryProgress(database);
+  const skillId = 'kana';
+  const archive = 'recovery-v26';
+  const current = 'recovery-v27';
+  const readId = 'recovery-n5-kana-confusable-read-ne';
+  const penId = recoveryKanaQuestionRevealId;
+  const save = (edition, revision, state, at) =>
+    assert.ok(progress.record(skillId, edition, request(revision), () => ({ state }), new Date(at)));
+  const initial = '2026-12-10T12:00:00.000Z';
+  const reviewedAgain = '2026-12-12T12:00:00.000Z';
+  const penSkipped = '2026-12-14T12:00:00.000Z';
+  const revealsAt = at => Object.fromEntries(progress.recentProbeReveals(skillId, new Date(at))
+    .map(({ exerciseId, at }) => [exerciseId, at]));
+
+  save(archive, 0, { step: 'feedback', feedback: { exerciseId: readId, expected: 'ne' } }, initial);
+  save(current, 0, { step: 'question', exerciseId: 'other-probe' }, reviewedAgain);
+  assert.deepEqual(revealsAt(reviewedAgain), {});
+  save(archive, 1, { step: 'question', exerciseId: penId }, reviewedAgain);
+  assert.deepEqual(revealsAt(reviewedAgain), { [readId]: reviewedAgain, [penId]: reviewedAgain });
+  save(archive, 2, { step: 'feedback', feedback: { exerciseId: penId, status: 'skipped' } }, penSkipped);
+  assert.deepEqual(revealsAt('2026-12-15T11:59:59.999Z'), { [penId]: penSkipped });
+  assert.deepEqual(revealsAt('2026-12-15T12:00:00.000Z'), {});
 });
 
 test('миграция v15 сохраняет прежний профиль, а резерв v16 восстанавливает оценки и незаконченный сеанс', async () => {

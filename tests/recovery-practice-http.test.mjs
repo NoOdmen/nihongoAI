@@ -26,6 +26,64 @@ async function ok(server, path, body) {
   return response.data;
 }
 
+test('образцы каны выдаются по явному запросу и не дают зачёт после повтора или восстановления', async () => {
+  const workspace = await mkdtemp(join(tmpdir(), 'nihongo-guided-http-'));
+  const profile = join(workspace, 'profile');
+  const backup = join(workspace, 'backup');
+  const restored = join(workspace, 'restored');
+  const blockId = 'practice-n5-hiragana-no';
+  const path = 'recovery-practice?block=' + blockId;
+  const reveal = 'recovery-practice/guided-input';
+  let server, peer;
+  try {
+    server = await launch(root, profile);
+    const lesson = await ok(server, path);
+    assert.equal(lesson.block.guidedInput, true);
+    assert.doesNotMatch(JSON.stringify(lesson), /クレヨン|ね — ne/u);
+    const request = { profileId: lesson.profileId, blockId, requestId: randomUUID(), ...practiceBinding(lesson) };
+    const before = await ok(server, 'progress/export');
+    for (const change of [{ profileId: randomUUID() }, { attemptRevision: 7 }, { attemptContext: '' }]) {
+      assert.equal((await call(server, reveal, { ...request, ...change })).status, 409);
+    }
+    assert.deepEqual(await ok(server, 'progress/export'), before);
+    const [first, second] = await Promise.all([ok(server, reveal, request), ok(server, reveal, request)]);
+    assert.deepEqual(first, second);
+    assert.equal(first.guidedInput.pairs.flatMap(pair => pair.signs).length, 8);
+    const shown = await ok(server, 'progress/export');
+    assert.equal(shown.recoveryPractice.guidedInputs.length, 1);
+    assert.deepEqual(shown.recoveryPractice.attempts, []);
+    assert.deepEqual(shown.recovery, before.recovery);
+    assert.deepEqual(shown.memory, before.memory);
+    const target = 'recovery?skill=kana&level=N5&topic=n5-kana-and-input';
+    const release = new Date(Date.parse(shown.recoveryPractice.guidedInputs[0].createdAt) + 86_400_000).toISOString();
+    const preview = (await ok(server, target)).target;
+    assert.equal(preview.availableAt, release);
+    assert.equal(preview.remaining, 4);
+    const load = (await ok(server, 'n5-workload')).topics.find(topic => topic.id === preview.id)
+      .skills.find(skill => skill.id === 'kana');
+    assert.equal(load.availableAt, release);
+    assert.equal(load.freshProbes, preview.remaining);
+    await backupProfile(profile, backup);
+    await restoreProfile(backup, restored);
+    peer = await launch(root, restored);
+    assert.equal((await call(peer, reveal, request)).data.code, 'stale_session');
+    assert.deepEqual((await ok(peer, target)).target, preview);
+    assert.deepEqual(await ok(peer, 'progress/export'), shown);
+    const view = await ok(server, 'recovery?skill=kana');
+    await ok(server, 'recovery', { action: 'start', level: 'N5', skillId: 'kana', profileId: view.profileId,
+      version: view.version, revision: view.revision, attemptContext: view.attemptContext, requestId: randomUUID() });
+    for (const requestId of [request.requestId, randomUUID()]) {
+      const refusal = await call(server, reveal, { ...request, requestId });
+      assert.equal(refusal.status, 409);
+      assert.equal(refusal.data.code, 'recovery_active');
+    }
+    assert.deepEqual((await ok(server, 'progress/export')).recoveryPractice, shown.recoveryPractice);
+  } finally {
+    await Promise.all([server?.stop(), peer?.stop()]);
+    await rm(workspace, { recursive: true, force: true, maxRetries: 3 });
+  }
+});
+
 test('Блок из карты принимает проверенный вариант, хранит незнакомую фразу для разбора и сохраняет отдельную историю', async () => {
   const raw = JSON.parse(await readFile(join(root, 'knowledge', 'recovery-practice-advanced.json'), 'utf8'));
   const item = raw.blocks.find(block => block.exercise.reviewUnlisted);
