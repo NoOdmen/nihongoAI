@@ -3951,6 +3951,11 @@ function libraryEditionText(active, fragment, { side, cached, position }) {
       aria-pressed="${revealed}"${canReveal ? '' : ' hidden'}>Фуригана</button>`;
   const vocabulary = libraryReadingVocabulary(active, adaptation ?? fragment, cached);
   const grammar = adaptation ? '' : libraryGrammar(fragment.grammar, cached, active.grammar);
+  const translation = !adaptation && fragment.translation ? `<details class="library-translation" data-library-translation>
+    <summary>Перевод на русский</summary>
+    <p class="meta">Редакция ${format(fragment.translation.revision)} · ${cardText(fragment.translation.author)}</p>
+    <p class="library-translation-text" lang="ru">${escape(fragment.translation.text)}</p>
+  </details>` : '';
   const guide = libraryReadingGuide(active, adaptation ?? fragment, adaptation ? undefined : fragment.grammar, {
     cached, preparationExercises: cached || adaptation ? undefined : fragment.preparationExercises,
   });
@@ -3963,6 +3968,7 @@ function libraryEditionText(active, fragment, { side, cached, position }) {
       <div class="actions library-edition-actions">
         ${furigana}${cached ? '' : libraryStudyActions(active, position)}
       </div>
+      ${translation}
       ${guide}
       ${vocabulary}
       ${grammar}
@@ -3972,7 +3978,7 @@ function libraryEditionText(active, fragment, { side, cached, position }) {
   return `${text}${grammarSelectionControl}${furigana}
     ${fragment.adaptation ? `<p class="meta" data-library-edition-credit${adaptation ? '' : ' hidden'}>${escape(libraryEditionCredit(adaptation))}</p>
     <button class="button outline" type="button" data-action="${action}">${adaptation ? 'Оригинал' : 'Адаптация'}</button>` : ''}
-    ${guide}${vocabulary}${grammar}`;
+    ${translation}${guide}${vocabulary}${grammar}`;
 }
 
 function libraryFragmentBody(active, fragment, cached) {
@@ -4247,6 +4253,10 @@ async function loadOfflineReading(active) {
         'Копия отсутствует, изменилась или материал больше недоступен.';
     }
     if (result.removed) active.notice = 'Устаревшие или отозванные копии удалены.';
+    if (stripped?.translation || (!active.sourceId && [...result.stripped.values()].some(fields => fields.translation))) {
+      active.notice += (active.notice ? ' ' : '') +
+        'Редакция перевода изменилась. Сохраните материал снова, чтобы получить текущий перевод.';
+    }
     if (result.unchecked && !active.sourceId) active.notice += (active.notice ? ' ' : '') +
       'Связь или проверка доступа к части материалов не удалась.';
     if (libraryCopyNotice?.profileId === result.profileId) active.notice ||= libraryCopyNotice.text;
@@ -4333,7 +4343,7 @@ async function saveLibraryCopy(active) {
     previous = await loadOfflineDocument(profileId, active.sourceId);
     const currentProfile = await loadAppSession();
     if (knowledgeLibrary !== active || currentProfile !== profileId) return;
-    const copy = await requestOfflineLibrary({ sourceId: active.sourceId, adaptations: 1, readings: 1, grammar: 1 });
+    const copy = await requestOfflineLibrary({ sourceId: active.sourceId, adaptations: 1, readings: 1, grammar: 1, translations: 1 });
     if (knowledgeLibrary !== active || offline.profileId !== profileId) return;
     if (copy?.profileId !== profileId || copy.source?.id !== active.sourceId || copy.source?.sha256 !== active.source.sha256) {
       active.copyError = 'Источник или локальный профиль изменился. Откройте материал ещё раз.';

@@ -1948,7 +1948,7 @@ const knowledgeSourceId = /^source-[0-9a-f]{64}$/u;
 const annotationId = /^note-[0-9a-f]{64}$/u;
 const exerciseIdPattern = /^exercise-[0-9a-f]{64}$/u;
 const fragmentDigest = /^[0-9a-f]{64}$/u;
-const offlineDocumentVersion = /^(?<original>[0-9a-f]{64})(?:\.(?<adaptation>[0-9a-f]{64}))?(?:\.(?<readings>r[0-9a-f]{64}))?(?:\.(?<grammar>g[0-9a-f]{64}))?$/u;
+const offlineDocumentVersion = /^(?<original>[0-9a-f]{64})(?:\.(?<adaptation>[0-9a-f]{64}))?(?:\.(?<readings>r[0-9a-f]{64}))?(?:\.(?<grammar>g[0-9a-f]{64}))?(?:\.(?<translation>t[0-9a-f]{64}))?$/u;
 const positiveRevision = value => /^[1-9]\d*$/u.test(value ?? '') && isCardRevision(Number(value));
 
 async function openLocalKnowledge() {
@@ -2076,10 +2076,12 @@ async function localLibraryOffline(request, response) {
   const adaptations = searchParams.get('adaptations');
   const readings = searchParams.get('readings');
   const grammar = searchParams.get('grammar');
+  const translations = searchParams.get('translations');
   const match = version === null ? null : offlineDocumentVersion.exec(version);
   const saved = match && match[0] === version ? match.groups : null;
   if (!knowledgeSourceId.test(sourceId ?? '') || (adaptations !== null && adaptations !== '1') ||
-      (readings !== null && readings !== '1') || (grammar !== null && grammar !== '1') || (version !== null && !saved)) {
+      (readings !== null && readings !== '1') || (grammar !== null && grammar !== '1') ||
+      (translations !== null && translations !== '1') || (version !== null && !saved)) {
     throw new RequestError(400, 'Проверьте источник и версию сохранённого документа.');
   }
 
@@ -2092,6 +2094,7 @@ async function localLibraryOffline(request, response) {
       includeFragments: version === null || includeGrammar,
       includeAdaptations: saved ? Boolean(saved.adaptation) : adaptations === '1',
       includeReadings: saved ? Boolean(saved.readings) : readings === '1',
+      includeTranslations: saved ? Boolean(saved.translation) : translations === '1',
     });
     if (!base) throw new RequestError(404, 'Источник сейчас недоступен для чтения.');
     const snapshot = includeGrammar ? libraryGrammar.offline(base) : base;
@@ -2099,8 +2102,9 @@ async function localLibraryOffline(request, response) {
     if (version === null) return { formatVersion: 1, profileId, savedAt: now, ...snapshot };
     if (version !== snapshot.version) {
       const current = offlineDocumentVersion.exec(snapshot.version).groups;
-      if (current.original === saved.original && (saved.adaptation || saved.readings || saved.grammar)) {
-        const retained = [current.original, ...['adaptation', 'readings', 'grammar']
+      const overlays = ['adaptation', 'readings', 'grammar', 'translation'];
+      if (current.original === saved.original && overlays.some(field => saved[field])) {
+        const retained = [current.original, ...overlays
           .map(field => current[field] === saved[field] && current[field]).filter(Boolean)].join('.');
         return { profileId, sourceId, version: retained, replacedVersion: version, checkedAt: now };
       }

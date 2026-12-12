@@ -1083,3 +1083,38 @@ test('адаптация Word привязана к точному допуще�
   assert.equal(offline.fragments[0].adaptation.revision, 2);
   assert.deepEqual(store.libraryOfflineSnapshot(sourceId).fragments, [inside]);
 });
+
+test('перевод привязан к оригиналу и пропадает при смене допуска, офлайн учитывает разрешение', t => {
+  const path = diskFixture(t);
+  using store = open(path);
+  const original = '梅の花が咲きました。';
+  const { sourceId } = libraryFixture(store, 'Материал автора.docx', [[2, original], [7, original]]);
+  const originalReview = store.inspect(sourceId);
+  const [outside, inside] = originalReview.fragments;
+  assert.equal(inside.sha256, outside.sha256);
+  const scope = [{ chapterTitle: 'Глава автора', startParagraph: 7, endParagraph: 7 }];
+  const review = () => store.review({ sourceId, reviewToken: store.inspect(sourceId).reviewToken,
+    evidence: 'Авторская сверка.', scope }, at(3));
+  assert.equal(review().revision, 1);
+  const request = { sourceId, sourceSha256: originalReview.sha256, reviewRevision: 1, fragmentSha256: inside.sha256,
+    position: inside.position, expectedRevision: 0, requestId: 'original-translation',
+    author: 'NihongoAI', text: 'Зацвела слива.', rights: 'author-owned', rightsEvidence: 'Авторский материал.', offlineAllowed: false };
+  assert.equal(store.publishTranslation({ ...request, position: outside.position }, at(4)).status, 'unavailable');
+  assert.equal(store.publishTranslation(request, at(4)).revision, 1);
+  assert.equal(store.libraryPage(sourceId).fragments[0].translation.text, request.text);
+  const onlineOnly = store.libraryOfflineSnapshot(sourceId, { includeTranslations: true });
+  assert.deepEqual(onlineOnly.fragments, [inside]);
+  assert.match(onlineOnly.version, /^[a-f0-9]{64}$/u);
+
+  const offline = { ...request, expectedRevision: 1, requestId: 'offline-translation', offlineAllowed: true };
+  assert.equal(store.publishTranslation(offline, at(5)).revision, 2);
+  assert.equal(store.libraryOfflineSnapshot(sourceId, { includeTranslations: true }).fragments[0].translation.revision, 2);
+  assert.equal(store.quarantine(sourceId, at(6)).status, 'quarantined');
+  assert.equal(store.libraryPage(sourceId), null);
+  assert.equal(store.exportTranslation(offline).status, 'unavailable');
+  assert.equal(review().revision, 2);
+  assert.deepEqual(store.libraryPage(sourceId).fragments, [inside]);
+  assert.deepEqual(store.libraryOfflineSnapshot(sourceId, { includeTranslations: true }).fragments, [inside]);
+  assert.equal(store.translationStatus(offline).active, false);
+  assert.equal(store.publishTranslation({ ...offline, expectedRevision: 2, requestId: 'obsolete-binding' }, at(7)).status, 'conflict');
+});

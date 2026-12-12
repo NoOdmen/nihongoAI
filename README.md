@@ -17,6 +17,21 @@ node server.mjs
 
 В локальном SQLite-профиле можно подготовить текстовые карточки и оценивать их без подключения. [Офлайн-повторение](RELEASE.md#повторение-без-подключения).
 
+## Локальный перевод фрагмента
+
+Для оригинального фрагмента библиотеки с действующим допуском можно опубликовать проверенный перевод на русский. Команды читают реквизиты из файлов JSON в UTF-8 и работают с текущим локальным SQLite-профилем.
+
+```powershell
+node scripts/knowledge.mjs translation-status anchor.json
+node scripts/knowledge.mjs translation-publish publish.json
+node scripts/knowledge.mjs translation-export anchor.json
+node scripts/knowledge.mjs translation-revoke revoke.json
+```
+
+Для просмотра и экспорта укажите в `anchor.json` поля `sourceId`, `position` и `fragmentSha256`. Для записи добавьте `sourceSha256`, `reviewRevision` и уникальный `requestId`, например UUID. В `expectedRevision` передайте поле `revision` из результата просмотра. Для первой публикации это `0`.
+
+Для публикации укажите `author`, русский текст в поле `text`, право `rights` со значением `author-owned` или `translation-permitted`, основание в `rightsEvidence` и логическое `offlineAllowed`. Флаг `offlineAllowed: true` допускает сохранение перевода для чтения без подключения. Экспорт выводит действующую редакцию перевода в JSON.
+
 ## Проверки и сборка
 
 ```powershell

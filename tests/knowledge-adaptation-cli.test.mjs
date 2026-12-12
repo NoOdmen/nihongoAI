@@ -28,6 +28,7 @@ test('CLI публикует адаптацию для чтения онлайн
   const isError = code => error => JSON.parse(error.stderr).error === code;
   try {
     await assert.rejects(send('adaptation-status', {}), isError('adaptation_source_unavailable'));
+    await assert.rejects(send('translation-status', {}), isError('translation_source_unavailable'));
     await assert.rejects(access(profile), { code: 'ENOENT' });
     const original = join(workspace, 'author.txt');
     const originalText = '春には花が咲きます。';
@@ -56,15 +57,35 @@ test('CLI публикует адаптацию для чтения онлайн
       rightsEvidence: publish.rightsEvidence, offlineAllowed: false,
     });
     assert.equal(JSON.stringify(exported).includes(originalText), false);
+    const translation = { ...publish, requestId: randomUUID(), text: 'Весной распускаются цветы.',
+      rights: 'translation-permitted', offlineAllowed: true };
+    await assert.rejects(send('translation-publish', { ...translation, rights: 'adaptation-permitted' }), isError('translation_invalid'));
+    await assert.rejects(send('translation-publish', { ...translation, text: originalText }), isError('translation_invalid'));
+    assert.deepEqual(await send('translation-publish', translation),
+      { status: 'ok', revision: 1, revoked: false, unchanged: false });
+    assert.deepEqual(await send('translation-publish', translation),
+      { status: 'ok', revision: 1, revoked: false, unchanged: true });
+    assert.equal((await send('translation-status', anchor)).active, true);
+    assert.equal((await send('translation-export', anchor)).text, translation.text);
     const store = openKnowledgeStore(join(profile, 'knowledge.sqlite'));
     try {
       assert.equal(store.libraryPage(sourceId).fragments[0].adaptation.text, publish.text);
-      const { fragments: [saved] } = store.libraryOfflineSnapshot(sourceId, { includeAdaptations: true });
+      assert.equal(store.libraryPage(sourceId).fragments[0].translation.text, translation.text);
+      const { fragments: [saved], version } = store.libraryOfflineSnapshot(sourceId,
+        { includeAdaptations: true, includeTranslations: true });
       assert.equal(saved.text, originalText);
       assert.equal(saved.adaptation, undefined);
+      assert.equal(saved.translation.text, translation.text);
+      assert.match(version, /^[a-f0-9]{64}\.t[a-f0-9]{64}$/u);
     } finally {
       store.close();
     }
+    await assert.rejects(send('translation-revoke', { ...write, expectedRevision: 0, requestId: randomUUID() }),
+      isError('translation_conflict'));
+    assert.deepEqual(await send('translation-revoke', { ...write, expectedRevision: 1, requestId: randomUUID() }),
+      { status: 'ok', revision: 2, revoked: true, unchanged: false });
+    await assert.rejects(send('translation-export', anchor), isError('translation_source_unavailable'));
+    assert.equal((await send('adaptation-status', anchor)).active, true);
 
     await assert.rejects(send('adaptation-revoke', { ...write, expectedRevision: 0, requestId: randomUUID() }),
       isError('adaptation_conflict'));

@@ -5,7 +5,7 @@ const latestProfile = 'latestProfile';
 const latestLibraryProfile = 'latestLibraryProfile';
 const lastSequence = 'lastSequence';
 const documentDigest = /^[a-f0-9]{64}$/u;
-const offlineDocumentVersion = /^(?<original>[0-9a-f]{64})(?:\.(?<adaptation>[0-9a-f]{64}))?(?:\.(?<readings>r[0-9a-f]{64}))?(?:\.(?<grammar>g[0-9a-f]{64}))?$/u;
+const offlineDocumentVersion = /^(?<original>[0-9a-f]{64})(?:\.(?<adaptation>[0-9a-f]{64}))?(?:\.(?<readings>r[0-9a-f]{64}))?(?:\.(?<grammar>g[0-9a-f]{64}))?(?:\.(?<translation>t[0-9a-f]{64}))?$/u;
 const furiganaModes = new Set(['always', 'unfamiliar', 'on-demand']);
 const documentSourceId = /^source-[a-f0-9]{64}$/u;
 const personalLessonId = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/u;
@@ -336,6 +336,13 @@ function offlineGrammarOverlay(text, notes) {
   }) };
 }
 
+function offlineTextEdition(edition) {
+  const { revision, sha256, author, text } = edition ?? {};
+  if (!Number.isSafeInteger(revision) || revision < 1 || !isDocumentDigest(sha256) ||
+      ![author, text].every(value => isNonemptyString(value) && value.isWellFormed() && value.trim())) return null;
+  return { revision, sha256, author, text };
+}
+
 export async function saveOfflineDocument(document) {
   const { formatVersion, profileId, savedAt, source, version, fragments } = document ?? {};
   const parts = documentVersionParts(version);
@@ -346,20 +353,22 @@ export async function saveOfflineDocument(document) {
   }
   const { id, displayName, format, sha256, reviewedAt } = source;
   const kept = fragments.map(fragment => {
-    const { text, position, sha256, adaptation, readings, grammar } = fragment ?? {};
+    const { text, position, sha256, adaptation, readings, grammar, translation } = fragment ?? {};
     if (!isNonemptyString(text) || !isNonemptyString(position?.kind) || !isDocumentDigest(sha256)) {
       throw new TypeError('Некорректный фрагмент офлайн-документа.');
     }
     const original = { text, position, sha256, ...(parts.readings ? offlineReadingOverlay(text, readings) : {}),
       ...(parts.grammar ? offlineGrammarOverlay(text, grammar) : {}) };
-    if (!parts.adaptation || adaptation === undefined) return original;
-    const { revision, sha256: digest, author, text: adapted } = adaptation ?? {};
-    if (!Number.isSafeInteger(revision) || revision < 1 || !isDocumentDigest(digest) ||
-        ![author, adapted].every(value => isNonemptyString(value) && value.isWellFormed() && value.trim())) {
-      throw new TypeError('Некорректная адаптация офлайн-фрагмента.');
+    if (parts.translation && translation !== undefined) {
+      const checked = offlineTextEdition(translation);
+      if (!checked || !/\p{Script=Cyrillic}/u.test(checked.text)) throw new TypeError('Некорректный перевод офлайн-фрагмента.');
+      original.translation = checked;
     }
-    return { ...original, adaptation: { revision, sha256: digest, author, text: adapted,
-      ...(parts.readings ? offlineReadingOverlay(adapted, adaptation.readings) : {}) } };
+    if (!parts.adaptation || adaptation === undefined) return original;
+    const checked = offlineTextEdition(adaptation);
+    if (!checked) throw new TypeError('Некорректная адаптация офлайн-фрагмента.');
+    return { ...original, adaptation: { ...checked,
+      ...(parts.readings ? offlineReadingOverlay(checked.text, adaptation.readings) : {}) } };
   });
   const snapshot = {
     formatVersion, profileId, savedAt, source: { id, displayName, format, sha256, reviewedAt }, version, fragments: kept,
@@ -418,7 +427,7 @@ export async function removeOfflineDocument(profileId, sourceId, expectedVersion
 export async function stripOfflineDocumentExtras(profileId, sourceId, expectedVersion, retainedVersion) {
   const expected = documentVersionParts(expectedVersion);
   const retained = documentVersionParts(retainedVersion);
-  const extras = ['adaptation', 'readings', 'grammar'];
+  const extras = ['adaptation', 'readings', 'grammar', 'translation'];
   if (!isNonemptyString(profileId) || !isDocumentSourceId(sourceId) || !expected || !retained ||
       expectedVersion === retainedVersion || expected.original !== retained.original ||
       extras.some(field => retained[field] && retained[field] !== expected[field])) return false;
@@ -431,9 +440,10 @@ export async function stripOfflineDocumentExtras(profileId, sourceId, expectedVe
         return;
       }
       const { document } = saved;
-      const fragments = document.fragments.map(({ adaptation, readings, grammar, ...base }) => {
+      const fragments = document.fragments.map(({ adaptation, readings, grammar, translation, ...base }) => {
         const fragment = { ...base, ...(retained.readings && readings ? { readings } : {}),
-          ...(retained.grammar && grammar ? { grammar } : {}) };
+          ...(retained.grammar && grammar ? { grammar } : {}),
+          ...(retained.translation && translation ? { translation } : {}) };
         if (!retained.adaptation || !adaptation) return fragment;
         const { readings: adaptationReadings, ...retainedAdaptation } = adaptation;
         return { ...fragment, adaptation: { ...retainedAdaptation,

@@ -14,6 +14,12 @@ const adaptationActions = new Map([
   ['adaptation-status', 'adaptationStatus'],
   ['adaptation-export', 'exportAdaptation'],
 ]);
+const translationActions = new Map([
+  ['translation-publish', 'publishTranslation'],
+  ['translation-revoke', 'revokeTranslation'],
+  ['translation-status', 'translationStatus'],
+  ['translation-export', 'exportTranslation'],
+]);
 const readingActions = new Map([
   ['reading-publish', 'publishReadings'],
   ['reading-revoke', 'revokeReadings'],
@@ -23,7 +29,7 @@ const argumentCounts = new Map([
   ['formats', 0], ['stage', 1], ['list', 0], ['work', 0], ['cancel', 1], ['retry', 1],
   ['inspect', 1], ['review', 3], ['review-chapters', 3], ['quarantine', 1],
   ['exercise-import', 1], ['coverage-import', 1], ['backup', 1], ['restore', 2],
-  ...[...adaptationActions.keys(), ...readingActions.keys()].map(action => [action, 1]),
+  ...[...adaptationActions.keys(), ...translationActions.keys(), ...readingActions.keys()].map(action => [action, 1]),
 ]);
 
 class CommandError extends Error {
@@ -93,22 +99,30 @@ const coverageSourceUnavailable = () => new CommandError(
   'coverage_link_source_unavailable', 'Фрагмент материала отсутствует, изменился или не допущен к чтению.',
 );
 
-const adaptationSourceUnavailable = action => new CommandError(
-  'adaptation_source_unavailable', action === 'adaptation-export' ?
-    'Для этого фрагмента нет действующей адаптации для экспорта.' :
-    'Фрагмент отсутствует, изменился или не допущен к чтению.',
-);
+const editionLabels = {
+  adaptation: { singular: 'адаптации', plural: 'адаптаций', exportUnavailable: 'действующей адаптации' },
+  translation: { singular: 'перевода', plural: 'переводов', exportUnavailable: 'действующего перевода' },
+};
 
-function adaptationResult(result, action) {
+function editionSourceUnavailable(action, kind) {
+  return new CommandError(kind + '_source_unavailable', action === kind + '-export' ?
+    `Для этого фрагмента нет ${editionLabels[kind].exportUnavailable} для экспорта.` :
+    'Фрагмент отсутствует, изменился или не допущен к чтению.');
+}
+
+function editionResult(result, action, kind) {
   if (result?.status === 'ok') return result;
-  if (result?.status === 'unavailable') throw adaptationSourceUnavailable(action);
+  if (result?.status === 'unavailable') throw editionSourceUnavailable(action, kind);
+  const { singular, plural } = editionLabels[kind];
   if (result?.status === 'invalid') {
-    throw new CommandError('adaptation_invalid', 'Проверьте реквизиты фрагмента, редакции и сведения об адаптации.');
+    const message = kind === 'adaptation' ? 'Проверьте реквизиты фрагмента, редакции и сведения об адаптации.' :
+      'Проверьте реквизиты оригинального фрагмента, редакцию допуска и сведения о переводе.';
+    throw new CommandError(kind + '_invalid', message);
   }
   if (result?.status === 'conflict') {
-    throw new CommandError('adaptation_conflict', 'Редакция или запрос изменились. Уточните состояние адаптации и повторите операцию.');
+    throw new CommandError(kind + '_conflict', `Редакция или запрос изменились. Уточните состояние ${singular} и повторите операцию.`);
   }
-  throw new Error('Неожиданный ответ хранилища адаптаций.');
+  throw new Error(`Неожиданный ответ хранилища ${plural}.`);
 }
 
 const readingSourceUnavailable = () => new CommandError(
@@ -175,8 +189,9 @@ async function run([action, ...args]) {
   const original = action === 'stage' ? await readOriginal(args[0]) : null;
   const exercise = action === 'exercise-import' ? await readAuthorRecord(args[0], 'exercise') : null;
   const coverageLink = action === 'coverage-import' ? await readAuthorRecord(args[0], 'coverage_link') : null;
-  const adaptationAction = adaptationActions.get(action);
-  const adaptation = adaptationAction ? await readAuthorRecord(args[0], 'adaptation') : null;
+  const editionAction = adaptationActions.get(action) ?? translationActions.get(action);
+  const editionKind = translationActions.has(action) ? 'translation' : 'adaptation';
+  const edition = editionAction ? await readAuthorRecord(args[0], editionKind) : null;
   const readingAction = readingActions.get(action);
   const reading = readingAction ? await readAuthorRecord(args[0], 'reading') : null;
   if (action === 'coverage-import') await checkCoverageTarget(coverageLink);
@@ -195,7 +210,7 @@ async function run([action, ...args]) {
       if (action === 'work') return { status: 'idle' };
       if (action === 'exercise-import') throw exerciseSourceUnavailable();
       if (action === 'coverage-import') throw coverageSourceUnavailable();
-      if (adaptationAction) throw adaptationSourceUnavailable(action);
+      if (editionAction) throw editionSourceUnavailable(action, editionKind);
       if (readingAction) throw readingSourceUnavailable();
       if (['inspect', 'review', 'review-chapters', 'quarantine'].includes(action)) {
         throw new CommandError('source_state_conflict', 'Источник отсутствует, не готов или изменился после просмотра.');
@@ -209,7 +224,7 @@ async function run([action, ...args]) {
     if (action === 'stage') return store.stage(original);
     if (action === 'list') return store.list();
     if (action === 'work') return await runWork(store);
-    if (adaptationAction) return adaptationResult(store[adaptationAction](adaptation), action);
+    if (editionAction) return editionResult(store[editionAction](edition), action, editionKind);
     if (readingAction) return readingResult(store[readingAction](reading));
     if (action === 'exercise-import') {
       const imported = store.importPracticeExercise(exercise);

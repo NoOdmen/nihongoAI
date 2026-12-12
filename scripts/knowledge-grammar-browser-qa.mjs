@@ -39,6 +39,8 @@ const preparation = scope => scope.locator('[data-library-reading-guide]');
 const selectionButton = scope => button(scope, 'Пояснить выделение');
 const selectionStatus = scope => scope.locator('[data-library-grammar-selection-status]');
 const grammarHeading = scope => grammar(scope).locator('[data-library-grammar-note="synthetic-library-5"] [data-library-grammar-heading]');
+const translationView = scope => scope.locator('[data-library-translation]');
+const translationBody = scope => translationView(scope).locator('.library-translation-text[lang="ru"]');
 const grammarCheck = scope => preparation(scope).locator('[data-library-grammar-check="' + topicId + '"]');
 const selectText = (scope, mode) => scope.locator('[data-glossary-text]').evaluate((fragment, mode) => {
   const range = document.createRange();
@@ -82,6 +84,10 @@ try {
   const { sourceId, sourceSha256, fragmentSha256 } = source;
   const position = { kind: 'docx-paragraph', index: 5 };
   const anchor = { ...source, position };
+  const translation = { ...anchor, expectedRevision: 0, requestId: randomUUID(), author: 'NihongoAI',
+    text: 'Эта школа находится рядом со станцией.\nПриходят утром.', rights: 'author-owned',
+    rightsEvidence: 'Проверенный перевод авторского фрагмента.', offlineAllowed: true };
+  assert.equal(store.publishTranslation(translation).revision, 1);
   assert.equal(store.importCoverageLink({ sourceId, topicId, skillId: 'grammar', chapterTitle, fragmentSha256, position,
     attribution: 'Авторская синтетика.' }).status, 'imported');
   assert.equal(store.publishAdaptation({ ...anchor, expectedRevision: 0, requestId: randomUUID(),
@@ -128,6 +134,12 @@ try {
   assert.deepEqual(initial.fragments.map(({ position, grammar: notes }) => [position.index, Boolean(notes)]),
     [[5, true], [6, false], [7, true]]);
   assert.deepEqual(initial.fragments[0].grammar[0].readingGuide, readingGuide);
+  assert.equal(initial.fragments[0].translation.text, translation.text);
+  assert.equal(initial.fragments[1].translation, undefined);
+  assert.equal((await readSource(other.sourceId)).fragments.some(fragment => fragment.translation), false);
+  const onlineOnlyQuery = new URLSearchParams({ sourceId, adaptations: '1' });
+  const withoutTranslation = await fetch(url + '/api/library/offline?' + onlineOnlyQuery).then(response => response.json());
+  assert.equal(withoutTranslation.fragments[0].translation, undefined);
   const [initialCheck] = initial.fragments[0].grammarChecks;
   assert.deepEqual([initialCheck.topicId, initialCheck.status], [topicId, 'unchecked']);
   assert.ok(initialCheck.remaining >= 4);
@@ -239,6 +251,9 @@ try {
   await topic.getByRole('link', { name: 'Открыть место', exact: true }).click();
   const fragments = page.locator('#library-fragments [data-library-fragment]');
   const first = fragments.first();
+  await translationView(first).locator('summary').press('Enter');
+  assert.equal(await translationBody(first).textContent(), translation.text);
+  assert.equal(await translationView(fragments.nth(1)).count(), 0);
   await grammar(first).locator('summary').press('Enter');
   await grammar(first).getByText(title, { exact: true }).waitFor();
   assert.equal(await grammar(fragments.nth(1)).count(), 0);
@@ -257,10 +272,14 @@ try {
   await page.goto(materialHref);
   await button(first, 'Адаптация').press('Enter');
   assert.equal(await grammar(first).count(), 0);
+  assert.equal(await translationView(first).count(), 0);
   assert.equal(await selectionButton(first).count(), 0);
   await button(first, 'Сравнить версии').press('Enter');
   const original = first.locator('[data-library-edition-panel="original"]');
   const adapted = first.locator('[data-library-edition-panel="adaptation"]');
+  assert.equal(await translationView(adapted).count(), 0);
+  await translationView(original).locator('summary').press('Enter');
+  assert.equal(await translationBody(original).textContent(), translation.text);
   await selectionButton(original).press('Enter');
   await selectionStatus(original).getByText('Сначала выделите текст в оригинале.', { exact: true }).waitFor();
   assert.equal(await selectionButton(adapted).count(), 0);
@@ -503,8 +522,8 @@ try {
   await page.getByText('Копия сохранена для чтения без сети.', { exact: true }).waitFor();
   const copy = () => page.evaluate(async ({ profileId, sourceId }) =>
     (await import('/offline-store.js')).loadOfflineDocument(profileId, sourceId), { profileId, sourceId });
-  const saved = await copy();
-  assert.match(saved.version, /^[a-f0-9]{64}\.[a-f0-9]{64}\.r[a-f0-9]{64}\.g[a-f0-9]{64}$/u);
+  let saved = await copy();
+  assert.match(saved.version, /^[a-f0-9]{64}\.[a-f0-9]{64}\.r[a-f0-9]{64}\.g[a-f0-9]{64}\.t[a-f0-9]{64}$/u);
   assert.deepEqual(saved.fragments[0].grammar[0].readingGuide, readingGuide);
   assert.deepEqual(saved.fragments[0].grammar[0].selectionRange, selectionRange);
   assert.equal(saved.fragments[0].grammarChecks, undefined);
@@ -513,6 +532,8 @@ try {
   await page.goto(offlineHref);
   await page.reload();
   const offlineFirst = page.locator('#offline-library-fragments [data-library-fragment]').first();
+  await translationView(offlineFirst).locator('summary').press('Enter');
+  assert.equal(await translationBody(offlineFirst).textContent(), translation.text);
   await selectionButton(offlineFirst).waitFor();
   await selectText(offlineFirst, 'all');
   await selectionButton(offlineFirst).press('Enter');
@@ -526,6 +547,26 @@ try {
   await grammar(offlineFirst).getByText(title, { exact: true }).waitFor();
   assert.equal(await grammar(offlineFirst).getByRole('link').count(), 0);
   assert.equal(await offlineFirst.locator('[data-preparation-exercise]').count(), 0);
+
+  const correction = { ...translation, expectedRevision: 1, requestId: randomUUID(),
+    text: 'Эта школа находится недалеко от станции.\nПриходят утром.' };
+  assert.equal(store.publishTranslation(correction).revision, 2);
+  await browser.setOffline(false);
+  await page.reload();
+  await page.getByText(/Редакция перевода изменилась/u).waitFor();
+  assert.equal(await translationView(offlineFirst).count(), 0);
+  const withoutOldTranslation = await copy();
+  assert.equal(withoutOldTranslation.version, saved.version.split('.').slice(0, -1).join('.'));
+  assert.deepEqual(withoutOldTranslation.fragments[0].grammar, saved.fragments[0].grammar);
+  assert.deepEqual(withoutOldTranslation.fragments[0].readings, saved.fragments[0].readings);
+  assert.deepEqual(withoutOldTranslation.fragments[0].adaptation, saved.fragments[0].adaptation);
+  await page.goto(materialHref);
+  await translationView(first).locator('summary').press('Enter');
+  assert.equal(await translationBody(first).textContent(), correction.text);
+  await button(page, 'Сохранить для чтения без сети').click();
+  await page.getByText('Копия сохранена для чтения без сети.', { exact: true }).waitFor();
+  saved = await copy();
+  assert.equal(saved.fragments[0].translation.revision, 2);
 
   await server.stop();
   server = null;
@@ -541,9 +582,10 @@ try {
   await preparation(offlineFirst).getByText('2 из 6', { exact: true }).waitFor();
   assert.equal(await preparation(offlineFirst).getByText('Базовая сложность', { exact: true }).count(), 0);
   const updated = await copy();
-  assert.equal(updated.version, saved.version.split('.').slice(0, -1).join('.'));
+  assert.equal(updated.version, saved.version.split('.').filter(part => !part.startsWith('g')).join('.'));
   assert.deepEqual(updated.fragments[0].readings, saved.fragments[0].readings);
   assert.deepEqual(updated.fragments[0].adaptation, saved.fragments[0].adaptation);
+  assert.deepEqual(updated.fragments[0].translation, saved.fragments[0].translation);
   await page.goto(materialHref);
   await grammar(first).locator('summary').press('Enter');
   await grammar(first).getByText(notes[0].title, { exact: true }).waitFor();
