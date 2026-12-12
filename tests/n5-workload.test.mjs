@@ -61,9 +61,11 @@ test('две старые пробы не закрывают парные фор
   assert.equal(skill(waiting, 'grammar').availableAt, availableAt);
   assert.equal(waiting.workload.checks.count, 0);
   assert.equal(snapshot(availableAt).workload.checks.count, 2);
-  evidence.push(answer('a'));
+  evidence.push(answer('a', 'correct', { bankVersion: 'recovery-v27' }));
   assert.equal(snapshot(availableAt).workload.checks.count, 1);
-  evidence.push(answer('b'));
+  evidence.push(answer('b', 'correct', { bankVersion: 'recovery-v26' }));
+  assert.equal(skill(snapshot(availableAt), 'grammar').forms.correct, 1);
+  evidence.push(answer('b', 'correct', { bankVersion: 'recovery-v27' }));
   assert.equal(skill(snapshot(availableAt), 'grammar').status, 'confirmed');
 });
 

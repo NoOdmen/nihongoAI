@@ -214,7 +214,9 @@ export function mountRecoveryPractice(root, { blockId, showExample, fromCourse, 
           <time class="meta" datetime="${escape(review.createdAt)}">${escape(dateFormat.format(new Date(review.createdAt)))}</time></li>`).join('')}</ul>
       </details>` : ''}
       ${delayedCheckNotice(data.delayedCheck, feedback)}
-      ${recheck && !canCheck ? '<p class="meta">Свежие задания по этой теме закончились.</p>' : ''}
+      ${recheck && !canCheck ? (recheck.availableAt
+        ? `<p class="meta">Следующая проба станет доступна <time datetime="${escape(recheck.availableAt)}">${escape(dateFormat.format(new Date(recheck.availableAt)))}</time>.</p>`
+        : '<p class="meta">Свежие задания по этой теме закончились.</p>') : ''}
       ${variants?.exhausted ? '<p class="meta">Все дополнительные упражнения этого блока уже открыты.</p>' : ''}
       ${fromCourse ? courseActions() : `<div class="actions">
         ${variants?.baseId && sessionReturn ? `<a class="button outline" href="${escape(sessionReturn())}">К занятию Sensei</a>` : ''}
@@ -306,7 +308,8 @@ export function mountRecoveryPractice(root, { blockId, showExample, fromCourse, 
     const { recheck } = data;
     if (recheck != null && (recheck.id !== data.block.topicId || recheck.level !== data.block.level ||
         typeof recheck.title !== 'string' || !Number.isSafeInteger(recheck.remaining) ||
-        recheck.remaining < 0 || typeof recheck.active !== 'boolean')) {
+        recheck.remaining < 0 || typeof recheck.active !== 'boolean' ||
+        recheck.availableAt !== undefined && !Number.isFinite(Date.parse(recheck.availableAt)))) {
       throw new Error('Сервер вернул неполные данные проверки темы.');
     }
     const { delayedCheck } = data;
