@@ -22,7 +22,11 @@ const root = resolve(import.meta.dirname, '..');
 const catalogs = await Promise.all(recoveryTextFiles.map(async file => JSON.parse(await readFile(join(root, 'knowledge', file), 'utf8'))));
 const questions = new Map(catalogs.flatMap(({ questions }) => questions.map(question => [question.publicId ?? question.id, question])));
 const recoveryPath = 'recovery?skill=';
-const currentVersion = 'recovery-v29';
+const currentVersion = 'recovery-v30';
+const minnaN4Topics = [
+  { topicId: 'n4-requests-help-and-actions', title: 'Просьба, помощь и действие сейчас', level: 'N4', lessonId: null, reason: 'uncovered' },
+  { topicId: 'n4-permission-and-state', title: 'Разрешение, запрет и состояние', level: 'N4', lessonId: null, reason: 'uncovered' },
+];
 
 async function call(server, path, body, method = body === undefined ? 'GET' : 'POST') {
   const response = await fetch(server.url + '/api/' + path, {
@@ -170,7 +174,7 @@ test('Оценка разделяет навыки, учитывает слож�
     assert.equal(speaking.step, 'intro');
     assert.deepEqual(speaking.uncoveredTopics, [{
       topicId: 'n5-wishes-and-purpose', title: 'Желания и цель движения', level: 'N5', lessonId: null, reason: 'uncovered',
-    }]);
+    }, ...minnaN4Topics]);
     assert.equal(speaking.voice.transcription, false);
 
     const intro = await ok(server, grammar);
@@ -892,5 +896,42 @@ test('HTTP восстановления по Minna I/2 13 показывает �
   } finally {
     await server.stop();
     await rm(profile, { recursive: true, force: true, maxRetries: 3 });
+  }
+});
+
+test('HTTP восстановления по Minna I/2 14–15 открывает текстовые темы N4 и показывает пробелы голосовых навыков', async t => {
+  const profile = await mkdtemp(join(tmpdir(), 'nihongo-n4-minna-14-15-'));
+  let server;
+  t.after(async () => {
+    await server?.stop();
+    await rm(profile, { recursive: true, force: true, maxRetries: 3 });
+  });
+  server = await launch(root, profile);
+  const workload = await ok(server, 'n5-workload?level=N4');
+  for (const skillId of ['listening', 'speaking']) {
+    const view = await ok(server, recoveryPath + skillId);
+    assert.deepEqual(view.uncoveredTopics.filter(item => item.level === 'N4'), minnaN4Topics);
+  }
+  for (const { topicId } of minnaN4Topics) {
+    const topic = workload.topics.find(item => item.id === topicId);
+    assert.deepEqual(topic.skills.map(({ id, status, freshProbes }) => [id, status, freshProbes]), [
+      ['grammar', 'check', 4], ['reading', 'check', 4], ['writing', 'check', 4],
+      ['listening', 'uncovered', 0], ['speaking', 'uncovered', 0],
+    ]);
+    const path = recoveryPath + 'writing&' + new URLSearchParams({ level: 'N4', topic: topicId });
+    const opening = await ok(server, path);
+    let view = await apply(server, { ...opening, version: opening.startVersion, revision: opening.startRevision },
+      'start', { topicId, level: 'N4' });
+    assert.equal(view.version, currentVersion);
+    const { id } = view.question;
+    assert.equal(questions.get(id).topicId, topicId);
+    assert.equal(view.question.practice, false);
+    assert.equal(Object.hasOwn(view.question, 'answers'), false);
+    view = await apply(server, await answer(server, view, true), 'advance');
+    assert.notEqual(view.question.id, id);
+    assert.equal(questions.get(view.question.id).topicId, topicId);
+    view = await apply(server, await apply(server, view, 'skip', { exerciseId: view.question.id }), 'advance');
+    assert.equal(view.step, 'complete');
+    assert.deepEqual(view.result.attempts.map(({ status }) => status), ['correct', 'skipped']);
   }
 });
