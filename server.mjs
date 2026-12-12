@@ -50,6 +50,7 @@ import { loadGlossaryAudio, normalizeGlossaryQuery, openCourseGlossary, openCour
 import { loadGlossaryAccent } from './lib/glossary-accent.mjs';
 import { loadRecoveryGlossary } from './lib/glossary-recovery.mjs';
 import { loadGlossaryRelations } from './lib/glossary-relations.mjs';
+import { librarySearchKinds } from './lib/library-search.mjs';
 import { loadLibraryGrammar } from './lib/library-grammar.mjs';
 import { loadLibraryReadingPractice } from './lib/library-reading-practice.mjs';
 import { answerLibraryQuestion } from './lib/library-questions.mjs';
@@ -2136,6 +2137,25 @@ async function localLibraryGrammar(request) {
   }
 }
 
+async function localLibrarySearch(request) {
+  const { searchParams } = new URL(request.url, 'http://localhost');
+  const q = searchParams.get('q');
+  const kind = searchParams.get('kind') ?? 'all';
+  if (!isCardText(q, 200) || !q.trim() || (kind !== 'all' && !librarySearchKinds.includes(kind))) {
+    throw new RequestError(400, 'Введите запрос до 200 знаков и выберите, где искать.');
+  }
+  const pagination = listPage(searchParams, kind === 'all' ? 3 : 20);
+  const store = await openLocalKnowledge();
+  try {
+    const categories = kind === 'all' ? librarySearchKinds : [kind];
+    const results = store?.librarySearch({ q, kind, ...pagination }) ??
+      Object.fromEntries(categories.map(category => [category, { items: [], hasMore: false }]));
+    return { profileId: progress.profileId(), results };
+  } finally {
+    store?.close();
+  }
+}
+
 async function localLibraryQuestion(request) {
   const body = await readJson(request);
   const profileId = progress.profileId?.();
@@ -2601,6 +2621,8 @@ const server = createServer(async (request, response) => {
       json(response, 200, lookupGlossary(request));
     } else if (method === 'GET' && path === '/api/library') {
       json(response, 200, await localLibrary(request));
+    } else if (method === 'GET' && path === '/api/library/search') {
+      json(response, 200, await localLibrarySearch(request));
     } else if ((method === 'GET' || method === 'HEAD') && path === '/api/library/audio') {
       await localLibraryAudio(request, response);
     } else if (method === 'GET' && path === '/api/library/grammar') {

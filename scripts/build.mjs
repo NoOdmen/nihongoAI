@@ -72,6 +72,7 @@ const files = [
   'knowledge/recovery-practice-basics.json', 'knowledge/recovery-practice-advanced.json',
   'lib/course-glossary.mjs', 'lib/anki-glossary.mjs',
   'lib/knowledge-extract.mjs', 'lib/knowledge-store.mjs', 'lib/knowledge-personal-lessons.mjs', 'lib/knowledge-readings.mjs', 'scripts/knowledge.mjs',
+  'lib/library-search.mjs',
   'lib/knowledge-docx.mjs', 'scripts/knowledge_extract_docx.py',
   'lib/cards.mjs', 'lib/card-editor.mjs', 'lib/card-collections.mjs', 'lib/card-candidates.mjs',
   'lib/fsrs.mjs', 'lib/postgres-progress.mjs', 'lib/study-plan.mjs',

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { access, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -68,6 +68,106 @@ test('HTTP-библиотека выдаёт только действующую
   } finally {
     store?.close();
     await Promise.all([server?.stop(), otherServer?.stop()]);
+    await rm(profile, { recursive: true, force: true, maxRetries: 3 });
+  }
+});
+
+test('поиск по библиотеке открывает точные совпадения и уважает допуск и текущие редакции', async () => {
+  const profile = await mkdtemp(join(tmpdir(), 'nihongo-library-search-'));
+  const database = join(profile, 'knowledge.sqlite');
+  let server, isolated, store;
+  async function get(query = {}, instance = server, endpoint = 'search') {
+    const response = await fetch(instance.url + '/api/library/' + endpoint + '?' + new URLSearchParams(query));
+    assert.equal(response.headers.get('cache-control'), 'no-store');
+    return { status: response.status, data: await response.json() };
+  }
+  try {
+    server = await launch(root, profile);
+    const { profileId } = await fetch(server.url + '/api/session').then(response => response.json());
+    const empty = { items: [], hasMore: false };
+    const noMatches = { materials: empty, notes: empty, lessons: empty };
+    assert.deepEqual(await get({ q: 'Пробный запрос' }), { status: 200, data: { profileId, results: noMatches } });
+    await assert.rejects(access(database), { code: 'ENOENT' });
+    for (const query of [{}, { q: '　' }, { q: '駅', kind: 'arbitrary' }, { q: '駅', offset: '-1' },
+      { q: '駅', limit: '101' }, { q: '駅'.repeat(201) }]) {
+      assert.equal((await get(query)).status, 400);
+    }
+
+    store = openKnowledgeStore(database);
+    const long = 'ｶ'.repeat(350) + '𠮷　ＫＡＮＡ Маршрут　駅。' + '語'.repeat(290);
+    const title = 'Атлас чтения.txt';
+    const readId = prepare(store, title, 'カナ KANA маршрут к 駅。\n\n' + long);
+    const review = (sourceId, scope) => store.review({ sourceId, reviewToken: store.inspect(sourceId).reviewToken,
+      evidence: 'Авторская синтетика.', scope });
+    assert.equal(review(readId).revision, 1);
+    prepare(store, 'Маршрут к 駅 в карантине.txt', 'Карантинный KANA маршрут 駅.');
+
+    const docxSample = Buffer.from('Синтетический Word для проверки видимости');
+    const { sourceId: scopedId } = store.stage({ format: 'docx', displayName: 'Часть.docx', bytes: docxSample,
+      sha256: createHash('sha256').update(docxSample).digest('hex') });
+    assert.equal(store.finish(store.claim(), { extractorVersion: 'synthetic-v1', status: 'extracted', issues: [], fragments: [
+      { text: 'Тайник за пределами допуска', position: { kind: 'docx-paragraph', index: 1 } },
+      { text: 'Допущенный KANA маршрут 駅。', position: { kind: 'docx-paragraph', index: 3 } },
+    ] }), true);
+    assert.equal(review(scopedId, [{ chapterTitle: 'Глава', startParagraph: 3, endParagraph: 3 }]).revision, 1);
+    assert.deepEqual((await get({ q: 'тайник' })).data.results, noMatches);
+    assert.deepEqual((await get({ q: 'карантин' })).data.results, noMatches);
+
+    const [first, second] = store.libraryPage(readId).fragments;
+    const note = (fragment, text, revision = 0) => store.saveAnnotation({ sourceId: readId,
+      kind: 'note', text, fragmentSha256: fragment.sha256, position: fragment.position, requestId: randomUUID(), revision });
+    const { id: archivedNote } = note(first, 'Старая заметка. KANA маршрут 駅.');
+    assert.equal(store.archiveAnnotation({ id: archivedNote, requestId: randomUUID(), revision: 1 }).archived, true);
+    const { id: activeNote } = note(second, 'Историческая версия.');
+    assert.equal(note(second, 'Мой KANA маршрут к 駅.', 1).revision, 2);
+
+    const lessonInput = { id: randomUUID(), revision: 0, requestId: randomUUID(), title: 'KANA маршрут',
+      text: 'Мой материал про 駅.', folder: 'Чтение', tags: ['встреча'], references: [] };
+    assert.equal(store.savePersonalLesson(lessonInput).status, 'ok');
+    const archivedLesson = { ...lessonInput, id: randomUUID(), requestId: randomUUID(),
+      title: 'Архивный KANA маршрут', archived: true };
+    assert.equal(store.savePersonalLesson(archivedLesson).status, 'ok');
+
+    const q = 'ｋａｎａ МАРШРУТ 駅';
+    const data = (await get({ q })).data;
+    assert.equal(data.profileId, profileId);
+    assert.equal(data.results.materials.items.length, 3);
+    assert.deepEqual(data.results.materials.items.slice(0, 2).map(item => item.anchor.position),
+      [first.position, second.position]);
+    const target = data.results.materials.items[1];
+    assert.equal(target.source.id, readId);
+    assert.equal(target.anchor.fragmentSha256, second.sha256);
+    assert.equal(target.anchor.reviewRevision, 1);
+    assert.ok(target.excerpt.startsWith('…') && target.excerpt.endsWith('…'));
+    assert.ok(target.excerpt.includes('ＫＡＮＡ Маршрут 駅'));
+    assert.ok(target.excerpt.isWellFormed());
+    assert.deepEqual(data.results.notes.items, [{ id: activeNote, excerpt: 'Мой KANA маршрут к 駅.',
+      source: target.source, anchor: target.anchor }]);
+    assert.deepEqual(data.results.lessons.items,
+      [{ id: lessonInput.id, title: lessonInput.title, excerpt: lessonInput.text, folder: lessonInput.folder, tags: lessonInput.tags }]);
+    assert.deepEqual((await get({ q: 'историческая версия' })).data.results, noMatches);
+    assert.deepEqual((await get({ q: 'Атлас', kind: 'materials' })).data.results,
+      { materials: { items: [{ source: { id: readId, displayName: title } }], hasMore: false } });
+    assert.equal((await get({ q: 'Атлас 駅', kind: 'materials' })).data.results.materials.items.length, 2);
+    assert.equal((await get({ q: 'ВСТРЕЧА чтение 駅', kind: 'lessons' })).data.results.lessons.items[0].id, lessonInput.id);
+    const limited = (await get({ q, kind: 'materials', limit: 1 })).data.results;
+    assert.deepEqual(limited, { materials: { items: data.results.materials.items.slice(0, 1), hasMore: true } });
+    assert.deepEqual((await get({ q, kind: 'materials', limit: 2, offset: 1 })).data.results,
+      { materials: { items: data.results.materials.items.slice(1), hasMore: false } });
+
+    isolated = await launch(root, join(profile, 'isolated'));
+    const other = (await get({ q }, isolated)).data;
+    assert.notEqual(other.profileId, profileId);
+    assert.deepEqual(other.results, noMatches);
+    assert.equal(store.quarantine(readId).status, 'quarantined');
+    const after = (await get({ q })).data.results;
+    assert.deepEqual(after.materials.items.map(item => item.source.id), [scopedId]);
+    assert.deepEqual(after.notes.items, [{ id: activeNote, excerpt: 'Мой KANA маршрут к 駅.' }]);
+    assert.deepEqual(after.lessons, data.results.lessons);
+    assert.equal((await get({ id: activeNote }, server, 'annotations')).data.annotation.readable, false);
+  } finally {
+    store?.close();
+    await Promise.all([server?.stop(), isolated?.stop()]);
     await rm(profile, { recursive: true, force: true, maxRetries: 3 });
   }
 });

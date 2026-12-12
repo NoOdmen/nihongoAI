@@ -141,12 +141,81 @@ try {
   assert.deepEqual(listed.map(source => [source.id, source.displayName]), [[reviewed.sourceId, reviewedName]]);
   const privateSource = await page.request.get(server.url + '/api/library?sourceId=' + quarantined.sourceId);
   assert.equal(privateSource.status(), 404);
+  const { profileId } = await page.request.get(server.url + '/api/session').then(response => response.json());
+  const noteText = 'Мой маршрут 駅へ.';
+  const second = inspected.fragments[1];
+  const noteResponse = await page.request.post(server.url + '/api/library/annotations', { data: {
+    action: 'save', sourceId: reviewed.sourceId, fragmentSha256: second.sha256, position: second.position,
+    text: noteText, kind: 'note', revision: 0, requestId: randomUUID(),
+  } });
+  assert.equal(noteResponse.status(), 200);
+  const { id: noteId } = await noteResponse.json();
+  for (const title of ['Маршрут до станции', 'Первая встреча', 'Куда идти', 'Дорога к вокзалу']) {
+    const lesson = await page.request.post(server.url + '/api/library/personal-lessons', { data: {
+      profileId, id: randomUUID(), revision: 0, requestId: randomUUID(),
+      title, text: 'Читаем выражение 駅へ.', references: [], archived: false, folder: 'Чтение', tags: ['дневник'],
+    } });
+    assert.equal(lesson.status(), 200);
+  }
   await page.goto(server.url);
   await openLibrary(page);
   const sources = page.locator('#library-sources');
   await link(sources, reviewedName).waitFor();
   assert.equal(await link(sources, quarantinedName).count(), 0);
   await assertNoOverflow(page, 390);
+  await link(page, 'Поиск по библиотеке').press('Enter');
+  await page.setViewportSize({ width: 320, height: 800 });
+  const query = page.getByLabel('Поисковый запрос', { exact: true });
+  const category = page.getByLabel('Категория', { exact: true });
+  const group = kind => page.locator(`[data-library-search-group="${kind}"]`);
+  const items = kind => group(kind).locator('[data-library-search-item]');
+  await query.fill('駅へ');
+  await query.press('Enter');
+  await group('notes').getByText(noteText, { exact: true }).waitFor();
+  assert.equal(await category.inputValue(), 'all');
+  assert.equal(await items('materials').count(), 1);
+  assert.equal(await items('lessons').count(), 3);
+  assert.equal(await page.locator('[data-library-probe="synthetic"]').count(), 0);
+  const exactHref = await link(group('materials'), reviewedName).getAttribute('href');
+  assert.match(exactHref, /anchorSha256=[0-9a-f]{64}.*reviewRevision=1/u);
+  await link(group('materials'), reviewedName).press('Enter');
+  await fragments(page).first().getByText(selected, { exact: false }).waitFor();
+  assert.equal(await fragments(page).count(), 1);
+  await page.goBack();
+  await link(group('notes'), 'Открыть заметку').press('Enter');
+  const note = page.locator(`[data-annotation-id="${noteId}"]`);
+  await note.getByText(noteText, { exact: true }).waitFor();
+  assert.equal(await page.locator('[data-annotation-id]').count(), 1);
+  await page.goBack();
+
+  const pageSize = '**/api/library/search?*';
+  await page.route(pageSize, async route => {
+    const url = new URL(route.request().url());
+    if (url.searchParams.get('kind') !== 'lessons') return route.continue();
+    url.searchParams.set('limit', '2');
+    await route.fulfill({ response: await route.fetch({ url: url.href }) });
+  });
+  await group('lessons').getByRole('link', { name: /Все результаты в категории/u }).press('Enter');
+  await items('lessons').nth(1).waitFor();
+  assert.equal(await category.inputValue(), 'lessons');
+  assert.equal(await query.inputValue(), '駅へ');
+  assert.match(page.url(), /kind=lessons$/u);
+  assert.equal(await items('lessons').count(), 2);
+  await button(group('lessons'), 'Ещё результаты').press('Enter');
+  await items('lessons').nth(3).waitFor();
+  assert.equal(await items('lessons').count(), 4);
+  await link(group('lessons'), 'Маршрут до станции').press('Enter');
+  await heading(page, 'Маршрут до станции').waitFor();
+  await page.unroute(pageSize);
+  await page.goBack();
+  await query.fill('不在館');
+  assert.equal(await page.locator('[data-library-search-item]').count(), 0);
+  await query.press('Enter');
+  await page.getByText('По этому запросу ничего не найдено.', { exact: true }).waitFor();
+  await assertNoOverflow(page, 320);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openLibrary(page);
   await link(sources, reviewedName).click();
   await heading(page, reviewedName).waitFor();
   await fragments(page).nth(1).waitFor();
@@ -259,9 +328,19 @@ try {
   const emptyList = await page.request.get(server.url + '/api/library');
   assert.equal(emptyList.status(), 200);
   assert.deepEqual(await emptyList.json(), { sources: [], hasMore: false });
+  await link(page, 'Поиск по библиотеке').press('Enter');
+  await query.fill('駅へ');
+  await query.press('Enter');
+  await group('notes').getByText('Исходный фрагмент недоступен', { exact: true }).waitFor();
+  assert.equal(await group('materials').count(), 0);
+  assert.equal(await page.getByText(reviewedName, { exact: true }).count(), 0);
+  await link(group('notes'), 'Открыть заметку').press('Enter');
+  await note.getByText(noteText, { exact: true }).waitFor();
+  await heading(note, 'Исходный фрагмент недоступен').waitFor();
+  assert.equal(await note.getByText(reviewedName, { exact: true }).count(), 0);
   await assertNoOverflow(page, 320);
   assert.deepEqual(errors, []);
-  console.log('Библиотека: клавиатура и адаптация, перенос в карточку, проверка отзыва, поиск и карантин, 390 и 320 px.');
+  console.log('Библиотека: общий и точный поиск, переходы, страницы выдачи, карточки и отзыв, 390 и 320 px.');
 } finally {
   if (browser) await browser.close();
   if (server) await server.stop();

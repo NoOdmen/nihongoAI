@@ -62,6 +62,8 @@ let libraryExerciseVoice;
 let writtenReviewsView;
 let readingHistoryView;
 let libraryGrammarView;
+let librarySearchView;
+const librarySearchKinds = { all: 'Все', materials: 'Материалы', notes: 'Заметки', lessons: 'Личные уроки' };
 const readingHistoryStatuses = {
   correct: 'Верно',
   incorrect: 'Неверно',
@@ -181,7 +183,7 @@ function updateNav() {
       (page === 'progress' && ['recovery', 'recovery-practice', 'phonetics'].includes(route.page)) ||
       (page === 'today' && route.page === 'transfers') ||
       (page === 'cards' && route.page === 'candidates') ||
-      (page === 'library' && ['library-notes', 'library-offline', 'library-written-reviews', 'library-reading-history', 'library-grammar',
+      (page === 'library' && ['library-notes', 'library-offline', 'library-written-reviews', 'library-reading-history', 'library-grammar', 'library-search',
         'personal-lessons', 'personal-lessons-offline'].includes(route.page));
     const count = page === 'review' && state?.pending.length
       ? ` <span class="nav-count" aria-label="${state.pending.length} заданий">${state.pending.length}</span>`
@@ -1581,7 +1583,12 @@ function readRoute() {
     return { page, level: coverageLevels.includes(level) ? level : coverageLevels[0],
       topic: /^[a-z][a-z0-9-]*$/u.test(topic ?? '') ? topic : null };
   }
-  if (page === 'library' && id === 'notes') return { page: 'library-notes' };
+  if (page === 'library' && id === 'notes') return { page: 'library-notes', noteId: params.get('id') };
+  if (page === 'library' && id === 'search') {
+    const kind = params.get('kind');
+    return { page: 'library-search', kind: Object.hasOwn(librarySearchKinds, kind) ? kind : 'all',
+      q: (params.get('q') ?? '').trim().slice(0, 200).toWellFormed() };
+  }
   if (page === 'library' && id === 'written-reviews') return { page: 'library-written-reviews' };
   if (page === 'library' && id === 'reading-history') {
     const status = params.get('status');
@@ -1698,6 +1705,7 @@ function render(focus = true) {
   writtenReviewsView?.controller?.abort();
   readingHistoryView?.controller?.abort();
   libraryGrammarView?.controller?.abort();
+  librarySearchView?.controller?.abort();
   annotationsView?.controller?.abort();
   coverageView?.controller.abort();
   coverageView?.local?.controller?.abort();
@@ -1737,6 +1745,7 @@ function render(focus = true) {
     'library-written-reviews': writtenReviewsPage,
     'library-reading-history': readingHistoryPage,
     'library-grammar': libraryGrammarPage,
+    'library-search': librarySearchPage,
     'personal-lessons': personalLessonsPage, 'personal-lessons-offline': offlinePersonalLessonsPage,
     foundations: foundationsPage, transfers: foundationsPage, recovery: recoveryPage, 'recovery-practice': recoveryPracticePage,
     phonetics: phoneticsPage, sensei: senseiPage, 'sensei-repair': senseiRepairPage, 'sensei-session': senseiSessionPage };
@@ -1753,13 +1762,16 @@ function render(focus = true) {
   pendingCardDraft = null;
   knowledgeLibrary = page === 'library' ? { ...route, profileId: offline.profileId, items: [], error: '', busy: true } : null;
   offlineReading = page === 'library-offline' ? { ...route, copies: [], offset: 0, busy: true, error: '', notice: '' } : null;
-  annotationsView = page === 'library-notes' ? { records: [], profileId: offline.profileId, error: '', notice: '', busy: true } : null;
+  annotationsView = page === 'library-notes'
+    ? { records: [], noteId: route.noteId, profileId: offline.profileId, error: '', notice: '', busy: true } : null;
   writtenReviewsView = page === 'library-written-reviews'
     ? { profileId: offline.profileId, answers: [], loaded: false, error: '' } : null;
   readingHistoryView = page === 'library-reading-history'
     ? { ...route, profileId: offline.profileId, attempts: [], error: '' } : null;
   libraryGrammarView = page === 'library-grammar'
     ? { ...route, profileId: offline.profileId, items: [], loaded: false, error: '' } : null;
+  librarySearchView = page === 'library-search'
+    ? { ...route, profileId: offline.profileId, error: '' } : null;
   planView = ['plan', 'today'].includes(page) ?
     { page, profileId: offline.profileId, data: null, error: '', busy: true, retry: false,
       n5: page === 'plan' && offline.profileId
@@ -1838,6 +1850,7 @@ function render(focus = true) {
   if (writtenReviewsView) void loadWrittenReviews(writtenReviewsView);
   if (readingHistoryView) void loadReadingHistory(readingHistoryView);
   if (libraryGrammarView) void loadLibraryGrammar(libraryGrammarView);
+  if (librarySearchView) void loadLibrarySearch(librarySearchView);
   if (offlineReading) void loadOfflineReading(offlineReading);
   if (page === 'personal-lessons') closePersonalLessons = mountPersonalLessons(main.querySelector('#personal-lessons'), {
     ...route, profileId: offline.profileId, request, escape, referenceLink: personalLessonReferenceLink, positionLabel: libraryPosition,
@@ -3380,6 +3393,7 @@ function knowledgeLibraryPage() {
       ${sourceId ? '' : `<div class="actions library-header-actions">
         ${button('#/library/personal-lessons', 'Мои уроки', 'outline')}
         ${button('#/library/notes', 'Заметки и закладки', 'outline')}
+        ${button('#/library/search', 'Поиск по библиотеке', 'outline')}
         ${button('#/library/grammar', 'Пояснения грамматики', 'outline')}
         ${button('#/library/written-reviews', 'Ответы на разбор', 'outline')}
         ${button('#/library/reading-history', 'История чтения', 'outline')}
@@ -3402,6 +3416,129 @@ function knowledgeLibraryPage() {
       <p class="sr-only" id="library-count" role="status"></p>
       <div id="library-results"></div>
     </div>`;
+}
+
+function librarySearchHref(q, kind) {
+  const params = new URLSearchParams();
+  if (q) params.set('q', q);
+  if (kind && kind !== 'all') params.set('kind', kind);
+  return '#/library/search' + (params.size ? '?' + params : '');
+}
+
+function librarySearchPage() {
+  const { q, kind } = route;
+  return `<a class="text-link back" href="#/library">Библиотека</a>
+    <header class="page-heading"><h1 id="library-unified-search-title" tabindex="-1">Поиск по библиотеке</h1></header>
+    <section class="library-unified-search">
+      <form id="library-unified-search-form" class="library-search-form" role="search">
+        <label for="library-unified-search-query">Поисковый запрос</label>
+        <input id="library-unified-search-query" name="q" type="search" maxlength="200" value="${escape(q)}">
+        <label for="library-unified-search-kind">Категория</label>
+        <select id="library-unified-search-kind" name="kind">
+          ${Object.entries(librarySearchKinds).map(([name, label]) => `<option value="${name}"${name === kind ? ' selected' : ''}>${label}</option>`).join('')}
+        </select>
+        <div class="actions library-grammar-actions"><button type="submit" class="button primary">Найти</button></div>
+      </form>
+      <p class="form-error" id="library-unified-search-error" role="alert"></p>
+      <div id="library-unified-search-results"></div>
+    </section>`;
+}
+
+function librarySearchSourceHref(source, anchor) {
+  return libraryHref(source.id, anchor ? {
+    anchor, exact: true, paragraph: anchor.position.kind === 'docx-paragraph' ? anchor.position.index : undefined,
+  } : undefined);
+}
+
+function librarySearchItem(kind, item) {
+  let title, href, context = '';
+  if (kind === 'materials') {
+    title = item.source.displayName;
+    href = librarySearchSourceHref(item.source, item.anchor);
+    if (item.anchor) context = escape(libraryPosition(item.anchor.position));
+  } else if (kind === 'notes') {
+    title = 'Открыть заметку';
+    href = '#/library/notes?' + new URLSearchParams({ id: item.id });
+    context = item.source ? cardText(item.source.displayName) : 'Исходный фрагмент недоступен';
+    if (item.source && item.anchor) context += ` · <a class="text-link" href="${escape(librarySearchSourceHref(item.source, item.anchor))}">Открыть фрагмент</a>`;
+  } else {
+    title = item.title;
+    href = '#/library/personal-lessons/' + encodeURIComponent(item.id);
+    context = [item.folder, ...(item.tags ?? [])].filter(Boolean).map(cardText).join(' · ');
+  }
+  return `<li class="memory-card library-search-item" data-library-search-item>
+    <h3 tabindex="-1"><a class="text-link" href="${escape(href)}">${cardText(title)}</a></h3>
+    ${item.excerpt ? `<p class="library-search-excerpt">${cardText(item.excerpt)}</p>` : ''}
+    ${context ? `<p class="meta">${context}</p>` : ''}
+  </li>`;
+}
+
+function renderLibrarySearch(active) {
+  if (librarySearchView !== active) return;
+  main.querySelector('#library-unified-search-error').textContent = active.error;
+  const results = Object.entries(active.results ?? {}).filter(([kind, group]) =>
+    group.items.length && Object.hasOwn(librarySearchKinds, kind) && kind !== 'all');
+  main.querySelector('#library-unified-search-results').innerHTML = `
+    ${results.map(([kind, group]) => `<section class="library-search-group" data-library-search-group="${kind}">
+      <h2>${librarySearchKinds[kind]}</h2>
+      <ul class="library-fragments">${group.items.map(item => librarySearchItem(kind, item)).join('')}</ul>
+      ${group.hasMore && !active.controller ? active.kind === 'all' ?
+        `<a class="text-link library-more" href="${escape(librarySearchHref(active.q, kind))}">Все результаты в категории «${librarySearchKinds[kind]}»</a>`
+        : '<button type="button" class="button outline library-more" data-action="library-unified-search-more">Ещё результаты</button>' : ''}
+    </section>`).join('')}
+    ${active.controller ? '<p role="status">Ищем в библиотеке…</p>' :
+      active.results && !results.length ? '<p role="status">По этому запросу ничего не найдено.</p>' : ''}
+    ${!active.q && !active.error ? '<p class="meta">Введите запрос для поиска по библиотеке.</p>' : ''}
+    ${active.error && navigator.onLine ?
+      '<button class="button outline library-more" type="button" data-action="library-unified-search-retry">Повторить поиск</button>' : ''}`;
+}
+
+function clearLibrarySearch(active) {
+  active.controller?.abort();
+  Object.assign(active, { controller: null, results: null, error: '' });
+}
+
+async function loadLibrarySearch(active, { append = false, focus = false } = {}) {
+  if (librarySearchView !== active || active.controller) return;
+  const { q, kind, profileId } = active;
+  if (!navigator.onLine || !profileId || !q) {
+    if (!navigator.onLine || !profileId) active.error = 'Поиск доступен в локальном профиле при подключении к серверу.';
+    renderLibrarySearch(active);
+    return;
+  }
+  const offset = append ? active.results?.[kind]?.items.length ?? 0 : 0;
+  const params = new URLSearchParams({ q, kind, offset, limit: kind === 'all' ? 3 : 20 });
+  const controller = active.controller = new AbortController();
+  const current = () => librarySearchView === active && active.controller === controller;
+  active.error = '';
+  renderLibrarySearch(active);
+  try {
+    const [sessionProfile, data] = await Promise.all([
+      loadAppSession(), request('library/search?' + params, {
+        cache: 'no-store', signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]),
+      }),
+    ]);
+    if (!current()) return;
+    if (data.profileId !== profileId || sessionProfile !== profileId || offline.profileId !== profileId) {
+      throw Object.assign(new Error('Локальный профиль изменился. Откройте поиск ещё раз.'), { status: 409 });
+    }
+    const page = data.results?.[kind];
+    active.results = append && page ? { [kind]: { ...page, items: [...active.results[kind].items, ...page.items] } } : data.results;
+  } catch (error) {
+    if (!current()) return;
+    active.results = null;
+    active.error = error.status ? error.message : 'Не удалось выполнить поиск. Проверьте подключение к серверу.';
+  } finally {
+    if (current()) {
+      active.controller = null;
+      renderLibrarySearch(active);
+      if (focus && document.activeElement === document.body) {
+        (main.querySelector('[data-action="library-unified-search-retry"]') ??
+          main.querySelector(`[data-library-search-item]:nth-child(${offset + 1}) h3`) ??
+          main.querySelector('#library-unified-search-query')).focus();
+      }
+    }
+  }
 }
 
 function libraryGrammarHref(q, level) {
@@ -5893,12 +6030,13 @@ async function loadSourceAnnotations(active) {
 }
 
 function annotationsPage() {
-  return `<a class="text-link back" href="#/library">Все материалы</a>
-    <header class="page-heading"><h1 id="annotations-title" tabindex="-1">Заметки и закладки</h1></header>
+  const detail = route.noteId !== null;
+  return `<a class="text-link back" href="${detail ? '#/library/notes' : '#/library'}">${detail ? 'Все заметки и закладки' : 'Все материалы'}</a>
+    <header class="page-heading"><h1 id="annotations-title" tabindex="-1">${detail ? 'Заметка' : 'Заметки и закладки'}</h1></header>
     <section id="library-annotations" aria-labelledby="annotations-title">
       <p class="card-notice" id="annotations-notice" role="status" tabindex="-1"></p>
       <p class="form-error" id="annotations-error" role="alert" tabindex="-1"></p>
-      <label class="annotation-archive-filter"><input type="checkbox" id="annotation-show-archived"> Показать архивные</label>
+      ${detail ? '' : '<label class="annotation-archive-filter"><input type="checkbox" id="annotation-show-archived"> Показать архивные</label>'}
       <div id="annotations-results"></div>
     </section>`;
 }
@@ -5919,7 +6057,7 @@ function annotationsList(active) {
     const key = annotationKey(entry);
     const note = entry.kind === 'note';
     return `<li class="memory-card annotation-card" data-annotation-id="${escape(entry.id)}">
-      <h2 tabindex="-1">${cardText(entry.displayName)}</h2>
+      <h2 tabindex="-1">${active.noteId !== null && !entry.readable ? 'Исходный фрагмент недоступен' : cardText(entry.displayName)}</h2>
       <p class="meta">${note ? 'Заметка' : 'Закладка'} · ${escape(libraryPosition(entry.position))}${entry.archived ? ' · <span>В архиве</span>' : ''}</p>
       ${entry.text ? `<p class="annotation-text">${cardText(entry.text)}</p>` : ''}
       ${entry.readable ? '' : '<p class="meta">Материал недоступен для чтения.</p>'}
@@ -5939,7 +6077,8 @@ function renderAnnotationsPage(active, focus) {
   const restoreFocus = focus && panel.contains(document.activeElement);
   panel.querySelector('#annotations-error').textContent = active.error;
   panel.querySelector('#annotations-notice').textContent = active.notice;
-  panel.querySelector('#annotation-show-archived').disabled = Boolean(active.unsupported);
+  const archive = panel.querySelector('#annotation-show-archived');
+  if (archive) archive.disabled = Boolean(active.unsupported);
   panel.querySelector('#annotations-results').innerHTML = `${annotationsList(active)}
     ${active.busy ? '<p role="status">Загружаем заметки и закладки…</p>' : ''}
     ${!active.busy && active.hasMore ? '<button type="button" class="button outline library-more" data-action="annotation-more">Ещё заметки и закладки</button>' : ''}
@@ -5958,12 +6097,20 @@ async function loadAnnotationsPage(active, { append = false, focus } = {}) {
   if (!active.loaded) renderAnnotationsPage(active);
   try {
     const params = new URLSearchParams({ offset, limit: 30 });
-    if (active.includeArchived) params.set('includeArchived', 1);
-    const { annotations, hasMore } = await request('library/annotations?' + params,
+    const detail = active.noteId !== null;
+    if (detail) {
+      if (!/^note-[0-9a-f]{64}$/u.test(active.noteId)) throw Object.assign(new Error('Укажите идентификатор заметки.'), { status: 400 });
+      params.set('id', active.noteId);
+    } else if (active.includeArchived) params.set('includeArchived', 1);
+    const data = await request('library/annotations?' + params,
       { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]) });
     if (!current() || await loadAppSession() !== active.profileId || !current()) return;
+    if (detail && (data.annotation?.id !== active.noteId || data.annotation.kind !== 'note')) {
+      throw Object.assign(new Error('Заметка не найдена.'), { status: 404 });
+    }
+    const annotations = detail ? [data.annotation] : data.annotations;
     active.records = append ? [...active.records, ...annotations] : annotations;
-    active.hasMore = hasMore;
+    active.hasMore = !detail && data.hasMore;
     active.loaded = true;
   } catch (error) {
     if (annotationsView !== active || active.controller !== controller) return;
@@ -6045,7 +6192,8 @@ function renderAnnotationEditor(editor, focus) {
   const busy = workspace.busy.has(key);
   const history = dialog.querySelector('#annotation-dialog-history');
   const historyOpen = history.querySelector('details')?.open;
-  dialog.querySelector('#annotation-context').textContent = `${target.displayName} · ${libraryPosition(target.position)}${
+  const displayName = annotationsView?.noteId && !target.readable ? 'Исходный фрагмент недоступен' : target.displayName;
+  dialog.querySelector('#annotation-context').textContent = `${displayName} · ${libraryPosition(target.position)}${
     target.readable ? '' : ' · Материал недоступен для чтения.'}${target.archived ? ' · В архиве.' : ''}`;
   dialog.querySelector('#annotation-dialog-error').textContent = editor.error;
   dialog.querySelector('#annotation-dialog-notice').textContent = editor.notice;
@@ -6137,7 +6285,7 @@ function applyAnnotationReceipt(workspace, key, entry, sent, receipt) {
   const reader = knowledgeLibrary;
   if (reader?.sourceId === current.sourceId) reader.annotations?.set(key, current);
   if (annotationsView) annotationsView.records = annotationsView.records.flatMap(record => record.id !== current.id ? [record] :
-    !current.archived || annotationsView.includeArchived ? [current] : []);
+    annotationsView.noteId || !current.archived || annotationsView.includeArchived ? [current] : []);
   return current;
 }
 
@@ -6979,7 +7127,7 @@ function loadAppSession() {
       libraryExercisePending = null;
       annotationWorkspace = null;
       practiceWorkspaces.clear();
-      if (knowledgeLibrary || writtenReviewsView || readingHistoryView || libraryGrammarView || cardLibrary?.screen?.fromLibrary ||
+      if (knowledgeLibrary || writtenReviewsView || readingHistoryView || libraryGrammarView || librarySearchView || cardLibrary?.screen?.fromLibrary ||
           glossaryView || annotationsView ||
           annotationEditor || offlineReading || coverageView || foundationsView || closeLessonRoute || closeRecovery ||
           closeRecoveryPractice || closeSenseiCafe || closeSenseiConversation || closeSenseiWorkspace || closeSenseiRepair ||
@@ -7205,6 +7353,12 @@ main.addEventListener('click', event => {
     });
     return;
   }
+  if (action === 'library-unified-search-more' || action === 'library-unified-search-retry') {
+    if (librarySearchView) void loadLibrarySearch(librarySearchView, {
+      append: action === 'library-unified-search-more', focus: true,
+    });
+    return;
+  }
   if (action === 'library-save-offline') {
     void saveLibraryCopy(knowledgeLibrary);
     return;
@@ -7380,6 +7534,10 @@ document.addEventListener('copy', event => {
 main.addEventListener('change', event => {
   const radio = event.target;
   recordFoundationDraft(radio);
+  if (radio.id === 'library-unified-search-kind') {
+    radio.form?.requestSubmit();
+    return;
+  }
   if (readingHistoryView && ['reading-history-status', 'reading-history-stage', 'reading-history-source'].includes(radio.id)) {
     const active = readingHistoryView;
     const filters = { status: active.status, stage: active.stage, sourceId: active.sourceId };
@@ -7437,6 +7595,17 @@ main.addEventListener('change', event => {
 });
 
 main.addEventListener('submit', async event => {
+  if (event.target.id === 'library-unified-search-form') {
+    event.preventDefault();
+    if (!librarySearchView) return;
+    const values = new FormData(event.target);
+    const q = values.get('q').trim();
+    const kind = values.get('kind');
+    const href = librarySearchHref(q, Object.hasOwn(librarySearchKinds, kind) ? kind : 'all');
+    if (location.hash === href) await loadLibrarySearch(librarySearchView);
+    else location.hash = href;
+    return;
+  }
   if (event.target.id === 'library-question-form') {
     event.preventDefault();
     if (libraryQuestion) await submitLibraryQuestion(libraryQuestion);
@@ -7615,6 +7784,10 @@ main.addEventListener('reset', event => {
 
 main.addEventListener('input', event => {
   recordFoundationDraft(event.target);
+  if (event.target.id === 'library-unified-search-query' && librarySearchView) {
+    clearLibrarySearch(librarySearchView);
+    renderLibrarySearch(librarySearchView);
+  }
   if (event.target.matches('textarea[name="answer"][id^="library-exercise-question-"]') && knowledgeLibrary?.exercises) {
     const active = knowledgeLibrary;
     const exercise = libraryExerciseFor(active, event.target);
@@ -7649,6 +7822,9 @@ window.addEventListener('online', () => {
   if (writtenReviewsView) void loadWrittenReviews(writtenReviewsView);
   if (readingHistoryView) void loadReadingHistory(readingHistoryView);
   if (libraryGrammarView) void loadLibraryGrammar(libraryGrammarView);
+  if (librarySearchView && main.querySelector('#library-unified-search-query').value.trim() === librarySearchView.q) {
+    void loadLibrarySearch(librarySearchView);
+  }
   if (offlineReading) void loadOfflineReading(offlineReading);
   else void checkOfflineLibrary().catch(() => {});
   if (coverageView) {
@@ -7686,6 +7862,10 @@ window.addEventListener('offline', () => {
     libraryGrammarView.controller?.abort();
     Object.assign(libraryGrammarView, { controller: null, items: [], loaded: false, hasMore: false });
     void loadLibraryGrammar(libraryGrammarView);
+  }
+  if (librarySearchView) {
+    clearLibrarySearch(librarySearchView);
+    void loadLibrarySearch(librarySearchView);
   }
   if (offlineReading) void loadOfflineReading(offlineReading);
   if (coverageView) resetCoverageLocal(coverageView);

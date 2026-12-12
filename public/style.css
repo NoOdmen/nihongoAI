@@ -443,6 +443,15 @@ textarea#lesson-route-answer { resize: vertical; }
 .library-grammar-example dt { color: var(--muted); font-weight: 650; }
 .library-grammar-example dd { margin: .15rem 0 0; white-space: pre-wrap; }
 #library-grammar-error:empty { margin: 0; padding: 0; border: 0; }
+.library-unified-search { max-width: 52rem; overflow-wrap: anywhere; }
+.library-unified-search .library-search-form { display: grid; gap: .45rem; }
+.library-unified-search .library-search-form > input, .library-unified-search .library-search-form > select { max-width: 100%; }
+.library-search-group { margin-block: .85rem; }
+.library-search-group h2, .library-search-item h3 { font-size: clamp(1.2rem, 3vw, 1.65rem); line-height: 1.18; }
+.library-search-item .meta, .library-search-excerpt { margin-top: .35rem; }
+.library-search-excerpt { white-space: pre-wrap; }
+.library-search-group > a.library-more { display: inline-block; margin-top: .5rem; }
+#library-unified-search-error:empty { margin: 0; padding: 0; border: 0; }
 .library-selection-help { margin-bottom: .85rem; }
 .library-sources, .library-fragments { display: grid; gap: .7rem; list-style: none; margin: .55rem 0 0; padding: 0; }
 .library-sources h2, .library-fragment-position { font-size: clamp(1.35rem, 3vw, 1.8rem); line-height: 1.18; }
