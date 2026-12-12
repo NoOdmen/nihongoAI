@@ -302,13 +302,14 @@ test('после трёх уроков новые карточки доступ�
       assert.equal(planned.ending, undefined);
     }
     await request('learning-entry', 'PUT', { ...await entryGuard(server), profileId, path: 'beginner', previousLevel: null });
-    const { cards } = await request('cards?new=1');
+    const { cards, profileId: cardProfile, attemptContext } = await request('cards?new=1');
     assert.equal(cards.length, 3);
     await request('cards/candidates', 'POST', { requestId: randomUUID(), action: 'set-limit', dailyLimit: 1 });
     assert.equal(await optional(true), 1);
     assert.equal((await request('cards?new=1')).cards.length, 1);
     const responses = await Promise.all(cards.slice(0, 2).map(async ({ id, revision, contentVersion }) => {
-      const input = { requestId: randomUUID(), cardId: id, revision, contentVersion, rating: 'good', newPractice: true };
+      const input = { requestId: randomUUID(), cardId: id, revision, contentVersion,
+        profileId: cardProfile, attemptContext, rating: 'good', newPractice: true };
       return { input, ...await json(server.url, 'cards/review', 'POST', input) };
     }));
     assert.deepEqual(responses.map(item => item.status).sort(), [200, 409]);

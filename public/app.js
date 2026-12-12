@@ -2033,8 +2033,8 @@ function render(focus = true) {
     page === 'diagnostic' || (page === 'lesson' && !route.guided && !route.dialogue && !route.conversation);
   round = exercises ? createRound(page, lesson) : null;
   cardsView = page === 'review' && !route.guidedReview && batch?.kind !== 'errors'
-    ? { data: null, answer: null, review: null, correction: null, undo: null, notice: '', error: '',
-        busy: true, batch, cardIds: null, ratedInBatch: new Set() } : null;
+    ? { data: null, revealed: null, review: null, correction: null, undo: null, notice: '', error: '',
+        busy: true, batch, cardIds: null, ratedInBatch: new Set(), sessionProfile } : null;
   cardLibrary = page === 'cards'
     ? { cards: [], filter: {}, collections: null, collectionId: '', hasMore: false,
         loaded: false, busy: false, screen: null, notice: '', error: '' } : null;
@@ -2849,12 +2849,12 @@ function cardContent(active) {
         card.source === 'anki' ? '<p class="meta">Из Anki</p>' : ''}
       ${cardReviewFormat(card)}
       <h3 id="card-prompt">${cardText(card.prompt)}</h3>
-      ${active.answer === null
+      ${!active.revealed
         ? '<button class="button primary card-reveal" type="button" data-action="card-reveal">Показать ответ</button>'
         : `<div class="feedback" id="card-answer" tabindex="-1">
             <p class="feedback-title">Ответ</p>
-            <p>${cardText(active.answer)}</p>
-            ${cardDetails(active.answerDetails)}
+            <p>${cardText(active.revealed.answer)}</p>
+            ${cardDetails(active.revealed.details)}
           </div>
           ${active.review
             ? `<button class="button primary" type="button" data-action="card-rate">
@@ -2897,8 +2897,8 @@ function cardUndoForm(card, pending) {
 }
 
 function cardHistoryActions(active, card) {
-  if (active.correction?.cardId === card.id) return cardCorrectionForm(card, active.correction.request);
-  if (active.undo?.cardId === card.id && card.lastReview.canUndo) return cardUndoForm(card, active.undo.request);
+  if (active.correction?.card.id === card.id) return cardCorrectionForm(active.correction.card, active.correction.request);
+  if (active.undo?.card.id === card.id && card.lastReview.canUndo) return cardUndoForm(active.undo.card, active.undo.request);
   const disabled = active.review || active.correction?.request || active.undo?.request ? ' disabled' : '';
   return `<div class="actions">
     <button class="button outline" type="button" data-action="card-correct-open"${disabled}>Исправить оценку</button>
@@ -2928,7 +2928,7 @@ function renderCards(active, focusSelector) {
   const panel = main.querySelector('#cards');
   const restoreFocus = focusSelector && panel.contains(document.activeElement);
   const historyOpen = panel.querySelector('#card-review-history')?.open ?? true;
-  panel.innerHTML = `${active.notice ? `<p class="card-notice" id="card-notice" role="status" tabindex="-1">${active.notice}</p>` : ''}
+  panel.innerHTML = `${active.notice ? `<p class="card-notice" id="card-notice" role="status" tabindex="-1">${escape(active.notice)}</p>` : ''}
     ${active.error ? `<p class="form-error" id="card-error" role="alert" tabindex="-1">${escape(active.error)}</p>` : ''}
     ${cardContent(active)}${cardReviewHistory(active, historyOpen)}`;
   if (active.correction?.request || active.undo?.request) {
@@ -2936,7 +2936,7 @@ function renderCards(active, focusSelector) {
       .forEach(button => button.setAttribute('aria-disabled', 'true'));
   }
   const card = panel.querySelector('#card-prompt') && availableCards(active)[0];
-  const timerKey = card && JSON.stringify([card.id, card.revision, card.contentVersion]);
+  const timerKey = card && JSON.stringify([active.data.attemptContext, card.id, card.revision, card.contentVersion]);
   if (timerKey !== active.timerKey) {
     active.timer?.close();
     active.timer = null;
@@ -2952,8 +2952,11 @@ function renderCards(active, focusSelector) {
 }
 
 async function loadCards(active, focusSelector) {
+  if (cardsView !== active) return;
   active.timer?.pause();
-  const revealed = active.answer === null || !active.data ? null : availableCards(active)[0];
+  const revealed = active.revealed?.proof;
+  active.correction = null;
+  active.undo = null;
   active.error = '';
   active.refresh = false;
   try {
@@ -2962,7 +2965,19 @@ async function loadCards(active, focusSelector) {
     if (collection) params.set('collectionId', collection);
     if (active.batch?.kind === 'new') params.set('new', '1');
     if (active.batch?.dueOnly) params.set('due', '1');
-    active.data = await request('cards' + (params.size ? '?' + params : ''));
+    const data = await request('cards' + (params.size ? '?' + params : ''));
+    if (cardsView !== active) return;
+    if (!cardSnapshotMatchesSession(data)) await loadAppSession();
+    if (cardsView !== active) return;
+    verifyCardSnapshot(data);
+    if (active.context && active.context.attemptContext !== data.attemptContext) {
+      active.revealed = null;
+      active.review = null;
+      active.cardIds = null;
+      active.ratedInBatch.clear();
+    }
+    active.data = data;
+    active.context = cardContext(data);
     if (active.batch) {
       if (active.cardIds === null) {
         active.cardIds = active.data.cards.filter(card => card.available).slice(0, active.batch.limit).map(card => card.id);
@@ -2971,14 +2986,15 @@ async function loadCards(active, focusSelector) {
       }
     }
   } catch (error) {
+    if (cardsView !== active) return;
     active.data = null;
     active.error = error.status === 404 && active.batch?.collectionId ? 'Подборка карточек не найдена.'
       : 'Не удалось загрузить список карточек. Проверьте связь с NihongoAI и попробуйте ещё раз.';
   }
   if (revealed) {
     const current = active.data && availableCards(active)[0];
-    if (current?.id !== revealed.id || current.revision !== revealed.revision || current.contentVersion !== revealed.contentVersion) {
-      active.answer = null;
+    if (current?.id !== revealed.cardId || current.revision !== revealed.revision || current.contentVersion !== revealed.contentVersion) {
+      active.revealed = null;
       active.review = null;
     }
   }
@@ -2989,7 +3005,7 @@ async function loadCards(active, focusSelector) {
 
 function refreshAfterPractice() {
   const active = cardsView;
-  if (!active || active.answer !== null || active.correction?.request || active.undo?.request || active.data?.supported === false) return;
+  if (!active || active.revealed || active.correction || active.undo || active.data?.supported === false) return;
   if (active.busy) {
     active.refresh = true;
     return;
@@ -3001,18 +3017,16 @@ function refreshAfterPractice() {
 async function submitCardCorrection(form) {
   const active = cardsView;
   if (!active?.correction || active.busy || active.review || active.undo?.request) return;
-  const card = active.data.cards.find(item => item.id === active.correction.cardId);
-  if (!card?.lastReview) return;
+  const { card, context } = active.correction;
   const rating = new FormData(form).get('rating');
   if (!active.correction.request) {
     if (!Object.hasOwn(cardRatings, rating) || rating === card.lastReview.rating) return;
     active.correction.request = {
+      ...cardIdentity(card),
+      ...context,
       requestId: crypto.randomUUID(),
-      cardId: card.id,
       reviewRequestId: card.lastReview.requestId,
       rating,
-      revision: card.revision,
-      contentVersion: card.contentVersion,
     };
   }
 
@@ -3022,14 +3036,13 @@ async function submitCardCorrection(form) {
   form.querySelector('fieldset').disabled = true;
   main.querySelectorAll('#cards button').forEach(button => button.setAttribute('aria-disabled', 'true'));
   try {
-    const data = await request('cards/correct', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(active.correction.request),
-    });
+    const data = await postCard('cards/correct', active.correction.request);
+    if (cardsView !== active) return;
+    verifyCardSnapshot(context);
     active.correction = null;
     active.notice = `Оценка исправлена. ${data.card.available ? 'Повтор доступен с' : 'Следующий повтор этой карточки'} ${cardTime(data.card.dueAt)}.`;
   } catch (error) {
+    if (cardsView !== active) return;
     if (error.status !== 409) {
       active.busy = false;
       active.error = 'Не удалось подтвердить исправление оценки. Повторите отправку.';
@@ -3037,7 +3050,8 @@ async function submitCardCorrection(form) {
       return;
     }
     active.correction = null;
-    active.notice = 'Последняя оценка или содержание карточки изменились. Проверьте текущую оценку и срок повторения.';
+    active.notice = cardConflictMessage(error,
+      'Последняя оценка или содержание карточки изменились. Проверьте текущую оценку и срок повторения.');
   }
   await loadCards(active, '#card-notice');
 }
@@ -3045,10 +3059,9 @@ async function submitCardCorrection(form) {
 async function submitCardUndo() {
   const active = cardsView;
   if (!active?.undo || active.busy || active.review || active.correction?.request) return;
-  const card = active.data.cards.find(item => item.id === active.undo.cardId);
-  if (!card?.lastReview?.canUndo) return;
+  const { card, context } = active.undo;
   active.undo.request ??= {
-    ...cardIdentity(card), reviewRequestId: card.lastReview.requestId, requestId: crypto.randomUUID(),
+    ...cardIdentity(card), ...context, reviewRequestId: card.lastReview.requestId, requestId: crypto.randomUUID(),
   };
   active.busy = true;
   active.error = '';
@@ -3056,17 +3069,20 @@ async function submitCardUndo() {
   main.querySelectorAll('#cards button').forEach(button => button.setAttribute('aria-disabled', 'true'));
   try {
     await postCard('cards/undo', active.undo.request);
+    if (cardsView !== active) return;
+    verifyCardSnapshot(context);
     if (active.ratedInBatch.delete(card.id)) active.cardIds.unshift(card.id);
-    active.answer = null;
+    active.revealed = null;
     active.notice = 'Оценка отменена. Прежнее расписание восстановлено.';
   } catch (error) {
+    if (cardsView !== active) return;
     if (error.status !== 409) {
       active.busy = false;
       active.error = 'Не удалось подтвердить отмену оценки. Повторите отправку.';
       renderCards(active, '#card-error');
       return;
     }
-    active.notice = 'Оценка, расписание или содержание карточки изменились. Проверьте текущий срок.';
+    active.notice = cardConflictMessage(error, 'Оценка, расписание или содержание карточки изменились. Проверьте текущий срок.');
   }
   active.undo = null;
   await loadCards(active, '#card-notice');
@@ -3079,9 +3095,10 @@ async function handleCards(control) {
   if (action === 'card-undo-open' || action === 'card-undo-cancel') {
     if (active.review) return;
     const cardId = control.closest('[data-review-card]').dataset.reviewCard;
-    if (!active.data.cards.some(card => card.id === cardId && card.lastReview?.canUndo)) return;
+    const card = active.data.cards.find(card => card.id === cardId && card.lastReview?.canUndo);
+    if (!card) return;
     active.correction = null;
-    active.undo = action === 'card-undo-open' ? { cardId, request: null } : null;
+    active.undo = action === 'card-undo-open' ? { card, context: active.context, request: null } : null;
     renderCards(active, active.undo ? '#card-undo-submit' :
       `[data-review-card="${CSS.escape(cardId)}"] [data-action="card-undo-open"]`);
     return;
@@ -3089,9 +3106,10 @@ async function handleCards(control) {
   if (action === 'card-correct-open' || action === 'card-correct-cancel') {
     if (active.review) return;
     const cardId = control.closest('[data-review-card]').dataset.reviewCard;
-    if (!active.data.cards.some(card => card.id === cardId && card.lastReview)) return;
+    const card = active.data.cards.find(card => card.id === cardId && card.lastReview);
+    if (!card) return;
     active.undo = null;
-    active.correction = action === 'card-correct-open' ? { cardId, request: null } : null;
+    active.correction = action === 'card-correct-open' ? { card, context: active.context, request: null } : null;
     renderCards(active, active.correction ? '#card-correction-form input:checked' :
       `[data-review-card="${CSS.escape(cardId)}"] [data-action="card-correct-open"]`);
     return;
@@ -3106,18 +3124,16 @@ async function handleCards(control) {
   const [card] = availableCards(active);
   const revealing = action === 'card-reveal';
   const { sessionBudget } = route;
-  const profileId = offline.profileId;
+  const snapshot = revealing ? { ...cardIdentity(card), ...active.context } : active.revealed.proof;
   active.error = '';
   active.notice = '';
   if (!revealing && !active.review) {
     active.correction = null;
     active.undo = null;
     active.review = {
+      ...snapshot,
       requestId: crypto.randomUUID(),
-      cardId: card.id,
       rating,
-      revision: card.revision,
-      contentVersion: card.contentVersion,
       activeReviewMs: active.timer?.take(),
       ...(active.batch?.kind === 'new' ? { newPractice: true } : {}),
     };
@@ -3125,21 +3141,19 @@ async function handleCards(control) {
   active.timer?.pause();
 
   try {
-    const data = await request(revealing ? 'cards/reveal' : 'cards/review', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(revealing ? { cardId: card.id } : active.review),
-    });
+    const body = revealing ? snapshot : active.review;
+    const data = await postCard(revealing ? 'cards/reveal' : 'cards/review', body);
+    if (cardsView !== active) return;
+    verifyCardSnapshot(body);
     if (revealing) {
-      active.answer = data.answer;
-      active.answerDetails = data.details;
+      active.revealed = { ...data, proof: snapshot };
     } else {
-      recordSessionAnswer(sessionBudget, profileId, card.id);
+      if (body.profileId === active.sessionProfile) recordSessionAnswer(sessionBudget, body.profileId, body.cardId);
       if (active.batch) {
-        active.ratedInBatch.add(card.id);
-        active.cardIds = active.cardIds.filter(id => id !== card.id);
+        active.ratedInBatch.add(body.cardId);
+        active.cardIds = active.cardIds.filter(id => id !== body.cardId);
       }
-      active.answer = null;
+      active.revealed = null;
       active.review = null;
       active.correction = null;
       active.undo = null;
@@ -3148,19 +3162,21 @@ async function handleCards(control) {
       return;
     }
   } catch (error) {
+    if (cardsView !== active) return;
     if (error.status === 409) {
-      active.answer = null;
+      active.revealed = null;
       active.review = null;
       active.correction = null;
       active.undo = null;
-      active.notice = active.batch?.kind === 'new' ? error.message : 'Расписание или содержание карточки изменилось.';
+      active.notice = cardConflictMessage(error, active.batch?.kind === 'new'
+        ? error.message : 'Расписание или содержание карточки изменилось.');
       await loadCards(active, '#card-notice');
       return;
     }
     active.error = revealing ? 'Не удалось показать ответ. Попробуйте ещё раз.' :
       'Не удалось подтвердить сохранение оценки. Повторите отправку.';
   }
-  if (active.refresh && active.answer === null && cardsView === active) {
+  if (active.refresh && !active.revealed && cardsView === active) {
     await loadCards(active, 'button');
     return;
   }
@@ -3398,8 +3414,15 @@ async function loadCardLibrary(active, { append = false, focus } = {}) {
   try {
     const params = new URLSearchParams({ ...active.filter, offset, limit: 30 });
     if (!active.collections) void loadCardCollections(active);
-    const { cards, hasMore } = await request('cards/editor?' + params);
+    const result = await request('cards/editor?' + params);
+    if (cardLibrary !== active) return;
+    if (!cardSnapshotMatchesSession(result)) await loadAppSession();
+    if (cardLibrary !== active) return;
+    verifyCardSnapshot(result);
+    if (append && result.attemptContext !== active.context?.attemptContext) return loadCardLibrary(active, { focus: '#card-search' });
+    const { cards, hasMore } = result;
     active.cards = append ? [...active.cards, ...cards] : cards;
+    active.context = cardContext(result);
     active.hasMore = hasMore;
     active.loaded = true;
   } catch (error) {
@@ -3497,6 +3520,26 @@ function cardIdentity(card) {
   return { cardId: card.id, revision: card.revision, contentVersion: card.contentVersion };
 }
 
+function cardContext({ profileId, attemptContext }) {
+  return { profileId, attemptContext };
+}
+
+function cardSnapshotMatchesSession(snapshot) {
+  return snapshot.supported === false || (Boolean(snapshot.profileId) &&
+    snapshot.profileId === offline.profileId && snapshot.attemptContext === attemptContext);
+}
+
+function verifyCardSnapshot(snapshot) {
+  if (!cardSnapshotMatchesSession(snapshot)) {
+    throw Object.assign(new Error('Профиль или список карточек изменился. Откройте карточку заново.'),
+      { status: 409, code: 'stale_session' });
+  }
+}
+
+function cardConflictMessage(error, fallback) {
+  return error.code === 'stale_session' ? error.message : fallback;
+}
+
 function postCard(path, body, signal) {
   return request(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal });
 }
@@ -3541,14 +3584,19 @@ async function openManagedCard(active, card, early = false) {
   let focus = '#card-editor-prompt';
   try {
     if (early) {
-      const { answer, details } = await postCard('cards/reveal', { ...cardIdentity(card), early: true });
-      active.screen = { mode: 'review', card, answer, details };
+      const context = active.context;
+      const { answer, details } = await postCard('cards/reveal', { ...cardIdentity(card), ...context, early: true });
+      if (cardLibrary !== active) return;
+      verifyCardSnapshot(context);
+      active.screen = { mode: 'review', card, context, answer, details };
       focus = '#managed-card-answer';
     } else {
       const details = await request('cards/editor?' + new URLSearchParams({ cardId: card.id }));
+      if (cardLibrary !== active) return;
       active.screen = { mode: 'edit', ...details };
     }
   } catch (error) {
+    if (cardLibrary !== active) return;
     active.error = error.status ? error.message : 'Не удалось открыть карточку. Попробуйте ещё раз.';
     if (error.status === 409 || error.status === 404) return loadCardLibrary(active, { focus: '#card-library-error' });
     focus = '#card-library-error';
@@ -3587,12 +3635,15 @@ async function saveManagedCard(active, body, review = false) {
   active.notice = '';
   try {
     const { card } = await postCard(review ? 'cards/review' : 'cards/editor', { ...body, requestId: active.pending.requestId });
+    if (cardLibrary !== active) return;
+    if (review) verifyCardSnapshot(body);
     active.pending = null;
     active.screen = null;
     active.notice = review ? `Оценка сохранена. Следующий повтор ${cardTime(card.dueAt)}.` : editorNotices[body.action];
     await loadCardLibrary(active, { focus: '#card-library-notice' });
     return;
   } catch (error) {
+    if (cardLibrary !== active) return;
     active.error = error.status ? error.message : 'Не удалось подтвердить сохранение. Попробуйте ещё раз.';
     if (error.status === 409 || error.status === 404) {
       active.pending = null;
@@ -3675,7 +3726,9 @@ function handleCardLibrary(control) {
       break;
     }
     case 'rate':
-      void saveManagedCard(active, { ...cardIdentity(card), rating: control.dataset.rating, early: true }, true);
+      if (active.screen?.mode === 'review') {
+        void saveManagedCard(active, { ...cardIdentity(card), ...active.screen.context, rating: control.dataset.rating, early: true }, true);
+      }
       break;
   }
 }
@@ -7545,7 +7598,7 @@ function loadAppSession() {
       libraryExercisePending = null;
       annotationWorkspace = null;
       practiceWorkspaces.clear();
-      if (knowledgeLibrary || writtenReviewsView || readingHistoryView || libraryGrammarView || librarySearchView || cardLibrary?.screen?.fromLibrary ||
+      if (knowledgeLibrary || writtenReviewsView || readingHistoryView || libraryGrammarView || librarySearchView || cardLibrary || cardsView ||
           glossaryView || annotationsView ||
           annotationEditor || offlineReading || coverageView || foundationsView || closeLessonRoute || closeRecovery ||
           closeRecoveryPractice || closeSenseiCafe || closeSenseiConversation || closeSenseiWorkspace || closeSenseiRepair ||
@@ -8012,8 +8065,7 @@ main.addEventListener('change', event => {
     return;
   }
   if (radio.form?.id !== 'card-correction-form') return;
-  const active = cardsView;
-  const card = active?.data?.cards.find(item => item.id === active.correction?.cardId);
+  const card = cardsView?.correction?.card;
   if (!card?.lastReview) return;
   radio.form.querySelector('#card-correction-submit').disabled = radio.value === card.lastReview.rating;
 });

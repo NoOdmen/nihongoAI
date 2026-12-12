@@ -392,6 +392,11 @@ async function localAnswerDraft(request) {
   return store.save({ ...binding, revision, text, writer }, available);
 }
 
+function cardContext() {
+  const profileId = progress.profileId();
+  return { profileId, attemptContext: attemptContext(profileId) };
+}
+
 async function cardAction(request, path) {
   if (!progress.revealCard) throw new RequestError(501, 'Карточки доступны в локальной версии.');
   const body = await readJson(request);
@@ -401,6 +406,13 @@ async function cardAction(request, path) {
   if (body.activeReviewMs !== undefined &&
       (path !== '/api/cards/review' || body.early === true || !isActiveAnswerMs(body.activeReviewMs))) {
     throw new RequestError(400, 'Не удалось прочитать замер времени повторения.');
+  }
+  if (body.receiptOnly !== undefined && (path === '/api/cards/reveal' || typeof body.receiptOnly !== 'boolean')) {
+    throw new RequestError(400, 'Проверьте режим сверки оценки.');
+  }
+  const context = cardContext();
+  if (body.profileId !== context.profileId || body.attemptContext !== context.attemptContext) {
+    throw new RequestError(409, 'Профиль или список карточек изменился. Откройте карточку заново.', 'stale_session');
   }
   if (path === '/api/cards/undo') {
     if (!isUuid(body.requestId) || !isUuid(body.reviewRequestId) ||
@@ -418,10 +430,10 @@ async function cardAction(request, path) {
     throw new RequestError(400, 'Проверьте режим новых карточек.');
   }
   if (path === '/api/cards/reveal') {
-    if (body.early && (!isCardRevision(body.revision) || !isCardKey(body.contentVersion))) {
+    if (!isCardRevision(body.revision) || !isCardKey(body.contentVersion)) {
       throw new RequestError(400, 'Укажите версию карточки.');
     }
-    const revealed = progress.revealCard(body.cardId, undefined, body);
+    const revealed = progress.readSnapshot(() => progress.revealCard(body.cardId, undefined, body));
     if (revealed === undefined) throw new RequestError(404, 'Карточка ещё не открыта.');
     if (revealed === null) throw new RequestError(409, 'Карточка сейчас недоступна. Обновите список.');
     return revealed;
@@ -579,7 +591,8 @@ async function cardEditorAction(request) {
       return detail;
     }
     const filter = cardFilter(Object.fromEntries(filterKeys.filter(key => params.has(key)).map(key => [key, params.get(key)])));
-    return editor.list({ ...filter, ...listPage(params, 100) });
+    const page = listPage(params, 100);
+    return progress.readSnapshot(() => ({ ...editor.list({ ...filter, ...page }), ...cardContext() }));
   }
 
   const body = await readJson(request, 64 * 1024);
@@ -2916,9 +2929,12 @@ const server = createServer(async (request, response) => {
     } else if (method === 'GET' && path === '/api/cards') {
       const collection = cardCollectionFor(request);
       const { searchParams } = new URL(request.url, 'http://localhost');
-      const cards = searchParams.get('new') === '1' ? progress.listNewCards?.()
-        : progress.listCards?.(undefined, collection?.filter, { dueOnly: searchParams.get('due') === '1' });
-      json(response, 200, cards ?? {
+      const cards = progress.listCards && progress.readSnapshot(() => {
+        const list = searchParams.get('new') === '1' ? progress.listNewCards()
+          : progress.listCards(undefined, collection?.filter, { dueOnly: searchParams.get('due') === '1' });
+        return { ...list, ...cardContext() };
+      });
+      json(response, 200, cards || {
         supported: false,
         cards: [],
         summary: { due: 0, new: 0, future: 0, nextDueAt: null },

@@ -23,6 +23,9 @@ async function post(server, path, body) {
 function proof(card) {
   return { cardId: card.id, revision: card.revision, contentVersion: card.contentVersion };
 }
+function context({ profileId, attemptContext }) {
+  return { profileId, attemptContext };
+}
 async function mutate(server, action, fields = {}) {
   return post(server, 'cards/editor', { action, requestId: randomUUID(), ...fields });
 }
@@ -45,7 +48,9 @@ test('редактор изолирует профили, сохраняет и�
     assert.equal(card.prompt, create.prompt);
     assert.equal(card.linkedLessonId, 'introductions');
     assert.equal((await get(second, `cards/editor?cardId=${card.id}`)).status, 404);
-    assert.deepEqual((await get(second, 'cards/editor')).body, { cards: [], hasMore: false });
+    const empty = (await get(second, 'cards/editor')).body;
+    assert.deepEqual(empty.cards, []);
+    assert.equal(empty.hasMore, false);
     assert.deepEqual(await post(first, 'cards/editor', create), created);
     assert.equal((await post(first, 'cards/editor', { ...create, answer: 'другое' })).status, 409);
     assert.equal((await get(first, 'cards/editor?q=test')).body.cards[0].id, card.id);
@@ -59,9 +64,12 @@ test('редактор изолирует профили, сохраняет и�
     assert.equal(page2.cards.length, 1);
     assert.equal(page2.hasMore, false);
     assert.notEqual(page1.cards[0].id, page2.cards[0].id);
+    const binding = context(page1);
+    assert.notEqual(binding.profileId, empty.profileId);
+    assert.deepEqual(context(page2), binding);
 
     const reviewId = randomUUID();
-    const rating = { requestId: reviewId, ...proof(card), rating: 'good' };
+    const rating = { ...binding, requestId: reviewId, ...proof(card), rating: 'good' };
     const rated = await post(first, 'cards/review', rating);
     assert.equal(rated.status, 200);
     assert.ok(rated.body.card.dueAt > rated.body.reviewedAt);
@@ -96,26 +104,28 @@ test('редактор изолирует профили, сохраняет и�
     assert.ok(!pausedTraining.cards.some(item => item.id === card.id));
     assert.equal(pausedTraining.summary.future, trainingBeforePause.future - 1);
     assert.equal(pausedTraining.summary.new, trainingBeforePause.new);
-    assert.equal((await post(first, 'cards/reveal', { cardId: card.id })).status, 409);
-    assert.equal((await post(first, 'cards/reveal', { ...proof(card), early: true })).status, 409);
-    assert.equal((await post(first, 'cards/review', { ...proof(card), requestId: randomUUID(), rating: 'good', early: true })).status, 409);
+    assert.equal((await post(first, 'cards/reveal', { ...binding, ...proof(card) })).status, 409);
+    assert.equal((await post(first, 'cards/reveal', { ...binding, ...proof(card), early: true })).status, 409);
+    assert.equal((await post(first, 'cards/review', { ...binding, ...proof(card), requestId: randomUUID(), rating: 'good', early: true })).status, 409);
     const resume = await mutate(first, 'resume', proof(card));
     assert.equal(resume.status, 200);
     card = resume.body.card;
     assert.equal(card.dueAt, originalDue);
     assert.equal(card.paused, false);
-    assert.equal((await post(first, 'cards/reveal', { cardId: card.id })).status, 409);
-    assert.equal((await post(first, 'cards/reveal', { ...proof(card), revision: card.revision - 1, early: true })).status, 409);
-    assert.equal((await post(first, 'cards/reveal', { ...proof(card), early: true })).body.answer, edit.answer);
-    assert.equal((await post(first, 'cards/review', { ...proof(card), requestId: randomUUID(), rating: 'good' })).status, 409);
-    assert.equal((await post(first, 'cards/review', { ...proof(card), requestId: create.requestId, rating: 'good', early: true })).status, 409);
+    const resumedProof = { ...binding, ...proof(card) };
+    assert.equal((await post(first, 'cards/reveal', resumedProof)).status, 409);
+    assert.equal((await post(first, 'cards/reveal', { ...resumedProof, revision: card.revision - 1, early: true })).status, 409);
+    assert.equal((await post(first, 'cards/reveal', { ...resumedProof, early: true })).body.answer, edit.answer);
+    assert.equal((await post(first, 'cards/review', { ...resumedProof, requestId: randomUUID(), rating: 'good' })).status, 409);
+    assert.equal((await post(first, 'cards/review', { ...resumedProof, requestId: create.requestId, rating: 'good', early: true })).status, 409);
     const earlyId = randomUUID();
-    const early = await post(first, 'cards/review', { ...proof(card), requestId: earlyId, rating: 'good', early: true });
+    const early = await post(first, 'cards/review', { ...resumedProof, requestId: earlyId, rating: 'good', early: true });
     assert.equal(early.status, 200);
     card = (await get(first, `cards/editor?cardId=${card.id}`)).body.card;
-    assert.equal((await post(first, 'cards/correct', { ...proof(card), requestId: create.requestId, reviewRequestId: earlyId, rating: 'again' })).status, 409);
+    const correctionProof = { ...binding, ...proof(card), reviewRequestId: earlyId, rating: 'again' };
+    assert.equal((await post(first, 'cards/correct', { ...correctionProof, requestId: create.requestId })).status, 409);
     const correctionId = randomUUID();
-    const correction = await post(first, 'cards/correct', { ...proof(card), requestId: correctionId, reviewRequestId: earlyId, rating: 'again' });
+    const correction = await post(first, 'cards/correct', { ...correctionProof, requestId: correctionId });
     assert.equal(correction.status, 200);
     assert.equal((await post(first, 'cards/editor', { ...create, requestId: correctionId })).status, 409);
     card = (await get(first, `cards/editor?cardId=${card.id}`)).body.card;
@@ -139,7 +149,7 @@ test('редактор изолирует профили, сохраняет и�
     assert.deepEqual(await post(first, 'cards/editor', edit), edited);
     assert.equal((await post(first, 'cards/editor', { ...edit, answer: 'изменено повторно' })).status, 409);
     assert.deepEqual((await get(first, 'progress/export')).body, history);
-    assert.deepEqual((await get(second, 'cards/editor')).body, { cards: [], hasMore: false });
+    assert.deepEqual((await get(second, 'cards/editor')).body, empty);
 
     const backup = join(firstDir, 'backup');
     const restoredProfile = join(firstDir, 'restored');
@@ -174,7 +184,8 @@ test('конкурирующие изменения одной версии до
     assert.equal(detail.card.answer, edits[results.findIndex(r => r.status === 200)].answer);
     const pending = proof(detail.card);
     const edit = { action: 'edit', requestId: randomUUID(), ...pending, prompt: '更新', answer: 'поздняя правка' };
-    const rating = { requestId: randomUUID(), ...pending, rating: 'good', early: true };
+    const binding = context((await get(server, 'cards/editor')).body);
+    const rating = { ...binding, requestId: randomUUID(), ...pending, rating: 'good', early: true };
     const race = await Promise.all([post(server, 'cards/editor', edit), post(server, 'cards/review', rating)]);
     assert.deepEqual(race.map(r => r.status).sort(), [200, 409]);
     const history = (await get(server, 'progress/export')).body.memory;
@@ -242,13 +253,13 @@ test('типы, направления и подборки используют 
     assert.equal(queue.cards[0].prompt, fixture.answer);
     assert.equal(queue.cards[0].direction, 'ru-ja');
     assert.equal('answer' in queue.cards[0] || 'details' in queue.cards[0], false);
-    const revealed = (await post(server, 'cards/reveal', { cardId: reverse.id })).body;
+    const revealed = (await post(server, 'cards/reveal', { ...context(queue), ...proof(queue.cards[0]) })).body;
     assert.equal(revealed.answer, fixture.prompt);
     assert.deepEqual(revealed.details, { ...details, example: details.example.trim() });
     const offline = (await post(server, 'cards/offline/prepare', { limit: 30 })).body.cards;
     assert.deepEqual(offline.find(item => item.id === reverse.id).details, revealed.details);
     for (const card of [...cards, reverse]) {
-      const rated = await post(server, 'cards/review', { ...proof(card), requestId: randomUUID(), rating: 'good' });
+      const rated = await post(server, 'cards/review', { ...context(queue), ...proof(card), requestId: randomUUID(), rating: 'good' });
       assert.equal(rated.status, 200, card.cardType);
       if (card.id === forward.id) {
         assert.equal((await get(server, 'cards?collectionId=' + id)).body.cards[0].revision, 0);
