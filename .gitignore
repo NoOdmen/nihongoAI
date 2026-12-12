@@ -1,4 +1,5 @@
 .local/
+.checkpoint/
 anki-staging/
 dist/
 node_modules/
