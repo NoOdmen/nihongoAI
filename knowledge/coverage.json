@@ -429,6 +429,20 @@
       ]
     },
     {
+      "id": "n4-abilities-and-hobbies",
+      "level": "N4",
+      "title": "Умения, увлечения и действия до события",
+      "lessonId": null,
+      "prerequisites": ["n4-requests-help-and-actions", "n4-negative-requests-and-obligations"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
       "id": "n3-cause-and-result",
       "level": "N3",
       "title": "Связки причины и результата",
