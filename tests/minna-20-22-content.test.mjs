@@ -221,8 +221,8 @@ test('I/2 22 · Определение сохраняет автора, поло
   choice(button, /пришить пуговицу.*завтра вечером/iu, /пришить пуговицу.*в воскресенье/iu, /надеть куртку.*завтра вечером/iu);
   writing(item(22, 'writing', '03'), 'あしたはげつようびのじゅぎょうでならったひょうげんをふくしゅうします。',
     '明日は月曜日の授業で習いました表現を復習します。', '明日は火曜日の授業で習った表現を復習します。');
-  speaking(voice(22, 'speak-minna-22-waiting-rain'), '森さんは屋根の下で待っている人です。',
-    '屋根の下で待っていた人です。', '屋根の下で待っています人です。');
+  speaking(voice(22, 'speak-minna-22-waiting-rain'), '森さんは木の下で待っている人です。',
+    '木の下で待っていた人です。', '木の下で待っています人です。');
 });
 
 // A dot inside direct speech is part of the quoted sentence, not a transfer boundary.

@@ -26645,7 +26645,7 @@
         {
           "version": "recovery-n4-minna-22-speaking-v1",
           "locator": "knowledge/recovery-n4-minna-22-speaking.json",
-          "sha256": "8575cf20b010427baec0e633ff69e56da2ad11b3557253ddbb9db4fff0abc152",
+          "sha256": "fb60e0690f774207c6297d6cd3101a4924187deeccb3d6d7a0e87866c16d6f8c",
           "rights": {
             "status": "approved",
             "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
@@ -26675,7 +26675,7 @@
                     "kind": "json-pointer",
                     "pointer": "/questions/1"
                   },
-                  "sha256": "337cb3cc4df58693d7f37164c7e867777b02e4b044efe6aa2ca982c6b3eaa611"
+                  "sha256": "4e147c9d2cc3dec2c41076d59378ea57ccd47caa6be2e865fc75222a89b7e684"
                 },
                 {
                   "id": "speak-minna-22-share-expression",
