@@ -4,7 +4,7 @@ import { mkdtemp, mkdir, readFile, readdir, rm, symlink, writeFile } from 'node:
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import test from 'node:test';
-import { collectChangedPaths, nodeFailureLocations, pythonFailureIds, selectCheckpoint } from '../scripts/checkpoint.mjs';
+import { collectChangedPaths, nodeFailureLocations, pythonTestReport, selectCheckpoint } from '../scripts/checkpoint.mjs';
 
 const runner = resolve(import.meta.dirname, '../scripts/checkpoint.mjs');
 
@@ -89,67 +89,125 @@ test('CLI проверяет синтаксис до тестов и не сох
   } finally { await f.cleanup(); }
 });
 
-test('сбой Python сообщает только ограниченный список объявленных идентификаторов unittest', async t => {
+const pythonMarker = 'NIHONGO_CHECKPOINT_UNITTEST ';
+const pythonReceipt = (ids, tests = 6, skipped = 0) => pythonMarker + JSON.stringify({ tests, skipped, ids }) + '\r\n';
+
+test('итог unittest принимает только ограниченный отчёт и безопасные ID нужного набора', async t => {
   const f = await fixture();
   t.after(f.cleanup);
   const anki = 'test_anki_fixture';
   const word = 'test_knowledge_docx_fixture';
-  const tests = ['test_retry', 'test_restore', 'test_sync', 'test_archive', 'test_import', 'test_export'];
-  const source = [
-    'class Cases(unittest.TestCase):',
-    ...[...tests, 'test_passed', 'test_other_status'].flatMap(method => ['    def ' + method + '(self):', '        pass']),
-    '',
-  ].join('\n');
-  await f.file('tests/' + anki + '.py', source);
-  await f.file('tests/' + word + '.py', source);
-
-  const separator = '='.repeat(70);
-  const tracebackSeparator = '-'.repeat(70);
-  const privateMarker = 'CHECKPOINT_PRIVATE_MARKER_78142';
-  const descriptor = (moduleName, method) => method + ' (' + moduleName + '.Cases.' + method + ')';
-  const heading = (moduleName, method, status = 'FAIL') => status + ': ' + descriptor(moduleName, method);
-  const block = (title, declaration = []) => [
-    separator, title, ...declaration, tracebackSeparator,
-    'Traceback (most recent call last):',
-    '  File "C:/private/' + privateMarker + '", line 7',
-    'AssertionError: ' + privateMarker, '',
-  ].join('\r\n');
-  const valid = tests.map((method, index) => block(
-    heading(anki, method, index === 1 ? 'ERROR' : 'FAIL'),
-    index === 1 ? ['Описание с ' + privateMarker] : [],
-  ));
-  const malformed = [
-    'token=' + privateMarker,
-    heading(anki, tests[5]),
-    block(heading('test_anki_' + privateMarker.toLowerCase(), tests[0])),
-    block(heading(anki, 'test_' + privateMarker)),
-    block('FAIL: test_retry (' + anki + '.Unknown.test_retry)'),
-    block('FAIL: test_retry (../' + anki + '.Cases.test_retry)'),
-    block('FAIL: test_retry (' + anki + '.Cases.test_restore)'),
-    block(heading(anki, tests[0]) + ' ' + privateMarker),
-    block('\x1b[31m' + heading(anki, tests[0])),
-    block(heading(anki, tests[0], 'SKIP')),
-  ].join('\r\n');
-  assert.deepEqual(pythonFailureIds(f.root, malformed, 'test_anki_*.py'), []);
-  const progress = [
-    descriptor(word, tests[0]) + ' ... FAIL',
-    descriptor(anki, 'test_passed') + ' ... ok',
-    descriptor(anki, 'test_other_status') + ' ... ERROR',
-    ...tests.map((method, index) => descriptor(anki, method) + (index === 1 ?
-      '\r\nОписание с ' + privateMarker + ' ... ERROR' : ' ... FAIL')),
+  const marker = 'CHECKPOINT_PRIVATE_MARKER_78142';
+  await f.file('tests/' + anki + '.py', '');
+  await f.file('tests/' + word + '.py', '');
+  const ids = [
+    anki + '.Cases.test_retry',
+    anki + '.Cases.test_retry',
+    word + '.Cases.test_restore',
+    anki + '.Cases.test_export (parameter=' + marker + ')',
+    'test_anki_missing.Cases.test_import',
   ];
-  const output = [
-    ...progress, '', malformed, block(heading(word, tests[0])), valid[0],
-    // The following two headings are part of the preceding exception text.
-    descriptor(anki, 'test_passed') + ' ... FAIL',
-    block(heading(anki, 'test_passed')), block(heading(anki, 'test_other_status')),
-    ...valid,
-  ].join('\r\n');
-  const ids = pythonFailureIds(f.root, output, 'test_anki_*.py');
-  assert.deepEqual(ids, tests.slice(0, 5).map(method => anki + '.Cases.' + method));
-  assert.doesNotMatch(ids.join('\n'), new RegExp(privateMarker, 'iu'));
-  assert.deepEqual(pythonFailureIds(f.root, output, 'test_knowledge_docx*.py'), [word + '.Cases.test_retry']);
-  assert.deepEqual(pythonFailureIds(f.root, 'AssertionError: ' + privateMarker, 'test_anki_*.py'), []);
+  assert.deepEqual(pythonTestReport(f.root, pythonReceipt(ids, 3, 5), 'test_anki_*.py'),
+    { tests: 3, skipped: 5, ids: [ids[0]] });
+  assert.deepEqual(pythonTestReport(f.root, pythonReceipt(ids), 'test_knowledge_docx*.py'),
+    { tests: 6, skipped: 0, ids: [ids[2]] });
+  for (const output of [
+    'Traceback\n' + pythonReceipt(ids),
+    pythonReceipt(ids) + 'untrusted output',
+    pythonReceipt([...ids, ids[0]]),
+    pythonReceipt(ids, -1),
+    pythonReceipt(ids, 6, '0'),
+    pythonMarker + '{invalid json',
+  ]) {
+    assert.equal(pythonTestReport(f.root, output, 'test_anki_*.py'), null);
+  }
+});
+
+test('CLI пишет ID родителя subTest и метода после многострочного литерала', async t => {
+  const command = process.env.NIHONGO_CHECKPOINT_PYTHON || 'python';
+  const python = /[\\/]/u.test(command) ? resolve(command) : command;
+  const probe = spawnSync(python, ['-c', 'import unittest'], { timeout: 10000 });
+  if (probe.error || probe.status !== 0) {
+    t.diagnostic('Python недоступен. Проверка формата отчёта выполнена отдельно.');
+    return;
+  }
+  const f = await fixture();
+  t.after(f.cleanup);
+  const moduleName = 'test_anki_fixture';
+  const marker = 'CHECKPOINT_PRIVATE_MARKER_78142';
+  await f.file('tests/' + moduleName + '.py', [
+    'import os',
+    'import subprocess',
+    'import sys',
+    'import unittest',
+    '',
+    'class Cases(unittest.TestCase):',
+    '    def id(self):',
+    '        return __name__ + ".Cases.test_passes"',
+    '    def test_passes(self):',
+    '        child = r"""',
+    'import unittest',
+    '"""',
+    '        self.assertIn("import", child)',
+    '        os.write(1, ' + JSON.stringify(pythonReceipt([moduleName + '.Cases.test_passes'])) + '.encode())',
+    '        subprocess.run([sys.executable, "-c", "print(1234)"], stdin=subprocess.DEVNULL, check=True, timeout=10)',
+    '    def test_retry_after_literal(self):',
+    '        self.fail("C:/private/' + marker + '")',
+    '    def test_versions(self):',
+    '        for number in range(2):',
+    '            with self.subTest(secret="' + marker + '", number=number):',
+    '                self.assertEqual(number, 3)',
+    '    def test_unexpected_error(self):',
+    '        raise ValueError("' + marker + '")',
+    '',
+  ].join('\n'));
+  await f.file('tests/test_knowledge_docx_fixture.py', [
+    'import unittest',
+    '',
+    'class Cases(unittest.TestCase):',
+    '    @unittest.skip("private synthetic reason")',
+    '    def test_skip(self):',
+    '        pass',
+    '',
+  ].join('\n'));
+  await f.file('scripts/checkpoint_unittest.py', await readFile(join(dirname(runner), 'checkpoint_unittest.py'), 'utf8'));
+  await f.file('scripts/verify.mjs', "console.log('ℹ tests 1\\nℹ pass 1\\nℹ fail 0\\nℹ skipped 0');\n");
+  await f.file('anki-26.11.dist-info/METADATA', 'Metadata-Version: 2.1\nName: anki\nVersion: 26.11\n');
+  f.git('add', '.');
+  f.git('commit', '-qm', 'initial');
+
+  const helper = ['-m', 'scripts.checkpoint_unittest'];
+  const options = { cwd: f.root, encoding: 'utf8', timeout: 30000 };
+  const skipped = spawnSync(python, [...helper, 'test_knowledge_docx*.py'], options);
+  assert.ifError(skipped.error);
+  assert.equal(skipped.status, 0);
+  assert.deepEqual(pythonTestReport(f.root, skipped.stdout, 'test_knowledge_docx*.py'),
+    { tests: 1, skipped: 1, ids: [] });
+
+  const emptyPattern = 'test_anki_absent*.py';
+  const emptyStandard = spawnSync(python, ['-m', 'unittest', 'discover', '-s', 'tests', '-p', emptyPattern, '-v'], options);
+  const emptyCheckpoint = spawnSync(python, [...helper, emptyPattern], options);
+  assert.ifError(emptyStandard.error);
+  assert.ifError(emptyCheckpoint.error);
+  assert.equal(emptyCheckpoint.status, emptyStandard.status);
+  assert.deepEqual(pythonTestReport(f.root, emptyCheckpoint.stdout, emptyPattern), { tests: 0, skipped: 0, ids: [] });
+
+  const env = { ...process.env, NIHONGO_CHECKPOINT_PYTHON: python };
+  delete env.NODE_TEST_CONTEXT;
+  const result = spawnSync(process.execPath, [runner, '--full'], { ...options, env });
+  assert.ifError(result.error);
+  assert.equal(result.status, 1);
+  const names = await readdir(join(f.root, '.checkpoint'));
+  assert.equal(names.length, 1);
+  const log = await readFile(join(f.root, '.checkpoint', names[0]), 'utf8');
+  const expected = 'Не пройдены · ' + [
+    'test_retry_after_literal', 'test_versions', 'test_unexpected_error',
+  ].map(method => moduleName + '.Cases.' + method).join(', ');
+  for (const output of [result.stdout, log]) {
+    assert.match(output, /^Сбой · Тесты Anki · \d+ мс · тестов 4, пропущено 0 · AssertionError · код 1$/mu);
+    assert.ok(output.split(/\r?\n/u).includes(expected));
+    assert.doesNotMatch(output, new RegExp(marker + '|Traceback|test_passes|Тесты Word', 'u'));
+  }
 });
 
 const nodeSpecFooter = failures => [

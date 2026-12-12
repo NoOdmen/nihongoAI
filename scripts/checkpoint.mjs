@@ -167,21 +167,14 @@ function makeChecks(root, { tier, tests }, paths, options) {
     { title: 'Версия Python-пакета Anki', command: python, args: ['-c',
       "import importlib.metadata as m; raise SystemExit(0 if m.version('anki') == '26.11' else 1)"] },
     { title: 'Тесты Anki', command: python,
-      args: ['-m', 'unittest', 'discover', '-s', 'tests', '-p', 'test_anki_*.py', '-v'], format: 'python' },
+      args: ['-m', 'scripts.checkpoint_unittest', 'test_anki_*.py'], format: 'python' },
     { title: 'Тесты Word', command: python,
-      args: ['-m', 'unittest', 'discover', '-s', 'tests', '-p', 'test_knowledge_docx*.py', '-v'], format: 'python' },
+      args: ['-m', 'scripts.checkpoint_unittest', 'test_knowledge_docx*.py'], format: 'python' },
   );
   return checks;
 }
 
-function testCounts(output, format) {
-  if (!format) return null;
-  if (format === 'python') {
-    return {
-      tests: Number(output.match(/^Ran (\d+) tests?\b/mu)?.[1] ?? 0),
-      skipped: Number(output.match(/\bskipped=(\d+)\b/u)?.[1] ?? 0),
-    };
-  }
+function nodeTestCounts(output) {
   const count = field => Number(output.match(new RegExp('^(?:ℹ|#) ' + field + ' (\\d+)$', 'mu'))?.[1] ?? 0);
   return { tests: count('tests'), passed: count('pass'), failed: count('fail'), skipped: count('skipped'),
     cancelled: count('cancelled'), todo: count('todo') };
@@ -221,46 +214,36 @@ export function nodeFailureLocations(root, stdout) {
   return [...locations];
 }
 
-export function pythonFailureIds(root, stderr, pattern) {
-  const prefix = pattern.slice(0, -'*.py'.length);
-  const separator = '='.repeat(70);
-  const tracebackSeparator = '-'.repeat(70);
-  const lines = stderr.split(/\r?\n/u);
-  const firstFailure = lines.indexOf(separator);
-  if (firstFailure === -1) return [];
-  const descriptor = /^(test_[A-Za-z0-9_]{1,91}) \(([a-z][a-z0-9_]{1,95})\.([A-Za-z_][A-Za-z0-9_]{0,95})\.\1\)$/u;
-  const progress = new Set();
-  for (let index = 0; index < firstFailure; index++) {
-    const status = /^(.*) \.\.\. (FAIL|ERROR)$/u.exec(lines[index]);
-    if (!status) continue;
-    const identity = descriptor.test(status[1]) ? status[1] : lines[index - 1];
-    if (descriptor.test(identity)) progress.add(status[2] + ': ' + identity);
+export function pythonTestReport(root, stdout, pattern) {
+  const marker = 'NIHONGO_CHECKPOINT_UNITTEST ';
+  const line = stdout.trimEnd();
+  if (!line.startsWith(marker) || line.length > 1600 || /[\r\n]/u.test(line)) return null;
+
+  let report;
+  try {
+    report = JSON.parse(line.slice(marker.length));
+  } catch {
+    return null;
   }
+  const { tests, skipped, ids } = report ?? {};
+  if (![tests, skipped].every(count => Number.isSafeInteger(count) && count >= 0) ||
+      !Array.isArray(ids) || ids.length > 5) return null;
 
-  const ids = new Set();
-  for (let index = firstFailure + 1; index < lines.length - 1; index++) {
-    const title = lines[index];
-    if (lines[index - 1] !== separator || !progress.has(title) ||
-        ![lines[index + 1], lines[index + 2]].includes(tracebackSeparator)) continue;
-    const [, method, moduleName, className] = descriptor.exec(title.slice(title.indexOf(': ') + 2));
-    if (!moduleName.startsWith(prefix)) continue;
-    const id = moduleName + '.' + className + '.' + method;
-    if (ids.has(id)) continue;
-
-    // Test output can include arbitrary strings. Confirm the identifier in the discovered source.
-    let source;
+  const prefix = pattern.slice(0, -'*.py'.length);
+  const knownIds = new Set();
+  for (const id of ids) {
+    if (typeof id !== 'string') continue;
+    const match = /^(test_[a-z0-9_]{1,91})\.[A-Za-z_][A-Za-z0-9_]{0,95}\.test_[A-Za-z0-9_]{1,91}$/u.exec(id);
+    if (!match || !match[1].startsWith(prefix)) continue;
+    const path = 'tests/' + match[1] + '.py';
     try {
-      source = readFileSync(join(root, 'tests', moduleName + '.py'), 'utf8');
+      const file = realpathSync(join(root, path));
+      if (relative(realpathSync(root), file).replaceAll('\\', '/') === path && statSync(file).isFile()) knownIds.add(id);
     } catch {
       continue;
     }
-    const declaredTest = new RegExp('^class ' + className + '\\([^\\r\\n]*\\):[^\\r\\n]*\\r?\\n' +
-      '(?:[ \\t][^\\r\\n]*\\r?\\n|\\r?\\n)*?    (?:async )?def ' + method + '\\(', 'mu');
-    if (!declaredTest.test(source)) continue;
-    ids.add(id);
-    if (ids.size === 5) break;
   }
-  return [...ids];
+  return { tests, skipped, ids: [...knownIds] };
 }
 
 function safeFailure(output, error) {
@@ -297,10 +280,13 @@ function main(root, args) {
         const time = performance.now();
         const result = run(root, check.command, check.args);
         const output = (result.stdout ?? '') + '\n' + (result.stderr ?? '');
-        const counts = testCounts(output, check.format);
+        const pythonReport = check.format === 'python' ?
+          pythonTestReport(root, result.stdout ?? '', check.args.at(-1)) : null;
+        const counts = pythonReport ?? (check.format === 'node' ? nodeTestCounts(output) : null);
+        const missingPythonReport = check.format === 'python' && pythonReport === null;
         const empty = counts && counts.tests === 0;
         const skipped = counts && ((counts.skipped ?? 0) + (counts.cancelled ?? 0) + (counts.todo ?? 0));
-        const ok = result.status === 0 && !result.error && !empty && !skipped;
+        const ok = result.status === 0 && !result.error && !missingPythonReport && !empty && !skipped;
         if (ok && check.args[0] === 'scripts/verify.mjs') {
           const identity = /^Verified build SHA-256 ([0-9a-f]{64})\r?$/mu.exec(output);
           if (identity) report('Проверена сборка SHA-256 ' + identity[1]);
@@ -308,7 +294,9 @@ function main(root, args) {
         const summary = counts ? ' · тестов ' + counts.tests +
           (counts.passed === undefined ? '' : ', прошло ' + counts.passed + ', ошибок ' + counts.failed) +
           ', пропущено ' + skipped : '';
-        const failure = empty ? 'тесты не обнаружены' : skipped && result.status === 0 ?
+        const failure = missingPythonReport && result.status === 0 ? 'нет итогового отчёта unittest' :
+          empty && (check.format === 'node' || result.status === 0 || result.status === 5) ? 'тесты не обнаружены' :
+          skipped && result.status === 0 ?
           'есть пропущенные проверки' : safeFailure(output, result.error);
         report((ok ? 'Пройдено' : 'Сбой') + ' · ' + check.title + ' · ' + Math.round(performance.now() - time) + ' мс' +
           summary + (ok ? '' : ' · ' + failure + ' · код ' + (result.status ?? 'нет')));
@@ -317,10 +305,7 @@ function main(root, args) {
             const locations = nodeFailureLocations(root, result.stdout ?? '');
             if (locations.length) report('Не пройдены · ' + locations.join(', '));
           }
-          if (check.format === 'python' && result.status === 1) {
-            const ids = pythonFailureIds(root, result.stderr ?? '', check.args.at(-2));
-            if (ids.length) report('Не пройдены · ' + ids.join(', '));
-          }
+          if (result.status === 1 && pythonReport?.ids.length) report('Не пройдены · ' + pythonReport.ids.join(', '));
           failed = true;
           break;
         }
