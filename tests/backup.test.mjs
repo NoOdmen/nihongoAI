@@ -339,6 +339,14 @@ test('восстановление v11 сохраняет историю, а м�
 });
 
 test('снимки v12–v46 с неполной схемой отклоняются при копировании и восстановлении', async t => {
+  const template = await mkdtemp(join(tmpdir(), 'nihongo-complete-schema-'));
+  t.after(() => rm(template, { recursive: true, force: true, maxRetries: 3 }));
+  const complete = join(template, progressFilename);
+  {
+    using database = new DatabaseSync(complete);
+    migrateProgress(database);
+  }
+  const pristine = await readFile(complete);
   for (const [version, requiredTable, requiredColumn] of [[12, 'learning_entry'], [13, 'foundation_attempts'],
     [14, 'transfer_attempts'], [15, 'lesson_route_events'], [15, 'lesson_route_preferences'],
     [16, 'recovery_events'], [17, 'recovery_practice_attempts'], [18, 'sensei_cafe_attempts'],
@@ -364,9 +372,10 @@ test('снимки v12–v46 с неполной схемой отклоняют
       try {
         await mkdir(invalid);
         const file = join(invalid, progressFilename);
+        await writeFile(file, pristine, { flag: 'wx' });
         {
           using database = new DatabaseSync(file);
-          migrateProgress(database);
+          database.exec('BEGIN IMMEDIATE');
           if (version < 27) database.exec('DROP TABLE sensei_listening_preferences');
           if (version >= 18 && version < 26) database.exec('ALTER TABLE sensei_cafe_attempts DROP COLUMN criteria_json');
           if (version >= 18 && version < 25) database.exec('ALTER TABLE sensei_cafe_attempts DROP COLUMN needs_review');
@@ -393,6 +402,7 @@ test('снимки v12–v46 с неполной схемой отклоняют
           if (requiredColumn) database.exec(`ALTER TABLE ${requiredTable} DROP COLUMN ${requiredColumn}`);
           else database.exec(`DROP TABLE ${requiredTable}`);
           database.exec(`PRAGMA user_version = ${version}`);
+          database.exec('COMMIT');
         }
         const checksum = createHash('sha256').update(await readFile(file)).digest('hex') + '\n';
         await writeFile(join(invalid, checksumFilename), checksum);
