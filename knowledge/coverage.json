@@ -377,6 +377,7 @@
         { "id": "grammar", "exerciseIds": [] },
         { "id": "vocabulary", "exerciseIds": [] },
         { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
         { "id": "listening", "exerciseIds": [] },
         { "id": "speaking", "exerciseIds": [] }
       ]
@@ -422,6 +423,7 @@
         { "id": "vocabulary", "exerciseIds": [] },
         { "id": "kanji", "exerciseIds": [] },
         { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
         { "id": "listening", "exerciseIds": [] }
       ]
     },

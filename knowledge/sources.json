@@ -13429,6 +13429,208 @@
           ]
         }
       ]
+    },
+    {
+      "id": "nihongoai-recovery-n3-conditions-writing",
+      "title": "Письменные условия и предположения N3",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n3-conditions-writing-v1",
+          "locator": "knowledge/recovery-n3-conditions-writing.json",
+          "sha256": "0cb585fe76b842321ae18780d200ed1a289ad612ee62a36731f51fe7b8a48d80",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские учебные примеры и вымышленные ситуации NihongoAI. Допущены для обучения, оценки и поставки с приложением.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n3",
+              "title": "Письменные условия и предположения N3",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-n3-write-condition-missing-estimate",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "cee23f0ae7eab4e08ac04418cafd60d3f99393e2346cb24464d8c4ffba181724"
+                },
+                {
+                  "id": "recovery-n3-write-condition-measure-door",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "862d575569a657182b6570af2652ef08f9682541bf6a4360115cf760d382b532"
+                },
+                {
+                  "id": "recovery-n3-write-condition-elevator-breakdown",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "408a31e782a96b0b6cd777a2a6d88c970e68124272c08dcff541fb23b690d2df"
+                },
+                {
+                  "id": "recovery-n3-write-condition-split-groups",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "39a47f1a6f43763d3e7ada60c9f51655ee2c89d326b2a611aa6b19f5d759a590"
+                },
+                {
+                  "id": "practice-n3-writing-conditions",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "27ac84662c8c4b162a3ea5008e44694ebd81a167cc66b3d47ddbcc1e58c66214"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n2-exceptions-writing",
+      "title": "Письменные правила и исключения N2",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n2-exceptions-writing-v1",
+          "locator": "knowledge/recovery-n2-exceptions-writing.json",
+          "sha256": "8a83cc870e6ffdfd3b8bf8c036b349250b4dd205983722c9330dc69d735085f8",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские учебные примеры и вымышленные ситуации NihongoAI. Допущены для обучения, оценки и поставки с приложением.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n2",
+              "title": "Письменные правила и исключения N2",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-n2-write-newsletter-paper-exception",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "2ef3eccb8e3e5f0028b2e5e23fc43d4388250c23c46a31bdbf95ff81f1e63ec7"
+                },
+                {
+                  "id": "recovery-n2-write-card-verified-name-only",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "375dfcbcef33832277425f7cca8eb147a39cc53ff3fc3e4fd77bdaf8d4ec5892"
+                },
+                {
+                  "id": "recovery-n2-write-shipping-excludes-holidays",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "0400e5b9d04a52d2599f79d514b2b6e733dbd1b19f44dc47eb6ba777a364ec9c"
+                },
+                {
+                  "id": "recovery-n2-write-late-admission-two-conditions",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "ad7d181d222a5ca9b097c8a474f9bc1f57706128c53ead7bb3b768f82f9636ed"
+                },
+                {
+                  "id": "practice-n2-writing-exceptions",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "98d6652035113091acc86237903cdbbef3c6a47c3e97d1fbc5b7dce22d5b1f21"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-transfer-n3-n2-conditions",
+      "title": "Отложенные письменные проверки N3–N2. Условия и исключения",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-transfer-n3-n2-conditions-v1",
+          "locator": "knowledge/recovery-transfer-n3-n2-conditions.json",
+          "sha256": "9c6722085e1428da828113ed0d438808d416c8f71307f252c50323da13bac3fa",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские учебные примеры и вымышленные ситуации NihongoAI. Допущены для обучения, оценки и поставки с приложением.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n3",
+              "title": "Два плана для фотографий с прогулки",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-transfer-n3-camera-battery-plan",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/0/exercise"
+                  },
+                  "sha256": "7d1d365a41561b7a18f4cd73fa70ae16373aa4e779ae545b71435440ccc48c6b"
+                }
+              ]
+            },
+            {
+              "id": "n2",
+              "title": "Выдача документов для оцифровки",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-transfer-n2-archive-digitization-rule",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/1/exercise"
+                  },
+                  "sha256": "b94ccb0ff4570aa56c3337d1aac5156dc3375e58e80493499ff0ac2e64107503"
+                }
+              ]
+            }
+          ]
+        }
+      ]
     }
   ]
 }
