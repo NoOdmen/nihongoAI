@@ -10121,6 +10121,340 @@
       ]
     },
     {
+      "id": "nihongoai-recovery-n5-wishes-grammar",
+      "title": "Грамматика N5. Желания и цель движения",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n5-wishes-grammar-v1",
+          "locator": "knowledge/recovery-n5-wishes-grammar.json",
+          "sha256": "e5768b506700347e1a005fd9e333f58f72abb029cc457bd6874bc8115919c732",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские задания, созданные для NihongoAI. Допущены для обучения, оценки и поставки с приложением.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n5",
+              "title": "Желания и цель движения",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-n5-wishes-grammar-item-and-action",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "4af06d069220e9278a322338b433499a1fe198ab74ef8209f165243e92048f05"
+                },
+                {
+                  "id": "recovery-n5-wishes-grammar-trip-for-lunch",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "4fc7227945f799fdeb632caacbb7f27d0ffce4db14616fd8e559f7f2c4a690f5"
+                },
+                {
+                  "id": "recovery-n5-wishes-grammar-question-and-negative",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "908ed76c05b30c1901d7f4e57119d4af2418d945b1d65220c362e5b425721f1a"
+                },
+                {
+                  "id": "recovery-n5-wishes-grammar-trip-for-a-friend",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "ead1a7c248503516ea5aad5d431a8111adb616ca2facc29872f97ced66aa58ae"
+                },
+                {
+                  "id": "practice-n5-wishes-grammar",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "ff5397c1426e92abd300dfac3db41fe89548e158664169586a2708333546fd88"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n5-wishes-reading",
+      "title": "Чтение N5. Желания и цель движения",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n5-wishes-reading-v1",
+          "locator": "knowledge/recovery-n5-wishes-reading.json",
+          "sha256": "54ef9249c957e907174fa601f43f606c449943eab1e2076791c9ff4bfa5bd22e",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские задания, созданные для NihongoAI. Допущены для обучения, оценки и поставки с приложением.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n5",
+              "title": "Желания и цель движения",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-n5-wishes-reading-camera-message",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "38c80bd6a9fae0d6aa9baf81352ac7e3b59da489a1b477a2d786d03b6eb325d7"
+                },
+                {
+                  "id": "recovery-n5-wishes-reading-museum-message",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "e0e0850abba35892e1a7743182868d4b7817bef1af5391575da8066b854fe148"
+                },
+                {
+                  "id": "recovery-n5-wishes-reading-bicycle-dialogue",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "bc9ef467a7490d20b2e06cf0c7edb4013f2f57f08d782e3807534c5c7a80816b"
+                },
+                {
+                  "id": "recovery-n5-wishes-reading-gym-message",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "5a71122792f419dea96b4ee43953e00c9746172d3f7c6dacca4887dbc0f7117f"
+                },
+                {
+                  "id": "practice-n5-wishes-reading",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "5f0364d67235fc6af993965f24ca05fc572bf638cb90252501a4647f094c07cb"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n5-wishes-writing",
+      "title": "Письмо N5. Желания и цель движения",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n5-wishes-writing-v1",
+          "locator": "knowledge/recovery-n5-wishes-writing.json",
+          "sha256": "051b63af8e6369c9eab1c3260e2c5547368125b648227836a25cb926c7bc1655",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские задания, созданные для NihongoAI. Допущены для обучения, оценки и поставки с приложением.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n5",
+              "title": "Желания и цель движения",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-n5-wishes-writing-radio-and-news",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "8eff9f001a29e30ce7d88a1775be450f0377fb0a36003c748ab4383b2fe680c9"
+                },
+                {
+                  "id": "recovery-n5-wishes-writing-park-for-tennis",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "bc0fe91bc1e833e5e02d636b5c347e42d9e527dfd5672c1667ded287bd59eacb"
+                },
+                {
+                  "id": "recovery-n5-wishes-writing-comic-exchange",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "b37d7396e4b91aa62eed4828b7fd3426b59bf821a4ca2a7091ad36534d6db804"
+                },
+                {
+                  "id": "recovery-n5-wishes-writing-bookshop-for-a-dictionary",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "7ab36c5333a412e2b37718270f65c26095f124c82b22134a799a7d7da6979ea9"
+                },
+                {
+                  "id": "practice-n5-wishes-writing",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "c0dea1e62fbcfe40b58a3ef7cd57f401b15df491736aab0594110a32c5468fdd"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n5-wishes-vocabulary",
+      "title": "Лексика N5. Желания и цель движения",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n5-wishes-vocabulary-v1",
+          "locator": "knowledge/recovery-n5-wishes-vocabulary.json",
+          "sha256": "979c4b67b52540a2aa0baef02ecaefaa1726addd30971210e79b5c9e29a00611",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские задания, созданные для NihongoAI. Допущены для обучения, оценки и поставки с приложением.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n5",
+              "title": "Желания и цель движения",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-n5-wishes-vocabulary-stamps",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "41da1b6da33ca415589c95302c2bb7e790716d5ea93d3148a734ba4d0720ee1c"
+                },
+                {
+                  "id": "recovery-n5-wishes-vocabulary-send-parcel",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "7d6634d2de2359ad8729f4bdbb5799eb26e7aab701898e4ce91fdf9dc25be520"
+                },
+                {
+                  "id": "recovery-n5-wishes-vocabulary-borrow-umbrella",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "b9b2498c891d6467681dd4703979dd03f366a480bc996c97de053593baa12101"
+                },
+                {
+                  "id": "recovery-n5-wishes-vocabulary-watch-movie",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "5c07c3ed4e601285af0231fd0d14f543084db0c3acbd6d319ba28fdaabe0e51b"
+                },
+                {
+                  "id": "practice-n5-wishes-vocabulary",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "aa930509033a4fd6a2039e12aa3cb46d5ff1fd6a3ee51ef6d4d5a20a3ed82c33"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n5-wishes-transfer",
+      "title": "Отложенная проверка N5. Желания и цель движения",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n5-wishes-transfer-v1",
+          "locator": "knowledge/recovery-n5-wishes-transfer.json",
+          "sha256": "fa8b140d308e546ef83a8c5bbbd5cba15184950a8eb0bc6d1636e2de92c5630d",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские задания, созданные для NihongoAI. Допущены для обучения, оценки и поставки с приложением.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n5",
+              "title": "Желания и цель движения",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-transfer-n5-wishes",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/0/exercise"
+                  },
+                  "sha256": "17727dd89e6cc6a6bd7d47eb56e63302f682bd2d3cbd492100acde6bf5b99e80"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
       "id": "nihongoai-recovery-n5-comparison-grammar",
       "title": "Грамматика N5. Прошедшие описания и сравнение",
       "owner": "Проект NihongoAI",
