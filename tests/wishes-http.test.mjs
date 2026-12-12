@@ -7,13 +7,17 @@ import test from 'node:test';
 import { launch } from '../scripts/qa-server.mjs';
 
 const root = resolve(import.meta.dirname, '..');
-const endpoint = 'wishes';
+function forEachPractice(label, scenario) {
+  for (const endpoint of ['wishes', 'requests']) {
+    test(endpoint + ' · ' + label, t => scenario(t, endpoint));
+  }
+}
 const protectedSections = new Set(['final', 'delayed']);
 const launchTime = '2026-12-13T04:00:00.000Z';
 
-async function readBank() {
+async function readBank(endpoint) {
   const catalogs = await Promise.all(['core', 'application', 'assessment', 'start'].map(async name =>
-    JSON.parse(await readFile(join(root, 'knowledge', 'wishes-' + name + '.json'), 'utf8'))));
+    JSON.parse(await readFile(join(root, 'knowledge', endpoint + '-' + name + '.json'), 'utf8'))));
   assert.ok(catalogs.every(catalog => typeof catalog.version === 'string' && Array.isArray(catalog.items)));
   const items = catalogs.flatMap(catalog => catalog.items);
   const byId = new Map(items.map(item => [item.id, item]));
@@ -23,7 +27,7 @@ async function readBank() {
   return byId;
 }
 
-async function fixture(t) {
+async function fixture(t, endpoint) {
   const profile = await mkdtemp(join(tmpdir(), 'nihongo-wishes-http-'));
   let server;
   t.after(async () => {
@@ -59,7 +63,7 @@ async function fixture(t) {
   async function view(body) {
     const { status, data } = await request(body);
     assert.equal(status, 200, JSON.stringify(data));
-    verifyView(data);
+    verifyView(data, endpoint);
     return data;
   }
   await start();
@@ -71,10 +75,10 @@ function command(view, action, fields = {}) {
   return { profileId, attemptContext, version, revision, requestId: randomUUID(), action, ...fields };
 }
 
-function verifyView(data) {
+function verifyView(data, endpoint) {
   assert.ok(typeof data.profileId === 'string' && data.profileId);
   assert.ok(typeof data.attemptContext === 'string' && data.attemptContext);
-  assert.equal(data.version, 'wishes-v1');
+  assert.equal(data.version, endpoint + '-v1');
   assert.ok(Number.isSafeInteger(data.revision) && data.revision >= 0);
   assert.ok(['intro', 'question', 'feedback', 'summary'].includes(data.step), data.step);
   assert.ok(typeof data.title === 'string' && data.title.trim());
@@ -176,9 +180,9 @@ function report(t, label, trace) {
     ', отправок ответа ' + trace.answers + ', самопроверок речи ' + trace.reveals);
 }
 
-test('Сильный профиль проходит тренировку и новый контроль, два клиента дают одну запись', async t => {
-  const bank = await readBank();
-  const server = await fixture(t);
+forEachPractice('Сильный профиль проходит тренировку и новый контроль, два клиента дают одну запись', async (t, endpoint) => {
+  const bank = await readBank(endpoint);
+  const server = await fixture(t, endpoint);
   const intro = await server.view();
   assert.equal(intro.step, 'intro');
   assert.equal(intro.profileId, (await server.request(undefined, 'session')).data.profileId);
@@ -200,7 +204,7 @@ test('Сильный профиль проходит тренировку и н�
   assert.deepEqual(outcomes.map(({ status }) => status).sort(), [200, 409]);
   const index = outcomes.findIndex(({ status }) => status === 200);
   const accepted = outcomes[index].data;
-  verifyView(accepted);
+  verifyView(accepted, endpoint);
   count(trace, first, input.action);
   assert.equal(accepted.revision, first.revision + 1);
   assert.deepEqual(await server.view(clients[index]), accepted);
@@ -251,9 +255,9 @@ test('Сильный профиль проходит тренировку и н�
   }
 });
 
-test('Профиль с подсказкой и ошибкой продолжает практику на незакрытых заданиях', async t => {
-  const bank = await readBank();
-  const server = await fixture(t);
+forEachPractice('Профиль с подсказкой и ошибкой продолжает практику на незакрытых заданиях', async (t, endpoint) => {
+  const bank = await readBank(endpoint);
+  const server = await fixture(t, endpoint);
   const trace = measure();
   let state = await take(server, await server.view(), 'start');
   assertSection(state);
