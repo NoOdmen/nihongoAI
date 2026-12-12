@@ -12924,6 +12924,87 @@
           ]
         }
       ]
+    },
+    {
+      "id": "nihongoai-recovery-transfer-intermediate-writing",
+      "title": "Отложенная письменная проверка N4 и N3",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-transfer-intermediate-writing-v1",
+          "locator": "knowledge/recovery-transfer-intermediate-writing.json",
+          "sha256": "15d17804f9e155af7dea4c2cd3c5e4880dfb6996933988ef8be686a1cd4d81a7",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские ситуации NihongoAI. Допущены для обучения, оценки и поставки с приложением.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "N4",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-transfer-n4-book-return",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/0/exercise"
+                  },
+                  "sha256": "e0d88d72306e142cc755351f313e734570c027f7909442e56053c61e49cfaf96"
+                },
+                {
+                  "id": "recovery-transfer-n4-forgotten-umbrella",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/1/exercise"
+                  },
+                  "sha256": "7d75a2d218c2a40d3430f12afeaf0bf20790d213c52a879e4fd8f3716ba445b6"
+                }
+              ]
+            },
+            {
+              "id": "n3",
+              "title": "N3",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-transfer-n3-first-session-guide",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/2/exercise"
+                  },
+                  "sha256": "9950297448601b442bd263da8c85b9134eb21fdedd24fe447feb4b885201a0ea"
+                },
+                {
+                  "id": "recovery-transfer-n3-ticket-refund-report",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/3/exercise"
+                  },
+                  "sha256": "d9158ce2daca11b15f5932f093e5b1d27ac82fc38b292cba389435dd2a6de740"
+                },
+                {
+                  "id": "recovery-transfer-n3-entrance-registers",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/4/exercise"
+                  },
+                  "sha256": "fcb624837d20e2a30cb1d4961f5d3504e31de707c0a5151b27b7bc03f16f1467"
+                }
+              ]
+            }
+          ]
+        }
+      ]
     }
   ]
 }
