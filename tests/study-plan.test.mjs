@@ -24,6 +24,19 @@ function memory(due, fresh, future) {
   return { supported: true, newCardAllowance: 20, summary: { due, new: fresh, future, nextDueAt: future ? nextDueAt : null } };
 }
 
+test('Недоступная выбранная тема сохраняет повторения и не подменяется вводной диагностикой', () => {
+  const entryNotice = { kind: 'entry-check-exhausted', selectedLevel: 'N1', reason: 'Нет свежей пробы.' };
+  for (const mode of ['manual', 'today', 'session']) {
+    for (const due of [0, 3]) {
+      const plan = buildStudyPlan({ course, mode, state: progress(), minutes: 20, memory: memory(due, 0, 0), entryNotice });
+      assert.deepEqual(plan.steps.map(step => step.kind), due ? ['cards'] : []);
+      assert.equal(plan.ending.selectedLevel, 'N1');
+      assert.equal(plan.ending.reason, entryNotice.reason);
+      assert.equal(plan.nextLesson, undefined);
+    }
+  }
+});
+
 test('варианты длительности и длительность по умолчанию', () => {
   assert.deepEqual(studyDurations, [10, 20, 30, 60, 90, 120]);
   assert.equal(defaultStudyMinutes, 60);

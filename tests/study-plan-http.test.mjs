@@ -305,7 +305,9 @@ test('после трёх уроков новые карточки доступ�
     await request('learning-entry', 'PUT', { ...await entryGuard(server), profileId, path: 'beginner', previousLevel: null });
     const { cards, profileId: cardProfile, attemptContext } = await request('cards?new=1');
     assert.equal(cards.length, 3);
-    await request('cards/candidates', 'POST', { requestId: randomUUID(), action: 'set-limit', dailyLimit: 1 });
+    const { profileId: candidateProfile, attemptContext: candidateContext, limitRevision } = await request('cards/candidates');
+    await request('cards/candidates', 'POST', { requestId: randomUUID(), action: 'set-limit', dailyLimit: 1,
+      profileId: candidateProfile, attemptContext: candidateContext, limitRevision });
     assert.equal(await optional(true), 1);
     assert.equal((await request('cards?new=1')).cards.length, 1);
     const responses = await Promise.all(cards.slice(0, 2).map(async ({ id, revision, contentVersion }) => {
