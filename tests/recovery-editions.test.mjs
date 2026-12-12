@@ -42,6 +42,7 @@ test('Прежние банки неизменны, а текущий покры
   const dailyBank = editions.get('recovery-v20');
   const permissionBank = editions.get('recovery-v21');
   const conditionsBank = editions.get('recovery-v22');
+  const movementBank = editions.get('recovery-v23');
   const orderedBanks = [...editions.values()];
   assert.equal(original.questions.size, 56);
   assert.equal(textBank.questions.size, 146);
@@ -65,9 +66,10 @@ test('Прежние банки неизменны, а текущий покры
   assert.equal(dailyBank.questions.size, 744);
   assert.equal(permissionBank.questions.size, 748);
   assert.equal(conditionsBank.questions.size, 756);
-  assert.equal(current.version, 'recovery-v23');
-  assert.equal(current.questions.size, 764);
-  assert.equal(editions.size, 23);
+  assert.equal(movementBank.questions.size, 764);
+  assert.equal(current.version, 'recovery-v24');
+  assert.equal(current.questions.size, 768);
+  assert.equal(editions.size, 24);
   assert.equal(assets.size, 135);
   for (const [id, question] of original.questions) assert.deepEqual(current.questions.get(id), question);
   for (const [id, question] of textBank.questions) assert.deepEqual(current.questions.get(id), question);
@@ -88,6 +90,7 @@ test('Прежние банки неизменны, а текущий покры
   for (const [id, question] of dailyBank.questions) assert.equal(current.questions.get(id), question);
   for (const [id, question] of permissionBank.questions) assert.equal(current.questions.get(id), question);
   for (const [id, question] of conditionsBank.questions) assert.equal(current.questions.get(id), question);
+  for (const [id, question] of movementBank.questions) assert.equal(current.questions.get(id), question);
   for (const [previous, expanded, level, total, written] of [
     [deepBank, n5Bank, 'N5', 72, 12], [n5Bank, n4Bank, 'N4', 32, 6],
     [n4Bank, n3Bank, 'N3', 30, 6], [n3Bank, n2Bank, 'N2', 30, 6], [n2Bank, n1Bank, 'N1', 26, 6],
@@ -112,8 +115,9 @@ test('Прежние банки неизменны, а текущий покры
     [dailyBank, permissionBank, 'n4-permission-and-prohibition', 'writing', 'practice-n4-writing-permission'],
     [permissionBank, conditionsBank, 'n3-conditions-and-assumptions', 'writing', 'practice-n3-writing-conditions'],
     [permissionBank, conditionsBank, 'n2-conditions-and-exceptions', 'writing', 'practice-n2-writing-exceptions'],
-    [conditionsBank, current, 'n5-movement-and-existence', 'writing', 'practice-n5-writing-movement'],
-    [conditionsBank, current, 'n5-menus-and-schedules', 'writing', 'practice-n5-writing-menus-and-schedules'],
+    [conditionsBank, movementBank, 'n5-movement-and-existence', 'writing', 'practice-n5-writing-movement'],
+    [conditionsBank, movementBank, 'n5-menus-and-schedules', 'writing', 'practice-n5-writing-menus-and-schedules'],
+    [movementBank, current, 'n5-kana-and-input', 'reading', 'practice-n5-reading-kana-messages'],
   ]) {
     const fresh = [...expanded.questions.values()].filter(question =>
       question.topicId === topicId && !previous.questions.has(question.id));
@@ -167,7 +171,7 @@ test('Прежние банки неизменны, а текущий покры
       assert.deepEqual(current.topics.get(id).prerequisites, prerequisites);
     }
   }
-  assert.equal(expected.size, 191);
+  assert.equal(expected.size, 192);
   assert.deepEqual(new Set(pairs.keys()), expected);
   assert.deepEqual(new Set(practice.byTopicSkill.keys()), expected);
   for (const key of expected) {

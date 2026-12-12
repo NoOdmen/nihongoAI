@@ -13826,6 +13826,118 @@
           ]
         }
       ]
+    },
+    {
+      "id": "nihongoai-recovery-n5-kana-reading",
+      "title": "Основы чтения надписей на кане N5",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n5-kana-reading-v1",
+          "locator": "knowledge/recovery-n5-kana-reading.json",
+          "sha256": "f60b54d8eb0ad9c1f42247e3f60f9d92e01b47281c887581f415df13d48afad5",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские учебные примеры и вымышленные ситуации NihongoAI. Допущены для обучения, оценки и поставки с приложением.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n5",
+              "title": "Основы чтения надписей на кане N5",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-n5-read-kana-hot-soup",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "5c22a803f3daacd247de6a876428073590b367d6f1e709ca320b6223aa71cbe4"
+                },
+                {
+                  "id": "recovery-n5-read-kana-closed-door",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "4f70c7c8f358481519c390595a2ffbc05edfe4d79dc3724ebe968687508f7b36"
+                },
+                {
+                  "id": "recovery-n5-read-kana-notebook-in-bag",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "7eab05204304bdc964a1b593ab5cb9e4cc5488312451a92f737bbcce5eca6aef"
+                },
+                {
+                  "id": "recovery-n5-read-kana-soy-sauce-on-table",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "441977375caf0b9b812182917f1e703fd0a56504136858bd8c4808640345b09c"
+                },
+                {
+                  "id": "practice-n5-reading-kana-messages",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "c4a005f620aee6a8182d0f7dcc60ed7d35b318c5a5a42aa88ec72d5d17bb8ba7"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-transfer-n5-kana",
+      "title": "Отложенная письменная проверка N5. Сообщение по надписи на кане",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-transfer-n5-kana-v1",
+          "locator": "knowledge/recovery-transfer-n5-kana.json",
+          "sha256": "e8f6c5c338f41a1a0d346862a5ac46d320cf00822f795d6e21913903dbacbc6f",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские учебные примеры и вымышленные ситуации NihongoAI. Допущены для обучения, оценки и поставки с приложением.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n5",
+              "title": "Отложенная письменная проверка N5. Сообщение по надписи на кане",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-transfer-n5-kana-cafe-opening",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/0/exercise"
+                  },
+                  "sha256": "306899d16737f99f81877970d656c091bb763b6fc2c663c22d72f38a92b42d2b"
+                }
+              ]
+            }
+          ]
+        }
+      ]
     }
   ]
 }
