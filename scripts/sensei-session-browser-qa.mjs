@@ -3,7 +3,10 @@ import { execFileSync } from 'node:child_process';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { pathToFileURL } from 'node:url';
+import { fsrsConfig, newSchedule } from '../lib/fsrs.mjs';
+import { progressFilename } from '../lib/profile.mjs';
 import { launch } from './qa-server.mjs';
 
 const root = resolve(import.meta.dirname, '..');
@@ -270,19 +273,94 @@ async function guidedScenario(page, questions) {
   await assertWidth(page, 390);
 }
 
+async function optionalCardsScenario(page, course) {
+  for (const [mode, questions] of [['diagnostic', course.diagnostic], ['lesson', course.lessons.flatMap(lesson => lesson.exercises)]]) {
+    for (const question of questions) {
+      const { result } = await api('attempts', {
+        requestId: crypto.randomUUID(), exerciseId: question.id, mode, answer: question.answers[0],
+      });
+      assert.equal(result.correct, true);
+    }
+  }
+  await page.goto(server.url + '/#/today');
+  await page.getByText('Обязательные задания выполнены.', { exact: false }).waitFor();
+  const extra = page.locator('[data-today-primary]');
+  assert.equal(await extra.getAttribute('href'), '#/review?new=3');
+  await assertWidth(page, 390);
+  await use(extra);
+  await heading(page, 'Новые карточки').waitFor();
+  await page.getByRole('link', { name: 'К дневному плану', exact: true }).waitFor();
+
+  await openSession(page);
+  await assertSessionBudget(page, 60, 60);
+  const next = sessionNext(page);
+  assert.equal(parseHash(await next.getAttribute('href')).query.get('new'), '3');
+  await use(next);
+  await heading(page, 'Новые карточки').waitFor();
+  await use(button(page, 'Показать ответ'));
+  await use(button(page, 'Вспомнил'));
+  await page.getByText('Оценка сохранена.', { exact: false }).waitFor();
+  await use(page.locator('[data-sensei-session-back]'));
+  await assertSessionBudget(page, 60, 59);
+  await use(page.getByRole('link', { name: 'Завершить занятие', exact: true }));
+  await heading(page, 'Итог занятия').waitFor();
+  await page.getByText('Учтено 1 из 60 расчётных минут.', { exact: true }).waitFor();
+  await page.getByText('Ближайший новый срок повторения', { exact: false }).waitFor();
+  await use(page.getByRole('link', { name: 'Продолжить занятие', exact: true }));
+  await assertSessionBudget(page, 60, 59);
+}
+
+async function backlogScenario(page, profile) {
+  const past = new Date(Date.now() - 8 * 86_400_000);
+  {
+    using database = new DatabaseSync(join(profile, progressFilename));
+    const insert = database.prepare(`INSERT INTO flashcards
+      (id, content_version, prompt, answer, config_id, due_at, state_json, revision, origin_kind)
+      VALUES (?, 'test-v1', ?, 'Синтетический ответ', ?, ?, ?, 0, 'manual')`);
+    database.exec('BEGIN IMMEDIATE');
+    for (let index = 0; index < 120; index++) {
+      const id = 'test-overdue-' + index;
+      const state = { ...newSchedule(id, past), scheduleStatus: 'review' };
+      insert.run(id, 'Проверочная карточка ' + index, fsrsConfig.id, state.dueAt, JSON.stringify(state));
+    }
+    database.exec('COMMIT');
+  }
+  await openSession(page);
+  await use(duration(page, 5));
+  const ready = await assertSessionBudget(page, 5, 5, { reset: true });
+  assert.deepEqual(ready.steps.map(({ kind, minutes }) => [kind, minutes]), [['cards', 3], ['diagnostic', 2]]);
+  await use(page.getByRole('link', { name: 'Только повторение', exact: true }));
+  const only = await assertSessionBudget(page, 5, 5);
+  assert.deepEqual(only.steps.map(({ kind, minutes }) => [kind, minutes]), [['cards', 5]]);
+  await use(sessionNext(page));
+  await heading(page, 'Повторение карточек').waitFor();
+  await page.getByText('Осталось в этом шаге', { exact: true }).waitFor();
+  await use(page.locator('[data-sensei-session-back]'));
+  const after = await assertSessionBudget(page, 5, 5);
+  assert.equal(after.review.cards, 120);
+  assert.equal(after.deferred.cards, 115);
+  await use(page.getByRole('link', { name: 'Завершить занятие', exact: true }));
+  await heading(page, 'Итог занятия').waitFor();
+  await page.getByText('К следующему занятию осталось 120 карточек', { exact: false }).waitFor();
+  await assertWidth(page, 390);
+}
+
 try {
   execFileSync(process.execPath, [join(root, 'scripts', 'build.mjs'), build], { stdio: 'inherit' });
-  const { diagnostic } = JSON.parse(await readFile(join(build, 'public', 'course.json'), 'utf8'));
+  const course = JSON.parse(await readFile(join(build, 'public', 'course.json'), 'utf8'));
   browser = await chromium.launch({ executablePath: process.env.NIHONGO_BROWSER, headless: true });
-  for (const [width, scenario] of [[320, page => diagnosticScenario(page, diagnostic)],
-    [390, page => guidedScenario(page, diagnostic)], [1280, foundationsScenario]]) {
-    server = await launch(build, join(workspace, `profile-${width}`));
+  const scenarios = [[320, page => diagnosticScenario(page, course.diagnostic)],
+    [390, page => guidedScenario(page, course.diagnostic)], [1280, foundationsScenario],
+    [390, page => optionalCardsScenario(page, course)], [390, backlogScenario]];
+  for (const [index, [width, scenario]] of scenarios.entries()) {
+    const profile = join(workspace, `profile-${index}`);
+    server = await launch(build, profile);
     const context = await browser.newContext({ viewport: { width, height: 900 } });
     try {
       const page = await context.newPage();
       page.setDefaultTimeout(15000);
       page.on('pageerror', error => errors.push(error.message));
-      await scenario(page);
+      await scenario(page, profile);
     } finally {
       await context.close();
       await server.stop();
@@ -290,7 +368,7 @@ try {
     }
   }
   assert.deepEqual(errors, []);
-  console.log('Занятие Sensei проверено на 320, 390 и 1280 px. Пустые возвраты, повтор подтверждения и первая попытка в пошаговом уроке меняют остаток согласно результату.');
+  console.log('Sensei проверен на 320, 390 и 1280 px. Пройдены пустые возвраты, повтор подтверждения, новые карточки, большая очередь и итог занятия.');
 } finally {
   await browser?.close();
   await server?.stop();

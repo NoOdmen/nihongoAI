@@ -43,7 +43,7 @@ async function restart(page, data) {
 async function runCase(page, data, restartBeforeCorrection) {
   server = await launch(build, data);
   await page.goto(server.url);
-  await page.getByRole('link', { name: 'Открыть первый урок' }).click();
+  await page.locator('.lesson-card[href="#/lesson/introductions"]').click();
   await page.getByRole('button', { name: 'К упражнениям' }).click();
   await page.getByRole('heading', { name: /Рэн говорит «Я старшеклассник»/u }).waitFor();
   await answer(page, 'を', false);

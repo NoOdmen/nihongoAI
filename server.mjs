@@ -386,6 +386,9 @@ async function cardAction(request, path) {
   if (body.early !== undefined && typeof body.early !== 'boolean') {
     throw new RequestError(400, 'Проверьте режим повторения карточки.');
   }
+  if (body.newPractice !== undefined && (path !== '/api/cards/review' || typeof body.newPractice !== 'boolean' || body.early)) {
+    throw new RequestError(400, 'Проверьте режим новых карточек.');
+  }
   if (path === '/api/cards/reveal') {
     if (body.early && (!isCardRevision(body.revision) || !isCardKey(body.contentVersion))) {
       throw new RequestError(400, 'Укажите версию карточки.');
@@ -402,7 +405,9 @@ async function cardAction(request, path) {
     throw new RequestError(400, 'Проверьте оценку и версию карточки.');
   }
   const reviewed = correcting ? progress.correctCard(body) : progress.reviewCard(body);
-  if (!reviewed) throw new RequestError(409, 'Расписание изменилось. Обновите список карточек.');
+  if (!reviewed) throw new RequestError(409, body.newPractice
+    ? 'Карточка уже оценена или дневной лимит исчерпан. Обновите список.'
+    : 'Расписание изменилось. Обновите список карточек.');
   return reviewed;
 }
 
@@ -644,7 +649,7 @@ async function studyPlan(request) {
   return { ...await planForMinutes(minutes, mode), durations: studyDurations };
 }
 
-async function planForMinutes(minutes, mode) {
+async function planForMinutes(minutes, mode, reviewOnly = false) {
   const state = await progress.snapshot();
   const useTodayQueue = mode === 'today' || mode === 'session';
   const transfers = useTodayQueue && progress.transferStatus ? currentTransferSchedule() : undefined;
@@ -652,9 +657,8 @@ async function planForMinutes(minutes, mode) {
   const beginnerFoundations = remainingBeginnerFoundations(entry);
   const recoveryStep = entry?.path === 'returning'
     ? nextRecoveryStep(entry.previousLevel) : undefined;
-  return buildStudyPlan({ course, state, memory: progress.listCards?.() ?? null, minutes, mode, transfers, beginnerFoundations,
-    recoveryStep,
-    ...(mode === 'session' ? { guidedLessonIds: [...lessonRoutes.keys()] } : {}) });
+  return buildStudyPlan({ course, state, memory: progress.cardStudyQueue?.() ?? null, minutes, mode, transfers, beginnerFoundations,
+    recoveryStep, reviewOnly, guidedLessonIds: [...lessonRoutes.keys()] });
 }
 
 function nextRecoveryStep(previousLevel) {
@@ -698,7 +702,8 @@ async function localSenseiSession(request) {
       (budget !== null && budget !== String(remaining)) || searchParams.getAll('remaining').length > 1) {
     throw new RequestError(400, 'Укажите остаток времени в пределах занятия.');
   }
-  return { profileId, duration, durations: senseiSessionDurations, ...await planForMinutes(remaining, 'session') };
+  const reviewOnly = searchParams.get('review') === '1';
+  return { profileId, duration, durations: senseiSessionDurations, ...await planForMinutes(remaining, 'session', reviewOnly) };
 }
 
 function remainingBeginnerFoundations(learningEntry) {
@@ -2648,7 +2653,10 @@ const server = createServer(async (request, response) => {
       json(response, 200, await localPersonalLessons(request));
     } else if (method === 'GET' && path === '/api/cards') {
       const collection = cardCollectionFor(request);
-      json(response, 200, progress.listCards?.(undefined, collection?.filter) ?? {
+      const { searchParams } = new URL(request.url, 'http://localhost');
+      const cards = searchParams.get('new') === '1' ? progress.listNewCards?.()
+        : progress.listCards?.(undefined, collection?.filter, { dueOnly: searchParams.get('due') === '1' });
+      json(response, 200, cards ?? {
         supported: false,
         cards: [],
         summary: { due: 0, new: 0, future: 0, nextDueAt: null },

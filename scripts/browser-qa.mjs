@@ -74,7 +74,7 @@ try {
   await wide.getByRole('heading', { level: 1, name: /Возвращаемся/u }).waitFor();
   await checkWidth(wide);
   await capture(wide, '01-home-wide.png');
-  await wide.getByRole('link', { name: 'Открыть первый урок' }).click();
+  await wide.locator('.lesson-card[href="#/lesson/introductions"]').click();
   await wide.getByText('はじめまして。ミラです。', { exact: true }).waitFor();
   await wide.getByRole('button', { name: 'К упражнениям' }).click();
   const chosen = wide.getByRole('radio', { name: 'を', exact: true });
@@ -106,7 +106,8 @@ try {
   const narrow = await pageAt(390, 844);
   await narrow.goto(server.url + '/#/progress');
   await narrow.getByRole('heading', { name: 'Учебный прогресс' }).waitFor();
-  assert.deepEqual(await narrow.locator('.stat strong').allTextContents(), ['1 / 3', '4', '75%']);
+  assert.deepEqual(await narrow.locator('.stat strong').allTextContents(), ['1 / 3', '4', '0']);
+  await narrow.getByText('Доля верных ответов в обычных упражнениях — 75%.', { exact: true }).waitFor();
   const download = narrow.waitForEvent('download');
   await narrow.getByRole('link', { name: 'Скачать историю' }).click();
   assert.equal((await download).suggestedFilename(), 'nihongoai-progress.json');
@@ -130,7 +131,8 @@ try {
     await advance(narrow);
   }
   await narrow.getByRole('link', { name: /Мой прогресс/u }).click();
-  assert.deepEqual(await narrow.locator('.stat strong').allTextContents(), ['3 / 3', '10', '90%']);
+  assert.deepEqual(await narrow.locator('.stat strong').allTextContents(), ['3 / 3', '10', '3']);
+  await narrow.getByText('Доля верных ответов в обычных упражнениях — 90%.', { exact: true }).waitFor();
   await narrow.setViewportSize({ width: 320, height: 720 });
   await checkWidth(narrow);
   await narrow.getByRole('navigation').getByRole('link', { name: 'Уроки' }).click();

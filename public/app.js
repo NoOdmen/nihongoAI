@@ -18,7 +18,7 @@ import { mountSenseiVoice } from './sensei-voice.js';
 import { mountSenseiWorkspace } from './sensei-workspace.js';
 import { mountSenseiRepair } from './sensei-repair.js';
 import { mountSenseiSession, readSenseiBudget, recordSenseiWork, senseiBalance, senseiSessionHref,
-  studyStep, withSenseiBudget } from './sensei-session.js';
+  studyEnding, studyStep, withSenseiBudget } from './sensei-session.js';
 import { mountPhonetics, validPhoneticsId } from './phonetics.js';
 import { cardTypes, cardDirections, cardDetailFields, cardLevels } from './card-format.js';
 import { applyCardFilter, cardFilterControls, collectionControls, readCardFilter } from './card-collection-view.js';
@@ -469,7 +469,9 @@ async function loadHomeStep(useFallback = false) {
     const step = data.steps[0] ?? data.nextRecovery ?? (data.nextLesson && {
       kind: 'lesson', lessonId: data.nextLesson.id,
     });
-    show(step ? studyStep(step, course) ?? homeStep() : { href: '#/progress', label: 'Посмотреть прогресс' });
+    const ending = studyEnding(data.ending, course);
+    show(step ? studyStep(step, course) ?? homeStep() : ending.href
+      ? ending : { href: '#/progress', label: 'Посмотреть прогресс' });
   } catch {
     // The local route remains available while the recommendation cannot be loaded.
   } finally {
@@ -641,9 +643,12 @@ function reviewPage() {
   }
   if (batch) {
     const errors = batch.kind === 'errors';
-    return `${heading('Шаг плана', errors ? 'Повторение ошибок' : 'Повторение карточек',
+    const fresh = batch.kind === 'new';
+    const title = errors ? 'Повторение ошибок' : fresh ? 'Новые карточки' : 'Повторение карточек';
+    return `${heading(fresh ? 'Дополнительная практика' : 'Шаг плана', title,
         `${errors ? 'Заданий' : 'Карточек'} в этом шаге по плану: ${format(batch.limit)}.`)}
-      <a class="text-link" href="#/review">Вся очередь повторения</a>
+      ${route.sessionBudget ? '' : `<a class="text-link" href="${fresh || batch.dueOnly ? '#/today' : '#/review'}">
+        ${fresh || batch.dueOnly ? 'К дневному плану' : 'Вся очередь повторения'}</a>`}
       ${errors ? practice : cards}`;
   }
   return `${senseiBack()}${heading('Тренировка', 'Повторение ошибок',
@@ -904,8 +909,9 @@ function planContent(active) {
       ${active.busy ? 'aria-disabled="true"' : ''}>Загрузить план ещё раз</button>`;
   }
 
-  const { durations, minutes, usedMinutes, remainingMinutes, steps, deferred, nextDueAt, transfers, nextLesson, nextRecovery } = active.data;
+  const { durations, minutes, usedMinutes, remainingMinutes, steps, deferred, nextDueAt, transfers, nextLesson, nextRecovery, ending } = active.data;
   const today = active.page === 'today';
+  const endingView = today && ending ? studyEnding(ending, course) : null;
   const recoveryLink = today && nextRecovery ? studyStep(nextRecovery, course) : null;
   const evolving = steps.some(step => ['foundations', 'diagnostic', 'recovery-check', 'recovery-practice'].includes(step.kind));
   return `${today ? '' : `<section class="plan-budget" aria-labelledby="plan-budget-title">
@@ -928,7 +934,8 @@ function planContent(active) {
       </div></div>
       <p>${escape(step.reason)}</p>
       ${!today || index === 0 ? planStepLink(step, today) : ''}
-    </li>`).join('')}</ol>` : '<p id="plan-steps">На сейчас шагов нет.</p>'}
+    </li>`).join('')}</ol>` : `<p id="plan-steps">${escape(endingView?.text ?? 'На сейчас шагов нет.')}</p>
+      ${endingView?.href ? `<a class="button primary" href="${escape(endingView.href)}" data-today-primary>${escape(endingView.label)}</a>` : ''}`}
     ${evolving ? '<p class="meta">После ответа план дополнится по результату.</p>' : ''}
   </section>
   ${recoveryLink ? `<p id="today-next-recovery">Следующий шаг <a class="text-link" href="${escape(recoveryLink.href)}">${cardText(nextRecovery.title)}</a></p>` : ''}
@@ -1820,12 +1827,13 @@ function readRoute() {
   if (page === 'review') {
     const guidedReview = course.lessons.find(item => item.id === params.get('guided') && guidedLessonIds.has(item.id));
     if (guidedReview) return { page, guidedReview };
-    for (const kind of ['errors', 'cards']) {
+    for (const kind of ['errors', 'cards', 'new']) {
       const value = params.get(kind);
       const limit = Number(value);
       if (/^[1-9]\d*$/u.test(value) && Number.isSafeInteger(limit)) {
         const collectionId = kind === 'cards' ? params.get('collection') : null;
-        return { page, batch: { kind, limit, ...(collectionId ? { collectionId } : {}) } };
+        const dueOnly = kind === 'cards' && params.get('due') === '1';
+        return { page, batch: { kind, limit, ...(collectionId ? { collectionId } : {}), ...(dueOnly ? { dueOnly } : {}) } };
       }
     }
   }
@@ -1922,7 +1930,7 @@ function render(focus = true) {
     foundations: foundationsPage, transfers: foundationsPage, recovery: recoveryPage, 'recovery-practice': recoveryPracticePage,
     phonetics: phoneticsPage, sensei: senseiPage, 'sensei-repair': senseiRepairPage, 'sensei-session': senseiSessionPage };
   const hasGuidedMistakes = Object.values(state?.guide ?? {}).some(guide => guide.mistakes?.length);
-  const exercises = page === 'review' ? !route.guidedReview && batch?.kind !== 'cards' &&
+  const exercises = page === 'review' ? !route.guidedReview && (!batch || batch.kind === 'errors') &&
     (batch || !hasGuidedMistakes || state.pending.length) :
     page === 'diagnostic' || (page === 'lesson' && !route.guided && !route.dialogue && !route.conversation);
   round = exercises ? createRound(page, lesson) : null;
@@ -2694,6 +2702,9 @@ function cardContent(active) {
   const card = cards[0];
   if (active.batch && !card) {
     if (active.batch.collectionId) return '<p>В подборке больше нет карточек к повторению.</p>';
+    if (active.batch.kind === 'new' || active.batch.dueOnly || route.sessionBudget) {
+      return '<p>В этой серии больше нет доступных карточек.</p>';
+    }
     return `<p>Карточек для этого шага больше нет.</p>
       <div class="actions">${button('#/plan', 'К плану занятия')}</div>`;
   }
@@ -2827,7 +2838,11 @@ async function loadCards(active, focusSelector) {
   active.refresh = false;
   try {
     const collection = active.batch?.collectionId;
-    active.data = await request(collection ? 'cards?' + new URLSearchParams({ collectionId: collection }) : 'cards');
+    const params = new URLSearchParams();
+    if (collection) params.set('collectionId', collection);
+    if (active.batch?.kind === 'new') params.set('new', '1');
+    if (active.batch?.dueOnly) params.set('due', '1');
+    active.data = await request('cards' + (params.size ? '?' + params : ''));
     if (active.batch) {
       if (active.cardIds === null) {
         active.cardIds = active.data.cards.filter(card => card.available).slice(0, active.batch.limit).map(card => card.id);
@@ -2984,6 +2999,7 @@ async function handleCards(control) {
       revision: card.revision,
       contentVersion: card.contentVersion,
       activeReviewMs: active.timer?.take(),
+      ...(active.batch?.kind === 'new' ? { newPractice: true } : {}),
     };
   }
   active.timer?.pause();
@@ -3017,7 +3033,7 @@ async function handleCards(control) {
       active.review = null;
       active.correction = null;
       active.undo = null;
-      active.notice = 'Расписание или содержание карточки изменилось.';
+      active.notice = active.batch?.kind === 'new' ? error.message : 'Расписание или содержание карточки изменилось.';
       await loadCards(active, '#card-notice');
       return;
     }

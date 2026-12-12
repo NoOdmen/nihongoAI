@@ -21,7 +21,7 @@ function diagnose(...results) {
 }
 
 function memory(due, fresh, future) {
-  return { supported: true, summary: { due, new: fresh, future, nextDueAt: future ? nextDueAt : null } };
+  return { supported: true, newCardAllowance: 20, summary: { due, new: fresh, future, nextDueAt: future ? nextDueAt : null } };
 }
 
 test('варианты длительности и длительность по умолчанию', () => {
@@ -280,4 +280,40 @@ test('одно задание берётся только из начатого 
   const roomForOneLesson = session(10, { state: progress([[intro.exercises[0], 'lesson', true]]) });
   assert.deepEqual(roomForOneLesson.steps.map(step => [step.kind, step.lessonId]), [['lesson', intro.id]]);
   assert.equal(roomForOneLesson.nextLesson.id, cafe.id);
+});
+
+test('новые карточки после обязательной работы остаются добровольными и учитывают лимит', () => {
+  const state = progress(course.lessons.flatMap(lesson => lesson.exercises.map(question => [question, 'lesson', true])));
+  const input = { course, state, memory: { ...memory(0, 20, 1), newCardAllowance: 2 }, minutes: 20 };
+  for (const mode of ['today', 'session']) {
+    const plan = buildStudyPlan({ ...input, mode });
+    assert.deepEqual(plan.steps, []);
+    assert.equal(plan.usedMinutes, 0);
+    assert.deepEqual([plan.ending.status, plan.ending.step.kind, plan.ending.step.limit, plan.ending.nextAt],
+      ['practice', 'new-cards', 2, nextDueAt]);
+    assert.equal(buildStudyPlan({ ...input, mode, memory: memory(0, 20, 1) }).ending.step.limit, 3);
+    assert.equal(buildStudyPlan({ ...input, mode, memory: { ...input.memory, newCardAllowance: 0 } }).ending.status, 'limit');
+    assert.equal(buildStudyPlan({ ...input, mode, memory: memory(0, 0, 1) }).ending.status, 'waiting');
+    assert.equal(buildStudyPlan({ ...input, mode, memory: memory(0, 0, 0) }).ending.status, 'material');
+  }
+  assert.equal(buildStudyPlan({ ...input, mode: 'session', reviewOnly: true }).ending.status, 'waiting');
+  assert.equal(buildStudyPlan({ ...input, mode: 'session', minutes: 1 }).ending.step.limit, 1);
+});
+
+test('большая задолженность оставляет место для переноса и учебного шага в смешанном занятии', () => {
+  const recoveryStep = { kind: 'recovery-check', skillId: 'grammar', title: 'Проверка', reason: 'Следующий навык.' };
+  const options = { memory: memory(120, 4, 1), recoveryStep, transfers: [{ status: 'due' }] };
+  for (const minutes of [5, 20, 60]) {
+    const plan = session(minutes, options);
+    assert.equal(plan.heavyQueue, true);
+    assert.deepEqual(plan.steps.map(({ kind, minutes }) => [kind, minutes]),
+      [['cards', minutes - 4], ['transfers', 2], ['recovery-check', 2]]);
+    assert.equal(plan.deferred.cards, 124 - minutes);
+    assert.deepEqual(plan.review, { errors: 0, cards: 120, transfers: 1 });
+    const only = session(minutes, { ...options, reviewOnly: true });
+    assert.deepEqual(only.steps.map(({ kind, minutes }) => [kind, minutes]), [['cards', minutes - 2], ['transfers', 2]]);
+    assert.equal(only.deferred.cards, 122 - minutes);
+  }
+  assert.deepEqual(session(5, { ...options, memory: memory(0, 0, 0) }).steps.map(step => step.kind),
+    ['transfers', 'recovery-check']);
 });

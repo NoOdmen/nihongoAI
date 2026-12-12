@@ -86,6 +86,70 @@ test('план адаптируется к диагностике, ошибка�
   }
 });
 
+test('после трёх уроков новые карточки доступны по выбору, а лимит соблюдается при двух запросах', async () => {
+  const data = await mkdtemp(join(tmpdir(), 'nihongo-plan-new-cards-'));
+  const course = loadCourse(join(root, 'public', 'course.json'));
+  let server;
+  const request = async (path, method, body) => {
+    const response = await json(server.url, path, method, body);
+    assert.equal(response.status, 200, JSON.stringify(response.body));
+    return response.body;
+  };
+  try {
+    server = await launch(root, data);
+    const { profileId } = await request('session');
+    for (const [mode, questions] of [['diagnostic', course.diagnostic], ['lesson', course.lessons.flatMap(lesson => lesson.exercises)]]) {
+      for (const { id, answers } of questions) {
+        const { result } = await request('attempts', 'POST', { exerciseId: id, mode, answer: answers[0], requestId: randomUUID() });
+        assert.equal(result.correct, true);
+      }
+    }
+
+    const before = await request('progress/export');
+    const optional = async () => {
+      const today = await request('study-plan?mode=today');
+      const sensei = await request('sensei-session');
+      assert.deepEqual(today.steps, []);
+      assert.deepEqual(sensei.ending, today.ending);
+      assert.equal(today.ending.step.kind, 'new-cards');
+      return today.ending.step.limit;
+    };
+    assert.equal(await optional(), 3);
+    assert.deepEqual(await request('progress/export'), before);
+    await request('learning-entry', 'PUT', { profileId, path: 'beginner', previousLevel: null });
+    assert.equal(await optional(), 3);
+    await request('learning-entry', 'PUT', { profileId, path: 'returning', previousLevel: 'N5' });
+    for (const path of ['study-plan?mode=today', 'sensei-session']) {
+      const planned = await request(path);
+      assert.equal(planned.steps[0].kind, 'recovery-check');
+      assert.equal(planned.steps[0].skillId, 'grammar');
+      assert.equal(planned.ending, undefined);
+    }
+    await request('learning-entry', 'PUT', { profileId, path: 'beginner', previousLevel: null });
+    const { cards } = await request('cards?new=1');
+    assert.equal(cards.length, 3);
+    await request('cards/candidates', 'POST', { requestId: randomUUID(), action: 'set-limit', dailyLimit: 1 });
+    assert.equal(await optional(), 1);
+    assert.equal((await request('cards?new=1')).cards.length, 1);
+    const responses = await Promise.all(cards.slice(0, 2).map(async ({ id, revision, contentVersion }) => {
+      const input = { requestId: randomUUID(), cardId: id, revision, contentVersion, rating: 'good', newPractice: true };
+      return { input, ...await json(server.url, 'cards/review', 'POST', input) };
+    }));
+    assert.deepEqual(responses.map(item => item.status).sort(), [200, 409]);
+    const accepted = responses.find(item => item.status === 200);
+    assert.deepEqual(await request('cards/review', 'POST', accepted.input), accepted.body);
+    assert.equal((await request('cards?new=1')).cards.length, 0);
+    assert.equal((await request('cards?due=1')).cards.length, 0);
+    const closed = await request('study-plan?mode=today');
+    assert.equal(closed.ending.status, 'limit');
+    assert.equal(closed.ending.nextAt, [accepted.body.card.dueAt, closed.transfers.nextDueAt].sort()[0]);
+    assert.equal((await request('progress/export')).memory.reviews.length, 1);
+  } finally {
+    await server?.stop();
+    await rm(data, { force: true, recursive: true, maxRetries: 3 });
+  }
+});
+
 test('Сегодня после очереди продолжает оценку навыка и направляет от ошибки к практике и свежей пробе', async () => {
   const data = await mkdtemp(join(tmpdir(), 'nihongo-plan-recovery-http-'));
   const topicId = 'n5-time-and-polite-verbs';
