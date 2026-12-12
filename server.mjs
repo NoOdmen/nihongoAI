@@ -2598,6 +2598,8 @@ async function localCoverage(request) {
 }
 
 async function localAnnotations(request) {
+  if (hosted) throw new RequestError(501, 'Библиотека доступна в локальном профиле.');
+  const context = attemptContext([progress.profileId(), 'library-annotations']);
   if (request.method === 'GET') {
     const { searchParams } = new URL(request.url, 'http://localhost');
     const sourceId = searchParams.get('sourceId');
@@ -2610,11 +2612,13 @@ async function localAnnotations(request) {
     const pagination = listPage(searchParams, 30);
     const store = await openLocalKnowledge();
     try {
-      if (id === null) return store?.annotationList({ ...pagination, sourceId: sourceId ?? undefined, includeArchived: archived === '1' }) ??
-        { annotations: [], hasMore: false };
+      if (id === null) {
+        const page = store?.annotationList({ ...pagination, sourceId: sourceId ?? undefined, includeArchived: archived === '1' });
+        return { attemptContext: context, ...(page ?? { annotations: [], hasMore: false }) };
+      }
       const result = store?.annotation(id, pagination);
       if (!result) throw new RequestError(404, 'Запись не найдена.');
-      return result;
+      return { attemptContext: context, ...result };
     } finally {
       store?.close();
     }
@@ -2641,6 +2645,9 @@ async function localAnnotations(request) {
     payload = { sourceId, kind, fragmentSha256, position, revision, text, requestId };
   }
 
+  if (body.attemptContext !== context) {
+    throw new RequestError(409, 'Профиль обновился. Загрузите текущую версию записи.', 'stale_session');
+  }
   const store = await openLocalKnowledge();
   try {
     const receipt = action === 'save' ? store?.saveAnnotation(payload) : store?.archiveAnnotation(payload);

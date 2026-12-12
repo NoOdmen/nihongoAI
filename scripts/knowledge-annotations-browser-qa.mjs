@@ -113,9 +113,39 @@ try {
   await button(note, 'Редактировать заметку').click();
   const restoredNote = await mutate(dialog, 'Восстановить заметку');
   assert.deepEqual(restoredNote, { id: created.id, revision: 4, archived: false });
+
+  const pendingText = 'Черновик во время перезапуска.';
+  await field.fill(pendingText);
+  const { port } = new URL(server.url);
+  await server.stop();
+  server = await launch(build, profile, port);
+  const [stale] = await Promise.all([responseForMutation(), button(dialog, 'Сохранить заметку').click()]);
+  assert.equal(stale.status(), 409);
+  assert.equal((await stale.json()).code, 'stale_session');
+  await button(dialog, 'Обновить версию').click();
+  await dialog.getByText('Версия обновлена. Ваш текст остался в поле.', { exact: true }).waitFor();
+  assert.equal(await field.inputValue(), pendingText);
+  const afterRestart = await mutate(dialog, 'Сохранить заметку');
+  assert.deepEqual(afterRestart, { id: created.id, revision: 5, archived: false });
+
+  const annotations = server.url + '/api/library/annotations';
+  const { attemptContext, annotation: { kind, fragmentSha256, position } } =
+    await page.request.get(annotations + '?id=' + created.id).then(response => response.json());
+  const concurrentText = 'Новая версия из второй вкладки.';
+  const concurrent = await page.request.post(annotations, { data: {
+    action: 'save', sourceId, kind, fragmentSha256, position, attemptContext,
+    text: concurrentText, revision: afterRestart.revision, requestId: crypto.randomUUID(),
+  } });
+  assert.equal(concurrent.status(), 200);
+  const [conflict] = await Promise.all([responseForMutation(), button(dialog, 'Архивировать заметку').click()]);
+  assert.equal(conflict.status(), 409);
+  await button(dialog, 'Обновить версию').click();
+  await dialog.getByText('Версия обновлена.', { exact: true }).waitFor();
+  assert.equal(await field.inputValue(), concurrentText);
+
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true);
   assert.deepEqual(errors, []);
-  console.log('Заметки и закладки: точное место, история, сохранение после отзыва, 320 px.');
+  console.log('Заметки и закладки: история, отзыв материала и восстановление черновика после смены запуска, 320 px.');
 } finally {
   if (browser) await browser.close();
   if (server) await server.stop();

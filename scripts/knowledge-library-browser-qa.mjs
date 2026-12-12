@@ -144,8 +144,9 @@ try {
   const { profileId } = await page.request.get(server.url + '/api/session').then(response => response.json());
   const noteText = 'Мой маршрут 駅へ.';
   const second = inspected.fragments[1];
+  const { attemptContext } = await page.request.get(server.url + '/api/library/annotations').then(response => response.json());
   const noteResponse = await page.request.post(server.url + '/api/library/annotations', { data: {
-    action: 'save', sourceId: reviewed.sourceId, fragmentSha256: second.sha256, position: second.position,
+    action: 'save', attemptContext, sourceId: reviewed.sourceId, fragmentSha256: second.sha256, position: second.position,
     text: noteText, kind: 'note', revision: 0, requestId: randomUUID(),
   } });
   assert.equal(noteResponse.status(), 200);
