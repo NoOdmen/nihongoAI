@@ -50,6 +50,11 @@ test('Письменный ответ не штрафуется за незна�
     assert.equal(listing.data.voice, undefined);
     const input = listing.data.exercises.find(exercise => exercise.id === imported.exerciseId);
     const choice = listing.data.exercises.find(exercise => exercise.id !== imported.exerciseId);
+    async function binding(exerciseId) {
+      const { data } = await get('exercises', { sourceId, exerciseId });
+      const [{ version, attemptRevision }] = data.exercises;
+      return { attemptContext: data.attemptContext, attemptRevision, version };
+    }
     assert.equal(input.kind, 'input');
     assert.equal(input.anchor.offset, 1);
     assert.equal(Object.hasOwn(input, 'answers'), false);
@@ -66,7 +71,8 @@ test('Письменный ответ не штрафуется за незна�
     assert.equal((await voice({ 'X-Nihongo-Exercise-Id': choice.id, 'X-Nihongo-Version': choice.version })).status, 404);
     assert.equal((await voice({ 'X-Nihongo-Version': '0'.repeat(64) })).status, 404);
     assert.equal((await voice()).status, 503);
-    const check = { profileId, exerciseId: input.id, version: input.version, requestId: randomUUID(), answer: '駅の前で会いましょう。' };
+    const check = { profileId, exerciseId: input.id, ...await binding(input.id),
+      requestId: randomUUID(), answer: '駅の前で会いましょう。' };
     assert.equal((await answer({ ...check, answer: 'English only', requestId: randomUUID() })).status, 400);
     const correct = await answer(check);
     assert.equal(correct.status, 200);
@@ -76,7 +82,7 @@ test('Письменный ответ не штрафуется за незна�
     assert.deepEqual(await answer(check), correct);
     assert.equal((await answer({ ...check, answer: '駅で会いましょう。' })).status, 409);
     const alternateId = randomUUID();
-    const alternate = await answer({ ...check, answer: '駅で会いましょう。', requestId: alternateId });
+    const alternate = await answer({ ...check, ...await binding(input.id), answer: '駅で会いましょう。', requestId: alternateId });
     assert.equal(alternate.status, 200);
     assert.equal(alternate.data.result.status, 'correct');
     {
@@ -84,7 +90,7 @@ test('Письменный ответ не штрафуется за незна�
       legacy.prepare("UPDATE knowledge_practice_attempts SET result_json = json_remove(result_json, '$.answerMode') WHERE request_id = ?")
         .run(alternateId);
     }
-    const unknown = { ...check, requestId: randomUUID(), answer: '駅のそばでお会いしましょう。' };
+    const unknown = { ...check, ...await binding(input.id), requestId: randomUUID(), answer: '駅のそばでお会いしましょう。' };
     const review = await answer(unknown);
     assert.equal(review.status, 200);
     assert.equal(review.data.result.status, 'review');
@@ -98,7 +104,7 @@ test('Письменный ответ не штрафуется за незна�
     assert.equal(Object.hasOwn(suggestedReview, 'example'), false);
     using reader = new DatabaseSync(join(profile, 'knowledge.sqlite'), { readOnly: true });
     assert.equal(reader.prepare('SELECT count(*) AS count FROM knowledge_practice_attempts').get().count, 3);
-    const choiceResult = await answer({ profileId, exerciseId: choice.id, version: choice.version,
+    const choiceResult = await answer({ profileId, exerciseId: choice.id, ...await binding(choice.id),
       requestId: randomUUID(), answer: 'У станции' });
     assert.equal(choiceResult.status, 200);
     assert.equal(choiceResult.data.result.correct, true);
@@ -170,7 +176,8 @@ test('Письменный ответ не штрафуется за незна�
     const scope = { ...exerciseQuery, version: renewed.version, text: check.answer };
     assert.equal(store.issueLibraryVoiceDraft({ ...scope, version: input.version }), null);
     const expiredDraft = store.issueLibraryVoiceDraft(scope, new Date(Date.now() - 25 * 60 * 60 * 1_000));
-    const newAnswer = extra => answer({ ...check, version: renewed.version, requestId: randomUUID(), ...extra });
+    const newAnswer = async extra => answer({ ...check, ...await binding(extra.exerciseId ?? input.id),
+      requestId: randomUUID(), ...extra });
     assert.equal((await newAnswer({ voiceDraftId: expiredDraft })).data.result.answerMode, 'unknown');
     assert.equal((await newAnswer({ voiceDraftId: 'invalid' })).status, 400);
     assert.equal((await newAnswer({ voiceDraftId: randomUUID(), answerMode: 'dictated' })).data.result.answerMode, 'unknown');
@@ -184,7 +191,7 @@ test('Письменный ответ не штрафуется за незна�
     const [other] = (await get('exercises', { sourceId, exerciseId: otherInput.exerciseId })).data.exercises;
     assert.equal((await newAnswer({ exerciseId: other.id, version: other.version,
       voiceDraftId: recording })).data.result.answerMode, 'unknown');
-    const firstPost = { ...check, version: renewed.version, requestId: randomUUID(), voiceDraftId: recording };
+    const firstPost = { ...check, ...await binding(input.id), requestId: randomUUID(), voiceDraftId: recording };
     const [first, duplicate] = await Promise.all([answer(firstPost), answer(firstPost)]);
     assert.deepEqual(first, duplicate);
     assert.equal(first.data.result.answerMode, 'dictated');
@@ -203,7 +210,7 @@ test('Письменный ответ не штрафуется за незна�
       { mode: 'unknown', correct: 5, incorrect: 0, review: 0 }]);
     await server.stop();
     server = await launch(root, profile);
-    assert.deepEqual(await answer(firstPost), first);
+    assert.deepEqual(await answer({ ...firstPost, ...await binding(input.id) }), first);
   } finally {
     store?.close();
     await Promise.all([server?.stop(), isolated?.stop()]);

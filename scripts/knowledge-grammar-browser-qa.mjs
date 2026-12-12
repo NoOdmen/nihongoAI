@@ -700,13 +700,16 @@ try {
   await candidateRow.waitFor({ state: 'detached' });
   const cardId = candidateId.replace(/^candidate-/u, 'approved-');
   assert.equal((await cards()).filter(card => card.id === cardId).length, 1);
+  const { attemptContext: libraryContext } = await fetch(url + '/api/library/exercises?' + new URLSearchParams({ sourceId }))
+    .then(response => response.json());
+  assert.match(libraryContext, /^[a-f0-9]{64}$/u);
   assert.equal(store.quarantine(sourceId).status, 'quarantined');
   assert.equal((await ask(readingQuestion)).status, 404);
   assert.equal((await cards()).filter(card => card.id === cardId).length, 1);
   assert.equal((await fetch(url + '/api/library?' + new URLSearchParams({ sourceId }))).status, 404);
   assert.deepEqual((await searchResults({})).items, []);
   const denied = await fetch(url + '/api/library/exercises', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(exerciseAttempt) });
+    body: JSON.stringify({ ...exerciseAttempt, attemptContext: libraryContext }) });
   assert.equal(denied.status, 404);
   const revokedFilter = new URLSearchParams({ sourceId, status: 'incorrect', stage: 'initial' });
   await page.goto(historyHref + '?' + revokedFilter);

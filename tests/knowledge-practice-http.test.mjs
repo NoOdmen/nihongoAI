@@ -76,8 +76,10 @@ test('Локальные задания скрывают ключ до отве�
     await assert.rejects(importExercise(file), error => JSON.parse(error.stderr).error === 'exercise_source_unavailable');
     assert.equal((await get({ sourceId })).status, 404);
     assert.equal(reviewed().status, 'reviewed');
-    assert.deepEqual(await get({ sourceId }), {
-      status: 200, data: { profileId: firstProfileId, exercises: [], hasMore: false },
+    const empty = await get({ sourceId });
+    assert.match(empty.data.attemptContext, /^[a-f0-9]{64}$/u);
+    assert.deepEqual(empty, {
+      status: 200, data: { profileId: firstProfileId, attemptContext: empty.data.attemptContext, exercises: [], hasMore: false },
     });
     const imported = await importExercise(file);
     assert.equal(imported.status, 'imported');
@@ -88,7 +90,8 @@ test('Локальные задания скрывают ключ до отве�
     assert.equal(lesson.data.profileId, firstProfileId);
     assert.equal(lesson.data.hasMore, false);
     const [exercise] = lesson.data.exercises;
-    assert.deepEqual(Object.keys(exercise).sort(), ['anchor', 'id', 'options', 'question', 'version']);
+    assert.deepEqual(Object.keys(exercise).sort(), ['anchor', 'attemptRevision', 'id', 'options', 'question', 'version']);
+    assert.equal(exercise.attemptRevision, 0);
     assert.deepEqual(exercise.anchor, { fragmentSha256: fragments[1].sha256,
       position: { kind: 'lines', startLine: 3, endLine: 3 }, offset: 1 });
     assert.deepEqual(exercise.options, definition.options);
@@ -97,7 +100,11 @@ test('Локальные задания скрывают ключ до отве�
     assert.deepEqual((await get({ sourceId, offset: 1, limit: 1 })).data.exercises, []);
 
     const body = { profileId: firstProfileId, exerciseId: exercise.id,
+      attemptContext: lesson.data.attemptContext, attemptRevision: exercise.attemptRevision,
       version: exercise.version, answer: optionB, requestId: randomUUID() };
+    const unbound = await send({ ...body, attemptContext: undefined });
+    assert.equal(unbound.status, 409);
+    assert.equal(unbound.data.code, 'stale_session');
     assert.equal((await send({ ...body, answer: 'Неизвестный вариант' })).status, 400);
     assert.equal((await send({ ...body, version: 'b'.repeat(64) })).status, 409);
     assert.equal(attempts(), 0);
@@ -110,7 +117,15 @@ test('Локальные задания скрывают ключ до отве�
       source: { id: sourceId, displayName: 'Короткий рассказ.txt', ...exercise.anchor } });
     assert.equal(attempts(), 1);
     assert.equal((await send({ ...body, answer: optionA })).status, 409);
-    const correct = await send({ ...body, requestId: randomUUID(), answer: optionA });
+    const staleRevision = await send({ ...body, requestId: randomUUID(), answer: optionA });
+    assert.equal(staleRevision.status, 409);
+    assert.equal(staleRevision.data.code, 'library_exercise_changed');
+    const next = (await get({ sourceId })).data.exercises[0];
+    const revision = { ...body, attemptRevision: next.attemptRevision, answer: optionA };
+    const competitors = [randomUUID(), randomUUID()];
+    const outcomes = await Promise.all(competitors.map(requestId => send({ ...revision, requestId })));
+    assert.deepEqual(outcomes.map(outcome => outcome.status).sort(), [200, 409]);
+    const correct = outcomes.find(outcome => outcome.status === 200);
     assert.equal(correct.status, 200);
     assert.equal(correct.data.result.correct, true);
     assert.equal(attempts(), 2);
@@ -123,20 +138,26 @@ test('Локальные задания скрывают ключ до отве�
     await server.stop();
     server = await launch(root, profile, previousPort);
     assert.equal(await profileId(server), firstProfileId);
-    assert.deepEqual(await send(body), wrong);
+    const staleContext = await send(body);
+    assert.equal(staleContext.status, 409);
+    assert.equal(staleContext.data.code, 'stale_session');
+    const renewedContext = (await get({ sourceId })).data.attemptContext;
+    const originalReceipt = { ...body, attemptContext: renewedContext };
+    assert.deepEqual(await send(originalReceipt), wrong);
 
     assert.equal(store.quarantine(sourceId).status, 'quarantined');
     assert.equal((await get({ sourceId })).status, 404);
-    const revoked = await send(body);
+    const revoked = await send(originalReceipt);
     assert.equal(revoked.status, 404);
     assert.deepEqual(Object.keys(revoked.data), ['error']);
     assert.equal(reviewed().status, 'reviewed');
     const replacement = (await get({ sourceId })).data.exercises[0];
     assert.equal(replacement.id, exercise.id);
     assert.notEqual(replacement.version, exercise.version);
-    assert.equal((await send(body)).status, 409);
+    assert.equal((await send(originalReceipt)).status, 409);
     assert.equal(attempts(), 2);
-    assert.equal((await send({ ...body, version: replacement.version, requestId: randomUUID() })).status, 200);
+    assert.equal((await send({ ...originalReceipt, version: replacement.version,
+      attemptRevision: replacement.attemptRevision, requestId: randomUUID() })).status, 200);
     assert.equal(attempts(), 3);
   } finally {
     store?.close();

@@ -5583,7 +5583,8 @@ function exercisePending(profileId) {
 }
 
 function exerciseRequestKey(active, exercise) {
-  return JSON.stringify([active.sourceId, exercise.id, exercise.version, active.exerciseAfter, active.exerciseAttempt]);
+  return JSON.stringify([active.sourceId, exercise.id, exercise.version, exercise.attemptContext,
+    active.exerciseAfter, active.exerciseAttempt]);
 }
 
 function exerciseAnchorHref(active, anchor, exercise) {
@@ -5753,6 +5754,11 @@ async function loadLibraryExercises(active, append = false) {
       hideUnverifiedExercises(active, 'Локальный профиль изменился. Откройте задания заново.', '#library-exercises-error');
       return;
     }
+    if (typeof data.attemptContext !== 'string' || !Array.isArray(data.exercises) ||
+        data.exercises.some(item => !Number.isSafeInteger(item?.attemptRevision) || item.attemptRevision < 0)) {
+      throw new Error('В заданиях нет ревизии для отправки ответа.');
+    }
+    for (const exercise of data.exercises) exercise.attemptContext = data.attemptContext;
     if (active.exerciseId && active.anchorSha256 !== undefined) {
       const [exercise] = data.exercises;
       const [fragment] = active.items;
@@ -5850,6 +5856,7 @@ async function answerLibraryExercise(active, exercise, answer) {
   if (!pending) {
     const voiceDraftId = written ? active.exercises.voiceDrafts?.get(key) : undefined;
     pending = { payload: { profileId: active.profileId, exerciseId: exercise.id, version: exercise.version,
+      attemptContext: exercise.attemptContext, attemptRevision: exercise.attemptRevision,
       answer, requestId: crypto.randomUUID(),
       ...(voiceDraftId ? { voiceDraftId } : {}),
       ...(active.exerciseAfter !== undefined ? { after: active.exerciseAfter } : {}) } };
@@ -5872,13 +5879,15 @@ async function answerLibraryExercise(active, exercise, answer) {
     const result = data?.result;
     if (data?.profileId !== active.profileId || result?.exerciseId !== exercise.id || result.version !== exercise.version ||
         result.source?.id !== active.sourceId || result.source?.fragmentSha256 !== exercise.anchor.fragmentSha256 ||
-        result.source.offset !== exercise.anchor.offset ||
+        result.source.offset !== exercise.anchor.offset || !Number.isSafeInteger(data.attemptRevision) ||
+        data.attemptRevision < 1 ||
         (written && (result.kind !== 'input' || !['correct', 'review'].includes(result.status)))) {
       if (current()) hideUnverifiedExercises(active, 'Не удалось подтвердить профиль или версию задания.', '#library-exercises-error');
       return;
     }
     if (current()) {
       requests.delete(key);
+      exercise.attemptRevision = data.attemptRevision;
       exercise.result = result;
       focus = selector + ' .library-exercise-result';
       void refreshLibraryPreparation(active, exercise);

@@ -2449,14 +2449,16 @@ async function localLibraryExercises(request) {
       const result = store?.practiceExercises(sourceId, { ...pagination, exerciseId, version, after, attempt });
       if (!result) throw unavailable();
       const voice = voiceAvailability.transcription && attempt === undefined && result.exercises.some(item => item.kind === 'input');
-      return { profileId: progress.profileId(), ...result, ...(voice ? { voice: voiceAvailability } : {}) };
+      const profileId = progress.profileId();
+      return { profileId, attemptContext: attemptContext([profileId, 'library-exercises']),
+        ...result, ...(voice ? { voice: voiceAvailability } : {}) };
     } finally {
       store?.close();
     }
   }
 
   const body = await readJson(request, 8 * 1024);
-  const { profileId, exerciseId, version, requestId, answer, after, voiceDraftId } = body ?? {};
+  const { profileId, exerciseId, version, requestId, answer, after, voiceDraftId, attemptRevision } = body ?? {};
   if (!isCardText(profileId, 128) || !profileId || typeof exerciseId !== 'string' || !exerciseIdPattern.test(exerciseId) ||
       typeof version !== 'string' || !fragmentDigest.test(version) || !isUuid(requestId) ||
       !isCardText(answer, 240) || !answer.trim() || (after !== undefined && !isUuid(after)) ||
@@ -2465,12 +2467,17 @@ async function localLibraryExercises(request) {
   }
   const store = await openLocalKnowledge();
   try {
-    if (profileId !== progress.profileId()) throw new RequestError(409, 'Открыт другой локальный профиль.');
-    const outcome = store?.checkPracticeExercise({ exerciseId, version, requestId, answer, after, voiceDraftId });
+    if (profileId !== progress.profileId()) throw new RequestError(409, 'Открыт другой локальный профиль.', 'profile_changed');
+    if (body.attemptContext !== attemptContext([profileId, 'library-exercises']) || !isCardRevision(attemptRevision)) {
+      throw new RequestError(409, 'Загрузите задания библиотеки ещё раз перед ответом.', 'stale_session');
+    }
+    const outcome = store?.checkPracticeExercise({ exerciseId, version, requestId, answer, after, voiceDraftId, attemptRevision });
     if (!outcome || outcome.status === 'unavailable') throw unavailable();
-    if (outcome.status === 'conflict') throw new RequestError(409, 'Задание или отправленный ответ изменились. Обновите список.');
+    if (outcome.status === 'conflict') {
+      throw new RequestError(409, 'Задание или отправленный ответ изменились. Обновите список.', 'library_exercise_changed');
+    }
     if (outcome.status !== 'ok') throw new RequestError(400, 'Проверьте формат ответа в задании.');
-    return { profileId, result: outcome.result };
+    return { profileId, result: outcome.result, attemptRevision: outcome.attemptRevision };
   } finally {
     store?.close();
   }
