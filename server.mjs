@@ -10,9 +10,10 @@ import { coverageTopicSkills } from './lib/course-coverage.mjs';
 import { particlePracticeVersion } from './lib/particle-practice.mjs';
 import { createLessonPreparation } from './lib/lesson-preparation.mjs';
 import { hasRecoveryWorkBeforePreparation, withCoursePreparation } from './lib/course-preparation.mjs';
+import { withCoursePractice } from './lib/course-practice.mjs';
 import { preparationOrigin } from './public/sensei-session.js';
 import { advanceWishes, initialWishes, wishesTopic, wishesVersion, wishesView,
-  advanceRequests, initialRequests, requestsTopic, requestsVersion, requestsView } from './lib/wishes.mjs';
+  advanceRequests, hasFreshFinal, initialRequests, requestsTopic, requestsVersion, requestsView } from './lib/wishes.mjs';
 import { applyRecoveryAction, publicRecoverySummary, recoveryKanaQuestionRevealId,
   recoveryProbeEligibility, recoveryView, selectRecoveryKanaFollowUp } from './lib/recovery-flow.mjs';
 import { gradeRecoveryPractice, publicRecoveryPractice, recoveryPracticeKey } from './lib/recovery-practice.mjs';
@@ -977,30 +978,57 @@ function coursePreparationFor(topicId) {
       ? origin.split('?')[0].split('/').at(-1) : undefined };
 }
 
-function hasCourseWorkBeforePreparation(topicId, lesson) {
-  const saved = progress.wishes.get(topicId).state;
-  if (saved?.step && saved.step !== 'intro') return true;
-
+function courseWorkSince(topicId, lesson, afterGrammar = false) {
   const atOrAfter = id => {
     const position = courseTopicPosition(id);
     return position?.kind === 'goal' && position.lesson >= lesson;
   };
   const states = [...recoverySkills.keys()].map(skillId => progress.recoveryProgress?.getLatest(skillId)?.state);
   if (hasRecoveryWorkBeforePreparation(states, atOrAfter)) return true;
-  // Match by stable block ID so attempts on older editions still keep their place.
+  // Stable IDs on older editions still indicate that this learner went further.
   const history = progress.recoveryPracticeProgress?.exportHistory();
-  return history?.attempts.some(({ blockId }) => atOrAfter(
-    (recoveryPractice.blocks.get(blockId) ?? recoveryVariants.byId.get(blockId)?.base)?.topicId,
-  )) ?? false;
+  const alreadyStarted = ({ blockId }) => {
+    const block = recoveryPractice.blocks.get(blockId) ?? recoveryVariants.byId.get(blockId)?.base;
+    if (afterGrammar && block?.topicId === topicId && block.skillId === 'grammar') return false;
+    return atOrAfter(block?.topicId);
+  };
+  return Boolean(history?.attempts.some(alreadyStarted) || history?.guidedInputs?.some(alreadyStarted));
+}
+
+function coursePracticeFor(topicId) {
+  const engine = deepLessons.get(topicId);
+  if (!engine || !progress.wishes) return;
+  const saved = progress.wishes.get(topicId).state;
+  const view = engine.view(engine.bank, saved);
+  if (!view) return;
+  const finals = saved?.runs?.filter(run => run.mode === 'test') ?? [];
+  const failedFinal = finals.at(-1)?.passed === false;
+  return { page: engine.page, view, failedFinal, canRetryFinal: failedFinal && hasFreshFinal(engine.bank, saved) };
 }
 
 function prepareCourseStep(step, automaticCourse) {
-  return withCoursePreparation(step, {
-    automaticCourse,
-    positionFor: courseTopicPosition,
-    firstBlockFor: topicId => recoveryTransfers.byTopic.get(topicId)?.requiredBlocks[0]?.id,
-    preparationFor: coursePreparationFor,
-    hasEarlierWork: hasCourseWorkBeforePreparation,
+  if (!automaticCourse || !progress.wishes) return step;
+  const firstBlockFor = id => recoveryTransfers.byTopic.get(id)?.requiredBlocks[0]?.id;
+  const prepared = withCoursePreparation(step, {
+    automaticCourse, firstBlockFor, positionFor: courseTopicPosition, preparationFor: coursePreparationFor,
+    hasEarlierWork(topicId, lesson) {
+      const saved = progress.wishes.get(topicId).state;
+      return Boolean(saved?.step && saved.step !== 'intro') || courseWorkSince(topicId, lesson);
+    },
+  });
+  return withCoursePractice(prepared, {
+    automaticCourse, firstBlockFor, practiceFor: coursePracticeFor,
+    previousBlockFor(topicId, blockId) {
+      const blocks = recoveryTransfers.byTopic.get(topicId)?.requiredBlocks;
+      const previous = blocks?.[blocks.findIndex(block => block.id === blockId) - 1];
+      if (previous && progress.recoveryPracticeProgress?.passed(previous)) {
+        return { ...previous, topicId, status: 'correct' };
+      }
+    },
+    hasLaterWork(topicId) {
+      const position = courseTopicPosition(topicId);
+      return position?.kind !== 'goal' || courseWorkSince(topicId, position.lesson, true);
+    },
   });
 }
 
@@ -2334,6 +2362,12 @@ async function localRecoveryPractice(request) {
   const position = steps.findIndex(item => item.id === base.id);
   const next = steps.slice(position + 1).find(item => !store.passed(item));
   const nextBlock = position < 0 ? null : recoveryPractice.blocks.get(next?.id);
+  let connected;
+  if (nextBlock && base.skillId === 'grammar' && deepLessons.has(base.topicId) && store.passed(base) &&
+      progress.learningEntry?.()?.path === 'beginner') {
+    const assigned = assignedTransitionStep();
+    if (assigned?.blockId === nextBlock.id) connected = prepareCourseStep(assigned, true);
+  }
   const isMedia = block.skillId === 'listening' || block.skillId === 'speaking';
   const fallback = position >= 0 && isMedia && !nextBlock
     ? activeRecoveryCourseStep(progress.snapshot(), progress.learningEntry?.(), true) : null;
@@ -2360,7 +2394,8 @@ async function localRecoveryPractice(request) {
     ...(delayedCheck ? { delayedCheck: { topicId: delayed.topicId,
       requiredSkills: delayed.requiredBlocks.map(({ skillId }) => skillId), ...delayedCheck } } : {}),
     ...(position >= 0 ? { route: { position: position + 1, total: steps.length,
-      ...(nextBlock ? { next: { id: nextBlock.id, title: nextBlock.title } } : {}),
+      ...(nextBlock ? { next: { id: nextBlock.id, title: nextBlock.title,
+        ...(connected?.practice && { step: connected }) } } : {}),
       ...(position === courseRoute.written.length - 1 ? { lastWritten: true } : {}),
       ...(skipBlock ? { skip: { id: skipBlock.id, title: skipBlock.title,
         ...(skipStep?.preparation && { step: skipStep }) } } : {}),

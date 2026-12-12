@@ -40,9 +40,10 @@ export function wishesLink(style = 'outline', topicId = wishesTopicId, sessionRe
   return `<a class="button ${style}" href="${href.replaceAll('&', '&amp;')}">Углублённая практика по теме</a>`;
 }
 
-export function practicePanels(data, escape, pendingOnly = false, budget) {
+export function practicePanels(data, escape, pendingOnly = false, budget, hiddenPage) {
   return [...lessons.values()].map(({ page }) => {
     const plan = data?.[page];
+    if (page === hiddenPage && plan?.action !== 'delayed') return '';
     if (pendingOnly && !['resume', 'delayed'].includes(plan?.action)) return '';
     return practicePanel(page, plan, escape, budget);
   }).join('');
@@ -73,7 +74,7 @@ function validView(data, version) {
     (data.step !== 'feedback' || Object.hasOwn(feedbackLabels, data.feedback?.status));
 }
 
-export function mountWishes(root, { profileId, sessionContext, refreshSession, request, escape, budget, topicId = wishesTopicId }) {
+export function mountWishes(root, { profileId, sessionContext, refreshSession, request, escape, budget, preparationReturn, topicId = wishesTopicId }) {
   const { page, version, level } = lessons.get(topicId);
   const related = href => budget ? withSenseiBudget(href, { ...budget, step: undefined }) : href;
   const reading = related('#/recovery/reading?level=' + level + '&topic=' + topicId);
@@ -199,7 +200,7 @@ export function mountWishes(root, { profileId, sessionContext, refreshSession, r
       question?.skillId === 'listening' || question?.section === 'listening' || Boolean(question?.audio));
     root.setAttribute('aria-busy', String(busy));
     root.innerHTML = `${header}
-      ${step === 'intro' || step === 'summary' ? lessonVocabulary(topicId, escape, budget && related('#/' + page)) : ''}
+      ${step === 'intro' || step === 'summary' ? lessonVocabulary(topicId, escape, preparationReturn ?? (budget && related('#/' + page))) : ''}
       ${question && ['question', 'feedback'].includes(step) ? questionContent(question) : ''}
       ${step === 'feedback' ? feedbackContent(feedback) : ''}
       ${step === 'summary' ? summary(view) : ''}
