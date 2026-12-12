@@ -115,6 +115,25 @@ test('при пройденных уроках и отсутствии памя�
   assert.deepEqual(buildStudyPlan({ course, state, memory: null, minutes: 120 }), plan);
 });
 
+test('дополнительный шаблон появляется после обязательных шагов и новых карточек', () => {
+  const state = progress([
+    ...diagnose(true, true, true),
+    ...course.lessons.flatMap(lesson => lesson.exercises.map(question => [question, 'lesson', true])),
+  ]);
+  const recoveryStep = { kind: 'recovery-practice', action: 'variation', blockId: 'practice-variant',
+    title: 'Встреча', reason: 'Дополнительная практика' };
+  const options = { course, state, recoveryStep, minutes: 20, mode: 'today' };
+  const empty = buildStudyPlan(options);
+  assert.deepEqual(empty.steps, []);
+  assert.deepEqual(empty.ending, { status: 'practice', nextAt: null, step: { ...recoveryStep, minutes: 2 } });
+  assert.equal(buildStudyPlan({ ...options, reviewOnly: true }).ending.status, 'waiting');
+  assert.equal(buildStudyPlan({ ...options, memory: memory(0, 3, 0) }).ending.step.kind, 'new-cards');
+  assert.deepEqual(buildStudyPlan({ ...options, transfers: [{ status: 'due' }] }).steps.map(step => step.kind), ['transfers']);
+  const unfinished = buildStudyPlan({ ...options, state: progress(diagnose(true, true, true)) });
+  assert.ok(unfinished.steps.some(step => step.kind === 'lesson'));
+  assert.equal(unfinished.ending, undefined);
+});
+
 test('Сегодня ставит ошибки и наступившие сроки перед переносом и уроком', () => {
   const [intro, cafe] = course.lessons;
   const rows = intro.exercises.map(question => [question, 'lesson', true]);

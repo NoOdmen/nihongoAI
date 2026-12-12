@@ -28,6 +28,7 @@ const files = [
   ...recoveryVoiceFiles.map(file => 'knowledge/' + file),
   'lib/recovery-speaking.mjs',
   'lib/recovery-practice.mjs', 'lib/recovery-practice-progress.mjs',
+  'lib/recovery-practice-variants.mjs',
   'lib/recovery-transfer.mjs', 'lib/recovery-transfer-progress.mjs',
   ...recoveryTransferFiles.map(file => 'knowledge/' + file),
   'lib/recovery-prerequisites.mjs', 'knowledge/recovery-prerequisites.json',

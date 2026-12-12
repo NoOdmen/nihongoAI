@@ -22,7 +22,9 @@ export function mountRecoveryPractice(root, { blockId, showExample, fromCourse, 
   function question(exercise) {
     const prompt = `<h3 id="recovery-practice-focus" tabindex="-1">Новое задание</h3>
       <p class="question-prompt" id="recovery-practice-prompt">${escape(exercise.prompt)}</p>`;
-    const skip = `<a class="button outline" href="#/recovery/${encodeURIComponent(view.data.block.skillId)}">Пропустить</a>`;
+    const skillHref = '#/recovery/' + encodeURIComponent(view.data.block.skillId);
+    const skipHref = view.data.variants?.baseId ? sessionReturn?.() ?? (fromCourse ? '#/today' : skillHref) : skillHref;
+    const skip = `<a class="button outline" href="${escape(skipHref)}">Пропустить</a>`;
     const textPractice = recoveryTextPractice(view.data.textAlternative);
     if (view.data.block.skillId === 'speaking' || exercise.spoken) return `${prompt}${speakingNote}
       ${view.pending ? '' : `<div class="recovery-speaking"></div><div class="actions">${skip}${textPractice}</div>`}`;
@@ -101,26 +103,29 @@ export function mountRecoveryPractice(root, { blockId, showExample, fromCourse, 
   }
 
   function result(data) {
-    const { feedback, reviews } = data;
+    const { feedback, reviews, variants } = data;
     const { audio } = data.block.exercise;
-    const recheck = feedback.status === 'correct' ? data.recheck : null;
+    const recheck = feedback.status === 'correct' || variants?.baseId ? data.recheck : null;
     const canCheck = recheck && (recheck.active || recheck.remaining > 0);
     const skillHref = '#/recovery/' + encodeURIComponent(data.block.skillId);
     const topicHref = canCheck ? skillHref + '?' + new URLSearchParams({ level: recheck.level, topic: recheck.id }) : null;
     const nextBlock = data.route?.next;
-    const nextHref = nextBlock ? '#/recovery-practice/' + encodeURIComponent(nextBlock.id) +
-      (fromCourse ? '?from=course' : '') : null;
+    const practiceHref = id => '#/recovery-practice/' + encodeURIComponent(id) + (fromCourse ? '?from=course' : '');
+    const nextHref = nextBlock ? practiceHref(nextBlock.id) : null;
+    const extraLink = variants?.nextId ? `<a class="button outline" href="${practiceHref(variants.nextId)}">Дай ещё упражнение</a>` : '';
+    const baseLink = variants?.baseId ? `<a class="button outline" href="${practiceHref(variants.baseId)}">К основному упражнению</a>` : '';
     function courseActions() {
-      const completed = feedback.status === 'correct';
+      const completed = variants?.basePassed ?? feedback.status === 'correct';
       const href = sessionReturn ? sessionReturn() : completed && nextHref ? nextHref : '#/today';
       const label = sessionReturn ? 'К занятию Sensei' : completed && nextHref ? 'Дальше · ' + nextBlock.title : 'К дневному плану';
       return `<div class="actions">
-          ${!completed ? '<button class="button primary" type="button" data-practice-action="start">Попробовать ещё раз</button>' : ''}
+          ${!completed && !variants?.baseId ? '<button class="button primary" type="button" data-practice-action="start">Попробовать ещё раз</button>' : ''}
           <a class="button ${completed ? 'primary' : 'outline'}" href="${escape(href)}">${escape(label)}</a>
+          ${baseLink}${extraLink}
           <button class="button outline" type="button" data-practice-action="learn">К объяснению</button>
         </div>`;
     }
-    const nextPrimary = nextHref && feedback.status === 'correct';
+    const nextPrimary = nextHref && (variants?.basePassed ?? feedback.status === 'correct');
     return `<div class="feedback${feedback.status === 'incorrect' ? ' incorrect' : ''}" id="recovery-practice-focus" tabindex="-1">
         <p class="feedback-title">${feedbackLabels[feedback.status]}</p>
         ${data.block.skillId === 'speaking' ? speakingNote : ''}
@@ -129,6 +134,7 @@ export function mountRecoveryPractice(root, { blockId, showExample, fromCourse, 
         ${feedback.explanation ? `<p>${escape(feedback.explanation)}</p>` : ''}
         ${feedback.status === 'review' ? '<p>Этот вариант пока не оценён. Ответ сохранён без штрафа.</p>' : ''}
         ${feedbackSource(feedback.source)}
+        ${variants?.baseId ? `<p class="meta">Авторский шаблон NihongoAI · ${escape(data.block.version)}</p>` : ''}
       </div>
       ${reviews.length ? `<details class="recovery-topics">
         <summary>Ответы на разбор</summary>
@@ -137,10 +143,13 @@ export function mountRecoveryPractice(root, { blockId, showExample, fromCourse, 
       </details>` : ''}
       ${delayedCheckNotice(data.delayedCheck, feedback)}
       ${recheck && !canCheck ? '<p class="meta">Свежие задания по этой теме закончились.</p>' : ''}
+      ${variants?.exhausted ? '<p class="meta">Все дополнительные упражнения этого блока уже открыты.</p>' : ''}
       ${fromCourse ? courseActions() : `<div class="actions">
+        ${variants?.baseId && sessionReturn ? `<a class="button outline" href="${escape(sessionReturn())}">К занятию Sensei</a>` : ''}
         ${nextHref ? `<a class="button ${nextPrimary ? 'primary' : 'outline'}" href="${nextHref}">Дальше · ${escape(nextBlock.title)}</a>` : ''}
         ${topicHref ? `<a class="button ${nextPrimary ? 'outline' : 'primary'}" href="${escape(topicHref)}">${recheck.active ? 'Продолжить проверку темы' : 'Проверить тему самостоятельно'}</a>` : ''}
         <a class="button ${topicHref || nextHref ? 'outline' : 'primary'}" href="${skillHref}">К оценке навыка</a>
+        ${baseLink}${extraLink}
         <button class="button outline" type="button" data-practice-action="start">Попробовать ещё раз</button>
         <button class="button outline" type="button" data-practice-action="learn">К объяснению</button>
       </div>`}`;
@@ -235,6 +244,14 @@ export function mountRecoveryPractice(root, { blockId, showExample, fromCourse, 
         route.position < 1 || route.position > route.total ||
         route.next && (typeof route.next.id !== 'string' || typeof route.next.title !== 'string'))) {
       throw new Error('Сервер вернул неполные данные последовательности блоков.');
+    }
+    const { variants } = data;
+    const validBlockId = id => typeof id === 'string' && /^[a-z][a-z0-9-]+$/u.test(id);
+    if (variants != null && (typeof variants.exhausted !== 'boolean' ||
+        variants.nextId !== undefined && !validBlockId(variants.nextId) ||
+        variants.baseId !== undefined && (!validBlockId(variants.baseId) || typeof variants.basePassed !== 'boolean' ||
+          typeof variants.seed !== 'string' || !/^[a-f0-9]{12}$/u.test(variants.seed)))) {
+      throw new Error('Сервер вернул неполные данные дополнительных упражнений.');
     }
     return data;
   }

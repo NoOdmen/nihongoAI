@@ -72,7 +72,7 @@ async function assertReview() {
 
 try {
   execFileSync(process.execPath, [join(root, 'scripts', 'build.mjs'), build], { stdio: 'inherit' });
-  server = await launch(build, profile);
+  server = await launch(build, profile, '0', 'local');
   browser = await chromium.launch({ executablePath: process.env.NIHONGO_BROWSER, headless: true });
   page = await browser.newPage({ viewport: { width: 320, height: 844 } });
   page.setDefaultTimeout(15000);
@@ -181,7 +181,9 @@ try {
   await area().getByRole('link', { name: 'К оценке навыка', exact: true }).click();
   await page.waitForURL(url => url.hash === '#/recovery/writing');
   await page.locator('#recovery-step').filter({ hasText: diagnosticsBefore.title }).waitFor();
-  assert.deepEqual(await api('recovery?skill=writing'), diagnosticsBefore);
+  const diagnosticsRestored = await api('recovery?skill=writing');
+  assert.notEqual(diagnosticsRestored.attemptContext, diagnosticsBefore.attemptContext);
+  assert.deepEqual(diagnosticsRestored, { ...diagnosticsBefore, attemptContext: diagnosticsRestored.attemptContext });
 
   await page.setViewportSize({ width: 320, height: 844 });
   const locationBlock = locationCatalogue.blocks[0];
@@ -254,6 +256,47 @@ try {
   assert.deepEqual(afterPilot.memory, savedProgress.memory);
   assert.deepEqual(afterPilot.recoveryPractice.attempts.slice(-4).map(({ status }) => status),
     ['correct', 'correct', 'review', 'correct']);
+  const extra = () => area().getByRole('link', { name: 'Дай ещё упражнение', exact: true });
+  const n5Path = '#/recovery-practice/practice-core-meeting-invitation';
+  await page.goto(server.url + '/' + n5Path);
+  await button('Попробовать').press('Enter');
+  await area().getByRole('radio', { name: '会いましょう', exact: true }).check();
+  await button('Проверить ответ').press('Enter');
+  for (const [basePath, answers] of [
+    [n5Path, [/^(二時に店の前|四時に学校の前)で会いましょう。$/u, /^どこで$/u]],
+    [n4Path, [/^(使わない|見ない)$/u, /^予定だった$/u]],
+  ]) {
+    await page.goto(server.url + '/' + basePath);
+    await area().getByRole('link', { name: 'Проверить тему самостоятельно', exact: true }).waitFor();
+    for (const answer of answers) {
+      await extra().press('Enter');
+      await button('Попробовать').press('Enter');
+      const variantHash = new URL(page.url()).hash;
+      const question = await area().locator('#recovery-practice-prompt').textContent();
+      assert.equal(await feedback().count(), 0);
+      await assertNoOverflow();
+      if (answer === answers[0]) {
+        const desktop = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+        try {
+          await desktop.goto(server.url + '/' + variantHash);
+          await desktop.getByRole('button', { name: 'Попробовать', exact: true }).press('Enter');
+          await desktop.getByText(question, { exact: true }).waitFor();
+        } finally {
+          await desktop.close();
+        }
+      }
+      await page.reload();
+      await button('Попробовать').press('Enter');
+      await area().getByText(question, { exact: true }).waitFor();
+      await area().getByRole('radio', { name: answer }).check();
+      await button('Проверить ответ').press('Enter');
+      await feedback().getByText('Верно', { exact: true }).waitFor();
+      await area().getByRole('link', { name: 'К основному упражнению', exact: true }).waitFor();
+    }
+    await area().getByText('Все дополнительные упражнения этого блока уже открыты.').waitFor();
+    assert.equal(await extra().count(), 0);
+  }
+  assert.deepEqual((await api('progress/export')).recovery, savedProgress.recovery);
   await page.goto(server.url + '/' + n4Path);
   await area().getByRole('link', { name: 'Проверить тему самостоятельно', exact: true }).press('Enter');
   await page.locator('.recovery-panel').getByRole('button', { name: 'Проверить эту тему', exact: true }).press('Enter');
@@ -282,7 +325,7 @@ try {
     const recorded = database.prepare("UPDATE recovery_practice_attempts SET created_at = ? WHERE block_id = ? AND status = 'correct'");
     for (const item of pilot) assert.equal(recorded.run(old, item.id).changes, 1);
   }
-  server = await launch(build, profile, port);
+  server = await launch(build, profile, port, 'local');
   await page.goto(server.url + '/#/recovery-practice/' + pilot.at(-1).id);
   await area().getByRole('link', { name: 'Открыть отложенную проверку', exact: true }).press('Enter');
   const exercise = page.locator('#transfer-practice');
@@ -301,7 +344,7 @@ try {
   assert.deepEqual(afterTransfer.memory, savedProgress.memory);
   await assertNoOverflow();
   assert.deepEqual(errors, []);
-  console.log('Проверены практика N5, три блока N4, свежая проба и самостоятельное закрытие проверки через 72 часа.');
+  console.log('Проверены практика N5, три блока N4, варианты обоих пилотов, свежая проба и самостоятельная проверка через 72 часа.');
 } finally {
   await browser?.close();
   await server?.stop();

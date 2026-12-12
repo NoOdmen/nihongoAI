@@ -33,8 +33,9 @@ function fixture() {
   }]));
   const results = new Map();
   const getPractice = block => results.get(block.id + '/' + block.version) ?? null;
-  const run = voiceAvailable => selectRecoveryNextStep({
+  const run = (voiceAvailable, getVariation) => selectRecoveryNextStep({
     bank: { topics, questions }, skills, getProgress: skill => snapshots.get(skill), practice, getPractice, voiceAvailable,
+    getVariation,
   });
   const answer = (id, at, fields) => {
     const { skillId, topicId, level } = questions.get(id);
@@ -107,4 +108,21 @@ test('falls back to the first generally unassessed eligible skill, then returns 
   snapshots.get('listening').assessed = true;
   assert.equal(run(false), null);
   assert.equal(run(true).skillId, 'speaking');
+});
+
+test('предлагает дополнительную практику только после статической и при отсутствии свежей пробы и других шагов', () => {
+  const { run, answer, results, snapshots } = fixture();
+  const extra = () => ({ id: 'authored-variant', title: 'Встреча' });
+  answer('first:grammar-1', early);
+  assert.equal(run(false, extra).blockId, 'first:grammar');
+  results.set('first:grammar/v2', { status: 'correct', createdAt: middle });
+  assert.equal(run(false, extra).action, 'recheck');
+  snapshots.get('grammar').reviewedIds.add('first:grammar-2');
+  assert.deepEqual(action(run(false, extra)), {
+    kind: 'recovery-practice', action: 'variation', blockId: 'authored-variant', title: 'Встреча',
+  });
+  snapshots.get('writing').assessed = false;
+  assert.equal(run(false, extra).action, 'start');
+  snapshots.get('writing').assessed = true;
+  assert.equal(run(false, () => undefined), null);
 });

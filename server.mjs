@@ -9,6 +9,7 @@ import { grade, publicCourse } from './lib/course.mjs';
 import { coverageTopicSkills } from './lib/course-coverage.mjs';
 import { applyRecoveryAction, recoveryView } from './lib/recovery-flow.mjs';
 import { gradeRecoveryPractice, publicRecoveryPractice, recoveryPracticeKey } from './lib/recovery-practice.mjs';
+import { loadRecoveryPracticeVariants, nextRecoveryPracticeVariant } from './lib/recovery-practice-variants.mjs';
 import { selectCourseContinuation, selectRecoveryNextStep } from './lib/recovery-next-step.mjs';
 import { publicRecoveryTransfer } from './lib/recovery-transfer.mjs';
 import { confirmsTopic, recentTopicProbes, supportingRecoveryPractice } from './lib/recovery-prerequisites.mjs';
@@ -715,14 +716,18 @@ function planFromState(state, minutes, mode, reviewOnly) {
     recoveryStep, reviewOnly, guidedLessonIds: [...lessonRoutes.keys()] });
 }
 
+const recoveryVariants = loadRecoveryPracticeVariants(recoveryPractice);
+
 function nextRecoveryStep(previousLevel) {
   const diagnostics = progress.recoveryProgress;
   const practice = progress.recoveryPracticeProgress;
   if (!diagnostics || !practice) return undefined;
+  const latest = block => practice.latest(block.id, block.version);
   return selectRecoveryNextStep({
     bank: recoveryBank, skills: recoverySkills, practice: recoveryPractice.byTopicSkill,
     voiceAvailable: voiceAvailability.transcription,
-    getPractice: block => practice.latest(block.id, block.version),
+    getPractice: latest,
+    getVariation: block => nextRecoveryPracticeVariant(recoveryVariants, block, latest),
     getProgress: skillId => {
       const current = diagnostics.getLatest(skillId);
       const { state } = current ?? {};
@@ -1638,8 +1643,16 @@ async function localRecoveryPractice(request) {
   if (saving && input?.profileId !== profileId) {
     throw new RequestError(409, 'Открыт другой локальный профиль.');
   }
-  const block = recoveryPractice.blocks.get(saving ? input?.blockId : params.get('block'));
+  const blockId = saving ? input?.blockId : params.get('block');
+  const variant = recoveryVariants.byId.get(blockId);
+  const block = variant?.block ?? recoveryPractice.blocks.get(blockId);
   if (!block) throw new RequestError(404, 'Такого блока нет в программе.');
+  const base = variant?.base ?? block;
+  const lastAttempt = item => store.latest(item.id, item.version);
+  const nextVariant = () => nextRecoveryPracticeVariant(recoveryVariants, base, lastAttempt);
+  if (variant && !lastAttempt(block) && nextVariant() !== block) {
+    throw new RequestError(409, 'Сначала выполните предыдущее задание практики.', 'practice_changed');
+  }
   const context = attemptContext([profileId, block.id, block.version, block.exercise.id]);
   let latest;
   if (saving) {
@@ -1680,10 +1693,10 @@ async function localRecoveryPractice(request) {
     }
     if (!latest) throw new RequestError(409, 'Ответ или блок уже изменился. Откройте блок ещё раз.', 'practice_changed');
   } else {
-    latest = store.latest(block.id, block.version);
+    latest = lastAttempt(block);
   }
   let recheck;
-  if (latest?.status === 'correct') {
+  if ((variant ? lastAttempt(base) : latest)?.status === 'correct') {
     const diagnostics = progress.recoveryProgress;
     const topic = recoveryBank.topics.get(block.topicId);
     const { reviewedIds, activeTopicId } = recoveryProbeHistory(diagnostics, block.skillId,
@@ -1693,16 +1706,23 @@ async function localRecoveryPractice(request) {
   const delayed = recoveryTransfers.byTopic.get(block.topicId);
   const delayedCheck = delayed && progress.recoveryTransferProgress.status(delayed);
   const steps = delayed?.requiredBlocks ?? [];
-  const position = steps.findIndex(item => item.id === block.id);
+  const position = steps.findIndex(item => item.id === base.id);
   const next = steps.slice(position + 1).find(item => !store.passed(item));
   const nextBlock = position < 0 ? null : recoveryPractice.blocks.get(next?.id);
-  const glossary = recoveryGlossary.forBlock(block.id);
+  const glossary = recoveryGlossary.forBlock(base.id);
   const textAlternative = recoveryTextAlternative(block.topicId, block.skillId);
+  const deck = recoveryVariants.byBase.get(base.id);
+  const nextPractice = deck && nextVariant();
   return {
     profileId, attemptContext: context, attemptRevision: store.revision(block.id, block.version),
     block: { ...publicRecoveryPractice(block), ...(glossary.length ? { glossary } : {}) },
     feedback: practiceFeedback(block, latest),
     reviews: store.reviews(block.id, block.version),
+    ...(deck ? { variants: {
+      ...(variant ? { seed: variant.seed, baseId: base.id, basePassed: store.passed(base) } : {}),
+      ...(nextPractice && nextPractice !== block ? { nextId: nextPractice.id } : {}),
+      exhausted: !nextPractice && Boolean(lastAttempt(base)),
+    } } : {}),
     ...(textAlternative ? { textAlternative } : {}),
     ...(recheck ? { recheck } : {}),
     ...(delayedCheck ? { delayedCheck: { topicId: delayed.topicId,
@@ -1761,7 +1781,7 @@ function localN5Workload(request) {
       return current?.level === 'N5' && recorded === current && checkKinds.get(event.paceKind) === exerciseMode(current);
     }
     if (practiceKinds.has(event.paceKind)) {
-      const block = recoveryPractice.blocks.get(event.paceItem);
+      const block = recoveryPractice.blocks.get(event.paceItem) ?? recoveryVariants.byId.get(event.paceItem)?.block;
       return block?.level === 'N5' && event.paceVersion === block.version && practiceKinds.get(event.paceKind) === exerciseMode(block.exercise);
     }
     if (event.paceKind === 'topicDelayed') {

@@ -4,6 +4,9 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import test from 'node:test';
+import { backupProfile, restoreProfile } from '../lib/backup.mjs';
+import { recoveryScreen } from '../lib/recovery-bank.mjs';
+import { recoveryTextFiles } from '../lib/recovery-editions.mjs';
 import { launch } from '../scripts/qa-server.mjs';
 import { practiceBinding } from './fixtures/recovery-practice.mjs';
 
@@ -94,6 +97,142 @@ test('Блок из карты принимает проверенный вар�
     assert.deepEqual((await ok(peer, getPath)).reviews, []);
   } finally {
     await Promise.all([server.stop(), peer?.stop()]);
+    await rm(workspace, { recursive: true, force: true, maxRetries: 3 });
+  }
+});
+
+test('Оба пилота выдают конечные авторские варианты и не меняют независимый зачёт', async () => {
+  const contents = async filename => JSON.parse((await readFile(join(root, 'knowledge', filename), 'utf8')).replace(/^\uFEFF/u, ''));
+  const bank = await Promise.all(recoveryTextFiles.map(contents));
+  const entrance = (await readFile(join(root, 'public', 'course.json'), 'utf8'));
+  const independent = [...JSON.parse(entrance.replace(/^\uFEFF/u, '')).diagnostic,
+    ...bank.flatMap(({ questions }) => questions)];
+  const reserved = new Set(independent.map(recoveryScreen));
+  const entranceMeeting = independent.find(({ id }) => id === 'diagnostic-meeting-plans');
+  const n4Intention = independent.find(({ id }) => id === 'recovery-n4-recheck-not-buying-a-phone');
+  const pilots = [
+    { file: 'recovery-expansion-n5-core.json', topicId: 'meeting-plans', level: 'N5', key: /^(二時に店の前|四時に学校の前)で会いましょう。$/u,
+      grammarSecond: 'どこで', readingKey: /(?<cue>何時に|どこで)会いますか？$/u,
+      readingAnswers: { '何時に': 'Во сколько встретятся?', 'どこで': 'Где встретятся?' } },
+    { file: 'recovery-expansion-n5-n4.json', topicId: 'n4-plain-forms-and-plans', level: 'N4', key: /^(使わない|見ない)$/u,
+      grammarSecond: '予定だった', readingKey: /わたしは、(?<cue>早く行って|うちで歌を覚える)/u,
+      readingAnswers: { '早く行って': 'Прийти пораньше и открыть комнату', 'うちで歌を覚える': 'Выучить песню дома' } },
+  ];
+  const path = id => 'recovery-practice?' + new URLSearchParams({ block: id });
+  const submit = 'recovery-practice';
+  const command = (view, answer) => ({
+    profileId: view.profileId, blockId: view.block.id, version: view.block.version, exerciseId: view.block.exercise.id,
+    answer, activeAnswerMs: 4800, requestId: randomUUID(), ...practiceBinding(view),
+  });
+  const workspace = await mkdtemp(join(tmpdir(), 'nihongo-practice-variants-'));
+  const profile = join(workspace, 'live');
+  const open = async (server, id) => {
+    const view = await ok(server, path(id));
+    assert.equal(view.feedback, null);
+    for (const key of ['answers', 'expected', 'explanation', 'seed']) {
+      assert.equal(Object.hasOwn(view.block.exercise, key), false);
+    }
+    assert.match(view.variants.seed, /^[a-f0-9]{12}$/u);
+    assert.equal(reserved.has(recoveryScreen(view.block.exercise)), false);
+    return view;
+  };
+  let server;
+  try {
+    server = await launch(root, profile, '0', 'local');
+    let restoredVariant;
+    for (const pilot of pilots) {
+      const { topicId, level } = pilot;
+      const { blocks } = await contents(pilot.file);
+      const grammar = blocks.find(block => block.topicId === topicId && block.skillId === 'grammar');
+      const reading = blocks.find(block => block.topicId === topicId && block.skillId === 'reading');
+      const probe = 'recovery?' + new URLSearchParams({ skill: 'grammar', topic: topicId, level });
+      const initialCheck = await ok(server, probe);
+      const initialSkills = await ok(server, 'skill-progress');
+      const initialExport = await ok(server, 'progress/export');
+      const clean = await ok(server, path(grammar.id));
+      assert.deepEqual(clean.variants, { exhausted: false });
+      const firstId = 'practice-variant-' + topicId + (level === 'N5' ? '-repair-meeting-reply' : '-negative-decision');
+      assert.equal((await call(server, path(firstId))).status, 409);
+
+      const wrong = grammar.exercise.options.find(option => !grammar.exercise.answers.includes(option));
+      const wrongBase = await ok(server, submit, command(clean, wrong));
+      assert.equal(wrongBase.feedback.status, 'incorrect');
+      assert.equal(wrongBase.variants.nextId, firstId);
+      const first = await open(server, firstId);
+      const secondTab = await open(server, firstId);
+      assert.deepEqual(first, secondTab);
+      const firstKey = first.block.exercise.options.find(option => pilot.key.test(option));
+      const firstExercise = first.block.exercise;
+      if (level === 'N5') {
+        assert.equal(entranceMeeting.ja.match(/＿＿/gu).length, 2);
+        assert.match(firstExercise.ja, /^A：[^＿]+\nB：[^＿]+$/u);
+        assert.match(firstExercise.prompt, /Исправь ответ B/u);
+        assert.ok(firstExercise.options.every(option => option.endsWith('ましょう。')));
+      } else {
+        assert.equal(n4Intention.kind, 'input');
+        assert.match(n4Intention.prompt, /つもり/u);
+        assert.equal(firstExercise.kind, 'choice');
+        assert.match(firstExercise.ja, /［(使いません|見ません)］ことにしました。$/u);
+        assert.doesNotMatch(firstExercise.ja, /携帯電話|買|つもり/u);
+        assert.ok(firstExercise.ja.includes(firstKey === '使わない' ? 'エアコン' : 'テレビ'));
+      }
+      const request = command(first, firstKey);
+      const [saved, replay] = await Promise.all([ok(server, submit, request), ok(server, submit, request)]);
+      assert.deepEqual(saved, replay);
+      assert.equal(saved.feedback.status, 'correct');
+      assert.equal(saved.feedback.expected, firstKey);
+      assert.ok(saved.feedback.explanation.includes(level === 'N5' ? 'точное время' : firstKey));
+      assert.equal(saved.recheck, undefined);
+      assert.equal(saved.variants.baseId, grammar.id);
+      assert.equal(saved.variants.basePassed, false);
+      assert.deepEqual(saved.delayedCheck, wrongBase.delayedCheck);
+      assert.deepEqual(saved.route, wrongBase.route);
+      assert.equal((await call(server, submit, command(secondTab, firstKey))).status, 409);
+      assert.equal((await ok(server, path(grammar.id))).feedback.status, 'incorrect');
+
+      const second = await open(server, saved.variants.nextId);
+      assert.notEqual(second.variants.seed, first.variants.seed);
+      assert.notEqual(second.block.exercise.ja, first.block.exercise.ja);
+      assert.notEqual(second.block.version, clean.block.version);
+      const last = await ok(server, submit, command(second, pilot.grammarSecond));
+      assert.equal(last.feedback.status, 'correct');
+      assert.deepEqual(last.variants, { baseId: grammar.id, basePassed: false, seed: second.variants.seed, exhausted: true });
+
+      const beforeReading = await ok(server, path(reading.id));
+      assert.equal(beforeReading.variants.nextId, undefined);
+      const afterReading = await ok(server, submit, command(beforeReading, reading.exercise.answers[0]));
+      const readingVariant = await open(server, afterReading.variants.nextId);
+      const readingKey = pilot.readingAnswers[readingVariant.block.exercise.ja.match(pilot.readingKey).groups.cue];
+      const resolved = await ok(server, submit, command(readingVariant, readingKey));
+      assert.equal(resolved.feedback.status, 'correct');
+      assert.equal(resolved.variants.exhausted, true);
+
+      assert.deepEqual(await ok(server, probe), initialCheck);
+      assert.deepEqual(await ok(server, 'skill-progress'), initialSkills);
+      const savedExport = await ok(server, 'progress/export');
+      for (const key of ['attempts', 'memory', 'preferences', 'recovery', 'recoveryTransfers']) {
+        assert.deepEqual(savedExport[key], initialExport[key]);
+      }
+      assert.equal(savedExport.recoveryPractice.attempts.length, (initialExport.recoveryPractice?.attempts.length ?? 0) + 5);
+      const repaired = await ok(server, submit, command(await ok(server, path(grammar.id)), grammar.exercise.answers[0]));
+      assert.deepEqual(repaired.recheck, { ...initialCheck.target, active: false });
+      assert.ok(repaired.recheck.remaining > 0);
+      assert.deepEqual(repaired.variants, { exhausted: true });
+      restoredVariant = await ok(server, path(second.block.id));
+    }
+
+    await server.stop();
+    const backup = join(workspace, 'backup');
+    const restoredProfile = join(workspace, 'restored');
+    await backupProfile(profile, backup);
+    await restoreProfile(backup, restoredProfile);
+    server = await launch(root, restoredProfile, '0', 'local');
+    const restored = await ok(server, path(restoredVariant.block.id));
+    assert.notEqual(restored.attemptContext, restoredVariant.attemptContext);
+    assert.deepEqual(restored, { ...restoredVariant, attemptContext: restored.attemptContext });
+    assert.equal((await call(server, submit, command(restoredVariant, '予定だった'))).status, 409);
+  } finally {
+    await server?.stop();
     await rm(workspace, { recursive: true, force: true, maxRetries: 3 });
   }
 });

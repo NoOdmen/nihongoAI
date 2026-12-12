@@ -140,7 +140,8 @@ export function studyStep(step, course) {
   if (kind === 'recovery-practice' && idPattern.test(blockId ?? '')) {
     return action === 'course'
       ? { href: '#/recovery-practice/' + blockId + '?from=course', label: 'Продолжить курс' }
-      : { href: '#/recovery-practice/' + blockId, label: 'Открыть практику' };
+      : { href: '#/recovery-practice/' + blockId,
+        label: action === 'variation' ? 'Дополнительное упражнение' : 'Открыть практику' };
   }
   if (kind === 'recovery-check' && idPattern.test(skillId ?? '')) {
     const scope = idPattern.test(topicId ?? '') && /^N[1-5]$/u.test(level ?? '')
@@ -162,6 +163,8 @@ export function studyStep(step, course) {
 export function studyEnding(ending, course) {
   if (ending?.status === 'practice') {
     const action = studyStep(ending.step, course);
+    if (ending.step.action === 'variation') return { ...action,
+      text: `Обязательные задания выполнены. Можно закрепить тему · ${ending.step.minutes} мин.` };
     return { ...action, text: `Обязательные задания выполнены. Можно изучить новые карточки · ${ending.step.minutes} мин.` };
   }
   if (ending?.status === 'time') return { text: 'В оставшееся время шагов нет.' };
@@ -187,7 +190,8 @@ function validatePlan(data, budget, course) {
         !count(step.minutes) || step.minutes < 1 || !studyStep(step, course)) ||
       steps.reduce((total, step) => total + step.minutes, 0) > minutes ||
       ![review?.errors, review?.cards, review?.transfers].every(count) ||
-      ending?.status === 'practice' && (!ending.step || ending.step.kind !== 'new-cards' ||
+      ending?.status === 'practice' && (!ending.step || !(ending.step.kind === 'new-cards' ||
+        ending.step.kind === 'recovery-practice' && ending.step.action === 'variation') ||
         !studyStep(ending.step, course) || !count(ending.step.minutes) || ending.step.minutes > minutes)) {
     throw new Error('Сервер вернул неполный план занятия.');
   }
