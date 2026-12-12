@@ -125,7 +125,9 @@ test('После вводного курса план следует Minna до 
     assert.equal(entry.step, 'study');
     assert.deepEqual(await todayStep(), step);
 
-    const words = await preparationAction(entry, 'next', origin);
+    const practice = new Map([['n5-wishes-and-purpose', 'wishes'], ['n4-requests-help-and-actions', 'requests']]);
+    const page = practice.get(grammar.topicId);
+    const words = await preparationAction(entry, 'next', page ? '#/' + page + '?session=20&remaining=7' : origin);
     assert.equal(words.phase, 'words');
     const wordsStep = await todayStep();
     assert.deepEqual(wordsStep, { ...grammar, preparation: { phase: 'words', action: 'resume' } });
