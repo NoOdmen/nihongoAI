@@ -12,6 +12,7 @@ import { loadCourseCoverage } from '../lib/course-coverage.mjs';
 import { loadRecoveryEditions } from '../lib/recovery-editions.mjs';
 import { loadRecoveryTransfers } from '../lib/recovery-transfer.mjs';
 import { coursePracticeRoute } from '../lib/recovery-next-step.mjs';
+import { studyEnding, studyStep } from '../public/sensei-session.js';
 import { launch } from '../scripts/qa-server.mjs';
 import { bindAttempt } from './fixtures/attempt.mjs';
 import { practiceBinding } from './fixtures/recovery-practice.mjs';
@@ -24,7 +25,7 @@ const coverage = loadCourseCoverage(join(knowledge, 'coverage.json'), course, ve
 const { current: bank, practice } = loadRecoveryEditions(knowledge, coverage, registry);
 const checks = loadRecoveryTransfers(knowledge, registry, bank, practice).byTopic;
 
-test('После вводного курса новичку доступны письменные цепочки и аудирование N5 с соблюдением предпосылок', async t => {
+test('После вводного курса план ведёт через практику N5 и независимые пробы к первой теме N4', async t => {
   const dir = await mkdtemp(join(tmpdir(), 'nihongo-continuation-'));
   let server = await launch(root, dir);
   t.after(async () => {
@@ -101,6 +102,165 @@ test('После вводного курса новичку доступны п�
   }
   assert.equal(finished.size, course.lessons.length + targets.length);
   assert.equal((await request('progress/export')).recoveryPractice.attempts.length, originalCount);
-  assert.ok(!(await request('study-plan?mode=today')).steps.some(step => step.action === 'course'));
   t.diagnostic('Тем ' + targets.length + ', блоков ' + originalCount);
+
+  const topicId = 'n5-message-and-dialogue';
+  const level = 'N5';
+  const purpose = 'n4-entry';
+  const planPaths = ['study-plan?mode=today&home=1', 'study-plan?mode=today', 'study-plan', 'sensei-session'];
+  const plans = () => Promise.all(planPaths.map(path => request(path)));
+  const assertPlan = async (kind, skillId, action, expectedPurpose = purpose) => {
+    const snapshots = await plans();
+    const suggestions = snapshots.map(plan => plan.steps.find(step =>
+      step.kind === 'recovery-check' || step.kind === 'recovery-practice') ?? plan.nextRecovery);
+    for (const step of suggestions) {
+      assert.equal(step?.kind, kind);
+      assert.equal(step.skillId, skillId);
+      assert.equal(step.action, action);
+      assert.equal(step.purpose, expectedPurpose ?? undefined);
+    }
+    assert.deepEqual(suggestions, suggestions.map(() => suggestions[0]));
+    assert.equal(snapshots[0].stateRevision, snapshots[0].homeSnapshot.stateRevision);
+    return suggestions[0];
+  };
+  const path = (skill, scoped) => 'recovery?' + new URLSearchParams({
+    skill, level, topic: topicId, ...(scoped ? { purpose } : {}),
+  });
+  const act = (view, action, fields = {}, scoped = true) => request(path(view.skillId, scoped), {
+    profileId, skillId: view.skillId, attemptContext: view.attemptContext,
+    version: action === 'start' ? view.startVersion : view.version,
+    revision: action === 'start' ? view.startRevision : view.revision,
+    requestId: randomUUID(), action, ...fields,
+  });
+  const openCheck = (view, scoped = true) => act(view, 'start', { topicId, level, ...(scoped ? { purpose } : {}) }, scoped);
+  const answerCheck = (view, answer, scoped = true) => act(view, 'answer', { exerciseId: view.question.id, answer }, scoped);
+  const correct = view => bank.questions.get(view.question.id).answers[0];
+
+  assert.equal((await request('recovery')).voice.transcription, false);
+  const first = await assertPlan('recovery-check', 'reading', 'start');
+  assert.equal(first.topicId, topicId);
+  assert.equal(studyStep(first, course).href, '#/recovery/reading?' + new URLSearchParams({ level, topic: topicId, purpose }));
+  // Practice already succeeded in every available N5 block. The ordinary writing scope still serves cloze questions.
+  const ordinary = await request(path('writing', false));
+  assert.equal(ordinary.target.remaining, 4);
+  let writing = await openCheck(ordinary, false);
+  assert.equal(writing.progress.limit, 2);
+  for (let count = 0; count < 2; count++) {
+    assert.match(writing.question.ja, /＿＿/u);
+    writing = await act(await answerCheck(writing, correct(writing), false), 'advance', {}, false);
+  }
+  assert.equal(writing.step, 'complete');
+  assert.equal(writing.purpose, undefined);
+  assert.equal((await request(path('writing', true))).target.remaining, 2);
+
+  for (const skill of ['reading', 'listening']) {
+    await assertPlan('recovery-check', skill, 'start');
+    let active = await openCheck(await request(path(skill, true)));
+    assert.equal(active.question.practice, false);
+    assert.equal(active.progress.limit, 1);
+    await assertPlan('recovery-check', skill, 'resume');
+    active = await answerCheck(active, correct(active));
+    assert.equal(active.feedback.status, 'correct');
+    assert.equal((await act(active, 'advance')).step, 'complete');
+  }
+  await assertPlan('recovery-check', 'writing', 'start');
+  writing = await openCheck(await request(path('writing', true)));
+  assert.equal(writing.question.id, 'recovery-recheck-n5-lesson-start-question');
+  assert.equal(writing.question.ja, '');
+  const failed = await answerCheck(writing, 'おはようございます。');
+  assert.equal(failed.feedback.status, 'incorrect');
+  assert.equal((await act(failed, 'advance')).step, 'complete');
+  const practiceStep = await assertPlan('recovery-practice', 'writing');
+  assert.match(studyStep(practiceStep, course).href, /[?&]purpose=n4-entry$/u);
+  const repair = practice.blocks.get(practiceStep.blockId);
+  assert.equal(repair.topicId, topicId);
+  const preview = await request(path('writing', true));
+  assert.equal(preview.target.entryStatus, 'recovery-practice');
+  const skippedPractice = await send(path('writing', true), {
+    profileId, skillId: 'writing', attemptContext: preview.attemptContext, version: preview.startVersion,
+    revision: preview.startRevision, requestId: randomUUID(), action: 'start', topicId, level, purpose,
+  });
+  assert.equal(skippedPractice.status, 409);
+
+  const block = await request('recovery-practice?block=' + repair.id);
+  const fixed = await request('recovery-practice', {
+    profileId, requestId: randomUUID(), blockId: repair.id, version: repair.version, exerciseId: repair.exercise.id,
+    answer: repair.exercise.answers[0], ...practiceBinding(block),
+  });
+  assert.equal(fixed.feedback.status, 'correct');
+  assert.ok(fixed.feedback.createdAt > failed.feedback.at);
+  const recheck = await assertPlan('recovery-check', 'writing', 'recheck');
+  await server.stop();
+  server = await launch(root, dir);
+  assert.deepEqual(await assertPlan('recovery-check', 'writing', 'recheck'), recheck);
+  writing = await openCheck(await request(path('writing', true)));
+  assert.equal(writing.question.id, 'recovery-recheck-n5-seat-permission');
+  assert.equal(writing.question.practice, false);
+  assert.equal(writing.question.ja, '');
+  assert.ok(!writing.question.prompt.includes(correct(writing).replace(/[。？?]$/u, '')));
+  const passed = await answerCheck(writing, correct(writing));
+  assert.equal(passed.feedback.status, 'correct');
+  assert.equal((await act(passed, 'advance')).step, 'complete');
+
+  const next = await assertPlan('recovery-practice', 'grammar', 'course');
+  assert.equal(next.topicId, 'n4-te-form-and-requests');
+  assert.equal(next.level, 'N4');
+  assert.match(next.reason, /Основа N5 подтверждена/u);
+  assert.deepEqual(studyStep(next, course), {
+    href: '#/recovery-practice/' + next.blockId + '?from=course', label: 'Начать N4',
+  });
+  const review = await request('sensei-session?review=1');
+  assert.ok(review.steps.every(step => step.purpose !== purpose));
+  const isN5Practice = attempt => bank.topics.get(practice.blocks.get(attempt.blockId).topicId).level === 'N5';
+  const beforeN4 = await request('progress/export');
+  assert.ok(beforeN4.recoveryPractice.attempts.every(isN5Practice));
+  const solveN4 = async blockId => {
+    const item = practice.blocks.get(blockId);
+    const view = await request('recovery-practice?block=' + blockId);
+    const accepted = await request('recovery-practice', {
+      profileId, requestId: randomUUID(), blockId, version: item.version, exerciseId: item.exercise.id,
+      answer: item.exercise.answers[0], ...practiceBinding(view),
+    });
+    assert.equal(accepted.feedback.status, 'correct');
+    return accepted;
+  };
+  await solveN4(next.blockId);
+  const n4Reading = await assertPlan('recovery-practice', 'reading', 'resume', null);
+  assert.equal(n4Reading.topicId, next.topicId);
+  assert.equal(n4Reading.level, 'N4');
+  const afterN4 = await request('progress/export');
+  assert.deepEqual(afterN4.recoveryPractice.attempts.filter(isN5Practice), beforeN4.recoveryPractice.attempts);
+  assert.deepEqual(afterN4.recovery, beforeN4.recovery);
+  const routeN4 = coursePracticeRoute({ topic: bank.topics.get(next.topicId), voiceAvailable: false,
+    written: checks.get(next.topicId).requiredBlocks, byTopicSkill: practice.byTopicSkill }).steps;
+  for (const item of routeN4.slice(1)) await solveN4(item.id);
+  const nextTopic = await assertPlan('recovery-practice', 'grammar', 'course', null);
+  assert.equal(nextTopic.topicId, 'n4-permission-and-prohibition');
+  assert.equal(studyStep(nextTopic, course).label, 'Продолжить курс');
+
+  // Later independent errors in the same topic supersede the earlier correct result.
+  let readingPreview = await request(path('reading', false));
+  assert.equal(readingPreview.target.remaining, 3);
+  while (readingPreview.target.remaining > 0) {
+    let active = await openCheck(readingPreview, false);
+    while (active.step === 'question') {
+      const question = bank.questions.get(active.question.id);
+      const wrong = question.options.find(option => !question.answers.includes(option));
+      const feedback = await answerCheck(active, wrong, false);
+      assert.equal(feedback.feedback.status, 'incorrect');
+      active = await act(feedback, 'advance', {}, false);
+    }
+    readingPreview = await request(path('reading', false));
+  }
+  const initialProblem = course.diagnostic[0];
+  await request('attempts', await bindAttempt(server.url, { requestId: randomUUID(), mode: 'diagnostic',
+    exerciseId: initialProblem.id, answer: initialProblem.options.find(option => !initialProblem.answers.includes(option)),
+  }));
+  for (const plan of await plans()) {
+    assert.ok(plan.steps.some(step => step.kind === 'errors'));
+    assert.ok(plan.steps.every(step => step.kind !== 'recovery-check' && step.kind !== 'recovery-practice'));
+    assert.equal(plan.ending.status, 'entry-check-exhausted');
+    assert.match(plan.ending.reason, /Осталось подтвердить чтение короткого сообщения/u);
+    assert.equal(studyEnding(plan.ending, course).href, '#/coverage?level=N4');
+  }
 });

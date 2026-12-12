@@ -59,6 +59,7 @@ test('Начатая из карты текстовая цепочка N4 воз
     }
     const steps = snapshots.map(plan => plan.steps.find(step => step.action === 'resume'));
     assert.deepEqual(steps, steps.map(() => steps[0]));
+    assert.match(steps[0].reason, /Основа N5 ожидает подтверждения/u);
     assert.deepEqual(steps[0], {
       kind: 'recovery-practice', action: 'resume', blockId: item.id, topicId, level, title: item.title,
       skillId: item.skillId, reason: steps[0].reason, minutes: 2,

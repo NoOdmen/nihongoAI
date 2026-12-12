@@ -119,7 +119,7 @@ export function recordSenseiWork(profileId, budget, exerciseId) {
 }
 
 export function studyStep(step, course) {
-  const { kind, limit, lessonId, exerciseId, skillId, blockId, topicId, level, action } = step;
+  const { kind, limit, lessonId, exerciseId, skillId, blockId, topicId, level, action, purpose } = step;
   const limited = Number.isSafeInteger(limit) && limit > 0;
   const batches = {
     diagnostic: ['#/diagnostic', 'limit', 'Пройти диагностику'],
@@ -138,6 +138,9 @@ export function studyStep(step, course) {
     return { href: path + (params.size ? '?' + params : ''), label };
   }
   if (kind === 'recovery-practice' && idPattern.test(blockId ?? '')) {
+    if (purpose === 'n4-entry') return level === 'N4'
+      ? { href: '#/recovery-practice/' + blockId + '?from=course', label: 'Начать N4' }
+      : { href: '#/recovery-practice/' + blockId + '?from=course&purpose=n4-entry', label: 'Отработать навык N5' };
     return action === 'course' || action === 'resume'
       ? { href: '#/recovery-practice/' + blockId + '?from=course', label: 'Продолжить курс' }
       : { href: '#/recovery-practice/' + blockId,
@@ -145,9 +148,10 @@ export function studyStep(step, course) {
   }
   if (kind === 'recovery-check' && idPattern.test(skillId ?? '')) {
     const scope = idPattern.test(topicId ?? '') && /^N[1-5]$/u.test(level ?? '')
-      ? '?' + new URLSearchParams({ level, topic: topicId }) : '';
+      ? '?' + new URLSearchParams({ level, topic: topicId, ...(purpose === 'n4-entry' ? { purpose } : {}) }) : '';
     const label = action === 'resume' ? 'Продолжить проверку' :
-      action === 'recheck' ? 'Проверить тему' : 'Открыть проверку навыка';
+      purpose === 'n4-entry' ? 'Проверить основу N5' :
+        action === 'recheck' ? 'Проверить тему' : 'Открыть проверку навыка';
     return { href: '#/recovery/' + skillId + scope, label };
   }
   const lesson = idPattern.test(lessonId ?? '') && course.lessons.find(item => item.id === lessonId);
@@ -161,6 +165,9 @@ export function studyStep(step, course) {
 }
 
 export function studyEnding(ending, course) {
+  if (ending?.status === 'entry-check-exhausted') return {
+    text: ending.reason, href: '#/coverage?level=N4', label: 'Выбрать тему N4 самостоятельно',
+  };
   if (ending?.status === 'practice') {
     const action = studyStep(ending.step, course);
     if (ending.step.action === 'variation') return { ...action,
@@ -262,6 +269,8 @@ export function mountSenseiSession(root, { profileId, budget, request, escape, c
           ${date ? `<p>Ближайший срок повторения — ${escape(date)}.</p>` : ''}
           ${endingView.href ? `<div class="actions"><a class="button primary" href="${escape(nextHref ?? endingView.href)}"
             ${nextHref ? 'data-sensei-session-next' : ''}>${escape(endingView.label)}</a></div>` : ''}`}
+        ${steps.length && ending?.status === 'entry-check-exhausted' ? `<p>${escape(endingView.text)}
+          <a class="text-link" href="${escape(endingView.href)}">${escape(endingView.label)}</a></p>` : ''}
         ${nextTitle ? `<p class="meta">Следующая тема курса — «${escape(nextTitle)}».</p>` : ''}
         <div class="actions"><a class="button ${first || endingView.href ? 'outline' : 'primary'}"
           href="${escape(finish)}">Завершить занятие</a>
