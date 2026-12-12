@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 import { loadCourse } from '../lib/course.mjs';
 import { defaultProfileDir, progressFilename } from '../lib/profile.mjs';
+import { assertProfilePublished } from '../lib/backup.mjs';
 import { openProgress } from '../lib/progress.mjs';
 import { validAnkiProjection } from '../lib/anki-activation.mjs';
 import { prepareAnkiProjection, rejectAnkiCommand as reject } from './anki-projection.mjs';
@@ -13,18 +14,20 @@ function run() {
   }
   if (process.env.DATABASE_URL?.trim()) return reject('unsupported_profile');
   const profile = defaultProfileDir();
-  const projection = prepareAnkiProjection('anki_project.py', profile, source.toLowerCase(), validAnkiProjection);
-  if (projection.status === 'rejected') return projection;
   try {
+    assertProfilePublished(profile);
+    const projection = prepareAnkiProjection('anki_project.py', profile, source.toLowerCase(), validAnkiProjection);
+    if (projection.status === 'rejected') return projection;
     const course = loadCourse(join(import.meta.dirname, '..', 'public', 'course.json'));
+    assertProfilePublished(profile);
     const progress = openProgress(join(profile, progressFilename), course);
     try {
       return progress.activateAnki(projection);
     } finally {
       progress.close();
     }
-  } catch {
-    return reject('activation_failed');
+  } catch (error) {
+    return reject(error.code === 'profile_publication_incomplete' ? error.code : 'activation_failed');
   }
 }
 
