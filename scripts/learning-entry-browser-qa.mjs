@@ -140,6 +140,19 @@ async function checkTopicEntry(instance) {
   await label('Тема').selectOption(topic.id);
   await label('Навык').selectOption(skill.id);
   const save = button('Сохранить маршрут');
+  for (const width of [320, 390, 1440]) {
+    await page.setViewportSize({ width, height: 844 });
+    for (const field of ['Уровень темы', 'Тема', 'Навык']) {
+      assert.equal(await label(field).isVisible(), true, `Поле «${field}» скрыто на ${width} px`);
+    }
+    assert.equal(await save.isVisible(), true, `Кнопка сохранения скрыта на ${width} px`);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth),
+      true, `Горизонтальная прокрутка формы на ${width} px`);
+  }
+  const form = entry().locator('#learning-entry-form');
+  assert.equal(await form.getByRole('combobox').count(), 3);
+  assert.equal(await form.getByRole('combobox', { name: /Minna|учебник|том|урок/iu }).count(), 0);
+  await page.setViewportSize({ width: 390, height: 844 });
   await save.focus();
   await page.keyboard.press('Enter');
   const target = () => entry().getByRole('link', { name: 'Открыть целевую проверку', exact: true });
