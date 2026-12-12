@@ -2,11 +2,11 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { openLocalProbe } from '../scripts/ollama-local.mjs';
 
-function localServer(model, { missing, tag, details } = {}) {
+function localServer(model, { missing, tag, details, port = 11434 } = {}) {
   const calls = [];
   async function request(url, options) {
     assert.equal(options.redirect, 'error');
-    assert.equal(new URL(url).origin, 'http://127.0.0.1:11434');
+    assert.equal(new URL(url).origin, 'http://127.0.0.1:' + port);
     const path = new URL(url).pathname;
     calls.push(path);
     if (path === '/api/tags') return Response.json({ models: missing ? [] : [{ name: model, ...tag }] });
@@ -46,4 +46,15 @@ test('отсутствие модели и облачные метаданные
     await assert.rejects(openLocalProbe(model, 1024, request), /локальн/u);
     assert.ok(calls.every(path => ['/api/tags', '/api/show'].includes(path)));
   }
+});
+
+test('изолированный процесс Ollama доступен только на выбранном loopback-порту', async () => {
+  const model = 'qwen3.5:4b';
+  const port = 11438;
+  const { request, calls } = localServer(model, { port });
+  await openLocalProbe(model, 2048, request, port);
+  for (const invalid of [0, 65536, 1.5, '11438/other']) {
+    await assert.rejects(openLocalProbe(model, 2048, request, invalid), /локальный порт/u);
+  }
+  assert.deepEqual(calls, ['/api/tags', '/api/show']);
 });

@@ -13,7 +13,8 @@ const evaluate = process.argv[5] === '--cases';
 if (process.argv[4] && !['cpu', 'auto'].includes(process.argv[4])) throw Error('Режим cpu или auto.');
 const schema = { type: 'object', additionalProperties: false, required: ['answer', 'key'],
   properties: { answer: { type: 'string' }, key: { type: 'string' } } };
-const { installed, api, list } = await openLocalProbe(model, context);
+const port = Number(process.env.NIHONGO_OLLAMA_PROBE_PORT ?? 11434);
+const { installed, api, list } = await openLocalProbe(model, context, fetch, port);
 const loaded = await list('ps');
 if (loaded.some(entry => entry.name !== model || cpuOnly && entry.size_vram)) {
   throw Error('Другой режим уже занят. Модели оставлены без изменений.');
@@ -58,6 +59,7 @@ for (const [index, task] of tasks.entries()) {
   let firstMs = null, done, failure, totalMs, output = '';
   try {
     const response = await api('generate', { model, stream: true, keep_alive: '90s',
+      ...(model.startsWith('qwen') && { think: false }),
       ...(evaluate && { format: schema }),
       prompt: evaluate ? 'Уровень ' + task.level + '. Ответь кратко. В answer дай ответ или условие. Объясняй на русском, реплики на японском. В key только решение созданного упражнения, иначе пустая строка. ' + task.prompt : task.prompt,
       options: { num_ctx: context, num_predict: evaluate ? 256 : 48, temperature: 0, seed: 1, num_batch: 32,
