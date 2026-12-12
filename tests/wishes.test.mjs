@@ -3,7 +3,7 @@ import test from 'node:test';
 import { join, resolve } from 'node:path';
 import { loadWishes, loadRequests } from '../lib/wishes-bank.mjs';
 import { loadSourceRegistry } from '../lib/source-registry.mjs';
-import { advanceWishes, wishesView, advanceRequests, requestsView } from '../lib/wishes.mjs';
+import { advanceWishes, wishesView, advanceRequests, requestsView, hasFreshFinal } from '../lib/wishes.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const load = loader => loader(join(root, 'knowledge'), join(root, 'public/audio'),
@@ -47,7 +47,7 @@ for (const [label, { bank, assets }, advance, present] of [
       }
       return ids;
     }
-    return { view, act, finish, delay: ms => { time = new Date(+time + ms); } };
+    return { view, act, finish, saved: () => structuredClone(state), delay: ms => { time = new Date(+time + ms); } };
   }
 
   test(label + ' · Владение требует независимых ответов по всем целям и новых задач спустя 72 часа', () => {
@@ -133,6 +133,57 @@ for (const [label, { bank, assets }, advance, present] of [
     assert.equal(new Set([...failed, ...retry]).size, 18);
     assert.equal(a.view().stats.finalPassed, true);
   });
+
+  test(label + ' · После исчерпания итоговых форм можно продолжить тренировку', () => {
+    const a = learner();
+    a.finish('start');
+    const first = a.finish('test', true);
+    assert.equal(hasFreshFinal(bank, a.saved()), true);
+    a.finish('more');
+    const second = a.finish('test', true);
+    assert.equal(new Set([...first, ...second]).size, 18);
+    assert.equal(hasFreshFinal(bank, a.saved()), false);
+    assert.match(a.view().description, /Свежие задания проверки закончились/u);
+    assert.deepEqual(a.view().actions, ['more', 'review']);
+    a.finish('review');
+    assert.ok(!a.view().actions.includes('test'));
+  });
+
+  test(label + ' · Срок сохраняется для второй попытки и исчезает после исчерпания', () => {
+    const a = learner();
+    const wait = 72 * 3600000;
+    a.finish('start');
+    a.finish('test');
+    const firstDue = Date.parse(a.view().dueAt);
+    a.delay(wait);
+    const first = a.finish('delayed', true);
+    const secondDue = a.view().dueAt;
+    assert.equal(Date.parse(secondDue), firstDue + wait);
+    a.finish('more');
+    a.delay(wait - 1);
+    assert.ok(!a.view().actions.includes('delayed'));
+    a.delay(1);
+    assert.ok(a.view().actions.includes('delayed'));
+    const second = a.finish('delayed', true);
+    assert.equal(new Set([...first, ...second]).size, 12);
+    assert.equal(a.saved().dueAt, undefined);
+    assert.equal(a.view().dueAt, undefined);
+    assert.match(a.view().description, /Свежие задания проверки закончились/u);
+    assert.deepEqual(a.view().actions, ['more', 'review']);
+
+    const old = { ...a.saved(), dueAt: new Date(Date.parse(secondDue) + wait).toISOString() };
+    const snapshot = structuredClone(old);
+    const afterClaimedDate = new Date(Date.parse(old.dueAt) + 1);
+    const recovered = present(bank, old, afterClaimedDate);
+    assert.equal(recovered.dueAt, undefined);
+    assert.match(recovered.description, /Свежие задания проверки закончились/u);
+    assert.ok(recovered.actions.includes('review'));
+    assert.ok(!recovered.actions.includes('delayed'));
+    assert.deepEqual(old, snapshot);
+    a.finish('review');
+    a.delay(wait);
+    assert.ok(!a.view().actions.includes('delayed'));
+  });
 }
 
 test('Для контроля нужны полные фразы. Кана допустима, а смена смысла при склейке требует сверки', () => {
@@ -149,4 +200,43 @@ test('Для контроля нужны полные фразы. Кана до�
   assert.equal(result('wishes-final-03', 'いえにしんぶんをよみにかえります。'), 'correct');
   assert.equal(result('wishes-delayed-06', '今晩ごはんを食べたいですか？'), 'review');
   assert.equal(result('wishes-delayed-06', 'いま、晩ごはんを食べたいですか？'), 'correct');
+});
+
+function answerStatus(bank, advance, id, answer, lessonVersion) {
+  const section = bank.get(id).section;
+  const queued = [...bank.values()].find(item => item.section === section && item.id !== id).id;
+  const state = { step: 'question', id, mode: section === 'final' ? 'test' : 'delayed',
+    queue: [queued], weak: [], run: [], seen: [id], roundCorrect: 0, correct: 0, independent: 0, answered: 0,
+    ...(lessonVersion ? { lessonVersion } : {}) };
+  const next = advance(bank, state, { action: 'answer', questionId: id, answer }, new Date());
+  return next.run[0];
+}
+
+test('Вопросительный знак меняет утверждение, а か сохраняет вопрос без знака', () => {
+  for (const [bank, advance, version, statementId, questionId] of [
+    [wishes.bank, advanceWishes, undefined, 'wishes-final-02', 'wishes-delayed-06'],
+    [requests.bank, advanceRequests, 'requests-v1', 'requests-final-03', 'requests-final-02'],
+  ]) {
+    const statement = bank.get(statementId).answers[0].replace(/[。？?]+$/u, '');
+    for (const ending of ['', '。', '!']) {
+      assert.equal(answerStatus(bank, advance, statementId, statement + ending, version).status, 'correct');
+    }
+    for (const ending of ['？', '?', '？。', '?!']) {
+      const row = answerStatus(bank, advance, statementId, statement + ending, version);
+      assert.equal(row.status, 'review');
+      assert.equal(row.correct, false);
+    }
+    const question = bank.get(questionId).answers[0].replace(/[。？?]+$/u, '');
+    assert.match(question, /か$/u);
+    for (const ending of ['', '。', '？']) {
+      assert.equal(answerStatus(bank, advance, questionId, question + ending, version).status, 'correct');
+    }
+  }
+
+  const id = 'requests-final-03';
+  const original = requests.bank.get(id);
+  const statement = original.answers[0];
+  const topic = new Map(requests.bank).set(id, { ...original, answers: [statement + '？'] });
+  assert.equal(answerStatus(topic, advanceRequests, id, statement + '?', 'requests-v1').status, 'correct');
+  assert.equal(answerStatus(topic, advanceRequests, id, statement, 'requests-v1').status, 'review');
 });
