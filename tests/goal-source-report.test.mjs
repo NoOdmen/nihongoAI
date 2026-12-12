@@ -169,10 +169,10 @@ test('Minna I/2 13 отражает все шесть заявленных на�
 });
 
 test('Отчёт Minna отделяет учебные карточки с записью от самостоятельного ответа и отложенного письма', () => {
-  const rows = report.minnaSequence.slice(12, 18);
+  const rows = report.minnaSequence.slice(12, 19);
   const goals = rows.map(row => goal(row.introducedTopics[0].id));
   assert.deepEqual(goals.map(({ preparation: p }) => [p.words, p.withAudio, p.signs, p.readings]), [
-    [12, 12, 9, 10], [15, 15, 17, 17], [15, 15, 15, 15], [15, 15, 17, 17], [15, 15, 17, 17], [15, 15, 16, 16],
+    [12, 12, 9, 10], [15, 15, 17, 17], [15, 15, 15, 15], [15, 15, 17, 17], [15, 15, 17, 17], [15, 15, 16, 16], [15, 15, 16, 16],
   ]);
   for (const [index, item] of goals.entries()) {
     assert.ok(item.basis.references.some(ref => ref.volume === 'I' && ref.lessons.includes(rows[index].lesson) &&

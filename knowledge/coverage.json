@@ -443,6 +443,20 @@
       ]
     },
     {
+      "id": "n4-experience-and-changes",
+      "level": "N4",
+      "title": "Опыт, примеры занятий и изменения",
+      "lessonId": null,
+      "prerequisites": ["n4-requests-help-and-actions", "n4-abilities-and-hobbies"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
       "id": "n3-cause-and-result",
       "level": "N3",
       "title": "Связки причины и результата",

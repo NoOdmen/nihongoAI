@@ -17965,7 +17965,7 @@
         {
           "version": "lesson-recordings-v1",
           "locator": "knowledge/lesson-recordings.json",
-          "sha256": "94da4e611e40af635bcc82c1afa89c6b7fd91d0f45f8203d96a9e5741f3cdec3",
+          "sha256": "0872efa307e9f3b107452c65ce70a4027ad716b7a1c649d449c4d19c76759207",
           "rights": {
             "status": "approved",
             "evidence": "Авторские задания NihongoAI. Озвучка VOICEVOX Nemo 0.26.0, стиль 10005, для прослушивания с указанием авторства. https://voicevox.hiroshiba.jp/nemo/term/",
@@ -17986,7 +17986,7 @@
                     "kind": "json-pointer",
                     "pointer": "/recordings"
                   },
-                  "sha256": "5f29fe2da55327434f0baaf07a022a46944174f2ae36794630ccfde3d059c258"
+                  "sha256": "7316c79aa70ed23ac26a80452fb7ad2f5f3b9112269203403ea9a72c5172bba1"
                 }
               ]
             }
@@ -20804,6 +20804,642 @@
                     "pointer": "/lines"
                   },
                   "sha256": "3d96249d1ac8407367acbc577cb995c0b180c354120d8cb7333915fa895492ea"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n4-minna-19-grammar",
+      "title": "Грамматика · Опыт, примеры занятий и изменения",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n4-minna-19-grammar-v1",
+          "locator": "knowledge/recovery-n4-minna-19-grammar.json",
+          "sha256": "17ad07af02b554687701b95b166bb880266f790e88a9731e41f43fa35afc6d02",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "Грамматика · Опыт, примеры занятий и изменения · N4",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-n4-minna-19-grammar-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "483ca3882182221d4fc04423b88c6e316ddc78a4913b24cdb1cbf90a7c6eb6be"
+                },
+                {
+                  "id": "recovery-n4-minna-19-grammar-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "3d13aa9c65587e75d99b59428d1be0a79d060ea56e2ce8aa650ecb14976154fb"
+                },
+                {
+                  "id": "recovery-n4-minna-19-grammar-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "cd198f2039c9b8e8d49e3cb187bab6fa1553b8cd80c0b6937a9ac3c69660a56d"
+                },
+                {
+                  "id": "recovery-n4-minna-19-grammar-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "cc790191c6cd53c3e2e8aa4b0414fe8488a5247e840a38268400e91f62100d2b"
+                },
+                {
+                  "id": "practice-n4-minna-19-grammar",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "796ec52319042ba9183fcfff6a4be3c87a040395cd4bac1a093a85a276e38cfc"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n4-minna-19-reading",
+      "title": "Чтение · Опыт, примеры занятий и изменения",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n4-minna-19-reading-v1",
+          "locator": "knowledge/recovery-n4-minna-19-reading.json",
+          "sha256": "6cabea035f15627d1cc9f5fdf9b37c30b8c77e50a39618ba28e72c907c7662ac",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "Чтение · Опыт, примеры занятий и изменения · N4",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-n4-minna-19-reading-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "5940d07a605192a96399c8bbf5025e4a8aaec56e37605ad96c33aad48377f982"
+                },
+                {
+                  "id": "recovery-n4-minna-19-reading-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "9df51aa08e7cacbe138075de76e3a74e1a0ad9abdb948d5a6b1b2308ece83225"
+                },
+                {
+                  "id": "recovery-n4-minna-19-reading-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "0f258864afeae647de37414e81516a003b1696190dad5b819218458b3ae0a53a"
+                },
+                {
+                  "id": "recovery-n4-minna-19-reading-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "9931df604462a88c582d5a17ed1ea9ade3e3ff67cc7c6b952c1dc083fcb1cb8b"
+                },
+                {
+                  "id": "practice-n4-minna-19-reading",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "0d58f63ffeb6439f3f5a74d7fa65d87979b95fe9f9c42079683fa4c24f675d9b"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n4-minna-19-writing",
+      "title": "Письмо · Опыт, примеры занятий и изменения",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n4-minna-19-writing-v1",
+          "locator": "knowledge/recovery-n4-minna-19-writing.json",
+          "sha256": "b45a675b3fa86a2c4adab2f2ddea184069eed17b895e29b9f580b8a34d81288f",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "Письмо · Опыт, примеры занятий и изменения · N4",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-n4-minna-19-writing-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "e7fbaf3bf7a68ece1fc6dea41b4880a774b2fb03148024f2430aa4ce4b5d0e50"
+                },
+                {
+                  "id": "recovery-n4-minna-19-writing-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "06485e0f2f1846dee635dd3375e742deecceca9880e7b4306d186da100be073f"
+                },
+                {
+                  "id": "recovery-n4-minna-19-writing-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "85417a1c93f5d16ca879f5971e8619913c7330e6f2f33db61d36cb2690b7161e"
+                },
+                {
+                  "id": "recovery-n4-minna-19-writing-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "49dbb26e47ab2748a34fc384796c462e934b0c5786004023198ca62bc77e9872"
+                },
+                {
+                  "id": "practice-n4-minna-19-writing",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "30026e8ffa4e0778ab7bbc31785cbe5d0fcecce716b5cb44ff77886bbcdb12fa"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n4-minna-19-listening",
+      "title": "Аудирование · Опыт, примеры занятий и изменения",
+      "owner": "Проект NihongoAI, синтез VOICEVOX Nemo",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n4-minna-19-listening-v1",
+          "locator": "knowledge/recovery-n4-minna-19-listening.json",
+          "sha256": "8547bcd360747e375f3088742000faa562acabfc84f57891eaea9cdaf38c2ea7",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские задания NihongoAI. Озвучка VOICEVOX Nemo 0.26.0, стили 10005 и 10001, для прослушивания с указанием авторства. https://voicevox.hiroshiba.jp/nemo/term/",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "Аудирование · Опыт, примеры занятий и изменения · N4",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "listen-minna-19-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "99ad9ebd2464d0824daf42da2b007c56e5fb76553bf2ea83f88d0a7c1a1ee9df"
+                },
+                {
+                  "id": "listen-minna-19-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "f12c2d8a1cddd98cad8579ca5931550fd1d00e0efc4a9558d3954efdaac7ed29"
+                },
+                {
+                  "id": "listen-minna-19-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "d256011b0fd8d8f8bfdece213f7803f2f4a53f1cbd661f0e8ff25bf5a35cd659"
+                },
+                {
+                  "id": "listen-minna-19-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "fd40ea3e5497735d42c3a340f5eeb66f9d3a6724cf90eaec57d90b5e31e351f0"
+                },
+                {
+                  "id": "practice-n4-minna-19-listening",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "428919a7517e11aeebb9beea6873285e84a20133485fed661115f24e6d69a8b3"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n4-minna-19-speaking",
+      "title": "Говорение · Опыт, примеры занятий и изменения",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n4-minna-19-speaking-v1",
+          "locator": "knowledge/recovery-n4-minna-19-speaking.json",
+          "sha256": "595ba74a32d93c5427b157bc7857914be624593e597f204c7a25f5c5c87cfff2",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "Говорение · Опыт, примеры занятий и изменения · N4",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "speak-minna-19-ice-cream",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "980b62188e65ab71f6b5e80252b83248c7dfe24bf217b78617ec529d51269395"
+                },
+                {
+                  "id": "speak-minna-19-country-house-examples",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "628eb0231ef2a37ace59ef32eaf2290da338179e1a389eed75ae612d828c554f"
+                },
+                {
+                  "id": "speak-minna-19-softer-soil",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "3c578924a91ae3af641e6bd1d10d4de983641f4d42625f4ea5709099d5266525"
+                },
+                {
+                  "id": "speak-minna-19-club-leader",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "7e453bab1fb0a14d58270b489ee852405538ed807910415c2aba6df3446525c9"
+                },
+                {
+                  "id": "practice-n4-minna-19-speaking",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "97b571d03f5e98b11f82bba6622caacbae1c267c1349934d2f17678404ec8379"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n4-minna-19-transfer",
+      "title": "Отложенное письмо · Опыт, примеры занятий и изменения",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n4-minna-19-transfer-v1",
+          "locator": "knowledge/recovery-n4-minna-19-transfer.json",
+          "sha256": "b20cc4ea41cef89c007a77ccdc9e9fbf6b7bc1c029847765c1c9541e2c42c719",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "Отложенное письмо · Опыт, примеры занятий и изменения · N4",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-transfer-n4-minna-19",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/0/exercise"
+                  },
+                  "sha256": "8c1043b115a38e5fd24127a8f110bbf36275e7b4d5bd7d205b0b1c58c7f5488e"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-lesson-readings-19-grammar",
+      "title": "Чтения примеров I/2 19 · Грамматика",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "lesson-readings-19-grammar-v1",
+          "locator": "knowledge/lesson-readings-19-grammar.json",
+          "sha256": "1dfe9794244d03c348a2459050631a5cc890b38c5345206835139b3b9c042d96",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": false,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "pronunciation",
+              "title": "Чтения примеров I/2 19 · Грамматика",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "lines",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/lines"
+                  },
+                  "sha256": "89bfe71642ba5d9ccc4a70d14fa1e70133e6afe790d2c6a20ba921692121088a"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-lesson-readings-19-reading",
+      "title": "Чтения примеров I/2 19 · Чтение",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "lesson-readings-19-reading-v1",
+          "locator": "knowledge/lesson-readings-19-reading.json",
+          "sha256": "c7dc05256f45e9da420a13b65d4778cd3f00c4038086b93347405d130da2e153",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": false,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "pronunciation",
+              "title": "Чтения примеров I/2 19 · Чтение",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "lines",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/lines"
+                  },
+                  "sha256": "5672e7d9c600230a93c67484087a9e83f3db0fde84d325a0f3bd9d6ad9b8bd75"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-lesson-readings-19-writing",
+      "title": "Чтения примеров I/2 19 · Письмо",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "lesson-readings-19-writing-v1",
+          "locator": "knowledge/lesson-readings-19-writing.json",
+          "sha256": "0ed9665b4d0db5d50617b8385090a4638210e19b6d5eb8cc524f5320de190701",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": false,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "pronunciation",
+              "title": "Чтения примеров I/2 19 · Письмо",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "lines",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/lines"
+                  },
+                  "sha256": "ee7e517541c6d6b882c5885789e9e86248bb4967400f72d27d34ed562e5e91e3"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-lesson-readings-19-listening",
+      "title": "Чтения примеров I/2 19 · Аудирование",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "lesson-readings-19-listening-v1",
+          "locator": "knowledge/lesson-readings-19-listening.json",
+          "sha256": "0f15acbfdb4bc0bcebde8d25c8aaeb0027507afdf67edc78ae827a8753e8f9eb",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": false,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "pronunciation",
+              "title": "Чтения примеров I/2 19 · Аудирование",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "lines",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/lines"
+                  },
+                  "sha256": "c909c1bd19eeddf9308cf28e7e8d7a2db65791d4464a2dddcbdeeb654453328d"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-lesson-readings-19-speaking",
+      "title": "Чтения примеров I/2 19 · Говорение",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "lesson-readings-19-speaking-v1",
+          "locator": "knowledge/lesson-readings-19-speaking.json",
+          "sha256": "d43fe4ff916c8f47e96d6fec705a17dc80af0bd54645e7bf56d0658d098cc758",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": false,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "pronunciation",
+              "title": "Чтения примеров I/2 19 · Говорение",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "lines",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/lines"
+                  },
+                  "sha256": "b23dc260ee25e4081d7a3060132bbe14a8d6b58d8590fcec4611968092177263"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-minna-19-words",
+      "title": "Слова и кандзи I/2 19 · Опыт, примеры занятий и изменения",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "minna-19-words-v1",
+          "locator": "knowledge/minna-19-words.json",
+          "sha256": "e1dfe13bb12524ee6148f8bfb3f5765b9411428ff2e83e619be651dfaed2da29",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": false,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "pronunciation",
+              "title": "Слова и кандзи I/2 19 · Опыт, примеры занятий и изменения",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "cards",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/cards"
+                  },
+                  "sha256": "80741bbdafbe349f83bb6466084ceb8a83169ba52294ab14e26e69a14d020770"
                 }
               ]
             }

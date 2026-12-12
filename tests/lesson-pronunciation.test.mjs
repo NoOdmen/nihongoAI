@@ -100,18 +100,18 @@ test('Загрузка останавливается при смене прав
   assert.throws(() => loadLessonSound(dir, temp, sourceRegistry, context), /Повреждена запись/u);
 });
 
-test('Примеры в карточках и библиотеке не повторяют целые ответы, условия или реплики контроля I/2 13–18', () => {
+test('Примеры в карточках и библиотеке не повторяют целые ответы, условия или реплики контроля I/2 13–19', () => {
   const normalize = text => text.normalize('NFKC').replace(/[\p{P}\s]/gu, '');
   const notes = JSON.parse(readFileSync(join(dir, 'library-grammar.json'), 'utf8')).notes;
   const visible = new Set([...notes.map(note => note.example.ja), ...lessonCards.map(card => card.example)]
     .flatMap(text => [text, ...text.split(/[。！？\n]/u)]).map(normalize).filter(Boolean));
-  assert.deepEqual([...lessonWords.values()].map(cards => cards.length), [12, 15, 15, 15, 15, 15]);
+  assert.deepEqual([...lessonWords.values()].map(cards => cards.length), [12, 15, 15, 15, 15, 15, 15]);
   const checks = [
     ...[...context.recoveryBank.questions.values()].filter(item => lessonWords.has(item.topicId)),
     ...[...context.wishes.bank.values(), ...context.requests.bank.values()].filter(item => ['final', 'delayed'].includes(item.section)),
     ...Array.from(lessonWords.keys(), topic => context.recoveryTransfers.byTopic.get(topic).exercise),
   ];
-  assert.equal(checks.length, 190);
+  assert.equal(checks.length, 211);
   for (const item of checks) {
     for (const text of [item.ja, item.prompt, item.audio?.transcript, ...item.answers].filter(Boolean)) {
       for (const piece of [text, ...text.split(/[。！？\n]/u)]) {

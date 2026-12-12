@@ -490,7 +490,7 @@ test('После вводного курса план следует Minna до 
   assert.deepEqual(media.route.skip.step.preparation, nextTopic.preparation);
   assert.equal(assertPreparationLink(media.route.skip.step), coursePracticeHref(nextTopic));
 
-  for (const topicId of ['n4-permission-and-state', 'n4-sequences-and-descriptions', obligationsTopic, 'n4-abilities-and-hobbies']) {
+  for (const topicId of ['n4-permission-and-state', 'n4-sequences-and-descriptions', obligationsTopic, 'n4-abilities-and-hobbies', 'n4-experience-and-changes']) {
     const steps = coursePracticeRoute({ topic: bank.topics.get(topicId), voiceAvailable: false,
       written: checks.get(topicId).requiredBlocks, byTopicSkill: practice.byTopicSkill }).steps;
     assert.equal(steps[0].skillId, 'grammar');
@@ -529,7 +529,11 @@ test('После вводного курса план следует Minna до 
   }
   const gap = await request('study-plan?mode=today&home=1');
   assert.equal(gap.ending.status, 'course-gap');
-  assert.equal(gap.ending.minna.lesson, 19);
+  assert.equal(gap.ending.minna.lesson, 20);
+  assert.match(gap.ending.reason, /обычным формам/u);
+  const oldPlans = await request('recovery?skill=grammar&level=N4&topic=n4-plain-forms-and-plans');
+  assert.equal(oldPlans.target.id, 'n4-plain-forms-and-plans');
+  assert.ok(oldPlans.target.remaining > 0);
   assert.equal(gap.nextRecovery, undefined);
   assert.deepEqual((await request('progress/export')).recovery, beforeN4.recovery);
 
