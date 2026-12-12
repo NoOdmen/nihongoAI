@@ -16520,6 +16520,1175 @@
           ]
         }
       ]
+    },
+    {
+      "id": "nihongoai-wishes-start",
+      "title": "Желания и цель движения · первые примеры, слух и речь",
+      "owner": "Проект NihongoAI, синтез VOICEVOX Nemo",
+      "format": "json",
+      "editions": [
+        {
+          "version": "wishes-start-v1",
+          "locator": "knowledge/wishes-start.json",
+          "sha256": "74f1e3829d6869384c154e2135686a042a05807ab5e9a417ef2ea58e7a48c650",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские задания NihongoAI. Озвучка VOICEVOX Nemo 0.26.0, стили 10005 и 10001, для прослушивания с указанием авторства. https://voicevox.hiroshiba.jp/nemo/term/",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n5",
+              "title": "Желания и цель движения · первые примеры, слух и речь · N5",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "wishes-intro-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/0"
+                  },
+                  "sha256": "d580caf84239083a7188f39c877c68074b585cebb426b30a8f5c462015e05db6"
+                },
+                {
+                  "id": "wishes-intro-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/1"
+                  },
+                  "sha256": "9383d1c2aff7b3aaf86188bcbf12ecb995f6c28ac9e5f2969c5877bfe99c4ffd"
+                },
+                {
+                  "id": "wishes-intro-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/2"
+                  },
+                  "sha256": "9cd4fe08f845de1531336eed63ea73aa42349a29b7dcc7c0fd109c132b493f99"
+                },
+                {
+                  "id": "wishes-intro-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/3"
+                  },
+                  "sha256": "5640aea51fecb8113a9556068fae12c51df4e137c39c50d82343996d25ed3e85"
+                },
+                {
+                  "id": "wishes-intro-05",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/4"
+                  },
+                  "sha256": "71d04b3844bec21c2dc7bd78c4209a10d31da40c321b2960a1ac6ba7d09f3092"
+                },
+                {
+                  "id": "wishes-intro-06",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/5"
+                  },
+                  "sha256": "ea89b54cf43aef8e4ad00aedad24cda623a1036b0584ad1908d92c20a6ab8431"
+                },
+                {
+                  "id": "wishes-listening-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/6"
+                  },
+                  "sha256": "9b8bd73726d1ec24aeb10e11c18d1f15e78b2c3b17ea48210402eb9fa4656d91"
+                },
+                {
+                  "id": "wishes-listening-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/7"
+                  },
+                  "sha256": "73b45485c38aa0a6e833295f382678dd07eef02343f5308e82d9e3079a025b69"
+                },
+                {
+                  "id": "wishes-listening-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/8"
+                  },
+                  "sha256": "61888e13548bb2dd10ca3dfb7a0ab7fa0e675a1c4a59033c6eee6e7b284a2b8a"
+                },
+                {
+                  "id": "wishes-listening-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/9"
+                  },
+                  "sha256": "c3d383442cc4c5130de33241a85e5a9deca287fa20fad823c5934105415fc003"
+                },
+                {
+                  "id": "wishes-listening-05",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/10"
+                  },
+                  "sha256": "ad48281e886077b1446cd09a3ce9f0d45fc9a6271e616e2041f5673da0c0ff12"
+                },
+                {
+                  "id": "wishes-listening-06",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/11"
+                  },
+                  "sha256": "6816f89b310b0f74a30866293919ee50f0616b1d95326312ab79cc0492a0ed8c"
+                },
+                {
+                  "id": "wishes-listening-07",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/12"
+                  },
+                  "sha256": "1c53b58ab3677895522a3b0279bb495ae80a01eaae7e9eb7b64dcafb792b5327"
+                },
+                {
+                  "id": "wishes-listening-08",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/13"
+                  },
+                  "sha256": "fd18c25098644c78c8af13cdb69b5c507cb851f0f72c8e96371576e853bda6c1"
+                },
+                {
+                  "id": "wishes-listening-09",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/14"
+                  },
+                  "sha256": "0df39f3d455fd250fc8173462c333d46df146ab5e1cb4b9f45d895cdf0728e9b"
+                },
+                {
+                  "id": "wishes-listening-10",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/15"
+                  },
+                  "sha256": "f8fc5014e0a1b10d9c2e91032b34675b16d12a7ac81a650f9bb005b117c2348a"
+                },
+                {
+                  "id": "wishes-speaking-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/16"
+                  },
+                  "sha256": "7dae5dab9821668ce2b94ae5dda7e729bf411c7dcb684d60dd5a2ea26723b0c3"
+                },
+                {
+                  "id": "wishes-speaking-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/17"
+                  },
+                  "sha256": "a568d4359ab7f9ee892c877ab965584e368327c26b4f6e1a7226e99bddff11e9"
+                },
+                {
+                  "id": "wishes-speaking-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/18"
+                  },
+                  "sha256": "59d1497b4fe844eabd05d471a1994d4587b159c8fa459aa29ab84afa32c5a2b3"
+                },
+                {
+                  "id": "wishes-speaking-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/19"
+                  },
+                  "sha256": "6bee8f6497f8fbb2abe4521eed2f79d46e1f6bb1fb7ca535d93ffe3787700f2a"
+                },
+                {
+                  "id": "wishes-speaking-05",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/20"
+                  },
+                  "sha256": "7ca46d60b2e56888584d4d5155a4a95863a4b8fc96dc9d3012f45a4c1b3d0a9a"
+                },
+                {
+                  "id": "wishes-speaking-06",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/21"
+                  },
+                  "sha256": "6633e484a60c83663ea3c8d20b6cc2a7cca1161d05ff221ba649ade2204ff433"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-wishes-core",
+      "title": "Желания и цель движения · грамматика и слова",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "wishes-core-v1",
+          "locator": "knowledge/wishes-core.json",
+          "sha256": "6e6acb9ab8c684c87f02c40ea1bf3cc160dd3078926c91fb21e37efd17420eb9",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n5",
+              "title": "Желания и цель движения · грамматика и слова · N5",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "wishes-grammar-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/0"
+                  },
+                  "sha256": "195a51a63e78e048bfd1a35e6eb047ed386828c691c69870acfcbf434ff4c1a3"
+                },
+                {
+                  "id": "wishes-grammar-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/1"
+                  },
+                  "sha256": "b9c33212ef0f2532ef9f384052b62e38071467da9eb312d4339f6fb8aacdf17a"
+                },
+                {
+                  "id": "wishes-grammar-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/2"
+                  },
+                  "sha256": "e5d53c5451a61700d68f2233342f162fd95f26585e28ad388f5e2887c2eee8b1"
+                },
+                {
+                  "id": "wishes-grammar-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/3"
+                  },
+                  "sha256": "561f8c8803f340f998dc4f8d47f74836839d5487f654ef6110a9a544e24a123e"
+                },
+                {
+                  "id": "wishes-grammar-05",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/4"
+                  },
+                  "sha256": "29d71caf0ad72fcefac6abf7b72d652914911b7a6debf4c0af0a65729476f8c8"
+                },
+                {
+                  "id": "wishes-grammar-06",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/5"
+                  },
+                  "sha256": "90b5ebc35ad6d7788e2cc8ff2186cf87395966b0212bc69df24ad7ff8c1a0e8d"
+                },
+                {
+                  "id": "wishes-grammar-07",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/6"
+                  },
+                  "sha256": "28febc4384a89bda986fe1869f9f46a5f1f266490d1522129766e14fee914192"
+                },
+                {
+                  "id": "wishes-grammar-08",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/7"
+                  },
+                  "sha256": "53c0c8d3ee169f1663eb9697a2fb53a449cea60b0b7d644c70a5f6934431e0da"
+                },
+                {
+                  "id": "wishes-grammar-09",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/8"
+                  },
+                  "sha256": "314f860a0f179e301b67b89b8a95733d89db055b13b981bee4890adb60b6824c"
+                },
+                {
+                  "id": "wishes-grammar-10",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/9"
+                  },
+                  "sha256": "792c94782afe4591f08b334449caff76ed68d7c1a4896416aa75dda4148ae4d2"
+                },
+                {
+                  "id": "wishes-grammar-11",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/10"
+                  },
+                  "sha256": "00b05d9da1ee48bddac0ebbc04559bd63d71c4e22abc5eb72d9b82164a5a7c51"
+                },
+                {
+                  "id": "wishes-grammar-12",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/11"
+                  },
+                  "sha256": "4638e06f929e99c2394a3d78d86173d2f64219de839369f8eb7bc7c4f0e48387"
+                },
+                {
+                  "id": "wishes-grammar-13",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/12"
+                  },
+                  "sha256": "48a6bff57b0675f9978210b03c6ec82d4a19b3a5305507b620ba04d2b5f774e6"
+                },
+                {
+                  "id": "wishes-grammar-14",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/13"
+                  },
+                  "sha256": "0d06955d4a8c8f14c6c7e57d56f45c3f3edd5babcd25667135340ac5367431eb"
+                },
+                {
+                  "id": "wishes-grammar-15",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/14"
+                  },
+                  "sha256": "0d637dc28f238d9840f7ac1feb2ccb0373ba14fd058de476e3cd6a1f6abd6ae6"
+                },
+                {
+                  "id": "wishes-grammar-16",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/15"
+                  },
+                  "sha256": "90d51e171dce72b818e246d689c40ced83d2228a34d5ab0f6cd89c33c0a10dd9"
+                },
+                {
+                  "id": "wishes-grammar-17",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/16"
+                  },
+                  "sha256": "b7e3e9b56f832c619bc2c90d8c7c7770f55e1adf0cb261aeb66ce9e3b75c1aff"
+                },
+                {
+                  "id": "wishes-grammar-18",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/17"
+                  },
+                  "sha256": "e54c345d964b4b01d97cefc8f2209c5fabc8be396bb82edd8b3aaad7dfaf6429"
+                },
+                {
+                  "id": "wishes-vocabulary-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/18"
+                  },
+                  "sha256": "50ed76b85f3f47c163091af38c2c68d228a98ea747ee89ff5c95e857fd17f17e"
+                },
+                {
+                  "id": "wishes-vocabulary-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/19"
+                  },
+                  "sha256": "28f1b9d01c7e9f311eab82e1177ea91e4bcec2b99d8ad0fcef22c2a40786e5c4"
+                },
+                {
+                  "id": "wishes-vocabulary-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/20"
+                  },
+                  "sha256": "65db5c198b46e360e4c70323df28e8f9af266d3057e68cb7e6260ea39e6f34eb"
+                },
+                {
+                  "id": "wishes-vocabulary-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/21"
+                  },
+                  "sha256": "efb0809efe23ab532622dd243ca4d720275dba1768ff8442f09707deb4d57286"
+                },
+                {
+                  "id": "wishes-vocabulary-05",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/22"
+                  },
+                  "sha256": "9cdf1b08f89ba5b81970a657027d73829d21fafa400762c66804831b9fe5aa00"
+                },
+                {
+                  "id": "wishes-vocabulary-06",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/23"
+                  },
+                  "sha256": "7828ad27ad2950d52e239a5d570d9005955e4c7e0c1209f283521b8be6e3d37f"
+                },
+                {
+                  "id": "wishes-vocabulary-07",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/24"
+                  },
+                  "sha256": "d3b06cb77a1452b14ad19e1a3812dc6250581734d723829381f4723023d9728c"
+                },
+                {
+                  "id": "wishes-vocabulary-08",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/25"
+                  },
+                  "sha256": "c970ec994cf132188f9dc7def45ab6315d3d1ae6772273de87e6a74b8c86d145"
+                },
+                {
+                  "id": "wishes-vocabulary-09",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/26"
+                  },
+                  "sha256": "2f074629dfd9794b908279f5e169929d950f1a5c8ac99c3d7e05a8dca32c05f8"
+                },
+                {
+                  "id": "wishes-vocabulary-10",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/27"
+                  },
+                  "sha256": "31f78b74909bd1a18acd8651a3c0afb3eaa749da26e69a06e8023b91ad271741"
+                },
+                {
+                  "id": "wishes-vocabulary-11",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/28"
+                  },
+                  "sha256": "728ee71f5d572bba14a6a29da21cc4dc7edcc3270267a25c05d6dd74794c91d9"
+                },
+                {
+                  "id": "wishes-vocabulary-12",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/29"
+                  },
+                  "sha256": "53e054125db497c3ee68626406a40e6f2c4bc02de9df1304fffce4b8981f3735"
+                },
+                {
+                  "id": "wishes-vocabulary-13",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/30"
+                  },
+                  "sha256": "e3fa42af8e157d34f2fcc7876bd5e0fa37777d5affa04b486630de6bffd9a1ec"
+                },
+                {
+                  "id": "wishes-vocabulary-14",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/31"
+                  },
+                  "sha256": "8c96739e1779504fa61a48963f499b2c8f43c072a8ec58d886b5dd207cec4d97"
+                },
+                {
+                  "id": "wishes-vocabulary-15",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/32"
+                  },
+                  "sha256": "4b20e940991fc8b857b03611e3b9aa0cb88833fcf10d48ce174a9fcdcf0a5e63"
+                },
+                {
+                  "id": "wishes-vocabulary-16",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/33"
+                  },
+                  "sha256": "9e335c8d9ea05f94dd731c8e4c59bbf76a4de3c2d3b20f08b918a00e8dcc9b4f"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-wishes-application",
+      "title": "Желания и цель движения · применение",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "wishes-application-v1",
+          "locator": "knowledge/wishes-application.json",
+          "sha256": "c876d8c42b54b7e9cca1e4363cf9a058008691b1a12c166e90be93557acea139",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n5",
+              "title": "Желания и цель движения · применение · N5",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "wishes-translation-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/0"
+                  },
+                  "sha256": "613256a58c1dfa57f1a9ff574e842991a2eb96999d666ce0d97cbc6ffca88fc8"
+                },
+                {
+                  "id": "wishes-translation-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/1"
+                  },
+                  "sha256": "10dc732726fdc786df8961d840159c06bba008627fe05c9eb4a90219ac249c9e"
+                },
+                {
+                  "id": "wishes-translation-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/2"
+                  },
+                  "sha256": "ab5edd1b76fd6d8ce984a15b1d0f86a804133ea73381ad02b741651396034ae3"
+                },
+                {
+                  "id": "wishes-translation-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/3"
+                  },
+                  "sha256": "2d4eec6bf17d37e3e918b5bbbb8951365681720ed58b4257c71030a705ec0fb0"
+                },
+                {
+                  "id": "wishes-translation-05",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/4"
+                  },
+                  "sha256": "8668d6ff628b27afeee0ff115be9514211b0665e393b23ef647a7e6e0878f0fa"
+                },
+                {
+                  "id": "wishes-translation-06",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/5"
+                  },
+                  "sha256": "acabb6dd373f5c3956fa10aea84e88b81973892ad311715caf6359f07d4c1a80"
+                },
+                {
+                  "id": "wishes-translation-07",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/6"
+                  },
+                  "sha256": "c22a8b71412362f4885ea9c884f8ff2ac9997b86ac0c39713546da622a7c0166"
+                },
+                {
+                  "id": "wishes-translation-08",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/7"
+                  },
+                  "sha256": "21039d4835de556e64cf42d3322582bbac37b97b524166206519e1a7ba1099d1"
+                },
+                {
+                  "id": "wishes-translation-09",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/8"
+                  },
+                  "sha256": "bbff27b4460551831e4bef61235a6e75ddca5ca1db582b9aa6520ccfc9f7135d"
+                },
+                {
+                  "id": "wishes-translation-10",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/9"
+                  },
+                  "sha256": "648253b179c7fcdabab11080d0699a1c07602a49e0cbc649fb25935bc683ad09"
+                },
+                {
+                  "id": "wishes-translation-11",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/10"
+                  },
+                  "sha256": "4eae26ea7ddfa450eba3fa019d2f6aa400561843d0d12dc9b356cbf0c80c00e8"
+                },
+                {
+                  "id": "wishes-translation-12",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/11"
+                  },
+                  "sha256": "8a2d0db1cb72550cb9c448f553d7854376c8702d6c4bd26263eba7afe7180d3a"
+                },
+                {
+                  "id": "wishes-composition-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/12"
+                  },
+                  "sha256": "aaa58b15eb6dbb982d7b68308ad364b6dbde9089dd89f167904fc34df34737f9"
+                },
+                {
+                  "id": "wishes-composition-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/13"
+                  },
+                  "sha256": "9fa26d80d9a7b2afdfb304ce7c2ce4cc088fe7b14ee4d37617302093e5947f3b"
+                },
+                {
+                  "id": "wishes-composition-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/14"
+                  },
+                  "sha256": "c64ea256ff5229706431da8bb178e7331a5bfb96a600a1f0ec6b90dd4506eb44"
+                },
+                {
+                  "id": "wishes-composition-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/15"
+                  },
+                  "sha256": "6d84793744b7aa3ded8e51a17d1a8a743ee7b61c58aeeb216d5eac8d63098c4d"
+                },
+                {
+                  "id": "wishes-composition-05",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/16"
+                  },
+                  "sha256": "f06b26021a2137690192cf25b23c5bc6fbeadce8db5783fee62e9e22de199c22"
+                },
+                {
+                  "id": "wishes-composition-06",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/17"
+                  },
+                  "sha256": "17924bdd48120c02924f6b7677c7e1d39d16dfd4b38e44ad0318ae9f5d60d243"
+                },
+                {
+                  "id": "wishes-composition-07",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/18"
+                  },
+                  "sha256": "ef6c0570a801a871edf770e04b1f394ed343707d6bef99ce4b5d89247f6d93a7"
+                },
+                {
+                  "id": "wishes-composition-08",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/19"
+                  },
+                  "sha256": "7e413a2fcd46e76677067c1cf8d7d8125d5205e94265d2af1a2e1237bfcb8be3"
+                },
+                {
+                  "id": "wishes-composition-09",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/20"
+                  },
+                  "sha256": "940f39ff73072db0c92af999af01a1c3c7175a1e5f156f0688031bc69e6b67d9"
+                },
+                {
+                  "id": "wishes-composition-10",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/21"
+                  },
+                  "sha256": "9a83840275f249a36189141cb871ce493cac8d0d01d7bed5f1251fc86b1288df"
+                },
+                {
+                  "id": "wishes-composition-11",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/22"
+                  },
+                  "sha256": "153ec4507c38f1c1d746d8da23db772d9f15e0b04d075ee7afef835d774b6c14"
+                },
+                {
+                  "id": "wishes-composition-12",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/23"
+                  },
+                  "sha256": "bfd44dce960559f70aa95378f6265b2211b097fd247c474ac3b696611627f483"
+                },
+                {
+                  "id": "wishes-reading-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/24"
+                  },
+                  "sha256": "d2b3da7ce36c93417a53e45309394ae9d6420581670f363af6190a86024d4134"
+                },
+                {
+                  "id": "wishes-reading-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/25"
+                  },
+                  "sha256": "6c751f6da969bba4c8a3f8801894e44e9fee656796965d0d74f4e3b596278da8"
+                },
+                {
+                  "id": "wishes-reading-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/26"
+                  },
+                  "sha256": "915726d8e7ba6b42d93cda0e58e21f790bf7f8bf974ef2732562b6eb6df04ecb"
+                },
+                {
+                  "id": "wishes-reading-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/27"
+                  },
+                  "sha256": "5da29dfb80b2d78c21308280f2125ddfcd0ee7bface8b50efc4a19d6980fea85"
+                },
+                {
+                  "id": "wishes-reading-05",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/28"
+                  },
+                  "sha256": "dce2deea92dd7e1fbfda6af677b85e911a7a78acf0cd072386330a2b95713153"
+                },
+                {
+                  "id": "wishes-reading-06",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/29"
+                  },
+                  "sha256": "b98c44a8667e2061dd7df5015f0a904ac088b4d90a4e3ea97d0e89d8ee2e03d5"
+                },
+                {
+                  "id": "wishes-reading-07",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/30"
+                  },
+                  "sha256": "523a6b57ce1dd3028d19fa35eaf918559eeed18b9b620e7f6f6bcffa5a202a4e"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-wishes-assessment",
+      "title": "Желания и цель движения · независимые проверки",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "wishes-assessment-v1",
+          "locator": "knowledge/wishes-assessment.json",
+          "sha256": "ae40783ad5187ac53c6c6125723c371033c28c030fc32dc7399bfd1480601598",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n5",
+              "title": "Желания и цель движения · независимые проверки · N5",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "wishes-final-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/0"
+                  },
+                  "sha256": "fbc846e5b55792faa02d8c67e9b7f2f95a94d89eaf7abea5c3818baafb423e1d"
+                },
+                {
+                  "id": "wishes-final-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/1"
+                  },
+                  "sha256": "c70ac195b2040f13dfcf47d4a5b5c520865a47336c849b0bd72a224a1c9db3da"
+                },
+                {
+                  "id": "wishes-final-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/2"
+                  },
+                  "sha256": "c810c4ff8c86afd1153e4e735295a9c687b4fe0baf1f8f09f9791630b7489709"
+                },
+                {
+                  "id": "wishes-final-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/3"
+                  },
+                  "sha256": "8fb92e847a1d43c925e41456ce7af2f1796d842f3e9ec1a3bf3296b83f005164"
+                },
+                {
+                  "id": "wishes-final-05",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/4"
+                  },
+                  "sha256": "9c6884ccd9d154e3f5a12ab2b5df6286a6d02c3219f0b86a2d13983c40ec3472"
+                },
+                {
+                  "id": "wishes-final-06",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/5"
+                  },
+                  "sha256": "035d180b942b1ed62dead35f59a70b99443f8f44a227c9adf1098f01b4c6a570"
+                },
+                {
+                  "id": "wishes-final-07",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/6"
+                  },
+                  "sha256": "aa4579d6103193ec6e05f6256015ac218f05610d681b04d9eec1be128cb7c36b"
+                },
+                {
+                  "id": "wishes-final-08",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/7"
+                  },
+                  "sha256": "56a1a94f7297b1de2db7e303b1d9d243ca0de64207fb77cfbe331c3fca531ac6"
+                },
+                {
+                  "id": "wishes-final-09",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/8"
+                  },
+                  "sha256": "9884aa1f3bc94edbea4c33f13a4f1b312d0acdf2a3034328ef06e1ddbf87f5b7"
+                },
+                {
+                  "id": "wishes-final-10",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/9"
+                  },
+                  "sha256": "6f3dde9ba30f38091dc554daf5d1918f199f2d75084f8be880e4c31d2cabc357"
+                },
+                {
+                  "id": "wishes-final-11",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/10"
+                  },
+                  "sha256": "156188e2a465711b7e3a73da6fbc8cd6bb5701cbc9d8591bc5176ccfb6f5b9e5"
+                },
+                {
+                  "id": "wishes-final-12",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/11"
+                  },
+                  "sha256": "bdf234806ee378295e3ec4e342f09b9bfb09920939aedbf8c31c0e018750faa5"
+                },
+                {
+                  "id": "wishes-final-13",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/12"
+                  },
+                  "sha256": "b69fb44ef5080a79194c7d54733f5d13fec471c72394677010fea333566b592d"
+                },
+                {
+                  "id": "wishes-final-14",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/13"
+                  },
+                  "sha256": "eb632bf261c7c5a64dc7b32ff0db5bad61fc4d37ba039a63b4c31ae26bea3b00"
+                },
+                {
+                  "id": "wishes-final-15",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/14"
+                  },
+                  "sha256": "401e363d31332779aeb4ecebb1cd8d6e21f9d05acbd3e860234aa216e2858dd0"
+                },
+                {
+                  "id": "wishes-final-16",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/15"
+                  },
+                  "sha256": "8cebaa5bfc35737c8b2c39cce28e1d68fcb695afb20cec91def432ff063cd13a"
+                },
+                {
+                  "id": "wishes-final-17",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/16"
+                  },
+                  "sha256": "cfdff86ff16a9bd6e4b0bff044c6fd72f27415f28dbd05bb188acf343873ed79"
+                },
+                {
+                  "id": "wishes-final-18",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/17"
+                  },
+                  "sha256": "92e230f0dc773f64d2042d2f306385c7d68c2a431f2ff7318e6387696bf7cb8d"
+                },
+                {
+                  "id": "wishes-delayed-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/18"
+                  },
+                  "sha256": "0742609e46d8d7efd88dc04a5b71d727fd3f050ef26f538ecde87a9d8d6901ba"
+                },
+                {
+                  "id": "wishes-delayed-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/19"
+                  },
+                  "sha256": "701cf2d2fd0910e88765ced2ef88e382ed979141d4038fb4e07e2cb8fa7d4940"
+                },
+                {
+                  "id": "wishes-delayed-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/20"
+                  },
+                  "sha256": "9cdd6bb1eeb395723c43a3f5b386f165edf58c2a2e42aff592bc98d492adaeeb"
+                },
+                {
+                  "id": "wishes-delayed-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/21"
+                  },
+                  "sha256": "89ae02f91e138390e4185c33094bd476bc61bf32a4426bf9f4314cf4ef6a0a7e"
+                },
+                {
+                  "id": "wishes-delayed-05",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/22"
+                  },
+                  "sha256": "1a54f25030d875707b690547a5f68ebf713c4e23141332e19258abdefb89002e"
+                },
+                {
+                  "id": "wishes-delayed-06",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/23"
+                  },
+                  "sha256": "063be780e8e9dfd0effb6a5f805b1c84c382e83e593e6eb9b288dfc1794c708a"
+                },
+                {
+                  "id": "wishes-delayed-07",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/24"
+                  },
+                  "sha256": "3e7446b663ecc0095b584629dd2fd250d2cc6402f2aee855d7bff50ab0b70809"
+                },
+                {
+                  "id": "wishes-delayed-08",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/25"
+                  },
+                  "sha256": "d42c47ecc07256513fae37b16ceab605e589aedaab601f75473ea666ee8eafcd"
+                },
+                {
+                  "id": "wishes-delayed-09",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/26"
+                  },
+                  "sha256": "25d71ea59e1af1b9f23cf8dc3979efe55032cec581b5b05a3dd39a674e6c0fae"
+                },
+                {
+                  "id": "wishes-delayed-10",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/27"
+                  },
+                  "sha256": "34d4302173fcc86c5518e22b414ce98d02d1874663632a5dfdf66755d8f01adc"
+                },
+                {
+                  "id": "wishes-delayed-11",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/28"
+                  },
+                  "sha256": "4d457dc5df2aa6dfdf279bacbc7cb5276f2369d79e1f462154a9bfc53da3c002"
+                },
+                {
+                  "id": "wishes-delayed-12",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/29"
+                  },
+                  "sha256": "93b0daa99cefb59263e4dc3aad8bfad58f4c2cf2df451ba0cd1498a4eac4199e"
+                }
+              ]
+            }
+          ]
+        }
+      ]
     }
   ]
 }

@@ -11,7 +11,7 @@ const labels = {
 };
 const planLabels = {
   start: 'Открыть углублённую практику', resume: 'Продолжить практику по теме',
-  delayed: 'Открыть повторную проверку', more: 'Ещё задания по теме',
+  delayed: 'Открыть повторную проверку', more: 'Ещё задания по теме', review: 'Повторить знакомые ситуации',
 };
 const sections = {
   intro: 'Введение', grammar: 'Грамматика', vocabulary: 'Лексика', translation: 'Перевод',
@@ -137,6 +137,8 @@ export function mountWishes(root, { profileId, sessionContext, refreshSession, r
   function summary({ stats, dueAt }) {
     const due = nextStudyDate(dueAt);
     return `<dl class="wishes-summary">
+      <div><dt>Разных заданий за всё время</dt><dd>${stats.unique}</dd></div>
+      <div><dt>Верно без подсказки</dt><dd>${stats.correct} из ${stats.independent} оценённых ответов</dd></div>
       <div><dt>Практика по теме</dt><dd>${stats.passed ? 'Пройдена' : 'Пока не пройдена'}</dd></div>
       ${typeof stats.finalPassed === 'boolean' ? `<div><dt>Итоговая проверка</dt>
         <dd>${stats.finalPassed ? 'Пройдена' : 'Пока не пройдена'}</dd></div>` : ''}
