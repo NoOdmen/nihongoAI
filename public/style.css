@@ -1,14 +1,14 @@
 :root {
   color-scheme: light;
-  --paper: #f6f5ee;
+  --paper: #f7f5ef;
   --surface: #fffef9;
   --ink: #202c24;
   --muted: #526055;
   --line: #dedfd4;
-  --pine: #284838;
-  --pine-dark: #19372b;
-  --mint: #e8eee1;
-  --gold: #f5d892;
+  --pine: #225449;
+  --pine-dark: #153d36;
+  --mint: #e6f1e9;
+  --gold: #ffda95;
   --rust: #86432b;
   --sakura: #f3e5e3;
   --sakura-ink: #522b2a;
@@ -104,7 +104,7 @@ body[data-study-focus] .study-focus-button:hover { background: var(--surface); }
 .hero .eyebrow { color: var(--gold); }
 .hero-art {
   position: absolute; inset: 0 0 0 auto; width: 42%; z-index: 0;
-  background: linear-gradient(90deg, var(--pine-dark), #355842);
+  background: linear-gradient(90deg, var(--pine-dark), #396257);
   overflow: hidden;
 }
 .art-frame {
@@ -113,7 +113,7 @@ body[data-study-focus] .study-focus-button:hover { background: var(--surface); }
 }
 .sun {
   position: absolute; top: 21%; left: 51%; width: 21%; aspect-ratio: 1;
-  background: #e8bb73; border-radius: 50%; box-shadow: 0 0 0 14px #e8bb731c;
+  background: #ffaf80; border-radius: 50%; box-shadow: 0 0 0 14px #ffbd8b26;
 }
 .hill { position: absolute; width: 88%; height: 63%; bottom: -34%; border-radius: 52% 48% 0 0; }
 .hill-back { left: 17%; background: #799267; transform: rotate(-15deg); box-shadow: 0 -12px 0 #91a27755; }
@@ -1261,3 +1261,24 @@ textarea#lesson-route-answer { resize: vertical; }
 }
 #profile-change summary { cursor: pointer; }
 #profile-change button { margin-top: .75rem; }
+
+/* Тёплая бумага, тушь и мягкий свет на главной и в уроках. */
+body {
+  background: radial-gradient(ellipse 75% 32rem at 95% 0, #f8e6d9aa, transparent),
+    linear-gradient(165deg, #e8f0e992, transparent 32rem), var(--paper);
+}
+.topbar { background: #fffdf8; box-shadow: 0 3px 14px #183f3406; }
+.hero { box-shadow: 0 10px 24px #143b3017; }
+.hero h1 { letter-spacing: -.038em; text-wrap: balance; }
+.hero-art { background: linear-gradient(95deg, var(--pine-dark), #396257 70%, #527568); }
+.sun { box-shadow: 0 0 0 12px #ffbd8b22, 0 0 0 26px #ffbd8b10; }
+.lesson-card, .lesson-route-panel { box-shadow: 0 4px 16px #153d360a; }
+.lesson-route-card { background: linear-gradient(125deg, #f0f6ee, #fffdf7 75%); border-color: #d3e2d7; }
+.lesson-route-card h3 { color: var(--pine-dark); }
+.button.primary { box-shadow: 0 2px 5px #153d361a; }
+#answer:focus, .lesson-route-panel :is(input[type="text"], textarea):focus {
+  border-color: var(--pine); box-shadow: 0 0 0 4px #22544914;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .button, .lesson-card, #nav a { transition: background-color .15s, border-color .15s, box-shadow .15s; }
+}
