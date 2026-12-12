@@ -5,6 +5,7 @@ const files = new Map();
 const phrases = new Set();
 const glossary = new Map();
 export const lessonWords = new Map();
+export const lessonTopics = new Map();
 const key = (text, reading) => JSON.stringify([text, reading]);
 
 export function spokenLine(text) {
@@ -17,6 +18,7 @@ function bindLessonAudio(index) {
   for (const [text, file, synthesis = text] of index.files) files.set(text, { file, synthesis });
   for (const [text, reading, file] of index.glossary) glossary.set(key(text, reading), file);
   for (const phrase of index.phrases) phrases.add(phrase);
+  for (const [topic, info] of index.topics) lessonTopics.set(topic, info);
   for (const [topic, cards] of index.vocabulary) lessonWords.set(topic, cards);
 }
 

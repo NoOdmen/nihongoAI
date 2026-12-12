@@ -39,7 +39,7 @@ function validView(data) {
     (data.step !== 'feedback' || Object.hasOwn(feedbackLabels, data.feedback?.status));
 }
 
-export function mountLessonPreparation(root, { topicId, title, continueHref, profileId, request, escape, sessionContext, refreshSession }) {
+export function mountLessonPreparation(root, { topicId, title, continueHref, origin, profileId, request, escape, sessionContext, refreshSession }) {
   const life = new AbortController();
   const { signal } = life;
   const current = () => !signal.aborted && root.isConnected;
@@ -324,7 +324,8 @@ export function mountLessonPreparation(root, { topicId, title, continueHref, pro
     if (!pending) {
       const { attemptContext, version, revision, itemId } = view;
       pending = JSON.stringify({ topicId, profileId, attemptContext, version, revision, itemId,
-        requestId: crypto.randomUUID(), action, ...(action === 'answer' ? { answer } : {}) });
+        requestId: crypto.randomUUID(), action, ...(origin ? { origin } : {}),
+        ...(action === 'answer' ? { answer, ...(view.question.audio && heard ? { heard: true } : {}) } : {}) });
     }
     confirmSkip = false;
     busy = true;

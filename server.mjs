@@ -8,7 +8,9 @@ import { loadLearningContent } from './lib/learning-content.mjs';
 import { grade, publicCourse } from './lib/course.mjs';
 import { coverageTopicSkills } from './lib/course-coverage.mjs';
 import { particlePracticeVersion } from './lib/particle-practice.mjs';
-import { advanceWishes, wishesTopic, wishesVersion, wishesView } from './lib/wishes.mjs';
+import { createLessonPreparation } from './lib/lesson-preparation.mjs';
+import { preparationOrigin } from './public/sensei-session.js';
+import { advanceWishes, initialWishes, wishesTopic, wishesVersion, wishesView } from './lib/wishes.mjs';
 import { applyRecoveryAction, publicRecoverySummary, recoveryKanaQuestionRevealId,
   recoveryProbeEligibility, recoveryView, selectRecoveryKanaFollowUp } from './lib/recovery-flow.mjs';
 import { gradeRecoveryPractice, publicRecoveryPractice, recoveryPracticeKey } from './lib/recovery-practice.mjs';
@@ -219,6 +221,7 @@ const staticFiles = new Map([
   ['/card-format.js', ['card-format.js', 'text/javascript; charset=utf-8']],
   ['/card-collection-view.js', ['card-collection-view.js', 'text/javascript; charset=utf-8']],
   ['/lesson-sound.js', ['lesson-sound.js', 'text/javascript; charset=utf-8']],
+  ['/lesson-preparation.js', ['lesson-preparation.js', 'text/javascript; charset=utf-8']],
   ['/lesson-route.js', ['lesson-route.js', 'text/javascript; charset=utf-8']],
   ['/answer-draft.js', ['answer-draft.js', 'text/javascript; charset=utf-8']],
   ['/answer-assessment.js', ['answer-assessment.js', 'text/javascript; charset=utf-8']],
@@ -403,6 +406,69 @@ const isCardRevision = value => Number.isSafeInteger(value) && value >= 0;
 const isRating = value => ['again', 'hard', 'good', 'easy'].includes(value);
 const isCardText = (value, limit) => typeof value === 'string' && value.length <= limit &&
   value.isWellFormed() && !/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/u.test(value);
+
+const preparationLessons = new Map(Array.from(lessonSound.decks, ([topicId, cards]) =>
+  [topicId, createLessonPreparation(topicId, cards)]));
+
+function preparationEdition(lesson, state) {
+  const active = state?.preparation;
+  if (!active || active.version === lesson.version) return { snapshot: active ?? null };
+  // Reading another edition never replaces an issued question or its results. Move the
+  // snapshot into the archive only on the first successful action in the selected edition.
+  const snapshot = state.preparationArchive?.find(item => item.version === lesson.version) ?? null;
+  const editionNotice = snapshot ? 'Открыта сохранённая позиция этой редакции. Результаты другой редакции остаются в профиле.' :
+    'Задания изменились. Прежние результаты сохранены. Новая редакция начинается с первой карточки.';
+  return { snapshot, editionNotice };
+}
+
+async function localLessonPreparation(request) {
+  const store = progress.wishes;
+  if (!store) throw new RequestError(501, 'Занятие доступно в локальном профиле.');
+  const read = request.method === 'GET';
+  const input = read ? null : await readJson(request);
+  const topicId = read ? new URL(request.url, 'http://localhost').searchParams.get('topic') : input?.topicId;
+  const lesson = preparationLessons.get(topicId);
+  if (!lesson) throw new RequestError(404, 'Для этой темы ещё нет этапов слов и кандзи.');
+  const context = profileId => attemptContext([profileId, 'lesson-preparation', topicId, lesson.version]);
+  const present = (profileId, { revision, state }) => {
+    const { snapshot, editionNotice } = preparationEdition(lesson, state);
+    const view = lesson.view(snapshot);
+    if (!view) throw new RequestError(409, 'Проверьте сохранённое состояние занятия.', 'stale_session');
+    return { profileId, revision, attemptContext: context(profileId), ...view, editionNotice };
+  };
+  if (read) return progress.readSnapshot(() => present(progress.profileId(), store.get(topicId)));
+  const profileId = progress.profileId();
+  if (profileId !== input.profileId) throw new RequestError(409, 'Открыт другой профиль.', 'profile_changed');
+  if (input.attemptContext !== context(profileId) || input.version !== lesson.version) {
+    throw new RequestError(409, 'Обновите занятие и продолжите с текущего шага.', 'stale_session');
+  }
+  const { action, requestId, revision, itemId, answer } = input;
+  const origin = preparationOrigin(input.origin, id => recoveryPractice.blocks.get(id)?.topicId === topicId);
+  if (!isUuid(requestId) || !isCardRevision(revision) || !isCardKey(itemId) ||
+      (input.heard !== undefined && (action !== 'answer' || input.heard !== true)) ||
+      (input.origin !== undefined && (!origin || origin !== input.origin)) ||
+      !['next', 'answer', 'skip', 'skip-phase', 'repeat'].includes(action) ||
+      (action === 'answer' ? !isCardText(answer, 240) || !answer.trim() : answer !== undefined) ||
+      Object.keys(input).some(key => !['action', 'profileId', 'topicId', 'attemptContext', 'version',
+        'revision', 'requestId', 'itemId', 'answer', 'origin', 'heard'].includes(key))) {
+    throw new RequestError(400, 'Проверьте действие и ответ.');
+  }
+  const result = store.record(input, state => {
+    const { snapshot, editionNotice } = preparationEdition(lesson, state);
+    // This is a client-reported end of playback for practice only. It cannot certify mastery.
+    if (action === 'answer' && Boolean(lesson.view(snapshot)?.question?.audio) !== Boolean(input.heard)) return null;
+    const preparation = lesson.advance(snapshot, { action, itemId, ...(answer !== undefined ? { answer } : {}) });
+    if (!preparation) return null;
+    const saved = { ...(state ?? (topicId === wishesTopic ? initialWishes() : {})), preparationOrigin: origin };
+    if (editionNotice) {
+      const archive = (saved.preparationArchive ?? []).filter(item => item.version !== lesson.version);
+      return { ...saved, preparationArchive: [...archive, saved.preparation], preparation };
+    }
+    return { ...saved, preparation };
+  }, topicId);
+  if (!result) throw new RequestError(409, 'Занятие уже изменилось. Проверьте текущий шаг.', 'preparation_changed');
+  return present(profileId, result);
+}
 
 async function localWishes(request) {
   const store = progress.wishes;
@@ -922,6 +988,19 @@ function planFromState(state, minutes, mode, reviewOnly) {
       waiting: contrast.step === 'waiting' && !ready };
   }
   if (!reviewOnly && progress.wishes) {
+    const preparations = [];
+    for (const [topicId, engine] of preparationLessons) {
+      const savedLesson = progress.wishes.get(topicId).state;
+      const { snapshot: current } = preparationEdition(engine, savedLesson);
+      if (!current) continue;
+      const view = engine.view(current);
+      if (view && view.step !== 'summary') {
+        const { phase, position, total } = view;
+        const origin = preparationOrigin(savedLesson.preparationOrigin, id => recoveryPractice.blocks.get(id)?.topicId === topicId);
+        preparations.push({ topicId, phase, position, total, origin });
+      }
+    }
+    if (preparations.length) plan.preparations = preparations;
     const saved = progress.wishes.get().state;
     const laterLesson = ['n4-requests-help-and-actions', 'n4-permission-and-state',
       'n4-sequences-and-descriptions'].includes(ordinary?.topicId);
@@ -931,7 +1010,7 @@ function planFromState(state, minutes, mode, reviewOnly) {
     });
     if (saved || wasPracticed || ordinary?.topicId === wishesTopic || entry?.target?.topicId === wishesTopic) {
       const lesson = wishesView(wishes.bank, saved);
-      const action = !saved ? 'start' : lesson.actions.includes('delayed') ? 'delayed' :
+      const action = lesson.step === 'intro' ? 'start' : lesson.actions.includes('delayed') ? 'delayed' :
         lesson.step !== 'summary' || lesson.actions.includes('test') ? 'resume' :
           lesson.actions.includes('more') ? 'more' : 'review';
       plan.wishes = { title: lesson.title, action,
@@ -3387,6 +3466,8 @@ const server = createServer(async (request, response) => {
       json(response, 200, await localLessonRoute(request));
     } else if ((method === 'GET' || method === 'POST') && path === '/api/recovery') {
       json(response, 200, await localRecovery(request));
+    } else if ((method === 'GET' || method === 'POST') && path === '/api/lesson-preparation') {
+      json(response, 200, await localLessonPreparation(request));
     } else if ((method === 'GET' || method === 'POST') && path === '/api/wishes') {
       json(response, 200, await localWishes(request));
     } else if ((method === 'GET' || method === 'POST') && path === '/api/particle-practice') {

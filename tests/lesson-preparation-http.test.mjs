@@ -5,6 +5,8 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import test from 'node:test';
 import { launch } from '../scripts/qa-server.mjs';
+import { DatabaseSync } from 'node:sqlite';
+import { progressFilename } from '../lib/profile.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const lesson13 = 'n5-wishes-and-purpose';
@@ -53,7 +55,7 @@ async function fixture(t) {
   }
 
   await start();
-  return { start, request, ok, view };
+  return { start, request, ok, view, directory };
 }
 
 function verifyView(data, topicId) {
@@ -152,7 +154,10 @@ async function firstQuestion(server, view) {
 async function answerQuestion(server, view) {
   const { question } = view;
   const answer = question.kind === 'choice' ? question.options[0] : 'これは試験用の回答です';
-  const feedback = await take(server, view, 'answer', { answer });
+  if (question.audio) {
+    assert.equal((await server.request(preparation, command(view, 'answer', { answer }))).status, 409);
+  }
+  const feedback = await take(server, view, 'answer', { answer, ...(question.audio ? { heard: true } : {}) });
   assert.equal(feedback.step, 'feedback');
   assert.ok(['correct', 'review'].includes(feedback.feedback.status));
   assert.equal(feedback.stats.answered, view.stats.answered + 1);
@@ -195,6 +200,33 @@ async function finishPreparation(server, view) {
 function sameContent(actual, previous) {
   assert.deepEqual(actual, { ...previous, revision: actual.revision });
 }
+
+test('Переиздание сохраняет прежний снимок, а ссылка возврата ограничена текущей темой', async t => {
+  const server = await fixture(t);
+  const first = await server.view(lesson14);
+  for (const origin of ['https://example.invalid/', '#/recovery-practice/practice-n4-minna-16-listening',
+    '#/recovery-practice/practice-n4-minna-14-writing?key=x']) {
+    assert.equal((await server.request(preparation, command(first, 'next', { origin }))).status, 400);
+  }
+  const origin = '#/recovery-practice/practice-n4-minna-14-writing?from=course&session=10&remaining=7';
+  const second = await take(server, first, 'next', { origin });
+  const dashboard = await server.ok('/api/study-plan?mode=today&home=1');
+  assert.equal(dashboard.preparations.find(item => item.topicId === lesson14).origin, origin);
+  const db = new DatabaseSync(join(server.directory, progressFilename));
+  try {
+    const snapshot = () => JSON.parse(db.prepare('SELECT state_json FROM wishes_state WHERE lesson_key = ?').get(lesson14).state_json);
+    const prior = snapshot();
+    prior.preparation.version = 'earlier-edition';
+    db.prepare('UPDATE wishes_state SET state_json = ? WHERE lesson_key = ?').run(JSON.stringify(prior), lesson14);
+    const newEdition = await server.view(lesson14);
+    assert.ok(newEdition.editionNotice);
+    assert.equal(newEdition.revision, second.revision);
+    assert.deepEqual(snapshot(), prior);
+    await take(server, newEdition, 'next');
+    assert.deepEqual(snapshot().preparationArchive, [prior.preparation]);
+    assert.equal(snapshot().preparation.version, second.version);
+  } finally { db.close(); }
+});
 
 test('Подготовка отклоняет устаревшие и конкурирующие запросы, разбор переживает перезапуск', async t => {
   const server = await fixture(t);
