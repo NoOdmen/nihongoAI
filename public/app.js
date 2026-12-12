@@ -740,13 +740,18 @@ function targetedPracticePage(title, label) {
 }
 
 function planPage() {
-  return `${heading('Стартовый маршрут · N5', 'План занятия',
+  const workload = planView.workload;
+  return `${heading('Учебный маршрут', 'План занятия',
     'Здесь можно изменить длительность и посмотреть, что поместится в занятие.')}
     <p class="plan-coverage-link">${button(coverageHref(), 'Карта программы', 'outline')}</p>
     ${learningEntryPanel()}
     <div class="plan narrow" id="plan"></div>
-    ${planView.n5 ? `<details class="progress-list narrow study-activity-details" id="n5-workload">
-      <summary>Практика по темам N5</summary>
+    ${workload ? `<details class="progress-list narrow study-activity-details" id="n5-workload">
+      <summary>Практика по темам ${workload.level}</summary>
+      <label for="n5-workload-level">Уровень для оценки нагрузки</label>
+      <select id="n5-workload-level">
+        ${coverageLevels.map(level => `<option value="${level}"${level === workload.level ? ' selected' : ''}>${level}</option>`).join('')}
+      </select>
       <div id="n5-workload-results" aria-live="polite"></div>
     </details>` : ''}`;
 }
@@ -763,7 +768,7 @@ const n5WorkloadStatus = new Map([
   ['recheck', 'Нужна повторная проверка'], ['uncovered', 'Пока нет проверенных заданий'],
 ]);
 
-function validN5Workload(data, profileId) {
+function validN5Workload(data, profileId, level) {
   const count = value => Number.isSafeInteger(value) && value >= 0;
   const amount = value => value && [value.count, value.samples, value.days].every(count) &&
     (value.estimate === null || [value.estimate?.lowerMs, value.estimate?.medianMs, value.estimate?.upperMs]
@@ -777,7 +782,7 @@ function validN5Workload(data, profileId) {
     ['locked', 'waiting', 'due', 'complete'].includes(value.status) &&
     (value.dueAt === null || typeof value.dueAt === 'string' && Number.isFinite(Date.parse(value.dueAt)));
   const lessons = data?.workload?.lessons;
-  return data?.formatVersion === 1 && data.profileId === profileId && data.level === 'N5' &&
+  return data?.formatVersion === 1 && data.profileId === profileId && data.level === level &&
     [...n5WorkloadStatus.keys()].every(status => count(data.summary?.[status])) &&
     amount(data.workload?.text) && amount(data.workload?.cards) &&
     (data.workload.checks === undefined || amount(data.workload.checks)) &&
@@ -834,8 +839,8 @@ function n5SpeakingWorkloadAmount(title, value) {
     ${value.count ? `<p class="meta">Реплик с замером — ${format(value.samples)}, дней с замерами — ${format(value.days)}.</p>` : ''}`;
 }
 
-function n5WorkloadSkill(skill, topicId) {
-  const checkLink = `#/recovery/${encodeURIComponent(skill.id)}?level=N5&amp;topic=${encodeURIComponent(topicId)}`;
+function n5WorkloadSkill(skill, topicId, level) {
+  const checkLink = `#/recovery/${encodeURIComponent(skill.id)}?level=${level}&amp;topic=${encodeURIComponent(topicId)}`;
   const unavailable = 'Локальное распознавание речи сейчас недоступно.';
   const { practice } = skill;
   const practiceHref = practice?.available ? '#/recovery-practice/' + encodeURIComponent(practice.id) : null;
@@ -858,10 +863,10 @@ function n5WorkloadSkill(skill, topicId) {
     } else if (!skill.freshProbes) {
       next = 'Для проверки нужны новые независимые задания.';
       action = practiceHref ? `<a class="text-link" href="${practiceHref}">Открыть практику</a>`
-        : `<a class="text-link" href="#/coverage?level=N5&amp;topic=${encodeURIComponent(topicId)}">Открыть тему в программе</a>`;
+        : `<a class="text-link" href="${escape(coverageHref(level, topicId))}">Открыть тему в программе</a>`;
     } else {
       next = skill.checkAvailable === false ? unavailable :
-        `<a class="text-link" href="${checkLink}">Проверка навыка «${escape(skill.title)}» (N5)</a>`;
+        `<a class="text-link" href="${checkLink}">Проверка навыка «${escape(skill.title)}» (${level})</a>`;
     }
   }
   return `<li><strong>${escape(skill.title)}</strong> · ${n5WorkloadStatus.get(skill.status)}
@@ -919,13 +924,13 @@ function renderN5Workload(active) {
   const panel = main.querySelector('#n5-workload-results');
   if (!panel) return;
   const restoreFocus = panel.contains(document.activeElement);
-  const { busy, error, data } = active.n5;
-  if (busy) panel.innerHTML = '<p role="status" tabindex="-1">Загружаем практику по темам…</p>';
+  const { pending, error, data } = active.workload;
+  if (pending) panel.innerHTML = '<p role="status" tabindex="-1">Загружаем практику по темам…</p>';
   else if (error) panel.innerHTML = `<p class="form-error" role="alert">${escape(error)}</p>
     <button class="button outline" type="button" data-action="n5-workload-retry">Загрузить ещё раз</button>`;
   else if (data) {
-    const { summary, workload, topics } = data;
-    panel.innerHTML = `<p class="meta" tabindex="-1">Оценка охватывает текущую карту N5. Срок подготовки к JLPT требует отдельной оценки.</p>
+    const { level, summary, workload, topics } = data;
+    panel.innerHTML = `<p class="meta" tabindex="-1">Оценка охватывает текущую карту ${level}. Срок подготовки к JLPT требует отдельной оценки.</p>
       <p>Подтверждено — ${format(summary.confirmed)} · Проверить — ${format(summary.check)} ·
         Практиковать — ${format(summary.practice)} · Проверить повторно — ${format(summary.recheck)} ·
         Без проверенных заданий — ${format(summary.uncovered)}</p>
@@ -948,29 +953,62 @@ function renderN5Workload(active) {
       <ul class="study-activity-days">${topics.map(topic => `<li><h3>${escape(topic.title)}</h3>
         ${n5WorkloadLesson(topic)}
         ${n5WorkloadTopicTransfer(topic)}
-        <ul class="coverage-skill-list">${topic.skills.map(skill => n5WorkloadSkill(skill, topic.id)).join('')}</ul></li>`).join('')}</ul>`;
-  }
+        <ul class="coverage-skill-list">${topic.skills.map(skill => n5WorkloadSkill(skill, topic.id, level)).join('')}</ul></li>`).join('')}</ul>`;
+  } else panel.innerHTML = '';
   if (restoreFocus) panel.querySelector('button, [tabindex="-1"]')?.focus();
 }
 
+function savedWorkloadLevel() {
+  const level = learningEntryView?.saved?.previousLevel;
+  return coverageLevels.includes(level) ? level : 'N5';
+}
+
+function setWorkloadLevel(active, level) {
+  const view = active.workload;
+  if (view.level === level && view.attemptContext === attemptContext) return;
+  view.pending?.abort();
+  Object.assign(view, { level, attemptContext, pending: null, data: null, error: '' });
+  const details = main.querySelector('#n5-workload');
+  if (!details) return;
+  details.querySelector('summary').textContent = 'Практика по темам ' + level;
+  details.querySelector('select').value = level;
+  if (details.open) void loadN5Workload(active);
+  else renderN5Workload(active);
+}
+
+function syncWorkloadLevel(active) {
+  const view = active?.workload;
+  if (!view || planView !== active || active.profileId !== offline.profileId) return;
+  const level = savedWorkloadLevel();
+  const selected = view.savedLevel === level ? view.level : level;
+  view.savedLevel = level;
+  setWorkloadLevel(active, selected);
+}
+
 async function loadN5Workload(active) {
-  const view = active?.n5;
-  if (!view || view.busy || planView !== active || active.profileId !== offline.profileId) return;
-  view.busy = true;
+  const view = active?.workload;
+  if (!view || view.pending || planView !== active || active.profileId !== offline.profileId) return;
+  const { level, attemptContext: context } = view;
+  const pending = view.pending = new AbortController();
+  const current = () => planView === active && active.profileId === offline.profileId &&
+    attemptContext === context && view.pending === pending && view.level === level && !view.controller.signal.aborted;
   view.error = '';
   renderN5Workload(active);
   try {
     const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
-    const data = await request('n5-workload?' + new URLSearchParams({ timeZone }), {
-      signal: AbortSignal.any([view.controller.signal, AbortSignal.timeout(8000)]),
+    const data = await request('n5-workload?' + new URLSearchParams({ timeZone, level }), {
+      signal: AbortSignal.any([view.controller.signal, pending.signal, AbortSignal.timeout(8000)]),
     });
-    if (!validN5Workload(data, active.profileId)) throw new Error('Сервер вернул неполные данные практики.');
+    if (!current()) return;
+    if (!validN5Workload(data, active.profileId, level)) throw new Error('Сервер вернул неполные данные практики.');
     view.data = data;
   } catch (error) {
-    if (!view.controller.signal.aborted) view.error = error.status ? error.message : 'Не удалось загрузить практику по темам N5.';
+    if (current()) view.error = error.status ? error.message : 'Не удалось загрузить практику по темам ' + level + '.';
   } finally {
-    view.busy = false;
-    renderN5Workload(active);
+    if (current()) {
+      view.pending = null;
+      renderN5Workload(active);
+    }
   }
 }
 
@@ -1073,6 +1111,8 @@ async function requestCurrentPlan(path, options = {}) {
 }
 
 async function loadPlan(active, minutes) {
+  syncWorkloadLevel(active);
+  if (active.workload && minutes === undefined) void loadAppSession().catch(() => {});
   const update = Symbol();
   active.update = update;
   const current = () => planView === active && active.update === update &&
@@ -2013,7 +2053,7 @@ function render(focus = true) {
   coverageView?.local?.controller?.abort();
   skillProgressView?.controller.abort();
   studyActivityView?.controller.abort();
-  planView?.n5?.controller.abort();
+  planView?.workload?.controller.abort();
   foundationsView?.controller?.abort();
   foundationsView?.stopAudio?.();
   closeLessonRoute?.();
@@ -2085,10 +2125,12 @@ function render(focus = true) {
     ? { ...route, profileId: offline.profileId, items: [], loaded: false, error: '' } : null;
   librarySearchView = page === 'library-search'
     ? { ...route, profileId: offline.profileId, error: '' } : null;
+  const workloadLevel = savedWorkloadLevel();
   planView = ['plan', 'today'].includes(page) ?
     { page, profileId: offline.profileId, data: null, error: '', busy: true, retry: false,
-      n5: page === 'plan' && offline.profileId
-        ? { controller: new AbortController(), data: null, error: '', busy: false }
+      workload: page === 'plan' && offline.profileId
+        ? { controller: new AbortController(), level: workloadLevel, savedLevel: workloadLevel, attemptContext,
+            data: null, error: '', pending: null }
         : null } : null;
   foundationsView = ['foundations', 'transfers'].includes(page) ?
     { page, profileId: offline.profileId, unitId: route.unitId, limit: route.limit, error: '', busy: false } : null;
@@ -2195,12 +2237,12 @@ function render(focus = true) {
   }
   if (planView) void loadPlan(planView);
   if (page === 'home') void loadHomeStep();
-  if (planView?.n5) {
+  if (planView?.workload) {
     const active = planView;
     const details = main.querySelector('#n5-workload');
     details.addEventListener('toggle', () => {
-      if (details.open && !active.n5.data && !active.n5.error) void loadN5Workload(active);
-    }, { signal: active.n5.controller.signal });
+      if (details.open && !active.workload.data && !active.workload.error) void loadN5Workload(active);
+    }, { signal: active.workload.controller.signal });
   }
   if (skillProgressView) void loadSkillProgress(skillProgressView);
   if (studyActivityView) void loadStudyActivity(studyActivityView);
@@ -7925,6 +7967,7 @@ function loadAppSession() {
         render(Boolean(glossaryView || annotationEditor));
       }
     } else if (changedAttemptContext && closeTutorHybrid) render(false);
+    syncWorkloadLevel(planView);
     if (profileId) registerOfflineWorker();
     return profileId;
   }).catch(async error => {
@@ -8373,6 +8416,10 @@ main.addEventListener('change', event => {
   if (radio.id === 'skill-progress-level' && skillProgressView && coverageLevels.includes(radio.value)) {
     lastSkillProgressLevel = skillProgressView.level = radio.value;
     renderSkillProgress(skillProgressView);
+    return;
+  }
+  if (radio.id === 'n5-workload-level' && planView?.workload && coverageLevels.includes(radio.value)) {
+    setWorkloadLevel(planView, radio.value);
     return;
   }
   if (radio.id === 'learning-entry-level' && learningEntryView && !learningEntryView.pending) {
