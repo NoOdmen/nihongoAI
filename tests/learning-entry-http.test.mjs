@@ -28,7 +28,7 @@ test('Оба учебных входа переживают перезапуск
   const select = (body, instance) => submit('PUT', 'learning-entry', body, instance);
   try {
     server = await launch(root, profile);
-    const { profileId } = await get('session');
+    const { profileId, attemptContext } = await get('session');
     assert.deepEqual(await get('learning-entry'), { profileId, learningEntry: null });
     assert.equal((await get('session')).learningEntry, null);
     assert.equal(await get('progress/export').then(({ preferences }) => Object.hasOwn(preferences, 'learningEntry')), false);
@@ -38,7 +38,8 @@ test('Оба учебных входа переживают перезапуск
     assert.equal((await select({ profileId, path: 'returning', previousLevel: 'N6' })).status, 400);
 
     const beginner = { path: 'beginner', previousLevel: null };
-    const beginnerBody = { profileId, ...beginner };
+    const beginnerBody = { profileId, attemptContext, previousEntry: null, ...beginner };
+    assert.equal((await select({ profileId, ...beginner })).status, 409);
     assert.deepEqual(await select(beginnerBody), { status: 200, data: { profileId, learningEntry: beginner } });
     assert.deepEqual(await select(beginnerBody), { status: 200, data: { profileId, learningEntry: beginner } });
     assert.deepEqual((await get('session')).learningEntry, beginner);
@@ -51,7 +52,8 @@ test('Оба учебных входа переживают перезапуск
     const before = await get('progress/export');
     assert.equal(before.attempts.length, 1);
     const returning = { path: 'returning', previousLevel: 'unknown' };
-    assert.deepEqual(await select({ profileId, ...returning }), { status: 200, data: { profileId, learningEntry: returning } });
+    assert.deepEqual(await select({ profileId, attemptContext, previousEntry: beginner, ...returning }), { status: 200, data: { profileId, learningEntry: returning } });
+    assert.equal((await select(beginnerBody)).status, 409);
     const after = await get('progress/export');
     assert.deepEqual(after.attempts, before.attempts);
     assert.deepEqual(after.memory, before.memory);
@@ -65,7 +67,9 @@ test('Оба учебных входа переживают перезапуск
     server = await launch(root, profile, port);
     assert.deepEqual(await get('learning-entry'), { profileId, learningEntry: returning });
     const known = { path: 'returning', previousLevel: 'N4' };
-    assert.deepEqual(await select({ profileId, ...known }), { status: 200, data: { profileId, learningEntry: known } });
+    assert.equal((await select({ profileId, attemptContext, previousEntry: returning, ...known })).status, 409);
+    const refreshed = await get('session');
+    assert.deepEqual(await select({ profileId, attemptContext: refreshed.attemptContext, previousEntry: returning, ...known }), { status: 200, data: { profileId, learningEntry: known } });
     assert.deepEqual((await get('session')).learningEntry, known);
     assert.deepEqual((await get('progress/export')).memory, before.memory);
   } finally {

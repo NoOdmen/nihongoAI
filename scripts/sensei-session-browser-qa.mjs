@@ -315,10 +315,10 @@ async function optionalCardsScenario(page, course) {
 }
 
 async function continuationScenario(page, course) {
-  const { profileId } = await api('session');
+  const { profileId, attemptContext, learningEntry: previousEntry } = await api('session');
   const select = await fetch(server.url + '/api/learning-entry', {
     method: 'PUT', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ profileId, path: 'beginner', previousLevel: null }),
+    body: JSON.stringify({ profileId, attemptContext, previousEntry, path: 'beginner', previousLevel: null }),
   });
   assert.equal(select.status, 200);
   for (const lesson of course.lessons) for (const exercise of lesson.exercises) {

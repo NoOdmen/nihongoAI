@@ -36,10 +36,10 @@ async function openPlan(page) {
 
 async function setReturningProfile(page) {
   const entryStatus = await page.evaluate(async () => {
-    const { profileId } = await (await fetch('/api/session')).json();
+    const { profileId, attemptContext, learningEntry: previousEntry } = await (await fetch('/api/session')).json();
     const response = await fetch('/api/learning-entry', {
       method: 'PUT', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ profileId, path: 'returning', previousLevel: 'N4' }),
+      body: JSON.stringify({ profileId, attemptContext, previousEntry, path: 'returning', previousLevel: 'N4' }),
     });
     return response.status;
   });

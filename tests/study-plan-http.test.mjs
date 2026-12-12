@@ -1,3 +1,4 @@
+import { entryGuard, planChange } from './fixtures/plan.mjs';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
@@ -51,7 +52,7 @@ test('план адаптируется к диагностике, ошибка�
       assert.equal((await json(server.url, 'study-plan', 'PUT', { minutes: invalid })).status, 400);
     }
     assert.equal((await plan()).minutes, 60);
-    const saved = await json(server.url, 'study-plan', 'PUT', { minutes: 10 });
+    const saved = await json(server.url, 'study-plan', 'PUT', await planChange(server, 10));
     assert.equal(saved.status, 200);
     assert.equal(saved.body.minutes, 10);
     await record('diagnostic-introductions', 'diagnostic', 'を・です');
@@ -86,10 +87,21 @@ test('план адаптируется к диагностике, ошибка�
     assert.equal(exported.preferences.studyMinutes, 10);
     await server.stop();
     server = await launch(root, data);
-    assert.deepEqual(await plan(), afterFix);
+    const reopened = await plan();
+    assert.notEqual(reopened.attemptContext, afterFix.attemptContext);
+    assert.deepEqual(reopened, { ...afterFix, attemptContext: reopened.attemptContext });
+    const stale = { minutes: 20, previousMinutes: 10, attemptContext: afterFix.attemptContext };
+    assert.equal((await json(server.url, 'study-plan', 'PUT', stale)).status, 409);
+    assert.equal((await json(server.url, 'study-plan', 'PUT', { minutes: 20 })).status, 409);
+    assert.deepEqual(await plan(), reopened);
 
-    const longer = await json(server.url, 'study-plan', 'PUT', { minutes: 30 });
+    const longer = await json(server.url, 'study-plan', 'PUT', await planChange(server, 30));
     assert.equal(longer.status, 200);
+    const guard = await planChange(server, 60);
+    const race = await Promise.all([60, 90].map(minutes =>
+      json(server.url, 'study-plan', 'PUT', { ...guard, minutes })));
+    assert.deepEqual(race.map(r => r.status).sort(), [200, 409]);
+    assert.deepEqual(await plan(), race.find(r => r.status === 200).body);
     assert.ok(longer.body.steps.filter(step => step.kind === 'lesson').length >
       afterFix.steps.filter(step => step.kind === 'lesson').length);
   } finally {
@@ -136,16 +148,16 @@ test('после трёх уроков новые карточки доступ�
     };
     assert.equal(await optional(), 3);
     assert.deepEqual(await request('progress/export'), before);
-    await request('learning-entry', 'PUT', { profileId, path: 'beginner', previousLevel: null });
+    await request('learning-entry', 'PUT', { ...await entryGuard(server), profileId, path: 'beginner', previousLevel: null });
     assert.equal(await optional(true), 3);
-    await request('learning-entry', 'PUT', { profileId, path: 'returning', previousLevel: 'N5' });
+    await request('learning-entry', 'PUT', { ...await entryGuard(server), profileId, path: 'returning', previousLevel: 'N5' });
     for (const path of ['study-plan?mode=today', 'sensei-session']) {
       const planned = await request(path);
       assert.equal(planned.steps[0].kind, 'recovery-check');
       assert.equal(planned.steps[0].skillId, 'grammar');
       assert.equal(planned.ending, undefined);
     }
-    await request('learning-entry', 'PUT', { profileId, path: 'beginner', previousLevel: null });
+    await request('learning-entry', 'PUT', { ...await entryGuard(server), profileId, path: 'beginner', previousLevel: null });
     const { cards } = await request('cards?new=1');
     assert.equal(cards.length, 3);
     await request('cards/candidates', 'POST', { requestId: randomUUID(), action: 'set-limit', dailyLimit: 1 });
@@ -192,8 +204,8 @@ test('Сегодня после очереди продолжает оценку
   const currentStep = async () => (await today()).steps.find(step => step.kind.startsWith('recovery-'));
   try {
     const { profileId } = await request('session');
-    await request('learning-entry', 'PUT', { profileId, path: 'returning', previousLevel: 'N4' });
-    await request('study-plan', 'PUT', { minutes: 10 });
+    await request('learning-entry', 'PUT', { ...await entryGuard(server), profileId, path: 'returning', previousLevel: 'N4' });
+    await request('study-plan', 'PUT', await planChange(server, 10));
     const initial = await request('progress/export');
     const initialStep = await currentStep();
     assert.equal(initialStep.action, 'start');
@@ -313,8 +325,8 @@ test('Сегодня сохраняет аудирование в плане п�
   try {
     server = await launch(root, data);
     const { profileId } = await request('session');
-    await request('learning-entry', 'PUT', { profileId, path: 'returning', previousLevel: 'N1' });
-    await request('study-plan', 'PUT', { minutes: 20 });
+    await request('learning-entry', 'PUT', { ...await entryGuard(server), profileId, path: 'returning', previousLevel: 'N1' });
+    await request('study-plan', 'PUT', await planChange(server, 20));
 
     const { skills, voice } = await request('recovery');
     assert.equal(voice.transcription, false);

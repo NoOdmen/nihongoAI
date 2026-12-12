@@ -1,3 +1,4 @@
+import { planChange } from './fixtures/plan.mjs';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
@@ -73,7 +74,7 @@ test('Сводка N5 ведёт от независимой ошибки к б�
     await call(server, 'n5-workload?timeZone=', undefined, { status: 400 });
     assert.deepEqual(await call(server, 'progress/export'), before);
 
-    await call(server, 'study-plan', { minutes: 10 }, { method: 'PUT' });
+    await call(server, 'study-plan', await planChange(server, 10), { method: 'PUT' });
     assert.deepEqual(await call(server, workloadPath), clean);
 
     const intro = await call(server, diagnosticPath);

@@ -1,3 +1,4 @@
+import { planChange } from './fixtures/plan.mjs';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -86,7 +87,7 @@ test('Отложенная проверка открывается по срок
     const today = await get('study-plan?mode=today');
     assert.deepEqual(today.transfers, { due: 1, nextDueAt: null });
     assert.equal(today.steps.find(step => step.kind === 'transfers').limit, 1);
-    assert.equal((await call(server, 'study-plan?mode=today', { minutes: 20 }, 'PUT')).status, 200);
+    assert.equal((await call(server, 'study-plan?mode=today', await planChange(server, 20), 'PUT')).status, 200);
     assert.equal((await get('study-plan')).minutes, 20);
     assert.equal((await post({ ...answer, version: 'transfers-v0' })).status, 409);
     const before = await get('progress/export');
@@ -313,7 +314,7 @@ test('Отложенные проверки встречи и кафе деля�
       const submission = await bindAttempt(server.url, { exerciseId, mode: 'lesson', answer, requestId: randomUUID() });
       assert.equal((await call(server, 'attempts', submission)).status, 200);
     }
-    assert.equal((await call(server, 'study-plan?mode=today', { minutes: 10 }, 'PUT')).status, 200);
+    assert.equal((await call(server, 'study-plan?mode=today', await planChange(server, 10), 'PUT')).status, 200);
 
     const cafeItem = 'sensei-transfer-drink';
     const meetingItem = 'sensei-transfer-meeting-confirmation';

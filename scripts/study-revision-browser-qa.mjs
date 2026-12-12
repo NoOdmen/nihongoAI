@@ -54,7 +54,64 @@ try {
   await page.route('**/api/session', route => route.fulfill({ json: oldSession }));
   await page.route(url => url.href.endsWith(path), route => route.fulfill({ json: before }));
   await refresh();
+  const mobile = await browser.newPage({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
+  mobile.on('pageerror', error => errors.push(error.message));
+  mobile.setDefaultTimeout(10000);
+  await mobile.goto(server.url + '/#/plan');
+  await mobile.locator('[data-minutes="60"][aria-pressed="true"]').waitFor();
+  const response = await page.request.put(server.url + '/api/study-plan', {
+    data: { minutes: 20, previousMinutes: 60, attemptContext: current.attemptContext },
+  });
+  assert.equal(response.status(), 200);
+  const conflict = mobile.waitForResponse(r => r.url().endsWith('/api/study-plan') && r.request().method() === 'PUT');
+  await mobile.locator('[data-minutes="30"]').click();
+  assert.equal((await conflict).status(), 409);
+  await mobile.locator('[data-minutes="20"][aria-pressed="true"]').waitFor();
+  assert.match(await mobile.locator('#plan-error').innerText(), /План обновлён/u);
+  await mobile.goto(server.url + '/#/sensei/session?minutes=10');
+  const action = mobile.locator('[data-sensei-session-next]');
+  await action.waitFor();
+  const budget = mobile.locator('[data-sensei-budget]');
+  const originalBudget = await budget.innerText();
+  const originalUrl = mobile.url();
+  assert.match(await action.getAttribute('href'), /cafe-order/u);
+  await action.focus();
+  for (const exercise of course.lessons[1].exercises) {
+    await submitAttempt(server.url, { requestId: randomUUID(), mode: 'lesson',
+      exerciseId: exercise.id, answer: exercise.answers[0] });
+  }
+  await mobile.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await mobile.locator('[data-sensei-session-next][href*="meeting-plans"]').waitFor();
+  assert.equal(await budget.innerText(), originalBudget);
+  assert.equal(mobile.url(), originalUrl);
+  assert.ok(await action.evaluate(el => document.activeElement === el));
+  assert.equal((await (await fetch(server.url + '/api/study-plan')).json()).minutes, 20);
+  let deliveries = 0;
+  await mobile.route(url => url.href.endsWith('/api/study-plan?mode=today'), async route => {
+    deliveries++;
+    if (deliveries === 1) return route.fulfill({ json: current });
+    await route.continue();
+  });
+  await mobile.goto(server.url + '/#/today');
+  await mobile.locator('#plan-steps li:first-child a[href*="meeting-plans"]').waitFor();
+  assert.equal(deliveries, 2);
+  await mobile.goto(server.url + '/#/plan');
+  await mobile.getByRole('button', { name: 'Я уже изучал японский', exact: true }).click();
+  await mobile.getByLabel('Прошлый уровень', { exact: true }).selectOption('N4');
+  const external = await page.request.put(server.url + '/api/learning-entry', {
+    data: { profileId: oldSession.profileId, attemptContext: current.attemptContext,
+      previousEntry: null, path: 'beginner', previousLevel: null },
+  });
+  assert.equal(external.status(), 200);
+  const staleEntry = mobile.waitForResponse(r => r.url().endsWith('/api/learning-entry') && r.request().method() === 'PUT');
+  await mobile.getByRole('button', { name: 'Сохранить маршрут', exact: true }).click();
+  assert.equal((await staleEntry).status(), 409);
+  await mobile.locator('#learning-entry').getByText('Путь с нуля', { exact: true }).waitFor();
+  const after = await (await fetch(server.url + '/api/session')).json();
+  assert.equal(after.learningEntry.path, 'beginner');
+  assert.equal(after.state.completed.length, 2);
   assert.deepEqual(errors, []);
+  console.log('На 390 px сохранена длительность второго устройства, Sensei обновил урок без потери минут и фокуса.');
   console.log('Главная сохранила счётчик и следующую тему после доставки устаревших сессии и плана.');
 } finally {
   await browser?.close();

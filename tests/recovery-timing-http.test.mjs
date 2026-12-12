@@ -1,3 +1,4 @@
+import { planChange } from './fixtures/plan.mjs';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
@@ -270,7 +271,7 @@ test('Ответы после прослушивания измеряются р
       timedPractice.push(send);
     }
     const manual = await fetch(server.url + '/api/study-plan', {
-      method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ minutes: 30 }),
+      method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(await planChange(server, 30)),
     });
     assert.equal(manual.status, 200);
 

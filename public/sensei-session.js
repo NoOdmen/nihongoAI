@@ -267,10 +267,10 @@ export function mountSenseiSession(root, { profileId, budget, request, escape, c
     if (focus) root.querySelector(focus)?.focus();
   }
 
-  async function load(refresh = false) {
+  async function load(refresh = false, background = false) {
     if (!current() || !profileId || busy) return;
     busy = true;
-    render();
+    if (!background) render();
     budget = senseiBalance(profileId, budget);
     const query = senseiSessionHref(budget).split('?')[1];
     try {
@@ -283,7 +283,10 @@ export function mountSenseiSession(root, { profileId, budget, request, escape, c
       });
       if (!current()) return;
       if (data?.profileId !== profileId) throw Object.assign(new Error(), { status: 409 });
-      plan = validatePlan(data, budget, course);
+      const updated = validatePlan(data, budget, course);
+      if (background && JSON.stringify(updated) === JSON.stringify(plan)) return;
+      plan = updated;
+      background = false;
       if (!budget.run) budget = { ...budget, ...newSenseiRun(plan) };
       const href = senseiSessionHref(budget);
       if (location.hash !== href) history.replaceState(history.state, '', href);
@@ -291,16 +294,28 @@ export function mountSenseiSession(root, { profileId, budget, request, escape, c
     } catch (failure) {
       if (!current()) return;
       changedProfile = [401, 403, 409].includes(failure.status);
+      if (background && !changedProfile) return;
+      background = false;
+      plan = null;
       error = changedProfile ? 'Локальный профиль изменился. Загрузите занятие ещё раз.'
         : 'Не удалось собрать занятие. Попробуйте ещё раз.';
     } finally {
       busy = false;
-      if (current()) render(!plan ? '[data-sensei-session-error]' : refresh ? '[data-sensei-session-next]' : undefined);
+      if (current() && !background) {
+        const focused = root.contains(document.activeElement) ? document.activeElement : null;
+        const duration = focused?.dataset.senseiDuration;
+        const next = focused?.hasAttribute('data-sensei-session-next');
+        render(!plan ? '[data-sensei-session-error]' : refresh || next ? '[data-sensei-session-next]' : undefined);
+        if (duration) root.querySelector(`[data-sensei-duration="${duration}"]`)?.focus({ preventScroll: true });
+      }
     }
   }
 
   root.addEventListener('click', event => {
     if (event.target.closest('[data-sensei-session-reload]')) void load(true);
+  }, { signal: lifetime.signal });
+  window.addEventListener('focus', () => {
+    if (plan && !budget.finished) void load(false, true);
   }, { signal: lifetime.signal });
   if (profileId) void load();
   else render();

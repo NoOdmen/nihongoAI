@@ -1,3 +1,4 @@
+import { entryGuard, planChange } from './fixtures/plan.mjs';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
@@ -75,13 +76,14 @@ test('Оценка времени Sensei ограничивает задания
     assert.equal(manual.minutes, 60);
     assert.equal(manual.durations.includes(5), false);
     assert.equal((await call(server, 'study-plan?mode=today', { minutes: 5 }, 'PUT')).status, 400);
-    await ok(server, 'study-plan', { minutes: 30 }, 'PUT');
+    await ok(server, 'study-plan', await planChange(server, 30), 'PUT');
     await server.stop();
     server = await launch(root, temp);
     assert.equal((await ok(server, endpoint)).duration, 30);
     const updated = await ok(server, endpoint + '?minutes=5');
     assert.ok(updated.stateRevision > smallLesson.stateRevision);
-    assert.deepEqual(updated, { ...smallLesson, stateRevision: updated.stateRevision });
+    assert.notEqual(updated.attemptContext, smallLesson.attemptContext);
+    assert.deepEqual(updated, { ...smallLesson, stateRevision: updated.stateRevision, attemptContext: updated.attemptContext });
     assert.equal((await ok(server, 'study-plan')).minutes, 30);
     assert.equal((await ok(server, 'progress/export')).preferences.studyMinutes, 30);
   } finally {
@@ -96,7 +98,7 @@ test('Короткое занятие новичка берёт посильну
   try {
     server = await launch(root, temp);
     const { profileId } = await ok(server, 'session');
-    await ok(server, 'learning-entry', { profileId, path: 'beginner', previousLevel: null }, 'PUT');
+    await ok(server, 'learning-entry', { ...await entryGuard(server), profileId, path: 'beginner', previousLevel: null }, 'PUT');
     const before = await ok(server, 'progress/export');
     const plan = await ok(server, endpoint + '?minutes=5');
     assert.deepEqual(plan.steps.map(({ kind, minutes, limit }) => [kind, minutes, limit]), [['foundations', 4, 2]]);

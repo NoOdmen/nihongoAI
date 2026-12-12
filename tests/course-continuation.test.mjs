@@ -1,3 +1,4 @@
+import { entryGuard } from './fixtures/plan.mjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { randomUUID } from 'node:crypto';
@@ -41,7 +42,7 @@ test('После вводного курса новичку доступны в�
     return data;
   }
   const { profileId } = await request('session');
-  await request('learning-entry', { profileId, path: 'beginner', previousLevel: null }, 'PUT');
+  await request('learning-entry', { ...await entryGuard(server), profileId, path: 'beginner', previousLevel: null }, 'PUT');
   const foundations = JSON.parse(await readFile(join(knowledge, 'foundations.json'), 'utf8'));
   assert.equal((await request('study-plan?mode=today')).steps[0].kind, 'foundations');
   const { attemptContext } = await request('foundations');

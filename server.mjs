@@ -726,11 +726,16 @@ async function studyPlan(request) {
   const mode = searchParams.get('mode') === 'today' ? 'today' : undefined;
   let minutes;
   if (request.method === 'PUT') {
-    ({ minutes } = (await readJson(request)) ?? {});
+    const input = (await readJson(request)) ?? {};
+    minutes = input.minutes;
     if (!studyDurations.includes(minutes)) {
       throw new RequestError(400, 'Выберите длительность из списка.');
     }
-    await progress.setStudyMinutes(minutes);
+    const profileId = progress.profileId?.() ?? await progress.attemptProfile();
+    if (input.attemptContext !== attemptContext(profileId) || !studyDurations.includes(input.previousMinutes) ||
+        !await progress.setStudyMinutes(minutes, { profileId, previousMinutes: input.previousMinutes })) {
+      throw new RequestError(409, 'Профиль или длительность занятия изменились. Обновите план.', 'stale_plan');
+    }
   } else {
     minutes = await progress.studyMinutes();
   }
@@ -744,9 +749,12 @@ async function planForMinutes(minutes, mode, reviewOnly = false, home = false) {
     const state = snapshot?.state ?? progress.snapshot();
     const duration = mode === 'session' ? minutes : progress.studyMinutes();
     return { ...planFromState(state, duration, mode, reviewOnly), stateRevision: progress.stateRevision(),
+      attemptContext: attemptContext(progress.profileId()),
       ...(home ? { homeSnapshot: snapshot } : {}) };
   });
-  return planFromState(await progress.snapshot(), minutes, mode, reviewOnly);
+  const context = {};
+  const state = await progress.snapshot(context);
+  return { ...planFromState(state, minutes, mode, reviewOnly), attemptContext: attemptContext(context.profileId) };
 }
 
 function planFromState(state, minutes, mode, reviewOnly) {
@@ -828,7 +836,10 @@ async function localLearningEntry(request) {
     throw new RequestError(400, 'Укажите открытый локальный профиль.');
   }
   if (input.profileId !== profileId) throw new RequestError(409, 'Открыт другой локальный профиль.');
-  const learningEntry = progress.setLearningEntry(input);
+  const learningEntry = progress.setLearningEntry(input, {
+    profileId, previousEntry: input.previousEntry, contextMatches: input.attemptContext === attemptContext(profileId),
+  });
+  if (learningEntry === false) throw new RequestError(409, 'Маршрут изменился. Проверьте текущий выбор и повторите при необходимости.', 'stale_entry');
   if (!learningEntry) throw new RequestError(400, 'Проверьте маршрут и указанный прежний уровень.');
   return { profileId, learningEntry };
 }

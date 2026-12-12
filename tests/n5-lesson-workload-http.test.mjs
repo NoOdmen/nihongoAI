@@ -1,3 +1,4 @@
+import { planChange } from './fixtures/plan.mjs';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
@@ -74,7 +75,7 @@ test('Сводка N5 учитывает этапы уроков и ровно �
     const before = await call(server, 'progress/export');
     assert.deepEqual(await report(), empty);
     assert.deepEqual(await call(server, 'progress/export'), before);
-    await call(server, 'study-plan', { minutes: 20 }, 'PUT');
+    await call(server, 'study-plan', await planChange(server, 20), 'PUT');
 
     const answerClassic = async (exerciseId, answer) => call(server, 'attempts', await bindAttempt(server.url, {
       requestId: randomUUID(), mode: 'lesson', exerciseId, answer,

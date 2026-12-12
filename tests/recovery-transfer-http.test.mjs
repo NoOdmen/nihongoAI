@@ -1,3 +1,4 @@
+import { planChange } from './fixtures/plan.mjs';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
@@ -252,7 +253,7 @@ test('Двенадцать проверок N5 делят бюджет «Сег�
       saveTime.run(retired, 80_000);
     }
     server = await launch(root, profile);
-    const shortPlan = await request(server, today, { minutes: 10 }, 200, 'PUT');
+    const shortPlan = await request(server, today, await planChange(server, 10), 200, 'PUT');
     assert.deepEqual(shortPlan.transfers, { due: catalogs.length, nextDueAt: null });
     await assertWorkload('due', catalogs.length);
     const { workload } = await get('n5-workload?timeZone=UTC');

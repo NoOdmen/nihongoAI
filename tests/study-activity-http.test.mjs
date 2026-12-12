@@ -1,3 +1,4 @@
+import { planChange } from './fixtures/plan.mjs';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -91,7 +92,7 @@ test('Сводка показывает ровно 30 дней и отклоня
       assert.ok(error.trim());
     }
 
-    assert.equal((await request(server, 'study-plan', { minutes: 20 }, { method: 'PUT' })).minutes, 20);
+    assert.equal((await request(server, 'study-plan', await planChange(server, 20), { method: 'PUT' })).minutes, 20);
     const before = await request(server, 'progress/export');
     assert.equal(before.preferences.studyMinutes, 20);
     assertActivity(await activity(server, profileId, homeTimeZone), {});

@@ -323,12 +323,14 @@ function readLearningEntry(profileId, value, generation) {
   const saved = normalizeLearningEntry(value);
   if (learningEntryView?.profileId !== profileId) {
     learningEntryView?.controller?.abort();
-    learningEntryView = profileId ? { profileId, saved, editing: false, busy: false } : null;
+    learningEntryView = profileId ? { profileId, saved, attemptContext, editing: false, busy: false } : null;
     if (learningEntryView) resetLearningEntryForm(learningEntryView);
     return;
   }
   const active = learningEntryView;
-  if (!active || active.busy || active.pending || generation !== learningEntryGeneration || sameLearningEntry(active.saved, saved)) return;
+  if (!active || active.busy || active.pending || generation !== learningEntryGeneration) return;
+  if (!active.editing && !active.returning) active.attemptContext = attemptContext;
+  if (sameLearningEntry(active.saved, saved) || active.editing || active.returning) return;
   active.saved = saved;
   renderLearningEntry(active);
 }
@@ -352,7 +354,7 @@ async function saveLearningEntry(active, selection, focus) {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]),
-      body: JSON.stringify({ profileId, ...pending }),
+      body: JSON.stringify({ profileId, ...pending, previousEntry: active.saved, attemptContext: active.attemptContext }),
     });
     if (!current()) return;
     const saved = normalizeLearningEntry(response?.learningEntry);
@@ -374,13 +376,24 @@ async function saveLearningEntry(active, selection, focus) {
     if (!retry) active.pending = null;
     active.error = retry ? 'Не удалось подтвердить сохранение. Попробуйте ещё раз.' : error.message;
     focus = retry ? '[data-action="learning-entry-retry"]' : '#learning-entry-error';
-    if (error.status === 409) void loadAppSession().catch(() => {});
+    if (error.status === 409) {
+      active.editing = false;
+      active.returning = false;
+      active.reload = true;
+    }
   } finally {
     learningEntryGeneration++;
     if (current()) {
       active.busy = false;
       active.controller = null;
       renderLearningEntry(active, panelFocus(focus));
+      if (active.reload) {
+        active.reload = false;
+        void loadAppSession().then(() => {
+          if (route.page === 'home') return loadHomeStep();
+          if (planView) return loadPlan(planView);
+        }).catch(() => {});
+      }
     }
   }
 }
@@ -1015,6 +1028,23 @@ function renderPlan(active) {
   }
 }
 
+// A stale GET can be repeated. Never replay a duration change against a newer profile.
+async function requestCurrentPlan(path, options = {}) {
+  const profileId = offline.profileId;
+  const valid = data => data.attemptContext === attemptContext &&
+    (data.stateRevision === undefined || data.stateRevision >= stateRevision);
+  let data = await request(path, options);
+  if (!valid(data) && !options.method && profileId === offline.profileId) {
+    if (data.attemptContext !== attemptContext) await loadAppSession();
+    if (profileId === offline.profileId) data = await request(path, options);
+  }
+  if (profileId !== offline.profileId || !valid(data)) {
+    throw Object.assign(new Error('План изменился. Откройте его ещё раз.'), { status: 409 });
+  }
+  stateRevision = data.stateRevision ?? 0;
+  return data;
+}
+
 async function loadPlan(active, minutes) {
   const update = Symbol();
   active.update = update;
@@ -1028,13 +1058,13 @@ async function loadPlan(active, minutes) {
     if (planDurationRequest) await planDurationRequest.catch(() => {});
     if (!current()) return;
     if (minutes === undefined) {
-      const data = await request(path);
+      const data = await requestCurrentPlan(path);
       if (current()) active.data = data;
     } else {
-      const saving = planDurationRequest = request(path, {
+      const saving = planDurationRequest = requestCurrentPlan(path, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ minutes }),
+        body: JSON.stringify({ minutes, previousMinutes: active.data.minutes, attemptContext: active.data.attemptContext }),
       });
       try {
         const data = await saving;
@@ -1043,8 +1073,22 @@ async function loadPlan(active, minutes) {
         if (planDurationRequest === saving) planDurationRequest = null;
       }
     }
-  } catch {
-    if (current()) {
+  } catch (failure) {
+    if (current() && failure.status === 409) {
+      active.data = null;
+      active.retry = true;
+      active.error = 'План изменился. Загрузите его ещё раз.';
+      if (minutes !== undefined) {
+        try {
+          const latest = await requestCurrentPlan('study-plan');
+          if (current()) {
+            active.data = latest;
+            active.retry = false;
+            active.error = 'План обновлён на другом устройстве или после перезапуска. Проверьте длительность и при необходимости выберите её снова.';
+          }
+        } catch { /* Leave the explicit reload action available. */ }
+      }
+    } else if (current()) {
       active.retry = !active.data;
       active.error = active.retry ? 'Не удалось загрузить план. Попробуйте ещё раз.' :
         'Не удалось сохранить время занятия. Попробуйте ещё раз.';
@@ -2067,7 +2111,7 @@ function render(focus = true) {
     },
   });
   if (page === 'sensei-session') closeSenseiSession = mountSenseiSession(main.querySelector('#sensei-session'), {
-    profileId: offline.profileId, budget: route.budget, request, escape, course, refreshProfile: () => loadAppSession(),
+    profileId: offline.profileId, budget: route.budget, request: requestCurrentPlan, escape, course, refreshProfile: () => loadAppSession(),
   });
   if (cardsView) {
     renderCards(cardsView);

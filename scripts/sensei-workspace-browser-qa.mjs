@@ -123,8 +123,10 @@ try {
   execFileSync(process.execPath, [join(root, 'scripts', 'build.mjs'), build], { stdio: 'inherit' });
   server = await launch(build, join(workspace, 'profile'));
   const opening = await api(workspaceApi);
-  await api('learning-entry', { profileId: opening.profileId, path: 'beginner', previousLevel: null });
-  await api('study-plan', { minutes: 20 });
+  const session = await api('session');
+  await api('learning-entry', { attemptContext: session.attemptContext, previousEntry: session.learningEntry, profileId: opening.profileId, path: 'beginner', previousLevel: null });
+  const { minutes: previousMinutes, attemptContext } = await api('study-plan');
+  await api('study-plan', { minutes: 20, previousMinutes, attemptContext });
   browser = await chromium.launch({ executablePath: process.env.NIHONGO_BROWSER, headless: true });
   const context = await browser.newContext({ viewport: { width: 320, height: 844 } });
   const page = await context.newPage();

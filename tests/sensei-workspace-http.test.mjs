@@ -1,3 +1,4 @@
+import { entryGuard, planChange } from './fixtures/plan.mjs';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -37,8 +38,8 @@ test('Sensei продолжает занятия из разных режимо�
     assert.equal(opening.recommendation.roleId, 'lesson');
     assert.equal(Object.hasOwn(await ok('progress/export'), 'senseiPreferences'), false);
 
-    await ok('learning-entry', { profileId, path: 'beginner', previousLevel: null }, 'PUT');
-    await ok('study-plan', { minutes: 20 }, 'PUT');
+    await ok('learning-entry', { ...await entryGuard(server), profileId, path: 'beginner', previousLevel: null }, 'PUT');
+    await ok('study-plan', await planChange(server, 20), 'PUT');
     const beginner = await ok(endpoint);
     assert.equal(beginner.profile.learningPath, 'beginner');
     assert.equal(beginner.profile.minutes, 20);

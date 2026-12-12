@@ -1,3 +1,4 @@
+import { entryGuard, planChange } from './fixtures/plan.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
@@ -71,7 +72,7 @@ test('онлайн-копия сохраняет маршрут, начальн�
     const entry = await fetch(server.url + '/api/learning-entry', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ profileId, ...learningEntry }),
+      body: JSON.stringify({ ...await entryGuard(server), profileId, ...learningEntry }),
     });
     assert.equal(entry.status, 200);
     assert.deepEqual(await entry.json(), { profileId, learningEntry });
@@ -95,7 +96,7 @@ test('онлайн-копия сохраняет маршрут, начальн�
     const preference = await fetch(server.url + '/api/study-plan', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ minutes: 20 }),
+      body: JSON.stringify(await planChange(server, 20)),
     });
     assert.equal(preference.status, 200);
     assert.equal((await preference.json()).minutes, 20);

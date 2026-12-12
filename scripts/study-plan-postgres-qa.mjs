@@ -57,7 +57,10 @@ try {
   first = await openPostgresProgress(address + '/study_a', course);
   second = await openPostgresProgress(address + '/study_b', course);
   assert.equal(await first.studyMinutes(), 60);
-  await first.setStudyMinutes(20);
+  const profileId = await first.attemptProfile();
+  assert.equal(await first.setStudyMinutes(20, { profileId: await second.attemptProfile(), previousMinutes: 60 }), false);
+  assert.equal(await first.setStudyMinutes(20, { profileId, previousMinutes: 60 }), true);
+  assert.equal(await first.setStudyMinutes(30, { profileId, previousMinutes: 60 }), false);
   assert.equal(await second.studyMinutes(), 60);
   const exported = await first.exportHistory();
   assert.equal(exported.preferences.studyMinutes, 20);

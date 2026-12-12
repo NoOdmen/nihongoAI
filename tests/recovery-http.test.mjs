@@ -1,3 +1,4 @@
+import { entryGuard } from './fixtures/plan.mjs';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
@@ -116,7 +117,7 @@ test('Оценка разделяет навыки, учитывает слож�
   let peer;
   try {
     const { profileId } = await ok(server, 'session');
-    await ok(server, 'learning-entry', { profileId, path: 'returning', previousLevel: 'N4' }, 'PUT');
+    await ok(server, 'learning-entry', { ...await entryGuard(server), profileId, path: 'returning', previousLevel: 'N4' }, 'PUT');
     const before = await ok(server, 'progress/export');
     const overview = await ok(server, 'recovery');
     assert.equal(overview.skills.length, 8);
@@ -254,7 +255,7 @@ for (const [previousLevel, initial, confirmed, kanaStart] of [
   try {
     server = await launch(root, profile);
     const { profileId } = await ok(server, 'session');
-    await ok(server, 'learning-entry', { profileId, path: 'returning', previousLevel }, 'PUT');
+    await ok(server, 'learning-entry', { ...await entryGuard(server), profileId, path: 'returning', previousLevel }, 'PUT');
     const grammar = await ok(server, recoveryPath + 'grammar');
     const kana = await ok(server, recoveryPath + 'kana');
     assert.equal(grammar.requestedLevel, initial);
