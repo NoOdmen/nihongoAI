@@ -401,6 +401,20 @@
       ]
     },
     {
+      "id": "n4-sequences-and-descriptions",
+      "level": "N4",
+      "title": "Порядок действий и описание признаков",
+      "lessonId": null,
+      "prerequisites": ["n5-adjective-description", "n4-requests-help-and-actions"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
       "id": "n3-cause-and-result",
       "level": "N3",
       "title": "Связки причины и результата",
