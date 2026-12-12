@@ -150,14 +150,21 @@ test('Разбор требует последнюю обычную попытк
     assert.equal((await ask(server, { ...legacy, ...correct.proof, attemptContext: (await current(server)).attemptContext })).status, 409);
     assert.deepEqual(receipts(data), legacyBefore);
 
-    await server.stop();
-    {
-      using database = new DatabaseSync(join(data, progressFilename));
-      database.prepare('UPDATE attempts SET content_version = ? WHERE request_id = ?').run('starter-old', correct.proof.attemptId);
+    for (const [version, mode] of [['starter-old', 'review'], [course.version, 'diagnostic']]) {
+      await server.stop();
+      {
+        using database = new DatabaseSync(join(data, progressFilename));
+        database.prepare('UPDATE attempts SET content_version = ?, mode = ? WHERE request_id = ?')
+          .run(version, mode, correct.proof.attemptId);
+      }
+      server = await start();
+      const latestContext = (await current(server)).attemptContext;
+      for (const proof of [correct.proof, failed.proof]) {
+        const request = { ...explanation, requestId: randomUUID(), ...proof, attemptContext: latestContext };
+        assert.equal((await ask(server, request)).status, 403);
+      }
+      assert.deepEqual(receipts(data), legacyBefore);
     }
-    server = await start();
-    assert.equal((await ask(server, { ...legacy, ...correct.proof, attemptContext: (await current(server)).attemptContext })).status, 403);
-    assert.deepEqual(receipts(data), legacyBefore);
   } finally {
     await server?.stop();
     await other?.stop();
