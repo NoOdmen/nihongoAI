@@ -311,7 +311,7 @@ test('восстановление v11 сохраняет историю, а м�
   }
 });
 
-test('снимки v12–v44 с неполной схемой отклоняются при копировании и восстановлении', async t => {
+test('снимки v12–v45 с неполной схемой отклоняются при копировании и восстановлении', async t => {
   for (const [version, requiredTable, requiredColumn] of [[12, 'learning_entry'], [13, 'foundation_attempts'],
     [14, 'transfer_attempts'], [15, 'lesson_route_events'], [15, 'lesson_route_preferences'],
     [16, 'recovery_events'], [17, 'recovery_practice_attempts'], [18, 'sensei_cafe_attempts'],
@@ -326,7 +326,7 @@ test('снимки v12–v44 с неполной схемой отклоняют
     [36, 'recovery_answer_times', 'playback_ms'], [36, 'recovery_practice_answer_times', 'playback_ms'],
     [37, 'recovery_speech_times'], [37, 'recovery_practice_speech_times'], [39, 'answer_drafts'],
     [40, 'answer_assessments'], [41, 'study_revision'], [42, 'recovery_guided_inputs'], [43, 'foundation_reveals'],
-    [44, 'learning_entry', 'target_skill']]) {
+    [44, 'learning_entry', 'target_skill'], [45, 'particle_practice_facts'], [45, 'particle_practice_events']]) {
     const required = requiredColumn ?? requiredTable;
     await t.test(`v${version} без ${requiredColumn ? requiredTable + '.' + requiredColumn : requiredTable}`, async () => {
       const workspace = await mkdtemp(join(tmpdir(), 'nihongo-missing-table-'));
