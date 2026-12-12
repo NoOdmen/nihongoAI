@@ -39,7 +39,8 @@ function validView(data) {
     (data.step !== 'feedback' || Object.hasOwn(feedbackLabels, data.feedback?.status));
 }
 
-export function mountLessonPreparation(root, { topicId, title, continueHref, origin, profileId, request, escape, sessionContext, refreshSession }) {
+export function mountLessonPreparation(root, { topicId, title, continueHref, continueLabel = 'Перейти к уроку',
+  origin, profileId, request, escape, sessionContext, refreshSession }) {
   const life = new AbortController();
   const { signal } = life;
   const current = () => !signal.aborted && root.isConnected;
@@ -172,7 +173,7 @@ export function mountLessonPreparation(root, { topicId, title, continueHref, ori
       ${notice ? `<p role="status" tabindex="-1">${escape(notice)}</p>` : ''}
       ${error ? `<p class="form-error" role="alert" tabindex="-1">${escape(error)}</p>` : ''}
       ${!confirmSkip ? `<div class="actions lesson-preparation-actions">
-        ${step === 'summary' ? `<a class="button primary" href="${escape(destination)}">Перейти к уроку</a>` : ''}
+        ${step === 'summary' ? `<a class="button primary" href="${escape(destination)}">${escape(continueLabel)}</a>` : ''}
         ${available.includes('next') ? button('next', labels.next, 'primary', disabled) : ''}
         ${available.includes('repeat') ? button('repeat', labels.repeat, 'outline', disabled) : ''}
         ${available.includes('skip-phase') ? button('skip-phase', 'Пропустить раздел', 'outline', disabled) : ''}

@@ -12,11 +12,11 @@ const root = resolve(import.meta.dirname, '..');
 const playwright = process.env.NIHONGO_PLAYWRIGHT_PATH;
 const { chromium } = await import(playwright
   ? pathToFileURL(resolve(playwright, 'index.mjs')).href : 'playwright-core');
-const authored = await Promise.all(['recovery-minna-13-15-listening.json', 'recovery-n4-minna-17-listening.json']
+const authored = await Promise.all(['recovery-minna-13-15-listening.json', 'recovery-n4-minna-18-listening.json']
   .map(async file => JSON.parse(await readFile(join(root, 'knowledge', file), 'utf8'))));
 const questions = new Map(authored.flatMap(({ questions }) => questions.map(question => [question.id, question])));
 const n5 = { level: 'N5', topicId: 'n5-wishes-and-purpose', firstId: 'listen-minna-wishes-clock' };
-const n4 = { level: 'N4', topicId: 'n4-negative-requests-and-obligations' };
+const n4 = { level: 'N4', topicId: 'n4-abilities-and-hobbies' };
 const workspace = await mkdtemp(join(tmpdir(), 'nihongo-minna-listening-'));
 const build = join(workspace, 'release');
 const errors = [];
@@ -150,7 +150,7 @@ async function start(page, scope, title) {
   await layout(page, control, 320);
   const { view, sent } = await act(page, scope, 'start', control);
   assert.deepEqual([sent.topicId, sent.level, sent.skillId], [scope.topicId, scope.level, 'listening']);
-  assert.equal(view.version, 'recovery-v34');
+  assert.equal(view.version, 'recovery-v35');
   if (scope.firstId) assert.equal(view.question.id, scope.firstId);
   return view;
 }
@@ -261,11 +261,11 @@ async function failAudioAndOpenReading(page, scope, view, reading) {
 try {
   execFileSync(process.execPath, [join(root, 'scripts', 'build.mjs'), build], { stdio: 'inherit' });
   const { recoveryBank, recoveryPractice } = loadLearningContent(build);
-  assert.equal(recoveryBank.version, 'recovery-v34', 'Сценарий приёмки активного банка Minna v34');
+  assert.equal(recoveryBank.version, 'recovery-v35', 'Сценарий приёмки активного банка Minna v35');
   const n5Topic = recoveryBank.topics.get(n5.topicId);
   const n4Topic = recoveryBank.topics.get(n4.topicId);
   const reading = recoveryPractice.byTopicSkill.get(recoveryPracticeKey(n4.topicId, 'reading'));
-  assert.ok(reading, 'Текстовый выход должен вести в чтение урока 17');
+  assert.ok(reading, 'Текстовый выход должен вести в чтение урока 18');
   server = await launch(build, join(workspace, 'profile'));
   browser = await chromium.launch({ executablePath: process.env.NIHONGO_BROWSER, headless: true });
   const mobile = await newPage(320, 844);
