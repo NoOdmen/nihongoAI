@@ -181,8 +181,8 @@ test('SQLite сохраняет давний показ v26, возобновл�
   step({ skillId, action: 'answer', exerciseId: type.id, answer: 'ね' }, t);
   step(advance, t);
   assert.deepEqual(probes.filter(item => eligible(item, state.evidence, legacy).eligible), []);
-  assert.equal(state.result.bankVersion, 'recovery-v30');
-  assert.equal(state.result.attempts[0].bankVersion, 'recovery-v30');
+  assert.equal(state.result.bankVersion, 'recovery-v32');
+  assert.equal(state.result.attempts[0].bankVersion, 'recovery-v32');
   step(start, later(24));
   assert.equal(state.exerciseId, repair.id);
   const publicQuestion = recoveryView(bank, state, skillId, undefined, later(24)).question;

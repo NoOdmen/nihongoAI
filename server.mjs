@@ -1998,6 +1998,13 @@ async function localRecovery(request) {
   const now = new Date();
   const history = recoveryProbeHistory(store, skillId, saving ? store.getLatest(skillId)?.state : state, now);
   const view = showSavedAnswerAssessment(recoveryView(bank, state, skillId, previousLevel, now, history.reveals));
+  // The issued exercise and result belong to the saved edition. The next start uses today's catalog.
+  if (bank !== recoveryBank) {
+    const availability = recoveryView(recoveryBank, null, skillId, previousLevel, now);
+    view.coveredLevels = availability.coveredLevels;
+    view.uncoveredLevels = availability.uncoveredLevels;
+    view.uncoveredTopics = availability.uncoveredTopics;
+  }
   const textAlternative = recoveryTextAlternative(view.question?.topicId ?? previewTopic?.id ?? view.targetTopic?.id, skillId);
   if (view.result) {
     const supportingPractice = supportingRecoveryPractice(view.result, bank.topics, recoveryPrerequisites,

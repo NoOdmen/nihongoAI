@@ -109,6 +109,14 @@ test('последовательность содержит 50 координа�
     }
   }
   const delayedPlans = rows.find(row => row.volume === 'II' && row.lesson === 31);
+  const [sequence] = rows.find(row => row.volume === 'I' && row.lesson === 16).introducedTopics;
+  assert.equal(sequence.id, 'n4-sequences-and-descriptions');
+  assert.deepEqual(sequence.skillCoverage, { available: 3, declared: 5 });
+  assert.deepEqual(sequence.skills.map(({ id, learningBlocks, independentProbes, delayedChecks }) =>
+    [id, learningBlocks, independentProbes, delayedChecks]), [
+    ['grammar', 1, 4, 0], ['reading', 1, 4, 0], ['writing', 1, 4, 1],
+    ['listening', 0, 0, 0], ['speaking', 0, 0, 0],
+  ]);
   assert.equal(delayedPlans.status, 'repeat');
   assert.deepEqual(delayedPlans.introducedTopics, []);
   assert.deepEqual(delayedPlans.repeatedTopics.map(({ id }) => id), ['n4-plain-forms-and-plans']);
@@ -122,20 +130,20 @@ test('последовательность содержит 50 координа�
   assert.deepEqual(row.repeatedTopics.map(({ id }) => id), first.topicIds);
 });
 
-test('Minna I/2 13 отражает четыре навыка из шести, собственную опору и отложенное письмо', () => {
+test('Minna I/2 13 отражает все шесть заявленных навыков, собственную опору и отложенное письмо', () => {
   const row = report.minnaSequence.find(item => item.volume === 'I' && item.lesson === 13);
   assert.equal(row.status, 'introduction');
   const [wishes] = row.introducedTopics;
   assert.equal(wishes.id, 'n5-wishes-and-purpose');
-  assert.deepEqual(wishes.skillCoverage, { available: 4, declared: 6 });
+  assert.deepEqual(wishes.skillCoverage, { available: 6, declared: 6 });
   assert.deepEqual(wishes.skills.map(({ id, learningBlocks, independentProbes, delayedChecks, status }) =>
     [id, learningBlocks, independentProbes, delayedChecks, status]), [
     ['grammar', 1, 4, 0, 'available'],
     ['vocabulary', 1, 4, 0, 'available'],
     ['reading', 1, 4, 0, 'available'],
     ['writing', 1, 4, 1, 'available'],
-    ['listening', 0, 0, 0, 'unavailable'],
-    ['speaking', 0, 0, 0, 'unavailable'],
+    ['listening', 1, 4, 0, 'available'],
+    ['speaking', 1, 4, 0, 'available'],
   ]);
   const mapped = goal(wishes.id);
   assert.equal(mapped.scope, 'minna');
@@ -200,7 +208,7 @@ test('CLI выводит репозиторные координаты без т
   assert.match(markdown, /Перенос — 72 ч · письмо/u);
   assert.match(markdown, /доступность внешних страниц/u);
   assert.equal((markdown.match(/^\| (?:I|II)-\d+ \|/gmu) ?? []).length, 50);
-  assert.match(markdown, /\| I-13 .*4\/6 навыков.*Аудирование — недоступно.*Говорение — недоступно/u);
+  assert.match(markdown, /\| I-13 .*6\/6 навыков.*Аудирование — 1 \/ 4 \/ недоступно.*Говорение — 1 \/ 4 \/ недоступно/u);
   assert.match(markdown, /\| II-31 .*Повторная связь \| — \|/u);
   assert.match(markdown, /\| II-50 .*Связи отсутствуют \| — \| — \|/u);
 });
