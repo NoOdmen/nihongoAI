@@ -12,10 +12,11 @@ const root = resolve(import.meta.dirname, '..');
 const playwright = process.env.NIHONGO_PLAYWRIGHT_PATH;
 const { chromium } = await import(playwright
   ? pathToFileURL(resolve(playwright, 'index.mjs')).href : 'playwright-core');
-const authored = JSON.parse(await readFile(join(root, 'knowledge', 'recovery-minna-13-15-listening.json'), 'utf8'));
-const questions = new Map(authored.questions.map(question => [question.id, question]));
+const authored = await Promise.all(['recovery-minna-13-15-listening.json', 'recovery-n4-minna-17-listening.json']
+  .map(async file => JSON.parse(await readFile(join(root, 'knowledge', file), 'utf8'))));
+const questions = new Map(authored.flatMap(({ questions }) => questions.map(question => [question.id, question])));
 const n5 = { level: 'N5', topicId: 'n5-wishes-and-purpose', firstId: 'listen-minna-wishes-clock' };
-const n4 = { level: 'N4', topicId: 'n4-permission-and-state', firstId: 'listen-minna-permission-garden-bench' };
+const n4 = { level: 'N4', topicId: 'n4-negative-requests-and-obligations' };
 const workspace = await mkdtemp(join(tmpdir(), 'nihongo-minna-listening-'));
 const build = join(workspace, 'release');
 const errors = [];
@@ -120,7 +121,7 @@ async function readQuestion(page, scope, view) {
   assert.equal(view.step, 'question');
   assert.equal(view.targetTopic.id, scope.topicId);
   const key = questions.get(question.id);
-  assert.ok(key, question.id + ' должна быть авторской пробой Minna 13–15');
+  assert.ok(key, question.id + ' должна быть авторской пробой выбранного урока Minna');
   assert.deepEqual([question.topicId, question.level, question.practice, key.topicId],
     [scope.topicId, scope.level, false, scope.topicId]);
   assert.equal(question.ja, '');
@@ -149,8 +150,8 @@ async function start(page, scope, title) {
   await layout(page, control, 320);
   const { view, sent } = await act(page, scope, 'start', control);
   assert.deepEqual([sent.topicId, sent.level, sent.skillId], [scope.topicId, scope.level, 'listening']);
-  assert.equal(view.version, 'recovery-v33');
-  assert.equal(view.question.id, scope.firstId);
+  assert.equal(view.version, 'recovery-v34');
+  if (scope.firstId) assert.equal(view.question.id, scope.firstId);
   return view;
 }
 
@@ -260,11 +261,11 @@ async function failAudioAndOpenReading(page, scope, view, reading) {
 try {
   execFileSync(process.execPath, [join(root, 'scripts', 'build.mjs'), build], { stdio: 'inherit' });
   const { recoveryBank, recoveryPractice } = loadLearningContent(build);
-  assert.equal(recoveryBank.version, 'recovery-v33', 'Сценарий приёмки активного банка Minna v33');
+  assert.equal(recoveryBank.version, 'recovery-v34', 'Сценарий приёмки активного банка Minna v34');
   const n5Topic = recoveryBank.topics.get(n5.topicId);
   const n4Topic = recoveryBank.topics.get(n4.topicId);
   const reading = recoveryPractice.byTopicSkill.get(recoveryPracticeKey(n4.topicId, 'reading'));
-  assert.ok(reading, 'Текстовый выход должен вести в чтение урока 15');
+  assert.ok(reading, 'Текстовый выход должен вести в чтение урока 17');
   server = await launch(build, join(workspace, 'profile'));
   browser = await chromium.launch({ executablePath: process.env.NIHONGO_BROWSER, headless: true });
   const mobile = await newPage(320, 844);

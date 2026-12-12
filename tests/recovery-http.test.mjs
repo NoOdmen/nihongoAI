@@ -22,8 +22,10 @@ const root = resolve(import.meta.dirname, '..');
 const catalogs = await Promise.all(recoveryTextFiles.map(async file => JSON.parse(await readFile(join(root, 'knowledge', file), 'utf8'))));
 const questions = new Map(catalogs.flatMap(({ questions }) => questions.map(question => [question.publicId ?? question.id, question])));
 const recoveryPath = 'recovery?skill=';
-const currentVersion = 'recovery-v33';
-const minnaN4Topics = ['n4-requests-help-and-actions', 'n4-permission-and-state', 'n4-sequences-and-descriptions'];
+const currentVersion = 'recovery-v34';
+const sequenceTopic = 'n4-sequences-and-descriptions';
+const obligationsTopic = 'n4-negative-requests-and-obligations';
+const minnaN4Topics = ['n4-requests-help-and-actions', 'n4-permission-and-state', sequenceTopic, obligationsTopic];
 
 async function call(server, path, body, method = body === undefined ? 'GET' : 'POST') {
   const response = await fetch(server.url + '/api/' + path, {
@@ -355,11 +357,11 @@ for (const [previousLevel, initial, confirmed, kanaStart] of [
   }
 });
 
-async function checkTopicRecovery({ topicId, oldVersion, oldTopicId, unlistedAnswer }) {
+async function checkTopicRecovery({ topicId, oldVersion, oldTopicId, unlistedAnswer, level = 'N5' }) {
   const profile = await mkdtemp(join(tmpdir(), 'nihongo-topic-recovery-http-'));
   const knowledge = join(root, 'knowledge');
   const skills = ['grammar', 'reading', 'writing'];
-  const checks = skill => recoveryPath + skill + '&' + new URLSearchParams({ level: 'N5', topic: topicId });
+  const checks = skill => recoveryPath + skill + '&' + new URLSearchParams({ level, topic: topicId });
   let server = await launch(root, profile);
   try {
     const before = await ok(server, 'progress/export');
@@ -368,13 +370,13 @@ async function checkTopicRecovery({ topicId, oldVersion, oldTopicId, unlistedAns
     const registry = loadSourceRegistry(join(knowledge, 'sources.json'));
     const program = loadCourseCoverage(join(knowledge, 'coverage.json'), course, verifyCourseAssessment(course, registry));
     const archived = loadRecoveryEditions(knowledge, program, registry).editions.get(oldVersion);
-    const oldInput = { skillId: 'grammar', action: 'start', level: 'N5', topicId: oldTopicId };
+    const oldInput = { skillId: 'grammar', action: 'start', level, topicId: oldTopicId };
     let activeQuestion;
     {
       using database = new DatabaseSync(join(profile, progressFilename));
       const store = openRecoveryProgress(database);
       const out = store.record('grammar', archived.version, {
-        requestId: randomUUID(), expectedRevision: 0, signature: JSON.stringify(['start', 'N5', null, oldTopicId]),
+        requestId: randomUUID(), expectedRevision: 0, signature: JSON.stringify(['start', level, null, oldTopicId]),
       }, (state, now) => applyRecoveryAction(archived, state, oldInput, now));
       activeQuestion = out.state.exerciseId;
     }
@@ -387,18 +389,19 @@ async function checkTopicRecovery({ topicId, oldVersion, oldTopicId, unlistedAns
     assert.equal(resumed.question.topicId, oldTopicId);
     assert.equal(resumed.target.remaining, 4);
     assert.equal((await call(server, 'recovery', command(resumed, 'start', {
-      version: resumed.startVersion, revision: resumed.startRevision, level: 'N5', topicId,
+      version: resumed.startVersion, revision: resumed.startRevision, level, topicId,
     }))).status, 409);
     for (let index = 0; index < 2; index++) {
       resumed = await apply(server, await answer(server, resumed, true), 'advance');
     }
     assert.equal(resumed.step, 'complete');
     assert.equal(resumed.result.targetTopic.id, oldTopicId);
+    assert.equal(resumed.result.bankVersion, oldVersion);
     const previous = (await ok(server, 'progress/export')).recovery.sessions[0];
     assert.equal(previous.version, oldVersion);
 
     const coverage = await ok(server, 'coverage');
-    const topic = coverage.levels.find(level => level.id === 'N5').topics.find(item => item.id === topicId);
+    const topic = coverage.levels.find(item => item.id === level).topics.find(item => item.id === topicId);
     assert.deepEqual(topic.skills.map(({ id }) => id), [...skills, 'listening', 'speaking']);
     for (const { id, recoveryPracticeId } of topic.skills.filter(skill => skills.includes(skill.id))) {
       const practiceFile = catalogs.find(catalog => catalog.blocks?.some(block => block.id === recoveryPracticeId));
@@ -428,7 +431,7 @@ async function checkTopicRecovery({ topicId, oldVersion, oldTopicId, unlistedAns
         const preview = await ok(server, checks(id));
         assert.equal(preview.target.remaining, available - visit * 2);
         let view = await apply(server, preview, 'start', {
-          version: preview.startVersion, revision: preview.startRevision, level: 'N5', topicId,
+          version: preview.startVersion, revision: preview.startRevision, level, topicId,
         });
         assert.equal(view.version, currentVersion);
         for (let question = 0; question < 2; question++) {
@@ -457,6 +460,10 @@ async function checkTopicRecovery({ topicId, oldVersion, oldTopicId, unlistedAns
     await rm(profile, { recursive: true, force: true, maxRetries: 3 });
   }
 }
+
+test('Урок 17 открывает пробы v34 после завершения восстановленного сеанса v33', () =>
+  checkTopicRecovery({ topicId: obligationsTopic, oldVersion: 'recovery-v33', oldTopicId: sequenceTopic, level: 'N4',
+    unlistedAnswer: '明日は友達に会うつもりです。' }));
 
 test('Предметы и принадлежность открываются из карты, дают свежие пробы и сохраняют сеанс v10', () =>
   checkTopicRecovery({ topicId: 'n5-reference-and-possession', oldVersion: 'recovery-v10', oldTopicId: 'introductions',
@@ -896,8 +903,8 @@ test('HTTP восстановления по Minna I/2 13 показывает �
   }
 });
 
-test('HTTP восстановления по Minna I/2 14–16 показывает доступные текстовые и голосовые пробы', async t => {
-  const profile = await mkdtemp(join(tmpdir(), 'nihongo-n4-minna-14-15-'));
+test('HTTP восстановления по Minna I/2 14–17 показывает доступные текстовые и голосовые пробы', async t => {
+  const profile = await mkdtemp(join(tmpdir(), 'nihongo-n4-minna-topics-'));
   let server;
   t.after(async () => {
     await server?.stop();
