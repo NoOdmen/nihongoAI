@@ -163,7 +163,10 @@ test('онлайн-формы теряют контекст при А → Б →
     }
     assert.deepEqual(await durable(), before);
   };
-  const { profileId, batchId, preparedAt, cards } = (await post(server, 'cards/offline/prepare', { limit: 3 })).body;
+  const preparation = await get(server, 'cards/offline/prepare');
+  const { profileId, batchId, preparedAt, cards } = (await post(server, 'cards/offline/prepare', {
+    ...preparation, requestId: randomUUID(), limit: 3,
+  })).body;
   const offline = { ...identity(cards.find(card => card.id === offlineId)), profileId, batchId,
     reviewedAt: preparedAt, requestId: randomUUID(), rating: 'good' };
   const beforeBackup = await durable();

@@ -38,6 +38,8 @@ async function api(path, body) {
 const button = (page, name) => page.getByRole('button', { name, exact: true });
 const notice = (page, text) => page.locator('#offline-notice').getByText(text).waitFor();
 const events = (page, profileId) => page.evaluate(async id => (await import('/offline-store.js')).listOfflineEvents(id), profileId);
+const isPreparation = response => new URL(response.url()).pathname === '/api/cards/offline/prepare' &&
+  response.request().method() === 'POST';
 
 async function openOffline(page) {
   await page.goto(server.url + '/#/offline');
@@ -48,6 +50,31 @@ async function prepare(page) {
   await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
   await button(page, 'Подготовить офлайн-набор').click();
   await notice(page, /Офлайн-набор сохранён/u);
+}
+
+async function retryLostPreparation(page) {
+  const url = '**/api/cards/offline/prepare';
+  let lost;
+  await page.route(url, async route => {
+    if (route.request().method() !== 'POST' || lost) return route.continue();
+    const response = await route.fetch();
+    assert.equal(response.status(), 200);
+    lost = { request: route.request().postDataJSON(), pack: await response.json() };
+    await route.abort('connectionreset');
+  });
+  try {
+    await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
+    await button(page, 'Подготовить офлайн-набор').click();
+    const retried = page.waitForResponse(isPreparation);
+    await button(page, 'Повторить подготовку').click();
+    const result = await retried;
+    assert.equal(result.status(), 200);
+    assert.deepEqual(result.request().postDataJSON(), lost.request);
+    assert.deepEqual(await result.json(), lost.pack);
+    await notice(page, /Офлайн-набор сохранён/u);
+  } finally {
+    await page.unroute(url);
+  }
 }
 
 async function answerOffline(page) {
@@ -75,7 +102,7 @@ try {
   let page = watch(first.pages()[0]);
   const peer = watch(second.pages()[0]);
   await openOffline(page);
-  await prepare(page);
+  await retryLostPreparation(page);
   await openOffline(peer);
   await prepare(peer);
   await first.setOffline(true);
@@ -170,9 +197,18 @@ try {
   await answerOffline(page);
   const previousProfileQueue = await events(page, profileId);
   assert.equal(previousProfileQueue.length, 1);
+  await peer.reload();
+  await peer.locator('[data-action="offline-prepare"]:not([disabled]):not([aria-disabled="true"])').waitFor();
   const port = new URL(server.url).port;
   await server.stop();
   server = await launch(build, join(workspace, 'different-profile'), port);
+  const stalePreparation = peer.waitForResponse(isPreparation);
+  await button(peer, 'Подготовить офлайн-набор').click();
+  const stale = await stalePreparation;
+  assert.equal(stale.request().postDataJSON().profileId, profileId);
+  assert.equal(stale.status(), 409);
+  assert.equal((await stale.json()).code, 'stale_session');
+  assert.equal((await api('cards/offline/prepare')).previousBatchId, null);
   await first.setOffline(false);
   await page.getByText(/набор другого профиля/u).waitFor();
   assert.deepEqual(await events(page, profileId), previousProfileQueue);

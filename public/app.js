@@ -138,6 +138,7 @@ let closePersonalLessonPicker;
 let practiceDraft;
 let draftCourseVersion;
 const offline = { pack: null, events: [], loaded: false, connected: false, busy: false, notice: '', error: '' };
+let furiganaSnapshot;
 
 async function apiResponse(response) {
   let data;
@@ -2290,6 +2291,9 @@ function render(focus = true) {
     closeLessonRoute = mountLessonRoute(main.querySelector('#lesson-route'), {
       lesson, part: route.guided, resume: route.resume, profileId: offline.profileId, attemptContext, request, escape, glossaryButton, feedbackSource, onAnswer,
       profileChanged: () => loadAppSession().catch(() => {}),
+      rememberFuriganaSnapshot,
+      isCurrentScope: cardSnapshotMatchesSession,
+      latestFuriganaMode: () => furiganaSnapshot?.attemptContext === attemptContext ? furiganaSnapshot.mode : undefined,
       updateState(data) {
         if (data.attemptContext !== attemptContext || data.stateRevision < stateRevision) return;
         stateRevision = data.stateRevision;
@@ -4642,27 +4646,54 @@ function setLibraryReadingPreference(active, preference) {
     ? new Set(preference.knownWords.map(({ text, reading }) => libraryReadingKey(text, reading))) : null;
 }
 
-async function loadLibraryReadingPreference(active, online) {
+function currentFuriganaSnapshot(snapshot) {
+  return cardSnapshotMatchesSession(snapshot) && Number.isSafeInteger(snapshot.stateRevision) &&
+    snapshot.stateRevision >= stateRevision && (furiganaSnapshot?.attemptContext !== snapshot.attemptContext ||
+      snapshot.stateRevision >= furiganaSnapshot.stateRevision);
+}
+
+function rememberFuriganaSnapshot(snapshot) {
+  if (!currentFuriganaSnapshot(snapshot)) return false;
+  furiganaSnapshot = { attemptContext: snapshot.attemptContext, stateRevision: snapshot.stateRevision, mode: snapshot.mode };
+  return true;
+}
+
+async function applyLibraryReadingSnapshot(active, preference) {
+  const current = () => active === knowledgeLibrary || active === offlineReading;
+  if (!current() || !rememberFuriganaSnapshot(preference)) return false;
+  active.readingSnapshot = preference;
+  setLibraryReadingPreference(active, preference);
+  active.readingError = '';
+  try {
+    await saveOfflineReadingPreferences(active.profileId, preference, () => current() && currentFuriganaSnapshot(preference));
+  } catch { /* Online reading still works. */ }
+  return true;
+}
+
+async function loadLibraryReadingPreference(active, online, retry = true) {
   const { profileId } = active;
   if (!profileId) return;
   if (online) {
     try {
-      const { profileId: owner, ...preference } = await request('reading/preferences', {
+      const preference = await request('reading/preferences', {
         cache: 'no-store', signal: AbortSignal.timeout(8000),
       });
-      if (profileId !== owner) {
+      if (profileId !== preference.profileId) {
         active.studyProfileMismatch = true;
         setLibraryReadingPreference(active);
         active.readingError = 'Локальный профиль изменился. Откройте материал ещё раз.';
         if (knowledgeLibrary === active) void loadAppSession().catch(() => {});
         return false;
       }
-      setLibraryReadingPreference(active, preference);
-      active.readingError = '';
-      try { await saveOfflineReadingPreferences(profileId, preference); } catch { /* Online reading still works. */ }
+      if (!cardSnapshotMatchesSession(preference)) await loadAppSession();
+      if (!await applyLibraryReadingSnapshot(active, preference) && (knowledgeLibrary === active || offlineReading === active)) {
+        if (retry) return loadLibraryReadingPreference(active, true, false);
+        active.readingError = 'Настройка фуриганы изменилась. Откройте материал ещё раз.';
+      }
       return;
     } catch {
       active.readingError = 'Не удалось загрузить настройку фуриганы. Попробуйте открыть материал ещё раз.';
+      if (active.readingSnapshot && cardSnapshotMatchesSession(active.readingSnapshot)) return;
     }
   }
   try { setLibraryReadingPreference(active, await loadOfflineReadingPreferences(profileId)); } catch {
@@ -4973,20 +5004,29 @@ async function changeLibraryReadingPreference(active, select) {
   if (active === offlineReading) {
     active.readingMode = mode;
   } else {
+    const snapshot = active.readingSnapshot;
+    if (!snapshot) {
+      select.value = active.readingMode ?? 'unfamiliar';
+      return;
+    }
     active.readingPending = true;
     select.setAttribute('aria-disabled', 'true');
     try {
-      const { profileId: owner, ...preference } = await request('reading/preferences', {
+      const preference = await request('reading/preferences', {
         method: 'PUT', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ profileId, mode }), signal: AbortSignal.timeout(8000),
+        body: JSON.stringify({ ...cardContext(snapshot), stateRevision: snapshot.stateRevision, mode }), signal: AbortSignal.timeout(8000),
       });
       if (knowledgeLibrary !== active || offline.profileId !== profileId || active.studyProfileMismatch) return;
-      if (profileId !== owner) throw new Error('Локальный профиль изменился.');
-      setLibraryReadingPreference(active, preference);
-      active.readingError = '';
-      try { await saveOfflineReadingPreferences(profileId, preference); } catch { /* Online setting was saved. */ }
-    } catch {
-      active.readingError = 'Не удалось сохранить настройку фуриганы. Попробуйте ещё раз.';
+      if (!await applyLibraryReadingSnapshot(active, preference)) {
+        throw Object.assign(new Error('Настройка фуриганы уже изменилась. Проверьте текущий режим.'), { status: 409 });
+      }
+    } catch (error) {
+      if (error.code === 'stale_session') await loadAppSession().catch(() => {});
+      if (knowledgeLibrary !== active) return;
+      if (error.status === 409) await loadLibraryReadingPreference(active, true);
+      if (knowledgeLibrary === active) {
+        active.readingError = error.status === 409 ? error.message : 'Не удалось сохранить настройку фуриганы. Попробуйте ещё раз.';
+      }
     } finally {
       active.readingPending = false;
       if (knowledgeLibrary === active) {
@@ -7974,7 +8014,8 @@ function renderOffline(focus) {
         ? 'Обновите страницу, чтобы включить загрузку приложения без сети.' : 'Готовим приложение к работе без сети…'))}</p>` : ''}
       ${!offline.connected && !offline.pack ? '<p>Подключитесь к серверу и подготовьте набор карточек.</p>' : ''}
       <div class="actions">
-        ${local ? `<button type="button" class="button primary" data-action="offline-prepare"${controlled && offline.loaded ? '' : ' disabled'}>Подготовить офлайн-набор</button>` : ''}
+        ${local ? `<button type="button" class="button primary" data-action="offline-prepare"${controlled && offline.loaded && offline.preparation ? '' : ' disabled'}>
+          ${offline.pendingPreparation ? 'Повторить подготовку' : 'Подготовить офлайн-набор'}</button>` : ''}
         ${local && !controlled && offline.workerReady ? '<button type="button" class="button outline" data-action="offline-reload">Перезагрузить страницу</button>' : ''}
         <button type="button" class="button outline" data-action="offline-sync">Отправить оценки</button>
         ${button('#/library/offline', 'Сохранённые материалы', 'outline')}
@@ -8074,6 +8115,10 @@ function loadAppSession() {
     librarySessionDenied = false;
     if (!showNewSession && data.attemptContext === attemptContext && data.stateRevision < stateRevision) return profileId;
     const changedAttemptContext = data.attemptContext !== attemptContext;
+    if (changedAttemptContext) {
+      offline.preparation = null;
+      offline.pendingPreparation = null;
+    }
     const newerAttempt = changedAttemptContext ||
       !Object.entries(attemptRevisions).some(([id, revision]) => revision > (data.attemptRevisions?.[id] ?? 0));
     if (showNewSession || newerAttempt) {
@@ -8210,17 +8255,32 @@ async function syncOfflineEvents(manual) {
   if (sent) refreshAfterPractice();
 }
 
+async function loadOfflinePreparation() {
+  const snapshot = await request('cards/offline/prepare', { signal: AbortSignal.timeout(8000) });
+  if (!cardSnapshotMatchesSession(snapshot)) await loadAppSession();
+  verifyCardSnapshot(snapshot);
+  offline.preparation = snapshot;
+}
+
 async function prepareOfflinePack() {
-  const profileId = await loadAppSession();
-  if (!profileId || !navigator.serviceWorker?.controller) return;
-  const pack = await postCard('cards/offline/prepare', { limit: 40 }, AbortSignal.timeout(8000));
-  if (pack.profileId !== profileId) {
-    offline.error = 'Профиль изменился. Обновите страницу и подготовьте набор заново.';
-    return;
+  if (!offline.preparation || !navigator.serviceWorker?.controller) return;
+  const body = offline.pendingPreparation ??= { ...offline.preparation, limit: 40, requestId: crypto.randomUUID() };
+  const current = () => offline.pendingPreparation === body && cardSnapshotMatchesSession(body);
+  try {
+    const pack = await postCard('cards/offline/prepare', body, AbortSignal.timeout(8000));
+    if (!current() || pack.profileId !== body.profileId) return;
+    const saved = await saveOfflinePack(pack, current);
+    if (!saved || !current()) return;
+    offline.pendingPreparation = null;
+    offline.revealed = null;
+    offline.notice = `Офлайн-набор сохранён. Карточек в наборе ${format(saved.cards.length)}.`;
+  } catch (error) {
+    if (offline.pendingPreparation === body && error.status && error.status < 500) {
+      offline.pendingPreparation = null;
+      offline.preparation = null;
+    }
+    throw error;
   }
-  const saved = await saveOfflinePack(pack);
-  offline.revealed = null;
-  offline.notice = `Офлайн-набор сохранён. Карточек в наборе ${format(saved.cards.length)}.`;
 }
 
 async function rateOfflineCard(rating) {
@@ -8254,6 +8314,9 @@ async function updateOffline(action, value) {
   } catch (error) {
     offline.error = error.name === 'QuotaExceededError' ? 'В браузере нет места для хранения офлайн-данных.' :
       error.status ? error.message : 'Не удалось сохранить или прочитать офлайн-данные. Проверьте связь и настройки хранилища браузера.';
+  }
+  if (route.page === 'offline' && offline.profileId && offline.connected && !offline.pendingPreparation) {
+    try { await loadOfflinePreparation(); } catch { /* The existing pack remains available offline. */ }
   }
   try {
     await refreshOfflineState();
