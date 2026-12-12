@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { hasRecoveryWorkBeforePreparation } from '../lib/course-preparation.mjs';
 import { courseTopicPosition, minnaCoursePositions, minnaSequence, orderCourseTopics } from '../lib/minna-sequence.mjs';
 import { selectCourseContinuation } from '../lib/recovery-next-step.mjs';
 
@@ -40,13 +41,16 @@ test('тематические связи продолжаются после 12
   assert.deepEqual(links(20), ['n4-plain-conversation', 'n4-plain-forms-and-plans']);
   assert.deepEqual(links(21), ['n4-opinions-and-quotes', 'n3-reported-speech']);
   assert.deepEqual(links(22), ['n4-noun-modifiers']);
-  assert.deepEqual(links(23), []);
-  assert.deepEqual(links(25), ['n3-conditions-and-assumptions']);
+  assert.deepEqual(links(23), ['n4-time-and-results']);
+  assert.deepEqual(links(24), ['n4-favors-and-gifts']);
+  assert.deepEqual(links(25), ['n4-conditional-plans', 'n3-conditions-and-assumptions']);
   assert.deepEqual(links(26), ['n3-study-and-work-registers']);
   assert.deepEqual(links(31), ['n4-plain-forms-and-plans']);
   assert.deepEqual(links(33), ['n3-reported-speech']);
+  assert.deepEqual(links(35), ['n3-conditions-and-assumptions']);
   assert.deepEqual(links(39), ['n4-reasons-and-short-story']);
   assert.deepEqual(links(40), ['n3-reported-speech']);
+  assert.deepEqual(links(45), ['n3-conditions-and-assumptions']);
   assert.deepEqual(links(47), ['n3-reported-speech']);
   assert.deepEqual(links(50), []);
 
@@ -96,7 +100,10 @@ test('старые темы сохраняют ID и различают техн
 });
 
 test('первая сверенная позиция сохраняется и для учебных целей, и для ручных ссылок', () => {
-  const references = new Map([['n4-plain-forms-and-plans', 20], ['n3-reported-speech', 21]]);
+  const references = new Map([
+    ['n4-plain-forms-and-plans', 20], ['n3-reported-speech', 21],
+    ['n3-conditions-and-assumptions', 25], ['n3-study-and-work-registers', 26],
+  ]);
   for (const [id, lesson] of references) {
     assert.ok(topics.has(id), id);
     assert.deepEqual(courseTopicPosition(id), { lesson, kind: 'reference' });
@@ -138,7 +145,7 @@ test('обязательные позиции сохраняют пробелы 
   assert.ok(!goalsOf17.includes('n4-requests-help-and-actions') && !goalsOf17.includes('n4-permission-and-state'));
   const firstInSecondVolume = positions.find(position => position.volume === 'II');
   assert.equal(firstInSecondVolume.lesson, 26);
-  assert.deepEqual(firstInSecondVolume.topicIds, ['n3-study-and-work-registers']);
+  assert.deepEqual(firstInSecondVolume.topicIds, []);
 });
 
 test('цель I/2 13 удерживает автоход до своего результата, затем действует явный рубеж I/2 14', () => {
@@ -239,19 +246,21 @@ test('Отложенное медиа сохраняет входной барь
   assert.equal(run().minna.lesson, 14);
 });
 
-test('Маршрут 19–22 ведёт к пробелу 23 независимо от старых ответов о планах и цитатах', () => {
+test('Маршрут 19–25 ведёт к пробелу II/2 26 при верных и незавершённых ответах по старым темам', () => {
   const lessons = [
     'n4-experience-and-changes', 'n4-plain-conversation', 'n4-opinions-and-quotes', 'n4-noun-modifiers',
+    'n4-time-and-results', 'n4-favors-and-gifts', 'n4-conditional-plans',
   ];
-  const manual = ['n4-plain-forms-and-plans', 'n3-reported-speech'];
+  const manual = ['n4-plain-forms-and-plans', 'n3-reported-speech', 'n3-conditions-and-assumptions',
+    'n3-study-and-work-registers'];
   const allPositions = minnaCoursePositions();
-  const positions = allPositions.slice(18, 23);
+  const positions = allPositions.slice(18, 26);
   assert.deepEqual(positions.map(({ topicIds }) => topicIds), [...lessons.map(id => [id]), []]);
   assert.ok(allPositions.every(row => manual.every(id => !row.topicIds.includes(id))));
   const catalog = new Map([...manual, ...lessons].map(id =>
     [id, { id, title: id, level: id.startsWith('n3-') ? 'N3' : 'N4' }]));
   const blocks = new Map([...catalog.keys()].map(id => [id, { id, skillId: 'grammar', title: id }]));
-  const evidence = new Map([[manual[0], { status: 'correct' }], [manual[1], { status: 'incorrect' }]]);
+  const evidence = new Map(manual.map((id, index) => [id, { status: index % 2 ? 'incorrect' : 'correct' }]));
   const getRoute = topic => ({ written: [blocks.get(topic.id)], steps: [blocks.get(topic.id)] });
   const select = {
     topics: catalog, blocks, getRoute,
@@ -265,13 +274,32 @@ test('Маршрут 19–22 ведёт к пробелу 23 независим�
   }
   const gap = selectCourseContinuation({ ...select, positions });
   assert.equal(gap.kind, 'course-gap');
-  assert.equal(gap.minna.lesson, 23);
-  assert.equal(gap.minna.volume, 'I');
+  assert.deepEqual(gap.minna, { edition: 2, volume: 'II', lesson: 26, title: minnaSequence[25].title });
 
-  const resumed = selectCourseContinuation({ ...select,
-    attemptRevision: block => block.id === manual[1] ? 1 : 0 });
-  assert.equal(resumed.topicId, manual[1]);
-  assert.equal(resumed.action, 'resume');
-  assert.deepEqual(evidence.get(manual[0]), { status: 'correct' });
-  assert.deepEqual(evidence.get(manual[1]), { status: 'incorrect' });
+  for (const [index, id] of manual.entries()) {
+    const saved = { status: index % 2 ? 'incorrect' : 'correct' };
+    assert.deepEqual(evidence.get(id), saved);
+    if (saved.status !== 'incorrect') continue;
+    const resumed = selectCourseContinuation({ ...select,
+      attemptRevision: block => block.id === id ? 1 : 0 });
+    assert.equal(resumed.topicId, id);
+    assert.equal(resumed.action, 'resume');
+  }
+});
+
+test('Продвинутая ручная диагностика не скрывает подготовку уроков 23–25', () => {
+  const conditions = 'n3-conditions-and-assumptions';
+  const registers = 'n3-study-and-work-registers';
+  const lesson = 23;
+  const belongsToCourse = id => {
+    const position = courseTopicPosition(id);
+    return position?.kind === 'goal' && position.lesson >= lesson;
+  };
+  const states = [
+    { step: 'feedback', targetTopicId: conditions, attempts: [{ topicId: conditions, status: 'correct' }] },
+    { step: 'question', targetTopicId: registers, practice: false },
+  ];
+  assert.equal(hasRecoveryWorkBeforePreparation(states, belongsToCourse), false);
+  const activeCourse = { step: 'question', targetTopicId: 'n4-conditional-plans', practice: false };
+  assert.equal(hasRecoveryWorkBeforePreparation([...states, activeCourse], belongsToCourse), true);
 });
