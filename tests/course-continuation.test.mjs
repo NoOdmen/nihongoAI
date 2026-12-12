@@ -238,7 +238,7 @@ test('После вводного курса план следует Minna до 
   assert.equal(studyStep(first, course).href, '#/recovery/reading?' + new URLSearchParams({ level, topic: topicId, purpose }));
   // Two voluntary full answers cannot substitute for a later assigned writing check.
   const ordinary = await request(path('writing', false));
-  assert.equal(ordinary.target.remaining, 4);
+  assert.equal(ordinary.target.remaining, 2);
   let writing = await openCheck(ordinary, false);
   assert.equal(writing.progress.limit, 2);
   for (let count = 0; count < 2; count++) {
@@ -247,6 +247,7 @@ test('После вводного курса план следует Minna до 
   }
   assert.equal(writing.step, 'complete');
   assert.equal(writing.purpose, undefined);
+  assert.equal((await request(path('writing', false))).target.remaining, 0);
   assert.equal((await request(path('writing', true))).target.remaining, 2);
 
   for (const skill of ['reading', 'listening']) {
@@ -257,6 +258,16 @@ test('После вводного курса план следует Minna до 
     await assertPlan('recovery-check', skill, 'resume');
     active = await answerCheck(active, correct(active));
     assert.equal(active.feedback.status, 'correct');
+    if (skill === 'reading') {
+      // The next skill cannot start until this feedback has been acknowledged.
+      const stale = await request(path('listening', true));
+      assert.equal(stale.target.entryStatus, 'entry-check-changed');
+      const response = await send(path('listening', true), {
+        profileId, skillId: 'listening', attemptContext: stale.attemptContext, version: stale.startVersion,
+        revision: stale.startRevision, requestId: randomUUID(), action: 'start', topicId, level, purpose,
+      });
+      assert.equal(response.status, 409);
+    }
     assert.equal((await act(active, 'advance')).step, 'complete');
   }
   await assertPlan('recovery-check', 'writing', 'start');
@@ -336,7 +347,7 @@ test('После вводного курса план следует Minna до 
 
   // Later independent errors in the same topic supersede the earlier correct result.
   let readingPreview = await request(path('reading', false));
-  assert.equal(readingPreview.target.remaining, 3);
+  assert.equal(readingPreview.target.remaining, 2);
   while (readingPreview.target.remaining > 0) {
     let active = await openCheck(readingPreview, false);
     while (active.step === 'question') {
@@ -348,6 +359,16 @@ test('После вводного курса план следует Minna до 
     }
     readingPreview = await request(path('reading', false));
   }
+  // The remaining entry question survived all voluntary checks.
+  const extraRepair = await assertPlan('recovery-practice', 'reading');
+  await solveN4(extraRepair.blockId);
+  const finalCheck = await request(path('reading', true));
+  assert.equal(finalCheck.target.remaining, 1);
+  const finalQuestion = await openCheck(finalCheck);
+  const item = bank.questions.get(finalQuestion.question.id);
+  const missed = await answerCheck(finalQuestion, item.options.find(option => !item.answers.includes(option)));
+  assert.equal(missed.feedback.status, 'incorrect');
+  assert.equal((await act(missed, 'advance')).step, 'complete');
   const initialProblem = course.diagnostic[0];
   await request('attempts', await bindAttempt(server.url, { requestId: randomUUID(), mode: 'diagnostic',
     exerciseId: initialProblem.id, answer: initialProblem.options.find(option => !initialProblem.answers.includes(option)),
