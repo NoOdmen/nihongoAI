@@ -2455,6 +2455,7 @@ function render(focus = true) {
   }
   if (page === 'recovery-practice') {
     closeRecoveryPractice = mountRecoveryPractice(main.querySelector('#recovery-practice-workspace'), {
+      sourceHash: location.hash,
       fromCourse: route.fromCourse,
       purpose: route.purpose,
       sessionReturn: sessionBudget ? () => senseiSessionHref(senseiBalance(sessionProfile, sessionBudget)) : null,
