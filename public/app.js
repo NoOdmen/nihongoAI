@@ -18,6 +18,7 @@ import { mountSenseiCafe } from './sensei-cafe.js';
 import { mountSenseiConversation, syncConversationDraftProfile } from './sensei-conversation.js';
 import { mountSenseiVoice } from './sensei-voice.js';
 import { mountSenseiWorkspace } from './sensei-workspace.js';
+import { mountTutorHybrid } from './tutor-hybrid.js';
 import { mountSenseiRepair } from './sensei-repair.js';
 import { mountSenseiSession, readSenseiBudget, recordSenseiWork, senseiBalance, senseiSessionHref,
   studyEnding, studyStep, withSenseiBudget } from './sensei-session.js';
@@ -103,6 +104,7 @@ let closeRecoveryPractice;
 let closeSenseiCafe;
 let closeSenseiConversation;
 let closeSenseiWorkspace;
+let closeTutorHybrid;
 let closeSenseiRepair;
 let closeSenseiSession;
 let repairExerciseIds = new Set();
@@ -1784,7 +1786,8 @@ function senseiBack() {
 
 function senseiPage() {
   return `<header class="page-heading"><h1 tabindex="-1">Sensei</h1></header>
-    <div id="sensei-workspace" class="sensei-workspace"><p role="status">Загружаем учебный профиль…</p></div>`;
+    <div id="sensei-workspace" class="sensei-workspace"><p role="status">Загружаем учебный профиль…</p></div>
+    <section id="tutor-hybrid" class="sensei-workspace-panel tutor-hybrid" aria-labelledby="tutor-hybrid-title"></section>`;
 }
 
 function senseiRepairPage() {
@@ -2004,6 +2007,8 @@ function render(focus = true) {
   closeSenseiConversation = null;
   closeSenseiWorkspace?.();
   closeSenseiWorkspace = null;
+  closeTutorHybrid?.();
+  closeTutorHybrid = null;
   closeSenseiRepair?.();
   closeSenseiRepair = null;
   closeSenseiSession?.();
@@ -2107,10 +2112,15 @@ function render(focus = true) {
       profileChanged: () => loadAppSession().catch(() => {}),
     });
   }
-  if (page === 'sensei') closeSenseiWorkspace = mountSenseiWorkspace(main.querySelector('#sensei-workspace'), {
-    profileId: offline.profileId, request, escape, lessons: course.lessons,
-    profileChanged: () => loadAppSession(),
-  });
+  if (page === 'sensei') {
+    closeSenseiWorkspace = mountSenseiWorkspace(main.querySelector('#sensei-workspace'), {
+      profileId: offline.profileId, request, escape, lessons: course.lessons,
+      profileChanged: () => loadAppSession(),
+    });
+    closeTutorHybrid = mountTutorHybrid(main.querySelector('#tutor-hybrid'), {
+      profileId: offline.profileId, request, refreshSession: loadAppSession,
+    });
+  }
   if (page === 'sensei-repair') closeSenseiRepair = mountSenseiRepair(main.querySelector('#sensei-repair'), {
     profileId: offline.profileId, exerciseId: route.exerciseId, request, escape,
     refreshProfile: () => loadAppSession(),
@@ -7570,7 +7580,8 @@ function loadAppSession() {
     }
     librarySessionDenied = false;
     if (!showNewSession && data.attemptContext === attemptContext && data.stateRevision < stateRevision) return profileId;
-    const newerAttempt = data.attemptContext !== attemptContext ||
+    const changedAttemptContext = data.attemptContext !== attemptContext;
+    const newerAttempt = changedAttemptContext ||
       !Object.entries(attemptRevisions).some(([id, revision]) => revision > (data.attemptRevisions?.[id] ?? 0));
     if (showNewSession || newerAttempt) {
       if (profileId && data.attemptContext) {
@@ -7615,7 +7626,7 @@ function loadAppSession() {
           ['home', 'plan', 'today', 'progress'].includes(route.page)) {
         render(Boolean(glossaryView || annotationEditor));
       }
-    }
+    } else if (changedAttemptContext && closeTutorHybrid) render(false);
     if (profileId) registerOfflineWorker();
     return profileId;
   }).catch(async error => {
