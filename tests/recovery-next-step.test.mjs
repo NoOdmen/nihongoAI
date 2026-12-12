@@ -346,3 +346,66 @@ test('Слух и речь следуют за письменными блока
   correct.delete(next.id);
   assert.equal(select(true).blockId, next.id);
 });
+
+test('Автоматический маршрут удерживает начатую письменную тему и позже возвращает первый голосовой шаг', () => {
+  const topics = new Map(['first', 'second', 'third'].map(id => [id, { id, title: id, level: 'N5' }]));
+  const blocks = new Map([...topics.keys()].flatMap(topicId => ['grammar', 'reading', 'listening', 'speaking'].map(skillId => {
+    const id = topicId + '-' + skillId;
+    return [id, { id, topicId, skillId, title: id, version: 'v2' }];
+  })));
+  const positions = [...topics.values()].map(({ id, title }, index) =>
+    ({ edition: 2, volume: 'I', lesson: index + 1, title, topicIds: [id] }));
+  const committed = new Map();
+  const key = ({ id, version }) => id + '/' + version;
+  const save = (id, status, version = 'v2') => committed.set(key({ id, version }), { status });
+  const select = voiceAvailable => selectCourseContinuation({
+    topics, positions, blocks,
+    getRoute: topic => coursePracticeRoute({
+      topic, written: ['grammar', 'reading'].map(skill => ({ id: topic.id + '-' + skill, version: 'v2' })),
+      byTopicSkill: new Map(['listening', 'speaking'].map(skill => [recoveryPracticeKey(topic.id, skill),
+        blocks.get(topic.id + '-' + skill)])),
+      voiceAvailable,
+    }),
+    passed: block => committed.get(key(block))?.status === 'correct',
+    latest: block => committed.get(key(block)),
+  });
+
+  save('first-grammar', 'correct');
+  save('second-grammar', 'incorrect');
+  assert.equal(select(true).blockId, 'first-reading');
+  committed.delete(key(blocks.get('second-grammar')));
+  save('first-reading', 'correct');
+  assert.equal(select(true).blockId, 'first-listening');
+
+  save('second-grammar', 'correct', 'v1');
+  save('third-grammar', 'review');
+  save('second-listening', 'correct');
+  assert.equal(select(true).blockId, 'first-listening');
+  save('second-grammar', 'incorrect');
+  assert.equal(select(true).blockId, 'second-grammar');
+  assert.match(select(true).reason, /Вернитесь к разбору/u);
+  save('second-grammar', 'review');
+  assert.equal(select(true).blockId, 'second-grammar');
+  assert.match(select(true).reason, /ожидает разбора/u);
+
+  save('second-grammar', 'correct');
+  const before = new Map(committed);
+  const resumed = select(true);
+  assert.equal(resumed.blockId, 'second-reading');
+  assert.equal(resumed.action, 'course');
+  const withoutSpeech = select(false);
+  assert.equal(withoutSpeech.blockId, resumed.blockId);
+  assert.equal(withoutSpeech.action, resumed.action);
+  assert.match(resumed.reason, /Блок 2 из 4/u);
+  assert.match(withoutSpeech.reason, /Блок 2 из 3/u);
+  assert.deepEqual(committed, before);
+  assert.equal(committed.has(key(blocks.get('first-listening'))), false);
+
+  save('second-reading', 'correct');
+  assert.equal(select(true).blockId, 'third-grammar');
+  committed.delete(key(blocks.get('third-grammar')));
+  assert.equal(select(true).blockId, 'first-listening');
+  save('first-listening', 'correct');
+  assert.equal(select(true).blockId, 'first-speaking');
+  assert.equal(select(false).blockId, 'third-grammar');
+});
