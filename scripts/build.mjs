@@ -57,6 +57,7 @@ const files = [
   'lib/cards.mjs', 'lib/card-editor.mjs', 'lib/card-collections.mjs', 'lib/card-candidates.mjs',
   'lib/fsrs.mjs', 'lib/postgres-progress.mjs', 'lib/study-plan.mjs',
   'lib/tutor.mjs', 'lib/tutor-ledger.mjs', 'lib/postgres-tutor-ledger.mjs',
+  'lib/tutor-shadow.mjs', 'lib/tutor-ollama.mjs', 'lib/tutor-supports.mjs',
   'lib/profile.mjs', 'lib/backup.mjs', 'lib/schema.mjs', 'lib/anki-activation.mjs', 'scripts/progress.mjs',
   'scripts/anki-activate.mjs', 'scripts/anki_project.py', 'scripts/anki_inspect.py',
   'lib/anki-export.mjs', 'scripts/anki-export.mjs', 'scripts/anki_write_apkg.py',
