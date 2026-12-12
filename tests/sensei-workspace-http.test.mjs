@@ -47,11 +47,11 @@ test('Sensei продолжает занятия из разных режимо�
 
     const route = 'sensei-conversation';
     async function start(mode) {
-      const { scene } = await ok(route + '?mode=' + mode);
-      return ok(route, { profileId, version: scene.version, action: 'start', requestId: randomUUID(), previousId: null });
+      const { scene, attemptContext } = await ok(route + '?mode=' + mode);
+      return ok(route, { profileId, attemptContext, version: scene.version, action: 'start', requestId: randomUUID(), previousId: null });
     }
     async function answer(state, text) {
-      return ok(route, { profileId, version: state.scene.version, sessionId: state.session.id, stepId: state.step.id,
+      return ok(route, { profileId, attemptContext: state.attemptContext, version: state.scene.version, sessionId: state.session.id, stepId: state.step.id,
         action: 'submit', requestId: randomUUID(), answer: text, assisted: false });
     }
     await answer(await start('meeting'), '東口で会いましょう。');
@@ -89,9 +89,11 @@ test('Sensei продолжает занятия из разных режимо�
     await server.stop();
     server = await launch(root, directory);
     assert.deepEqual(await ok(endpoint), checked);
-    assert.deepEqual(await ok(route + '?mode=meeting'), meeting);
-    assert.deepEqual(await ok(route + '?mode=free'), free);
-    assert.deepEqual(await ok(route + '?mode=check-meeting'), exam);
+    for (const [mode, previous] of [['meeting', meeting], ['free', free], ['check-meeting', exam]]) {
+      const current = await ok(route + '?mode=' + mode);
+      assert.notEqual(current.attemptContext, previous.attemptContext);
+      assert.deepEqual(current, { ...previous, attemptContext: current.attemptContext });
+    }
     peer = await launch(root, join(workspace, 'peer'));
     const other = await ok(endpoint, undefined, undefined, peer);
     assert.notEqual(other.profileId, profileId);

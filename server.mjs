@@ -1019,6 +1019,10 @@ function reviewFromEvidence(scene, evidence) {
   }) };
 }
 
+function conversationAttemptContext(scene) {
+  return attemptContext([progress.profileId(), 'conversation', scene.id, scene.version]);
+}
+
 function conversationView(store, scene, { session, facts }) {
   const { id, version, title, steps, closing } = scene;
   const step = session?.status === 'active' ? steps[session.stepIndex] : null;
@@ -1026,6 +1030,7 @@ function conversationView(store, scene, { session, facts }) {
   if (isSenseiAssessmentVersion(version)) {
     return {
       profileId: progress.profileId(),
+      attemptContext: conversationAttemptContext(scene),
       scene: { id, version, title, stepCount: steps.length, closing: null, assessment: true },
       session,
       step: step ? { id: step.id, line: publicConversationPlayback(step.line, step.id), instruction: step.instruction } : null,
@@ -1037,6 +1042,7 @@ function conversationView(store, scene, { session, facts }) {
   }
   return {
     profileId: progress.profileId(),
+    attemptContext: conversationAttemptContext(scene),
     scene: { id, version, title, stepCount: steps.length, closing: publicConversationLine(closing, 'closing') },
     session,
     step: step ? { id: step.id, line: publicConversationLine(step.line, step.id), instruction: step.instruction,
@@ -1058,8 +1064,9 @@ function conversationStep(store, version, sessionId, stepId) {
   return step;
 }
 
-function showConversationHint(store, scene, { sessionId, stepId, level }) {
+function showConversationHint(store, scene, { sessionId, stepId, level, attemptContext: context }) {
   if (isSenseiAssessmentVersion(scene.version)) throw new RequestError(403, 'Подсказки доступны в тренировочных разговорах.');
+  if (context !== conversationAttemptContext(scene)) throw new RequestError(409, 'Обновите разговор перед подсказкой.');
   if (level !== 1 && level !== 2) throw new RequestError(400, 'Выберите уровень подсказки.');
   const step = conversationStep(store, scene.version, sessionId, stepId);
   const hint = senseiConversationHint(scene, step, level);
@@ -1104,7 +1111,8 @@ async function localSenseiConversation(request) {
     if (!scene) throw new RequestError(400, 'Выберите режим разговора.');
     // Старый интерфейс запрашивает первый уровень через GET.
     if (params.get('hint') === '1') {
-      return showConversationHint(store, scene, { sessionId: params.get('sessionId'), stepId: params.get('stepId'), level: 1 });
+      return showConversationHint(store, scene, { sessionId: params.get('sessionId'), stepId: params.get('stepId'),
+        attemptContext: params.get('attemptContext'), level: 1 });
     }
     return conversationView(store, scene, store.snapshot(scene.version));
   }
@@ -1120,6 +1128,9 @@ async function localSenseiConversation(request) {
   if (input.action === 'practice') {
     if (assessment) throw new RequestError(403, 'Упражнения доступны в тренировочных разговорах.');
     return submitConversationPractice(store, scene, input);
+  }
+  if (input.attemptContext !== conversationAttemptContext(scene)) {
+    throw new RequestError(409, 'Разговор открыт до обновления профиля. Загрузите текущий шаг.');
   }
   if (input.action === 'start') {
     if (input.previousId !== null && !isUuid(input.previousId)) throw new RequestError(400, 'Откройте разговор ещё раз.');

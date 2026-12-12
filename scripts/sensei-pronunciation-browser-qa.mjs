@@ -56,7 +56,7 @@ async function press(control) {
 
 async function makeReport(mode, answers) {
   const initial = await api(endpoint + '?mode=' + mode);
-  const scope = { profileId: initial.profileId, version: initial.scene.version };
+  const scope = { profileId: initial.profileId, attemptContext: initial.attemptContext, version: initial.scene.version };
   let scene = await api(endpoint, { ...scope, action: 'start', requestId: randomUUID(), previousId: null });
   for (const answer of answers) {
     scene = await api(endpoint, { ...scope, action: 'submit', requestId: randomUUID(),

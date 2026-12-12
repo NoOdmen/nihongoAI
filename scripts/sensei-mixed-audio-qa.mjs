@@ -277,7 +277,7 @@ try {
   const initial = await api(route + '?mode=free');
   assert.equal(initial.voice.transcription, true);
   const binding = { profileId: initial.profileId, version: initial.scene.version, language: 'mixed' };
-  const state = await api(route, { profileId: binding.profileId, version: binding.version,
+  const state = await api(route, { attemptContext: initial.attemptContext, profileId: binding.profileId, version: binding.version,
     action: 'start', requestId: randomUUID(), previousId: null });
   const baseline = await api('progress/export');
   const scope = { ...binding, sessionId: state.session.id, stepId: state.step.id };

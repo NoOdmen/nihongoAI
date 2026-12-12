@@ -49,7 +49,7 @@ try {
   const conversation = 'sensei-conversation';
   const initial = await api(conversation + '?mode=free');
   assert.equal(initial.voice.transcription, true);
-  const opened = await api(conversation, { profileId: initial.profileId, version: initial.scene.version,
+  const opened = await api(conversation, { profileId: initial.profileId, attemptContext: initial.attemptContext, version: initial.scene.version,
     action: 'start', requestId: randomUUID(), previousId: null });
   const { profileId } = opened;
   const sessionId = opened.session.id;

@@ -56,7 +56,7 @@ async function meetingAnswer(text) {
 
 async function completedCafe() {
   const initial = await api(conversation);
-  const scope = { profileId: initial.profileId, version: initial.scene.version };
+  const scope = { profileId: initial.profileId, attemptContext: initial.attemptContext, version: initial.scene.version };
   let cafe = await api(conversation, { ...scope, action: 'start', requestId: randomUUID(), previousId: null });
   for (const [text, outcome] of [
     ['ホットティーをください。', 'retry'], ['アイスティーをください。', 'accepted'],

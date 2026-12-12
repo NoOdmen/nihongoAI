@@ -49,7 +49,7 @@ test('SQLite через HTTPS-прокси защищает профиль и о
     assert.match(catalog.body.profileId, /^[0-9a-f]{32}$/u);
     const initial = await send(server.url, '/api/progress/export', auth);
     assert.equal(initial.body.profile.id, catalog.body.profileId);
-    const payload = { action: 'start', profileId: catalog.body.profileId, version: catalog.body.scene.version,
+    const payload = { action: 'start', attemptContext: catalog.body.attemptContext, profileId: catalog.body.profileId, version: catalog.body.scene.version,
       previousId: null, requestId: randomUUID() };
     const post = { ...auth, 'Content-Type': 'application/json' };
     assert.equal((await send(server.url, '/api/sensei-conversation', { ...post, Origin: 'https://other.local' }, payload)).status, 403);

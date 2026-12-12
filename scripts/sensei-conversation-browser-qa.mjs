@@ -12,7 +12,7 @@ const { chromium } = await import(externalPackage
   ? pathToFileURL(resolve(externalPackage, 'index.mjs')).href : 'playwright-core');
 const workspace = await mkdtemp(join(tmpdir(), 'nihongo-conversation-browser-'));
 const build = join(workspace, 'release');
-let browser, server;
+let browser, server, staleReply;
 
 try {
   execFileSync(process.execPath, [join(root, 'scripts', 'build.mjs'), build], { stdio: 'inherit' });
@@ -53,6 +53,11 @@ try {
       assert.equal(payload.stepId, 'order-tea');
     } else if (payload) posts.push(payload);
     const response = await route.fetch();
+    if (response.status() === 409 && payload?.action === 'submit') {
+      staleReply = payload;
+      await route.fulfill({ response });
+      return;
+    }
     assert.equal(response.status(), 200);
     const data = await response.json();
     if (payload?.action === 'submit' && loseAnswerConfirmation) {
@@ -180,6 +185,20 @@ try {
   await visible('Локальное распознавание сейчас недоступно. Можно ответить текстом.');
   assert.equal(await button('Начать запись').count(), 0);
   assert.equal(await draft().isEditable(), true);
+  await draft().fill('アイスティーをください。');
+  const port = new URL(server.url).port;
+  await server.stop();
+  server = await launch(build, join(workspace, 'profile'), port);
+  await use(button('Отправить ответ'));
+  await button('Загрузить текущий шаг').waitFor();
+  assert.equal((await api('progress/export')).senseiConversation.attempts.length, 4);
+  await use(button('Загрузить текущий шаг'));
+  await visible('いらっしゃいませ。');
+  assert.equal(await draft().inputValue(), 'アイスティーをください。');
+  await use(button('Отправить ответ'));
+  await takeawayLine.waitFor();
+  assert.notEqual(posts.at(-1).attemptContext, staleReply.attemptContext);
+  assert.equal((await api('progress/export')).senseiConversation.attempts.length, 5);
   assert.deepEqual(await mediaCounts(), [0, 0]);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true);
   assert.deepEqual(errors, []);

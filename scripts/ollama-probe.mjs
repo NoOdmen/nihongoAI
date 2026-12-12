@@ -1,4 +1,5 @@
 // Only synthetic prompts and aggregate measurements. Never pull models.
+import { openLocalProbe } from './ollama-local.mjs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { execFile } from 'node:child_process';
 import { cpus, freemem, totalmem } from 'node:os';
@@ -12,22 +13,7 @@ const evaluate = process.argv[5] === '--cases';
 if (process.argv[4] && !['cpu', 'auto'].includes(process.argv[4])) throw Error('Режим cpu или auto.');
 const schema = { type: 'object', additionalProperties: false, required: ['answer', 'key'],
   properties: { answer: { type: 'string' }, key: { type: 'string' } } };
-if (!['gemma3:4b', 'qwen3.5:4b', 'qwen3.5:9b'].includes(model) || ![1024, 2048].includes(context)) {
-  throw Error('Выберите разрешённую модель и контекст 1024 или 2048.');
-}
-const api = async (path, body, timeout = 4000) => {
-  const response = await fetch('http://127.0.0.1:11434/api/' + path, {
-    redirect: 'error', signal: AbortSignal.timeout(timeout),
-    ...(body && { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
-  });
-  if (!response.ok) throw Error('HTTP ' + response.status);
-  return response;
-};
-const list = async path => (await (await api(path)).json()).models;
-const installed = (await list('tags')).find(entry => entry.name === model);
-if (!installed || installed.remote_host || installed.remote_model) throw Error('Нет локальной модели.');
-const details = await (await api('show', { model })).json();
-if (details.remote_model || details.remote_host || details.capabilities?.includes('cloud')) throw Error('Требуется локальная модель.');
+const { installed, api, list } = await openLocalProbe(model, context);
 const loaded = await list('ps');
 if (loaded.some(entry => entry.name !== model || cpuOnly && entry.size_vram)) {
   throw Error('Другой режим уже занят. Модели оставлены без изменений.');

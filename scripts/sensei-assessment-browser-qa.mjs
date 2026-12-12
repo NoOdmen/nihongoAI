@@ -124,7 +124,7 @@ async function assertStored(sessionId, count, { closed = false } = {}) {
 }
 
 async function assertNoServerHelp(state) {
-  const base = { profileId: state.profileId, version: state.scene.version, sessionId: state.session.id };
+  const base = { profileId: state.profileId, attemptContext: state.attemptContext, version: state.scene.version, sessionId: state.session.id };
   for (const input of [
     { ...base, action: 'hint', stepId: state.step.id, level: 1 },
     { ...base, action: 'practice', requestId: crypto.randomUUID(), itemId: 'cafe-review-drink', optionId: 'option-2' },

@@ -257,7 +257,7 @@ try {
     await showSecond(page, scene);
     const state = await api(scene.api);
     assert.deepEqual(hintPosts.slice(before), [1, 2].map(level => ({
-      action: 'hint', profileId: state.profileId, version: scene.version, sessionId: state.session.id,
+      action: 'hint', profileId: state.profileId, attemptContext: state.attemptContext, version: scene.version, sessionId: state.session.id,
       stepId: scene.stepId, level,
     })));
     assert.equal(state.step.hintLevel, 2);

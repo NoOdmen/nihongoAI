@@ -57,7 +57,7 @@ function validReport(report) {
 }
 
 function mountConversationReview(root, { profileId, escape, request, network, readPath, events, profileChanged,
-  openReview, pronunciationHref, mode }) {
+  openReview, pronunciationHref, mode, onRefresh }) {
   const pane = () => root.querySelector('[data-conversation-report]');
   let workspace;
   let conversation;
@@ -222,6 +222,7 @@ function mountConversationReview(root, { profileId, escape, request, network, re
         void profileChanged();
       } else if (data?.profileId === profileId && data.scene?.version === version &&
           (data.report === null || validReport(data.report))) {
+        onRefresh(data);
         active.refreshNeeded = '';
         active.error = null;
         applyReport(data.report);
@@ -372,6 +373,16 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
   }
   const syncReview = assessment ? null : mountConversationReview(root, {
     profileId, escape, request, network, readPath, events, profileChanged, openReview, pronunciationHref, mode,
+    onRefresh(data) {
+      if (state.attemptContext === data.attemptContext || sending) return;
+      const refreshed = verify(data);
+      if (state.session?.status === 'completed' && refreshed.session?.status === 'completed' &&
+          state.session.id === refreshed.session.id) {
+        state = refreshed;
+      } else {
+        stale('Профиль обновился. Загрузите текущий шаг.');
+      }
+    },
   });
 
   function languages() {
@@ -451,7 +462,7 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
     const validStepLine = assessment ? validRecording(step?.line?.audio, audioPath) : validLine(step?.line);
     const validAssessment = !assessment || scene?.assessment === true &&
       (session?.status !== 'completed' || validAssessmentReport(assessmentReport, session.id, scene.stepCount));
-    if (data?.profileId !== profileId || !isText(scene?.id) || !isText(scene.version) || !isText(scene.title) ||
+    if (data?.profileId !== profileId || !isText(data.attemptContext) || !isText(scene?.id) || !isText(scene.version) || !isText(scene.title) ||
         (expectedSceneId ? scene.id !== expectedSceneId : Object.values(alternateSceneIds).includes(scene.id)) ||
         !Number.isSafeInteger(scene.stepCount) || scene.stepCount < 1 || !validClosing || !validAssessment ||
         (session !== null && (!isText(session?.id) || !['active', 'completed'].includes(session.status) ||
@@ -477,7 +488,7 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
     const requestId = submitted?.requestId;
     const usedHint = submitted?.assisted ?? assisted;
     const binding = scope();
-    draft = text || usedHint ? { ...binding, text, assisted: usedHint, requestId, attemptRevision: submitted?.attemptRevision } : null;
+    draft = text || usedHint ? { ...binding, text, assisted: usedHint, requestId, attemptContext: submitted?.attemptContext, attemptRevision: submitted?.attemptRevision } : null;
     writeDraft(profileId, binding.version, draft);
   }
 
@@ -494,8 +505,8 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
     if (typeof saved.text === 'string' && saved.text.length <= answerLimit) controls.answer.value = saved.text;
     assisted ||= !assessment && saved.assisted === true;
     const answer = controls.answer.value;
-    if (answer.trim() && typeof saved.requestId === 'string' && uuid.test(saved.requestId)) {
-      pending = { ...binding, action: 'submit', requestId: saved.requestId, answer,
+    if (saved.attemptContext === state.attemptContext && answer.trim() && typeof saved.requestId === 'string' && uuid.test(saved.requestId)) {
+      pending = { ...binding, attemptContext: saved.attemptContext, action: 'submit', requestId: saved.requestId, answer,
         attemptRevision: saved.attemptRevision ?? 0, assisted: !assessment && saved.assisted === true };
     }
   }
@@ -1003,7 +1014,7 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
       const response = await request(endpoint, {
         ...settings, signal: AbortSignal.any([settings.signal, task.signal]),
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...binding, action: 'hint', level }),
+        body: JSON.stringify({ ...binding, attemptContext: state.attemptContext, action: 'hint', level }),
       });
       if (!active()) return;
       const data = verify(response);
@@ -1040,7 +1051,7 @@ export function mountSenseiConversation(root, { profileId, request, escape, prof
   async function send(action) {
     if (!current() || !controls || sending || paused || needsReload || streamBusy) return;
     if (!pending) {
-      const base = { profileId, version: state.scene.version, action, requestId: crypto.randomUUID() };
+      const base = { profileId, attemptContext: state.attemptContext, version: state.scene.version, action, requestId: crypto.randomUUID() };
       if (action === 'start') pending = { ...base, previousId: state.session?.id ?? null };
       else {
         const answer = controls.answer.value;

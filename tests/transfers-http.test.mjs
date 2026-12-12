@@ -159,7 +159,7 @@ test('Отложенная практика Sensei входит в Сегодн�
 
   async function completeConversation(free) {
     const scene = await get(endpoint + (free ? '?mode=free' : ''));
-    const envelope = { profileId: scene.profileId, version: scene.scene.version };
+    const envelope = { profileId: scene.profileId, version: scene.scene.version, attemptContext: scene.attemptContext };
     const start = await call(server, endpoint, { ...envelope, action: 'start', requestId: randomUUID(),
       previousId: scene.session?.id ?? null });
     assert.equal(start.status, 200);
@@ -282,7 +282,7 @@ test('Отложенные проверки встречи и кафе деля�
 
   async function completeConversation(mode, answers) {
     const scene = await get(endpoint + (mode ? '?mode=' + mode : ''));
-    const envelope = { profileId: scene.profileId, version: scene.scene.version };
+    const envelope = { profileId: scene.profileId, version: scene.scene.version, attemptContext: scene.attemptContext };
     const start = await call(server, endpoint, { ...envelope, action: 'start', requestId: randomUUID(),
       previousId: scene.session?.id ?? null });
     assert.equal(start.status, 200, JSON.stringify(start.data));

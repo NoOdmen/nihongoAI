@@ -23,10 +23,10 @@ async function request(server, path, body, expected = 200) {
 
 async function startConversation(server) {
   const initial = await request(server, conversation);
-  const base = { profileId: initial.profileId, version: initial.scene.version, previousId: null,
+  const base = { profileId: initial.profileId, attemptContext: initial.attemptContext, version: initial.scene.version, previousId: null,
     action: 'start', requestId: randomUUID() };
   const state = await request(server, conversation, base);
-  return { profileId: base.profileId, version: base.version, sessionId: state.session.id, stepId: state.step.id,
+  return { attemptContext: state.attemptContext, profileId: base.profileId, version: base.version, sessionId: state.session.id, stepId: state.step.id,
     streamId: randomUUID() };
 }
 
@@ -117,7 +117,7 @@ test('Поток проверяет текущую реплику, формат 
     assert.equal(mixed.language, 'mixed');
     assert.equal(mixed.stream.nextSequence, 1);
     assert.equal((await action('status', { language: 'mixed' })).stream.nextSequence, 1);
-    const answer = { profileId: binding.profileId, version: binding.version, action: 'submit', requestId: randomUUID(),
+    const answer = { attemptContext: binding.attemptContext, profileId: binding.profileId, version: binding.version, action: 'submit', requestId: randomUUID(),
       sessionId: binding.sessionId, stepId: binding.stepId, answer: 'アイスティーをください。', assisted: false };
     assert.equal((await request(server, conversation, answer)).step.id, 'takeaway');
     await action('status', {}, 409);
