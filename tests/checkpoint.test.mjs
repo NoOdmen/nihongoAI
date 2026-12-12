@@ -212,6 +212,8 @@ test('CLI пишет координату реального сбоя spec бе�
     '',
   ].join('\n'));
   await f.file('scripts/verify.mjs', await readFile(join(dirname(runner), 'verify.mjs'), 'utf8'));
+  await f.file('scripts/qa-server.mjs', await readFile(join(dirname(runner), 'qa-server.mjs'), 'utf8'));
+  await f.file('lib/build-identity.mjs', await readFile(join(dirname(runner), '../lib/build-identity.mjs'), 'utf8'));
   f.git('add', '.');
   f.git('commit', '-qm', 'initial');
   const env = { ...process.env };

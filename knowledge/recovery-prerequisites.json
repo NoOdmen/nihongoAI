@@ -357,6 +357,27 @@
       "skillId": "writing",
       "prerequisiteSkillId": "listening",
       "explanation": "Выделите в лекции результат опроса и ограничение состава опрошенных. Когда будете сводить два источника письменно, сохраните и вывод, и его границы."
+    },
+    {
+      "topicId": "n5-wishes-and-purpose",
+      "prerequisiteId": "n5-nominal-identity",
+      "skillId": "vocabulary",
+      "prerequisiteSkillId": "grammar",
+      "explanation": "Повтори названия вещей и различай предметы в базовых именных фразах. На пробе о покупке марки это поможет выбрать точное название нужной вещи."
+    },
+    {
+      "topicId": "n5-wishes-and-purpose",
+      "prerequisiteId": "n5-actions-and-invitations",
+      "skillId": "vocabulary",
+      "prerequisiteSkillId": "grammar",
+      "explanation": "Повтори глагол действия и его объект, отмеченный を. В пробе с зонтом нужно выбрать, что ты хочешь сделать с вещью: купить, взять на время или продать."
+    },
+    {
+      "topicId": "n5-wishes-and-purpose",
+      "prerequisiteId": "n5-travel-and-companions",
+      "skillId": "vocabulary",
+      "prerequisiteSkillId": "grammar",
+      "explanation": "Повтори названия мест назначения и частицы направления. В пробе с посылкой выбирай место под нужное действие."
     }
   ]
 }

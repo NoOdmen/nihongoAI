@@ -165,7 +165,14 @@ export function studyStep(step, course) {
     ? { href: path + '?exercise=' + exerciseId, label: 'Открыть упражнение' } : null;
 }
 
+export function isStudyRouteNotice(ending) {
+  return ending?.status === 'entry-check-exhausted' || ending?.status === 'course-gap';
+}
+
 export function studyEnding(ending, course) {
+  if (ending?.status === 'course-gap') return {
+    text: ending.reason, href: '#/coverage', label: 'Выбрать тему',
+  };
   if (ending?.status === 'entry-check-exhausted' && /^N[1-5]$/u.test(ending.selectedLevel)) return {
     text: ending.reason, href: '#/coverage?level=' + ending.selectedLevel, label: 'Посмотреть другие темы',
   };
@@ -280,7 +287,7 @@ export function mountSenseiSession(root, { profileId, budget, request, escape, c
           ${date ? `<p>Ближайший срок повторения — ${escape(date)}.</p>` : ''}
           ${endingView.href ? `<div class="actions"><a class="button primary" href="${escape(nextHref ?? endingView.href)}"
             ${nextHref ? 'data-sensei-session-next' : ''}>${escape(endingView.label)}</a></div>` : ''}`}
-        ${steps.length && ending?.status === 'entry-check-exhausted' ? `<p>${escape(endingView.text)}
+        ${steps.length && isStudyRouteNotice(ending) ? `<p>${escape(endingView.text)}
           <a class="text-link" href="${escape(endingView.href)}">${escape(endingView.label)}</a></p>` : ''}
         ${nextTitle ? `<p class="meta">Следующая тема курса — «${escape(nextTitle)}».</p>` : ''}
         <div class="actions"><a class="button ${first || endingView.href ? 'outline' : 'primary'}"

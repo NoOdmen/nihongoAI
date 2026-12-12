@@ -301,6 +301,10 @@ function main(root, args) {
         const empty = counts && counts.tests === 0;
         const skipped = counts && ((counts.skipped ?? 0) + (counts.cancelled ?? 0) + (counts.todo ?? 0));
         const ok = result.status === 0 && !result.error && !empty && !skipped;
+        if (ok && check.args[0] === 'scripts/verify.mjs') {
+          const identity = /^Verified build SHA-256 ([0-9a-f]{64})\r?$/mu.exec(output);
+          if (identity) report('Проверена сборка SHA-256 ' + identity[1]);
+        }
         const summary = counts ? ' · тестов ' + counts.tests +
           (counts.passed === undefined ? '' : ', прошло ' + counts.passed + ', ошибок ' + counts.failed) +
           ', пропущено ' + skipped : '';
