@@ -44,7 +44,7 @@ test('Аудирование выдаёт аудио без расшифровк
       [cafe.playback.opening, content.opening], [cafe.playback.closing, content.closing],
       ...initial.items.map((item, index) => {
         const exercise = content.items[index];
-        assert.deepEqual(Object.keys(item).sort(), ['audio', 'feedback', 'id', 'options', 'prompt']);
+        assert.deepEqual(Object.keys(item).sort(), ['attemptRevision', 'audio', 'feedback', 'id', 'options', 'prompt']);
         assert.equal(item.feedback, null);
         assert.deepEqual(item.options, exercise.options);
         assert.doesNotMatch(JSON.stringify(item), new RegExp(exercise.audio.transcript, 'u'));
@@ -62,14 +62,19 @@ test('Аудирование выдаёт аудио без расшифровк
     assert.deepEqual(await api(server, 'progress/export'), before);
 
     const [item, untouched] = content.items;
-    const answer = { profileId: initial.profileId, version: initial.version, itemId: item.id,
+    const answer = { profileId: initial.profileId, attemptContext: initial.attemptContext, attemptRevision: 0,
+      version: initial.version, itemId: item.id,
       requestId: randomUUID(), optionId: item.answerId };
-    await api(server, path, { ...answer, profileId: randomUUID() }, 409);
+    assert.equal((await api(server, path, { ...answer, profileId: randomUUID() }, 409)).code, 'profile_changed');
+    assert.equal((await api(server, path, { ...answer, attemptContext: undefined }, 409)).code, 'stale_session');
+    assert.equal((await api(server, path, { ...answer, attemptRevision: undefined }, 409)).code, 'stale_session');
     await api(server, path, { ...answer, optionId: 'missing' }, 400);
     await api(server, path, { ...answer, version: 'expired' }, 409);
     assert.deepEqual(await api(server, 'progress/export'), before);
 
     const [saved, retried] = await Promise.all([api(server, path, answer), api(server, path, answer)]);
+    assert.equal((await api(server, path, { ...answer, requestId: randomUUID() }, 409)).code, 'listening_changed');
+    assert.equal((await api(server, path)).items.find(entry => entry.id === item.id).attemptRevision, 1);
     assert.deepEqual(saved, retried);
     assert.equal(saved.feedback.correct, true);
     assert.equal(saved.feedback.transcript, item.audio.transcript);
@@ -88,12 +93,50 @@ test('Аудирование выдаёт аудио без расшифровк
     await server.stop();
     server = await launch(root, workspace);
     const restored = await api(server, path);
+    await api(server, path, { ...answer, requestId: randomUUID(), itemId: untouched.id, optionId: untouched.answerId }, 409);
+    assert.notEqual(restored.attemptContext, initial.attemptContext);
     assert.deepEqual(restored.items.find(candidate => candidate.id === item.id).feedback, saved.feedback);
     assert.equal(restored.items.find(candidate => candidate.id === untouched.id).feedback, null);
     assert.equal((await api(server, 'sensei-cafe')).feedback, null);
   } finally {
     await server?.stop();
     await rm(workspace, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  }
+});
+
+test('Два запуска аудирования сохраняют одну попытку исходной ревизии с разными ID', async () => {
+  const workspace = await mkdtemp(join(tmpdir(), 'nihongo-listening-race-'));
+  const path = 'sensei-cafe/listening';
+  let first, second;
+  try {
+    first = await launch(root, workspace);
+    second = await launch(root, workspace);
+    const openings = await Promise.all([api(first, path), api(second, path)]);
+    const [item] = comprehension.items;
+    const before = await api(first, 'session');
+    const requests = openings.map(({ profileId, attemptContext, comprehension: bank }, index) => {
+      const { attemptRevision } = bank.items.find(exercise => exercise.id === item.id);
+      assert.equal(attemptRevision, 0);
+      return { profileId, attemptContext, attemptRevision, version: bank.version, itemId: item.id,
+        requestId: randomUUID(), answer: index === 0 ? 'одна чашка холодного кофе' : 'холодный кофе' };
+    });
+    const responses = await Promise.all([first, second].map((server, index) => fetch(server.url + '/api/' + path, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(requests[index]),
+    })));
+    assert.deepEqual(responses.map(response => response.status).sort(), [200, 409]);
+    const loser = responses.findIndex(response => response.status === 409);
+    assert.equal((await responses[loser].json()).code, 'listening_changed');
+    const winner = 1 - loser;
+    const accepted = await responses[winner].json();
+    assert.equal(accepted.feedback.correct, winner === 0 ? false : null);
+    assert.deepEqual(await api([first, second][winner], path, requests[winner]), accepted);
+    const after = await api(first, 'progress/export');
+    assert.equal(after.senseiCafe.attempts.length, 1);
+    assert.equal(after.senseiCafe.attempts[0].id, requests[winner].requestId);
+    assert.ok((await api(second, 'session')).stateRevision > before.stateRevision);
+  } finally {
+    await Promise.all([first, second].map(server => server?.stop()));
+    await rm(workspace, { recursive: true, force: true });
   }
 });
 
@@ -109,7 +152,7 @@ test('Диктант проверяет японский ответ, откры�
     assert.equal(initial.dictation.version, dictation.version);
     assert.deepEqual(initial.dictation.items.map(item => item.id), dictation.items.map(item => item.id));
     for (const [index, item] of initial.dictation.items.entries()) {
-      assert.deepEqual(Object.keys(item).sort(), ['audio', 'feedback', 'id', 'prompt']);
+      assert.deepEqual(Object.keys(item).sort(), ['attemptRevision', 'audio', 'feedback', 'id', 'prompt']);
       assert.deepEqual(Object.keys(item.audio).sort(), ['durationMs', 'label', 'url']);
       assert.equal(item.feedback, null);
       const { audio } = dictation.items[index];
@@ -124,7 +167,8 @@ test('Диктант проверяет японский ответ, откры�
       assert.equal(createHash('sha256').update(Buffer.from(await clip.arrayBuffer())).digest('hex'), audio.sha256);
     }
     const [item, untouched] = dictation.items;
-    const first = { profileId: initial.profileId, version: initial.dictation.version, itemId: item.id,
+    const first = { profileId: initial.profileId, attemptContext: initial.attemptContext, attemptRevision: 0,
+      version: initial.dictation.version, itemId: item.id,
       requestId: randomUUID(), answer: '冷たいお茶をください。' };
     const correctKana = '　あたたかい おちゃを ください！？　';
     await api(server, path, { ...first, profileId: randomUUID() }, 409);
@@ -154,7 +198,7 @@ test('Диктант проверяет японский ответ, откры�
     await api(server, path, { ...first, version: content.version, itemId: content.items[0].id,
       optionId: content.items[0].answerId, answer: undefined }, 409);
 
-    const saved = await api(server, path, { ...first, requestId: randomUUID(), answer: correctKana });
+    const saved = await api(server, path, { ...first, attemptRevision: 1, requestId: randomUUID(), answer: correctKana });
     assert.equal(saved.feedback.correct, true);
     assert.deepEqual(saved.feedback.assessment,
       { entered: correctKana, status: 'correct', issues: ['dictation-punctuation'] });
@@ -178,7 +222,8 @@ test('Диктант проверяет японский ответ, откры�
     assert.deepEqual(recovered.items, initial.items);
     assert.deepEqual(recovered.dictation.items.find(exercise => exercise.id === item.id).feedback, saved.feedback);
     assert.equal(recovered.dictation.items.find(exercise => exercise.id === untouched.id).feedback, null);
-    assert.deepEqual(await api(server, path, first), wrong);
+    await api(server, path, first, 409);
+    assert.deepEqual(await api(server, path, { ...first, attemptContext: recovered.attemptContext }), wrong);
     assert.deepEqual(await api(server, 'progress/export'), after);
   } finally {
     await server?.stop();
@@ -199,7 +244,7 @@ test('Открытая проверка аудирования сохраняе�
     assert.equal(initial.comprehension.version, comprehension.version);
     assert.deepEqual(initial.comprehension.items.map(item => item.id), comprehension.items.map(item => item.id));
     for (const [index, item] of initial.comprehension.items.entries()) {
-      assert.deepEqual(Object.keys(item).sort(), ['audio', 'feedback', 'id', 'prompt']);
+      assert.deepEqual(Object.keys(item).sort(), ['attemptRevision', 'audio', 'feedback', 'id', 'prompt']);
       assert.deepEqual(Object.keys(item.audio).sort(), ['durationMs', 'label', 'url']);
       assert.equal(item.feedback, null);
       const { audio, expected, translation } = comprehension.items[index];
@@ -215,7 +260,8 @@ test('Открытая проверка аудирования сохраняе�
       assert.equal(createHash('sha256').update(Buffer.from(await clip.arrayBuffer())).digest('hex'), audio.sha256);
     }
     const [item, untouched] = comprehension.items;
-    const body = { profileId: initial.profileId, version: initial.comprehension.version, itemId: item.id };
+    const body = { profileId: initial.profileId, attemptContext: initial.attemptContext, attemptRevision: 0,
+      version: initial.comprehension.version, itemId: item.id };
     const wrong = { ...body, requestId: randomUUID(), answer: 'ОДНА чашка холодного кофе.' };
     await api(server, path, { ...wrong, profileId: randomUUID() }, 409);
     await api(server, path, { ...wrong, version: 'expired' }, 409);
@@ -240,9 +286,9 @@ test('Открытая проверка аудирования сохраняе�
     assert.equal(mismatch.feedback.source.sourceId, 'nihongoai-sensei-comprehension');
     assert.equal(mismatch.feedback.source.position.pointer, '/items/0');
 
-    const correct = { ...body, requestId: randomUUID(), answer: '　ДВЕ чашки — холодного кофе！　' };
+    const correct = { ...body, attemptRevision: 1, requestId: randomUUID(), answer: '　ДВЕ чашки — холодного кофе！　' };
     assert.equal((await api(server, path, correct)).feedback.correct, true);
-    const pending = { ...body, requestId: randomUUID(), answer: 'холодный кофе' };
+    const pending = { ...body, attemptRevision: 2, requestId: randomUUID(), answer: 'холодный кофе' };
     const review = await api(server, path, pending);
     assert.equal(review.feedback.correct, null);
     assert.deepEqual(await api(server, path, { ...pending, answer: '　холодный кофе　' }), review);
@@ -270,8 +316,10 @@ test('Открытая проверка аудирования сохраняе�
     assert.deepEqual(restored.dictation, initial.dictation);
     assert.deepEqual(restored.comprehension.items.find(exercise => exercise.id === item.id).feedback, review.feedback);
     assert.equal(restored.comprehension.items.find(exercise => exercise.id === untouched.id).feedback, null);
-    assert.deepEqual(await api(server, path, pending), review);
-    assert.deepEqual(await api(server, path, wrong), mismatch);
+    await api(server, path, pending, 409);
+    assert.deepEqual(await api(server, path, { ...pending, attemptContext: restored.attemptContext }), review);
+    await api(server, path, wrong, 409);
+    assert.deepEqual(await api(server, path, { ...wrong, attemptContext: restored.attemptContext }), mismatch);
     assert.deepEqual(await api(server, 'progress/export'), after);
   } finally {
     await server?.stop();
@@ -290,7 +338,7 @@ test('Пересказ открывает отдельные детали пос
     assert.equal(initial.retell.version, retell.version);
     assert.deepEqual(initial.retell.items.map(item => item.id), retell.items.map(item => item.id));
     for (const [index, item] of initial.retell.items.entries()) {
-      assert.deepEqual(Object.keys(item).sort(), ['audio', 'feedback', 'id', 'prompt']);
+      assert.deepEqual(Object.keys(item).sort(), ['attemptRevision', 'audio', 'feedback', 'id', 'prompt']);
       assert.equal(item.feedback, null);
       assert.deepEqual(Object.keys(item.audio).sort(), ['durationMs', 'label', 'url']);
       const source = retell.items[index];
@@ -315,7 +363,8 @@ test('Пересказ открывает отдельные детали пос
     }
     const [item, untouched] = retell.items;
     const [first, second] = item.criteria.map(detail => detail.expected);
-    const envelope = { profileId: initial.profileId, version: initial.retell.version, itemId: item.id };
+    const envelope = { profileId: initial.profileId, attemptContext: initial.attemptContext, attemptRevision: 0,
+      version: initial.retell.version, itemId: item.id };
     const wrongAssertion = 'Посетитель заказал холодный чёрный чай.';
     const wrong = { ...envelope, requestId: randomUUID(), answer: wrongAssertion + ' ' + second };
     await api(server, path, { ...wrong, profileId: randomUUID() }, 409);
@@ -354,16 +403,16 @@ test('Пересказ открывает отдельные детали пос
     }
     assert.equal((await fetch(server.url + '/audio/' + untouched.criteria[0].audio.file)).status, 404);
 
-    const good = { ...envelope, requestId: randomUUID(), answer: 'Посетитель попросил горячий чёрный чай\r\n' + second };
+    const good = { ...envelope, attemptRevision: 1, requestId: randomUUID(), answer: 'Посетитель попросил горячий чёрный чай\r\n' + second };
     const correct = await api(server, path, good);
     assert.equal(correct.feedback.correct, true);
     assert.deepEqual(correct.feedback.criteria.map(detail => detail.status), ['matched', 'matched']);
-    const partial = { ...envelope, requestId: randomUUID(), answer: 'В кафе выбрали горячий напиток.' };
+    const partial = { ...envelope, attemptRevision: 2, requestId: randomUUID(), answer: 'В кафе выбрали горячий напиток.' };
     const review = await api(server, path, partial);
     assert.equal(review.feedback.correct, null);
     assert.deepEqual(review.feedback.criteria.map(detail => detail.status), ['review', 'review']);
     assert.deepEqual(await api(server, path, { ...partial, answer: '　' + partial.answer + '　' }), review);
-    const contradictory = { ...envelope, requestId: randomUUID(), answer: first + ' ' + wrongAssertion + ' ' + second };
+    const contradictory = { ...envelope, attemptRevision: 3, requestId: randomUUID(), answer: first + ' ' + wrongAssertion + ' ' + second };
     const conflict = await api(server, path, contradictory);
     assert.equal(conflict.feedback.correct, null);
     assert.deepEqual(conflict.feedback.criteria.map(detail => detail.status), ['review', 'matched']);
@@ -394,8 +443,10 @@ test('Пересказ открывает отдельные детали пос
     assert.equal(restored.retell.items[1].feedback, null);
     assert.equal((await fetch(server.url + conflict.feedback.criteria[0].audio.url)).status, 200);
     assert.equal((await fetch(server.url + '/audio/' + untouched.criteria[0].audio.file)).status, 404);
-    assert.deepEqual(await api(server, path, wrong), mismatch);
-    assert.deepEqual(await api(server, path, contradictory), conflict);
+    await api(server, path, wrong, 409);
+    assert.deepEqual(await api(server, path, { ...wrong, attemptContext: restored.attemptContext }), mismatch);
+    await api(server, path, contradictory, 409);
+    assert.deepEqual(await api(server, path, { ...contradictory, attemptContext: restored.attemptContext }), conflict);
     assert.deepEqual(await api(server, 'progress/export'), after);
   } finally {
     await server?.stop();
@@ -418,7 +469,7 @@ test('Разговорная форма открывает полную запи
     assert.deepEqual(initial.colloquial.items.map(item => item.id), colloquial.items.map(item => item.id));
     assert.deepEqual(Object.keys(initial.preferences.rates).sort(), ['choice', 'comprehension', 'dictation', 'retell']);
     for (const [index, visible] of initial.colloquial.items.entries()) {
-      assert.deepEqual(Object.keys(visible).sort(), ['audio', 'feedback', 'id', 'options', 'prompt']);
+      assert.deepEqual(Object.keys(visible).sort(), ['attemptRevision', 'audio', 'feedback', 'id', 'options', 'prompt']);
       assert.deepEqual(Object.keys(visible.audio).sort(), ['durationMs', 'label', 'url']);
       assert.equal(visible.feedback, null);
       const source = colloquial.items[index];
@@ -442,7 +493,8 @@ test('Разговорная форма открывает полную запи
     assert.equal(item.audio.transcript, '今、店の前で待ってるよ。');
     assert.equal(item.form.audio.transcript, '今、店の前で待っているよ。');
     assert.equal(item.answerId, 'variant-2');
-    const envelope = { profileId: initial.profileId, version: initial.colloquial.version, itemId: item.id };
+    const envelope = { profileId: initial.profileId, attemptContext: initial.attemptContext, attemptRevision: 0,
+      version: initial.colloquial.version, itemId: item.id };
     const wrong = { ...envelope, requestId: randomUUID(), optionId: item.options.find(option => option.id !== item.answerId).id };
     for (const [change, status] of [
       [{ profileId: randomUUID() }, 409], [{ version: 'expired' }, 409], [{ itemId: retell.items[0].id }, 404],
@@ -477,7 +529,7 @@ test('Разговорная форма открывает полную запи
     assert.equal((await fetch(server.url + '/audio/' + retell.items[0].criteria[0].audio.file)).status, 404);
     await api(server, path, { ...wrong, optionId: item.answerId }, 409);
     await api(server, path, { ...wrong, version: content.version, itemId: content.items[0].id, optionId: content.items[0].answerId }, 409);
-    const correct = await api(server, path, { ...envelope, requestId: randomUUID(), optionId: item.answerId });
+    const correct = await api(server, path, { ...envelope, attemptRevision: 1, requestId: randomUUID(), optionId: item.answerId });
     assert.equal(correct.feedback.correct, true);
     const after = await api(server, 'progress/export');
     assert.deepEqual(after.attempts, before.attempts);
@@ -500,7 +552,8 @@ test('Разговорная форма открывает полную запи
     assert.equal(restored.colloquial.items[1].feedback, null);
     assert.equal((await fetch(fullPath(item))).status, 200);
     assert.equal((await fetch(fullPath(untouched))).status, 404);
-    assert.deepEqual(await api(server, path, wrong), checked);
+    await api(server, path, wrong, 409);
+    assert.deepEqual(await api(server, path, { ...wrong, attemptContext: restored.attemptContext }), checked);
     assert.deepEqual(await api(server, 'progress/export'), after);
   } finally {
     await server?.stop();
@@ -529,7 +582,7 @@ test('Аудирование с шумом открывает чистую за�
     assert.deepEqual(initial.noise.items.map(item => item.id), noise.items.map(item => item.id));
     for (const [index, visible] of initial.noise.items.entries()) {
       const source = noise.items[index];
-      assert.deepEqual(visible, { id: source.id, prompt: source.prompt, options: source.options, feedback: null,
+      assert.deepEqual(visible, { id: source.id, prompt: source.prompt, options: source.options, feedback: null, attemptRevision: 0,
         audio: { url: '/audio/' + source.audio.file, durationMs: source.audio.durationMs, label: source.audio.label } });
       await checkClip(server.url + visible.audio.url, source.audio);
       for (const method of ['GET', 'HEAD']) {
@@ -541,7 +594,8 @@ test('Аудирование с шумом открывает чистую за�
     }
 
     const [item, untouched] = noise.items;
-    const wrong = { profileId: initial.profileId, version: noise.version, itemId: item.id,
+    const wrong = { profileId: initial.profileId, attemptContext: initial.attemptContext, attemptRevision: 0,
+      version: noise.version, itemId: item.id,
       requestId: randomUUID(), optionId: 'variant-1' };
     for (const [change, status] of [
       [{ profileId: randomUUID() }, 409], [{ version: 'expired' }, 409], [{ itemId: colloquial.items[0].id }, 404],
@@ -573,7 +627,7 @@ test('Аудирование с шумом открывает чистую за�
     assert.equal((await fetch(server.url + '/audio/' + colloquial.items[0].form.audio.file)).status, 404);
     await api(server, path, { ...wrong, optionId: item.answerId }, 409);
     await api(server, path, { ...wrong, version: content.version, itemId: content.items[0].id, optionId: content.items[0].answerId }, 409);
-    const correct = await api(server, path, { ...wrong, requestId: randomUUID(), optionId: item.answerId });
+    const correct = await api(server, path, { ...wrong, attemptRevision: 1, requestId: randomUUID(), optionId: item.answerId });
     assert.equal(correct.feedback.correct, true);
 
     const after = await api(server, 'progress/export');
@@ -597,7 +651,8 @@ test('Аудирование с шумом открывает чистую за�
     assert.equal(restored.noise.items[1].feedback, null);
     assert.equal((await fetch(cleanPath(item))).status, 200);
     assert.equal((await fetch(cleanPath(untouched), { method: 'HEAD' })).status, 404);
-    assert.deepEqual(await api(server, path, wrong), checked);
+    await api(server, path, wrong, 409);
+    assert.deepEqual(await api(server, path, { ...wrong, attemptContext: restored.attemptContext }), checked);
     assert.deepEqual(await api(server, 'progress/export'), after);
   } finally {
     await server?.stop();
@@ -660,7 +715,10 @@ test('Настройки аудирования сохраняют языки и
 
     await server.stop();
     server = await launch(root, workspace);
-    assert.deepEqual(await api(server, path), { ...opening, preferences: updated.preferences });
+    const restored = await api(server, path);
+    assert.match(restored.attemptContext, /^[a-f0-9]{64}$/u);
+    assert.notEqual(restored.attemptContext, opening.attemptContext);
+    assert.deepEqual(restored, { ...opening, attemptContext: restored.attemptContext, preferences: updated.preferences });
     assert.deepEqual(await put(second), updated);
     assert.deepEqual((await api(server, 'sensei-workspace')).preferences, workspaceBefore);
   } finally {
@@ -710,7 +768,7 @@ test('Все девять прежних квитанций получают п�
       } else {
         assert.equal(current.explanation, item.explanation);
       }
-      const response = await api(server, path, { profileId: opening.profileId, version, itemId: item.id, requestId,
+      const response = await api(server, path, { profileId: opening.profileId, attemptContext: opening.attemptContext, attemptRevision: 0, version, itemId: item.id, requestId,
         ...(item.answerId ? { optionId: item.answerId } : { answer: item.accepted[0] }) });
       assert.deepEqual(response, { profileId: opening.profileId, version, itemId: item.id, feedback: current,
         recommendation: opening.recommendation });
@@ -728,7 +786,7 @@ test('Рекомендация аудирования меняется посл�
   const path = 'sensei-cafe/listening';
   const banks = { choice: content, dictation, comprehension, retell, colloquial, noise };
   let server;
-  let profileId;
+  let profileId, attemptContext;
   function toItem(recommendation, mode) {
     assert.ok(recommendation);
     assert.deepEqual(Object.keys(recommendation).sort(), ['itemId', 'mode', 'reason', 'version']);
@@ -740,7 +798,7 @@ test('Рекомендация аудирования меняется посл�
     return item;
   }
   function input(mode, item, answer) {
-    return { profileId, version: banks[mode].version, itemId: item.id, requestId: randomUUID(),
+    return { profileId, attemptContext, attemptRevision: 0, version: banks[mode].version, itemId: item.id, requestId: randomUUID(),
       ...(item.options ? { optionId: answer ?? item.answerId } : { answer: answer ?? item.accepted?.[0] ?? item.expected }) };
   }
   async function send(request) {
@@ -757,11 +815,12 @@ test('Рекомендация аудирования меняется посл�
     const before = await api(server, 'progress/export');
     const opening = await api(server, path);
     profileId = opening.profileId;
+    attemptContext = opening.attemptContext;
     const firstChoice = toItem(opening.recommendation, 'choice');
     assert.deepEqual((await api(server, path)).recommendation, opening.recommendation);
     assert.deepEqual(await api(server, 'progress/export'), before);
     assert.deepEqual(Object.keys(opening).sort(),
-      ['colloquial', 'comprehension', 'dictation', 'items', 'noise', 'preferences', 'profileId', 'recommendation', 'retell', 'version']);
+      ['attemptContext', 'colloquial', 'comprehension', 'dictation', 'items', 'noise', 'preferences', 'profileId', 'recommendation', 'retell', 'version']);
     assert.equal(opening.items.find(item => item.id === firstChoice.id).feedback, null);
 
     for (const mode of ['dictation', 'colloquial']) {
@@ -776,7 +835,7 @@ test('Рекомендация аудирования меняется посл�
     const secondChoice = toItem(first.recommendation, 'choice');
     assert.notEqual(secondChoice.id, firstChoice.id);
     assert.deepEqual(await send(firstRequest), first);
-    assert.deepEqual((await send(input('choice', firstChoice))).recommendation, first.recommendation);
+    assert.deepEqual((await send({ ...input('choice', firstChoice), attemptRevision: 1 })).recommendation, first.recommendation);
 
     const second = await send(input('choice', secondChoice));
     const reviewItem = toItem(second.recommendation, 'comprehension');
@@ -788,7 +847,7 @@ test('Рекомендация аудирования меняется посл�
     assert.equal(review.feedback.correct, null);
     const firstOpenItem = toItem(review.recommendation, 'comprehension');
     assert.notEqual(firstOpenItem.id, reviewItem.id);
-    const reviewedAgain = await send(input('comprehension', reviewItem));
+    const reviewedAgain = await send({ ...input('comprehension', reviewItem), attemptRevision: 1 });
     assert.equal(reviewedAgain.feedback.correct, true);
     assert.deepEqual(reviewedAgain.recommendation, review.recommendation);
 
@@ -821,7 +880,7 @@ test('Рекомендация аудирования меняется посл�
     assert.equal(restored.profileId, profileId);
     assert.deepEqual(restored.recommendation, secondRetellResult.recommendation);
     assert.deepEqual(await api(server, 'progress/export'), after);
-    const restoredReplay = await send(firstRequest);
+    const restoredReplay = await send({ ...firstRequest, attemptContext: restored.attemptContext });
     assert.deepEqual(restoredReplay.feedback, first.feedback);
     assert.deepEqual(restoredReplay.recommendation, restored.recommendation);
     assert.deepEqual(await api(server, 'progress/export'), after);
@@ -870,7 +929,7 @@ test('Рекомендация пропускает уже выполненны�
     const lastDictation = dictation.items.at(-1);
     assert.equal(opening.recommendation.mode, 'colloquial');
     assert.equal(opening.recommendation.itemId, lastColloquial.id);
-    const base = { profileId: opening.profileId };
+    const base = { profileId: opening.profileId, attemptContext: opening.attemptContext, attemptRevision: 0 };
     const colloquialDone = await api(server, path, { ...base, requestId: randomUUID(), version: colloquial.version,
       itemId: lastColloquial.id, optionId: lastColloquial.answerId });
     assert.equal(colloquialDone.recommendation.mode, 'dictation');

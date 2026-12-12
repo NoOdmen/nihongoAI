@@ -887,8 +887,9 @@ try {
   assert.equal(audioRequests.includes(cleanUrl), true);
   assert.deepEqual(comparableProgress(await api('progress/export')), comparableProgress(afterNoise));
 
-  const recommendationServer = await launch(build, join(workspace, 'recommendation-profile'));
-  alternativeServers.push(recommendationServer);
+  const recommendationProfile = join(workspace, 'recommendation-profile');
+  let recommendationServer = await launch(build, recommendationProfile);
+  const recommendationServerIndex = alternativeServers.push(recommendationServer) - 1;
   await page.close();
   page = await browser.newPage({ viewport: { width: 320, height: 844 } });
   page.setDefaultTimeout(15000);
@@ -964,15 +965,15 @@ try {
   assert.equal(await playback().count(), 0);
 
   await activate(button('Понимание'));
-  await page.evaluate(({ profileId, version, itemId }) => {
+  await page.evaluate(({ profileId, version, itemId, attemptContext }) => {
     const key = 'nihongo-sensei-listening:' + profileId;
     const saved = JSON.parse(sessionStorage.getItem(key));
     const catalog = saved.catalogs.comprehension;
     catalog.itemId = itemId;
     catalog.heard.push(itemId);
-    catalog.pending = { profileId, version, itemId, requestId: crypto.randomUUID(), answer: 'Другой ответ' };
+    catalog.pending = { profileId, version, itemId, attemptContext, attemptRevision: 0, requestId: crypto.randomUUID(), answer: 'Другой ответ' };
     sessionStorage.setItem(key, JSON.stringify(saved));
-  }, { profileId: fresh.profileId, version: fresh.comprehension.version, itemId: otherComprehension.id });
+  }, { profileId: fresh.profileId, attemptContext: fresh.attemptContext, version: fresh.comprehension.version, itemId: otherComprehension.id });
   await page.reload();
   await trigger().waitFor();
   await activate(trigger());
@@ -987,6 +988,20 @@ try {
   assert.equal(recommendedProgress.senseiCafe.attempts.length, 2);
   assert.deepEqual(new Set(recommendedProgress.senseiCafe.attempts.map(attempt => attempt.sceneId)),
     new Set([first.id, fresh.items[secondPosition].id]));
+
+  const recommendationPort = new URL(recommendationServer.url).port;
+  await recommendationServer.stop();
+  recommendationServer = await launch(build, recommendationProfile, recommendationPort);
+  alternativeServers[recommendationServerIndex] = recommendationServer;
+  assert.notEqual((await api('sensei-cafe/listening', recommendationServer)).attemptContext, fresh.attemptContext);
+  await page.reload();
+  await trigger().waitFor();
+  await activate(trigger());
+  await comprehension().waitFor();
+  assert.equal(await comprehension().inputValue(), 'Другой ответ');
+  assert.equal(await exercisePicker().inputValue(), '1');
+  assert.equal(await button('Повторить отправку').count(), 0);
+  assert.deepEqual(await api('progress/export', recommendationServer), recommendedProgress);
 
   const scriptedRecommendations = [
     { ...afterSecond.recommendation, reason: '<b>Текст без разметки</b>' },
@@ -1050,7 +1065,7 @@ try {
     }
   }
   assert.deepEqual(errors, []);
-  console.log('На 320 px проверены четыре режима аудирования, реальные MP3, рекомендации и сохранность прогресса.');
+  console.log('На 320 px проверены шесть режимов аудирования, MP3, рекомендации и восстановление черновика после перезапуска.');
 } catch (error) {
   if (page) {
     const state = await area().evaluate(panel => {

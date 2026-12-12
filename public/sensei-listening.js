@@ -55,7 +55,8 @@ const validChoice = options => Array.isArray(options) && options.length >= 2 &&
 
 function validCatalog(data, key) {
   return isText(data?.version) && Array.isArray(data.items) && data.items.every(item =>
-    isText(item?.id) && isText(item.prompt) && validAudio(item.audio) &&
+    isText(item?.id) && Number.isSafeInteger(item.attemptRevision) && item.attemptRevision >= 0 &&
+    isText(item.prompt) && validAudio(item.audio) &&
     (!isChoice(key) || validChoice(item.options)) && (item.feedback === null || validFeedback(item.feedback, key))) &&
     new Set(data.items.map(item => item.id)).size === data.items.length;
 }
@@ -287,11 +288,13 @@ export function mountSenseiListening(root, { profileId, request, escape, feedbac
   function restorePending(key, catalog, stored) {
     const item = currentItem(catalog);
     if (!stored || !item || item.feedback || !catalog.heard.has(item.id) ||
+        stored.attemptContext !== catalog.attemptContext || stored.attemptRevision !== item.attemptRevision ||
         stored.profileId !== profileId || stored.version !== catalog.version ||
         stored.itemId !== item.id || !uuid.test(stored.requestId ?? '')) return;
     const value = isChoice(key) ? stored.optionId : stored.answer;
     if (!validAnswer(item, value, key)) return;
-    catalog.pending = { profileId, version: catalog.version, itemId: item.id, requestId: stored.requestId,
+    catalog.pending = { profileId, attemptContext: stored.attemptContext, attemptRevision: stored.attemptRevision,
+      version: catalog.version, itemId: item.id, requestId: stored.requestId,
       ...(isChoice(key) ? { optionId: value } : { answer: value }) };
     catalog.drafts.set(item.id, value);
   }
@@ -491,14 +494,14 @@ export function mountSenseiListening(root, { profileId, request, escape, feedbac
       const data = await request(path, network());
       if (!current()) return;
       verifyProfile(data);
-      if (!validCatalog(data, 'choice')) throw new Error('Сервер вернул неполные задания.');
+      if (!isText(data.attemptContext) || !validCatalog(data, 'choice')) throw new Error('Сервер вернул неполные задания.');
       recommendation = data.recommendation ?? null;
       if (validPreferences(data.preferences)) savedPreferences = data.preferences;
       for (const key of catalogKeys) {
         const catalog = key === 'choice' ? data : data[key];
         if (catalog?.items?.length && (key === 'choice' || validCatalog(catalog, key))) {
           const { version, items } = catalog;
-          modes.set(key, { version, items, index: 0, heard: new Set(), drafts: new Map() });
+          modes.set(key, { version, items, attemptContext: data.attemptContext, index: 0, heard: new Set(), drafts: new Map() });
         }
       }
       if (modes.size) {
@@ -662,7 +665,8 @@ export function mountSenseiListening(root, { profileId, request, escape, feedbac
     const value = catalog.drafts.get(item.id);
     if (!validAnswer(item, value)) return;
     const { version } = catalog;
-    catalog.pending ??= { profileId, version, itemId: item.id, requestId: crypto.randomUUID(),
+    catalog.pending ??= { profileId, version, attemptContext: catalog.attemptContext, attemptRevision: item.attemptRevision,
+      itemId: item.id, requestId: crypto.randomUUID(),
       ...(isChoice(mode) ? { optionId: value } : { answer: value }) };
     const submitted = catalog.pending;
     busy = true;
@@ -690,9 +694,12 @@ export function mountSenseiListening(root, { profileId, request, escape, feedbac
       if (exception.status && exception.status < 500) {
         catalog.pending = null;
         if (exception.status !== 400) {
+          const conflict = exception.status === 409;
+          const otherProfile = exception.profileMismatch || exception.code === 'profile_changed';
+          if (conflict && !otherProfile) remember();
+          else clearSaved();
           modes.clear();
-          clearSaved();
-          if (exception.status === 409 && !exception.profileMismatch) void profileChanged?.();
+          if (conflict && !exception.profileMismatch) void profileChanged?.();
         } else remember();
         error = exception.message;
         focus = '#sensei-listening-error';

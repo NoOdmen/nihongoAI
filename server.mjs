@@ -1263,6 +1263,7 @@ function listeningFeedback(item, version, result) {
 
 function publicListeningBank({ version, items }, store) {
   return { version, items: items.map(item => ({
+    attemptRevision: store.revision(item.id, version),
     id: item.id,
     prompt: item.prompt,
     audio: publicLessonAudio(item.audio),
@@ -1300,24 +1301,32 @@ async function localSenseiListeningPreferences(request, response) {
 async function localSenseiListening(request) {
   const store = progress.senseiCafeProgress;
   if (!store) throw new RequestError(501, 'Аудирование с Sensei доступно в локальном профиле.');
-  const profileId = progress.profileId();
   if (request.method === 'GET') {
-    return {
-      profileId, ...publicListeningBank(senseiListening, store),
-      dictation: publicListeningBank(senseiDictation, store),
-      comprehension: publicListeningBank(senseiComprehension, store),
-      retell: publicListeningBank(senseiRetell, store),
-      colloquial: publicListeningBank(senseiColloquial, store),
-      noise: publicListeningBank(senseiNoise, store),
-      preferences: progress.senseiListeningPreferences.get(),
-      recommendation: listeningRecommendation(store),
-    };
+    return progress.readSnapshot(() => {
+      const profileId = progress.profileId();
+      return {
+        profileId, attemptContext: attemptContext([profileId, 'listening', ...senseiListeningVersions]),
+        ...publicListeningBank(senseiListening, store),
+        dictation: publicListeningBank(senseiDictation, store),
+        comprehension: publicListeningBank(senseiComprehension, store),
+        retell: publicListeningBank(senseiRetell, store),
+        colloquial: publicListeningBank(senseiColloquial, store),
+        noise: publicListeningBank(senseiNoise, store),
+        preferences: progress.senseiListeningPreferences.get(),
+        recommendation: listeningRecommendation(store),
+      };
+    });
   }
 
   const input = await readJson(request);
-  if (input?.profileId !== profileId) throw new RequestError(409, 'Открыт другой локальный профиль.');
+  const profileId = progress.profileId();
+  if (input?.profileId !== profileId) throw new RequestError(409, 'Открыт другой локальный профиль.', 'profile_changed');
   const bank = Object.values(senseiListeningBanks).find(candidate => candidate.version === input.version);
-  if (!bank) throw new RequestError(409, 'Задание обновилось. Откройте его ещё раз.');
+  if (!bank) throw new RequestError(409, 'Задание обновилось. Откройте его ещё раз.', 'stale_session');
+  if (input.attemptContext !== attemptContext([profileId, 'listening', ...senseiListeningVersions]) ||
+      !isCardRevision(input.attemptRevision)) {
+    throw new RequestError(409, 'Обновите задания на слух перед отправкой ответа.', 'stale_session');
+  }
   const { version, items } = bank;
   const item = items.find(candidate => candidate.id === input.itemId);
   if (!item) throw new RequestError(404, 'Задание на слух недоступно.');
@@ -1344,10 +1353,13 @@ async function localSenseiListening(request) {
     answer = input.answer.trim();
   }
   const latest = store.record({
-    requestId: input.requestId, sceneId: item.id, contentVersion: version,
+    profileId, attemptRevision: input.attemptRevision, requestId: input.requestId, sceneId: item.id, contentVersion: version,
     answer, correct, ...(criteria ? { criteria } : {}), ...(assessment ? { assessment } : {}),
   });
-  if (!latest) throw new RequestError(409, 'Этот запрос уже сохранён с другим ответом.');
+  if (!latest) {
+    if (progress.profileId() !== profileId) throw new RequestError(409, 'Открыт другой локальный профиль.', 'profile_changed');
+    throw new RequestError(409, 'Ответ на это задание уже изменился. Обновите задания на слух.', 'listening_changed');
+  }
   return { profileId, version, itemId: item.id, feedback: listeningFeedback(item, version, latest),
     recommendation: listeningRecommendation(store) };
 }
