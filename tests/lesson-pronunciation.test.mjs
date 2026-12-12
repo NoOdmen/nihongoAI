@@ -14,7 +14,8 @@ const { course, lessonRoutes, recoveryPractice, lessonSound, sourceRegistry, glo
 const js = name => readFileSync(join(root, 'public', name + '.js'), 'utf8');
 const moduleUrl = source => 'data:text/javascript;base64,' + Buffer.from(source).toString('base64');
 const index = moduleUrl(js('lesson-pronunciation') + lessonSound.binding);
-const { lessonClip, lessonLine, wishesWords } = await import(index);
+const { lessonClip, lessonLine, lessonWords } = await import(index);
+const lessonCards = [...lessonWords.values()].flat();
 const { lessonText } = await import(moduleUrl(js('lesson-sound').replace('./lesson-pronunciation.js', index)));
 
 function controls(html) {
@@ -32,7 +33,7 @@ test('В каждом учебном примере доступны все сл
   const examples = [
     ...course.lessons.flatMap(lesson => lesson.examples.map(example => example.ja)),
     ...Array.from(recoveryPractice.blocks.values(), block => block.example.ja),
-    ...wishesWords.map(card => card.example), ...Object.values(help).map(item => item.example),
+    ...lessonCards.map(card => card.example), ...Object.values(help).map(item => item.example),
   ];
   for (const route of lessonRoutes.values()) {
     for (const card of [...route.words.cards, route.grammar]) examples.push(card.example.map(t => t.text).join(''));
@@ -65,7 +66,7 @@ test('В смешанном объяснении остаются без соб�
 });
 
 test('Чтение знака берётся из слова, без заимствований из другой карточки', () => {
-  const terms = wishesWords.flatMap(card => [[card.term, card.reading], ...card.kanji.map(k => [k.character, k.reading])]);
+  const terms = lessonCards.flatMap(card => [[card.term, card.reading], ...card.kanji.map(k => [k.character, k.reading])]);
   for (const route of lessonRoutes.values()) {
     for (const card of route.words.cards) terms.push([card.term, card.reading]);
     for (const card of route.kanji.cards) terms.push([card.character, card.reading]);
@@ -89,4 +90,25 @@ test('Загрузка останавливается при смене прав
   t.after(() => rmSync(temp, { recursive: true, force: true }));
   writeFileSync(join(temp, 'lesson-recordings.bin'), Buffer.alloc(2500));
   assert.throws(() => loadLessonSound(dir, temp, sourceRegistry, context), /Повреждена запись/u);
+});
+
+test('Примеры в карточках и библиотеке не повторяют целые ответы, условия или реплики контроля I/2 13–16', () => {
+  const normalize = text => text.normalize('NFKC').replace(/[\p{P}\s]/gu, '');
+  const notes = JSON.parse(readFileSync(join(dir, 'library-grammar.json'), 'utf8')).notes;
+  const visible = new Set([...notes.map(note => note.example.ja), ...lessonCards.map(card => card.example)]
+    .flatMap(text => [text, ...text.split(/[。！？\n]/u)]).map(normalize).filter(Boolean));
+  assert.deepEqual([...lessonWords.values()].map(cards => cards.length), [12, 15, 15, 15]);
+  const checks = [
+    ...[...context.recoveryBank.questions.values()].filter(item => lessonWords.has(item.topicId)),
+    ...[...context.wishes.bank.values()].filter(item => ['final', 'delayed'].includes(item.section)),
+    ...Array.from(lessonWords.keys(), topic => context.recoveryTransfers.byTopic.get(topic).exercise),
+  ];
+  assert.equal(checks.length, 118);
+  for (const item of checks) {
+    for (const text of [item.ja, item.prompt, item.audio?.transcript, ...item.answers].filter(Boolean)) {
+      for (const piece of [text, ...text.split(/[。！？\n]/u)]) {
+        assert.ok(!visible.has(normalize(piece)), item.id + ' ' + piece);
+      }
+    }
+  }
 });
