@@ -415,6 +415,20 @@
       ]
     },
     {
+      "id": "n4-negative-requests-and-obligations",
+      "level": "N4",
+      "title": "Отрицательная просьба и обязанность",
+      "lessonId": null,
+      "prerequisites": ["n4-requests-help-and-actions", "n4-permission-and-state"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
       "id": "n3-cause-and-result",
       "level": "N3",
       "title": "Связки причины и результата",
