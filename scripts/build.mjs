@@ -2,6 +2,7 @@ import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync } from 'node:
 import { dirname, join, resolve } from 'node:path';
 import { loadLearningContent } from '../lib/learning-content.mjs';
 import { recoveryTextFiles, recoveryVoiceFiles } from '../lib/recovery-editions.mjs';
+import { recoveryKanaIndependentFile } from '../lib/recovery-kana-independent.mjs';
 import { recoveryGuidedInputFile } from '../lib/recovery-practice.mjs';
 import { recoveryTransferFiles } from '../lib/recovery-transfer.mjs';
 
@@ -26,6 +27,7 @@ const files = [
   'lib/recovery-bank.mjs', 'lib/recovery-flow.mjs', 'lib/recovery-progress.mjs', 'lib/lesson-audio.mjs', 'lib/recovery-editions.mjs',
   'lib/recovery-next-step.mjs',
   ...recoveryTextFiles.map(file => 'knowledge/' + file),
+  'lib/recovery-kana-independent.mjs', 'knowledge/' + recoveryKanaIndependentFile,
   ...recoveryVoiceFiles.map(file => 'knowledge/' + file),
   'lib/recovery-speaking.mjs',
   'lib/recovery-practice.mjs', 'lib/recovery-practice-progress.mjs',
