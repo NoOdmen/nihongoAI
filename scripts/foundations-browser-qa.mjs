@@ -138,6 +138,7 @@ try {
   await textAnswer().fill('あ');
   await submit();
   await button('Изучить ряд').click();
+  await button('Показать примеры').click();
   await page.locator('#foundation-examples').getByText('し', { exact: true }).waitFor();
   await textAnswer().fill('せすそさし');
   await submit();

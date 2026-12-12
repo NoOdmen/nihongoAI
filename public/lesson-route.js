@@ -71,7 +71,7 @@ function lessonStepList(step) {
 }
 
 export function mountLessonRoute(root, { lesson, part, resume, profileId, attemptContext, request, escape, glossaryButton, feedbackSource,
-  profileChanged, updateState, onAnswer }) {
+  profileChanged, updateState, onAnswer, rememberFuriganaSnapshot, isCurrentScope, latestFuriganaMode }) {
   const params = new URLSearchParams({ lesson: lesson.id, part });
   const path = 'lesson-route?' + params;
   const controller = new AbortController();
@@ -343,7 +343,11 @@ export function mountLessonRoute(root, { lesson, part, resume, profileId, attemp
       const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]);
       const data = await request(path, { signal });
       if (!current()) return;
-      view.data = validated(data);
+      validated(data);
+      if (!isCurrentScope(data)) await profileChanged();
+      if (!current()) return;
+      if (!rememberFuriganaSnapshot(data)) throw new Error('Настройка фуриганы или шаг изменились. Откройте текущий шаг.');
+      view.data = data;
       attemptContext = data.attemptContext;
       restoreDraft();
     } catch (error) {
@@ -359,7 +363,7 @@ export function mountLessonRoute(root, { lesson, part, resume, profileId, attemp
 
   async function act(name, supplied) {
     if (!current() || view.busy || !view.data) return;
-    const { step, revision, version, mode, content } = view.data;
+    const { step, revision, stateRevision, version, mode, content } = view.data;
     if (!view.pending && name === 'answer' && (typeof supplied.answer !== 'string' || !supplied.answer.trim() ||
         supplied.answer.length > 240)) {
       view.error = 'Введите или выберите ответ.';
@@ -369,6 +373,7 @@ export function mountLessonRoute(root, { lesson, part, resume, profileId, attemp
     if (!view.pending) {
       view.pending = { profileId, attemptContext, lessonId: lesson.id, version, part, step, revision, action: name,
         requestId: crypto.randomUUID(), ...supplied };
+      if (name === 'preference') view.pending.stateRevision = stateRevision;
       if (name === 'answer') {
         const draft = sharedDraft?.receipt();
         if (draft) view.pending.draft = draft;
@@ -386,7 +391,12 @@ export function mountLessonRoute(root, { lesson, part, resume, profileId, attemp
       const data = await request(path, { method: 'POST', headers: { 'Content-Type': 'application/json' },
         signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]), body: JSON.stringify(view.pending) });
       if (!current()) return;
-      view.data = validated(data);
+      validated(data);
+      const currentPreference = rememberFuriganaSnapshot(data);
+      if (!isCurrentScope(data) || (!currentPreference && name === 'preference')) {
+        throw Object.assign(new Error('Настройка фуриганы уже изменилась. Откройте текущий шаг.'), { status: 409 });
+      }
+      view.data = currentPreference ? data : { ...data, mode: latestFuriganaMode() ?? mode };
       if (data.format) {
         view.format = data.format;
         view.pending = null;
@@ -407,7 +417,7 @@ export function mountLessonRoute(root, { lesson, part, resume, profileId, attemp
         view.draft = '';
         saveDraft(true);
       }
-      if (changed || mode !== data.mode) view.revealed.clear();
+      if (changed || mode !== view.data.mode) view.revealed.clear();
       focus = name === 'hint' ? '#lesson-route-hint' : data.feedback ? '#lesson-route-feedback' :
         name === 'preference' ? '#lesson-route-furigana' : '#lesson-route-step';
       if (data.state) updateState(data);

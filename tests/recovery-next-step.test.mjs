@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { applyRecoveryAction, recoveryKanaTopicId, recoveryProbeEligibility } from '../lib/recovery-flow.mjs';
 import { coursePracticeRoute, selectCourseContinuation, selectN4EntryCheck,
   selectRecoveryNextStep } from '../lib/recovery-next-step.mjs';
 import { recoveryPracticeKey } from '../lib/recovery-practice.mjs';
@@ -81,8 +82,74 @@ function fixture() {
     const { skillId, topicId, level } = questions.get(id);
     snapshots.get(skillId).evidence.push({ exerciseId: id, topicId, level, status: 'incorrect', practice: false, at, ...fields });
   };
-  return { run, answer, results, snapshots };
+  return { run, answer, results, snapshots, skills, topics, questions, practice };
 }
+
+test('план и старт темы отдают приоритет готовой повторной пробе каны, затем переносу', () => {
+  const { run, answer, snapshots, skills, topics, questions, practice } = fixture();
+  const topic = { id: recoveryKanaTopicId, level: 'N5', title: 'Кана', skillIds: ['kana'] };
+  const scope = { topicId: topic.id, level: topic.level, skillId: 'kana' };
+  topics.set(topic.id, topic);
+  skills.set('kana', 'Кана');
+  const relatedProbeIds = ['read', 'type', 'read-repair', 'type-transfer'];
+  const read = { ...scope, id: 'read', roleId: 'read', pairedProbeId: 'type', relatedProbeIds, repairProbeId: 'read-repair' };
+  const type = { ...scope, id: 'type', roleId: 'type', pairedProbeId: 'read', relatedProbeIds };
+  const repair = { ...read, id: 'read-repair', kanaStage: 'repair' };
+  const transfer = { ...type, id: 'type-transfer', kanaStage: 'transfer72h' };
+  const kanaQuestions = [{ ...scope, id: 'ordinary' }, read, type, transfer, repair];
+  for (const question of kanaQuestions) {
+    questions.set(question.id, question);
+  }
+  const block = { id: 'kana-practice', title: 'Практика каны', version: 'v1' };
+  practice.set(recoveryPracticeKey(topic.id, 'kana'), block);
+  const bank = { topics, questions, version: 'recovery-v28' };
+  let now = new Date(Date.parse(late) - 1);
+  const reviewed = new Set();
+  const kana = {
+    view: { step: 'complete' }, evidence: [], assessed: true,
+    get reviewedIds() {
+      return new Set([...reviewed, ...kanaQuestions
+        .filter(question => !recoveryProbeEligibility(question, this.evidence, [], now).eligible)
+        .map(question => question.id)]);
+    },
+  };
+  snapshots.set('kana', kana);
+  answer(type.id, early, { status: 'correct', bankVersion: bank.version });
+  answer(read.id, middle, { bankVersion: bank.version });
+  const open = () => applyRecoveryAction(bank, { ...scope, step: 'complete', bankVersion: bank.version,
+    attempts: [], evidence: kana.evidence, seenIds: [...reviewed] }, { ...scope, action: 'start' }, now);
+  const expected = { kind: 'recovery-check', action: 'recheck', ...scope, title: topic.title };
+
+  assert.equal(run(false).blockId, block.id);
+  now = new Date(late);
+  assert.deepEqual(action(run(false)), expected);
+  assert.equal(open().state.exerciseId, repair.id);
+  reviewed.add(repair.id);
+  assert.equal(run(false).blockId, block.id);
+  reviewed.delete(repair.id);
+
+  now = new Date('2026-01-06T08:00:00.000Z');
+  assert.equal(recoveryProbeEligibility(transfer, kana.evidence, [], now).eligible, true);
+  assert.match(run(false).reason, /новая самостоятельная проба/u);
+  assert.equal(open().state.exerciseId, repair.id);
+
+  const continuation = { kind: 'recovery-practice', action: 'resume', blockId: 'continue' };
+  assert.equal(run(false, undefined, continuation), continuation);
+  const grammar = snapshots.get('grammar');
+  grammar.view = { step: 'question' };
+  assert.equal(run(false, undefined, continuation).action, 'resume');
+  grammar.view = { step: 'complete' };
+  answer('first:grammar-1', late);
+  assert.equal(run(false).blockId, 'first:grammar');
+  grammar.evidence.length = 0;
+
+  answer(repair.id, late, { status: 'correct', bankVersion: bank.version });
+  assert.deepEqual(action(run(false)), expected);
+  assert.match(run(false).reason, /отложенная проверка/u);
+  assert.equal(open().state.exerciseId, transfer.id);
+  answer(transfer.id, now.toISOString(), { status: 'correct', bankVersion: bank.version });
+  assert.equal(run(false), null);
+});
 
 test('ожидающая проба не подменяет продолжение курса и не открывает проверку заново', () => {
   const { snapshots, run } = fixture();

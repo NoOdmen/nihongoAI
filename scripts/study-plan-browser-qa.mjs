@@ -34,6 +34,22 @@ async function openPlan(page) {
   await page.getByRole('heading', { level: 1, name: 'План занятия' }).waitFor();
 }
 
+function workloadRequest(url, level) {
+  return url.pathname === '/api/n5-workload' && url.searchParams.get('level') === level;
+}
+
+function waitForWorkload(page, level) {
+  return page.waitForResponse(response => workloadRequest(new URL(response.url()), level) && response.ok());
+}
+
+async function showN5Workload(page) {
+  const pending = waitForWorkload(page, 'N5');
+  await page.locator('#n5-workload summary').click();
+  const select = page.getByLabel('Уровень для оценки нагрузки');
+  if (await select.inputValue() !== 'N5') await select.selectOption('N5');
+  await pending;
+}
+
 async function setReturningProfile(page) {
   const entryStatus = await page.evaluate(async () => {
     const { profileId, attemptContext, learningEntry: previousEntry } = await (await fetch('/api/session')).json();
@@ -119,13 +135,21 @@ try {
   assert.equal(await level.inputValue(), 'N4');
   await page.setViewportSize({ width: 320, height: 844 });
   await openPlan(page);
-  const [workloadResponse] = await Promise.all([
-    page.waitForResponse(response => response.url().includes('/api/n5-workload?') && response.ok()),
-    page.getByText('Практика по темам N5', { exact: true }).click(),
+  const [defaultWorkload] = await Promise.all([
+    waitForWorkload(page, 'N4'),
+    page.getByText('Практика по темам N4', { exact: true }).click(),
   ]);
-  const { summary, workload: { checks, audioChecks, audioPractice, unavailableSpeakingChecks } } = await workloadResponse.json();
-  const number = new Intl.NumberFormat('ru-RU');
+  assert.equal((await defaultWorkload.json()).level, 'N4');
   const workload = page.locator('#n5-workload-results');
+  await workload.getByText(/Оценка охватывает текущую карту N4/u).waitFor();
+  const workloadLevel = page.getByLabel('Уровень для оценки нагрузки');
+  assert.equal(await workloadLevel.inputValue(), 'N4');
+  const [workloadResponse] = await Promise.all([waitForWorkload(page, 'N5'), workloadLevel.selectOption('N5')]);
+  const { level: selectedLevel, summary, workload: { checks, audioChecks, audioPractice, unavailableSpeakingChecks } } =
+    await workloadResponse.json();
+  assert.equal(selectedLevel, 'N5');
+  assert.equal((await (await page.request.get(server.url + '/api/learning-entry')).json()).learningEntry.previousLevel, 'N4');
+  const number = new Intl.NumberFormat('ru-RU');
   await workload.getByText(new RegExp(`Проверить — ${number.format(summary.check)} ·`, 'u')).waitFor();
   await workload.getByText(new RegExp(`Текстовые задания для проверки навыков — ${number.format(checks.count)} · Пока мало замеров`, 'u')).waitFor();
   await workload.getByText(new RegExp(`Аудиозадания для проверки навыков — ${number.format(audioChecks.count)} · Пока мало замеров`, 'u')).waitFor();
@@ -148,7 +172,7 @@ try {
   await openPlan(page);
   assert.equal((await plan(page)).minutes, 10);
   // Keep the real plan and check estimates with enough listening data and sparse speaking data.
-  await page.route('**/api/n5-workload?*', async route => {
+  await page.route(url => workloadRequest(url, 'N5'), async route => {
     const response = await route.fetch();
     const snapshot = await response.json();
     snapshot.workload.audioChecksTotal = {
@@ -165,7 +189,7 @@ try {
     }
     await route.fulfill({ response, json: snapshot });
   }, { times: 1 });
-  await page.getByText('Практика по темам N5', { exact: true }).click();
+  await showN5Workload(page);
   await workload.getByText(/Аудиозадания для проверки навыков.*Ориентир.*\(прослушивание и ответ\)/u).waitFor();
   await workload.getByText('Замеров «прослушивание и ответ» — 5, дней с замерами — 3.', { exact: true }).waitFor();
   assert.equal(await workload.getByText(/Аудиозадания для проверки навыков.*\(только ответы\)/u).count(), 0);
@@ -194,7 +218,7 @@ try {
   await page.getByRole('heading', { name: /Результат задания/u }).waitFor();
   await page.getByText('Тема «Знакомство» · N5', { exact: true }).waitFor();
   await openPlan(page);
-  await page.getByText('Практика по темам N5', { exact: true }).click();
+  await showN5Workload(page);
   await workload.getByRole('link', { name: 'Продолжить проверку', exact: true }).click();
   await page.getByRole('heading', { name: /Результат задания/u }).waitFor();
   await page.getByRole('button', { name: 'Продолжить', exact: true }).click();
@@ -244,8 +268,7 @@ try {
   const topicTransfer = workload.locator('[data-n5-topic-transfer]').filter({ hasText: referenceTransfer.title });
   const topicDelayed = workload.locator('[data-n5-topic-delayed]');
   const topicTime = workload.locator('[data-n5-topic-delayed-time]');
-  const showWorkload = () => page.getByText('Практика по темам N5', { exact: true }).click();
-  await showWorkload();
+  await showN5Workload(page);
   await topicDelayed.getByText('1', { exact: true }).waitFor();
   await topicDelayed.filter({ hasText: 'Пока мало замеров для оценки времени' }).waitFor();
   await topicTime.filter({ hasText: 'Измеренных проверок — 0, дней с замерами — 0.' }).waitFor();
@@ -258,7 +281,7 @@ try {
     for (const { requestId } of practiceRows) assert.equal(update.run(earlier, requestId).changes, 1);
   }
   await page.reload();
-  await showWorkload();
+  await showN5Workload(page);
   await topicTransfer.filter({ hasText: 'Доступна' }).locator('time').waitFor();
   const checkLink = topicTransfer.getByRole('link', { name: 'Открыть тематическую проверку' });
   assert.equal(await checkLink.getAttribute('href'), '#/transfers/' + referenceTransfer.topicId);
@@ -290,7 +313,7 @@ try {
   }
   await page.unroute('**/api/transfers');
   await openPlan(page);
-  await showWorkload();
+  await showN5Workload(page);
   await topicTransfer.filter({ hasText: 'Самостоятельная проверка пройдена' }).waitFor();
   assert.equal(await topicTransfer.getByRole('link').count(), 0);
   await topicDelayed.getByText('0', { exact: true }).waitFor();
@@ -383,7 +406,7 @@ try {
   const exportHistory = async () => (await fetch(server.url + '/api/progress/export')).json();
   const baseline = await exportHistory();
   await openPlan(page);
-  await page.getByText('Практика по темам N5', { exact: true }).click();
+  await showN5Workload(page);
   const writing = workload.getByRole('heading', { name: /Движение, существование людей и предметов/u })
     .locator('..').locator('.coverage-skill-list > li').filter({ hasText: /^Письмо · Нужна проверка/u });
   await writing.getByText('Для проверки нужны новые независимые задания.', { exact: true }).waitFor();
@@ -401,7 +424,7 @@ try {
   await page.reload();
   await page.getByRole('heading', { name: practiceTitle, exact: true }).waitFor();
   await openPlan(page);
-  await page.getByText('Практика по темам N5', { exact: true }).click();
+  await showN5Workload(page);
   await writing.getByRole('link', { name: 'Открыть практику', exact: true }).waitFor();
   assert.equal(await writing.locator('a[href^="#/recovery/writing"]').count(), 0);
   assert.deepEqual(errors, []);
