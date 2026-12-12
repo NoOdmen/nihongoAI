@@ -3,7 +3,9 @@ import { execFileSync } from 'node:child_process';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { pathToFileURL } from 'node:url';
+import { progressFilename } from '../lib/profile.mjs';
 import { launch } from './qa-server.mjs';
 
 const root = resolve(import.meta.dirname, '..');
@@ -206,8 +208,98 @@ try {
   await recovery.getByRole('button', { name: 'Проверить ответ', exact: true }).press('Enter');
   await recovery.getByText('Верно', { exact: true }).waitFor();
   await assertNoOverflow();
+
+  const pilotTopic = 'n4-plain-forms-and-plans';
+  const pilotData = JSON.parse(await readFile(join(root, 'knowledge', 'recovery-expansion-n5-n4.json'), 'utf8'));
+  const pilot = ['grammar', 'reading', 'writing'].map(skill => pilotData.blocks.find(item =>
+    item.topicId === pilotTopic && item.skillId === skill));
+  const n4Path = '#/recovery-practice/' + pilot[0].id;
+  const savedProgress = await api('progress/export');
+  await page.goto(server.url + '/#/coverage?level=N4&topic=' + pilotTopic);
+  await page.locator(`[data-coverage-topic="${pilotTopic}"] a[href="${n4Path}"]`).press('Enter');
+
+  for (const [index, item] of pilot.entries()) {
+    await area().getByRole('heading', { name: item.title, exact: true }).waitFor();
+    await area().getByText(new RegExp(`Блок ${index + 1} из 3`, 'u')).waitFor();
+    assert.deepEqual((await api('progress/export')).memory, savedProgress.memory);
+    await button('Попробовать').press('Enter');
+    if (item.skillId === 'writing') {
+      await submit('来年に日本へ行くことにした。');
+      await feedback().getByText(reviewLabel, { exact: true }).waitFor();
+      assert.equal((await api('recovery-practice?block=' + item.id)).delayedCheck.status, 'locked');
+      await button('Попробовать ещё раз').press('Enter');
+      await submit(item.exercise.answers[0]);
+    } else {
+      await area().getByRole('radio', { name: item.exercise.answers[0], exact: true }).check();
+      await button('Проверить ответ').press('Enter');
+    }
+    await feedback().getByText('Верно', { exact: true }).waitFor();
+    const current = await api('recovery-practice?block=' + item.id);
+    if (index < pilot.length - 1) {
+      assert.equal(current.delayedCheck.status, 'locked');
+      const next = area().getByRole('link', { name: 'Дальше · ' + pilot[index + 1].title, exact: true });
+      if (index === 0) await page.reload();
+      await next.press('Enter');
+    } else {
+      assert.equal(current.delayedCheck.status, 'waiting');
+      assert.equal(Date.parse(current.delayedCheck.dueAt) - Date.parse(current.feedback.createdAt), 72 * 60 * 60 * 1000);
+      await area().getByRole('link', { name: 'Отложенные проверки', exact: true }).waitFor();
+    }
+    await assertNoOverflow();
+  }
+  const afterPilot = await api('progress/export');
+  assert.deepEqual(afterPilot.recovery, savedProgress.recovery);
+  assert.deepEqual(afterPilot.memory, savedProgress.memory);
+  assert.deepEqual(afterPilot.recoveryPractice.attempts.slice(-4).map(({ status }) => status),
+    ['correct', 'correct', 'review', 'correct']);
+  await page.goto(server.url + '/' + n4Path);
+  await area().getByRole('link', { name: 'Проверить тему самостоятельно', exact: true }).press('Enter');
+  await page.locator('.recovery-panel').getByRole('button', { name: 'Проверить эту тему', exact: true }).press('Enter');
+  const fresh = await api('recovery?skill=grammar');
+  assert.equal(fresh.targetTopic.id, pilotTopic);
+  assert.equal(fresh.question.level, 'N4');
+  assert.equal(fresh.question.practice, false);
+  await page.reload();
+  await recovery.getByText(fresh.question.prompt, { exact: true }).waitFor();
+  const grammarProbe = pilotData.questions.find(item => item.id === fresh.question.id);
+  assert.ok(grammarProbe);
+  if (fresh.question.kind === 'choice') {
+    await recovery.getByRole('radio', { name: grammarProbe.answers[0], exact: true }).check();
+  } else {
+    await recovery.getByRole('textbox', { name: 'Ваш ответ' }).fill(grammarProbe.answers[0]);
+  }
+  await recovery.getByRole('button', { name: 'Проверить ответ', exact: true }).press('Enter');
+  await recovery.getByText('Верно', { exact: true }).waitFor();
+
+  const transferData = JSON.parse(await readFile(join(root, 'knowledge', 'recovery-transfer-intermediate-writing.json'), 'utf8'));
+  const transfer = transferData.units.find(unit => unit.topicId === pilotTopic);
+  const old = new Date(Date.now() - 73 * 60 * 60 * 1000).toISOString();
+  await server.stop();
+  {
+    using database = new DatabaseSync(join(profile, progressFilename));
+    const recorded = database.prepare("UPDATE recovery_practice_attempts SET created_at = ? WHERE block_id = ? AND status = 'correct'");
+    for (const item of pilot) assert.equal(recorded.run(old, item.id).changes, 1);
+  }
+  server = await launch(build, profile, port);
+  await page.goto(server.url + '/#/recovery-practice/' + pilot.at(-1).id);
+  await area().getByRole('link', { name: 'Открыть отложенную проверку', exact: true }).press('Enter');
+  const exercise = page.locator('#transfer-practice');
+  await exercise.getByText(transfer.exercise.prompt, { exact: true }).waitFor();
+  const transferAnswer = exercise.getByRole('textbox', { name: 'Ваш ответ', exact: true });
+  const checkAnswer = exercise.getByRole('button', { name: 'Проверить ответ', exact: true });
+  await transferAnswer.fill('水曜日に返そうと思っていたけど、本は金曜日に返すよ。');
+  await checkAnswer.press('Enter');
+  await exercise.getByText(reviewLabel, { exact: true }).waitFor();
+  await page.reload();
+  await transferAnswer.fill(transfer.exercise.answers[0]);
+  await checkAnswer.press('Enter');
+  await exercise.getByText('Самостоятельная проверка пройдена', { exact: true }).waitFor();
+  const afterTransfer = await api('progress/export');
+  assert.deepEqual(afterTransfer.recoveryTransfers.attempts.map(({ status }) => status), ['review', 'independent']);
+  assert.deepEqual(afterTransfer.memory, savedProgress.memory);
+  await assertNoOverflow();
   assert.deepEqual(errors, []);
-  console.log('Практика из карты тем и точечная проверка «Наличие и расположение» прошли на 320 px. После перезапуска на 1440 px ответ доступен для разбора, оценка навыка сохранилась.');
+  console.log('Проверены практика N5, три блока N4, свежая проба и самостоятельное закрытие проверки через 72 часа.');
 } finally {
   await browser?.close();
   await server?.stop();

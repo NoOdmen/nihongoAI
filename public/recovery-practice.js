@@ -106,6 +106,9 @@ export function mountRecoveryPractice(root, { blockId, showExample, profileId, r
     const canCheck = recheck && (recheck.active || recheck.remaining > 0);
     const skillHref = '#/recovery/' + encodeURIComponent(data.block.skillId);
     const topicHref = canCheck ? skillHref + '?' + new URLSearchParams({ level: recheck.level, topic: recheck.id }) : null;
+    const nextBlock = data.route?.next;
+    const nextHref = nextBlock ? '#/recovery-practice/' + encodeURIComponent(nextBlock.id) : null;
+    const nextPrimary = nextHref && feedback.status === 'correct';
     return `<div class="feedback${feedback.status === 'incorrect' ? ' incorrect' : ''}" id="recovery-practice-focus" tabindex="-1">
         <p class="feedback-title">${feedbackLabels[feedback.status]}</p>
         ${data.block.skillId === 'speaking' ? speakingNote : ''}
@@ -122,8 +125,9 @@ export function mountRecoveryPractice(root, { blockId, showExample, profileId, r
       ${delayedCheckNotice(data.delayedCheck, feedback)}
       ${recheck && !canCheck ? '<p class="meta">Свежие задания по этой теме закончились.</p>' : ''}
       <div class="actions">
-        ${topicHref ? `<a class="button primary" href="${escape(topicHref)}">${recheck.active ? 'Продолжить проверку темы' : 'Проверить тему самостоятельно'}</a>` : ''}
-        <a class="button ${topicHref ? 'outline' : 'primary'}" href="${skillHref}">К оценке навыка</a>
+        ${nextHref ? `<a class="button ${nextPrimary ? 'primary' : 'outline'}" href="${nextHref}">Дальше · ${escape(nextBlock.title)}</a>` : ''}
+        ${topicHref ? `<a class="button ${nextPrimary ? 'outline' : 'primary'}" href="${escape(topicHref)}">${recheck.active ? 'Продолжить проверку темы' : 'Проверить тему самостоятельно'}</a>` : ''}
+        <a class="button ${topicHref || nextHref ? 'outline' : 'primary'}" href="${skillHref}">К оценке навыка</a>
         <button class="button outline" type="button" data-practice-action="start">Попробовать ещё раз</button>
         <button class="button outline" type="button" data-practice-action="learn">К объяснению</button>
       </div>`;
@@ -147,7 +151,7 @@ export function mountRecoveryPractice(root, { blockId, showExample, profileId, r
       const screen = view.stage === 'learn' ? learning(block) :
         view.stage === 'question' ? question(block.exercise) : result(data);
       root.innerHTML = `<section class="recovery-panel narrow" aria-labelledby="recovery-practice-title">
-        <p class="meta">${escape(block.level)} · ${escape(block.topicTitle)}</p>
+        <p class="meta">${escape(block.level)} · ${escape(block.topicTitle)}${data.route ? ` · Блок ${data.route.position} из ${data.route.total}` : ''}</p>
         <h2 tabindex="-1" id="recovery-practice-title">${escape(block.title)}</h2>
         ${screen}${error}
       </section>`;
@@ -211,6 +215,12 @@ export function mountRecoveryPractice(root, { blockId, showExample, profileId, r
         !['locked', 'waiting', 'due', 'complete'].includes(delayedCheck.status) ||
         delayedCheck.status === 'waiting' && !Number.isFinite(Date.parse(delayedCheck.dueAt)))) {
       throw new Error('Сервер вернул неполные данные отложенной проверки.');
+    }
+    const { route } = data;
+    if (route != null && (!Number.isSafeInteger(route.position) || !Number.isSafeInteger(route.total) ||
+        route.position < 1 || route.position > route.total ||
+        route.next && (typeof route.next.id !== 'string' || typeof route.next.title !== 'string'))) {
+      throw new Error('Сервер вернул неполные данные последовательности блоков.');
     }
     return data;
   }

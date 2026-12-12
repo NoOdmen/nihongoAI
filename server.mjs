@@ -1635,6 +1635,9 @@ async function localRecoveryPractice(request) {
   }
   const delayed = recoveryTransfers.byTopic.get(block.topicId);
   const delayedCheck = delayed && progress.recoveryTransferProgress.status(delayed);
+  const pilotSteps = delayed?.topicId === 'n4-plain-forms-and-plans' ? delayed.requiredBlocks : [];
+  const position = pilotSteps.findIndex(item => item.id === block.id);
+  const nextBlock = position < 0 ? null : recoveryPractice.blocks.get(pilotSteps[position + 1]?.id);
   const glossary = recoveryGlossary.forBlock(block.id);
   return {
     profileId, block: { ...publicRecoveryPractice(block), ...(glossary.length ? { glossary } : {}) },
@@ -1643,6 +1646,8 @@ async function localRecoveryPractice(request) {
     ...(recheck ? { recheck } : {}),
     ...(delayedCheck ? { delayedCheck: { topicId: delayed.topicId,
       requiredSkills: delayed.requiredBlocks.map(({ skillId }) => skillId), ...delayedCheck } } : {}),
+    ...(position >= 0 ? { route: { position: position + 1, total: pilotSteps.length,
+      ...(nextBlock ? { next: { id: nextBlock.id, title: nextBlock.title } } : {}) } } : {}),
     ...(block.exercise.spoken ? { voice: voiceAvailability } : {}),
   };
 }

@@ -774,25 +774,33 @@ function n5SpeakingWorkloadAmount(title, value) {
 function n5WorkloadSkill(skill, topicId) {
   const checkLink = `#/recovery/${encodeURIComponent(skill.id)}?level=N5&amp;topic=${encodeURIComponent(topicId)}`;
   const unavailable = 'Локальное распознавание речи сейчас недоступно.';
+  const { practice } = skill;
+  const practiceHref = practice?.available ? '#/recovery-practice/' + encodeURIComponent(practice.id) : null;
   let next = '';
+  let action = '';
   if (skill.activeCheck === true) {
     next = skill.checkAvailable === false ? unavailable :
       `<a class="text-link" href="${checkLink}">Продолжить проверку</a>`;
   } else if (skill.status === 'practice') {
-    if (skill.practice) {
-      next = skill.practice.available
-        ? `<a class="text-link" href="#/recovery-practice/${encodeURIComponent(skill.practice.id)}">${escape(skill.practice.title)}</a>`
-        : `${escape(skill.practice.title)} · ${skill.practice.mode === 'speaking' ? unavailable : 'сейчас недоступно'}`;
+    if (practice) {
+      next = practiceHref
+        ? `<a class="text-link" href="${practiceHref}">${escape(practice.title)}</a>`
+        : `${escape(practice.title)} · ${practice.mode === 'speaking' ? unavailable : 'сейчас недоступно'}`;
     } else {
       next = 'Для этой темы и навыка пока нет блока практики.';
     }
   } else if (skill.status === 'check' || skill.status === 'recheck') {
-    if (!skill.freshProbes) next = 'Для проверки нужны новые независимые задания.';
-    else next = skill.checkAvailable === false ? unavailable :
-      `<a class="text-link" href="${checkLink}">Проверка навыка «${escape(skill.title)}» (N5)</a>`;
+    if (!skill.freshProbes) {
+      next = 'Для проверки нужны новые независимые задания.';
+      action = practiceHref ? `<a class="text-link" href="${practiceHref}">Открыть практику</a>`
+        : `<a class="text-link" href="#/coverage?level=N5&amp;topic=${encodeURIComponent(topicId)}">Открыть тему в программе</a>`;
+    } else {
+      next = skill.checkAvailable === false ? unavailable :
+        `<a class="text-link" href="${checkLink}">Проверка навыка «${escape(skill.title)}» (N5)</a>`;
+    }
   }
   return `<li><strong>${escape(skill.title)}</strong> · ${n5WorkloadStatus.get(skill.status)}
-    ${next ? `<p>${next}</p>` : ''}</li>`;
+    ${next ? `<p>${next}</p>` : ''}${action ? `<p>${action}</p>` : ''}</li>`;
 }
 
 function n5WorkloadLesson({ lesson, transfer }) {

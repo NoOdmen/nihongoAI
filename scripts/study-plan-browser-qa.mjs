@@ -343,8 +343,58 @@ try {
   await recoveryHref.click();
   await page.getByRole('heading', { name: /Проверочное задание/u }).waitFor();
   assert.equal(await page.locator('#recovery-prompt').textContent(), savedQuestion);
+
+  const writingTopic = 'n5-movement-and-existence';
+  const writingCheck = '/#/recovery/writing?level=N5&topic=' + writingTopic;
+  const unlisted = [
+    '朝ご飯のあと、歩いて本屋へ行きます。',
+    'バス停のうしろには白い自動販売機があります。',
+    'いぬはげんかんのまえにいます。',
+    '午後二時になったら、この建物を出ます。',
+  ];
+  await page.goto(server.url + writingCheck);
+  for (let visit = 0; visit < 2; visit++) {
+    await page.getByRole('button', { name: 'Проверить эту тему', exact: true }).click();
+    for (const value of unlisted.slice(visit * 2, visit * 2 + 2)) {
+      await page.getByLabel('Ваш ответ').fill(value);
+      await page.getByRole('button', { name: 'Проверить ответ', exact: true }).click();
+      await page.getByText('Нужно сверить', { exact: true }).waitFor();
+      await page.getByText(value, { exact: true }).waitFor();
+      await page.getByRole('button', { name: 'Продолжить', exact: true }).click();
+    }
+    await page.getByRole('heading', { name: /Результаты проверки/u }).waitFor();
+    const saved = await (await fetch(server.url + '/api/recovery?skill=writing')).json();
+    assert.deepEqual(saved.result.checkedBands, [
+      { level: 'N5', correct: 0, incorrect: 0, skipped: 0, review: 2, practiceCorrect: 0, practiceIncorrect: 0 },
+    ]);
+  }
+  await page.getByText(/Для проверки этой темы нужны новые независимые задания/u).waitFor();
+  const exportHistory = async () => (await fetch(server.url + '/api/progress/export')).json();
+  const baseline = await exportHistory();
+  await openPlan(page);
+  await page.getByText('Практика по темам N5', { exact: true }).click();
+  const writing = workload.getByRole('heading', { name: /Движение, существование людей и предметов/u })
+    .locator('..').locator('.coverage-skill-list > li').filter({ hasText: /^Письмо · Нужна проверка/u });
+  await writing.getByText('Для проверки нужны новые независимые задания.', { exact: true }).waitFor();
+  await writing.getByRole('link', { name: 'Открыть практику', exact: true }).click();
+  const practiceTitle = 'Сообщить, куда идёшь и что находится рядом';
+  await page.getByRole('heading', { name: practiceTitle, exact: true }).waitFor();
+  assert.deepEqual(await exportHistory(), baseline);
+  await page.getByRole('button', { name: 'Попробовать', exact: true }).click();
+  await page.getByLabel('Ваш ответ').fill('図書館を出て、公園に行きます。公園の池のそばに大きなベンチがあります。');
+  await page.getByRole('button', { name: 'Проверить ответ', exact: true }).click();
+  await page.getByText('Верно', { exact: true }).waitFor();
+  const practiced = await exportHistory();
+  assert.deepEqual(practiced.recovery, baseline.recovery);
+  assert.deepEqual(practiced.memory, baseline.memory);
+  await page.reload();
+  await page.getByRole('heading', { name: practiceTitle, exact: true }).waitFor();
+  await openPlan(page);
+  await page.getByText('Практика по темам N5', { exact: true }).click();
+  await writing.getByRole('link', { name: 'Открыть практику', exact: true }).waitFor();
+  assert.equal(await writing.locator('a[href^="#/recovery/writing"]').count(), 0);
   assert.deepEqual(errors, []);
-  console.log('План: ручные 10 минут сохранены после перезапуска, проверены точечная диагностика и отложенная проверка темы N5. «Сегодня» открывает запуск N4 и возвращает к сохранённому заданию.');
+  console.log('План: ручная длительность, сохранённый шаг, точечная диагностика, отложенная проверка и переход к практике после исчерпания проб N5.');
 } finally {
   if (browser) await browser.close();
   if (server) await server.stop();
