@@ -13,7 +13,7 @@ const feedbackLabels = {
 const dateFormat = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium', timeStyle: 'short' });
 const speakingNote = '<p class="meta">Оценка содержания устного ответа. Произношение не оценивается.</p>';
 
-export function mountRecoveryPractice(root, { blockId, showExample, fromCourse, purpose, sessionReturn,
+export function mountRecoveryPractice(root, { blockId, showExample, fromCourse, purpose, sessionReturn, sourceHash,
   profileId, request, escape, glossaryButton, feedbackSource, profileChanged, onAnswer }) {
   const controller = new AbortController();
   const path = 'recovery-practice?' + new URLSearchParams({ block: blockId });
@@ -140,7 +140,7 @@ export function mountRecoveryPractice(root, { blockId, showExample, fromCourse, 
 
   function learning(block) {
     const deepPractice = block.topicId === wishesTopicId;
-    const origin = preparationOrigin(location.hash, id => id === block.id);
+    const origin = preparationOrigin(sourceHash, id => id === block.id);
     return `${lessonVocabulary(block.topicId, escape, origin)}
       <p data-lesson-sound-zone>${lessonText(block.explanation, { sentence: false })}</p>
       <div class="lesson-route-example" data-recovery-glossary data-lesson-sound-zone>
