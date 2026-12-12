@@ -2191,14 +2191,21 @@ async function localLibraryWrittenReviews(request) {
 async function localLibraryReadingHistory(request) {
   const { searchParams } = new URL(request.url, 'http://localhost');
   const status = searchParams.get('status');
+  const stage = searchParams.get('stage');
+  const sourceId = searchParams.get('sourceId');
   if (status !== null && !['correct', 'incorrect', 'review'].includes(status)) {
     throw new RequestError(400, 'Выберите результат чтения.');
   }
+  if (stage !== null && !['initial', 'follow-up', 'written', 'unknown'].includes(stage)) {
+    throw new RequestError(400, 'Выберите вид задания.');
+  }
+  if (sourceId !== null && !knowledgeSourceId.test(sourceId)) throw new RequestError(400, 'Выберите материал библиотеки.');
   const pagination = listPage(searchParams, 20);
   const store = await openLocalKnowledge();
   try {
-    const result = store?.readingHistory({ ...pagination, status }) ?? {
-      attempts: [], summary: { correct: 0, incorrect: 0, review: 0 }, hasMore: false,
+    const result = store?.readingHistory({ ...pagination, status, stage, sourceId }) ?? {
+      attempts: [], summary: { correct: 0, incorrect: 0, review: 0 },
+      breakdown: { stages: [], materials: [], unavailable: [] }, hasMore: false,
     };
     return { profileId: progress.profileId(), ...result };
   } finally {

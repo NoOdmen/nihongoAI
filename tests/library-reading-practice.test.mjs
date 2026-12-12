@@ -158,6 +158,16 @@ test('Новый пример доступен после ошибки, а со�
     assert.equal(secondWrong.result.followUp, undefined);
     const list = store.readingHistory({ status: 'correct', limit: 1 });
     assert.deepEqual(list.summary, { correct: 2, incorrect: 2, review: 0 });
+    const stages = [{ stage: 'initial', correct: 1, incorrect: 2, review: 0 },
+      { stage: 'follow-up', correct: 1, incorrect: 0, review: 0 }];
+    assert.deepEqual(list.breakdown, { stages, unavailable: [],
+      materials: [{ source: { id: sourceId, displayName: 'Правила.docx' }, stages }] });
+    const filtered = store.readingHistory({ sourceId, stage: 'initial', status: 'incorrect', limit: 1 });
+    assert.deepEqual(filtered.breakdown, list.breakdown);
+    assert.equal(filtered.hasMore, true);
+    assert.equal(filtered.attempts[0].stage, 'initial');
+    assert.deepEqual(store.readingHistory({ sourceId, stage: 'initial', status: 'incorrect', limit: 1, offset: 1 })
+      .attempts.map(row => row.requestId), [wrong.requestId]);
     assert.equal(list.hasMore, true);
     assert.equal(list.attempts[0].requestId, answer.requestId);
     assert.equal(list.attempts[0].stage, 'follow-up');
@@ -186,6 +196,8 @@ test('Новый пример доступен после ошибки, а со�
     assert.equal(recordedStage, 'follow-up');
     assert.deepEqual(reopened.savedResult, legacyResult);
     assert.equal(store.readingHistory({ status: 'correct' }).attempts[0].after, wrong.requestId);
+    assert.deepEqual(store.readingHistory({ sourceId, stage: 'follow-up' }).attempts.map(row => row.requestId),
+      [answer.requestId]);
     using reader = new DatabaseSync(database, { readOnly: true });
     assert.equal(reader.prepare('SELECT count(*) AS count FROM knowledge_practice_attempts WHERE exercise_id = ?')
       .get(recheck.id).count, 1);
@@ -195,7 +207,10 @@ test('Новый пример доступен после ошибки, а со�
     assert.deepEqual(store.readingHistory({ status: 'correct' }).attempts.map(({ available, stage }) => [available, stage]),
       [[false, 'follow-up'], [false, 'initial']]);
     assert.equal(store.readingHistory().attempts.some(row => row.question || row.source || row.after || row.followUp), false);
+    assert.deepEqual(store.readingHistory().breakdown, { stages, materials: [], unavailable: stages });
+    assert.deepEqual(store.readingHistory({ sourceId }).attempts, []);
     assert.equal(approve().status, 'reviewed');
+    assert.deepEqual(store.readingHistory({ sourceId }).attempts, []);
     assert.deepEqual(store.readingCandidateOffers(), []);
     assert.equal(store.practiceExercises(sourceId, followUp), null);
     assert.equal(store.checkPracticeExercise(answer).status, 'unavailable');

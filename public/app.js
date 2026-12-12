@@ -65,6 +65,12 @@ const readingHistoryStatuses = {
   incorrect: 'Неверно',
   review: 'На разбор',
 };
+const readingHistoryStages = {
+  initial: 'Исходное задание',
+  'follow-up': 'Проверка на новом примере',
+  written: 'Письменное задание',
+  unknown: 'Вид задания неизвестен',
+};
 let pendingCardDraft;
 let annotationsView;
 let annotationEditor;
@@ -1569,7 +1575,11 @@ function readRoute() {
   if (page === 'library' && id === 'written-reviews') return { page: 'library-written-reviews' };
   if (page === 'library' && id === 'reading-history') {
     const status = params.get('status');
-    return { page: 'library-reading-history', status: Object.hasOwn(readingHistoryStatuses, status) ? status : '' };
+    const stage = params.get('stage');
+    const sourceId = params.get('sourceId');
+    return { page: 'library-reading-history', status: Object.hasOwn(readingHistoryStatuses, status) ? status : '',
+      stage: Object.hasOwn(readingHistoryStages, stage) ? stage : '',
+      sourceId: /^source-[a-f0-9]{64}$/u.test(sourceId ?? '') ? sourceId : '' };
   }
   if (page === 'library' && id === 'grammar') {
     const level = params.get('level');
@@ -1734,7 +1744,7 @@ function render(focus = true) {
   writtenReviewsView = page === 'library-written-reviews'
     ? { profileId: offline.profileId, answers: [], loaded: false, error: '' } : null;
   readingHistoryView = page === 'library-reading-history'
-    ? { profileId: offline.profileId, status: route.status, attempts: [], error: '' } : null;
+    ? { ...route, profileId: offline.profileId, attempts: [], error: '' } : null;
   libraryGrammarView = page === 'library-grammar'
     ? { ...route, profileId: offline.profileId, items: [], loaded: false, error: '' } : null;
   planView = ['plan', 'today'].includes(page) ?
@@ -5013,16 +5023,34 @@ function handleLibraryExercises(active, control) {
   }
 }
 
+function readingHistoryFilterHref({ status, stage, sourceId }) {
+  const params = new URLSearchParams();
+  if (status) params.set('status', status);
+  if (stage) params.set('stage', stage);
+  if (sourceId) params.set('sourceId', sourceId);
+  return '#/library/reading-history' + (params.size ? '?' + params : '');
+}
+
 function readingHistoryPage() {
   return `<a class="text-link back" href="#/library">Библиотека</a>
     <header class="page-heading"><h1 id="reading-history-title" tabindex="-1">История чтения</h1></header>
     <section class="library-reading-history">
-      <label for="reading-history-status">Результат</label>
-      <select id="reading-history-status">
-        <option value="">Все результаты</option>
-        ${Object.entries(readingHistoryStatuses).map(([status, label]) =>
-          `<option value="${status}"${route.status === status ? ' selected' : ''}>${label}</option>`).join('')}
-      </select>
+      <div class="library-reading-history-filters">
+        <div><label for="reading-history-status">Результат</label>
+          <select id="reading-history-status">
+            <option value="">Все результаты</option>
+            ${Object.entries(readingHistoryStatuses).map(([status, label]) =>
+              `<option value="${status}"${route.status === status ? ' selected' : ''}>${label}</option>`).join('')}
+          </select></div>
+        <div><label for="reading-history-stage">Вид задания</label>
+          <select id="reading-history-stage">
+            <option value="">Все виды</option>
+            ${Object.entries(readingHistoryStages).map(([stage, label]) =>
+              `<option value="${stage}"${route.stage === stage ? ' selected' : ''}>${label}</option>`).join('')}
+          </select></div>
+        <div><label for="reading-history-source">Материал</label>
+          <select id="reading-history-source" disabled><option value="">Все материалы</option></select></div>
+      </div>
       <p class="form-error" id="reading-history-error" role="alert"></p>
       <div id="reading-history-results"></div>
     </section>`;
@@ -5038,7 +5066,7 @@ function libraryReadingAttemptHref(source, exercise) {
 function readingHistoryRow(attempt) {
   const { after, answeredAt, available, exerciseId, followUp, question, source, stage, status, version } = attempt;
   const accessible = available && source && question;
-  const kind = { initial: 'Исходное задание', 'follow-up': 'Проверка на новом примере', unknown: 'Вид задания неизвестен' }[stage];
+  const kind = readingHistoryStages[stage] ?? readingHistoryStages.unknown;
   return `<li class="memory-card library-reading-history-row" data-reading-history-attempt data-status="${escape(status)}"
     data-stage="${escape(stage)}" data-available="${Boolean(accessible)}">
     <h2 tabindex="-1">${accessible ? cardText(question) : 'Задание недоступно'}</h2>
@@ -5056,19 +5084,44 @@ function readingHistoryRow(attempt) {
   </li>`;
 }
 
+function readingHistoryBreakdown(stages, heading, kind) {
+  if (!stages?.length) return '';
+  return `<section class="library-reading-history-breakdown" data-reading-history-breakdown="${kind}">
+    <h2>${cardText(heading)}</h2>
+    <ul>${stages.map(row => `<li data-reading-history-stage-summary="${escape(row.stage)}">
+      <p><strong>${readingHistoryStages[row.stage] ?? readingHistoryStages.unknown}</strong></p>
+      <p class="meta">${Object.entries(readingHistoryStatuses).map(([status, label]) =>
+        `<span data-reading-history-count="${status}">${label} ${format(row[status])}</span>`).join(' · ')}</p>
+    </li>`).join('')}</ul>
+  </section>`;
+}
+
 function renderReadingHistory(active) {
   if (readingHistoryView !== active) return;
   main.querySelector('#reading-history-error').textContent = active.error;
+  const material = main.querySelector('#reading-history-source');
+  const materials = active.breakdown?.materials ?? [];
+  material.innerHTML = '<option value="">Все материалы</option>' + materials.map(({ source }) =>
+    `<option value="${escape(source.id)}">${escape(source.displayName)}</option>`).join('');
+  material.value = materials.some(({ source }) => source.id === active.sourceId) ? active.sourceId : '';
+  material.disabled = !materials.length;
+  const chosen = materials.find(({ source }) => source.id === active.sourceId);
+  const unavailable = active.breakdown?.unavailable?.filter(row => row.correct || row.incorrect || row.review);
+  const { attempts } = active;
   main.querySelector('#reading-history-results').innerHTML = `
     ${active.summary ? `<dl class="library-reading-history-summary" aria-label="Все попытки профиля">
       ${Object.entries(readingHistoryStatuses).map(([status, label]) => `<div data-reading-history-summary="${status}">
         <dt>${label}</dt><dd>${format(active.summary[status])}</dd></div>`).join('')}
     </dl>` : ''}
-    ${active.attempts.length ? `<ol id="reading-history-list" class="library-fragments" aria-label="Попытки">
-      ${active.attempts.map(readingHistoryRow).join('')}</ol>` : ''}
+    ${readingHistoryBreakdown(active.breakdown?.stages, 'По видам заданий', 'stages')}
+    ${chosen ? readingHistoryBreakdown(chosen.stages, `По материалу «${chosen.source.displayName}»`, 'material') : ''}
+    ${readingHistoryBreakdown(unavailable, 'Недоступные материалы', 'unavailable')}
+    ${attempts.length ? `<ol id="reading-history-list" class="library-fragments" aria-label="Попытки">
+      ${attempts.map(readingHistoryRow).join('')}</ol>` : ''}
     ${active.controller ? '<p role="status">Загружаем историю чтения…</p>' :
-      active.summary && !active.attempts.length ? `<p role="status">${active.status ?
-        'Попыток с таким результатом пока нет.' : 'Попыток пока нет.'}</p>` : ''}
+      active.summary && !attempts.length ? `<p role="status">${active.stage || active.sourceId ?
+        'Нет попыток по выбранным фильтрам.' : active.status ?
+          'Попыток с таким результатом пока нет.' : 'Попыток пока нет.'}</p>` : ''}
     ${active.error && navigator.onLine ?
       '<button class="button outline library-more" type="button" data-action="reading-history-reload">Обновить историю</button>' : ''}
     ${active.hasMore && !active.error && !active.controller ?
@@ -5077,7 +5130,7 @@ function renderReadingHistory(active) {
 
 async function loadReadingHistory(active, { append = false, focus = false } = {}) {
   if (readingHistoryView !== active || active.controller) return;
-  const { profileId, status } = active;
+  const { profileId, status, stage, sourceId } = active;
   if (!navigator.onLine || !profileId) {
     active.error = 'История доступна в локальном профиле при подключении к серверу.';
     renderReadingHistory(active);
@@ -5086,6 +5139,8 @@ async function loadReadingHistory(active, { append = false, focus = false } = {}
   const offset = append ? active.attempts.length : 0;
   const params = new URLSearchParams({ offset, limit: 30 });
   if (status) params.set('status', status);
+  if (stage) params.set('stage', stage);
+  if (sourceId) params.set('sourceId', sourceId);
   const controller = active.controller = new AbortController();
   const current = () => readingHistoryView === active && active.controller === controller;
   active.error = '';
@@ -5100,13 +5155,23 @@ async function loadReadingHistory(active, { append = false, focus = false } = {}
     if (data.profileId !== profileId || sessionProfile !== profileId || offline.profileId !== profileId) {
       throw Object.assign(new Error('Локальный профиль изменился. Откройте историю ещё раз.'), { status: 409 });
     }
+    if (sourceId && data.breakdown && !data.breakdown.materials.some(({ source }) => source.id === sourceId)) {
+      location.replace(readingHistoryFilterHref({ status, stage }));
+      return;
+    }
     active.attempts = append ? [...active.attempts, ...data.attempts] : data.attempts;
     active.summary = data.summary;
+    active.breakdown = data.breakdown;
     active.hasMore = data.hasMore;
   } catch (error) {
     if (!current()) return;
+    if (sourceId && error.status === 404) {
+      location.replace(readingHistoryFilterHref({ status, stage }));
+      return;
+    }
     active.attempts = [];
     active.summary = null;
+    active.breakdown = null;
     active.hasMore = false;
     active.error = error.status ? error.message : 'Не удалось загрузить историю. Проверьте подключение к серверу.';
   } finally {
@@ -5116,6 +5181,7 @@ async function loadReadingHistory(active, { append = false, focus = false } = {}
       if (focus && document.activeElement === document.body) {
         (main.querySelector('[data-action="reading-history-reload"]') ??
           main.querySelector(`#reading-history-list li:nth-child(${offset + 1}) h2`) ??
+          main.querySelector('[data-action="reading-history-more"]') ??
           main.querySelector('#reading-history-status')).focus();
       }
     }
@@ -6668,10 +6734,17 @@ document.addEventListener('copy', event => {
 main.addEventListener('change', event => {
   const radio = event.target;
   recordFoundationDraft(radio);
-  if (radio.id === 'reading-history-status' && readingHistoryView) {
-    const status = radio.value;
-    location.hash = '#/library/reading-history' +
-      (Object.hasOwn(readingHistoryStatuses, status) ? '?' + new URLSearchParams({ status }) : '');
+  if (readingHistoryView && ['reading-history-status', 'reading-history-stage', 'reading-history-source'].includes(radio.id)) {
+    const active = readingHistoryView;
+    const filters = { status: active.status, stage: active.stage, sourceId: active.sourceId };
+    if (radio.id === 'reading-history-status') {
+      filters.status = Object.hasOwn(readingHistoryStatuses, radio.value) ? radio.value : '';
+    } else if (radio.id === 'reading-history-stage') {
+      filters.stage = Object.hasOwn(readingHistoryStages, radio.value) ? radio.value : '';
+    } else {
+      filters.sourceId = active.breakdown?.materials.some(({ source }) => source.id === radio.value) ? radio.value : '';
+    }
+    location.hash = readingHistoryFilterHref(filters);
     return;
   }
   if (radio.id === 'library-furigana-mode' && (knowledgeLibrary || offlineReading)) {
@@ -6946,7 +7019,7 @@ window.addEventListener('offline', () => {
   }
   if (readingHistoryView) {
     readingHistoryView.controller?.abort();
-    Object.assign(readingHistoryView, { controller: null, attempts: [], summary: null, hasMore: false });
+    Object.assign(readingHistoryView, { controller: null, attempts: [], summary: null, breakdown: null, hasMore: false });
     void loadReadingHistory(readingHistoryView);
   }
   if (libraryGrammarView) {

@@ -86,13 +86,18 @@ test('Письменный ответ не штрафуется за незна�
     assert.equal(entry.question, definition.question);
     assert.equal(entry.example, definition.answers[0]);
     assert.equal(entry.source.offset, 1);
-    const readingHistory = await get('reading-history', { status: 'review', limit: 1 });
+    const readingHistory = await get('reading-history', { status: 'review', stage: 'written', sourceId, limit: 1 });
     assert.equal(readingHistory.status, 200);
     assert.equal(readingHistory.data.profileId, profileId);
     assert.deepEqual(readingHistory.data.summary, { correct: 3, incorrect: 0, review: 1 });
+    const stages = [{ stage: 'initial', correct: 1, incorrect: 0, review: 0 },
+      { stage: 'written', correct: 2, incorrect: 0, review: 1 }];
+    assert.deepEqual(readingHistory.data.breakdown, { stages, unavailable: [],
+      materials: [{ source: { id: sourceId, displayName: 'Авторский текст.txt' }, stages }] });
     assert.equal(readingHistory.data.hasMore, false);
     const [readingReview] = readingHistory.data.attempts;
     assert.equal(readingReview.requestId, unknown.requestId);
+    assert.equal(readingReview.stage, 'written');
     assert.equal(readingReview.available, true);
     for (const key of ['answer', 'savedAnswer', 'savedResult', 'example', 'explanation']) {
       assert.equal(Object.hasOwn(readingReview, key), false);
@@ -104,9 +109,14 @@ test('Письменный ответ не штрафуется за незна�
     assert.equal(details.data.exercises[0].savedResult.status, 'review');
     assert.equal((await get('exercises', { ...detailsQuery, exerciseId: choice.id, version: choice.version })).status, 404);
     assert.equal((await get('reading-history', { status: 'pending' })).status, 400);
+    assert.equal((await get('reading-history', { stage: 'pending' })).status, 400);
+    assert.equal((await get('reading-history', { sourceId: 'посторонний' })).status, 400);
+    assert.deepEqual((await get('reading-history', { sourceId, stage: 'follow-up' })).data.attempts, []);
     isolated = await launch(root, join(workspace, 'other'));
     assert.deepEqual((await get('written-reviews', {}, isolated)).data.answers, []);
-    assert.deepEqual((await get('reading-history', {}, isolated)).data.attempts, []);
+    const empty = (await get('reading-history', {}, isolated)).data;
+    assert.deepEqual(empty.attempts, []);
+    assert.deepEqual(empty.breakdown, { stages: [], materials: [], unavailable: [] });
     assert.equal((await get('exercises', detailsQuery, isolated)).status, 404);
     assert.equal((await answer(unknown, isolated)).status, 409);
     assert.equal(store.quarantine(sourceId).status, 'quarantined');
@@ -114,9 +124,12 @@ test('Письменный ответ не штрафуется за незна�
     assert.equal(hidden.answer, unknown.answer);
     assert.equal(hidden.available, false);
     for (const key of ['source', 'question', 'example', 'explanation']) assert.equal(Object.hasOwn(hidden, key), false);
-    const [hiddenHistory] = (await get('reading-history', { status: 'review' })).data.attempts;
+    const anonymous = (await get('reading-history', { status: 'review', stage: 'written' })).data;
+    const [hiddenHistory] = anonymous.attempts;
     assert.deepEqual(hiddenHistory, { requestId: unknown.requestId, exerciseId: input.id, version: input.version,
-      answeredAt: readingReview.answeredAt, status: 'review', stage: 'initial', available: false });
+      answeredAt: readingReview.answeredAt, status: 'review', stage: 'written', available: false });
+    assert.deepEqual(anonymous.breakdown, { stages, unavailable: stages, materials: [] });
+    assert.deepEqual((await get('reading-history', { sourceId })).data.attempts, []);
     assert.equal((await get('exercises', detailsQuery)).status, 404);
     assert.equal(store.review({ sourceId, reviewToken: store.inspect(sourceId).reviewToken, evidence: 'Авторская синтетика.' }).status, 'reviewed');
     const restored = (await get('written-reviews')).data.answers.find(item => item.requestId === unknown.requestId);
