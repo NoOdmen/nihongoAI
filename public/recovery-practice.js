@@ -192,15 +192,19 @@ export function mountRecoveryPractice(root, { blockId, showExample, fromCourse, 
     const baseLink = variants?.baseId ? `<a class="button outline" href="${practiceHref(variants.baseId)}">К основному упражнению</a>` : '';
     function courseActions() {
       const completed = variants?.basePassed ?? feedback.status === 'correct';
-      const continuation = sessionReturn ? { href: sessionReturn(), label: 'К занятию Sensei' }
+      const suggested = completed && nextBlock?.step?.practice && nextBlock.step.blockId === nextBlock.id &&
+        !sessionReturn && !entryPractice && studyStep(nextBlock.step, null);
+      const deep = suggested?.practicePage ? suggested : null;
+      const continuation = deep ?? (sessionReturn ? { href: sessionReturn(), label: 'К занятию Sensei' }
         : completed && nextHref && !entryPractice ? { href: nextHref, label: 'Дальше · ' + nextBlock.title }
-        : { href: '#/today', label: 'К дневному плану' };
+        : { href: '#/today', label: 'К дневному плану' });
       const checkPrimary = completed && topicHref && !sessionReturn && (!nextHref || data.route?.lastWritten);
       const alternate = completed ? null : mediaSkip(data);
       return `<div class="actions">
           ${!completed && !variants?.baseId ? '<button class="button primary" type="button" data-practice-action="start">Попробовать ещё раз</button>' : ''}
           ${checkPrimary ? `<a class="button primary" href="${escape(topicHref)}">${topicLabel}</a>` : ''}
           <a class="button ${completed && !checkPrimary ? 'primary' : 'outline'}" href="${escape(continuation.href)}">${escape(continuation.label)}</a>
+          ${deep ? `<a class="button outline" href="${escape(nextHref)}">Дальше · ${escape(nextBlock.title)}</a>` : ''}
           ${topicHref && !checkPrimary ? `<a class="button outline" href="${escape(topicHref)}">${topicLabel}</a>` : ''}
           ${alternate ? `<a class="button outline" href="${escape(alternate.href)}">${escape(alternate.label)}</a>
             ${recoveryTextPractice(data.textAlternative)}` : ''}
@@ -267,7 +271,8 @@ export function mountRecoveryPractice(root, { blockId, showExample, fromCourse, 
         <h2 tabindex="-1" id="recovery-practice-title">${label(block.title)}</h2>
         ${data.route?.speakingPending ? '<p class="meta">Распознавание речи недоступно. Говорение по этой теме ещё предстоит проверить.</p>' : ''}
         ${screen}${error}
-        ${deepLessonHref(block.topicId) && view.stage === 'result' ? `<div class="actions">${wishesLink('outline', block.topicId, sessionReturn)}</div>` : ''}
+        ${deepLessonHref(block.topicId) && view.stage === 'result' &&
+          !(fromCourse && !sessionReturn && !entryPractice && data.route?.next?.step?.practice) ? `<div class="actions">${wishesLink('outline', block.topicId, sessionReturn)}</div>` : ''}
       </section>`;
     } else {
       root.innerHTML = view.busy ? '<p role="status">Загружаем учебный блок…</p>' : error;

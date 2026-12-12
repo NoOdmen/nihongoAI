@@ -10,6 +10,18 @@ const preparationLabels = {
   words: { start: 'Изучить слова', resume: 'Продолжить изучение слов' },
   kanji: { start: 'Изучить кандзи', resume: 'Продолжить изучение кандзи' },
 };
+const deepPracticeLessons = {
+  wishes: { topicId: 'n5-wishes-and-purpose', level: 'N5', block: 'practice-n5-wishes' },
+  requests: { topicId: 'n4-requests-help-and-actions', level: 'N4', block: 'practice-n4-minna-14' },
+};
+const deepPracticeLabels = {
+  start: 'Открыть углублённую практику', resume: 'Продолжить практику по теме', test: 'К итоговой проверке',
+  more: 'Ещё задания по теме', review: 'Повторить знакомые ситуации',
+};
+const deepPracticeActions = {
+  intro: ['start'], question: ['resume'], feedback: ['resume'], summary: ['test', 'more', 'review'],
+};
+const courseTextSkills = ['reading', 'writing'];
 const count = value => Number.isSafeInteger(value) && value >= 0;
 const hasText = value => typeof value === 'string' && Boolean(value.trim());
 
@@ -60,9 +72,11 @@ export function senseiSessionHref(budget) {
 export function preparationOrigin(value, acceptsBlock, budget, practicePage) {
   if (typeof value !== 'string' || value.length > 550) return null;
   const [path, query] = value.split('?');
-  if (['requests', 'wishes'].includes(practicePage) && path === '#/' + practicePage) {
-    const source = budget ?? readSenseiBudget(new URLSearchParams(query), 'session');
-    return withSenseiBudget(path, { ...source, step: undefined });
+  if (Object.hasOwn(deepPracticeLessons, practicePage) && path === '#/' + practicePage) {
+    const params = new URLSearchParams(query);
+    const source = { ...(budget ?? readSenseiBudget(params, 'session')), step: undefined };
+    const courseHref = deepPracticeCourseOrigin(practicePage, params.get('origin'), acceptsBlock, source);
+    return deepPracticeHref(practicePage, courseHref, source);
   }
   const block = /^#\/recovery-practice\/([a-z][a-z0-9-]+)$/u.exec(path)?.[1];
   if (!block || !acceptsBlock(block)) return null;
@@ -72,6 +86,25 @@ export function preparationOrigin(value, acceptsBlock, budget, practicePage) {
   if (input.get('purpose') === 'n4-entry') allowed.set('purpose', 'n4-entry');
   if (input.get('view') === 'example') allowed.set('view', 'example');
   return withSenseiBudget(path + (allowed.size ? '?' + allowed : ''), budget ?? readSenseiBudget(input, 'session'));
+}
+
+export function deepPracticeCourseOrigin(page, value, acceptsBlock, budget) {
+  if (!Object.hasOwn(deepPracticeLessons, page)) return null;
+  const { block } = deepPracticeLessons[page];
+  const origin = preparationOrigin(value, id =>
+    courseTextSkills.some(skill => id === block + '-' + skill) && acceptsBlock(id), budget);
+  if (!origin) return null;
+  const params = new URLSearchParams(origin.split('?')[1]);
+  return params.get('from') === 'course' && !params.has('purpose') && !params.has('view') ? origin : null;
+}
+
+function deepPracticeHref(page, courseHref, budget) {
+  const href = '#/' + page + (courseHref ? '?' + new URLSearchParams({ origin: courseHref }) : '');
+  return budget ? withSenseiBudget(href, { ...budget, step: undefined }) : href;
+}
+
+export function coursePracticeLink(href, escape, style = 'outline') {
+  return href ? `<a class="button ${style}" data-course-practice-continue href="${escape(href)}">Продолжить курс</a>` : '';
 }
 
 export function withSenseiBudget(href, budget) {
@@ -141,7 +174,7 @@ export function recordSenseiWork(profileId, budget, exerciseId) {
 }
 
 export function studyStep(step, course, budget) {
-  const { kind, limit, lessonId, exerciseId, skillId, blockId, topicId, level, action, purpose, preparation } = step;
+  const { kind, limit, lessonId, exerciseId, skillId, blockId, topicId, level, action, purpose, preparation, practice } = step;
   const link = (href, label) => ({ href: budget ? withSenseiBudget(href, budget) : href, label });
   const limited = Number.isSafeInteger(limit) && limit > 0;
   const batches = {
@@ -168,6 +201,14 @@ export function studyStep(step, course, budget) {
     const inCourse = action === 'course' || action === 'resume' || purpose === 'n4-entry';
     const origin = link(path + (inCourse ? '?from=course' : ''), purpose === 'n4-entry' ? 'Начать N4'
       : inCourse ? 'Продолжить курс' : action === 'variation' ? 'Дополнительное упражнение' : 'Открыть практику');
+    const page = practice?.page;
+    const pilot = Object.hasOwn(deepPracticeLessons, page) ? deepPracticeLessons[page] : null;
+    const validPhase = Object.hasOwn(deepPracticeActions, practice?.phase) && deepPracticeActions[practice.phase].includes(practice.action);
+    if (action === 'course' && !step.selected && !purpose && !preparation && pilot && pilot.topicId === topicId &&
+        level === pilot.level && courseTextSkills.includes(skillId) && blockId === pilot.block + '-' + skillId && validPhase) {
+      return { href: deepPracticeHref(page, origin.href, budget), label: deepPracticeLabels[practice.action],
+        practicePage: page, courseHref: origin.href };
+    }
     const phaseLabels = Object.hasOwn(preparationLabels, preparation?.phase) ? preparationLabels[preparation.phase] : null;
     if (action !== 'course' || skillId !== 'grammar' || !['N5', 'N4'].includes(level) ||
         !idPattern.test(topicId ?? '') || !phaseLabels || !Object.hasOwn(phaseLabels, preparation.action)) return origin;
@@ -243,8 +284,9 @@ function validatePlan(data, budget, course) {
     throw new Error('Сервер вернул неполный план занятия.');
   }
   const nextTitle = course.lessons.find(lesson => lesson.id === nextLesson?.id)?.title;
+  const suggested = nextRecovery && hasText(nextRecovery.title) ? studyStep(nextRecovery, course) : null;
   return { duration, minutes, steps, ending, nextAt, review, heavyQueue, nextTitle,
-    ...(nextRecovery && hasText(nextRecovery.title) && studyStep(nextRecovery, course)?.preparationTopicId && { nextRecovery }),
+    ...((suggested?.preparationTopicId || suggested?.practicePage) && { nextRecovery }),
     preparations: data.preparations, wishes: data.wishes, requests: data.requests,
     ...(data.optionalContrast?.kind === 'particle-practice' && {
       optionalContrast: { waiting: data.optionalContrast.waiting === true },
@@ -288,15 +330,16 @@ export function mountSenseiSession(root, { profileId, budget, request, escape, c
         step: crypto.randomUUID(), cost: first.minutes, item }) : null;
       const nextHref = action?.href;
       const returnBudget = { ...budget, duration, remaining: minutes, step: undefined };
-      const deferredPreparation = nextRecovery && nextRecovery.topicId !== action?.preparationTopicId
+      const deferredCourseAction = nextRecovery && nextRecovery.topicId !== action?.preparationTopicId &&
+        !(action?.practicePage && nextRecovery.blockId === first.blockId)
         ? studyStep(nextRecovery, course, returnBudget) : null;
-      const primaryPreparation = deferredPreparation && !first && !endingView.href;
+      const primaryDeferred = deferredCourseAction && !first && !endingView.href;
       const contrastHref = plan.optionalContrast && withSenseiBudget('#/particle-practice', {
         ...budget, duration, remaining: minutes, step: crypto.randomUUID(), cost: 2, item: 0 });
       root.innerHTML = `<section class="sensei-workspace-panel" aria-labelledby="sensei-session-duration-title">
         <h2 id="sensei-session-duration-title">Время на занятие</h2>
-        ${preparationLinks?.(plan.preparations, [action?.preparationTopicId, deferredPreparation?.preparationTopicId], returnBudget) ?? ''}
-        ${practicePanels?.(plan, escape, true, returnBudget) ?? ''}
+        ${preparationLinks?.(plan.preparations, [action?.preparationTopicId, deferredCourseAction?.preparationTopicId], returnBudget) ?? ''}
+        ${practicePanels?.(plan, escape, true, returnBudget, action?.practicePage ?? deferredCourseAction?.practicePage) ?? ''}
         ${contrastHref ? `<p><a class="text-link" href="${escape(contrastHref)}">${plan.optionalContrast.waiting
           ? 'Когда откроется проверка に и で' : 'Вернуться к практике に и で'}</a></p>` : ''}
         <div class="plan-durations" role="group" aria-labelledby="sensei-session-duration-title">
@@ -317,20 +360,23 @@ export function mountSenseiSession(root, { profileId, budget, request, escape, c
       <section class="plan-agenda" aria-labelledby="sensei-session-agenda-title">
         <h2 id="sensei-session-agenda-title">Шаги занятия</h2>
         ${steps.length ? `<ol class="plan-steps">${steps.map((step, index) => `<li data-kind="${escape(step.kind)}">
-          <div class="plan-step-top"><h3>${escape(step.title)}</h3><span>${index === 0 && action.preparationTopicId ? 'Грамматика · ' : ''}${step.minutes} мин</span></div>
+          <div class="plan-step-top"><h3>${escape(step.title)}</h3><span>${index === 0 && (action.preparationTopicId || action.practicePage)
+            ? (action.preparationTopicId ? 'Грамматика · ' : 'Блок курса · ') : ''}${step.minutes} мин</span></div>
           <p>${escape(step.reason)}</p>
-          ${index === 0 ? `<a class="button primary" href="${escape(nextHref)}" data-sensei-session-next>${escape(action.label)}</a>` : ''}
+          ${index === 0 ? `<a class="button primary" href="${escape(nextHref)}" data-sensei-session-next>${escape(action.label)}</a>
+            ${coursePracticeLink(action.courseHref, escape)}` : ''}
         </li>`).join('')}</ol>` : `<p data-sensei-session-empty>${escape(endingView.text)}</p>
           ${date ? `<p>Ближайший срок повторения — ${escape(date)}.</p>` : ''}
           ${endingView.href ? `<div class="actions"><a class="button primary" href="${escape(nextHref ?? endingView.href)}"
             ${nextHref ? 'data-sensei-session-next' : ''}>${escape(endingView.label)}</a></div>` : ''}`}
         ${steps.length && isStudyRouteNotice(ending) ? `<p>${escape(endingView.text)}
           <a class="text-link" href="${escape(endingView.href)}">${escape(endingView.label)}</a></p>` : ''}
-        ${deferredPreparation ? `<p>${escape(nextRecovery.title)}</p>
-          <a class="button ${primaryPreparation ? 'primary' : 'outline'}" href="${escape(deferredPreparation.href)}"
-            ${primaryPreparation ? 'data-sensei-session-next' : ''}>${escape(deferredPreparation.label)}</a>` : ''}
+        ${deferredCourseAction ? `<p>${escape(nextRecovery.title)}</p>
+          <a class="button ${primaryDeferred ? 'primary' : 'outline'}" href="${escape(deferredCourseAction.href)}"
+            ${primaryDeferred ? 'data-sensei-session-next' : ''}>${escape(deferredCourseAction.label)}</a>
+          ${coursePracticeLink(deferredCourseAction.courseHref, escape)}` : ''}
         ${nextTitle ? `<p class="meta">Следующая тема курса — «${escape(nextTitle)}».</p>` : ''}
-        <div class="actions"><a class="button ${first || endingView.href || primaryPreparation ? 'outline' : 'primary'}"
+        <div class="actions"><a class="button ${first || endingView.href || primaryDeferred ? 'outline' : 'primary'}"
           href="${escape(finish)}">Завершить занятие</a>
           <a class="text-link" href="#/">Выбрать урок</a></div>
       </section>`;

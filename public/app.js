@@ -26,7 +26,7 @@ import { mountSenseiWorkspace } from './sensei-workspace.js';
 import { mountTutorHybrid } from './tutor-hybrid.js';
 import { mountSenseiRepair } from './sensei-repair.js';
 import { mountSenseiSession, preparationOrigin, readSenseiBudget, recordSenseiWork, senseiBalance, senseiSessionHref,
-  isStudyRouteNotice, studyEnding, studyStep, withSenseiBudget } from './sensei-session.js';
+  coursePracticeLink, deepPracticeCourseOrigin, isStudyRouteNotice, studyEnding, studyStep, withSenseiBudget } from './sensei-session.js';
 import { mountPhonetics, validPhoneticsId } from './phonetics.js';
 import { cardTypes, cardDirections, cardDetailFields, cardLevels } from './card-format.js';
 import { applyCardFilter, cardFilterControls, collectionControls, readCardFilter } from './card-collection-view.js';
@@ -618,11 +618,12 @@ function homeStep() {
     : { href: lessonLink(next), label: 'Продолжить маршрут' };
 }
 
-function homeStepButton({ href, label, description, followUp, wishes, requests, preparations, preparationTopicId }) {
+function homeStepButton({ href, label, description, followUp, wishes, requests, preparations, preparationTopicId, practicePage, courseHref }) {
   return button(escape(href), `${escape(label)} <span aria-hidden="true">→</span>`) +
+    coursePracticeLink(courseHref, escape, 'light-outline') +
     (description ? `<p class="meta">${escape(description)}
       ${followUp ? `<a class="text-link" href="${escape(followUp.href)}">${escape(followUp.label)}</a>` : ''}</p>` : '') +
-    preparationLinks(preparations, [preparationTopicId]) + practicePanels({ wishes, requests }, escape);
+    preparationLinks(preparations, [preparationTopicId]) + practicePanels({ wishes, requests }, escape, false, undefined, practicePage);
 }
 
 function applyHomeProgress(data) {
@@ -1167,7 +1168,8 @@ async function loadN5Workload(active) {
 function planStepLink(action, primary = false) {
   const style = primary ? 'primary' : 'outline';
   const primaryAttr = primary ? ' data-today-primary' : '';
-  return action ? `<a class="button ${style}" href="${escape(action.href)}"${primaryAttr}>${escape(action.label)}</a>` : '';
+  return action ? `<a class="button ${style}" href="${escape(action.href)}"${primaryAttr}>${escape(action.label)}</a>
+    ${coursePracticeLink(action.courseHref, escape)}` : '';
 }
 
 function planContent(active) {
@@ -1184,9 +1186,10 @@ function planContent(active) {
     ? studyEnding(ending, course) : null;
   const optionalCards = today && active.data.optionalCards && studyStep(active.data.optionalCards, course);
   const firstAction = steps[0] && studyStep(steps[0], course);
-  const duplicateRecovery = firstAction?.preparationTopicId && nextRecovery?.blockId === steps[0].blockId;
+  const duplicateRecovery = (firstAction?.preparationTopicId || firstAction?.practicePage) && nextRecovery?.blockId === steps[0].blockId;
   const recoveryLink = today && nextRecovery && !duplicateRecovery ? studyStep(nextRecovery, course) : null;
-  const primaryRecovery = !steps.length && Boolean(recoveryLink?.preparationTopicId);
+  const recoveryHasOwnPage = recoveryLink?.preparationTopicId || recoveryLink?.practicePage;
+  const primaryRecovery = !steps.length && Boolean(recoveryHasOwnPage);
   const evolving = steps.some(step => ['foundations', 'diagnostic', 'recovery-check', 'recovery-practice', 'particle-practice'].includes(step.kind));
   return `${today ? '' : `<section class="plan-budget" aria-labelledby="plan-budget-title">
     <h2 id="plan-budget-title">Время на занятие</h2>
@@ -1205,7 +1208,7 @@ function planContent(active) {
       const action = index === 0 ? firstAction : today ? null : studyStep(step, course);
       return `<li data-kind="${escape(step.kind)}">
       <div class="plan-step-top"><h3>${escape(step.title)}</h3><div class="plan-step-meta">
-        <span>${action?.preparationTopicId ? 'Грамматика · ' : ''}${format(step.minutes)} мин</span>
+        <span>${action?.preparationTopicId ? 'Грамматика · ' : action?.practicePage ? 'Блок курса · ' : ''}${format(step.minutes)} мин</span>
         ${step.limit ? `<span>${step.kind === 'cards' ? 'Карточек' : 'Заданий'} ${format(step.limit)}</span>` : ''}
       </div></div>
       <p>${escape(step.reason)}</p>
@@ -1222,8 +1225,8 @@ function planContent(active) {
     ${optionalCards ? `<p><a class="text-link" href="${escape(optionalCards.href)}">Дополнительно · Новые карточки (${format(active.data.optionalCards.limit)})</a></p>` : ''}
   </section>
   ${today ? preparationLinks(active.data.preparations, [firstAction?.preparationTopicId, recoveryLink?.preparationTopicId]) +
-    practicePanels(active.data, escape) : ''}
-  ${recoveryLink ? recoveryLink.preparationTopicId
+    practicePanels(active.data, escape, false, undefined, firstAction?.practicePage ?? recoveryLink?.practicePage) : ''}
+  ${recoveryLink ? recoveryHasOwnPage
     ? `<div id="today-next-recovery"><p>Следующая тема · ${cardText(nextRecovery.title)}</p>${planStepLink(recoveryLink, primaryRecovery)}</div>`
     : `<p id="today-next-recovery">Следующий шаг <a class="text-link" href="${escape(recoveryLink.href)}">${cardText(nextRecovery.title)}</a></p>` : ''}
   ${today && nextLesson ? `<p id="today-next-lesson">Следующая тема <a class="text-link" href="${escape(lessonLink(nextLesson))}">${cardText(nextLesson.title)}</a></p>` : ''}
@@ -2062,8 +2065,9 @@ function preparationLinks(items, hiddenTopics = [], budget) {
 }
 
 function wishesPage(title = 'Желания и цель движения') {
-  return `${route.sessionBudget ? '' : '<a class="text-link back" href="#/recovery">К восстановлению</a>'}
+  return `${route.sessionBudget || route.courseHref ? '' : '<a class="text-link back" href="#/recovery">К восстановлению</a>'}
     <header class="page-heading"><h1 tabindex="-1">${escape(title)}</h1></header>
+    ${route.courseHref ? `<div class="actions">${coursePracticeLink(route.courseHref, escape)}</div>` : ''}
     <section id="wishes" class="lesson-route-panel" aria-label="Практика по теме"><p role="status">Загружаем занятие…</p></section>`;
 }
 
@@ -2250,7 +2254,13 @@ function readRoute() {
       }
     }
   }
-  if (['progress', 'plan', 'today', 'review', 'cards', 'sensei', 'particle-practice', 'wishes', 'requests'].includes(page)) return { page };
+  if (page === 'wishes' || page === 'requests') {
+    const topicId = page === 'requests' ? requestsTopicId : wishesTopicId;
+    const topic = lessonTopics.get(topicId);
+    const origin = path === '#/' + page && location.hash.length <= 550 ? params.get('origin') : null;
+    return { page, courseHref: deepPracticeCourseOrigin(page, origin, block => topic?.blocks?.includes(block)) };
+  }
+  if (['progress', 'plan', 'today', 'review', 'cards', 'sensei', 'particle-practice'].includes(page)) return { page };
   return { page: 'home' };
 }
 
@@ -2541,11 +2551,17 @@ function render(focus = true) {
       sessionContext: () => attemptContext, refreshSession: loadAppSession,
     });
   }
-  if (page === 'wishes' || page === 'requests') closeWishes = mountWishes(main.querySelector('#wishes'), {
-    topicId: page === 'requests' ? requestsTopicId : wishesTopicId,
-    budget: sessionBudget && senseiBalance(sessionProfile, sessionBudget),
-    profileId: sessionProfile, sessionContext: () => attemptContext, refreshSession: loadAppSession, request, escape,
-  });
+  if (page === 'wishes' || page === 'requests') {
+    const topicId = page === 'requests' ? requestsTopicId : wishesTopicId;
+    const budget = sessionBudget && senseiBalance(sessionProfile, sessionBudget);
+    const topic = lessonTopics.get(topicId);
+    closeWishes = mountWishes(main.querySelector('#wishes'), {
+      topicId, budget,
+      preparationReturn: route.courseHref
+        ? preparationOrigin(location.hash, block => topic?.blocks?.includes(block), budget, page) : undefined,
+      profileId: sessionProfile, sessionContext: () => attemptContext, refreshSession: loadAppSession, request, escape,
+    });
+  }
   if (foundationsView) void loadFoundations(foundationsView);
   if (coverageView) {
     resetCoverageLocal(coverageView);

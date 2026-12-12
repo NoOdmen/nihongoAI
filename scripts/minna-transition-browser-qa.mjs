@@ -22,6 +22,7 @@ const purpose = 'n4-entry';
 const homePath = 'study-plan?mode=today&home=1';
 const recoveryPanel = page => page.locator('#recovery-workspace .recovery-panel');
 const practicePanel = page => page.locator('#recovery-practice-workspace');
+const deepPracticePanel = page => page.locator('#wishes');
 const preparationPanel = page => page.locator('#lesson-preparation');
 const preparationAction = (page, action) => preparationPanel(page).locator(`[data-preparation-action="${action}"]`);
 const submitCheck = page => recoveryPanel(page).locator('[data-recovery-form="answer"] button[type="submit"]');
@@ -148,6 +149,27 @@ async function assertPreparationStep(original, phase, action) {
   assert.deepEqual(coordinates(step), coordinates(original));
   assert.deepEqual(step.preparation, { phase, action });
   return step;
+}
+
+async function assertDeepPracticeStep(block, pageId, action, phase) {
+  const { steps: [step] } = await api(homePath);
+  assert.ok(step, block.id);
+  assert.deepEqual([step.kind, step.action, step.blockId, step.skillId, step.topicId],
+    ['recovery-practice', 'course', block.id, block.skillId, block.topicId]);
+  assert.equal(step.preparation, undefined);
+  assert.deepEqual(step.practice, { page: pageId, action, phase });
+}
+
+function originalPracticeLink(href, pageId, blockId) {
+  const [path, query] = href.split('?');
+  assert.equal(path, '#/' + pageId);
+  const origin = new URLSearchParams(query).get('origin');
+  assert.ok(origin, href);
+  const [originPath, originQuery] = origin.split('?');
+  const params = new URLSearchParams(originQuery);
+  assert.equal(originPath, practiceHash(blockId).split('?')[0]);
+  assert.equal(params.get('from'), 'course');
+  return { origin, params };
 }
 
 async function fillAnswer(area, question, answer = question.answers[0]) {
@@ -299,6 +321,7 @@ try {
   assert.equal(resumedPractice.attemptRevision, previous.attemptRevision);
   assert.deepEqual(resumedPractice.feedback, previous.feedback);
   await answerPracticeInBrowser(mobile, grammar13);
+  await assertDeepPracticeStep(lessonBlocks[1], 'wishes', 'start', 'intro');
   for (const block of lessonBlocks.slice(1)) {
     const { steps: [step] } = await api(homePath);
     assert.deepEqual([step?.kind, step?.topicId, step?.blockId], ['recovery-practice', lesson13, block.id]);
@@ -466,6 +489,92 @@ try {
   await (await homeAction(desktop, grammarHref)).click();
   await answerPracticeInBrowser(desktop, n4Block);
 
+  const lesson14Blocks = routeFor(n4Step.topicId);
+  const reading14 = lesson14Blocks[1];
+  assert.equal(reading14.skillId, 'reading');
+  await assertDeepPracticeStep(reading14, 'requests', 'start', 'intro');
+  const readingHref = practiceHash(reading14.id);
+  const readingBefore = await api(practicePath(reading14.id));
+  assert.equal(readingBefore.feedback, null);
+  const beforeDeepPractice = await api('progress/export');
+  const deepHref = '#/requests?' + new URLSearchParams({ origin: readingHref });
+  const grammarNext = practicePanel(desktop).locator('a.button.primary');
+  assert.equal(await grammarNext.getAttribute('href'), deepHref);
+  await practicePanel(desktop).locator('a.button.outline[href="' + readingHref + '"]').waitFor();
+  await grammarNext.click();
+  await deepPracticePanel(desktop).locator('[data-wishes-action="start"]').waitFor();
+  assert.equal(new URL(desktop.url()).hash, deepHref);
+  const startDeepPractice = await homeAction(desktop, deepHref);
+  const alternateReading = desktop.locator('#home-next-step [data-course-practice-continue]');
+  await alternateReading.waitFor();
+  assert.equal(await alternateReading.getAttribute('href'), readingHref);
+  await startDeepPractice.click();
+  const startRequests = deepPracticePanel(desktop).locator('[data-wishes-action="start"]');
+  await startRequests.waitFor();
+  assert.equal(new URL(desktop.url()).hash, deepHref);
+  await assertDeepPracticeStep(reading14, 'requests', 'start', 'intro');
+  assert.deepEqual(await api('progress/export'), beforeDeepPractice);
+
+  const issued = waitForPost(desktop, 'requests', 'start');
+  await startRequests.click();
+  const openRequests = await issued;
+  assert.equal(openRequests.status(), 200);
+  const pending = await openRequests.json();
+  assert.equal(pending.step, 'question');
+  assert.match(pending.question.id, /^requests-intro-/u);
+  await assertText(deepPracticePanel(desktop).locator('#wishes-prompt'), pending.question.prompt);
+  await assertDeepPracticeStep(reading14, 'requests', 'resume', 'question');
+  const beforeDeepHandoff = await api('progress/export');
+  for (const section of ['attempts', 'recovery', 'recoveryPractice', 'recoveryTransfers']) {
+    assert.deepEqual(beforeDeepHandoff[section], beforeDeepPractice[section], section);
+  }
+
+  await mobile.goto(server.url + '/#/sensei/session?minutes=20&remaining=7');
+  const resumeRequests = mobile.locator('[data-sensei-session-next][href^="#/requests?"]');
+  await mobileLayout(mobile, resumeRequests);
+  const sessionParams = new URLSearchParams(new URL(mobile.url()).hash.split('?')[1]);
+  assert.deepEqual([sessionParams.get('minutes'), sessionParams.get('remaining')], ['20', '7']);
+  assert.ok(sessionParams.get('run'));
+  const deepResumeHref = await resumeRequests.getAttribute('href');
+  const { origin, params: originBudget } = originalPracticeLink(deepResumeHref, 'requests', reading14.id);
+  assert.deepEqual([originBudget.get('session'), originBudget.get('remaining'), originBudget.get('run')],
+    ['20', '7', sessionParams.get('run')]);
+  const deepParams = new URLSearchParams(deepResumeHref.split('?')[1]);
+  for (const key of ['session', 'remaining', 'run', 'start']) assert.equal(deepParams.get(key), originBudget.get(key), key);
+  for (const key of ['step', 'cost', 'item']) {
+    assert.ok(originBudget.has(key), key);
+    assert.equal(deepParams.has(key), false, key);
+  }
+  const resumedRequests = mobile.waitForResponse(response => response.request().method() === 'GET' &&
+    response.url() === server.url + '/api/requests');
+  await resumeRequests.tap();
+  const requestsPanel = deepPracticePanel(mobile);
+  await assertText(requestsPanel.locator('#wishes-prompt'), pending.question.prompt);
+  assert.equal(new URL(mobile.url()).hash, deepResumeHref);
+  const requestsOnMobile = await resumedRequests;
+  assert.equal(requestsOnMobile.status(), 200);
+  assert.deepEqual(questionPosition(await requestsOnMobile.json()), questionPosition(pending));
+
+  const returnToReading = mobile.locator('[data-course-practice-continue]')
+    .and(mobile.getByRole('link', { name: 'Продолжить курс', exact: true }));
+  await mobileLayout(mobile, returnToReading);
+  assert.equal(await returnToReading.getAttribute('href'), origin);
+  await returnToReading.tap();
+  await assertText(practicePanel(mobile).locator('#recovery-practice-title'), reading14.title);
+  assert.equal(new URL(mobile.url()).hash, origin);
+  const backToSession = mobile.locator('[data-sensei-session-back]');
+  await backToSession.waitFor();
+  const returnParams = new URLSearchParams((await backToSession.getAttribute('href')).split('?')[1]);
+  assert.deepEqual([returnParams.get('minutes'), returnParams.get('remaining'), returnParams.get('run')],
+    ['20', '7', sessionParams.get('run')]);
+  await practicePanel(mobile).locator('[data-practice-action="start"]').tap();
+  await assertText(practicePanel(mobile).locator('#recovery-practice-prompt'), reading14.exercise.prompt);
+  assert.deepEqual(await api(practicePath(reading14.id)), readingBefore);
+  assert.deepEqual(await api('progress/export'), beforeDeepHandoff);
+  assert.deepEqual(questionPosition(await api('requests')), questionPosition(pending));
+  console.log('После грамматики урока 14 очередь открыла #/requests. Телефон продолжил тот же вопрос. Возврат к чтению сохранил бюджет Sensei и не дал зачёта.');
+
+  await desktop.goto(server.url + '/' + grammarHref);
   const n4Scope = { skillId: n4Step.skillId, level: n4Step.level, topicId: n4Step.topicId };
   await practicePanel(desktop).locator('a[href="' + checkHash(n4Scope) + '"]').click();
   await desktopPanel.locator('[data-recovery-form="target"] button[type="submit"]').click();
@@ -495,7 +604,6 @@ try {
   }
   assert.equal(probe.step, 'complete');
 
-  const lesson14Blocks = routeFor(n4Step.topicId);
   const listening14 = lesson14Blocks.at(-1);
   assert.equal(listening14.skillId, 'listening');
   for (const block of lesson14Blocks.slice(1, -1)) {
@@ -505,10 +613,10 @@ try {
   const [grammar15] = routeFor('n4-permission-and-state');
   assert.equal(grammar15.skillId, 'grammar');
   // A separate practice still in progress must not bypass the next lesson's preparation.
-  const { profileId: deepProfile, version, attemptContext, revision } = await api('requests');
-  const pending = await api('requests', { action: 'start', profileId: deepProfile, version,
-    attemptContext, revision, requestId: randomUUID() });
-  assert.equal(pending.step, 'question');
+  assert.deepEqual(questionPosition(await api('requests')), questionPosition(pending));
+  const { steps: [mediaStep] } = await api(homePath);
+  assert.equal(mediaStep.blockId, listening14.id);
+  assert.equal(mediaStep.practice, undefined);
   const beforeMedia = await api('progress/export');
   const listeningView = await api(practicePath(listening14.id));
   const preparationBeforeMedia = await api(preparationPath(grammar15.topicId));

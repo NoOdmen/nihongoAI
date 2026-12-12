@@ -4,7 +4,7 @@ import { mkdtemp, mkdir, readFile, readdir, rm, symlink, writeFile } from 'node:
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import test from 'node:test';
-import { collectChangedPaths, nodeFailureLocations, pythonTestReport, selectCheckpoint } from '../scripts/checkpoint.mjs';
+import { runChecks, collectChangedPaths, nodeFailureLocations, pythonTestReport, selectCheckpoint } from '../scripts/checkpoint.mjs';
 
 const runner = resolve(import.meta.dirname, '../scripts/checkpoint.mjs');
 
@@ -290,5 +290,31 @@ test('CLI пишет координату реального сбоя spec бе�
     const log = await readFile(join(directory, name), 'utf8');
     assert.match(log, /Не пройдены · tests\/course\.test\.mjs:2:1/u);
     assert.doesNotMatch(log, new RegExp(marker));
+  }
+});
+
+test('checkpoint overlaps verify with Python only after preflight and waits for both', async () => {
+  const checks = ['git', 'scripts/verify.mjs', 'version', 'anki', 'word'].map(name => ({ args: [name] }));
+  const events = [];
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  const result = await runChecks(checks, async ({ args: [name] }) => {
+    events.push(name);
+    if (name === 'scripts/verify.mjs') {
+      await gate;
+      events.push('finished');
+    }
+    if (name === 'anki') release();
+    return name !== 'anki';
+  }, true);
+  assert.equal(result, false);
+  assert.deepEqual(events, ['git', 'scripts/verify.mjs', 'version', 'anki', 'finished']);
+  for (const [parallel, fail] of [[true, 'git'], [false, 'scripts/verify.mjs']]) {
+    const seen = [];
+    assert.equal(await runChecks(checks, async check => {
+      seen.push(check.args[0]);
+      return check.args[0] !== fail;
+    }, parallel), false);
+    assert.deepEqual(seen, fail === 'git' ? ['git'] : ['git', 'scripts/verify.mjs']);
   }
 });

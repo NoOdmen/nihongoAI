@@ -96,6 +96,16 @@ test('Итоговый зачёт, отложенная проверка, исч
   }
 });
 
+test('До первой проверки незакрытая цель возвращает к свежим заданиям без вечного повтора', () => {
+  for (const lesson of lessons) {
+    const { step, progress, options } = boundary(lesson);
+    const practiceFor = actions => () => progress('summary', actions, { stats: { passed: false, finalPassed: false } });
+    const retry = withCoursePractice(step, { ...options, practiceFor: practiceFor(['more', 'review']) });
+    assert.equal(retry.practice.action, 'more');
+    assert.equal(withCoursePractice(step, { ...options, practiceFor: practiceFor(['review']) }), step);
+  }
+});
+
 test('В плане сохраняются назначенные повторения, а короткий сеанс сохраняет цель чтения', () => {
   const { step, options } = boundary(lessons[1]);
   const decorated = withCoursePractice(step, options);

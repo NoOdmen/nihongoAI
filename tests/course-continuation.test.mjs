@@ -114,6 +114,58 @@ test('После вводного курса план следует Minna до 
     const { attempts, recovery, recoveryPractice, recoveryTransfers } = await request('progress/export');
     return { attempts, recovery, recoveryPractice, recoveryTransfers };
   }
+  async function completePractice(page, step) {
+    const expected = { page, action: 'start', phase: 'intro' };
+    assert.deepEqual(step.practice, expected);
+    const assertStep = async (action, phase) => {
+      const current = await todayStep();
+      assert.equal(current.blockId, step.blockId);
+      assert.deepEqual(current.practice, action ? { page, action, phase } : undefined);
+    };
+    const before = await courseEvidence();
+    const items = (await Promise.all(['start', 'core', 'application', 'assessment'].map(async name =>
+      JSON.parse(await readFile(join(knowledge, page + '-' + name + '.json'), 'utf8')).items))).flat();
+    const bank = new Map(items.map(item => [item.id, item]));
+    let view = await request(page);
+    const act = async (action, details) => {
+      const { attemptContext, profileId, version, revision } = view;
+      view = await request(page, { profileId, attemptContext, version, revision, requestId: randomUUID(), action, ...details });
+    };
+    const seen = new Set();
+    for (const phase of ['start', 'test']) {
+      await act(phase);
+      await assertStep('resume', 'question');
+      while (view.step === 'question') {
+        const item = bank.get(view.question.id);
+        assert.ok(!seen.has(item.id));
+        seen.add(item.id);
+        assert.equal(item.section === 'final', phase === 'test');
+        if (item.kind === 'speak') await act('reveal');
+        else await act('answer', { questionId: item.id, answer: item.answers[0] });
+        if (phase === 'test') {
+          assert.equal(view.help, undefined);
+          assert.equal(view.feedback, undefined);
+        } else {
+          assert.equal(view.step, 'feedback');
+          if (seen.size === 1) await assertStep('resume', 'feedback');
+          await act('next');
+        }
+      }
+      assert.equal(view.step, 'summary');
+      assert.equal(view.stats.mastered, false);
+      if (phase === 'start') {
+        assert.equal(seen.size, 24);
+        await assertStep('test', 'summary');
+      }
+    }
+    assert.equal(view.stats.finalPassed, true);
+    assert.ok(view.dueAt);
+    assert.equal(seen.size, 33);
+    // Waiting for the delayed check must not hold back the original reading lesson.
+    await assertStep();
+    assert.deepEqual(await courseEvidence(), before);
+  }
+
   async function skipPreparation(step) {
     const { preparation, ...grammar } = step;
     assert.equal(grammar.kind, 'recovery-practice');
@@ -197,6 +249,8 @@ test('После вводного курса план следует Minna до 
     assert.equal(courseTopicPosition(step.topicId)?.kind, 'goal');
     order.add(step.topicId);
     if (previous?.route.next) assert.equal(previous.route.next.id, step.blockId);
+    if (step.topicId === wishesTopic && step.skillId === 'reading') await completePractice('wishes', step);
+    else assert.equal(step.practice, undefined);
     const path = 'recovery-practice?block=' + step.blockId;
     if (step.topicId === wishesTopic && step.skillId === 'grammar') {
       const before = await courseEvidence();
@@ -416,6 +470,7 @@ test('После вводного курса план следует Minna до 
   const n4Reading = await assertPlan('recovery-practice', 'reading', 'course', null);
   assert.equal(n4Reading.topicId, next.topicId);
   assert.equal(n4Reading.level, 'N4');
+  await completePractice('requests', n4Reading);
   const afterN4 = await request('progress/export');
   assert.deepEqual(afterN4.recoveryPractice.attempts.filter(isN5Practice), beforeN4.recoveryPractice.attempts);
   assert.deepEqual(afterN4.recovery, beforeN4.recovery);
@@ -435,7 +490,7 @@ test('После вводного курса план следует Minna до 
   assert.deepEqual(media.route.skip.step.preparation, nextTopic.preparation);
   assert.equal(assertPreparationLink(media.route.skip.step), coursePracticeHref(nextTopic));
 
-  for (const topicId of ['n4-permission-and-state', 'n4-sequences-and-descriptions', obligationsTopic, 'n4-abilities-and-hobbies']) {
+  for (const topicId of ['n4-permission-and-state', 'n4-sequences-and-descriptions', obligationsTopic, 'n4-abilities-and-hobbies', 'n4-experience-and-changes']) {
     const steps = coursePracticeRoute({ topic: bank.topics.get(topicId), voiceAvailable: false,
       written: checks.get(topicId).requiredBlocks, byTopicSkill: practice.byTopicSkill }).steps;
     assert.equal(steps[0].skillId, 'grammar');
@@ -474,7 +529,11 @@ test('После вводного курса план следует Minna до 
   }
   const gap = await request('study-plan?mode=today&home=1');
   assert.equal(gap.ending.status, 'course-gap');
-  assert.equal(gap.ending.minna.lesson, 19);
+  assert.equal(gap.ending.minna.lesson, 20);
+  assert.match(gap.ending.reason, /обычным формам/u);
+  const oldPlans = await request('recovery?skill=grammar&level=N4&topic=n4-plain-forms-and-plans');
+  assert.equal(oldPlans.target.id, 'n4-plain-forms-and-plans');
+  assert.ok(oldPlans.target.remaining > 0);
   assert.equal(gap.nextRecovery, undefined);
   assert.deepEqual((await request('progress/export')).recovery, beforeN4.recovery);
 
