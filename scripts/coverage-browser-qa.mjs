@@ -124,6 +124,40 @@ try {
     if (sourceUrls.has(request.url())) externalRequests.push(request.url());
   };
   page.context().on('request', observeExternal);
+  const directions = practices.find(item => item.id === 'tufs-listen-to-the-campus-directions');
+  await page.goto(server.url + '/#/library');
+  await page.locator('main').getByRole('link', { name: 'Материалы курса', exact: true }).press('Enter');
+  await heading('Материалы курса').waitFor();
+  assert.equal(await page.locator('nav a[href="#/library"]').getAttribute('aria-current'), 'page');
+  for (const { id } of publishedLevels) {
+    await levels().getByRole('link', { name: id, exact: true }).press('Enter');
+    await page.waitForURL(server.url + '/#/library/course-materials?level=' + id);
+    await levels().locator('[aria-current="page"]').getByText(id, { exact: true }).waitFor();
+    await coverage().locator('#coverage-results h2').waitFor();
+    const catalogIds = await coverage().locator('[data-coverage-external-practice]')
+      .evaluateAll(entries => entries.map(entry => entry.dataset.coverageExternalPractice));
+    const expectedIds = practices.filter(item => levelByTopic.get(item.topicId) === id).map(item => item.id);
+    assert.deepEqual(catalogIds.sort(), expectedIds.sort());
+    if (!expectedIds.length) await coverage().getByText(`Для уровня ${id} пока нет внешних заданий.`).waitFor();
+  }
+  await page.reload();
+  await heading('Материалы курса').waitFor();
+  assert.equal(await levels().getByRole('link', { name: 'N1', exact: true }).getAttribute('aria-current'), 'page');
+  await levels().getByRole('link', { name: 'N5', exact: true }).press('Enter');
+  await page.waitForURL(server.url + '/#/library/course-materials?level=N5');
+  const directionsTopic = coverage().locator(`[data-coverage-topic="${directions.topicId}"]`);
+  const directionsTask = directionsTopic.locator(`[data-coverage-external-practice="${directions.id}"]`);
+  await directionsTask.locator('summary').first().press('Enter');
+  await directionsTask.getByRole('link', { name: directions.sources[0].title, exact: true }).waitFor();
+  await directionsTask.getByText('Сверить вывод', { exact: true }).press('Enter');
+  await directionsTask.getByText(directions.selfCheck[0], { exact: true }).waitFor();
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true);
+  await directionsTopic.getByRole('link', { name: 'Открыть тему в карте программы' }).press('Enter');
+  await heading('Карта программы').waitFor();
+  const topicHeading = directionsTopic.locator('h3');
+  await topicHeading.waitFor();
+  await page.waitForFunction(element => document.activeElement === element, await topicHeading.elementHandle());
+  assert.deepEqual(externalRequests, []);
   for (const practice of practices) {
     const level = levelByTopic.get(practice.topicId);
     await page.goto(server.url + '/#/coverage?level=' + level + '&topic=' + practice.topicId);
@@ -145,7 +179,7 @@ try {
   }
   assert.deepEqual(externalRequests, []);
   const openedSources = [];
-  for (const practice of [practices.at(-1), practices.find(item => item.id === 'minna-first-meeting-listening')]) {
+  for (const practice of [practices.at(-1), practices.find(item => item.id === 'minna-first-meeting-listening'), directions]) {
     const level = levelByTopic.get(practice.topicId);
     await page.goto(server.url + '/#/coverage?level=' + level + '&topic=' + practice.topicId);
     const task = coverage().locator(`[data-coverage-external-practice="${practice.id}"]`);

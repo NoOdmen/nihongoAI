@@ -109,6 +109,18 @@
 
 Курс открывает оригинал у поставщика и показывает авторское задание с самопроверкой в приложении. У TUFS предусмотрены прямые ссылки с указанием источника. У Irodori действуют условия сайта Japan Foundation. [Правила TUFS](https://www.coelang.tufs.ac.jp/m/info.html) · [Условия Irodori](https://www.irodori.jpf.go.jp/en/privacy.html).
 
+### Видеодиалоги для тем Minna 7–10 и 12
+
+| Источник и издание | Точная позиция и учебная роль | Доступность |
+| --- | --- | --- |
+| TUFS言語モジュール, Токийский университет иностранных языков, веб-издание 日本語会話モジュール | N5, тема 7. Модуль 06, передача сувенира и ответ получателя. | [Ролик и реплики](https://www.coelang.tufs.ac.jp/mt/ja/dmod/class/ja_06.html). |
+| Marugoto Plus, Starter A1, The Japan Foundation Japanese-Language Institute, Kansai, английская версия сайта | N5, тема 8. Урок 8, Can-do 21, ролик Practice. Описание дома и знакомство с помещениями. | [Ролик с переключаемыми субтитрами](https://a1.marugotoweb.jp/en/can-do21.php). |
+| TUFS言語モジュール, веб-издание 日本語会話モジュール | N5, тема 9. Модуль 19, предпочтения собеседников о фильмах. | [Ролик и реплики](https://www.coelang.tufs.ac.jp/mt/ja/dmod/class/ja_19.html). |
+| TUFS言語モジュール, веб-издание 日本語会話モジュール | N5, тема 10. Модуль 16, этаж, соседнее помещение и путь до кассы. | [Ролик и реплики](https://www.coelang.tufs.ac.jp/mt/ja/dmod/class/ja_16.html). |
+| TUFS言語モジュール, веб-издание 日本語会話モジュール | N5, тема 12. Модуль 24, сравнение районов и выбор места. | [Ролик и реплики](https://www.coelang.tufs.ac.jp/mt/ja/dmod/class/ja_24.html). |
+
+Все пять позиций связываются с авторским заданием на слух и новой короткой устной ситуацией. Marugoto Plus разрешает ссылки на свои страницы и ограничивает воспроизведение материалов условиями сайта. TUFS — проект 東京外国語大学21世紀COEプログラム「言語運用を基盤とする言語情報学拠点」. Условия проекта предусматривают ссылку с атрибуцией и ограничивают рекламное и коммерческое использование. Ролики воспроизводятся у поставщиков. [Условия Marugoto Plus](https://marugotoweb.jp/en/site_policy.php) · [Условия TUFS](https://www.coelang.tufs.ac.jp/m/info.html).
+
 ## Словарь стартовых уроков
 
 Статьи написаны для авторского курса NihongoAI и ссылаются на видимые японские реплики, правила или текст задания. Чтение и формы `会う` сверены с OJAD Токийского университета. Употребление вежливых форм и формул обслуживания сверено по веб-примерам Japan Foundation. [OJAD](https://www.gavo.t.u-tokyo.ac.jp/ojad/search/index/display:print/textbook:8/section:4/order:name) · [Заказ в кафе](https://www.kyozai.jpf.go.jp/kyozai/material/KTS00140/ja/render.do) · [Примеры вежливых форм](https://www.kyozai.jpf.go.jp/kyozai/material/BMA00088/ja/render.do) · [Подтверждение просьбы](https://www.kyozai.jpf.go.jp/kyozai/material/BMA00018/ja/render.do).

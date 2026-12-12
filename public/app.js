@@ -184,7 +184,7 @@ function updateNav() {
       (page === 'today' && route.page === 'transfers') ||
       (page === 'cards' && route.page === 'candidates') ||
       (page === 'library' && ['library-notes', 'library-offline', 'library-written-reviews', 'library-reading-history', 'library-grammar', 'library-search',
-        'personal-lessons', 'personal-lessons-offline'].includes(route.page));
+        'library-course-materials', 'personal-lessons', 'personal-lessons-offline'].includes(route.page));
     const count = page === 'review' && state?.pending.length
       ? ` <span class="nav-count" aria-label="${state.pending.length} заданий">${state.pending.length}</span>`
       : '';
@@ -920,16 +920,24 @@ async function loadPlan(active, minutes) {
   renderPlan(active);
 }
 
-function coverageHref(level = coverageLevels[0]) {
-  return '#/coverage?' + new URLSearchParams({ level });
+function coverageHref(level = coverageLevels[0], topic) {
+  const params = new URLSearchParams({ level });
+  if (topic) params.set('topic', topic);
+  return '#/coverage?' + params;
+}
+
+function libraryCourseMaterialsHref(level = coverageLevels[0]) {
+  return '#/library/course-materials?' + new URLSearchParams({ level });
 }
 
 function coveragePage() {
-  return `<a class="back text-link" href="#/plan"><span aria-hidden="true">←</span> К плану занятия</a>
-    <header class="page-heading"><h1 tabindex="-1">Карта программы</h1></header>
+  const inLibrary = route.page === 'library-course-materials';
+  const levelHref = inLibrary ? libraryCourseMaterialsHref : coverageHref;
+  return `<a class="back text-link" href="${inLibrary ? '#/library' : '#/plan'}"><span aria-hidden="true">←</span> ${inLibrary ? 'В библиотеку' : 'К плану занятия'}</a>
+    <header class="page-heading"><h1 tabindex="-1">${inLibrary ? 'Материалы курса' : 'Карта программы'}</h1></header>
     <div id="coverage">
       <nav id="coverage-levels" aria-label="Уровни программы">
-        ${coverageLevels.map(level => `<a href="${coverageHref(level)}"${level === route.level ? ' aria-current="page"' : ''}>${level}</a>`).join('')}
+        ${coverageLevels.map(level => `<a href="${levelHref(level)}"${level === route.level ? ' aria-current="page"' : ''}>${level}</a>`).join('')}
       </nav>
       <p class="form-error" id="coverage-error" role="alert"></p>
       <div id="coverage-results"></div>
@@ -994,21 +1002,38 @@ function coverageTopic(topic, index) {
   </li>`;
 }
 
+function libraryCourseTopics(level) {
+  return (level?.topics ?? []).flatMap(topic => {
+    const skills = topic.skills.filter(skill => skill.externalPractice?.length);
+    if (!skills.length) return [];
+    return [`<li class="memory-card coverage-topic" data-coverage-topic="${escape(topic.id)}">
+      <h3>${cardText(topic.title)}</h3>
+      <a class="text-link" href="${escape(coverageHref(level.id, topic.id))}">Открыть тему в карте программы</a>
+      <ul class="coverage-skill-list">${skills.map(skill => `<li data-coverage-skill="${escape(skill.id)}">
+        <h4>${cardText(skill.title)}</h4>
+        <ul class="coverage-local-list">${skill.externalPractice.map(practice => `<li>${coverageExternalPractice(practice)}</li>`).join('')}</ul>
+      </li>`).join('')}</ul>
+    </li>`];
+  });
+}
+
 function renderCoverage(active) {
   if (coverageView !== active) return;
+  const inLibrary = active.page === 'library-course-materials';
   const output = main.querySelector('#coverage-results');
   const error = main.querySelector('#coverage-error');
   error.textContent = active.error;
   if (active.busy && !active.data) {
-    output.innerHTML = '<p role="status">Загружаем карту программы…</p>';
+    output.innerHTML = `<p role="status">${inLibrary ? 'Загружаем материалы курса…' : 'Загружаем карту программы…'}</p>`;
   } else if (active.data) {
     const level = active.data.levels.find(item => item.id === active.level);
+    const topics = inLibrary ? libraryCourseTopics(level) : (level?.topics ?? []).map(coverageTopic);
     output.innerHTML = `<p class="meta">Версия программы ${escape(active.data.courseVersion)}</p>
       <h2 tabindex="-1">${cardText(level?.title || active.level)}</h2>
-      ${level?.topics.length ? `<ul id="coverage-topics" class="coverage-topic-list">${level.topics.map(coverageTopic).join('')}</ul>` :
-        `<p class="coverage-gap">Для уровня ${active.level} пока нет проверенных тем.</p>`}`;
+      ${topics.length ? `<ul id="coverage-topics" class="coverage-topic-list">${topics.join('')}</ul>` :
+        `<p class="coverage-gap">Для уровня ${active.level} пока нет ${inLibrary ? 'внешних заданий' : 'проверенных тем'}.</p>`}`;
   } else {
-    output.innerHTML = '<button class="button outline" type="button" data-action="coverage-retry">Загрузить карту ещё раз</button>';
+    output.innerHTML = `<button class="button outline" type="button" data-action="coverage-retry">Загрузить ${inLibrary ? 'материалы' : 'карту'} ещё раз</button>`;
   }
   renderCoverageLocal(active);
 }
@@ -1025,7 +1050,9 @@ async function loadCoverage(active) {
     if (!controller.signal.aborted) active.data = data;
   } catch (error) {
     if (!controller.signal.aborted) {
-      active.error = error.status ? error.message : 'Не удалось загрузить карту программы. Попробуйте ещё раз.';
+      active.error = error.status ? error.message : active.page === 'library-course-materials'
+        ? 'Не удалось загрузить материалы курса. Попробуйте ещё раз.'
+        : 'Не удалось загрузить карту программы. Попробуйте ещё раз.';
     }
   } finally {
     if (!controller.signal.aborted) {
@@ -1086,6 +1113,7 @@ function renderCoverageLocal(active) {
 }
 
 function resetCoverageLocal(active) {
+  if (active.page !== 'coverage') return;
   active.local?.controller?.abort();
   active.local = { profileId: offline.profileId, links: [], hasMore: false, error: '', busy: false };
   renderCoverageLocal(active);
@@ -1093,7 +1121,7 @@ function resetCoverageLocal(active) {
 
 async function loadCoverageLocal(active, { append = false, focus = false } = {}) {
   const { local } = active;
-  if (!navigator.onLine || local.busy || typeof local.profileId !== 'string') return;
+  if (!navigator.onLine || !local || local.busy || typeof local.profileId !== 'string') return;
   const controller = new AbortController();
   const offset = append ? local.links.length : 0;
   const { profileId } = local;
@@ -1577,10 +1605,10 @@ function readRoute() {
   }
   if (page === 'transfers') return { page, unitId: id || '', limit };
   if (page === 'cards' && id === 'candidates') return { page: 'candidates' };
-  if (page === 'coverage') {
+  if (page === 'coverage' || (page === 'library' && id === 'course-materials')) {
     const level = params.get('level');
     const topic = params.get('topic');
-    return { page, level: coverageLevels.includes(level) ? level : coverageLevels[0],
+    return { page: page === 'library' ? 'library-course-materials' : page, level: coverageLevels.includes(level) ? level : coverageLevels[0],
       topic: /^[a-z][a-z0-9-]*$/u.test(topic ?? '') ? topic : null };
   }
   if (page === 'library' && id === 'notes') return { page: 'library-notes', noteId: params.get('id') };
@@ -1746,6 +1774,7 @@ function render(focus = true) {
     'library-reading-history': readingHistoryPage,
     'library-grammar': libraryGrammarPage,
     'library-search': librarySearchPage,
+    'library-course-materials': coveragePage,
     'personal-lessons': personalLessonsPage, 'personal-lessons-offline': offlinePersonalLessonsPage,
     foundations: foundationsPage, transfers: foundationsPage, recovery: recoveryPage, 'recovery-practice': recoveryPracticePage,
     phonetics: phoneticsPage, sensei: senseiPage, 'sensei-repair': senseiRepairPage, 'sensei-session': senseiSessionPage };
@@ -1779,8 +1808,8 @@ function render(focus = true) {
         : null } : null;
   foundationsView = ['foundations', 'transfers'].includes(page) ?
     { page, profileId: offline.profileId, unitId: route.unitId, limit: route.limit, error: '', busy: false } : null;
-  coverageView = page === 'coverage' ? {
-    level: route.level, topic: route.topic, controller: new AbortController(), data: null, error: '', busy: false,
+  coverageView = ['coverage', 'library-course-materials'].includes(page) ? {
+    page, level: route.level, topic: route.topic, controller: new AbortController(), data: null, error: '', busy: false,
   } : null;
   const previousLevel = learningEntryView?.saved?.previousLevel;
   skillProgressView = page === 'progress' ? {
@@ -3394,6 +3423,7 @@ function knowledgeLibraryPage() {
         ${button('#/library/personal-lessons', 'Мои уроки', 'outline')}
         ${button('#/library/notes', 'Заметки и закладки', 'outline')}
         ${button('#/library/search', 'Поиск по библиотеке', 'outline')}
+        ${button(libraryCourseMaterialsHref(), 'Материалы курса', 'outline')}
         ${button('#/library/grammar', 'Пояснения грамматики', 'outline')}
         ${button('#/library/written-reviews', 'Ответы на разбор', 'outline')}
         ${button('#/library/reading-history', 'История чтения', 'outline')}
