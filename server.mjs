@@ -2256,16 +2256,17 @@ async function localLibraryExercises(request) {
   }
 
   const body = await readJson(request, 8 * 1024);
-  const { profileId, exerciseId, version, requestId, answer, after } = body ?? {};
+  const { profileId, exerciseId, version, requestId, answer, after, voiceDraftId } = body ?? {};
   if (!isCardText(profileId, 128) || !profileId || typeof exerciseId !== 'string' || !exerciseIdPattern.test(exerciseId) ||
       typeof version !== 'string' || !fragmentDigest.test(version) || !isUuid(requestId) ||
-      !isCardText(answer, 240) || !answer.trim() || (after !== undefined && !isUuid(after))) {
+      !isCardText(answer, 240) || !answer.trim() || (after !== undefined && !isUuid(after)) ||
+      (voiceDraftId !== undefined && !isUuid(voiceDraftId))) {
     throw new RequestError(400, 'Проверьте задание, версию и ответ.');
   }
   const store = await openLocalKnowledge();
   try {
     if (profileId !== progress.profileId()) throw new RequestError(409, 'Открыт другой локальный профиль.');
-    const outcome = store?.checkPracticeExercise({ exerciseId, version, requestId, answer, after });
+    const outcome = store?.checkPracticeExercise({ exerciseId, version, requestId, answer, after, voiceDraftId });
     if (!outcome || outcome.status === 'unavailable') throw unavailable();
     if (outcome.status === 'conflict') throw new RequestError(409, 'Задание или отправленный ответ изменились. Обновите список.');
     if (outcome.status !== 'ok') throw new RequestError(400, 'Проверьте формат ответа в задании.');
@@ -2292,9 +2293,10 @@ async function previewLibraryVoiceAnswer(request, response) {
     const unavailable = () => new RequestError(404, 'Источник или задание со свободным ответом сейчас недоступны.');
     if (!available()) throw unavailable();
     await transcribeLocalVoice(request, response, text => {
-      if (!available()) throw unavailable();
       if (!isCardText(text, 240) || !text.trim()) throw new RequestError(422, 'Запишите более короткую реплику или введите ответ текстом.');
-      return { profileId, sourceId, exerciseId, version, text };
+      const voiceDraftId = store.issueLibraryVoiceDraft({ sourceId, exerciseId, version, text });
+      if (!voiceDraftId) throw unavailable();
+      return { profileId, sourceId, exerciseId, version, text, voiceDraftId };
     });
   } finally {
     store?.close();
@@ -2330,7 +2332,7 @@ async function localLibraryReadingHistory(request) {
   try {
     const result = store?.readingHistory({ ...pagination, status, stage, sourceId }) ?? {
       attempts: [], summary: { correct: 0, incorrect: 0, review: 0 },
-      breakdown: { stages: [], materials: [], unavailable: [] }, hasMore: false,
+      breakdown: { stages: [], answerModes: [], materials: [], unavailable: [] }, hasMore: false,
     };
     return { profileId: progress.profileId(), ...result };
   } finally {

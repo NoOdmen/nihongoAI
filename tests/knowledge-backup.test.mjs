@@ -62,6 +62,7 @@ function contents(path, version = knowledgeSchemaVersion) {
   if (version >= 10) tables.push('knowledge_reading_revisions');
   if (version >= 12) tables.push('knowledge_translation_revisions');
   if (version >= 13) tables.push('knowledge_fragment_audio_revisions');
+  if (version >= 14) tables.push('knowledge_voice_drafts');
   return Object.fromEntries(tables.map(table => [table,
     database.prepare(`SELECT * FROM ${table} ORDER BY rowid`).all().map(row => ({ ...row }))]));
 }
@@ -153,8 +154,8 @@ test('онлайн-резерв знаний включает изменения
   }
 });
 
-test('схемы знаний v1–v12 восстанавливаются побайтно и мигрируют при открытии', async t => {
-  for (const version of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]) {
+test('схемы знаний v1–v13 восстанавливаются побайтно и мигрируют при открытии', async t => {
+  for (const version of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]) {
     await t.test('v' + version, async t => {
       const directory = await workspace(t);
       const source = join(directory, 'source');
@@ -221,7 +222,8 @@ test('схемы знаний v1–v12 восстанавливаются поб
       }
       {
         using database = new DatabaseSync(databasePath(source));
-        database.exec('DROP TABLE knowledge_fragment_audio_revisions');
+        database.exec('DROP TABLE knowledge_voice_drafts');
+        if (version < 13) database.exec('DROP TABLE knowledge_fragment_audio_revisions');
         if (version < 12) database.exec('DROP TABLE knowledge_translation_revisions');
         if (version < 10) database.exec('DROP TABLE knowledge_reading_revisions');
         if (version < 8) database.exec('DROP TABLE knowledge_personal_lesson_refs; DROP TABLE knowledge_personal_lesson_revisions');
@@ -260,7 +262,8 @@ test('схемы знаний v1–v12 восстанавливаются поб
           knowledge_personal_lesson_refs: before.knowledge_personal_lesson_refs ?? [],
           knowledge_reading_revisions: before.knowledge_reading_revisions ?? [],
           knowledge_translation_revisions: before.knowledge_translation_revisions ?? [],
-          knowledge_fragment_audio_revisions: [],
+          knowledge_fragment_audio_revisions: before.knowledge_fragment_audio_revisions ?? [],
+          knowledge_voice_drafts: [],
         });
         if (practice) {
           assert.deepEqual(migrated.practiceExercises(sourceId).exercises, [practice.exercise]);
@@ -558,6 +561,7 @@ test('повреждённые или несовместимые копии зн
     { key: 'readings', sql: 'DROP TABLE knowledge_reading_revisions', reason: /knowledge_reading_revisions/u },
     { key: 'translations', sql: 'DROP TABLE knowledge_translation_revisions', reason: /knowledge_translation_revisions/u },
     { key: 'audio', sql: 'DROP TABLE knowledge_fragment_audio_revisions', reason: /knowledge_fragment_audio_revisions/u },
+    { key: 'voice-drafts', sql: 'DROP TABLE knowledge_voice_drafts', reason: /knowledge_voice_drafts/u },
     { key: 'lesson-tags', sql: 'ALTER TABLE knowledge_personal_lesson_revisions DROP COLUMN tags_json', reason: /tags_json/u },
     { key: 'review-scope', sql: 'ALTER TABLE knowledge_reviews DROP COLUMN scope_json', reason: /scope_json/u },
     { key: 'foreign-key', sql: 'DELETE FROM knowledge_originals', reason: /повреждённые ссылки/u },

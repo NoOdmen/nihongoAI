@@ -72,11 +72,18 @@ test('Письменный ответ не штрафуется за незна�
     assert.equal(correct.status, 200);
     assert.equal(correct.data.result.kind, 'input');
     assert.equal(correct.data.result.status, 'correct');
+    assert.equal(correct.data.result.answerMode, 'typed');
     assert.deepEqual(await answer(check), correct);
     assert.equal((await answer({ ...check, answer: '駅で会いましょう。' })).status, 409);
-    const alternate = await answer({ ...check, answer: '駅で会いましょう。', requestId: randomUUID() });
+    const alternateId = randomUUID();
+    const alternate = await answer({ ...check, answer: '駅で会いましょう。', requestId: alternateId });
     assert.equal(alternate.status, 200);
     assert.equal(alternate.data.result.status, 'correct');
+    {
+      using legacy = new DatabaseSync(join(profile, 'knowledge.sqlite'));
+      legacy.prepare("UPDATE knowledge_practice_attempts SET result_json = json_remove(result_json, '$.answerMode') WHERE request_id = ?")
+        .run(alternateId);
+    }
     const unknown = { ...check, requestId: randomUUID(), answer: '駅のそばでお会いしましょう。' };
     const review = await answer(unknown);
     assert.equal(review.status, 200);
@@ -89,10 +96,12 @@ test('Письменный ответ не штрафуется за незна�
       requestId: randomUUID(), answer: 'У станции' });
     assert.equal(choiceResult.status, 200);
     assert.equal(choiceResult.data.result.correct, true);
+    assert.equal(choiceResult.data.result.answerMode, undefined);
     const history = await get('written-reviews');
     assert.equal(history.status, 200);
     const entry = history.data.answers.find(item => item.requestId === unknown.requestId);
     assert.equal(entry.answer, unknown.answer);
+    assert.equal(entry.answerMode, 'typed');
     assert.equal(entry.available, true);
     assert.equal(entry.question, definition.question);
     assert.equal(entry.example, definition.answers[0]);
@@ -103,7 +112,9 @@ test('Письменный ответ не штрафуется за незна�
     assert.deepEqual(readingHistory.data.summary, { correct: 3, incorrect: 0, review: 1 });
     const stages = [{ stage: 'initial', correct: 1, incorrect: 0, review: 0 },
       { stage: 'written', correct: 2, incorrect: 0, review: 1 }];
-    assert.deepEqual(readingHistory.data.breakdown, { stages, unavailable: [],
+    const answerModes = [{ mode: 'typed', correct: 1, incorrect: 0, review: 1 },
+      { mode: 'unknown', correct: 1, incorrect: 0, review: 0 }];
+    assert.deepEqual(readingHistory.data.breakdown, { stages, answerModes, unavailable: [],
       materials: [{ source: { id: sourceId, displayName: 'Авторский текст.txt' }, stages }] });
     assert.equal(readingHistory.data.hasMore, false);
     const [readingReview] = readingHistory.data.attempts;
@@ -127,7 +138,7 @@ test('Письменный ответ не штрафуется за незна�
     assert.deepEqual((await get('written-reviews', {}, isolated)).data.answers, []);
     const empty = (await get('reading-history', {}, isolated)).data;
     assert.deepEqual(empty.attempts, []);
-    assert.deepEqual(empty.breakdown, { stages: [], materials: [], unavailable: [] });
+    assert.deepEqual(empty.breakdown, { stages: [], answerModes: [], materials: [], unavailable: [] });
     assert.equal((await get('exercises', detailsQuery, isolated)).status, 404);
     assert.equal((await answer(unknown, isolated)).status, 409);
     assert.equal(store.quarantine(sourceId).status, 'quarantined');
@@ -139,14 +150,54 @@ test('Письменный ответ не штрафуется за незна�
     const anonymous = (await get('reading-history', { status: 'review', stage: 'written' })).data;
     const [hiddenHistory] = anonymous.attempts;
     assert.deepEqual(hiddenHistory, { requestId: unknown.requestId, exerciseId: input.id, version: input.version,
-      answeredAt: readingReview.answeredAt, status: 'review', stage: 'written', available: false });
-    assert.deepEqual(anonymous.breakdown, { stages, unavailable: stages, materials: [] });
+      answeredAt: readingReview.answeredAt, status: 'review', stage: 'written', answerMode: 'typed', available: false });
+    assert.deepEqual(anonymous.breakdown, { stages, answerModes, unavailable: stages, materials: [] });
     assert.deepEqual((await get('reading-history', { sourceId })).data.attempts, []);
     assert.equal((await get('exercises', detailsQuery)).status, 404);
     assert.equal(store.review({ sourceId, reviewToken: store.inspect(sourceId).reviewToken, evidence: 'Авторская синтетика.' }).status, 'reviewed');
     const restored = (await get('written-reviews')).data.answers.find(item => item.requestId === unknown.requestId);
     assert.equal(restored.answer, unknown.answer);
     assert.equal(restored.available, false);
+
+    const exerciseQuery = { sourceId, exerciseId: input.id };
+    const [renewed] = (await get('exercises', exerciseQuery)).data.exercises;
+    const scope = { ...exerciseQuery, version: renewed.version, text: check.answer };
+    assert.equal(store.issueLibraryVoiceDraft({ ...scope, version: input.version }), null);
+    const expiredDraft = store.issueLibraryVoiceDraft(scope, new Date(Date.now() - 25 * 60 * 60 * 1_000));
+    const newAnswer = extra => answer({ ...check, version: renewed.version, requestId: randomUUID(), ...extra });
+    assert.equal((await newAnswer({ voiceDraftId: expiredDraft })).data.result.answerMode, 'unknown');
+    assert.equal((await newAnswer({ voiceDraftId: 'invalid' })).status, 400);
+    assert.equal((await newAnswer({ voiceDraftId: randomUUID(), answerMode: 'dictated' })).data.result.answerMode, 'unknown');
+    const recording = store.issueLibraryVoiceDraft(scope);
+    const pending = reader.prepare('SELECT * FROM knowledge_voice_drafts WHERE id = ?').get(recording);
+    assert.match(pending.answer_digest, /^[0-9a-f]{64}$/u);
+    assert.equal(JSON.stringify(pending).includes(check.answer), false);
+    assert.equal(reader.prepare('SELECT count(*) AS count FROM knowledge_practice_attempts').get().count, 6);
+
+    const otherInput = store.importPracticeExercise({ ...definition, question: 'Где встретимся?' });
+    const [other] = (await get('exercises', { sourceId, exerciseId: otherInput.exerciseId })).data.exercises;
+    assert.equal((await newAnswer({ exerciseId: other.id, version: other.version,
+      voiceDraftId: recording })).data.result.answerMode, 'unknown');
+    const firstPost = { ...check, version: renewed.version, requestId: randomUUID(), voiceDraftId: recording };
+    const [first, duplicate] = await Promise.all([answer(firstPost), answer(firstPost)]);
+    assert.deepEqual(first, duplicate);
+    assert.equal(first.data.result.answerMode, 'dictated');
+    assert.equal(reader.prepare('SELECT count(*) AS count FROM knowledge_voice_drafts').get().count, 0);
+    assert.equal((await newAnswer({ voiceDraftId: recording })).data.result.answerMode, 'unknown');
+
+    const edit = store.issueLibraryVoiceDraft(scope);
+    const editedId = randomUUID();
+    const edited = await newAnswer({ voiceDraftId: edit, answer: unknown.answer, requestId: editedId });
+    assert.equal(edited.data.result.answerMode, 'dictated-edited');
+    assert.equal((await get('written-reviews')).data.answers.find(item => item.requestId === editedId).answerMode, 'dictated-edited');
+    const modes = (await get('reading-history')).data.breakdown.answerModes;
+    assert.deepEqual(modes, [{ mode: 'typed', correct: 1, incorrect: 0, review: 1 },
+      { mode: 'dictated', correct: 1, incorrect: 0, review: 0 },
+      { mode: 'dictated-edited', correct: 0, incorrect: 0, review: 1 },
+      { mode: 'unknown', correct: 5, incorrect: 0, review: 0 }]);
+    await server.stop();
+    server = await launch(root, profile);
+    assert.deepEqual(await answer(firstPost), first);
   } finally {
     store?.close();
     await Promise.all([server?.stop(), isolated?.stop()]);

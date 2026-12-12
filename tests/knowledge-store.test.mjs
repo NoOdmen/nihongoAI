@@ -222,7 +222,8 @@ test('миграция v1 сохраняет задания и позволяе�
   }
   {
     using legacy = new DatabaseSync(path);
-    legacy.exec(`DROP TABLE knowledge_reading_revisions; DROP TABLE knowledge_personal_lesson_refs; DROP TABLE knowledge_personal_lesson_revisions;
+    legacy.exec(`DROP TABLE knowledge_voice_drafts; DROP TABLE knowledge_fragment_audio_revisions; DROP TABLE knowledge_translation_revisions;
+      DROP TABLE knowledge_reading_revisions; DROP TABLE knowledge_personal_lesson_refs; DROP TABLE knowledge_personal_lesson_revisions;
       DROP TABLE knowledge_adaptation_revisions; DROP TABLE knowledge_coverage_links;
       DROP TABLE knowledge_practice_attempts; DROP TABLE knowledge_practice_exercises;
       DROP TABLE knowledge_annotations; DROP TABLE knowledge_reviews; PRAGMA user_version = 1;`);
@@ -572,7 +573,8 @@ test('миграция v2 сохраняет оригинал, извлечен�
   }
   {
     using v2 = new DatabaseSync(path);
-    v2.exec(`DROP TABLE knowledge_reading_revisions; DROP TABLE knowledge_personal_lesson_refs; DROP TABLE knowledge_personal_lesson_revisions;
+    v2.exec(`DROP TABLE knowledge_voice_drafts; DROP TABLE knowledge_fragment_audio_revisions; DROP TABLE knowledge_translation_revisions;
+      DROP TABLE knowledge_reading_revisions; DROP TABLE knowledge_personal_lesson_refs; DROP TABLE knowledge_personal_lesson_revisions;
       DROP TABLE knowledge_adaptation_revisions; DROP TABLE knowledge_coverage_links;
       DROP TABLE knowledge_practice_attempts; DROP TABLE knowledge_practice_exercises;
       DROP TABLE knowledge_annotations; ALTER TABLE knowledge_reviews DROP COLUMN scope_json; PRAGMA user_version = 2;`);
@@ -780,7 +782,8 @@ test('миграция v3 сохраняет личную запись и раз
   }
   {
     using v3 = new DatabaseSync(path);
-    v3.exec(`DROP TABLE knowledge_reading_revisions; DROP TABLE knowledge_personal_lesson_refs; DROP TABLE knowledge_personal_lesson_revisions;
+    v3.exec(`DROP TABLE knowledge_voice_drafts; DROP TABLE knowledge_fragment_audio_revisions; DROP TABLE knowledge_translation_revisions;
+      DROP TABLE knowledge_reading_revisions; DROP TABLE knowledge_personal_lesson_refs; DROP TABLE knowledge_personal_lesson_revisions;
       DROP TABLE knowledge_adaptation_revisions; DROP TABLE knowledge_coverage_links;
       DROP TABLE knowledge_practice_attempts; DROP TABLE knowledge_practice_exercises;
       ALTER TABLE knowledge_reviews DROP COLUMN scope_json; PRAGMA user_version = 3;`);
@@ -897,7 +900,8 @@ test('миграция v4 сохраняет проверенное задани
   {
     using v4 = new DatabaseSync(path);
     recreateLegacyPractice(v4);
-    v4.exec(`DROP TABLE knowledge_reading_revisions; DROP TABLE knowledge_personal_lesson_refs; DROP TABLE knowledge_personal_lesson_revisions;
+    v4.exec(`DROP TABLE knowledge_voice_drafts; DROP TABLE knowledge_fragment_audio_revisions; DROP TABLE knowledge_translation_revisions;
+      DROP TABLE knowledge_reading_revisions; DROP TABLE knowledge_personal_lesson_refs; DROP TABLE knowledge_personal_lesson_revisions;
       DROP TABLE knowledge_adaptation_revisions; DROP TABLE knowledge_coverage_links;
       ALTER TABLE knowledge_reviews DROP COLUMN scope_json; PRAGMA user_version = 4;`);
   }
@@ -1034,7 +1038,8 @@ test('миграция v5 оставляет прежний полный доп�
   {
     using v5 = new DatabaseSync(path);
     recreateLegacyPractice(v5);
-    v5.exec(`DROP TABLE knowledge_reading_revisions; DROP TABLE knowledge_personal_lesson_refs; DROP TABLE knowledge_personal_lesson_revisions;
+    v5.exec(`DROP TABLE knowledge_voice_drafts; DROP TABLE knowledge_fragment_audio_revisions; DROP TABLE knowledge_translation_revisions;
+      DROP TABLE knowledge_reading_revisions; DROP TABLE knowledge_personal_lesson_refs; DROP TABLE knowledge_personal_lesson_revisions;
       DROP TABLE knowledge_adaptation_revisions; ALTER TABLE knowledge_reviews DROP COLUMN scope_json; PRAGMA user_version = 5;`);
   }
   using migrated = open(path);

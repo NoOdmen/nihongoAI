@@ -160,7 +160,7 @@ test('Новый пример доступен после ошибки, а со�
     assert.deepEqual(list.summary, { correct: 2, incorrect: 2, review: 0 });
     const stages = [{ stage: 'initial', correct: 1, incorrect: 2, review: 0 },
       { stage: 'follow-up', correct: 1, incorrect: 0, review: 0 }];
-    assert.deepEqual(list.breakdown, { stages, unavailable: [],
+    assert.deepEqual(list.breakdown, { stages, answerModes: [], unavailable: [],
       materials: [{ source: { id: sourceId, displayName: 'Правила.docx' }, stages }] });
     const filtered = store.readingHistory({ sourceId, stage: 'initial', status: 'incorrect', limit: 1 });
     assert.deepEqual(filtered.breakdown, list.breakdown);
@@ -207,7 +207,7 @@ test('Новый пример доступен после ошибки, а со�
     assert.deepEqual(store.readingHistory({ status: 'correct' }).attempts.map(({ available, stage }) => [available, stage]),
       [[false, 'follow-up'], [false, 'initial']]);
     assert.equal(store.readingHistory().attempts.some(row => row.question || row.source || row.after || row.followUp), false);
-    assert.deepEqual(store.readingHistory().breakdown, { stages, materials: [], unavailable: stages });
+    assert.deepEqual(store.readingHistory().breakdown, { stages, answerModes: [], materials: [], unavailable: stages });
     assert.deepEqual(store.readingHistory({ sourceId }).attempts, []);
     assert.equal(approve().status, 'reviewed');
     assert.deepEqual(store.readingHistory({ sourceId }).attempts, []);

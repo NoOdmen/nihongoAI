@@ -73,6 +73,12 @@ const readingHistoryStages = {
   written: 'Письменное задание',
   unknown: 'Вид задания неизвестен',
 };
+const libraryAnswerModes = {
+  typed: 'Введено текстом',
+  dictated: 'Продиктовано',
+  'dictated-edited': 'Продиктовано и отредактировано',
+  unknown: 'Способ ввода не зафиксирован',
+};
 let pendingCardDraft;
 let annotationsView;
 let annotationEditor;
@@ -5040,6 +5046,7 @@ function libraryExerciseResult(active, result, exercise) {
   const review = written && result.status === 'review';
   return `<div class="library-exercise-result" role="status" tabindex="-1">
     <p><strong>${written ? review ? 'Ответ сохранён для разбора' : 'Ответ принят' : result.correct ? 'Верно' : 'Неверно'}</strong></p>
+    ${libraryAnswerMode(result.answerMode)}
     ${active.exerciseAttempt !== undefined ? `<p>Ваш ответ</p><p class="library-exercise-own-answer">${cardText(exercise.savedAnswer)}</p>` : ''}
     ${written ? `<p>Пример ответа: ${cardText(result.example)}</p>` : `<p>Правильный ответ: ${cardText(result.expected)}</p>`}
     <p class="library-fragment-text">${cardText(result.explanation)}</p>
@@ -5241,8 +5248,10 @@ async function answerLibraryExercise(active, exercise, answer) {
     return;
   }
   if (!pending) {
+    const voiceDraftId = written ? active.exercises.voiceDrafts?.get(key) : undefined;
     pending = { payload: { profileId: active.profileId, exerciseId: exercise.id, version: exercise.version,
       answer, requestId: crypto.randomUUID(),
+      ...(voiceDraftId ? { voiceDraftId } : {}),
       ...(active.exerciseAfter !== undefined ? { after: active.exerciseAfter } : {}) } };
     requests.set(key, pending);
     exercise.selected = answer;
@@ -5327,17 +5336,20 @@ function openLibraryExerciseVoice(active, exercise, toggle) {
   panel.hidden = false;
   toggle.setAttribute('aria-expanded', 'true');
   const view = { toggle, panel };
+  let recognizedDraftId;
   libraryExerciseVoice = view;
   const current = () => libraryExerciseVoice === view && knowledgeLibrary === active && offline.profileId === profileId &&
     active.exercises.open && active.exercises.items.includes(exercise) && !exercise.result && input.isConnected && !input.disabled;
   view.recorder = mountSenseiVoice(panel.querySelector('[data-library-exercise-recorder]'), {
     profileId, limits, beforeRecording: stopLibraryAudio, beforePlayback: stopLibraryAudio,
     request: async (_path, options) => {
+      recognizedDraftId = undefined;
       const headers = { ...options.headers, 'X-Nihongo-Source-Id': sourceId,
         'X-Nihongo-Exercise-Id': exerciseId, 'X-Nihongo-Version': version };
       const data = await request('library/exercises/voice', { ...options, headers });
       if (!current() || data?.profileId !== profileId || data.sourceId !== sourceId || data.exerciseId !== exerciseId ||
           data.version !== version) throw new Error('Не удалось подтвердить, к какому заданию относится распознавание.');
+      recognizedDraftId = personalLessonId(data.voiceDraftId) ? data.voiceDraftId : undefined;
       return data;
     },
     onTranscript(text) {
@@ -5354,6 +5366,9 @@ function openLibraryExerciseVoice(active, exercise, toggle) {
         return;
       }
       input.setRangeText(text, selectionStart, selectionEnd, 'end');
+      const key = exerciseRequestKey(active, exercise);
+      if (recognizedDraftId) (active.exercises.voiceDrafts ??= new Map()).set(key, recognizedDraftId);
+      else if (selectionStart === 0 && selectionEnd === value.length) active.exercises.voiceDrafts?.delete(key);
       input.dispatchEvent(new Event('input', { bubbles: true }));
       closeLibraryExerciseVoice();
       input.focus();
@@ -5390,7 +5405,9 @@ function handleLibraryExercises(active, control) {
   else if (action === 'library-exercise-again') {
     exercise.result = null;
     exercise.selected = null;
-    active.exercises.drafts?.delete(exerciseRequestKey(active, exercise));
+    const key = exerciseRequestKey(active, exercise);
+    active.exercises.drafts?.delete(key);
+    active.exercises.voiceDrafts?.delete(key);
     renderLibraryExercises(active, `[data-library-exercise="${CSS.escape(exercise.id)}"] [name="answer"]`);
   }
 }
@@ -5444,6 +5461,7 @@ function readingHistoryRow(attempt) {
     <h2 tabindex="-1">${accessible ? cardText(question) : 'Задание недоступно'}</h2>
     <p class="meta"><time datetime="${escape(answeredAt)}">${cardTime(answeredAt)}</time>
       · ${escape(kind)} · <strong>${escape(readingHistoryStatuses[status])}</strong></p>
+    ${libraryAnswerMode(attempt.answerMode)}
     ${accessible ? `<p class="meta">${cardText(source.displayName)} · ${escape(libraryPosition(source.position))}</p>
       <div class="actions library-reading-history-actions">
         <a class="text-link" href="${escape(libraryReadingAttemptHref(source, {
@@ -5456,12 +5474,20 @@ function readingHistoryRow(attempt) {
   </li>`;
 }
 
-function readingHistoryBreakdown(stages, heading, kind) {
-  if (!stages?.length) return '';
+function libraryAnswerMode(mode) {
+  return Object.hasOwn(libraryAnswerModes, mode) ?
+    `<p class="meta library-answer-mode" data-library-answer-mode="${mode}">${libraryAnswerModes[mode]}</p>` : '';
+}
+
+function readingHistoryBreakdown(rows, heading, kind) {
+  const methods = kind === 'answer-modes';
+  const display = methods ? rows?.filter(row => Object.hasOwn(libraryAnswerModes, row.mode)) : rows;
+  if (!display?.length) return '';
   return `<section class="library-reading-history-breakdown" data-reading-history-breakdown="${kind}">
     <h2>${cardText(heading)}</h2>
-    <ul>${stages.map(row => `<li data-reading-history-stage-summary="${escape(row.stage)}">
-      <p><strong>${readingHistoryStages[row.stage] ?? readingHistoryStages.unknown}</strong></p>
+    <ul>${display.map(row => `<li ${methods ? `data-reading-history-answer-mode-summary="${row.mode}"` :
+      `data-reading-history-stage-summary="${escape(row.stage)}"`}>
+      <p><strong>${methods ? libraryAnswerModes[row.mode] : readingHistoryStages[row.stage] ?? readingHistoryStages.unknown}</strong></p>
       <p class="meta">${Object.entries(readingHistoryStatuses).map(([status, label]) =>
         `<span data-reading-history-count="${status}">${label} ${format(row[status])}</span>`).join(' · ')}</p>
     </li>`).join('')}</ul>
@@ -5486,6 +5512,7 @@ function renderReadingHistory(active) {
         <dt>${label}</dt><dd>${format(active.summary[status])}</dd></div>`).join('')}
     </dl>` : ''}
     ${readingHistoryBreakdown(active.breakdown?.stages, 'По видам заданий', 'stages')}
+    ${readingHistoryBreakdown(active.breakdown?.answerModes, 'По способам ввода письменных ответов', 'answer-modes')}
     ${chosen ? readingHistoryBreakdown(chosen.stages, `По материалу «${chosen.source.displayName}»`, 'material') : ''}
     ${readingHistoryBreakdown(unavailable, 'Недоступные материалы', 'unavailable')}
     ${attempts.length ? `<ol id="reading-history-list" class="library-fragments" aria-label="Попытки">
@@ -5578,6 +5605,7 @@ function writtenReviewRow(record) {
   return `<li class="memory-card library-written-review" data-library-written-review>
     <h2 tabindex="-1">${available ? cardText(record.question) : 'Задание недоступно'}</h2>
     <p class="meta">${cardTime(record.answeredAt)}</p>
+    ${libraryAnswerMode(record.answerMode)}
     <p>Ваш ответ</p>
     <p class="library-fragment-text" lang="ja">${escape(record.answer)}</p>
     ${available ? `<p class="library-fragment-text">Пример ответа: ${cardText(record.example)}</p>
@@ -7373,7 +7401,9 @@ main.addEventListener('input', event => {
     const active = knowledgeLibrary;
     const exercise = libraryExerciseFor(active, event.target);
     if (exercise?.kind === 'input') {
-      (active.exercises.drafts ??= new Map()).set(exerciseRequestKey(active, exercise), event.target.value);
+      const key = exerciseRequestKey(active, exercise);
+      (active.exercises.drafts ??= new Map()).set(key, event.target.value);
+      if (!event.target.value) active.exercises.voiceDrafts?.delete(key);
     }
   }
   if (event.target.id === 'candidate-daily-limit') candidateView.limitDraft = event.target.value;
