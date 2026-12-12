@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { minnaSequence } from '../lib/minna-sequence.mjs';
+import { courseTopicPosition, minnaSequence, orderCourseTopics } from '../lib/minna-sequence.mjs';
 
 const coverage = JSON.parse(readFileSync(new URL('../knowledge/coverage.json', import.meta.url), 'utf8'));
 const topics = new Map(coverage.topics.map(topic => [topic.id, topic]));
@@ -65,4 +65,53 @@ test('поздние ссылки ведут к действующим учеб�
     assert.ok(record, 'Проба или блок отсутствует — ' + id);
     assert.ok(minnaSequence[lesson - 1].topicIds.includes(record.topicId), 'Потеряна связь с уроком ' + lesson);
   }
+});
+
+test('старые темы сохраняют ID и различают техническую основу, применения и открытые позиции', () => {
+  const expected = new Map([
+    ['introductions', { lesson: 1, kind: 'application' }],
+    ['cafe-order', null],
+    ['meeting-plans', { lesson: 6, kind: 'application' }],
+    ['n5-kana-and-input', { lesson: 0, kind: 'foundation' }],
+    ['n5-daily-actions', { lesson: 6, kind: 'application' }],
+    ['n5-movement-and-existence', null],
+    ['n5-menus-and-schedules', { lesson: 4, kind: 'application' }],
+    ['n5-message-and-dialogue', null],
+  ]);
+  for (const [id, position] of expected) {
+    assert.ok(topics.has(id), 'Потерян прежний ID ' + id);
+    assert.deepEqual(courseTopicPosition(id), position, id);
+    assert.ok(!minnaSequence.some(entry => entry.topicIds.includes(id)), id);
+  }
+  assert.equal(courseTopicPosition('unknown-topic'), null);
+});
+
+test('у прямой цели сохраняется самый ранний из сверенных уроков', () => {
+  for (const { topicIds } of minnaSequence) {
+    for (const id of topicIds) {
+      const firstLesson = minnaSequence.find(entry => entry.topicIds.includes(id)).lesson;
+      assert.deepEqual(courseTopicPosition(id), { lesson: firstLesson, kind: 'goal' }, id);
+    }
+  }
+  const position = courseTopicPosition('n4-plain-forms-and-plans');
+  position.lesson = 50;
+  assert.deepEqual(courseTopicPosition('n4-plain-forms-and-plans'), { lesson: 20, kind: 'goal' });
+});
+
+test('порядок сохраняет техническую основу, ввод перед применением и очередность тем без позиции', () => {
+  const original = [
+    'n5-message-and-dialogue', 'introductions', 'meeting-plans', 'n5-nominal-identity',
+    'cafe-order', 'n5-kana-and-input', 'n5-actions-and-invitations', 'n5-menus-and-schedules',
+    'n5-movement-and-existence', 'n5-daily-actions', 'n5-time-and-polite-verbs',
+  ].map(id => topics.get(id));
+  const expected = [
+    'n5-kana-and-input', 'n5-nominal-identity', 'introductions', 'n5-time-and-polite-verbs',
+    'n5-menus-and-schedules', 'n5-actions-and-invitations', 'meeting-plans', 'n5-daily-actions',
+    'n5-message-and-dialogue', 'cafe-order', 'n5-movement-and-existence',
+  ];
+  const snapshot = [...original];
+  const ordered = orderCourseTopics(original.values());
+  assert.deepEqual(ordered.map(topic => topic.id), expected);
+  assert.deepEqual(original, snapshot);
+  for (const topic of ordered) assert.equal(topic, topics.get(topic.id));
 });
