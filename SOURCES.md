@@ -253,6 +253,19 @@ Emiko Konomi, Beginning Japanese for Professionals: Book 3, Portland State Unive
 
 Публикации открываются на сайтах издателей. Условия и критерии упражнений написаны для NihongoAI.
 
+### Аудирование и разговорная практика N4–N3
+
+| Автор или организация | Издание и точная позиция | Доступ и учебная роль |
+| --- | --- | --- |
+| The Japan Foundation, Erin | Урок 10 «きょかをもらう», основная сценка о покупке одежды. Реплики примерно 00:35–00:51. | Открытый плеер издателя. N4, разрешение на действие в магазине. [Сценка](https://www.erin.jpf.go.jp/jp/lesson/10/basic/) · [Условия](https://www.erin.jpf.go.jp/jp/policy/). |
+| TUFS言語モジュール, Tokyo University of Foreign Studies, программа 21st Century COE | Диалог 32 «禁止する», разговор о пустой банке целиком. | Открытый учебный диалог. N4, услышать запрет и предложенную альтернативу. Сюжет ранее использовался для чтения. [Плеер и реплики](https://www.coelang.tufs.ac.jp/mt/ja/dmod/class/ja_32.html) · [Условия и атрибуция](https://www.coelang.tufs.ac.jp/m/info.html). |
+| Japanese with Shun | «What do you do on the weekend?», уличное интервью в Осаке. Вход в разговор на 01:35. | Открытая запись авторского канала с японскими подписями. N4, собственный рассказ о привычках и планах после примера разговора. [Интервью](https://www.youtube.com/watch?v=wbQgGx27AkQ&t=95s). |
+| The Japan Foundation, Erin | Урок 19 «理由を話す», основная сценка. Вопрос о подработке и приветствие старшего коллеги, примерно 00:36–01:02. | Открытый плеер издателя. N4, услышать предположение о причине и дать свой устный ответ. [Сценка](https://www.erin.jpf.go.jp/jp/lesson/19/basic/) · [Условия](https://www.erin.jpf.go.jp/jp/policy/). |
+| TUFS言語モジュール, Tokyo University of Foreign Studies, программа 21st Century COE | Диалог 25 «提案する», беседа преподавателя со студенткой. Длительность около 35 секунд. | Открытый учебный диалог. N3, уточнение требования и условия рекомендации в новой ситуации. [Плеер и реплики](https://www.coelang.tufs.ac.jp/mt/ja/dmod/class/ja_25.html) · [Условия и атрибуция](https://www.coelang.tufs.ac.jp/m/info.html). |
+| Bite Size Japanese, ведущая Лейла | Выпуск 585 от 04.06.2025 на авторском канале. Вход на 02:28, тема «クッション言葉». | Открытый выпуск подкаста. N3, вежливая просьба к руководителю и обычная просьба к коллеге. [Выпуск](https://www.youtube.com/watch?v=2PGGtEtDtj8&t=148s). |
+
+Сборка содержит атрибуцию и авторские задания. Плееры и записи открываются на исходных сайтах. Для TUFS действуют условия некоммерческого использования модуля с атрибуцией. [Условия YouTube](https://www.youtube.com/t/terms).
+
 ## Словарь стартовых уроков
 
 Статьи написаны для авторского курса NihongoAI и ссылаются на видимые японские реплики, правила или текст задания. Чтение и формы `会う` сверены с OJAD Токийского университета. Употребление вежливых форм и формул обслуживания сверено по веб-примерам Japan Foundation. [OJAD](https://www.gavo.t.u-tokyo.ac.jp/ojad/search/index/display:print/textbook:8/section:4/order:name) · [Заказ в кафе](https://www.kyozai.jpf.go.jp/kyozai/material/KTS00140/ja/render.do) · [Примеры вежливых форм](https://www.kyozai.jpf.go.jp/kyozai/material/BMA00088/ja/render.do) · [Подтверждение просьбы](https://www.kyozai.jpf.go.jp/kyozai/material/BMA00018/ja/render.do).
