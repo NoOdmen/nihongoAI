@@ -161,14 +161,15 @@ test('Повторная доставка и отмена оценки карт�
     const cards = await request(server, 'cards');
     const card = cards.cards.find(item => item.id === 'card-introductions-topic');
     assert.ok(card);
+    const proof = { profileId, attemptContext: cards.attemptContext, cardId: card.id, contentVersion: card.contentVersion };
     await request(server, 'cards/reveal', { cardId: card.id, activeReviewMs: 500 }, { status: 400 });
-    await request(server, 'cards/reveal', { cardId: card.id });
+    await request(server, 'cards/reveal', { ...proof, revision: card.revision });
     const beforeReview = await activity(server, profileId, homeTimeZone);
     assert.deepEqual(totals(beforeReview), { practice: 1, diagnostic: 0, cards: 0 });
     assert.deepEqual(beforeReview.flatMap(day => day.cardTime ?? []), []);
 
     const rating = {
-      cardId: card.id, contentVersion: card.contentVersion, revision: card.revision, rating: 'good', requestId: randomUUID(),
+      ...proof, revision: card.revision, rating: 'good', requestId: randomUUID(),
       activeReviewMs: 4_300,
     };
     await request(server, 'cards/review', { ...rating, early: true }, { status: 400 });
@@ -183,13 +184,13 @@ test('Повторная доставка и отмена оценки карт�
     assert.deepEqual(await cardsPace(), { kind: 'cards', samples: 1, days: 1, estimate: null });
 
     const correction = {
-      cardId: card.id, contentVersion: card.contentVersion, revision: saved.card.revision,
+      ...proof, revision: saved.card.revision,
       rating: 'hard', reviewRequestId: rating.requestId, requestId: randomUUID(),
     };
     const corrected = await request(server, 'cards/correct', correction);
     const afterCorrection = await activity(server, profileId, homeTimeZone);
     assert.deepEqual(afterCorrection.flatMap(day => day.cardTime ?? []), [{ reviews: 1, activeMs: 4_300 }]);
-    const undo = { cardId: card.id, contentVersion: card.contentVersion, revision: corrected.card.revision,
+    const undo = { ...proof, revision: corrected.card.revision,
       requestId: randomUUID(), reviewRequestId: rating.requestId };
     const undone = await request(server, 'cards/undo', undo);
     assert.deepEqual(await request(server, 'cards/undo', undo), undone);
@@ -198,8 +199,13 @@ test('Повторная доставка и отмена оценки карт�
     assert.deepEqual(afterUndo.flatMap(day => day.cardTime ?? []), []);
     await server.stop();
     server = await launch(root, workspace);
-    assert.deepEqual(await request(server, 'cards/undo', undo), undone);
-    assert.deepEqual(await request(server, 'cards/review', rating), saved);
+    await request(server, 'cards/undo', undo, { status: 409 });
+    await request(server, 'cards/review', rating, { status: 409 });
+    const current = await request(server, 'cards');
+    assert.equal(current.profileId, profileId);
+    const receipt = { attemptContext: current.attemptContext, receiptOnly: true };
+    assert.deepEqual(await request(server, 'cards/undo', { ...undo, ...receipt }), undone);
+    assert.deepEqual(await request(server, 'cards/review', { ...rating, ...receipt }), saved);
     const afterRestart = await activity(server, profileId, homeTimeZone);
     assert.deepEqual(totals(afterRestart), { practice: 1, diagnostic: 0, cards: 0 });
     assert.deepEqual(afterRestart.flatMap(day => day.cardTime ?? []), []);

@@ -50,8 +50,8 @@ try {
   await page.locator('#managed-card-answer').getByText(answer).waitFor();
   await action('Вспомнил');
   await notice(/Оценка сохранена/u);
-  const due = (await listing()).cards[0].dueAt;
-  assert.equal((await post('cards/reveal', { cardId: manual.id })).status(), 409);
+  const { cards: [{ dueAt: due, revision, contentVersion }], profileId, attemptContext } = await listing();
+  assert.equal((await post('cards/reveal', { cardId: manual.id, revision, contentVersion, profileId, attemptContext })).status(), 409);
   await action('Поставить на паузу');
   await notice('Карточка поставлена на паузу.');
   assert.equal((await get('cards')).cards.length, 0);

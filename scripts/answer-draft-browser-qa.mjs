@@ -101,12 +101,12 @@ try {
   };
   const notice = desktop.locator('#profile-change');
   const memory = async () => (await (await fetch(server.url + '/api/progress/export')).json()).memory;
-  const { cards } = await (await fetch(server.url + '/api/cards')).json();
+  const { cards, profileId, attemptContext } = await (await fetch(server.url + '/api/cards')).json();
   const card = cards.find(row => row.id === 'card-introductions-topic');
   const review = await fetch(server.url + '/api/cards/review', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ requestId: crypto.randomUUID(), cardId: card.id, revision: card.revision,
-      contentVersion: card.contentVersion, rating: 'good' }),
+      contentVersion: card.contentVersion, profileId, attemptContext, rating: 'good' }),
   });
   assert.equal(review.status, 200);
   const before = await memory();
