@@ -693,6 +693,8 @@ test('Профиль не открывается до завершения пу�
     ['knowledge.mjs', ['stage', material], 'stderr', 'error'],
     ['knowledge.mjs', ['list'], 'stderr', 'error'],
     ['anki-activate.mjs', ['0'.repeat(64)], 'stdout', 'code'],
+    ['anki-export.mjs', ['csv', join(workspace, 'interrupted.csv')], 'stdout', 'code'],
+    ['anki-export.mjs', ['apkg', join(workspace, 'interrupted.apkg')], 'stdout', 'code'],
     ['anki-memory.mjs', ['0'.repeat(64), '--anki-version', '26.11', '--apply'], 'stdout', 'code'],
   ]) {
     const result = run(interrupted, script, args);
