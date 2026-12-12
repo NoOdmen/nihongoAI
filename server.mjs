@@ -480,32 +480,50 @@ async function localLessonPreparation(request) {
   return present(profileId, result);
 }
 
+function practiceContext(profileId, { page, version }) {
+  return attemptContext([profileId, page, version]);
+}
+
+function practiceDraftBinding(topicId, exerciseId, version) {
+  // Guided catalog IDs cannot contain colons.
+  return { mode: 'guided', exerciseId: `practice:${topicId}:${exerciseId}`, version };
+}
+
+function isPracticeInput({ bank, view }, state, exerciseId) {
+  if (bank.get(exerciseId)?.kind !== 'input' || state?.step !== 'question' || state.id !== exerciseId) return false;
+  return view(bank, state) !== null;
+}
+
 async function localWishes(request, topicId) {
-  const { page, version, bank, view, advance } = deepLessons.get(topicId);
+  const engine = deepLessons.get(topicId);
+  const { version, bank, view, advance } = engine;
   const store = progress.wishes;
   if (!store) throw new RequestError(501, 'Практика урока доступна в локальном профиле.');
-  const context = profileId => attemptContext([profileId, page, version]);
   const present = (profileId, { revision, state }) => {
     const lesson = view(bank, state);
     if (!lesson) throw new RequestError(409, 'Проверьте сохранённую версию практики.', 'stale_session');
-    return { profileId, attemptContext: context(profileId), revision, ...lesson };
+    return { profileId, attemptContext: practiceContext(profileId, engine), revision, ...lesson };
   };
   if (request.method === 'GET') return progress.readSnapshot(() => present(progress.profileId(), store.get(topicId)));
   const input = await readJson(request);
   const profileId = progress.profileId();
   if (input?.profileId !== profileId) throw new RequestError(409, 'Открыт другой профиль.', 'profile_changed');
-  if (input.attemptContext !== context(profileId) || input.version !== version) {
+  if (input.attemptContext !== practiceContext(profileId, engine) || input.version !== version) {
     throw new RequestError(409, 'Обновите урок и продолжите с сохранённого места.', 'stale_session');
   }
-  const { action, requestId, revision, questionId, answer } = input;
+  const { action, requestId, revision, questionId, answer, draft } = input;
   if (!isUuid(requestId) || !isCardRevision(revision) ||
       !['start', 'next', 'answer', 'skip', 'reveal', 'help', 'easy', 'test', 'more', 'delayed', 'review'].includes(action) ||
       (action === 'answer' ? !isCardKey(questionId) || !isCardText(answer, 240) || !answer.trim() :
-        questionId !== undefined || answer !== undefined) ||
+        questionId !== undefined || answer !== undefined || draft !== undefined) ||
       Object.keys(input).some(key => !['action', 'profileId', 'attemptContext', 'version', 'requestId',
-        'revision', 'questionId', 'answer'].includes(key))) throw new RequestError(400, 'Проверьте действие и ответ.');
-  const result = store.record(input, (state, now) => advance(bank, state, input, now), topicId);
+        'revision', 'questionId', 'answer', 'draft'].includes(key))) throw new RequestError(400, 'Проверьте действие и ответ.');
+  validateDraftReceipt(draft);
+  const draftFor = action === 'answer' ? state => isPracticeInput(engine, state, questionId)
+    ? practiceDraftBinding(topicId, questionId, version) : null : undefined;
+  const result = store.record(input, (state, now) => advance(bank, state, input, now), topicId, draftFor);
   if (!result) throw new RequestError(409, 'Шаг уже изменился. Откройте урок ещё раз.', 'wishes_changed');
+  if (result.staleDraft) throw new RequestError(409, 'Ответ уже отправлялся из другого окна. Откройте текущий шаг.', 'stale_draft');
   return present(profileId, result);
 }
 
@@ -550,12 +568,43 @@ function validateDraftReceipt(draft) {
   if (draft.profileId !== progress.profileId?.()) throw new RequestError(409, 'Открыт другой локальный профиль.');
 }
 
+function requireDraftWrite({ revision, text, writer }) {
+  if (!isCardRevision(revision) || !isUuid(writer) || (text !== null && (!isCardText(text, 240) || !text.length))) {
+    throw new RequestError(400, 'Не удалось сохранить черновик.');
+  }
+}
+
+function practiceAnswerDraft(input, saving, store) {
+  const { profileId, lessonId, exerciseId, version, revision, text, writer } = input;
+  const engine = deepLessons.get(lessonId);
+  if (!engine) throw new RequestError(404, 'Практика урока недоступна.');
+  if (!isCardKey(exerciseId)) throw new RequestError(400, 'Проверьте идентификатор задания.');
+  const binding = practiceDraftBinding(lessonId, exerciseId, version);
+  const available = () => {
+    if (profileId !== progress.profileId()) throw new RequestError(409, 'Открыт другой профиль.', 'profile_changed');
+    if (version !== engine.version || input.attemptContext !== practiceContext(profileId, engine)) {
+      throw new RequestError(409, 'Практика обновилась. Откройте текущий шаг.', 'stale_session');
+    }
+    return isPracticeInput(engine, progress.wishes.get(lessonId)?.state, exerciseId);
+  };
+  if (!saving) return progress.readSnapshot(() => {
+    if (available()) return { draft: store.get(binding), available: true };
+    return { draft: { revision: 0, generation: 0, text: null, previousText: null }, available: false };
+  });
+  requireDraftWrite(input);
+  return store.save({ ...binding, revision, text, writer }, () => {
+    if (!available()) throw new RequestError(409, 'Откройте текущий письменный вопрос.', 'stale_question');
+    return true;
+  });
+}
+
 async function localAnswerDraft(request) {
   const store = progress.answerDrafts;
   if (!store) throw new RequestError(501, 'Общие черновики доступны в профиле SQLite.');
   const saving = request.method === 'PUT';
   const input = saving ? await readJson(request) : Object.fromEntries(new URL(request.url, 'http://localhost').searchParams);
   const { profileId, mode, exerciseId, version, lessonId, revision, text, writer } = input ?? {};
+  if (mode === 'practice') return practiceAnswerDraft(input, saving, store);
   if (profileId !== progress.profileId()) throw new RequestError(409, 'Открыт другой локальный профиль.');
   let actualVersion, question, available;
   if (mode === 'guided' || mode === 'guided-delayed') {
@@ -587,9 +636,7 @@ async function localAnswerDraft(request) {
   if (input.attemptContext !== attemptContext(profileId)) {
     throw new RequestError(409, 'Профиль обновился. Перезагрузите страницу перед сохранением.', 'stale_session');
   }
-  if (!isCardRevision(revision) || !isUuid(writer) || (text !== null && (!isCardText(text, 240) || !text.length))) {
-    throw new RequestError(400, 'Не удалось сохранить черновик.');
-  }
+  requireDraftWrite(input);
   return store.save({ ...binding, revision, text, writer }, available);
 }
 

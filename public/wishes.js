@@ -1,4 +1,5 @@
 import { lessonText, lessonVocabulary } from './lesson-sound.js';
+import { createAnswerDraft } from './answer-draft.js';
 import { practiceTopicById, practiceTopics } from './practice-topics.js';
 import { nextStudyDate, readSenseiBudget, senseiSessionHref, withSenseiBudget } from './sensei-session.js';
 
@@ -86,10 +87,17 @@ export function mountWishes(root, { profileId, sessionContext, refreshSession, r
   const current = () => !signal.aborted && root.isConnected;
   const requestSignal = () => AbortSignal.any([signal, AbortSignal.timeout(10000)]);
   let view, pending, loadedSessionContext;
-  let draft = '';
+  let choice = '';
+  let sharedDraft;
+  let previousDraft = '';
   let error = '';
+  let editionChanged = false;
   let notice = '';
   let busy = false;
+  let checking = false;
+  let recheck = false;
+  let reopenDraft = false;
+  let checkAfterComposition = false;
   let heard = false;
   let audioPlayback;
 
@@ -98,7 +106,7 @@ export function mountWishes(root, { profileId, sessionContext, refreshSession, r
       const submit = action === 'answer';
       const gated = submit && listening && !heard;
       return `<button type="${submit ? 'submit' : 'button'}" class="button ${index === 0 ? 'primary' : 'outline'}"
-        data-wishes-action="${action}"${busy || pending || gated ? ' disabled' : ''}>${labels[action]}</button>`;
+        data-wishes-action="${action}"${busy || pending || gated || sharedDraft?.unavailable() ? ' disabled' : ''}>${labels[action]}</button>`;
     }).join('')}</div>`;
   }
 
@@ -130,12 +138,12 @@ export function mountWishes(root, { profileId, sessionContext, refreshSession, r
   function answerFields({ kind, options }) {
     if (kind === 'choice') return `<fieldset class="lesson-route-fields wishes-choices"${busy || pending ? ' disabled' : ''}>
       <legend>Выберите ответ</legend>
-      ${options.map(option => `<label><input type="radio" name="answer" required value="${escape(option)}"${option === draft ? ' checked' : ''}>
+      ${options.map(option => `<label><input type="radio" name="answer" required value="${escape(option)}"${option === choice ? ' checked' : ''}>
         <span${japaneseLang(option)}>${escape(option)}</span></label>`).join('')}
     </fieldset>`;
     return `<label class="wishes-answer">Ответ по-японски
-      <textarea name="answer" rows="3" maxlength="240" required lang="ja" spellcheck="false"${busy || pending ? ' disabled' : ''}>${escape(draft)}</textarea>
-    </label>`;
+      <textarea name="answer" rows="3" maxlength="240" required lang="ja" spellcheck="false"${busy || pending ? ' disabled' : ''}></textarea>
+    </label><div data-wishes-draft></div>`;
   }
 
 
@@ -191,7 +199,10 @@ export function mountWishes(root, { profileId, sessionContext, refreshSession, r
     </details>`;
   }
 
-  function render(focus) {
+  function render(focus, preserveFocus = false) {
+    const active = preserveFocus && root.ownerDocument?.activeElement;
+    const selection = active?.matches?.('[data-wishes-answer] textarea[name="answer"]')
+      ? [active.selectionStart, active.selectionEnd, active.selectionDirection] : null;
     audioPlayback?.();
     const { question, feedback, notice: serverNotice, help, description, step, actions = [] } = view ?? {};
     const section = Object.hasOwn(sections, question?.section) ? sections[question.section] : 'Задание';
@@ -211,6 +222,12 @@ export function mountWishes(root, { profileId, sessionContext, refreshSession, r
       ${help && !assessment && ['question', 'feedback'].includes(step) ? helpContent(help) : ''}
       ${serverNotice ? `<p class="meta">${escape(serverNotice)}</p>` : ''}
       ${hasAnswer ? `<form data-wishes-answer aria-describedby="wishes-prompt">${answerFields(question)}${buttons}</form>` : buttons}
+      ${previousDraft ? `<details class="feedback-source" data-wishes-previous-draft open>
+        <summary>Текст из прежнего задания</summary>
+        <textarea readonly rows="2" lang="ja" aria-label="Текст из прежнего задания">\n${escape(previousDraft)}</textarea>
+        <button type="button" class="button outline" data-wishes-copy-draft>Скопировать текст</button>
+        <p class="meta" role="status" data-wishes-copy-status></p>
+      </details>` : ''}
       ${step === 'summary' ? corrections(view.corrections) : ''}
       ${busy ? `<p role="status">${view ? 'Сохраняем действие…' : 'Загружаем занятие…'}</p>` : ''}
       ${notice ? `<p role="status" tabindex="-1">${escape(notice)}</p>` : ''}
@@ -219,9 +236,22 @@ export function mountWishes(root, { profileId, sessionContext, refreshSession, r
       <div class="actions wishes-exit">
         ${!busy && pending ? '<button class="button primary" type="button" data-wishes-action="retry">Повторить отправку</button>' : ''}
         ${!busy && !pending && profileId && !view
-          ? '<button class="button primary" type="button" data-wishes-action="reload">Загрузить ещё раз</button>' : ''}
+          ? editionChanged ? '<button class="button primary" type="button" data-wishes-action="reload-page">Обновить страницу</button>'
+            : '<button class="button primary" type="button" data-wishes-action="reload">Загрузить ещё раз</button>' : ''}
         <a class="button outline" href="${budget ? escape(senseiSessionHref(budget)) : '#/today'}">${budget ? 'К занятию Sensei' : step === 'summary' ? 'Вернуться к курсу' : 'К дневному плану'}</a>
       </div>`;
+    const field = root.querySelector('[data-wishes-answer] textarea[name="answer"]');
+    if (field) {
+      sharedDraft ??= createAnswerDraft({
+        profileId, mode: 'practice', lessonId: topicId, exerciseId: question.id,
+        version: view.version, attemptContext: view.attemptContext,
+      }, request, '', { onStale: checkDraftStep });
+      sharedDraft.attach(field, root.querySelector('[data-wishes-draft]'));
+      if (selection) {
+        field.focus({ preventScroll: true });
+        field.setSelectionRange(...selection);
+      }
+    }
     const media = root.querySelector('audio');
     if (media) {
       const events = new AbortController();
@@ -236,7 +266,7 @@ export function mountWishes(root, { profileId, sessionContext, refreshSession, r
         heard = true;
         status.textContent = 'Запись прослушана.';
         const submit = root.querySelector('[data-wishes-action="answer"]');
-        if (submit && !busy && !pending) submit.disabled = false;
+        if (submit && !busy && !pending && !sharedDraft?.unavailable()) submit.disabled = false;
       }, { signal: events.signal });
       media.addEventListener('error', () => {
         if (current() && root.contains(media)) status.innerHTML = audioError();
@@ -249,66 +279,119 @@ export function mountWishes(root, { profileId, sessionContext, refreshSession, r
     }
   }
 
-  function useView(data) {
+  function keepDraft() {
+    previousDraft = sharedDraft?.textForCopy() || previousDraft;
+  }
+
+  function useView(data, { keepPrevious = false, submission } = {}) {
     if (!validView(data, version) || data.profileId !== profileId ||
         typeof data.attemptContext !== 'string' || !data.attemptContext ||
         pending && data.attemptContext !== pending.attemptContext ||
         data.attemptContext === view?.attemptContext && data.revision < view.revision) throw new Error();
-    if (data.attemptContext !== view?.attemptContext || data.step !== 'question' || view?.step !== 'question' ||
-        view.question.id !== data.question.id) {
-      draft = '';
+    const sameQuestion = data.attemptContext === view?.attemptContext &&
+      data.step === 'question' && view.step === 'question' && data.question.id === view.question.id;
+    if (submission?.action === 'answer') sharedDraft?.accepted(submission.answer);
+    if (!sameQuestion || reopenDraft) {
+      if (keepPrevious) keepDraft();
+      sharedDraft?.close();
+      sharedDraft = undefined;
+      reopenDraft = false;
+      choice = '';
       heard = false;
     }
     view = data;
+    return sameQuestion;
   }
 
-  async function load({ refresh = false, focus, message = '' } = {}) {
-    if (!profileId || !current() || busy || pending) return;
-    busy = true;
-    error = notice = '';
-    render();
+  async function load({ refresh = false, focus, message = '', background = false } = {}) {
+    if (!profileId || !current() || busy || pending || (background && checking)) return;
+    const waitForComposition = () => {
+      if (!sharedDraft?.isComposing()) return false;
+      checkAfterComposition = true;
+      return true;
+    };
+    if (waitForComposition()) return;
+    const before = view;
+    const canApply = () => current() && (!background || (!busy && !pending && view === before));
+    let update = !background;
+    let preserveFocus = false;
+    if (background) checking = true;
+    else {
+      busy = true;
+      error = notice = '';
+      render();
+    }
     try {
       if (refresh) await refreshSession();
-      if (!current()) return;
+      if (!canApply()) return;
       const read = () => request(page, { cache: 'no-store', signal: requestSignal() });
       let context = sessionContext();
       let data = await read();
-      if (!current()) return;
-      if (!refresh && (data?.profileId !== profileId || context !== sessionContext())) {
+      if (!canApply() || waitForComposition()) return;
+      if (!refresh && (data?.profileId !== profileId || context !== sessionContext() ||
+          before && data?.attemptContext !== before.attemptContext && loadedSessionContext === context)) {
         await refreshSession();
-        if (!current()) return;
+        if (!canApply()) return;
         context = sessionContext();
         data = await read();
-        if (!current()) return;
+        if (!canApply() || waitForComposition()) return;
         message = changed;
       }
-      if (data?.profileId !== profileId || context !== sessionContext()) throw new Error();
-      useView(data);
+      if (data?.profileId !== profileId || context !== sessionContext()) throw Object.assign(new Error(), { status: 409 });
+      if (typeof data.version === 'string' && data.version !== version) {
+        throw Object.assign(new Error(), { status: 409, code: 'practice_edition_changed' });
+      }
+      if (background && !reopenDraft && JSON.stringify(data) === JSON.stringify(view) && !error) {
+        loadedSessionContext = context;
+        void sharedDraft?.refresh();
+        return;
+      }
+      const hadFocus = root.contains?.(root.ownerDocument?.activeElement);
+      preserveFocus = useView(data, { keepPrevious: Boolean(before) }) && background;
       loadedSessionContext = context;
-      notice = message;
-    } catch {
-      if (!current()) return;
+      error = '';
+      editionChanged = false;
+      notice = message || (background && before && !preserveFocus ? changed : '');
+      if (background && hadFocus && !preserveFocus) focus = 'h2';
+      update = true;
+    } catch (failure) {
+      if (!canApply() || waitForComposition() || (background && view && failure.status !== 409)) return;
+      keepDraft();
+      sharedDraft?.close();
+      sharedDraft = undefined;
       view = undefined;
-      error = 'Не удалось загрузить занятие. Попробуйте ещё раз.';
+      editionChanged = failure.code === 'practice_edition_changed';
+      error = editionChanged ? 'Не удалось загрузить занятие. Редакция практики изменилась. Обновите страницу.'
+        : 'Не удалось загрузить занятие. Попробуйте ещё раз.';
+      update = true;
     } finally {
-      busy = false;
-      if (current()) render(focus);
+      if (background) checking = false;
+      else busy = false;
+      if (current() && update) {
+        render(focus, preserveFocus);
+        if (background) void sharedDraft?.refresh();
+      }
+      if (background && recheck) {
+        recheck = false;
+        checkCurrentStep();
+      }
     }
   }
 
   async function send(action, answer) {
-    if (!current() || busy || !view || !pending && (!view.actions.includes(action) || !allowedAction(action, view.question))) return;
+    if (!current() || busy || sharedDraft?.isComposing() || (!pending && sharedDraft?.unavailable()) || !view ||
+        !pending && (!view.actions.includes(action) || !allowedAction(action, view.question))) return;
     if (loadedSessionContext !== sessionContext()) {
-      view = pending = undefined;
-      draft = '';
-      heard = false;
+      keepDraft();
+      pending = undefined;
       await load({ focus: 'h2', message: changed });
       return;
     }
     if (!pending) {
       const { attemptContext, revision, question } = view;
+      const receipt = action === 'answer' ? sharedDraft?.receipt() : undefined;
       pending = { profileId, attemptContext, version, revision, requestId: crypto.randomUUID(), action,
-        ...(action === 'answer' ? { questionId: question.id, answer } : {}) };
+        ...(action === 'answer' ? { questionId: question.id, answer, ...(receipt ? { draft: receipt } : {}) } : {}) };
     }
     busy = true;
     error = notice = '';
@@ -320,16 +403,15 @@ export function mountWishes(root, { profileId, sessionContext, refreshSession, r
         headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(pending) });
       if (!current()) return;
       if (loadedSessionContext !== sessionContext()) throw Object.assign(new Error(), { status: 409 });
-      useView(data);
+      useView(data, { submission: pending, keepPrevious: pending.action === 'skip' });
       if (pending.action === 'help' && view.help) focus = '.wishes-help';
       pending = undefined;
     } catch (failure) {
       if (!current()) return;
       refresh = loadedSessionContext !== sessionContext() || [401, 403, 409].includes(failure.status);
       if (refresh) {
-        view = pending = undefined;
-        draft = '';
-        heard = false;
+        keepDraft();
+        pending = undefined;
       } else if (failure.status >= 400 && failure.status < 500) {
         pending = undefined;
         error = 'Действие отклонено. Проверьте введённые данные и попробуйте ещё раз.';
@@ -340,31 +422,67 @@ export function mountWishes(root, { profileId, sessionContext, refreshSession, r
       busy = false;
       if (current() && !refresh) render(focus);
     }
-    if (refresh) await load({ refresh: true, focus, message: changed });
+    if (refresh) {
+      await load({ refresh: true, focus, message: changed });
+      void sharedDraft?.refresh();
+    }
   }
 
+  function checkCurrentStep() { void load({ background: true }); }
+
+  function checkDraftStep({ reopen = false } = {}) {
+    if (!current()) return;
+    reopenDraft ||= reopen;
+    for (const button of root.querySelectorAll('[data-wishes-action]')) {
+      if (Object.hasOwn(labels, button.dataset.wishesAction)) button.disabled = true;
+    }
+    if (checking) recheck = true;
+    else checkCurrentStep();
+  }
+
+  const window = root.ownerDocument?.defaultView;
+  window?.addEventListener('focus', checkCurrentStep, { signal });
+  window?.addEventListener('pageshow', checkCurrentStep, { signal });
+  root.addEventListener('compositionend', () => {
+    if (!checkAfterComposition) return;
+    checkAfterComposition = false;
+    checkCurrentStep();
+  }, { signal });
   root.addEventListener('click', event => {
-    const button = event.target.closest('[data-wishes-action]');
+    const button = event.target.closest('[data-wishes-action], [data-wishes-copy-draft]');
     if (!button || button.disabled) return;
+    if (button.dataset.wishesCopyDraft !== undefined) {
+      const text = root.querySelector('[data-wishes-previous-draft] textarea');
+      text.focus();
+      text.select();
+      void window?.navigator?.clipboard?.writeText(text.value).then(() => {
+        const status = root.querySelector('[data-wishes-copy-status]');
+        if (status && current()) status.textContent = 'Текст скопирован.';
+      }).catch(() => {});
+      return;
+    }
     const action = button.dataset.wishesAction;
-    if (action === 'reload') void load({ focus: 'h2' });
+    if (action === 'reload-page') window?.location.reload();
+    else if (action === 'reload') void load({ focus: 'h2' });
     else if (action === 'retry' ? pending : Object.hasOwn(labels, action) && action !== 'answer' && !pending) void send(action);
   }, { signal });
   root.addEventListener('input', event => {
-    if (event.target.name === 'answer') draft = event.target.value;
+    if (event.target.name === 'answer' && event.target.type === 'radio') choice = event.target.value;
   }, { signal });
   root.addEventListener('submit', event => {
     if (!event.target.matches('[data-wishes-answer]')) return;
     event.preventDefault();
     const submit = event.target.querySelector('[data-wishes-action="answer"]');
-    if (submit?.disabled || busy || pending) return;
-    draft = new FormData(event.target).get('answer');
-    if (typeof draft === 'string' && draft.trim()) void send('answer', draft);
+    if (submit?.disabled || busy || pending || sharedDraft?.blocksSubmit()) return;
+    const answer = new FormData(event.target).get('answer');
+    if (typeof answer === 'string' && answer.trim()) void send('answer', answer);
   }, { signal });
   if (profileId) void load();
   else render();
-  return () => {
+  const close = () => {
     lifetime.abort();
+    sharedDraft?.close();
     audioPlayback?.();
   };
+  return Object.assign(close, { refresh: checkCurrentStep });
 }

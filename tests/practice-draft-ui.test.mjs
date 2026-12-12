@@ -1,0 +1,450 @@
+import assert from 'node:assert/strict';
+import { setImmediate } from 'node:timers/promises';
+import { test } from 'node:test';
+import { mountWishes } from '../public/wishes.js';
+
+const topicId = 'n4-negative-requests-and-obligations';
+const page = 'obligations';
+const answer = '庭に入らないでください。';
+const escape = text => String(text).replaceAll('&', '&amp;').replaceAll('<', '&lt;');
+const emptyDraft = { text: null, previousText: null, revision: 0, generation: 0 };
+
+function practiceView({ revision = 1, id = 'obligations-final-1', step = 'question', ...rest } = {}) {
+  return {
+    profileId: 'draft-fixture', attemptContext: 'practice-generation', version: page + '-v1',
+    revision, title: 'Отрицательная просьба и обязанность', description: 'Самостоятельное задание', step,
+    actions: step === 'question' ? ['answer', 'skip'] : [],
+    question: step === 'question' ? { id, section: 'final', kind: 'input', prompt: id } : undefined,
+    stats: { unique: 1, total: 3, answered: 0, independent: 0, correct: 0, passed: false, mastered: false },
+    ...rest,
+  };
+}
+
+class FixtureElement extends EventTarget {
+  constructor(document) {
+    super();
+    this.ownerDocument = document;
+    this.isConnected = true;
+    this.value = '';
+  }
+  focus() { this.ownerDocument.activeElement = this; }
+  matches(selector) { return selector.includes('textarea') && this.name === 'answer'; }
+  setSelectionRange(start, end, direction) {
+    Object.assign(this, { selectionStart: start, selectionEnd: end, selectionDirection: direction });
+  }
+}
+
+function frame() {
+  const document = { defaultView: new EventTarget() };
+  const root = new FixtureElement(document);
+  let html, field, panel;
+  const panelSelectors = ['[data-draft-status]', 'details', 'textarea', '[data-draft-copy]',
+    '[data-draft-keep]', '[data-draft-use]', '[data-draft-reload]'];
+  Object.defineProperty(root, 'innerHTML', {
+    get: () => html,
+    set(value) {
+      if (field) field.isConnected = false;
+      html = value;
+      field = panel = null;
+      if (!value.includes('data-wishes-draft')) return;
+      field = Object.assign(new FixtureElement(document), { name: 'answer' });
+      panel = { querySelector: selector => elements.get(selector) };
+      const elements = new Map(panelSelectors.map(selector => [selector, new FixtureElement(document)]));
+    },
+  });
+  const events = new Map();
+  root.addEventListener = (name, listener) => events.set(name, listener);
+  root.setAttribute = () => {};
+  root.querySelectorAll = () => [];
+  root.contains = item => Boolean(item && item === field);
+  root.querySelector = selector => {
+    if (selector === '[data-wishes-answer] textarea[name="answer"]') return field;
+    if (selector === '[data-wishes-draft]') return panel;
+    return null;
+  };
+  return {
+    root, window: document.defaultView,
+    field: () => field,
+    input(text, isComposing = false) {
+      field.value = text;
+      field.dispatchEvent(Object.assign(new Event('input'), { isComposing }));
+    },
+    compose(type) {
+      field.dispatchEvent(new Event(type));
+      events.get(type)?.();
+    },
+    click(action) { events.get('click')({ target: { closest: () => ({ dataset: { wishesAction: action } }) } }); },
+    submit() {
+      events.get('submit')({ target: { matches: () => true, querySelector: () => null, answer: field.value },
+        preventDefault() {} });
+    },
+  };
+}
+
+function browser(t) {
+  const saved = new Map();
+  const localStorage = { getItem: key => saved.get(key), setItem: (key, value) => saved.set(key, value),
+    removeItem: key => saved.delete(key) };
+  const globals = { localStorage, window: null, FormData: class {
+    constructor(form) { this.form = form; }
+    get(name) { return this.form[name]; }
+  } };
+  for (const [key, value] of Object.entries(globals)) {
+    const descriptor = Object.getOwnPropertyDescriptor(globalThis, key);
+    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+    t.after(() => descriptor ? Object.defineProperty(globalThis, key, descriptor) : delete globalThis[key]);
+  }
+  return saved;
+}
+
+function service() {
+  let active = practiceView();
+  const drafts = new Map();
+  const calls = [];
+  return {
+    calls,
+    setView(data) { active = data; },
+    setDraft(id, data) { drafts.set(id, data); },
+    async request(path, { method = 'GET', body } = {}) {
+      const input = body ? JSON.parse(body) : undefined;
+      calls.push({ method, path, input });
+      if (method === 'PUT') {
+        const previous = drafts.get(input.exerciseId) ?? emptyDraft;
+        const draft = { ...previous, text: input.text, revision: previous.revision + 1 };
+        drafts.set(input.exerciseId, draft);
+        return { draft };
+      }
+      if (path.startsWith('answer-draft?')) {
+        const id = new URLSearchParams(path.split('?')[1]).get('exerciseId');
+        return id === active.question?.id ? { draft: drafts.get(id) ?? emptyDraft, available: true }
+          : { draft: emptyDraft, available: false };
+      }
+      return active;
+    },
+  };
+}
+
+function open(t, request) {
+  const client = frame();
+  globalThis.window = client.window;
+  const close = mountWishes(client.root, { topicId, profileId: 'draft-fixture', escape, request,
+    sessionContext: () => 'app-context', refreshSession: async () => {} });
+  t.after(close);
+  return { ...client, close };
+}
+
+test('Отложить ответ, открыть со второго устройства и явно отправить с квитанцией', async t => {
+  const local = browser(t);
+  const server = service();
+  const desktop = open(t, server.request);
+  await setImmediate();
+  const [load, fetchDraft] = server.calls;
+  assert.equal(load.path, page);
+  const binding = {
+    profileId: 'draft-fixture', mode: 'practice', lessonId: topicId, exerciseId: 'obligations-final-1',
+    version: 'obligations-v1', attemptContext: 'practice-generation',
+  };
+  assert.deepEqual(Object.fromEntries(new URLSearchParams(fetchDraft.path.split('?')[1])), binding);
+  desktop.input(answer);
+  desktop.close();
+  await setImmediate();
+  const draftWrite = server.calls.find(item => item.method === 'PUT');
+  const { text, revision, writer, ...writtenBinding } = draftWrite.input;
+  assert.deepEqual(writtenBinding, binding);
+  assert.equal(text, answer);
+  assert.equal(revision, 0);
+  assert.match(writer, /^[0-9a-f-]{36}$/u);
+  assert.ok(server.calls.every(call => call.method !== 'POST'));
+
+  local.clear();
+  const mobile = open(t, server.request);
+  await setImmediate();
+  assert.equal(mobile.field().value, answer);
+  server.setView(practiceView({ revision: 2, step: 'summary' }));
+  mobile.submit();
+  await setImmediate();
+  const submitted = server.calls.find(item => item.method === 'POST').input;
+  assert.equal(submitted.answer, answer);
+  assert.deepEqual(submitted.draft, { profileId: binding.profileId, revision: 1, generation: 0, writer });
+  assert.match(mobile.root.innerHTML, /Итоги практики/u);
+  assert.equal(local.size, 0);
+});
+
+test('Возврат с IME не перерисовывает поле, смена вопроса оставляет отдельный текст для копирования', async t => {
+  browser(t);
+  const server = service();
+  const mobile = open(t, server.request);
+  await setImmediate();
+  const before = mobile.field();
+  before.focus();
+  before.setSelectionRange(1, 2, 'forward');
+  mobile.compose('compositionstart');
+  mobile.input(answer, true);
+  mobile.window.dispatchEvent(new Event('focus'));
+  mobile.submit();
+  await setImmediate();
+  assert.equal(server.calls.length, 2);
+  assert.equal(mobile.field(), before);
+  mobile.compose('compositionend');
+  await setImmediate();
+  assert.ok(server.calls.some((item, index) => index > 1 && item.path === page));
+  assert.equal(mobile.field(), before);
+  assert.equal(before.value, answer);
+
+  server.setView(practiceView({ revision: 2, description: 'Проверка продолжается',
+    help: { text: 'Не показывать эту подсказку' } }));
+  mobile.window.dispatchEvent(new Event('focus'));
+  await setImmediate();
+  const refreshed = mobile.field();
+  assert.notEqual(refreshed, before);
+  assert.equal(refreshed.value, answer);
+  assert.equal(refreshed.ownerDocument.activeElement, refreshed);
+  assert.equal(refreshed.selectionEnd, 2);
+  assert.doesNotMatch(mobile.root.innerHTML, /Не показывать эту подсказку/u);
+
+  server.setView(practiceView({ revision: 3, id: 'obligations-final-2' }));
+  mobile.window.dispatchEvent(new Event('pageshow'));
+  await setImmediate();
+  assert.equal(mobile.field().value, '');
+  assert.match(mobile.root.innerHTML, /data-wishes-previous-draft/u);
+  assert.ok(mobile.root.innerHTML.includes(answer));
+  assert.ok(server.calls.every(call => call.method !== 'POST'));
+});
+
+test('Явный сетевой retry сохраняет весь POST, а 409 оставляет текст прежнего вопроса', async t => {
+  browser(t);
+  const server = service();
+  const sent = [];
+  const client = open(t, async (path, options) => {
+    if (options?.method !== 'POST') return server.request(path, options);
+    sent.push(options.body);
+    if (sent.length === 1) throw new Error('Временный обрыв');
+    server.setView(practiceView({ revision: 2, id: 'obligations-final-2' }));
+    throw Object.assign(new Error('Шаг сменился'), { status: 409, code: 'wishes_changed' });
+  });
+  await setImmediate();
+  client.input(answer);
+  client.submit();
+  await setImmediate();
+  assert.match(client.root.innerHTML, /Повторить отправку/u);
+  client.window.dispatchEvent(new Event('focus'));
+  await setImmediate();
+  assert.equal(sent.length, 1);
+  client.click('retry');
+  await setImmediate();
+  assert.deepEqual(sent, [sent[0], sent[0]]);
+  assert.equal(client.field().value, '');
+  assert.ok(client.root.innerHTML.includes(answer));
+  assert.match(client.root.innerHTML, /data-wishes-copy-draft/u);
+  assert.doesNotMatch(client.root.innerHTML, /Повторить отправку/u);
+});
+
+test('Запоздалый GET текущего вопроса не отменяет подтверждённый ответ', async t => {
+  browser(t);
+  const server = service();
+  const previous = practiceView();
+  let deliver;
+  const client = open(t, async (path, options) => {
+    if (path === page && !options?.method && deliver === undefined && server.calls.length) {
+      return new Promise(resolve => { deliver = resolve; });
+    }
+    return server.request(path, options);
+  });
+  await setImmediate();
+  client.window.dispatchEvent(new Event('focus'));
+  await setImmediate();
+  assert.equal(typeof deliver, 'function');
+  client.input(answer);
+  server.setView(practiceView({ revision: 2, step: 'summary' }));
+  client.submit();
+  await setImmediate();
+  deliver(previous);
+  await setImmediate();
+  assert.match(client.root.innerHTML, /Итоги практики/u);
+  assert.doesNotMatch(client.root.innerHTML, /data-wishes-answer/u);
+});
+
+test('Новая редакция из фонового GET закрывает старую форму с сохранением текста', async t => {
+  browser(t);
+  const server = service();
+  const client = open(t, server.request);
+  await setImmediate();
+  client.input(answer);
+  server.setView(practiceView({ version: 'obligations-v2', attemptContext: 'new-edition' }));
+  client.window.dispatchEvent(new Event('focus'));
+  await setImmediate();
+  assert.equal(client.field(), null);
+  assert.match(client.root.innerHTML, /Редакция практики изменилась/u);
+  assert.match(client.root.innerHTML, /data-wishes-action="reload-page"/u);
+  assert.ok(client.root.innerHTML.includes(answer));
+  assert.ok(server.calls.every(call => call.method !== 'POST'));
+});
+
+test('Старое поколение не затирает несинхронизированный локальный черновик нового поколения', async t => {
+  const local = browser(t);
+  const oldServer = service();
+  const newServer = service();
+  newServer.setView(practiceView({ attemptContext: 'restored-generation' }));
+  const offlineDraft = server => (path, options) => {
+    if (path === 'answer-draft') throw new Error('Временно нет синхронизации черновиков');
+    return server.request(path, options);
+  };
+  const oldWindow = open(t, offlineDraft(oldServer));
+  const restoredAnswer = 'ここで待たなくてもいいです。';
+  const newWindow = open(t, offlineDraft(newServer));
+  await setImmediate();
+  newWindow.input(restoredAnswer);
+  oldWindow.input(answer);
+  newWindow.close();
+  await setImmediate();
+  const cachedDrafts = [...local.values()].map(item => JSON.parse(item)).filter(row => row.text);
+  assert.equal(cachedDrafts.length, 2);
+  const reloaded = open(t, offlineDraft(newServer));
+  await setImmediate();
+  assert.equal(reloaded.field().value, restoredAnswer);
+  assert.ok(!reloaded.root.innerHTML.includes(answer));
+});
+
+test('Stale PUT ждёт конца IME и перечитывает шаг после запоздалого снимка', async t => {
+  browser(t);
+  const server = service();
+  const started = Promise.withResolvers();
+  const save = Promise.withResolvers();
+  const staleView = Promise.withResolvers();
+  let delayed = false;
+  const client = open(t, async (path, options) => {
+    if (options?.method === 'PUT') {
+      started.resolve(options.signal);
+      return save.promise;
+    }
+    if (path === page && delayed) {
+      delayed = false;
+      return staleView.promise;
+    }
+    return server.request(path, options);
+  });
+  await setImmediate();
+  client.input(answer);
+  assert.ok(await started.promise instanceof AbortSignal);
+  delayed = true;
+  client.window.dispatchEvent(new Event('focus'));
+  await setImmediate();
+  const composingField = client.field();
+  const committed = answer + '危ないです。';
+  client.compose('compositionstart');
+  client.input(committed, true);
+  server.setView(practiceView({ revision: 2, id: 'obligations-final-2' }));
+  save.reject(Object.assign(new Error('Шаг сменился'), { status: 409, code: 'stale_question' }));
+  await setImmediate();
+  assert.equal(client.field(), composingField);
+  assert.ok(!composingField.readOnly);
+  client.compose('compositionend');
+  staleView.resolve(practiceView());
+  await setImmediate();
+  assert.equal(client.field().value, '');
+  assert.match(client.root.innerHTML, /obligations-final-2/u);
+  assert.match(client.root.innerHTML, /data-wishes-previous-draft/u);
+  assert.ok(client.root.innerHTML.includes(committed));
+  assert.ok(server.calls.every(call => call.method !== 'POST'));
+});
+
+test('Ответ старой редакции не прерывает IME, начатый после фонового запроса', async t => {
+  browser(t);
+  const server = service();
+  let release;
+  const client = open(t, async (path, options) => {
+    if (path === page && server.calls.length === 2 && !release) {
+      return new Promise(resolve => { release = resolve; });
+    }
+    return server.request(path, options);
+  });
+  await setImmediate();
+  client.window.dispatchEvent(new Event('focus'));
+  await setImmediate();
+  const original = client.field();
+  client.compose('compositionstart');
+  client.input(answer, true);
+  const edition = practiceView({ version: 'obligations-v2', attemptContext: 'new-edition' });
+  server.setView(edition);
+  release(edition);
+  await setImmediate();
+  assert.equal(client.field(), original);
+  assert.equal(original.value, answer);
+  client.compose('compositionend');
+  await setImmediate();
+  assert.equal(client.field(), null);
+  assert.ok(client.root.innerHTML.includes(answer));
+});
+
+test('Новое поколение того же вопроса восстанавливает допустимый черновик и сохраняет старый текст отдельно', async t => {
+  browser(t);
+  const server = service();
+  const client = open(t, server.request);
+  await setImmediate();
+  const originalField = client.field();
+  client.input(answer);
+  server.setView(practiceView({ revision: 6 }));
+  const otherAnswer = '大きな声で話さないでください。';
+  server.setDraft('obligations-final-1', { ...emptyDraft, text: otherAnswer, generation: 1, revision: 3 });
+  client.window.dispatchEvent(new Event('focus'));
+  await setImmediate();
+  assert.notEqual(client.field(), originalField);
+  assert.equal(client.field().value, otherAnswer);
+  assert.match(client.root.innerHTML, /data-wishes-previous-draft/u);
+  assert.ok(client.root.innerHTML.includes(answer));
+  assert.doesNotMatch(client.root.innerHTML, /data-wishes-action="answer" disabled/u);
+});
+
+test('Пропущенный вопрос с тем же поколением снова доступен, если его явно открыл другой клиент', async t => {
+  browser(t);
+  const server = service();
+  let connection = true;
+  const client = open(t, (path, options) => {
+    if (path === page && !connection) throw new Error('Временно не удалось сверить шаг');
+    return server.request(path, options);
+  });
+  await setImmediate();
+  client.input(answer);
+  connection = false;
+  server.setView(practiceView({ revision: 2, id: 'obligations-final-2' }));
+  client.window.dispatchEvent(new Event('online'));
+  await setImmediate();
+  assert.ok(client.field().readOnly);
+  connection = true;
+  const existingAnswer = 'ここに置かないでください。';
+  server.setDraft('obligations-final-1', { ...emptyDraft, text: existingAnswer, revision: 1 });
+  server.setView(practiceView({ revision: 9 }));
+  client.window.dispatchEvent(new Event('focus'));
+  await setImmediate();
+  assert.equal(client.field().value, existingAnswer);
+  assert.ok(!client.field().readOnly);
+  assert.ok(client.root.innerHTML.includes(answer));
+  assert.doesNotMatch(client.root.innerHTML, /data-wishes-action="answer" disabled/u);
+});
+
+test('Подтверждённый retry удаляет отправленный ответ после извещения о смене вопроса', async t => {
+  const local = browser(t);
+  const server = service();
+  const sent = [];
+  const client = open(t, async (path, options) => {
+    if (options?.method !== 'POST') return server.request(path, options);
+    sent.push(options.body);
+    if (sent.length === 1) {
+      server.setView(practiceView({ revision: 2, step: 'summary' }));
+      throw new Error('Потерян ответ сервера');
+    }
+    return server.request(path, options);
+  });
+  await setImmediate();
+  client.input(answer);
+  client.submit();
+  await setImmediate();
+  client.window.dispatchEvent(new Event('online'));
+  await setImmediate();
+  assert.ok([...local.values()].some(item => JSON.parse(item).archived === answer));
+  client.click('retry');
+  await setImmediate();
+  assert.deepEqual(sent, [sent[0], sent[0]]);
+  assert.match(client.root.innerHTML, /Итоги практики/u);
+  assert.equal(local.size, 0);
+});
