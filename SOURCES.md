@@ -240,6 +240,19 @@ Emiko Konomi, Beginning Japanese for Professionals: Book 3, Portland State Unive
 
 У средних и продвинутых учебников TUFS в проверенном каталоге открытые оригиналы DOCX для выбранных навыков не найдены. Для QUARTET действуют доступ и условия издателя, приведённые в реестре. [Каталог TUFS](https://www.tufs.ac.jp/institutions/jlc/jlcmaterials.html) · [QUARTET](#источники-для-упражнений-n2n1).
 
+### Самостоятельное письмо N4–N1
+
+| Автор или организация | Издание и точная позиция | Доступ и учебная роль |
+| --- | --- | --- |
+| Город Яматокорияма, городская библиотека | «図書館に対するよくある質問と回答», раздел 3 о бронировании, вопрос о запросе отсутствующих изданий. | Открытая справка. N4, авторская вежливая просьба для очного обращения. [Справка](https://www.city.yamatokoriyama.lg.jp/soshiki/toshokan/shisetsu/1/3083.html) · [Условия](https://www.city.yamatokoriyama.lg.jp/soshiki/kikakuseisakuka/kanri/3345.html). |
+| Префектура Ибараки, Центр экологических исследований Касумигаура | «霞ヶ浦自然観察会», раздел «注意事項», пункт о небольшом дожде и непогоде. | Открытая памятка. N4, письменный план для вымышленной поездки. [Памятка](https://www.pref.ibaraki.jp/soshiki/seikatsukankyo/kasumigauraesc/05_gakushu/shizen/shizen.htm) · [Условия](https://www.pref.ibaraki.jp/bugai/koho/kenmin/misc/shitepolicy.html). |
+| Город Йокогама, портал よこむすび, волонтёры 江良 智 и 星乃 祐月 | Интервью «スマホを通じて生まれる地域の輪» от 29.01.2025. Ответы для тех, кому интересно волонтёрство, и абзац о темпе консультации. | Открытое интервью. N3, раздельная атрибуция чужих слов в письменном пересказе. [Интервью](https://yokomusubi.city.yokohama.lg.jp/interviews/detail/e8f5c8a7-0ddd-452c-8801-8a4c23af85cf/) · [Условия портала](https://yokomusubi.city.yokohama.lg.jp/terms/). |
+| Технологический университет Коти | «就活支援ブック», веб-выпуск 2023 года, «Eメールの書き方», пункты «お礼のメールを送る» и «Eメールの書き方例». | Открытое руководство. N3, письменная благодарность и уточнение в двух регистрах. [Глава](https://www.kochi-tech.ac.jp/employ/handbook/2023/02/04/index.html). |
+| J-Net21, 中小企業基盤整備機構, 川合隆行 | «ビジネスコミュニケーションの高め方を教えてください», раздел 2（1）«伝える力». | Открытая консультация. N2, письмо деловому партнёру с точным сроком и оговоркой. [Материал](https://j-net21.smrj.go.jp/solution/qa/vision/Q1503.html) · [Условия](https://j-net21.smrj.go.jp/rule/). |
+| JICA, 岩田一成 | «クロスロード», отдельный выпуск 2020 года, интервью «日本語の専門家として「やさしい日本語」の普及に尽力». Ответы о работе со школами и проверяемых данных. | Открытое интервью. N1, записка об изменении объявления и проверке понятности. [Интервью](https://www.jica.go.jp/volunteer/outline/publication/pamphlet/crossroad/202012/pickup_12_20/index.html) · [Условия ссылок](https://www.jica.go.jp/faq/08_01.html). |
+
+Публикации открываются на сайтах издателей. Условия и критерии упражнений написаны для NihongoAI.
+
 ## Словарь стартовых уроков
 
 Статьи написаны для авторского курса NihongoAI и ссылаются на видимые японские реплики, правила или текст задания. Чтение и формы `会う` сверены с OJAD Токийского университета. Употребление вежливых форм и формул обслуживания сверено по веб-примерам Japan Foundation. [OJAD](https://www.gavo.t.u-tokyo.ac.jp/ojad/search/index/display:print/textbook:8/section:4/order:name) · [Заказ в кафе](https://www.kyozai.jpf.go.jp/kyozai/material/KTS00140/ja/render.do) · [Примеры вежливых форм](https://www.kyozai.jpf.go.jp/kyozai/material/BMA00088/ja/render.do) · [Подтверждение просьбы](https://www.kyozai.jpf.go.jp/kyozai/material/BMA00018/ja/render.do).

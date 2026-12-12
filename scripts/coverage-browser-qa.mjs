@@ -182,11 +182,35 @@ try {
       await task.getByText(source.locator, { exact: true }).waitFor();
     }
     assert.equal(await task.getByText(practice.selfCheck[0], { exact: true }).isVisible(), false);
-    await task.getByText('Сверить вывод', { exact: true }).press('Enter');
+    const writing = practice.skillId === 'writing';
+    assert.equal(await task.getByRole('textbox', { name: 'Черновик ответа' }).isVisible(), writing);
+    await task.getByText(writing ? 'Сверить текст' : 'Сверить вывод', { exact: true }).press('Enter');
     await task.getByText(practice.selfCheck[0], { exact: true }).waitFor();
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true);
   }
   assert.deepEqual(externalRequests, []);
+  const writing = practices.find(item => item.skillId === 'writing' && levelByTopic.get(item.topicId) === 'N4');
+  const writingCard = coverage().locator(`[data-coverage-external-practice="${writing.id}"]`);
+  const draft = writingCard.getByRole('textbox', { name: 'Черновик ответа' });
+  const draftText = '\n本を探しています。\n<draft-text-probe> 書き方を教えてください。';
+  await page.goto(server.url + '/#/coverage?level=N4&topic=' + writing.topicId);
+  await writingCard.locator('summary').first().press('Enter');
+  await draft.fill(draftText);
+  await draft.press('Tab');
+  assert.equal(await writingCard.getByText('Сверить текст', { exact: true }).evaluate(element =>
+    document.activeElement === element), true);
+  await page.goto(server.url + '/#/library/course-materials?level=N4');
+  await writingCard.locator('summary').first().press('Enter');
+  assert.equal(await draft.inputValue(), draftText);
+  assert.equal(await writingCard.locator('draft-text-probe').count(), 0);
+  await page.reload();
+  await writingCard.locator('summary').first().press('Enter');
+  assert.equal(await draft.inputValue(), draftText);
+  await draft.fill('');
+  await page.reload();
+  await writingCard.locator('summary').first().press('Enter');
+  assert.equal(await draft.inputValue(), '');
+
   const openedSources = [];
   for (const practice of [practices.at(-1), practices.find(item => item.id === 'minna-first-meeting-listening'), directions]) {
     const level = levelByTopic.get(practice.topicId);

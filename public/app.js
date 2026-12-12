@@ -106,6 +106,8 @@ let closePhonetics;
 let guidedLessonIds = new Set();
 let closeLessonRoute;
 const practiceWorkspaces = new Map();
+const coverageWritingDrafts = new Map();
+const coverageWritingLimit = 1200;
 let coverageView;
 let lastCoverageLevel = coverageLevels[0];
 let skillProgressView;
@@ -959,8 +961,26 @@ function coverageEvidence(exercise) {
   </li>`;
 }
 
-function coverageExternalPractice(practice) {
+function coverageWritingDraft(id, ...replacement) {
+  if (librarySessionDenied || typeof offline.profileId !== 'string') return '';
+  const key = 'nihongo-coverage-writing:' + offline.profileId + ':' + id;
+  if (replacement.length) {
+    const text = replacement[0].slice(0, coverageWritingLimit);
+    coverageWritingDrafts.set(key, text);
+    try {
+      if (text) sessionStorage.setItem(key, text);
+      else sessionStorage.removeItem(key);
+    } catch { /* The draft remains available in memory. */ }
+    return text;
+  }
+  if (coverageWritingDrafts.has(key)) return coverageWritingDrafts.get(key);
+  try { return (sessionStorage.getItem(key) ?? '').slice(0, coverageWritingLimit); }
+  catch { return ''; }
+}
+
+function coverageExternalPractice(practice, skillId) {
   const { id, title, sources, prompt, selfCheck } = practice;
+  const writing = skillId === 'writing';
   return `<details class="coverage-local-material" data-coverage-external-practice="${escape(id)}">
     <summary>Внешняя практика · ${cardText(title)}</summary>
     <p class="meta">Источники открываются в новой вкладке. Задание для самопроверки.</p>
@@ -971,8 +991,12 @@ function coverageExternalPractice(practice) {
       <p class="meta">${cardText(source.locator)}</p>
     </li>`).join('')}</ul>
     <p>${cardText(prompt)}</p>
+    ${writing ? `<label class="coverage-writing">
+      Черновик ответа
+      <textarea lang="ja" rows="5" maxlength="${coverageWritingLimit}" data-coverage-writing="${escape(id)}">\n${escape(coverageWritingDraft(id))}</textarea>
+    </label>` : ''}
     <details>
-      <summary>Сверить вывод</summary>
+      <summary>${writing ? 'Сверить текст' : 'Сверить вывод'}</summary>
       <ul>${selfCheck.map(item => `<li>${cardText(item)}</li>`).join('')}</ul>
     </details>
   </details>`;
@@ -994,7 +1018,7 @@ function coverageTopic(topic, index) {
         ${skill.recoveryPracticeId ? `<p><a class="text-link" href="#/recovery-practice/${encodeURIComponent(skill.recoveryPracticeId)}">Открыть блок восстановления</a></p>`
           : skill.exercises.length || skill.externalPractice?.length ? '' : '<p class="coverage-gap">Проверенных заданий для навыка пока нет.</p>'}
         ${skill.externalPractice?.length ? `<ul class="coverage-local-list" aria-label="Внешняя практика">
-          ${skill.externalPractice.map(practice => `<li>${coverageExternalPractice(practice)}</li>`).join('')}
+          ${skill.externalPractice.map(practice => `<li>${coverageExternalPractice(practice, skill.id)}</li>`).join('')}
         </ul>` : ''}
         <div class="coverage-local-slot" hidden></div>
       </li>`).join('')}</ul>` : '<p class="coverage-gap">Для темы пока нет проверенных навыков.</p>'}
@@ -1011,7 +1035,7 @@ function libraryCourseTopics(level) {
       <a class="text-link" href="${escape(coverageHref(level.id, topic.id))}">Открыть тему в карте программы</a>
       <ul class="coverage-skill-list">${skills.map(skill => `<li data-coverage-skill="${escape(skill.id)}">
         <h4>${cardText(skill.title)}</h4>
-        <ul class="coverage-local-list">${skill.externalPractice.map(practice => `<li>${coverageExternalPractice(practice)}</li>`).join('')}</ul>
+        <ul class="coverage-local-list">${skill.externalPractice.map(practice => `<li>${coverageExternalPractice(practice, skill.id)}</li>`).join('')}</ul>
       </li>`).join('')}</ul>
     </li>`];
   });
@@ -7821,6 +7845,9 @@ main.addEventListener('reset', event => {
 
 main.addEventListener('input', event => {
   recordFoundationDraft(event.target);
+  if (event.target.matches('textarea[data-coverage-writing]')) {
+    coverageWritingDraft(event.target.dataset.coverageWriting, event.target.value);
+  }
   if (event.target.id === 'library-unified-search-query' && librarySearchView) {
     clearLibrarySearch(librarySearchView);
     renderLibrarySearch(librarySearchView);
