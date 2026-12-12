@@ -11,7 +11,8 @@ const feedbackLabels = {
 const dateFormat = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium', timeStyle: 'short' });
 const speakingNote = '<p class="meta">Оценка содержания устного ответа. Произношение не оценивается.</p>';
 
-export function mountRecoveryPractice(root, { blockId, showExample, fromCourse, sessionReturn, profileId, request, escape, glossaryButton, feedbackSource, profileChanged, onAnswer }) {
+export function mountRecoveryPractice(root, { blockId, showExample, fromCourse, purpose, sessionReturn,
+  profileId, request, escape, glossaryButton, feedbackSource, profileChanged, onAnswer }) {
   const controller = new AbortController();
   const path = 'recovery-practice?' + new URLSearchParams({ block: blockId });
   const view = { data: null, stage: 'learn', busy: false, error: '', draft: '', pending: null, heard: false, playbackMeasure: null };
@@ -26,9 +27,11 @@ export function mountRecoveryPractice(root, { blockId, showExample, fromCourse, 
   let answerTimer;
   const current = () => !controller.signal.aborted && root.isConnected;
   const practiceHref = id => '#/recovery-practice/' + encodeURIComponent(id) + (fromCourse ? '?from=course' : '');
+  const entryPractice = fromCourse && purpose === 'n4-entry';
 
   function mediaSkip(data) {
     if (!fromCourse || !['listening', 'speaking'].includes(data.block.skillId)) return null;
+    if (entryPractice) return { href: sessionReturn?.() ?? '#/today', label: 'Пропустить и вернуться к плану' };
     if (data.route?.skip) {
       const href = practiceHref(data.route.skip.id);
       const query = new URLSearchParams(location.hash.split('?')[1]);
@@ -172,7 +175,7 @@ export function mountRecoveryPractice(root, { blockId, showExample, fromCourse, 
     const recheck = feedback.status === 'correct' || variants?.baseId ? data.recheck : null;
     const canCheck = recheck && (recheck.active || recheck.remaining > 0);
     const skillHref = '#/recovery/' + encodeURIComponent(data.block.skillId);
-    const topicHref = canCheck ? skillHref + '?' + new URLSearchParams({ level: recheck.level, topic: recheck.id }) : null;
+    const topicHref = canCheck && !entryPractice ? skillHref + '?' + new URLSearchParams({ level: recheck.level, topic: recheck.id }) : null;
     const topicLabel = recheck?.active ? 'Продолжить проверку темы' : 'Проверить тему самостоятельно';
     const nextBlock = data.route?.next;
     const nextHref = nextBlock ? practiceHref(nextBlock.id) : null;
@@ -181,7 +184,7 @@ export function mountRecoveryPractice(root, { blockId, showExample, fromCourse, 
     function courseActions() {
       const completed = variants?.basePassed ?? feedback.status === 'correct';
       const continuation = sessionReturn ? { href: sessionReturn(), label: 'К занятию Sensei' }
-        : completed && nextHref ? { href: nextHref, label: 'Дальше · ' + nextBlock.title }
+        : completed && nextHref && !entryPractice ? { href: nextHref, label: 'Дальше · ' + nextBlock.title }
         : { href: '#/today', label: 'К дневному плану' };
       const checkPrimary = completed && topicHref && !sessionReturn && (!nextHref || data.route?.lastWritten);
       const alternate = completed ? null : mediaSkip(data);
@@ -214,7 +217,9 @@ export function mountRecoveryPractice(root, { blockId, showExample, fromCourse, 
           <time class="meta" datetime="${escape(review.createdAt)}">${escape(dateFormat.format(new Date(review.createdAt)))}</time></li>`).join('')}</ul>
       </details>` : ''}
       ${delayedCheckNotice(data.delayedCheck, feedback)}
-      ${recheck && !canCheck ? '<p class="meta">Свежие задания по этой теме закончились.</p>' : ''}
+      ${recheck && !canCheck ? (recheck.availableAt
+        ? `<p class="meta">Следующая проба станет доступна <time datetime="${escape(recheck.availableAt)}">${escape(dateFormat.format(new Date(recheck.availableAt)))}</time>.</p>`
+        : '<p class="meta">Свежие задания по этой теме закончились.</p>') : ''}
       ${variants?.exhausted ? '<p class="meta">Все дополнительные упражнения этого блока уже открыты.</p>' : ''}
       ${fromCourse ? courseActions() : `<div class="actions">
         ${variants?.baseId && sessionReturn ? `<a class="button outline" href="${escape(sessionReturn())}">К занятию Sensei</a>` : ''}
@@ -306,7 +311,8 @@ export function mountRecoveryPractice(root, { blockId, showExample, fromCourse, 
     const { recheck } = data;
     if (recheck != null && (recheck.id !== data.block.topicId || recheck.level !== data.block.level ||
         typeof recheck.title !== 'string' || !Number.isSafeInteger(recheck.remaining) ||
-        recheck.remaining < 0 || typeof recheck.active !== 'boolean')) {
+        recheck.remaining < 0 || typeof recheck.active !== 'boolean' ||
+        recheck.availableAt !== undefined && !Number.isFinite(Date.parse(recheck.availableAt)))) {
       throw new Error('Сервер вернул неполные данные проверки темы.');
     }
     const { delayedCheck } = data;

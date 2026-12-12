@@ -919,6 +919,32 @@ textarea#lesson-route-answer { resize: vertical; }
 .sensei-repair-form .choice input { flex-shrink: 0; }
 #sensei-repair .feedback { margin: 0; }
 .sensei-workspace [role="alert"]:empty, .sensei-workspace [role="status"]:empty { display: none; }
+.tutor-hybrid { margin-block-start: .85rem; }
+.tutor-hybrid [hidden], .tutor-hybrid [role="alert"]:empty, .tutor-hybrid [role="status"]:empty { display: none; }
+.tutor-hybrid-form, .tutor-hybrid-text, .tutor-hybrid-permission { display: grid; min-width: 0; gap: .55rem; }
+.tutor-hybrid-fields { grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); }
+.tutor-hybrid-fields select, .tutor-hybrid-form .button { min-height: 44px; }
+.tutor-hybrid-text textarea {
+  width: 100%; min-width: 0; padding: .55rem .65rem; resize: vertical; font: inherit;
+  color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: .45rem;
+}
+.tutor-hybrid-mode { display: flex; flex-wrap: wrap; gap: 0 1rem; min-width: 0; margin: 0; padding: 0; border: 0; }
+.tutor-hybrid-mode label, .tutor-hybrid-permission label {
+  display: flex; align-items: center; gap: .4rem; min-height: 44px;
+}
+.tutor-hybrid-form input { flex: 0 0 auto; accent-color: var(--pine); }
+.tutor-hybrid-form .button { max-width: 100%; text-align: center; overflow-wrap: anywhere; }
+.tutor-hybrid-form .button:disabled { cursor: default; }
+.tutor-hybrid-answer, .tutor-hybrid-permission {
+  padding: .65rem; border: 1px solid var(--line); border-radius: .45rem; background: var(--mint);
+}
+.tutor-hybrid-answer h3 { font-size: 1.2rem; }
+.tutor-hybrid-answer p + p { margin-block-start: .3rem; white-space: pre-wrap; }
+.tutor-hybrid-preview { min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-weight: 650; }
+.tutor-hybrid-budget summary { min-height: 44px; align-content: center; cursor: pointer; }
+.tutor-hybrid-budget dl { display: grid; gap: .35rem; margin-block: .4rem 0; }
+.tutor-hybrid-budget dt { font-weight: 650; }
+.tutor-hybrid-budget dd { margin: 0; }
 .sensei-conversation-context { margin-block: .35rem 0; padding-inline-start: 1.3rem; }
 .sensei-conversation-settings { display: flex; flex-wrap: wrap; gap: .6rem 1rem; }
 .sensei-conversation-settings > div { display: grid; gap: .2rem; min-width: 0; }

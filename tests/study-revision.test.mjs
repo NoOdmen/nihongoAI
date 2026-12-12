@@ -23,8 +23,10 @@ test('Версия учебного состояния следует транз
   for (const { name } of db.prepare("SELECT name FROM sqlite_master WHERE type='trigger' AND name GLOB 'study_revision_*'").all()) {
     db.exec('DROP TRIGGER ' + name);
   }
-  db.exec('DROP TABLE study_revision; PRAGMA user_version = ' + (progressSchemaVersion - 1));
+  // The study revision first appeared in v41. Recreate its actual predecessor.
+  db.exec('DROP TABLE recovery_guided_inputs; DROP TABLE study_revision; PRAGMA user_version = 40');
   migrateProgress(db);
+  assert.equal(db.prepare('PRAGMA user_version').get().user_version, progressSchemaVersion);
   assert.equal(db.prepare('SELECT request_id FROM foundation_attempts').get().request_id, 'saved');
   assert.equal(read(), 0);
   db.exec('DELETE FROM foundation_attempts');

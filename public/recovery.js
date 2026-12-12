@@ -7,12 +7,14 @@ const levels = ['N5', 'N4', 'N3', 'N2', 'N1'];
 const timestamp = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium', timeStyle: 'short' });
 const speakingNote = '<p class="meta">Оценка содержания устного ответа. Произношение не оценивается.</p>';
 
-export function mountRecovery(root, { skillId, preferredLevel, preferredTopic, profileId, request, escape, feedbackSource, profileChanged, onAnswer }) {
+export function mountRecovery(root, { skillId, preferredLevel, preferredTopic, purpose, sessionReturn,
+  profileId, request, escape, feedbackSource, profileChanged, onAnswer }) {
   const params = new URLSearchParams();
   if (skillId) params.set('skill', skillId);
   if (skillId && preferredTopic && levels.includes(preferredLevel)) {
     params.set('level', preferredLevel);
     params.set('topic', preferredTopic);
+    if (purpose === 'n4-entry') params.set('purpose', purpose);
   }
   const path = skillId ? 'recovery?' + params : 'recovery';
   const controller = new AbortController();
@@ -24,6 +26,8 @@ export function mountRecovery(root, { skillId, preferredLevel, preferredTopic, p
   const current = () => !controller.signal.aborted && root.isConnected;
   const actButton = (action, label, style = 'primary') =>
     `<button class="button ${style}" type="button" data-recovery-action="${action}"${view.busy || view.pending ? ' disabled' : ''}>${label}</button>`;
+  const planLink = (style = 'outline') =>
+    `<a class="button ${style}" href="${escape(sessionReturn?.() ?? '#/today')}">${sessionReturn ? 'К занятию Sensei' : 'К дневному плану'}</a>`;
 
   function date(value) {
     return value && Number.isFinite(Date.parse(value))
@@ -81,6 +85,11 @@ export function mountRecovery(root, { skillId, preferredLevel, preferredTopic, p
 
   function startForm(data, label) {
     if (!data.coveredLevels?.length) return '';
+    if (purpose === 'n4-entry' && data.target) {
+      if (data.target.entryStatus === 'entry-check-confirmed') return '<p>Этот навык подтверждён.</p>' + planLink('primary');
+      if (data.target.entryStatus === 'recovery-practice') return '<p>После ошибки план предложил практику по этому навыку.</p>' + planLink('primary');
+      return targetForm(data.target, data.textAlternative) + planLink();
+    }
     const choices = levels.slice(levels.indexOf(data.coveredLevels[0]));
     const suggested = data.step === 'complete' ? data.nextStartLevel : null;
     const selected = [nextPreferredLevel, suggested, data.requestedLevel].find(level => choices.includes(level)) ?? choices[0];
@@ -95,11 +104,14 @@ export function mountRecovery(root, { skillId, preferredLevel, preferredTopic, p
 
   function targetForm(target, textAlternative) {
     const textPractice = recoveryTextPractice(textAlternative);
+    const availableAt = date(target.availableAt);
     return `<p><strong>Тема «${escape(target.title)}» · ${escape(target.level)}</strong></p>
       ${target.remaining ? `<p class="meta">Новых заданий по теме — ${target.remaining}.</p>
         <form class="recovery-start" data-recovery-form="target">
-          <button class="button primary" type="submit"${view.pending ? ' disabled' : ''}>Проверить эту тему</button>
-        </form>` : '<p class="meta">Для проверки этой темы нужны новые независимые задания. Можно открыть общую проверку навыка.</p>'}
+          <button class="button primary" type="submit"${view.pending ? ' disabled' : ''}>${purpose === 'n4-entry' ? 'Начать самостоятельную пробу' : 'Проверить эту тему'}</button>
+        </form>` : availableAt ? `<p class="meta">Следующая проба станет доступна ${availableAt}.</p>`
+          : purpose === 'n4-entry' ? '<p class="meta">Для проверки нужны новые задания. Дневной план покажет доступное продолжение.</p>'
+          : '<p class="meta">Для проверки этой темы нужны новые независимые задания. Можно открыть общую проверку навыка.</p>'}
       ${textPractice ? `<p>${textPractice}</p>` : ''}`;
   }
 
@@ -167,11 +179,13 @@ export function mountRecovery(root, { skillId, preferredLevel, preferredTopic, p
         const fallbackHref = block.practiceBlockId ? '#/recovery-practice/' + encodeURIComponent(block.practiceBlockId)
           : block.lessonId ? '#/lesson/' + encodeURIComponent(block.lessonId)
             : '#/coverage?' + new URLSearchParams({ level: block.level, topic: block.topicId });
-        const href = check?.remaining > 0
+        const href = check?.remaining > 0 || check?.availableAt
           ? '#/recovery/' + encodeURIComponent(skillId) + '?' + new URLSearchParams({ level: check.level, topic: check.id })
           : fallbackHref;
         const reason = { gap: 'к разбору', prerequisite: 'предпосылка',
-          'further-check': check?.remaining === 0 ? 'свежих заданий для проверки пока нет' : 'следующая проверка',
+          'further-check': check?.remaining === 0
+            ? check.availableAt ? 'следующая проба доступна позже' : 'свежих заданий для проверки пока нет'
+            : 'следующая проверка',
           continue: 'предварительный ориентир сложности', 'uncovered-prerequisite': 'для этого навыка нет отдельной пробы' }[block.reason];
         return `<li>${link ? `<a class="text-link" href="${escape(href)}">${label}</a>` : label}
           ${reason && (link || block.reason === 'uncovered-prerequisite') ? `<span class="meta"> · ${reason}</span>` : ''}</li>`;
@@ -195,6 +209,8 @@ export function mountRecovery(root, { skillId, preferredLevel, preferredTopic, p
 
   function resultScreen(data) {
     const result = data.result;
+    if (view.finishedEntry) return `<p><strong>${escape(status(result))}</strong></p>
+      <p>План предложит следующий шаг по результату этой пробы.</p>${planLink('primary')}`;
     const hasContinuation = result.recommendedBlocks?.some(block => block.reason === 'continue');
     const note = result.targetTopic ? 'Результат относится к этой теме. Общий диапазон навыка оценивается отдельно.'
       : allSkipped(result) ? 'Пропуски сохранены. Можно начать проверку снова.'
@@ -235,12 +251,15 @@ export function mountRecovery(root, { skillId, preferredLevel, preferredTopic, p
   }
 
   function skillScreen(data) {
-    const title = {
+    const title = data.availableAt ? 'Пауза перед проверкой' : {
       intro: 'Начать проверку', unavailable: 'Доступность заданий', question: 'Проверочное задание',
       feedback: 'Результат задания', complete: 'Результаты проверки',
     }[data.step];
     let panel;
-    if (data.step === 'question') panel = questionScreen(data);
+    if (data.step === 'question') panel = data.availableAt
+      ? `<p>Проверка продолжится после паузы. Задание станет доступно ${date(data.availableAt)}.</p>
+        <div class="actions">${actButton('reload', 'Проверить доступность', 'outline')}</div>`
+      : questionScreen(data);
     else if (data.step === 'feedback') panel = feedbackScreen(data);
     else if (data.step === 'complete') panel = resultScreen(data);
     else panel = `${data.coveredLevels.length
@@ -333,8 +352,10 @@ export function mountRecovery(root, { skillId, preferredLevel, preferredTopic, p
       throw new Error('Сервер вернул неполные данные диагностики.');
     }
     if ((data.target != null && (!validTopic(data.target) ||
-        !Number.isSafeInteger(data.target.remaining) || data.target.remaining < 0)) ||
+        !Number.isSafeInteger(data.target.remaining) || data.target.remaining < 0 ||
+        data.target.availableAt !== undefined && !Number.isFinite(Date.parse(data.target.availableAt)))) ||
         (data.targetTopic != null && !validTopic(data.targetTopic)) ||
+        (data.availableAt !== undefined && (data.step !== 'question' || !Number.isFinite(Date.parse(data.availableAt)))) ||
         (data.result?.targetTopic != null && !validTopic(data.result.targetTopic))) {
       throw new Error('Сервер вернул неполные данные о теме диагностики.');
     }
@@ -391,6 +412,7 @@ export function mountRecovery(root, { skillId, preferredLevel, preferredTopic, p
       view.data = validate(data);
       if (['answer', 'speak'].includes(view.pending.action)) onAnswer?.(view.pending.exerciseId);
       if (view.pending.action === 'start') nextPreferredLevel = null;
+      view.finishedEntry = view.pending.action === 'advance' && data.step === 'complete' && data.purpose === 'n4-entry';
       view.pending = null;
       view.draft = '';
       view.heard = false;
@@ -437,7 +459,7 @@ export function mountRecovery(root, { skillId, preferredLevel, preferredTopic, p
     if (form === 'start') void send('start', { level: values.get('level') });
     else if (form === 'target') {
       const { target } = view.data;
-      if (target?.remaining) void send('start', { level: target.level, topicId: target.id });
+      if (target?.remaining) void send('start', { level: target.level, topicId: target.id, ...(purpose ? { purpose } : {}) });
     }
     else {
       view.draft = String(values.get('answer') ?? '');

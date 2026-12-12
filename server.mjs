@@ -7,10 +7,12 @@ import { cardDetailFields, cardDirections, cardLevels, cardTypes } from './publi
 import { loadLearningContent } from './lib/learning-content.mjs';
 import { grade, publicCourse } from './lib/course.mjs';
 import { coverageTopicSkills } from './lib/course-coverage.mjs';
-import { applyRecoveryAction, recoveryView } from './lib/recovery-flow.mjs';
+import { applyRecoveryAction, publicRecoverySummary, recoveryKanaQuestionRevealId,
+  recoveryProbeEligibility, recoveryView } from './lib/recovery-flow.mjs';
 import { gradeRecoveryPractice, publicRecoveryPractice, recoveryPracticeKey } from './lib/recovery-practice.mjs';
 import { nextRecoveryPracticeVariant } from './lib/recovery-practice-variants.mjs';
-import { coursePracticeRoute, selectCourseContinuation, selectRecoveryNextStep } from './lib/recovery-next-step.mjs';
+import { coursePracticeRoute, isN4EntryProbe, isN4EntryScope, n4EntryPrerequisite, n4EntryPurpose,
+  selectCourseContinuation, selectN4EntryCheck, selectRecoveryNextStep } from './lib/recovery-next-step.mjs';
 import { publicRecoveryTransfer } from './lib/recovery-transfer.mjs';
 import { confirmsTopic, recentTopicProbes, supportingRecoveryPractice } from './lib/recovery-prerequisites.mjs';
 import { gradeSpeaking, openSpeakingReviews } from './lib/recovery-speaking.mjs';
@@ -41,6 +43,7 @@ import { normalizeGlossaryQuery } from './lib/course-glossary.mjs';
 import { librarySearchKinds } from './lib/library-search.mjs';
 import { answerLibraryQuestion } from './lib/library-questions.mjs';
 import { openProgress } from './lib/progress.mjs';
+import { foundationRouteState } from './lib/foundations-course.mjs';
 import { assessCourseAnswer } from './lib/answer-format.mjs';
 import { defaultProfileDir, progressFilename } from './lib/profile.mjs';
 import { openKnowledgeStore } from './lib/knowledge-store.mjs';
@@ -50,6 +53,8 @@ import { isActiveAnswerMs, studyActivityPeriod, validRecoveryPlaybackMs } from '
 import { buildN5Workload } from './lib/n5-workload.mjs';
 import { buildStudyPlan, senseiSessionDurations, studyDurations } from './lib/study-plan.mjs';
 import { createSimulatedTutorProvider, createTutor } from './lib/tutor.mjs';
+import { createTutorShadow } from './lib/tutor-shadow.mjs';
+import { createHybridTutor } from './lib/tutor-hybrid.mjs';
 
 const publicDir = join(import.meta.dirname, 'public');
 const { version } = JSON.parse(readFileSync(join(import.meta.dirname, 'package.json'), 'utf8'));
@@ -58,7 +63,7 @@ const {
   recoveryBank, recoveryEditions, recoveryPractice, recoveryVariants, recoveryPrerequisites, recoveryAudioAssets,
   recoveryTransfers, senseiCafe, senseiListening, senseiDictation, listeningTranslations,
   senseiComprehension, senseiRetell, senseiColloquial, senseiNoise, senseiConversation, senseiMeeting,
-  conversationVoices, clarificationAudio, phraseParts, phonetics, senseiPronunciation, foundations,
+  conversationVoices, clarificationAudio, phraseParts, phonetics, senseiPronunciation, foundations, foundationsRoute,
   transferCourse, lessonRoutes, courseGlossary, courseKanjiGlossary, glossaryAudio, glossaryAccent,
   recoveryGlossary, glossaryRelations,
 } = loadLearningContent(import.meta.dirname);
@@ -123,6 +128,8 @@ const sqliteLan = sqliteLanOption === '1';
 if (sqliteLan && (hosted || process.env.NIHONGO_BIND)) {
   throw new Error('Режим SQLite для домашней сети использует 127.0.0.1. Уберите DATABASE_URL и NIHONGO_BIND.');
 }
+const tutorKey = process.env.DEEPSEEK_API_KEY;
+delete process.env.DEEPSEEK_API_KEY;
 const localVoice = createSenseiVoice(hosted ? {} : process.env);
 const voiceAvailability = { transcription: localVoice.enabled, ...voiceLimits };
 const conversationVoiceAvailability = { ...voiceAvailability, streaming: localVoice.enabled,
@@ -157,17 +164,43 @@ if (hosted) {
   progress = openProgress(progressPath, course, lessonRoutes);
 }
 const tutorMode = process.env.NIHONGO_TUTOR_MODE ?? 'local';
-if (!['local', 'simulated-ok', 'simulated-timeout', 'simulated-failure'].includes(tutorMode)) {
-  throw new Error('NIHONGO_TUTOR_MODE должен быть local, simulated-ok, simulated-timeout или simulated-failure.');
+if (!['local', 'hybrid', 'simulated-ok', 'simulated-timeout', 'simulated-failure', 'qwen-shadow'].includes(tutorMode)) {
+  throw new Error('NIHONGO_TUTOR_MODE должен быть local, hybrid, simulated-ok, simulated-timeout, simulated-failure или qwen-shadow.');
 }
+const shadowEnabled = tutorMode === 'qwen-shadow' || (tutorMode === 'hybrid' && process.env.NIHONGO_QWEN_SHADOW === '1');
+const tutorShadow = shadowEnabled && !hosted && !sqliteLan && !localVoice.enabled
+  ? createTutorShadow({ port: Number(process.env.NIHONGO_TUTOR_OLLAMA_PORT ?? 11438) }) : null;
+const hybrid = createHybridTutor({
+  env: hosted ? {} : {
+    NIHONGO_TUTOR_MODE: tutorMode, DEEPSEEK_API_KEY: tutorKey,
+    NIHONGO_DEEPSEEK_ENABLED: process.env.NIHONGO_DEEPSEEK_ENABLED,
+    NIHONGO_DEEPSEEK_MONTHLY_CENTS: process.env.NIHONGO_DEEPSEEK_MONTHLY_CENTS,
+  },
+  version: course.version, profileDir: dataDir, fetchImpl: globalThis.fetch,
+  current() {
+    const profileId = progress.profileId?.() ?? '';
+    return { profileId, attemptContext: attemptContext([profileId, 'tutor/hybrid']) };
+  },
+  exerciseLevels() {
+    const attempted = block => progress.recoveryPracticeProgress.latest(block.id, block.version);
+    const decks = [...recoveryVariants.byBase].map(([id, variants]) => [recoveryPractice.blocks.get(id), ...variants]);
+    return ['N5', 'N4'].filter(level => {
+      const available = decks.filter(([base]) => base.level === level);
+      return available.length && available.every(deck => deck.every(attempted));
+    });
+  },
+});
 const askTutor = createTutor({
   course,
+  hybrid,
   ledger: progress.tutorLedger,
-  provider: tutorMode === 'local' ? null : createSimulatedTutorProvider(tutorMode.slice('simulated-'.length)),
+  provider: tutorMode.startsWith('simulated-') ? createSimulatedTutorProvider(tutorMode.slice('simulated-'.length)) : null,
+  shadow: tutorShadow,
 });
 const staticFiles = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
   ['/app.js', ['app.js', 'text/javascript; charset=utf-8']],
+  ['/tutor-hybrid.js', ['tutor-hybrid.js', 'text/javascript; charset=utf-8']],
   ['/card-format.js', ['card-format.js', 'text/javascript; charset=utf-8']],
   ['/card-collection-view.js', ['card-collection-view.js', 'text/javascript; charset=utf-8']],
   ['/lesson-route.js', ['lesson-route.js', 'text/javascript; charset=utf-8']],
@@ -728,12 +761,13 @@ function planFromState(state, minutes, mode, reviewOnly) {
   const useTodayQueue = mode === 'today' || mode === 'session';
   const transfers = useTodayQueue && progress.transferStatus ? currentTransferSchedule() : undefined;
   const entry = progress.learningEntry?.();
-  const beginnerFoundations = remainingBeginnerFoundations(entry);
+  const beginnerFoundations = remainingBeginnerFoundations(entry, state);
   const continuation = reviewOnly ? undefined : activeRecoveryCourseStep(state, entry);
-  const recoveryStep = continuation || entry?.path === 'returning'
+  const recommendation = continuation || entry?.path === 'returning'
     ? nextRecoveryStep(entry?.previousLevel, continuation) : undefined;
+  const entryNotice = recommendation?.kind === 'entry-check-exhausted' ? recommendation : undefined;
   return buildStudyPlan({ course, state, memory: progress.cardStudyQueue?.() ?? null, minutes, mode, transfers, beginnerFoundations,
-    recoveryStep, reviewOnly, guidedLessonIds: [...lessonRoutes.keys()] });
+    recoveryStep: entryNotice ? undefined : recommendation, entryNotice, reviewOnly, guidedLessonIds: [...lessonRoutes.keys()] });
 }
 
 function recoveryCourseRoute(topic, writtenOnly = false) {
@@ -742,19 +776,39 @@ function recoveryCourseRoute(topic, writtenOnly = false) {
     voiceAvailable: voiceAvailability.transcription });
 }
 
+function currentN4EntryCheck(onlySkill) {
+  const diagnostics = progress.recoveryProgress;
+  const practice = progress.recoveryPracticeProgress;
+  if (!diagnostics || !practice) return undefined;
+  return selectN4EntryCheck({
+    bank: recoveryBank, practice: recoveryPractice.byTopicSkill, onlySkill,
+    getPractice: block => practice.latest(block.id, block.version),
+    getProgress: skillId => recoveryProbeHistory(diagnostics, skillId, diagnostics.getLatest(skillId)?.state),
+  });
+}
+
 function activeRecoveryCourseStep(state, entry, writtenOnly = false) {
   const practice = progress.recoveryPracticeProgress;
   if (!practice) return undefined;
-  const courseStep = (level, attemptRevision) => selectCourseContinuation({
-    topics: recoveryBank.topics, level, attemptRevision, completed: state.completed,
+  const courseStep = (level, options) => selectCourseContinuation({
+    topics: recoveryBank.topics, level, completed: state.completed, ...options,
     getRoute: topic => recoveryCourseRoute(topic, writtenOnly), blocks: recoveryPractice.blocks,
     passed: practice.passed, latest: block => practice.latest(block.id, block.version),
   });
-  const continuation = courseStep('N4', block => practice.revision(block.id, block.version));
-  if (continuation) return continuation;
-  if (entry?.path === 'beginner' && course.lessons.every(lesson => state.completed.includes(lesson.id))) {
-    return courseStep('N5');
+  const continuation = courseStep('N4', { attemptRevision: block => practice.revision(block.id, block.version) });
+  const afterN5 = entry?.path === 'beginner' && course.lessons.every(lesson => state.completed.includes(lesson.id));
+  const n5 = !continuation && afterN5 && courseStep('N5');
+  if (n5 || writtenOnly) return continuation || n5 || undefined;
+  if (!continuation && !afterN5) return undefined;
+  const check = currentN4EntryCheck();
+  const confirmed = check?.kind === 'entry-check-confirmed';
+  const n4 = continuation ?? (confirmed && courseStep('N4', { confirmedPrerequisites: [n4EntryPrerequisite] }));
+  if (n4) {
+    const basis = confirmed ? 'Основа N5 подтверждена.' : 'Выбранная тема N4. Основа N5 ожидает подтверждения.';
+    const entering = !continuation && recoveryBank.topics.get(n4.topicId)?.prerequisites.includes(n4EntryPrerequisite);
+    return { ...n4, ...(entering ? { purpose: n4EntryPurpose } : {}), reason: basis + ' ' + n4.reason };
   }
+  return confirmed ? undefined : check;
 }
 
 function nextRecoveryStep(previousLevel, continuation) {
@@ -772,10 +826,19 @@ function nextRecoveryStep(previousLevel, continuation) {
       const current = diagnostics.getLatest(skillId);
       const { state } = current ?? {};
       const bank = recoveryEditions.get(current?.version) ?? recoveryBank;
+      const now = new Date();
       return {
         evidence: state?.evidence ?? [],
-        get reviewedIds() { return recoveryProbeHistory(diagnostics, skillId, state).reviewedIds; },
-        view: recoveryView(bank, state, skillId, previousLevel),
+        get reviewedIds() {
+          const { reviewedIds, reveals, evidence } = recoveryProbeHistory(diagnostics, skillId, state, now);
+          for (const question of recoveryBank.questions.values()) {
+            if (question.skillId === skillId && !recoveryProbeEligibility(question, evidence, reveals, now).eligible) {
+              reviewedIds.add(question.id);
+            }
+          }
+          return reviewedIds;
+        },
+        view: recoveryView(bank, state, skillId, previousLevel, now, recentRecoveryReveals(diagnostics, skillId, now)),
         latestAt: state?.attempts?.at(-1)?.at ?? state?.startedAt,
         get assessed() {
           return Boolean(diagnostics.latestSummary(skillId, { targeted: false, requireIndependentAnswer: true }));
@@ -805,10 +868,9 @@ async function localSenseiSession(request) {
   return { profileId, duration, durations: senseiSessionDurations, ...await planForMinutes(remaining, 'session', reviewOnly) };
 }
 
-function remainingBeginnerFoundations(learningEntry) {
-  if (learningEntry?.path !== 'beginner') return 0;
-  const solved = new Set(progress.foundationProgress(foundations.version));
-  return [...foundations.questions.keys()].filter(id => !solved.has(id)).length;
+function remainingBeginnerFoundations(learningEntry, state) {
+  if (learningEntry?.path !== 'beginner' || state.lastLesson || state.attempted.length) return 0;
+  return foundationRouteState(foundationsRoute, progress.foundationState).remaining;
 }
 
 async function localLearningEntry(request) {
@@ -862,7 +924,7 @@ async function localSenseiWorkspace(request, response) {
     [mode ?? 'standard', progress.senseiConversationProgress.current(scene.version)]));
   const state = progress.snapshot();
   json(response, 200, { profileId, attemptContext: context, ...buildSenseiWorkspace({ preferences, learningEntry, state,
-    course, studyMinutes: progress.studyMinutes(), foundationPending: remainingBeginnerFoundations(learningEntry) > 0,
+    course, studyMinutes: progress.studyMinutes(), foundationPending: remainingBeginnerFoundations(learningEntry, state) > 0,
     conversations, repairPending: repairQuestions(state).length > 0 }) });
 }
 
@@ -1513,7 +1575,11 @@ async function previewSpeaking(request, response) {
   }, { forAssessment: true });
 }
 
-function recoveryProbeHistory(store, skillId, state) {
+function recentRecoveryReveals(store, skillId, now) {
+  return skillId === 'kana' ? store.recentProbeReveals(skillId, now) : [];
+}
+
+function recoveryProbeHistory(store, skillId, state, now = new Date()) {
   const { evidence = [], attempts = [] } = state ?? {};
   const reviewedIds = new Set(store.reviewedExerciseIds(skillId));
   for (const item of [...evidence, ...attempts]) {
@@ -1521,7 +1587,7 @@ function recoveryProbeHistory(store, skillId, state) {
   }
   if (state?.step === 'question') reviewedIds.add(state.exerciseId);
   const activeTopicId = ['question', 'feedback'].includes(state?.step) ? state.targetTopicId : undefined;
-  return { evidence, reviewedIds, activeTopicId };
+  return { evidence, reviewedIds, activeTopicId, reveals: recentRecoveryReveals(store, skillId, now) };
 }
 
 function checkedRecoveryTopic(skillId, level, topicId) {
@@ -1531,14 +1597,20 @@ function checkedRecoveryTopic(skillId, level, topicId) {
   return recoveryBank.topics.get(topicId);
 }
 
-function recoveryTargetPreview(topic, skillId, reviewedIds) {
+function recoveryTargetPreview(topic, skillId, { reviewedIds, reveals, evidence }, now = new Date(), matches = () => true) {
   const { id, title, level } = topic;
   let remaining = 0;
+  let availableAt;
   for (const question of recoveryBank.questions.values()) {
-    if (question.topicId === id && question.level === level && question.skillId === skillId &&
-        !reviewedIds.has(question.id)) remaining++;
+    if (question.topicId !== id || question.level !== level || question.skillId !== skillId ||
+        reviewedIds.has(question.id) || !matches(question)) continue;
+    const eligibility = recoveryProbeEligibility(question, evidence, reveals, now);
+    if (eligibility.eligible) remaining++;
+    else if (eligibility.availableAt && (!availableAt || eligibility.availableAt < availableAt)) {
+      availableAt = eligibility.availableAt;
+    }
   }
-  return { id, title, level, remaining };
+  return { id, title, level, remaining, ...(availableAt ? { availableAt } : {}) };
 }
 
 function showSavedAnswerAssessment(view) {
@@ -1567,18 +1639,23 @@ async function localRecovery(request) {
     throw new RequestError(409, 'Открыт другой локальный профиль.', 'profile_changed');
   }
   const previewTopicId = params.get('topic');
+  const previewPurpose = params.get('purpose');
+  if (previewPurpose !== null && (previewPurpose !== n4EntryPurpose ||
+      !isN4EntryScope(skillId, params.get('level'), previewTopicId))) {
+    throw new RequestError(400, 'Укажите навык и тему для проверки основы N5.');
+  }
   if (skillId == null && !saving && previewTopicId === null) {
     const skills = [...recoverySkills].map(([id, title]) => {
       const current = store.getLatest(id);
       const bank = recoveryEditions.get(current?.version) ?? recoveryBank;
       const { step, targetTopic } = recoveryView(bank, current?.state, id, previousLevel);
       const { coveredLevels } = recoveryView(recoveryBank, null, id, previousLevel);
-      const latest = store.history(id, 1)[0] ?? null;
+      const latest = publicRecoverySummary(recoveryBank, store.history(id, 1)[0]) ?? null;
       const targeted = Boolean(latest?.targetTopic);
       return {
         id, title, step, levels: coveredLevels, latest,
-        latestGeneral: targeted ? store.latestSummary(id, { targeted: false }) : latest,
-        latestTopic: targeted ? latest : latest && store.latestSummary(id, { targeted: true }),
+        latestGeneral: targeted ? publicRecoverySummary(recoveryBank, store.latestSummary(id, { targeted: false })) : latest,
+        latestTopic: targeted ? latest : latest && publicRecoverySummary(recoveryBank, store.latestSummary(id, { targeted: true })),
         activeTopic: ['question', 'feedback'].includes(step) ? targetTopic ?? null : null,
       };
     });
@@ -1595,16 +1672,23 @@ async function localRecovery(request) {
     if (input.attemptContext !== context) {
       throw new RequestError(409, 'Диагностика изменилась. Откройте текущий шаг.', 'stale_session');
     }
-    const { requestId, revision, level, action, exerciseId, answer, ticket, topicId, activeAnswerMs, playbackMs, skipReason } = input;
+    const { requestId, revision, level, action, exerciseId: submittedExerciseId,
+      answer, ticket, topicId, activeAnswerMs, playbackMs, skipReason, purpose } = input;
     bank = recoveryEditions.get(input.version);
     if (!bank) throw new RequestError(409, 'Банк заданий обновился. Откройте диагностику ещё раз.');
     const spoken = action === 'speak';
+    const exerciseId = bank.publicProbeIds?.get(submittedExerciseId) ?? submittedExerciseId;
     const exercise = bank.questions.get(exerciseId);
+    if (exercise?.publicId && submittedExerciseId !== exercise.publicId && !bank.acceptsLegacyProbeIds) {
+      throw new RequestError(409, 'Задание уже обновилось. Откройте текущий шаг.', 'recovery_changed');
+    }
     const answerTimeMode = skillId === 'listening' ? 'listening' : 'text';
     if (!isUuid(requestId) || !isCardRevision(revision) || !['start', 'answer', 'skip', 'advance', 'speak'].includes(action) ||
         (action === 'start' && level !== undefined && !coverageTopicsByLevel.has(level)) ||
         (action !== 'start' && topicId !== undefined) ||
-        (['answer', 'skip', 'speak'].includes(action) && !isCardKey(exerciseId)) ||
+        (purpose !== undefined && (action !== 'start' || purpose !== n4EntryPurpose ||
+          !isN4EntryScope(skillId, level, topicId))) ||
+        (['answer', 'skip', 'speak'].includes(action) && !isCardKey(submittedExerciseId)) ||
         (action === 'answer' && (exercise?.spoken || !isCardText(answer, 240) || !answer.trim())) ||
         (spoken && (skillId !== 'speaking' || !exercise?.spoken || !isUuid(ticket) || answer !== undefined)) ||
         (skipReason !== undefined && (action !== 'skip' || skillId !== 'speaking' || !exercise?.spoken ||
@@ -1622,8 +1706,9 @@ async function localRecovery(request) {
       spoken ? ticket : action === 'answer' ? answer : null];
     if (startTopic) signatureFields.push(topicId);
     if (skipReason) signatureFields.push(skipReason);
+    if (purpose) signatureFields.push(purpose);
     const signature = JSON.stringify(signatureFields);
-    let exhausted = false;
+    let boundary;
     const timing = { activeAnswerMs, answerTimeMode, playbackMs };
     const outcome = store.record(skillId, bank.version, { profileId, requestId, expectedRevision: revision, signature, ...timing },
       (saved, recordedAt) => {
@@ -1636,30 +1721,59 @@ async function localRecovery(request) {
           const confirmed = spoken ? speakingReviews.get(ticket, speakingScope({
             profileId, version: bank.version, exerciseId, revision,
           })) : undefined;
-          const result = applyRecoveryAction(bank, saved, input, recordedAt, previousLevel, confirmed?.correct);
+          const reveals = recentRecoveryReveals(store, skillId, recordedAt);
+          const release = saved?.step === 'question' && saved.exerciseId === exerciseId && exercise &&
+            recoveryProbeEligibility(exercise, saved.evidence ?? [], reveals, recordedAt).availableAt;
+          if (release) {
+            boundary = { availableAt: release };
+            return null;
+          }
+          const result = applyRecoveryAction(bank, saved, { ...input, exerciseId }, recordedAt, previousLevel, confirmed?.correct, reveals);
           if (result && confirmed?.speechDurationMs !== undefined) return { ...result, speechDurationMs: confirmed.speechDurationMs };
           return result;
         }
         if (bank !== recoveryBank || (head?.version !== bank.version && head && head.state.step !== 'complete')) return null;
         const prior = saved ?? (head ? { ...head.state, revision: 0 } : null);
+        const history = recoveryProbeHistory(store, skillId, prior, recordedAt);
         if (startTopic && (!prior || prior.step === 'complete')) {
-          const { reviewedIds } = recoveryProbeHistory(store, skillId, prior);
-          exhausted = recoveryTargetPreview(startTopic, skillId, reviewedIds).remaining === 0;
-          if (exhausted) return null;
-          return applyRecoveryAction(bank, { ...prior, skillId, seenIds: [...reviewedIds] }, input, recordedAt, previousLevel);
+          const entryCheck = purpose ? { purpose, matches: isN4EntryProbe } : undefined;
+          const target = recoveryTargetPreview(startTopic, skillId, history, recordedAt, entryCheck?.matches);
+          if (target.remaining === 0) {
+            boundary = target;
+            return null;
+          }
+          if (entryCheck && currentN4EntryCheck(skillId)?.kind !== 'recovery-check') {
+            throw new RequestError(409, 'Следующий шаг изменился. Вернитесь к плану.', 'recovery_changed');
+          }
+          return applyRecoveryAction(bank, { ...prior, skillId, seenIds: [...history.reviewedIds] }, input, recordedAt,
+            previousLevel, undefined, history.reveals, entryCheck);
         }
-        const history = prior?.step === 'complete' ? { ...prior, seenIds: store.reviewedExerciseIds(skillId) } : prior;
-        return applyRecoveryAction(bank, history, input, recordedAt, previousLevel);
+        const savedRun = prior?.step === 'complete' ? { ...prior, seenIds: [...history.reviewedIds] } : prior;
+        return applyRecoveryAction(bank, savedRun, input, recordedAt, previousLevel, undefined, history.reveals);
       });
     if (!outcome) {
       if (progress.profileId() !== profileId) throw new RequestError(409, 'Открыт другой локальный профиль.', 'profile_changed');
-      if (exhausted) throw new RequestError(409, 'По этой теме пока нет свежих заданий.', 'recovery_exhausted');
+      if (boundary?.availableAt) throw new RequestError(409, 'Следующая проба по теме станет доступна позже.', 'recovery_waiting');
+      if (boundary) throw new RequestError(409, 'По этой теме пока нет свежих заданий.', 'recovery_exhausted');
       throw new RequestError(409, 'Задание уже обновилось. Откройте текущий шаг.', 'recovery_changed');
     }
+    const recorded = outcome.state;
+    const exposesPairedProbe = skillId === 'kana' && (
+      recorded.exerciseId === recoveryKanaQuestionRevealId || typeof recorded.feedback?.expected === 'string' &&
+      recoveryBank.protectedRevealIds.has(recorded.feedback.exerciseId)
+    );
+    if (exposesPairedProbe) {
+      const head = store.getLatest(skillId);
+      if (head?.version !== bank.version || head.state.revision !== recorded.revision) {
+        throw new RequestError(409, 'Задание уже обновилось. Откройте текущий шаг.', 'recovery_changed');
+      }
+    }
     if (spoken) speakingReviews.consume(ticket);
-    state = outcome.state;
+    state = recorded;
   }
-  const view = showSavedAnswerAssessment(recoveryView(bank, state, skillId, previousLevel));
+  const now = new Date();
+  const history = recoveryProbeHistory(store, skillId, saving ? store.getLatest(skillId)?.state : state, now);
+  const view = showSavedAnswerAssessment(recoveryView(bank, state, skillId, previousLevel, now, history.reveals));
   const textAlternative = recoveryTextAlternative(view.question?.topicId ?? previewTopic?.id ?? view.targetTopic?.id, skillId);
   if (view.result) {
     const supportingPractice = supportingRecoveryPractice(view.result, bank.topics, recoveryPrerequisites,
@@ -1669,18 +1783,23 @@ async function localRecovery(request) {
       recommendedBlocks: view.result.recommendedBlocks.map(item => {
         const block = recoveryPractice.byTopicSkill.get(recoveryPracticeKey(item.topicId, skillId));
         const topic = item.reason === 'further-check' && recoveryBank.topics.get(item.topicId);
-        const check = topic ? recoveryTargetPreview(topic, skillId,
-          recoveryProbeHistory(store, skillId, store.getLatest(skillId)?.state).reviewedIds) : null;
+        const check = topic ? recoveryTargetPreview(topic, skillId, history, now) : null;
         return { ...item, ...(block ? { practiceBlockId: block.id } : {}), ...(check ? { check } : {}) };
       }),
       supportingPractice: supportingPractice.map(item => ({ ...item, skillTitle: recoverySkills.get(item.skillId) })),
     };
   }
+  const entryTarget = previewPurpose ? currentN4EntryCheck(skillId) : undefined;
   return {
-    profileId, attemptContext: context, version: bank.version, title, ...view, history: store.history(skillId),
+    profileId, attemptContext: context, version: bank.version, title, ...view,
+    history: store.history(skillId).map(summary => publicRecoverySummary(recoveryBank, summary)),
     ...(textAlternative ? { textAlternative } : {}),
-    ...(previewTopic ? { target: recoveryTargetPreview(previewTopic, skillId,
-      recoveryProbeHistory(store, skillId, saving ? store.getLatest(skillId)?.state : state).reviewedIds) } : {}),
+    ...(previewTopic ? { target: {
+      ...recoveryTargetPreview(previewTopic, skillId,
+        history, now,
+        previewPurpose ? isN4EntryProbe : undefined),
+      ...(entryTarget ? { entryStatus: entryTarget.kind } : {}),
+    } } : {}),
     ...(skillId === 'speaking' ? { voice: voiceAvailability } : {}),
     startVersion: recoveryBank.version,
     startRevision: bank === recoveryBank ? view.revision : (store.get(skillId, recoveryBank.version)?.revision ?? 0),
@@ -1780,9 +1899,8 @@ async function localRecoveryPractice(request) {
   if ((variant ? lastAttempt(base) : latest)?.status === 'correct') {
     const diagnostics = progress.recoveryProgress;
     const topic = recoveryBank.topics.get(block.topicId);
-    const { reviewedIds, activeTopicId } = recoveryProbeHistory(diagnostics, block.skillId,
-      diagnostics.getLatest(block.skillId)?.state);
-    recheck = { ...recoveryTargetPreview(topic, block.skillId, reviewedIds), active: activeTopicId === topic.id };
+    const history = recoveryProbeHistory(diagnostics, block.skillId, diagnostics.getLatest(block.skillId)?.state);
+    recheck = { ...recoveryTargetPreview(topic, block.skillId, history), active: history.activeTopicId === topic.id };
   }
   const delayed = recoveryTransfers.byTopic.get(block.topicId);
   const delayedCheck = delayed && progress.recoveryTransferProgress.status(delayed);
@@ -1862,13 +1980,15 @@ function localN5Workload(request) {
   const checkKinds = new Map([['recoveryCheck', 'text'], ['listeningCheck', 'listening'], ['speakingCheck', 'speaking']]);
   const practiceKinds = new Map([['skillPractice', 'text'], ['listeningPractice', 'listening'], ['speakingPractice', 'speaking']]);
   const exerciseMode = exercise => exercise.spoken ? 'speaking' : exercise.audio ? 'listening' : 'text';
+  const sameProbeScreen = (current, recorded) => recorded === current || current?.publicId &&
+    recorded?.publicId === current.publicId && recorded.prompt === current.prompt && recorded.ja === current.ja;
   const events = history.events.filter(event => {
     if (event.paceKind === 'cards') return true;
     if (checkKinds.has(event.paceKind)) {
       const current = recoveryBank.questions.get(event.paceItem);
       const recorded = recoveryEditions.get(event.paceVersion)?.questions.get(event.paceItem);
       // Appended editions share the same question objects for unchanged items.
-      return current?.level === 'N5' && recorded === current && checkKinds.get(event.paceKind) === exerciseMode(current);
+      return current?.level === 'N5' && sameProbeScreen(current, recorded) && checkKinds.get(event.paceKind) === exerciseMode(current);
     }
     if (practiceKinds.has(event.paceKind)) {
       const block = recoveryPractice.blocks.get(event.paceItem) ?? recoveryVariants.byId.get(event.paceItem)?.block;
@@ -1894,14 +2014,15 @@ function localN5Workload(request) {
     guidedStates: new Map([...lessonRoutes].map(([id, route]) => [id, progress.lessonRouteProgress.get(id, route.version)])),
     transfers, topicTransfers,
   };
+  const now = new Date();
   function getEvidence(skillId) {
     const head = diagnostics.getLatest(skillId);
-    const result = recoveryProbeHistory(diagnostics, skillId, head?.state);
+    const result = recoveryProbeHistory(diagnostics, skillId, head?.state, now);
     const { step, practice, exerciseId } = head?.state ?? {};
     if (step === 'question' && practice === false) {
       const current = recoveryBank.questions.get(exerciseId);
       const recorded = recoveryEditions.get(head.version)?.questions.get(exerciseId);
-      if (current && recorded === current) return { ...result, activeExerciseId: exerciseId };
+      if (current && sameProbeScreen(current, recorded)) return { ...result, activeExerciseId: exerciseId };
     }
     return result;
   }
@@ -1910,7 +2031,7 @@ function localN5Workload(request) {
     profileId: history.profileId,
     ...buildN5Workload({
       level, questions: recoveryBank.questions.values(), practice: recoveryPractice.byTopicSkill,
-      getEvidence,
+      getEvidence, now, probeEligibility: recoveryProbeEligibility,
       getPractice: block => practice.latest(block.id, block.version),
       voiceAvailable: voiceAvailability.transcription,
       dueCards: progress.listCards().summary.due,
@@ -1989,21 +2110,30 @@ function coverageWithPractice() {
 
 async function localFoundations(request) {
   if (!progress.foundationProgress) throw new RequestError(501, 'Тренажёр каны доступен в локальном профиле.');
+  const route = new URLSearchParams(request.url.split('?')[1]).get('route') === 'kana';
+  const content = route ? foundationsRoute : foundations;
   const profileId = progress.profileId();
-  const { version, units } = foundations;
+  const { version, units } = content;
   const context = attemptContext([profileId, 'foundations', version]);
-  if (request.method === 'GET') return { profileId, version, units, attemptContext: context, ...progress.foundationState(version) };
-  const { input, question } = await readSupplementalAttempt(request, profileId, foundations);
+  const readState = () => route
+    ? progress.readSnapshot(() => foundationRouteState(content, progress.foundationState))
+    : progress.foundationState(version);
+  if (request.method === 'GET') return { profileId, version, units, attemptContext: context, ...readState() };
+  const { input, question } = await readSupplementalAttempt(request, profileId, content);
   const result = gradeSupplemental(question, input.answer);
   if (input.attemptContext !== context || !Number.isSafeInteger(input.attemptRevision) || input.attemptRevision < 0) {
     throw new RequestError(409, 'Занятие изменилось. Откройте раздел ещё раз.', 'stale_session');
   }
   if (!progress.recordFoundationAttempt({
     profileId, attemptRevision: input.attemptRevision,
-    requestId: input.requestId, exerciseId: input.exerciseId, contentVersion: version, answer: input.answer, correct: result.correct,
-  })) throw new RequestError(409, 'Ответ уже изменился. Обновите тренажёр.', 'practice_changed');
-  const { solvedIds, attemptRevisions } = progress.foundationState(version);
-  return { profileId, result, solvedIds, attemptRevision: attemptRevisions[input.exerciseId] };
+    requestId: input.requestId, exerciseId: input.exerciseId, contentVersion: question.source.version,
+    answer: input.answer, correct: result.correct,
+  }, undefined, route ? content.requirements.get(input.exerciseId) : null)) {
+    throw new RequestError(409, 'Ответ уже изменился. Обновите тренажёр.', 'practice_changed');
+  }
+  const state = readState();
+  return { profileId, result, solvedIds: state.solvedIds, attemptRevision: state.attemptRevisions[input.exerciseId],
+    ...(route ? { route: state } : {}) };
 }
 
 function guidedTransfer(lessonId, now) {
@@ -2940,6 +3070,11 @@ const server = createServer(async (request, response) => {
       json(response, result.conflict ? 409 : 200, result.conflict ? { ...result, error: 'Черновик или задание уже изменились.' } : result);
     } else if (method === 'POST' && path === '/api/attempts') {
       json(response, 200, await recordAttempt(request));
+    } else if (method === 'GET' && path === '/api/tutor/hybrid') {
+      json(response, 200, hybrid.describe());
+    } else if (method === 'POST' && path === '/api/tutor/hybrid') {
+      const result = await askTutor(await readJson(request), 'hybrid');
+      json(response, result.status, result.body);
     } else if (method === 'POST' && path === '/api/tutor') {
       const result = await askTutor(await readJson(request));
       json(response, result.status, result.body);
@@ -3022,6 +3157,7 @@ const server = createServer(async (request, response) => {
 server.once('close', async () => {
   try {
     conversationStreams.close();
+    hybrid.close();
     await progress.close();
   } catch (error) {
     console.error('Ошибка закрытия хранилища:', error.message);
