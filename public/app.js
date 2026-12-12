@@ -14,6 +14,7 @@ import { mountOfflinePersonalLessons, mountPersonalLessons, openPersonalLessonPi
 import { mountAnswerTimer } from './answer-timer.js';
 import { mountRecovery } from './recovery.js';
 import { mountRecoveryPractice } from './recovery-practice.js';
+import { mountParticlePractice } from './particle-practice.js';
 import { mountSenseiCafe } from './sensei-cafe.js';
 import { mountSenseiConversation, syncConversationDraftProfile } from './sensei-conversation.js';
 import { mountSenseiVoice } from './sensei-voice.js';
@@ -103,6 +104,7 @@ let homePlanRequest;
 let foundationsView;
 let closeRecovery;
 let closeRecoveryPractice;
+let closeParticlePractice;
 let closeSenseiCafe;
 let closeSenseiConversation;
 let closeSenseiWorkspace;
@@ -1167,7 +1169,7 @@ function planContent(active) {
     ? studyEnding(ending, course) : null;
   const optionalCards = today && active.data.optionalCards && studyStep(active.data.optionalCards, course);
   const recoveryLink = today && nextRecovery ? studyStep(nextRecovery, course) : null;
-  const evolving = steps.some(step => ['foundations', 'diagnostic', 'recovery-check', 'recovery-practice'].includes(step.kind));
+  const evolving = steps.some(step => ['foundations', 'diagnostic', 'recovery-check', 'recovery-practice', 'particle-practice'].includes(step.kind));
   return `${today ? '' : `<section class="plan-budget" aria-labelledby="plan-budget-title">
     <h2 id="plan-budget-title">Время на занятие</h2>
     <div class="plan-durations" role="group" aria-labelledby="plan-budget-title">
@@ -1965,6 +1967,11 @@ function recoveryPracticePage() {
     <div id="recovery-practice-workspace"><p role="status">Загружаем учебный блок…</p></div>`;
 }
 
+function particlePracticePage() {
+  return `<header class="page-heading"><h1 tabindex="-1">Практика に и で</h1></header>
+    <section id="particle-practice" class="lesson-route-panel" aria-label="Практика частиц"></section>`;
+}
+
 function phoneticsPage() {
   const back = route.from ? conversationReviewLinks[route.from] : '#/progress';
   return `<a class="text-link back" href="${back}">${route.from ? 'К разбору разговора' : 'Учебный прогресс'}</a>
@@ -2136,7 +2143,7 @@ function readRoute() {
       }
     }
   }
-  if (['progress', 'plan', 'today', 'review', 'cards', 'sensei'].includes(page)) return { page };
+  if (['progress', 'plan', 'today', 'review', 'cards', 'sensei', 'particle-practice'].includes(page)) return { page };
   return { page: 'home' };
 }
 
@@ -2197,6 +2204,8 @@ function render(focus = true) {
   closeRecovery = null;
   closeRecoveryPractice?.();
   closeRecoveryPractice = null;
+  closeParticlePractice?.();
+  closeParticlePractice = null;
   closeSenseiCafe?.();
   closeSenseiCafe = null;
   closeSenseiConversation?.();
@@ -2215,7 +2224,7 @@ function render(focus = true) {
   if (route.page === 'offline') offline.revealed = null;
   route = readRoute();
   const { page, lesson, batch } = route;
-  if (offline.profileId && ['lesson', 'diagnostic', 'review', 'foundations', 'transfers', 'recovery', 'recovery-practice'].includes(page)) {
+  if (offline.profileId && ['lesson', 'diagnostic', 'review', 'foundations', 'transfers', 'recovery', 'recovery-practice', 'particle-practice'].includes(page)) {
     const budget = readSenseiBudget(new URLSearchParams(location.hash.split('?')[1]), 'session');
     if (budget.duration !== null && budget.remaining !== null) route.sessionBudget = budget;
   }
@@ -2232,6 +2241,7 @@ function render(focus = true) {
     'library-course-materials': coveragePage,
     'personal-lessons': personalLessonsPage, 'personal-lessons-offline': offlinePersonalLessonsPage,
     foundations: foundationsPage, transfers: foundationsPage, recovery: recoveryPage, 'recovery-practice': recoveryPracticePage,
+    'particle-practice': particlePracticePage,
     phonetics: phoneticsPage, sensei: senseiPage, 'sensei-repair': senseiRepairPage, 'sensei-session': senseiSessionPage };
   const hasGuidedMistakes = Object.values(state?.guide ?? {}).some(guide => guide.mistakes?.length);
   const exercises = page === 'review' ? !route.guidedReview && (!batch || batch.kind === 'errors') &&
@@ -2400,6 +2410,10 @@ function render(focus = true) {
       profileChanged: () => loadAppSession().catch(() => {}),
     });
   }
+  if (page === 'particle-practice') closeParticlePractice = mountParticlePractice(main.querySelector('#particle-practice'), {
+    profileId: sessionProfile, sessionContext: () => attemptContext, refreshSession: loadAppSession, request, escape,
+    sessionReturn: sessionBudget ? () => senseiSessionHref(senseiBalance(sessionProfile, sessionBudget)) : null,
+  });
   if (page === 'phonetics') closePhonetics = mountPhonetics(main.querySelector('#phonetics-workspace'), {
     profileId: offline.profileId, request, escape, selection: route.selection,
   });
@@ -8119,7 +8133,7 @@ function loadAppSession() {
       if (knowledgeLibrary || writtenReviewsView || readingHistoryView || libraryGrammarView || librarySearchView || cardLibrary || cardsView ||
           glossaryView || annotationsView ||
           annotationEditor || offlineReading || coverageView || foundationsView || closeLessonRoute || closeRecovery ||
-          closeRecoveryPractice || closeSenseiCafe || closeSenseiConversation || closeSenseiWorkspace || closeSenseiRepair ||
+          closeRecoveryPractice || closeParticlePractice || closeSenseiCafe || closeSenseiConversation || closeSenseiWorkspace || closeSenseiRepair ||
           closeSenseiSession || closePhonetics || closePersonalLessons || practiceDraft ||
           ['home', 'plan', 'today', 'progress', 'candidates'].includes(route.page)) {
         render(Boolean(glossaryView || annotationEditor));

@@ -154,6 +154,7 @@ export function studyStep(step, course) {
         action === 'recheck' ? 'Проверить тему' : 'Открыть проверку навыка';
     return { href: '#/recovery/' + skillId + scope, label };
   }
+  if (kind === 'particle-practice') return { href: '#/particle-practice', label: 'Открыть практику に и で' };
   const lesson = idPattern.test(lessonId ?? '') && course.lessons.find(item => item.id === lessonId);
   if (!lesson || (kind !== 'lesson' && kind !== 'exercise')) return null;
   const path = '#/lesson/' + lesson.id;
