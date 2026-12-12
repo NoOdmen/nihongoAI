@@ -1,0 +1,230 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { launch } from './qa-server.mjs';
+
+const root = resolve(import.meta.dirname, '..');
+const externalPackage = process.env.NIHONGO_PLAYWRIGHT_PATH;
+const { chromium } = await import(externalPackage
+  ? pathToFileURL(resolve(externalPackage, 'index.mjs')).href : 'playwright-core');
+const workspace = await mkdtemp(join(tmpdir(), 'nihongo-lesson-sound-browser-'));
+const build = join(workspace, 'release');
+const profile = join(workspace, 'profile');
+const lessonId = 'meeting-plans';
+const lessonUrl = `/#/lesson/${lessonId}`;
+const errors = [];
+let server, browser;
+
+const lesson = page => page.locator('#lesson-route');
+const heading = (page, name) => page.getByRole('heading', { name, exact: true });
+const button = (page, name) => lesson(page).getByRole('button', { name, exact: true });
+const cards = page => lesson(page).locator('.lesson-route-card');
+
+async function observePlayback(page) {
+  page.setDefaultTimeout(15000);
+  page.on('pageerror', error => errors.push(error.stack ?? error.message));
+  await page.addInitScript(() => {
+    const observed = window.lessonSoundQA = { playback: [], pointer: null };
+    const play = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function (...args) {
+      const call = { kind: 'media', url: this.currentSrc || this.src };
+      observed.playback.push(call);
+      const result = play.apply(this, args);
+      result.then(() => { call.duration = this.duration; }, error => { call.error = error.message; });
+      return result;
+    };
+    if (window.speechSynthesis) {
+      const speak = window.speechSynthesis.speak.bind(window.speechSynthesis);
+      window.speechSynthesis.speak = utterance => {
+        observed.playback.push({ kind: 'speech' });
+        return speak(utterance);
+      };
+    }
+    window.addEventListener('pointerdown', event => {
+      observed.pointer = { type: event.pointerType, trusted: event.isTrusted };
+    }, { capture: true });
+  });
+}
+
+async function api(path) {
+  const response = await fetch(`${server.url}/api/${path}`);
+  assert.equal(response.status, 200, path);
+  return response.json();
+}
+
+async function savedProgress(expectedStep) {
+  const [route, history] = await Promise.all([api(`lesson-route?lesson=${lessonId}`), api('progress/export')]);
+  assert.equal(route.step, expectedStep);
+  assert.ok(Number.isInteger(route.revision));
+  assert.ok(Number.isInteger(route.stateRevision));
+  return { route, history };
+}
+
+async function assertTitle(card, expected) {
+  const title = card.locator('h3[lang="ja"]');
+  await title.waitFor();
+  assert.equal(await title.evaluate(element => {
+    const copy = element.cloneNode(true);
+    for (const decoration of copy.querySelectorAll('rt, rp, .lesson-sound-control, .lesson-sound-popup')) {
+      decoration.remove();
+    }
+    return copy.textContent.trim();
+  }), expected);
+}
+
+async function assertPlayCount(page, count) {
+  assert.equal(await page.evaluate(() => window.lessonSoundQA.playback.length), count);
+}
+
+async function assertLocalMp3(page, control, name, touch = false) {
+  assert.equal(await control.getAttribute('aria-label'), name);
+  const index = await page.evaluate(() => window.lessonSoundQA.playback.length);
+  if (touch) await control.tap();
+  else await control.click();
+  await page.waitForFunction(index => {
+    const call = window.lessonSoundQA.playback[index];
+    return call && (call.kind !== 'media' || call.error || call.duration !== undefined);
+  }, index);
+  const call = await page.evaluate(index => window.lessonSoundQA.playback[index], index);
+  assert.equal(call.kind, 'media', name);
+  assert.equal(call.error, undefined, name);
+  assert.ok(Number.isFinite(call.duration) && call.duration > 0, name);
+  await assertPlayCount(page, index + 1);
+
+  const clip = new URL(call.url);
+  assert.equal(clip.origin, server.url);
+  assert.match(clip.pathname, /^\/audio\/[a-z\d-]+\.mp3$/u);
+  const response = await page.request.get(clip.href);
+  assert.equal(response.status(), 200);
+  assert.match(response.headers()['content-type'], /^audio\/mpeg\b/u);
+  const bytes = await response.body();
+  const hasId3 = bytes.subarray(0, 3).toString('ascii') === 'ID3';
+  const hasFrame = bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0;
+  assert.ok(bytes.length > 100 && (hasId3 || hasFrame), clip.pathname);
+  return clip.pathname;
+}
+
+function fourOClock(page) {
+  const card = cards(page).filter({ has: page.getByText('Уже четыре часа.', { exact: true }) });
+  const token = card.locator('.utterance-ja [data-lesson-token]').filter({
+    has: page.locator('[data-lesson-display-reading="よじ"]'),
+  });
+  const trigger = token.locator('[data-lesson-reading-trigger]');
+  const popup = token.locator('.lesson-sound-popup');
+  return { card, trigger, popup };
+}
+
+async function contextualReading({ trigger, popup }, activate) {
+  await trigger.waitFor();
+  assert.match(await trigger.textContent(), /^四時/u);
+  assert.equal(await trigger.getAttribute('aria-expanded'), 'false');
+  assert.equal(await popup.isVisible(), false);
+  await activate(trigger);
+  await popup.locator('[data-lesson-display-reading="よじ"]').waitFor();
+  assert.equal(await trigger.getAttribute('aria-expanded'), 'true');
+}
+
+async function chooseWord(page, answer) {
+  await lesson(page).getByRole('radio', { name: answer, exact: true }).check();
+  await button(page, 'Проверить ответ').click();
+  await lesson(page).locator('#lesson-route-feedback').getByText('Верно', { exact: true }).waitFor();
+  await button(page, 'Продолжить').click();
+}
+
+async function protectedReading(page, activate) {
+  await heading(page, 'Проверка чтения').waitFor();
+  const area = lesson(page);
+  const prompt = area.getByText('何時に会いますか。', { exact: true });
+  await prompt.waitFor();
+  await activate(prompt);
+  assert.equal(await area.locator('ruby, rt, [data-lesson-token], [data-lesson-reading-trigger], ' +
+    '[data-lesson-display-reading], [data-lesson-audio]').count(), 0);
+  assert.equal(await area.getByText('なんじ', { exact: true }).count(), 0);
+  assert.equal(await area.locator('#lesson-route-feedback, #lesson-route-hint').count(), 0);
+}
+
+try {
+  execFileSync(process.execPath, [join(root, 'scripts', 'build.mjs'), build], { stdio: 'inherit' });
+  server = await launch(build, profile);
+  browser = await chromium.launch({ executablePath: process.env.NIHONGO_BROWSER, headless: true });
+  const desktop = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  await observePlayback(desktop);
+  await desktop.goto(server.url + lessonUrl);
+  await heading(desktop, 'Время и место встречи').waitFor();
+  await button(desktop, 'Начать урок').click();
+  await heading(desktop, 'Новые слова').waitFor();
+  assert.equal(await cards(desktop).count(), 8);
+  assert.equal(await cards(desktop).filter({
+    has: desktop.locator('h3 button[data-lesson-audio="word"]:enabled'),
+  }).count(), 8);
+
+  const wordsBefore = await savedProgress('words');
+  const desktopWord = fourOClock(desktop);
+  await assertTitle(desktopWord.card, '四時');
+  await contextualReading(desktopWord, trigger => trigger.hover());
+  await assertPlayCount(desktop, 0);
+  const wordClip = await assertLocalMp3(desktop, desktopWord.popup.locator(
+    '[data-lesson-audio="word"][data-lesson-text="四時"][data-lesson-reading="よじ"]'), 'Прослушать слово');
+
+  const phone = await browser.newPage({ viewport: { width: 320, height: 844 }, isMobile: true, hasTouch: true });
+  await observePlayback(phone);
+  await phone.goto(server.url + lessonUrl);
+  await heading(phone, 'Новые слова').waitFor();
+  assert.deepEqual(await phone.evaluate(() => ({
+    width: window.innerWidth,
+    touch: navigator.maxTouchPoints > 0,
+    overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+  })), { width: 320, touch: true, overflow: false });
+  const phoneWord = fourOClock(phone);
+  await contextualReading(phoneWord, trigger => trigger.tap());
+  assert.deepEqual(await phone.evaluate(() => window.lessonSoundQA.pointer), { type: 'touch', trusted: true });
+  await assertPlayCount(phone, 0);
+  const sentenceClip = await assertLocalMp3(phone, phoneWord.card.locator(
+    '[data-lesson-audio="sentence"][data-lesson-text="もう四時です。"]'), 'Прослушать предложение', true);
+  assert.deepEqual(await savedProgress('words'), wordsBefore, 'Чтение и звук не меняют прогресс слов.');
+
+  await desktop.bringToFront();
+  await button(desktop, 'Проверить слова').click();
+  await heading(desktop, 'Проверка слов').waitFor();
+  await chooseWord(desktop, '図書館');
+  await chooseWord(desktop, '四時');
+  await heading(desktop, 'Кандзи из этих слов').waitFor();
+
+  const kanjiBefore = await savedProgress('kanji');
+  await phone.bringToFront();
+  await phone.reload();
+  await heading(phone, 'Кандзи из этих слов').waitFor();
+  assert.equal(await cards(phone).count(), 11);
+  assert.equal(await cards(phone).filter({
+    has: phone.locator('h3 button[data-lesson-audio="kanji"]:enabled'),
+  }).count(), 11);
+  const kanji = '[data-lesson-audio="kanji"][data-lesson-text="四"][data-lesson-reading="よ"]';
+  const kanjiCard = cards(phone).filter({ has: phone.locator(kanji) });
+  await assertTitle(kanjiCard, '四');
+  await assertPlayCount(phone, 0);
+  const kanjiClip = await assertLocalMp3(phone, kanjiCard.locator(kanji), 'Прослушать кандзи', true);
+  assert.equal(new Set([wordClip, sentenceClip, kanjiClip]).size, 3);
+  assert.deepEqual(await savedProgress('kanji'), kanjiBefore, 'Звук не меняет прогресс кандзи.');
+
+  await desktop.bringToFront();
+  await button(desktop, 'Проверить чтение').click();
+  await heading(desktop, 'Проверка чтения').waitFor();
+  const readingBefore = await savedProgress('kanji-check');
+  await protectedReading(desktop, prompt => prompt.hover());
+  await assertPlayCount(desktop, 1);
+  await phone.bringToFront();
+  await phone.reload();
+  await protectedReading(phone, prompt => prompt.tap());
+  await assertPlayCount(phone, 0);
+  assert.deepEqual(await savedProgress('kanji-check'), readingBefore, 'Наведение и касание не меняют прогресс проверки.');
+  assert.deepEqual(errors, []);
+  console.log('Урок meeting-plans. Проверены 8 слов, 11 кандзи, чтения 四時 и 四, наведение на ПК, касание на 320 px и три отдельных MP3.');
+  console.log('Звук сохраняет ревизию и историю. В задании чтения звуковых подсказок нет.');
+} finally {
+  await browser?.close();
+  await server?.stop();
+  await rm(workspace, { recursive: true, force: true, maxRetries: 3 });
+}
