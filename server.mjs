@@ -8,7 +8,7 @@ import { loadLearningContent } from './lib/learning-content.mjs';
 import { grade, publicCourse } from './lib/course.mjs';
 import { coverageTopicSkills } from './lib/course-coverage.mjs';
 import { applyRecoveryAction, publicRecoverySummary, recoveryKanaQuestionRevealId,
-  recoveryProbeEligibility, recoveryView } from './lib/recovery-flow.mjs';
+  recoveryProbeEligibility, recoveryView, selectRecoveryKanaFollowUp } from './lib/recovery-flow.mjs';
 import { gradeRecoveryPractice, publicRecoveryPractice, recoveryPracticeKey } from './lib/recovery-practice.mjs';
 import { nextRecoveryPracticeVariant } from './lib/recovery-practice-variants.mjs';
 import { coursePracticeRoute, isN4EntryProbe, isN4EntryScope, n4EntryPrerequisite, n4EntryPurpose,
@@ -43,18 +43,20 @@ import { normalizeGlossaryQuery } from './lib/course-glossary.mjs';
 import { librarySearchKinds } from './lib/library-search.mjs';
 import { answerLibraryQuestion } from './lib/library-questions.mjs';
 import { openProgress } from './lib/progress.mjs';
-import { foundationRouteState } from './lib/foundations-course.mjs';
+import { foundationKanaForProbe, foundationResultKana, foundationRouteState, foundationUnitKana,
+  publicFoundationUnits } from './lib/foundations-course.mjs';
 import { assessCourseAnswer } from './lib/answer-format.mjs';
 import { defaultProfileDir, progressFilename } from './lib/profile.mjs';
 import { openKnowledgeStore } from './lib/knowledge-store.mjs';
 import { normalizePersonalLessonFolder, normalizePersonalLessonTag } from './lib/knowledge-personal-lessons.mjs';
 import { buildSkillProgress } from './lib/skill-progress.mjs';
 import { isActiveAnswerMs, studyActivityPeriod, validRecoveryPlaybackMs } from './lib/study-activity.mjs';
-import { buildN5Workload } from './lib/n5-workload.mjs';
+import { buildLevelWorkload } from './lib/n5-workload.mjs';
 import { buildStudyPlan, senseiSessionDurations, studyDurations } from './lib/study-plan.mjs';
 import { createSimulatedTutorProvider, createTutor } from './lib/tutor.mjs';
 import { createTutorShadow } from './lib/tutor-shadow.mjs';
 import { createHybridTutor } from './lib/tutor-hybrid.mjs';
+import { orderCourseTopics } from './lib/minna-sequence.mjs';
 
 const publicDir = join(import.meta.dirname, 'public');
 const { version } = JSON.parse(readFileSync(join(import.meta.dirname, 'package.json'), 'utf8'));
@@ -68,6 +70,7 @@ const {
   recoveryGlossary, glossaryRelations,
 } = loadLearningContent(import.meta.dirname);
 const coverageTopicsByLevel = coverageTopicSkills(coverage);
+const orderedTopics = orderCourseTopics(recoveryBank.topics.values());
 const senseiListeningBanks = {
   choice: senseiListening, dictation: senseiDictation, comprehension: senseiComprehension,
   retell: senseiRetell, colloquial: senseiColloquial, noise: senseiNoise,
@@ -161,7 +164,7 @@ if (hosted) {
   progress = await openPostgresProgress(databaseUrl, course);
 } else {
   mkdirSync(dataDir, { recursive: true });
-  progress = openProgress(progressPath, course, lessonRoutes);
+  progress = openProgress(progressPath, course, lessonRoutes, foundationsRoute.questions);
 }
 const tutorMode = process.env.NIHONGO_TUTOR_MODE ?? 'local';
 if (!['local', 'hybrid', 'simulated-ok', 'simulated-timeout', 'simulated-failure', 'qwen-shadow'].includes(tutorMode)) {
@@ -679,6 +682,8 @@ const candidateConflicts = {
   duplicate: 'Такая карточка уже есть в профиле. Можно скрыть это предложение.',
   changed: 'Другой запрос уже изменил кандидата или занял этот идентификатор. Обновите список.',
   source: 'Сохранённый разбор чтения больше недоступен. Обновите список кандидатов.',
+  stale_limit: 'Дневной лимит уже изменился. Обновите список и проверьте текущее значение.',
+  stale_session: 'Профиль или список кандидатов изменился. Откройте список заново.',
 };
 
 async function localReadingCandidateOffers() {
@@ -697,7 +702,12 @@ async function cardCandidateAction(request) {
   if (request.method === 'GET') {
     const params = new URL(request.url, 'http://localhost').searchParams;
     const page = listPage(params, 20);
-    return candidates.list(page, new Date(), await localReadingCandidateOffers());
+    const context = cardContext();
+    const offers = await localReadingCandidateOffers();
+    requireCardContext(context);
+    const result = candidates.list(page, new Date(), offers, context.profileId);
+    if (result.error) throw new RequestError(409, candidateConflicts[result.error], result.error);
+    return { ...result, ...context };
   }
 
   const body = await readJson(request);
@@ -715,9 +725,27 @@ async function cardCandidateAction(request) {
     }
     data.candidateId = body.candidateId;
   }
-  const readingOffers = action === 'approve' ? await localReadingCandidateOffers() : [];
+  data.profileId = requireCardContext(body);
+  if (body.receiptOnly !== undefined && typeof body.receiptOnly !== 'boolean') {
+    throw new RequestError(400, 'Проверьте режим сверки изменения.');
+  }
+  data.receiptOnly = body.receiptOnly === true;
+  if (action === 'set-limit') {
+    if ((!data.receiptOnly || body.limitRevision !== undefined) && !isCardRevision(body.limitRevision)) {
+      throw new RequestError(409, candidateConflicts.stale_limit, 'stale_limit');
+    }
+    data.limitRevision = body.limitRevision;
+  } else {
+    if ((!data.receiptOnly || body.candidateRevision !== undefined) &&
+        (typeof body.candidateRevision !== 'string' || !/^[a-f0-9]{64}$/u.test(body.candidateRevision))) {
+      throw new RequestError(409, candidateConflicts.changed, 'changed');
+    }
+    data.candidateRevision = body.candidateRevision;
+  }
+  const readingOffers = action === 'approve' && !data.receiptOnly ? await localReadingCandidateOffers() : [];
+  requireCardContext(body);
   const result = candidates.mutate(action, data, new Date(), readingOffers);
-  if (result.error) throw new RequestError(409, candidateConflicts[result.error]);
+  if (result.error) throw new RequestError(409, candidateConflicts[result.error], result.error);
   return result;
 }
 
@@ -762,9 +790,10 @@ function planFromState(state, minutes, mode, reviewOnly) {
   const transfers = useTodayQueue && progress.transferStatus ? currentTransferSchedule() : undefined;
   const entry = progress.learningEntry?.();
   const beginnerFoundations = remainingBeginnerFoundations(entry, state);
-  const continuation = reviewOnly ? undefined : activeRecoveryCourseStep(state, entry);
-  const recommendation = continuation || entry?.path === 'returning'
-    ? nextRecoveryStep(entry?.previousLevel, continuation) : undefined;
+  const selected = !reviewOnly && entry?.target ? selectedRecoveryStep(entry) : undefined;
+  const continuation = reviewOnly || selected ? undefined : activeRecoveryCourseStep(state, entry);
+  const recommendation = selected ?? (continuation || entry?.path === 'returning'
+    ? nextRecoveryStep(entry?.previousLevel, continuation) : undefined);
   const entryNotice = recommendation?.kind === 'entry-check-exhausted' ? recommendation : undefined;
   return buildStudyPlan({ course, state, memory: progress.cardStudyQueue?.() ?? null, minutes, mode, transfers, beginnerFoundations,
     recoveryStep: entryNotice ? undefined : recommendation, entryNotice, reviewOnly, guidedLessonIds: [...lessonRoutes.keys()] });
@@ -791,7 +820,7 @@ function activeRecoveryCourseStep(state, entry, writtenOnly = false) {
   const practice = progress.recoveryPracticeProgress;
   if (!practice) return undefined;
   const courseStep = (level, options) => selectCourseContinuation({
-    topics: recoveryBank.topics, level, completed: state.completed, ...options,
+    topics: orderedTopics, level, completed: state.completed, ...options,
     getRoute: topic => recoveryCourseRoute(topic, writtenOnly), blocks: recoveryPractice.blocks,
     passed: practice.passed, latest: block => practice.latest(block.id, block.version),
   });
@@ -873,15 +902,105 @@ function remainingBeginnerFoundations(learningEntry, state) {
   return foundationRouteState(foundationsRoute, progress.foundationState).remaining;
 }
 
+function entryCatalog() {
+  const now = new Date();
+  const store = progress.recoveryProgress;
+  const snapshots = new Map();
+  return orderedTopics.map(topic => {
+    const { id, title, level, skillIds } = topic;
+    const skills = skillIds.map(skillId => {
+      if (!snapshots.has(skillId)) {
+        const state = store.getLatest(skillId)?.state;
+        snapshots.set(skillId, recoveryProbeHistory(store, skillId, state, now));
+      }
+      const history = snapshots.get(skillId);
+      const ready = skillId !== 'speaking' || voiceAvailability.transcription;
+      const available = ready && (history.activeTopicId === id ||
+        recoveryTargetPreview(topic, skillId, history, now).remaining > 0);
+      return { id: skillId, title: recoverySkills.get(skillId), available };
+    });
+    return { id, title, level, skills };
+  });
+}
+
+function selectedRecoveryStep({ target: { topicId, skillId }, previousLevel }) {
+  const topic = recoveryBank.topics.get(topicId);
+  const unavailable = reason => ({ kind: 'entry-check-exhausted', reason, selectedLevel: previousLevel });
+  if (!topic || topic.level !== previousLevel || !topic.skillIds.includes(skillId)) {
+    return unavailable('Выбранная тема сейчас недоступна. Выберите другую тему или диагностику.');
+  }
+  if (skillId === 'speaking' && !voiceAvailability.transcription) {
+    return unavailable('Для выбранной устной пробы нужно локальное распознавание. Другие навыки доступны отдельно.');
+  }
+  const store = progress.recoveryProgress;
+  const latest = store.getLatest(skillId);
+  const state = latest?.state;
+  const now = new Date();
+  const history = recoveryProbeHistory(store, skillId, state, now);
+  const view = recoveryView(recoveryEditions.get(latest?.version) ?? recoveryBank, state, skillId,
+    previousLevel, now, history.reveals);
+  if (view.step === 'question' || view.step === 'feedback') {
+    if (view.availableAt) return unavailable('После показа подсказки для новой проверки нужно дождаться окончания паузы.');
+    return { kind: 'recovery-check', action: 'resume', skillId, title: view.targetTopic?.title ?? recoverySkills.get(skillId),
+      ...(view.targetTopic && { topicId: view.targetTopic.id, level: view.targetTopic.level }),
+      ...(view.purpose && { purpose: view.purpose }),
+      reason: history.activeTopicId === topicId ? 'Продолжите выбранную проверку.' :
+        'У этого навыка есть незавершённая проверка. После неё вернёмся к выбранной теме.' };
+  }
+  const scope = { topicId, skillId, level: topic.level, title: topic.title, selected: true };
+  const answer = history.evidence.findLast(item => item.topicId === topicId && item.level === topic.level &&
+    item.practice === false && ['correct', 'incorrect'].includes(item.status));
+  const block = recoveryPractice.byTopicSkill.get(recoveryPracticeKey(topicId, skillId));
+  const practice = block && progress.recoveryPracticeProgress.latest(block.id, block.version);
+  const target = recoveryTargetPreview(topic, skillId, history, now);
+  const kanaFollowUp = skillId === 'kana' && selectRecoveryKanaFollowUp([...recoveryBank.questions.values()]
+    .filter(question => question.topicId === topicId && !history.reviewedIds.has(question.id) &&
+      recoveryProbeEligibility(question, history.evidence, history.reveals, now).eligible));
+  if (!kanaFollowUp && answer?.status === 'incorrect' && block &&
+      !(practice?.status === 'correct' && Date.parse(practice.createdAt) >= Date.parse(answer.at))) {
+    return { ...scope, kind: 'recovery-practice', blockId: block.id,
+      reason: target.remaining ? 'Разберите ошибку в выбранной теме и вернитесь к самостоятельной пробе.' :
+        'Разберите ошибку в выбранной теме. Свежая самостоятельная проба сейчас недоступна.' };
+  }
+  if (!target.remaining) {
+    if (target.availableAt) return unavailable('Следующая проба выбранного навыка откроется после паузы.');
+    if (answer?.status === 'correct') {
+      return unavailable('Доступные пробы выбранного навыка пройдены. Выберите следующую тему или навык.');
+    }
+    return unavailable('Для выбранной темы нужны новые самостоятельные задания. Выберите другой навык или диагностику.');
+  }
+  return { ...scope, kind: 'recovery-check', action: answer ? 'recheck' : 'start',
+    reason: 'Выбранная тема · ' + recoverySkills.get(skillId) + '. Пропущенные темы не получают зачёт.' };
+}
+
 async function localLearningEntry(request) {
   if (!progress.learningEntry) throw new RequestError(501, 'Выбор учебного маршрута доступен в локальном профиле.');
   const profileId = progress.profileId();
-  if (request.method === 'GET') return { profileId, learningEntry: progress.learningEntry() };
+  if (request.method === 'GET') {
+    if (new URL(request.url, 'http://localhost').searchParams.get('catalog') === '1') {
+      return { profileId, attemptContext: attemptContext(profileId), topics: entryCatalog() };
+    }
+    return { profileId, learningEntry: progress.learningEntry() };
+  }
   const input = await readJson(request, 2048);
   if (!isCardText(input?.profileId, 128) || !input.profileId) {
     throw new RequestError(400, 'Укажите открытый локальный профиль.');
   }
   if (input.profileId !== profileId) throw new RequestError(409, 'Открыт другой локальный профиль.');
+  if (input.target !== undefined) {
+    if (input.attemptContext !== attemptContext(profileId)) {
+      throw new RequestError(409, 'Обновите страницу для выбора темы.', 'stale_entry');
+    }
+    const choice = entryCatalog().find(topic => topic.id === input.target?.topicId && topic.level === input.previousLevel);
+    const skill = choice?.skills.find(skill => skill.id === input.target?.skillId);
+    if (input.path !== 'returning' || !skill) {
+      throw new RequestError(400, 'Выберите доступную тему и навык своего уровня.');
+    }
+    const current = progress.learningEntry();
+    if (!skill.available && !(current?.target?.topicId === choice.id && current.target.skillId === skill.id)) {
+      throw new RequestError(409, 'Доступность проверки изменилась. Обновите список тем.', 'stale_entry');
+    }
+  }
   const learningEntry = progress.setLearningEntry(input, {
     profileId, previousEntry: input.previousEntry, contextMatches: input.attemptContext === attemptContext(profileId),
   });
@@ -1953,7 +2072,7 @@ async function localStudyActivity(request) {
   return period.summarize(await progress.studyActivity(period));
 }
 
-function n5LessonPaceItems(level) {
+function workloadLessonPaceItems(level) {
   const items = new Map();
   const related = new Set(level.topics.map(topic => topic.lessonId));
   for (const lesson of course.lessons) {
@@ -1972,27 +2091,33 @@ function n5LessonPaceItems(level) {
 function localN5Workload(request) {
   const diagnostics = progress.recoveryProgress;
   const practice = progress.recoveryPracticeProgress;
-  if (!diagnostics || !practice) throw new RequestError(501, 'Практика по темам N5 доступна в локальном профиле.');
+  if (!diagnostics || !practice) throw new RequestError(501, 'Практика по темам доступна в локальном профиле.');
   const period = activityPeriod(request);
-  const level = coverage.levels.find(item => item.id === 'N5');
+  const { searchParams } = new URL(request.url, 'http://localhost');
+  const levelId = searchParams.get('level') ?? 'N5';
+  const level = coverage.levels.find(item => item.id === levelId);
+  if (!level || searchParams.getAll('level').length > 1) {
+    throw new RequestError(400, 'Укажите один уровень от N5 до N1.');
+  }
   const history = progress.studyActivity(period);
-  const lessonPaceItems = n5LessonPaceItems(level);
+  const lessonPaceItems = workloadLessonPaceItems(level);
   const checkKinds = new Map([['recoveryCheck', 'text'], ['listeningCheck', 'listening'], ['speakingCheck', 'speaking']]);
   const practiceKinds = new Map([['skillPractice', 'text'], ['listeningPractice', 'listening'], ['speakingPractice', 'speaking']]);
   const exerciseMode = exercise => exercise.spoken ? 'speaking' : exercise.audio ? 'listening' : 'text';
   const sameProbeScreen = (current, recorded) => recorded === current || current?.publicId &&
-    recorded?.publicId === current.publicId && recorded.prompt === current.prompt && recorded.ja === current.ja;
+    recorded?.publicId === current.publicId && recorded.level === current.level && recorded.topicId === current.topicId &&
+    recorded.skillId === current.skillId && recorded.prompt === current.prompt && recorded.ja === current.ja;
   const events = history.events.filter(event => {
     if (event.paceKind === 'cards') return true;
     if (checkKinds.has(event.paceKind)) {
       const current = recoveryBank.questions.get(event.paceItem);
       const recorded = recoveryEditions.get(event.paceVersion)?.questions.get(event.paceItem);
       // Appended editions share the same question objects for unchanged items.
-      return current?.level === 'N5' && sameProbeScreen(current, recorded) && checkKinds.get(event.paceKind) === exerciseMode(current);
+      return current?.level === level.id && sameProbeScreen(current, recorded) && checkKinds.get(event.paceKind) === exerciseMode(current);
     }
     if (practiceKinds.has(event.paceKind)) {
       const block = recoveryPractice.blocks.get(event.paceItem) ?? recoveryVariants.byId.get(event.paceItem)?.block;
-      return block?.level === 'N5' && event.paceVersion === block.version && practiceKinds.get(event.paceKind) === exerciseMode(block.exercise);
+      return block?.level === level.id && event.paceVersion === block.version && practiceKinds.get(event.paceKind) === exerciseMode(block.exercise);
     }
     if (event.paceKind === 'topicDelayed') {
       const check = recoveryTransfers.byExercise.get(event.paceItem);
@@ -2017,19 +2142,20 @@ function localN5Workload(request) {
   const now = new Date();
   function getEvidence(skillId) {
     const head = diagnostics.getLatest(skillId);
-    const result = recoveryProbeHistory(diagnostics, skillId, head?.state, now);
-    const { step, practice, exerciseId } = head?.state ?? {};
+    const { activeTopicId, ...result } = recoveryProbeHistory(diagnostics, skillId, head?.state, now);
+    const { step, practice, exerciseId, startLevel } = head?.state ?? {};
+    if (activeTopicId && startLevel === level.id) result.activeTopicId = activeTopicId;
     if (step === 'question' && practice === false) {
       const current = recoveryBank.questions.get(exerciseId);
       const recorded = recoveryEditions.get(head.version)?.questions.get(exerciseId);
-      if (current && sameProbeScreen(current, recorded)) return { ...result, activeExerciseId: exerciseId };
+      if (current?.level === level.id && sameProbeScreen(current, recorded)) return { ...result, activeExerciseId: exerciseId };
     }
     return result;
   }
   return {
     formatVersion: 1,
     profileId: history.profileId,
-    ...buildN5Workload({
+    ...buildLevelWorkload({
       level, questions: recoveryBank.questions.values(), practice: recoveryPractice.byTopicSkill,
       getEvidence, now, probeEligibility: recoveryProbeEligibility,
       getPractice: block => practice.latest(block.id, block.version),
@@ -2108,27 +2234,62 @@ function coverageWithPractice() {
   };
 }
 
-async function localFoundations(request) {
+function foundationRevealBlocked(glyphs) {
+  const active = progress.recoveryProgress.getLatest('kana');
+  if (!['question', 'feedback'].includes(active?.state.step)) return false;
+  const question = recoveryEditions.get(active.version)?.questions.get(active.state.exerciseId);
+  const glyph = foundationKanaForProbe(question);
+  return Boolean(glyph && glyphs.includes(glyph));
+}
+
+function assertFoundationRevealAllowed(receipt) {
+  if (receipt?.active) throw new RequestError(409, 'Сначала завершите текущую проверку для этого знака.', 'recovery_active');
+}
+
+async function localFoundations(request, revealing = false) {
   if (!progress.foundationProgress) throw new RequestError(501, 'Тренажёр каны доступен в локальном профиле.');
-  const route = new URLSearchParams(request.url.split('?')[1]).get('route') === 'kana';
+  const route = new URL(request.url, 'http://localhost').searchParams.get('route') === 'kana';
   const content = route ? foundationsRoute : foundations;
   const profileId = progress.profileId();
   const { version, units } = content;
   const context = attemptContext([profileId, 'foundations', version]);
-  const readState = () => route
-    ? progress.readSnapshot(() => foundationRouteState(content, progress.foundationState))
-    : progress.foundationState(version);
-  if (request.method === 'GET') return { profileId, version, units, attemptContext: context, ...readState() };
+  const routeState = () => foundationRouteState(content, progress.foundationState);
+  const readState = () => route ? progress.readSnapshot(() => {
+    const state = routeState();
+    return { ...state, units: publicFoundationUnits(state.units) };
+  }) : progress.foundationState(version);
+  if (request.method === 'GET') {
+    return { profileId, version, attemptContext: context, ...(!route ? { units: publicFoundationUnits(units) } : {}), ...readState() };
+  }
+  if (revealing) {
+    const input = await readJson(request, 4096);
+    if (!isUuid(input?.requestId) || !isCardKey(input.unitId)) throw new RequestError(400, 'Укажите раздел и идентификатор запроса.');
+    if (input.profileId !== profileId || input.version !== version || input.attemptContext !== context) {
+      throw new RequestError(409, 'Занятие изменилось. Откройте раздел ещё раз.', 'stale_session');
+    }
+    const unit = units.find(({ id }) => id === input.unitId);
+    if (!unit) throw new RequestError(404, 'Раздел недоступен.');
+    const glyphs = foundationUnitKana(unit);
+    const available = () => !route || Boolean(routeState().units.find(({ id }) => id === unit.id)?.examples);
+    const receipt = glyphs && progress.revealFoundationUnit(input, glyphs, available, foundationRevealBlocked);
+    assertFoundationRevealAllowed(receipt);
+    if (!receipt) throw new RequestError(409, 'Примеры пока недоступны. Обновите тренажёр.', 'practice_changed');
+    return { profileId, version, unitId: unit.id, requestId: input.requestId, ...receipt, intro: unit.intro, examples: unit.examples };
+  }
   const { input, question } = await readSupplementalAttempt(request, profileId, content);
   const result = gradeSupplemental(question, input.answer);
   if (input.attemptContext !== context || !Number.isSafeInteger(input.attemptRevision) || input.attemptRevision < 0) {
     throw new RequestError(409, 'Занятие изменилось. Откройте раздел ещё раз.', 'stale_session');
   }
-  if (!progress.recordFoundationAttempt({
+  const glyphs = foundationResultKana(question.exercise);
+  const saved = progress.recordFoundationAttempt({
     profileId, attemptRevision: input.attemptRevision,
     requestId: input.requestId, exerciseId: input.exerciseId, contentVersion: question.source.version,
     answer: input.answer, correct: result.correct,
-  }, undefined, route ? content.requirements.get(input.exerciseId) : null)) {
+  }, undefined, route ? content.requirements.get(input.exerciseId) : null,
+  glyphs ? { glyphs, version, blocked: foundationRevealBlocked } : null);
+  assertFoundationRevealAllowed(saved);
+  if (!saved) {
     throw new RequestError(409, 'Ответ уже изменился. Обновите тренажёр.', 'practice_changed');
   }
   const state = readState();
@@ -3004,6 +3165,8 @@ const server = createServer(async (request, response) => {
       json(response, 200, await localSenseiRepair(request));
     } else if ((method === 'GET' || method === 'POST') && path === '/api/foundations') {
       json(response, 200, await localFoundations(request));
+    } else if (method === 'POST' && path === '/api/foundations/reveal') {
+      json(response, 200, await localFoundations(request, true));
     } else if ((method === 'GET' || method === 'POST') && path === '/api/transfers') {
       json(response, 200, await localTransfers(request));
     } else if ((method === 'GET' || method === 'POST') && path === '/api/lesson-route') {

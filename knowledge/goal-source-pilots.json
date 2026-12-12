@@ -1,0 +1,163 @@
+{
+  "formatVersion": 1,
+  "rightsProfiles": {
+    "3a": {
+      "title": "3A Network",
+      "terms": "https://www.3anet.co.jp/copyright.html",
+      "evidence": "MINNA_RECOVERY.md#реестр-3a-network",
+      "localStudy": "Свой экземпляр или предусмотренный издателем режим доступа.",
+      "model": "Допуск не установлен. Правила 3A отдельно ограничивают загрузку материалов в генеративный ИИ.",
+      "derivatives": "Допуск не установлен. Нужно разрешение на конкретную переработку.",
+      "audio": "Плеер издателя. Встраивание и собственная озвучка исходного текста требуют сверки разрешений.",
+      "redistribution": "Допуск на оригинал в сборке не установлен."
+    },
+    "jpf-kyozai": {
+      "title": "The Japan Foundation · みんなの教材サイト",
+      "terms": "https://www.kyozai.jpf.go.jp/kyozai/about/copyright/en/render.do",
+      "evidence": "PROGRAM_N5_N4.md#точные-опоры-и-условия-использования",
+      "localStudy": "Учебное использование по условиям конкретного материала.",
+      "model": "Неизвестно.",
+      "derivatives": "Уточнить применимость условий и оговорок FAQ к выбранному фрагменту.",
+      "audio": "Для включения записи допуск неизвестен.",
+      "redistribution": "Неизвестно для предполагаемой поставки."
+    },
+    "irodori": {
+      "title": "The Japan Foundation · Irodori",
+      "terms": "https://www.irodori.jpf.go.jp/en/privacy.html",
+      "evidence": "SOURCES.md#фрагменты-irodori-для-n4-и-n3",
+      "localStudy": "Личное хранение и обучение после допуска конкретной копии в профиле.",
+      "model": "Неизвестно.",
+      "derivatives": "Для публичной переработки требуется бесплатность, атрибуция и связь с Irodori. Нужна проверка применимости к выпуску.",
+      "audio": "Плеер издателя. Допуск встраивания отдельно не установлен.",
+      "redistribution": "Общий допуск на публикацию оригинала в продукте не установлен."
+    },
+    "konomi": {
+      "title": "Emiko Konomi · Beginning Japanese for Professionals",
+      "terms": "https://creativecommons.org/licenses/by-nc/4.0/",
+      "evidence": "SOURCES.md#редактируемые-оригиналы-word",
+      "localStudy": "Точный доступный материал CC BY-NC 4.0, с атрибуцией и некоммерческим использованием. Word Book 3 в карантине.",
+      "model": "Передача модели не подтверждена.",
+      "derivatives": "CC BY-NC 4.0 для достоверной редакции с указанием изменений и отдельной проверкой прав.",
+      "audio": "Неизвестно.",
+      "redistribution": "CC BY-NC 4.0 для достоверной редакции с атрибуцией и проверкой применимости к выпуску."
+    },
+    "marugoto-plus": {
+      "title": "The Japan Foundation · Marugoto Plus",
+      "terms": "https://marugotoweb.jp/en/site_policy.php",
+      "evidence": "PROGRAM_N5_N4.md#точные-опоры-и-условия-использования",
+      "localStudy": "Личный просмотр. Для воспроизведения и цитирования применяются отдельные ограничения.",
+      "model": "Неизвестно.",
+      "derivatives": "Неизвестно.",
+      "audio": "Плеер поставщика, допуск встраивания неизвестен.",
+      "redistribution": "Для приложения используется ссылка. Допуск на оригинал не установлен."
+    },
+    "tufs": {
+      "title": "Токийский университет иностранных языков · TUFS Language Modules",
+      "terms": "https://www.coelang.tufs.ac.jp/m/info.html",
+      "evidence": "SOURCES.md#источники-для-упражнений-n4n3",
+      "localStudy": "Доступ по ссылке с атрибуцией и ограничениями на рекламу и коммерческое использование.",
+      "model": "Неизвестно.",
+      "derivatives": "Неизвестно.",
+      "audio": "Прослушивание у поставщика. Допуск встраивания неизвестен.",
+      "redistribution": "Для приложения используется ссылка. Допуск на материал не установлен."
+    },
+    "erin": {
+      "title": "The Japan Foundation · Erin’s Challenge",
+      "terms": "https://www.erin.jpf.go.jp/en/policy/",
+      "evidence": "MINNA_RECOVERY.md#дополнительные-источники",
+      "localStudy": "Просмотр и упражнения у правообладателя.",
+      "model": "Неизвестно.",
+      "derivatives": "Неизвестно.",
+      "audio": "Плеер правообладателя, допуск встраивания не установлен.",
+      "redistribution": "Используются ссылки. Допуск на записи и субтитры не установлен."
+    },
+    "genki": {
+      "title": "The Japan Times Publishing · GENKI",
+      "terms": "https://jtpublishing.co.jp/copyright-policy/",
+      "evidence": "SOURCES.md#genki-и-hirogaru-в-практических-заданиях",
+      "localStudy": "Свой экземпляр и официальные дополнения по условиям издателя.",
+      "model": "Неизвестно.",
+      "derivatives": "Неизвестно.",
+      "audio": "Официальная внешняя запись. Допуск встраивания неизвестен.",
+      "redistribution": "Издатель ограничивает копирование. Для этой поставки выбрана ссылка."
+    },
+    "hirogaru": {
+      "title": "The Japan Foundation · Hirogaru",
+      "terms": "https://www.hirogaru-nihongo.jpf.go.jp/en/site_policy/index.html",
+      "evidence": "SOURCES.md#genki-и-hirogaru-в-практических-заданиях",
+      "localStudy": "Внешний просмотр веб-материала по ссылке.",
+      "model": "Неизвестно.",
+      "derivatives": "Неизвестно.",
+      "audio": "Неизвестно.",
+      "redistribution": "Условия ограничивают копирование. Для этой поставки выбрана ссылка."
+    }
+  },
+  "externalHosts": {
+    "www.3anet.co.jp": "3a",
+    "www.kyozai.jpf.go.jp": "jpf-kyozai",
+    "www.irodori.jpf.go.jp": "irodori",
+    "a1.marugotoweb.jp": "marugoto-plus",
+    "a2.marugotoweb.jp": "marugoto-plus",
+    "www.coelang.tufs.ac.jp": "tufs",
+    "www.erin.jpf.go.jp": "erin",
+    "www.hirogaru-nihongo.jpf.go.jp": "hirogaru"
+  },
+  "externalSources": {
+    "https://www.coelang.tufs.ac.jp/mt/ja/dmod/class/ja_12.html": {"version": "Японское веб-издание 日本語会話モジュール, модуль 12.", "access": "HTML проверено ранее. Проигрывание в пилоте остаётся на сверку.", "evidence": "PROGRAM_N5_N4.md#точные-опоры-и-условия-использования"},
+    "https://www.coelang.tufs.ac.jp/mt/ja/dmod/class/ja_10.html": {"version": "Японское веб-издание 日本語会話モジュール, модуль 10.", "access": "HTML проверено ранее. Проигрывание в пилоте остаётся на сверку.", "evidence": "PROGRAM_N5_N4.md#точные-опоры-и-условия-использования"},
+    "https://www.coelang.tufs.ac.jp/mt/ja/dmod/class/ja_34_p.html": {"version": "Японское веб-издание 日本語会話モジュール, модуль 34.", "access": "Текст TUFS выбран после отказа Pressbooks в среде учебной сборки.", "evidence": "SOURCES.md#источники-для-упражнений-n4n3"},
+    "https://a2.marugotoweb.jp/en/grammar/description/007.html": {"version": "Elementary 1 A2, английская веб-редакция.", "access": "HTML проверено ранее. Позиция используется для чтения.", "evidence": "PROGRAM_N5_N4.md#точные-опоры-и-условия-использования"},
+    "https://www.erin.jpf.go.jp/jp/lesson/02/basic/": {"version": "Erin’s Challenge, японское веб-издание, урок 2.", "access": "Открытая основная сценка школьной экскурсии по SOURCES.md.", "evidence": "SOURCES.md#источники-для-второго-контекста-n4n1"},
+    "https://www.nagoya-bunri.ac.jp/news/post-34261/": {"version": "Архивное объявление от 26.06.2026.", "access": "Открытая публикация университета по SOURCES.md.", "evidence": "SOURCES.md#связное-чтение-n4n3"},
+    "https://www.city.yamatokoriyama.lg.jp/soshiki/toshokan/shisetsu/1/3083.html": {"version": "Веб-справка городской библиотеки, дата редакции неизвестна.", "access": "Открытая справка по SOURCES.md.", "terms": "https://www.city.yamatokoriyama.lg.jp/soshiki/kikakuseisakuka/kanri/3345.html", "evidence": "SOURCES.md#самостоятельное-письмо-n4n1"},
+    "https://www.pref.ibaraki.jp/soshiki/seikatsukankyo/kasumigauraesc/05_gakushu/shizen/shizen.htm": {"version": "Веб-памятка Центра экологических исследований Касумигаура, дата редакции неизвестна.", "access": "Открытая памятка по SOURCES.md.", "terms": "https://www.pref.ibaraki.jp/bugai/koho/kenmin/misc/shitepolicy.html", "evidence": "SOURCES.md#самостоятельное-письмо-n4n1"},
+    "https://www.youtube.com/watch?v=wbQgGx27AkQ&t=95s": {"version": "Japanese with Shun, авторский выпуск What do you do on the weekend?, дата редакции неизвестна.", "access": "Открытый плеер авторского канала с японскими подписями по SOURCES.md.", "terms": "https://www.youtube.com/t/terms", "evidence": "SOURCES.md#аудирование-и-разговорная-практика-n4n3"},
+    "https://www.youtube.com/watch?v=hh7I1Bdy1MY": {"rights": "genki", "version": "Video collection of sentence patterns, ролик 2-4 без субтитров.", "access": "Официальная версия в плеере YouTube по SOURCES.md.", "evidence": "SOURCES.md#genki-и-hirogaru-в-практических-заданиях"},
+    "https://www.youtube.com/watch?v=TrUt3bpZyc8": {"rights": "genki", "version": "Video collection of sentence patterns, ролик 2-4 с японскими субтитрами.", "access": "Официальная версия в плеере YouTube по SOURCES.md.", "evidence": "SOURCES.md#genki-и-hirogaru-в-практических-заданиях"},
+    "https://www.hirogaru-nihongo.jpf.go.jp/outdoor/article/yachoo/index.html": {"version": "Японское веб-издание, дата редакции неизвестна.", "access": "Текст с фуриганой по SOURCES.md.", "evidence": "SOURCES.md#genki-и-hirogaru-в-практических-заданиях"},
+    "https://www.hirogaru-nihongo.jpf.go.jp/book/article/tenji/": {"version": "Японское веб-издание, дата редакции неизвестна.", "access": "Текст с фуриганой по SOURCES.md.", "evidence": "SOURCES.md#genki-и-hirogaru-в-практических-заданиях"}
+  },
+  "goals": [
+    {
+      "topicId": "meeting-plans", "scope": "pilot", "objective": "Назвать время с に и место действия с で, предложить встречу и уточнить договорённость.",
+      "sceneId": "station-meeting",
+      "ordinaryTransfer": {"skill": "grammar", "format": "particle-input", "limit": "Ввод двух частиц. Самостоятельная письменная реплика проверяется в пошаговом переносе."},
+      "minna": [{"volume": "I", "lessons": [4, 5, 6], "section": "4.2 (время), 5 (смежная поездка), 6.2–4 (место действия и приглашение)"}],
+      "references": [
+        {"rights": "marugoto-plus", "version": "Elementary 1 A2, английская веб-редакция", "section": "Урок 7, Grammar Notes §1, примеры ①–②, альтернативные время и место", "url": "https://a2.marugotoweb.jp/en/grammar/description/007.html", "access": "HTML сверено ранее по PROGRAM_N5_N4.md."}
+      ],
+      "gaps": ["Проверить извлечение сразу времени и места из новой записи, собственное уточнение с живым голосом и работу на физическом телефоне.", "Связь с местом существования через に требует отдельной пробы после предпосылки. Отложенная письменная реплика не подтверждает слух и речь."]
+    },
+    {
+      "topicId": "n4-plain-forms-and-plans", "scope": "pilot", "objective": "Сообщить в обычной форме о намерении и изменении плана.",
+      "minna": [{"volume": "I", "lessons": [20, 21], "section": "20.1–4 (обычные формы), 21.2 (цитирование)"}, {"volume": "II", "lessons": [31], "section": "31.1–3 (волевая форма и намерение)"}],
+      "references": [
+        {"rights": "jpf-kyozai", "version": "Текущая дата редакции неизвестна", "section": "BMA00032 · намерение", "url": "https://www.kyozai.jpf.go.jp/kyozai/material/BMA00032/ja/render.do", "access": "Редакторская позиция по PROGRAM_N5_N4.md."},
+        {"rights": "jpf-kyozai", "version": "Текущая дата редакции неизвестна", "section": "BTS00091 · принятое решение", "url": "https://www.kyozai.jpf.go.jp/kyozai/material/BTS00091/ja/render.do", "access": "Редакторская позиция по PROGRAM_N5_N4.md."}
+      ],
+      "gaps": ["Новая запись должна менять причину, время и место, а новый ответ ученика — сохранять детали и сообщать свой план. Проверить многоходовую речь и физический микрофон.", "Прямая опора Minna для контраста つもり／ことにする требует сверки. Дополнительная справка подтверждает употребление, а отдельной цели программы для контраста она не задаёт.", "В письменном переносе о возврате книги есть допустимые ответы без ことにした. Для зачёта именно этой конструкции нужна отдельная проверка."]
+    },
+    {
+      "topicId": "n4-te-form-and-requests", "scope": "related", "objective": "Сформулировать просьбу и отрицательную просьбу в нужном регистре и ответить на изменение просьбы.",
+      "minna": [{"volume": "I", "lessons": [17], "section": "17.1 (отрицательная просьба), образование ない сверяется отдельно"}],
+      "references": [
+        {"rights": "jpf-kyozai", "version": "Текущая дата редакции неизвестна", "section": "BTS00065 · форма на ない", "url": "https://www.kyozai.jpf.go.jp/kyozai/material/BTS00065/ja/render.do", "access": "Редакторская позиция по PROGRAM_N5_N4.md."},
+        {"rights": "jpf-kyozai", "version": "Текущая дата редакции неизвестна", "section": "BTS00136 · отрицательная просьба", "url": "https://www.kyozai.jpf.go.jp/kyozai/material/BTS00136/ja/render.do", "access": "Редакторская позиция по PROGRAM_N5_N4.md."},
+        {"rights": "konomi", "version": "Book 3 · 2019, веб-издание", "section": "Lesson 10.1 §10-1-2 · отрицательная просьба", "url": "https://pdx.pressbooks.pub/beginningjapanese3/chapter/lesson-10-%E5%BF%83%E5%BE%97-can-dos-and-cannot-do/", "access": "Библиографическая позиция. В учебной сборке был 403. Локальный Word в карантине, в приложении выбрана альтернатива TUFS.", "bibliographicOnly": true}
+      ],
+      "gaps": ["В карте темы пока нет пары аудирования. Подтвердить образование ない на новых глаголах разных групп, затем дать новую запись с изменённой просьбой и самостоятельную реплику.", "Это предпосылка и отдельная цель. Текстовый пилот изменения плана и его перенос не подтверждают просьбы."]
+    },
+    {"topicId": "n5-nominal-identity", "scope": "historical", "objective": "Представиться, задать именной вопрос, исправить факт и добавить общий признак.", "minna": [{"volume": "I", "lessons": [1], "section": "Именные формы, вопрос и も"}]},
+    {"topicId": "n5-reference-and-possession", "scope": "historical", "objective": "Указать на предмет и выяснить принадлежность.", "minna": [{"volume": "I", "lessons": [2], "section": "Указательные предмета и принадлежность с の"}]},
+    {"topicId": "n5-place-origin-and-price", "scope": "historical", "objective": "Узнать местоположение, происхождение вещи и цену.", "minna": [{"volume": "I", "lessons": [3], "section": "Указательные места, происхождение, цена"}]},
+    {"topicId": "n5-time-and-polite-verbs", "scope": "historical", "objective": "Уточнить время и интервал, сообщить о действии в вежливой форме.", "minna": [{"volume": "I", "lessons": [4], "section": "Часы, интервалы и вежливые глагольные формы"}]},
+    {"topicId": "n5-travel-and-companions", "scope": "historical", "objective": "Назвать направление, транспорт и спутника.", "minna": [{"volume": "I", "lessons": [5], "section": "Направление движения, транспорт и спутник"}]},
+    {"topicId": "n5-actions-and-invitations", "scope": "historical", "objective": "Назвать объект и место действия, сделать приглашение.", "minna": [{"volume": "I", "lessons": [6], "section": "Объект, место действия и приглашение"}]},
+    {"topicId": "n5-means-and-giving", "scope": "historical", "objective": "Назвать средство действия, различить направление передачи и завершённость.", "minna": [{"volume": "I", "lessons": [7], "section": "Средство действия, передача и もう"}]},
+    {"topicId": "n5-adjective-description", "scope": "historical", "objective": "Описать предмет или место, в том числе в отрицательной форме.", "minna": [{"volume": "I", "lessons": [8], "section": "い- и な-прилагательные как сказуемое и определение"}]},
+    {"topicId": "n5-preferences-understanding-and-reasons", "scope": "historical", "objective": "Назвать своё предпочтение и объяснить причину.", "minna": [{"volume": "I", "lessons": [9], "section": "Предпочтения, понимание и причина"}]},
+    {"topicId": "n5-presence-and-location", "scope": "historical", "objective": "Сообщить о наличии или местоположении человека и предмета.", "minna": [{"volume": "I", "lessons": [10], "section": "Наличие и местоположение"}]},
+    {"topicId": "n5-quantity-duration-frequency", "scope": "historical", "objective": "Сообщить количество, длительность и частоту.", "minna": [{"volume": "I", "lessons": [11], "section": "Количество, длительность и частота"}]},
+    {"topicId": "n5-past-descriptions-and-comparison", "scope": "historical", "objective": "Сравнить варианты и описать прошлое впечатление.", "minna": [{"volume": "I", "lessons": [12], "section": "Прошедшее имён и прилагательных, сравнение"}]}
+  ]
+}

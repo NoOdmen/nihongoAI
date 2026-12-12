@@ -70,6 +70,25 @@ test('Сводка N5 ведёт от независимой ошибки к б�
     }
     assertNoTiming(clean);
     assert.deepEqual(await call(server, workloadPath), clean);
+    assert.deepEqual(await call(server, workloadPath + '&level=N5'), clean);
+    const coverageTopics = await catalog('coverage.json', 'topics');
+    for (const level of ['N4', 'N3', 'N2', 'N1']) {
+      const report = await call(server, workloadPath + '&level=' + level);
+      assert.equal(report.formatVersion, clean.formatVersion);
+      assert.equal(report.profileId, profileId);
+      assert.equal(report.level, level);
+      assert.deepEqual(report.topics.map(topic => topic.id),
+        coverageTopics.filter(topic => topic.level === level).map(topic => topic.id));
+      assert.equal(report.summary.confirmed, 0);
+      const skills = report.topics.flatMap(topic => topic.skills);
+      assert.equal(report.summary.uncovered, skills.filter(skill => skill.status === 'uncovered').length);
+      assert.equal(report.summary.check + report.summary.uncovered, skills.length);
+      assert.ok(level !== 'N4' || report.summary.check > 0);
+      assertNoTiming(report);
+    }
+    for (const level of ['N6', '', 'N4&level=N5']) {
+      await call(server, workloadPath + '&level=' + level, undefined, { status: 400 });
+    }
     await call(server, 'n5-workload?timeZone=Mars%2FOlympus', undefined, { status: 400 });
     await call(server, 'n5-workload?timeZone=', undefined, { status: 400 });
     assert.deepEqual(await call(server, 'progress/export'), before);
@@ -177,6 +196,10 @@ test('Сводка N5 ведёт от независимой ошибки к б�
     assert.deepEqual(measured.workload.text, {
       count: 1, samples: 5, days: 3, estimate: { medianMs: 3000, lowerMs: 2000, upperMs: 4000 },
     });
+    const measuredN4 = await call(server, workloadPath + '&level=N4');
+    assert.deepEqual(measuredN4.workload.text, { count: 0, samples: 1, days: 1, estimate: null });
+    assert.equal(measuredN4.workload.lessons.ordinary.samples, 0);
+    assert.equal(measuredN4.workload.lessons.guided.samples, 0);
     const activity = await call(server, 'study-activity?timeZone=Asia%2FKrasnoyarsk');
     assert.equal(activity.pace.periods[30].find(item => item.kind === 'skillPractice').samples, 7);
   } finally {

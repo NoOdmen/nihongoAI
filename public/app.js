@@ -506,6 +506,9 @@ async function saveLearningEntry(active, selection, focus) {
     active.error = retry ? 'Не удалось подтвердить сохранение. Попробуйте ещё раз.' : error.message;
     focus = retry ? '[data-action="learning-entry-retry"]' : '#learning-entry-error';
     if (error.status === 409) {
+      active.catalogRequest?.abort();
+      active.catalogRequest = null;
+      active.catalog = null;
       active.editing = false;
       active.mode = null;
       active.reload = true;
@@ -872,13 +875,18 @@ function targetedPracticePage(title, label) {
 }
 
 function planPage() {
-  return `${heading('Стартовый маршрут · N5', 'План занятия',
+  const workload = planView.workload;
+  return `${heading('Учебный маршрут', 'План занятия',
     'Здесь можно изменить длительность и посмотреть, что поместится в занятие.')}
     <p class="plan-coverage-link">${button(coverageHref(), 'Карта программы', 'outline')}</p>
     ${learningEntryPanel()}
     <div class="plan narrow" id="plan"></div>
-    ${planView.n5 ? `<details class="progress-list narrow study-activity-details" id="n5-workload">
-      <summary>Практика по темам N5</summary>
+    ${workload ? `<details class="progress-list narrow study-activity-details" id="n5-workload">
+      <summary>Практика по темам ${workload.level}</summary>
+      <label for="n5-workload-level">Уровень для оценки нагрузки</label>
+      <select id="n5-workload-level">
+        ${coverageLevels.map(level => `<option value="${level}"${level === workload.level ? ' selected' : ''}>${level}</option>`).join('')}
+      </select>
       <div id="n5-workload-results" aria-live="polite"></div>
     </details>` : ''}`;
 }
@@ -895,7 +903,7 @@ const n5WorkloadStatus = new Map([
   ['recheck', 'Нужна повторная проверка'], ['uncovered', 'Пока нет проверенных заданий'],
 ]);
 
-function validN5Workload(data, profileId) {
+function validN5Workload(data, profileId, level) {
   const count = value => Number.isSafeInteger(value) && value >= 0;
   const amount = value => value && [value.count, value.samples, value.days].every(count) &&
     (value.estimate === null || [value.estimate?.lowerMs, value.estimate?.medianMs, value.estimate?.upperMs]
@@ -909,7 +917,7 @@ function validN5Workload(data, profileId) {
     ['locked', 'waiting', 'due', 'complete'].includes(value.status) &&
     (value.dueAt === null || typeof value.dueAt === 'string' && Number.isFinite(Date.parse(value.dueAt)));
   const lessons = data?.workload?.lessons;
-  return data?.formatVersion === 1 && data.profileId === profileId && data.level === 'N5' &&
+  return data?.formatVersion === 1 && data.profileId === profileId && data.level === level &&
     [...n5WorkloadStatus.keys()].every(status => count(data.summary?.[status])) &&
     amount(data.workload?.text) && amount(data.workload?.cards) &&
     (data.workload.checks === undefined || amount(data.workload.checks)) &&
@@ -966,8 +974,8 @@ function n5SpeakingWorkloadAmount(title, value) {
     ${value.count ? `<p class="meta">Реплик с замером — ${format(value.samples)}, дней с замерами — ${format(value.days)}.</p>` : ''}`;
 }
 
-function n5WorkloadSkill(skill, topicId) {
-  const checkLink = `#/recovery/${encodeURIComponent(skill.id)}?level=N5&amp;topic=${encodeURIComponent(topicId)}`;
+function n5WorkloadSkill(skill, topicId, level) {
+  const checkLink = `#/recovery/${encodeURIComponent(skill.id)}?level=${level}&amp;topic=${encodeURIComponent(topicId)}`;
   const unavailable = 'Локальное распознавание речи сейчас недоступно.';
   const { practice } = skill;
   const practiceHref = practice?.available ? '#/recovery-practice/' + encodeURIComponent(practice.id) : null;
@@ -990,10 +998,10 @@ function n5WorkloadSkill(skill, topicId) {
     } else if (!skill.freshProbes) {
       next = 'Для проверки нужны новые независимые задания.';
       action = practiceHref ? `<a class="text-link" href="${practiceHref}">Открыть практику</a>`
-        : `<a class="text-link" href="#/coverage?level=N5&amp;topic=${encodeURIComponent(topicId)}">Открыть тему в программе</a>`;
+        : `<a class="text-link" href="${escape(coverageHref(level, topicId))}">Открыть тему в программе</a>`;
     } else {
       next = skill.checkAvailable === false ? unavailable :
-        `<a class="text-link" href="${checkLink}">Проверка навыка «${escape(skill.title)}» (N5)</a>`;
+        `<a class="text-link" href="${checkLink}">Проверка навыка «${escape(skill.title)}» (${level})</a>`;
     }
   }
   return `<li><strong>${escape(skill.title)}</strong> · ${n5WorkloadStatus.get(skill.status)}
@@ -1051,13 +1059,13 @@ function renderN5Workload(active) {
   const panel = main.querySelector('#n5-workload-results');
   if (!panel) return;
   const restoreFocus = panel.contains(document.activeElement);
-  const { busy, error, data } = active.n5;
-  if (busy) panel.innerHTML = '<p role="status" tabindex="-1">Загружаем практику по темам…</p>';
+  const { pending, error, data } = active.workload;
+  if (pending) panel.innerHTML = '<p role="status" tabindex="-1">Загружаем практику по темам…</p>';
   else if (error) panel.innerHTML = `<p class="form-error" role="alert">${escape(error)}</p>
     <button class="button outline" type="button" data-action="n5-workload-retry">Загрузить ещё раз</button>`;
   else if (data) {
-    const { summary, workload, topics } = data;
-    panel.innerHTML = `<p class="meta" tabindex="-1">Оценка охватывает текущую карту N5. Срок подготовки к JLPT требует отдельной оценки.</p>
+    const { level, summary, workload, topics } = data;
+    panel.innerHTML = `<p class="meta" tabindex="-1">Оценка охватывает текущую карту ${level}. Срок подготовки к JLPT требует отдельной оценки.</p>
       <p>Подтверждено — ${format(summary.confirmed)} · Проверить — ${format(summary.check)} ·
         Практиковать — ${format(summary.practice)} · Проверить повторно — ${format(summary.recheck)} ·
         Без проверенных заданий — ${format(summary.uncovered)}</p>
@@ -1080,29 +1088,62 @@ function renderN5Workload(active) {
       <ul class="study-activity-days">${topics.map(topic => `<li><h3>${escape(topic.title)}</h3>
         ${n5WorkloadLesson(topic)}
         ${n5WorkloadTopicTransfer(topic)}
-        <ul class="coverage-skill-list">${topic.skills.map(skill => n5WorkloadSkill(skill, topic.id)).join('')}</ul></li>`).join('')}</ul>`;
-  }
+        <ul class="coverage-skill-list">${topic.skills.map(skill => n5WorkloadSkill(skill, topic.id, level)).join('')}</ul></li>`).join('')}</ul>`;
+  } else panel.innerHTML = '';
   if (restoreFocus) panel.querySelector('button, [tabindex="-1"]')?.focus();
 }
 
+function savedWorkloadLevel() {
+  const level = learningEntryView?.saved?.previousLevel;
+  return coverageLevels.includes(level) ? level : 'N5';
+}
+
+function setWorkloadLevel(active, level) {
+  const view = active.workload;
+  if (view.level === level && view.attemptContext === attemptContext) return;
+  view.pending?.abort();
+  Object.assign(view, { level, attemptContext, pending: null, data: null, error: '' });
+  const details = main.querySelector('#n5-workload');
+  if (!details) return;
+  details.querySelector('summary').textContent = 'Практика по темам ' + level;
+  details.querySelector('select').value = level;
+  if (details.open) void loadN5Workload(active);
+  else renderN5Workload(active);
+}
+
+function syncWorkloadLevel(active) {
+  const view = active?.workload;
+  if (!view || planView !== active || active.profileId !== offline.profileId) return;
+  const level = savedWorkloadLevel();
+  const selected = view.savedLevel === level ? view.level : level;
+  view.savedLevel = level;
+  setWorkloadLevel(active, selected);
+}
+
 async function loadN5Workload(active) {
-  const view = active?.n5;
-  if (!view || view.busy || planView !== active || active.profileId !== offline.profileId) return;
-  view.busy = true;
+  const view = active?.workload;
+  if (!view || view.pending || planView !== active || active.profileId !== offline.profileId) return;
+  const { level, attemptContext: context } = view;
+  const pending = view.pending = new AbortController();
+  const current = () => planView === active && active.profileId === offline.profileId &&
+    attemptContext === context && view.pending === pending && view.level === level && !view.controller.signal.aborted;
   view.error = '';
   renderN5Workload(active);
   try {
     const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
-    const data = await request('n5-workload?' + new URLSearchParams({ timeZone }), {
-      signal: AbortSignal.any([view.controller.signal, AbortSignal.timeout(8000)]),
+    const data = await request('n5-workload?' + new URLSearchParams({ timeZone, level }), {
+      signal: AbortSignal.any([view.controller.signal, pending.signal, AbortSignal.timeout(8000)]),
     });
-    if (!validN5Workload(data, active.profileId)) throw new Error('Сервер вернул неполные данные практики.');
+    if (!current()) return;
+    if (!validN5Workload(data, active.profileId, level)) throw new Error('Сервер вернул неполные данные практики.');
     view.data = data;
   } catch (error) {
-    if (!view.controller.signal.aborted) view.error = error.status ? error.message : 'Не удалось загрузить практику по темам N5.';
+    if (current()) view.error = error.status ? error.message : 'Не удалось загрузить практику по темам ' + level + '.';
   } finally {
-    view.busy = false;
-    renderN5Workload(active);
+    if (current()) {
+      view.pending = null;
+      renderN5Workload(active);
+    }
   }
 }
 
@@ -1205,6 +1246,8 @@ async function requestCurrentPlan(path, options = {}) {
 }
 
 async function loadPlan(active, minutes) {
+  syncWorkloadLevel(active);
+  if (active.workload && minutes === undefined) void loadAppSession().catch(() => {});
   const update = Symbol();
   active.update = update;
   const current = () => planView === active && active.update === update &&
@@ -2145,7 +2188,7 @@ function render(focus = true) {
   coverageView?.local?.controller?.abort();
   skillProgressView?.controller.abort();
   studyActivityView?.controller.abort();
-  planView?.n5?.controller.abort();
+  planView?.workload?.controller.abort();
   foundationsView?.controller?.abort();
   foundationsView?.stopAudio?.();
   closeLessonRoute?.();
@@ -2217,10 +2260,12 @@ function render(focus = true) {
     ? { ...route, profileId: offline.profileId, items: [], loaded: false, error: '' } : null;
   librarySearchView = page === 'library-search'
     ? { ...route, profileId: offline.profileId, error: '' } : null;
+  const workloadLevel = savedWorkloadLevel();
   planView = ['plan', 'today'].includes(page) ?
     { page, profileId: offline.profileId, data: null, error: '', busy: true, retry: false,
-      n5: page === 'plan' && offline.profileId
-        ? { controller: new AbortController(), data: null, error: '', busy: false }
+      workload: page === 'plan' && offline.profileId
+        ? { controller: new AbortController(), level: workloadLevel, savedLevel: workloadLevel, attemptContext,
+            data: null, error: '', pending: null }
         : null } : null;
   foundationsView = ['foundations', 'transfers'].includes(page) ?
     { page, profileId: offline.profileId, unitId: route.unitId, limit: route.limit, error: '', busy: false } : null;
@@ -2327,12 +2372,12 @@ function render(focus = true) {
   }
   if (planView) void loadPlan(planView);
   if (page === 'home') void loadHomeStep();
-  if (planView?.n5) {
+  if (planView?.workload) {
     const active = planView;
     const details = main.querySelector('#n5-workload');
     details.addEventListener('toggle', () => {
-      if (details.open && !active.n5.data && !active.n5.error) void loadN5Workload(active);
-    }, { signal: active.n5.controller.signal });
+      if (details.open && !active.workload.data && !active.workload.error) void loadN5Workload(active);
+    }, { signal: active.workload.controller.signal });
   }
   if (skillProgressView) void loadSkillProgress(skillProgressView);
   if (studyActivityView) void loadStudyActivity(studyActivityView);
@@ -2740,7 +2785,7 @@ async function loadFoundations(active, focus = false) {
     return;
   }
   const controller = new AbortController();
-  Object.assign(active, { data: null, unit: null, round: null, error: '', busy: true, controller });
+  Object.assign(active, { data: null, unit: null, round: null, reveal: null, error: '', busy: true, controller });
   renderFoundations(active);
   const current = () => foundationsCurrent(active) && active.controller === controller && !controller.signal.aborted;
   try {
@@ -2827,6 +2872,56 @@ function foundationSummary(active) {
     </div>`;
 }
 
+function foundationScene(active) {
+  const question = active.round.items[active.round.index];
+  return active.unitId ? active.unit : question && active.data.units.find(item =>
+    item.exercises.some(({ id }) => id === question.id));
+}
+
+async function showFoundationExamples(active) {
+  const scene = foundationScene(active);
+  if (!scene?.revealRequired) return;
+  const pending = active.reveal?.unitId === scene.id ? active.reveal : {
+    unitId: scene.id, requestId: crypto.randomUUID(),
+  };
+  if (pending.busy || pending.content) return;
+  active.reveal = pending;
+  pending.busy = true;
+  pending.error = '';
+  pending.recoveryActive = false;
+  const current = () => foundationsCurrent(active) && active.round && active.reveal === pending &&
+    foundationScene(active)?.id === pending.unitId;
+  renderFoundationPractice(active);
+  try {
+    const receipt = await request('foundations/reveal?route=kana', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(8000),
+      body: JSON.stringify({
+        profileId: active.profileId, version: active.data.version, attemptContext: active.data.attemptContext,
+        unitId: pending.unitId, requestId: pending.requestId,
+      }),
+    });
+    if (!current()) return;
+    if (receipt.profileId !== active.profileId || receipt.version !== active.data.version ||
+        receipt.unitId !== pending.unitId || receipt.requestId !== pending.requestId || !Array.isArray(receipt.examples)) {
+      throw new Error('Сервер не подтвердил показ примеров.');
+    }
+    pending.content = { intro: receipt.intro, examples: receipt.examples };
+  } catch (error) {
+    if (!current()) return;
+    if (error.status >= 400 && error.status < 500) pending.requestId = crypto.randomUUID();
+    pending.error = error.status ? error.message : 'Не удалось открыть примеры. Попробуйте ещё раз.';
+    pending.recoveryActive = error.code === 'recovery_active';
+  } finally {
+    pending.busy = false;
+    if (current()) {
+      const restoreFocus = document.activeElement === document.body ||
+        document.activeElement?.dataset.action === 'foundation-reveal';
+      renderFoundationPractice(active);
+      if (restoreFocus) main.querySelector(pending.content ? '#foundation-examples h2' : '[data-action="foundation-reveal"]')?.focus();
+    }
+  }
+}
+
 function renderFoundationPractice(active, focus) {
   if (!foundationsCurrent(active) || !active.round) return;
   active.stopAudio?.();
@@ -2840,15 +2935,21 @@ function renderFoundationPractice(active, focus) {
   const transferReview = main.querySelector('[data-transfer-unit-review]');
   if (transferReview) transferReview.innerHTML = transferReviewNotice(unit);
   if (context) {
-    const scene = active.unitId ? unit : question && active.data.units.find(item =>
-      item.exercises.some(({ id }) => id === question.id));
+    const scene = foundationScene(active);
+    const reveal = active.reveal?.unitId === scene?.id ? active.reveal : null;
+    const examples = reveal?.content ? { ...scene, ...reveal.content } : scene;
     const proof = scene?.stage === 'probe'
       ? '<p>Верный ответ зачтёт ряд. После ошибки откроются таблица и новое упражнение.</p>' : '';
+    const revealControl = scene?.revealRequired && !reveal?.content
+      ? `<button class="button outline" type="button" data-action="foundation-reveal"
+          ${reveal?.busy ? 'aria-disabled="true"' : ''}>${reveal?.busy ? 'Открываем примеры…' : 'Показать примеры'}</button>
+        ${reveal?.error ? `<p role="status">${cardText(reveal.error)}</p>` : ''}
+        ${reveal?.recoveryActive ? button('#/recovery/kana', 'К текущей проверке каны', 'outline') : ''}` : '';
     context.innerHTML = scene ? `${active.unitId ? '' : `<h2>${cardText(scene.title)}</h2>`}
-      ${proof}${foundationIntro(scene.intro)}
-      ${scene.examples?.length ? active.page === 'foundations'
-        ? `<div id="foundation-examples"><h2>Примеры</h2>${foundationExamples(scene)}</div>`
-        : foundationExamples(scene) : ''}
+      ${proof}${foundationIntro(examples.intro)}${revealControl}
+      ${examples.examples?.length ? active.page === 'foundations'
+        ? `<div id="foundation-examples"><h2 tabindex="-1">Примеры</h2>${foundationExamples(examples)}</div>`
+        : foundationExamples(examples) : ''}
       ${active.page === 'transfers' ? transferReviewNotice(scene) : ''}` : '';
   }
   const keepFocus = focus && (document.activeElement === document.body || practice.contains(document.activeElement));
@@ -2856,6 +2957,9 @@ function renderFoundationPractice(active, focus) {
   if (units !== active.data.units) round.courseProgress = undefined;
   else round.courseProgress = foundationCounts(units, workspace.solved);
   practice.innerHTML = question ? questionForm(question, round) : foundationSummary(active);
+  if (round.attempt?.recoveryActive) {
+    practice.insertAdjacentHTML('beforeend', button('#/recovery/kana', 'К текущей проверке каны', 'outline'));
+  }
   main.querySelector('[data-supplemental-progress]').innerHTML = foundationProgress(units, workspace.solved);
   if (keepFocus) practice.querySelector(focus)?.focus();
   const form = question?.checkVersion && question.kind === 'input' && !round.attempt.pending &&
@@ -2894,6 +2998,7 @@ async function answerFoundation(active, answer) {
   const pending = attempt.pending;
   pending.busy = true;
   attempt.error = '';
+  attempt.recoveryActive = false;
   const current = () => foundationsCurrent(active) && active.round === round && round.items[round.index] === question;
   const sameWorkspace = () => practiceWorkspaces.get(active.page) === workspace && offline.profileId === profileId;
   renderFoundationPractice(active);
@@ -2948,7 +3053,11 @@ async function answerFoundation(active, answer) {
     }
   } catch (error) {
     if (!sameWorkspace()) return;
-    if ([401, 403, 404, 409].includes(error.status)) {
+    if (error.code === 'recovery_active' && active.page === 'foundations') {
+      attempt.pending = null;
+      attempt.error = error.message;
+      attempt.recoveryActive = true;
+    } else if ([401, 403, 404, 409].includes(error.status)) {
       attempt.pending = null;
       if (current()) {
         Object.assign(active, { data: null, round: null, unit: null, error: error.message });
@@ -2978,6 +3087,7 @@ function handleFoundationAction(action, control) {
   if (action === 'foundation-reload') void loadFoundations(active, true);
   else if (action === 'foundation-retry-answer') void answerFoundation(active);
   else if (action === 'foundation-audio') playFoundationAudio(active, control);
+  else if (action === 'foundation-reveal') void showFoundationExamples(active);
   else if (action === 'foundation-next' && round?.feedback) {
     active.workspace.attempts.delete(round.items[round.index].id);
     round.index++;
@@ -7656,7 +7766,8 @@ function candidateList(active) {
       <button type="button" class="button outline" data-action="candidate-refresh">Обновить список</button>
     </div>
     ${active.candidates.length ? `<ul class="managed-cards">${active.candidates.map((candidate, index) => `<li class="memory-card"
-        data-candidate-id="${escape(candidate.id)}" aria-labelledby="candidate-prompt-${index}">
+        data-candidate-id="${escape(candidate.id)}" data-candidate-revision="${escape(candidate.candidateRevision)}"
+        aria-labelledby="candidate-prompt-${index}">
       ${candidateSource(candidate)}
       <p class="meta candidate-question-label">${candidate.reading ? 'Авторский пример NihongoAI' : 'Вопрос'}</p>
       <h3 id="candidate-prompt-${index}" class="managed-card-prompt" tabindex="-1">${cardText(candidate.prompt)}</h3>
@@ -7700,19 +7811,33 @@ function setCandidateBusy(active) {
 }
 
 async function loadCandidates(active, { append = false, focus } = {}) {
+  if (active !== candidateView) return;
   const offset = append ? active.candidates.length : 0;
   active.error = '';
   setCandidateBusy(active);
   if (!active.workload) renderCandidates(active);
   try {
     const params = new URLSearchParams({ offset, limit: 30 });
-    const { candidates, hasMore, workload } = await request('cards/candidates?' + params, { signal: AbortSignal.timeout(8000) });
+    const snapshot = await request('cards/candidates?' + params, { signal: AbortSignal.timeout(8000) });
+    if (active !== candidateView) return;
+    if (!cardSnapshotMatchesSession(snapshot)) await loadAppSession();
+    if (active !== candidateView) return;
+    verifyCardSnapshot(snapshot);
+    const sameContext = active.context?.attemptContext === snapshot.attemptContext;
+    if (append && !sameContext) return loadCandidates(active, { focus });
+    if (!sameContext || active.limitRevision !== snapshot.limitRevision) active.limitDraft = undefined;
+    if (active.pending && !cardSnapshotMatchesSession(active.pending.body)) active.pending = null;
+    const { candidates, hasMore, workload, limitRevision } = snapshot;
     active.candidates = append ? [...active.candidates, ...candidates] : candidates;
     active.hasMore = hasMore;
     active.workload = workload;
+    active.context = cardContext(snapshot);
+    active.limitRevision = limitRevision;
     active.stale = false;
     active.unsupported = false;
   } catch (error) {
+    if (active !== candidateView) return;
+    if (error.status === 409) active.stale = true;
     active.unsupported = error.status === 501;
     active.error = error.status ? error.message : 'Не удалось загрузить кандидатов. Обновите список, чтобы повторить запрос.';
     focus = '#candidate-error';
@@ -7726,13 +7851,16 @@ const candidateNotices = {
 };
 
 async function saveCandidateAction(active, body) {
-  const pending = active.pending ??= { body, requestId: crypto.randomUUID() };
+  const pending = active.pending ??= { body: { ...active.context, ...body }, requestId: crypto.randomUUID() };
   active.error = '';
   active.notice = '';
   setCandidateBusy(active);
   try {
     await postCard('cards/candidates', { ...pending.body, requestId: pending.requestId }, AbortSignal.timeout(8000));
+    if (active !== candidateView) return;
+    verifyCardSnapshot(pending.body);
   } catch (error) {
+    if (active !== candidateView) return;
     if (!error.status || error.status >= 500 && error.status !== 501) {
       active.error = 'Не удалось подтвердить действие. Повторите отправку.';
     } else {
@@ -7740,6 +7868,10 @@ async function saveCandidateAction(active, body) {
       active.stale = error.status === 409;
       active.unsupported = error.status === 501;
       active.error = error.message;
+      if (error.code === 'stale_session') {
+        await loadAppSession().catch(() => {});
+        if (active !== candidateView) return;
+      }
     }
     active.busy = false;
     renderCandidates(active, '#candidate-error');
@@ -7763,8 +7895,8 @@ function handleCandidateAction(control) {
   } else if (action === 'retry' && active.pending) {
     void saveCandidateAction(active);
   } else if (!active.stale && !active.pending && (action === 'approve' || action === 'dismiss')) {
-    const { candidateId } = control.closest('[data-candidate-id]').dataset;
-    void saveCandidateAction(active, { action, candidateId });
+    const { candidateId, candidateRevision } = control.closest('[data-candidate-id]').dataset;
+    void saveCandidateAction(active, { action, candidateId, candidateRevision });
   }
 }
 
@@ -7983,15 +8115,25 @@ function loadAppSession() {
       libraryExercisePending = null;
       annotationWorkspace = null;
       practiceWorkspaces.clear();
+      candidateView = null;
       if (knowledgeLibrary || writtenReviewsView || readingHistoryView || libraryGrammarView || librarySearchView || cardLibrary || cardsView ||
           glossaryView || annotationsView ||
           annotationEditor || offlineReading || coverageView || foundationsView || closeLessonRoute || closeRecovery ||
           closeRecoveryPractice || closeSenseiCafe || closeSenseiConversation || closeSenseiWorkspace || closeSenseiRepair ||
           closeSenseiSession || closePhonetics || closePersonalLessons || practiceDraft ||
-          ['home', 'plan', 'today', 'progress'].includes(route.page)) {
+          ['home', 'plan', 'today', 'progress', 'candidates'].includes(route.page)) {
         render(Boolean(glossaryView || annotationEditor));
       }
-    } else if (changedAttemptContext && closeTutorHybrid) render(false);
+    } else if (changedAttemptContext) {
+      if (candidateView?.context && !cardSnapshotMatchesSession(candidateView.context)) {
+        candidateView.stale = true;
+        candidateView.pending = null;
+        candidateView.limitDraft = undefined;
+        renderCandidates(candidateView);
+      }
+      if (closeTutorHybrid) render(false);
+    }
+    syncWorkloadLevel(planView);
     if (profileId) registerOfflineWorker();
     return profileId;
   }).catch(async error => {
@@ -8442,6 +8584,10 @@ main.addEventListener('change', event => {
     renderSkillProgress(skillProgressView);
     return;
   }
+  if (radio.id === 'n5-workload-level' && planView?.workload && coverageLevels.includes(radio.value)) {
+    setWorkloadLevel(planView, radio.value);
+    return;
+  }
   if (radio.form?.id === 'learning-entry-form' && learningEntryView && !learningEntryView.pending) {
     const active = learningEntryView;
     switch (radio.name) {
@@ -8580,10 +8726,10 @@ main.addEventListener('submit', async event => {
   if (event.target.id === 'candidate-limit-form') {
     event.preventDefault();
     const active = candidateView;
-    if (!active || active.busy || active.stale || active.pending) return;
+    if (!active?.context || active.busy || active.stale || active.pending) return;
     const dailyLimit = event.target.elements.dailyLimit.valueAsNumber;
     if (Number.isInteger(dailyLimit) && dailyLimit >= 0 && dailyLimit <= 100) {
-      await saveCandidateAction(active, { action: 'set-limit', dailyLimit });
+      await saveCandidateAction(active, { action: 'set-limit', dailyLimit, limitRevision: active.limitRevision });
     }
     return;
   }

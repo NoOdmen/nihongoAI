@@ -132,6 +132,7 @@ async function checkTopicEntry(instance) {
   await page.reload();
 
   await openTopicEntry();
+  await label('Уровень темы').waitFor();
   const levels = await label('Уровень темы').locator('option').evaluateAll(options => options.map(option => option.value));
   assert.deepEqual(levels, ['N5', 'N4', 'N3', 'N2', 'N1']);
   await label('Уровень темы').selectOption('N5');

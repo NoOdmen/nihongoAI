@@ -72,7 +72,7 @@ test('резерв считает ставки пика, списание учи
   assert.deepEqual(budget.summary(), {
     month: '2026-12', monthlyCents: 3, limitNanoUsd: 30_000_000, spentNanoUsd: 137_600,
     reservedNanoUsd: 0, carryNanoUsd: 0, committedNanoUsd: 137_600, remainingNanoUsd: 29_862_400,
-    warning: false, hardStop: false,
+    warning: false, hardStop: false, overrun: false,
     byRole: ['dialogue', 'explain', 'feedback', 'exercise', 'deep'].map(role => ({
       role, spentNanoUsd: role === 'dialogue' ? 137_600 : 0, reservedNanoUsd: 0,
     })),
@@ -131,6 +131,7 @@ test('неизвестный, неполный, некорректный и пр
     status: 'unknown_request', requestId, month: null, chargedNanoUsd: null,
   });
   assert.equal(budget.summary().spentNanoUsd, invalidUsages.length * 270_000);
+  assert.equal(budget.summary().overrun, false);
 });
 
 test('ровно 80% включает предупреждение, достижение 100% останавливает дальнейший резерв', t => {
@@ -179,7 +180,7 @@ test('переход UTC декабрь→январь переносит нез
   assert.deepEqual(january, {
     month: '2027-01', monthlyCents: 3, limitNanoUsd: 30_000_000, spentNanoUsd: 0,
     reservedNanoUsd: 24_000_000, carryNanoUsd: 24_000_000, committedNanoUsd: 24_000_000,
-    remainingNanoUsd: 6_000_000, warning: true, hardStop: false,
+    remainingNanoUsd: 6_000_000, warning: true, hardStop: false, overrun: false,
   });
   assert.deepEqual(byRole, [
     { role: 'dialogue', spentNanoUsd: 0, reservedNanoUsd: 12_000_000 },
@@ -254,10 +255,109 @@ test('процессы разделяют один лимит, а аварийн
   const budget = files.open();
   assert.equal(budget.summary().reservedNanoUsd, 24_000_000);
 
-  const competition = await race([2, 3].map(id => request(id, { inputTokensUpper: 0, maxTokens: 5_000 })));
+  const dedupKey = createHash('sha256').update('same action in two processes').digest('hex');
+  const sameAction = await race([2, 3].map(id => request(id, { dedupKey, inputTokensUpper: 0, maxTokens: 1 })));
+  assert.deepEqual(sameAction.map(result => result.status).sort(), ['duplicate', 'reserved']);
+  assert.equal(budget.summary().reservedNanoUsd, 24_001_200);
+
+  const competition = await race([4, 5].map(id => request(id, { inputTokensUpper: 0, maxTokens: 4_999 })));
   assert.deepEqual(competition.map(result => result.status).sort(), ['budget_exceeded', 'reserved']);
   assert.equal(budget.summary().committedNanoUsd, 30_000_000);
   assert.equal(budget.summary().hardStop, true);
+});
+
+test('пятиминутный отказ сохраняется после перезапуска, смены месяца и закрытия первого резерва', t => {
+  const files = fixture(t);
+  const started = Date.parse('2026-12-31T23:59:58Z');
+  let now = started;
+  const first = files.open({ clock: () => now });
+  const dedupKey = createHash('sha256').update('same action after restart').digest('hex');
+  const original = request(1, { dedupKey });
+  assert.equal(first.reserve(original).status, 'reserved');
+  first.settle({ requestId: original.requestId, outcome: 'success', usage: usage(40, 20, 20) });
+  files.close(first);
+
+  now = started + 299_999;
+  const restarted = files.open({ clock: () => now });
+  const duplicate = request(2, { dedupKey: dedupKey.toUpperCase() });
+  assert.deepEqual(restarted.reserve(duplicate), {
+    status: 'duplicate', requestId: duplicate.requestId, month: '2027-01', reservedNanoUsd: 0,
+  });
+  assert.equal(restarted.reserve({ ...duplicate, dedupKey: '0'.repeat(64) }).status, 'conflict');
+  assert.equal(restarted.summary().committedNanoUsd, 0);
+  assert.throws(() => restarted.reserve(request(3, { dedupKey: 'raw-action' })), /dedupKey/u);
+
+  now = started + 300_000;
+  assert.equal(restarted.reserve(duplicate).status, 'duplicate');
+  assert.equal(restarted.reserve(request(3, { dedupKey })).status, 'reserved');
+  assert.equal(restarted.reserve(request(4)).status, 'reserved');
+  assert.equal(restarted.summary().reservedNanoUsd, 540_000);
+});
+
+test('превышение лимита токенов блокирует общий реестр после перезапуска и смены месяца', t => {
+  const files = fixture(t);
+  const first = files.open();
+  const second = files.open();
+  const networkFailure = request(1);
+  const tokenOverrun = request(2);
+  assert.equal(first.settle({ requestId: tokenOverrun.requestId, outcome: 'overrun' }).status, 'unknown_request');
+  assert.equal(first.reserve(networkFailure).status, 'reserved');
+  assert.equal(first.settle({ requestId: networkFailure.requestId, outcome: 'uncertain' }).status, 'uncertain');
+  assert.equal(second.summary().overrun, false);
+  assert.equal(second.reserve(tokenOverrun).status, 'reserved');
+
+  assert.deepEqual(first.settle({ requestId: tokenOverrun.requestId, outcome: 'overrun', usage: usage(40, 20, 20) }), {
+    status: 'uncertain', requestId: tokenOverrun.requestId, month: '2026-12', chargedNanoUsd: 270_000,
+  });
+  assert.deepEqual(second.settle({ requestId: tokenOverrun.requestId, outcome: 'success', usage: usage(40, 20, 20) }), {
+    status: 'duplicate', requestId: tokenOverrun.requestId, month: '2026-12', chargedNanoUsd: 270_000,
+  });
+  const summary = second.summary();
+  assert.equal(summary.spentNanoUsd, 540_000);
+  assert.equal(summary.warning, false);
+  assert.equal(summary.hardStop, true);
+  assert.equal(summary.overrun, true);
+  assert.equal(second.reserve(request(3)).status, 'budget_exceeded');
+  files.close(first);
+  files.close(second);
+
+  const restarted = files.open({ monthlyCents: 500, clock: () => '2027-02-01T00:00:00Z' });
+  assert.equal(restarted.summary().spentNanoUsd, 0);
+  assert.equal(restarted.summary().reservedNanoUsd, 0);
+  assert.equal(restarted.summary().overrun, true);
+  assert.equal(restarted.summary().hardStop, true);
+  assert.equal(restarted.reserve(request(4)).status, 'budget_exceeded');
+});
+
+test('реестр v1 мигрирует без изменения прежних квитанций и резервов', t => {
+  const files = fixture(t);
+  const settled = request(1);
+  const pending = request(2, { role: 'exercise' });
+  {
+    using v1 = new DatabaseSync(files.path);
+    v1.exec(`PRAGMA application_id = 1314144839;
+      PRAGMA user_version = 1;
+      CREATE TABLE tutor_budget_requests (
+        request_id TEXT PRIMARY KEY NOT NULL, fingerprint TEXT NOT NULL, month TEXT NOT NULL,
+        role TEXT NOT NULL, model TEXT NOT NULL, input_tokens_upper INTEGER NOT NULL, max_tokens INTEGER NOT NULL,
+        reserved_nusd INTEGER NOT NULL, charged_nusd INTEGER, status TEXT NOT NULL
+      ) STRICT;
+      CREATE INDEX tutor_budget_by_month ON tutor_budget_requests (month, role);`);
+    const insert = v1.prepare(`INSERT INTO tutor_budget_requests VALUES (?, ?, '2026-12', ?, ?, ?, ?, 270000, ?, ?)`);
+    for (const [item, charged, status] of [[settled, 30_240, 'settled'], [pending, null, 'pending']]) {
+      insert.run(item.requestId, item.fingerprint, item.role, item.model, item.inputTokensUpper, item.maxTokens, charged, status);
+    }
+  }
+
+  const budget = files.open();
+  assert.equal(budget.summary().spentNanoUsd, 30_240);
+  assert.equal(budget.summary().reservedNanoUsd, 270_000);
+  assert.equal(budget.summary().overrun, false);
+  assert.equal(budget.reserve(settled).status, 'duplicate');
+  assert.equal(budget.reserve(pending).status, 'duplicate');
+  assert.equal(budget.settle({ requestId: pending.requestId, outcome: 'success', usage: usage(40, 20, 20) }).status, 'settled');
+  assert.equal(budget.summary().spentNanoUsd, 60_480);
+  assert.equal(budget.reserve(request(3, { dedupKey: '0'.repeat(64) })).status, 'reserved');
 });
 
 test('отклоняет постороннюю SQLite, сырые идентификаторы, неверные суммы и переполнение', t => {
