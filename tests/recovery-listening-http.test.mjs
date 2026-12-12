@@ -151,6 +151,10 @@ test('Аудирование адаптируется по независимы�
     assert.deepEqual(intro.coveredLevels, ['N5', 'N4', 'N3', 'N2', 'N1']);
     assert.deepEqual(intro.uncoveredTopics, [{
       topicId: 'n5-wishes-and-purpose', title: 'Желания и цель движения', level: 'N5', lessonId: null, reason: 'uncovered',
+    }, {
+      topicId: 'n4-requests-help-and-actions', title: 'Просьба, помощь и действие сейчас', level: 'N4', lessonId: null, reason: 'uncovered',
+    }, {
+      topicId: 'n4-permission-and-state', title: 'Разрешение, запрет и состояние', level: 'N4', lessonId: null, reason: 'uncovered',
     }]);
 
     let view = await apply(server, intro, 'start', { level: 'N5' });
@@ -310,7 +314,7 @@ async function checkListeningRecheck({ level, topicId, previousVersion, original
     let active = await ok(server, scopedPath);
     assert.equal(active.version, previousVersion);
     assert.equal(active.question.id, savedId);
-    assert.equal(active.startVersion, 'recovery-v29');
+    assert.equal(active.startVersion, 'recovery-v30');
     async function completeRound(candidates, correct) {
       for (let count = 0; count < 2; count++) {
         const authored = candidates.find(question => question.id === active.question.id);
@@ -347,13 +351,13 @@ async function checkListeningRecheck({ level, topicId, previousVersion, original
     active = await apply(server, active, 'start', {
       version: active.startVersion, revision: active.startRevision, level, topicId,
     });
-    assert.equal(active.version, 'recovery-v29');
+    assert.equal(active.version, 'recovery-v30');
     await completeRound(newQuestions, true);
     assert.equal(active.step, 'complete');
     assert.equal(active.result.targetTopic.id, topicId);
     assert.equal((await ok(server, scopedPath)).target.remaining, 0);
     const after = await ok(server, 'progress/export');
-    assert.deepEqual(after.recovery.sessions.map(({ version }) => version), [previousVersion, 'recovery-v29']);
+    assert.deepEqual(after.recovery.sessions.map(({ version }) => version), [previousVersion, 'recovery-v30']);
   } finally {
     await server?.stop();
     await rm(profile, { recursive: true, force: true, maxRetries: 3 });
