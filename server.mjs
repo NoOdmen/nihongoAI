@@ -230,6 +230,7 @@ const staticFiles = new Map([
   ['/card-format.js', ['card-format.js', 'text/javascript; charset=utf-8']],
   ['/card-collection-view.js', ['card-collection-view.js', 'text/javascript; charset=utf-8']],
   ['/lesson-route.js', ['lesson-route.js', 'text/javascript; charset=utf-8']],
+  ['/answer-draft.js', ['answer-draft.js', 'text/javascript; charset=utf-8']],
   ['/recovery.js', ['recovery.js', 'text/javascript; charset=utf-8']],
   ['/recovery-audio.js', ['recovery-audio.js', 'text/javascript; charset=utf-8']],
   ['/recovery-practice.js', ['recovery-practice.js', 'text/javascript; charset=utf-8']],
@@ -337,7 +338,8 @@ async function recordAttempt(request) {
       typeof body.requestId !== 'string' || !/^[a-f0-9-]{36}$/u.test(body.requestId)) {
     throw new RequestError(400, 'Некорректный идентификатор попытки.');
   }
-  const { requestId, exerciseId, mode, answer, activeAnswerMs } = body;
+  const { requestId, exerciseId, mode, answer, activeAnswerMs, draft } = body;
+  validateDraftReceipt(draft);
   if (activeAnswerMs !== undefined && !isActiveAnswerMs(activeAnswerMs)) {
     throw new RequestError(400, 'Не удалось прочитать замер времени ответа.');
   }
@@ -348,7 +350,8 @@ async function recordAttempt(request) {
   }
   const correct = grade(exercise, answer);
   if (correct === null) throw new RequestError(400, 'Проверьте, что ответ заполнен полностью.');
-  if (!await progress.record({ requestId, exerciseId, mode, correct, activeAnswerMs })) {
+  if (!await progress.record({ requestId, exerciseId, mode, correct, activeAnswerMs, draft,
+    textAnswer: exercise.kind === 'input' ? answer : undefined })) {
     throw new RequestError(409, 'Это задание уже обновилось. Перезагрузите страницу.');
   }
   return {
@@ -363,6 +366,55 @@ const isCardRevision = value => Number.isSafeInteger(value) && value >= 0;
 const isRating = value => ['again', 'hard', 'good', 'easy'].includes(value);
 const isCardText = (value, limit) => typeof value === 'string' && value.length <= limit &&
   value.isWellFormed() && !/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/u.test(value);
+
+function validateDraftReceipt(draft) {
+  if (draft === undefined) return;
+  if (!isUuid(draft?.writer) || !(draft.revision === null || isCardRevision(draft.revision)) ||
+      !(draft.generation === null || isCardRevision(draft.generation))) {
+    throw new RequestError(400, 'Не удалось прочитать редакцию черновика.');
+  }
+  if (draft.profileId !== progress.profileId?.()) throw new RequestError(409, 'Открыт другой локальный профиль.');
+}
+
+async function localAnswerDraft(request) {
+  const store = progress.answerDrafts;
+  if (!store) throw new RequestError(501, 'Общие черновики доступны в профиле SQLite.');
+  const saving = request.method === 'PUT';
+  const input = saving ? await readJson(request) : Object.fromEntries(new URL(request.url, 'http://localhost').searchParams);
+  const { profileId, mode, exerciseId, version, lessonId, revision, text, writer } = input ?? {};
+  if (profileId !== progress.profileId()) throw new RequestError(409, 'Открыт другой локальный профиль.');
+  let actualVersion, question, available;
+  if (mode === 'guided' || mode === 'guided-delayed') {
+    const route = lessonRoutes.get(lessonId);
+    if (!route) throw new RequestError(404, 'Маршрут урока недоступен.');
+    const part = mode === 'guided' ? 'main' : 'delayed';
+    const questions = part === 'main' ? [...route.words.checks, ...route.kanji.checks, ...route.grammar.checks, route.reinforcement]
+      : [route.delayed];
+    question = questions.find(item => item.id === exerciseId);
+    actualVersion = route.version;
+    available = () => {
+      const saved = progress.lessonRouteProgress.get(lessonId, route.version);
+      const view = lessonRouteView(route, lessonsById.get(lessonId), saved, part, new Date());
+      return view.content?.question?.id === exerciseId && (!view.feedback ||
+        (['reinforcement', 'delayed'].includes(view.step) && view.feedback.status === 'incorrect'));
+    };
+  } else {
+    const diagnostic = diagnostics.has(exerciseId);
+    if (mode === 'review' || mode === (diagnostic ? 'diagnostic' : 'lesson')) {
+      question = diagnostics.get(exerciseId) ?? lessonExercises.get(exerciseId);
+    }
+    actualVersion = course.version;
+    available = () => progress.draftQuestionAvailable(mode, exerciseId);
+  }
+  if (question?.kind !== 'input') throw new RequestError(404, 'У этого задания нет текстового черновика.');
+  if (version !== actualVersion) throw new RequestError(409, 'Редакция задания обновилась.');
+  const binding = { mode, exerciseId, version };
+  if (!saving) return { draft: store.get(binding), available: available() };
+  if (!isCardRevision(revision) || !isUuid(writer) || (text !== null && (!isCardText(text, 240) || !text.length))) {
+    throw new RequestError(400, 'Не удалось сохранить черновик.');
+  }
+  return store.save({ ...binding, revision, text, writer }, available);
+}
 
 async function cardAction(request, path) {
   if (!progress.revealCard) throw new RequestError(501, 'Карточки доступны в локальной версии.');
@@ -1918,7 +1970,8 @@ async function localLessonRoute(request) {
   if (saving) {
     if (input.profileId !== profileId) throw new RequestError(409, 'Открыт другой локальный профиль.');
     if (input.version !== route.version) throw new RequestError(409, 'Урок обновился. Откройте его ещё раз.');
-    const { requestId, revision, step, action, answer, value, activeAnswerMs } = input;
+    const { requestId, revision, step, action, answer, value, activeAnswerMs, draft } = input;
+    if (action === 'answer') validateDraftReceipt(draft);
     if (!isUuid(requestId) || !isCardRevision(revision) || !isCardKey(step) ||
         !['advance', 'answer', 'hint', 'preference'].includes(action)) {
       throw new RequestError(400, 'Проверьте действие в уроке.');
@@ -1934,7 +1987,8 @@ async function localLessonRoute(request) {
       throw new RequestError(400, 'Выберите режим фуриганы.');
     }
     const signature = JSON.stringify([part, step, action, action === 'answer' ? answer : value ?? null]);
-    const event = { requestId, expectedRevision: revision, signature, activeAnswerMs };
+    const event = { requestId, expectedRevision: revision, signature, activeAnswerMs,
+      ...(action === 'answer' ? { draftAnswer: { answer, draft } } : {}) };
     const update = store.record(lessonId, route.version, event, (saved, recordedAt) => {
       if (action !== 'preference') return applyLessonRouteAction(route, saved, input, recordedAt);
       const current = saved ?? initialLessonRoute();
@@ -2559,6 +2613,7 @@ const server = createServer(async (request, response) => {
         course: publicCourse(course), state: await progress.snapshot(),
         ...(profileId ? { profileId, learningEntry: progress.learningEntry() } : {}),
         ...(progress.lessonRouteProgress ? { guidedLessonIds: [...lessonRoutes.keys()] } : {}),
+        ...(progress.answerDrafts ? { draftCourseVersion: course.version } : {}),
         ...(progress.senseiRepairProgress ? { repairExerciseIds: senseiRepairIds } : {}),
       });
     } else if ((method === 'GET' || method === 'PUT') && path === '/api/learning-entry') {
@@ -2618,6 +2673,9 @@ const server = createServer(async (request, response) => {
     } else if (method === 'GET' && path === '/api/progress/export') {
       response.setHeader('Content-Disposition', 'attachment; filename="nihongoai-progress.json"');
       json(response, 200, await progress.exportHistory());
+    } else if ((method === 'GET' || method === 'PUT') && path === '/api/answer-draft') {
+      const result = await localAnswerDraft(request);
+      json(response, result.conflict ? 409 : 200, result.conflict ? { ...result, error: 'Черновик или задание уже изменились.' } : result);
     } else if (method === 'POST' && path === '/api/attempts') {
       json(response, 200, await recordAttempt(request));
     } else if (method === 'POST' && path === '/api/tutor') {

@@ -4,6 +4,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { test } from 'node:test';
+import { backupProfile, restoreProfile } from '../lib/backup.mjs';
 import { launch } from '../scripts/qa-server.mjs';
 
 test('очередь, завершение урока и идемпотентность сохраняются в новой сессии сервера', async () => {
@@ -78,5 +79,72 @@ test('очередь, завершение урока и идемпотентн�
   } finally {
     if (server) await server.stop();
     await rm(data, { force: true, recursive: true, maxRetries: 3 });
+  }
+});
+
+test('черновик переживает перезапуск, защищает правки другого окна и удаляется после ответа', async () => {
+  const workspace = await mkdtemp(join(tmpdir(), 'nihongo-draft-api-'));
+  const data = join(workspace, 'profile');
+  const root = resolve(import.meta.dirname, '..');
+  let server = await launch(root, data);
+  const request = async (path, method, body) => {
+    const response = await fetch(server.url + '/api/' + path, body === undefined ? undefined : {
+      method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+    });
+    assert.equal(response.headers.get('cache-control'), 'no-store');
+    return { status: response.status, ...(await response.json()) };
+  };
+  try {
+    const { profileId, draftCourseVersion: version } = await request('session');
+    const exerciseId = 'introductions-affirmative';
+    const binding = { profileId, mode: 'lesson', exerciseId, version };
+    const path = 'answer-draft?' + new URLSearchParams(binding);
+    const [firstWriter, secondWriter] = [randomUUID(), randomUUID()];
+    const initial = await request(path);
+    assert.deepEqual(initial.draft, { revision: 0, generation: 0, text: null, previousText: null });
+    const first = { ...binding, revision: initial.draft.revision, writer: firstWriter, text: 'だいがく' };
+    assert.equal((await request('answer-draft', 'PUT', { ...first, profileId: 'other' })).status, 409);
+    assert.equal((await request('answer-draft', 'PUT', { ...first, version: 'old-version' })).status, 409);
+    assert.equal((await request('answer-draft', 'PUT', { ...first, exerciseId: 'introductions-topic' })).status, 404);
+    const saved = await request('answer-draft', 'PUT', first);
+    assert.equal(saved.draft.text, first.text);
+    assert.deepEqual(await request('answer-draft', 'PUT', first), saved);
+    assert.equal((await request('progress/export')).attempts.length, 0);
+
+    await server.stop();
+    server = await launch(root, data);
+    assert.deepEqual((await request(path)).draft, saved.draft);
+    const second = { ...first, writer: secondWriter, text: '下書きの一時文です' };
+    assert.equal((await request('answer-draft', 'PUT', second)).status, 409);
+    const newer = await request('answer-draft', 'PUT', { ...second, revision: saved.draft.revision });
+    assert.equal(newer.draft.text, second.text);
+    const submission = {
+      requestId: randomUUID(), exerciseId, mode: 'lesson', answer: 'だいがくせいです',
+      draft: { profileId, writer: firstWriter, revision: saved.draft.revision, generation: saved.draft.generation },
+    };
+    const result = await request('attempts', 'POST', submission);
+    assert.equal(result.result.correct, true);
+    const cleared = await request(path);
+    assert.deepEqual(cleared.draft, { generation: 1, revision: 3, text: null, previousText: second.text });
+    assert.equal((await request('answer-draft', 'PUT', { ...second, revision: newer.draft.revision })).status, 409);
+    assert.equal((await request('attempts', 'POST', { ...submission, requestId: randomUUID() })).status, 409);
+    const later = await request('answer-draft', 'PUT', { ...first, revision: cleared.draft.revision, text: '別の下書きです' });
+    assert.equal(later.draft.text, '別の下書きです');
+    assert.equal((await request('attempts', 'POST', submission)).state.attempts, 1);
+    assert.deepEqual((await request(path)).draft, later.draft);
+    const history = await request('progress/export');
+    assert.equal(history.attempts.length, 1);
+    assert.doesNotMatch(JSON.stringify(history), /下書きの一時文です|別の下書きです/u);
+    const backup = join(workspace, 'backup');
+    const restored = join(workspace, 'restored');
+    await backupProfile(data, backup);
+    await restoreProfile(backup, restored);
+    await server.stop();
+    server = await launch(root, restored);
+    assert.deepEqual((await request(path)).draft, later.draft);
+    assert.deepEqual(await request('progress/export'), history);
+  } finally {
+    await server.stop();
+    await rm(workspace, { force: true, recursive: true, maxRetries: 3 });
   }
 });

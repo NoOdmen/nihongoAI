@@ -33,7 +33,7 @@ const target = resolve(process.argv[2] ?? join(root, 'dist'));
 const files = [
   'package.json', 'package-lock.json', 'server.mjs', 'Caddyfile.sqlite-lan', 'HOSTING.md',
   'MINNA_RECOVERY.md', 'SOURCES.md', 'TESTING.md',
-  'lib/course.mjs', 'lib/progress.mjs', 'lib/progress-state.mjs',
+  'lib/course.mjs', 'lib/progress.mjs', 'lib/progress-state.mjs', 'lib/answer-drafts.mjs',
   'lib/course-assessment.mjs', 'lib/course-coverage.mjs', 'lib/source-registry.mjs', 'knowledge/sources.json', 'knowledge/coverage.json',
   'knowledge/glossary-audio.json', 'knowledge/glossary-accent.json', 'lib/glossary-accent.mjs',
   'knowledge/glossary-recovery.json', 'lib/glossary-recovery.mjs',
@@ -88,7 +88,7 @@ const files = [
   'scripts/anki_archive.py', 'scripts/anki_collection.py',
   'scripts/anki_media.py', 'scripts/anki_proto.py', 'scripts/anki-zstd.mjs',
   'public/index.html', 'public/style.css', 'public/app.js', 'public/mark.svg', 'public/course.json',
-  'public/offline-store.js', 'public/personal-lessons.js', 'public/lesson-route.js', 'public/study-focus.js', 'public/recovery.js',
+  'public/offline-store.js', 'public/personal-lessons.js', 'public/lesson-route.js', 'public/answer-draft.js', 'public/study-focus.js', 'public/recovery.js',
   'public/library-reading-guide.js',
   'public/answer-timer.js', 'public/card-format.js', 'public/card-collection-view.js',
   'public/recovery-audio.js', 'public/recovery-practice.js', 'public/sensei-cafe.js', 'public/sensei-listening.js',

@@ -1,4 +1,5 @@
 import { mountAnswerTimer } from './answer-timer.js';
+import { createAnswerDraft } from './answer-draft.js';
 
 const stages = [
   { title: 'Слова', steps: ['words', 'words-check'] },
@@ -74,6 +75,8 @@ export function mountLessonRoute(root, { lesson, part, resume, profileId, reques
   const path = 'lesson-route?' + params;
   const controller = new AbortController();
   const view = { data: null, busy: false, error: '', draft: '', pending: null, revealed: new Set() };
+  let sharedDraft;
+  let sharedQuestion;
   const draftKey = JSON.stringify(['nihongo-lesson-draft', profileId, lesson.id, part]);
   function draftQuestion() {
     const { version, step, content } = view.data ?? {};
@@ -277,8 +280,12 @@ export function mountLessonRoute(root, { lesson, part, resume, profileId, reques
     const error = `<p class="form-error" id="lesson-route-error" role="alert" tabindex="-1"${view.error ? '' : ' hidden'}>${escape(view.error)}</p>`;
     const recovery = view.error ? `<div class="actions">${view.pending ? action('retry', 'Повторить отправку', 'outline') :
       action('reload', 'Загрузить ещё раз', 'outline')}</div>` : '';
+    const draftConflict = view.conflictDraft ? `<details class="feedback-source" open>
+      <summary>Текст из прежнего шага</summary>
+      <textarea readonly rows="2" lang="ja" aria-label="Текст из прежнего шага">${escape(view.conflictDraft)}</textarea>
+    </details>` : '';
     if (!view.data) {
-      root.innerHTML = view.busy ? '<p role="status">Загружаем урок…</p>' : error + recovery;
+      root.innerHTML = view.busy ? '<p role="status">Загружаем урок…</p>' : error + recovery + draftConflict;
     } else {
       const { step } = view.data;
       const teaching = ['words', 'kanji', 'grammar'].includes(step);
@@ -288,9 +295,22 @@ export function mountLessonRoute(root, { lesson, part, resume, profileId, reques
             <h2 id="lesson-route-step" tabindex="-1">${stepTitle(step)}</h2>
             ${teaching ? preferences() : ''}
           </div>
-          ${feedback()}${screen()}${error}${recovery}
+          ${feedback()}${screen()}${error}${recovery}${draftConflict}
           ${['intro', 'complete'].includes(step) ? `<a class="text-link lesson-route-classic" href="${lessonHref}?classic=1">Прежние упражнения урока</a>` : ''}
         </section>`;
+    }
+    const field = root.querySelector('#lesson-route-answer');
+    const questionKey = field ? draftQuestion() : null;
+    if (questionKey !== sharedQuestion) {
+      sharedDraft?.close();
+      sharedQuestion = questionKey;
+      sharedDraft = questionKey ? createAnswerDraft({ profileId, mode: part === 'main' ? 'guided' : 'guided-delayed',
+        lessonId: lesson.id, exerciseId: view.data.content.question.id, version: view.data.version }, request, view.draft) : null;
+    }
+    if (field && sharedDraft) {
+      const panel = document.createElement('div');
+      field.after(panel);
+      sharedDraft.attach(field, panel);
     }
     syncAnswerTiming();
     if (focus) root.querySelector(focus)?.focus();
@@ -345,6 +365,8 @@ export function mountLessonRoute(root, { lesson, part, resume, profileId, reques
       view.pending = { profileId, lessonId: lesson.id, version, part, step, revision, action: name,
         requestId: crypto.randomUUID(), ...supplied };
       if (name === 'answer') {
+        const draft = sharedDraft?.receipt();
+        if (draft) view.pending.draft = draft;
         const activeAnswerMs = answerTiming?.timer.take();
         if (activeAnswerMs !== undefined) view.pending.activeAnswerMs = activeAnswerMs;
         closeAnswerTiming();
@@ -359,7 +381,13 @@ export function mountLessonRoute(root, { lesson, part, resume, profileId, reques
         signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]), body: JSON.stringify(view.pending) });
       if (!current()) return;
       view.data = validated(data);
-      if (name === 'answer') onAnswer?.(content.question.id);
+      if (name === 'answer') {
+        sharedDraft?.accepted(view.pending.answer);
+        sharedDraft?.close();
+        sharedQuestion = null;
+        sharedDraft = null;
+        onAnswer?.(content.question.id);
+      }
       view.pending = null;
       if (name === 'hint' && answerTiming) answerTiming.awaitingInput = true;
       const changed = step !== data.step || content?.question?.id !== data.content?.question?.id;
@@ -374,6 +402,7 @@ export function mountLessonRoute(root, { lesson, part, resume, profileId, reques
     } catch (error) {
       if (!current()) return;
       if ([401, 403, 404, 409].includes(error.status)) {
+        if (view.draft && !error.profileChanged) view.conflictDraft = view.draft;
         Object.assign(view, { data: null, draft: '', pending: null });
         view.revealed.clear();
         view.error = error.message;
@@ -412,9 +441,10 @@ export function mountLessonRoute(root, { lesson, part, resume, profileId, reques
     const control = event.target;
     if (control.hasAttribute('data-route-preference') && !view.pending && view.data?.mode !== control.value) {
       void act('preference', { value: control.value });
-    } else if (control.name === 'answer' && control.form?.hasAttribute('data-route-answer') && !view.pending) {
+    } else if (control.name === 'answer' && control.form?.hasAttribute('data-route-answer') && !view.pending &&
+        !event.isComposing && !sharedDraft?.blocksSubmit()) {
       view.draft = control.value;
-      saveDraft();
+      if (!sharedDraft) saveDraft();
     }
   }
 
@@ -433,15 +463,17 @@ export function mountLessonRoute(root, { lesson, part, resume, profileId, reques
   root.addEventListener('submit', event => {
     if (!event.target.hasAttribute('data-route-answer')) return;
     event.preventDefault();
+    if (sharedDraft?.blocksSubmit()) return;
     if (!view.pending) {
       const answer = new FormData(event.target).get('answer');
       view.draft = answer ?? '';
-      saveDraft();
+      if (!sharedDraft) saveDraft();
       void act('answer', { answer });
     }
   }, { signal: controller.signal });
   void load(resume);
   return () => {
+    sharedDraft?.close();
     closeAnswerTiming();
     controller.abort();
   };

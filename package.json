@@ -1,6 +1,6 @@
 {
   "name": "nihongoai",
-  "version": "0.2.180",
+  "version": "0.2.181",
   "private": true,
   "type": "module",
   "engines": {
@@ -33,6 +33,7 @@
     "test:foundations": "node scripts/foundations-browser-qa.mjs",
     "test:transfers": "node scripts/transfers-browser-qa.mjs",
     "test:lesson-route": "node scripts/lesson-route-browser-qa.mjs",
+    "test:answer-draft": "node scripts/answer-draft-browser-qa.mjs",
     "test:study-focus": "node scripts/study-focus-browser-qa.mjs",
     "test:recovery": "node scripts/recovery-browser-qa.mjs",
     "test:recovery-listening": "node scripts/recovery-listening-browser-qa.mjs",

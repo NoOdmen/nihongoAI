@@ -156,6 +156,7 @@ try {
   await button('Продолжить').click();
   await lesson().getByText('Задание 2 из 2', { exact: true }).waitFor();
   await lesson().getByRole('textbox').fill('としょかん');
+  await lesson().getByText('Черновик сохранён в общем профиле.', { exact: true }).waitFor();
   await page.reload();
   await lesson().getByRole('textbox').waitFor();
   assert.equal(await lesson().getByRole('textbox').inputValue(), 'としょかん');
@@ -169,7 +170,7 @@ try {
     const box = heading?.getBoundingClientRect();
     return box && box.top >= 0 && box.bottom <= innerHeight && document.activeElement === heading;
   });
-  assert.equal(await secondTab.locator('#lesson-route-answer').inputValue(), '');
+  await secondTab.waitForFunction(() => document.querySelector('#lesson-route-answer')?.value === 'としょかん');
   await secondTab.close();
   await page.bringToFront();
   await textAnswer('としょかん');

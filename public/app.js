@@ -6,6 +6,7 @@ import {
   loadOfflineReadingPreferences, saveOfflineReadingPreferences,
 } from './offline-store.js';
 import { lessonRouteStatus, mountLessonRoute } from './lesson-route.js';
+import { createAnswerDraft } from './answer-draft.js';
 import { describeLibraryReading, libraryReadingSpans, recommendLibraryStudy } from './library-reading-guide.js';
 import { mountStudyFocus } from './study-focus.js';
 import { mountOfflinePersonalLessons, mountPersonalLessons, openPersonalLessonPicker, personalLessonId } from './personal-lessons.js';
@@ -124,6 +125,8 @@ let libraryMarkerError = false;
 const blockedOfflineVersions = new Set();
 let closePersonalLessons;
 let closePersonalLessonPicker;
+let practiceDraft;
+let draftCourseVersion;
 const offline = { pack: null, events: [], loaded: false, connected: false, busy: false, notice: '', error: '' };
 
 async function apiResponse(response) {
@@ -1863,6 +1866,8 @@ function createRound(mode, lesson, restart = false) {
 }
 
 function render(focus = true) {
+  practiceDraft?.close();
+  practiceDraft = null;
   homePlanRequest?.abort();
   closeLibraryExerciseVoice();
   closePersonalLessonPicker?.();
@@ -2212,11 +2217,21 @@ function questionForm(question, current) {
 }
 
 function renderPractice(focus = false) {
+  practiceDraft?.close();
+  practiceDraft = null;
   answerTimer?.close();
   const practice = main.querySelector('#practice');
   const question = round.items[round.index];
   practice.innerHTML = question ? questionForm(question, round) : roundSummary(round);
   const form = practice.querySelector('#answer-form');
+  const field = form?.querySelector('#answer');
+  if (field && draftCourseVersion && offline.profileId) {
+    const panel = document.createElement('div');
+    field.after(panel);
+    practiceDraft = createAnswerDraft({ profileId: offline.profileId, mode: round.mode, exerciseId: question.id,
+      version: draftCourseVersion }, request);
+    practiceDraft.attach(field, panel);
+  }
   answerTimer = form ? mountAnswerTimer(practice, form) : null;
   if (focus) practice.querySelector(round.feedback ? '.feedback' : 'h2')?.focus();
 }
@@ -7301,7 +7316,10 @@ function loadAppSession() {
     }
     const profileId = data.profileId ?? null;
     const profileChanged = Boolean(course) && offline.profileId !== profileId;
-    const showNewSession = !course || profileChanged;
+    const nextDraftVersion = typeof data.draftCourseVersion === 'string' ? data.draftCourseVersion : null;
+    const courseChanged = Boolean(course) && nextDraftVersion !== draftCourseVersion;
+    const showNewSession = !course || profileChanged || courseChanged;
+    draftCourseVersion = nextDraftVersion;
     guidedLessonIds = new Set(Array.isArray(data.guidedLessonIds) ? data.guidedLessonIds : []);
     repairExerciseIds = new Set(Array.isArray(data.repairExerciseIds) ? data.repairExerciseIds : []);
     try {
@@ -7328,7 +7346,7 @@ function loadAppSession() {
     syncConversationDraftProfile(profileId);
     offline.connected = true;
     readLearningEntry(profileId, data.learningEntry, entryGeneration);
-    if (profileChanged) {
+    if (profileChanged || courseChanged) {
       lastSkillProgressLevel = null;
       pendingCardDraft = null;
       libraryExercisePending = null;
@@ -7338,7 +7356,7 @@ function loadAppSession() {
           glossaryView || annotationsView ||
           annotationEditor || offlineReading || coverageView || foundationsView || closeLessonRoute || closeRecovery ||
           closeRecoveryPractice || closeSenseiCafe || closeSenseiConversation || closeSenseiWorkspace || closeSenseiRepair ||
-          closeSenseiSession || closePhonetics || closePersonalLessons ||
+          closeSenseiSession || closePhonetics || closePersonalLessons || practiceDraft ||
           ['home', 'plan', 'today', 'progress'].includes(route.page)) {
         render(Boolean(glossaryView || annotationEditor));
       }
@@ -7934,6 +7952,7 @@ main.addEventListener('submit', async event => {
   }
   if (event.target.id !== 'answer-form') return;
   event.preventDefault();
+  if (practiceDraft?.blocksSubmit()) return;
   const form = event.target;
   const submit = form.querySelector('button');
   if (submit.disabled) return;
@@ -7942,11 +7961,14 @@ main.addEventListener('submit', async event => {
   const { sessionBudget } = route;
   const profileId = offline.profileId;
   const exerciseId = active.items[active.index].id;
+  const pendingDraft = practiceDraft;
   const timer = answerTimer;
   if (active.request?.answer === answer) timer?.pause();
   else active.request = { answer, id: crypto.randomUUID(), activeAnswerMs: timer?.take() };
   const errorOutput = form.querySelector('#form-error');
   submit.disabled = true;
+  const field = form.querySelector('#answer');
+  if (field) field.readOnly = true;
   errorOutput.textContent = '';
   try {
     const data = await request('attempts', {
@@ -7957,10 +7979,12 @@ main.addEventListener('submit', async event => {
         exerciseId,
         mode: active.mode,
         answer,
+        draft: pendingDraft?.receipt(),
         activeAnswerMs: active.request.activeAnswerMs,
       }),
     });
     recordSessionAnswer(sessionBudget, profileId, exerciseId);
+    pendingDraft?.accepted(answer);
     state = data.state;
     updateNav();
     if (round === active) {
@@ -7971,10 +7995,12 @@ main.addEventListener('submit', async event => {
     }
   } catch (error) {
     if (round !== active) return;
+    if (error.status === 409) void pendingDraft?.refresh();
     errorOutput.textContent = error instanceof TypeError
       ? 'Связь с NihongoAI потеряна. Запустите сервер и отправьте ответ ещё раз.'
       : error.message;
     submit.disabled = false;
+    if (field) field.readOnly = false;
     timer?.resume();
   }
 });

@@ -1,6 +1,6 @@
 const prefix = 'nihongoai-shell-';
 const cacheName = prefix + '__NIHONGO_SHELL_VERSION__';
-const paths = new Set(['/', '/app.js', '/style.css', '/mark.svg', '/offline-store.js', '/personal-lessons.js', '/lesson-route.js', '/study-focus.js',
+const paths = new Set(['/', '/app.js', '/style.css', '/mark.svg', '/offline-store.js', '/personal-lessons.js', '/lesson-route.js', '/answer-draft.js', '/study-focus.js',
   '/library-reading-guide.js',
   '/answer-timer.js', '/card-format.js', '/card-collection-view.js',
   '/recovery.js', '/recovery-audio.js', '/recovery-practice.js', '/sensei-cafe.js', '/sensei-listening.js', '/sensei-voice.js',
