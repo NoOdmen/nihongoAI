@@ -485,6 +485,7 @@ async function saveLearningEntry(active, selection, focus) {
   const controller = new AbortController();
   const current = () => learningEntryView === active && offline.profileId === active.profileId && !controller.signal.aborted;
   const panelFocus = selector => originFocus && main.querySelector('#learning-entry') === origin ? selector : undefined;
+  let routeSaved = false;
   Object.assign(active, { pending, controller, busy: true, error: '', notice: '' });
   learningEntryGeneration++;
   renderLearningEntry(active, panelFocus(focus));
@@ -507,10 +508,7 @@ async function saveLearningEntry(active, selection, focus) {
     resetLearningEntryForm(active);
     active.notice = 'Учебный маршрут сохранён.';
     focus = '#learning-entry-title';
-    if (route.page === 'home') {
-      renderHomeIntro();
-      void loadHomeStep(true);
-    } else if (planView?.page === 'plan') void loadPlan(planView);
+    routeSaved = true;
   } catch (error) {
     if (!current()) return;
     const retry = !error.status || error.status >= 500 || error.status === 408 || error.status === 200;
@@ -531,7 +529,12 @@ async function saveLearningEntry(active, selection, focus) {
       active.busy = false;
       active.controller = null;
       renderLearningEntry(active, panelFocus(focus));
-      if (active.reload) {
+      if (routeSaved) {
+        if (route.page === 'home') {
+          renderHomeIntro();
+          void loadHomeStep(true);
+        } else if (planView?.page === 'plan') void loadPlan(planView);
+      } else if (active.reload) {
         active.reload = false;
         void loadAppSession().then(() => {
           if (route.page === 'home') return loadHomeStep();
@@ -1255,17 +1258,49 @@ function renderPlan(active) {
   }
 }
 
+async function waitWithSignal(pending, signal) {
+  if (!signal) return pending;
+  let abort;
+  const cancelled = new Promise((_, reject) => {
+    abort = () => reject(signal.reason);
+    if (signal.aborted) abort();
+    else signal.addEventListener('abort', abort, { once: true });
+  });
+  try { return await Promise.race([pending, cancelled]); }
+  finally { signal.removeEventListener('abort', abort); }
+}
+
 // A stale GET can be repeated. Never replay a duration change against a newer profile.
 async function requestCurrentPlan(path, options = {}) {
   const profileId = offline.profileId;
-  const valid = data => data.attemptContext === attemptContext &&
-    (data.stateRevision === undefined || data.stateRevision >= stateRevision);
+  const { signal, method } = options;
+  const sameProfile = () => profileId === offline.profileId;
+  const valid = data => typeof data?.attemptContext === 'string' && data.attemptContext === attemptContext &&
+    (data.stateRevision === undefined || Number.isSafeInteger(data.stateRevision) && data.stateRevision >= stateRevision);
+  signal?.throwIfAborted();
   let data = await request(path, options);
-  if (!valid(data) && !options.method && profileId === offline.profileId) {
-    if (data.attemptContext !== attemptContext) await loadAppSession();
-    if (profileId === offline.profileId) data = await request(path, options);
+  signal?.throwIfAborted();
+  if (!valid(data) && (method === undefined || method === 'GET') && sameProfile()) {
+    const observed = data?.attemptContext;
+    const needsSession = () => typeof observed === 'string' && observed !== attemptContext &&
+      !retiredAttemptContexts.has(observed);
+    if (needsSession()) {
+      const reused = Boolean(sessionRequest);
+      try {
+        await waitWithSignal(loadAppSession(), signal);
+      } catch (error) {
+        signal?.throwIfAborted();
+        if (!reused || !sameProfile()) throw error;
+      }
+      signal?.throwIfAborted();
+      // A joined request may have started before the server generation seen in the plan.
+      if (reused && sameProfile() && needsSession()) await waitWithSignal(loadAppSession(), signal);
+    }
+    signal?.throwIfAborted();
+    if (sameProfile()) data = await request(path, options);
   }
-  if (profileId !== offline.profileId || !valid(data)) {
+  signal?.throwIfAborted();
+  if (!sameProfile() || !valid(data)) {
     throw Object.assign(new Error('План изменился. Откройте его ещё раз.'), { status: 409 });
   }
   stateRevision = data.stateRevision ?? 0;
@@ -2000,8 +2035,12 @@ function particlePracticePage() {
 
 function preparationPage() {
   const title = lessonTopics.get(route.topicId)?.title;
-  if (!title) return `<a class="text-link back" href="#/today">К дневному плану</a>
-    <header class="page-heading"><h1 tabindex="-1">Подготовка</h1></header><p>Занятие пока недоступно.</p>`;
+  if (route.awaitingSession || !title) return `<a class="text-link back" href="#/today">К дневному плану</a>
+    <header class="page-heading"><h1 tabindex="-1">Подготовка</h1></header>
+    <p>${route.awaitingSession ? 'Не удалось подключиться к серверу. Обновите страницу, чтобы продолжить подготовку.'
+      : 'Эта тема недоступна в открытой вкладке. Обновите страницу, чтобы загрузить актуальный список тем.'}</p>
+    <div class="actions"><button type="button" class="button primary" data-action="preparation-reload">Обновить страницу</button></div>
+    <p class="meta" id="preparation-reload-status" role="status"></p>`;
   const budget = route.origin && readSenseiBudget(new URLSearchParams(route.origin.split('?')[1]), 'session');
   const sensei = offline.profileId && budget && budget.duration !== null && budget.remaining !== null;
   const back = sensei ? senseiSessionHref(senseiBalance(offline.profileId, budget)) : '#/today';
@@ -2085,6 +2124,9 @@ function readRoute() {
   if (page === 'library' && id === 'personal-lessons' && documentId === 'offline') {
     return { page: 'personal-lessons-offline', id: savedLessonId,
       invalid: remaining.length > 0 || (savedLessonId !== undefined && !personalLessonId(savedLessonId)) };
+  }
+  if (!course && page === 'lesson-preparation' && /^[a-z][a-z0-9-]*$/u.test(id ?? '') && documentId === undefined) {
+    return { page, topicId: id, awaitingSession: true };
   }
   if (page === 'offline' || !course) return { page: 'offline' };
   if (page === 'sensei' && id === 'review') {
@@ -2492,7 +2534,7 @@ function render(focus = true) {
   if (page === 'phonetics') closePhonetics = mountPhonetics(main.querySelector('#phonetics-workspace'), {
     profileId: offline.profileId, request, escape, selection: route.selection,
   });
-  if (page === 'lesson-preparation' && lessonTopics.has(route.topicId)) {
+  if (page === 'lesson-preparation' && !route.awaitingSession && lessonTopics.has(route.topicId)) {
     closePreparation = mountLessonPreparation(main.querySelector('#lesson-preparation'), {
       topicId: route.topicId, title: lessonTopics.get(route.topicId).title,
       continueHref: route.continueHref, continueLabel: route.continueLabel, origin: route.origin, profileId: sessionProfile, request, escape,
@@ -8195,7 +8237,7 @@ function checkProfileChange(profileId) {
 
 function loadAppSession() {
   const entryGeneration = learningEntryGeneration;
-  if (!sessionRequest) sessionRequest = request('session', { signal: AbortSignal.timeout(6000) }).then(async data => {
+  if (!sessionRequest) sessionRequest = request('session', { cache: 'no-store', signal: AbortSignal.timeout(6000) }).then(async data => {
     if (!Array.isArray(data?.course?.lessons) || !Array.isArray(data.course.diagnostic) ||
         typeof data.attemptContext !== 'string' || !/^[a-f0-9]{64}$/u.test(data.attemptContext) ||
         (data.profileId != null && (typeof data.profileId !== 'string' ||
@@ -8458,9 +8500,56 @@ function handleOffline(control) {
   }
 }
 
+async function reloadPreparation(control) {
+  if (control.getAttribute('aria-disabled') === 'true') return;
+  const hash = location.hash;
+  const current = () => control.isConnected && location.hash === hash;
+  const status = main.querySelector('#preparation-reload-status');
+  if (navigator.onLine === false) {
+    status.textContent = 'Подключитесь к сети и попробуйте ещё раз.';
+    return;
+  }
+  control.setAttribute('aria-disabled', 'true');
+  status.textContent = 'Обновляем приложение…';
+  try {
+    const workers = navigator.serviceWorker;
+    if (workers?.controller) {
+      const signal = AbortSignal.timeout(6000);
+      const registration = await waitWithSignal(workers.getRegistration(), signal);
+      if (!current()) return;
+      if (registration) {
+        await waitWithSignal(registration.update(), signal);
+        if (!current()) return;
+        const target = registration.installing ?? registration.waiting ?? registration.active;
+        if (target && workers.controller !== target) {
+          const activated = new Promise(resolve => {
+            const changed = () => {
+              if (workers.controller !== target) return;
+              workers.removeEventListener('controllerchange', changed);
+              resolve();
+            };
+            workers.addEventListener('controllerchange', changed, { signal });
+          });
+          await waitWithSignal(activated, signal);
+        }
+      }
+    }
+    if (current()) location.reload();
+  } catch {
+    if (!current()) return;
+    control.removeAttribute('aria-disabled');
+    status.textContent = 'Не удалось обновить приложение. Попробуйте ещё раз.';
+  }
+}
+
 main.addEventListener('click', event => {
   const control = event.target.closest('[data-action]');
   const action = control?.dataset.action;
+  if (action === 'preparation-reload' && route.page === 'lesson-preparation' &&
+      (route.awaitingSession || !lessonTopics.has(route.topicId))) {
+    void reloadPreparation(control);
+    return;
+  }
   if (action === 'card-collection-remove') {
     void saveCardCollection(cardLibrary, 'remove', control.form);
     return;
