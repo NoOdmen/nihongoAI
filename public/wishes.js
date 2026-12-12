@@ -1,9 +1,13 @@
 import { lessonText, lessonVocabulary } from './lesson-sound.js';
-import { nextStudyDate } from './sensei-session.js';
+import { nextStudyDate, readSenseiBudget, senseiSessionHref, withSenseiBudget } from './sensei-session.js';
 
 export const wishesTopicId = 'n5-wishes-and-purpose';
-const wishesHref = '#/wishes';
-const version = 'wishes-v1';
+export const requestsTopicId = 'n4-requests-help-and-actions';
+const lessons = new Map([
+  [wishesTopicId, { page: 'wishes', level: 'N5', version: 'wishes-v1' }],
+  [requestsTopicId, { page: 'requests', level: 'N4', version: 'requests-v1' }],
+]);
+export const deepLessonHref = topicId => lessons.has(topicId) ? '#/' + lessons.get(topicId).page : undefined;
 const steps = ['intro', 'question', 'feedback', 'summary'];
 const labels = {
   start: 'Начать', answer: 'Проверить', reveal: 'Сравнить с образцом', next: 'Дальше',
@@ -23,26 +27,39 @@ const feedbackLabels = {
   correct: 'Верно', incorrect: 'Разберём ответ', review: 'Нужно сверить ответ',
   self: 'Образец для самопроверки', skipped: 'Задание пропущено',
 };
-const listeningPath = /^\/audio\/wishes-listening-[a-z0-9-]+\.mp3$/u;
+const listeningPath = /^\/audio\/(?:requests|wishes)-listening-[a-z0-9-]+\.mp3$/u;
 const changed = 'Занятие обновилось. Проверьте текущий шаг перед ответом.';
 const japaneseLang = value => /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(value) &&
   !/\p{Script=Cyrillic}/u.test(value) ? ' lang="ja"' : '';
 
-export function wishesLink(style = 'outline') {
-  return `<a class="button ${style}" href="${wishesHref}">Углублённая практика по теме</a>`;
+export function wishesLink(style = 'outline', topicId = wishesTopicId, sessionReturn) {
+  const wishesHref = deepLessonHref(topicId);
+  if (!wishesHref) return '';
+  const budget = sessionReturn && readSenseiBudget(new URLSearchParams(sessionReturn().split('?')[1]));
+  const href = budget ? withSenseiBudget(wishesHref, budget) : wishesHref;
+  return `<a class="button ${style}" href="${href.replaceAll('&', '&amp;')}">Углублённая практика по теме</a>`;
 }
 
-export function wishesPlanPanel(plan, escape) {
+export function practicePanels(data, escape, pendingOnly = false, budget) {
+  return [...lessons.values()].map(({ page }) => {
+    const plan = data?.[page];
+    if (pendingOnly && !['resume', 'delayed'].includes(plan?.action)) return '';
+    return practicePanel(page, plan, escape, budget);
+  }).join('');
+}
+
+function practicePanel(page, plan, escape, budget) {
+  const href = budget ? withSenseiBudget('#/' + page, budget) : '#/' + page;
   if (!Object.hasOwn(planLabels, plan?.action) || typeof plan.title !== 'string' || typeof plan.description !== 'string') return '';
   const style = ['resume', 'delayed'].includes(plan.action) ? 'primary' : 'outline';
-  return `<section class="wishes-plan" aria-labelledby="wishes-plan-title">
-    <h2 id="wishes-plan-title">${escape(plan.title)}</h2>
+  return `<section class="wishes-plan" aria-labelledby="${page}-plan-title">
+    <h2 id="${page}-plan-title">${escape(plan.title)}</h2>
     <p>${escape(plan.description)}</p>
-    <a class="button ${style}" href="${wishesHref}">${planLabels[plan.action]}</a>
+    <a class="button ${style}" href="${escape(href)}">${planLabels[plan.action]}</a>
   </section>`;
 }
 
-function validView(data) {
+function validView(data, version) {
   const { question, stats } = data ?? {};
   return data?.version === version && Number.isSafeInteger(data.revision) && data.revision >= 0 &&
     typeof data.title === 'string' && typeof data.description === 'string' &&
@@ -56,7 +73,10 @@ function validView(data) {
     (data.step !== 'feedback' || Object.hasOwn(feedbackLabels, data.feedback?.status));
 }
 
-export function mountWishes(root, { profileId, sessionContext, refreshSession, request, escape }) {
+export function mountWishes(root, { profileId, sessionContext, refreshSession, request, escape, budget, topicId = wishesTopicId }) {
+  const { page, version, level } = lessons.get(topicId);
+  const related = href => budget ? withSenseiBudget(href, { ...budget, step: undefined }) : href;
+  const reading = related('#/recovery/reading?level=' + level + '&topic=' + topicId);
   const lifetime = new AbortController();
   const { signal } = lifetime;
   const current = () => !signal.aborted && root.isConnected;
@@ -80,7 +100,7 @@ export function mountWishes(root, { profileId, sessionContext, refreshSession, r
 
   function questionContent(question) {
     const { ja, prompt, audio, skillId, kind } = question;
-    const availableAudio = listeningPath.test(audio?.url ?? '');
+    const availableAudio = listeningPath.test(audio?.url ?? '') && audio.url.startsWith('/audio/' + page + '-listening-');
     const listening = skillId === 'listening' || question.section === 'listening' || Boolean(audio);
     const hideJa = listening && (view.step === 'question' || view.feedback?.status === 'skipped');
     return `<div class="wishes-question">
@@ -100,7 +120,7 @@ export function mountWishes(root, { profileId, sessionContext, refreshSession, r
 
   function audioError() {
     return `<p>Запись недоступна.${view.actions.includes('skip') ? ' Этот вопрос можно пропустить.' : ''}
-      <a class="text-link" href="#/recovery/reading?level=N5&amp;topic=${wishesTopicId}">Перейти к чтению по теме</a></p>`;
+      <a class="text-link" href="${escape(reading)}">Перейти к чтению по теме</a></p>`;
   }
 
   function answerFields({ kind, options }) {
@@ -179,7 +199,7 @@ export function mountWishes(root, { profileId, sessionContext, refreshSession, r
       question?.skillId === 'listening' || question?.section === 'listening' || Boolean(question?.audio));
     root.setAttribute('aria-busy', String(busy));
     root.innerHTML = `${header}
-      ${step === 'intro' || step === 'summary' ? lessonVocabulary(wishesTopicId, escape) : ''}
+      ${step === 'intro' || step === 'summary' ? lessonVocabulary(topicId, escape, budget && related('#/' + page)) : ''}
       ${question && ['question', 'feedback'].includes(step) ? questionContent(question) : ''}
       ${step === 'feedback' ? feedbackContent(feedback) : ''}
       ${step === 'summary' ? summary(view) : ''}
@@ -195,7 +215,7 @@ export function mountWishes(root, { profileId, sessionContext, refreshSession, r
         ${!busy && pending ? '<button class="button primary" type="button" data-wishes-action="retry">Повторить отправку</button>' : ''}
         ${!busy && !pending && profileId && !view
           ? '<button class="button primary" type="button" data-wishes-action="reload">Загрузить ещё раз</button>' : ''}
-        <a class="button outline" href="#/today">${step === 'summary' ? 'Вернуться к курсу' : 'К дневному плану'}</a>
+        <a class="button outline" href="${budget ? escape(senseiSessionHref(budget)) : '#/today'}">${budget ? 'К занятию Sensei' : step === 'summary' ? 'Вернуться к курсу' : 'К дневному плану'}</a>
       </div>`;
     const media = root.querySelector('audio');
     if (media) {
@@ -225,7 +245,7 @@ export function mountWishes(root, { profileId, sessionContext, refreshSession, r
   }
 
   function useView(data) {
-    if (!validView(data) || data.profileId !== profileId ||
+    if (!validView(data, version) || data.profileId !== profileId ||
         typeof data.attemptContext !== 'string' || !data.attemptContext ||
         pending && data.attemptContext !== pending.attemptContext ||
         data.attemptContext === view?.attemptContext && data.revision < view.revision) throw new Error();
@@ -245,7 +265,7 @@ export function mountWishes(root, { profileId, sessionContext, refreshSession, r
     try {
       if (refresh) await refreshSession();
       if (!current()) return;
-      const read = () => request('wishes', { cache: 'no-store', signal: requestSignal() });
+      const read = () => request(page, { cache: 'no-store', signal: requestSignal() });
       let context = sessionContext();
       let data = await read();
       if (!current()) return;
@@ -291,7 +311,7 @@ export function mountWishes(root, { profileId, sessionContext, refreshSession, r
     let refresh = false;
     let focus = 'h2';
     try {
-      const data = await request('wishes', { method: 'POST', cache: 'no-store', signal: requestSignal(),
+      const data = await request(page, { method: 'POST', cache: 'no-store', signal: requestSignal(),
         headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(pending) });
       if (!current()) return;
       if (loadedSessionContext !== sessionContext()) throw Object.assign(new Error(), { status: 409 });
