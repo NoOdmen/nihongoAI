@@ -18,6 +18,8 @@ export function mountRecoveryPractice(root, { blockId, showExample, fromCourse, 
   let guidedInput;
   let guidedRequest;
   let guidedReturnStage;
+  let guidedTimer;
+  let guidedOpenedAt;
   let guidedRecoveryActive = false;
   let closeAudio;
   let speaking;
@@ -94,7 +96,8 @@ export function mountRecoveryPractice(root, { blockId, showExample, fromCourse, 
   }
 
   function guidedInputButton(block) {
-    return block.guidedInput ? '<button class="button outline" type="button" data-practice-action="guided">Потренировать похожие знаки</button>' : '';
+    return block.guidedInput ? `<button class="button outline" type="button" data-practice-action="guided">Потренировать похожие знаки</button>
+      <p class="meta">Здесь есть образцы. После их открытия самостоятельная проверка этих знаков будет доступна через сутки.</p>` : '';
   }
 
   function guidedInputScreen() {
@@ -211,7 +214,9 @@ export function mountRecoveryPractice(root, { blockId, showExample, fromCourse, 
           <time class="meta" datetime="${escape(review.createdAt)}">${escape(dateFormat.format(new Date(review.createdAt)))}</time></li>`).join('')}</ul>
       </details>` : ''}
       ${delayedCheckNotice(data.delayedCheck, feedback)}
-      ${recheck && !canCheck ? '<p class="meta">Свежие задания по этой теме закончились.</p>' : ''}
+      ${recheck && !canCheck ? (recheck.availableAt
+        ? `<p class="meta">Следующая проба станет доступна <time datetime="${escape(recheck.availableAt)}">${escape(dateFormat.format(new Date(recheck.availableAt)))}</time>.</p>`
+        : '<p class="meta">Свежие задания по этой теме закончились.</p>') : ''}
       ${variants?.exhausted ? '<p class="meta">Все дополнительные упражнения этого блока уже открыты.</p>' : ''}
       ${fromCourse ? courseActions() : `<div class="actions">
         ${variants?.baseId && sessionReturn ? `<a class="button outline" href="${escape(sessionReturn())}">К занятию Sensei</a>` : ''}
@@ -303,7 +308,8 @@ export function mountRecoveryPractice(root, { blockId, showExample, fromCourse, 
     const { recheck } = data;
     if (recheck != null && (recheck.id !== data.block.topicId || recheck.level !== data.block.level ||
         typeof recheck.title !== 'string' || !Number.isSafeInteger(recheck.remaining) ||
-        recheck.remaining < 0 || typeof recheck.active !== 'boolean')) {
+        recheck.remaining < 0 || typeof recheck.active !== 'boolean' ||
+        recheck.availableAt !== undefined && !Number.isFinite(Date.parse(recheck.availableAt)))) {
       throw new Error('Сервер вернул неполные данные проверки темы.');
     }
     const { delayedCheck } = data;
@@ -381,6 +387,8 @@ export function mountRecoveryPractice(root, { blockId, showExample, fromCourse, 
       guidedRequest = undefined;
       guidedReturnStage = view.stage;
       view.stage = 'guided';
+      guidedOpenedAt = Date.now();
+      guidedTimer = setTimeout(leaveGuidedInput, 30 * 60_000);
     } catch (error) {
       focus = '#recovery-practice-error';
       guidedRecoveryActive = error.code === 'recovery_active';
@@ -450,7 +458,22 @@ export function mountRecoveryPractice(root, { blockId, showExample, fromCourse, 
     }
   }
 
+  function leaveGuidedInput() {
+    if (view.stage !== 'guided') return;
+    clearTimeout(guidedTimer);
+    guidedInput = undefined;
+    view.stage = guidedReturnStage;
+    if (view.stage === 'result') {
+      // Re-read the check link after the reveal changed its availability.
+      view.data = null;
+      void load(true);
+    } else render('[data-practice-action="guided"]');
+  }
+
   const events = { signal: controller.signal };
+  root.ownerDocument?.addEventListener('visibilitychange', () => {
+    if (Date.now() - guidedOpenedAt >= 30 * 60_000) leaveGuidedInput();
+  }, events);
   root.addEventListener('click', event => {
     const action = event.target.closest('[data-practice-action]')?.dataset.practiceAction;
     if (view.busy) return;
@@ -460,11 +483,8 @@ export function mountRecoveryPractice(root, { blockId, showExample, fromCourse, 
     if (action === 'reload') void load(true);
     else if (action === 'retry') void send();
     else if (action === 'guided') void openGuidedInput();
-    else if (action === 'leave-guided') {
-      guidedInput = undefined;
-      view.stage = guidedReturnStage;
-      render('[data-practice-action="guided"]');
-    } else if (view.data && !view.pending) {
+    else if (action === 'leave-guided') leaveGuidedInput();
+    else if (view.data && !view.pending) {
       view.stage = action === 'start' ? 'question' : 'learn';
       view.error = '';
       guidedRecoveryActive = false;
@@ -495,6 +515,7 @@ export function mountRecoveryPractice(root, { blockId, showExample, fromCourse, 
     render();
   }
   return () => {
+    clearTimeout(guidedTimer);
     controller.abort();
     answerTimer?.close();
     closeAudio?.();

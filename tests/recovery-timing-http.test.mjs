@@ -47,8 +47,10 @@ test('Свежие текстовые пробы измеряются один �
   try {
     server = await launch(root, profile);
     const initial = await call(server, 'n5-workload' + timeZone);
-    const baseCount = initial.topics.flatMap(topic => topic.skills).filter(skill => skill.practice?.mode === 'text')
-      .reduce((count, skill) => count + Math.min(skill.freshProbes, 2), 0);
+    const textSkills = initial.topics.flatMap(topic => topic.skills).filter(skill => skill.practice?.mode === 'text');
+    assert.deepEqual(textSkills.filter(skill => skill.forms).map(skill => skill.forms), [{ correct: 0, total: 16 }]);
+    const baseCount = textSkills.reduce((count, skill) =>
+      count + Math.min(skill.freshProbes, skill.forms?.total ?? 2), 0);
     assert.ok(baseCount > 5);
     assert.deepEqual(initial.workload.checks, { count: baseCount, samples: 0, days: 0, estimate: null });
     const answers = [];

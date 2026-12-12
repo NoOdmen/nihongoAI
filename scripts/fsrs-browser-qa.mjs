@@ -92,7 +92,10 @@ try {
   server = await launch(build, data, port);
   await page.goto(server.url);
   const restored = await cards(page);
-  assert.deepEqual(restored, scheduled, 'Перезапуск не должен пересчитывать расписание');
+  assert.ok(restored.attemptContext && scheduled.attemptContext);
+  assert.notEqual(restored.attemptContext, scheduled.attemptContext, 'После перезапуска нужен новый контекст формы');
+  assert.deepEqual(restored, { ...scheduled, attemptContext: restored.attemptContext },
+    'Перезапуск не должен пересчитывать расписание');
   await page.getByRole('navigation').getByRole('link', { name: /Повторение/u }).click();
   await page.getByRole('heading', { name: 'Карточки для повторения' }).waitFor();
   await page.locator('#cards').getByText(/Ближайший срок/u).waitFor();

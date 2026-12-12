@@ -4,6 +4,7 @@ const safeId = /^[a-z0-9][a-z0-9-]{0,159}$/u;
 const japanese = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u;
 const dateFormat = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium', timeStyle: 'short' });
 const isText = value => typeof value === 'string' && Boolean(value.trim());
+const isRevision = value => Number.isSafeInteger(value) && value >= 0;
 
 function verifyItems(items) {
   if (!Array.isArray(items) || items.some(item => !isText(item?.id) || !safeId.test(item.id) || !isText(item.lessonTitle) ||
@@ -19,7 +20,7 @@ function validFollowup(followup) {
     ['waiting', 'due', 'complete'].includes(followup.status) && Number.isFinite(Date.parse(followup.dueAt)));
 }
 
-export function mountSenseiRepair(root, { profileId, exerciseId, request, escape, refreshProfile, updateState }) {
+export function mountSenseiRepair(root, { profileId, exerciseId, request, escape, refreshProfile, isCurrentSnapshot, updateState }) {
   const lifetime = new AbortController();
   const events = { signal: lifetime.signal };
   const current = () => !lifetime.signal.aborted && root.isConnected;
@@ -27,6 +28,8 @@ export function mountSenseiRepair(root, { profileId, exerciseId, request, escape
     signal: AbortSignal.any([lifetime.signal, signal, AbortSignal.timeout(10000)]) });
   const answers = new Map();
   let items = null;
+  let queueContext = null;
+  let revisions = null;
   let selected = null;
   let hint = null;
   let hintRequest = null;
@@ -38,10 +41,23 @@ export function mountSenseiRepair(root, { profileId, exerciseId, request, escape
   let error = '';
 
   function verifyScope(data, id) {
-    if (isText(data?.profileId) && data.profileId !== profileId) {
-      throw Object.assign(new Error('Открыт другой профиль.'), { status: 409 });
+    if (data?.profileId !== profileId || !isRevision(data.stateRevision) || !isCurrentSnapshot(data)) {
+      throw Object.assign(new Error('Профиль или очередь ошибок изменились.'), { status: 409 });
     }
-    if (data?.profileId !== profileId || (id && data.exerciseId !== id)) throw new Error('Сервер вернул другой вопрос.');
+    if (id && data.exerciseId !== id) throw new Error('Сервер вернул другой вопрос.');
+  }
+
+  function applyQueue(data) {
+    const nextItems = verifyItems(data.items);
+    if (!Array.isArray(data.state?.pending) || !Array.isArray(data.state.solved) || !Array.isArray(data.state.completed) ||
+        !data.attemptRevisions || nextItems.some(item => !isRevision(data.attemptRevisions[item.id]))) {
+      throw new Error('Сервер вернул неполную очередь ошибок.');
+    }
+    if (queueContext !== data.attemptContext) answers.clear();
+    items = nextItems;
+    queueContext = data.attemptContext;
+    revisions = data.attemptRevisions;
+    updateState(data);
   }
 
   function renderForm(item) {
@@ -131,9 +147,8 @@ export function mountSenseiRepair(root, { profileId, exerciseId, request, escape
       const data = await request(endpoint, network());
       if (!current()) return;
       verifyScope(data);
-      items = verifyItems(data.items);
+      applyQueue(data);
       const preferred = selected ?? exerciseId;
-      if (stale) answers.clear();
       selected = items.some(item => item.id === preferred) ? preferred : null;
       stale = false;
       pending = null;
@@ -164,6 +179,9 @@ export function mountSenseiRepair(root, { profileId, exerciseId, request, escape
       const data = await request(endpoint + '?' + new URLSearchParams({ exerciseId: id }), network(controller.signal));
       if (!current() || hintRequest !== controller || selected !== id) return;
       verifyScope(data, id);
+      if (data.attemptContext !== queueContext || data.attemptRevision !== revisions[id]) {
+        throw Object.assign(new Error('Очередь ошибок изменилась.'), { status: 409 });
+      }
       if (!['title', 'explanation', 'example', 'translation'].every(key => isText(data.hint?.[key]))) {
         throw new Error('Сервер вернул неполное объяснение.');
       }
@@ -195,7 +213,7 @@ export function mountSenseiRepair(root, { profileId, exerciseId, request, escape
       if (typeof data.result?.correct !== 'boolean' || !isText(data.result.explanation) || !validFollowup(data.followup)) {
         throw new Error('Сервер не подтвердил ответ.');
       }
-      items = verifyItems(data.items);
+      applyQueue(data);
       pending = null;
       result = { ...data.result, followup: data.followup };
       if (result.correct) {
@@ -205,9 +223,6 @@ export function mountSenseiRepair(root, { profileId, exerciseId, request, escape
       if (!items.some(item => item.id === selected)) {
         selected = items[0]?.id ?? null;
         hint = null;
-      }
-      if (Array.isArray(data.state?.pending) && Array.isArray(data.state.solved) && Array.isArray(data.state.completed)) {
-        updateState(data.state);
       }
     } catch (failure) {
       if (!current()) return;
@@ -247,7 +262,8 @@ export function mountSenseiRepair(root, { profileId, exerciseId, request, escape
       return;
     }
     answers.set(selected, answer);
-    pending = { profileId, requestId: crypto.randomUUID(), exerciseId: selected, answer };
+    pending = { profileId, requestId: crypto.randomUUID(), exerciseId: selected, answer,
+      attemptContext: queueContext, attemptRevision: revisions[selected] };
     void send();
   }, events);
   root.addEventListener('click', event => {

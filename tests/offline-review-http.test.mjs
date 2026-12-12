@@ -33,18 +33,20 @@ test('отмена исправленной оценки восстанавли�
   try {
     server = await launch(root, directory);
     const card = await createCard(server, '質問');
+    const { profileId, attemptContext } = (await request(server, 'cards')).data;
+    const context = { profileId, attemptContext };
     const before = (await request(server, 'progress/export')).data.memory.cards[0];
-    const first = { requestId: randomUUID(), ...identity(card), rating: 'good' };
+    const first = { ...context, requestId: randomUUID(), ...identity(card), rating: 'good' };
     const rated = await request(server, 'cards/review', first);
     assert.equal(rated.status, 200);
     const correctionId = randomUUID();
-    const corrected = await request(server, 'cards/correct', { requestId: correctionId,
+    const corrected = await request(server, 'cards/correct', { ...context, requestId: correctionId,
       ...identity(rated.data.card), reviewRequestId: first.requestId, rating: 'easy' });
     assert.equal(corrected.status, 200);
     const listed = (await request(server, 'cards')).data.cards[0];
     assert.equal(listed.lastReview.canUndo, true);
     const requestId = randomUUID();
-    const command = { requestId, ...identity(listed), reviewRequestId: first.requestId };
+    const command = { ...context, requestId, ...identity(listed), reviewRequestId: first.requestId };
     const undo = await request(server, 'cards/undo', command);
     assert.equal(undo.status, 200);
     assert.equal(undo.data.reviewRequestId, first.requestId);
@@ -57,13 +59,25 @@ test('отмена исправленной оценки восстанавли�
     assert.equal(memory.corrections.length, 1);
     assert.equal(memory.undos.length, 1);
     assert.equal((await request(server, 'cards/undo', { ...command, requestId: randomUUID() })).status, 409);
-    assert.equal((await request(server, 'cards/review', { ...identity(undo.data.card), requestId, rating: 'good' })).status, 409);
+    assert.equal((await request(server, 'cards/review', { ...context, ...identity(undo.data.card), requestId, rating: 'good' })).status, 409);
     await server.stop();
     server = await launch(root, directory);
-    assert.deepEqual(await request(server, 'cards/undo', command), undo);
-    assert.deepEqual(await request(server, 'cards/review', first), rated);
+    for (const [path, original] of [['cards/undo', command], ['cards/review', first]]) {
+      const stale = await request(server, path, original);
+      assert.equal(stale.status, 409);
+      assert.equal(stale.data.code, 'stale_session');
+    }
+    const current = (await request(server, 'cards')).data;
+    assert.equal(current.profileId, profileId);
+    const receipt = { attemptContext: current.attemptContext, receiptOnly: true };
+    assert.deepEqual(await request(server, 'cards/undo', { ...command, ...receipt }), undo);
+    assert.deepEqual(await request(server, 'cards/review', { ...first, ...receipt }), rated);
+    const next = { profileId, attemptContext: current.attemptContext, ...identity(current.cards[0]),
+      requestId: randomUUID(), rating: 'good' };
+    assert.equal((await request(server, 'cards/review', { ...next, receiptOnly: true })).status, 409);
+    assert.deepEqual((await request(server, 'progress/export')).data.memory, memory);
     assert.equal((await request(server, 'cards/review', {
-      ...identity(undo.data.card), requestId: randomUUID(), rating: 'good',
+      ...next,
     })).status, 200);
   } finally {
     if (server) await server.stop();
