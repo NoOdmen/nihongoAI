@@ -56,10 +56,14 @@ export function senseiSessionHref(budget) {
   return '#/sensei/session' + (query ? '?' + query : '');
 }
 
-// Only an existing block of the current topic is a valid destination after preparation.
-export function preparationOrigin(value, acceptsBlock, budget) {
+// Return only to a known block or the matching practice page of the same lesson.
+export function preparationOrigin(value, acceptsBlock, budget, practicePage) {
   if (typeof value !== 'string' || value.length > 550) return null;
   const [path, query] = value.split('?');
+  if (['requests', 'wishes'].includes(practicePage) && path === '#/' + practicePage) {
+    const source = budget ?? readSenseiBudget(new URLSearchParams(query), 'session');
+    return withSenseiBudget(path, { ...source, step: undefined });
+  }
   const block = /^#\/recovery-practice\/([a-z][a-z0-9-]+)$/u.exec(path)?.[1];
   if (!block || !acceptsBlock(block)) return null;
   const input = new URLSearchParams(query);
@@ -241,14 +245,14 @@ function validatePlan(data, budget, course) {
   const nextTitle = course.lessons.find(lesson => lesson.id === nextLesson?.id)?.title;
   return { duration, minutes, steps, ending, nextAt, review, heavyQueue, nextTitle,
     ...(nextRecovery && hasText(nextRecovery.title) && studyStep(nextRecovery, course)?.preparationTopicId && { nextRecovery }),
-    preparations: data.preparations,
+    preparations: data.preparations, wishes: data.wishes, requests: data.requests,
     ...(data.optionalContrast?.kind === 'particle-practice' && {
       optionalContrast: { waiting: data.optionalContrast.waiting === true },
     }),
     durations: availableDurations.filter(value => durations.includes(value)) };
 }
 
-export function mountSenseiSession(root, { profileId, budget, request, escape, course, refreshProfile, preparationLinks }) {
+export function mountSenseiSession(root, { profileId, budget, request, escape, course, refreshProfile, preparationLinks, practicePanels }) {
   const lifetime = new AbortController();
   const current = () => !lifetime.signal.aborted && root.isConnected;
   let busy = false;
@@ -292,6 +296,7 @@ export function mountSenseiSession(root, { profileId, budget, request, escape, c
       root.innerHTML = `<section class="sensei-workspace-panel" aria-labelledby="sensei-session-duration-title">
         <h2 id="sensei-session-duration-title">Время на занятие</h2>
         ${preparationLinks?.(plan.preparations, [action?.preparationTopicId, deferredPreparation?.preparationTopicId], returnBudget) ?? ''}
+        ${practicePanels?.(plan, escape, true, returnBudget) ?? ''}
         ${contrastHref ? `<p><a class="text-link" href="${escape(contrastHref)}">${plan.optionalContrast.waiting
           ? 'Когда откроется проверка に и で' : 'Вернуться к практике に и で'}</a></p>` : ''}
         <div class="plan-durations" role="group" aria-labelledby="sensei-session-duration-title">
