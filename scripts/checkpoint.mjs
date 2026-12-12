@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process';
-import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import { join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
 
@@ -187,6 +187,40 @@ function testCounts(output, format) {
     cancelled: count('cancelled'), todo: count('todo') };
 }
 
+export function nodeFailureLocations(root, stdout) {
+  const lines = stdout.split(/\r?\n/u);
+  const footer = lines.findLastIndex((line, index) => /^ℹ duration_ms \d+(?:\.\d+)?$/u.test(line) &&
+    /^ℹ fail \d+$/u.test(lines[index - 4]) && /^ℹ cancelled \d+$/u.test(lines[index - 3]) &&
+    /^ℹ skipped \d+$/u.test(lines[index - 2]) && /^ℹ todo \d+$/u.test(lines[index - 1]));
+  if (footer === -1 || !/^ℹ fail [1-9]\d*$/u.test(lines[footer - 4]) || lines[footer + 1] !== '' ||
+      lines[footer + 2] !== '✖ failing tests:') return [];
+
+  const testLocation = /^test at (tests[\\/](?:[a-z0-9][a-z0-9._-]*[\\/])*[a-z0-9][a-z0-9._-]*\.test\.mjs):([1-9]\d{0,6})(?::([1-9]\d{0,6}))?$/u;
+  const locations = new Set();
+  for (let index = footer + 3; index < lines.length - 1; index++) {
+    if (lines[index - 1] !== '' || !lines[index + 1].startsWith('✖ ')) continue;
+    const match = testLocation.exec(lines[index]);
+    if (!match) continue;
+    const [, reportedPath, line, column] = match;
+    const path = reportedPath.replaceAll('\\', '/');
+    const location = path + ':' + line + (column ? ':' + column : '');
+    if (locations.has(location)) continue;
+
+    try {
+      const file = realpathSync(join(root, path));
+      // Skip aliases and links to other locations, even if they point inside the repository.
+      if (relative(realpathSync(root), file).replaceAll('\\', '/') !== path || !statSync(file).isFile()) continue;
+      const sourceLine = readFileSync(file, 'utf8').split(/\r?\n/u)[Number(line) - 1];
+      if (sourceLine === undefined || column && Number(column) > sourceLine.length + 1) continue;
+    } catch {
+      continue;
+    }
+    locations.add(location);
+    if (locations.size === 5) break;
+  }
+  return [...locations];
+}
+
 export function pythonFailureIds(root, stderr, pattern) {
   const prefix = pattern.slice(0, -'*.py'.length);
   const separator = '='.repeat(70);
@@ -275,6 +309,10 @@ function main(root, args) {
         report((ok ? 'Пройдено' : 'Сбой') + ' · ' + check.title + ' · ' + Math.round(performance.now() - time) + ' мс' +
           summary + (ok ? '' : ' · ' + failure + ' · код ' + (result.status ?? 'нет')));
         if (!ok) {
+          if (check.format === 'node' && result.status !== 0) {
+            const locations = nodeFailureLocations(root, result.stdout ?? '');
+            if (locations.length) report('Не пройдены · ' + locations.join(', '));
+          }
           if (check.format === 'python' && result.status === 1) {
             const ids = pythonFailureIds(root, result.stderr ?? '', check.args.at(-2));
             if (ids.length) report('Не пройдены · ' + ids.join(', '));

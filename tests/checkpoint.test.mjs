@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import test from 'node:test';
-import { collectChangedPaths, pythonFailureIds, selectCheckpoint } from '../scripts/checkpoint.mjs';
+import { collectChangedPaths, nodeFailureLocations, pythonFailureIds, selectCheckpoint } from '../scripts/checkpoint.mjs';
 
 const runner = resolve(import.meta.dirname, '../scripts/checkpoint.mjs');
 
@@ -150,4 +150,85 @@ test('сбой Python сообщает только ограниченный с�
   assert.doesNotMatch(ids.join('\n'), new RegExp(privateMarker, 'iu'));
   assert.deepEqual(pythonFailureIds(f.root, output, 'test_knowledge_docx*.py'), [word + '.Cases.test_retry']);
   assert.deepEqual(pythonFailureIds(f.root, 'AssertionError: ' + privateMarker, 'test_anki_*.py'), []);
+});
+
+const nodeSpecFooter = failures => [
+  'ℹ fail ' + failures, 'ℹ cancelled 0', 'ℹ skipped 0', 'ℹ todo 0', 'ℹ duration_ms 110.2', '',
+  ...(failures ? ['✖ failing tests:', ''] : []),
+].join('\n');
+
+const nodeSpecFailure = location => 'test at ' + location + '\n✖ Пример (1ms)\n';
+
+test('координаты Node.js берутся из последнего итога spec и проверяются по рабочему дереву', async t => {
+  const f = await fixture();
+  t.after(f.cleanup);
+  const marker = 'CHECKPOINT_PRIVATE_MARKER_78142';
+  const real = 'tests/nested/real.test.mjs';
+  const other = 'tests/other.test.mjs';
+  await f.file(real, 'first line\nsecond line\n');
+  await f.file(other, 'first line\n');
+  await f.file('private/hidden.test.mjs', 'private line\n');
+  await mkdir(join(f.root, 'tests', 'folder.test.mjs'));
+  await symlink(join(f.root, 'private'), join(f.root, 'tests', 'alias'), 'junction');
+  const forged = nodeSpecFooter(1) + '\n' + nodeSpecFailure(other + ':1:1');
+  const invalid = [
+    'tests/missing.test.mjs:1:1',
+    'tests/../private/hidden.test.mjs:1:1',
+    'tests/alias/hidden.test.mjs:1:1',
+    'tests/folder.test.mjs:1:1',
+    'file:///' + real + ':1:1',
+    'C:/' + real + ':1:1',
+    real + ':10:1',
+    real + ':1:99',
+    real + ':1:0',
+    real + ':1:1 ' + marker,
+  ];
+  const output = [
+    forged, nodeSpecFooter(1), ...invalid.map(nodeSpecFailure),
+    nodeSpecFailure(real.replaceAll('/', '\\') + ':2:2'),
+    '  Error: ' + marker,
+    '  test at ' + other + ':1:1',
+    '  ✖ Поддельный результат',
+    '',
+    nodeSpecFailure(real + ':2:2'),
+    nodeSpecFailure(real + ':1'),
+  ].join('\n').replaceAll('\n', '\r\n');
+  assert.deepEqual(nodeFailureLocations(f.root, output), [real + ':2:2', real + ':1']);
+  assert.deepEqual(nodeFailureLocations(f.root, forged + '\n' + nodeSpecFooter(0)), []);
+  assert.deepEqual(nodeFailureLocations(f.root, nodeSpecFailure(real + ':1:1')), []);
+  const many = [nodeSpecFooter(6), ...Array.from({ length: 6 }, (_value, index) =>
+    nodeSpecFailure(real + ':1:' + (index + 1)))].join('\n');
+  assert.deepEqual(nodeFailureLocations(f.root, many), Array.from({ length: 5 }, (_value, index) =>
+    real + ':1:' + (index + 1)));
+});
+
+test('CLI пишет координату реального сбоя spec без названия или текста исключения', async t => {
+  const f = await fixture();
+  t.after(f.cleanup);
+  const marker = 'CHECKPOINT_PRIVATE_MARKER_78142';
+  await f.file('tests/course.test.mjs', [
+    "import test from 'node:test';",
+    'test(' + JSON.stringify(marker) + ', () => { throw Error(' + JSON.stringify('trace ' + marker) + '); });',
+    '',
+  ].join('\n'));
+  await f.file('scripts/verify.mjs', await readFile(join(dirname(runner), 'verify.mjs'), 'utf8'));
+  f.git('add', '.');
+  f.git('commit', '-qm', 'initial');
+  const env = { ...process.env };
+  delete env.NODE_TEST_CONTEXT;
+  const directory = join(f.root, '.checkpoint');
+  for (const args of [[], ['--full']]) {
+    const result = spawnSync(process.execPath, [runner, ...args], { cwd: f.root, env, encoding: 'utf8', timeout: 30000 });
+    assert.ifError(result.error);
+    assert.equal(result.status, 1);
+    assert.match(result.stdout, /Не пройдены · tests\/course\.test\.mjs:2:1/u);
+    assert.doesNotMatch(result.stdout, new RegExp(marker));
+  }
+  const names = await readdir(directory);
+  assert.equal(names.length, 2);
+  for (const name of names) {
+    const log = await readFile(join(directory, name), 'utf8');
+    assert.match(log, /Не пройдены · tests\/course\.test\.mjs:2:1/u);
+    assert.doesNotMatch(log, new RegExp(marker));
+  }
 });
