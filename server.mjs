@@ -7,6 +7,7 @@ import { cardDetailFields, cardDirections, cardLevels, cardTypes } from './publi
 import { loadLearningContent } from './lib/learning-content.mjs';
 import { grade, publicCourse } from './lib/course.mjs';
 import { coverageTopicSkills } from './lib/course-coverage.mjs';
+import { particlePracticeVersion } from './lib/particle-practice.mjs';
 import { applyRecoveryAction, publicRecoverySummary, recoveryKanaQuestionRevealId,
   recoveryProbeEligibility, recoveryView, selectRecoveryKanaFollowUp } from './lib/recovery-flow.mjs';
 import { gradeRecoveryPractice, publicRecoveryPractice, recoveryPracticeKey } from './lib/recovery-practice.mjs';
@@ -359,6 +360,7 @@ async function recordAttempt(request) {
   const correct = status === 'format' ? null : status === 'correct';
   if ((correct !== null || progress.answerAssessments) &&
       !await progress.record({ requestId, exerciseId, mode, correct, activeAnswerMs, draft, assessment, attemptRevision, expectedProfile,
+        ...(mode === 'diagnostic' ? { particleAnswer: answer } : {}),
         textAnswer: exercise.kind === 'input' ? answer : undefined })) {
     throw new RequestError(409, 'Это задание уже обновилось. Перезагрузите страницу.');
   }
@@ -375,6 +377,38 @@ const isCardRevision = value => Number.isSafeInteger(value) && value >= 0;
 const isRating = value => ['again', 'hard', 'good', 'easy'].includes(value);
 const isCardText = (value, limit) => typeof value === 'string' && value.length <= limit &&
   value.isWellFormed() && !/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/u.test(value);
+
+async function localParticlePractice(request) {
+  const store = progress.particlePractice;
+  if (!store) throw new RequestError(501, 'Практика частиц доступна в локальном профиле.');
+  const contextFor = profileId => attemptContext([profileId, 'particle-practice', particlePracticeVersion]);
+  if (request.method === 'GET') {
+    return progress.readSnapshot(() => {
+      const profileId = progress.profileId();
+      return { profileId, attemptContext: contextFor(profileId), ...store.getView() };
+    });
+  }
+  const input = await readJson(request);
+  const profileId = progress.profileId();
+  const context = contextFor(profileId);
+  if (input?.profileId !== profileId) {
+    throw new RequestError(409, 'Открыт другой локальный профиль.', 'profile_changed');
+  }
+  if (input.attemptContext !== context || input.version !== particlePracticeVersion) {
+    throw new RequestError(409, 'Практика изменилась. Откройте текущий шаг.', 'stale_session');
+  }
+  const { action, requestId, revision, questionId, answer } = input;
+  if (!isUuid(requestId) || !isCardRevision(revision) ||
+      !['start', 'continue', 'answer', 'exit', 'resume', 'start-transfer'].includes(action) ||
+      (action === 'answer' ? !isCardKey(questionId) || !isCardText(answer, 240) || !answer.trim() :
+        questionId !== undefined || answer !== undefined)) {
+    throw new RequestError(400, 'Проверьте действие и ответ.');
+  }
+  const view = store.record(input);
+  if (!view) throw new RequestError(409, 'Шаг уже обновился. Откройте практику ещё раз.', 'particle_practice_changed');
+  if (view.invalidAnswer) throw new RequestError(400, 'Проверьте формат ответа.', 'particle_practice_invalid_answer');
+  return { profileId, attemptContext: context, ...view };
+}
 
 function validateDraftReceipt(draft) {
   if (draft === undefined) return;
@@ -1848,6 +1882,10 @@ async function localRecovery(request) {
             return null;
           }
           const result = applyRecoveryAction(bank, saved, { ...input, exerciseId }, recordedAt, previousLevel, confirmed?.correct, reveals);
+          if (action === 'answer' && saved?.step === 'question' && saved.practice === false &&
+              ['correct', 'incorrect'].includes(result?.state.feedback?.status)) {
+            progress.particlePractice.recordFact('recovery', requestId, exercise, answer, recordedAt);
+          }
           if (result && confirmed?.speechDurationMs !== undefined) return { ...result, speechDurationMs: confirmed.speechDurationMs };
           return result;
         }
@@ -3173,6 +3211,8 @@ const server = createServer(async (request, response) => {
       json(response, 200, await localLessonRoute(request));
     } else if ((method === 'GET' || method === 'POST') && path === '/api/recovery') {
       json(response, 200, await localRecovery(request));
+    } else if ((method === 'GET' || method === 'POST') && path === '/api/particle-practice') {
+      json(response, 200, await localParticlePractice(request));
     } else if (method === 'POST' && path === '/api/recovery/speaking-preview') {
       await previewSpeaking(request, response);
     } else if (method === 'GET' && path === '/api/phonetics') {
