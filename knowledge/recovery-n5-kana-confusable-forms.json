@@ -2,7 +2,8 @@
   "version": "recovery-n5-kana-confusable-forms-v1",
   "questions": [
     {
-      "id": "recovery-n5-kana-confusable-read-ne",
+      "id": "q26-20982396",
+      "pairedProbeId": "q26-11846750",
       "topicId": "n5-kana-and-input",
       "skillId": "kana",
       "kind": "input",
@@ -12,7 +13,8 @@
       "explanation": "В слове こねこ («котёнок») выделен знак ね. Его чтение обозначают ne."
     },
     {
-      "id": "recovery-n5-kana-confusable-read-re",
+      "id": "q26-69446917",
+      "pairedProbeId": "q26-14587706",
       "topicId": "n5-kana-and-input",
       "skillId": "kana",
       "kind": "input",
@@ -22,7 +24,8 @@
       "explanation": "В слове れっしゃ («поезд») выделен знак れ. Его чтение обозначают re."
     },
     {
-      "id": "recovery-n5-kana-confusable-read-nu",
+      "id": "q26-33758379",
+      "pairedProbeId": "q26-18482892",
       "topicId": "n5-kana-and-input",
       "skillId": "kana",
       "kind": "input",
@@ -32,7 +35,8 @@
       "explanation": "В слове ぬの («ткань») выделен знак ぬ. Его чтение обозначают nu."
     },
     {
-      "id": "recovery-n5-kana-confusable-read-me",
+      "id": "q26-40026615",
+      "pairedProbeId": "q26-96833974",
       "topicId": "n5-kana-and-input",
       "skillId": "kana",
       "kind": "input",
@@ -42,7 +46,8 @@
       "explanation": "В слове つめ («ноготь») выделен знак め. Его чтение обозначают me."
     },
     {
-      "id": "recovery-n5-kana-confusable-read-shi",
+      "id": "q26-22407702",
+      "pairedProbeId": "q26-49620833",
       "topicId": "n5-kana-and-input",
       "skillId": "kana",
       "kind": "input",
@@ -52,7 +57,8 @@
       "explanation": "В слове シール («наклейка») выделен знак シ. Его чтение обозначают shi или si."
     },
     {
-      "id": "recovery-n5-kana-confusable-read-tsu",
+      "id": "q26-68886561",
+      "pairedProbeId": "q26-85097432",
       "topicId": "n5-kana-and-input",
       "skillId": "kana",
       "kind": "input",
@@ -62,7 +68,8 @@
       "explanation": "В слове ツナ («тунец») выделен знак ツ. Его чтение обозначают tsu или tu."
     },
     {
-      "id": "recovery-n5-kana-confusable-read-so",
+      "id": "q26-28172488",
+      "pairedProbeId": "q26-68442096",
       "topicId": "n5-kana-and-input",
       "skillId": "kana",
       "kind": "input",
@@ -72,7 +79,8 @@
       "explanation": "В слове ソーダ («газированный напиток») выделен знак ソ. Его чтение обозначают so."
     },
     {
-      "id": "recovery-n5-kana-confusable-read-n",
+      "id": "q26-26545496",
+      "pairedProbeId": "q26-24710993",
       "topicId": "n5-kana-and-input",
       "skillId": "kana",
       "kind": "input",
@@ -82,17 +90,8 @@
       "explanation": "В слове リボン («лента») выделен знак ン. Его чтение обозначают n."
     },
     {
-      "id": "recovery-n5-kana-confusable-type-ne",
-      "topicId": "n5-kana-and-input",
-      "skillId": "kana",
-      "kind": "input",
-      "prompt": "Введи хираганой один японский знак с чтением ne.",
-      "ja": "",
-      "answers": ["ね"],
-      "explanation": "Чтение ne записывается хираганой знаком ね."
-    },
-    {
-      "id": "recovery-n5-kana-confusable-type-re",
+      "id": "q26-14587706",
+      "pairedProbeId": "q26-69446917",
       "topicId": "n5-kana-and-input",
       "skillId": "kana",
       "kind": "input",
@@ -102,37 +101,19 @@
       "explanation": "Чтение re записывается хираганой знаком れ."
     },
     {
-      "id": "recovery-n5-kana-confusable-type-nu",
+      "id": "q26-24710993",
+      "pairedProbeId": "q26-26545496",
       "topicId": "n5-kana-and-input",
       "skillId": "kana",
       "kind": "input",
-      "prompt": "Введи хираганой один японский знак с чтением nu.",
+      "prompt": "Введи катаканой один японский знак с чтением n.",
       "ja": "",
-      "answers": ["ぬ"],
-      "explanation": "Чтение nu записывается хираганой знаком ぬ."
+      "answers": ["ン"],
+      "explanation": "В катакане чтение n обозначает ン. В некоторых IME для ввода используют nn, затем выбирают катакану. Ответом служит получившийся знак."
     },
     {
-      "id": "recovery-n5-kana-confusable-type-me",
-      "topicId": "n5-kana-and-input",
-      "skillId": "kana",
-      "kind": "input",
-      "prompt": "Введи хираганой один японский знак с чтением me.",
-      "ja": "",
-      "answers": ["め"],
-      "explanation": "Чтение me записывается хираганой знаком め."
-    },
-    {
-      "id": "recovery-n5-kana-confusable-type-shi",
-      "topicId": "n5-kana-and-input",
-      "skillId": "kana",
-      "kind": "input",
-      "prompt": "Введи катаканой один японский знак с чтением shi.",
-      "ja": "",
-      "answers": ["シ"],
-      "explanation": "Чтение shi записывается катаканой знаком シ."
-    },
-    {
-      "id": "recovery-n5-kana-confusable-type-tsu",
+      "id": "q26-85097432",
+      "pairedProbeId": "q26-68886561",
       "topicId": "n5-kana-and-input",
       "skillId": "kana",
       "kind": "input",
@@ -142,7 +123,19 @@
       "explanation": "Чтение tsu записывается катаканой знаком ツ."
     },
     {
-      "id": "recovery-n5-kana-confusable-type-so",
+      "id": "q26-96833974",
+      "pairedProbeId": "q26-40026615",
+      "topicId": "n5-kana-and-input",
+      "skillId": "kana",
+      "kind": "input",
+      "prompt": "Введи хираганой один японский знак с чтением me.",
+      "ja": "",
+      "answers": ["め"],
+      "explanation": "Чтение me записывается хираганой знаком め."
+    },
+    {
+      "id": "q26-68442096",
+      "pairedProbeId": "q26-28172488",
       "topicId": "n5-kana-and-input",
       "skillId": "kana",
       "kind": "input",
@@ -152,14 +145,37 @@
       "explanation": "Чтение so записывается катаканой знаком ソ."
     },
     {
-      "id": "recovery-n5-kana-confusable-type-n",
+      "id": "q26-11846750",
+      "pairedProbeId": "q26-20982396",
       "topicId": "n5-kana-and-input",
       "skillId": "kana",
       "kind": "input",
-      "prompt": "Введи катаканой один японский знак с чтением n.",
+      "prompt": "Введи хираганой один японский знак с чтением ne.",
       "ja": "",
-      "answers": ["ン"],
-      "explanation": "В катакане чтение n обозначает ン. В некоторых IME для ввода используют nn, затем выбирают катакану. Ответом служит получившийся знак."
+      "answers": ["ね"],
+      "explanation": "Чтение ne записывается хираганой знаком ね."
+    },
+    {
+      "id": "q26-49620833",
+      "pairedProbeId": "q26-22407702",
+      "topicId": "n5-kana-and-input",
+      "skillId": "kana",
+      "kind": "input",
+      "prompt": "Введи катаканой один японский знак с чтением shi.",
+      "ja": "",
+      "answers": ["シ"],
+      "explanation": "Чтение shi записывается катаканой знаком シ."
+    },
+    {
+      "id": "q26-18482892",
+      "pairedProbeId": "q26-33758379",
+      "topicId": "n5-kana-and-input",
+      "skillId": "kana",
+      "kind": "input",
+      "prompt": "Введи хираганой один японский знак с чтением nu.",
+      "ja": "",
+      "answers": ["ぬ"],
+      "explanation": "Чтение nu записывается хираганой знаком ぬ."
     }
   ]
 }

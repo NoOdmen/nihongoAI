@@ -6,7 +6,7 @@ import { loadCourse } from '../lib/course.mjs';
 import { verifyCourseAssessment } from '../lib/course-assessment.mjs';
 import { loadCourseCoverage } from '../lib/course-coverage.mjs';
 import { loadRecoveryEditions } from '../lib/recovery-editions.mjs';
-import { applyRecoveryAction } from '../lib/recovery-flow.mjs';
+import { applyRecoveryAction, recoveryProbeAvailableAt } from '../lib/recovery-flow.mjs';
 import { gradeRecoveryPractice, recoveryPracticeKey } from '../lib/recovery-practice.mjs';
 import { supportingRecoveryPractice, verifyRecoveryPrerequisites } from '../lib/recovery-prerequisites.mjs';
 import { gradeSpeaking } from '../lib/recovery-speaking.mjs';
@@ -209,7 +209,6 @@ test('Две самостоятельные пробы на каждый из в
   const topicId = 'n5-kana-and-input';
   const skillId = 'kana';
   const fresh = new Map([...current.questions].filter(([id]) => !archived.questions.has(id)));
-  const probe = (role, roman) => fresh.get('recovery-n5-kana-confusable-' + role + '-' + roman);
   const expectations = [
     ['ne', 'ね', 'れ'], ['re', 'れ', 'ね'], ['nu', 'ぬ', 'め'], ['me', 'め', 'ぬ'],
     ['shi', 'シ', 'ツ', 'si'], ['tsu', 'ツ', 'シ', 'tu'], ['so', 'ソ', 'ン'], ['n', 'ン', 'ソ'],
@@ -217,11 +216,13 @@ test('Две самостоятельные пробы на каждый из в
   assert.equal(fresh.size, expectations.length * 2);
   const ordered = [...fresh.values()];
   for (const [index, [roman, sign, confusable, alternate]] of expectations.entries()) {
-    const reading = probe('read', roman);
-    const typing = probe('type', roman);
+    const reading = ordered.find(item => item.ja.includes('【' + sign + '】'));
+    const typing = fresh.get(reading.pairedProbeId);
     assert.equal(ordered[index], reading);
-    assert.equal(ordered[index + expectations.length], typing);
+    assert.ok(ordered.indexOf(typing) >= expectations.length);
+    assert.equal(typing.pairedProbeId, reading.id);
     for (const item of [reading, typing]) {
+      assert.match(item.id, /^q26-[0-9]{8}$/u);
       assert.deepEqual([item.topicId, item.skillId, item.level, item.kind, item.independentOnly],
         [topicId, skillId, 'N5', 'input', true]);
       assert.equal(item.options, undefined);
@@ -241,8 +242,10 @@ test('Две самостоятельные пробы на каждый из в
     assert.equal(gradeRecoveryPractice(typing, sign), 'correct');
     assert.equal(gradeRecoveryPractice(typing, roman), 'incorrect');
     assert.equal(gradeRecoveryPractice(typing, confusable), 'incorrect');
+    if (roman === 'n') {
+      for (const item of [reading, typing]) assert.equal(gradeRecoveryPractice(item, 'nn'), 'incorrect');
+    }
   }
-  for (const role of ['read', 'type']) assert.equal(gradeRecoveryPractice(probe(role, 'n'), 'nn'), 'incorrect');
   const lesson = practice.byTopicSkill.get(recoveryPracticeKey(topicId, skillId));
   assert.equal(lesson.exercise.kind, 'choice');
   const existing = [...archived.questions.values()].find(item => item.topicId === topicId && item.skillId === skillId);
@@ -254,6 +257,41 @@ test('Две самостоятельные пробы на каждый из в
   assert.equal(retry.state.exerciseId, existing.id);
   assert.equal(retry.state.practice, true);
   assert.equal(applyRecoveryAction({ ...bank, questions: fresh }, snapshot, start), null);
+});
+
+test('Ответ временно закрывает только парную роль, пропуск её не закрывает', () => {
+  const { current } = loadRecoveryEditions(knowledge, coverage, registry);
+  const first = [...current.questions.values()].find(item => item.pairedProbeId);
+  const paired = current.questions.get(first.pairedProbeId);
+  const other = [...current.questions.values()].find(item => item.pairedProbeId && ![first.id, paired.id].includes(item.id));
+  const now = new Date('2026-12-10T12:00:00.000Z');
+  const tomorrow = new Date('2026-12-11T12:00:00.000Z');
+  const start = { action: 'start', skillId: first.skillId, topicId: first.topicId, level: first.level };
+  for (const [opening, alternate] of [[first, paired], [paired, first]]) {
+    const bank = { ...current, questions: new Map([opening, alternate].map(item => [item.id, item])) };
+    const initial = applyRecoveryAction(bank, null, start, now).state;
+    assert.equal(initial.exerciseId, opening.id);
+    const skip = applyRecoveryAction(bank, initial, { ...start, action: 'skip', exerciseId: opening.id }, now).state;
+    assert.equal(skip.feedback.expected, undefined);
+    assert.equal(applyRecoveryAction(bank, skip, { ...start, action: 'advance' }, now).state.exerciseId, alternate.id);
+    const miss = applyRecoveryAction(bank, initial, { ...start, action: 'answer',
+      exerciseId: opening.id, answer: 'другой' }, now).state;
+    assert.equal(miss.feedback.status, 'incorrect');
+    assert.equal(recoveryProbeAvailableAt(alternate, miss.evidence, now), tomorrow.toISOString());
+    const answer = applyRecoveryAction(bank, initial, { ...start, action: 'answer',
+      exerciseId: opening.id, answer: opening.answers[0] }, now).state;
+    assert.equal(answer.feedback.expected, opening.answers[0]);
+    assert.equal(recoveryProbeAvailableAt(alternate, answer.evidence, now), tomorrow.toISOString());
+    assert.equal(recoveryProbeAvailableAt(other, answer.evidence, now), undefined);
+    const expanded = { ...bank, questions: new Map([...bank.questions, [other.id, other]]) };
+    assert.equal(applyRecoveryAction(expanded, answer, { ...start, action: 'advance' }, now).state.exerciseId, other.id);
+    const complete = applyRecoveryAction(bank, answer, { ...start, action: 'advance' }, now).state;
+    assert.equal(complete.step, 'complete');
+    assert.equal(applyRecoveryAction(bank, complete, start, new Date(tomorrow.valueOf() - 1)), null);
+    const next = applyRecoveryAction(bank, complete, start, tomorrow).state;
+    assert.equal(next.exerciseId, alternate.id);
+    assert.equal(next.practice, false);
+  }
 });
 
 test('После исчерпания контроль N4 не возвращается как тренировочный повтор', () => {

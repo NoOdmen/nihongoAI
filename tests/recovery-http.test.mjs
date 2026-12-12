@@ -559,7 +559,7 @@ test('Письмо о планах N4 возобновляет v24 и получ
   }
 });
 
-test('Похожие знаки N5 возобновляют v25 и получают новые открытые пробы в v26', async () => {
+test('Похожие знаки N5 возобновляют v25, а пауза парных проб v26 переживает рестарт', async () => {
   const profile = await mkdtemp(join(tmpdir(), 'nihongo-n5-kana-confusable-http-'));
   const knowledge = join(root, 'knowledge');
   const topicId = 'n5-kana-and-input';
@@ -575,18 +575,30 @@ test('Похожие знаки N5 возобновляют v25 и получа�
   const topicProbes = bank => [...bank.questions.values()].filter(item => item.topicId === topicId && item.skillId === skillId);
   const old = topicProbes(archived);
   const fresh = topicProbes(current).filter(item => !archived.questions.has(item.id));
-  let server = await launch(root, profile);
+  const initialTime = '2026-12-10T12:00:00.000Z';
+  const availableAt = '2026-12-11T12:00:00.000Z';
+  const at = instant => launch(root, profile, '0', undefined, {
+    NODE_OPTIONS: '--import=data:text/javascript,' + encodeURIComponent(`
+      const RealDate = globalThis.Date;
+      const clock = RealDate.parse(${JSON.stringify(instant)});
+      globalThis.Date = class extends RealDate {
+        constructor(...args) { super(...(args.length ? args : [clock])); }
+        static now() { return clock; }
+      };
+    `),
+  });
+  let server = await at(initialTime);
   try {
     await server.stop();
     {
       using database = new DatabaseSync(join(profile, progressFilename));
       const saved = openRecoveryProgress(database).record(skillId, archived.version, {
         requestId: randomUUID(), expectedRevision: 0, signature: JSON.stringify(['start', level, null, topicId]),
-      }, (state, now) => applyRecoveryAction(archived, state, start, now));
+      }, (state, now) => applyRecoveryAction(archived, state, start, now), new Date(initialTime));
       assert.equal(saved.state.exerciseId, old[0].id);
     }
 
-    server = await launch(root, profile);
+    server = await at(initialTime);
     const lesson = practice.byTopicSkill.get(topicId + ':' + skillId);
     const training = await ok(server, 'recovery-practice?block=' + lesson.id);
     assert.equal(training.block.exercise.id, lesson.exercise.id);
@@ -616,28 +628,43 @@ test('Похожие знаки N5 возобновляют v25 и получа�
       view = await apply(server, await answer(server, view, true), 'advance');
     }
     assert.equal((await ok(server, path)).target.remaining, 16);
-    const answerById = new Map([
-      ['recovery-n5-kana-confusable-read-shi', 'si'], ['recovery-n5-kana-confusable-read-tsu', 'tu'],
-      ['recovery-n5-kana-confusable-read-n', 'n'], ['recovery-n5-kana-confusable-type-n', 'nn'],
-    ]);
-    for (const [index, item] of fresh.entries()) {
-      if (index % 2 === 0) view = await startNext();
-      assert.equal(view.question.id, item.id);
-      assert.equal(view.question.kind, 'input');
-      assert.equal(view.question.practice, false);
-      for (const field of ['answers', 'explanation', 'expected', 'options', 'tutorHint']) {
-        assert.equal(Object.hasOwn(view.question, field), false);
+    const check = async (items, answerFor) => {
+      for (const [index, item] of items.entries()) {
+        if (index % 2 === 0) view = await startNext();
+        const { id, kind, prompt, ja } = item;
+        assert.deepEqual(view.question, { id, level, topicId, kind, prompt, ja, practice: false });
+        assert.match(view.question.id, /^q26-[0-9]{8}$/u);
+        assert.ok(item.answers.every(expected =>
+          ![view.question.id, view.question.prompt, view.question.ja].some(value => value.includes(expected))));
+        if (item === fresh[0]) {
+          const refused = await call(server, 'tutor', { requestId: randomUUID(), exerciseId: item.id, intent: 'hint' });
+          assert.equal(refused.status, 404);
+        }
+        const response = answerFor(item);
+        view = await apply(server, view, 'answer', { exerciseId: item.id, answer: response });
+        assert.equal(view.feedback.status, response === 'nn' ? 'incorrect' : 'correct');
+        assert.equal(view.feedback.expected, item.answers[0]);
+        view = await apply(server, view, 'advance');
       }
-      if (index === 0) {
-        const refused = await call(server, 'tutor', { requestId: randomUUID(), exerciseId: item.id, intent: 'hint' });
-        assert.equal(refused.status, 404);
-      }
-      const response = answerById.get(item.id) ?? item.answers[0];
-      view = await apply(server, view, 'answer', { exerciseId: item.id, answer: response });
-      assert.equal(view.feedback.status, response === 'nn' ? 'incorrect' : 'correct');
-      assert.equal(view.feedback.expected, item.answers[0]);
-      view = await apply(server, view, 'advance');
-    }
+    };
+    await check(fresh.filter(item => item.ja), item => item.answers.at(-1));
+    const beforePause = await ok(server, 'progress/export');
+    const waiting = (await ok(server, path)).target;
+    assert.deepEqual([waiting.remaining, waiting.availableAt], [0, availableAt]);
+    assert.equal((await startNext(409)).code, 'recovery_waiting');
+    assert.deepEqual(await ok(server, 'progress/export'), beforePause);
+    await server.stop();
+    server = await at('2026-12-11T11:59:59.999Z');
+    view = await ok(server, path);
+    assert.deepEqual(view.target, waiting);
+    assert.equal((await startNext(409)).code, 'recovery_waiting');
+    assert.deepEqual(await ok(server, 'progress/export'), beforePause);
+    await server.stop();
+    server = await at(availableAt);
+    view = await ok(server, path);
+    assert.equal(view.target.remaining, 8);
+    assert.equal(view.target.availableAt, undefined);
+    await check(fresh.filter(item => !item.ja), item => item.answers[0] === 'ン' ? 'nn' : item.answers[0]);
     assert.equal(view.step, 'complete');
     assert.equal((await ok(server, path)).target.remaining, 0);
     const exhausted = await startNext(409);

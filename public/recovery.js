@@ -95,11 +95,13 @@ export function mountRecovery(root, { skillId, preferredLevel, preferredTopic, p
 
   function targetForm(target, textAlternative) {
     const textPractice = recoveryTextPractice(textAlternative);
+    const availableAt = date(target.availableAt);
     return `<p><strong>Тема «${escape(target.title)}» · ${escape(target.level)}</strong></p>
       ${target.remaining ? `<p class="meta">Новых заданий по теме — ${target.remaining}.</p>
         <form class="recovery-start" data-recovery-form="target">
           <button class="button primary" type="submit"${view.pending ? ' disabled' : ''}>Проверить эту тему</button>
-        </form>` : '<p class="meta">Для проверки этой темы нужны новые независимые задания. Можно открыть общую проверку навыка.</p>'}
+        </form>` : availableAt ? `<p class="meta">Следующая проба станет доступна ${availableAt}.</p>`
+          : '<p class="meta">Для проверки этой темы нужны новые независимые задания. Можно открыть общую проверку навыка.</p>'}
       ${textPractice ? `<p>${textPractice}</p>` : ''}`;
   }
 
@@ -167,11 +169,13 @@ export function mountRecovery(root, { skillId, preferredLevel, preferredTopic, p
         const fallbackHref = block.practiceBlockId ? '#/recovery-practice/' + encodeURIComponent(block.practiceBlockId)
           : block.lessonId ? '#/lesson/' + encodeURIComponent(block.lessonId)
             : '#/coverage?' + new URLSearchParams({ level: block.level, topic: block.topicId });
-        const href = check?.remaining > 0
+        const href = check?.remaining > 0 || check?.availableAt
           ? '#/recovery/' + encodeURIComponent(skillId) + '?' + new URLSearchParams({ level: check.level, topic: check.id })
           : fallbackHref;
         const reason = { gap: 'к разбору', prerequisite: 'предпосылка',
-          'further-check': check?.remaining === 0 ? 'свежих заданий для проверки пока нет' : 'следующая проверка',
+          'further-check': check?.remaining === 0
+            ? check.availableAt ? 'следующая проба доступна позже' : 'свежих заданий для проверки пока нет'
+            : 'следующая проверка',
           continue: 'предварительный ориентир сложности', 'uncovered-prerequisite': 'для этого навыка нет отдельной пробы' }[block.reason];
         return `<li>${link ? `<a class="text-link" href="${escape(href)}">${label}</a>` : label}
           ${reason && (link || block.reason === 'uncovered-prerequisite') ? `<span class="meta"> · ${reason}</span>` : ''}</li>`;
@@ -333,7 +337,8 @@ export function mountRecovery(root, { skillId, preferredLevel, preferredTopic, p
       throw new Error('Сервер вернул неполные данные диагностики.');
     }
     if ((data.target != null && (!validTopic(data.target) ||
-        !Number.isSafeInteger(data.target.remaining) || data.target.remaining < 0)) ||
+        !Number.isSafeInteger(data.target.remaining) || data.target.remaining < 0 ||
+        data.target.availableAt !== undefined && !Number.isFinite(Date.parse(data.target.availableAt)))) ||
         (data.targetTopic != null && !validTopic(data.targetTopic)) ||
         (data.result?.targetTopic != null && !validTopic(data.result.targetTopic))) {
       throw new Error('Сервер вернул неполные данные о теме диагностики.');

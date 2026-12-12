@@ -7,7 +7,7 @@ import { cardDetailFields, cardDirections, cardLevels, cardTypes } from './publi
 import { loadLearningContent } from './lib/learning-content.mjs';
 import { grade, publicCourse } from './lib/course.mjs';
 import { coverageTopicSkills } from './lib/course-coverage.mjs';
-import { applyRecoveryAction, recoveryView } from './lib/recovery-flow.mjs';
+import { applyRecoveryAction, recoveryProbeAvailableAt, recoveryView } from './lib/recovery-flow.mjs';
 import { gradeRecoveryPractice, publicRecoveryPractice, recoveryPracticeKey } from './lib/recovery-practice.mjs';
 import { nextRecoveryPracticeVariant } from './lib/recovery-practice-variants.mjs';
 import { coursePracticeRoute, selectCourseContinuation, selectRecoveryNextStep } from './lib/recovery-next-step.mjs';
@@ -747,7 +747,14 @@ function nextRecoveryStep(previousLevel, continuation) {
       const bank = recoveryEditions.get(current?.version) ?? recoveryBank;
       return {
         evidence: state?.evidence ?? [],
-        get reviewedIds() { return recoveryProbeHistory(diagnostics, skillId, state).reviewedIds; },
+        get reviewedIds() {
+          const { reviewedIds, evidence } = recoveryProbeHistory(diagnostics, skillId, state);
+          const now = new Date();
+          for (const question of recoveryBank.questions.values()) {
+            if (question.skillId === skillId && recoveryProbeAvailableAt(question, evidence, now)) reviewedIds.add(question.id);
+          }
+          return reviewedIds;
+        },
         view: recoveryView(bank, state, skillId, previousLevel),
         latestAt: state?.attempts?.at(-1)?.at ?? state?.startedAt,
         get assessed() {
@@ -1493,14 +1500,18 @@ function checkedRecoveryTopic(skillId, level, topicId) {
   return recoveryBank.topics.get(topicId);
 }
 
-function recoveryTargetPreview(topic, skillId, reviewedIds) {
+function recoveryTargetPreview(topic, skillId, { reviewedIds, evidence }, now = new Date()) {
   const { id, title, level } = topic;
   let remaining = 0;
+  let availableAt;
   for (const question of recoveryBank.questions.values()) {
-    if (question.topicId === id && question.level === level && question.skillId === skillId &&
-        !reviewedIds.has(question.id)) remaining++;
+    if (question.topicId !== id || question.level !== level || question.skillId !== skillId ||
+        reviewedIds.has(question.id)) continue;
+    const release = recoveryProbeAvailableAt(question, evidence, now);
+    if (!release) remaining++;
+    else if (!availableAt || release < availableAt) availableAt = release;
   }
-  return { id, title, level, remaining };
+  return { id, title, level, remaining, ...(availableAt ? { availableAt } : {}) };
 }
 
 function showSavedAnswerAssessment(view) {
@@ -1585,7 +1596,7 @@ async function localRecovery(request) {
     if (startTopic) signatureFields.push(topicId);
     if (skipReason) signatureFields.push(skipReason);
     const signature = JSON.stringify(signatureFields);
-    let exhausted = false;
+    let boundary;
     const timing = { activeAnswerMs, answerTimeMode, playbackMs };
     const outcome = store.record(skillId, bank.version, { profileId, requestId, expectedRevision: revision, signature, ...timing },
       (saved, recordedAt) => {
@@ -1605,17 +1616,21 @@ async function localRecovery(request) {
         if (bank !== recoveryBank || (head?.version !== bank.version && head && head.state.step !== 'complete')) return null;
         const prior = saved ?? (head ? { ...head.state, revision: 0 } : null);
         if (startTopic && (!prior || prior.step === 'complete')) {
-          const { reviewedIds } = recoveryProbeHistory(store, skillId, prior);
-          exhausted = recoveryTargetPreview(startTopic, skillId, reviewedIds).remaining === 0;
-          if (exhausted) return null;
-          return applyRecoveryAction(bank, { ...prior, skillId, seenIds: [...reviewedIds] }, input, recordedAt, previousLevel);
+          const history = recoveryProbeHistory(store, skillId, prior);
+          const target = recoveryTargetPreview(startTopic, skillId, history, recordedAt);
+          if (target.remaining === 0) {
+            boundary = target;
+            return null;
+          }
+          return applyRecoveryAction(bank, { ...prior, skillId, seenIds: [...history.reviewedIds] }, input, recordedAt, previousLevel);
         }
         const history = prior?.step === 'complete' ? { ...prior, seenIds: store.reviewedExerciseIds(skillId) } : prior;
         return applyRecoveryAction(bank, history, input, recordedAt, previousLevel);
       });
     if (!outcome) {
       if (progress.profileId() !== profileId) throw new RequestError(409, 'Открыт другой локальный профиль.', 'profile_changed');
-      if (exhausted) throw new RequestError(409, 'По этой теме пока нет свежих заданий.', 'recovery_exhausted');
+      if (boundary?.availableAt) throw new RequestError(409, 'Следующая проба по теме станет доступна позже.', 'recovery_waiting');
+      if (boundary) throw new RequestError(409, 'По этой теме пока нет свежих заданий.', 'recovery_exhausted');
       throw new RequestError(409, 'Задание уже обновилось. Откройте текущий шаг.', 'recovery_changed');
     }
     if (spoken) speakingReviews.consume(ticket);
@@ -1632,7 +1647,7 @@ async function localRecovery(request) {
         const block = recoveryPractice.byTopicSkill.get(recoveryPracticeKey(item.topicId, skillId));
         const topic = item.reason === 'further-check' && recoveryBank.topics.get(item.topicId);
         const check = topic ? recoveryTargetPreview(topic, skillId,
-          recoveryProbeHistory(store, skillId, store.getLatest(skillId)?.state).reviewedIds) : null;
+          recoveryProbeHistory(store, skillId, store.getLatest(skillId)?.state)) : null;
         return { ...item, ...(block ? { practiceBlockId: block.id } : {}), ...(check ? { check } : {}) };
       }),
       supportingPractice: supportingPractice.map(item => ({ ...item, skillTitle: recoverySkills.get(item.skillId) })),
@@ -1642,7 +1657,7 @@ async function localRecovery(request) {
     profileId, attemptContext: context, version: bank.version, title, ...view, history: store.history(skillId),
     ...(textAlternative ? { textAlternative } : {}),
     ...(previewTopic ? { target: recoveryTargetPreview(previewTopic, skillId,
-      recoveryProbeHistory(store, skillId, saving ? store.getLatest(skillId)?.state : state).reviewedIds) } : {}),
+      recoveryProbeHistory(store, skillId, saving ? store.getLatest(skillId)?.state : state)) } : {}),
     ...(skillId === 'speaking' ? { voice: voiceAvailability } : {}),
     startVersion: recoveryBank.version,
     startRevision: bank === recoveryBank ? view.revision : (store.get(skillId, recoveryBank.version)?.revision ?? 0),
@@ -1724,9 +1739,8 @@ async function localRecoveryPractice(request) {
   if ((variant ? lastAttempt(base) : latest)?.status === 'correct') {
     const diagnostics = progress.recoveryProgress;
     const topic = recoveryBank.topics.get(block.topicId);
-    const { reviewedIds, activeTopicId } = recoveryProbeHistory(diagnostics, block.skillId,
-      diagnostics.getLatest(block.skillId)?.state);
-    recheck = { ...recoveryTargetPreview(topic, block.skillId, reviewedIds), active: activeTopicId === topic.id };
+    const history = recoveryProbeHistory(diagnostics, block.skillId, diagnostics.getLatest(block.skillId)?.state);
+    recheck = { ...recoveryTargetPreview(topic, block.skillId, history), active: history.activeTopicId === topic.id };
   }
   const delayed = recoveryTransfers.byTopic.get(block.topicId);
   const delayedCheck = delayed && progress.recoveryTransferProgress.status(delayed);
