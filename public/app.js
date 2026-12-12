@@ -2591,7 +2591,7 @@ async function loadFoundations(active, focus = false) {
     return;
   }
   const controller = new AbortController();
-  Object.assign(active, { data: null, unit: null, round: null, error: '', busy: true, controller });
+  Object.assign(active, { data: null, unit: null, round: null, reveal: null, error: '', busy: true, controller });
   renderFoundations(active);
   const current = () => foundationsCurrent(active) && active.controller === controller && !controller.signal.aborted;
   try {
@@ -2678,6 +2678,56 @@ function foundationSummary(active) {
     </div>`;
 }
 
+function foundationScene(active) {
+  const question = active.round.items[active.round.index];
+  return active.unitId ? active.unit : question && active.data.units.find(item =>
+    item.exercises.some(({ id }) => id === question.id));
+}
+
+async function showFoundationExamples(active) {
+  const scene = foundationScene(active);
+  if (!scene?.revealRequired) return;
+  const pending = active.reveal?.unitId === scene.id ? active.reveal : {
+    unitId: scene.id, requestId: crypto.randomUUID(),
+  };
+  if (pending.busy || pending.content) return;
+  active.reveal = pending;
+  pending.busy = true;
+  pending.error = '';
+  pending.recoveryActive = false;
+  const current = () => foundationsCurrent(active) && active.round && active.reveal === pending &&
+    foundationScene(active)?.id === pending.unitId;
+  renderFoundationPractice(active);
+  try {
+    const receipt = await request('foundations/reveal?route=kana', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(8000),
+      body: JSON.stringify({
+        profileId: active.profileId, version: active.data.version, attemptContext: active.data.attemptContext,
+        unitId: pending.unitId, requestId: pending.requestId,
+      }),
+    });
+    if (!current()) return;
+    if (receipt.profileId !== active.profileId || receipt.version !== active.data.version ||
+        receipt.unitId !== pending.unitId || receipt.requestId !== pending.requestId || !Array.isArray(receipt.examples)) {
+      throw new Error('Сервер не подтвердил показ примеров.');
+    }
+    pending.content = { intro: receipt.intro, examples: receipt.examples };
+  } catch (error) {
+    if (!current()) return;
+    if (error.status >= 400 && error.status < 500) pending.requestId = crypto.randomUUID();
+    pending.error = error.status ? error.message : 'Не удалось открыть примеры. Попробуйте ещё раз.';
+    pending.recoveryActive = error.code === 'recovery_active';
+  } finally {
+    pending.busy = false;
+    if (current()) {
+      const restoreFocus = document.activeElement === document.body ||
+        document.activeElement?.dataset.action === 'foundation-reveal';
+      renderFoundationPractice(active);
+      if (restoreFocus) main.querySelector(pending.content ? '#foundation-examples h2' : '[data-action="foundation-reveal"]')?.focus();
+    }
+  }
+}
+
 function renderFoundationPractice(active, focus) {
   if (!foundationsCurrent(active) || !active.round) return;
   active.stopAudio?.();
@@ -2691,15 +2741,21 @@ function renderFoundationPractice(active, focus) {
   const transferReview = main.querySelector('[data-transfer-unit-review]');
   if (transferReview) transferReview.innerHTML = transferReviewNotice(unit);
   if (context) {
-    const scene = active.unitId ? unit : question && active.data.units.find(item =>
-      item.exercises.some(({ id }) => id === question.id));
+    const scene = foundationScene(active);
+    const reveal = active.reveal?.unitId === scene?.id ? active.reveal : null;
+    const examples = reveal?.content ? { ...scene, ...reveal.content } : scene;
     const proof = scene?.stage === 'probe'
       ? '<p>Верный ответ зачтёт ряд. После ошибки откроются таблица и новое упражнение.</p>' : '';
+    const revealControl = scene?.revealRequired && !reveal?.content
+      ? `<button class="button outline" type="button" data-action="foundation-reveal"
+          ${reveal?.busy ? 'aria-disabled="true"' : ''}>${reveal?.busy ? 'Открываем примеры…' : 'Показать примеры'}</button>
+        ${reveal?.error ? `<p role="status">${cardText(reveal.error)}</p>` : ''}
+        ${reveal?.recoveryActive ? button('#/recovery/kana', 'К текущей проверке каны', 'outline') : ''}` : '';
     context.innerHTML = scene ? `${active.unitId ? '' : `<h2>${cardText(scene.title)}</h2>`}
-      ${proof}${foundationIntro(scene.intro)}
-      ${scene.examples?.length ? active.page === 'foundations'
-        ? `<div id="foundation-examples"><h2>Примеры</h2>${foundationExamples(scene)}</div>`
-        : foundationExamples(scene) : ''}
+      ${proof}${foundationIntro(examples.intro)}${revealControl}
+      ${examples.examples?.length ? active.page === 'foundations'
+        ? `<div id="foundation-examples"><h2 tabindex="-1">Примеры</h2>${foundationExamples(examples)}</div>`
+        : foundationExamples(examples) : ''}
       ${active.page === 'transfers' ? transferReviewNotice(scene) : ''}` : '';
   }
   const keepFocus = focus && (document.activeElement === document.body || practice.contains(document.activeElement));
@@ -2707,6 +2763,9 @@ function renderFoundationPractice(active, focus) {
   if (units !== active.data.units) round.courseProgress = undefined;
   else round.courseProgress = foundationCounts(units, workspace.solved);
   practice.innerHTML = question ? questionForm(question, round) : foundationSummary(active);
+  if (round.attempt?.recoveryActive) {
+    practice.insertAdjacentHTML('beforeend', button('#/recovery/kana', 'К текущей проверке каны', 'outline'));
+  }
   main.querySelector('[data-supplemental-progress]').innerHTML = foundationProgress(units, workspace.solved);
   if (keepFocus) practice.querySelector(focus)?.focus();
   const form = question?.checkVersion && question.kind === 'input' && !round.attempt.pending &&
@@ -2745,6 +2804,7 @@ async function answerFoundation(active, answer) {
   const pending = attempt.pending;
   pending.busy = true;
   attempt.error = '';
+  attempt.recoveryActive = false;
   const current = () => foundationsCurrent(active) && active.round === round && round.items[round.index] === question;
   const sameWorkspace = () => practiceWorkspaces.get(active.page) === workspace && offline.profileId === profileId;
   renderFoundationPractice(active);
@@ -2799,7 +2859,11 @@ async function answerFoundation(active, answer) {
     }
   } catch (error) {
     if (!sameWorkspace()) return;
-    if ([401, 403, 404, 409].includes(error.status)) {
+    if (error.code === 'recovery_active' && active.page === 'foundations') {
+      attempt.pending = null;
+      attempt.error = error.message;
+      attempt.recoveryActive = true;
+    } else if ([401, 403, 404, 409].includes(error.status)) {
       attempt.pending = null;
       if (current()) {
         Object.assign(active, { data: null, round: null, unit: null, error: error.message });
@@ -2829,6 +2893,7 @@ function handleFoundationAction(action, control) {
   if (action === 'foundation-reload') void loadFoundations(active, true);
   else if (action === 'foundation-retry-answer') void answerFoundation(active);
   else if (action === 'foundation-audio') playFoundationAudio(active, control);
+  else if (action === 'foundation-reveal') void showFoundationExamples(active);
   else if (action === 'foundation-next' && round?.feedback) {
     active.workspace.attempts.delete(round.items[round.index].id);
     round.index++;

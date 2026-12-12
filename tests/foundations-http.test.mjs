@@ -174,7 +174,12 @@ test('Новый маршрут сохраняет v1, открывает уче
   assert.equal(view.nextUnitId, second.id);
   const unlocked = view.units.find(unit => unit.id === second.id);
   assert.equal(unlocked.stage, 'study');
-  assert.ok(unlocked.examples.length > 0);
+  assert.equal(unlocked.revealRequired, true);
+  assert.equal(unlocked.examples, undefined);
+  const { examples } = await ok('foundations/reveal?route=kana', {
+    profileId, version: view.version, attemptContext: view.attemptContext, unitId: second.id, requestId: randomUUID(),
+  });
+  assert.ok(examples.length > 0);
   assert.deepEqual(unlocked.exercises.map(item => item.id), [second.exercises[1].id]);
   assert.equal((await send(path, attempt(view, second.exercises[0]))).status, 409);
   const practice = attempt(view, second.exercises[1]);

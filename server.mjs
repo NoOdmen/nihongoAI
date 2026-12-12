@@ -42,7 +42,8 @@ import { normalizeGlossaryQuery } from './lib/course-glossary.mjs';
 import { librarySearchKinds } from './lib/library-search.mjs';
 import { answerLibraryQuestion } from './lib/library-questions.mjs';
 import { openProgress } from './lib/progress.mjs';
-import { foundationRouteState } from './lib/foundations-course.mjs';
+import { foundationKanaForProbe, foundationResultKana, foundationRouteState, foundationUnitKana,
+  publicFoundationUnits } from './lib/foundations-course.mjs';
 import { assessCourseAnswer } from './lib/answer-format.mjs';
 import { defaultProfileDir, progressFilename } from './lib/profile.mjs';
 import { openKnowledgeStore } from './lib/knowledge-store.mjs';
@@ -160,7 +161,7 @@ if (hosted) {
   progress = await openPostgresProgress(databaseUrl, course);
 } else {
   mkdirSync(dataDir, { recursive: true });
-  progress = openProgress(progressPath, course, lessonRoutes);
+  progress = openProgress(progressPath, course, lessonRoutes, foundationsRoute.questions);
 }
 const tutorMode = process.env.NIHONGO_TUTOR_MODE ?? 'local';
 if (!['local', 'hybrid', 'simulated-ok', 'simulated-timeout', 'simulated-failure', 'qwen-shadow'].includes(tutorMode)) {
@@ -2068,27 +2069,62 @@ function coverageWithPractice() {
   };
 }
 
-async function localFoundations(request) {
+function foundationRevealBlocked(glyphs) {
+  const active = progress.recoveryProgress.getLatest('kana');
+  if (!['question', 'feedback'].includes(active?.state.step)) return false;
+  const question = recoveryEditions.get(active.version)?.questions.get(active.state.exerciseId);
+  const glyph = foundationKanaForProbe(question);
+  return Boolean(glyph && glyphs.includes(glyph));
+}
+
+function assertFoundationRevealAllowed(receipt) {
+  if (receipt?.active) throw new RequestError(409, 'Сначала завершите текущую проверку для этого знака.', 'recovery_active');
+}
+
+async function localFoundations(request, revealing = false) {
   if (!progress.foundationProgress) throw new RequestError(501, 'Тренажёр каны доступен в локальном профиле.');
-  const route = new URLSearchParams(request.url.split('?')[1]).get('route') === 'kana';
+  const route = new URL(request.url, 'http://localhost').searchParams.get('route') === 'kana';
   const content = route ? foundationsRoute : foundations;
   const profileId = progress.profileId();
   const { version, units } = content;
   const context = attemptContext([profileId, 'foundations', version]);
-  const readState = () => route
-    ? progress.readSnapshot(() => foundationRouteState(content, progress.foundationState))
-    : progress.foundationState(version);
-  if (request.method === 'GET') return { profileId, version, units, attemptContext: context, ...readState() };
+  const routeState = () => foundationRouteState(content, progress.foundationState);
+  const readState = () => route ? progress.readSnapshot(() => {
+    const state = routeState();
+    return { ...state, units: publicFoundationUnits(state.units) };
+  }) : progress.foundationState(version);
+  if (request.method === 'GET') {
+    return { profileId, version, attemptContext: context, ...(!route ? { units: publicFoundationUnits(units) } : {}), ...readState() };
+  }
+  if (revealing) {
+    const input = await readJson(request, 4096);
+    if (!isUuid(input?.requestId) || !isCardKey(input.unitId)) throw new RequestError(400, 'Укажите раздел и идентификатор запроса.');
+    if (input.profileId !== profileId || input.version !== version || input.attemptContext !== context) {
+      throw new RequestError(409, 'Занятие изменилось. Откройте раздел ещё раз.', 'stale_session');
+    }
+    const unit = units.find(({ id }) => id === input.unitId);
+    if (!unit) throw new RequestError(404, 'Раздел недоступен.');
+    const glyphs = foundationUnitKana(unit);
+    const available = () => !route || Boolean(routeState().units.find(({ id }) => id === unit.id)?.examples);
+    const receipt = glyphs && progress.revealFoundationUnit(input, glyphs, available, foundationRevealBlocked);
+    assertFoundationRevealAllowed(receipt);
+    if (!receipt) throw new RequestError(409, 'Примеры пока недоступны. Обновите тренажёр.', 'practice_changed');
+    return { profileId, version, unitId: unit.id, requestId: input.requestId, ...receipt, intro: unit.intro, examples: unit.examples };
+  }
   const { input, question } = await readSupplementalAttempt(request, profileId, content);
   const result = gradeSupplemental(question, input.answer);
   if (input.attemptContext !== context || !Number.isSafeInteger(input.attemptRevision) || input.attemptRevision < 0) {
     throw new RequestError(409, 'Занятие изменилось. Откройте раздел ещё раз.', 'stale_session');
   }
-  if (!progress.recordFoundationAttempt({
+  const glyphs = foundationResultKana(question.exercise);
+  const saved = progress.recordFoundationAttempt({
     profileId, attemptRevision: input.attemptRevision,
     requestId: input.requestId, exerciseId: input.exerciseId, contentVersion: question.source.version,
     answer: input.answer, correct: result.correct,
-  }, undefined, route ? content.requirements.get(input.exerciseId) : null)) {
+  }, undefined, route ? content.requirements.get(input.exerciseId) : null,
+  glyphs ? { glyphs, version, blocked: foundationRevealBlocked } : null);
+  assertFoundationRevealAllowed(saved);
+  if (!saved) {
     throw new RequestError(409, 'Ответ уже изменился. Обновите тренажёр.', 'practice_changed');
   }
   const state = readState();
@@ -2964,6 +3000,8 @@ const server = createServer(async (request, response) => {
       json(response, 200, await localSenseiRepair(request));
     } else if ((method === 'GET' || method === 'POST') && path === '/api/foundations') {
       json(response, 200, await localFoundations(request));
+    } else if (method === 'POST' && path === '/api/foundations/reveal') {
+      json(response, 200, await localFoundations(request, true));
     } else if ((method === 'GET' || method === 'POST') && path === '/api/transfers') {
       json(response, 200, await localTransfers(request));
     } else if ((method === 'GET' || method === 'POST') && path === '/api/lesson-route') {
