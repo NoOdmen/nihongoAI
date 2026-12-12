@@ -68,12 +68,33 @@ function lessonStepList(step) {
   ).join('')}</ol>`;
 }
 
-export function mountLessonRoute(root, { lesson, part, profileId, request, escape, glossaryButton, feedbackSource,
+export function mountLessonRoute(root, { lesson, part, resume, profileId, request, escape, glossaryButton, feedbackSource,
   profileChanged, updateState }) {
   const params = new URLSearchParams({ lesson: lesson.id, part });
   const path = 'lesson-route?' + params;
   const controller = new AbortController();
   const view = { data: null, busy: false, error: '', draft: '', pending: null, revealed: new Set() };
+  const draftKey = JSON.stringify(['nihongo-lesson-draft', profileId, lesson.id, part]);
+  function draftQuestion() {
+    const { version, step, content } = view.data ?? {};
+    return content?.question ? [version, step, content.question.id].join(':') : null;
+  }
+  function restoreDraft() {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(draftKey));
+      if (saved?.question === draftQuestion() && !view.data.feedback && typeof saved.answer === 'string') {
+        view.draft = saved.answer.slice(0, 240);
+      }
+    } catch { /* Tab storage can be unavailable. */ }
+  }
+  function saveDraft(clear = false) {
+    try {
+      const question = draftQuestion();
+      if (!clear && question && view.draft) {
+        sessionStorage.setItem(draftKey, JSON.stringify({ question, answer: view.draft.slice(0, 240) }));
+      } else sessionStorage.removeItem(draftKey);
+    } catch { /* Keep the answer in memory if tab storage is unavailable. */ }
+  }
   let answerTiming;
   const current = () => !controller.signal.aborted && root.isConnected;
   const action = (name, label, style = 'primary') =>
@@ -299,6 +320,7 @@ export function mountLessonRoute(root, { lesson, part, profileId, request, escap
       const data = await request(path, { signal });
       if (!current()) return;
       view.data = validated(data);
+      restoreDraft();
     } catch (error) {
       if (!current()) return;
       view.error = error instanceof TypeError || error.name === 'TimeoutError'
@@ -340,7 +362,10 @@ export function mountLessonRoute(root, { lesson, part, profileId, request, escap
       view.pending = null;
       if (name === 'hint' && answerTiming) answerTiming.awaitingInput = true;
       const changed = step !== data.step || content?.question?.id !== data.content?.question?.id;
-      if (changed) view.draft = '';
+      if (changed || name === 'answer') {
+        view.draft = '';
+        saveDraft(true);
+      }
       if (changed || mode !== data.mode) view.revealed.clear();
       focus = name === 'hint' ? '#lesson-route-hint' : data.feedback ? '#lesson-route-feedback' :
         name === 'preference' ? '#lesson-route-furigana' : '#lesson-route-step';
@@ -388,6 +413,7 @@ export function mountLessonRoute(root, { lesson, part, profileId, request, escap
       void act('preference', { value: control.value });
     } else if (control.name === 'answer' && control.form?.hasAttribute('data-route-answer') && !view.pending) {
       view.draft = control.value;
+      saveDraft();
     }
   }
 
@@ -409,10 +435,11 @@ export function mountLessonRoute(root, { lesson, part, profileId, request, escap
     if (!view.pending) {
       const answer = new FormData(event.target).get('answer');
       view.draft = answer ?? '';
+      saveDraft();
       void act('answer', { answer });
     }
   }, { signal: controller.signal });
-  void load();
+  void load(resume);
   return () => {
     closeAnswerTiming();
     controller.abort();

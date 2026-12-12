@@ -35,6 +35,20 @@ async function openPage(instance, path, width) {
   await page.goto(instance.url + path);
 }
 
+async function checkNextStep(instance, href) {
+  for (const [view, selector] of [
+    ['#/', '#home-next-step a'], ['#/today', '#plan [data-today-primary]'],
+    ['#/plan', '#plan-steps li:first-child a'], ['#/sensei/session', '[data-sensei-session-next]'],
+  ]) {
+    await page.goto(instance.url + '/' + view);
+    if (view === '#/sensei/session') {
+      await page.locator(`${selector}[href^="${href}${href.includes('?') ? '&' : '?'}session="]`).waitFor();
+    } else await page.locator(`${selector}[href="${href}"]`).waitFor();
+    if (view === '#/today') assert.equal(await page.locator('#plan [data-action="plan-duration"]').count(), 0);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true);
+  }
+}
+
 try {
   execFileSync(process.execPath, [join(root, 'scripts', 'build.mjs'), build], { stdio: 'inherit' });
   server = await launch(build, profile);
@@ -55,6 +69,10 @@ try {
   await button('Повторить сохранение').waitFor();
   assert.deepEqual((await session()).learningEntry, beginner);
   await button('Повторить сохранение').click();
+  await page.locator('#home-next-step [href="#/foundations?limit=3"]').waitFor();
+  await checkNextStep(server, '#/foundations?limit=3');
+  await page.goto(server.url + '/#/');
+  await entry().getByText('Выбрать другой шаг', { exact: true }).click();
   await entry().getByRole('link', { name: 'Первые фразы', exact: true }).waitFor();
   await entry().getByRole('link', { name: 'К диагностике', exact: true }).waitFor();
   assert.deepEqual(posts[1], posts[0]);
@@ -66,6 +84,7 @@ try {
   await button('Я уже изучал японский').click();
   await page.getByLabel('Прошлый уровень', { exact: true }).selectOption('N4');
   await button('Сохранить маршрут').click();
+  await entry().getByText('Выбрать другой шаг', { exact: true }).click();
   await entry().getByRole('link', { name: 'Начать диагностику', exact: true }).click();
   assert.deepEqual((await session()).learningEntry, returning);
   await page.getByRole('radio', { name: 'は・です', exact: true }).check();
@@ -77,6 +96,7 @@ try {
   await server.stop();
   server = await launch(build, profile, port);
   await page.goto(server.url + '/#/');
+  await entry().getByText('Выбрать другой шаг', { exact: true }).click();
   await entry().getByRole('link', { name: 'Продолжить диагностику', exact: true }).click();
   await page.getByRole('heading', { name: /Ты заказываешь какао/u }).waitFor();
   await link('Прогресс').click();
@@ -92,8 +112,19 @@ try {
   await button('Я уже изучал японский').click();
   await page.getByLabel('Прошлый уровень', { exact: true }).selectOption('unknown');
   await button('Сохранить маршрут').click();
+  await entry().getByText('Выбрать другой шаг', { exact: true }).click();
   await entry().getByRole('link', { name: 'Начать диагностику', exact: true }).waitFor();
   assert.deepEqual((await session(peer)).learningEntry, { path: 'returning', previousLevel: 'unknown' });
+  await button('Сменить маршрут').click();
+  await button('Я уже изучал японский').click();
+  await page.getByLabel('Прошлый уровень', { exact: true }).selectOption('N2');
+  await button('Сохранить маршрут').click();
+  await entry().getByText('Возвращение к японскому · самооценка N2').waitFor();
+  await checkNextStep(peer, '#/recovery/grammar');
+  await page.locator('[data-sensei-session-next]').click();
+  await page.getByLabel('Уровень для первого задания').waitFor();
+  assert.equal(await page.getByLabel('Уровень для первого задания').inputValue(), 'N2');
+  await page.getByRole('link', { name: 'К занятию Sensei', exact: true }).waitFor();
   assert.deepEqual((await session()).learningEntry, returning);
   assert.deepEqual(errors, []);
   console.log('Два учебных входа проверены с клавиатуры на 320 px и 1440 px, включая восстановление диагностики после перезапуска.');

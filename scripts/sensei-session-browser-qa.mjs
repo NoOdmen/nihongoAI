@@ -165,7 +165,7 @@ async function foundationsScenario(page) {
   assert.equal((await api('study-plan')).minutes, 60);
   await page.goto(server.url + '/#/');
   await use(button(page, 'Я не знаю японский вообще'));
-  await page.getByRole('link', { name: 'Начать с каны', exact: true }).waitFor();
+  await page.locator('#home-next-step').getByRole('link', { name: 'Кана и первые фразы', exact: false }).waitFor();
   const { units } = await api('foundations');
   const [first, second, third] = units[0].exercises;
   await openSession(page);
@@ -177,9 +177,10 @@ async function foundationsScenario(page) {
   await assertWidth(page, 1280);
   await useLimitedStep(page, '#/foundations', 2, 5, 1);
   const practice = page.locator('#foundation-practice');
-  await answer(practice, first.prompt, 'あ', 'Задание 1 из 2');
+  const total = units.reduce((sum, unit) => sum + unit.exercises.length, 0);
+  await answer(practice, first.prompt, 'あ', `Решено 0 из ${total}`);
   await use(button(page, 'Дальше'));
-  await answer(practice, second.prompt, 'うえ', 'Задание 2 из 2');
+  await answer(practice, second.prompt, 'うえ', `Решено 1 из ${total}`);
   await use(button(page, 'К результату'));
   await heading(page, 'Шаг занятия завершён').waitFor();
   assert.equal(await heading(page, third.prompt).count(), 0);

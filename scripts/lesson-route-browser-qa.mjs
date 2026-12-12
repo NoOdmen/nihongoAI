@@ -77,6 +77,9 @@ try {
   page = await browser.newPage({ viewport: { width: 320, height: 844 } });
   page.setDefaultTimeout(15000);
   page.on('pageerror', error => errors.push(error.stack ?? error.message));
+  const secondTab = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  await secondTab.goto(server.url + '/#/');
+  await secondTab.locator('#home-next-step [href="#/diagnostic"]').waitFor();
 
   await page.goto(server.url + lessonUrl + '?exercise=meeting-plans-time');
   await heading('«Давайте встретимся в четыре». Введи в пропуск одну частицу хираганой, без знаков препинания.').waitFor();
@@ -152,6 +155,23 @@ try {
   await textAnswer('なんじ', 'Выполнено с помощью');
   await button('Продолжить').click();
   await lesson().getByText('Задание 2 из 2', { exact: true }).waitFor();
+  await lesson().getByRole('textbox').fill('としょかん');
+  await page.reload();
+  await lesson().getByRole('textbox').waitFor();
+  assert.equal(await lesson().getByRole('textbox').inputValue(), 'としょかん');
+  await secondTab.bringToFront();
+  await secondTab.evaluate(() => window.dispatchEvent(new Event('focus')));
+  const savedLink = secondTab.locator('#home-next-step [href="#/lesson/meeting-plans?resume=1"]');
+  await savedLink.click();
+  await secondTab.locator('#lesson-route-step').waitFor();
+  await secondTab.waitForFunction(() => {
+    const heading = document.querySelector('#lesson-route-step');
+    const box = heading?.getBoundingClientRect();
+    return box && box.top >= 0 && box.bottom <= innerHeight && document.activeElement === heading;
+  });
+  assert.equal(await secondTab.locator('#lesson-route-answer').inputValue(), '');
+  await secondTab.close();
+  await page.bringToFront();
   await textAnswer('としょかん');
   await button('Продолжить').click();
   await heading('Грамматика').waitFor();

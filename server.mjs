@@ -648,9 +648,9 @@ async function planForMinutes(minutes, mode) {
   const state = await progress.snapshot();
   const useTodayQueue = mode === 'today' || mode === 'session';
   const transfers = useTodayQueue && progress.transferStatus ? currentTransferSchedule() : undefined;
-  const entry = useTodayQueue ? progress.learningEntry?.() : null;
+  const entry = progress.learningEntry?.();
   const beginnerFoundations = remainingBeginnerFoundations(entry);
-  const recoveryStep = mode === 'today' && entry?.path === 'returning'
+  const recoveryStep = entry?.path === 'returning'
     ? nextRecoveryStep(entry.previousLevel) : undefined;
   return buildStudyPlan({ course, state, memory: progress.listCards?.() ?? null, minutes, mode, transfers, beginnerFoundations,
     recoveryStep,

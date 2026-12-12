@@ -98,8 +98,7 @@ test('Короткое занятие новичка берёт посильну
     assert.deepEqual(await ok(server, 'progress/export'), before);
     const today = await ok(server, 'study-plan?mode=today');
     assert.equal(today.minutes, 60);
-    assert.equal(today.steps[0].kind, 'foundations');
-    assert.equal(Object.hasOwn(today.steps[0], 'limit'), false);
+    assert.deepEqual(today.steps.map(({ kind, minutes, limit }) => [kind, minutes, limit]), [['foundations', 6, 3]]);
   } finally {
     await server?.stop();
     await rm(temp, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });

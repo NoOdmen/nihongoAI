@@ -17,7 +17,7 @@ import { mountSenseiConversation, syncConversationDraftProfile } from './sensei-
 import { mountSenseiVoice } from './sensei-voice.js';
 import { mountSenseiWorkspace } from './sensei-workspace.js';
 import { mountSenseiRepair } from './sensei-repair.js';
-import { mountSenseiSession, readSenseiBudget, senseiSessionHref, withSenseiBudget } from './sensei-session.js';
+import { mountSenseiSession, readSenseiBudget, senseiSessionHref, studyStep, withSenseiBudget } from './sensei-session.js';
 import { mountPhonetics, validPhoneticsId } from './phonetics.js';
 import { cardTypes, cardDirections, cardDetailFields, cardLevels } from './card-format.js';
 import { applyCardFilter, cardFilterControls, collectionControls, readCardFilter } from './card-collection-view.js';
@@ -93,6 +93,7 @@ let planView;
 let planDurationRequest;
 let learningEntryView;
 let learningEntryGeneration = 0;
+let homePlanRequest;
 let foundationsView;
 let closeRecovery;
 let closeRecoveryPractice;
@@ -246,16 +247,18 @@ function learningEntryContent(active) {
     const beginner = active.saved.path === 'beginner';
     const first = course.lessons[0];
     return `${heading}
-      <p>${beginner ? 'Начните с гласных хираганы и катаканы или откройте урок «' + escape(first.title) + '».' :
-        'Входная диагностика поможет выбрать, с какого урока продолжить.'}</p>
-      ${beginner && !complete ? '<p class="meta">Диагностику можно пройти позже.</p>' : ''}
-      <div class="actions">
-        ${beginner ? button('#/foundations', 'Начать с каны') + button(lessonLink(first), 'Первые фразы', 'outline') +
-          (complete ? diagnostic : button('#/diagnostic', 'К диагностике', 'outline')) : diagnostic}
-        ${!beginner && complete ? button(lessonLink(diagnosticChoice().lesson), 'К рекомендованному уроку') : ''}
-        ${!beginner && offline.profileId ? button('#/recovery', 'Проверить навыки', 'outline') : ''}
-        <button class="button outline" type="button" data-action="learning-entry-change">Сменить маршрут</button>
-      </div>${notice}${error}`;
+      <p>${beginner ? 'Путь с нуля' : 'Возвращение к японскому'}${!beginner && active.saved.previousLevel !== 'unknown'
+        ? ' · самооценка ' + escape(active.saved.previousLevel) : ''}</p>
+      <button class="button outline" type="button" data-action="learning-entry-change">Сменить маршрут</button>
+      <details>
+        <summary>Выбрать другой шаг</summary>
+        <div class="actions">
+          ${beginner ? button('#/foundations', 'Начать с каны', 'outline') + button(lessonLink(first), 'Первые фразы', 'outline') +
+            (complete ? diagnostic : button('#/diagnostic', 'К диагностике', 'outline')) : diagnostic}
+          ${!beginner && complete ? button(lessonLink(diagnosticChoice().lesson), 'К рекомендованному уроку', 'outline') : ''}
+          ${!beginner && offline.profileId ? button('#/recovery', 'Проверить навыки', 'outline') : ''}
+        </div>
+      </details>${notice}${error}`;
   }
 
   const retry = active.pending && !active.busy ? '<button class="button outline" type="button" data-action="learning-entry-retry">Повторить сохранение</button>' : '';
@@ -350,7 +353,11 @@ async function saveLearningEntry(active, selection, focus) {
     active.editing = false;
     resetLearningEntryForm(active);
     active.notice = 'Учебный маршрут сохранён.';
-    focus = '.actions a';
+    focus = '#learning-entry-title';
+    if (route.page === 'home') {
+      renderHomeIntro();
+      void loadHomeStep(true);
+    } else if (planView?.page === 'plan') void loadPlan(planView);
   } catch (error) {
     if (!current()) return;
     const retry = !error.status || error.status >= 500 || error.status === 408 || error.status === 200;
@@ -396,7 +403,25 @@ function handleLearningEntry(control) {
   }
 }
 
-function home() {
+function homeIntro() {
+  if (learningEntryView?.saved?.path === 'beginner') {
+    return ['Японский с нуля', 'Начните со знаков каны и первых фраз.'];
+  }
+  if (learningEntryView?.saved?.path === 'returning') {
+    return ['Возвращаемся к японскому', 'Следующий шаг подбирается по результатам проверки навыков и сохранённому прогрессу.'];
+  }
+  return ['Возвращаемся к японскому', 'Вспомните знакомые конструкции в трёх сценах: знакомство, заказ в кафе и договорённость о встрече.'];
+}
+
+function renderHomeIntro() {
+  const [title, description] = homeIntro();
+  const header = main.querySelector('#home-title');
+  if (header) header.textContent = title;
+  const text = main.querySelector('#home-description');
+  if (text) text.textContent = description;
+}
+
+function homeStep() {
   const initial = !state.lastLesson && Object.keys(state.diagnostics).length < course.diagnostic.length;
   const current = course.lessons.find(lesson => lesson.id === state.lastLesson && !state.completed.includes(lesson.id));
   const recommended = initial ? course.lessons[0] : diagnosticChoice().lesson;
@@ -404,19 +429,60 @@ function home() {
     ? course.lessons.find(lesson => !state.completed.includes(lesson.id))
     : recommended);
   const complete = state.completed.length === course.lessons.length;
-  const action = initial
-    ? button('#/diagnostic', 'Пройти диагностику <span aria-hidden="true">→</span>')
-    : complete
-      ? button('#/progress', 'Посмотреть прогресс <span aria-hidden="true">→</span>')
-      : button(lessonLink(next), 'Продолжить маршрут <span aria-hidden="true">→</span>');
-  const extras = initial ? button(lessonLink(next), 'Открыть первый урок', 'light-outline') : '';
+  if (current) return { href: lessonLink(current) + '?resume=1', label: 'Продолжить маршрут' };
+  if (learningEntryView?.saved?.path === 'beginner') return { href: '#/foundations?limit=3', label: 'Кана и первые фразы' };
+  if (learningEntryView?.saved?.path === 'returning') return { href: '#/recovery', label: 'Проверить навыки' };
+  if (initial) return { href: '#/diagnostic', label: 'Пройти диагностику' };
+  return complete ? { href: '#/progress', label: 'Посмотреть прогресс' }
+    : { href: lessonLink(next), label: 'Продолжить маршрут' };
+}
+
+function homeStepButton({ href, label }) {
+  return button(escape(href), `${escape(label)} <span aria-hidden="true">→</span>`);
+}
+
+async function loadHomeStep(useFallback = false) {
+  const panel = main.querySelector('#home-next-step');
+  if (!panel) return;
+  const profileId = offline.profileId;
+  const show = action => {
+    const markup = homeStepButton(action);
+    if (panel.innerHTML === markup) return;
+    const focused = panel.contains(document.activeElement);
+    panel.innerHTML = markup;
+    if (focused) panel.querySelector('a').focus({ preventScroll: true });
+  };
+  if (useFallback) show(homeStep());
+  if (!profileId) return;
+  homePlanRequest?.abort();
+  const controller = new AbortController();
+  homePlanRequest = controller;
+  try {
+    const data = await request('study-plan?mode=today', {
+      signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]),
+    });
+    if (!panel.isConnected || controller.signal.aborted || offline.profileId !== profileId ||
+        !Array.isArray(data?.steps)) return;
+    const step = data.steps[0] ?? data.nextRecovery ?? (data.nextLesson && {
+      kind: 'lesson', lessonId: data.nextLesson.id,
+    });
+    show(step ? studyStep(step, course) ?? homeStep() : { href: '#/progress', label: 'Посмотреть прогресс' });
+  } catch {
+    // The local route remains available while the recommendation cannot be loaded.
+  } finally {
+    if (homePlanRequest === controller) homePlanRequest = null;
+  }
+}
+
+function home() {
+  const [title, description] = homeIntro();
 
   return `<section class="hero">
     <div class="hero-copy">
-      <p class="eyebrow">Стартовый маршрут · N5</p>
-      <h1 tabindex="-1">Возвращаемся<br>к японскому</h1>
-      <p>Вспомните знакомые конструкции в трёх сценах: знакомство, заказ в кафе и договорённость о встрече.</p>
-      <div class="actions">${action}${extras}</div>
+      <p class="eyebrow">Учебный маршрут</p>
+      <h1 id="home-title" tabindex="-1">${escape(title)}</h1>
+      <p id="home-description">${escape(description)}</p>
+      <div class="actions" id="home-next-step">${homeStepButton(homeStep())}</div>
     </div>
     <div class="hero-art" aria-hidden="true">
       <div class="art-frame"></div><div class="sun"></div>
@@ -498,12 +564,16 @@ function lessonPage(lesson) {
     const meetingLink = delayed ? '' : meetingConversationLink(lesson);
     return `<a class="back text-link" href="${back}"><span aria-hidden="true">←</span> ${delayed ? 'Отложенные проверки' : 'Все уроки'}</a>
       ${delayed ? '' : senseiBack()}
-      ${delayed ? `<header class="page-heading"><h1 tabindex="-1">${escape(lesson.title)}</h1></header>` :
+      ${delayed || route.resume ? `<header class="page-heading"><h1 tabindex="-1">${escape(lesson.title)}</h1></header>` :
         heading(`Урок ${index + 1} из ${course.lessons.length} · ${lesson.minutes} мин`, lesson.title, lesson.goal)}
       <div id="lesson-route" class="lesson-route"></div>
       ${meetingLink ? `<div class="actions">${meetingLink}</div>` : ''}`;
   }
   const guided = guidedLessonIds.has(lesson.id);
+  if (route.resume) {
+    return `<a class="back text-link" href="${lessonLink(lesson)}${guided ? '?classic=1' : ''}">К материалам урока</a>
+      ${targetedPracticePage(lesson.title, 'Упражнения урока')}`;
+  }
   return `<a class="back text-link" href="${guided ? lessonLink(lesson) : '#/'}"><span aria-hidden="true">←</span> ${guided ? 'К маршруту урока' : 'Все уроки'}</a>
   ${senseiBack()}
   ${heading(`Урок ${index + 1} из ${course.lessons.length} · ${lesson.minutes} мин`, lesson.title, lesson.goal)}
@@ -577,7 +647,7 @@ function targetedPracticePage(title, label) {
 
 function planPage() {
   return `${heading('Стартовый маршрут · N5', 'План занятия',
-    'Выберите время, которое у вас есть. План учитывает диагностику, очередь повторения и ваш прогресс в уроках.')}
+    'Здесь можно изменить длительность и посмотреть, что поместится в занятие.')}
     <p class="plan-coverage-link">${button(coverageHref(), 'Карта программы', 'outline')}</p>
     ${learningEntryPanel()}
     <div class="plan narrow" id="plan"></div>
@@ -589,8 +659,9 @@ function planPage() {
 
 function todayPage() {
   return `<header class="page-heading"><h1 tabindex="-1">Сегодня</h1></header>
-    <p class="plan-coverage-link">${button(coverageHref(), 'Карта программы', 'outline')}</p>
-    <div class="plan narrow" id="plan" data-mode="today"></div>`;
+    <div class="plan narrow" id="plan" data-mode="today"></div>
+    <p class="plan-coverage-link">${button(coverageHref(), 'Карта программы', 'outline')}
+      ${button('#/plan', 'Изменить время занятия', 'outline')}</p>`;
 }
 
 const n5WorkloadStatus = new Map([
@@ -794,33 +865,11 @@ async function loadN5Workload(active) {
   }
 }
 
-function planRecoveryLink(step) {
-  if (step.kind === 'recovery-practice' && step.blockId) {
-    return ['#/recovery-practice/' + encodeURIComponent(step.blockId), 'Открыть практику'];
-  }
-  if (step.kind === 'recovery-check' && step.skillId) {
-    const url = '#/recovery/' + encodeURIComponent(step.skillId);
-    const scope = step.topicId && step.level ?
-      '?' + new URLSearchParams({ level: step.level, topic: step.topicId }) : '';
-    const title = step.action === 'resume' ? 'Продолжить проверку' :
-      step.action === 'recheck' ? 'Проверить тему' : 'Открыть проверку навыка';
-    return [url + scope, title];
-  }
-  return null;
-}
-
 function planStepLink(step, primary = false) {
   const style = primary ? 'primary' : 'outline';
   const primaryAttr = primary ? ' data-today-primary' : '';
-  let action = planRecoveryLink(step);
-  if (step.kind === 'diagnostic') action = ['#/diagnostic', 'Пройти диагностику'];
-  if (step.kind === 'errors') action = [`#/review?errors=${step.limit}`, 'Повторить ошибки'];
-  if (step.kind === 'cards') action = [`#/review?cards=${step.limit}`, 'Повторить карточки'];
-  if (step.kind === 'transfers') action = [`#/transfers?limit=${step.limit}`, 'Пройти отложенные проверки'];
-  if (step.kind === 'foundations') action = ['#/foundations', 'Кана и первые фразы'];
-  const lesson = course.lessons.find(item => item.id === step.lessonId);
-  if (!action && lesson) action = [lessonLink(lesson), 'Открыть урок'];
-  return action ? `<a class="button ${style}" href="${escape(action[0])}"${primaryAttr}>${action[1]}</a>` : '';
+  const action = studyStep(step, course);
+  return action ? `<a class="button ${style}" href="${escape(action.href)}"${primaryAttr}>${escape(action.label)}</a>` : '';
 }
 
 function planContent(active) {
@@ -832,18 +881,19 @@ function planContent(active) {
 
   const { durations, minutes, usedMinutes, remainingMinutes, steps, deferred, nextDueAt, transfers, nextLesson, nextRecovery } = active.data;
   const today = active.page === 'today';
-  const recoveryLink = today && nextRecovery ? planRecoveryLink(nextRecovery) : null;
-  return `<section class="plan-budget" aria-labelledby="plan-budget-title">
+  const recoveryLink = today && nextRecovery ? studyStep(nextRecovery, course) : null;
+  const evolving = steps.some(step => ['foundations', 'diagnostic', 'recovery-check', 'recovery-practice'].includes(step.kind));
+  return `${today ? '' : `<section class="plan-budget" aria-labelledby="plan-budget-title">
     <h2 id="plan-budget-title">Время на занятие</h2>
     <div class="plan-durations" role="group" aria-labelledby="plan-budget-title">
-      ${durations.map(duration => `<button class="button ${duration === minutes && !today ? 'primary' : 'outline'}"
+      ${durations.map(duration => `<button class="button ${duration === minutes ? 'primary' : 'outline'}"
         type="button" data-action="plan-duration" data-minutes="${duration}" aria-pressed="${duration === minutes}"
         ${active.busy ? 'aria-disabled="true"' : ''}>${format(duration)} мин</button>`).join('')}
     </div>
     <p class="plan-timing">В плане <strong>${format(usedMinutes)} мин</strong>
-      <span>Свободно <strong>${format(remainingMinutes)} мин</strong></span></p>
+      <span>${evolving ? 'Резерв' : 'Свободно'} <strong>${format(remainingMinutes)} мин</strong></span></p>
     <progress aria-label="Время, занятое шагами плана" value="${usedMinutes}" max="${minutes}"></progress>
-  </section>
+  </section>`}
   <section class="plan-agenda" aria-labelledby="plan-steps-title">
     <h2 id="plan-steps-title">Шаги занятия</h2>
     ${steps.length ? `<ol id="plan-steps" class="plan-steps">${steps.map((step, index) => `<li data-kind="${escape(step.kind)}">
@@ -854,8 +904,9 @@ function planContent(active) {
       <p>${escape(step.reason)}</p>
       ${!today || index === 0 ? planStepLink(step, today) : ''}
     </li>`).join('')}</ol>` : '<p id="plan-steps">На сейчас шагов нет.</p>'}
+    ${evolving ? '<p class="meta">После ответа план дополнится по результату.</p>' : ''}
   </section>
-  ${recoveryLink ? `<p id="today-next-recovery">Следующий шаг <a class="text-link" href="${escape(recoveryLink[0])}">${cardText(nextRecovery.title)}</a></p>` : ''}
+  ${recoveryLink ? `<p id="today-next-recovery">Следующий шаг <a class="text-link" href="${escape(recoveryLink.href)}">${cardText(nextRecovery.title)}</a></p>` : ''}
   ${today && nextLesson ? `<p id="today-next-lesson">Следующая тема <a class="text-link" href="${escape(lessonLink(nextLesson))}">${cardText(nextLesson.title)}</a></p>` : ''}
   <section class="plan-later" aria-labelledby="plan-later-title">
     <h2 id="plan-later-title">На потом</h2>
@@ -889,12 +940,15 @@ function renderPlan(active) {
 }
 
 async function loadPlan(active, minutes) {
+  const update = Symbol();
+  active.update = update;
+  const current = () => planView === active && active.update === update &&
+    offline.profileId === active.profileId && readRoute().page === active.page;
   active.busy = true;
   active.error = '';
   renderPlan(active);
   try {
     const path = active.page === 'today' ? 'study-plan?mode=today' : 'study-plan';
-    const current = () => planView === active && offline.profileId === active.profileId && readRoute().page === active.page;
     if (planDurationRequest) await planDurationRequest.catch(() => {});
     if (!current()) return;
     if (minutes === undefined) {
@@ -914,12 +968,17 @@ async function loadPlan(active, minutes) {
       }
     }
   } catch {
-    active.retry = !active.data;
-    active.error = active.retry ? 'Не удалось загрузить план. Попробуйте ещё раз.' :
-      'Не удалось сохранить время занятия. Попробуйте ещё раз.';
+    if (current()) {
+      active.retry = !active.data;
+      active.error = active.retry ? 'Не удалось загрузить план. Попробуйте ещё раз.' :
+        'Не удалось сохранить время занятия. Попробуйте ещё раз.';
+    }
+  } finally {
+    if (current()) {
+      active.busy = false;
+      renderPlan(active);
+    }
   }
-  active.busy = false;
-  renderPlan(active);
 }
 
 function coverageHref(level = coverageLevels[0], topic) {
@@ -1701,7 +1760,7 @@ function readRoute() {
       const listening = params.get('listen');
       const guided = !exercise && !conversation && !dialogue && params.get('classic') !== '1' && guidedLessonIds.has(lesson.id)
         ? params.get('guided') === 'delayed' ? 'delayed' : 'main' : null;
-      return { page, lesson, exercise, guided, dialogue, conversation,
+      return { page, lesson, exercise, guided, dialogue, conversation, resume: params.get('resume') === '1',
         listeningMode: dialogue && ['colloquial', 'noise', 'dictation', 'comprehension', 'retell'].includes(listening) ? listening : undefined,
         openReview: Boolean(conversation) && params.get('review') === '1' };
     }
@@ -1747,6 +1806,7 @@ function createRound(mode, lesson, restart = false) {
 }
 
 function render(focus = true) {
+  homePlanRequest?.abort();
   closeLibraryExerciseVoice();
   closePersonalLessonPicker?.();
   closePersonalLessonPicker = null;
@@ -1794,7 +1854,7 @@ function render(focus = true) {
   if (route.page === 'offline') offline.revealed = null;
   route = readRoute();
   const { page, lesson, batch } = route;
-  if (offline.profileId && ['lesson', 'diagnostic', 'review', 'foundations', 'transfers'].includes(page)) {
+  if (offline.profileId && ['lesson', 'diagnostic', 'review', 'foundations', 'transfers', 'recovery', 'recovery-practice'].includes(page)) {
     const budget = readSenseiBudget(new URLSearchParams(location.hash.split('?')[1]), 'session');
     if (budget.duration !== null && budget.remaining !== null) route.sessionBudget = budget;
   }
@@ -1858,7 +1918,7 @@ function render(focus = true) {
   if (round) renderPractice();
   if (route.guided) {
     closeLessonRoute = mountLessonRoute(main.querySelector('#lesson-route'), {
-      lesson, part: route.guided, profileId: offline.profileId, request, escape, glossaryButton, feedbackSource,
+      lesson, part: route.guided, resume: route.resume, profileId: offline.profileId, request, escape, glossaryButton, feedbackSource,
       profileChanged: () => loadAppSession().catch(() => {}),
       updateState(value) {
         state = value;
@@ -1926,6 +1986,7 @@ function render(focus = true) {
     else void loadCandidates(candidateView);
   }
   if (planView) void loadPlan(planView);
+  if (page === 'home') void loadHomeStep();
   if (planView?.n5) {
     const active = planView;
     const details = main.querySelector('#n5-workload');
@@ -1966,7 +2027,7 @@ function render(focus = true) {
   window.scrollTo(0, 0);
   if (focus) {
     const target = draft ? cardLibrary.error ? '#card-editor-prompt' : '#card-editor-answer' :
-      round?.targeted ? '#practice h2' : page === 'personal-lessons' ? '#personal-lesson-title' : 'h1';
+      round?.targeted || (round && route.resume) ? '#practice h2' : page === 'personal-lessons' ? '#personal-lesson-title' : 'h1';
     (main.querySelector(target) ?? main.querySelector('h1')).focus({ preventScroll: true });
   }
 }
@@ -2053,8 +2114,10 @@ function questionForm(question, current) {
     feedback?.correct ? 'Верно' : 'Есть ошибка';
   const feedbackClass = pendingReview ? 'feedback' : `feedback ${feedback?.correct ? 'correct' : 'incorrect'}`;
   const canAskTutor = !foundation && mode !== 'diagnostic' && !course.diagnostic.some(item => item.id === question.id);
-  return `<div class="practice-top"><span class="eyebrow">Задание ${index + 1} из ${items.length}</span>
-    <progress aria-label="Ход тренировки" value="${index + Number(Boolean(feedback))}" max="${items.length}"></progress></div>
+  const progress = current.courseProgress ?? { count: index + Number(Boolean(feedback)), total: items.length };
+  const progressText = current.courseProgress ? `Решено ${progress.count} из ${progress.total}` : `Задание ${index + 1} из ${items.length}`;
+  return `<div class="practice-top"><span class="eyebrow">${progressText}</span>
+    <progress aria-label="Ход тренировки" value="${progress.count}" max="${progress.total}"></progress></div>
     <h2 tabindex="-1" id="question-title">${escape(question.prompt)}</h2>
     ${question.ja ? `<p class="prompt-ja" lang="ja">${escape(question.ja)}</p>` : ''}
     ${feedback ? `<div class="${feedbackClass}" tabindex="-1">
@@ -2361,8 +2424,11 @@ function renderFoundationPractice(active, focus) {
       ${active.page === 'transfers' ? transferReviewNotice(scene) : ''}` : '';
   }
   const keepFocus = focus && (document.activeElement === document.body || practice.contains(document.activeElement));
+  const units = active.page === 'foundations' && active.limit && !active.unitId ? active.data.units : [unit];
+  if (units !== active.data.units) round.courseProgress = undefined;
+  else round.courseProgress = foundationCounts(units, workspace.solved);
   practice.innerHTML = question ? questionForm(question, round) : foundationSummary(active);
-  main.querySelector('[data-supplemental-progress]').innerHTML = foundationProgress([unit], workspace.solved);
+  main.querySelector('[data-supplemental-progress]').innerHTML = foundationProgress(units, workspace.solved);
   if (keepFocus) practice.querySelector(focus)?.focus();
   const form = question?.checkVersion && question.kind === 'input' && !round.attempt.pending &&
     practice.querySelector('#transfer-answer-form');
@@ -7881,6 +7947,15 @@ document.querySelector('.skip').addEventListener('click', event => {
 });
 
 window.addEventListener('hashchange', () => render());
+window.addEventListener('focus', () => {
+  if (route.page === 'home' && offline.profileId) {
+    void loadAppSession().then(() => {
+      if (route.page !== 'home') return;
+      renderHomeIntro();
+      return loadHomeStep();
+    }).catch(() => {});
+  } else if (planView && !planView.busy) void loadPlan(planView);
+});
 window.addEventListener('online', () => {
   main.querySelectorAll('[data-library-question-control]').forEach(control => { control.hidden = false; });
   main.querySelectorAll('[data-library-audio]').forEach(control => { control.hidden = false; });

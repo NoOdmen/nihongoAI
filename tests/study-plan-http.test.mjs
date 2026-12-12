@@ -117,8 +117,8 @@ test('Сегодня после очереди продолжает оценку
     assert.ok(!(await today()).steps.some(step => step.kind === 'diagnostic'));
     assert.deepEqual((await request('progress/export')).recovery, initial.recovery);
     assert.equal((await request('recovery?skill=grammar')).requestedLevel, 'N4');
-    assert.ok(!(await request('study-plan')).steps.some(step => step.kind.startsWith('recovery-')));
-    assert.ok(!(await request('sensei-session?minutes=10')).steps.some(step => step.kind.startsWith('recovery-')));
+    assert.deepEqual((await request('study-plan')).steps[0], initialStep);
+    assert.deepEqual((await request('sensei-session?minutes=10')).steps[0], initialStep);
 
     await request('attempts', 'POST', {
       exerciseId: 'diagnostic-introductions', mode: 'diagnostic', answer: 'を・です', requestId: randomUUID(),

@@ -58,7 +58,8 @@ test('начатый урок получает приоритет перед р�
     assert.ok(plan.steps.every(step => step.kind !== 'diagnostic'));
     const lessons = plan.steps.filter(step => step.kind === 'lesson');
     assert.equal(lessons[0].lessonId, finalLesson.id);
-    assert.match(lessons[0].reason, /уже начали/u);
+    assert.equal(lessons[0].resume, true);
+    assert.match(lessons[0].reason, /сохранённого шага/u);
   }
 });
 
@@ -167,23 +168,30 @@ test('Сегодня ставит один ответ по восстановл�
   assert.equal(short.nextLesson, undefined);
 });
 
-test('Сегодня предлагает практику по навыку вместо урока и сохраняет старое поведение других режимов', () => {
+test('Все режимы согласуют практику по навыку, а сохранённый урок доступен для продолжения', () => {
   const [lesson] = course.lessons;
-  const state = progress([[lesson.exercises[0], 'lesson', true]]);
+  const state = progress();
   const recoveryStep = {
     kind: 'recovery-practice', blockId: 'practice-n5-time', title: 'Практика времени',
     reason: 'Закрепите тему перед проверкой.',
   };
   const input = { course, state, minutes: 20 };
-  const today = buildStudyPlan({ ...input, mode: 'today', recoveryStep });
-  assert.deepEqual(today.steps, [{ ...recoveryStep, minutes: 2 }]);
-  assert.equal(today.remainingMinutes, 18);
+  const started = { ...input, state: progress([[lesson.exercises[0], 'lesson', true]]) };
+  for (const mode of [undefined, 'today', 'session']) {
+    const plan = buildStudyPlan({ ...input, mode, recoveryStep });
+    assert.deepEqual(plan.steps, [{ ...recoveryStep, minutes: 2 }]);
+    assert.equal(plan.remainingMinutes, 18);
+    const continuation = buildStudyPlan({ ...started, mode, recoveryStep }).steps[0];
+    assert.deepEqual([continuation.kind, continuation.lessonId, continuation.resume], ['lesson', lesson.id, true]);
+  }
+});
 
-  for (const mode of [undefined, 'plan', 'session']) {
-    assert.deepEqual(
-      buildStudyPlan({ ...input, mode, recoveryStep }),
-      buildStudyPlan({ ...input, mode }),
-    );
+test('После идеальной диагностики план пропускает завершённый пошаговый урок', () => {
+  const final = course.lessons.at(-1);
+  const state = { ...progress(diagnose(true, true, true)), completed: [final.id] };
+  for (const mode of [undefined, 'today', 'session']) {
+    const { steps } = buildStudyPlan({ course, state, minutes: 60, mode });
+    assert.deepEqual(steps.map(step => step.lessonId), course.lessons.slice(0, -1).map(lesson => lesson.id));
   }
 });
 

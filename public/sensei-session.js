@@ -30,25 +30,37 @@ export function withSenseiBudget(href, { duration, remaining }) {
   return path + '?' + params;
 }
 
-function studyStep(step, course) {
-  const { kind, limit, lessonId, exerciseId } = step;
+export function studyStep(step, course) {
+  const { kind, limit, lessonId, exerciseId, skillId, blockId, topicId, level, action } = step;
   const limited = Number.isSafeInteger(limit) && limit > 0;
   const batches = {
-    diagnostic: ['#/diagnostic?limit=', 'Пройти диагностику'],
-    foundations: ['#/foundations?limit=', 'Кана и первые фразы'],
-    errors: ['#/review?errors=', 'Повторить ошибки'],
-    cards: ['#/review?cards=', 'Повторить карточки'],
-    transfers: ['#/transfers?limit=', 'Пройти отложенные проверки'],
+    diagnostic: ['#/diagnostic', 'limit', 'Пройти диагностику'],
+    foundations: ['#/foundations', 'limit', 'Кана и первые фразы'],
+    errors: ['#/review', 'errors', 'Повторить ошибки'],
+    cards: ['#/review', 'cards', 'Повторить карточки'],
+    transfers: ['#/transfers', 'limit', 'Пройти отложенные проверки'],
   };
   if (Object.hasOwn(batches, kind)) {
-    if (!limited) return null;
-    const [path, label] = batches[kind];
-    return { href: path + limit, label };
+    if (!limited && kind !== 'diagnostic') return null;
+    const [path, key, label] = batches[kind];
+    return { href: path + (limited ? '?' + key + '=' + limit : ''), label };
+  }
+  if (kind === 'recovery-practice' && idPattern.test(blockId ?? '')) {
+    return { href: '#/recovery-practice/' + blockId, label: 'Открыть практику' };
+  }
+  if (kind === 'recovery-check' && idPattern.test(skillId ?? '')) {
+    const scope = idPattern.test(topicId ?? '') && /^N[1-5]$/u.test(level ?? '')
+      ? '?' + new URLSearchParams({ level, topic: topicId }) : '';
+    const label = action === 'resume' ? 'Продолжить проверку' :
+      action === 'recheck' ? 'Проверить тему' : 'Открыть проверку навыка';
+    return { href: '#/recovery/' + skillId + scope, label };
   }
   const lesson = idPattern.test(lessonId ?? '') && course.lessons.find(item => item.id === lessonId);
   if (!lesson || (kind !== 'lesson' && kind !== 'exercise')) return null;
   const path = '#/lesson/' + lesson.id;
-  if (kind === 'lesson') return { href: path, label: 'Открыть урок' };
+  if (kind === 'lesson') return step.resume
+    ? { href: path + '?resume=1', label: 'Продолжить урок' }
+    : { href: path, label: 'Открыть урок' };
   return idPattern.test(exerciseId ?? '') && lesson.exercises.some(item => item.id === exerciseId)
     ? { href: path + '?exercise=' + exerciseId, label: 'Открыть упражнение' } : null;
 }
