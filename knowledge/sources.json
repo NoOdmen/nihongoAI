@@ -6751,7 +6751,7 @@
         {
           "version": "recovery-n4-plans-contrast-v1",
           "locator": "knowledge/recovery-n4-plans-contrast.json",
-          "sha256": "5977ba52bf9e196f0dce660678048c09ce6525c1d2c344c0675dae6d0f54e476",
+          "sha256": "c053bc665ec92957d13632476a827104e45cc9a0fbfa7341f42e4b3668bf21cd",
           "rights": {
             "status": "approved",
             "evidence": "Авторские ситуации, формулировки и ответы NihongoAI для отдельной повторной проверки.",
@@ -6799,7 +6799,7 @@
                     "kind": "json-pointer",
                     "pointer": "/questions/3"
                   },
-                  "sha256": "b1f8d10620c12cc0f61c2bce3cd183b49bb0358564f043eefa30db030140d8f1"
+                  "sha256": "eaf4a2dddf9e6528e92d80f57a1299a00965b027ea9bac229ac28c27cbe7c7d9"
                 }
               ]
             }
