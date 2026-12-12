@@ -2,6 +2,7 @@ import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync } from 'node:
 import { dirname, join, resolve } from 'node:path';
 import { loadLearningContent } from '../lib/learning-content.mjs';
 import { recoveryTextFiles, recoveryVoiceFiles } from '../lib/recovery-editions.mjs';
+import { recoveryKanaIndependentFile } from '../lib/recovery-kana-independent.mjs';
 import { recoveryGuidedInputFile } from '../lib/recovery-practice.mjs';
 import { recoveryTransferFiles } from '../lib/recovery-transfer.mjs';
 
@@ -21,11 +22,12 @@ const files = [
   'knowledge/unidic-cwj-BSD.txt', 'knowledge/unidic-cwj-COPYING.txt', 'knowledge/unidic-cwj-README.md',
   'lib/coverage-external-practice.mjs', 'knowledge/external-practice.json',
   'lib/skill-progress.mjs', 'lib/study-activity.mjs', 'lib/study-pace.mjs', 'lib/n5-workload.mjs',
-  'lib/foundations-course.mjs', 'knowledge/foundations.json', 'knowledge/transfers.json',
+  'lib/foundations-course.mjs', 'knowledge/foundations.json', 'knowledge/foundations-reading.json', 'knowledge/transfers.json',
   'lib/lesson-route-flow.mjs', 'lib/lesson-routes.mjs', 'lib/lesson-route-progress.mjs', 'knowledge/lesson-routes.json',
   'lib/recovery-bank.mjs', 'lib/recovery-flow.mjs', 'lib/recovery-progress.mjs', 'lib/lesson-audio.mjs', 'lib/recovery-editions.mjs',
   'lib/recovery-next-step.mjs',
   ...recoveryTextFiles.map(file => 'knowledge/' + file),
+  'lib/recovery-kana-independent.mjs', 'knowledge/' + recoveryKanaIndependentFile,
   ...recoveryVoiceFiles.map(file => 'knowledge/' + file),
   'lib/recovery-speaking.mjs',
   'lib/recovery-practice.mjs', 'lib/recovery-practice-progress.mjs',
@@ -59,6 +61,7 @@ const files = [
   'lib/fsrs.mjs', 'lib/postgres-progress.mjs', 'lib/study-plan.mjs',
   'lib/tutor.mjs', 'lib/tutor-ledger.mjs', 'lib/postgres-tutor-ledger.mjs',
   'lib/tutor-shadow.mjs', 'lib/tutor-ollama.mjs', 'lib/tutor-supports.mjs',
+  'lib/tutor-hybrid.mjs', 'lib/tutor-deepseek.mjs', 'lib/tutor-budget.mjs',
   'lib/profile.mjs', 'lib/backup.mjs', 'lib/schema.mjs', 'lib/anki-activation.mjs', 'scripts/progress.mjs',
   'scripts/anki-activate.mjs', 'scripts/anki_project.py', 'scripts/anki_inspect.py',
   'lib/anki-export.mjs', 'scripts/anki-export.mjs', 'scripts/anki_write_apkg.py',
@@ -68,6 +71,7 @@ const files = [
   'scripts/anki_archive.py', 'scripts/anki_collection.py',
   'scripts/anki_media.py', 'scripts/anki_proto.py', 'scripts/anki-zstd.mjs',
   'public/index.html', 'public/style.css', 'public/app.js', 'public/mark.svg', 'public/course.json',
+  'public/tutor-hybrid.js',
   'public/offline-store.js', 'public/personal-lessons.js', 'public/lesson-route.js', 'public/answer-draft.js', 'public/answer-assessment.js', 'public/study-focus.js', 'public/recovery.js',
   'public/library-reading-guide.js',
   'public/answer-timer.js', 'public/card-format.js', 'public/card-collection-view.js',

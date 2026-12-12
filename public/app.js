@@ -18,6 +18,7 @@ import { mountSenseiCafe } from './sensei-cafe.js';
 import { mountSenseiConversation, syncConversationDraftProfile } from './sensei-conversation.js';
 import { mountSenseiVoice } from './sensei-voice.js';
 import { mountSenseiWorkspace } from './sensei-workspace.js';
+import { mountTutorHybrid } from './tutor-hybrid.js';
 import { mountSenseiRepair } from './sensei-repair.js';
 import { mountSenseiSession, readSenseiBudget, recordSenseiWork, senseiBalance, senseiSessionHref,
   studyEnding, studyStep, withSenseiBudget } from './sensei-session.js';
@@ -85,6 +86,8 @@ const libraryAnswerModes = {
   unknown: 'Способ ввода не зафиксирован',
 };
 let pendingCardDraft;
+const retainedCardEditors = new Map();
+const retainedCardCollections = new Map();
 let annotationsView;
 let annotationEditor;
 let annotationWorkspace;
@@ -103,6 +106,7 @@ let closeRecoveryPractice;
 let closeSenseiCafe;
 let closeSenseiConversation;
 let closeSenseiWorkspace;
+let closeTutorHybrid;
 let closeSenseiRepair;
 let closeSenseiSession;
 let repairExerciseIds = new Set();
@@ -455,7 +459,9 @@ function homeStep() {
     : recommended);
   const complete = state.completed.length === course.lessons.length;
   if (current) return { href: lessonLink(current) + '?resume=1', label: 'Продолжить маршрут' };
-  if (learningEntryView?.saved?.path === 'beginner') return { href: '#/foundations?limit=3', label: 'Кана и первые фразы' };
+  if (learningEntryView?.saved?.path === 'beginner' && !state.lastLesson && !state.attempted.length) {
+    return { href: '#/foundations?limit=3', label: 'Кана и первые фразы' };
+  }
   if (learningEntryView?.saved?.path === 'returning') return { href: '#/recovery', label: 'Проверить навыки' };
   if (initial) return { href: '#/diagnostic', label: 'Пройти диагностику' };
   return complete ? { href: '#/progress', label: 'Посмотреть прогресс' }
@@ -784,6 +790,7 @@ function validN5Workload(data, profileId) {
         typeof skill.title === 'string' && n5WorkloadStatus.has(skill.status) && count(skill.freshProbes) &&
         (skill.availableAt === undefined || typeof skill.availableAt === 'string' && Number.isFinite(Date.parse(skill.availableAt))) &&
         (skill.forms === undefined || count(skill.forms?.correct) && count(skill.forms?.total) && skill.forms.correct <= skill.forms.total) &&
+        (skill.transferForms === undefined || count(skill.transferForms) && skill.transferForms <= skill.forms?.total) &&
         (skill.checkAvailable === undefined || typeof skill.checkAvailable === 'boolean') &&
         (skill.practice === null || typeof skill.practice?.id === 'string' &&
           typeof skill.practice.title === 'string' && typeof skill.practice.available === 'boolean')));
@@ -850,6 +857,7 @@ function n5WorkloadSkill(skill, topicId) {
   }
   return `<li><strong>${escape(skill.title)}</strong> · ${n5WorkloadStatus.get(skill.status)}
     ${skill.forms ? `<p>Чтение и ввод похожих знаков · верно ${format(skill.forms.correct)} из ${format(skill.forms.total)}</p>` : ''}
+    ${skill.transferForms !== undefined ? `<p>Через 72 часа в новых словах · верно ${format(skill.transferForms)} из ${format(skill.forms.total)}</p>` : ''}
     ${next ? `<p>${next}</p>` : ''}${action ? `<p>${action}</p>` : ''}</li>`;
 }
 
@@ -1784,7 +1792,8 @@ function senseiBack() {
 
 function senseiPage() {
   return `<header class="page-heading"><h1 tabindex="-1">Sensei</h1></header>
-    <div id="sensei-workspace" class="sensei-workspace"><p role="status">Загружаем учебный профиль…</p></div>`;
+    <div id="sensei-workspace" class="sensei-workspace"><p role="status">Загружаем учебный профиль…</p></div>
+    <section id="tutor-hybrid" class="sensei-workspace-panel tutor-hybrid" aria-labelledby="tutor-hybrid-title"></section>`;
 }
 
 function senseiRepairPage() {
@@ -1992,6 +2001,7 @@ function render(focus = true) {
   studyActivityView?.controller.abort();
   planView?.n5?.controller.abort();
   foundationsView?.controller?.abort();
+  foundationsView?.stopAudio?.();
   closeLessonRoute?.();
   closeLessonRoute = null;
   closeRecovery?.();
@@ -2004,6 +2014,8 @@ function render(focus = true) {
   closeSenseiConversation = null;
   closeSenseiWorkspace?.();
   closeSenseiWorkspace = null;
+  closeTutorHybrid?.();
+  closeTutorHybrid = null;
   closeSenseiRepair?.();
   closeSenseiRepair = null;
   closeSenseiSession?.();
@@ -2044,6 +2056,8 @@ function render(focus = true) {
     ? { cards: [], filter: {}, collections: null, collectionId: '', hasMore: false,
         loaded: false, busy: false, screen: null, notice: '', error: '' } : null;
   const draft = cardLibrary && pendingCardDraft?.profileId === offline.profileId ? pendingCardDraft : null;
+  const retainedCard = cardLibrary && !draft && retainedCardEditors.get(offline.profileId);
+  if (retainedCard) retainedCardEditors.delete(offline.profileId);
   pendingCardDraft = null;
   knowledgeLibrary = page === 'library' ? { ...route, profileId: offline.profileId, items: [], error: '', busy: true } : null;
   offlineReading = page === 'library-offline' ? { ...route, copies: [], offset: 0, busy: true, error: '', notice: '' } : null;
@@ -2107,10 +2121,15 @@ function render(focus = true) {
       profileChanged: () => loadAppSession().catch(() => {}),
     });
   }
-  if (page === 'sensei') closeSenseiWorkspace = mountSenseiWorkspace(main.querySelector('#sensei-workspace'), {
-    profileId: offline.profileId, request, escape, lessons: course.lessons,
-    profileChanged: () => loadAppSession(),
-  });
+  if (page === 'sensei') {
+    closeSenseiWorkspace = mountSenseiWorkspace(main.querySelector('#sensei-workspace'), {
+      profileId: offline.profileId, request, escape, lessons: course.lessons,
+      profileChanged: () => loadAppSession(),
+    });
+    closeTutorHybrid = mountTutorHybrid(main.querySelector('#tutor-hybrid'), {
+      profileId: offline.profileId, request, refreshSession: loadAppSession,
+    });
+  }
   if (page === 'sensei-repair') closeSenseiRepair = mountSenseiRepair(main.querySelector('#sensei-repair'), {
     profileId: offline.profileId, exerciseId: route.exerciseId, request, escape,
     refreshProfile: () => loadAppSession(),
@@ -2131,8 +2150,12 @@ function render(focus = true) {
     void loadCards(cardsView);
   }
   if (draft) {
-    cardLibrary.screen = { mode: 'edit', draft: draft.values, fromLibrary: draft.origin };
+    cardLibrary.screen = { mode: 'edit', draft: draft.values, fromLibrary: draft.origin, context: cardContext(draft) };
     if (draft.values.prompt.length > 2000) cardLibrary.error = libraryPromptLimit;
+    renderCardLibrary(cardLibrary);
+  } else if (retainedCard) {
+    Object.assign(cardLibrary, retainedCard);
+    cardLibrary.error = 'Черновик сохранён. Проверьте текущий профиль и карточку перед записью.';
     renderCardLibrary(cardLibrary);
   } else if (cardLibrary) void loadCardLibrary(cardLibrary);
   if (knowledgeLibrary) void loadKnowledgeLibrary(knowledgeLibrary,
@@ -2272,7 +2295,10 @@ function questionForm(question, current) {
   const submitting = attempt?.pending?.busy;
   const isJapanese = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u;
   const choice = option => isJapanese.test(option) ? jp(option) : escape(option);
-  const answerAttrs = `id="answer" name="answer" maxlength="240" required lang="ja"
+  const kanaRoute = mode === 'foundation' && question.answerLanguage;
+  const answerLang = kanaRoute === 'en' ? 'ja-Latn' : 'ja';
+  const promptLang = kanaRoute && !isJapanese.test(question.ja) ? 'ja-Latn' : 'ja';
+  const answerAttrs = `id="answer" name="answer" maxlength="240" required lang="${answerLang}"${kanaRoute ? ' data-kana-input' : ''}
     autocomplete="off" autocapitalize="off" spellcheck="false"${locked ? ' readonly' : ''}`;
   const controls = question.kind === 'choice'
     ? `<fieldset class="choices"${locked ? ' disabled' : ''}><legend class="sr-only">Варианты ответа</legend>
@@ -2290,23 +2316,27 @@ function questionForm(question, current) {
   const canAskTutor = !foundation && mode !== 'diagnostic' && !course.diagnostic.some(item => item.id === question.id);
   const progress = current.courseProgress ?? { count: index + Number(Boolean(feedback)), total: items.length };
   const progressText = current.courseProgress ? `Решено ${progress.count} из ${progress.total}` : `Задание ${index + 1} из ${items.length}`;
+  const spokenWord = feedback && kanaRoute && question.id.startsWith('reading-')
+    ? answerLang === 'ja-Latn' ? question.ja : feedback.expected
+    : null;
   return `<div class="practice-top"><span class="eyebrow">${progressText}</span>
     <progress aria-label="Ход тренировки" value="${progress.count}" max="${progress.total}"></progress></div>
     <h2 tabindex="-1" id="question-title">${escape(question.prompt)}</h2>
-    ${question.ja ? `<p class="prompt-ja" lang="ja">${escape(question.ja)}</p>` : ''}
+    ${question.ja ? `<p class="prompt-ja" lang="${promptLang}">${escape(question.ja)}</p>` : ''}
     ${feedback ? `<div class="${feedbackClass}" tabindex="-1">
       <p class="feedback-title">${feedbackLabel}</p>
       ${assessmentDetails(feedback.assessment, escape)}
       ${!pendingReview && typeof feedback.expected === 'string' && feedback.expected.trim()
         ? `<p>${feedback.correct ? 'Ответ' : 'Правильный ответ'} <strong>${choice(feedback.expected)}</strong></p>` : ''}
       ${typeof feedback.explanation === 'string' && feedback.explanation.trim() ? `<p>${escape(feedback.explanation)}</p>` : ''}
+      ${spokenWord ? foundationAudioControl(spokenWord) : ''}
       ${feedback.correct && mode === 'review' ? '<p class="feedback-note">Задание закрыто в очереди.</p>' : ''}
       ${!foundation && !feedback.correct ? '<p class="feedback-note">Задание сохранено в очереди повторения.</p>' : ''}
       ${mode === 'lesson' && !feedback.correct && offline.profileId && repairExerciseIds.has(question.id)
         ? `<p><a class="text-link" href="#/sensei/review?exercise=${encodeURIComponent(question.id)}">Разобрать эту ошибку с Sensei</a></p>` : ''}
       ${feedbackSource(feedback.source)}
     </div>
-    <button class="button primary" type="button" data-action="${foundation ? 'foundation-next' : 'next'}">${index + 1 < items.length ? 'Дальше' : 'К результату'} <span aria-hidden="true">→</span></button>`
+    <button class="button primary" type="button" data-action="${foundation ? 'foundation-next' : 'next'}">${current.nextLabel ?? (index + 1 < items.length ? 'Дальше' : 'К результату')} <span aria-hidden="true">→</span></button>`
     : `<form id="${formId}" aria-labelledby="question-title"${foundation ? ' data-supplemental-answer' : ''}>
       ${controls}<p class="form-error" id="form-error" role="alert"${foundation ? ' tabindex="-1"' : ''}>${escape(attempt?.error || '')}</p>
       ${locked ? submitting ? '<p role="status">Проверяем ответ…</p>' :
@@ -2367,9 +2397,17 @@ function foundationsPage() {
 }
 
 function foundationCounts(units, solved) {
-  const items = units.flatMap(unit => unit.exercises);
-  const count = items.filter(item => solved.has(item.id)).length;
-  return { count, total: items.length, remaining: items.length - count };
+  let count = 0, total = 0;
+  for (const unit of units) {
+    if (unit.stage === 'skipped') {
+      count++;
+      total++;
+    } else {
+      count += unit.exercises.filter(item => solved.has(item.id)).length;
+      total += unit.exercises.length;
+    }
+  }
+  return { count, total, remaining: total - count };
 }
 
 function foundationProgress(units, solved) {
@@ -2380,9 +2418,47 @@ function foundationProgress(units, solved) {
 function foundationExamples(unit) {
   return `<ul class="foundation-examples">${unit.examples.map(item => `<li>
     <span class="foundation-glyph" lang="ja">${escape(item.ja)}</span>
-    <span>${cardText(item.reading)}</span>
-    <span class="meta">${cardText(item.meaning)}</span>
+    <span${item.breakdown || unit.stage === 'study' ? ' lang="ja-Latn"' : ''}>${cardText(item.reading)}</span>
+    ${item.meaning ? `<span class="meta">${cardText(item.meaning)}</span>` : ''}
+    ${item.breakdown ? `<span class="meta">${cardText(item.breakdown)}</span>${foundationAudioControl(item.ja, item.audio)}` : ''}
   </li>`).join('')}</ul>`;
+}
+
+function foundationAudioControl(word, audio) {
+  return `<button class="button outline" type="button" data-action="foundation-audio" data-kana-word="${escape(word)}"
+    ${audio ? `data-kana-recording="${escape(audio.url)}"` : ''} aria-label="Прослушать ${escape(word)}">Прослушать</button>
+    ${audio?.source ? `<a class="meta text-link" href="${escape(audio.source.url)}" target="_blank" rel="noopener noreferrer">${cardText(audio.label)}</a>` :
+      audio ? `<span class="meta">${cardText(audio.label)}</span>` : ''}
+    <span class="meta" role="status" data-kana-audio-status></span>`;
+}
+
+function playFoundationAudio(active, control) {
+  active.stopAudio?.();
+  const { kanaWord, kanaRecording } = control.dataset;
+  const status = control.parentElement.querySelector('[data-kana-audio-status]');
+  const unavailable = () => {
+    status.textContent = 'Звук недоступен. Чтение и разбор указаны рядом.';
+  };
+  if (kanaRecording && /^\/audio\/(?:phonetics-[a-z0-9-]+\.wav|glossary-[a-z0-9-]+\.mp3)$/u.test(kanaRecording)) {
+    const audio = new Audio(kanaRecording);
+    active.stopAudio = () => audio.pause();
+    status.textContent = '';
+    void audio.play().catch(unavailable);
+    return;
+  }
+  const speech = globalThis.speechSynthesis;
+  const voice = speech?.getVoices().find(item => item.localService === true && /^ja(?:-|$)/iu.test(item.lang));
+  if (!voice || !globalThis.SpeechSynthesisUtterance) {
+    unavailable();
+    return;
+  }
+  const utterance = new SpeechSynthesisUtterance(kanaWord);
+  utterance.voice = voice;
+  utterance.lang = voice.lang;
+  utterance.onerror = unavailable;
+  active.stopAudio = () => speech.cancel();
+  status.textContent = 'Локальный японский голос';
+  speech.speak(utterance);
 }
 
 function foundationIntro(intro) {
@@ -2390,12 +2466,13 @@ function foundationIntro(intro) {
 }
 
 function foundationUnitList(active) {
-  const { units } = active.data;
+  const { units, nextUnitId } = active.data;
   return `<p id="foundation-progress" class="foundation-progress">${foundationProgress(units, active.workspace.solved)}</p>
+    ${nextUnitId ? button(escape(foundationHref(nextUnitId)), 'Продолжить с первого незавершённого раздела') : ''}
     <ul id="foundation-units" class="foundation-units">${units.map(unit => `<li class="memory-card" data-foundation-unit="${escape(unit.id)}">
       <h2><a class="text-link" href="${escape(foundationHref(unit.id))}">${cardText(unit.title)}</a></h2>
-      <p>${cardText(unit.intro)}</p>
-      <p class="meta">${foundationProgress([unit], active.workspace.solved)}</p>
+      <p class="meta">${unit.stage === 'probe' ? 'Короткая проба' : unit.stage === 'skipped' ? 'Ряд зачтён короткой пробой' :
+        foundationProgress([unit], active.workspace.solved)}</p>
     </li>`).join('')}</ul>`;
 }
 
@@ -2436,11 +2513,11 @@ function foundationUnitContent(active) {
   const { unit, workspace } = active;
   const prefix = active.page === 'transfers' ? 'transfer' : 'foundation';
   return `<section class="foundation-lesson narrow" aria-label="Материал раздела">
-      ${foundationIntro(unit.intro)}
+      ${active.page === 'transfers' ? foundationIntro(unit.intro) : ''}
       <p id="${prefix}-unit-progress" class="foundation-progress" data-supplemental-progress>${foundationProgress([unit], workspace.solved)}</p>
-      ${unit.examples?.length ? `<div id="${prefix}-examples"><h2>Примеры</h2>${foundationExamples(unit)}</div>` : ''}
+      ${active.page === 'transfers' && unit.examples?.length ? `<div id="transfer-examples"><h2>Примеры</h2>${foundationExamples(unit)}</div>` : ''}
       ${active.page === 'transfers' && active.unitId ? '<div data-transfer-unit-review></div>' : ''}
-      ${active.limit && !active.unitId ? `<div id="${prefix}-context"></div>` : ''}
+      ${active.page === 'foundations' || active.limit && !active.unitId ? `<div id="${prefix}-context"></div>` : ''}
     </section>
     <section class="practice narrow" id="${practicePanelId(active)}" aria-label="Практика раздела"></section>`;
 }
@@ -2453,6 +2530,7 @@ function foundationsCurrent(active) {
 
 function renderFoundations(active, focus) {
   if (!foundationsCurrent(active)) return;
+  active.stopAudio?.();
   answerTimer?.close();
   answerTimer = null;
   const title = main.querySelector('[data-supplemental-title]');
@@ -2477,6 +2555,15 @@ function createFoundationRound(active) {
   const { unit, workspace } = active;
   const items = unit.exercises.filter(question => !workspace.solved.has(question.id) || workspace.attempts.get(question.id)?.pending);
   return { mode: active.page === 'transfers' ? 'transfer' : 'foundation', items, index: 0, feedback: null };
+}
+
+function foundationApi(active) {
+  return active.page === 'foundations' ? 'foundations?route=kana' : active.page;
+}
+
+function limitedFoundationQuestions(active) {
+  return active.data.units.flatMap(unit => unit.exercises).filter(question =>
+    !active.workspace.solved.has(question.id) || active.workspace.attempts.get(question.id)?.pending).slice(0, active.limit);
 }
 
 function dueTransferUnits(units, schedule, limit) {
@@ -2510,7 +2597,7 @@ async function loadFoundations(active, focus = false) {
   try {
     const profileId = await loadAppSession();
     if (!current() || profileId !== active.profileId) return;
-    const data = await request(active.page, { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]) });
+    const data = await request(foundationApi(active), { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]) });
     if (!current()) return;
     if (data?.profileId !== profileId) {
       active.error = 'Локальный профиль изменился. Откройте тренажёр ещё раз.';
@@ -2534,8 +2621,7 @@ async function loadFoundations(active, focus = false) {
     active.guidedUnits = data.units.filter(unit => unit.lessonRoute);
     const exercises = data.units.filter(unit => !unit.lessonRoute).flatMap(unit => unit.exercises);
     if (active.limit && !active.unitId && !transfer) {
-      const selected = exercises.filter(question => !active.workspace.solved.has(question.id)).slice(0, active.limit);
-      active.unit = { title: 'Кана и первые фразы', exercises: selected };
+      active.unit = { title: 'Кана и первые фразы', exercises: limitedFoundationQuestions(active) };
     } else if (transfer && active.limit && !active.unitId && exercises.length) {
       active.unit = { title: 'Отложенные проверки', exercises };
     } else active.unit = data.units.find(unit => !unit.lessonRoute && unit.id === active.unitId);
@@ -2569,24 +2655,24 @@ function foundationSummary(active) {
   const { unit, data, workspace } = active;
   const transfer = active.page === 'transfers';
   const { remaining } = foundationCounts([unit], workspace.solved);
+  const resumeHref = data.nextUnitId ? escape(foundationHref(data.nextUnitId)) : null;
   if (!transfer && active.limit && !active.unitId) {
-    const allRemaining = foundationCounts(data.units, workspace.solved).remaining;
+    const { remaining: allRemaining } = data;
     return `<h2 tabindex="-1">${unit.exercises.length ? 'Шаг занятия завершён' : 'На этот шаг заданий нет'}</h2>
-      ${unit.exercises.length ? `<p>${foundationProgress([unit], workspace.solved)}</p>` : ''}
       ${allRemaining ? `<p>Нерешённых заданий по кане и первым фразам: ${format(allRemaining)}.</p>` : ''}
       <div class="actions">
-        ${remaining ? '<button class="button primary" type="button" data-action="foundation-again">Повторить оставшиеся</button>' : ''}
+        ${resumeHref && !route.sessionBudget ? button(resumeHref, 'Продолжить') : ''}
         ${route.sessionBudget ? '' : button(foundationHref(null), 'К разделам', 'outline')}
       </div>`;
   }
-  const next = transfer ? null : data.units[data.units.indexOf(unit) + 1];
   const guided = transfer && active.limit ? active.guidedUnits : [];
   return `<h2 tabindex="-1">${transfer ? (remaining ? 'Проверка завершена' : 'Проверка пройдена') :
+    unit.stage === 'skipped' ? 'Ряд зачтён короткой пробой' :
     remaining ? 'Упражнения пройдены' : 'Раздел завершён'}</h2>
     <p>${foundationProgress([unit], workspace.solved)}</p>
     <div class="actions">
       ${remaining ? '<button class="button primary" type="button" data-action="foundation-again">Повторить оставшиеся</button>' :
-        next ? button(escape(foundationHref(next.id)), 'Следующий раздел') : ''}
+        resumeHref ? button(resumeHref, 'Следующий раздел') : ''}
       ${guided.map(item => button(escape(studyTransferLink(item.id)), cardText(item.title), 'outline')).join('')}
       ${button(foundationHref(null, active.page), transfer ? 'К отложенным проверкам' : 'К разделам', 'outline')}
     </div>`;
@@ -2594,6 +2680,7 @@ function foundationSummary(active) {
 
 function renderFoundationPractice(active, focus) {
   if (!foundationsCurrent(active) || !active.round) return;
+  active.stopAudio?.();
   answerTimer?.close();
   answerTimer = null;
   const { round, unit, workspace } = active;
@@ -2604,9 +2691,15 @@ function renderFoundationPractice(active, focus) {
   const transferReview = main.querySelector('[data-transfer-unit-review]');
   if (transferReview) transferReview.innerHTML = transferReviewNotice(unit);
   if (context) {
-    const scene = question && active.data.units.find(item => item.exercises.includes(question));
-    context.innerHTML = scene ? `<h2>${cardText(scene.title)}</h2>${foundationIntro(scene.intro)}
-      ${scene.examples?.length ? foundationExamples(scene) : ''}
+    const scene = active.unitId ? unit : question && active.data.units.find(item =>
+      item.exercises.some(({ id }) => id === question.id));
+    const proof = scene?.stage === 'probe'
+      ? '<p>Верный ответ зачтёт ряд. После ошибки откроются таблица и новое упражнение.</p>' : '';
+    context.innerHTML = scene ? `${active.unitId ? '' : `<h2>${cardText(scene.title)}</h2>`}
+      ${proof}${foundationIntro(scene.intro)}
+      ${scene.examples?.length ? active.page === 'foundations'
+        ? `<div id="foundation-examples"><h2>Примеры</h2>${foundationExamples(scene)}</div>`
+        : foundationExamples(scene) : ''}
       ${active.page === 'transfers' ? transferReviewNotice(scene) : ''}` : '';
   }
   const keepFocus = focus && (document.activeElement === document.body || practice.contains(document.activeElement));
@@ -2657,7 +2750,7 @@ async function answerFoundation(active, answer) {
   renderFoundationPractice(active);
   let focus = '#form-error';
   try {
-    const data = await request(active.page, {
+    const data = await request(foundationApi(active), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       signal: AbortSignal.timeout(8000),
@@ -2682,13 +2775,25 @@ async function answerFoundation(active, answer) {
     }
     recordSessionAnswer(sessionBudget, profileId, question.id);
     data.solvedIds.forEach(id => workspace.solved.add(id));
+    if (active.page === 'foundations') attempt.pending = null;
     if (current()) {
+      attempt.pending = null;
       active.data.attemptRevisions[question.id] = data.attemptRevision;
+      if (active.page === 'foundations') {
+        const probeUnit = active.data.units.find(unit => unit.stage === 'probe' &&
+          unit.exercises.some(({ id }) => id === question.id));
+        Object.assign(active.data, data.route);
+        const advancedUnit = probeUnit && active.data.units.find(unit => unit.id === probeUnit.id);
+        if (advancedUnit?.stage === 'study' && advancedUnit.remaining) {
+          round.items.splice(round.index + 1, 0, ...advancedUnit.exercises);
+          if (active.limit) round.items.splice(active.limit);
+          if (round.items[round.index + 1] === advancedUnit.exercises[0]) round.nextLabel = 'Изучить ряд';
+        }
+      }
       if (pending.checkVersion) {
         const scene = active.data.units.find(item => item.exercises.includes(question));
         if (scene) scene.review = data.result.status === 'review' ? { answer: pending.answer } : null;
       }
-      attempt.pending = null;
       round.feedback = data.result;
       focus = '.feedback';
     }
@@ -2717,16 +2822,21 @@ async function answerFoundation(active, answer) {
   }
 }
 
-function handleFoundationAction(action) {
+function handleFoundationAction(action, control) {
   const active = foundationsView;
   if (!active || !foundationsCurrent(active)) return;
   const { round } = active;
   if (action === 'foundation-reload') void loadFoundations(active, true);
   else if (action === 'foundation-retry-answer') void answerFoundation(active);
+  else if (action === 'foundation-audio') playFoundationAudio(active, control);
   else if (action === 'foundation-next' && round?.feedback) {
     active.workspace.attempts.delete(round.items[round.index].id);
     round.index++;
     round.feedback = null;
+    round.nextLabel = undefined;
+    if (active.page === 'foundations' && active.unitId) {
+      active.unit = active.data.units.find(unit => unit.id === active.unitId);
+    }
     renderFoundationPractice(active, 'h2');
   } else if (action === 'foundation-again') {
     active.round = createFoundationRound(active);
@@ -3360,8 +3470,10 @@ function cardEditor(screen) {
       ${cardEditorDetails(screen, details)}
       <div class="actions">
         ${screen.stale
-          ? '<button type="button" class="button primary" data-action="card-library-reload">Загрузить текущую версию</button>'
+          ? `<button type="button" class="button primary" data-action="card-library-reload">${screen.card ? 'Загрузить текущую версию' : 'Проверить профиль'}</button>`
           : '<button type="submit" class="button primary">Сохранить</button>'}
+        ${!screen.stale && screen.savedDraft ?
+          '<button type="button" class="button outline" data-action="card-library-draft">Вернуть черновик</button>' : ''}
         ${!screen.stale && reversibleCard(screen.card) ?
           '<button type="button" class="button outline" data-action="card-library-reverse">Создать обратную карточку</button>' : ''}
         <button type="button" class="button outline" data-action="card-library-cancel">Отмена</button>
@@ -3422,18 +3534,27 @@ async function loadCardLibrary(active, { append = false, focus } = {}) {
   if (!active.loaded) main.querySelector('#card-library-results').innerHTML = cardLibraryResults(active);
   try {
     const params = new URLSearchParams({ ...active.filter, offset, limit: 30 });
-    if (!active.collections) void loadCardCollections(active);
     const result = await request('cards/editor?' + params);
     if (cardLibrary !== active) return;
     if (!cardSnapshotMatchesSession(result)) await loadAppSession();
     if (cardLibrary !== active) return;
     verifyCardSnapshot(result);
     if (append && result.attemptContext !== active.context?.attemptContext) return loadCardLibrary(active, { focus: '#card-search' });
+    const refreshCollections = active.collectionContext && active.collectionContext.attemptContext !== result.attemptContext;
+    if (refreshCollections) retainCardCollectionDraft(active);
     const { cards, hasMore } = result;
     active.cards = append ? [...active.cards, ...cards] : cards;
     active.context = cardContext(result);
     active.hasMore = hasMore;
     active.loaded = true;
+    if (refreshCollections) {
+      active.collectionContext = null;
+      active.collections = null;
+      renderCardCollections(active);
+      if (await loadCardCollections(active)) return loadCardLibrary(active, { focus });
+    } else if (!active.collections) {
+      void loadCardCollections(active);
+    }
   } catch (error) {
     active.unsupported = error.status === 501;
     active.error = error.status ? error.message : 'Не удалось загрузить карточки. Попробуйте ещё раз.';
@@ -3447,17 +3568,72 @@ function renderCardCollections(active, focus) {
   if (cardLibrary !== active) return;
   const controls = main.querySelector('#card-collection-controls');
   controls.innerHTML = collectionControls(active, escape);
+  if (active.collectionContext && retainedCardCollections.has(active.collectionContext.profileId)) {
+    controls.querySelector('#card-collection-form .actions')?.insertAdjacentHTML('beforeend',
+      '<button type="button" class="button outline" data-action="card-collection-draft">Вернуть черновик подборки</button>');
+  }
   if (focus) controls.querySelector(focus)?.focus();
 }
 
 async function loadCardCollections(active) {
   try {
-    const { collections } = await request('cards/collections');
+    const result = await request('cards/collections');
+    if (cardLibrary !== active) return false;
+    if (!cardSnapshotMatchesSession(result)) await loadAppSession();
     if (cardLibrary !== active) return;
+    verifyCardSnapshot(result);
+    const { collections } = result;
+    const synchronizing = Boolean(active.collectionId);
     active.collections = collections;
-    if (!collections.some(item => item.id === active.collectionId)) active.collectionId = '';
+    active.collectionContext = cardContext(result);
+    if (synchronizing) applyCardCollectionSelection(active, collections.find(item => item.id === active.collectionId));
     renderCardCollections(active);
+    return synchronizing;
   } catch { /* The existing library and its ad hoc search are available independently. */ }
+  return false;
+}
+
+function applyCardCollectionSelection(active, collection) {
+  active.collectionId = collection?.id ?? '';
+  active.filter = collection?.filter ?? {};
+  applyCardFilter(main.querySelector('#card-search-form'), active.filter);
+}
+
+function retainCardCollectionDraft(active) {
+  const profileId = active?.collectionContext?.profileId;
+  const form = main.querySelector('#card-collection-form');
+  if (!profileId || !form) return;
+  const selected = active.collections.find(item => item.id === active.collectionId);
+  const name = form.elements.name.value.trim();
+  const filter = readCardFilter(main.querySelector('#card-search-form'));
+  const currentFilter = selected?.filter ?? {};
+  if (name === (selected?.name ?? '') &&
+      Object.keys({ ...filter, ...currentFilter }).every(key => filter[key] === currentFilter[key])) return;
+  const previous = retainedCardCollections.get(profileId);
+  const pending = active.pendingCollection ??
+    (previous?.pending?.signature === JSON.stringify([name, filter]) ? previous.pending : null);
+  if (selected || name) retainedCardCollections.set(profileId, { selection: selected?.id, name, filter, pending });
+}
+
+function restoreCardCollectionDraft(active) {
+  if (!active || active.busy || !active.collectionContext || !cardSnapshotMatchesSession(active.collectionContext)) return;
+  const { profileId } = active.collectionContext;
+  const draft = retainedCardCollections.get(profileId);
+  if (!draft) return;
+  const selected = active.collections.find(item => item.id === draft.selection);
+  if (draft.selection && !selected) {
+    active.error = 'Подборка из черновика больше недоступна.';
+    renderCardLibrary(active, '#card-library-error');
+    return;
+  }
+  retainedCardCollections.delete(profileId);
+  active.collectionId = selected?.id ?? '';
+  active.filter = draft.filter;
+  active.pendingCollection = draft.pending;
+  renderCardCollections(active, '#card-collection-name');
+  main.querySelector('#card-collection-name').value = draft.name;
+  applyCardFilter(main.querySelector('#card-search-form'), draft.filter);
+  void loadCardLibrary(active, { focus: '#card-collection-name' });
 }
 
 function chooseCardCollection(active, id) {
@@ -3467,15 +3643,14 @@ function chooseCardCollection(active, id) {
   active.pendingCollection = null;
   renderCardCollections(active, '#card-collection-select');
   if (!collection) return;
-  active.filter = collection.filter;
+  applyCardCollectionSelection(active, collection);
   active.notice = '';
   active.error = '';
-  applyCardFilter(main.querySelector('#card-search-form'), active.filter);
   void loadCardLibrary(active, { focus: '#card-collection-select' });
 }
 
 async function saveCardCollection(active, action, form) {
-  if (!active?.collections || active.busy) return;
+  if (!active?.collectionContext || active.busy) return;
   const selected = active.collections.find(item => item.id === active.collectionId);
   if (action === 'remove' && !selected) return;
   const filter = readCardFilter(main.querySelector('#card-search-form'));
@@ -3484,38 +3659,43 @@ async function saveCardCollection(active, action, form) {
     form.elements.name.focus();
     return;
   }
-  const id = selected?.id ?? active.pendingCollection?.id ?? crypto.randomUUID();
-  const data = action === 'remove' ? { action, id, revision: selected.revision }
-    : { action, id, revision: selected?.revision, name, filter };
-  active.pendingCollection = selected ? null : data;
+  const signature = JSON.stringify([name, filter]);
+  const pendingId = active.pendingCollection?.signature === signature ? active.pendingCollection.id : undefined;
+  const id = selected?.id ?? pendingId ?? crypto.randomUUID();
+  const context = active.collectionContext;
+  const data = action === 'remove' ? { ...context, action, id, revision: selected.revision }
+    : { ...context, action, id, revision: selected?.revision, name, filter };
+  active.pendingCollection = selected ? null : { id, signature };
   active.notice = '';
   active.error = '';
   setCardLibraryBusy(active);
   try {
     const { collection, removed } = await postCard('cards/collections', data);
     if (cardLibrary !== active) return;
+    verifyCardSnapshot(context);
     active.pendingCollection = null;
     if (collection) {
-      active.collectionId = collection.id;
       active.collections = selected ? active.collections.map(item => item.id === collection.id ? collection : item)
-        : [...active.collections, collection];
-      active.filter = collection.filter;
+        : [...active.collections.filter(item => item.id !== collection.id), collection];
+      applyCardCollectionSelection(active, collection);
       active.notice = 'Подборка сохранена.';
     } else {
-      active.collectionId = '';
       active.collections = active.collections.filter(item => item.id !== removed);
+      active.collectionId = '';
       active.notice = 'Подборка удалена.';
     }
     renderCardCollections(active, '#card-collection-select');
     await loadCardLibrary(active, { focus: '#card-collection-select' });
   } catch (error) {
     if (cardLibrary !== active) return;
+    active.error = error.status ? error.message : 'Не удалось сохранить изменение подборки. Попробуйте ещё раз.';
     if (error.status === 409) {
+      retainCardCollectionDraft(active);
       active.pendingCollection = null;
-      await loadCardCollections(active);
+      if (await loadCardCollections(active)) return loadCardLibrary(active, { focus: '#card-library-error' });
+      if (cardLibrary !== active) return;
     }
     active.busy = false;
-    active.error = error.status ? error.message : 'Не удалось сохранить изменение подборки. Попробуйте ещё раз.';
     renderCardLibrary(active, '#card-library-error');
   }
 }
@@ -3585,29 +3765,72 @@ function captureCardEditor(screen, form) {
   screen.detailsOpen = form.querySelector('#card-editor-details').open;
 }
 
-async function openManagedCard(active, card, early = false) {
+function retainCardEditor(active) {
+  const screen = active?.screen;
+  if (screen?.mode !== 'edit' || !screen.context?.profileId) return;
+  const form = main.querySelector('#card-editor-form');
+  if (form && !active.busy) captureCardEditor(screen, form);
+  screen.stale = true;
+  retainedCardEditors.set(screen.context.profileId, { screen, pending: active.pending });
+}
+
+async function openManagedCard(active, card, action) {
+  const reloading = action === 'reload';
+  const screen = active.screen;
+  const context = reloading ? screen.context : active.context;
+  if (reloading) captureCardEditor(screen, main.querySelector('#card-editor-form'));
   setCardLibraryBusy(active);
   active.error = '';
   active.notice = '';
-  active.pending = null;
+  if (!reloading) active.pending = null;
   let focus = '#card-editor-prompt';
   try {
-    if (early) {
-      const context = active.context;
+    if (action === 'early') {
       const { answer, details } = await postCard('cards/reveal', { ...cardIdentity(card), ...context, early: true });
       if (cardLibrary !== active) return;
       verifyCardSnapshot(context);
       active.screen = { mode: 'review', card, context, answer, details };
       focus = '#managed-card-answer';
     } else {
-      const details = await request('cards/editor?' + new URLSearchParams({ cardId: card.id }));
+      const path = card ? 'cards/editor?' + new URLSearchParams({ cardId: card.id }) : 'cards/editor?limit=1';
+      const details = await request(path);
       if (cardLibrary !== active) return;
-      active.screen = { mode: 'edit', ...details };
+      if (reloading && !cardSnapshotMatchesSession(details)) await loadAppSession();
+      if (cardLibrary !== active) return;
+      verifyCardSnapshot(details);
+      if (details.profileId !== context.profileId || (!reloading && details.attemptContext !== context.attemptContext)) {
+        verifyCardSnapshot(context);
+      }
+      if (reloading && active.pending) {
+        const { body, requestId } = active.pending;
+        try {
+          await postCard('cards/editor', { ...body, ...cardContext(details), requestId, receiptOnly: true });
+          if (cardLibrary !== active) return;
+          verifyCardSnapshot(details);
+          active.pending = null;
+          active.screen = null;
+          active.notice = editorNotices[body.action];
+          return loadCardLibrary(active, { focus: '#card-library-notice' });
+        } catch (error) {
+          if (error.status !== 409 || error.code === 'stale_session') throw error;
+          active.pending = null;
+        }
+      }
+      if (card) {
+        active.screen = { mode: 'edit', card: details.card, versions: details.versions, context: cardContext(details),
+          ...(reloading ? { savedDraft: screen.savedDraft ?? screen.draft } : {}) };
+      } else {
+        if (screen.reverseOf && screen.context.attemptContext !== details.attemptContext) screen.reverseOf.stale = true;
+        screen.context = cardContext(details);
+        screen.stale = false;
+      }
     }
   } catch (error) {
     if (cardLibrary !== active) return;
     active.error = error.status ? error.message : 'Не удалось открыть карточку. Попробуйте ещё раз.';
-    if (error.status === 409 || error.status === 404) return loadCardLibrary(active, { focus: '#card-library-error' });
+    if (!reloading && (error.status === 409 || error.status === 404)) {
+      return loadCardLibrary(active, { focus: '#card-library-error' });
+    }
     focus = '#card-library-error';
   }
   active.busy = false;
@@ -3620,32 +3843,17 @@ const editorNotices = {
 };
 
 async function saveManagedCard(active, body, review = false) {
-  if (active.screen?.fromLibrary) {
-    if (body.prompt.length > 2000) {
-      active.error = libraryPromptLimit;
-      renderCardLibrary(active, '#card-editor-prompt');
-      return;
-    }
-    const { profileId } = active.screen.fromLibrary;
-    setCardLibraryBusy(active);
-    try {
-      if (await loadAppSession() !== profileId || cardLibrary !== active) return;
-    } catch {
-      active.busy = false;
-      active.error = 'Не удалось проверить локальный профиль. Черновик остался в редакторе.';
-      renderCardLibrary(active, '#card-library-error');
-      return;
-    }
-  }
+  const context = active.screen?.context ?? active.context;
+  body = { ...context, ...body };
   const signature = JSON.stringify(body);
-  if (active.pending?.signature !== signature) active.pending = { signature, requestId: crypto.randomUUID(), rating: body.rating };
+  if (active.pending?.signature !== signature) active.pending = { signature, body, requestId: crypto.randomUUID(), rating: body.rating };
   setCardLibraryBusy(active);
   active.error = '';
   active.notice = '';
   try {
     const { card } = await postCard(review ? 'cards/review' : 'cards/editor', { ...body, requestId: active.pending.requestId });
     if (cardLibrary !== active) return;
-    if (review) verifyCardSnapshot(body);
+    verifyCardSnapshot(body);
     active.pending = null;
     active.screen = null;
     active.notice = review ? `Оценка сохранена. Следующий повтор ${cardTime(card.dueAt)}.` : editorNotices[body.action];
@@ -3655,11 +3863,17 @@ async function saveManagedCard(active, body, review = false) {
     if (cardLibrary !== active) return;
     active.error = error.status ? error.message : 'Не удалось подтвердить сохранение. Попробуйте ещё раз.';
     if (error.status === 409 || error.status === 404) {
-      active.pending = null;
-      if (active.screen?.mode === 'edit' && active.screen.card) {
+      if (active.screen?.mode === 'edit' && (active.screen.card || error.code === 'stale_session')) {
         active.screen.stale = true;
-        active.error = 'Карточка изменилась. Загрузите текущую версию перед сохранением.';
+        if (error.code === 'stale_session') {
+          await loadAppSession().catch(() => {});
+          if (cardLibrary !== active) return;
+        } else {
+          active.pending = null;
+          active.error = 'Карточка изменилась. Загрузите текущую версию перед сохранением.';
+        }
       } else {
+        active.pending = null;
         active.screen = null;
         await loadCardLibrary(active, { focus: '#card-library-error' });
         return;
@@ -3678,7 +3892,8 @@ function handleCardLibrary(control) {
   const card = active.screen?.card ?? active.cards.find(item => item.id === id);
   switch (action) {
     case 'create':
-      active.screen = { mode: 'edit' };
+      if (!active.context) break;
+      active.screen = { mode: 'edit', context: active.context };
       active.pending = null;
       active.error = '';
       active.notice = '';
@@ -3699,7 +3914,8 @@ function handleCardLibrary(control) {
       active.screen = null;
       active.pending = null;
       active.error = '';
-      renderCardLibrary(active, managedCardFocus(card));
+      if (active.loaded) renderCardLibrary(active, managedCardFocus(card));
+      else void loadCardLibrary(active, { focus: managedCardFocus(card) });
       break;
     case 'more':
       active.error = '';
@@ -3708,7 +3924,13 @@ function handleCardLibrary(control) {
     case 'open':
     case 'reload':
     case 'early':
-      void openManagedCard(active, card, action === 'early');
+      void openManagedCard(active, card, action);
+      break;
+    case 'draft':
+      if (!active.screen?.savedDraft) break;
+      active.screen.draft = active.screen.savedDraft;
+      active.screen.savedDraft = null;
+      renderCardLibrary(active, '#card-editor-prompt');
       break;
     case 'pause':
     case 'resume':
@@ -3726,7 +3948,7 @@ function handleCardLibrary(control) {
       captureCardEditor(source, main.querySelector('#card-editor-form'));
       source.historyOpen = main.querySelector('#card-text-versions')?.open;
       const { prompt, answer, direction } = source.draft;
-      active.screen = { mode: 'edit', reverseOf: source, detailsOpen: source.detailsOpen,
+      active.screen = { mode: 'edit', reverseOf: source, context: source.context, detailsOpen: source.detailsOpen,
         draft: { ...source.draft, prompt: answer, answer: prompt, direction: direction === 'ja-ru' ? 'ru-ja' : 'ja-ru' } };
       active.pending = null;
       active.error = '';
@@ -3736,7 +3958,7 @@ function handleCardLibrary(control) {
     }
     case 'rate':
       if (active.screen?.mode === 'review') {
-        void saveManagedCard(active, { ...cardIdentity(card), ...active.screen.context, rating: control.dataset.rating, early: true }, true);
+        void saveManagedCard(active, { ...cardIdentity(card), rating: control.dataset.rating, early: true }, true);
       }
       break;
   }
@@ -5594,7 +5816,7 @@ async function openLibraryDraft(active, index, selected, side) {
       paragraph: fragment.position.kind === 'docx-paragraph' ? fragment.position.index : undefined,
       edition: adaptation && { adaptationRevision: adaptation.revision, adaptationSha256: adaptation.sha256 },
     }) };
-    pendingCardDraft = { profileId: active.profileId, origin, values: {
+    pendingCardDraft = { profileId: active.profileId, attemptContext, origin, values: {
       prompt: selected.trim() ? selected : adaptation ? current.adaptation.text : current.text,
       answer: '',
       sourceLabel: librarySourceLabel(latest.source, adaptation ? `${position} · Адаптация, редакция ${adaptation.revision}` : position),
@@ -7208,7 +7430,7 @@ async function openGlossaryDraft(control) {
   control.disabled = true;
   try {
     if (await loadAppSession() !== active.profileId || glossaryView !== active || location.hash !== active.hash) return;
-    pendingCardDraft = { profileId: active.profileId, values };
+    pendingCardDraft = { profileId: active.profileId, attemptContext, values };
     location.hash = '#/cards';
   } catch {
     if (glossaryView === active) {
@@ -7570,7 +7792,8 @@ function loadAppSession() {
     }
     librarySessionDenied = false;
     if (!showNewSession && data.attemptContext === attemptContext && data.stateRevision < stateRevision) return profileId;
-    const newerAttempt = data.attemptContext !== attemptContext ||
+    const changedAttemptContext = data.attemptContext !== attemptContext;
+    const newerAttempt = changedAttemptContext ||
       !Object.entries(attemptRevisions).some(([id, revision]) => revision > (data.attemptRevisions?.[id] ?? 0));
     if (showNewSession || newerAttempt) {
       if (profileId && data.attemptContext) {
@@ -7595,6 +7818,10 @@ function loadAppSession() {
       }
     }
     if (!showNewSession && newerAttempt && route.page === 'home') applyHomeProgress(data);
+    if (profileChanged || courseChanged) {
+      retainCardEditor(cardLibrary);
+      retainCardCollectionDraft(cardLibrary);
+    }
     checkProfileChange(profileId);
     offline.profileId = profileId;
     if (showNewSession) updateNav();
@@ -7615,7 +7842,7 @@ function loadAppSession() {
           ['home', 'plan', 'today', 'progress'].includes(route.page)) {
         render(Boolean(glossaryView || annotationEditor));
       }
-    }
+    } else if (changedAttemptContext && closeTutorHybrid) render(false);
     if (profileId) registerOfflineWorker();
     return profileId;
   }).catch(async error => {
@@ -7777,6 +8004,10 @@ main.addEventListener('click', event => {
     void saveCardCollection(cardLibrary, 'remove', control.form);
     return;
   }
+  if (action === 'card-collection-draft') {
+    restoreCardCollectionDraft(cardLibrary);
+    return;
+  }
   if (action === 'skill-progress-reload' && skillProgressView) {
     void loadSkillProgress(skillProgressView);
     return;
@@ -7799,7 +8030,7 @@ main.addEventListener('click', event => {
     return;
   }
   if (action?.startsWith('foundation-')) {
-    handleFoundationAction(action);
+    handleFoundationAction(action, control);
     return;
   }
   if (action?.startsWith('learning-entry-')) {
@@ -7989,6 +8220,13 @@ main.addEventListener('pointerdown', event => {
 });
 
 document.addEventListener('keydown', event => {
+  if ((event.key === 'Enter' || event.keyCode === 229) && (event.isComposing || event.keyCode === 229) &&
+      event.target.matches('[data-kana-input]')) {
+    const input = event.target;
+    input.dataset.kanaImeKey = '';
+    setTimeout(() => delete input.dataset.kanaImeKey, 0);
+    return;
+  }
   if (event.key !== 'Tab') return;
   const selection = document.getSelection();
   if (!selection || selection.isCollapsed || selection.rangeCount !== 1) {
@@ -8103,6 +8341,7 @@ main.addEventListener('submit', async event => {
   }
   if (event.target.hasAttribute('data-supplemental-answer')) {
     event.preventDefault();
+    if (event.target.querySelector('[data-kana-ime-key]')) return;
     if (foundationsView) await answerFoundation(foundationsView, new FormData(event.target).get('answer'));
     return;
   }
@@ -8191,7 +8430,7 @@ main.addEventListener('submit', async event => {
       const { card } = active.screen;
       captureCardEditor(active.screen, event.target);
       active.screen.historyOpen = main.querySelector('#card-text-versions')?.open;
-      if (active.screen.reverseOf && active.screen.draft.prompt.length > 2000) {
+      if ((active.screen.reverseOf || active.screen.fromLibrary) && active.screen.draft.prompt.length > 2000) {
         active.error = libraryPromptLimit;
         renderCardLibrary(active, '#card-editor-prompt');
         return;

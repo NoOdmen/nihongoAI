@@ -46,6 +46,7 @@ test('Прежние банки неизменны, а текущий покры
   const kanaBank = editions.get('recovery-v24');
   const contrastBank = editions.get('recovery-v25');
   const kanaArchive = editions.get('recovery-v26');
+  const kanaOriginal = editions.get('recovery-v27');
   const orderedBanks = [...editions.values()];
   assert.equal(original.questions.size, 56);
   assert.equal(textBank.questions.size, 146);
@@ -73,9 +74,10 @@ test('Прежние банки неизменны, а текущий покры
   assert.equal(kanaBank.questions.size, 768);
   assert.equal(contrastBank.questions.size, 772);
   assert.equal(kanaArchive.questions.size, 788);
-  assert.equal(current.version, 'recovery-v27');
-  assert.equal(current.questions.size, 788);
-  assert.equal(editions.size, 27);
+  assert.equal(kanaOriginal.questions.size, 788);
+  assert.equal(current.version, 'recovery-v28');
+  assert.equal(current.questions.size, 820);
+  assert.equal(editions.size, 28);
   assert.equal(assets.size, 135);
   for (const [id, question] of original.questions) assert.deepEqual(current.questions.get(id), question);
   for (const [id, question] of textBank.questions) assert.deepEqual(current.questions.get(id), question);
@@ -195,7 +197,7 @@ test('Прежние банки неизменны, а текущий покры
   ]);
   const kanaPair = recoveryPracticeKey('n5-kana-and-input', 'kana');
   for (const key of expected) {
-    assert.equal(pairs.get(key), key === kanaPair ? 20 : contrastPairs.has(key) ? 6 : 4, key);
+    assert.equal(pairs.get(key), key === kanaPair ? 52 : contrastPairs.has(key) ? 6 : 4, key);
     if (key.endsWith(':listening')) {
       assert.ok(practice.byTopicSkill.get(key).exercise.audio);
     }
@@ -206,7 +208,8 @@ test('Прежние банки неизменны, а текущий покры
 });
 
 test('Две самостоятельные пробы на каждый из восьми похожих знаков используют раздельные ключи', () => {
-  const { current, editions, practice } = loadRecoveryEditions(knowledge, coverage, registry);
+  const { editions, practice } = loadRecoveryEditions(knowledge, coverage, registry);
+  const current = editions.get('recovery-v27');
   const archived = editions.get('recovery-v25');
   const previous = editions.get('recovery-v26');
   const topicId = 'n5-kana-and-input';

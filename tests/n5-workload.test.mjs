@@ -52,8 +52,8 @@ test('две старые пробы не закрывают парные фор
   const snapshot = at => report({
     questions: [...probes.slice(0, 2), ...forms], now: new Date(at),
     getEvidence: () => ({ evidence, reviewedIds: [], reveals: [wrongAt] }),
-    probeAvailableAt: (question, reveals, now) => question.pairedProbeId && reveals.includes(wrongAt) &&
-      now.toISOString() < availableAt ? availableAt : undefined,
+    probeEligibility: (question, evidence, reveals, now) => question.pairedProbeId && reveals.includes(wrongAt) &&
+      now.toISOString() < availableAt ? { eligible: false, availableAt } : { eligible: true },
   });
   const waiting = snapshot(Date.parse(availableAt) - 1);
   assert.equal(skill(waiting, 'grammar').status, 'check');
