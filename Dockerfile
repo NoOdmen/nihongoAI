@@ -2,7 +2,7 @@ FROM node:24-bookworm-slim AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev
-COPY server.mjs HOSTING.md RELEASE.md Caddyfile.sqlite-lan ./
+COPY server.mjs HOSTING.md RELEASE.md MINNA_RECOVERY.md SOURCES.md TESTING.md Caddyfile.sqlite-lan ./
 COPY lib/ lib/
 COPY knowledge/ knowledge/
 COPY public/ public/
