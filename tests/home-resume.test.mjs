@@ -199,7 +199,7 @@ test('После временного сбоя сессии маршрут по�
   const scope = withFunctions(['readRoute', 'preparationPage'], {
     course: undefined, location: { hash }, route: null,
     lessonTopics: new Map([['topic', { title: 'Тема', grammar: 'grammar', blocks: ['grammar'] }]]),
-    wishesTopicId: 'wishes', preparationOrigin, readSenseiBudget, escape: String, offline: {},
+    deepLessonHref: () => undefined, preparationOrigin, readSenseiBudget, escape: String, offline: {},
   });
   scope.route = scope.readRoute();
   assert.equal(scope.route.page, 'lesson-preparation');
