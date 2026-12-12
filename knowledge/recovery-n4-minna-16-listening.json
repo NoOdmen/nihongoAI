@@ -21,8 +21,8 @@
         "file": "recovery-listen-minna-16-01.mp3",
         "transcript": "駅で地図をもらって、地図を読んで、ホテルに行きます。",
         "label": "Синтезированная озвучка: VOICEVOX Nemo",
-        "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
-        "durationMs": 1
+        "sha256": "5765d3d66c7075c4b36a8410bb3f0cc752fb8b1dda33caeb86783da574152e28",
+        "durationMs": 3211
       }
     },
     {
@@ -45,8 +45,8 @@
         "file": "recovery-listen-minna-16-02.mp3",
         "transcript": "今日は弟の誕生日です。コーヒーを飲んでから、弟にケーキを買います。",
         "label": "Синтезированная озвучка: VOICEVOX Nemo",
-        "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
-        "durationMs": 1
+        "sha256": "43d737e0117e5d62c5365f44617c5fffa2c29d8ea67b2532774e47fc1afacfc6",
+        "durationMs": 5504
       }
     },
     {
@@ -70,8 +70,8 @@
         "file": "recovery-listen-minna-16-03.mp3",
         "transcript": "小さい時計です。でも、この時計は数字が大きいです。",
         "label": "Синтезированная озвучка: VOICEVOX Nemo",
-        "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
-        "durationMs": 1
+        "sha256": "1eb96bc0a25d869765569495cfe877d22114decdd8660f57cbed3dc3a13714d2",
+        "durationMs": 3701
       }
     },
     {
@@ -94,8 +94,8 @@
         "file": "recovery-listen-minna-16-04.mp3",
         "transcript": "白いテーブルは丸くて、大きいです。茶色のテーブルは丈夫で、低いです。",
         "label": "Синтезированная озвучка: VOICEVOX Nemo",
-        "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
-        "durationMs": 1
+        "sha256": "d3e8882934ff4e2ecc86a54bb3ca4a8d4d138be2c63fb0e43b8dde804284df96",
+        "durationMs": 5643
       }
     }
   ],
@@ -128,8 +128,8 @@
           "file": "recovery-listen-minna-16-05.mp3",
           "transcript": "この広場はベンチが多いです。広場で友だちに電話してから、店に行きます。店で水を買って、うちへ帰ります。",
           "label": "Синтезированная озвучка: VOICEVOX Nemo",
-          "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
-          "durationMs": 1
+          "sha256": "6b48a5b31f3fb151850aa5539490c2a5161a249191a7ddb258b9be0a144c6bce",
+          "durationMs": 6955
         }
       }
     }
