@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { cp, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -89,6 +89,49 @@ try {
   await field(desktop).fill('大学');
   await practice(desktop).getByText(saved, { exact: true }).waitFor();
 
+  // Keep the browser origin while changing the application directory and SQLite profile.
+  const secondBuild = join(workspace, 'second-release');
+  await cp(build, secondBuild, { recursive: true });
+  const port = new URL(server.url).port;
+  const restart = async (directory, profile) => {
+    await server.stop();
+    server = await launch(directory, join(workspace, profile), port);
+    await desktop.reload();
+    await practice(desktop).waitFor();
+  };
+  const notice = desktop.locator('#profile-change');
+  const memory = async () => (await (await fetch(server.url + '/api/progress/export')).json()).memory;
+  const { cards } = await (await fetch(server.url + '/api/cards')).json();
+  const card = cards.find(row => row.id === 'card-introductions-topic');
+  const review = await fetch(server.url + '/api/cards/review', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ requestId: crypto.randomUUID(), cardId: card.id, revision: card.revision,
+      contentVersion: card.contentVersion, rating: 'good' }),
+  });
+  assert.equal(review.status, 200);
+  const before = await memory();
+  assert.equal(before.reviews.length, 1);
+  const count = await attemptCount();
+  await restart(secondBuild, 'profile');
+  await assertAnswer(desktop, '大学');
+  assert.equal(await notice.count(), 0);
+  await desktop.setViewportSize({ width: 320, height: 844 });
+  await restart(secondBuild, 'other');
+  await notice.waitFor();
+  await notice.locator('summary').click();
+  await notice.getByText(/NIHONGO_DATA_DIR/u).waitFor();
+  assert.ok(await notice.evaluate(el => el.scrollWidth <= el.clientWidth));
+  assert.equal(await attemptCount(), 0);
+  await practice(desktop).getByRole('radio', { name: 'は', exact: true }).waitFor();
+  await desktop.reload();
+  await notice.waitFor();
+  await restart(build, 'profile');
+  await assertAnswer(desktop, '大学');
+  assert.equal(await notice.count(), 0);
+  assert.equal(await attemptCount(), count);
+  assert.deepEqual(await memory(), before);
+  await desktop.setViewportSize({ width: 1440, height: 844 });
+
   let mobile = await openPage(390);
   await assertAnswer(mobile, '大学');
   await mobile.context().close();
@@ -139,7 +182,7 @@ try {
   await history.getByText('Проверьте запись', { exact: true }).waitFor();
   await history.getByText('大学生です', { exact: true }).waitFor();
   assert.deepEqual(errors, []);
-  console.log('Проверены черновики на 1440, 390 и 320 px, замечание к записи без зачёта и исходный текст в прогрессе.');
+  console.log('Проверены смена профиля и возврат с FSRS, черновики на 1440, 390 и 320 px, замечание к записи без зачёта и исходный текст в прогрессе.');
 } finally {
   await browser?.close();
   await server?.stop();

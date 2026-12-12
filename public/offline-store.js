@@ -511,12 +511,17 @@ function personalLessonTransaction(profileId, mode, fallback, action) {
   });
 }
 
-export async function saveOfflinePersonalLesson(profileId, input) {
+export async function saveOfflinePersonalLesson(profileId, input, expected = null) {
   if (!isNonemptyString(profileId)) return false;
   return personalLessonTransaction(profileId, 'readwrite', false, ({ lessons, receive, reply }) => {
     const snapshot = offlineLessonSnapshot(input);
     const { id } = snapshot.lesson;
     receive(lessons.get([profileId, id]), previous => {
+      if ((previous?.snapshot.savedAt ?? null) !== (expected?.savedAt ?? null) ||
+          (previous?.snapshot.lesson.revision ?? null) !== (expected?.lesson.revision ?? null)) {
+        reply(false);
+        return;
+      }
       if (previous && Date.parse(previous.snapshot.savedAt) > Date.parse(snapshot.savedAt)) {
         reply(false);
         return;

@@ -7321,6 +7321,45 @@ function registerOfflineWorker() {
     });
 }
 
+let lastSeenProfile;
+function checkProfileChange(profileId) {
+  const key = 'nihongo.last-confirmed-profile';
+  let previous = lastSeenProfile;
+  try { previous ??= localStorage.getItem(key); } catch { /* Session-only fallback. */ }
+  const notice = document.getElementById('profile-change');
+  function remember() {
+    lastSeenProfile = profileId;
+    try { localStorage.setItem(key, profileId); } catch { /* Storage may be disabled. */ }
+  }
+  if (!profileId || !previous || previous === profileId) {
+    notice?.remove();
+    if (profileId && !previous) remember();
+    else lastSeenProfile = previous;
+    return;
+  }
+  lastSeenProfile = previous;
+  if (notice && offline.profileId === profileId) return;
+  notice?.remove();
+  const panel = document.createElement('aside');
+  panel.id = 'profile-change';
+  panel.className = 'container';
+  panel.setAttribute('role', 'alert');
+  panel.innerHTML = '<strong>По этому адресу открыт другой профиль.</strong>' +
+    '<p>Здесь своя история занятий. Если вы обновили приложение, проверьте папку данных перед продолжением.</p>' +
+    '<details><summary>Как вернуться к прежнему профилю</summary>' +
+    '<p>Остановите сервер. В PowerShell укажите полный путь к прежней папке с базами, обычно это .local в старой сборке. Затем запустите сервер и обновите страницу.</p>' +
+    '<code>$env:NIHONGO_DATA_DIR = &quot;C:\\путь\\к\\старой\\.local&quot;</code><br><code>node server.mjs</code>' +
+    '<p>Если сервер на другом устройстве, попросите его владельца проверить папку данных.</p></details>' +
+    '<button type="button" class="button outline">Продолжить в этом профиле</button>';
+  panel.querySelector('button').onclick = () => {
+    if (offline.profileId !== profileId) return;
+    remember();
+    panel.remove();
+    main.focus();
+  };
+  main.before(panel);
+}
+
 function loadAppSession() {
   const entryGeneration = learningEntryGeneration;
   if (!sessionRequest) sessionRequest = request('session', { signal: AbortSignal.timeout(6000) }).then(async data => {
@@ -7355,6 +7394,7 @@ function loadAppSession() {
         offline.events = [];
       }
     }
+    checkProfileChange(profileId);
     offline.profileId = profileId;
     if (showNewSession) updateNav();
     syncConversationDraftProfile(profileId);

@@ -375,9 +375,16 @@ export function mountPersonalLessons(root, { profileId, id, revision, invalid, r
     try {
       const manifest = await manifestFor(selectedRevision);
       if (!current()) return;
-      const saved = await saveOfflinePersonalLesson(profileId, { ...manifest, savedAt: new Date().toISOString() });
+      const previous = await loadOfflinePersonalLesson(profileId, id);
+      if (!current()) return;
+      if (previous && previous.lesson.revision !== selectedRevision &&
+          !window.confirm(`Для офлайна сохранена редакция ${previous.lesson.revision}. Заменить её на редакцию ${selectedRevision}? На сервере останутся обе редакции.`)) {
+        offlineNotice = 'Замена отменена.';
+        return;
+      }
+      const saved = await saveOfflinePersonalLesson(profileId, { ...manifest, savedAt: new Date().toISOString() }, previous);
       if (current()) offlineNotice = saved ? `Редакция ${selectedRevision} сохранена для офлайна.`
-        : 'Не удалось подтвердить сохранение. Проверьте локальный профиль и повторите.';
+        : 'Копия или профиль могли измениться в другой вкладке. Проверьте сохранённую редакцию и повторите.';
     } catch (reason) {
       if (current()) {
         offlineNotice = '';

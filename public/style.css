@@ -1080,3 +1080,15 @@ textarea#lesson-route-answer { resize: vertical; }
   }
   #content, .footer { grid-column: 2; }
 }
+
+#profile-change {
+  flex: none;
+  padding: 1rem;
+  margin-top: 1rem;
+  background: var(--surface);
+  border: 2px solid currentColor;
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+#profile-change summary { cursor: pointer; }
+#profile-change button { margin-top: .75rem; }

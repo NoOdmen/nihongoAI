@@ -63,10 +63,42 @@ try {
   const page = browser.pages()[0];
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
+  const other = await browser.newPage();
+  await other.goto(server.url + `/#/library/personal-lessons/${id}?revision=2`);
+  await other.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
+  await other.reload();
+  await button(other, 'Сохранить для офлайна').click();
+  await other.getByText('Редакция 2 сохранена для офлайна.', { exact: true }).waitFor();
   await page.goto(server.url + `/#/library/personal-lessons/${id}?revision=1`);
   await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
   await page.getByText('Мой сохранённый текст.', { exact: true }).waitFor();
-  await button(page, 'Сохранить для офлайна').click();
+  const readCopy = () => page.evaluate(async ({ profileId, id }) =>
+    (await import('/offline-store.js')).loadOfflinePersonalLesson(profileId, id), { profileId, id });
+  const initial = await readCopy();
+  assert.equal(initial.lesson.revision, 2);
+  const replace = async accept => {
+    const prompt = page.waitForEvent('dialog');
+    const click = button(page, 'Сохранить для офлайна').click();
+    const dialog = await prompt;
+    const message = dialog.message();
+    await (accept ? dialog.accept() : dialog.dismiss());
+    await click;
+    assert.match(message, /редакция 2.*редакцию 1/u);
+  };
+  await replace(false);
+  await page.getByText('Замена отменена.', { exact: true }).waitFor();
+  assert.deepEqual(await readCopy(), initial);
+  await button(other, 'Сохранить для офлайна').click();
+  for (let retry = 0; retry < 100 && (await readCopy()).savedAt === initial.savedAt; retry++) {
+    await new Promise(resolve => setTimeout(resolve, 50));
+  }
+  assert.notEqual((await readCopy()).savedAt, initial.savedAt);
+  assert.equal(await page.evaluate(async ({ profileId, initial }) =>
+    (await import('/offline-store.js')).saveOfflinePersonalLesson(profileId,
+      { ...initial, savedAt: new Date().toISOString() }, initial), { profileId, initial }), false);
+  await other.close();
+  await replace(true);
+  await page.getByText('Редакция 1 сохранена для офлайна.', { exact: true }).waitFor();
   await page.waitForFunction(async ({ profileId, id }) => Boolean(await (await import('/offline-store.js')).loadOfflinePersonalLesson(profileId, id)), { profileId, id });
   const saved = await page.evaluate(async ({ profileId, id }) => (await import('/offline-store.js')).loadOfflinePersonalLesson(profileId, id), { profileId, id });
   assert.equal(saved.lesson.revision, 1);

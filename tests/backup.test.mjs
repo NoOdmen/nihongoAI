@@ -410,3 +410,82 @@ test('снимок без SHA-256, повреждённая или несовм�
     await rm(workspace, { recursive: true, force: true, maxRetries: 3 });
   }
 });
+
+test('Единый комплект сохраняет FSRS, попытки, обе редакции Киото, заметку и доступный фрагмент', async t => {
+  const { openKnowledgeStore } = await import('../lib/knowledge-store.mjs');
+  const { extractSource } = await import('../lib/knowledge-extract.mjs');
+  const dir = await mkdtemp(join(tmpdir(), 'nihongo-complete-'));
+  let server, recovered;
+  t.after(async () => {
+    await Promise.all([server?.stop(), recovered?.stop()]);
+    await rm(dir, { recursive: true, force: true, maxRetries: 3 });
+  });
+  const profile = join(dir, 'profile');
+  const snapshot = join(dir, 'snapshot');
+  const restored = join(dir, 'restored');
+  server = await launch(root, profile);
+  await submit(server.url, 'introductions-topic', 'lesson', 'は');
+  const cards = async url => (await (await fetch(url + '/api/cards')).json()).cards;
+  const card = (await cards(server.url)).find(row => row.id === 'card-introductions-topic');
+  const rating = await fetch(server.url + '/api/cards/review', { method: 'POST',
+    headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ requestId: randomUUID(),
+      cardId: card.id, revision: card.revision, contentVersion: card.contentVersion, rating: 'good' }) });
+  assert.equal(rating.status, 200);
+  const expectedCards = await cards(server.url);
+  const store = openKnowledgeStore(join(profile, 'knowledge.sqlite'));
+  const text = '京都に行きます。';
+  const bytes = Buffer.from(text);
+  const id = randomUUID();
+  let note, sourceId;
+  try {
+    ({ sourceId } = store.stage({ format: 'txt', displayName: 'Киото.txt', bytes,
+      sha256: createHash('sha256').update(bytes).digest('hex') }));
+    assert.ok(store.finish(store.claim(), extractSource('txt', bytes)));
+    const { reviewToken, fragments: [first] } = store.inspect(sourceId);
+    store.review({ sourceId, reviewToken, evidence: 'Авторский тестовый текст.' });
+    const target = { sourceId, fragmentSha256: first.sha256, position: first.position };
+    note = store.saveAnnotation({ ...target, kind: 'note', revision: 0, text: 'Поездка', requestId: randomUUID() }, new Date());
+    for (const revision of [0, 1]) {
+      const result = store.savePersonalLesson({ id, revision, requestId: randomUUID(), title: 'Киото',
+        text: 'Вариант ' + revision, references: [{ ...target, kind: 'original' }], archived: false });
+      assert.equal(result.status, 'ok');
+    }
+  } finally { store.close(); }
+  const saved = runProgress(profile, ['backup-all', snapshot]);
+  assert.equal(saved.status, 0, saved.stderr);
+  assert.match(saved.stdout, /progress.sqlite .*схема \d+.*\nknowledge.sqlite .*схема \d+/u);
+  const restore = () => runProgress(profile, ['restore-all', snapshot, restored]);
+  const manifest = join(snapshot, 'profile-backup.json');
+  const original = JSON.parse(await readFile(manifest, 'utf8'));
+  const changed = structuredClone(original);
+  changed.parts[1].schema++;
+  await writeFile(manifest, JSON.stringify(changed));
+  assert.equal(restore().status, 1);
+  await writeFile(manifest, JSON.stringify(original));
+  const knowledge = join(snapshot, 'knowledge.sqlite');
+  const data = await readFile(knowledge);
+  await rm(knowledge);
+  assert.match(restore().stderr, /Найдено — progress.sqlite.*Отсутствует — knowledge.sqlite/u);
+  await writeFile(knowledge, 'broken');
+  assert.match(restore().stderr, /SHA-256/u);
+  assert.ok(!(await readdir(dir)).includes('restored'));
+  await writeFile(knowledge, data);
+  const result = restore();
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(restore().stderr, /новый каталог/u);
+  assert.equal(runProgress(profile, ['restore-all', snapshot, profile]).status, 1);
+  assert.deepEqual(await readFile(knowledge), data);
+  recovered = await launch(root, restored);
+  assert.deepEqual(readAttempts(restored), readAttempts(profile));
+  assert.deepEqual(await cards(recovered.url), expectedCards);
+  const library = openKnowledgeStore(join(restored, 'knowledge.sqlite'));
+  try {
+    assert.equal(library.annotation(note.id).annotation.text, 'Поездка');
+    for (const revision of [1, 2]) {
+      const { lesson } = library.personalLesson(id, { revision });
+      assert.equal(lesson.text, 'Вариант ' + (revision - 1));
+      assert.equal(lesson.references[0].available, true);
+      assert.equal(library.libraryPage(lesson.references[0].sourceId).fragments[0].text, text);
+    }
+  } finally { library.close(); }
+});

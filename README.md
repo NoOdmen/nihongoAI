@@ -53,7 +53,7 @@ npm.cmd test
 npm.cmd run build
 ```
 
-Из папки `dist` запустите `node server.mjs`. Резервная копия создаётся командой `node scripts/progress.mjs backup <новый каталог>`, в том числе при работающем сервере. Команда восстановления и инструкции по отдельному профилю — в [RELEASE.md](RELEASE.md). На macOS и Linux используется команда `npm`.
+Из папки `dist` запустите `node server.mjs`. Для общего резерва истории и библиотеки SQLite выполните `node scripts/progress.mjs backup-all <новый каталог>`. Команда восстановления и инструкции по отдельному профилю — в [RELEASE.md](RELEASE.md). На macOS и Linux используется команда `npm`.
 
 `npm.cmd run verify` запускает тесты и проверяет сборку во временной папке.
 
