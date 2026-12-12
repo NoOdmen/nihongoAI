@@ -373,6 +373,34 @@
       ]
     },
     {
+      "id": "n4-requests-help-and-actions",
+      "level": "N4",
+      "title": "Просьба, помощь и действие сейчас",
+      "lessonId": null,
+      "prerequisites": ["n5-time-and-polite-verbs", "n5-actions-and-invitations"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
+      "id": "n4-permission-and-state",
+      "level": "N4",
+      "title": "Разрешение, запрет и состояние",
+      "lessonId": null,
+      "prerequisites": ["n4-requests-help-and-actions"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
       "id": "n3-cause-and-result",
       "level": "N3",
       "title": "Связки причины и результата",
