@@ -206,6 +206,7 @@ const staticFiles = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
   ['/app.js', ['app.js', 'text/javascript; charset=utf-8']],
   ['/tutor-hybrid.js', ['tutor-hybrid.js', 'text/javascript; charset=utf-8']],
+  ['/particle-practice.js', ['particle-practice.js', 'text/javascript; charset=utf-8']],
   ['/card-format.js', ['card-format.js', 'text/javascript; charset=utf-8']],
   ['/card-collection-view.js', ['card-collection-view.js', 'text/javascript; charset=utf-8']],
   ['/lesson-route.js', ['lesson-route.js', 'text/javascript; charset=utf-8']],
@@ -827,11 +828,29 @@ function planFromState(state, minutes, mode, reviewOnly) {
   const beginnerFoundations = remainingBeginnerFoundations(entry, state);
   const selected = !reviewOnly && entry?.target ? selectedRecoveryStep(entry) : undefined;
   const continuation = reviewOnly || selected ? undefined : activeRecoveryCourseStep(state, entry);
-  const recommendation = selected ?? (continuation || entry?.path === 'returning'
+  const ordinary = selected ?? (continuation || entry?.path === 'returning'
     ? nextRecoveryStep(entry?.previousLevel, continuation) : undefined);
+  const contrast = !reviewOnly && progress.particlePractice?.getView(new Date());
+  const pendingContrast = contrast && contrast.step !== 'unavailable' &&
+    (contrast.step !== 'complete' || contrast.actions.includes('start'));
+  const ready = pendingContrast && contrast.step !== 'paused' &&
+    (contrast.step !== 'waiting' || contrast.actions.includes('start-transfer'));
+  const prioritize = ready && !selected && ordinary?.action !== 'resume' && ordinary?.purpose !== n4EntryPurpose;
+  const recommendation = prioritize ? {
+    kind: 'particle-practice', action: contrast.actions.includes('start') ? 'start' : 'resume',
+    title: 'Где что-то есть и где что-то делают',
+    reason: contrast.actions.includes('start-transfer') ? 'Прошло три дня. Попробуйте применить に и で в новой ситуации.' :
+      'В разных заданиях возникла одна и та же ошибка. Сравните частицы に и で.',
+  } : ordinary;
   const entryNotice = recommendation?.kind === 'entry-check-exhausted' ? recommendation : undefined;
-  return buildStudyPlan({ course, state, memory: progress.cardStudyQueue?.() ?? null, minutes, mode, transfers, beginnerFoundations,
+  const plan = buildStudyPlan({ course, state, memory: progress.cardStudyQueue?.() ?? null, minutes, mode, transfers, beginnerFoundations,
     recoveryStep: entryNotice ? undefined : recommendation, entryNotice, reviewOnly, guidedLessonIds: [...lessonRoutes.keys()] });
+  if (pendingContrast && !plan.steps.some(step => step.kind === 'particle-practice') &&
+      plan.nextRecovery?.kind !== 'particle-practice') {
+    plan.optionalContrast = { kind: 'particle-practice', paused: contrast.step === 'paused',
+      waiting: contrast.step === 'waiting' && !ready };
+  }
+  return plan;
 }
 
 function recoveryCourseRoute(topic, writtenOnly = false) {

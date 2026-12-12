@@ -208,6 +208,9 @@ function validatePlan(data, budget, course) {
   }
   const nextTitle = course.lessons.find(lesson => lesson.id === nextLesson?.id)?.title;
   return { duration, minutes, steps, ending, nextAt, review, heavyQueue, nextTitle,
+    ...(data.optionalContrast?.kind === 'particle-practice' && {
+      optionalContrast: { waiting: data.optionalContrast.waiting === true },
+    }),
     durations: availableDurations.filter(value => durations.includes(value)) };
 }
 
@@ -246,8 +249,12 @@ export function mountSenseiSession(root, { profileId, budget, request, escape, c
       const item = first?.limit ? first.minutes / first.limit : 0;
       const nextHref = action ? withSenseiBudget(action.href, { ...budget, duration, remaining: minutes,
         step: crypto.randomUUID(), cost: first.minutes, item }) : null;
+      const contrastHref = plan.optionalContrast && withSenseiBudget('#/particle-practice', {
+        ...budget, duration, remaining: minutes, step: crypto.randomUUID(), cost: 2, item: 0 });
       root.innerHTML = `<section class="sensei-workspace-panel" aria-labelledby="sensei-session-duration-title">
         <h2 id="sensei-session-duration-title">Время на занятие</h2>
+        ${contrastHref ? `<p><a class="text-link" href="${escape(contrastHref)}">${plan.optionalContrast.waiting
+          ? 'Когда откроется проверка に и で' : 'Вернуться к практике に и で'}</a></p>` : ''}
         <div class="plan-durations" role="group" aria-labelledby="sensei-session-duration-title">
           ${durations.map(value => `<a class="button ${value === duration ? 'primary' : 'outline'}"
             data-sensei-duration="${value}" href="${escape(senseiSessionHref({ duration: value, remaining: null, reviewOnly: budget.reviewOnly }))}"

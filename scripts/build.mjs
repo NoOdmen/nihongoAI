@@ -72,7 +72,7 @@ const files = [
   'scripts/anki_archive.py', 'scripts/anki_collection.py',
   'scripts/anki_media.py', 'scripts/anki_proto.py', 'scripts/anki-zstd.mjs',
   'public/index.html', 'public/style.css', 'public/app.js', 'public/mark.svg', 'public/course.json',
-  'public/tutor-hybrid.js',
+  'public/tutor-hybrid.js', 'public/particle-practice.js',
   'public/offline-store.js', 'public/personal-lessons.js', 'public/lesson-route.js', 'public/answer-draft.js', 'public/answer-assessment.js', 'public/study-focus.js', 'public/recovery.js',
   'public/library-reading-guide.js',
   'public/answer-timer.js', 'public/card-format.js', 'public/card-collection-view.js',
