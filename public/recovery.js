@@ -2,6 +2,7 @@ import { createRecoveryPlaybackMeasure, mountRecoveryAudio, recoveryAudioTranscr
 import { assessmentDetails } from './answer-assessment.js';
 import { mountRecoverySpeaking } from './sensei-voice.js';
 import { mountAnswerTimer } from './answer-timer.js';
+import { wishesLink, wishesTopicId } from './wishes.js';
 
 const levels = ['N5', 'N4', 'N3', 'N2', 'N1'];
 const timestamp = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium', timeStyle: 'short' });
@@ -71,7 +72,12 @@ export function mountRecovery(root, { skillId, preferredLevel, preferredTopic, p
   }
 
   function listSkills({ skills, voice }) {
-    return `<p class="subheading">Выберите навык для короткой проверки. Сложность подбирается для каждого навыка отдельно.</p>
+    return `<section class="lesson-route-panel wishes-recovery-entry" aria-labelledby="wishes-entry-title">
+        <h2 id="wishes-entry-title">Желания и цель движения</h2>
+        <p>Потренируйте, как сказать, чего хочется и зачем вы куда-то идёте.</p>
+        <div class="actions">${wishesLink('primary')}</div>
+      </section>
+      <p class="subheading">Выберите навык для короткой проверки. Сложность подбирается для каждого навыка отдельно.</p>
       <ul class="recovery-skills">${skills.map(skill => `<li class="memory-card">
         <h2>${skill.levels.length
           ? `<a class="text-link" href="#/recovery/${encodeURIComponent(skill.id)}">${escape(skill.title)}</a>`
@@ -277,6 +283,8 @@ export function mountRecovery(root, { skillId, preferredLevel, preferredTopic, p
         ${['question', 'feedback'].includes(data.step) && data.target && data.target.id !== data.targetTopic?.id
           ? `<p class="meta">После текущей проверки можно выбрать тему «${escape(data.target.title)}».</p>` : ''}
         ${panel}
+        ${[data.targetTopic?.id, data.target?.id, data.result?.targetTopic?.id].includes(wishesTopicId) && ['intro', 'complete', 'feedback'].includes(data.step)
+          ? `<div class="actions">${wishesLink()}</div>` : ''}
         ${data.uncoveredLevels?.length && ['intro', 'complete'].includes(data.step)
           ? `<p class="meta">Задания ещё готовятся для ${escape(data.uncoveredLevels.join(', '))}.</p>` : ''}
       </section>

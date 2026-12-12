@@ -1,0 +1,342 @@
+import { nextStudyDate } from './sensei-session.js';
+
+export const wishesTopicId = 'n5-wishes-and-purpose';
+const wishesHref = '#/wishes';
+const version = 'wishes-v1';
+const steps = ['intro', 'question', 'feedback', 'summary'];
+const labels = {
+  start: 'Начать', answer: 'Проверить', reveal: 'Сравнить с образцом', next: 'Дальше',
+  more: 'Хочу ещё практики', easy: 'Мне слишком легко', help: 'Я не понял',
+  test: 'Итоговая проверка', delayed: 'Проверить через время', skip: 'Пропустить', review: 'Повторить',
+};
+const planLabels = {
+  start: 'Открыть углублённую практику', resume: 'Продолжить практику по теме',
+  delayed: 'Открыть повторную проверку', more: 'Ещё задания по теме', review: 'Повторить знакомые ситуации',
+};
+const sections = {
+  intro: 'Введение', grammar: 'Грамматика', vocabulary: 'Лексика', translation: 'Перевод',
+  composition: 'Составление фраз', reading: 'Чтение', listening: 'Аудирование', speaking: 'Говорение',
+  final: 'Итоговая проверка', delayed: 'Повторная проверка',
+};
+const feedbackLabels = {
+  correct: 'Верно', incorrect: 'Разберём ответ', review: 'Нужно сверить ответ',
+  self: 'Образец для самопроверки', skipped: 'Задание пропущено',
+};
+const listeningPath = /^\/audio\/wishes-listening-[a-z0-9-]+\.mp3$/u;
+const changed = 'Занятие обновилось. Проверьте текущий шаг перед ответом.';
+const japaneseLang = value => /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(value) &&
+  !/\p{Script=Cyrillic}/u.test(value) ? ' lang="ja"' : '';
+
+export function wishesLink(style = 'outline') {
+  return `<a class="button ${style}" href="${wishesHref}">Углублённая практика по теме</a>`;
+}
+
+export function wishesPlanPanel(plan, escape) {
+  if (!Object.hasOwn(planLabels, plan?.action) || typeof plan.title !== 'string' || typeof plan.description !== 'string') return '';
+  const style = ['resume', 'delayed'].includes(plan.action) ? 'primary' : 'outline';
+  return `<section class="wishes-plan" aria-labelledby="wishes-plan-title">
+    <h2 id="wishes-plan-title">${escape(plan.title)}</h2>
+    <p>${escape(plan.description)}</p>
+    <a class="button ${style}" href="${wishesHref}">${planLabels[plan.action]}</a>
+  </section>`;
+}
+
+function validView(data) {
+  const { question, stats } = data ?? {};
+  return data?.version === version && Number.isSafeInteger(data.revision) && data.revision >= 0 &&
+    typeof data.title === 'string' && typeof data.description === 'string' &&
+    steps.includes(data.step) && Array.isArray(data.actions) &&
+    ['unique', 'answered', 'independent', 'correct', 'total'].every(key => Number.isSafeInteger(stats?.[key]) && stats[key] >= 0) &&
+    typeof stats.passed === 'boolean' && typeof stats.mastered === 'boolean' &&
+    (data.step !== 'question' || question) &&
+    (!question || typeof question.id === 'string' && typeof question.prompt === 'string' &&
+      ['choice', 'input', 'speak'].includes(question.kind) &&
+      (question.kind !== 'choice' || Array.isArray(question.options) && question.options.every(option => typeof option === 'string'))) &&
+    (data.step !== 'feedback' || Object.hasOwn(feedbackLabels, data.feedback?.status));
+}
+
+export function mountWishes(root, { profileId, sessionContext, refreshSession, request, escape }) {
+  const lifetime = new AbortController();
+  const { signal } = lifetime;
+  const current = () => !signal.aborted && root.isConnected;
+  const requestSignal = () => AbortSignal.any([signal, AbortSignal.timeout(10000)]);
+  let view, pending, loadedSessionContext;
+  let draft = '';
+  let error = '';
+  let notice = '';
+  let busy = false;
+  let heard = false;
+  let audioPlayback;
+
+  function actionButtons(actions, listening) {
+    return `<div class="actions wishes-actions">${actions.map((action, index) => {
+      const submit = action === 'answer';
+      const gated = submit && listening && !heard;
+      return `<button type="${submit ? 'submit' : 'button'}" class="button ${index === 0 ? 'primary' : 'outline'}"
+        data-wishes-action="${action}"${busy || pending || gated ? ' disabled' : ''}>${labels[action]}</button>`;
+    }).join('')}</div>`;
+  }
+
+  function questionContent(question) {
+    const { ja, prompt, audio, skillId, kind } = question;
+    const availableAudio = listeningPath.test(audio?.url ?? '');
+    const listening = skillId === 'listening' || question.section === 'listening' || Boolean(audio);
+    const hideJa = listening && (view.step === 'question' || view.feedback?.status === 'skipped');
+    return `<div class="wishes-question">
+      <p id="wishes-prompt" tabindex="-1">${escape(prompt)}</p>
+      ${!hideJa && ja && (view.step !== 'feedback' || ja !== view.feedback.transcript)
+        ? `<p class="prompt-ja wishes-ja" lang="ja">${escape(ja)}</p>` : ''}
+      ${availableAudio ? `<figure class="wishes-audio">
+        <figcaption>${escape(audio.label || 'Японская речь')}</figcaption>
+        <audio controls preload="none" src="${escape(audio.url)}" aria-label="Запись на японском"></audio>
+        <div data-wishes-audio-status role="status">${view.step === 'question'
+          ? heard ? 'Запись прослушана.' : 'Прослушайте запись до конца.' : ''}</div>
+      </figure>` : listening ? audioError() : ''}
+      ${kind === 'speak' && view.step === 'question' && !view.notice
+        ? '<p class="meta">Произнесите ответ вслух и сравните с образцом. Это самостоятельная сверка без записи голоса.</p>' : ''}
+    </div>`;
+  }
+
+  function audioError() {
+    return `<p>Запись недоступна.${view.actions.includes('skip') ? ' Этот вопрос можно пропустить.' : ''}
+      <a class="text-link" href="#/recovery/reading?level=N5&amp;topic=${wishesTopicId}">Перейти к чтению по теме</a></p>`;
+  }
+
+  function answerFields({ kind, options }) {
+    if (kind === 'choice') return `<fieldset class="lesson-route-fields wishes-choices"${busy || pending ? ' disabled' : ''}>
+      <legend>Выберите ответ</legend>
+      ${options.map(option => `<label><input type="radio" name="answer" required value="${escape(option)}"${option === draft ? ' checked' : ''}>
+        <span${japaneseLang(option)}>${escape(option)}</span></label>`).join('')}
+    </fieldset>`;
+    return `<label class="wishes-answer">Ответ по-японски
+      <textarea name="answer" rows="3" maxlength="240" required lang="ja" spellcheck="false"${busy || pending ? ' disabled' : ''}>${escape(draft)}</textarea>
+    </label>`;
+  }
+
+  function helpContent(help) {
+    return `<aside class="lesson-route-hint wishes-help" tabindex="-1" aria-labelledby="wishes-help-title">
+      <h3 id="wishes-help-title">${view.step === 'feedback' ? 'Разбор формы' : 'Подсказка'}</h3>
+      <p>${escape(help.text)}</p>
+      ${help.example ? `<p class="prompt-ja wishes-ja" lang="ja">${escape(help.example)}</p>` : ''}
+      ${help.translation ? `<p>${escape(help.translation)}</p>` : ''}
+    </aside>`;
+  }
+
+  function feedbackContent(feedback) {
+    const showAnswer = feedback.status !== 'skipped';
+    return `<div class="feedback${feedback.status === 'incorrect' ? ' incorrect' : ''}">
+      <h3 tabindex="-1">${feedbackLabels[feedback.status]}</h3>
+      ${showAnswer && feedback.expected
+        ? `<p class="prompt-ja wishes-ja"${japaneseLang(feedback.expected)}>${escape(feedback.expected)}</p>` : ''}
+      ${feedback.explanation ? `<p>${escape(feedback.explanation)}</p>` : ''}
+      ${showAnswer && feedback.transcript
+        ? `<p>Расшифровка</p><p class="prompt-ja wishes-ja" lang="ja">${escape(feedback.transcript)}</p>` : ''}
+    </div>`;
+  }
+
+  function summary({ stats, dueAt }) {
+    const due = nextStudyDate(dueAt);
+    return `<dl class="wishes-summary">
+      <div><dt>Разных заданий за всё время</dt><dd>${stats.unique}</dd></div>
+      <div><dt>Верно без подсказки</dt><dd>${stats.correct} из ${stats.independent} оценённых ответов</dd></div>
+      <div><dt>Практика по теме</dt><dd>${stats.passed ? 'Пройдена' : 'Пока не пройдена'}</dd></div>
+      ${typeof stats.finalPassed === 'boolean' ? `<div><dt>Итоговая проверка</dt>
+        <dd>${stats.finalPassed ? 'Пройдена' : 'Пока не пройдена'}</dd></div>` : ''}
+      <div><dt>Удержание трёх конструкций</dt><dd>${stats.mastered ? 'Подтверждено в итоговой и повторной письменной проверке'
+        : 'Пока не подтверждено'}</dd></div>
+    </dl>
+    <p class="meta">Аудирование проверяется отдельно. Устные задания здесь служат для самопроверки.</p>
+    ${due ? `<p>Повторная проверка доступна с <time datetime="${escape(dueAt)}">${escape(due)}</time>.</p>` : ''}`;
+  }
+
+  function corrections(rows) {
+    const reviewed = Array.isArray(rows) ? rows.filter(row => ['incorrect', 'review'].includes(row?.status)) : [];
+    if (!reviewed.length) return '';
+    return `<details class="wishes-corrections">
+      <summary>Разобрать ответы (${reviewed.length})</summary>
+      <ol>${reviewed.map(row => `<li>
+        <p><strong>${feedbackLabels[row.status]}</strong></p>
+        <p>${escape(row.prompt)}</p>
+        ${row.ja ? `<p class="wishes-ja" lang="ja">${escape(row.ja)}</p>` : ''}
+        ${row.expected ? `<p>Образец ответа</p>
+          <p class="wishes-ja"${japaneseLang(row.expected)}>${escape(row.expected)}</p>` : ''}
+        ${row.explanation ? `<p>${escape(row.explanation)}</p>` : ''}
+      </li>`).join('')}</ol>
+    </details>`;
+  }
+
+  function render(focus) {
+    audioPlayback?.();
+    const { question, feedback, notice: serverNotice, help, description, step, actions = [] } = view ?? {};
+    const section = Object.hasOwn(sections, question?.section) ? sections[question.section] : 'Задание';
+    const heading = { intro: 'Перед началом', question: section, feedback: 'Разбор ответа', summary: 'Итоги практики' };
+    const header = view ? `<h2 tabindex="-1">${heading[step]}</h2><p>${escape(description)}</p>` : '';
+    const actionList = actions.filter(action => Object.hasOwn(labels, action));
+    const hasAnswer = step === 'question' && question.kind !== 'speak' && actionList.includes('answer');
+    const buttons = actionButtons(hasAnswer ? actionList : actionList.filter(action => action !== 'answer'),
+      question?.skillId === 'listening' || question?.section === 'listening' || Boolean(question?.audio));
+    root.setAttribute('aria-busy', String(busy));
+    root.innerHTML = `${header}
+      ${question && ['question', 'feedback'].includes(step) ? questionContent(question) : ''}
+      ${step === 'feedback' ? feedbackContent(feedback) : ''}
+      ${step === 'summary' ? summary(view) : ''}
+      ${help && ['question', 'feedback'].includes(step) ? helpContent(help) : ''}
+      ${serverNotice ? `<p class="meta">${escape(serverNotice)}</p>` : ''}
+      ${hasAnswer ? `<form data-wishes-answer aria-describedby="wishes-prompt">${answerFields(question)}${buttons}</form>` : buttons}
+      ${step === 'summary' ? corrections(view.corrections) : ''}
+      ${busy ? `<p role="status">${view ? 'Сохраняем действие…' : 'Загружаем занятие…'}</p>` : ''}
+      ${notice ? `<p role="status" tabindex="-1">${escape(notice)}</p>` : ''}
+      ${error ? `<p class="form-error" role="alert" tabindex="-1">${escape(error)}</p>` : ''}
+      ${!profileId ? '<p>Подключитесь к локальному серверу, чтобы открыть занятие.</p>' : ''}
+      <div class="actions wishes-exit">
+        ${!busy && pending ? '<button class="button primary" type="button" data-wishes-action="retry">Повторить отправку</button>' : ''}
+        ${!busy && !pending && profileId && !view
+          ? '<button class="button primary" type="button" data-wishes-action="reload">Загрузить ещё раз</button>' : ''}
+        <a class="button outline" href="#/today">${step === 'summary' ? 'Вернуться к курсу' : 'К дневному плану'}</a>
+      </div>`;
+    const media = root.querySelector('audio');
+    if (media) {
+      const events = new AbortController();
+      audioPlayback = () => {
+        events.abort();
+        media.pause();
+        audioPlayback = undefined;
+      };
+      const status = root.querySelector('[data-wishes-audio-status]');
+      media.addEventListener('ended', () => {
+        if (!current() || !root.contains(media) || step !== 'question') return;
+        heard = true;
+        status.textContent = 'Запись прослушана.';
+        const submit = root.querySelector('[data-wishes-action="answer"]');
+        if (submit && !busy && !pending) submit.disabled = false;
+      }, { signal: events.signal });
+      media.addEventListener('error', () => {
+        if (current() && root.contains(media)) status.innerHTML = audioError();
+      }, { signal: events.signal });
+    }
+    if (focus) {
+      const stepTarget = { question: '#wishes-prompt', feedback: '.feedback h3' };
+      const target = focus === 'h2' ? stepTarget[step] ?? focus : focus;
+      root.querySelector(error ? '[role="alert"]' : notice ? '[role="status"][tabindex]' : target)?.focus();
+    }
+  }
+
+  function useView(data) {
+    if (!validView(data) || data.profileId !== profileId ||
+        typeof data.attemptContext !== 'string' || !data.attemptContext ||
+        pending && data.attemptContext !== pending.attemptContext ||
+        data.attemptContext === view?.attemptContext && data.revision < view.revision) throw new Error();
+    if (data.attemptContext !== view?.attemptContext || data.step !== 'question' || view?.step !== 'question' ||
+        view.question.id !== data.question.id) {
+      draft = '';
+      heard = false;
+    }
+    view = data;
+  }
+
+  async function load({ refresh = false, focus, message = '' } = {}) {
+    if (!profileId || !current() || busy || pending) return;
+    busy = true;
+    error = notice = '';
+    render();
+    try {
+      if (refresh) await refreshSession();
+      if (!current()) return;
+      const read = () => request('wishes', { cache: 'no-store', signal: requestSignal() });
+      let context = sessionContext();
+      let data = await read();
+      if (!current()) return;
+      if (!refresh && (data?.profileId !== profileId || context !== sessionContext())) {
+        await refreshSession();
+        if (!current()) return;
+        context = sessionContext();
+        data = await read();
+        if (!current()) return;
+        message = changed;
+      }
+      if (data?.profileId !== profileId || context !== sessionContext()) throw new Error();
+      useView(data);
+      loadedSessionContext = context;
+      notice = message;
+    } catch {
+      if (!current()) return;
+      view = undefined;
+      error = 'Не удалось загрузить занятие. Попробуйте ещё раз.';
+    } finally {
+      busy = false;
+      if (current()) render(focus);
+    }
+  }
+
+  async function send(action, answer) {
+    if (!current() || busy || !view || !pending && !view.actions.includes(action)) return;
+    if (loadedSessionContext !== sessionContext()) {
+      view = pending = undefined;
+      draft = '';
+      heard = false;
+      await load({ focus: 'h2', message: changed });
+      return;
+    }
+    if (!pending) {
+      const { attemptContext, revision, question } = view;
+      pending = { profileId, attemptContext, version, revision, requestId: crypto.randomUUID(), action,
+        ...(action === 'answer' ? { questionId: question.id, answer } : {}) };
+    }
+    busy = true;
+    error = notice = '';
+    render();
+    let refresh = false;
+    let focus = 'h2';
+    try {
+      const data = await request('wishes', { method: 'POST', cache: 'no-store', signal: requestSignal(),
+        headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(pending) });
+      if (!current()) return;
+      if (loadedSessionContext !== sessionContext()) throw Object.assign(new Error(), { status: 409 });
+      useView(data);
+      if (pending.action === 'help' && view.help) focus = '.wishes-help';
+      pending = undefined;
+    } catch (failure) {
+      if (!current()) return;
+      refresh = loadedSessionContext !== sessionContext() || [401, 403, 409].includes(failure.status);
+      if (refresh) {
+        view = pending = undefined;
+        draft = '';
+        heard = false;
+      } else if (failure.status >= 400 && failure.status < 500) {
+        pending = undefined;
+        error = 'Действие отклонено. Проверьте введённые данные и попробуйте ещё раз.';
+      } else {
+        error = 'Сервер не подтвердил отправку. Можно повторить её с тем же ответом.';
+      }
+    } finally {
+      busy = false;
+      if (current() && !refresh) render(focus);
+    }
+    if (refresh) await load({ refresh: true, focus, message: changed });
+  }
+
+  root.addEventListener('click', event => {
+    const button = event.target.closest('[data-wishes-action]');
+    if (!button || button.disabled) return;
+    const action = button.dataset.wishesAction;
+    if (action === 'reload') void load({ focus: 'h2' });
+    else if (action === 'retry' ? pending : Object.hasOwn(labels, action) && action !== 'answer' && !pending) void send(action);
+  }, { signal });
+  root.addEventListener('input', event => {
+    if (event.target.name === 'answer') draft = event.target.value;
+  }, { signal });
+  root.addEventListener('submit', event => {
+    if (!event.target.matches('[data-wishes-answer]')) return;
+    event.preventDefault();
+    const submit = event.target.querySelector('[data-wishes-action="answer"]');
+    if (submit?.disabled || busy || pending) return;
+    draft = new FormData(event.target).get('answer');
+    if (typeof draft === 'string' && draft.trim()) void send('answer', draft);
+  }, { signal });
+  if (profileId) void load();
+  else render();
+  return () => {
+    lifetime.abort();
+    audioPlayback?.();
+  };
+}
