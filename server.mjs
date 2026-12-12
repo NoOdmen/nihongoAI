@@ -2688,6 +2688,7 @@ async function localPersonalLessons(request) {
     const revision = searchParams.get('revision');
     const includeArchived = searchParams.get('includeArchived');
     const exportOption = searchParams.get('export');
+    const forEdit = searchParams.get('forEdit');
     const rawFolder = searchParams.get('folder');
     const rawTag = searchParams.get('tag');
     const facets = searchParams.get('facets');
@@ -2695,7 +2696,8 @@ async function localPersonalLessons(request) {
     const tag = rawTag === null ? undefined : normalizePersonalLessonTag(rawTag);
     if ((id !== null && !isUuid(id)) || (revision !== null && (!id || !positiveRevision(revision))) ||
         (includeArchived !== null && (id !== null || includeArchived !== '1')) ||
-        (exportOption !== null && (!id || exportOption !== '1')) || folder === null || tag === null ||
+        (exportOption !== null && (!id || exportOption !== '1')) ||
+        (forEdit !== null && (!id || revision !== null || exportOption !== null || forEdit !== '1')) || folder === null || tag === null ||
         (facets !== null && facets !== '1') || (id !== null && (folder !== undefined || tag !== undefined || facets !== null))) {
       throw new RequestError(400, 'Проверьте ссылку или фильтры личных уроков.');
     }
@@ -2713,8 +2715,8 @@ async function localPersonalLessons(request) {
         return { profileId, document };
       }
       const detail = store?.personalLesson(id, options);
-      if (!detail) throw unavailable();
-      return { profileId, attemptContext: context, ...detail };
+      if (!detail && forEdit === null) throw unavailable();
+      return { profileId, attemptContext: context, ...(detail ?? { lesson: null, history: [], hasMore: false }) };
     } finally {
       store?.close();
     }

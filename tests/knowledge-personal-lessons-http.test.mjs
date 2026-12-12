@@ -121,6 +121,11 @@ test('Личный урок хранит собственный текст и т
       assert.equal(rejected.data.code, 'stale_session');
     }
     assert.equal((await get({ id: newDraft.id }, restoredServer)).status, 404);
+    assert.deepEqual(await get({ id: newDraft.id, forEdit: '1' }, restoredServer), {
+      status: 200, data: { profileId, attemptContext: restoredDetail.attemptContext, lesson: null, history: [], hasMore: false },
+    });
+    assert.equal((await get({ id, revision: 1, forEdit: '1' }, restoredServer)).status, 400);
+    assert.deepEqual((await get({ id, forEdit: '1' }, restoredServer)).data, restoredDetail);
     assert.deepEqual((await get({ id }, restoredServer)).data.lesson, restoredDetail.lesson);
     const fresh = { ...edit, attemptContext: restoredDetail.attemptContext, requestId: randomUUID() };
     const accepted = await post(fresh, restoredServer);
@@ -135,6 +140,7 @@ test('Личный урок хранит собственный текст и т
     assert.equal(added.status, 200);
     assert.equal(added.data.lesson.revision, 1);
     assert.deepEqual(await post(newLesson, restoredServer), added);
+    assert.equal((await get({ id: newDraft.id, forEdit: '1' }, restoredServer)).data.lesson.revision, 1);
     const freshArchive = { ...fresh, revision: 3, requestId: randomUUID(), archived: true };
     const archived = await post(freshArchive, restoredServer);
     assert.equal(archived.status, 200);
