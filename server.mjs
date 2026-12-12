@@ -2086,15 +2086,16 @@ async function localLibraryExercises(request) {
     const exerciseId = searchParams.get('exerciseId') ?? undefined;
     const version = searchParams.get('version') ?? undefined;
     const after = searchParams.get('after') ?? undefined;
+    const attempt = searchParams.get('attempt') ?? undefined;
     if (!knowledgeSourceId.test(sourceId ?? '') || (exerciseId !== undefined && !exerciseIdPattern.test(exerciseId)) ||
         (version !== undefined && (!exerciseId || !fragmentDigest.test(version))) ||
-        (after !== undefined && (!exerciseId || !version || !isUuid(after)))) {
+        [after, attempt].some(value => value !== undefined && (!exerciseId || !version || !isUuid(value)))) {
       throw new RequestError(400, 'Проверьте источник, задание и его версию.');
     }
     const pagination = listPage(searchParams, 30);
     const store = await openLocalKnowledge();
     try {
-      const result = store?.practiceExercises(sourceId, { ...pagination, exerciseId, version, after });
+      const result = store?.practiceExercises(sourceId, { ...pagination, exerciseId, version, after, attempt });
       if (!result) throw unavailable();
       return { profileId: progress.profileId(), ...result };
     } finally {
@@ -2128,6 +2129,24 @@ async function localLibraryWrittenReviews(request) {
   const store = await openLocalKnowledge();
   try {
     const result = store?.writtenReviews(pagination) ?? { answers: [], hasMore: false };
+    return { profileId: progress.profileId(), ...result };
+  } finally {
+    store?.close();
+  }
+}
+
+async function localLibraryReadingHistory(request) {
+  const { searchParams } = new URL(request.url, 'http://localhost');
+  const status = searchParams.get('status');
+  if (status !== null && !['correct', 'incorrect', 'review'].includes(status)) {
+    throw new RequestError(400, 'Выберите результат чтения.');
+  }
+  const pagination = listPage(searchParams, 20);
+  const store = await openLocalKnowledge();
+  try {
+    const result = store?.readingHistory({ ...pagination, status }) ?? {
+      attempts: [], summary: { correct: 0, incorrect: 0, review: 0 }, hasMore: false,
+    };
     return { profileId: progress.profileId(), ...result };
   } finally {
     store?.close();
@@ -2399,6 +2418,8 @@ const server = createServer(async (request, response) => {
       json(response, 200, await localLibraryExercises(request));
     } else if (method === 'GET' && path === '/api/library/written-reviews') {
       json(response, 200, await localLibraryWrittenReviews(request));
+    } else if (method === 'GET' && path === '/api/library/reading-history') {
+      json(response, 200, await localLibraryReadingHistory(request));
     } else if ((method === 'GET' || method === 'POST') && path === '/api/library/annotations') {
       json(response, 200, await localAnnotations(request));
     } else if ((method === 'GET' || method === 'POST') && path === '/api/library/personal-lessons') {

@@ -58,7 +58,13 @@ let candidateView;
 let knowledgeLibrary;
 let libraryExercisePending;
 let writtenReviewsView;
+let readingHistoryView;
 let libraryGrammarView;
+const readingHistoryStatuses = {
+  correct: 'Верно',
+  incorrect: 'Неверно',
+  review: 'На разбор',
+};
 let pendingCardDraft;
 let annotationsView;
 let annotationEditor;
@@ -159,7 +165,8 @@ function updateNav() {
       (page === 'progress' && ['recovery', 'recovery-practice', 'phonetics'].includes(route.page)) ||
       (page === 'today' && route.page === 'transfers') ||
       (page === 'cards' && route.page === 'candidates') ||
-      (page === 'library' && ['library-notes', 'library-offline', 'library-written-reviews', 'library-grammar', 'personal-lessons', 'personal-lessons-offline'].includes(route.page));
+      (page === 'library' && ['library-notes', 'library-offline', 'library-written-reviews', 'library-reading-history', 'library-grammar',
+        'personal-lessons', 'personal-lessons-offline'].includes(route.page));
     const count = page === 'review' && state?.pending.length
       ? ` <span class="nav-count" aria-label="${state.pending.length} заданий">${state.pending.length}</span>`
       : '';
@@ -1560,6 +1567,10 @@ function readRoute() {
   }
   if (page === 'library' && id === 'notes') return { page: 'library-notes' };
   if (page === 'library' && id === 'written-reviews') return { page: 'library-written-reviews' };
+  if (page === 'library' && id === 'reading-history') {
+    const status = params.get('status');
+    return { page: 'library-reading-history', status: Object.hasOwn(readingHistoryStatuses, status) ? status : '' };
+  }
   if (page === 'library' && id === 'grammar') {
     const level = params.get('level');
     return { page: 'library-grammar', q: (params.get('q') ?? '').trim().slice(0, 200).toWellFormed(),
@@ -1585,6 +1596,7 @@ function readRoute() {
       ...(id && edition ? { edition, editionSha256: params.get('editionSha256') } : {}),
       ...(id && anchorSha256 && grammar?.length <= 120 && /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/u.test(grammar) ? { grammar } : {}),
       ...(id && params.has('exerciseAfter') ? { exerciseAfter: params.get('exerciseAfter') } : {}),
+      ...(id && params.has('exerciseAttempt') ? { exerciseAttempt: params.get('exerciseAttempt') } : {}),
       ...(/^exercise-[a-f0-9]{64}$/u.test(exerciseId ?? '') ? { exerciseId, exerciseVersion: params.get('exerciseVersion') } : {}),
     };
   }
@@ -1661,6 +1673,7 @@ function render(focus = true) {
   knowledgeLibrary?.annotationRequest?.abort();
   knowledgeLibrary?.exercises?.controller?.abort();
   writtenReviewsView?.controller?.abort();
+  readingHistoryView?.controller?.abort();
   libraryGrammarView?.controller?.abort();
   annotationsView?.controller?.abort();
   coverageView?.controller.abort();
@@ -1699,6 +1712,7 @@ function render(focus = true) {
     progress: progressPage, cards: cardLibraryPage, candidates: candidatePage, offline: offlinePage,
     library: knowledgeLibraryPage, 'library-notes': annotationsPage, 'library-offline': offlineReadingPage,
     'library-written-reviews': writtenReviewsPage,
+    'library-reading-history': readingHistoryPage,
     'library-grammar': libraryGrammarPage,
     'personal-lessons': personalLessonsPage, 'personal-lessons-offline': offlinePersonalLessonsPage,
     foundations: foundationsPage, transfers: foundationsPage, recovery: recoveryPage, 'recovery-practice': recoveryPracticePage,
@@ -1719,6 +1733,8 @@ function render(focus = true) {
   annotationsView = page === 'library-notes' ? { records: [], profileId: offline.profileId, error: '', notice: '', busy: true } : null;
   writtenReviewsView = page === 'library-written-reviews'
     ? { profileId: offline.profileId, answers: [], loaded: false, error: '' } : null;
+  readingHistoryView = page === 'library-reading-history'
+    ? { profileId: offline.profileId, status: route.status, attempts: [], error: '' } : null;
   libraryGrammarView = page === 'library-grammar'
     ? { ...route, profileId: offline.profileId, items: [], loaded: false, error: '' } : null;
   planView = ['plan', 'today'].includes(page) ?
@@ -1797,6 +1813,7 @@ function render(focus = true) {
     { focus: route.paragraph ? `#library-paragraph-${route.paragraph}` : route.exact ? '#library-position-0' : route.q ? '#library-search' : undefined });
   if (annotationsView) void loadAnnotationsPage(annotationsView);
   if (writtenReviewsView) void loadWrittenReviews(writtenReviewsView);
+  if (readingHistoryView) void loadReadingHistory(readingHistoryView);
   if (libraryGrammarView) void loadLibraryGrammar(libraryGrammarView);
   if (offlineReading) void loadOfflineReading(offlineReading);
   if (page === 'personal-lessons') closePersonalLessons = mountPersonalLessons(main.querySelector('#personal-lessons'), {
@@ -3327,6 +3344,7 @@ function libraryHref(sourceId, { q = '', offset = 0, paragraph, exact = false, a
     params.set('exercise', exercise.exerciseId);
     params.set('exerciseVersion', exercise.exerciseVersion);
     if (exercise.after) params.set('exerciseAfter', exercise.after);
+    if (exercise.attempt) params.set('exerciseAttempt', exercise.attempt);
   }
   if (grammar) params.set('grammar', grammar);
   return '#/library/' + encodeURIComponent(sourceId) + (params.size ? '?' + params : '');
@@ -3341,6 +3359,7 @@ function knowledgeLibraryPage() {
         ${button('#/library/notes', 'Заметки и закладки', 'outline')}
         ${button('#/library/grammar', 'Пояснения грамматики', 'outline')}
         ${button('#/library/written-reviews', 'Ответы на разбор', 'outline')}
+        ${button('#/library/reading-history', 'История чтения', 'outline')}
         ${button('#/library/offline', 'Сохранённые материалы', 'outline')}
       </div>`}
     </header>
@@ -4371,6 +4390,10 @@ async function loadKnowledgeLibrary(active, { append = false, focus } = {}) {
         !active.exerciseVersion || !personalLessonId(active.exerciseAfter))) {
       throw Object.assign(new Error('Ссылка на новый пример недействительна.'), { status: 400 });
     }
+    if (active.exerciseAttempt !== undefined && (!active.exerciseId || active.anchorSha256 === undefined ||
+        !active.exerciseVersion || !personalLessonId(active.exerciseAttempt))) {
+      throw Object.assign(new Error('Ссылка на сохранённый результат недействительна.'), { status: 400 });
+    }
     if (active.sourceId) {
       params.set('sourceId', active.sourceId);
       if (active.q) params.set('q', active.q);
@@ -4561,7 +4584,7 @@ function exercisePending(profileId) {
 }
 
 function exerciseRequestKey(active, exercise) {
-  return JSON.stringify([active.sourceId, exercise.id, exercise.version, active.exerciseAfter]);
+  return JSON.stringify([active.sourceId, exercise.id, exercise.version, active.exerciseAfter, active.exerciseAttempt]);
 }
 
 function exerciseAnchorHref(active, anchor, exercise) {
@@ -4592,6 +4615,7 @@ function libraryExerciseResult(active, result, exercise) {
   const review = written && result.status === 'review';
   return `<div class="library-exercise-result" role="status" tabindex="-1">
     <p><strong>${written ? review ? 'Ответ сохранён для разбора' : 'Ответ принят' : result.correct ? 'Верно' : 'Неверно'}</strong></p>
+    ${active.exerciseAttempt !== undefined ? `<p>Ваш ответ</p><p class="library-exercise-own-answer">${cardText(exercise.savedAnswer)}</p>` : ''}
     ${written ? `<p>Пример ответа: ${cardText(result.example)}</p>` : `<p>Правильный ответ: ${cardText(result.expected)}</p>`}
     <p class="library-fragment-text">${cardText(result.explanation)}</p>
     <p class="library-exercise-source">Источник: ${cardText(source.displayName)} · ${escape(libraryPosition(source.position))}.
@@ -4599,7 +4623,7 @@ function libraryExerciseResult(active, result, exercise) {
     </p>
     <div class="actions library-exercise-actions">
       ${libraryExerciseFollowUp(active, source.reviewRevision ? source : exercise.anchor, result.followUp)}
-      ${active.exerciseAfter === undefined ?
+      ${active.exerciseAfter === undefined && active.exerciseAttempt === undefined ?
         '<button type="button" class="button outline" data-action="library-exercise-again">Пройти ещё раз</button>' : ''}
       ${review ? button('#/library/written-reviews', 'Ответы на разбор', 'outline') : ''}
     </div>
@@ -4627,7 +4651,7 @@ function libraryExerciseRow(active, exercise, index) {
     ${personalLessonControl(active, 'library-exercise-personal-add')}`}
     ${!exercise.result && exercise.followUp ? `<div class="actions library-exercise-actions">
       ${libraryExerciseFollowUp(active, exercise.anchor, exercise.followUp)}</div>` : ''}
-    ${targeted && exercise.result ? '' : `<form data-library-exercise-form aria-describedby="${errorId}">
+    ${active.exerciseAttempt !== undefined || (targeted && exercise.result) ? '' : `<form data-library-exercise-form aria-describedby="${errorId}">
       <fieldset${fixed ? ' disabled' : ''}>
         ${written ? `<label for="${answerId}">Ответ по-японски</label>
           <textarea id="${answerId}" name="answer" rows="3" maxlength="240" required lang="ja">\n${escape(draft)}</textarea>`
@@ -4709,6 +4733,7 @@ async function loadLibraryExercises(active, append = false) {
       params.set('exerciseId', active.exerciseId);
       if (active.exerciseVersion) params.set('version', active.exerciseVersion);
       if (targeted) params.set('after', active.exerciseAfter);
+      if (active.exerciseAttempt !== undefined) params.set('attempt', active.exerciseAttempt);
     }
     const [sessionProfile, data] = await Promise.all([
       loadAppSession(), request('library/exercises?' + params, {
@@ -4733,7 +4758,12 @@ async function loadLibraryExercises(active, append = false) {
         hideUnverifiedExercises(active, 'Задание недоступно для этого фрагмента.', '#library-exercises-error');
         return;
       }
-      if (targeted && exercise.savedResult) {
+      if (active.exerciseAttempt !== undefined &&
+          (!exercise.savedResult || typeof exercise.savedAnswer !== 'string')) {
+        hideUnverifiedExercises(active, 'Сохранённый результат сейчас недоступен.', '#library-exercises-error');
+        return;
+      }
+      if (exercise.savedResult && (targeted || active.exerciseAttempt !== undefined)) {
         const result = exercise.savedResult;
         if (result.exerciseId !== exercise.id || result.version !== exercise.version || result.source?.id !== sourceId ||
             result.source.fragmentSha256 !== exercise.anchor.fragmentSha256 || result.source.offset !== exercise.anchor.offset) {
@@ -4863,6 +4893,115 @@ function handleLibraryExercises(active, control) {
     exercise.selected = null;
     active.exercises.drafts?.delete(exerciseRequestKey(active, exercise));
     renderLibraryExercises(active, `[data-library-exercise="${CSS.escape(exercise.id)}"] [name="answer"]`);
+  }
+}
+
+function readingHistoryPage() {
+  return `<a class="text-link back" href="#/library">Библиотека</a>
+    <header class="page-heading"><h1 id="reading-history-title" tabindex="-1">История чтения</h1></header>
+    <section class="library-reading-history">
+      <label for="reading-history-status">Результат</label>
+      <select id="reading-history-status">
+        <option value="">Все результаты</option>
+        ${Object.entries(readingHistoryStatuses).map(([status, label]) =>
+          `<option value="${status}"${route.status === status ? ' selected' : ''}>${label}</option>`).join('')}
+      </select>
+      <p class="form-error" id="reading-history-error" role="alert"></p>
+      <div id="reading-history-results"></div>
+    </section>`;
+}
+
+function readingHistoryHref(source, exercise) {
+  return libraryHref(source.id, {
+    offset: source.offset, exact: true, anchor: source, exercise,
+    paragraph: source.position?.kind === 'docx-paragraph' ? source.position.index : undefined,
+  });
+}
+
+function readingHistoryRow(attempt) {
+  const { after, answeredAt, available, exerciseId, followUp, question, source, stage, status, version } = attempt;
+  const accessible = available && source && question;
+  const kind = { initial: 'Исходное задание', 'follow-up': 'Проверка на новом примере', unknown: 'Вид задания неизвестен' }[stage];
+  return `<li class="memory-card library-reading-history-row" data-reading-history-attempt data-status="${escape(status)}"
+    data-stage="${escape(stage)}" data-available="${Boolean(accessible)}">
+    <h2 tabindex="-1">${accessible ? cardText(question) : 'Задание недоступно'}</h2>
+    <p class="meta"><time datetime="${escape(answeredAt)}">${cardTime(answeredAt)}</time>
+      · ${escape(kind)} · <strong>${escape(readingHistoryStatuses[status])}</strong></p>
+    ${accessible ? `<p class="meta">${cardText(source.displayName)} · ${escape(libraryPosition(source.position))}</p>
+      <div class="actions library-reading-history-actions">
+        <a class="text-link" href="${escape(readingHistoryHref(source, {
+          exerciseId, exerciseVersion: version, after, attempt: attempt.requestId,
+        }))}">Открыть результат</a>
+        ${followUp ? `<a class="button primary" href="${escape(readingHistoryHref(source, {
+          exerciseId: followUp.exerciseId, exerciseVersion: followUp.version, after: followUp.after,
+        }))}" data-library-exercise-followup>Проверить на новом примере</a>` : ''}
+      </div>` : ''}
+  </li>`;
+}
+
+function renderReadingHistory(active) {
+  if (readingHistoryView !== active) return;
+  main.querySelector('#reading-history-error').textContent = active.error;
+  main.querySelector('#reading-history-results').innerHTML = `
+    ${active.summary ? `<dl class="library-reading-history-summary" aria-label="Все попытки профиля">
+      ${Object.entries(readingHistoryStatuses).map(([status, label]) => `<div data-reading-history-summary="${status}">
+        <dt>${label}</dt><dd>${format(active.summary[status])}</dd></div>`).join('')}
+    </dl>` : ''}
+    ${active.attempts.length ? `<ol id="reading-history-list" class="library-fragments" aria-label="Попытки">
+      ${active.attempts.map(readingHistoryRow).join('')}</ol>` : ''}
+    ${active.controller ? '<p role="status">Загружаем историю чтения…</p>' :
+      active.summary && !active.attempts.length ? `<p role="status">${active.status ?
+        'Попыток с таким результатом пока нет.' : 'Попыток пока нет.'}</p>` : ''}
+    ${active.error && navigator.onLine ?
+      '<button class="button outline library-more" type="button" data-action="reading-history-reload">Обновить историю</button>' : ''}
+    ${active.hasMore && !active.error && !active.controller ?
+      '<button class="button outline library-more" type="button" data-action="reading-history-more">Ещё попытки</button>' : ''}`;
+}
+
+async function loadReadingHistory(active, { append = false, focus = false } = {}) {
+  if (readingHistoryView !== active || active.controller) return;
+  const { profileId, status } = active;
+  if (!navigator.onLine || !profileId) {
+    active.error = 'История доступна в локальном профиле при подключении к серверу.';
+    renderReadingHistory(active);
+    return;
+  }
+  const offset = append ? active.attempts.length : 0;
+  const params = new URLSearchParams({ offset, limit: 30 });
+  if (status) params.set('status', status);
+  const controller = active.controller = new AbortController();
+  const current = () => readingHistoryView === active && active.controller === controller;
+  active.error = '';
+  renderReadingHistory(active);
+  try {
+    const [sessionProfile, data] = await Promise.all([
+      loadAppSession(), request('library/reading-history?' + params, {
+        cache: 'no-store', signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]),
+      }),
+    ]);
+    if (!current()) return;
+    if (data.profileId !== profileId || sessionProfile !== profileId || offline.profileId !== profileId) {
+      throw Object.assign(new Error('Локальный профиль изменился. Откройте историю ещё раз.'), { status: 409 });
+    }
+    active.attempts = append ? [...active.attempts, ...data.attempts] : data.attempts;
+    active.summary = data.summary;
+    active.hasMore = data.hasMore;
+  } catch (error) {
+    if (!current()) return;
+    active.attempts = [];
+    active.summary = null;
+    active.hasMore = false;
+    active.error = error.status ? error.message : 'Не удалось загрузить историю. Проверьте подключение к серверу.';
+  } finally {
+    if (current()) {
+      active.controller = null;
+      renderReadingHistory(active);
+      if (focus && document.activeElement === document.body) {
+        (main.querySelector('[data-action="reading-history-reload"]') ??
+          main.querySelector(`#reading-history-list li:nth-child(${offset + 1}) h2`) ??
+          main.querySelector('#reading-history-status')).focus();
+      }
+    }
   }
 }
 
@@ -6041,7 +6180,8 @@ function loadAppSession() {
       libraryExercisePending = null;
       annotationWorkspace = null;
       practiceWorkspaces.clear();
-      if (knowledgeLibrary || writtenReviewsView || libraryGrammarView || cardLibrary?.screen?.fromLibrary || glossaryView || annotationsView ||
+      if (knowledgeLibrary || writtenReviewsView || readingHistoryView || libraryGrammarView || cardLibrary?.screen?.fromLibrary ||
+          glossaryView || annotationsView ||
           annotationEditor || offlineReading || coverageView || foundationsView || closeLessonRoute || closeRecovery ||
           closeRecoveryPractice || closeSenseiCafe || closeSenseiConversation || closeSenseiWorkspace || closeSenseiRepair ||
           closeSenseiSession || closePhonetics || closePersonalLessons ||
@@ -6254,6 +6394,12 @@ main.addEventListener('click', event => {
     if (writtenReviewsView) void loadWrittenReviews(writtenReviewsView, action === 'written-reviews-more', true);
     return;
   }
+  if (action === 'reading-history-more' || action === 'reading-history-reload') {
+    if (readingHistoryView) void loadReadingHistory(readingHistoryView, {
+      append: action === 'reading-history-more', focus: true,
+    });
+    return;
+  }
   if (action === 'library-grammar-more' || action === 'library-grammar-retry') {
     if (libraryGrammarView) void loadLibraryGrammar(libraryGrammarView, {
       append: action === 'library-grammar-more', focus: true,
@@ -6372,6 +6518,12 @@ document.addEventListener('copy', event => {
 main.addEventListener('change', event => {
   const radio = event.target;
   recordFoundationDraft(radio);
+  if (radio.id === 'reading-history-status' && readingHistoryView) {
+    const status = radio.value;
+    location.hash = '#/library/reading-history' +
+      (Object.hasOwn(readingHistoryStatuses, status) ? '?' + new URLSearchParams({ status }) : '');
+    return;
+  }
   if (radio.id === 'library-furigana-mode' && (knowledgeLibrary || offlineReading)) {
     void changeLibraryReadingPreference(knowledgeLibrary ?? offlineReading, radio);
     return;
@@ -6617,6 +6769,7 @@ window.addEventListener('online', () => {
   renderLibrarySaveControls(knowledgeLibrary);
   if (knowledgeLibrary?.source && knowledgeLibrary.exercises?.open) void loadLibraryExercises(knowledgeLibrary);
   if (writtenReviewsView) void loadWrittenReviews(writtenReviewsView);
+  if (readingHistoryView) void loadReadingHistory(readingHistoryView);
   if (libraryGrammarView) void loadLibraryGrammar(libraryGrammarView);
   if (offlineReading) void loadOfflineReading(offlineReading);
   else void checkOfflineLibrary().catch(() => {});
@@ -6640,6 +6793,11 @@ window.addEventListener('offline', () => {
     writtenReviewsView.controller?.abort();
     Object.assign(writtenReviewsView, { controller: null, answers: [], loaded: false, hasMore: false });
     void loadWrittenReviews(writtenReviewsView);
+  }
+  if (readingHistoryView) {
+    readingHistoryView.controller?.abort();
+    Object.assign(readingHistoryView, { controller: null, attempts: [], summary: null, hasMore: false });
+    void loadReadingHistory(readingHistoryView);
   }
   if (libraryGrammarView) {
     libraryGrammarView.controller?.abort();

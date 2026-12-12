@@ -148,16 +148,42 @@ test('Новый пример доступен после ошибки, а со�
     assert.equal(store.practiceExercises(sourceId).exercises[0].followUp, undefined);
     const secondWrong = store.checkPracticeExercise({ ...wrong, requestId: randomUUID() });
     assert.equal(secondWrong.result.followUp, undefined);
+    const list = store.readingHistory({ status: 'correct', limit: 1 });
+    assert.deepEqual(list.summary, { correct: 2, incorrect: 2, review: 0 });
+    assert.equal(list.hasMore, true);
+    assert.equal(list.attempts[0].requestId, answer.requestId);
+    assert.equal(list.attempts[0].stage, 'follow-up');
+    assert.equal(list.attempts[0].source.reviewRevision, 1);
+    assert.equal(list.attempts[0].after, wrong.requestId);
+    assert.equal(Object.hasOwn(list.attempts[0], 'answer'), false);
+    assert.deepEqual(store.readingHistory({ status: 'correct', limit: 1, offset: 1 }).attempts.map(row => row.requestId), [correct.requestId]);
+    const [details] = store.practiceExercises(sourceId, { exerciseId: primary.id, version: entry.version,
+      attempt: wrong.requestId }).exercises;
+    assert.equal(details.savedResult.correct, false);
+    assert.equal(details.savedAnswer, wrong.answer);
+    assert.equal(store.practiceExercises(sourceId, { ...followUp, attempt: wrong.requestId }), null);
 
     store.close();
+    {
+      using legacy = new DatabaseSync(database);
+      legacy.prepare("UPDATE knowledge_practice_attempts SET result_json = json_remove(result_json, '$.after', '$.stage') WHERE request_id = ?")
+        .run(answer.requestId);
+    }
     store = opens();
     const [reopened] = store.practiceExercises(sourceId, followUp).exercises;
-    assert.deepEqual(reopened.savedResult, completed.result);
+    const { after: recordedAfter, stage: recordedStage, ...legacyResult } = completed.result;
+    assert.equal(recordedAfter, wrong.requestId);
+    assert.equal(recordedStage, 'follow-up');
+    assert.deepEqual(reopened.savedResult, legacyResult);
+    assert.equal(store.readingHistory({ status: 'correct' }).attempts[0].after, wrong.requestId);
     using reader = new DatabaseSync(database, { readOnly: true });
     assert.equal(reader.prepare('SELECT count(*) AS count FROM knowledge_practice_attempts WHERE exercise_id = ?')
       .get(recheck.id).count, 1);
     assert.equal(store.quarantine(sourceId).status, 'quarantined');
     assert.equal(store.practiceExercises(sourceId, followUp), null);
+    assert.deepEqual(store.readingHistory({ status: 'correct' }).attempts.map(({ available, stage }) => [available, stage]),
+      [[false, 'follow-up'], [false, 'initial']]);
+    assert.equal(store.readingHistory().attempts.some(row => row.question || row.source || row.after || row.followUp), false);
     assert.equal(approve().status, 'reviewed');
     assert.equal(store.practiceExercises(sourceId, followUp), null);
     assert.equal(store.checkPracticeExercise(answer).status, 'unavailable');

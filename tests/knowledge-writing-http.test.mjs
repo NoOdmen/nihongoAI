@@ -86,14 +86,38 @@ test('Письменный ответ не штрафуется за незна�
     assert.equal(entry.question, definition.question);
     assert.equal(entry.example, definition.answers[0]);
     assert.equal(entry.source.offset, 1);
+    const readingHistory = await get('reading-history', { status: 'review', limit: 1 });
+    assert.equal(readingHistory.status, 200);
+    assert.equal(readingHistory.data.profileId, profileId);
+    assert.deepEqual(readingHistory.data.summary, { correct: 3, incorrect: 0, review: 1 });
+    assert.equal(readingHistory.data.hasMore, false);
+    const [readingReview] = readingHistory.data.attempts;
+    assert.equal(readingReview.requestId, unknown.requestId);
+    assert.equal(readingReview.available, true);
+    for (const key of ['answer', 'savedAnswer', 'savedResult', 'example', 'explanation']) {
+      assert.equal(Object.hasOwn(readingReview, key), false);
+    }
+    const detailsQuery = { sourceId, exerciseId: input.id, version: input.version, attempt: unknown.requestId };
+    const details = await get('exercises', detailsQuery);
+    assert.equal(details.status, 200);
+    assert.equal(details.data.exercises[0].savedAnswer, unknown.answer);
+    assert.equal(details.data.exercises[0].savedResult.status, 'review');
+    assert.equal((await get('exercises', { ...detailsQuery, exerciseId: choice.id, version: choice.version })).status, 404);
+    assert.equal((await get('reading-history', { status: 'pending' })).status, 400);
     isolated = await launch(root, join(workspace, 'other'));
     assert.deepEqual((await get('written-reviews', {}, isolated)).data.answers, []);
+    assert.deepEqual((await get('reading-history', {}, isolated)).data.attempts, []);
+    assert.equal((await get('exercises', detailsQuery, isolated)).status, 404);
     assert.equal((await answer(unknown, isolated)).status, 409);
     assert.equal(store.quarantine(sourceId).status, 'quarantined');
     const hidden = (await get('written-reviews')).data.answers.find(item => item.requestId === unknown.requestId);
     assert.equal(hidden.answer, unknown.answer);
     assert.equal(hidden.available, false);
     for (const key of ['source', 'question', 'example', 'explanation']) assert.equal(Object.hasOwn(hidden, key), false);
+    const [hiddenHistory] = (await get('reading-history', { status: 'review' })).data.attempts;
+    assert.deepEqual(hiddenHistory, { requestId: unknown.requestId, exerciseId: input.id, version: input.version,
+      answeredAt: readingReview.answeredAt, status: 'review', stage: 'initial', available: false });
+    assert.equal((await get('exercises', detailsQuery)).status, 404);
     assert.equal(store.review({ sourceId, reviewToken: store.inspect(sourceId).reviewToken, evidence: 'Авторская синтетика.' }).status, 'reviewed');
     const restored = (await get('written-reviews')).data.answers.find(item => item.requestId === unknown.requestId);
     assert.equal(restored.answer, unknown.answer);

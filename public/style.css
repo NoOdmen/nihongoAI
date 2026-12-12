@@ -534,9 +534,23 @@ textarea#lesson-route-answer { resize: vertical; }
 .library-exercise-option input { width: auto; margin: 0; flex: none; }
 .library-exercise-option > span { white-space: pre-wrap; min-width: 0; }
 .library-exercise-result { margin-top: .65rem; }
+.library-exercise-own-answer { overflow-wrap: anywhere; white-space: pre-wrap; }
 .library-exercise textarea { width: 100%; max-width: 100%; resize: vertical; }
 .library-written-review { overflow-wrap: anywhere; }
 .library-written-review h2 { white-space: pre-wrap; }
+.library-reading-history { max-width: 52rem; overflow-wrap: anywhere; }
+.library-reading-history > label { margin-inline-end: .5rem; font-weight: 650; }
+.library-reading-history-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
+  gap: .45rem;
+  margin-block: .75rem;
+}
+.library-reading-history-summary > div { padding: .5rem .65rem; border-radius: .55rem; background: var(--mint); }
+.library-reading-history-summary dd { margin: .15rem 0 0; color: var(--pine-dark); font-weight: 700; }
+.library-reading-history-row h2 { font-size: clamp(1.2rem, 3vw, 1.55rem); line-height: 1.18; white-space: pre-wrap; }
+.library-reading-history-row .meta, .library-reading-history-actions { margin-top: .5rem; }
+#reading-history-error:empty { margin: 0; padding: 0; border: 0; }
 .library-annotation-actions { display: contents; }
 .library-more { margin-top: 1rem; }
 #knowledge-library button[aria-disabled="true"] { cursor: wait; opacity: .68; }
