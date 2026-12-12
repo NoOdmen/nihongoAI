@@ -2,6 +2,7 @@ import { createRecoveryPlaybackMeasure, mountRecoveryAudio, recoveryAudioTranscr
 import { mountRecoverySpeaking } from './sensei-voice.js';
 import { mountAnswerTimer } from './answer-timer.js';
 import { readSenseiBudget, senseiSessionHref, withSenseiBudget } from './sensei-session.js';
+import { wishesLink, wishesTopicId } from './wishes.js';
 
 const feedbackLabels = {
   correct: 'Верно',
@@ -138,13 +139,16 @@ export function mountRecoveryPractice(root, { blockId, showExample, fromCourse, 
   }
 
   function learning(block) {
+    const deepPractice = block.topicId === wishesTopicId;
     return `<p>${escape(block.explanation)}</p>
       <div class="lesson-route-example" data-recovery-glossary>
         <p class="utterance-ja" id="recovery-practice-example" tabindex="-1" lang="ja" data-glossary-text>${exampleText(block)}</p>
         <p class="translation">${escape(block.example.ru)}</p>
         ${glossaryButton()}
       </div>
-      <div class="actions"><button class="button primary" type="button" data-practice-action="start">Попробовать</button>
+      <div class="actions">
+        ${deepPractice ? wishesLink('primary') : ''}
+        <button class="button ${deepPractice ? 'outline' : 'primary'}" type="button" data-practice-action="start">Попробовать</button>
         ${guidedInputButton(block)}
       </div>`;
   }
@@ -256,6 +260,7 @@ export function mountRecoveryPractice(root, { blockId, showExample, fromCourse, 
         <h2 tabindex="-1" id="recovery-practice-title">${escape(block.title)}</h2>
         ${data.route?.speakingPending ? '<p class="meta">Распознавание речи недоступно. Говорение по этой теме ещё предстоит проверить.</p>' : ''}
         ${screen}${error}
+        ${block.topicId === wishesTopicId && view.stage === 'result' ? `<div class="actions">${wishesLink()}</div>` : ''}
       </section>`;
     } else {
       root.innerHTML = view.busy ? '<p role="status">Загружаем учебный блок…</p>' : error;
