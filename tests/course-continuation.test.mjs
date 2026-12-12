@@ -30,6 +30,8 @@ const practicePages = new Map([
   ['n5-wishes-and-purpose', 'wishes'], ['n4-requests-help-and-actions', 'requests'],
   ['n4-permission-and-state', 'permission'], ['n4-sequences-and-descriptions', 'sequence'],
   ['n4-negative-requests-and-obligations', 'obligations'],
+  ['n4-abilities-and-hobbies', 'abilities'], ['n4-experience-and-changes', 'experience'],
+  ['n4-plain-conversation', 'plain'],
 ]);
 const wishesTopic = 'n5-wishes-and-purpose';
 const obligationsTopic = 'n4-negative-requests-and-obligations';

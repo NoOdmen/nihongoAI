@@ -55,7 +55,7 @@ try {
   const content = loadLearningContent(build);
   server = await launch(build, join(workspace, 'profile'));
   browser = await chromium.launch({ executablePath: process.env.NIHONGO_BROWSER, headless: true });
-  for (pageId of ['wishes', 'requests', 'permission', 'sequence', 'obligations']) {
+  for (pageId of ['wishes', 'requests', 'permission', 'sequence', 'obligations', 'abilities', 'experience', 'plain']) {
     const { bank } = [...content.practices.values()].find(engine => engine.page === pageId);
     const other = pageId === 'requests' ? 'wishes' : 'requests';
     const before = await (await fetch(server.url + '/api/' + other)).json();

@@ -66,7 +66,8 @@ test('В смешанном объяснении остаются без соб�
 });
 
 test('В русском объяснении вопрос со знаком сохраняет чтения и отдельную запись интонации', () => {
-  for (const phrase of ['今日、ひま？', '今日はどう？', '今度は土曜日でしょう？', '今日は休みでしょう？']) {
+  for (const phrase of ['今日、ひま？', '今日はどう？', '今度は土曜日でしょう？', '今日は休みでしょう？',
+    '朝はどう？', '次の港へ行きますか。', '今日はちょっと。']) {
     const buttons = controls(lessonText('Спроси собеседника «' + phrase + '»', { sentence: false }));
     assert.deepEqual(buttons.filter(row => row[1] === 'sentence').map(row => row[2]), [phrase]);
     assert.deepEqual(buttons.filter(row => row[1] === 'word').map(row => row.slice(2)),
@@ -123,7 +124,7 @@ test('Примеры в карточках и библиотеке не повт
       .filter(item => ['final', 'delayed'].includes(item.section)),
     ...Array.from(lessonWords.keys(), topic => context.recoveryTransfers.byTopic.get(topic).exercise),
   ];
-  assert.equal(checks.length, 364);
+  assert.equal(checks.length, 454);
   for (const item of checks) {
     for (const text of [item.ja, item.prompt, item.audio?.transcript, ...item.answers].filter(Boolean)) {
       for (const piece of [text, ...text.split(/[。！？\n]/u)]) {

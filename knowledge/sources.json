@@ -17965,7 +17965,7 @@
         {
           "version": "lesson-recordings-v1",
           "locator": "knowledge/lesson-recordings.json",
-          "sha256": "9161b78faa1a9df5cad86d8487215faff3d3a81d0bac5a82ef45dd823065f098",
+          "sha256": "b06290b04e08802122db563604639c52cc08ea6da580c7099b871bb4982f90f6",
           "rights": {
             "status": "approved",
             "evidence": "Авторские задания NihongoAI. Озвучка VOICEVOX Nemo 0.26.0, стиль 10005, для прослушивания с указанием авторства. https://voicevox.hiroshiba.jp/nemo/term/",
@@ -17986,7 +17986,7 @@
                     "kind": "json-pointer",
                     "pointer": "/recordings"
                   },
-                  "sha256": "8f088bc599b8f536cc4b727a000e5635899783091c80b45ba21561c7165d7cc5"
+                  "sha256": "84b8890075484fef5b1c24bddd12258b358954b735a3b701d687b62a204fb205"
                 }
               ]
             }
@@ -26969,6 +26969,3627 @@
                     "pointer": "/cards"
                   },
                   "sha256": "3495629d211b47f9e9451de77a7fae2aa758f787eee6d691ed4e04f8627c8320"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-abilities-start",
+      "title": "I/2 18 · Введение, грамматика и лексика",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "abilities-start-v1",
+          "locator": "knowledge/abilities-start.json",
+          "sha256": "14efd6ffc3a35d20f6e3a259d976fcfd9a0d709927eb5560d2ddd067f255ac3a",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "I/2 18 · Введение, грамматика и лексика · N4",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "abilities-intro-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/0"
+                  },
+                  "sha256": "f0ea2996a425b672ff0d5a82482c87ddd37402695dae5cef705bff1c0800df14"
+                },
+                {
+                  "id": "abilities-intro-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/1"
+                  },
+                  "sha256": "3cfb495f2941167f9110067a90b12fab7e3d25bf7a6152ee32d409ccee73d9ee"
+                },
+                {
+                  "id": "abilities-intro-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/2"
+                  },
+                  "sha256": "5f072c55b6975405e75f5a44755eeb45e7185fe6e96be5d9ddd85936bd7f9c14"
+                },
+                {
+                  "id": "abilities-intro-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/3"
+                  },
+                  "sha256": "2856711a34ededb819fc37b03921591f2e2f27179bc498fa4d48826aa31497b7"
+                },
+                {
+                  "id": "abilities-intro-05",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/4"
+                  },
+                  "sha256": "2b69554824076519940312fe004bc30d73d0b6c4f25bb3751e98eda1e85bda5e"
+                },
+                {
+                  "id": "abilities-intro-06",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/5"
+                  },
+                  "sha256": "6f51414aa8d7066855f7e6becd76853205798e72e6d57d4751ef97d113f147e9"
+                },
+                {
+                  "id": "abilities-grammar-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/6"
+                  },
+                  "sha256": "ce657a1099a3b459407cd160800ba9a706cb53d31b77c34329072a3f6425dc19"
+                },
+                {
+                  "id": "abilities-grammar-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/7"
+                  },
+                  "sha256": "de69247fa3833938f2db7b2d5fd953a9aad897a159b8d26042bfb02f5caf2c9f"
+                },
+                {
+                  "id": "abilities-grammar-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/8"
+                  },
+                  "sha256": "80b5c10c3cb0eeeffb833f829ff19e3dfe03937df33289f7e746a21fc2591b09"
+                },
+                {
+                  "id": "abilities-grammar-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/9"
+                  },
+                  "sha256": "51b708cb024e58de76d111a7a2c454a5f797ad699703329bcb8c52e064370822"
+                },
+                {
+                  "id": "abilities-grammar-05",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/10"
+                  },
+                  "sha256": "1934ebd5ceaed1bd4eb4d5aafa87cd21ea0d562996b1657c1a2f78f1e43e0399"
+                },
+                {
+                  "id": "abilities-grammar-06",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/11"
+                  },
+                  "sha256": "1a9f09587be6f2eb7e4763b6cf652510bbc31b5c76b9a748f18b86652563c26f"
+                },
+                {
+                  "id": "abilities-grammar-07",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/12"
+                  },
+                  "sha256": "01fae691a7008dbf939c44c2eaba4b94e2ec91382498092d8eef5b9783c5c469"
+                },
+                {
+                  "id": "abilities-grammar-08",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/13"
+                  },
+                  "sha256": "e2a54e9117bd0d4b10473f772bd95d4b6ae24fd6f098f37d6f9849e35af3df72"
+                },
+                {
+                  "id": "abilities-grammar-09",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/14"
+                  },
+                  "sha256": "6420d6ea6ce0128f82a35d2b80e20ccdd74272882eb265628db3522b188fc4a5"
+                },
+                {
+                  "id": "abilities-grammar-10",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/15"
+                  },
+                  "sha256": "0af4e7386bb6ac4a7ecd7457fec63df5a4446d4bcc627cb63dbe80daf6e9b5e6"
+                },
+                {
+                  "id": "abilities-grammar-11",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/16"
+                  },
+                  "sha256": "fc7392ad7a1e2fb87c3bf5f83f732a698a46efecb2d4253fcbf06a3e1dd7e442"
+                },
+                {
+                  "id": "abilities-grammar-12",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/17"
+                  },
+                  "sha256": "e00b0d6493f42b70204ecab1a843fa3d248c865c2f34f448be3fae8d79f25d4c"
+                },
+                {
+                  "id": "abilities-grammar-13",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/18"
+                  },
+                  "sha256": "76da9b423673db335bad1c5e2161b29c9db3f3f5ebebd26b9aa29010afe1c424"
+                },
+                {
+                  "id": "abilities-grammar-14",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/19"
+                  },
+                  "sha256": "a16ff03cb0eececaa2404ff542dac1b155269205b1f4193c5e03e12113a60d14"
+                },
+                {
+                  "id": "abilities-grammar-15",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/20"
+                  },
+                  "sha256": "7b55f9d0a997bf9a0cfa3f801c3514323d39160b0c7f4ab22918d4937e70af96"
+                },
+                {
+                  "id": "abilities-grammar-16",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/21"
+                  },
+                  "sha256": "74c5ff8e934372121d271a8ce9c1c3600bf3c8f335a1a11a392e71b7eba256ad"
+                },
+                {
+                  "id": "abilities-grammar-17",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/22"
+                  },
+                  "sha256": "796066edaef735a49468bba2a4fc080a7bb1c45a1731b304ed16e40f4b26a5af"
+                },
+                {
+                  "id": "abilities-grammar-18",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/23"
+                  },
+                  "sha256": "6e38d99af229c1f16958007787d0b1e43734b04d232eea3c59562b3c73d94c7e"
+                },
+                {
+                  "id": "abilities-vocabulary-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/24"
+                  },
+                  "sha256": "8fc0aa95dc976c9c94fcde174203cefa1609105d67e6997086c7d961cffcced0"
+                },
+                {
+                  "id": "abilities-vocabulary-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/25"
+                  },
+                  "sha256": "b3f631d0509c152fa1df6aeaa30dcfa63af720e41d8d0f6a826f2a494ca1df96"
+                },
+                {
+                  "id": "abilities-vocabulary-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/26"
+                  },
+                  "sha256": "7a400de6c39df2782cbadc6fa187e8f9024cd1bd090449c36289e4869c7a3456"
+                },
+                {
+                  "id": "abilities-vocabulary-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/27"
+                  },
+                  "sha256": "64bb655eb3aaf3120ad77ef95042139c890db87de86ec35fd2b5396650cfeb14"
+                },
+                {
+                  "id": "abilities-vocabulary-05",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/28"
+                  },
+                  "sha256": "b87de457a273fcf1f2f96b2112277da1c5355432a6a5ef988847b369e2e18561"
+                },
+                {
+                  "id": "abilities-vocabulary-06",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/29"
+                  },
+                  "sha256": "86890f952f741ea30c1bf512694e6932bacc9e95c31807e5eaad45a0b3294745"
+                },
+                {
+                  "id": "abilities-vocabulary-07",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/30"
+                  },
+                  "sha256": "ef89269642407fa894d3f52fad7fc82f15895d8a71a02b6cd542c59f2f54fcf4"
+                },
+                {
+                  "id": "abilities-vocabulary-08",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/31"
+                  },
+                  "sha256": "d7d8564f8dc9844cbd4fb246787ef668f3fd5760bcec9d5350f3f07408830060"
+                },
+                {
+                  "id": "abilities-vocabulary-09",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/32"
+                  },
+                  "sha256": "dab6241bf2093f2b27bac67021f5d30872456ef1e54e479180416af005f4a63f"
+                },
+                {
+                  "id": "abilities-vocabulary-10",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/33"
+                  },
+                  "sha256": "9a429cfddd51cd2b6624768730a1dba21e915545b15707fc73380e398af6a4aa"
+                },
+                {
+                  "id": "abilities-vocabulary-11",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/34"
+                  },
+                  "sha256": "0f139ae284a743b5e9a0d0c8dc23900118b5e1beda89e884053f5207a4d1f37e"
+                },
+                {
+                  "id": "abilities-vocabulary-12",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/35"
+                  },
+                  "sha256": "63baa31c12f9c7b802d742cf26a09ec7cc779b59cf07d7d526234cf0ced83ce7"
+                },
+                {
+                  "id": "abilities-vocabulary-13",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/36"
+                  },
+                  "sha256": "b348d7b1248ddc4a5f5a5ec60e3c43ac4e858329a812c42d1363c8b3dc60ef36"
+                },
+                {
+                  "id": "abilities-vocabulary-14",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/37"
+                  },
+                  "sha256": "896d9cb2b5aa4730ba4387050ba6564dde12eec8dd77192e1357c66e5c6a6841"
+                },
+                {
+                  "id": "abilities-vocabulary-15",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/38"
+                  },
+                  "sha256": "643a989a465b2e057b2f9d896eede06ed8748edbb04a0c5a38b839080128d858"
+                },
+                {
+                  "id": "abilities-vocabulary-16",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/39"
+                  },
+                  "sha256": "d683e4a7e73ccfda12516e07db42518eb0c8628c620c993fa00367de49ada7d3"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-abilities-core",
+      "title": "I/2 18 · Перевод, составление фраз и чтение",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "abilities-core-v1",
+          "locator": "knowledge/abilities-core.json",
+          "sha256": "9f07420cd37b57d911df332c789cc8b1a8d2342012129c591b79df2e991e83ca",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "I/2 18 · Перевод, составление фраз и чтение · N4",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "abilities-translation-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/0"
+                  },
+                  "sha256": "1e81ea7eefcc215822f4335ec33543ab0e1ab6b53c8325d85279b24c022f6a79"
+                },
+                {
+                  "id": "abilities-translation-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/1"
+                  },
+                  "sha256": "5e88fe447e77bbeab40929335d88e7a40b753b52f47bfb22ca7e371945aa76c4"
+                },
+                {
+                  "id": "abilities-translation-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/2"
+                  },
+                  "sha256": "750083ea82a50dce98dcbf88d47d1597ed921acc5c4593101ec9b67a7044a2ef"
+                },
+                {
+                  "id": "abilities-translation-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/3"
+                  },
+                  "sha256": "2e08caa195cbc78cfe9fb29e4d1a9131f4eea1e6de822c104e54e5c793a807bd"
+                },
+                {
+                  "id": "abilities-translation-05",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/4"
+                  },
+                  "sha256": "0b1cc78de1dbed32b7e926a1840de3d1f639318414dd20643d223de395655cfb"
+                },
+                {
+                  "id": "abilities-translation-06",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/5"
+                  },
+                  "sha256": "23bf7ab93e34ccc0fa368f4c322dbbe6c7ee17070ddc9445534a6980bdff192d"
+                },
+                {
+                  "id": "abilities-translation-07",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/6"
+                  },
+                  "sha256": "b801dcca2d326fb516d3a1965b44562bd081eb2a4974d739fa85cadb5fc80904"
+                },
+                {
+                  "id": "abilities-translation-08",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/7"
+                  },
+                  "sha256": "3593e317336191b2cce2279d8cd5bb7fe1c3ac1a3455d0ca76fb82fb2662c563"
+                },
+                {
+                  "id": "abilities-translation-09",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/8"
+                  },
+                  "sha256": "407a5a01645b02e02e57d54dcc23a231cc2b17ddaf6cd74d9dbd5a3c1f339b51"
+                },
+                {
+                  "id": "abilities-translation-10",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/9"
+                  },
+                  "sha256": "2c55444386f780a1b4e620758044b75ba55f626377e87c40349719c41c7fc3a7"
+                },
+                {
+                  "id": "abilities-translation-11",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/10"
+                  },
+                  "sha256": "d3044c11abc24327496bfc06460420a4919752ce52249be46776766d9b1559fa"
+                },
+                {
+                  "id": "abilities-translation-12",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/11"
+                  },
+                  "sha256": "de3cf770d1f42a05a26d4b5522c06a4c3c97d863a6f5fa5d15e093662494ac0e"
+                },
+                {
+                  "id": "abilities-composition-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/12"
+                  },
+                  "sha256": "f4b4a1281f92a2e8c94e6dc1b0bacb63fc03841e1217fc60b6ff4aa9bbb9a013"
+                },
+                {
+                  "id": "abilities-composition-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/13"
+                  },
+                  "sha256": "d11f551ec5133f839adc994f99cec9b7b1a1eae78cc7c2ff83c6544bcffeb1c9"
+                },
+                {
+                  "id": "abilities-composition-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/14"
+                  },
+                  "sha256": "4d3104873660a4b2f731abb9b3bc3d475ba84d51a5fbe380a1f529205e042377"
+                },
+                {
+                  "id": "abilities-composition-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/15"
+                  },
+                  "sha256": "bef9f2a4b86186e99d79373b63c4723e2257e3fa604840dd6a78ac7a95a8e7a1"
+                },
+                {
+                  "id": "abilities-composition-05",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/16"
+                  },
+                  "sha256": "e675aab554f37f6a3906cc6669111591aee9f871fbca81e6ecac10d2bf74acb7"
+                },
+                {
+                  "id": "abilities-composition-06",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/17"
+                  },
+                  "sha256": "cb3826cbce02f8db4828b755b84c52b61d7d27580f4b11c7bc89f3b6d4f17099"
+                },
+                {
+                  "id": "abilities-composition-07",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/18"
+                  },
+                  "sha256": "3ade5c169998c1d0023e21d2f6b6c9f2ca4da359a8557da867a496b14bad88f5"
+                },
+                {
+                  "id": "abilities-composition-08",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/19"
+                  },
+                  "sha256": "82dcb8e0f159921cf3913986a1b26ff217e5f8d2fe04062e9a0cca6ed19b914b"
+                },
+                {
+                  "id": "abilities-composition-09",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/20"
+                  },
+                  "sha256": "fc73e7c8abc16ce13390a7eb80f8a67a0f2c1a2a438993d50838bf98361a7e2f"
+                },
+                {
+                  "id": "abilities-composition-10",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/21"
+                  },
+                  "sha256": "760105746be0705bab4ac276a21d3071a55125c52134995653c405706c0b57ba"
+                },
+                {
+                  "id": "abilities-composition-11",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/22"
+                  },
+                  "sha256": "1b38c0f8c4bcad085f98905d1082230c7ce2ef9a36ace41b2478cec335025586"
+                },
+                {
+                  "id": "abilities-composition-12",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/23"
+                  },
+                  "sha256": "189cf458f61dbbd1a44fbbffb1357504a382da9a331efeb5b950d86110b7375c"
+                },
+                {
+                  "id": "abilities-reading-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/24"
+                  },
+                  "sha256": "a4740c443824ba385e9bfc4fe0e798bef746031237eb5ec7e8eba09ab8642c8b"
+                },
+                {
+                  "id": "abilities-reading-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/25"
+                  },
+                  "sha256": "18401076a2d732b31053ea057a1b04efc9a163b530827075e9cfb6b9ee97a428"
+                },
+                {
+                  "id": "abilities-reading-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/26"
+                  },
+                  "sha256": "81a6b8d7b1d4d90fdeebb13d1852a1048a787d12126181cf2c42b3753807e32a"
+                },
+                {
+                  "id": "abilities-reading-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/27"
+                  },
+                  "sha256": "a463e5cb0563f62e06d2a593feb03021a2d46f0345e538c00caa101855fe498b"
+                },
+                {
+                  "id": "abilities-reading-05",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/28"
+                  },
+                  "sha256": "9ea22b6510437212cdf1f194763ce879e7b943b72862feee8cce8f14768ebaa1"
+                },
+                {
+                  "id": "abilities-reading-06",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/29"
+                  },
+                  "sha256": "83ca258f168276507ecfd41fd4d550efac3329e45861de385fb5a78f1ac6434f"
+                },
+                {
+                  "id": "abilities-reading-07",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/30"
+                  },
+                  "sha256": "384f806ef44d84a3a2491c738a7f5a946e75c4a1bb8bdb728f758a7ca9b69072"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-abilities-application",
+      "title": "I/2 18 · Аудирование и говорение",
+      "owner": "Проект NihongoAI, синтез VOICEVOX Nemo",
+      "format": "json",
+      "editions": [
+        {
+          "version": "abilities-application-v1",
+          "locator": "knowledge/abilities-application.json",
+          "sha256": "ced9965b0eb200bcac93ab35bb39e147aee4dfbe4b77c4f0381ea104cd2ef07d",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские задания NihongoAI. Озвучка VOICEVOX Nemo 0.26.0, стили 10005 и 10001, для прослушивания с указанием авторства. https://voicevox.hiroshiba.jp/nemo/term/",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "I/2 18 · Аудирование и говорение · N4",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "abilities-listening-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/0"
+                  },
+                  "sha256": "f2332054385da2baac7788f7c03835248ccd9bff1747e484f3d6f26bd92bd403"
+                },
+                {
+                  "id": "abilities-listening-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/1"
+                  },
+                  "sha256": "7f6e02fdde31272928514ffa74fe3d8871e8c1d821241b5f96ba9670f67c9a1b"
+                },
+                {
+                  "id": "abilities-listening-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/2"
+                  },
+                  "sha256": "c512ec0890c8a331fbc02beb09ba3af9cc7c52a9871b73ca2a653e0a7df6941a"
+                },
+                {
+                  "id": "abilities-listening-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/3"
+                  },
+                  "sha256": "1ef514d2a9617d4720639443ccac8854791fcddc18ceabc118f25c5bd42cc8f4"
+                },
+                {
+                  "id": "abilities-listening-05",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/4"
+                  },
+                  "sha256": "0641c9fc93ec64cac8831a1d7e337ea050101677ef82c803784ebb2aab1cff15"
+                },
+                {
+                  "id": "abilities-listening-06",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/5"
+                  },
+                  "sha256": "14e607b4a90387a249e693e3ee33338f243c935ec513f9d1df1af2089ba6b753"
+                },
+                {
+                  "id": "abilities-listening-07",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/6"
+                  },
+                  "sha256": "2efd93f9c2f11266aa0fafe42a29b736d0185513b64a55b0f334ef278090ea51"
+                },
+                {
+                  "id": "abilities-listening-08",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/7"
+                  },
+                  "sha256": "468733b940343b2c2a2b2e2c06219109b9c2c3ca8d209240c5d38cf420f8a856"
+                },
+                {
+                  "id": "abilities-listening-09",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/8"
+                  },
+                  "sha256": "d37c2b7f697104b738b8250a02867ed8ebf3fa997f69fb536dd2c29083cd7e87"
+                },
+                {
+                  "id": "abilities-listening-10",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/9"
+                  },
+                  "sha256": "fd50d8f437ae056fa0e957a6497afa510431d5d6e8b1ca83d6d8dd4e38cefa8b"
+                },
+                {
+                  "id": "abilities-speaking-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/10"
+                  },
+                  "sha256": "33f39d2a190a2955852ede767286a7729e6787c2bd6f6aa393c3ae096a598a5c"
+                },
+                {
+                  "id": "abilities-speaking-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/11"
+                  },
+                  "sha256": "50260a1c99440d646ced316e303fdecd935d8f852647675fc2f5616d5461fc12"
+                },
+                {
+                  "id": "abilities-speaking-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/12"
+                  },
+                  "sha256": "2ad03790b7c4014327fa9e9f665544578a09969a28d874104eb07246ea4b1d2f"
+                },
+                {
+                  "id": "abilities-speaking-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/13"
+                  },
+                  "sha256": "d91de96ad6dbc974f548c15020af445da2ef73ab982cf1d0984d2714b5779146"
+                },
+                {
+                  "id": "abilities-speaking-05",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/14"
+                  },
+                  "sha256": "776d2e846ad20258d9fe51a2411fd39e88a4e7e355e8718b867cd346a74e7af9"
+                },
+                {
+                  "id": "abilities-speaking-06",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/15"
+                  },
+                  "sha256": "d92c0c33cd3587ff8ae52b1b18060b5083ab2b930ad6f752e6ff5c673f172aac"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-abilities-assessment",
+      "title": "I/2 18 · Самостоятельная и отложенная проверка",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "abilities-assessment-v1",
+          "locator": "knowledge/abilities-assessment.json",
+          "sha256": "71b6ebb7bb4c9a2aa48d2fd8db109c7c75fd0c9622d81b09913cdf87fd3dc622",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "I/2 18 · Самостоятельная и отложенная проверка · N4",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "abilities-final-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/0"
+                  },
+                  "sha256": "335d2b449fb5c498e039d9dfe855f4193ba049c5183671106f3aa0a8224f64b1"
+                },
+                {
+                  "id": "abilities-final-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/1"
+                  },
+                  "sha256": "ef639fdefdc5b1039b888cb48af4e44a060b72e8bb0d0f0213c1d5d9bee91630"
+                },
+                {
+                  "id": "abilities-final-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/2"
+                  },
+                  "sha256": "0b69e9a9d55fcdf3ac56ae7734eae12b04f74be5a79188b170bf18e5d357718e"
+                },
+                {
+                  "id": "abilities-final-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/3"
+                  },
+                  "sha256": "3c3a4f6d54d0df7ae54fd9b23b2c34b9f24558f5867eb7b1311c864deb6d4521"
+                },
+                {
+                  "id": "abilities-final-05",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/4"
+                  },
+                  "sha256": "c4d94f783eecfce42314903779b667b46689abdad456a21b67c6cd08ed41780b"
+                },
+                {
+                  "id": "abilities-final-06",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/5"
+                  },
+                  "sha256": "9dd98bbe4ceec8171784d21e116e4169ba9e89acf4bcaf70d014a2c571e83881"
+                },
+                {
+                  "id": "abilities-final-07",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/6"
+                  },
+                  "sha256": "f70f3b213e6016f91e70a64bb665a22292463a71308b174a1fb321acd6204998"
+                },
+                {
+                  "id": "abilities-final-08",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/7"
+                  },
+                  "sha256": "7089d9a702ff6d1425967214515b87b4a4eb7aa32a72db15e5e243cae3b70d6e"
+                },
+                {
+                  "id": "abilities-final-09",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/8"
+                  },
+                  "sha256": "495b6bd49cacde0d10316791af448f45fcf6f3fc120e4cb325e6733de645a87b"
+                },
+                {
+                  "id": "abilities-final-10",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/9"
+                  },
+                  "sha256": "16b10531f6e7ed2ba2d3c0853ccbc3ddaa96bef6688bc827a6829d7ec44b2916"
+                },
+                {
+                  "id": "abilities-final-11",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/10"
+                  },
+                  "sha256": "4f101ed3a62bf11b831e54f0491cb50a16394d4e3dd86245dc8699bb3b3ee2eb"
+                },
+                {
+                  "id": "abilities-final-12",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/11"
+                  },
+                  "sha256": "f87d08b2719b2bfafa17674768f450dc6af9f9ec7ed62f2c1c4cf247f6e413f4"
+                },
+                {
+                  "id": "abilities-final-13",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/12"
+                  },
+                  "sha256": "54832571fcafb52c63b12318ccbcce95d93a7b23cbbf8283427ee13f2f9a1a19"
+                },
+                {
+                  "id": "abilities-final-14",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/13"
+                  },
+                  "sha256": "1d055ab9a9a75d090480d6141fc5d0808e6a8097f88771d63ca49e59cfaea28a"
+                },
+                {
+                  "id": "abilities-final-15",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/14"
+                  },
+                  "sha256": "9690d3587e34c02ca88a44cb8bf65296e477f0a23f42e6505915cbbcdc7d164b"
+                },
+                {
+                  "id": "abilities-final-16",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/15"
+                  },
+                  "sha256": "8ce2603a421dce305cbd09f1cacee2c45e450dc6839309869738c7e11b3a7623"
+                },
+                {
+                  "id": "abilities-final-17",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/16"
+                  },
+                  "sha256": "51217020e80bae8e81d51f1bb0907488c07730f8ea256b71a0a70d1d94de8e15"
+                },
+                {
+                  "id": "abilities-final-18",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/17"
+                  },
+                  "sha256": "ce6a48595e81007c3cb89ba7c1de6919db76ebf05603745fd3b565d8763c1bac"
+                },
+                {
+                  "id": "abilities-delayed-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/18"
+                  },
+                  "sha256": "61cca8aa313a9fbc249c576491ab070b48f50af3fe2b0028da803f1e7d20669e"
+                },
+                {
+                  "id": "abilities-delayed-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/19"
+                  },
+                  "sha256": "58ffd8cd8fb84962754345698e60bdde0ab0992e5e97d76288b56a0bc5a04cbe"
+                },
+                {
+                  "id": "abilities-delayed-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/20"
+                  },
+                  "sha256": "94e628d27c53271c34521d2836f8474555740347506d64987d38732e19d47c8a"
+                },
+                {
+                  "id": "abilities-delayed-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/21"
+                  },
+                  "sha256": "ebe0d3902f976b8e976f6c530a32389c4532456172fd87a82e1cabb124959597"
+                },
+                {
+                  "id": "abilities-delayed-05",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/22"
+                  },
+                  "sha256": "d8a0605ab7a3d2f014632c2b9ebfbfec1a424369e6b75314472bd56488977014"
+                },
+                {
+                  "id": "abilities-delayed-06",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/23"
+                  },
+                  "sha256": "0c05f05346be5edb8f6132304dba8c8920d09b4c224523d792bbc91f5b50b71a"
+                },
+                {
+                  "id": "abilities-delayed-07",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/24"
+                  },
+                  "sha256": "f668022ad7ea1c308afba1091363e23a46d3aa7ef4768158cf14b52415e975a8"
+                },
+                {
+                  "id": "abilities-delayed-08",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/25"
+                  },
+                  "sha256": "aa42eac4833dc59bda4e888b461f9983d2a7305bf732d826e2ad1333592936ea"
+                },
+                {
+                  "id": "abilities-delayed-09",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/26"
+                  },
+                  "sha256": "cb3108ce659bcead32099deb98b46cca421146c610257f264ff721d8d7712728"
+                },
+                {
+                  "id": "abilities-delayed-10",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/27"
+                  },
+                  "sha256": "d36a50ed917544995929e5bbb51600703f185b5e47fba7229aab2d980dba2adb"
+                },
+                {
+                  "id": "abilities-delayed-11",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/28"
+                  },
+                  "sha256": "34789e99eedc62aa3c4c59649c2d9099e719964612ac0f29741a5ff1d75bf760"
+                },
+                {
+                  "id": "abilities-delayed-12",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/29"
+                  },
+                  "sha256": "d1dc4f9960d09afa53002e67c58457c59fa32f4a20b898bb7297086b236e45b8"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-experience-start",
+      "title": "I/2 19 · Введение, грамматика и лексика",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "experience-start-v1",
+          "locator": "knowledge/experience-start.json",
+          "sha256": "8f4be5c9a1221d39fcd14ba30f6df226b76f505c2de557efa59ced051d7972f1",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "I/2 19 · Введение, грамматика и лексика · N4",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "experience-intro-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/0"
+                  },
+                  "sha256": "7449ffa113a35fda1c88908e92ec65cfda0efc25c6ccf66a60960c1308cecf98"
+                },
+                {
+                  "id": "experience-intro-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/1"
+                  },
+                  "sha256": "e31eba0b3760410b3817de364d031bbe32334aea4825e015575f9a6ba86c96f2"
+                },
+                {
+                  "id": "experience-intro-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/2"
+                  },
+                  "sha256": "5fb2c45a051d123540d00b8f4ddcabfd2215c38b9938668a8a798071e5d8daf2"
+                },
+                {
+                  "id": "experience-intro-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/3"
+                  },
+                  "sha256": "b364d41fb2bd666955f1c3a279e4f3a1e118fa1abb28540adc0d4442c0b1c562"
+                },
+                {
+                  "id": "experience-intro-05",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/4"
+                  },
+                  "sha256": "247208bbaac61b0efb9673be84065c68386b1536e00b8731ac48bb8c97218f51"
+                },
+                {
+                  "id": "experience-intro-06",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/5"
+                  },
+                  "sha256": "b1984c2f1b3aae0b017f97852f41385fa110cbb57cd3ca476196aca373696c18"
+                },
+                {
+                  "id": "experience-grammar-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/6"
+                  },
+                  "sha256": "a2793188c3186053ed87cb50e6299908427b967b6a6050c888899090cb3d4ff2"
+                },
+                {
+                  "id": "experience-grammar-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/7"
+                  },
+                  "sha256": "16aa521583e7ce3d185a2e2826132cc7a642d894c8f87e3171d4b637ed89bc6f"
+                },
+                {
+                  "id": "experience-grammar-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/8"
+                  },
+                  "sha256": "a9291510d77998dea95aa62fe042f3684a4caa271f47f12ffcf13d94720edc5a"
+                },
+                {
+                  "id": "experience-grammar-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/9"
+                  },
+                  "sha256": "b375258e42d441ec378b8f1466715ba032bdfced362862f235dd86b5e140c566"
+                },
+                {
+                  "id": "experience-grammar-05",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/10"
+                  },
+                  "sha256": "eafe8ee97347d2f4a0637ddc84ca09ca59f7889758cf313f7d2db684fc4a0e0e"
+                },
+                {
+                  "id": "experience-grammar-06",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/11"
+                  },
+                  "sha256": "f409f4301f48ec217bb0796d2a68b32f4841137c902862276f32edbec6900cbc"
+                },
+                {
+                  "id": "experience-grammar-07",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/12"
+                  },
+                  "sha256": "ad9e6fd88da38b239b6a45508f9f9270f3f386c1bb11711ffbb59fbe73a6541f"
+                },
+                {
+                  "id": "experience-grammar-08",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/13"
+                  },
+                  "sha256": "74e955e4fa9062be1681a015d26cc81cccf9c1c516633a8c1424954f8955e363"
+                },
+                {
+                  "id": "experience-grammar-09",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/14"
+                  },
+                  "sha256": "29c0ef35826ab23854149d35af5f59539d35bff156ac1505a25681574b48babe"
+                },
+                {
+                  "id": "experience-grammar-10",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/15"
+                  },
+                  "sha256": "42aefd0bd94328f2ba5e6c1b4e0a05cb1f889cdd388956e26ec83f1eac017b8e"
+                },
+                {
+                  "id": "experience-grammar-11",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/16"
+                  },
+                  "sha256": "adc63f504e6b4e185bde94766ce31ed18aa496513f2015dab30ba5ebf4c13166"
+                },
+                {
+                  "id": "experience-grammar-12",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/17"
+                  },
+                  "sha256": "ebb9fccbf0ab93c18b91c5c948246f64cf395453eca87ad59469a15a785d5aa3"
+                },
+                {
+                  "id": "experience-grammar-13",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/18"
+                  },
+                  "sha256": "0b04460761e8b6bde19843583f61459b2aba8643b6556afe2076dabe63ed8c68"
+                },
+                {
+                  "id": "experience-grammar-14",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/19"
+                  },
+                  "sha256": "8a4e3b356978e4751683ca5b0c1c9d21b43a73d7e905d58c4ef673619261c357"
+                },
+                {
+                  "id": "experience-grammar-15",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/20"
+                  },
+                  "sha256": "77143880e2a6bba79f05cd5e24d0bda5936b5da2834e3895a00e7586faa75e14"
+                },
+                {
+                  "id": "experience-grammar-16",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/21"
+                  },
+                  "sha256": "6b721f8d1fa7fff9bf8d05b1bfa04d42ce4a4fc0728a5f2f02e28123aa5e36f8"
+                },
+                {
+                  "id": "experience-grammar-17",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/22"
+                  },
+                  "sha256": "c0714ec71fbe70d604bf7e3469fbb08d33579b617459f70cbb98962741e14a76"
+                },
+                {
+                  "id": "experience-grammar-18",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/23"
+                  },
+                  "sha256": "8fb6123301fb99fd1477f38e64d3b97b50c790d27df2e0fb6a68a441d0a959fd"
+                },
+                {
+                  "id": "experience-vocabulary-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/24"
+                  },
+                  "sha256": "f6a77c980366d27bd42d5a1736380f8f6a3c0acc5a82afee613ae8d3a57a031f"
+                },
+                {
+                  "id": "experience-vocabulary-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/25"
+                  },
+                  "sha256": "bcd6d5c550e368b8773a4be89bdc25288b71c91a7a81aa7231cd0a596a89acf2"
+                },
+                {
+                  "id": "experience-vocabulary-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/26"
+                  },
+                  "sha256": "e04d559d1dffdbb83241bacb6514c509fd19b44d183476c6a81b65e827c27882"
+                },
+                {
+                  "id": "experience-vocabulary-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/27"
+                  },
+                  "sha256": "1a0a66f3a98ecdbdebbd9240866a3628b297f157fb7aa2c93b1bd456212cc6e6"
+                },
+                {
+                  "id": "experience-vocabulary-05",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/28"
+                  },
+                  "sha256": "30f3c833aa0b5a75c854939de8cd05d15981b75508aa265fa375151adb42558d"
+                },
+                {
+                  "id": "experience-vocabulary-06",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/29"
+                  },
+                  "sha256": "64d87bc7149e081dc9c9eb9f019d5668fad1bb9412e2647b2e0ce70c028c0b10"
+                },
+                {
+                  "id": "experience-vocabulary-07",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/30"
+                  },
+                  "sha256": "950113e0eacd83235ac0d75b6de7e599469901a80b63f9292171a9daf80e814e"
+                },
+                {
+                  "id": "experience-vocabulary-08",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/31"
+                  },
+                  "sha256": "2bdf3d658080f18db901e8372ae4acc30b7e973d146f2c8d4237bfbd08b66f60"
+                },
+                {
+                  "id": "experience-vocabulary-09",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/32"
+                  },
+                  "sha256": "e46f1a83e6670ae7310baf7a018f2d9c31c442440a04bfdf3eac1484e0d95f06"
+                },
+                {
+                  "id": "experience-vocabulary-10",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/33"
+                  },
+                  "sha256": "3fa7ff8d886b81761bc4370440c617bfb604d0599473316594d9d9dc4af95afc"
+                },
+                {
+                  "id": "experience-vocabulary-11",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/34"
+                  },
+                  "sha256": "f414f6e260c40746801b8a8bed29ae80893c155474989de7c23d52f95e7ffea9"
+                },
+                {
+                  "id": "experience-vocabulary-12",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/35"
+                  },
+                  "sha256": "c9aef65ada9bd786ede14e25f188b251f8d0bb3a647975289e25eb6cb3f8ab7f"
+                },
+                {
+                  "id": "experience-vocabulary-13",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/36"
+                  },
+                  "sha256": "8d48145a60623c3087b09987b4cf69690880a5f051d95b712e98b2cfafdd9b9b"
+                },
+                {
+                  "id": "experience-vocabulary-14",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/37"
+                  },
+                  "sha256": "e71a2c8798266e536f80868518355fecdd8e7bb3ad9be5bb42302fed0e97cd5a"
+                },
+                {
+                  "id": "experience-vocabulary-15",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/38"
+                  },
+                  "sha256": "f2ff5d66d419b7b483eeb379cf7d07212fc608bea5a941a373b97e66b675b2d3"
+                },
+                {
+                  "id": "experience-vocabulary-16",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/39"
+                  },
+                  "sha256": "ae43987126413782b24ca527ea23c9ce4a11d5d9fc5c52c5aaa22ff604255468"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-experience-core",
+      "title": "I/2 19 · Перевод, составление фраз и чтение",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "experience-core-v1",
+          "locator": "knowledge/experience-core.json",
+          "sha256": "ef9b6d220e54298b6c23e244105a93cc697fc945a11c20280076cc6efa866c94",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "I/2 19 · Перевод, составление фраз и чтение · N4",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "experience-translation-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/0"
+                  },
+                  "sha256": "7ea0227e4535f3db1b6c8eb78d719099530e778def42334e4c1ae647248a07ae"
+                },
+                {
+                  "id": "experience-translation-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/1"
+                  },
+                  "sha256": "736ed6e2f3980facb9fa8dccf11b34cfb485fe45d5585157303a6a9f9a71d8ee"
+                },
+                {
+                  "id": "experience-translation-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/2"
+                  },
+                  "sha256": "05103976bb586989faf6a781de8b3ed2bc673c95bedd38dfcaa4aa7258d1dc14"
+                },
+                {
+                  "id": "experience-translation-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/3"
+                  },
+                  "sha256": "c2bb34b5703779a09e8ca99232b89cea187de58ff6144bc0c8ee98fe7ad09f83"
+                },
+                {
+                  "id": "experience-translation-05",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/4"
+                  },
+                  "sha256": "4faf4e419de3da1f47c4834a903fb8029f754bbc761ef8832fc19ed743757b25"
+                },
+                {
+                  "id": "experience-translation-06",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/5"
+                  },
+                  "sha256": "f32499da4a0ce0c45ac27167d04320fa59faec9a4d15cc1d32aa23ff2e51bfcf"
+                },
+                {
+                  "id": "experience-translation-07",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/6"
+                  },
+                  "sha256": "43c9091039fd1aff28bf357aa64729c1e5838b1aad62bd4e511555a20b1e9f77"
+                },
+                {
+                  "id": "experience-translation-08",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/7"
+                  },
+                  "sha256": "017e608830844cff496c72d10a4f68f8fd2fc2893fcdcc097d24ff70f3c4ecd6"
+                },
+                {
+                  "id": "experience-translation-09",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/8"
+                  },
+                  "sha256": "6678811da5785c2f97f89b7d89956440dbafc2ba842b3e9cdf5187d014a050a3"
+                },
+                {
+                  "id": "experience-translation-10",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/9"
+                  },
+                  "sha256": "f8a45052e20eca09918ee1688b7085ab7b1485890681ad694e8bf0230e26c61b"
+                },
+                {
+                  "id": "experience-translation-11",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/10"
+                  },
+                  "sha256": "6773a225fd65cf540fd50965bcf17db0efa150f8de5f952aebf2c739efb8b3b0"
+                },
+                {
+                  "id": "experience-translation-12",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/11"
+                  },
+                  "sha256": "5652611cfe0473d4c63bf282857c2ddb74467f7e31c8d9f5a3e869e219312436"
+                },
+                {
+                  "id": "experience-composition-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/12"
+                  },
+                  "sha256": "73de38d1e92ca9b2198e544b19528290e65a9446ceec033b73c0f652123ac255"
+                },
+                {
+                  "id": "experience-composition-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/13"
+                  },
+                  "sha256": "b18a06962b19761b2c737a24f7f1c7ecaf5220faccf137046ec3887d1b224f53"
+                },
+                {
+                  "id": "experience-composition-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/14"
+                  },
+                  "sha256": "4a4d7b0b8e6765ea739393890a25ee27b0f5061f9d8c63c9b5928547fdebbe46"
+                },
+                {
+                  "id": "experience-composition-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/15"
+                  },
+                  "sha256": "bb3e026d6bbe78e17f4dbe2d6cf053d0dfe96ad2b32c5177f3dfa8871a067e69"
+                },
+                {
+                  "id": "experience-composition-05",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/16"
+                  },
+                  "sha256": "e1f2e59fb40e91e903dc181d81df99dafad4db7bea4adba5eefff36fffc9a4c7"
+                },
+                {
+                  "id": "experience-composition-06",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/17"
+                  },
+                  "sha256": "ba1ec8d53295f1d1397b4a47fe4e6df502f3d7960b8055b7eaedf6c81cbbfcbd"
+                },
+                {
+                  "id": "experience-composition-07",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/18"
+                  },
+                  "sha256": "8f00e9549c6ad726f28777880695a33b60e30acfc5252390656baa12595a9fd0"
+                },
+                {
+                  "id": "experience-composition-08",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/19"
+                  },
+                  "sha256": "850ce411c6aba4bff138158ded96e97b4ae64cdbf99781f946fa4ac6c6765c72"
+                },
+                {
+                  "id": "experience-composition-09",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/20"
+                  },
+                  "sha256": "ecf9631753d09047a0dfb4545401e0bdfc5ee8337bca909388ba7ca6b917041e"
+                },
+                {
+                  "id": "experience-composition-10",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/21"
+                  },
+                  "sha256": "ac6eed57062418cc3f4d8c9b9b832039e99be2abf497642c5441f650861a471a"
+                },
+                {
+                  "id": "experience-composition-11",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/22"
+                  },
+                  "sha256": "b17649e1711cc2ad9181d7b214b8477ae812e1321c548e46d6a2eda177688404"
+                },
+                {
+                  "id": "experience-composition-12",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/23"
+                  },
+                  "sha256": "a6b60b8b2d8995f9b8126883b4ecf3b36b4712049db41e92462270e85e050e64"
+                },
+                {
+                  "id": "experience-reading-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/24"
+                  },
+                  "sha256": "a4f61af7086b6f1c15dddb3c9bd4d23ea9fcfe3a02f44254825764c5b924ad54"
+                },
+                {
+                  "id": "experience-reading-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/25"
+                  },
+                  "sha256": "3b8b8baa67330840f9196f268f8a8a3e1f2a0660216d4b10ac9b43ae9b16e005"
+                },
+                {
+                  "id": "experience-reading-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/26"
+                  },
+                  "sha256": "249055c1f36ba3ea983d7299bbe3462929c3548ccf8a7b83ccf3be2fd4cb0662"
+                },
+                {
+                  "id": "experience-reading-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/27"
+                  },
+                  "sha256": "fecc812a9da8f9d1c200442755c9d142a5cbfcffb5432df8802a7731cc5af0eb"
+                },
+                {
+                  "id": "experience-reading-05",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/28"
+                  },
+                  "sha256": "b163f974e5875b5f137c1eabc3d41fc0e592bd22162e04256febba3b827e0ed3"
+                },
+                {
+                  "id": "experience-reading-06",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/29"
+                  },
+                  "sha256": "73b7710d4b50036226c5b1dca9ee29137a4230b1bbcab75e76ea2061dc89d9af"
+                },
+                {
+                  "id": "experience-reading-07",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/30"
+                  },
+                  "sha256": "984cadcb6cf9c39a13f9b733478e9336b5cf1b4d1f4640e940b90a982c7bad8c"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-experience-application",
+      "title": "I/2 19 · Аудирование и говорение",
+      "owner": "Проект NihongoAI, синтез VOICEVOX Nemo",
+      "format": "json",
+      "editions": [
+        {
+          "version": "experience-application-v1",
+          "locator": "knowledge/experience-application.json",
+          "sha256": "f2e453504486ff430f475bd80ed1d1b06647abfbf00075be8c28461dccc3238a",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские задания NihongoAI. Озвучка VOICEVOX Nemo 0.26.0, стили 10005 и 10001, для прослушивания с указанием авторства. https://voicevox.hiroshiba.jp/nemo/term/",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "I/2 19 · Аудирование и говорение · N4",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "experience-listening-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/0"
+                  },
+                  "sha256": "3ecd2c9ee915775d1b8ddf2de19966c53b96015bd90bb7f5073e196e2a305fa6"
+                },
+                {
+                  "id": "experience-listening-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/1"
+                  },
+                  "sha256": "bbf23a2b65e0d9e5cd6d7d3dfd6835cb427cff12fcc7eba7ea4419f0934efa7b"
+                },
+                {
+                  "id": "experience-listening-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/2"
+                  },
+                  "sha256": "c7f8e8ede4a9c5e4188636ad7f4a4995d0ad1ac71fd9f40c47984066fb5b4c9a"
+                },
+                {
+                  "id": "experience-listening-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/3"
+                  },
+                  "sha256": "30b3901ec055b8dcf2a86a377b54d47b1159176c37508ed7ec89e4ba6441db3f"
+                },
+                {
+                  "id": "experience-listening-05",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/4"
+                  },
+                  "sha256": "d3249b743224da75500463cb63c2238ba8380d3e80209a2f137b827cc9cb35cb"
+                },
+                {
+                  "id": "experience-listening-06",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/5"
+                  },
+                  "sha256": "33132af61c27c09d3e50633adbf235f996deb872ef1a064307a697e88ce0c272"
+                },
+                {
+                  "id": "experience-listening-07",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/6"
+                  },
+                  "sha256": "bcd46d69ff062c61cc7627232a9c7575e1484f378683ec60f1dee0312f26dca6"
+                },
+                {
+                  "id": "experience-listening-08",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/7"
+                  },
+                  "sha256": "8742fd261c72aa83c1e2d44b45db6cdbc2ac8bbf814ecc5fb95ee463e93c63b1"
+                },
+                {
+                  "id": "experience-listening-09",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/8"
+                  },
+                  "sha256": "46a79b0f66f861ea8533ddc521fae4898e8753ee7caf463300d8143f3f2b9fcc"
+                },
+                {
+                  "id": "experience-listening-10",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/9"
+                  },
+                  "sha256": "a9d89cafd6ebf79d70a3db73399eb862af25da32ead22dab12dca92bf69b526f"
+                },
+                {
+                  "id": "experience-speaking-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/10"
+                  },
+                  "sha256": "4e2c2a983aa1bd19108bd71d2ef15a233d086a8bf0294d0f5941c0342ae63eb1"
+                },
+                {
+                  "id": "experience-speaking-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/11"
+                  },
+                  "sha256": "42980f5246f5725843b36ab8b73fdada02a8de247735028cb3a17c54e473d04a"
+                },
+                {
+                  "id": "experience-speaking-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/12"
+                  },
+                  "sha256": "1d11ba2745c62f0ab87ebb3a0f012e6667cd8d8ee8b6dbd82a552bd75bcddc2e"
+                },
+                {
+                  "id": "experience-speaking-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/13"
+                  },
+                  "sha256": "772cdaa0bff4de25b51677584860dafdf9fc680658da76f816ed83f23d812405"
+                },
+                {
+                  "id": "experience-speaking-05",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/14"
+                  },
+                  "sha256": "8bbcd6a5a6f47baae275214a4b868bd51cb6f8a97e286a20b2c05f92eb3a53c6"
+                },
+                {
+                  "id": "experience-speaking-06",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/15"
+                  },
+                  "sha256": "8062eb055a8367cdd57f156c5c67bc4854e30848788e55d72a15b6df11543d17"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-experience-assessment",
+      "title": "I/2 19 · Самостоятельная и отложенная проверка",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "experience-assessment-v1",
+          "locator": "knowledge/experience-assessment.json",
+          "sha256": "494362220004dcd108f0efd292fae6e6e7264d22f3aeef6d1e025cc29a1e57d7",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "I/2 19 · Самостоятельная и отложенная проверка · N4",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "experience-final-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/0"
+                  },
+                  "sha256": "ee0a976329adf07db2da8f07cbb77450037d20b349602a05e928a9f4ff33e146"
+                },
+                {
+                  "id": "experience-final-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/1"
+                  },
+                  "sha256": "d594da4deff6bdc121257307a75c5fb73a7080764cc5e5b19dee94ac48b5578a"
+                },
+                {
+                  "id": "experience-final-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/2"
+                  },
+                  "sha256": "fdc05a21dd02c8ff1d9e649072866b74fee6fb324f7e344814c3710722642239"
+                },
+                {
+                  "id": "experience-final-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/3"
+                  },
+                  "sha256": "88b6a6116222ddbcc00879b15e625053e46fd0eed2260551f6fb9c7d49db65eb"
+                },
+                {
+                  "id": "experience-final-05",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/4"
+                  },
+                  "sha256": "9c6367b8d61af142786c679e4587184a07d247fe94fa2e34a350fd76d941e61b"
+                },
+                {
+                  "id": "experience-final-06",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/5"
+                  },
+                  "sha256": "e6cbae00d76b6d59220c1c58a42ef7d0e9d6a19d98000516d16bb0c5e4a0b12a"
+                },
+                {
+                  "id": "experience-final-07",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/6"
+                  },
+                  "sha256": "37303806eca1aa0f0fc40222a0656900d81af0db70f2c6998f1d91652cec620b"
+                },
+                {
+                  "id": "experience-final-08",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/7"
+                  },
+                  "sha256": "2f5e47e5b07d1b6f8b1f97a9fe9d9f4b35285bac204813e0746c634485fa8bd5"
+                },
+                {
+                  "id": "experience-final-09",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/8"
+                  },
+                  "sha256": "7112d07146b1a866d0905be18f4506a627bf17c115f1c6f4f596eb5d2df39115"
+                },
+                {
+                  "id": "experience-final-10",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/9"
+                  },
+                  "sha256": "b7f2a7e635a2dddbf6f3851a7f4b2a6b733933edb5bde21c47ca810c724ef9f5"
+                },
+                {
+                  "id": "experience-final-11",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/10"
+                  },
+                  "sha256": "bfb3745b9c689f254264a3e7a066c1cdfc1c99483d13f64ae6a5b1066f5ab622"
+                },
+                {
+                  "id": "experience-final-12",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/11"
+                  },
+                  "sha256": "2c6ebb7c271372e39a866e200c5414f3d7e40165ccbd4e77a567b4eeb2c9cea3"
+                },
+                {
+                  "id": "experience-final-13",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/12"
+                  },
+                  "sha256": "f8dc058e27822100e102f82c70f49404436d306238506dd2daeabe3dcfeebed9"
+                },
+                {
+                  "id": "experience-final-14",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/13"
+                  },
+                  "sha256": "fb846314a92f23436a8f2d2fdfc2c6a0710367834a633ac6315442a78d931e90"
+                },
+                {
+                  "id": "experience-final-15",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/14"
+                  },
+                  "sha256": "522b6b5ba5d389f56605c51d899fcd96c9d0aec7502f62e96399072cf81266ec"
+                },
+                {
+                  "id": "experience-final-16",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/15"
+                  },
+                  "sha256": "d1bc45dd33bd1fa8182af5fe25cf80d77613adc33c20d637d0d6ceef6a6008bc"
+                },
+                {
+                  "id": "experience-final-17",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/16"
+                  },
+                  "sha256": "6d1f0b8344de44d0ee0ecafe624a5fea9145ac3fcb7dc48e805ef83ec67fb549"
+                },
+                {
+                  "id": "experience-final-18",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/17"
+                  },
+                  "sha256": "2972a2d5d77c09ee204f52dfd3e77237f1ec125f85c7273f3e409670f453bbcb"
+                },
+                {
+                  "id": "experience-delayed-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/18"
+                  },
+                  "sha256": "f3554a8c530e1a3877a5b41115ed5cd3ddd8ecfadb09aa9a1e1e944c353cfdfd"
+                },
+                {
+                  "id": "experience-delayed-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/19"
+                  },
+                  "sha256": "adaa4230e0e6346b2a5dba2ebcaa6769ec7e43bc4e2f7e39cb499d5ba377292e"
+                },
+                {
+                  "id": "experience-delayed-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/20"
+                  },
+                  "sha256": "04275d111db5ac71b44d73ccfd8bbe85fa69e0381509d883cdf0e40bace82100"
+                },
+                {
+                  "id": "experience-delayed-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/21"
+                  },
+                  "sha256": "d482463ee0e72a149744af3b9aaedff80ea6b71b7952ff6a8a59e41e967fdcd8"
+                },
+                {
+                  "id": "experience-delayed-05",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/22"
+                  },
+                  "sha256": "329627f6521736e0f4a0ba1fd72d924ed80d22f8e51c50926846adb411b9a020"
+                },
+                {
+                  "id": "experience-delayed-06",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/23"
+                  },
+                  "sha256": "e31aab94ff917893edac308f68b63ba87259abab23b4d190687a509a94f70dee"
+                },
+                {
+                  "id": "experience-delayed-07",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/24"
+                  },
+                  "sha256": "afef272bb531d0fde16f42941854a168d962e16ead36b61e58756014670ac977"
+                },
+                {
+                  "id": "experience-delayed-08",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/25"
+                  },
+                  "sha256": "4ab4509ea1b31300f1fa467646673ea192a5bc505e960f36592bbd598ac9a6b2"
+                },
+                {
+                  "id": "experience-delayed-09",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/26"
+                  },
+                  "sha256": "e451236a2acc80ce8e225a2e91464c303c88e05d3ccb12f57e787727843f3faf"
+                },
+                {
+                  "id": "experience-delayed-10",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/27"
+                  },
+                  "sha256": "980a01389516a152d6370c90b7f7f4b350fc45401ef28598bb58020752f3757a"
+                },
+                {
+                  "id": "experience-delayed-11",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/28"
+                  },
+                  "sha256": "d26b30cf047e13b349867955219f2821dd632763c4bfaf51b04ec847929bb4ff"
+                },
+                {
+                  "id": "experience-delayed-12",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/29"
+                  },
+                  "sha256": "9f11c86de4c2cd6d35657ce4383916539b682933f1355780730b956c5b53c1ed"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-plain-start",
+      "title": "I/2 20 · Введение, грамматика и лексика",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "plain-start-v1",
+          "locator": "knowledge/plain-start.json",
+          "sha256": "73fdc08f5d25c989c960baf036d17e8140ca3ed0b5167cd2ab38bb43522d63c3",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "I/2 20 · Введение, грамматика и лексика · N4",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "plain-intro-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/0"
+                  },
+                  "sha256": "e2639a194f0439559a8cfd0aab774a80b28321d1ed7c604144799f641860ca6e"
+                },
+                {
+                  "id": "plain-intro-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/1"
+                  },
+                  "sha256": "9e68a8609e691d2c094574cbe491eb95c4b1aa82518b4b5c26b421031b9ea6bb"
+                },
+                {
+                  "id": "plain-intro-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/2"
+                  },
+                  "sha256": "b9e4de26ad90ed9e823588ba2c1fcce3c8dca0e335a30ac0dc8e0c4287e2d37f"
+                },
+                {
+                  "id": "plain-intro-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/3"
+                  },
+                  "sha256": "1ce8c0592cd5cec359510f5faf014cccc653dea36facb1a55113176f750f819e"
+                },
+                {
+                  "id": "plain-intro-05",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/4"
+                  },
+                  "sha256": "eb5f749b1a72ca4964e682a30fe02abd7d4c2dbbf46807c4edb8013b4b6c9e56"
+                },
+                {
+                  "id": "plain-intro-06",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/5"
+                  },
+                  "sha256": "cc367e7b3e4a816ca16e736cd274417b37cfe9be81d69da1ba2caa3eb0154679"
+                },
+                {
+                  "id": "plain-grammar-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/6"
+                  },
+                  "sha256": "59043f80868c62e689b4a8116929e5640653fc9252d3ce375cb79c3b7096f055"
+                },
+                {
+                  "id": "plain-grammar-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/7"
+                  },
+                  "sha256": "b8298c951f912b702d94b7c744ae4193d9be96077403bcda2b4488b04b70c9de"
+                },
+                {
+                  "id": "plain-grammar-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/8"
+                  },
+                  "sha256": "5b19eb593596bdb888227b6cefc60b21fe0165b85e323e8690c79877dc0a141a"
+                },
+                {
+                  "id": "plain-grammar-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/9"
+                  },
+                  "sha256": "22e6e6f7a265a4f93381c752ac4bad0db5f0dcaa85b82f4fe799b421f5304f1b"
+                },
+                {
+                  "id": "plain-grammar-05",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/10"
+                  },
+                  "sha256": "da9568597656852c0868e610cc56ac4c6896736cad2450795f59a54e408d2b77"
+                },
+                {
+                  "id": "plain-grammar-06",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/11"
+                  },
+                  "sha256": "e53599e4907c9d2ecc6f92520482ee8ec98a7188196e42bfef66c6de4f69e315"
+                },
+                {
+                  "id": "plain-grammar-07",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/12"
+                  },
+                  "sha256": "0bc42071cce59a2164b759d2f4041c5dc7d70cf6876d02f15204606ef8591806"
+                },
+                {
+                  "id": "plain-grammar-08",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/13"
+                  },
+                  "sha256": "41d09dc315bc023177b25da6fca2a137d3584467216b71a8386236142f8ffaa9"
+                },
+                {
+                  "id": "plain-grammar-09",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/14"
+                  },
+                  "sha256": "0a54b62ed183d60698d9ed116f920275a804849bd03be276daf177993c697b64"
+                },
+                {
+                  "id": "plain-grammar-10",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/15"
+                  },
+                  "sha256": "54fc122f27e9f02b4d30e79e79cf552a6f864a3504559fda1e3f326f102ccfc4"
+                },
+                {
+                  "id": "plain-grammar-11",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/16"
+                  },
+                  "sha256": "6df0af3a1e2b355d3efc53aea11008896d6b2fbed99119c0c216fb18cc9b7500"
+                },
+                {
+                  "id": "plain-grammar-12",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/17"
+                  },
+                  "sha256": "25c09cc5f6bb01c9d97ffef343f81b1f4bfacdc7dc81ff470e71c6426aaed46c"
+                },
+                {
+                  "id": "plain-grammar-13",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/18"
+                  },
+                  "sha256": "434922e2631b1dee0c6aa02a4fdd4602a7d8601927693fd19780d8ee21ec7494"
+                },
+                {
+                  "id": "plain-grammar-14",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/19"
+                  },
+                  "sha256": "61c4737681f0c9013376c57c6a42da0cd746027d18341ae6d1df360a01e1538d"
+                },
+                {
+                  "id": "plain-grammar-15",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/20"
+                  },
+                  "sha256": "76dfdf3f94767c7f917bb4002d78479421230ece2284a6dae5bd361ce2df4eb5"
+                },
+                {
+                  "id": "plain-grammar-16",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/21"
+                  },
+                  "sha256": "163a036deeb8eaa0f815ae5b0e53f07dd1046da5c445aec106d9f1cca890e832"
+                },
+                {
+                  "id": "plain-grammar-17",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/22"
+                  },
+                  "sha256": "849f8dbffe6b4e77022f7d770badc6ef916f2c87a8d5aad0c783eb0ba1136542"
+                },
+                {
+                  "id": "plain-grammar-18",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/23"
+                  },
+                  "sha256": "5512823283e78f30bd6d983cf1fc1413ed496892f6603c6f29196810dd8711cc"
+                },
+                {
+                  "id": "plain-vocabulary-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/24"
+                  },
+                  "sha256": "3562f49362ea1319410cab91f707f041b8f577899282345aaefd3992e311c4c4"
+                },
+                {
+                  "id": "plain-vocabulary-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/25"
+                  },
+                  "sha256": "091eb3595ccc55067c466fca45333cc8119d391c6a5651d3cc05c1325e0c1fbd"
+                },
+                {
+                  "id": "plain-vocabulary-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/26"
+                  },
+                  "sha256": "0b606f419b623b67b5f313026dd4b9d484b991658f17e68013eb1f0f365aed89"
+                },
+                {
+                  "id": "plain-vocabulary-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/27"
+                  },
+                  "sha256": "9ca41a0f6219a239b9d62ccf5725a32527c389e3bce053d57a14f16f60aa1172"
+                },
+                {
+                  "id": "plain-vocabulary-05",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/28"
+                  },
+                  "sha256": "db32ce7889400713682a433f6bca63905164c3c37e9de4c3d5971b46141affbf"
+                },
+                {
+                  "id": "plain-vocabulary-06",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/29"
+                  },
+                  "sha256": "e5def354c27bd02b9856daacf96a14a92e0bf08a5c22655b3472bcbc268d87c3"
+                },
+                {
+                  "id": "plain-vocabulary-07",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/30"
+                  },
+                  "sha256": "56047d0484c1e391d1342a23080af66d40058632bb7e31b5619b2ed9da534f44"
+                },
+                {
+                  "id": "plain-vocabulary-08",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/31"
+                  },
+                  "sha256": "f852c44b65ea80eb99a62e2b4cd151fe5c10f06b77c27649e33aa1f6b4c28b3e"
+                },
+                {
+                  "id": "plain-vocabulary-09",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/32"
+                  },
+                  "sha256": "b25c1698ad3179c4aad3cebcac42dbf441a65c19b60e3f4c9564e38d27626a02"
+                },
+                {
+                  "id": "plain-vocabulary-10",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/33"
+                  },
+                  "sha256": "41bb64ec740cd224e5f919600853209fa9490081ba15a037dcd28b43fa314e32"
+                },
+                {
+                  "id": "plain-vocabulary-11",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/34"
+                  },
+                  "sha256": "80441ac850e48b141a99e4e504fd4fc4af88b07ea97bea3fea3ac80f192cdd83"
+                },
+                {
+                  "id": "plain-vocabulary-12",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/35"
+                  },
+                  "sha256": "274c0ce23a7f9bdfe6e72d15930fa8eb8639e909911aea08aefa2f57cfd78516"
+                },
+                {
+                  "id": "plain-vocabulary-13",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/36"
+                  },
+                  "sha256": "6f634e8a184fc0a2a36d417672551fee1d077ab4c3865bd2699229531a712521"
+                },
+                {
+                  "id": "plain-vocabulary-14",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/37"
+                  },
+                  "sha256": "4fe24e7857a67cab5184d2492e23671ac13f49ba23c150c7cd30af705a0ab5e6"
+                },
+                {
+                  "id": "plain-vocabulary-15",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/38"
+                  },
+                  "sha256": "86706fc2b2e98779cfdd20172b4b4e2d97e01e582099f5c42f283093692538cf"
+                },
+                {
+                  "id": "plain-vocabulary-16",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/39"
+                  },
+                  "sha256": "33fba7b63a2aff78b78927e515be0d1012cc535cddf27f62a92959e7a82a556f"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-plain-core",
+      "title": "I/2 20 · Перевод, составление фраз и чтение",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "plain-core-v1",
+          "locator": "knowledge/plain-core.json",
+          "sha256": "44d5920b848d7a7df1cffafd170fd4fb623103360559435798e7336a7000663c",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "I/2 20 · Перевод, составление фраз и чтение · N4",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "plain-translation-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/0"
+                  },
+                  "sha256": "1438c530b3d07c382432c5058d977ec9199a0c1869ab3d1cbcdcaf57611fbd1e"
+                },
+                {
+                  "id": "plain-translation-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/1"
+                  },
+                  "sha256": "7ec026f7a5b05b172edfcb1d71dce643c5eb11bfe21e081fe76b2af4e4252cd9"
+                },
+                {
+                  "id": "plain-translation-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/2"
+                  },
+                  "sha256": "0b5fab8e2e94ec74c22ae2c7fdeed5345c92ec413d8056e480d37d29445b7379"
+                },
+                {
+                  "id": "plain-translation-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/3"
+                  },
+                  "sha256": "71d45b70c0b3923d0e3968a38769aba1cfe9fb74f799e4245d200182d865b92b"
+                },
+                {
+                  "id": "plain-translation-05",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/4"
+                  },
+                  "sha256": "d09835b8d864d950365f843b59ca5a4c638b84000211cc4e169fda4a21d79a2f"
+                },
+                {
+                  "id": "plain-translation-06",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/5"
+                  },
+                  "sha256": "b7ab77bfc66028ea672b6bb9df59aef61e89a7ddfeae82a59f4b13d2894b90d7"
+                },
+                {
+                  "id": "plain-translation-07",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/6"
+                  },
+                  "sha256": "52640f7172d0ad07e5a5449b3df2cd9cd276ac6f8e3e3d919ae0576c4f8c34b9"
+                },
+                {
+                  "id": "plain-translation-08",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/7"
+                  },
+                  "sha256": "a96e81948a0d0aabfcb7eb9d7a005ce465b379f5b122067166e9c59f9e6eb3a4"
+                },
+                {
+                  "id": "plain-translation-09",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/8"
+                  },
+                  "sha256": "32f6effb4248c1c274ca9e549fd0f133fcec44e58afead7150580a30969a7f7f"
+                },
+                {
+                  "id": "plain-translation-10",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/9"
+                  },
+                  "sha256": "c71aba8688b05133137a10e123dca3d96d01c1500dc0c6294549a7781c1866ea"
+                },
+                {
+                  "id": "plain-translation-11",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/10"
+                  },
+                  "sha256": "61c189cee4f72d11a59131b39c2fd34e9051d358a0d11aff06061847b45e18b6"
+                },
+                {
+                  "id": "plain-translation-12",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/11"
+                  },
+                  "sha256": "82339cf1338762c36428911da7afa6ba0858749fba4233d1b320a6938fe77955"
+                },
+                {
+                  "id": "plain-composition-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/12"
+                  },
+                  "sha256": "1b4572e780d4d2bdca44779a2be28ce527bef4acaa07b159f995a34ee4327b39"
+                },
+                {
+                  "id": "plain-composition-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/13"
+                  },
+                  "sha256": "faafed3ad2fbc633fac57bde03515f39d76f7bb6bdfbd04955ef9e3c9ff059b0"
+                },
+                {
+                  "id": "plain-composition-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/14"
+                  },
+                  "sha256": "152035555c02f36d76fa17686cd4c48cc23de7cabba00797c1412a2adc658e65"
+                },
+                {
+                  "id": "plain-composition-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/15"
+                  },
+                  "sha256": "3188f80d5408694fc6f7a095b50937a9805340679ce568e3448c396f36233d8a"
+                },
+                {
+                  "id": "plain-composition-05",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/16"
+                  },
+                  "sha256": "371cdc9a3eeea6b818758cb47f2d110e45b3a9be690b00e50cb90400336edcb6"
+                },
+                {
+                  "id": "plain-composition-06",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/17"
+                  },
+                  "sha256": "31128bcdaf51e5671c62a8cdb9b9cc1537f5681559a7c95e9e4c4d3752737bb6"
+                },
+                {
+                  "id": "plain-composition-07",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/18"
+                  },
+                  "sha256": "b59c2f77cc47ad2648b2ac433ae47c559db2b84d9dab9711c55a1c3ceb62c1c9"
+                },
+                {
+                  "id": "plain-composition-08",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/19"
+                  },
+                  "sha256": "d5eba1f6817c5ed10e20b406a618f2bd8d8432402d6677d57c9d09b32de5fa47"
+                },
+                {
+                  "id": "plain-composition-09",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/20"
+                  },
+                  "sha256": "bbd39936e64296b650801946e0b10f0779b1506f815af91d4949e27e5cd4cf14"
+                },
+                {
+                  "id": "plain-composition-10",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/21"
+                  },
+                  "sha256": "c3fd62b715da35441b4faf4e9faf3344c137d78ce110fe262961e6712321a894"
+                },
+                {
+                  "id": "plain-composition-11",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/22"
+                  },
+                  "sha256": "23e23a69ea34fc7bb95ba52813564f177b82b6f51cffa5ab90bcce5683361f83"
+                },
+                {
+                  "id": "plain-composition-12",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/23"
+                  },
+                  "sha256": "48c06450c61f0450898213ec8db9de90ce0232da5bfae3979733b7c0137c3d23"
+                },
+                {
+                  "id": "plain-reading-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/24"
+                  },
+                  "sha256": "325a2ba86946e97dc9ba672b03b2f3d848ffde810319ae3fa50204160466611a"
+                },
+                {
+                  "id": "plain-reading-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/25"
+                  },
+                  "sha256": "edab576f41fb3bbbdf8da758e466bb12af461a05aae5c107aefc996e3a67daea"
+                },
+                {
+                  "id": "plain-reading-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/26"
+                  },
+                  "sha256": "b3fc48b5122b668d8ab17d701071b046c1ba673225402bff65ad21d7b937d4b2"
+                },
+                {
+                  "id": "plain-reading-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/27"
+                  },
+                  "sha256": "eab6e4da4d61fbaaff05aeedb55491633114fe51664e6dd80bf2bf6a34074e3f"
+                },
+                {
+                  "id": "plain-reading-05",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/28"
+                  },
+                  "sha256": "f2d6f39ede63e00e07f5b9a4cea78cc0df5342d437dda58d40f1458f87f5aa19"
+                },
+                {
+                  "id": "plain-reading-06",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/29"
+                  },
+                  "sha256": "d6db57af6f899d912f95abc948a6bb7aca902c3f8789c32f0adbb26680966930"
+                },
+                {
+                  "id": "plain-reading-07",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/30"
+                  },
+                  "sha256": "6340c2170f20df4dcbe7db162a2e3e16cbfb428a875b5e070452df75f3de8c09"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-plain-application",
+      "title": "I/2 20 · Аудирование и говорение",
+      "owner": "Проект NihongoAI, синтез VOICEVOX Nemo",
+      "format": "json",
+      "editions": [
+        {
+          "version": "plain-application-v1",
+          "locator": "knowledge/plain-application.json",
+          "sha256": "406715d2b8697a71b27b149fde5e137c1a8c1851cfc207f47e8262ea824d75a8",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские задания NihongoAI. Озвучка VOICEVOX Nemo 0.26.0, стиль 10005, для прослушивания с указанием авторства. https://voicevox.hiroshiba.jp/nemo/term/",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "I/2 20 · Аудирование и говорение · N4",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "plain-listening-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/0"
+                  },
+                  "sha256": "ee04ea88835a405bfb7ecadb736d63dfb5a01b257a37b95c7dc4cc1f7d41f1ec"
+                },
+                {
+                  "id": "plain-listening-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/1"
+                  },
+                  "sha256": "75d9207214fb4f28b675123e6e75a7050433bdfe6a0d923d7d1ee70c6e16b1af"
+                },
+                {
+                  "id": "plain-listening-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/2"
+                  },
+                  "sha256": "cb1a1b5dfcbf01fcd31be1683aa11a161e1fc238812ff6448edac5de32c9a8b0"
+                },
+                {
+                  "id": "plain-listening-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/3"
+                  },
+                  "sha256": "88f7290d055940e5b1b1babfdd46c77c75327fde2dd49328ce58fdb41c78ec56"
+                },
+                {
+                  "id": "plain-listening-05",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/4"
+                  },
+                  "sha256": "305ae2c0e73740cdeadd22cfb086ff0ce713b17a3454e8b726686d43ca7c2846"
+                },
+                {
+                  "id": "plain-listening-06",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/5"
+                  },
+                  "sha256": "77bf646cae78839ec84493905ebd12f66327cb278fcfe9f4c66eecf59033210f"
+                },
+                {
+                  "id": "plain-listening-07",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/6"
+                  },
+                  "sha256": "6c3a0d9601a63d1a7e34658b54b11ce74d7ac22aa117a2717bfe0c4be51853d1"
+                },
+                {
+                  "id": "plain-listening-08",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/7"
+                  },
+                  "sha256": "1c20072c7c9f807f72cf66a21c39e8f6938bce2d1cc34f8bff25323637d31c9a"
+                },
+                {
+                  "id": "plain-listening-09",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/8"
+                  },
+                  "sha256": "ee2509e9ec04e22b14cb33240f862233fcd867338b941a21237503a7c89d5dd4"
+                },
+                {
+                  "id": "plain-listening-10",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/9"
+                  },
+                  "sha256": "dcde9dcdcbaa43bee656a7e5760e4cfbd6d7b04de7e7affb761eff018e359080"
+                },
+                {
+                  "id": "plain-speaking-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/10"
+                  },
+                  "sha256": "8b82997c87140eb833e1465efa6237689c19abee2d4d454fb37a990565abf869"
+                },
+                {
+                  "id": "plain-speaking-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/11"
+                  },
+                  "sha256": "a7675e483e7a9258463653d93821e13a196e6ff4a5b0cdfe99936956403f5708"
+                },
+                {
+                  "id": "plain-speaking-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/12"
+                  },
+                  "sha256": "8615bac501a240815127f357d380467c7cc4591201917fdd91bc8a176ffa530a"
+                },
+                {
+                  "id": "plain-speaking-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/13"
+                  },
+                  "sha256": "27fbe9e6807b901a8f99f6686a5e54541e9463db514c30795611ae3b6b439750"
+                },
+                {
+                  "id": "plain-speaking-05",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/14"
+                  },
+                  "sha256": "67b7d3587f2f22e64fa9bce01a0df4857f3952763dc9b18ef2f16207de4c9b8e"
+                },
+                {
+                  "id": "plain-speaking-06",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/15"
+                  },
+                  "sha256": "cebf386ac54aaf2ed1106860f8e201e99858530b72f02a04c65200412dd39510"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-plain-assessment",
+      "title": "I/2 20 · Самостоятельная и отложенная проверка",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "plain-assessment-v1",
+          "locator": "knowledge/plain-assessment.json",
+          "sha256": "fc6a6c4d06e56af956ad7aac353438bba16a527fb590eae235e77006ad401ca2",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "I/2 20 · Самостоятельная и отложенная проверка · N4",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "plain-final-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/0"
+                  },
+                  "sha256": "7ecab30efc56e56793d08534f77a869cbfe4a6c075f120ca38183a5e940ff6b4"
+                },
+                {
+                  "id": "plain-final-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/1"
+                  },
+                  "sha256": "b64f5f0b5801d681745741d42c888fad1f325a00450f05168af3218cca99e3b5"
+                },
+                {
+                  "id": "plain-final-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/2"
+                  },
+                  "sha256": "b54ebff2378d3834dad2df75e48db507c757e531243f4e8b1938d2334208894f"
+                },
+                {
+                  "id": "plain-final-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/3"
+                  },
+                  "sha256": "e2c414748b68d35693c2867ce29a5e5dc9b77804aba79659994b6e9195e21811"
+                },
+                {
+                  "id": "plain-final-05",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/4"
+                  },
+                  "sha256": "7f7a2e718edcc51a9eef5aecb3e72361cd8bedfd9ed8e51b138f84897827c79c"
+                },
+                {
+                  "id": "plain-final-06",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/5"
+                  },
+                  "sha256": "9e348f1b27d6ca67dcb9270a9afd936c74b58b90815bff16ece585b5610822a1"
+                },
+                {
+                  "id": "plain-final-07",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/6"
+                  },
+                  "sha256": "5ece1a404bf95d14a614b59223219d8b501c2ac6ed49dd118c2abe391a0b54e9"
+                },
+                {
+                  "id": "plain-final-08",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/7"
+                  },
+                  "sha256": "a17cec5e5f27f1e27dc0dec7b1b58c90aab850d65dd739d2eee48b98582568b3"
+                },
+                {
+                  "id": "plain-final-09",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/8"
+                  },
+                  "sha256": "782ff5271fe21ebecc9bacb641b86faa9ad347e98cc22d46d47b3484364fc43f"
+                },
+                {
+                  "id": "plain-final-10",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/9"
+                  },
+                  "sha256": "770fcb3b2df9113d3fc8668c348a4a5fd8a269b50380d2588cc8382b0a110e7c"
+                },
+                {
+                  "id": "plain-final-11",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/10"
+                  },
+                  "sha256": "58151733b4a4ad55b045791a76f86523fa00b3606b201b398342343c33749cbf"
+                },
+                {
+                  "id": "plain-final-12",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/11"
+                  },
+                  "sha256": "87eecf323d47c5df36baf7e004a0ed2263b30bd525d185c3485a769a1be9006e"
+                },
+                {
+                  "id": "plain-final-13",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/12"
+                  },
+                  "sha256": "12ae330bb4d8538b52c891d31e5e932ac01c9c1174c7036cedbb389a6480d945"
+                },
+                {
+                  "id": "plain-final-14",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/13"
+                  },
+                  "sha256": "76d971094c1c2215b656539f8bf111aaf366e4b6fa1580ad694bc594f3e4e5cc"
+                },
+                {
+                  "id": "plain-final-15",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/14"
+                  },
+                  "sha256": "1b2058a71ce4bcc9ad89c4dd469a953ab13a8c8d565111140b22756e84db03dd"
+                },
+                {
+                  "id": "plain-final-16",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/15"
+                  },
+                  "sha256": "dfc07f76205a8a8b14fcffb17bc040b84ad140936f9570076ec8834ca41a31fb"
+                },
+                {
+                  "id": "plain-final-17",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/16"
+                  },
+                  "sha256": "47eb5f437eb0dc20ef70eb092dea225f0aca2e14fa31aae41edffe9815ab42f9"
+                },
+                {
+                  "id": "plain-final-18",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/17"
+                  },
+                  "sha256": "5b1119090cfae28b8577f5161013f1406e9318d6b557b4d16c45c3d3a60597ff"
+                },
+                {
+                  "id": "plain-delayed-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/18"
+                  },
+                  "sha256": "3ff5a6fd868d047dc1318c43d01f4c72e5e0c424b25f8d4966b0c43e029b5d43"
+                },
+                {
+                  "id": "plain-delayed-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/19"
+                  },
+                  "sha256": "4a239155626ef5a941e7c12144d1b630fec09f038ec87a96a5843646636abd1e"
+                },
+                {
+                  "id": "plain-delayed-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/20"
+                  },
+                  "sha256": "3048cd22f5a11e27b4c3c6090779c2d1f084c6acd78b9632d481c77ed891ddbd"
+                },
+                {
+                  "id": "plain-delayed-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/21"
+                  },
+                  "sha256": "5e2b62a005d9d8c5f2d3667c045ff79fb6717d76a5f05b2fd42120ce38d94cbf"
+                },
+                {
+                  "id": "plain-delayed-05",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/22"
+                  },
+                  "sha256": "8995f96cc49ccfae47a03a1119f6041f2d4b4938a8ff8322a866b9dcd1709ab2"
+                },
+                {
+                  "id": "plain-delayed-06",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/23"
+                  },
+                  "sha256": "ed7f7e3f18b41ffd02a00a67461fdc1a087b88d4c6fa1f59bf70ddb476d78e51"
+                },
+                {
+                  "id": "plain-delayed-07",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/24"
+                  },
+                  "sha256": "0e23055820765529ad5f157fad772ea41d411d19d68397a771ad2cf838033055"
+                },
+                {
+                  "id": "plain-delayed-08",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/25"
+                  },
+                  "sha256": "2490166055812795e15976c869eac3cf578ad8b8d399b796bd1c73113a558847"
+                },
+                {
+                  "id": "plain-delayed-09",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/26"
+                  },
+                  "sha256": "7e02e94104fea3c42627e8929136ba71b210283604b2cfa1af5f9547c5d21510"
+                },
+                {
+                  "id": "plain-delayed-10",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/27"
+                  },
+                  "sha256": "82f55ec423f59a377a1868a1d66eb008db1ebb78c3246769744e97cd8224d100"
+                },
+                {
+                  "id": "plain-delayed-11",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/28"
+                  },
+                  "sha256": "4071d27555e38c4a608b356c86d14c89b5d5fc405d5bacd7efba3fe796a9b089"
+                },
+                {
+                  "id": "plain-delayed-12",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/29"
+                  },
+                  "sha256": "f0b885ea73182e3ed598a944bf02488b53b4b1784325ab54cb125d56922f9d68"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-abilities-help",
+      "title": "Чтения пояснений I/2 18",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "abilities-help-v1",
+          "locator": "knowledge/abilities-help.json",
+          "sha256": "59608a1b0222b1e6398f49d8100db2558d2a2a159395aafa8f1dc4e96c05f811",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": false,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "pronunciation",
+              "title": "Чтения пояснений I/2 18",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "lines",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/lines"
+                  },
+                  "sha256": "8f75b48de6371f3e1a088e3d70227deb9b2557af2192523fb9f9c29ae3276e6b"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-experience-help",
+      "title": "Чтения пояснений I/2 19",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "experience-help-v1",
+          "locator": "knowledge/experience-help.json",
+          "sha256": "04addf01d199d79d5c35e0cf3ead418a5e2c5454c17a36548bbbb89407c9932a",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": false,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "pronunciation",
+              "title": "Чтения пояснений I/2 19",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "lines",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/lines"
+                  },
+                  "sha256": "ac160beb4125dc35fa3abb148fc416ef428d819a75ffab67bd02b14108944c37"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-plain-help",
+      "title": "Чтения пояснений I/2 20",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "plain-help-v1",
+          "locator": "knowledge/plain-help.json",
+          "sha256": "0e5395865f5d2374736306ec68a708c1a60411a91ff8e8c99dfa0057df0dce06",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": false,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "pronunciation",
+              "title": "Чтения пояснений I/2 20",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "lines",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/lines"
+                  },
+                  "sha256": "e2aa49787e60d018045c18462cb51b34ab8ede451dc2087c6539e255b36e7a59"
                 }
               ]
             }
