@@ -117,6 +117,11 @@ test('последовательность содержит 50 координа�
     ['grammar', 1, 4, 0], ['reading', 1, 4, 0], ['writing', 1, 4, 1],
     ['listening', 1, 4, 0], ['speaking', 1, 4, 0],
   ]);
+  const [obligations] = rows.find(row => row.volume === 'I' && row.lesson === 17).introducedTopics;
+  assert.equal(obligations.id, 'n4-negative-requests-and-obligations');
+  assert.deepEqual(obligations.skillCoverage, { available: 5, declared: 5 });
+  assert.deepEqual(obligations.skills.map(item => [item.id, item.learningBlocks, item.independentProbes, item.delayedChecks]),
+    sequence.skills.map(item => [item.id, item.learningBlocks, item.independentProbes, item.delayedChecks]));
   assert.equal(delayedPlans.status, 'repeat');
   assert.deepEqual(delayedPlans.introducedTopics, []);
   assert.deepEqual(delayedPlans.repeatedTopics.map(({ id }) => id), ['n4-plain-forms-and-plans']);

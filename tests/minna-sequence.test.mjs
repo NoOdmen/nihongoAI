@@ -33,7 +33,9 @@ test('тематические связи продолжаются после 12
   assert.deepEqual(links(13), ['n5-wishes-and-purpose']);
   assert.deepEqual(links(14), ['n4-requests-help-and-actions']);
   assert.deepEqual(links(15), ['n4-permission-and-state']);
-  assert.deepEqual(links(17), []);
+  assert.deepEqual(links(16), ['n4-sequences-and-descriptions']);
+  assert.deepEqual(links(17), ['n4-negative-requests-and-obligations']);
+  assert.deepEqual(links(18), []);
   assert.deepEqual(links(21), ['n3-reported-speech']);
   assert.deepEqual(links(25), ['n3-conditions-and-assumptions']);
   assert.deepEqual(links(26), ['n3-study-and-work-registers']);

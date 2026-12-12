@@ -163,6 +163,8 @@ test('Устные рубрики различают другой срок, пр
   }
   const deadline = byId('speaking').get('speak-minna-17-theater-deadline');
   assert.equal(gradeSpeaking(deadline, '午後六時までに劇場に着かなければなりません。'), true);
+  assert.equal(gradeSpeaking(deadline, '六時までに劇場に着かなければなりません。'), null);
+  assert.equal(gradeSpeaking(speaking.blocks[0].exercise, '風船を二時までにふくらませなければなりません。紙皿は並べなくてもいいです'), null);
   assert.equal(gradeSpeaking(deadline, '午後六時まで劇場にいなければなりません。'), false);
   assert.equal(gradeSpeaking(deadline, '午後七時までに劇場に着かなければなりません。'), false);
   assert.equal(gradeSpeaking(deadline, '沖縄には海があります。'), null);
