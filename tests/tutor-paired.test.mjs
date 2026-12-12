@@ -10,7 +10,7 @@ test('Для 24 пар зафиксированы одни входы, штат�
   for (const task of tasks) {
     for (const level of ['N5', 'N4']) assert.equal(cases.filter(row => row.task === task && row.level === level).length, 2);
   }
-  assert.deepEqual(report.syntheticProgress, { practiceAttempts: 20, senseiAttempts: 4, otherChanges: 0 });
+  assert.deepEqual(report.syntheticProgress, { lessonAttempts: 2, practiceAttempts: 20, senseiAttempts: 4, otherChanges: 0 });
   assert.equal(report.results.length, 24);
   for (const [index, row] of cases.entries()) {
     const { id, answer, httpMs } = report.results[index];

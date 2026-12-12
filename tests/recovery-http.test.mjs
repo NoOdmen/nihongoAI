@@ -22,7 +22,7 @@ const root = resolve(import.meta.dirname, '..');
 const catalogs = await Promise.all(recoveryTextFiles.map(async file => JSON.parse(await readFile(join(root, 'knowledge', file), 'utf8'))));
 const questions = new Map(catalogs.flatMap(({ questions }) => questions.map(question => [question.publicId ?? question.id, question])));
 const recoveryPath = 'recovery?skill=';
-const currentVersion = 'recovery-v28';
+const currentVersion = 'recovery-v29';
 
 async function call(server, path, body, method = body === undefined ? 'GET' : 'POST') {
   const response = await fetch(server.url + '/api/' + path, {
@@ -168,7 +168,9 @@ test('Оценка разделяет навыки, учитывает слож�
     assert.deepEqual(overview.skills.find(skill => skill.id === 'speaking').levels, ['N5', 'N4', 'N3', 'N2', 'N1']);
     const speaking = await ok(server, recoveryPath + 'speaking');
     assert.equal(speaking.step, 'intro');
-    assert.deepEqual(speaking.uncoveredTopics, []);
+    assert.deepEqual(speaking.uncoveredTopics, [{
+      topicId: 'n5-wishes-and-purpose', title: 'Желания и цель движения', level: 'N5', lessonId: null, reason: 'uncovered',
+    }]);
     assert.equal(speaking.voice.transcription, false);
 
     const intro = await ok(server, grammar);
@@ -572,7 +574,7 @@ function launchRecoveryAt(profile, instant) {
   });
 }
 
-test('Кана v28 раздельно открывает ввод, повтор после ошибки и перенос каждой роли', async () => {
+test('Кана v29 раздельно открывает ввод, повтор после ошибки и перенос каждой роли', async () => {
   const profile = await mkdtemp(join(tmpdir(), 'nihongo-n5-kana-confusable-http-'));
   const knowledge = join(root, 'knowledge');
   const topicId = 'n5-kana-and-input';
@@ -745,7 +747,7 @@ test('Кана v28 раздельно открывает ввод, повтор 
   }
 });
 
-test('Открытая проба v26 ждёт своего срока, а переход в v28 сохраняет ответы и сопоставимые замеры', async () => {
+test('Открытая проба v26 ждёт своего срока, а переход в v29 сохраняет ответы и сопоставимые замеры', async () => {
   const profile = await mkdtemp(join(tmpdir(), 'nihongo-n5-kana-v26-http-'));
   const skillId = 'kana';
   const level = 'N5';
@@ -849,6 +851,46 @@ test('Открытая проба v26 ждёт своего срока, а пе�
     assert.equal((await ok(server, path)).target.remaining, 17);
   } finally {
     await server?.stop();
+    await rm(profile, { recursive: true, force: true, maxRetries: 3 });
+  }
+});
+
+test('HTTP восстановления по Minna I/2 13 показывает пробелы, принимает полный ответ и сохраняет незачтённый пропуск', async () => {
+  const profile = await mkdtemp(join(tmpdir(), 'nihongo-n5-lesson-13-'));
+  const server = await launch(root, profile);
+  const topicId = 'n5-wishes-and-purpose';
+  try {
+    const workload = async () => (await ok(server, 'n5-workload')).topics.find(topic => topic.id === topicId).skills;
+    assert.deepEqual((await workload()).map(({ id, status, freshProbes }) => [id, status, freshProbes]), [
+      ['grammar', 'check', 4], ['vocabulary', 'check', 4], ['reading', 'check', 4], ['writing', 'check', 4],
+      ['listening', 'uncovered', 0], ['speaking', 'uncovered', 0],
+    ]);
+    const path = recoveryPath + 'writing&level=N5&topic=' + topicId;
+    const opening = await ok(server, path);
+    let view = await apply(server, { ...opening, version: opening.startVersion, revision: opening.startRevision },
+      'start', { topicId, level: 'N5' });
+    assert.equal(view.question.id, 'recovery-n5-wishes-writing-radio-and-news');
+    assert.equal(view.question.ja, '');
+    assert.equal(Object.hasOwn(view.question, 'answers'), false);
+    view = await apply(server, view, 'answer', { exerciseId: view.question.id,
+      answer: 'ラジオが欲しいです。ニュースが聞きたいです。' });
+    assert.equal(view.feedback.status, 'correct');
+    view = await apply(server, view, 'advance');
+    assert.equal(view.question.id, 'recovery-n5-wishes-writing-park-for-tennis');
+    view = await apply(server, view, 'skip', { exerciseId: view.question.id });
+    assert.equal(view.feedback.status, 'skipped');
+    view = await apply(server, view, 'advance');
+    assert.equal(view.step, 'complete');
+    assert.equal(view.result.highestSupportedLevel, null);
+    assert.deepEqual(view.result.attempts.map(({ status }) => status), ['correct', 'skipped']);
+    const after = (await workload()).find(skill => skill.id === 'writing');
+    assert.equal(after.status, 'check');
+    assert.equal(after.freshProbes, 3);
+
+    const waiting = await ok(server, 'transfers');
+    assert.ok(!waiting.schedule.some(item => item.topicId === topicId));
+  } finally {
+    await server.stop();
     await rm(profile, { recursive: true, force: true, maxRetries: 3 });
   }
 });
