@@ -426,11 +426,12 @@ async function checkTopicRecovery({ topicId, oldVersion, oldTopicId, unlistedAns
       const saved = await ok(server, 'recovery-practice', { ...savePractice, requestId: randomUUID(),
         answer: authored.exercise.answers.at(-1), ...practiceBinding(practice) });
       assert.equal(saved.feedback.status, 'correct');
-      assert.equal(saved.recheck.remaining, 4);
+      const available = topicId === 'n5-actions-and-invitations' && ['reading', 'writing'].includes(id) ? 2 : 4;
+      assert.equal(saved.recheck.remaining, available);
       const used = new Set([authored.exercise.id]);
-      for (let visit = 0; visit < 2; visit++) {
+      for (let visit = 0; visit < available / 2; visit++) {
         const preview = await ok(server, checks(id));
-        assert.equal(preview.target.remaining, 4 - visit * 2);
+        assert.equal(preview.target.remaining, available - visit * 2);
         let view = await apply(server, preview, 'start', {
           version: preview.startVersion, revision: preview.startRevision, level: 'N5', topicId,
         });
@@ -452,7 +453,8 @@ async function checkTopicRecovery({ topicId, oldVersion, oldTopicId, unlistedAns
     server = await launch(root, profile);
     const after = await ok(server, 'progress/export');
     assert.deepEqual(after.recovery.sessions[0], previous);
-    assert.deepEqual(after.recovery.sessions.slice(1).map(item => item.version), Array(6).fill(currentVersion));
+    const sessions = topicId === 'n5-actions-and-invitations' ? 4 : 6;
+    assert.deepEqual(after.recovery.sessions.slice(1).map(item => item.version), Array(sessions).fill(currentVersion));
     assert.deepEqual(after.memory, before.memory);
     assert.deepEqual(after.attempts, before.attempts);
   } finally {

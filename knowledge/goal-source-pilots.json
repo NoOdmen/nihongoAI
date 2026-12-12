@@ -158,6 +158,14 @@
     {"topicId": "n5-preferences-understanding-and-reasons", "scope": "historical", "objective": "Назвать своё предпочтение и объяснить причину.", "minna": [{"volume": "I", "lessons": [9], "section": "Предпочтения, понимание и причина"}]},
     {"topicId": "n5-presence-and-location", "scope": "historical", "objective": "Сообщить о наличии или местоположении человека и предмета.", "minna": [{"volume": "I", "lessons": [10], "section": "Наличие и местоположение"}]},
     {"topicId": "n5-quantity-duration-frequency", "scope": "historical", "objective": "Сообщить количество, длительность и частоту.", "minna": [{"volume": "I", "lessons": [11], "section": "Количество, длительность и частота"}]},
-    {"topicId": "n5-past-descriptions-and-comparison", "scope": "historical", "objective": "Сравнить варианты и описать прошлое впечатление.", "minna": [{"volume": "I", "lessons": [12], "section": "Прошедшее имён и прилагательных, сравнение"}]}
+    {"topicId": "n5-past-descriptions-and-comparison", "scope": "historical", "objective": "Сравнить варианты и описать прошлое впечатление.", "minna": [{"volume": "I", "lessons": [12], "section": "Прошедшее имён и прилагательных, сравнение"}]},
+    {
+      "topicId": "n5-wishes-and-purpose", "scope": "minna", "objective": "Выразить желание получить предмет или выполнить действие, объяснить цель перемещения.",
+      "minna": [
+        {"volume": "I", "lessons": [13], "section": "Желание действия, редакторская позиция N5-A", "evidence": "PROGRAM_N5_N4.md#редакторский-проект-границы-и-пилотов"},
+        {"volume": "I", "lessons": [13], "section": "Желание получить предмет и цель перемещения, редакторские позиции N5-C и N5-D", "evidence": "PROGRAM_N5_N4.md#соседние-цели-minna-i2-уроки-1318"}
+      ],
+      "gaps": ["Добавить аудирование и самостоятельный устный ответ для желания и цели движения.", "Отложенное задание проверяет письменный ответ. Для остальных навыков нужны свои проверки после паузы."]
+    }
   ]
 }
