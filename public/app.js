@@ -22,7 +22,7 @@ import { mountSenseiWorkspace } from './sensei-workspace.js';
 import { mountTutorHybrid } from './tutor-hybrid.js';
 import { mountSenseiRepair } from './sensei-repair.js';
 import { mountSenseiSession, readSenseiBudget, recordSenseiWork, senseiBalance, senseiSessionHref,
-  studyEnding, studyStep, withSenseiBudget } from './sensei-session.js';
+  isStudyRouteNotice, studyEnding, studyStep, withSenseiBudget } from './sensei-session.js';
 import { mountPhonetics, validPhoneticsId } from './phonetics.js';
 import { cardTypes, cardDirections, cardDetailFields, cardLevels } from './card-format.js';
 import { applyCardFilter, cardFilterControls, collectionControls, readCardFilter } from './card-collection-view.js';
@@ -53,6 +53,7 @@ const conversationReviewLinks = {
 };
 
 let course;
+let serverBuild;
 let state;
 let questions;
 let route = { page: 'home' };
@@ -670,10 +671,10 @@ async function loadHomeStep(useFallback = false) {
     const ending = studyEnding(data.ending, course);
     const action = step ? studyStep(step, course) ?? homeStep() : ending.href
       ? ending : { href: '#/progress', label: 'Посмотреть прогресс' };
-    const exhausted = data.ending?.status === 'entry-check-exhausted';
-    const description = exhausted ? ending.text
+    const routeNotice = isStudyRouteNotice(data.ending);
+    const description = routeNotice ? ending.text
       : step?.purpose === 'n4-entry' || step?.level === 'N4' && step.kind === 'recovery-practice' ? step.reason : '';
-    show({ ...action, description, followUp: exhausted && step ? ending : null });
+    show({ ...action, description, followUp: routeNotice && step ? ending : null });
   } catch {
     // The local route remains available while the recommendation cannot be loaded.
   } finally {
@@ -1166,7 +1167,8 @@ function planContent(active) {
 
   const { durations, minutes, usedMinutes, remainingMinutes, steps, deferred, nextDueAt, transfers, nextLesson, nextRecovery, ending } = active.data;
   const today = active.page === 'today';
-  const endingView = ending && (today || ending.status === 'entry-check-exhausted')
+  const routeNotice = isStudyRouteNotice(ending);
+  const endingView = ending && (today || routeNotice)
     ? studyEnding(ending, course) : null;
   const optionalCards = today && active.data.optionalCards && studyStep(active.data.optionalCards, course);
   const recoveryLink = today && nextRecovery ? studyStep(nextRecovery, course) : null;
@@ -1193,7 +1195,7 @@ function planContent(active) {
       ${!today || index === 0 ? planStepLink(step, today) : ''}
     </li>`).join('')}</ol>` : `<p id="plan-steps">${escape(endingView?.text ?? 'На сейчас шагов нет.')}</p>
       ${endingView?.href ? `<a class="button primary" href="${escape(endingView.href)}" data-today-primary>${escape(endingView.label)}</a>` : ''}`}
-    ${steps.length && ending?.status === 'entry-check-exhausted' ? `<p>${escape(endingView.text)}
+    ${steps.length && routeNotice ? `<p>${escape(endingView.text)}
       <a class="text-link" href="${escape(endingView.href)}">${escape(endingView.label)}</a></p>` : ''}
     ${evolving ? '<p class="meta">После ответа план дополнится по результату.</p>' : ''}
     ${active.data.optionalContrast ? `<p><a class="text-link" href="#/particle-practice">${active.data.optionalContrast.waiting
@@ -2527,7 +2529,8 @@ function questionForm(question, current) {
   const feedbackLabel = pendingReview ? 'Ответ сохранён для разбора' : independent ? 'Самостоятельная проверка пройдена' :
     feedback?.correct ? 'Верно' : 'Есть ошибка';
   const feedbackClass = pendingReview ? 'feedback' : `feedback ${feedback?.correct ? 'correct' : 'incorrect'}`;
-  const canAskTutor = !foundation && mode !== 'diagnostic' && !course.diagnostic.some(item => item.id === question.id);
+  const canAskTutor = !foundation && mode !== 'diagnostic' && (!feedback || current.request?.id) &&
+    !course.diagnostic.some(item => item.id === question.id);
   const progress = current.courseProgress ?? { count: index + Number(Boolean(feedback)), total: items.length };
   const progressText = current.courseProgress ? `Решено ${progress.count} из ${progress.total}` : `Задание ${index + 1} из ${items.length}`;
   const spokenWord = feedback && kanaRoute && question.id.startsWith('reading-')
@@ -3144,7 +3147,8 @@ async function handleTutor(control) {
   const active = round;
   const exerciseId = active.items[active.index].id;
   const intent = control.dataset.intent;
-  active.tutor ??= { requestId: crypto.randomUUID(), exerciseId, intent };
+  active.tutor ??= { requestId: crypto.randomUUID(), exerciseId, intent,
+    ...(intent === 'explain' && { attemptId: active.request.id, attemptContext: active.attemptContext }) };
   const status = main.querySelector('#tutor-status');
   const output = main.querySelector('#tutor-text');
   control.setAttribute('aria-disabled', 'true');
@@ -3163,8 +3167,8 @@ async function handleTutor(control) {
     output.textContent = data.text;
   } catch (error) {
     if (!control.isConnected) return;
-    status.textContent = error.status === 409 ? 'Ответ ещё готовится. Попробуйте чуть позже.' :
-      'Не удалось получить ответ. Нажмите кнопку ещё раз.';
+    status.textContent = error.status === 403 ? error.message :
+      error.status === 409 ? 'Ответ ещё готовится. Попробуйте чуть позже.' : 'Не удалось получить ответ. Нажмите кнопку ещё раз.';
     control.removeAttribute('aria-disabled');
   }
 }
@@ -8029,6 +8033,8 @@ function renderOffline(focus) {
     <section class="memory-card offline-preparation" aria-label="Подготовка офлайн-набора">
       <p><strong>${connected}</strong></p>
       ${profile}
+      ${serverBuild && offline.connected ? `<details class="meta"><summary>Сборка сервера · ${escape(serverBuild.version)}</summary>
+        <p>SHA-256 по манифесту</p><code style="overflow-wrap:anywhere">${escape(serverBuild.buildId)}</code></details>` : ''}
       ${offline.pack ? `<p>Набор подготовлен ${cardTime(offline.pack.preparedAt)}</p>` : '<p>Офлайн-набор ещё не подготовлен.</p>'}
       ${offline.profileId === null && offline.connected ? '<p>Подготовка набора доступна в локальном профиле.</p>' : ''}
       ${offline.otherProfile ? '<p>На этом устройстве есть набор другого профиля. Его оценки сохраняются отдельно.</p>' : ''}
@@ -8122,6 +8128,7 @@ function loadAppSession() {
     const profileId = data.profileId ?? null;
     const profileChanged = Boolean(course) && offline.profileId !== profileId;
     if (retiredAttemptContexts.has(data.attemptContext)) return offline.profileId;
+    serverBuild = data.build ?? null;
     const nextDraftVersion = typeof data.draftCourseVersion === 'string' ? data.draftCourseVersion : null;
     const courseChanged = Boolean(course) && nextDraftVersion !== draftCourseVersion;
     const showNewSession = !course || profileChanged || courseChanged;

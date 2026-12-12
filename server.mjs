@@ -57,10 +57,13 @@ import { buildStudyPlan, senseiSessionDurations, studyDurations } from './lib/st
 import { createSimulatedTutorProvider, createTutor } from './lib/tutor.mjs';
 import { createTutorShadow } from './lib/tutor-shadow.mjs';
 import { createHybridTutor } from './lib/tutor-hybrid.mjs';
-import { orderCourseTopics, requiredCourseTopics } from './lib/minna-sequence.mjs';
+import { minnaCoursePositions, orderCourseTopics } from './lib/minna-sequence.mjs';
 
+import { readBuildIdentity } from './lib/build-identity.mjs';
 const publicDir = join(import.meta.dirname, 'public');
 const { version } = JSON.parse(readFileSync(join(import.meta.dirname, 'package.json'), 'utf8'));
+const build = readBuildIdentity(import.meta.dirname);
+if (build && build.version !== version) throw new Error('Версия манифеста сборки не совпадает с package.json.');
 const {
   course, assessmentSources, coverage, libraryGrammar, libraryReadingPractice, publishedCoverage,
   recoveryBank, recoveryEditions, recoveryPractice, recoveryVariants, recoveryPrerequisites, recoveryAudioAssets,
@@ -72,7 +75,7 @@ const {
 } = loadLearningContent(import.meta.dirname);
 const coverageTopicsByLevel = coverageTopicSkills(coverage);
 const orderedTopics = orderCourseTopics(recoveryBank.topics.values());
-const requiredTopics = requiredCourseTopics(orderedTopics);
+const coursePositions = minnaCoursePositions();
 const senseiListeningBanks = {
   choice: senseiListening, dictation: senseiDictation, comprehension: senseiComprehension,
   retell: senseiRetell, colloquial: senseiColloquial, noise: senseiNoise,
@@ -199,6 +202,7 @@ const askTutor = createTutor({
   course,
   hybrid,
   ledger: progress.tutorLedger,
+  authorizeExplanation: hasTutorAttempt,
   provider: tutorMode.startsWith('simulated-') ? createSimulatedTutorProvider(tutorMode.slice('simulated-'.length)) : null,
   shadow: tutorShadow,
 });
@@ -275,7 +279,7 @@ function json(response, status, data) {
 async function reportReadiness(response) {
   try {
     if (await progress.isReady()) {
-      json(response, 200, { status: 'ready', version });
+      json(response, 200, { status: 'ready', version, ...(build && { buildId: build.buildId }) });
       return;
     }
   } catch (error) {
@@ -332,6 +336,16 @@ async function attemptSnapshot() {
   const context = { attemptRevisions: Object.create(null) };
   const state = await progress.snapshot(context);
   return { state, attemptContext: attemptContext(context.profileId), attemptRevisions: context.attemptRevisions };
+}
+
+async function hasTutorAttempt({ exerciseId, attemptId, attemptContext: context }) {
+  const localProfile = progress.profileId?.();
+  if (localProfile && context !== attemptContext(localProfile)) return false;
+  const { profile, attempts } = await progress.exportHistory();
+  if (context !== attemptContext(profile.id)) return false;
+  const attempt = attempts.findLast(item => item.exerciseId === exerciseId);
+  return attempt?.id === attemptId && attempt.contentVersion === course.version &&
+    (attempt.mode === 'lesson' || attempt.mode === 'review');
 }
 
 async function recordAttempt(request) {
@@ -839,25 +853,33 @@ function planFromState(state, minutes, mode, reviewOnly) {
   const transfers = useTodayQueue && progress.transferStatus ? currentTransferSchedule() : undefined;
   const entry = progress.learningEntry?.();
   const beginnerFoundations = remainingBeginnerFoundations(entry, state);
+  const automaticCourse = entry?.path === 'beginner' && !beginnerFoundations;
   const selected = !reviewOnly && entry?.target ? selectedRecoveryStep(entry) : undefined;
   const continuation = reviewOnly || selected ? undefined : activeRecoveryCourseStep(state, entry);
-  const ordinary = selected ?? (continuation || entry?.path === 'returning'
-    ? nextRecoveryStep(entry?.previousLevel, continuation) : undefined);
+  let ordinary = selected ?? continuation;
+  if (!reviewOnly && !selected) {
+    if (automaticCourse && continuation?.kind === 'recovery-check' && continuation.purpose === n4EntryPurpose) {
+      ordinary = nextRecoveryStep(entry.previousLevel, continuation, n4EntryPurpose);
+    } else if (!automaticCourse && (continuation || entry?.path === 'returning')) {
+      ordinary = nextRecoveryStep(entry?.previousLevel, continuation);
+    }
+  }
+  const entryNotice = ['entry-check-exhausted', 'course-gap'].includes(ordinary?.kind) ? ordinary : undefined;
   const contrast = !reviewOnly && progress.particlePractice?.getView(new Date());
   const pendingContrast = contrast && contrast.step !== 'unavailable' &&
     (contrast.step !== 'complete' || contrast.actions.includes('start'));
   const ready = pendingContrast && contrast.step !== 'paused' &&
     (contrast.step !== 'waiting' || contrast.actions.includes('start-transfer'));
-  const prioritize = ready && !selected && ordinary?.action !== 'resume' && ordinary?.purpose !== n4EntryPurpose;
+  const prioritize = ready && !selected && !entryNotice && ordinary?.action !== 'resume' && ordinary?.purpose !== n4EntryPurpose;
   const recommendation = prioritize ? {
     kind: 'particle-practice', action: contrast.actions.includes('start') ? 'start' : 'resume',
     title: 'Где что-то есть и где что-то делают',
     reason: contrast.actions.includes('start-transfer') ? 'Прошло три дня. Попробуйте применить に и で в новой ситуации.' :
       'В разных заданиях возникла одна и та же ошибка. Сравните частицы に и で.',
   } : ordinary;
-  const entryNotice = recommendation?.kind === 'entry-check-exhausted' ? recommendation : undefined;
   const plan = buildStudyPlan({ course, state, memory: progress.cardStudyQueue?.() ?? null, minutes, mode, transfers, beginnerFoundations,
-    recoveryStep: entryNotice ? undefined : recommendation, entryNotice, reviewOnly, guidedLessonIds: [...lessonRoutes.keys()] });
+    recoveryStep: entryNotice ? undefined : recommendation, entryNotice, automaticCourse, reviewOnly,
+    guidedLessonIds: [...lessonRoutes.keys()] });
   if (pendingContrast && !plan.steps.some(step => step.kind === 'particle-practice') &&
       plan.nextRecovery?.kind !== 'particle-practice') {
     plan.optionalContrast = { kind: 'particle-practice', paused: contrast.step === 'paused',
@@ -885,30 +907,25 @@ function currentN4EntryCheck(onlySkill) {
 
 function activeRecoveryCourseStep(state, entry, writtenOnly = false) {
   const practice = progress.recoveryPracticeProgress;
-  if (!practice) return undefined;
-  const courseStep = (level, options) => selectCourseContinuation({
-    topics: requiredTopics, level, completed: state.completed, ...options,
+  if (!practice || entry?.target || remainingBeginnerFoundations(entry, state)) return undefined;
+  const automatic = entry?.path === 'beginner';
+  const continuation = selectCourseContinuation({
+    topics: recoveryBank.topics,
     getRoute: topic => recoveryCourseRoute(topic, writtenOnly), blocks: recoveryPractice.blocks,
     passed: practice.passed, latest: block => practice.latest(block.id, block.version),
+    ...(automatic ? { positions: coursePositions, getN4EntryCheck: currentN4EntryCheck } :
+      { attemptRevision: block => practice.revision(block.id, block.version) }),
   });
-  const continuation = courseStep('N4', { attemptRevision: block => practice.revision(block.id, block.version) });
-  const automatic = entry?.path === 'beginner' && !remainingBeginnerFoundations(entry, state);
-  const n5 = !continuation && automatic && courseStep('N5');
-  if (n5 || writtenOnly) return continuation || n5 || undefined;
-  if (!continuation && !automatic) return undefined;
-  const check = currentN4EntryCheck();
-  const confirmed = check?.kind === 'entry-check-confirmed';
-  const n4 = continuation ?? (confirmed && courseStep('N4'));
-  if (n4) {
-    const basis = confirmed ? 'Пройдены входные пробы чтения, аудирования и письма.' :
-      'Выбранная тема N4. Входные пробы ещё не завершены.';
-    const entering = !continuation && requiredTopics.find(topic => topic.level === 'N4')?.id === n4.topicId;
-    return { ...n4, ...(entering ? { purpose: n4EntryPurpose } : {}), reason: basis + ' ' + n4.reason };
-  }
-  return confirmed ? undefined : check;
+  if (writtenOnly) return continuation?.kind === 'recovery-practice' && ['course', 'resume'].includes(continuation.action)
+    ? continuation : undefined;
+  if (automatic || continuation?.level !== 'N4') return continuation;
+  const confirmed = currentN4EntryCheck()?.kind === 'entry-check-confirmed';
+  const basis = confirmed ? 'Пройдены входные пробы чтения, аудирования и письма.' :
+    'Выбранная тема N4. Входные пробы ещё не завершены.';
+  return { ...continuation, reason: basis + ' ' + continuation.reason };
 }
 
-function nextRecoveryStep(previousLevel, continuation) {
+function nextRecoveryStep(previousLevel, continuation, resumePurpose) {
   const diagnostics = progress.recoveryProgress;
   const practice = progress.recoveryPracticeProgress;
   if (!diagnostics || !practice) return continuation;
@@ -916,7 +933,7 @@ function nextRecoveryStep(previousLevel, continuation) {
   return selectRecoveryNextStep({
     bank: recoveryBank, skills: recoverySkills, practice: recoveryPractice.byTopicSkill,
     voiceAvailable: voiceAvailability.transcription,
-    continuation,
+    continuation, resumePurpose,
     getPractice: latest,
     getVariation: block => nextRecoveryPracticeVariant(recoveryVariants, block, latest),
     getProgress: skillId => {
@@ -1827,8 +1844,12 @@ async function localRecovery(request) {
   }
   const previewTopicId = params.get('topic');
   const previewPurpose = params.get('purpose');
+  // Keep old deep links usable to finish an existing run. A new start still
+  // requires the current scope and an assigned step in the same transaction.
+  const legacyEntry = previewTopicId === 'n5-message-and-dialogue' && params.get('level') === 'N5' &&
+    ['reading', 'listening', 'writing'].includes(skillId);
   if (previewPurpose !== null && (previewPurpose !== n4EntryPurpose ||
-      !isN4EntryScope(skillId, params.get('level'), previewTopicId))) {
+      !legacyEntry && !isN4EntryScope(skillId, params.get('level'), previewTopicId))) {
     throw new RequestError(400, 'Укажите навык и тему для проверки основы N5.');
   }
   if (skillId == null && !saving && previewTopicId === null) {
@@ -1933,8 +1954,12 @@ async function localRecovery(request) {
             boundary = target;
             return null;
           }
-          if (entryCheck && currentN4EntryCheck(skillId)?.kind !== 'recovery-check') {
-            throw new RequestError(409, 'Следующий шаг изменился. Вернитесь к плану.', 'recovery_changed');
+          if (entryCheck) {
+            const step = activeRecoveryCourseStep(progress.snapshot(), progress.learningEntry?.());
+            if (step?.kind !== 'recovery-check' || step.purpose !== purpose || step.skillId !== skillId ||
+                step.topicId !== topicId) {
+              throw new RequestError(409, 'Следующий шаг изменился. Вернитесь к плану.', 'recovery_changed');
+            }
           }
           return applyRecoveryAction(bank, { ...prior, skillId, seenIds: [...history.reviewedIds] }, input, recordedAt,
             previousLevel, undefined, history.reveals, entryCheck);
@@ -1980,7 +2005,14 @@ async function localRecovery(request) {
       supportingPractice: supportingPractice.map(item => ({ ...item, skillTitle: recoverySkills.get(item.skillId) })),
     };
   }
-  const entryTarget = previewPurpose ? currentN4EntryCheck(skillId) : undefined;
+  let entryTarget = previewPurpose ? currentN4EntryCheck(skillId) : undefined;
+  if (previewPurpose && (legacyEntry || entryTarget?.kind === 'recovery-check')) {
+    const assigned = activeRecoveryCourseStep(progress.snapshot(), progress.learningEntry?.());
+    if (legacyEntry || assigned?.purpose !== previewPurpose || assigned.skillId !== skillId ||
+        assigned.topicId !== previewTopicId || assigned.kind !== 'recovery-check') {
+      entryTarget = { kind: 'entry-check-changed' };
+    }
+  }
   return {
     profileId, attemptContext: context, version: bank.version, title, ...view,
     history: store.history(skillId).map(summary => publicRecoverySummary(recoveryBank, summary)),
@@ -3265,6 +3297,7 @@ const server = createServer(async (request, response) => {
       const profileId = progress.profileId?.();
       json(response, 200, {
         course: publicCourse(course), ...await attemptSnapshot(),
+        ...(build && { build }),
         ...(profileId ? { profileId } : {}),
         ...(progress.lessonRouteProgress ? { guidedLessonIds: [...lessonRoutes.keys()] } : {}),
         ...(progress.answerDrafts ? { draftCourseVersion: course.version } : {}),

@@ -283,6 +283,21 @@
       ]
     },
     {
+      "id": "n5-wishes-and-purpose",
+      "level": "N5",
+      "title": "Желания и цель движения",
+      "lessonId": null,
+      "prerequisites": ["n5-nominal-identity", "n5-daily-actions", "n5-actions-and-invitations", "n5-travel-and-companions"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "vocabulary", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
       "id": "n5-message-and-dialogue",
       "level": "N5",
       "title": "Заказ и договорённость по коротким репликам",
