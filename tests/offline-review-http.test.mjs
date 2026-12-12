@@ -3,8 +3,11 @@ import { randomUUID } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { launch } from '../scripts/qa-server.mjs';
+import { backupProfile, restoreProfile } from '../lib/backup.mjs';
+import { progressFilename } from '../lib/profile.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 
@@ -102,7 +105,8 @@ test('подготовленная офлайн-оценка сохраняет 
     assert.ok(source.toString('utf8').trimEnd().endsWith('});'));
     const card = await createCard(first, '日本語');
     await createCard(first, '後で');
-    const prepared = await request(first, 'cards/offline/prepare', { limit: 2 });
+    const preparation = (await request(first, 'cards/offline/prepare')).data;
+    const prepared = await request(first, 'cards/offline/prepare', { ...preparation, requestId: randomUUID(), limit: 2 });
     assert.equal(prepared.status, 200);
     const pack = prepared.data;
     assert.equal(pack.formatVersion, 1);
@@ -144,4 +148,86 @@ test('подготовленная офлайн-оценка сохраняет 
     if (second) await second.stop();
     await rm(directory, { recursive: true, force: true, maxRetries: 3 });
   }
+});
+
+test('офлайн-набор выдаётся один раз из актуального снимка профиля на том же адресе', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'nihongo-offline-prepare-scope-'));
+  const original = join(directory, 'original');
+  const other = join(directory, 'other');
+  const backup = join(directory, 'backup');
+  const restored = join(directory, 'restored');
+  let server;
+  t.after(async () => {
+    await server?.stop();
+    await rm(directory, { recursive: true, force: true, maxRetries: 3 });
+  });
+  server = await launch(root, original);
+  const origin = server.url;
+  const port = new URL(origin).port;
+  const switchTo = async profile => {
+    await server.stop();
+    server = undefined;
+    server = await launch(root, profile, port);
+    assert.equal(server.url, origin);
+  };
+  const endpoint = 'cards/offline/prepare';
+  const snapshot = async () => {
+    const result = await request(server, endpoint);
+    assert.equal(result.status, 200);
+    assert.equal(Object.hasOwn(result.data, 'cards'), false);
+    return result.data;
+  };
+  const prepare = body => request(server, endpoint, body);
+  const count = profile => {
+    using db = new DatabaseSync(join(profile, progressFilename), { readOnly: true, timeout: 5000 });
+    return ['flashcard_offline_batches', 'flashcard_offline_items'].map(table =>
+      db.prepare('SELECT count(*) AS total FROM ' + table).get().total);
+  };
+  const card = await createCard(server, '第一の質問');
+  const initial = await prepare({ ...await snapshot(), requestId: randomUUID(), limit: 3 });
+  assert.equal(initial.status, 200);
+  const held = { ...await snapshot(), requestId: randomUUID(), limit: 3 };
+  assert.equal(held.previousBatchId, initial.data.batchId);
+  const event = { ...identity(card), requestId: randomUUID(), batchId: initial.data.batchId, profileId: initial.data.profileId,
+    rating: 'good', reviewedAt: initial.data.preparedAt };
+  await backupProfile(original, backup);
+  assert.equal((await prepare(held)).status, 200);
+  assert.deepEqual(count(original), [2, 2]);
+
+  await switchTo(other);
+  await createCard(server, '別の質問');
+  const foreign = await snapshot();
+  assert.notEqual(foreign.profileId, held.profileId);
+  const rejected = await prepare(held);
+  assert.equal(rejected.status, 409);
+  assert.equal(rejected.data.code, 'stale_session');
+  assert.equal(Object.hasOwn(rejected.data, 'cards'), false);
+  assert.deepEqual(count(other), [0, 0]);
+  assert.equal((await request(server, 'cards/offline/review', event)).data.code, 'profile_changed');
+
+  await restoreProfile(backup, restored);
+  await switchTo(restored);
+  const current = await snapshot();
+  assert.equal(current.profileId, held.profileId);
+  assert.notEqual(current.attemptContext, held.attemptContext);
+  assert.equal(current.previousBatchId, held.previousBatchId);
+  assert.equal((await prepare(held)).data.code, 'stale_session');
+  assert.equal((await prepare({ limit: 3 })).data.code, 'stale_session');
+  assert.deepEqual(count(restored), [1, 1]);
+  const forms = Array.from({ length: 2 }, () => ({ ...current, requestId: randomUUID(), limit: 3 }));
+  const results = await Promise.all(forms.map(prepare));
+  assert.deepEqual(results.map(result => result.status).sort(), [200, 409]);
+  const winner = results.findIndex(result => result.status === 200);
+  assert.equal(results[1 - winner].data.code, 'offline_preparation_changed');
+  assert.equal(Object.hasOwn(results[1 - winner].data, 'cards'), false);
+  assert.deepEqual(await prepare(forms[winner]), results[winner]);
+  assert.equal((await prepare({ ...forms[winner], limit: 2 })).data.code, 'offline_preparation_changed');
+  assert.deepEqual(count(restored), [2, 2]);
+  const applied = await request(server, 'cards/offline/review', event);
+  assert.equal(applied.status, 200);
+  assert.deepEqual(await request(server, 'cards/offline/review', event), applied);
+  const outdated = await prepare(forms[winner]);
+  assert.equal(outdated.status, 409);
+  assert.equal(Object.hasOwn(outdated.data, 'cards'), false);
+  assert.deepEqual(count(restored), [2, 2]);
 });

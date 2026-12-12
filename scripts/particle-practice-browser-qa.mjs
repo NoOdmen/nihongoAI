@@ -139,6 +139,10 @@ try {
 
   // Open the joint plan on each surface and retain the original Sensei run on return.
   await desktop.goto(server.url + '/#/today');
+  const today = await ok('study-plan?mode=today');
+  assert.equal(today.steps[0].kind, 'particle-practice');
+  assert.equal(today.steps.filter(step => step.kind === 'particle-practice').length, 1);
+  assert.ok(today.steps.some(step => step.kind === 'errors'));
   await desktop.locator('a[href="#/particle-practice"][data-today-primary]').click();
   await action(desktop, 'Начать практику').click();
   await action(desktop, 'Продолжить').waitFor();
@@ -153,6 +157,7 @@ try {
   await phone.locator('[data-sensei-budget]').waitFor();
   assert.equal(await phone.locator('[data-sensei-budget]').innerText(), budget);
   assert.equal((await ok(particlePath)).step, 'paused');
+  await phone.getByRole('link', { name: 'Вернуться к практике に и で' }).waitFor();
 
   // The competing device has an earlier form. It must load the pause without resending the old action.
   let requests = 0;
