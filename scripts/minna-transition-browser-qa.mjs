@@ -483,8 +483,81 @@ try {
   assert.equal(mobileN4View.status(), 200);
   assert.deepEqual(questionPosition(await mobileN4View.json()), questionPosition(freshN4));
   assert.deepEqual(await api('progress/export'), beforeN4Handoff);
-  assert.deepEqual(errors, []);
   console.log('Входные пробы открывают N4. Самостоятельная проба N4 отличается от практики и возобновляется на телефоне по адресу пробы.');
+
+  // An open independent check takes priority over preparation on the next topic.
+  let probe = freshN4;
+  for (let index = 0; index < freshN4.progress.limit && probe.step === 'question'; index++) {
+    const item = assertIndependent(probe, n4Scope, recoveryBank);
+    const checked = await checkAction(n4Scope, probe, 'answer', { exerciseId: item.id, answer: item.answers[0] });
+    assert.equal(checked.feedback.status, 'correct');
+    probe = await checkAction(n4Scope, checked, 'advance');
+  }
+  assert.equal(probe.step, 'complete');
+
+  const lesson14Blocks = routeFor(n4Step.topicId);
+  const listening14 = lesson14Blocks.at(-1);
+  assert.equal(listening14.skillId, 'listening');
+  for (const block of lesson14Blocks.slice(1, -1)) {
+    assert.ok(!block.exercise.audio && !block.exercise.spoken, block.id);
+    await completePracticeByApi(block, profileId);
+  }
+  const [grammar15] = routeFor('n4-permission-and-state');
+  assert.equal(grammar15.skillId, 'grammar');
+  const beforeMedia = await api('progress/export');
+  const listeningView = await api(practicePath(listening14.id));
+  const preparationBeforeMedia = await api(preparationPath(grammar15.topicId));
+  assert.equal(listeningView.feedback, null);
+  assert.equal(preparationBeforeMedia.revision, 0);
+
+  await mobile.goto(server.url + '/#/sensei/session?minutes=20&remaining=7');
+  const mediaLink = mobile.locator(`[data-sensei-session-next][href^="${practiceHash(listening14.id)}&"]`);
+  await mediaLink.waitFor();
+  await mobileLayout(mobile, mediaLink);
+  await mediaLink.tap();
+  const mediaPanel = practicePanel(mobile);
+  await assertText(mediaPanel.locator('#recovery-practice-title'), listening14.title);
+  const mediaBudget = new URLSearchParams(new URL(mobile.url()).hash.split('?')[1]);
+  assert.deepEqual([mediaBudget.get('session'), mediaBudget.get('remaining')], ['20', '7']);
+  assert.ok(mediaBudget.get('run') && mediaBudget.get('step'));
+  await mediaPanel.locator('[data-practice-action="start"]').tap();
+  await assertText(mediaPanel.locator('#recovery-practice-prompt'), listening14.exercise.prompt);
+
+  const audioUrl = server.url + listeningView.block.exercise.audio.url;
+  await mobile.route(audioUrl, route => route.abort());
+  const failedAudio = mobile.waitForEvent('requestfailed', { predicate: request => request.url() === audioUrl });
+  await mediaPanel.locator('[data-recovery-audio-action="play"]').tap();
+  await failedAudio;
+  await mediaPanel.getByText('Не удалось воспроизвести запись. Попробуйте ещё раз или пропустите задание.', { exact: true }).waitFor();
+  assert.equal(await mediaPanel.locator('[data-recovery-practice-answer] button[type="submit"]').isDisabled(), true);
+  assert.deepEqual(await api('progress/export'), beforeMedia);
+
+  const skipMedia = mediaPanel.getByRole('link', { name: 'Пропустить · Изучить слова', exact: true });
+  await mobileLayout(mobile, skipMedia);
+  const nextHref = await skipMedia.getAttribute('href');
+  const [nextPath, nextQuery] = nextHref.split('?');
+  assert.equal(nextPath, '#/lesson-preparation/' + grammar15.topicId);
+  const params = new URLSearchParams(nextQuery);
+  assert.deepEqual([...params.keys()], ['origin']);
+  const [originPath, originQuery] = params.get('origin').split('?');
+  assert.equal(originPath, practiceHash(grammar15.id).split('?')[0]);
+  assert.deepEqual(Object.fromEntries(new URLSearchParams(originQuery)), Object.fromEntries(mediaBudget));
+
+  await skipMedia.tap();
+  await preparationPanel(mobile).getByRole('heading', { name: 'Слова', exact: true }).waitFor();
+  assert.equal(new URL(mobile.url()).hash, nextHref);
+  const senseiBack = mobile.getByRole('link', { name: 'К занятию Sensei', exact: true });
+  await mobileLayout(mobile, senseiBack);
+  const [backPath, backQuery] = (await senseiBack.getAttribute('href')).split('?');
+  const backBudget = new URLSearchParams(backQuery);
+  assert.equal(backPath, '#/sensei/session');
+  assert.deepEqual([backBudget.get('minutes'), backBudget.get('remaining'), backBudget.get('run')],
+    ['20', '7', mediaBudget.get('run')]);
+  assert.deepEqual(await api(preparationPath(grammar15.topicId)), preparationBeforeMedia);
+  assert.deepEqual(await api('progress/export'), beforeMedia);
+  await mobile.unroute(audioUrl);
+  assert.deepEqual(errors, []);
+  console.log('На 320 px сбой аудио в уроке 14 ведёт к словам урока 15. Остаток Sensei и история прогресса сохранены.');
 } finally {
   await browser?.close();
   await server?.stop();

@@ -17965,7 +17965,7 @@
         {
           "version": "lesson-recordings-v1",
           "locator": "knowledge/lesson-recordings.json",
-          "sha256": "3373ff8d9b57505f36b837c191c6c1abd27af3738e8930248ba4d710fdb8667d",
+          "sha256": "61f4e2e7bfaf5eedba0a1577666e5955b1a350b8797989529cadb92ac9e268ca",
           "rights": {
             "status": "approved",
             "evidence": "Авторские задания NihongoAI. Озвучка VOICEVOX Nemo 0.26.0, стиль 10005, для прослушивания с указанием авторства. https://voicevox.hiroshiba.jp/nemo/term/",
@@ -17986,7 +17986,7 @@
                     "kind": "json-pointer",
                     "pointer": "/recordings"
                   },
-                  "sha256": "ee0fba92b1635e0afbf5cfd82adef2b48a72d3418e8ac6ebdd4fa8d1ffbd840c"
+                  "sha256": "2129bbb030c1efb9ed2688e9d7cf5ae93ed4f69ea363c498e8cd99db18850177"
                 }
               ]
             }
@@ -18961,6 +18961,642 @@
                     "pointer": "/cards"
                   },
                   "sha256": "167cf7eed049eb05c268fa9c52c804e34d2f1c90b0389e98d477502a88835a43"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n4-minna-18-grammar",
+      "title": "Грамматика · Умения, увлечения и действия до события",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n4-minna-18-grammar-v1",
+          "locator": "knowledge/recovery-n4-minna-18-grammar.json",
+          "sha256": "64351b82db992d584a4e771ed2b7f374f22a0c73f74fe83abb7e45782e3b4a2b",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "Грамматика · Умения, увлечения и действия до события · N4",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-n4-minna-18-grammar-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "4036df41246c2ec0c0e8dfdc01df2a2493e1cfe20137fea471415f819526d576"
+                },
+                {
+                  "id": "recovery-n4-minna-18-grammar-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "5ac14f53f6486d99e6f3da019e7f0ffcf7c49457e48c082c358ec7e29c52114e"
+                },
+                {
+                  "id": "recovery-n4-minna-18-grammar-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "824323026044e9dba4a92da3b1751b2381fff4490ed06ded97ba907debc3730c"
+                },
+                {
+                  "id": "recovery-n4-minna-18-grammar-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "61eabc42b2260c3da388c5928f9fc898b43761f65853d960eea09fad5068968f"
+                },
+                {
+                  "id": "practice-n4-minna-18-grammar",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "9b7ec37d06b4dd6e2a506dfcdf90449040ac0dc3a06844fa9bb9f2881c7aa4b4"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n4-minna-18-reading",
+      "title": "Чтение · Умения, увлечения и действия до события",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n4-minna-18-reading-v1",
+          "locator": "knowledge/recovery-n4-minna-18-reading.json",
+          "sha256": "4bbb409d3069b0b4b4b648768df13244c181c72b6b170d9b116effd314a12445",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "Чтение · Умения, увлечения и действия до события · N4",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-n4-minna-18-reading-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "f6b6352ffbf79972e7abcc18c19751253c40997cf3bf54a748434cb33c547933"
+                },
+                {
+                  "id": "recovery-n4-minna-18-reading-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "4720a7459674658a7e32e06aa5b7ed88bfa4a0479ccd0b81e5b8cf6608c545b3"
+                },
+                {
+                  "id": "recovery-n4-minna-18-reading-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "8e3b07adbb56174d6aa67e72d364bb3fcdf9d18d695722bab899ff9865061456"
+                },
+                {
+                  "id": "recovery-n4-minna-18-reading-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "6af681c88d47cbc0eaf30007bf06efdbdd507aa06cbd80234d9a18108ce69763"
+                },
+                {
+                  "id": "practice-n4-minna-18-reading",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "0f43020895446d8acfb0d9f7fb23beb02ca95b83757f88554c2b060b27f010d1"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n4-minna-18-writing",
+      "title": "Письмо · Умения, увлечения и действия до события",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n4-minna-18-writing-v1",
+          "locator": "knowledge/recovery-n4-minna-18-writing.json",
+          "sha256": "8f9ef475bb921f4032f090ced9ed66e773010506d94ac720cf25b94ce759e588",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "Письмо · Умения, увлечения и действия до события · N4",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-n4-minna-18-writing-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "314ea33bfe484073108daa7e9bcf478175cb8aaa8573ea24cee5740b55ad0a30"
+                },
+                {
+                  "id": "recovery-n4-minna-18-writing-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "1813272d9b0063fa1f9c37b8bf01314ae6928f8f510a2e8a90bdea4619e1ea7e"
+                },
+                {
+                  "id": "recovery-n4-minna-18-writing-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "6363bd0078fb9a844e64249a33eed6ec59291138e7e945312c5421d246ff7ecc"
+                },
+                {
+                  "id": "recovery-n4-minna-18-writing-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "7fa45f1b50551ea6f59ab79499ce365fdfa8690a11911c6672d618eb8b055432"
+                },
+                {
+                  "id": "practice-n4-minna-18-writing",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "aca474452266b66c0fc4c6404b660264d4adf68813c475d17b21ff173645082a"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n4-minna-18-listening",
+      "title": "Аудирование · Умения, увлечения и действия до события",
+      "owner": "Проект NihongoAI, синтез VOICEVOX Nemo",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n4-minna-18-listening-v1",
+          "locator": "knowledge/recovery-n4-minna-18-listening.json",
+          "sha256": "5978cf446f1ab59982641e0b5acdae638e1e28260663057ed641dfdf8b38e625",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские задания NihongoAI. Озвучка VOICEVOX Nemo 0.26.0, стили 10005 и 10001, для прослушивания с указанием авторства. https://voicevox.hiroshiba.jp/nemo/term/",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "Аудирование · Умения, увлечения и действия до события · N4",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "listen-minna-18-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "51ac33c2162132e90989d338f293d2959ab9018f82cabefea426ea5b07dee0ea"
+                },
+                {
+                  "id": "listen-minna-18-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "8740753b983671e692a2447aa1bb23b152f4a7a971f991767cc7c9ebfcf6a116"
+                },
+                {
+                  "id": "listen-minna-18-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "1bc33b89a15289ff7ea2573b0dea403e8fb472bc55b70945fd2132fbc1253768"
+                },
+                {
+                  "id": "listen-minna-18-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "06d1f723b2f61810c8703cfd23804615528bd7bcb5eadf3753fea16fd612cf8d"
+                },
+                {
+                  "id": "practice-n4-minna-18-listening",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "450a7022ba65c3bd942a42121831a837eb44d9919ca41a490e3bd624ba55a111"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n4-minna-18-speaking",
+      "title": "Говорение · Умения, увлечения и действия до события",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n4-minna-18-speaking-v1",
+          "locator": "knowledge/recovery-n4-minna-18-speaking.json",
+          "sha256": "3c77ddf11fc72571838a64c6b6ffd56fe66cfaee22f4797708ae229a97bfaad0",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "Говорение · Умения, увлечения и действия до события · N4",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "speak-minna-18-tent",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "24853e6515c8da79cb1d833bb7f855a7b81a435fee12f46c448a712051d2fa4f"
+                },
+                {
+                  "id": "speak-minna-18-laundry",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "8999c0e692c039f2f53a5d011a13c87dbca6e421cc48a632e8a35b0884bb73bf"
+                },
+                {
+                  "id": "speak-minna-18-train-tickets",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "3af4e6b61ef43b598af679e6eca51f2662f0b14c50c0c99f3c18d4321be4cc49"
+                },
+                {
+                  "id": "speak-minna-18-boots-two-days",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "e88be357226e2b80e856020f1477ffd5efa79770df075249260f246311ea7e0a"
+                },
+                {
+                  "id": "practice-n4-minna-18-speaking",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "c38b719eb58fe847e2f460eed9500d8d780fd690901961ae24b1c8af688e8002"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-lesson-readings-18-grammar",
+      "title": "Чтения примеров I/2 18 · Грамматика",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "lesson-readings-18-grammar-v1",
+          "locator": "knowledge/lesson-readings-18-grammar.json",
+          "sha256": "bf846057a67de025aef66c64c4f609c84a21f6030a55c5f3d55bebaff580208d",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": false,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "pronunciation",
+              "title": "Чтения примеров I/2 18 · Грамматика",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "lines",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/lines"
+                  },
+                  "sha256": "4e0106e15552dd3f79bdec405f8dcfee999cb8a352d65cf2437971439c8f5b17"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-lesson-readings-18-reading",
+      "title": "Чтения примеров I/2 18 · Чтение",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "lesson-readings-18-reading-v1",
+          "locator": "knowledge/lesson-readings-18-reading.json",
+          "sha256": "9381b7292ddd3a1c1f508aa086b9dc2589ac3774062e2aff21b462883e5eb668",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": false,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "pronunciation",
+              "title": "Чтения примеров I/2 18 · Чтение",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "lines",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/lines"
+                  },
+                  "sha256": "7a855e66d220f38e47222b6e25f5ec9895b5b5f717475b6fffc106228568e956"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-lesson-readings-18-writing",
+      "title": "Чтения примеров I/2 18 · Письмо",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "lesson-readings-18-writing-v1",
+          "locator": "knowledge/lesson-readings-18-writing.json",
+          "sha256": "843ca867ecdcef581220b86365818239f463b0adfbb55b7b624eb59d485ed6ec",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": false,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "pronunciation",
+              "title": "Чтения примеров I/2 18 · Письмо",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "lines",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/lines"
+                  },
+                  "sha256": "d1642a589a604717de54c16a51e1a7fc5a3829e4d008cef50fc852eeca4701f9"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-lesson-readings-18-listening",
+      "title": "Чтения примеров I/2 18 · Аудирование",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "lesson-readings-18-listening-v1",
+          "locator": "knowledge/lesson-readings-18-listening.json",
+          "sha256": "59345bc398fe23f9a4b68d4510b2b9249f929986c61f2ea8a7764fb26aaaf064",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": false,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "pronunciation",
+              "title": "Чтения примеров I/2 18 · Аудирование",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "lines",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/lines"
+                  },
+                  "sha256": "5918165960f3da20ae4c5f4cc7007be0b92b5bd595905280ab92d88bc9b7761a"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-lesson-readings-18-speaking",
+      "title": "Чтения примеров I/2 18 · Говорение",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "lesson-readings-18-speaking-v1",
+          "locator": "knowledge/lesson-readings-18-speaking.json",
+          "sha256": "ea100303c6dd95aa381b68dca4f883daf8fe840ce34274f3870b3f7b7f88350c",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": false,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "pronunciation",
+              "title": "Чтения примеров I/2 18 · Говорение",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "lines",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/lines"
+                  },
+                  "sha256": "c66464f0ac04daeb0710b452e230b4962b1f19e299863e8750419e6314e5cab6"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-minna-18-words",
+      "title": "Слова и кандзи I/2 18 · Умения, увлечения и действия до события",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "minna-18-words-v1",
+          "locator": "knowledge/minna-18-words.json",
+          "sha256": "15ed8a6d07f37e682183d0715b2d9a0fbfdec8046101b4361623ddf0a0d723aa",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": false,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "pronunciation",
+              "title": "Слова и кандзи I/2 18 · Умения, увлечения и действия до события",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "cards",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/cards"
+                  },
+                  "sha256": "98bff374862bec68e9471c1c8624feca88d39671c19ccc1e8b056fdf35e8d087"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n4-minna-18-transfer",
+      "title": "Отложенное письмо · Умения, увлечения и действия до события",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n4-minna-18-transfer-v1",
+          "locator": "knowledge/recovery-n4-minna-18-transfer.json",
+          "sha256": "48a87f275f7aba6d2e802a2667dd45d2f3ca9d5b4ff2bb297f0d72403783917f",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "Отложенное письмо · Умения, увлечения и действия до события · N4",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-transfer-n4-minna-18",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/0/exercise"
+                  },
+                  "sha256": "870bd74129f78710eebf9ccad4095e1e99a07f47c9234da3f68130e9cb9c4c17"
                 }
               ]
             }
