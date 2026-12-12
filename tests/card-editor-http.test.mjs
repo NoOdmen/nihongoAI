@@ -27,7 +27,8 @@ function context({ profileId, attemptContext }) {
   return { profileId, attemptContext };
 }
 async function mutate(server, action, fields = {}) {
-  return post(server, 'cards/editor', { action, requestId: randomUUID(), ...fields });
+  const { body } = await get(server, fields.cardId ? `cards/editor?cardId=${fields.cardId}` : 'cards/editor');
+  return post(server, 'cards/editor', { ...context(body), action, requestId: randomUUID(), ...fields });
 }
 
 test('редактор изолирует профили, сохраняет историю, повторные запросы и расписание', async () => {
@@ -38,7 +39,8 @@ test('редактор изолирует профили, сохраняет и�
     first = await launch(root, firstDir);
     second = await launch(root, secondDir);
     const requestId = randomUUID();
-    const create = { action: 'create', requestId, prompt: '日本語 Ｔｅｓｔ', answer: 'Привет, мир',
+    const initial = context((await get(first, 'cards/editor')).body);
+    const create = { ...initial, action: 'create', requestId, prompt: '日本語 Ｔｅｓｔ', answer: 'Привет, мир',
       linkedLessonId: 'introductions', sourceLabel: 'Мой источник' };
     const created = await post(first, 'cards/editor', create);
     assert.equal(created.status, 200);
@@ -80,7 +82,7 @@ test('редактор изолирует профили, сохраняет и�
     const sameText = await mutate(first, 'edit', { ...proof(card), prompt: card.prompt, answer: card.answer,
       linkedLessonId: card.linkedLessonId, sourceLabel: card.sourceLabel });
     assert.deepEqual(sameText, { status: 200, body: { card } });
-    const edit = { action: 'edit', requestId: randomUUID(), ...proof(card), prompt: '新しい質問',
+    const edit = { ...binding, action: 'edit', requestId: randomUUID(), ...proof(card), prompt: '新しい質問',
       answer: 'новый ответ', linkedLessonId: null, sourceLabel: 'редакция' };
     const edited = await post(first, 'cards/editor', edit);
     assert.equal(edited.status, 200);
@@ -145,9 +147,14 @@ test('редактор изолирует профили, сохраняет и�
     assert.ok(history.memory.editor.versions.some(v => v.cardId === card.id && v.prompt === edit.prompt));
     await first.stop();
     first = await launch(root, firstDir);
-    assert.deepEqual(await post(first, 'cards/editor', create), created);
-    assert.deepEqual(await post(first, 'cards/editor', edit), edited);
-    assert.equal((await post(first, 'cards/editor', { ...edit, answer: 'изменено повторно' })).status, 409);
+    const current = context((await get(first, 'cards/editor')).body);
+    assert.equal(current.profileId, binding.profileId);
+    const receipt = { ...current, receiptOnly: true };
+    assert.equal((await post(first, 'cards/editor', create)).body.code, 'stale_session');
+    assert.equal((await post(first, 'cards/editor', edit)).body.code, 'stale_session');
+    assert.deepEqual(await post(first, 'cards/editor', { ...create, ...receipt }), created);
+    assert.deepEqual(await post(first, 'cards/editor', { ...edit, ...receipt }), edited);
+    assert.equal((await post(first, 'cards/editor', { ...edit, ...receipt, answer: 'изменено повторно' })).status, 409);
     assert.deepEqual((await get(first, 'progress/export')).body, history);
     assert.deepEqual((await get(second, 'cards/editor')).body, empty);
 
@@ -157,7 +164,10 @@ test('редактор изолирует профили, сохраняет и�
     await restoreProfile(backup, restoredProfile);
     recovered = await launch(root, restoredProfile);
     assert.deepEqual((await get(recovered, 'progress/export')).body, history);
-    assert.deepEqual(await post(recovered, 'cards/editor', edit), edited);
+    const restoredContext = context((await get(recovered, 'cards/editor')).body);
+    assert.equal(restoredContext.profileId, initial.profileId);
+    assert.equal((await post(recovered, 'cards/editor', edit)).body.code, 'stale_session');
+    assert.deepEqual(await post(recovered, 'cards/editor', { ...edit, ...restoredContext, receiptOnly: true }), edited);
   } finally {
     if (recovered) await recovered.stop();
     if (first) await first.stop();
@@ -174,16 +184,17 @@ test('конкурирующие изменения одной версии до
     server = await launch(root, data);
     const created = await mutate(server, 'create', { prompt: '質問', answer: 'ответ' });
     assert.equal(created.status, 200);
-    const card = created.body.card;
+    const opened = (await get(server, `cards/editor?cardId=${created.body.card.id}`)).body;
+    const card = opened.card;
     const edits = ['первый', 'второй'].map(answer => ({ action: 'edit', requestId: randomUUID(),
-      ...proof(card), prompt: '質問', answer }));
+      ...context(opened), ...proof(card), prompt: '質問', answer }));
     const results = await Promise.all(edits.map(body => post(server, 'cards/editor', body)));
     assert.deepEqual(results.map(r => r.status).sort(), [200, 409]);
     const detail = (await get(server, `cards/editor?cardId=${card.id}`)).body;
     assert.equal(detail.versions.length, 2);
     assert.equal(detail.card.answer, edits[results.findIndex(r => r.status === 200)].answer);
     const pending = proof(detail.card);
-    const edit = { action: 'edit', requestId: randomUUID(), ...pending, prompt: '更新', answer: 'поздняя правка' };
+    const edit = { ...context(detail), action: 'edit', requestId: randomUUID(), ...pending, prompt: '更新', answer: 'поздняя правка' };
     const binding = context((await get(server, 'cards/editor')).body);
     const rating = { ...binding, requestId: randomUUID(), ...pending, rating: 'good', early: true };
     const race = await Promise.all([post(server, 'cards/editor', edit), post(server, 'cards/review', rating)]);
@@ -194,6 +205,149 @@ test('конкурирующие изменения одной версии до
     if (server) await server.stop();
     await rm(data, { recursive: true, force: true, maxRetries: 3 });
   }
+});
+
+test('записи редактора и подборок отклоняются при А → Б → восстановленный А даже с той же версией', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'nihongo-editor-scope-'));
+  const original = join(directory, 'a');
+  const backup = join(directory, 'backup');
+  const restored = join(directory, 'restored');
+  let server;
+  t.after(async () => {
+    await server?.stop();
+    await rm(directory, { recursive: true, force: true, maxRetries: 3 });
+  });
+  server = await launch(root, original);
+  const origin = server.url;
+  const port = new URL(origin).port;
+  const switchTo = async profile => {
+    await server.stop();
+    server = undefined;
+    server = await launch(root, profile, port);
+    assert.equal(server.url, origin);
+  };
+  const editor = 'cards/editor';
+  const collections = 'cards/collections';
+  const read = async path => {
+    const result = await get(server, path);
+    assert.equal(result.status, 200);
+    return result.body;
+  };
+  const createId = randomUUID();
+  const createPausedId = randomUUID();
+  const editId = randomUUID();
+  const pauseId = randomUUID();
+  const updateId = randomUUID();
+  const deleteId = randomUUID();
+  const seed = async () => {
+    const binding = context(await read(editor));
+    const add = async (id, prompt) => {
+      const saved = await post(server, editor, { ...binding, action: 'create', requestId: id, prompt, answer: '答え' });
+      assert.equal(saved.status, 200);
+      return saved.body.card;
+    };
+    const card = await add(createId, '原文');
+    const paused = await add(createPausedId, '休憩');
+    const edited = await post(server, editor, { ...binding, ...proof(card), action: 'edit', requestId: editId,
+      prompt: '現在', answer: '答え' });
+    assert.equal(edited.status, 200);
+    const pausedCard = await post(server, editor, { ...binding, ...proof(paused), action: 'pause', requestId: pauseId });
+    assert.equal(pausedCard.status, 200);
+    const selection = await read(collections);
+    assert.deepEqual(context(selection), binding);
+    for (const [id, name] of [[updateId, 'Текущая подборка'], [deleteId, 'Резервная подборка']]) {
+      const result = await post(server, collections, { ...context(selection), action: 'save', id, name, filter: { q: '答え' } });
+      assert.equal(result.status, 200);
+    }
+    return { card: edited.body.card, paused: pausedCard.body.card, oldVersion: card.contentVersion };
+  };
+  const currentA = await seed();
+  const opened = await read(editor + '?cardId=' + currentA.card.id);
+  const savedCollections = await read(collections);
+  const binding = context(opened);
+  assert.deepEqual(context(savedCollections), binding);
+  const selected = id => savedCollections.collections.find(collection => collection.id === id);
+  const create = { ...binding, action: 'create', requestId: randomUUID(), prompt: '下書き', answer: 'Черновик профиля А' };
+  const update = { ...context(savedCollections), action: 'save', id: updateId, revision: selected(updateId).revision,
+    name: 'Черновик подборки А', filter: { q: '下書き' } };
+  const outgoing = [
+    [editor, create],
+    [editor, { ...binding, ...proof(opened.card), action: 'edit', requestId: randomUUID(), prompt: '遅い', answer: 'Поздняя правка' }],
+    [editor, { ...binding, ...proof(opened.card), action: 'restore-version', requestId: randomUUID(), restoreVersion: currentA.oldVersion }],
+    [editor, { ...binding, ...proof(opened.card), action: 'pause', requestId: randomUUID() }],
+    [editor, { ...binding, ...proof(currentA.paused), action: 'resume', requestId: randomUUID() }],
+    [collections, update],
+    [collections, { ...binding, action: 'save', id: randomUUID(), name: 'Несохранённая подборка', filter: {} }],
+    [collections, { ...binding, action: 'remove', id: deleteId, revision: selected(deleteId).revision }],
+  ];
+  const durable = async () => ({
+    memory: (await read('progress/export')).memory,
+    cards: (await read(editor)).cards,
+    collections: (await read(collections)).collections,
+  });
+  const checkStale = async () => {
+    const before = await durable();
+    for (const [path, input] of outgoing) {
+      const result = await post(server, path, input);
+      assert.equal(result.status, 409);
+      assert.equal(result.body.code, 'stale_session');
+    }
+    assert.deepEqual(await durable(), before);
+  };
+  const beforeBackup = await durable();
+  await backupProfile(original, backup);
+  assert.equal((await post(server, editor, create)).status, 200);
+  assert.equal((await post(server, collections, update)).status, 200);
+  assert.equal((await read(editor)).cards.length, beforeBackup.cards.length + 1);
+  assert.equal((await read(collections)).collections.find(item => item.id === updateId).revision, 2);
+
+  await switchTo(join(directory, 'b'));
+  const currentB = await seed();
+  assert.deepEqual(proof(currentB.card), proof(currentA.card));
+  assert.deepEqual(proof(currentB.paused), proof(currentA.paused));
+  const collectionsB = await read(collections);
+  assert.notEqual(collectionsB.profileId, binding.profileId);
+  assert.equal(collectionsB.collections.find(item => item.id === updateId).revision, update.revision);
+  await checkStale();
+  assert.ok((await read(editor)).cards.every(card => card.prompt !== create.prompt));
+
+  await restoreProfile(backup, restored);
+  await switchTo(restored);
+  const current = context(await read(editor + '?cardId=' + opened.card.id));
+  assert.equal(current.profileId, binding.profileId);
+  assert.notEqual(current.attemptContext, binding.attemptContext);
+  assert.deepEqual(await durable(), beforeBackup);
+  await checkStale();
+  const missing = await post(server, editor, { ...create, ...current, receiptOnly: true });
+  assert.equal(missing.status, 409);
+  const { profileId, attemptContext, ...unbound } = create;
+  assert.equal((await post(server, editor, unbound)).body.code, 'stale_session');
+  assert.equal((await post(server, collections, { action: 'save', id: randomUUID(), name: 'Без профиля', filter: {} })).body.code, 'stale_session');
+  assert.deepEqual(await durable(), beforeBackup);
+
+  const fresh = { ...create, ...current, requestId: randomUUID() };
+  const added = await post(server, editor, fresh);
+  assert.equal(added.status, 200);
+  assert.deepEqual(await post(server, editor, fresh), added);
+  const edits = ['Первая правка', 'Вторая правка'].map(answer => ({
+    ...proof(opened.card), ...current, action: 'edit', requestId: randomUUID(), prompt: '改訂', answer,
+  }));
+  const changes = await Promise.all(edits.map(input => post(server, editor, input)));
+  assert.deepEqual(changes.map(item => item.status).sort(), [200, 409]);
+  const winningEdit = changes.findIndex(item => item.status === 200);
+  assert.deepEqual(await post(server, editor, edits[winningEdit]), changes[winningEdit]);
+  assert.equal((await post(server, editor, { ...edits[winningEdit], requestId: randomUUID() })).status, 409);
+
+  const updates = ['Первая подборка', 'Вторая подборка'].map(name => ({ ...update, ...current, name }));
+  const saved = await Promise.all(updates.map(input => post(server, collections, input)));
+  assert.deepEqual(saved.map(item => item.status).sort(), [200, 409]);
+  const winningUpdate = saved.findIndex(item => item.status === 200);
+  assert.deepEqual(await post(server, collections, updates[winningUpdate]), saved[winningUpdate]);
+  const remove = { ...outgoing.at(-1)[1], ...current };
+  const removed = await post(server, collections, remove);
+  assert.equal(removed.status, 200);
+  assert.deepEqual(await post(server, collections, remove), removed);
+  assert.equal((await read(collections)).collections.length, 1);
 });
 
 test('типы, направления и подборки используют общий профиль и независимые расписания', async () => {
@@ -239,7 +393,8 @@ test('типы, направления и подборки используют 
     const selected = { q: '会う', cardType: 'text', direction: 'ru-ja', origin: 'manual',
       lessonId: 'meeting-plans', level: 'N5', chapter: 'урок 4' };
     const id = randomUUID();
-    const save = { action: 'save', id, name, filter: selected };
+    const collections = context((await get(server, 'cards/collections')).body);
+    const save = { ...collections, action: 'save', id, name, filter: selected };
     const saved = await post(server, 'cards/collections', save);
     assert.deepEqual(saved, { status: 200, body: { collection: { id, name, filter: selected, revision: 1 } } });
     assert.deepEqual(await post(server, 'cards/collections', save), saved);
@@ -282,7 +437,7 @@ test('типы, направления и подборки используют 
     assert.deepEqual(updates.map(item => item.status).sort(), [200, 409]);
     const updated = updates.find(item => item.status === 200).body.collection;
     assert.equal(updated.revision, 2);
-    assert.equal((await post(server, 'cards/collections', { action: 'remove', id, revision })).status, 409);
+    assert.equal((await post(server, 'cards/collections', { ...collections, action: 'remove', id, revision })).status, 409);
     await server.stop();
     server = await launch(root, profile);
     assert.deepEqual((await get(server, 'cards/collections')).body.collections, [updated]);
@@ -296,10 +451,11 @@ test('типы, направления и подборки используют 
     await server.stop();
     server = await launch(root, restored);
     assert.deepEqual((await get(server, 'progress/export')).body.memory, history);
-    const remove = { action: 'remove', id, revision: updated.revision };
+    const restoredBinding = context((await get(server, 'cards/collections')).body);
+    const remove = { ...restoredBinding, action: 'remove', id, revision: updated.revision };
     assert.equal((await post(server, 'cards/collections', remove)).status, 200);
     assert.equal((await post(server, 'cards/collections', remove)).status, 200);
-    assert.equal((await post(server, 'cards/collections', save)).status, 409);
+    assert.equal((await post(server, 'cards/collections', { ...save, ...restoredBinding })).status, 409);
     assert.equal((await get(server, 'cards?collectionId=' + id)).status, 404);
     assert.equal((await get(server, 'cards')).body.cards.length, cardTypes.length + 1);
   } finally {
