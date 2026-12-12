@@ -3,6 +3,7 @@ import { chmod, link, lstat, mkdir, mkdtemp, open, rm } from 'node:fs/promises';
 import { dirname, extname, join, resolve } from 'node:path';
 import { readAnkiExport, writeAnkiCsv } from '../lib/anki-export.mjs';
 import { defaultProfileDir } from '../lib/profile.mjs';
+import { assertProfilePublished } from '../lib/backup.mjs';
 
 const omittedFields = [
   'original_card_ids', 'card_content_versions', 'paused_status', 'editor_provenance',
@@ -13,6 +14,7 @@ const omittedFields = [
 ];
 const reject = code => ({ formatVersion: 1, status: 'rejected', code });
 const knownCodes = new Set([
+  'profile_publication_incomplete',
   'no_cards', 'unsupported_schema', 'invalid_profile', 'projection_too_large',
 ]);
 
@@ -68,7 +70,10 @@ async function run([format, requestedPath, ...rest]) {
   let workspace;
   try {
     if (await alreadyExists(destination)) return reject('output_exists');
-    const { cards, omitted } = readAnkiExport(defaultProfileDir());
+    const profile = defaultProfileDir();
+    assertProfilePublished(profile);
+    const { cards, omitted } = readAnkiExport(profile);
+    assertProfilePublished(profile);
     const parent = dirname(destination);
     await mkdir(parent, { recursive: true });
     workspace = await mkdtemp(join(parent, '.nihongo-anki-export-'));

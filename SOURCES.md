@@ -358,6 +358,10 @@ SIL札幌日本語学校, «チラシを読みましょう», март 2014 го
 
 Восемнадцатый выпуск добавляет 22 пробы аудирования и 20 устных проб N4–N1. В заданиях N2 и N1 ученик сравнивает позиции, отделяет исключение от общего правила и формулирует вывод с оговоркой. Все ситуации и объяснения написаны для NihongoAI. Записи синтезированы локально через VOICEVOX Nemo 0.26.0, стили 10005 и 10001. При воспроизведении виден кредит VOICEVOX Nemo. [Аудирование N4–N3](knowledge/recovery-voice-recheck-listening-n4-n3.json) · [Аудирование N2–N1](knowledge/recovery-voice-recheck-listening-n2-n1.json) · [Говорение N4–N1](knowledge/recovery-voice-recheck-speaking-n4-n1.json) · [Условия VOICEVOX Nemo](https://voicevox.hiroshiba.jp/nemo/term/).
 
+В `recovery-v31` добавлены авторские [аудирование](knowledge/recovery-minna-13-15-listening.json) и [говорение](knowledge/recovery-minna-13-15-speaking.json) для I/2 13–15, а также [входные задания](knowledge/recovery-minna-entry-text.json). Для 12 проб по урокам, трёх учебных блоков и двух входных проб синтезировано 17 MP3 локально через VOICEVOX Nemo 0.26.0, стили 10005 и 10001. При воспроизведении указывается VOICEVOX Nemo. Записи предназначены для прослушивания. Не использовать их для обучения или оценки моделей. [Условия VOICEVOX Nemo](https://voicevox.hiroshiba.jp/nemo/term/).
+
+Для `recovery-v32` по целям I/2 16 зарегистрированы авторские [грамматика](knowledge/recovery-n4-minna-16-grammar.json), [чтение](knowledge/recovery-n4-minna-16-reading.json), [письмо](knowledge/recovery-n4-minna-16-writing.json) и [отложенный перенос](knowledge/recovery-n4-minna-16-transfer.json). Задания и объяснения подготовлены для NihongoAI. [Координаты целей в оглавлении издателя](https://www.3anet.co.jp/np/books/2300/).
+
 Связи между навыками опираются на предпосылки карты и существующие проверенные блоки восстановления. Каталог содержит авторские объяснения к 51 связи. При загрузке сверяются исходный навык, прямая предпосылка и целевой блок. [Связи в диагностике](knowledge/recovery-prerequisites.json).
 
 ## Исходная проверка материалов

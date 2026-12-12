@@ -20,7 +20,9 @@
       "audio": {
         "file": "recovery-listen-minna-wishes-clock.mp3",
         "transcript": "机の上にノートとペンがあります。でも、時計がありません。小さい時計がほしいです。",
-        "label": "Синтезированная озвучка: VOICEVOX Nemo"
+        "label": "Синтезированная озвучка: VOICEVOX Nemo",
+        "sha256": "2a9e974758a39898c89cf448d931694f915cc45334acbe61b05172e2521d708b",
+        "durationMs": 6421
       }
     },
     {
@@ -42,7 +44,9 @@
       "audio": {
         "file": "recovery-listen-minna-wishes-seaside.mp3",
         "transcript": "土曜日は海で泳ぎたいです。日曜日は川で釣りをします。午後はうちで休みます。",
-        "label": "Синтезированная озвучка: VOICEVOX Nemo"
+        "label": "Синтезированная озвучка: VOICEVOX Nemo",
+        "sha256": "b53dabbe527811b7539ca07994aa991779f2aa175f6e814cd5d1202c85a3c5cc",
+        "durationMs": 5099
       }
     },
     {
@@ -64,7 +68,9 @@
       "audio": {
         "file": "recovery-listen-minna-purpose-envelope.mp3",
         "transcript": "切手はうちにあります。明日、駅の前の店へ封筒を買いに行きます。それから、郵便局で手紙を出します。",
-        "label": "Синтезированная озвучка: VOICEVOX Nemo"
+        "label": "Синтезированная озвучка: VOICEVOX Nemo",
+        "sha256": "2256dfd7c955420fc9638896a1a8a775c04cf87cb64351cb8d16bd17a757e73e",
+        "durationMs": 8160
       }
     },
     {
@@ -86,7 +92,9 @@
       "audio": {
         "file": "recovery-listen-minna-purpose-park-walk.mp3",
         "transcript": "昼はうちでご飯を食べます。午後は公園へ散歩に行きます。お祭りは明日です。",
-        "label": "Синтезированная озвучка: VOICEVOX Nemo"
+        "label": "Синтезированная озвучка: VOICEVOX Nemo",
+        "sha256": "489cb20862bb5699c3d8fd89d0620495c4a72f8f71eb94ad452d2de92d3d4fb6",
+        "durationMs": 4757
       }
     },
     {
@@ -108,7 +116,9 @@
       "audio": {
         "file": "recovery-listen-minna-requests-climbing.mp3",
         "transcript": "靴をはいてください。青いマットの横に来てください。子どものクラスは赤いマットの横です。",
-        "label": "Синтезированная озвучка: VOICEVOX Nemo"
+        "label": "Синтезированная озвучка: VOICEVOX Nemo",
+        "sha256": "47fc477702f29c6a93f4f48b5ad226c6c16bde1a3e426ff6bbf7711a54007503",
+        "durationMs": 6251
       }
     },
     {
@@ -130,7 +140,9 @@
       "audio": {
         "file": "recovery-listen-minna-requests-luggage-tag.mp3",
         "transcript": "黒いかばんが二つあります。かばんの番号を見てください。",
-        "label": "Синтезированная озвучка: VOICEVOX Nemo"
+        "label": "Синтезированная озвучка: VOICEVOX Nemo",
+        "sha256": "f04aa4a8153d0f8d921eb8a13a2ce0f20083a6f57f9ac60b81c7ee1220d1b7dd",
+        "durationMs": 3275
       }
     },
     {
@@ -152,7 +164,9 @@
       "audio": {
         "file": "recovery-listen-minna-requests-button.mp3",
         "transcript": "スカートのボタンがありませんね。新しいボタンをつけましょうか。ファスナーは大丈夫です。",
-        "label": "Синтезированная озвучка: VOICEVOX Nemo"
+        "label": "Синтезированная озвучка: VOICEVOX Nemo",
+        "sha256": "c4d389fda8c62ee0c232043644d20126523e4b67cbd9ab81951df18fa6d0c53d",
+        "durationMs": 6091
       }
     },
     {
@@ -174,7 +188,9 @@
       "audio": {
         "file": "recovery-listen-minna-requests-zoo-tickets.mp3",
         "transcript": "動物園の入り口にいます。父は今、チケットを買っています。わたしはここで待っています。おみやげはあとで買います。",
-        "label": "Синтезированная озвучка: VOICEVOX Nemo"
+        "label": "Синтезированная озвучка: VOICEVOX Nemo",
+        "sha256": "f852582488eab868c25108d37d56da3b50a21f2427eb1cc1fe2867b240eb2be1",
+        "durationMs": 6741
       }
     },
     {
@@ -185,18 +201,20 @@
       "prompt": "Где в саду прямо разрешают пообедать?",
       "ja": "",
       "options": [
-        "На скамейке у входа",
+        "Рядом со скамейкой у входа",
         "На дорожке рядом с цветами",
-        "На скамейке в глубине сада"
+        "В глубине сада, у дальней скамейки"
       ],
       "answers": [
-        "На скамейке в глубине сада"
+        "В глубине сада, у дальней скамейки"
       ],
       "explanation": "庭の奥にベンチがあります указывает на скамейку в глубине сада. そこで отсылает к этому месту, а 食べてもいいです разрешает поесть там.",
       "audio": {
         "file": "recovery-listen-minna-permission-garden-bench.mp3",
         "transcript": "庭の奥にベンチがあります。そこでお弁当を食べてもいいです。入り口の近くにもベンチがあります。",
-        "label": "Синтезированная озвучка: VOICEVOX Nemo"
+        "label": "Синтезированная озвучка: VOICEVOX Nemo",
+        "sha256": "703300cf0cacec56c274fbd2fc75f4d6a9f42bd9c3d8d3b49d1565ebd54914c6",
+        "durationMs": 6880
       }
     },
     {
@@ -218,7 +236,9 @@
       "audio": {
         "file": "recovery-listen-minna-permission-lab-bottle.mp3",
         "transcript": "この部屋で実験をします。机の上のびんにさわってはいけません。ノートは見てもいいです。",
-        "label": "Синтезированная озвучка: VOICEVOX Nemo"
+        "label": "Синтезированная озвучка: VOICEVOX Nemo",
+        "sha256": "9f0d26aacc71daef48387a09f75daa8ff92f4c0565711782ed413acc8eafc9a5",
+        "durationMs": 4992
       }
     },
     {
@@ -240,7 +260,9 @@
       "audio": {
         "file": "recovery-listen-minna-state-mountain-name.mp3",
         "transcript": "この山の名前は知っています。でも、左の川の名前は知りません。向こうの村の名前も知りません。",
-        "label": "Синтезированная озвучка: VOICEVOX Nemo"
+        "label": "Синтезированная озвучка: VOICEVOX Nemo",
+        "sha256": "9cacf0d93e26506c31d4f050c03097d569b6667fde7b9c4e2c3f8c807e99fc22",
+        "durationMs": 7403
       }
     },
     {
@@ -251,18 +273,20 @@
       "prompt": "Что известно об отце говорящего?",
       "ja": "",
       "options": [
-        "Он работает в больнице, а сегодня отдыхает",
+        "Он работает в больнице, а сегодня у него выходной",
         "Он работает в компании и сегодня на работе",
-        "Он работает в компании, а сегодня отдыхает"
+        "Он работает в компании, а сегодня у него выходной"
       ],
       "answers": [
-        "Он работает в компании, а сегодня отдыхает"
+        "Он работает в компании, а сегодня у него выходной"
       ],
       "explanation": "会社で働いています называет постоянное место работы отца. 今日は父も母も休みです сообщает, что сегодня у обоих выходной.",
       "audio": {
         "file": "recovery-listen-minna-state-workplace.mp3",
         "transcript": "父は会社で働いています。母は病院で働いています。今日は父も母も休みです。",
-        "label": "Синтезированная озвучка: VOICEVOX Nemo"
+        "label": "Синтезированная озвучка: VOICEVOX Nemo",
+        "sha256": "e5d10bb3a9262916429cdfeb652a4486f1fc2ca7ec6d74ac53fafae9624da27d",
+        "durationMs": 5344
       }
     },
     {
@@ -284,7 +308,9 @@
       "audio": {
         "file": "recovery-listen-minna-entry-invitation-badminton.mp3",
         "transcript": "土曜日の午後、体育館でバドミントンをしませんか。テニスは日曜日です。",
-        "label": "Синтезированная озвучка: VOICEVOX Nemo"
+        "label": "Синтезированная озвучка: VOICEVOX Nemo",
+        "sha256": "55a17194bc6692353b196ae6feab58f595f5fcc55380f8cdf6496ab04ef0fb40",
+        "durationMs": 5280
       }
     },
     {
@@ -306,7 +332,9 @@
       "audio": {
         "file": "recovery-listen-minna-entry-invitation-bakery.mp3",
         "transcript": "きのう、サンドイッチを買いました。今日はパン屋でジャムパンを買いましょう。朝九時に駅で会いましょう。",
-        "label": "Синтезированная озвучка: VOICEVOX Nemo"
+        "label": "Синтезированная озвучка: VOICEVOX Nemo",
+        "sha256": "e4b8be02a78426cad9360846b1ecbe9780858bf2a85b7e410e577c903261b8af",
+        "durationMs": 5451
       }
     }
   ],
@@ -338,7 +366,9 @@
         "audio": {
           "file": "recovery-listen-minna-practice-wishes-and-purpose.mp3",
           "transcript": "午後、植物園へバラを見に行きます。カメラはかばんの中です。昼ご飯はうちで食べます。",
-          "label": "Синтезированная озвучка: VOICEVOX Nemo"
+          "label": "Синтезированная озвучка: VOICEVOX Nemo",
+          "sha256": "1d01c13b1a35f465b2b122390a6e8b7e9f597403a24a97c2219244deef533237",
+          "durationMs": 6677
         }
       }
     },
@@ -369,7 +399,9 @@
         "audio": {
           "file": "recovery-listen-minna-practice-requests-help-and-actions.mp3",
           "transcript": "スキーのクラスはここです。手袋をしてください。外で待ってください。先生は今、スキーの板を運んでいます。",
-          "label": "Синтезированная озвучка: VOICEVOX Nemo"
+          "label": "Синтезированная озвучка: VOICEVOX Nemo",
+          "sha256": "e6d43e57191103aee9648aa8525de5ebd40b04817ce1c0db65d725d296e2f9b6",
+          "durationMs": 6560
         }
       }
     },
@@ -400,7 +432,9 @@
         "audio": {
           "file": "recovery-listen-minna-practice-permission-and-state.mp3",
           "transcript": "こちらの道具とねんどを使ってもいいです。でも、窓の横の機械を使ってはいけません。",
-          "label": "Синтезированная озвучка: VOICEVOX Nemo"
+          "label": "Синтезированная озвучка: VOICEVOX Nemo",
+          "sha256": "76ea7dc13e3f7d2b79d27674d614f47f00ccd6b36373e8ba9dba4381c4a0a594",
+          "durationMs": 6144
         }
       }
     }
