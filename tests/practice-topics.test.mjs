@@ -15,7 +15,7 @@ const sample = wishesFiles.map(file => JSON.parse(fs.readFileSync(new URL('../kn
 const now = new Date('2026-01-02T10:00:00Z');
 const day = 86_400_000;
 const start = { action: 'start' };
-const newPages = ['abilities', 'experience', 'plain'];
+const extendedPages = ['abilities', 'experience', 'plain', 'opinions', 'modifiers', 'timing'];
 
 function fixture(t, { mutateHelp, mutateCatalog } = {}) {
   const files = new Map();
@@ -72,12 +72,12 @@ function fixture(t, { mutateHelp, mutateCatalog } = {}) {
   return { load: () => loadPractices(directory, directory, registry), registry };
 }
 
-test('Открытая регистрация восьми тем совпадает с файлами, состояниями и API двух первых уроков', t => {
+test('Открытая регистрация одиннадцати тем совпадает с файлами, состояниями и API двух первых уроков', t => {
   const { load, registry } = fixture(t);
   const engines = load();
   assert.deepEqual([...engines.keys()], practiceTopics.map(({ topicId }) => topicId));
-  assert.deepEqual(practiceTopics.map(({ page }) => page), ['wishes', 'requests', 'permission', 'sequence', 'obligations', ...newPages]);
-  assert.equal(new Set(practiceFiles).size, 32);
+  assert.deepEqual(practiceTopics.map(({ page }) => page), ['wishes', 'requests', 'permission', 'sequence', 'obligations', ...extendedPages]);
+  assert.equal(new Set(practiceFiles).size, 44);
   assert.deepEqual(practiceFiles.slice(0, 8), [...wishesFiles, ...requestsFiles]);
   assert.ok(practiceFiles.every(file => /-(start|core|application|assessment)\.json$/u.test(file)));
   assert.doesNotMatch(JSON.stringify(practiceTopics), /"(?:answers|expected|explanations|bank|assets)"/u);
@@ -151,7 +151,7 @@ test('Отклоняет постороннее поле в учебном об�
   assert.throws(load, /Проверьте объяснения углублённой практики permission-help\.json/u);
 });
 
-for (const page of newPages) {
+for (const page of extendedPages) {
   test(`${page} отклоняет контрольный файл с другим ключом при прежней регистрации`, t => {
     let firstItemId;
     const { load } = fixture(t, { mutateCatalog(currentPage, name, data) {
@@ -164,7 +164,7 @@ for (const page of newPages) {
   });
 }
 
-for (const page of ['sequence', ...newPages]) {
+for (const page of ['sequence', ...extendedPages]) {
   test(`${page} использует две неповторяющиеся итоговые формы и независимую проверку через 72 часа`, t =>
     exerciseIndependentForms(t, page));
 }
@@ -172,7 +172,7 @@ for (const page of ['sequence', ...newPages]) {
 function exerciseIndependentForms(t, page) {
   const engines = fixture(t).load();
   const engine = engines.get(practiceTopicByPage(page).topicId);
-  const otherPage = newPages[(newPages.indexOf(page) + 1) % newPages.length];
+  const otherPage = extendedPages[(extendedPages.indexOf(page) + 1) % extendedPages.length];
   const foreign = engines.get(practiceTopicByPage(otherPage).topicId);
   const { bank, advance, view } = engine;
   let state;

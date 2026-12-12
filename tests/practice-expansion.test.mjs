@@ -31,6 +31,19 @@ const courses = [
     verb: /[ただ]$/u, description: /(?:だった|じゃなかった|ではなかった|くない)$/u,
     conversation: /(?:する|ない|[ただ]|ますか)$/u,
   } },
+  { lesson: 21, prefix: 'opinions', forms: {
+    opinion: /と(?:思|おも)(?:います|いました)$/u, quote: /と[言い](?:いました|っていました|っています)$/u,
+    confirmation: /でしょう$/u,
+  } },
+  { lesson: 22, prefix: 'modifiers', forms: {
+    object: /(?:[たるうくぐすつぬぶむ]|ない).+(?:です|ます|ました)$/u,
+    person: /(?:[たるうくぐすつぬぶむ]|ない)(?:人|ひと)(?:です|[がはにを].+)$/u,
+    time: /(?:時間|じかん)[がは]?(?:あります|ありません|ないです)/u,
+  } },
+  { lesson: 23, prefix: 'timing', forms: {
+    before: /[るうくぐすつぬぶむ](?:とき|時).+/u, after: /[ただ](?:とき|時).+/u,
+    result: /(?:[るうくぐすつぬぶむ]|ない)と.+/u,
+  } },
 ];
 const key = value => value.normalize('NFKC').toLowerCase().replace(/[\p{P}\s]/gu, '');
 const japanese = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u;
@@ -41,7 +54,11 @@ const surface = item => transcript(item) || item.ja;
 const sentenceKeys = value => value.split(/[。！？?!\n]+/u).map(key).filter(Boolean).sort();
 const screen = item => JSON.stringify([key(item.prompt), sentenceKeys(surface(item)), (item.options ?? []).map(key).sort()]);
 const substantial = value => japanese.test(value) && key(value).length >= 12;
-const stimulus = item => substantial(surface(item)) ? JSON.stringify(sentenceKeys(surface(item))) : '';
+const stimulus = item => {
+  const text = surface(item);
+  const spoken = item.section === 'listening';
+  return (spoken ? japanese.test(text) : substantial(text)) ? JSON.stringify(sentenceKeys(text)) : '';
+};
 const situation = item => !surface(item) && key(item.prompt).length >= 30 ? key(item.prompt) : '';
 const responses = item => (item.answers ?? []).filter(substantial).map(key);
 const independent = item => ['final', 'delayed'].includes(item.section);
@@ -99,13 +116,17 @@ for (const { lesson, prefix, forms, files, items, help } of catalogs) {
       }
     }
     for (const { example } of explanations) assert.ok(lines.has(example), example);
+    for (const phrase of help.phrases ?? []) {
+      assert.ok(explanations.some(({ text }) => text.includes(phrase)), phrase);
+      assert.ok(help.lines.some(({ text }) => text.split('／').includes(phrase)), phrase);
+    }
   });
 
   test(`I/2 ${lesson} скрывает образцы и принимает собственные японские варианты`, () => {
     for (const item of items) {
       if (item.section === 'listening') {
         assert.equal(item.ja, '', item.id);
-        assert.ok(substantial(transcript(item)), item.id);
+        assert.match(transcript(item), japanese, item.id);
         assert.equal(item.audio.file, item.id + '.mp3');
         assert.match(item.audio.label, /^(?:Синтезированная озвучка|Озвучка): VOICEVOX Nemo$/iu, item.id);
         assert.ok([item.prompt, ...item.options, item.audio.label]
@@ -127,11 +148,15 @@ for (const { lesson, prefix, forms, files, items, help } of catalogs) {
       assert.equal(item.ja, '', item.id);
       assert.equal(item.options, undefined, item.id);
       assert.equal(transcript(item), '', item.id);
+      if (prefix === 'timing' && item.focus === 'result') {
+        assert.ok(item.answers.some(answer => /(?:[るうくぐすつぬぶむ]|ない)と[、,].+/u.test(answer)), item.id);
+      }
       for (const answer of item.answers) {
         assert.match(key(answer), forms[item.focus], item.id);
         if (prefix === 'plain' && item.focus === 'conversation' && !key(answer).endsWith('か')) {
           assert.match(answer, /[?？]$/u, item.id);
         }
+        if (prefix === 'opinions' && item.focus === 'confirmation') assert.match(answer, /[?？]$/u, item.id);
         assert.equal(grade(item, answer), true, item.id);
       }
     }
@@ -187,6 +212,7 @@ test('Итоговые и отложенные формы не переиспо�
   for (const [owner, example] of examples) remember(owner, [example]);
   for (const { lesson, prefix, help } of catalogs) {
     for (const { example } of Object.values(help.explanations)) remember(`${prefix}-help`, [example]);
+    remember(`${prefix}-help`, help.phrases ?? []);
     for (const { example } of read(`minna-${lesson}-words.json`).cards) remember(`minna-${lesson}-words`, [example.text]);
   }
   const content = item => [surface(item), ...surface(item).split(/[。！？?!\n]+/u), ...(item.answers ?? []), ...(item.options ?? [])];
@@ -204,7 +230,7 @@ test('Итоговые и отложенные формы не переиспо�
   }
 });
 
-test('Принятые японские варианты сохраняют смысл и регистр каждой из тем 15–20', () => {
+test('Принятые японские варианты сохраняют смысл и регистр каждой из тем 15–23', () => {
   const cases = [
     ['permission-final-01', ['紫の毛糸を少し使ってもいいですか', 'むらさきのけいとをすこしつかってもいいですか'],
       ['紫の毛糸を少し使ってはいけません']],
@@ -241,6 +267,26 @@ test('Принятые японские варианты сохраняют см
       ['一緒にパズルをする', '一緒にパズルをしますか']],
     ['plain-delayed-05', ['ここは前は駐車場じゃなかった', 'ここはまえはちゅうしゃじょうじゃなかった'],
       ['ここは前は駐車場だった', 'ここは駐車場じゃない']],
+    ['opinions-final-01', ['これはエジプトのお土産だと思います', 'これはエジプトのお土産だとおもいます'],
+      ['これは日本のお土産だと思います', 'これはエジプトのお土産だと言いました']],
+    ['opinions-final-02', ['ナツキさんは、「ヘルメットをかぶりません。」と言いました',
+      'ナツキさんは、「ヘルメットをかぶりません。」といいました'],
+      ['ナツキさんは、「ヘルメットをかぶります。」と言いました', 'ナツキさんは、「ヘルメットをかぶりません。」と思います']],
+    ['opinions-final-03', ['にわとりの数は変わらなかったでしょう？', 'にわとりの数はかわらなかったでしょう？'],
+      ['にわとりの数は変わらなかったでしょう。', 'にわとりの数は変わったでしょう？']],
+    ['modifiers-final-01', ['これは先生が描いたパネルです。', 'これは先生の描いたパネルです。', 'これはせんせいがかいたパネルです。'],
+      ['これは先生が描きましたパネルです。', 'これは先生が描くパネルです。']],
+    ['modifiers-delayed-02', ['山田さんは門の前で体操している人です。', 'やまださんはもんのまえでたいそうしているひとです。'],
+      ['山田さんは門の前で体操していました。', '山田さんは門の後ろで体操している人です。']],
+    ['modifiers-final-03',
+      ['今日は地図を印刷する時間がありません。明日の朝印刷します。', 'きょうはちずをいんさつするじかんがありません。あしたのあさいんさつします。'],
+      ['今日は地図を印刷する時間があります。明日の朝印刷します。', '今日は地図を印刷する時間がありません。明日の夜印刷します。']],
+    ['timing-final-01', ['買い物をするときは、先にかごを取ってください', '買い物をするときは、先にかごをとってください'],
+      ['買い物をしたときは、先にかごを取ってください']],
+    ['timing-final-02', ['人数を数えたとき、数を書きました', '人数を数えたとき、数をかきました'],
+      ['人数を数えるとき、数を書きました']],
+    ['timing-final-03', ['硬貨を入れると、金額が出ます', '硬貨を入れると、金額がでます'],
+      ['硬貨を入れないと、金額が出ます', '硬貨を入れるとき、金額が出ます']],
   ];
   const byId = new Map(catalogs.flatMap(catalog => catalog.items).map(item => [item.id, item]));
   for (const [id, accepted, rejected] of cases) {
