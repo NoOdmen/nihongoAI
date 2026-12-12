@@ -68,7 +68,7 @@ const build = readBuildIdentity(import.meta.dirname);
 if (build && build.version !== version) throw new Error('Версия манифеста сборки не совпадает с package.json.');
 const {
   course, assessmentSources, coverage, libraryGrammar, libraryReadingPractice, publishedCoverage,
-  recoveryBank, recoveryEditions, recoveryPractice, recoveryVariants, recoveryPrerequisites, recoveryAudioAssets, wishes,
+  recoveryBank, recoveryEditions, recoveryPractice, recoveryVariants, recoveryPrerequisites, recoveryAudioAssets, wishes, lessonSound,
   recoveryTransfers, senseiCafe, senseiListening, senseiDictation, listeningTranslations,
   senseiComprehension, senseiRetell, senseiColloquial, senseiNoise, senseiConversation, senseiMeeting,
   conversationVoices, clarificationAudio, phraseParts, phonetics, senseiPronunciation, foundations, foundationsRoute,
@@ -218,6 +218,7 @@ const staticFiles = new Map([
   ['/wishes.js', ['wishes.js', 'text/javascript; charset=utf-8']],
   ['/card-format.js', ['card-format.js', 'text/javascript; charset=utf-8']],
   ['/card-collection-view.js', ['card-collection-view.js', 'text/javascript; charset=utf-8']],
+  ['/lesson-sound.js', ['lesson-sound.js', 'text/javascript; charset=utf-8']],
   ['/lesson-route.js', ['lesson-route.js', 'text/javascript; charset=utf-8']],
   ['/answer-draft.js', ['answer-draft.js', 'text/javascript; charset=utf-8']],
   ['/answer-assessment.js', ['answer-assessment.js', 'text/javascript; charset=utf-8']],
@@ -250,12 +251,16 @@ for (const [file, body] of [...senseiListening.assets, ...senseiDictation.assets
   ...senseiNoise.assets,
   ...senseiConversation.assets,
   ...conversationVoices.assets, ...senseiMeeting.assets, ...clarificationAudio.assets, ...phraseParts.assets,
-  ...recoveryAudioAssets, ...glossaryAudio.assets, ...wishes.assets]) {
+  ...recoveryAudioAssets, ...glossaryAudio.assets, ...wishes.assets, ...lessonSound.assets]) {
   staticFiles.set('/audio/' + file, { type: 'audio/mpeg', body });
 }
 for (const [file, body] of [...phonetics.assets, ...senseiPronunciation.assets]) {
   staticFiles.set('/audio/' + file, { type: 'audio/wav', body });
 }
+staticFiles.set('/lesson-pronunciation.js', {
+  type: 'text/javascript; charset=utf-8',
+  body: Buffer.concat([readFileSync(join(publicDir, 'lesson-pronunciation.js')), Buffer.from(lessonSound.binding)]),
+});
 const shellWorker = readFileSync(join(publicDir, 'sw.js'), 'utf8');
 const shellHash = createHash('sha256').update(shellWorker);
 for (const [path, { body }] of staticFiles) shellHash.update(path).update(body);
