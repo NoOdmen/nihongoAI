@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
@@ -7,19 +7,20 @@ import { join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { progressFilename } from '../lib/profile.mjs';
+import { loadLearningContent } from '../lib/learning-content.mjs';
 import { launch } from '../scripts/qa-server.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const hint = () => ({ requestId: randomUUID(), exerciseId: 'introductions-topic', intent: 'hint' });
 
-async function ask(server, input) {
-  const response = await fetch(server.url + '/api/tutor', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(input),
+async function call(server, path, input) {
+  const response = await fetch(server.url + '/api/' + path, input === undefined ? {} : {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input),
   });
   return { status: response.status, body: await response.json() };
 }
+
+const ask = (server, input) => call(server, 'tutor', input);
 
 async function studyState(server) {
   return (await (await fetch(server.url + '/api/session')).json()).state;
@@ -46,7 +47,7 @@ test('локальный преподаватель принимает толь�
     assert.equal(reply.body.source, 'local');
     assert.equal(reply.body.reason, 'local');
     assert.match(reply.body.text, /частицу темы/u);
-    assert.equal((await ask(server, { ...request, intent: 'explain' })).status, 409);
+    assert.equal((await ask(server, { ...request, intent: 'explain' })).status, 403);
 
     await server.stop();
     server = await launch(root, data);
@@ -55,6 +56,113 @@ test('локальный преподаватель принимает толь�
   } finally {
     if (server) await server.stop();
     await rm(data, { force: true, recursive: true, maxRetries: 3 });
+  }
+});
+
+test('Разбор требует последнюю обычную попытку в том же профиле и редакции', async () => {
+  const data = await mkdtemp(join(tmpdir(), 'nihongo-tutor-attempt-'));
+  const otherData = await mkdtemp(join(tmpdir(), 'nihongo-tutor-other-'));
+  let server, other;
+  const start = () => launch(root, data, '0', 'simulated-ok');
+  const { course, recoveryBank, recoveryTransfers } = loadLearningContent(root);
+  const exerciseId = 'introductions-topic';
+  const formatId = 'meeting-plans-time';
+  const diagnosticId = 'diagnostic-introductions';
+  const current = async active => (await call(active, 'session')).body;
+  async function submit(id, answer, mode = 'lesson', requestId = randomUUID()) {
+    const { attemptContext, attemptRevisions } = await current(server);
+    const result = await call(server, 'attempts', { requestId, exerciseId: id, mode, answer,
+      attemptContext, attemptRevision: attemptRevisions[id] ?? 0 });
+    assert.equal(result.status, 200);
+    return { result: result.body.result, proof: { attemptId: requestId, attemptContext } };
+  }
+  try {
+    server = await start();
+    const explanation = { requestId: randomUUID(), exerciseId, intent: 'explain' };
+    const before = await call(server, 'progress/export');
+    const { attemptContext } = await current(server);
+    const forged = { ...explanation, attemptId: randomUUID(), attemptContext };
+    assert.equal((await ask(server, explanation)).status, 403);
+    assert.equal((await ask(server, forged)).status, 403);
+    assert.equal((await ask(server, { ...forged, answer: 'は' })).status, 400);
+    assert.equal((await ask(server, { ...forged, mode: 'lesson' })).status, 400);
+    assert.deepEqual(receipts(data), []);
+    assert.deepEqual(await call(server, 'progress/export'), before);
+
+    const format = await submit(formatId, 'ニ');
+    assert.equal(format.result.status, 'format');
+    assert.equal((await ask(server, { ...explanation, exerciseId: formatId, ...format.proof })).status, 403);
+    const diagnostic = await submit(diagnosticId, course.diagnostic.find(item => item.id === diagnosticId).answers[0], 'diagnostic');
+    assert.equal((await ask(server, { ...explanation, ...diagnostic.proof })).status, 403);
+    for (const id of [diagnosticId, recoveryBank.questions.keys().next().value, recoveryTransfers.byExercise.keys().next().value]) {
+      assert.equal((await ask(server, { ...hint(), exerciseId: id })).status, 404);
+      assert.equal((await ask(server, { ...explanation, exerciseId: id, ...diagnostic.proof })).status, 404);
+    }
+
+    const failed = await submit(exerciseId, 'を');
+    assert.equal(failed.result.correct, false);
+    const failedInput = { ...explanation, ...failed.proof };
+    const afterFailed = await call(server, 'progress/export');
+    const explained = await ask(server, failedInput);
+    assert.equal(explained.status, 200);
+    assert.equal(explained.body.source, 'simulated');
+    assert.ok(explained.body.text.endsWith(failed.result.explanation));
+    assert.deepEqual(await ask(server, failedInput), explained);
+    assert.equal((await ask(server, { ...failedInput, exerciseId: formatId })).status, 403);
+    assert.deepEqual(await call(server, 'progress/export'), afterFailed);
+    assert.equal(receipts(data).length, 1);
+
+    const correct = await submit(exerciseId, 'は', 'review');
+    assert.equal(correct.result.correct, true);
+    const correctInput = { ...explanation, requestId: randomUUID(), ...correct.proof };
+    assert.equal((await ask(server, failedInput)).status, 403);
+    assert.equal((await ask(server, { ...correctInput, requestId: failedInput.requestId })).status, 409);
+    const afterCorrect = await call(server, 'progress/export');
+    assert.equal((await ask(server, correctInput)).status, 200);
+    assert.deepEqual(await call(server, 'progress/export'), afterCorrect);
+
+    other = await launch(root, otherData);
+    const otherBefore = await call(other, 'progress/export');
+    assert.equal((await ask(other, correctInput)).status, 403);
+    assert.equal((await ask(other, { ...correctInput, attemptContext: (await current(other)).attemptContext })).status, 403);
+    assert.deepEqual(await call(other, 'progress/export'), otherBefore);
+    assert.deepEqual(receipts(otherData), []);
+
+    await server.stop();
+    server = await start();
+    assert.equal((await ask(server, correctInput)).status, 403);
+    const refreshed = { ...correctInput, attemptContext: (await current(server)).attemptContext };
+    assert.equal((await ask(server, refreshed)).status, 409);
+    assert.equal((await ask(server, { ...refreshed, requestId: randomUUID() })).status, 200);
+    assert.deepEqual(await call(server, 'progress/export'), afterCorrect);
+
+    await server.stop();
+    const legacy = { ...explanation, requestId: randomUUID() };
+    {
+      using database = new DatabaseSync(join(data, progressFilename));
+      const fingerprint = createHash('sha256').update(JSON.stringify([exerciseId, 'explain'])).digest('hex');
+      database.prepare(`INSERT INTO tutor_requests (request_id, fingerprint, created_at, reserved_units, charged_units, result_json)
+        VALUES (?, ?, ?, 0, 0, ?)`).run(legacy.requestId, fingerprint, new Date().toISOString(), JSON.stringify(explained));
+    }
+    server = await start();
+    const legacyBefore = receipts(data);
+    assert.equal((await ask(server, legacy)).status, 403);
+    assert.equal((await ask(server, { ...legacy, ...correct.proof, attemptContext: (await current(server)).attemptContext })).status, 409);
+    assert.deepEqual(receipts(data), legacyBefore);
+
+    await server.stop();
+    {
+      using database = new DatabaseSync(join(data, progressFilename));
+      database.prepare('UPDATE attempts SET content_version = ? WHERE request_id = ?').run('starter-old', correct.proof.attemptId);
+    }
+    server = await start();
+    assert.equal((await ask(server, { ...legacy, ...correct.proof, attemptContext: (await current(server)).attemptContext })).status, 403);
+    assert.deepEqual(receipts(data), legacyBefore);
+  } finally {
+    await server?.stop();
+    await other?.stop();
+    await rm(data, { force: true, recursive: true, maxRetries: 3 });
+    await rm(otherData, { force: true, recursive: true, maxRetries: 3 });
   }
 });
 
@@ -150,7 +258,7 @@ test('режим qwen-shadow работает через HTTP с локальн�
     assert.equal(payload.prompt.includes(input.requestId), false);
     assert.equal(payload.prompt.includes(result.body.text), false);
     assert.deepEqual(await ask(server, input), result);
-    assert.equal((await ask(server, { ...input, intent: 'explain' })).status, 409);
+    assert.equal((await ask(server, { ...input, intent: 'explain' })).status, 403);
     assert.equal((await ask(server, { ...input, answer: 'личные данные' })).status, 400);
     assert.deepEqual(await studyState(server), before);
     assert.deepEqual(await exported(server), historyBefore);

@@ -48,13 +48,13 @@ function publishFixture(store, item) {
 }
 
 export async function runPairedBaseline() {
-  const { recoveryPractice, recoveryVariants } = loadLearningContent(root);
+  const { course: { version: courseVersion }, recoveryPractice, recoveryVariants } = loadLearningContent(root);
   const directory = await mkdtemp(join(tmpdir(), 'nihongo-tutor-paired-'));
   let server, store;
   try {
     server = await launch(root, directory, '0', 'local');
     store = openKnowledgeStore(join(directory, 'knowledge.sqlite'));
-    const rows = new Map(), practiceAttempts = [], senseiAttempts = [];
+    const rows = new Map(), lessonAttempts = [], practiceAttempts = [], senseiAttempts = [];
     async function call(path, body, status = 200) {
       const response = await fetch(server.url + '/api/' + path, {
         signal: AbortSignal.timeout(10000),
@@ -86,7 +86,7 @@ export async function runPairedBaseline() {
       return next;
     }
 
-    const { course } = await call('session');
+    const { course, attemptContext, attemptRevisions } = await call('session');
     const lessonExercises = course.lessons.flatMap(lesson => lesson.exercises);
     for (const { id, lesson, block } of explanations) {
       const start = performance.now();
@@ -94,7 +94,14 @@ export async function runPairedBaseline() {
         const condition = lessonExercises.find(exercise => exercise.id === lesson);
         assert.equal(Object.hasOwn(condition, 'explanation'), false);
         assert.equal(Object.hasOwn(condition, 'answers'), false);
-        const result = await call('tutor', { requestId: randomUUID(), exerciseId: lesson, intent: 'explain' });
+        const attemptId = randomUUID();
+        const wrong = lesson === 'meeting-plans-time' ? 'で' : 'に';
+        const saved = await call('attempts', { requestId: attemptId, exerciseId: lesson, mode: 'lesson', answer: wrong,
+          attemptContext, attemptRevision: attemptRevisions[lesson] ?? 0 });
+        assert.equal(saved.result.correct, false);
+        lessonAttempts.push({ id: attemptId, exerciseId: lesson, mode: 'lesson', correct: false, contentVersion: courseVersion });
+        const result = await call('tutor', { requestId: randomUUID(), exerciseId: lesson, intent: 'explain',
+          attemptId, attemptContext });
         assert.equal(result.source, 'local');
         assert.equal(result.reason, 'local');
         save(id, { condition: visibleExercise(condition) }, result.text, start);
@@ -203,7 +210,10 @@ export async function runPairedBaseline() {
       save(id, input, line, start);
     }
 
-    const { recoveryPractice: practiceHistory, senseiConversation, ...after } = await call('progress/export');
+    const { recoveryPractice: practiceHistory, senseiConversation, attempts: lessonHistory, ...after } = await call('progress/export');
+    assert.deepEqual(lessonHistory.map(({ id, exerciseId, mode, correct, contentVersion }) =>
+      ({ id, exerciseId, mode, correct, contentVersion })), lessonAttempts);
+    after.attempts = before.attempts;
     assert.deepEqual(after, before, 'Изменился прогресс за пределами синтетических попыток.');
     assert.deepEqual(Object.keys(practiceHistory), ['attempts']);
     const { sessions, attempts, ...otherSensei } = senseiConversation;
@@ -224,7 +234,8 @@ export async function runPairedBaseline() {
     return {
       packet: { benchmark, sha256: digest(JSON.stringify(cases)), cases },
       report: { benchmark, kind: 'http-baseline', results: ordered.map(({ result }) => result),
-        syntheticProgress: { practiceAttempts: practiceAttempts.length, senseiAttempts: senseiAttempts.length, otherChanges: 0 } },
+        syntheticProgress: { lessonAttempts: lessonAttempts.length, practiceAttempts: practiceAttempts.length,
+          senseiAttempts: senseiAttempts.length, otherChanges: 0 } },
     };
   } finally {
     store?.close();

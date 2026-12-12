@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { courseTopicPosition, minnaSequence, orderCourseTopics } from '../lib/minna-sequence.mjs';
+import { courseTopicPosition, minnaCoursePositions, minnaSequence, orderCourseTopics } from '../lib/minna-sequence.mjs';
+import { selectCourseContinuation } from '../lib/recovery-next-step.mjs';
 
 const coverage = JSON.parse(readFileSync(new URL('../knowledge/coverage.json', import.meta.url), 'utf8'));
 const topics = new Map(coverage.topics.map(topic => [topic.id, topic]));
@@ -114,4 +115,58 @@ test('порядок сохраняет техническую основу, в�
   assert.deepEqual(ordered.map(topic => topic.id), expected);
   assert.deepEqual(original, snapshot);
   for (const topic of ordered) assert.equal(topic, topics.get(topic.id));
+});
+
+test('обязательные позиции сохраняют пробелы и не засчитывают позднюю ссылку по ранней цели', () => {
+  const positions = minnaCoursePositions();
+  assert.deepEqual(positions.map(({ volume, lesson }) => [volume, lesson]),
+    minnaSequence.map(({ volume, lesson }) => [volume, lesson]));
+  const goalsOf17 = positions.find(position => position.lesson === 17).topicIds;
+  assert.ok(!goalsOf17.includes('n4-te-form-and-requests') && !goalsOf17.includes('n4-permission-and-prohibition'));
+  const firstInSecondVolume = positions.find(position => position.volume === 'II');
+  assert.equal(firstInSecondVolume.lesson, 26);
+  assert.deepEqual(firstInSecondVolume.topicIds, ['n3-study-and-work-registers']);
+});
+
+test('цель I/2 13 удерживает автоход до своего результата, затем действует явный рубеж I/2 14', () => {
+  const wishes = 'n5-wishes-and-purpose';
+  const firstN4 = 'n4-te-form-and-requests';
+  const following = 'n4-permission-and-prohibition';
+  const rows = minnaSequence.filter(({ lesson }) => lesson >= 13 && lesson <= 15)
+    .map(position => position.lesson === 13 ? { ...position, topicIds: [wishes] } : position);
+  const positions = minnaCoursePositions(rows);
+  // Deliberately reverse the map and give the I/2 13 fixture an unrelated JLPT level.
+  const catalog = new Map([following, firstN4, wishes].map(id =>
+    [id, { id, title: id, level: id === wishes ? 'N3' : 'N4' }]));
+  const blocks = new Map([...catalog.keys()].map(id => [id, { id, skillId: 'writing', title: id }]));
+  const evidence = new Map([[firstN4, { status: 'correct' }], [wishes, { status: 'review' }]]);
+  const probe = { kind: 'recovery-check', action: 'start', purpose: 'n4-entry' };
+  let gate = probe;
+  let gateCalls = 0;
+  const run = () => selectCourseContinuation({ topics: catalog, positions, blocks,
+    getRoute: topic => ({ steps: [{ id: topic.id }] }),
+    passed: block => evidence.get(block.id)?.status === 'correct', latest: block => evidence.get(block.id),
+    getN4EntryCheck: () => { gateCalls++; return gate; },
+  });
+  assert.equal(run().blockId, wishes);
+  assert.match(run().reason, /ожидает разбора/u);
+  assert.equal(gateCalls, 0);
+
+  const saved = blocks.get(wishes);
+  blocks.delete(wishes);
+  assert.deepEqual(run().minna, { edition: 2, volume: 'I', lesson: 13, title: rows[0].title });
+  assert.equal(run().kind, 'course-gap');
+  assert.equal(gateCalls, 0);
+  blocks.set(wishes, saved);
+  evidence.set(wishes, { status: 'correct' });
+
+  // Old activity may cover the topic blocks, but the explicit check remains due.
+  assert.equal(run(), probe);
+  assert.equal(gateCalls, 1);
+  gate = { kind: 'entry-check-confirmed' };
+  assert.equal(run().blockId, following);
+  evidence.delete(firstN4);
+  const entered = run();
+  assert.equal(entered.blockId, firstN4);
+  assert.equal(entered.purpose, 'n4-entry');
 });

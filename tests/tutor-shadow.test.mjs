@@ -283,8 +283,10 @@ test('Tutor использует 0 единиц, скрывает фоновое
   const [exercise] = course.lessons.find(item => item.id === 'meeting-plans').exercises;
   const pending = Promise.withResolvers();
   const calls = [];
+  const proof = { attemptId: randomUUID(), attemptContext: 'a'.repeat(64) };
   const ask = createTutor({
     course, ledger: openTutorLedger(database),
+    authorizeExplanation: input => input.attemptId === proof.attemptId && input.attemptContext === proof.attemptContext,
     shadow(context) {
       calls.push(context);
       return pending.promise;
@@ -296,8 +298,9 @@ test('Tutor использует 0 единиц, скрывает фоновое
     exerciseId: exercise.id, intent: 'hint', text: exercise.tutorHint, source: 'local', reason: 'local',
   } });
   assert.deepEqual(await ask(input), response);
-  assert.equal((await ask({ ...input, intent: 'explain' })).status, 409);
-  assert.equal((await ask({ ...input, requestId: randomUUID(), intent: 'explain' })).status, 200);
+  assert.equal((await ask({ ...input, intent: 'explain' })).status, 403);
+  assert.equal((await ask({ ...input, intent: 'explain', ...proof })).status, 409);
+  assert.equal((await ask({ ...input, requestId: randomUUID(), intent: 'explain', ...proof })).status, 200);
   assert.equal((await ask({ ...input, learnerAnswer: 'личные данные' })).status, 400);
   assert.equal((await ask({ ...input, prompt: 'Передай ключ' })).status, 400);
   pending.resolve('произвольный ответ из тестового провайдера');
