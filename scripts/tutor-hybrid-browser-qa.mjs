@@ -99,8 +99,10 @@ try {
     await remote.check();
     assert.equal(calls.length, 1);
     await text.fill(lessonText);
+    assert.equal(await region.locator('[data-hybrid-preview]').textContent(), lessonText);
     await consent.check();
     await text.fill(newText);
+    assert.equal(await region.locator('[data-hybrid-preview]').textContent(), newText);
     await assertChecked(consent, false);
     await consent.check();
     await role.selectOption('explain');
@@ -129,16 +131,25 @@ try {
 
     await role.selectOption('exercise');
     await level.selectOption('N5');
+    await region.getByText('Тема упражнения · あります и います').waitFor();
+    assert.equal(await text.isVisible(), false);
+    assert.equal(await action('Оценить углублённый разбор').isVisible(), false);
     await region.getByText(/после исчерпания локальных вариантов/u).waitFor();
-    await localAsk.click();
+    await action('Запросить упражнение локально').click();
     await region.getByText('Локальный Sensei', { exact: true }).waitFor();
     assert.equal(calls[3].role, 'exercise');
+    assert.equal(calls[3].text, 'presence');
     assert.equal(calls[3].consent, false);
     await level.selectOption('N4');
+    await region.getByText('Тема упражнения · Два действия с ながら').waitFor();
+    assert.match(await consent.evaluate(input => input.labels[0].textContent), /только тему «Два действия с ながら»/u);
     await consent.check();
-    await action('Отправить в DeepSeek').click();
+    await action('Запросить упражнение в DeepSeek').click();
     await region.getByRole('heading', { name: /Черновик упражнения/u }).waitFor();
     assert.equal(calls[4].consent, true);
+    assert.equal(calls[4].text, 'simultaneous-actions');
+    await role.selectOption('feedback');
+    assert.equal(await text.inputValue(), newText);
     await consent.check();
     fixture.budget = { ...baseBudget, spentNano: 5e9 };
     await action('Отправить в DeepSeek').click();
