@@ -9,20 +9,28 @@ import { loadRecoveryTransfers, publicRecoveryTransfer, recoveryTransferFiles } 
 
 const file18 = 'recovery-n4-minna-18-transfer.json';
 const topic18 = 'n4-abilities-and-hobbies';
+const file19 = 'recovery-n4-minna-19-transfer.json';
+const topic19 = 'n4-experience-and-changes';
 const directory = 'synthetic-recovery-transfer-readings';
 const authored = JSON.parse(fs.readFileSync(new URL('../knowledge/' + file18, import.meta.url), 'utf8'));
 
-function loadTransfers(t, { revise, tamper, useReadingsOnAnotherTransfer = false } = {}) {
+function loadTransfers(t, { revise, tamper, useReadingsOnAnotherTransfer = false, lesson = 18 } = {}) {
   const sources = [];
   const files = new Map();
   const topics = new Map();
   const byTopicSkill = new Map();
+  const [targetFile, targetTopic, version] = lesson === 19 ? [file19, topic19, 'recovery-v36'] : [file18, topic18, 'recovery-v35'];
   const draft = structuredClone(authored);
+  if (lesson === 19) {
+    draft.version = 'recovery-n4-minna-19-transfer-v1';
+    draft.units[0].topicId = topic19;
+    draft.units[0].exercise.id = 'recovery-transfer-n4-minna-19';
+  }
   revise?.(draft.units[0].exercise);
   for (const [index, file] of recoveryTransferFiles.entries()) {
     const sourceId = 'nihongoai-' + file.slice(0, -5);
-    const topicId = file === file18 ? topic18 : 'synthetic-topic-' + index;
-    const exercise = file === file18 ? draft.units[0].exercise : {
+    const topicId = file === targetFile ? targetTopic : 'synthetic-topic-' + index;
+    const exercise = file === targetFile ? draft.units[0].exercise : {
       id: 'synthetic-exercise-' + index, kind: 'input', ja: '', reviewUnlisted: true,
       prompt: 'Напиши простую фразу.', explanation: 'Учебный пример.',
       answers: ['犬がいます。', 'ネコがいます。'],
@@ -31,7 +39,7 @@ function loadTransfers(t, { revise, tamper, useReadingsOnAnotherTransfer = false
       exercise.allowedReadings = [['犬', 'いぬ']];
       exercise.prompt += ' «Собака» — 犬（いぬ）.';
     }
-    const content = file === file18 ? draft : {
+    const content = file === targetFile ? draft : {
       version: 'synthetic-version-' + index,
       units: [{ topicId, title: 'Проба', intro: 'Синтетическая ситуация.', exercise }],
     };
@@ -48,7 +56,7 @@ function loadTransfers(t, { revise, tamper, useReadingsOnAnotherTransfer = false
         position: { kind: 'json-pointer', pointer: '/units/0/exercise' },
       }] }],
     }] });
-    if (file === file18) tamper?.(exercise);
+    if (file === targetFile) tamper?.(exercise);
     files.set(join(directory, file), JSON.stringify(content));
   }
 
@@ -59,7 +67,7 @@ function loadTransfers(t, { revise, tamper, useReadingsOnAnotherTransfer = false
   syncBuiltinESMExports();
   try {
     return loadRecoveryTransfers(directory, { formatVersion: 1, sources },
-      { version: 'recovery-v35', questions: new Map(), topics }, { byTopicSkill });
+      { version, questions: new Map(), topics }, { byTopicSkill });
   } finally {
     io.mock.restore();
     syncBuiltinESMExports();
@@ -110,7 +118,18 @@ test('Загрузчик отклоняет неоднозначные или н
     exercise => { exercise.answers[0] = exercise.answers[0].replace('星図', 'せいず'); },
     exercise => { exercise.answers[0] = exercise.answers[0].replace('星図', 'せ いず'); },
   ]) assert.throws(() => loadTransfers(t, { revise }), /Отложенная проверка темы/u);
-  assert.throws(() => loadTransfers(t, { useReadingsOnAnotherTransfer: true }), /только для письменного переноса урока 18/u);
+  assert.throws(() => loadTransfers(t, { useReadingsOnAnotherTransfer: true }), /допустимые чтения не зарегистрированы/u);
   assert.throws(() => loadTransfers(t, { tamper: exercise => { exercise.allowedReadings.pop(); } }),
     /не совпадает с зарегистрированным фрагментом/u);
+});
+
+test('Для переноса 19 разрешена только точная пара файла и задания в новой редакции', t => {
+  const archive = loadTransfers(t);
+  assert.ok(!archive.byExercise.has('recovery-transfer-n4-minna-19'));
+  const check = loadTransfers(t, { lesson: 19 }).byTopic.get(topic19);
+  const { exercise } = check;
+  assert.equal(gradeRecoveryPractice(exercise, exercise.answers[0].replace('星図', 'せいず')), 'correct');
+  assert.equal(Object.hasOwn(publicRecoveryTransfer(check).exercises[0], 'allowedReadings'), false);
+  assert.throws(() => loadTransfers(t, { lesson: 19, revise: exercise => { exercise.id = 'recovery-transfer-n4-minna-18'; } }),
+    /допустимые чтения не зарегистрированы/u);
 });
