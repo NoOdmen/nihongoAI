@@ -13005,6 +13005,94 @@
           ]
         }
       ]
+    },
+    {
+      "id": "nihongoai-recovery-transfer-n5-n2-n1-writing",
+      "title": "Отложенная письменная проверка N5, N2 и N1",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-transfer-n5-n2-n1-writing-v1",
+          "locator": "knowledge/recovery-transfer-n5-n2-n1-writing.json",
+          "sha256": "efa0f901f42d0fae8c2fe960b0641d361aab62bc9e1fe408e8ba5cd9df8b2984",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские ситуации и вымышленные материалы NihongoAI. Допущены для обучения, оценки и поставки с приложением.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n5",
+              "title": "N5",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-transfer-n5-stationery-pickup",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/0/exercise"
+                  },
+                  "sha256": "33bd2e3b6e2ca90ed26f6ae9a6bfecf31438dc7f627bb9f76fe03f47375086fb"
+                }
+              ]
+            },
+            {
+              "id": "n2",
+              "title": "N2",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-transfer-n2-packaging-alternative",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/1/exercise"
+                  },
+                  "sha256": "0722149f4303004d048f35a53a810f4859724f39ca030f6e31f78171b8e48338"
+                },
+                {
+                  "id": "recovery-transfer-n2-parcel-proposals",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/2/exercise"
+                  },
+                  "sha256": "103e02eb0830255caae66d7f148065cefd7232e7deba6cde8645501562e576ec"
+                }
+              ]
+            },
+            {
+              "id": "n1",
+              "title": "N1",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-transfer-n1-square-access",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/3/exercise"
+                  },
+                  "sha256": "4d1fb23641dd4c782b7dd74bcadf41bd6f89184109c52ba32ec51eb8f644471e"
+                },
+                {
+                  "id": "recovery-transfer-n1-guide-revision",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/4/exercise"
+                  },
+                  "sha256": "8be893a7f98fc02b84a998d5c4d8b463c8e593a25ee34f22dbb0c157ebe91395"
+                }
+              ]
+            }
+          ]
+        }
+      ]
     }
   ]
 }
