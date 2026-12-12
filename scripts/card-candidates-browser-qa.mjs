@@ -7,6 +7,7 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { submitAttempt } from './qa-attempt.mjs';
 import { launch } from './qa-server.mjs';
+import { backupProfile, restoreProfile } from '../lib/backup.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const externalPackage = process.env.NIHONGO_PLAYWRIGHT_PATH;
@@ -276,8 +277,49 @@ try {
   assert.equal(forContent(await editorCards(), example)[0].id, created.id);
   assert.equal(forContent(await editorCards(), rule).length, 0);
   assert.equal(forContent(await editorCards(), contender).length, 1);
+  const backup = join(workspace, 'backup');
+  const restored = join(workspace, 'restored');
+  await backupProfile(profile, backup);
+  await openCandidates(peer);
+  const oldContext = await listing();
+  for (const view of [page, peer]) await view.getByRole('spinbutton', { name: 'Дневной лимит' }).fill('0');
+  const switchProfile = async directory => {
+    const origin = server.url;
+    await server.stop();
+    server = undefined;
+    server = await launch(build, directory, port);
+    assert.equal(server.url, origin);
+  };
+  await switchProfile(join(workspace, 'other'));
+  const rejected = await submit(page, 'set-limit', { dailyLimit: 0 }, () => button(page, 'Сохранить лимит').click());
+  assert.equal(rejected.status(), 409);
+  assert.equal((await rejected.json()).code, 'stale_session');
+  assert.equal(rejected.request().postDataJSON().attemptContext, oldContext.attemptContext);
+  await page.locator('#profile-change').waitFor();
+  await page.getByText('Кандидатов пока нет.', { exact: true }).waitFor();
+  assert.equal(await page.getByRole('spinbutton', { name: 'Дневной лимит' }).inputValue(), String(defaultLimit));
+  assert.equal((await listing()).workload.dailyLimit, defaultLimit);
+  await page.route(url => url.pathname === candidatesPath && Boolean(url.search),
+    route => route.fulfill({ json: oldContext }), { times: 1 });
+  await button(page, 'Обновить список').click();
+  await page.locator('#candidate-error').filter({ hasText: /изменился/u }).waitFor();
+  assert.equal(await page.locator('[data-candidate-id]').count(), 0);
+  await button(page, 'Обновить список').click();
+  await page.getByText('Кандидатов пока нет.', { exact: true }).waitFor();
+
+  await restoreProfile(backup, restored);
+  await switchProfile(restored);
+  const rolledBack = await submit(peer, 'set-limit', { dailyLimit: 0 }, () => button(peer, 'Сохранить лимит').click());
+  assert.equal(rolledBack.status(), 409);
+  assert.equal((await rolledBack.json()).code, 'stale_session');
+  assert.equal(rolledBack.request().postDataJSON().attemptContext, oldContext.attemptContext);
+  await peer.locator('#candidate-error').filter({ hasText: /изменился/u }).waitFor();
+  await button(peer, 'Обновить список').click();
+  await peer.waitForFunction(value => document.querySelector('#candidate-daily-limit')?.value === String(value), persistedLimit);
+  assert.equal((await listing()).workload.dailyLimit, persistedLimit);
+  await setLimit(peer, persistedLimit + 1);
   assert.deepEqual(errors, []);
-  console.log('Кандидаты: источник, недельный прогноз, лимит, конкуренция вкладок, потеря подтверждения и перезапуск.');
+  console.log('Кандидаты: источник, прогноз, конкуренция, потеря подтверждения, смена профиля и откат.');
 } finally {
   if (browser) await browser.close();
   if (server) await server.stop();

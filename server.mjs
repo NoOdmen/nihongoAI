@@ -680,6 +680,8 @@ const candidateConflicts = {
   duplicate: 'Такая карточка уже есть в профиле. Можно скрыть это предложение.',
   changed: 'Другой запрос уже изменил кандидата или занял этот идентификатор. Обновите список.',
   source: 'Сохранённый разбор чтения больше недоступен. Обновите список кандидатов.',
+  stale_limit: 'Дневной лимит уже изменился. Обновите список и проверьте текущее значение.',
+  stale_session: 'Профиль или список кандидатов изменился. Откройте список заново.',
 };
 
 async function localReadingCandidateOffers() {
@@ -698,7 +700,12 @@ async function cardCandidateAction(request) {
   if (request.method === 'GET') {
     const params = new URL(request.url, 'http://localhost').searchParams;
     const page = listPage(params, 20);
-    return candidates.list(page, new Date(), await localReadingCandidateOffers());
+    const context = cardContext();
+    const offers = await localReadingCandidateOffers();
+    requireCardContext(context);
+    const result = candidates.list(page, new Date(), offers, context.profileId);
+    if (result.error) throw new RequestError(409, candidateConflicts[result.error], result.error);
+    return { ...result, ...context };
   }
 
   const body = await readJson(request);
@@ -716,9 +723,27 @@ async function cardCandidateAction(request) {
     }
     data.candidateId = body.candidateId;
   }
-  const readingOffers = action === 'approve' ? await localReadingCandidateOffers() : [];
+  data.profileId = requireCardContext(body);
+  if (body.receiptOnly !== undefined && typeof body.receiptOnly !== 'boolean') {
+    throw new RequestError(400, 'Проверьте режим сверки изменения.');
+  }
+  data.receiptOnly = body.receiptOnly === true;
+  if (action === 'set-limit') {
+    if ((!data.receiptOnly || body.limitRevision !== undefined) && !isCardRevision(body.limitRevision)) {
+      throw new RequestError(409, candidateConflicts.stale_limit, 'stale_limit');
+    }
+    data.limitRevision = body.limitRevision;
+  } else {
+    if ((!data.receiptOnly || body.candidateRevision !== undefined) &&
+        (typeof body.candidateRevision !== 'string' || !/^[a-f0-9]{64}$/u.test(body.candidateRevision))) {
+      throw new RequestError(409, candidateConflicts.changed, 'changed');
+    }
+    data.candidateRevision = body.candidateRevision;
+  }
+  const readingOffers = action === 'approve' && !data.receiptOnly ? await localReadingCandidateOffers() : [];
+  requireCardContext(body);
   const result = candidates.mutate(action, data, new Date(), readingOffers);
-  if (result.error) throw new RequestError(409, candidateConflicts[result.error]);
+  if (result.error) throw new RequestError(409, candidateConflicts[result.error], result.error);
   return result;
 }
 
