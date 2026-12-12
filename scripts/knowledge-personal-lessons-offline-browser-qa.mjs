@@ -25,7 +25,7 @@ let server, browser, store;
 try {
   execFileSync(process.execPath, [join(root, 'scripts', 'build.mjs'), build], { stdio: 'inherit' });
   server = await launch(build, profile);
-  const { profileId } = await fetch(server.url + '/api/session').then(response => response.json());
+  const { profileId, attemptContext } = await fetch(server.url + endpoint).then(response => response.json());
   store = openKnowledgeStore(join(profile, 'knowledge.sqlite'));
   const bytes = Buffer.from(original);
   const sourceSha256 = createHash('sha256').update(bytes).digest('hex');
@@ -50,7 +50,7 @@ try {
     { ...anchor, kind: 'exercise', exerciseId: exercise.id, exerciseVersion: exercise.version },
   ];
   const id = randomUUID();
-  const create = { profileId, id, revision: 0, requestId: randomUUID(), title: 'Исторический урок',
+  const create = { profileId, id, attemptContext, revision: 0, requestId: randomUUID(), title: 'Исторический урок',
     text: 'Мой сохранённый текст.', folder: 'Папка', tags: ['чтение'], references: refs, archived: false };
   const send = async body => fetch(server.url + endpoint, { method: 'POST', headers: { 'content-type': 'application/json' },
     body: JSON.stringify(body) });

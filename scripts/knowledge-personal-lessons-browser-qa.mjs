@@ -5,6 +5,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { transferLocalProfile } from '../lib/backup.mjs';
 import { extractSource } from '../lib/knowledge-extract.mjs';
 import { openKnowledgeStore } from '../lib/knowledge-store.mjs';
 import { launch } from './qa-server.mjs';
@@ -15,6 +16,8 @@ const { chromium } = await import(external ? pathToFileURL(resolve(external, 'in
 const workspace = await mkdtemp(join(tmpdir(), 'nihongo-personal-browser-'));
 const build = join(workspace, 'release');
 const profile = join(workspace, 'profile');
+const backup = join(workspace, 'backup');
+const endpoint = '/api/library/personal-lessons';
 let server, browser, store;
 const button = (page, name) => page.getByRole('button', { name, exact: true });
 const link = (page, name) => page.getByRole('link', { name, exact: true });
@@ -131,6 +134,7 @@ try {
   assert.deepEqual(downloaded.lesson.references.map(item => item.kind), ['original', 'adaptation', 'exercise']);
   assert.ok(!JSON.stringify(downloaded).includes(adaptation.text));
   assert.ok(!JSON.stringify(downloaded).includes(question));
+  await transferLocalProfile(profile, backup, false);
   assert.equal(store.publishAdaptation({ ...adaptation, text: '犬がいます。', expectedRevision: 1,
     requestId: randomUUID() }).status, 'ok');
   await page.goto(adaptationUrl);
@@ -161,8 +165,143 @@ try {
   await page.getByLabel('По метке', { exact: true }).selectOption({ label: 'чтение' });
   await link(page, 'Личный пример').waitFor();
   await button(page, 'Сбросить фильтры').click();
+  const { port } = new URL(server.url);
+  store.close();
+  store = null;
+  await server.stop();
+  const priorProfile = join(workspace, 'prior-profile');
+  await transferLocalProfile(backup, priorProfile, true);
+  server = await launch(build, priorProfile, port);
+
+  const getLesson = id => fetch(server.url + endpoint + '?' + new URLSearchParams({ id }));
+  const prior = await (await getLesson(downloaded.lesson.id)).json();
+  await page.goto(detailUrl);
+  await button(page, 'Редактировать').click();
+  const localText = 'Мой черновик до перезапуска.';
+  await page.getByLabel('Свой текст', { exact: true }).fill(localText);
+
+  const other = await browser.newPage({ viewport: { width: 320, height: 844 } });
+  other.on('pageerror', error => errors.push(error.message));
+  await other.goto(server.url + '/#/library/personal-lessons');
+  await button(other, 'Создать урок').click();
+  const pendingText = 'Текст с потерянной квитанцией.';
+  await other.getByLabel('Название', { exact: true }).fill('Отдельный черновик');
+  await other.getByLabel('Свой текст', { exact: true }).fill(pendingText);
+  const pendingUrl = other.url();
+  let pending;
+  await other.route('**/api/library/personal-lessons', async route => {
+    pending = route.request().postDataJSON();
+    const response = await route.fetch();
+    assert.equal(response.status(), 200);
+    await route.fulfill({ status: 503, json: { error: 'Ошибка доставки.' } });
+  });
+  await button(other, 'Сохранить урок').click();
+  await button(other, 'Повторить отправку').waitFor();
+  await other.unroute('**/api/library/personal-lessons');
+  assert.equal((await getLesson(pending.id)).status, 200);
+
+  const editor = page.locator('[data-personal-editor]');
+  const comparison = tab => tab.getByRole('region', { name: 'Текущая сохранённая редакция', exact: true });
+  const activeLesson = async () => (await getLesson(downloaded.lesson.id)).json();
+  async function rejectSave() {
+    const reply = page.waitForResponse(response => response.url().endsWith(endpoint) && response.request().method() === 'POST');
+    await button(page, 'Сохранить урок').click();
+    assert.equal((await reply).status(), 409);
+    await page.getByRole('alert').getByText(/Ваш черновик сохранён/u).waitFor();
+  }
+
+  await server.stop();
+  server = await launch(build, priorProfile, port);
+  store = openKnowledgeStore(join(priorProfile, 'knowledge.sqlite'));
+  assert.equal(store.revokeAdaptation({ ...adaptation, expectedRevision: 1, requestId: randomUUID() }).status, 'ok');
+  store.close();
+  store = null;
+  const restarted = await activeLesson();
+  assert.equal(restarted.profileId, prior.profileId);
+  assert.equal(restarted.lesson.revision, prior.lesson.revision);
+  assert.notEqual(restarted.attemptContext, prior.attemptContext);
+
+  await other.reload();
+  await comparison(other).getByText(pendingText, { exact: true }).waitFor();
+  assert.equal(await button(other, 'Повторить отправку').count(), 0);
+  assert.equal(await button(other, 'Сохранить урок').isDisabled(), true);
+  assert.equal(await button(other, 'Продолжить в этом уроке').isVisible(), true);
+  assert.equal(other.url(), pendingUrl);
+  const existing = (await (await getLesson(pending.id)).json()).lesson;
+  assert.equal(existing.revision, 1);
+
+  await rejectSave();
+  await comparison(page).getByText(prior.lesson.text, { exact: true }).waitFor();
+  assert.equal(await comparison(page).locator('[data-personal-reference]').count(), 3);
+  assert.match(await comparison(page).locator('[data-personal-reference]').nth(1).innerText(), /Материал недоступен/u);
+  assert.equal(await comparison(page).locator('[data-personal-reference]').nth(1).locator('a').count(), 0);
+  assert.equal(await page.getByLabel('Свой текст', { exact: true }).inputValue(), localText);
+  await button(page, 'Продолжить в этом уроке').click();
+  assert.equal(page.url(), detailUrl);
+  assert.deepEqual((await activeLesson()).lesson, restarted.lesson);
+  assert.equal(await editor.locator('[data-personal-reference]').nth(1).locator('a').count(), 0);
+  const competingText = 'Редакция другого клиента.';
+  const written = await fetch(server.url + endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...restarted.lesson, profileId: restarted.profileId, attemptContext: restarted.attemptContext,
+      requestId: randomUUID(), text: competingText, archived: true }) });
+  assert.equal(written.status, 200);
+  const competing = (await written.json()).lesson;
+  await rejectSave();
+  await comparison(page).getByText(competingText, { exact: true }).waitFor();
+  await comparison(page).getByText(/В архиве/u).waitFor();
+  assert.deepEqual((await activeLesson()).lesson, competing);
+  await button(page, 'Продолжить в этом уроке').click();
+  await button(page, 'Сохранить урок').click();
+  await page.getByText(localText, { exact: true }).waitFor();
+  const revised = (await activeLesson()).lesson;
+  assert.equal(revised.id, prior.lesson.id);
+  assert.equal(revised.revision, competing.revision + 1);
+  assert.equal(revised.archived, true);
+  assert.equal(revised.references[1].available, false);
+  assert.equal(revised.references[1].adaptationSha256, prior.lesson.references[1].adaptationSha256);
+  assert.equal((await (await getLesson(pending.id)).json()).lesson.revision, 1);
+
+  await button(page, 'Редактировать').click();
+  const rollbackDraft = 'Новая правка перед откатом.';
+  await page.getByLabel('Свой текст', { exact: true }).fill(rollbackDraft);
+  await server.stop();
+  const restoredProfile = join(workspace, 'restored-profile');
+  await transferLocalProfile(backup, restoredProfile, true);
+  server = await launch(build, restoredProfile, port);
+  const restored = await activeLesson();
+  assert.equal(restored.profileId, prior.profileId);
+  assert.notEqual(restored.attemptContext, restarted.attemptContext);
+  assert.deepEqual(restored.lesson, prior.lesson);
+  assert.equal((await getLesson(pending.id)).status, 404);
+
+  await rejectSave();
+  await comparison(page).getByText(prior.lesson.text, { exact: true }).waitFor();
+  assert.equal(await page.getByLabel('Свой текст', { exact: true }).inputValue(), rollbackDraft);
+  assert.equal(await editor.locator('[data-personal-reference]').count(), 3);
+  await button(page, 'Сохранить черновик как новый урок').click();
+  await page.waitForURL(url => !url.href.startsWith(detailUrl));
+  assert.equal(await page.getByLabel('Свой текст', { exact: true }).inputValue(), rollbackDraft);
+  assert.equal(await editor.locator('[data-personal-reference]').count(), 3);
+  await button(page, 'Сохранить урок').click();
+  await page.getByText(rollbackDraft, { exact: true }).waitFor();
+  assert.deepEqual((await activeLesson()).lesson, restored.lesson);
+
+  await other.reload();
+  await other.getByText('В этом профиле нет сохранённой редакции этого урока.', { exact: true }).waitFor();
+  assert.equal(await button(other, 'Повторить отправку').count(), 0);
+  assert.equal(await button(other, 'Продолжить в этом уроке').count(), 0);
+  assert.equal(await button(other, 'Открыть сохранённую редакцию').count(), 0);
+  assert.equal(await button(other, 'Сохранить урок').isDisabled(), true);
+  assert.equal(await other.getByLabel('Свой текст', { exact: true }).inputValue(), pendingText);
+  await button(other, 'Продолжить создание урока').click();
+  assert.equal(other.url(), pendingUrl);
+  assert.equal((await getLesson(pending.id)).status, 404);
+  await button(other, 'Сохранить урок').click();
+  await other.getByText(pendingText, { exact: true }).waitFor();
+  assert.equal((await (await getLesson(pending.id)).json()).lesson.revision, 1);
+
   assert.deepEqual(errors, []);
-  console.log('Личные уроки: оригинал, редакция адаптации, задание, история, архив, экспорт и отзыв источника.');
+  console.log('Личные уроки: история, архив, связи, сверка черновика после перезапуска и восстановления обеих БД.');
 } finally {
   store?.close();
   if (browser) await browser.close();
