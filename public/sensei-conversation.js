@@ -46,7 +46,7 @@ function validAssessmentReport(report, sessionId, stepCount) {
 }
 
 function validReport(report) {
-  return isText(report?.sessionId) && isText(report.completedAt) && Number.isFinite(Date.parse(report.completedAt)) &&
+  return isText(report?.sessionId) && isText(report.attemptContext) && isText(report.completedAt) && Number.isFinite(Date.parse(report.completedAt)) &&
     Array.isArray(report.context) && report.context.every(item => isText(item?.stepId) && isText(item.label)) &&
     Array.isArray(report.steps) && report.steps.every(step => isText(step?.stepId) && isText(step.title) &&
       Object.hasOwn(confirmationLabels, step.confirmed) && isCount(step.retries) && isCount(step.unassessed)) &&
@@ -68,7 +68,7 @@ function mountConversationReview(root, { profileId, escape, request, network, re
     if (report === null) {
       workspace = null;
     } else if (validReport(report)) {
-      if (workspace?.report.sessionId === report.sessionId) {
+      if (workspace?.report.sessionId === report.sessionId && workspace.report.attemptContext === report.attemptContext) {
         const previous = new Map(workspace.report.practice.map(item => [item.id, item]));
         workspace.report = { ...report, practice: report.practice.map(item => {
           const known = previous.get(item.id);
@@ -181,7 +181,7 @@ function mountConversationReview(root, { profileId, escape, request, network, re
       const feedback = data?.practiceFeedback;
       const item = data?.report?.practice?.find?.(entry => entry?.id === submitted.itemId);
       if (data?.profileId !== profileId || data.sessionId !== submitted.sessionId || !validReport(data.report) ||
-          data.report.sessionId !== data.sessionId || feedback?.itemId !== submitted.itemId ||
+          data.report.attemptContext !== submitted.attemptContext || data.report.sessionId !== data.sessionId || feedback?.itemId !== submitted.itemId ||
           typeof feedback.correct !== 'boolean' || !isText(feedback.explanation) ||
           !item || feedback.attempts !== item.attempts || feedback.passed !== item.passed) {
         throw new Error('Сервер не подтвердил проверку упражнения.');
@@ -254,6 +254,7 @@ function mountConversationReview(root, { profileId, escape, request, network, re
     const optionId = new FormData(form).get('choice');
     if (!item || item.passed || !item.options.some(option => option.id === optionId)) return;
     workspace.pending = { action: 'practice', profileId, version, sessionId: workspace.report.sessionId,
+      attemptContext: workspace.report.attemptContext, attemptRevision: item.attempts,
       requestId: crypto.randomUUID(), itemId: item.id, optionId };
     void check(workspace);
   }, events);

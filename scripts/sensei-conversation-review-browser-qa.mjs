@@ -17,6 +17,7 @@ const secondaryProfile = join(workspace, 'second-profile');
 const reviews = [];
 const errors = [];
 let loseConfirmation = true;
+let expectConflict = false;
 let browser, server, page;
 
 const button = name => page.getByRole('button', { name, exact: true });
@@ -79,6 +80,12 @@ try {
     const input = incoming.method() === 'POST' ? incoming.postDataJSON() : null;
     const response = await route.fetch();
     const data = await response.json();
+    if (input?.action === 'practice' && expectConflict) {
+      assert.equal(response.status(), 409);
+      expectConflict = false;
+      await route.fulfill({ response, json: data });
+      return;
+    }
     assert.equal(response.status(), 200, data.error);
     if (input?.action === 'practice') {
       reviews.push(input);
@@ -144,6 +151,18 @@ try {
   await page.reload();
   await drink().getByText('Попытки 1', { exact: true }).waitFor();
 
+  assert.equal(reviews[0].attemptRevision, 0);
+  const originalPort = new URL(server.url).port;
+  await server.stop();
+  server = await launch(build, primaryProfile, originalPort);
+  expectConflict = true;
+  await select(drink(), 'option-2');
+  await press(drink().getByRole('button', { name: 'Проверить ответ', exact: true }));
+  await press(button('Обновить разбор'));
+  await drink().getByText('Попытки 1', { exact: true }).waitFor();
+  assert.equal(expectConflict, false);
+  assert.equal((await api('progress/export')).senseiConversation.practiceAttempts.length, 1);
+
   await press(button('Начать заново'));
   await step(1).waitFor();
   const active = await api(endpoint + '?mode=free');
@@ -161,6 +180,8 @@ try {
   const explanation = await drink().locator('[data-review-explanation]').innerText();
   assert.ok(explanation.trim());
   assert.equal(reviews[2].sessionId, previousSession);
+  assert.equal(reviews[2].attemptRevision, 1);
+  assert.notEqual(reviews[2].attemptContext, reviews[0].attemptContext);
   assert.equal(reviews[2].optionId, 'option-2');
   assert.equal(await draft().inputValue(), 'すみません、');
   assert.equal(await button('Остановить запись').isVisible(), true);

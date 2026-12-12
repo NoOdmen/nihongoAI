@@ -893,13 +893,17 @@ test('миграция v20 и последующий резерв сохраня
       const progress = profile.senseiConversationProgress;
       assert.deepEqual(profile.exportHistory(), unchanged);
       assert.deepEqual(progress.report(version, legacyId).practice, []);
-      wrong = practiceAttempt(legacyId, { version });
+      wrong = practiceAttempt(legacyId, { version, attemptRevision: 0 });
+      const rivals = [wrong, { ...wrong, requestId: randomUUID() }];
+      const receipts = await submitInParallel(file, rivals, 'submitPractice');
+      assert.equal(receipts.filter(Boolean).length, 1);
+      wrong = rivals[receipts.findIndex(Boolean)];
       const [delivery, replay] = await submitInParallel(file, [wrong, wrong], 'submitPractice');
       assert.deepEqual(delivery, replay);
       assert.deepEqual(delivery, { itemId: wrong.itemId, correct: false, attempts: 1, passed: false });
 
-      const pass = practiceAttempt(legacyId, { version, correct: true, optionId: 'true-choice' });
-      const other = practiceAttempt(legacyId, { version, correct: true, optionId: 'another-choice' });
+      const pass = practiceAttempt(legacyId, { version, attemptRevision: 1, correct: true, optionId: 'true-choice' });
+      const other = practiceAttempt(legacyId, { version, attemptRevision: 1, correct: true, optionId: 'another-choice' });
       const delivered = await submitInParallel(file, [pass, other], 'submitPractice');
       assert.equal(delivered.filter(Boolean).length, 1);
       assert.deepEqual(progress.report(version, legacyId).practice, [{ itemId: wrong.itemId, attempts: 2, passed: true }]);

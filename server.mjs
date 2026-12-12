@@ -1012,7 +1012,8 @@ function reviewFromEvidence(scene, evidence) {
   const report = buildSenseiConversationReview(evidence, context, scene.id);
   if (!report) return null;
   const targets = senseiPronunciationTargets(senseiPronunciation, scene.id, evidence.facts);
-  return { ...report, steps: report.steps.map(step => {
+  const contextId = attemptContext([progress.profileId(), scene.version, report.sessionId]);
+  return { ...report, attemptContext: contextId, steps: report.steps.map(step => {
     const pronunciation = targets.get(step.stepId);
     return pronunciation ? { ...step, pronunciation } : step;
   }) };
@@ -1083,7 +1084,11 @@ function submitConversationPractice(store, scene, input) {
   }
   const grade = gradeSenseiConversationPractice(itemId, optionId);
   if (!grade) throw new RequestError(400, 'Выберите предложенный вариант ответа.');
-  const saved = store.submitPractice({ version: scene.version, sessionId, requestId, itemId, optionId, correct: grade.correct });
+  if (input.attemptContext !== report.attemptContext || !Number.isSafeInteger(input.attemptRevision) || input.attemptRevision < 0) {
+    throw new RequestError(409, 'Обновите разбор перед проверкой ответа.');
+  }
+  const saved = store.submitPractice({ version: scene.version, sessionId, requestId, itemId, optionId,
+    correct: grade.correct, attemptRevision: input.attemptRevision });
   if (!saved) throw new RequestError(409, 'Упражнение уже завершено или отправка изменилась. Откройте разбор ещё раз.');
   const updatedReview = reviewFromEvidence(scene, store.report(scene.version, sessionId));
   const { attempts, passed } = updatedReview.practice.find(item => item.id === itemId);

@@ -209,7 +209,12 @@ test('Разбор открывает проверенные фразы для �
 
     await server.stop();
     server = await launch(root, profile);
-    for (const [route, report] of reports) assert.deepEqual((await ok(server, route)).report, report);
+    for (const [route, report] of reports) {
+      const current = (await ok(server, route)).report;
+      assert.notEqual(current.attemptContext, report.attemptContext);
+      assert.deepEqual(current, { ...report, attemptContext: current.attemptContext });
+      reports.set(route, current);
+    }
     const freeRoute = path + '?mode=free';
     const free = await ok(server, freeRoute);
     const next = await ok(server, path, { profileId: free.profileId, version: free.scene.version, action: 'start',
@@ -501,7 +506,8 @@ test('Встреча сохраняет место, время и исправл
     ]);
     assert.deepEqual(closed.report.context, closed.context);
     assert.deepEqual(closed.report.practice.map(item => item.id), ['meeting-review-place', 'meeting-review-time']);
-    const practice = { ...envelope, action: 'practice', requestId: randomUUID(), itemId: 'meeting-review-time', optionId: 'option-1' };
+    const practice = { ...envelope, action: 'practice', requestId: randomUUID(), itemId: 'meeting-review-time',
+      attemptContext: closed.report.attemptContext, attemptRevision: 0, optionId: 'option-1' };
     assert.equal((await call(server, path, { ...practice, itemId: 'cafe-review-service' })).status, 409);
     assert.equal((await ok(server, path, practice)).practiceFeedback.correct, true);
     const scheduled = (await ok(server, 'transfers')).schedule.filter(item => item.senseiTransfer);
@@ -539,7 +545,9 @@ test('Разбор отличает помощь, повтор и отсутст
     const respond = (stepId, answer, assisted = false, attemptRevision = 0) => ok(server, path, {
       ...envelope, action: 'submit', requestId: randomUUID(), sessionId, stepId, answer, assisted, attemptRevision,
     });
-    const practice = (itemId, optionId) => ({
+    let attemptContext;
+    const practice = (itemId, optionId, attemptRevision = 0) => ({
+      attemptContext, attemptRevision,
       ...envelope, action: 'practice', requestId: randomUUID(), sessionId, itemId, optionId,
     });
     const drink = 'cafe-review-drink';
@@ -552,6 +560,7 @@ test('Разбор отличает помощь, повтор и отсутст
     assert.equal((await respond('no-sugar', '砂糖について詳しく教えていただけませんか。')).feedback.outcome, 'review');
     const finished = await respond('no-sugar', '砂糖はいりません。', false, 1);
     const completeReport = finished.report;
+    attemptContext = completeReport.attemptContext;
     assert.equal(completeReport.sessionId, sessionId);
     assert.ok(Number.isFinite(Date.parse(completeReport.completedAt)));
     assert.deepEqual(completeReport.context, finished.context);
@@ -581,7 +590,9 @@ test('Разбор отличает помощь, повтор и отсутст
     assert.equal(wrong.practiceFeedback.attempts, 1);
     assert.equal(wrong.practiceFeedback.passed, false);
     assert.equal((await call(server, path, { ...wrongChoice, optionId: 'option-2' })).status, 409);
-    const correctChoice = practice(drink, 'option-2');
+    assert.equal((await call(server, path, practice(drink, 'option-1'))).status, 409);
+    assert.equal((await call(server, path, practice(drink, 'option-2'))).status, 409);
+    const correctChoice = practice(drink, 'option-2', 1);
     const right = await ok(server, path, correctChoice);
     assert.equal(right.practiceFeedback.correct, true);
     assert.equal(right.practiceFeedback.attempts, 2);
@@ -599,12 +610,17 @@ test('Разбор отличает помощь, повтор и отсутст
 
     await server.stop();
     server = await launch(root, directory);
-    assert.deepEqual((await ok(server, path)).report, right.report);
-    assert.deepEqual(await ok(server, path, correctChoice), right);
+    const reopened = (await ok(server, path)).report;
+    assert.notEqual(reopened.attemptContext, attemptContext);
+    assert.equal((await call(server, path, practice('cafe-review-service', 'option-1'))).status, 409);
+    assert.equal((await call(server, path, correctChoice)).status, 409);
+    attemptContext = reopened.attemptContext;
+    assert.deepEqual(reopened, { ...right.report, attemptContext });
+    assert.deepEqual(await ok(server, path, { ...correctChoice, attemptContext }), { ...right, report: reopened });
     const next = await ok(server, path, start(sessionId));
     assert.equal(next.session.status, 'active');
-    assert.deepEqual(next.report, right.report);
-    assert.deepEqual((await ok(server, path)).report, right.report);
+    assert.deepEqual(next.report, reopened);
+    assert.deepEqual((await ok(server, path)).report, reopened);
     const continued = await ok(server, path, practice('cafe-review-service', 'option-1'));
     assert.equal(continued.sessionId, sessionId);
     assert.equal((await ok(server, path)).session.id, next.session.id);
