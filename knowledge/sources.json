@@ -17965,7 +17965,7 @@
         {
           "version": "lesson-recordings-v1",
           "locator": "knowledge/lesson-recordings.json",
-          "sha256": "56aab12fce3d2e660190d172f511fc0fbd8c2985e89b8302e4e05d075ee1e131",
+          "sha256": "3373ff8d9b57505f36b837c191c6c1abd27af3738e8930248ba4d710fdb8667d",
           "rights": {
             "status": "approved",
             "evidence": "Авторские задания NihongoAI. Озвучка VOICEVOX Nemo 0.26.0, стиль 10005, для прослушивания с указанием авторства. https://voicevox.hiroshiba.jp/nemo/term/",
@@ -17986,7 +17986,7 @@
                     "kind": "json-pointer",
                     "pointer": "/recordings"
                   },
-                  "sha256": "4af1068b17b32ee55732e7d75f37f2ca23bb19e1c34f55d93ed7e9f872698884"
+                  "sha256": "ee0fba92b1635e0afbf5cfd82adef2b48a72d3418e8ac6ebdd4fa8d1ffbd840c"
                 }
               ]
             }
@@ -18325,6 +18325,642 @@
                     "pointer": "/cards"
                   },
                   "sha256": "9f8ff252ac2fa623d9bcafe0be734f1b7a7d168ea7bf9187332a0ad0ec3f534c"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n4-minna-17-grammar",
+      "title": "Грамматика · Отрицательная просьба и обязанность",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n4-minna-17-grammar-v1",
+          "locator": "knowledge/recovery-n4-minna-17-grammar.json",
+          "sha256": "1562fb3d4f437b2d751415c85b6419c1ab3f5dff32e4c5cf69af883e540c84dd",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "Грамматика · Отрицательная просьба и обязанность · N4",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-n4-minna-17-grammar-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "c1c7a6da6017a4cf26d57b901ef5f1f8eb58aa23a7d2e190dd5eeb4bfaded1e2"
+                },
+                {
+                  "id": "recovery-n4-minna-17-grammar-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "ef956a7719ccb459ad3b7493adcb2a5d8e08b1b85f6e4c38694f75c9b78cc571"
+                },
+                {
+                  "id": "recovery-n4-minna-17-grammar-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "248c5af11deb1b90a7445bae00fba4ea00d87522ba3eb00eff6ddcfe0eeb8b3b"
+                },
+                {
+                  "id": "recovery-n4-minna-17-grammar-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "aa7460b203b4d0a0fec46d0a0ca343936d25b87e70d69a158357a3b740b0a2e1"
+                },
+                {
+                  "id": "practice-n4-minna-17-grammar",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "f3273ed6c38726a7091948be2b29b686d98d02cfbb8a2060d32027aac68983e7"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n4-minna-17-reading",
+      "title": "Чтение · Отрицательная просьба и обязанность",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n4-minna-17-reading-v1",
+          "locator": "knowledge/recovery-n4-minna-17-reading.json",
+          "sha256": "bd07d171d99eac293751b9915cd80ccee2e09fe4d97ac783d14a975972cddba1",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "Чтение · Отрицательная просьба и обязанность · N4",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-n4-minna-17-reading-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "0db7c4560e9a221e0e1280596fb17950ae200a3a59681a35fc0ec355b5394356"
+                },
+                {
+                  "id": "recovery-n4-minna-17-reading-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "dfc8df2196eac7357a53777cf2d5f766eacf7114884708214a6155732a14f32d"
+                },
+                {
+                  "id": "recovery-n4-minna-17-reading-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "e1d709c0105fc83d3e2827213defac2c2fd7012587ffc91e46bf927c28847e7e"
+                },
+                {
+                  "id": "recovery-n4-minna-17-reading-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "f71e4f2d43a6b8344dced6f599c56073f7f0e79cf828d776ffe997ef2bef6f14"
+                },
+                {
+                  "id": "practice-n4-minna-17-reading",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "30fe1058d892930285757b48386766a3ffde0a04b255751ace76fe2df658646a"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n4-minna-17-writing",
+      "title": "Письмо · Отрицательная просьба и обязанность",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n4-minna-17-writing-v1",
+          "locator": "knowledge/recovery-n4-minna-17-writing.json",
+          "sha256": "746238ad160194d09dce00b5911e6e4f6ce21d8f8f3dac37379fdabbeec00d4b",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "Письмо · Отрицательная просьба и обязанность · N4",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-n4-minna-17-writing-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "e521138b27c86cbe3e1956fad0070bf12d98460aa50bce24d3620103f4923a69"
+                },
+                {
+                  "id": "recovery-n4-minna-17-writing-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "6ff85e6efb808989ca910179eb001a455d2c956381a035e07a842a46614e23d5"
+                },
+                {
+                  "id": "recovery-n4-minna-17-writing-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "680c8ac6710664599329f7f88d2ee6dbd4140069b7f19ab525f11f27df8ed3c6"
+                },
+                {
+                  "id": "recovery-n4-minna-17-writing-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "c39fa4388290988fa2d802b96aba1fcab65499be03215b6d5fde843ea9aa0ff8"
+                },
+                {
+                  "id": "practice-n4-minna-17-writing",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "fb8f805abab98f74dc92760f2b57ef4c17632f12300c5f8828c1d2ce5ca48379"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n4-minna-17-listening",
+      "title": "Аудирование · Отрицательная просьба и обязанность",
+      "owner": "Проект NihongoAI, синтез VOICEVOX Nemo",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n4-minna-17-listening-v1",
+          "locator": "knowledge/recovery-n4-minna-17-listening.json",
+          "sha256": "92248be3a7fc1488ac9cc279e7576f322c936ddbfbe845ee3fee23caf204c177",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские задания NihongoAI. Озвучка VOICEVOX Nemo 0.26.0, стили 10005 и 10001, для прослушивания с указанием авторства. https://voicevox.hiroshiba.jp/nemo/term/",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "Аудирование · Отрицательная просьба и обязанность · N4",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "listen-minna-17-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "1d528f8568316d0f81f1aae1f282ba8bc7fc83889e8161c95ffd0bd7e1317a94"
+                },
+                {
+                  "id": "listen-minna-17-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "fa90d60474db689b6988fc74270a36b543b3e6d0854f63cca0efe22632dcd55e"
+                },
+                {
+                  "id": "listen-minna-17-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "8c864ccc89988745626464f88522df3941d1fae1d1ffdb7bdaace6ef05835807"
+                },
+                {
+                  "id": "listen-minna-17-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "b43c1720e458d83b0c98afe4a4c1188c4159e13db9a3f0905df10c4362581dda"
+                },
+                {
+                  "id": "practice-n4-minna-17-listening",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "f14dbf82b9c017c276cbe882c883eeccb2d789091e2e3f4a49aa087596e20a50"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n4-minna-17-speaking",
+      "title": "Говорение · Отрицательная просьба и обязанность",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n4-minna-17-speaking-v1",
+          "locator": "knowledge/recovery-n4-minna-17-speaking.json",
+          "sha256": "ed7a28a1cbde83772fcbac9cd9f8086df7b9c0da221313c36f220d6281750e7c",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "Говорение · Отрицательная просьба и обязанность · N4",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "speak-minna-17-park-leash",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "0a59eee87f2daa9cbd5dc8a77f95ccc74743c488f2f34b851146fe2f07f63394"
+                },
+                {
+                  "id": "speak-minna-17-theater-deadline",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "e6db14e4f40a1f8853e64a8a47a9f73be5f8c3ef80362267e89bddcf2e72a0f0"
+                },
+                {
+                  "id": "speak-minna-17-party-present",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "2b8e60057089b778daf3359b50c2c0152d14da7a47497b279ff5540ea374a6a0"
+                },
+                {
+                  "id": "speak-minna-17-shelter-rules",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "5f08c106e2c61bd05d1e9e098f35794c7d0a5e8ef00fa8852acb039bac9cd87e"
+                },
+                {
+                  "id": "practice-minna-speak-17-obligations",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "deb6cc5586e40f48cf29f4df0dcbb0c3e9394ff342c6bead50520f279451dbe2"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n4-minna-17-transfer",
+      "title": "Отложенное письмо · Отрицательная просьба и обязанность",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n4-minna-17-transfer-v1",
+          "locator": "knowledge/recovery-n4-minna-17-transfer.json",
+          "sha256": "c845cbe4aa3624d2afd5fd5b4f339e085d601305805378cd18b2a5a968fe48cc",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "Отложенное письмо · Отрицательная просьба и обязанность · N4",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-transfer-n4-minna-17",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/0/exercise"
+                  },
+                  "sha256": "4df451c41685239ababdd28bf15b40622a75259fbd29e9e84a19a17908fec3f6"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-lesson-readings-17-grammar",
+      "title": "Чтения примеров I/2 17 · Грамматика",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "lesson-readings-17-grammar-v1",
+          "locator": "knowledge/lesson-readings-17-grammar.json",
+          "sha256": "fabcf3572d646a4277b4aba3add36fba6ef5c5b96fab7a3ed1d38dab057b0682",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": false,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "pronunciation",
+              "title": "Чтения примеров I/2 17 · Грамматика",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "lines",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/lines"
+                  },
+                  "sha256": "39f907a5f6d3d71fb45ea84db836a48961d0158011ab72855b32aa631e5f01b0"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-lesson-readings-17-reading",
+      "title": "Чтения примеров I/2 17 · Чтение",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "lesson-readings-17-reading-v1",
+          "locator": "knowledge/lesson-readings-17-reading.json",
+          "sha256": "17810f5ef33d3323e882506dd63357cc6bfc8c973d5cc7e95b694548e4b42b31",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": false,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "pronunciation",
+              "title": "Чтения примеров I/2 17 · Чтение",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "lines",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/lines"
+                  },
+                  "sha256": "00943d83f3e10da59d2fdd4787e58310524096f9cfa28fcdac13aca5d1a2603b"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-lesson-readings-17-writing",
+      "title": "Чтения примеров I/2 17 · Письмо",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "lesson-readings-17-writing-v1",
+          "locator": "knowledge/lesson-readings-17-writing.json",
+          "sha256": "8ebe0a03eca1bbe5a738670c19a281c83a54a7519678d563c04445b20341f3f2",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": false,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "pronunciation",
+              "title": "Чтения примеров I/2 17 · Письмо",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "lines",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/lines"
+                  },
+                  "sha256": "48608f53738d39c57191f96ea2c899241971128a11ed4fff105f216aa1a83f0e"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-lesson-readings-17-listening",
+      "title": "Чтения примеров I/2 17 · Аудирование",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "lesson-readings-17-listening-v1",
+          "locator": "knowledge/lesson-readings-17-listening.json",
+          "sha256": "14db25e5a6c63abb99d41663949db1df61b7625a1fd246c56490014862e6c7c4",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": false,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "pronunciation",
+              "title": "Чтения примеров I/2 17 · Аудирование",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "lines",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/lines"
+                  },
+                  "sha256": "7ee23bbb592e1360e81afd39e6e843f4b58f5f9c6967ca601595ac42821ef6e0"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-lesson-readings-17-speaking",
+      "title": "Чтения примеров I/2 17 · Говорение",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "lesson-readings-17-speaking-v1",
+          "locator": "knowledge/lesson-readings-17-speaking.json",
+          "sha256": "838073e9fa917317ce3e7b5f3c348c72a451df5da5ad596c0898d849cf1eb5dd",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": false,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "pronunciation",
+              "title": "Чтения примеров I/2 17 · Говорение",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "lines",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/lines"
+                  },
+                  "sha256": "d35bd637a3ed616029287f78296c6c05d14dff298a3161461fbb59156eb616ca"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-minna-17-words",
+      "title": "Слова и кандзи I/2 17 · Отрицательная просьба и обязанность",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "minna-17-words-v1",
+          "locator": "knowledge/minna-17-words.json",
+          "sha256": "33dbaf31821e92ef1d4fc759fe3b5698ac67d547b5d83ae3c732e21c78b426a1",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": false,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "pronunciation",
+              "title": "Слова и кандзи I/2 17 · Отрицательная просьба и обязанность",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "cards",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/cards"
+                  },
+                  "sha256": "167cf7eed049eb05c268fa9c52c804e34d2f1c90b0389e98d477502a88835a43"
                 }
               ]
             }
