@@ -16,6 +16,7 @@ knowledge/**
 !knowledge/coverage.json
 !knowledge/external-practice.json
 !knowledge/foundations.json
+!knowledge/foundations-reading.json
 !knowledge/glossary-accent.json
 !knowledge/glossary-audio.json
 !knowledge/glossary-recovery.json
