@@ -17,6 +17,9 @@ const previous = JSON.parse(await readFile(join(root, 'knowledge', 'recovery-spe
 const minna = JSON.parse(await readFile(join(root, 'knowledge', 'recovery-minna-speaking.json'), 'utf8'));
 const byId = new Map([...previous.questions, ...minna.questions].map(question => [question.id, question]));
 const practiceBlock = minna.blocks.find(block => block.id === 'practice-minna-speak-location');
+const pilotSources = await Promise.all(['recovery-expansion-n5-core.json', 'recovery-expansion-n5-n4.json']
+  .map(async name => JSON.parse(await readFile(join(root, 'knowledge', name), 'utf8'))));
+const pilotBlocks = pilotSources.flatMap(({ blocks }) => blocks);
 const workspace = await mkdtemp(join(tmpdir(), 'nihongo-recovery-speaking-browser-'));
 const build = join(workspace, 'release');
 const path = 'recovery?skill=speaking';
@@ -47,6 +50,22 @@ async function api(segment = path) {
   const response = await fetch(server.url + '/api/' + segment);
   assert.equal(response.status, 200, segment);
   return response.json();
+}
+
+async function finishCurrentSpeakingCheck() {
+  let view = await api();
+  while (view.step === 'question' || view.step === 'feedback') {
+    const { skillId, profileId, version, revision } = view;
+    const action = view.step === 'question' ? { action: 'skip', exerciseId: view.question.id } : { action: 'advance' };
+    const response = await fetch(server.url + '/api/recovery', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ skillId, profileId, version, revision, requestId: randomUUID(), ...action }),
+    });
+    assert.equal(response.status, 200);
+    view = await response.json();
+  }
+  assert.equal(view.step, 'complete');
+  return view.result;
 }
 
 async function activate(control) {
@@ -163,18 +182,19 @@ try {
   page.setDefaultTimeout(15000);
   page.on('pageerror', error => errors.push(error.stack ?? error.message));
   await page.addInitScript(() => {
-    const qa = { streams: [] };
+    const qa = { streams: [], deny: false };
     globalThis.speakingQa = qa;
     const capture = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
     navigator.mediaDevices.getUserMedia = async constraints => {
       if (constraints.audio !== true || constraints.video !== false) throw new Error('Включён лишний источник записи.');
+      if (qa.deny) throw new DOMException('Микрофон отключён для проверки.', 'NotAllowedError');
       const stream = await capture(constraints);
       qa.streams.push(stream);
       return stream;
     };
   });
   const limits = () => ({ transcription: enabled, maximumBytes: 512 * 1024, maximumSeconds: 10 });
-  await page.route('**/api/recovery?skill=speaking', async interception => {
+  await page.route(url => url.pathname === '/api/recovery' && url.searchParams.get('skill') === 'speaking', async interception => {
     const request = interception.request();
     const body = request.method() === 'POST' ? request.postDataJSON() : null;
     if (body?.action !== 'speak') {
@@ -238,7 +258,8 @@ try {
       assert.equal(headers['x-nihongo-block-id'], undefined);
     }
     const expected = previewMode === 'practice' ? practiceBlock.exercise.answers[0]
-      : previewMode === 'unlisted' ? unlisted : assessmentKey.answers[0];
+      : previewMode === 'mismatch' ? assessmentKey.missed[0]
+        : previewMode === 'unlisted' ? unlisted : assessmentKey.answers[0];
     await writeFile(transcriptFile, expected, 'utf8');
     const response = await interception.fetch();
     assert.equal(response.status(), 200, await response.text());
@@ -343,9 +364,89 @@ try {
   assert.deepEqual(confirms[3], confirms[4]);
   await assertSpeechHistory(observation.durationMs, 1, 1);
   assert.equal(previews.length, 4);
+
+  await finishCurrentSpeakingCheck();
+  for (const [level, topicId] of [['N5', 'meeting-plans'], ['N4', 'n4-plain-forms-and-plans']]) {
+    const subject = '#/recovery/speaking?' + new URLSearchParams({ level, topic: topicId });
+    const writing = pilotBlocks.find(block => block.topicId === topicId && block.skillId === 'writing');
+    const reading = pilotBlocks.find(block => block.topicId === topicId && block.skillId === 'reading');
+    enabled = false;
+    await page.goto(server.url + '/' + subject);
+    const opening = await api('progress/export');
+    await assessment().getByRole('button', { name: 'Проверить эту тему', exact: true }).waitFor();
+    const textLink = assessment().getByRole('link', { name: 'Перейти к практике письма', exact: true });
+    await textLink.waitFor();
+    await activate(assessment().getByRole('button', { name: 'Проверить эту тему', exact: true }));
+    await assessment().getByText('Локальное распознавание речи недоступно. Задание можно пропустить.', { exact: true }).waitFor();
+    const starting = await api();
+    assert.equal(starting.question.topicId, topicId);
+    assert.equal(await button('Начать запись').count(), 0);
+    await activate(textLink);
+    await practice().getByRole('heading', { name: writing.title, exact: true }).waitFor();
+    await activate(button('Попробовать'));
+    await practice().getByRole('textbox', { name: 'Ваш ответ', exact: true }).fill(writing.exercise.answers[0]);
+    await activate(button('Проверить ответ'));
+    await practice().getByText('Верно', { exact: true }).waitFor();
+    const written = await api('progress/export');
+    assert.deepEqual(written.memory, opening.memory);
+    assert.deepEqual(written.recoveryPractice.attempts.at(-1).blockId, writing.id);
+    assert.deepEqual((await api()).question, starting.question);
+    assert.equal((await api()).revision, starting.revision);
+
+    enabled = true;
+    await page.goto(server.url + '/' + subject);
+    await page.evaluate(() => { speakingQa.deny = true; });
+    const sentPreviews = previews.length;
+    await activate(button('Начать запись'));
+    await voice().getByText('Не удалось получить разрешение на микрофон.', { exact: true }).waitFor();
+    await textLink.waitFor();
+    assert.equal(previews.length, sentPreviews);
+    assert.deepEqual(await api('progress/export'), written);
+
+    await page.evaluate(() => { speakingQa.deny = false; });
+    previewMode = 'mismatch';
+    assessmentKey = byId.get(starting.question.id);
+    assert.ok(assessmentKey);
+    await record();
+    const localClip = await audio().getAttribute('src');
+    const streams = await page.evaluate(() => speakingQa.streams.length);
+    await recognize(assessmentKey.missed[0]);
+    await confirm().waitFor();
+    await activate(voice().getByRole('button', { name: 'Распознано неверно', exact: true }));
+    await voice().getByText(/Расшифровка отклонена. Можно прослушать/u).waitFor();
+    assert.equal(await confirm().count(), 0);
+    assert.equal(await audio().getAttribute('src'), localClip);
+    assert.deepEqual(await api('progress/export'), written);
+    await recognize(assessmentKey.missed[0]);
+    assert.equal(await page.evaluate(() => speakingQa.streams.length), streams);
+    await activate(voice().getByRole('button', { name: 'Распознано неверно', exact: true }));
+    await activate(voice().getByRole('button', { name: 'Пропустить из-за распознавания', exact: true }));
+    await assessment().getByText('Расшифровка отклонена', { exact: true }).waitFor();
+    await page.reload();
+    await assessment().getByText('Расшифровка отклонена', { exact: true }).waitFor();
+    const result = await finishCurrentSpeakingCheck();
+    assert.deepEqual(result.evidenceBands, []);
+    assert.equal(result.checkedBands[0].recognition, 1);
+    assert.equal(result.attempts[0].skipReason, 'recognition');
+    await assertSpeechHistory(observation.durationMs, 1, 1);
+
+    const media = url => url.pathname.startsWith('/audio/recovery-') && url.pathname.endsWith('.mp3');
+    await page.route(media, interception => interception.abort('failed'));
+    await page.goto(server.url + '/#/recovery-practice/restore-listening-' + topicId);
+    await activate(button('Попробовать'));
+    await activate(button('Прослушать'));
+    await practice().getByText(/Не удалось воспроизвести запись/u).waitFor();
+    assert.equal(await button('Проверить ответ').isDisabled(), true);
+    assert.equal(await practice().locator('.recovery-audio-transcript').count(), 0);
+    const beforeReading = await api('progress/export');
+    await activate(practice().getByRole('link', { name: 'Перейти к практике чтения', exact: true }));
+    await practice().getByRole('heading', { name: reading.title, exact: true }).waitFor();
+    assert.deepEqual(await api('progress/export'), beforeReading);
+    await page.unroute(media);
+  }
   await assertNoOverflow();
   assert.deepEqual(errors, []);
-  console.log('На 320 px проверены говорение Minna, измеренная запись, отказ и пропуск, сохранение и повтор подтверждения.');
+  console.log('На 320 px проверены подтверждение речи, отказ микрофона, сбой аудио и текстовый переход в пилотах N5 и N4.');
 } finally {
   await browser?.close();
   await server?.stop();

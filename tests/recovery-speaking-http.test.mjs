@@ -27,7 +27,7 @@ async function api(server, path, body, status = 200) {
   return response.json();
 }
 
-test('Устный ответ требует подтверждённой записи, а отказ локального ASR сохраняет текущий вопрос', async () => {
+test('Устный ответ требует подтверждения, а пропуск из-за распознавания сохраняет пробу для новой проверки', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'nihongo-recovery-speaking-'));
   let server;
   try {
@@ -82,9 +82,15 @@ test('Устный ответ требует подтверждённой зап
     assert.deepEqual(await api(server, speaking), activeBefore);
     assert.deepEqual(await api(server, 'progress/export'), before);
 
-    const skipped = await api(server, 'recovery', { ...pending, requestId: randomUUID(), action: 'skip' });
+    const reject = { ...pending, action: 'skip', skipReason: 'recognition' };
+    await api(server, 'recovery', { ...reject, skipReason: 'other' }, 400);
+    await api(server, 'recovery', { ...reject, ticket: randomUUID() }, 400);
+    const skipped = await api(server, 'recovery', reject);
     assert.equal(skipped.feedback.status, 'skipped');
+    assert.equal(skipped.feedback.skipReason, 'recognition');
     assert.equal(Object.hasOwn(skipped.feedback, 'expected'), false);
+    assert.deepEqual(await api(server, 'recovery', reject), skipped);
+    await api(server, 'recovery', { ...pending, action: 'skip' }, 409);
 
     const skippedIds = new Set([exerciseId]);
     let active = skipped;
@@ -99,6 +105,12 @@ test('Устный ответ требует подтверждённой зап
     }
     assert.deepEqual(active.result.evidenceBands, []);
     assert.equal(active.result.highestSupportedLevel, null);
+    assert.equal(active.result.checkedBands[0].recognition, 1);
+    assert.equal(active.result.attempts[0].skipReason, 'recognition');
+    assert.equal(active.result.attempts[1].skipReason, undefined);
+    const history = await api(server, 'progress/export');
+    assert.ok(history.recovery.events.every(event => event.speechDurationMs === undefined));
+    assert.equal(history.recovery.sessions[0].attempts[0].skipReason, 'recognition');
     await server.stop();
     server = await launch(root, directory);
     const resumed = await api(server, speaking);

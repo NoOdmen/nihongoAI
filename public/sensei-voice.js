@@ -44,6 +44,7 @@ export function mountSenseiVoice(root, {
   let transcript = '';
   let observation = null;
   let reviewTicket = null;
+  let reviewRejected = false;
   let status = '';
   let error = '';
 
@@ -57,6 +58,9 @@ export function mountSenseiVoice(root, {
       <p class="sensei-voice-transcript" lang="ja"></p>
       <div data-voice-observation hidden></div>
       <p class="sensei-voice-unscored" hidden>Для этой формулировки пока нет автоматической оценки. Можно записать другой ответ или пропустить.</p>
+      ${speaking ? `<p class="sensei-voice-rejected" role="status" tabindex="-1" hidden>Расшифровка отклонена. Можно прослушать запись или распознать её повторно.</p>
+        <button class="button outline" type="button" data-voice="reject" hidden>Распознано неверно</button>
+        ${speaking.skipRejected ? '<button class="button outline" type="button" data-voice="skip-rejected" hidden>Пропустить из-за распознавания</button>' : ''}` : ''}
       <button class="button outline" type="button" data-voice="insert">${speaking ? 'Подтвердить распознавание' : 'Вставить текст'}</button>
     </div>
     <div class="sensei-voice-actions">
@@ -76,6 +80,7 @@ export function mountSenseiVoice(root, {
   const previewText = root.querySelector('.sensei-voice-transcript');
   const updateObservation = mountSpeechObservation(root.querySelector('[data-voice-observation]'));
   const unscored = root.querySelector('.sensei-voice-unscored');
+  const rejected = root.querySelector('.sensei-voice-rejected');
   const buttons = new Map([...root.querySelectorAll('[data-voice]')].map(button => [button.dataset.voice, button]));
   const current = () => !events.signal.aborted && root.isConnected;
 
@@ -94,8 +99,13 @@ export function mountSenseiVoice(root, {
     preview.hidden = !transcript;
     previewText.textContent = transcript;
     updateObservation(transcript ? observation : null);
-    unscored.hidden = !speaking || reviewTicket !== null;
+    unscored.hidden = !speaking || reviewTicket !== null || reviewRejected;
     buttons.get('insert').hidden = Boolean(speaking) && reviewTicket === null;
+    if (speaking) {
+      rejected.hidden = !reviewRejected;
+      buttons.get('reject').hidden = !transcript || reviewRejected;
+      if (speaking.skipRejected) buttons.get('skip-rejected').hidden = !reviewRejected;
+    }
     statusLine.textContent = speaking && transcription !== true
       ? 'Локальное распознавание речи недоступно. Задание можно пропустить.'
       : supported ? status : 'Запись голоса недоступна в этом браузере.';
@@ -135,6 +145,7 @@ export function mountSenseiVoice(root, {
     transcript = '';
     observation = null;
     reviewTicket = null;
+    reviewRejected = false;
     if (clip) {
       audio.pause();
       audio.removeAttribute('src');
@@ -288,6 +299,7 @@ export function mountSenseiVoice(root, {
     transcript = '';
     observation = null;
     reviewTicket = null;
+    reviewRejected = false;
     status = comparison ? 'Сравниваем записи…' : 'Распознаём запись…';
     error = '';
     comparison?.clear();
@@ -359,6 +371,13 @@ export function mountSenseiVoice(root, {
       discard();
       void startRecording(true);
     } else if (action === 'recognize') void recognize();
+    else if (action === 'reject' && transcript && !reviewRejected) {
+      reviewRejected = true;
+      reviewTicket = null;
+      observation = null;
+      render();
+      rejected.focus();
+    } else if (action === 'skip-rejected' && reviewRejected) speaking.skipRejected();
     else if (action === 'insert' && transcript) {
       observation = null;
       updateObservation(null);
@@ -391,7 +410,8 @@ export function mountSenseiVoice(root, {
   };
 }
 
-export function mountRecoverySpeaking(root, { profileId, request, limits, version, exerciseId, revision, blockId, onConfirm, onStale }) {
+export function mountRecoverySpeaking(root, { profileId, request, limits, version, exerciseId, revision, blockId,
+  onConfirm, onSkipRejected, onStale }) {
   const binding = blockId ? { 'X-Nihongo-Block-Id': blockId } : { 'X-Nihongo-Revision': String(revision) };
   return mountSenseiVoice(root, {
     profileId, limits,
@@ -411,6 +431,7 @@ export function mountRecoverySpeaking(root, { profileId, request, limits, versio
         });
       },
       confirm: onConfirm,
+      skipRejected: onSkipRejected,
       onStale,
     },
   });

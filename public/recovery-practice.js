@@ -1,4 +1,4 @@
-import { createRecoveryPlaybackMeasure, mountRecoveryAudio, recoveryAudioTranscript } from './recovery-audio.js';
+import { createRecoveryPlaybackMeasure, mountRecoveryAudio, recoveryAudioTranscript, recoveryTextPractice } from './recovery-audio.js';
 import { mountRecoverySpeaking } from './sensei-voice.js';
 import { mountAnswerTimer } from './answer-timer.js';
 
@@ -23,8 +23,9 @@ export function mountRecoveryPractice(root, { blockId, showExample, profileId, r
     const prompt = `<h3 id="recovery-practice-focus" tabindex="-1">Новое задание</h3>
       <p class="question-prompt" id="recovery-practice-prompt">${escape(exercise.prompt)}</p>`;
     const skip = `<a class="button outline" href="#/recovery/${encodeURIComponent(view.data.block.skillId)}">Пропустить</a>`;
+    const textPractice = recoveryTextPractice(view.data.textAlternative);
     if (view.data.block.skillId === 'speaking' || exercise.spoken) return `${prompt}${speakingNote}
-      ${view.pending ? '' : `<div class="recovery-speaking"></div><div class="actions">${skip}</div>`}`;
+      ${view.pending ? '' : `<div class="recovery-speaking"></div><div class="actions">${skip}${textPractice}</div>`}`;
     const requiresAudio = view.data.block.skillId === 'listening' || Boolean(exercise.audio);
     let field;
     if (exercise.kind === 'choice') {
@@ -46,7 +47,7 @@ export function mountRecoveryPractice(root, { blockId, showExample, profileId, r
           ${field}
           <div class="actions">
             <button type="submit" class="button primary"${requiresAudio && !view.heard ? ' disabled' : ''}>Проверить ответ</button>
-            ${requiresAudio ? skip : ''}
+            ${requiresAudio ? skip + textPractice : ''}
           </div>
         </fieldset>
       </form>`;

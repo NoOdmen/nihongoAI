@@ -1,4 +1,4 @@
-import { createRecoveryPlaybackMeasure, mountRecoveryAudio, recoveryAudioTranscript } from './recovery-audio.js';
+import { createRecoveryPlaybackMeasure, mountRecoveryAudio, recoveryAudioTranscript, recoveryTextPractice } from './recovery-audio.js';
 import { assessmentDetails } from './answer-assessment.js';
 import { mountRecoverySpeaking } from './sensei-voice.js';
 import { mountAnswerTimer } from './answer-timer.js';
@@ -59,6 +59,7 @@ export function mountRecovery(root, { skillId, preferredLevel, preferredTopic, p
       ${latestTopic ? `<p class="meta" data-recovery-topic>${escape(status(latestTopic))}
         ${bands.length ? ` · верно ${total('correct')} · к разбору ${total('incorrect')} · пропущено ${total('skipped')}` : ''}
         ${total('review') ? ` · нужна сверка ${total('review')}` : ''}
+        ${total('recognition') ? ` · расшифровка отклонена ${total('recognition')}` : ''}
       </p>` : ''}
       ${active ? skill.activeTopic
         ? `<p class="meta" data-recovery-active>Не завершена проверка темы «${escape(skill.activeTopic.title)}» · ${escape(skill.activeTopic.level)}</p>`
@@ -83,7 +84,7 @@ export function mountRecovery(root, { skillId, preferredLevel, preferredTopic, p
     const choices = levels.slice(levels.indexOf(data.coveredLevels[0]));
     const suggested = data.step === 'complete' ? data.nextStartLevel : null;
     const selected = [nextPreferredLevel, suggested, data.requestedLevel].find(level => choices.includes(level)) ?? choices[0];
-    return `${data.target ? targetForm(data.target) : ''}<form class="recovery-start" data-recovery-form="start">
+    return `${data.target ? targetForm(data.target, data.textAlternative) : ''}<form class="recovery-start" data-recovery-form="start">
       <label for="recovery-start-level">Уровень для первого задания</label>
       <select id="recovery-start-level" name="level"${view.pending ? ' disabled' : ''}>
         ${choices.map(level => `<option value="${level}"${level === selected ? ' selected' : ''}>${level}</option>`).join('')}
@@ -92,16 +93,19 @@ export function mountRecovery(root, { skillId, preferredLevel, preferredTopic, p
     </form>`;
   }
 
-  function targetForm(target) {
+  function targetForm(target, textAlternative) {
+    const textPractice = recoveryTextPractice(textAlternative);
     return `<p><strong>Тема «${escape(target.title)}» · ${escape(target.level)}</strong></p>
       ${target.remaining ? `<p class="meta">Новых заданий по теме — ${target.remaining}.</p>
         <form class="recovery-start" data-recovery-form="target">
           <button class="button primary" type="submit"${view.pending ? ' disabled' : ''}>Проверить эту тему</button>
-        </form>` : '<p class="meta">Для проверки этой темы нужны новые независимые задания. Можно открыть общую проверку навыка.</p>'}`;
+        </form>` : '<p class="meta">Для проверки этой темы нужны новые независимые задания. Можно открыть общую проверку навыка.</p>'}
+      ${textPractice ? `<p>${textPractice}</p>` : ''}`;
   }
 
   function questionScreen(data) {
     const { question, progress } = data;
+    const textPractice = recoveryTextPractice(data.textAlternative);
     const prompt = `<p class="meta">${escape(question.level)} · Задание ${progress.answered + 1} из не более чем ${progress.limit}</p>
       ${progress.answered === 0 && data.startLevel !== data.requestedLevel
         ? `<p class="meta">По вашему выбору ${escape(data.requestedLevel)} первая доступная проба — ${escape(data.startLevel)}.</p>` : ''}
@@ -109,7 +113,7 @@ export function mountRecovery(root, { skillId, preferredLevel, preferredTopic, p
       <p class="question-prompt" id="recovery-prompt">${escape(question.prompt)}</p>`;
     if (skillId === 'speaking' || question.spoken) return `${prompt}${speakingNote}
       ${view.pending ? '' : '<div class="recovery-speaking"></div>'}
-      <div class="actions">${actButton('skip', 'Пропустить', 'outline')}</div>`;
+      <div class="actions">${actButton('skip', 'Пропустить', 'outline')}${view.pending ? '' : textPractice}</div>`;
     const requiresAudio = skillId === 'listening' || Boolean(question.audio);
     const options = question.kind === 'choice'
       ? `<fieldset class="choices"><legend class="sr-only">Вариант ответа</legend>${question.options.map(option =>
@@ -127,15 +131,18 @@ export function mountRecovery(root, { skillId, preferredLevel, preferredTopic, p
           <div class="actions">
             <button type="submit" class="button primary"${requiresAudio && !view.heard ? ' disabled' : ''}>Проверить ответ</button>
             ${actButton('skip', 'Пропустить', 'outline')}
+            ${view.pending ? '' : textPractice}
           </div>
         </fieldset>
       </form>`;
   }
 
-  function feedbackScreen({ feedback, question }) {
-    const label = { correct: 'Верно', incorrect: 'Разберём ответ', skipped: 'Задание пропущено', review: 'Нужно сверить' }[feedback.status];
+  function feedbackScreen({ feedback, question, textAlternative }) {
+    const label = feedback.skipReason === 'recognition' ? 'Расшифровка отклонена' :
+      { correct: 'Верно', incorrect: 'Разберём ответ', skipped: 'Задание пропущено', review: 'Нужно сверить' }[feedback.status];
     return `<div class="feedback${feedback.status === 'incorrect' ? ' incorrect' : ''}">
         <p class="feedback-title">${label}</p>
+        ${feedback.skipReason === 'recognition' ? '<p>Задание можно снова пройти в следующей проверке.</p>' : ''}
         ${feedback.status !== 'review' ? assessmentDetails(feedback.assessment, escape) : ''}
         ${skillId === 'speaking' && feedback.status !== 'skipped' ? speakingNote : ''}
         ${feedback.practice ? '<p>Повторная практика.</p>' : ''}
@@ -146,7 +153,8 @@ export function mountRecovery(root, { skillId, preferredLevel, preferredTopic, p
         ${feedback.status !== 'skipped' && feedback.explanation ? `<p>${escape(feedback.explanation)}</p>` : ''}
         ${feedbackSource(feedback.source)}
       </div>
-      <div class="actions">${actButton('advance', 'Продолжить')}</div>`;
+      <div class="actions">${actButton('advance', 'Продолжить')}${feedback.status === 'skipped' && !view.pending
+        ? recoveryTextPractice(textAlternative) : ''}</div>`;
   }
 
   function topics(title, blocks, link = false) {
@@ -197,6 +205,7 @@ export function mountRecovery(root, { skillId, preferredLevel, preferredTopic, p
         <strong>${escape(band.level)}</strong>
         · верно ${band.correct} · к разбору ${band.incorrect} · пропущено ${band.skipped}
         ${band.review ? `· нужна сверка ${band.review}` : ''}
+        ${band.recognition ? `· из них расшифровка отклонена ${band.recognition}` : ''}
         ${band.practiceCorrect || band.practiceIncorrect ? `· повторная практика ${band.practiceCorrect + band.practiceIncorrect}` : ''}
       </li>`).join('')}</ul>` : ''}
       ${reviewAnswers(result)}
@@ -218,9 +227,11 @@ export function mountRecovery(root, { skillId, preferredLevel, preferredTopic, p
 
   function historyEntry(result) {
     const bands = result.checkedBands;
+    const recognition = bands?.reduce((total, band) => total + (band.recognition ?? 0), 0);
     const details = bands?.length ? ' · Диапазоны ' + bands.map(({ level }) => level).join(', ') +
       ' · Пропущено ' + bands.reduce((total, { skipped }) => total + (skipped ?? 0), 0) : '';
-    return `<li>${date(result.completedAt)} · ${escape(status(result) + details)}${reviewAnswers(result)}</li>`;
+    return `<li>${date(result.completedAt)} · ${escape(status(result) + details)}
+      ${recognition ? ` · Расшифровка отклонена ${recognition}` : ''}${reviewAnswers(result)}</li>`;
   }
 
   function skillScreen(data) {
@@ -299,6 +310,7 @@ export function mountRecovery(root, { skillId, preferredLevel, preferredTopic, p
       speaking = mountRecoverySpeaking(voice, {
         profileId, request, limits, version, revision, exerciseId: question.id,
         onConfirm: ticket => void send('speak', { exerciseId: question.id, ticket }),
+        onSkipRejected: () => void send('skip', { exerciseId: question.id, skipReason: 'recognition' }),
         onStale(message) {
           Object.assign(view, { data: null, error: message, heard: false, playbackMeasure: null, draft: '' });
           render('#recovery-error');

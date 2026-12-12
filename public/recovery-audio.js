@@ -33,6 +33,13 @@ export function recoveryAudioTranscript(feedback, audio, escape) {
     ${audio.label ? `<p class="meta recovery-audio-credit">${escape(audio.label)}</p>` : ''}`;
 }
 
+export function recoveryTextPractice(alternative) {
+  const { blockId, skillId } = alternative ?? {};
+  const skill = { reading: 'чтения', writing: 'письма' };
+  if (typeof blockId !== 'string' || !Object.hasOwn(skill, skillId)) return '';
+  return `<a class="text-link" href="#/recovery-practice/${encodeURIComponent(blockId)}">Перейти к практике ${skill[skillId]}</a>`;
+}
+
 export function mountRecoveryAudio(root, audio, { heard: initiallyHeard, onHeard, onPlaybackChange, playbackMeasure }) {
   const lifecycle = new AbortController();
   const current = () => !lifecycle.signal.aborted && root.isConnected;

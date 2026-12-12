@@ -1446,6 +1446,12 @@ function showSavedAnswerAssessment(view) {
   return { ...view, feedback: assessment ? { ...feedback, assessment } : feedback };
 }
 
+function recoveryTextAlternative(topicId, skillId) {
+  const textSkill = skillId === 'speaking' ? 'writing' : skillId === 'listening' ? 'reading' : null;
+  const block = textSkill && topicId && recoveryPractice.byTopicSkill.get(recoveryPracticeKey(topicId, textSkill));
+  return block ? { blockId: block.id, skillId: textSkill } : null;
+}
+
 async function localRecovery(request) {
   const store = progress.recoveryProgress;
   if (!store) throw new RequestError(501, 'Оценка навыков доступна в локальном профиле.');
@@ -1483,7 +1489,7 @@ async function localRecovery(request) {
   let bank = recoveryEditions.get(latest?.version) ?? recoveryBank;
   let state = latest?.state;
   if (saving) {
-    const { requestId, revision, level, action, exerciseId, answer, ticket, topicId, activeAnswerMs, playbackMs } = input;
+    const { requestId, revision, level, action, exerciseId, answer, ticket, topicId, activeAnswerMs, playbackMs, skipReason } = input;
     bank = recoveryEditions.get(input.version);
     if (!bank) throw new RequestError(409, 'Банк заданий обновился. Откройте диагностику ещё раз.');
     const spoken = action === 'speak';
@@ -1494,7 +1500,9 @@ async function localRecovery(request) {
         (action !== 'start' && topicId !== undefined) ||
         (['answer', 'skip', 'speak'].includes(action) && !isCardKey(exerciseId)) ||
         (action === 'answer' && (exercise?.spoken || !isCardText(answer, 240) || !answer.trim())) ||
-        (spoken && (skillId !== 'speaking' || !exercise?.spoken || !isUuid(ticket) || answer !== undefined))) {
+        (spoken && (skillId !== 'speaking' || !exercise?.spoken || !isUuid(ticket) || answer !== undefined)) ||
+        (skipReason !== undefined && (action !== 'skip' || skillId !== 'speaking' || !exercise?.spoken ||
+          skipReason !== 'recognition' || answer !== undefined || ticket !== undefined))) {
       throw new RequestError(400, 'Проверьте действие и ответ.');
     }
     if (!validRecoveryPlaybackMs(playbackMs, activeAnswerMs, answerTimeMode) ||
@@ -1507,6 +1515,7 @@ async function localRecovery(request) {
     const signatureFields = [action, action === 'start' ? level : exerciseId,
       spoken ? ticket : action === 'answer' ? answer : null];
     if (startTopic) signatureFields.push(topicId);
+    if (skipReason) signatureFields.push(skipReason);
     const signature = JSON.stringify(signatureFields);
     let exhausted = false;
     const timing = { activeAnswerMs, answerTimeMode, playbackMs };
@@ -1542,6 +1551,7 @@ async function localRecovery(request) {
     state = outcome.state;
   }
   const view = showSavedAnswerAssessment(recoveryView(bank, state, skillId, previousLevel));
+  const textAlternative = recoveryTextAlternative(view.question?.topicId ?? previewTopic?.id ?? view.targetTopic?.id, skillId);
   if (view.result) {
     const supportingPractice = supportingRecoveryPractice(view.result, bank.topics, recoveryPrerequisites,
       id => store.getLatest(id)?.state.evidence);
@@ -1559,6 +1569,7 @@ async function localRecovery(request) {
   }
   return {
     profileId, version: bank.version, title, ...view, history: store.history(skillId),
+    ...(textAlternative ? { textAlternative } : {}),
     ...(previewTopic ? { target: recoveryTargetPreview(previewTopic, skillId,
       recoveryProbeHistory(store, skillId, saving ? store.getLatest(skillId)?.state : state).reviewedIds) } : {}),
     ...(skillId === 'speaking' ? { voice: voiceAvailability } : {}),
@@ -1639,10 +1650,12 @@ async function localRecoveryPractice(request) {
   const position = pilotSteps.findIndex(item => item.id === block.id);
   const nextBlock = position < 0 ? null : recoveryPractice.blocks.get(pilotSteps[position + 1]?.id);
   const glossary = recoveryGlossary.forBlock(block.id);
+  const textAlternative = recoveryTextAlternative(block.topicId, block.skillId);
   return {
     profileId, block: { ...publicRecoveryPractice(block), ...(glossary.length ? { glossary } : {}) },
     feedback: practiceFeedback(block, latest),
     reviews: store.reviews(block.id, block.version),
+    ...(textAlternative ? { textAlternative } : {}),
     ...(recheck ? { recheck } : {}),
     ...(delayedCheck ? { delayedCheck: { topicId: delayed.topicId,
       requiredSkills: delayed.requiredBlocks.map(({ skillId }) => skillId), ...delayedCheck } } : {}),
