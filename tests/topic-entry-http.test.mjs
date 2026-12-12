@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import test from 'node:test';
 import { launch } from '../scripts/qa-server.mjs';
+import { backupProfile, restoreProfile } from '../lib/backup.mjs';
 import { minnaSequence } from '../lib/minna-sequence.mjs';
 
 const root = resolve(import.meta.dirname, '..');
@@ -12,7 +13,8 @@ const plans = ['study-plan?mode=today&home=1', 'study-plan?mode=today', 'study-p
 
 test('Общий вход с любой темы не засчитывает пропуски и продолжает выбранный навык после рестарта', async t => {
   const dir = await mkdtemp(join(tmpdir(), 'topic-entry-'));
-  let app = await launch(root, dir);
+  const source = join(dir, 'original');
+  let app = await launch(root, source);
   t.after(async () => {
     await app?.stop();
     await rm(dir, { recursive: true, force: true, maxRetries: 3 });
@@ -84,8 +86,11 @@ test('Общий вход с любой темы не засчитывает п�
   const question = await api(path, { action: 'start', profileId, requestId: randomUUID(), skillId, level, topicId,
     attemptContext: view.attemptContext, version: view.startVersion, revision: view.startRevision });
   assert.equal(question.step, 'question');
+  const port = new URL(app.url).port;
   await app.stop();
-  app = await launch(root, dir);
+  await backupProfile(source, join(dir, 'backup'));
+  await restoreProfile(join(dir, 'backup'), join(dir, 'restored'));
+  app = await launch(root, join(dir, 'restored'), port);
   const session = await api('session');
   assert.deepEqual(session.learningEntry, current);
   assert.notEqual(session.attemptContext, attemptContext);

@@ -506,6 +506,9 @@ async function saveLearningEntry(active, selection, focus) {
     active.error = retry ? 'Не удалось подтвердить сохранение. Попробуйте ещё раз.' : error.message;
     focus = retry ? '[data-action="learning-entry-retry"]' : '#learning-entry-error';
     if (error.status === 409) {
+      active.catalogRequest?.abort();
+      active.catalogRequest = null;
+      active.catalog = null;
       active.editing = false;
       active.mode = null;
       active.reload = true;

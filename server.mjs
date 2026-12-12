@@ -964,7 +964,9 @@ function selectedRecoveryStep({ target: { topicId, skillId }, previousLevel }) {
   }
   if (!target.remaining) {
     if (target.availableAt) return unavailable('Следующая проба выбранного навыка откроется после паузы.');
-    if (answer?.status === 'correct') return undefined;
+    if (answer?.status === 'correct') {
+      return unavailable('Доступные пробы выбранного навыка пройдены. Выберите следующую тему или навык.');
+    }
     return unavailable('Для выбранной темы нужны новые самостоятельные задания. Выберите другой навык или диагностику.');
   }
   return { ...scope, kind: 'recovery-check', action: answer ? 'recheck' : 'start',
