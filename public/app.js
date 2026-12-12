@@ -18,7 +18,8 @@ import { mountRecoveryPractice } from './recovery-practice.js';
 import { mountParticlePractice } from './particle-practice.js';
 import { lessonTopics } from './lesson-pronunciation.js';
 import { mountLessonPreparation } from './lesson-preparation.js';
-import { deepLessonHref, mountWishes, practicePanels, requestsTopicId, wishesLink, wishesTopicId } from './wishes.js';
+import { deepLessonHref, mountWishes, practicePanels, wishesLink } from './wishes.js';
+import { practiceTopicByPage } from './practice-topics.js';
 import { mountSenseiCafe } from './sensei-cafe.js';
 import { mountSenseiConversation, syncConversationDraftProfile } from './sensei-conversation.js';
 import { mountSenseiVoice } from './sensei-voice.js';
@@ -618,12 +619,12 @@ function homeStep() {
     : { href: lessonLink(next), label: 'Продолжить маршрут' };
 }
 
-function homeStepButton({ href, label, description, followUp, wishes, requests, preparations, preparationTopicId, practicePage, courseHref }) {
+function homeStepButton({ href, label, description, followUp, plan, preparationTopicId, practicePage, courseHref }) {
   return button(escape(href), `${escape(label)} <span aria-hidden="true">→</span>`) +
     coursePracticeLink(courseHref, escape, 'light-outline') +
     (description ? `<p class="meta">${escape(description)}
       ${followUp ? `<a class="text-link" href="${escape(followUp.href)}">${escape(followUp.label)}</a>` : ''}</p>` : '') +
-    preparationLinks(preparations, [preparationTopicId]) + practicePanels({ wishes, requests }, escape, false, undefined, practicePage);
+    preparationLinks(plan?.preparations, [preparationTopicId]) + practicePanels(plan, escape, false, undefined, practicePage);
 }
 
 function applyHomeProgress(data) {
@@ -687,7 +688,7 @@ async function loadHomeStep(useFallback = false) {
     const routeNotice = isStudyRouteNotice(data.ending);
     const description = routeNotice ? ending.text
       : step?.purpose === 'n4-entry' || step?.level === 'N4' && step.kind === 'recovery-practice' ? step.reason : '';
-    show({ ...action, description, followUp: routeNotice && step ? ending : null, wishes: data.wishes, requests: data.requests, preparations: data.preparations });
+    show({ ...action, description, followUp: routeNotice && step ? ending : null, plan: data });
   } catch {
     // The local route remains available while the recommendation cannot be loaded.
   } finally {
@@ -2064,7 +2065,7 @@ function preparationLinks(items, hiddenTopics = [], budget) {
     }).join('');
 }
 
-function wishesPage(title = 'Желания и цель движения') {
+function wishesPage(title) {
   return `${route.sessionBudget || route.courseHref ? '' : '<a class="text-link back" href="#/recovery">К восстановлению</a>'}
     <header class="page-heading"><h1 tabindex="-1">${escape(title)}</h1></header>
     ${route.courseHref ? `<div class="actions">${coursePracticeLink(route.courseHref, escape)}</div>` : ''}
@@ -2254,11 +2255,11 @@ function readRoute() {
       }
     }
   }
-  if (page === 'wishes' || page === 'requests') {
-    const topicId = page === 'requests' ? requestsTopicId : wishesTopicId;
-    const topic = lessonTopics.get(topicId);
-    const origin = path === '#/' + page && location.hash.length <= 550 ? params.get('origin') : null;
-    return { page, courseHref: deepPracticeCourseOrigin(page, origin, block => topic?.blocks?.includes(block)) };
+  const practiceTopic = practiceTopicByPage(page);
+  if (practiceTopic && path === '#/' + page) {
+    const topic = lessonTopics.get(practiceTopic.topicId);
+    const origin = location.hash.length <= 550 ? params.get('origin') : null;
+    return { page, practiceTopic, courseHref: deepPracticeCourseOrigin(page, origin, block => topic?.blocks?.includes(block)) };
   }
   if (['progress', 'plan', 'today', 'review', 'cards', 'sensei', 'particle-practice'].includes(page)) return { page };
   return { page: 'home' };
@@ -2344,8 +2345,9 @@ function render(focus = true) {
   readingSelection = null;
   if (route.page === 'offline') offline.revealed = null;
   route = readRoute();
-  const { page, lesson, batch } = route;
-  if (offline.profileId && ['lesson', 'diagnostic', 'review', 'foundations', 'transfers', 'recovery', 'recovery-practice', 'particle-practice', 'wishes', 'requests'].includes(page)) {
+  const { page, lesson, batch, practiceTopic } = route;
+  if (offline.profileId && (practiceTopic ||
+      ['lesson', 'diagnostic', 'review', 'foundations', 'transfers', 'recovery', 'recovery-practice', 'particle-practice'].includes(page))) {
     const budget = readSenseiBudget(new URLSearchParams(location.hash.split('?')[1]), 'session');
     if (budget.duration !== null && budget.remaining !== null) route.sessionBudget = budget;
   }
@@ -2362,8 +2364,7 @@ function render(focus = true) {
     'library-course-materials': coveragePage,
     'personal-lessons': personalLessonsPage, 'personal-lessons-offline': offlinePersonalLessonsPage,
     foundations: foundationsPage, transfers: foundationsPage, recovery: recoveryPage, 'recovery-practice': recoveryPracticePage,
-    'particle-practice': particlePracticePage, wishes: () => wishesPage(),
-    requests: () => wishesPage('Просьбы, предложение помощи и действия сейчас'), 'lesson-preparation': preparationPage,
+    'particle-practice': particlePracticePage, 'lesson-preparation': preparationPage,
     phonetics: phoneticsPage, sensei: senseiPage, 'sensei-repair': senseiRepairPage, 'sensei-session': senseiSessionPage };
   const hasGuidedMistakes = Object.values(state?.guide ?? {}).some(guide => guide.mistakes?.length);
   const exercises = page === 'review' ? !route.guidedReview && (!batch || batch.kind === 'errors') &&
@@ -2415,7 +2416,7 @@ function render(focus = true) {
   } : null;
   if (coverageView) lastCoverageLevel = coverageView.level;
   updateNav();
-  main.innerHTML = senseiSessionBack(route.sessionBudget) + pages[page](lesson);
+  main.innerHTML = senseiSessionBack(route.sessionBudget) + (practiceTopic ? wishesPage(practiceTopic.title) : pages[page](lesson));
   studyFocus.sync(page);
   if (round) renderPractice();
   if (route.guided) {
@@ -2551,8 +2552,8 @@ function render(focus = true) {
       sessionContext: () => attemptContext, refreshSession: loadAppSession,
     });
   }
-  if (page === 'wishes' || page === 'requests') {
-    const topicId = page === 'requests' ? requestsTopicId : wishesTopicId;
+  if (practiceTopic) {
+    const { topicId } = practiceTopic;
     const budget = sessionBudget && senseiBalance(sessionProfile, sessionBudget);
     const topic = lessonTopics.get(topicId);
     closeWishes = mountWishes(main.querySelector('#wishes'), {

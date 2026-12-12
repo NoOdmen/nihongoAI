@@ -12,8 +12,7 @@ import { createLessonPreparation } from './lib/lesson-preparation.mjs';
 import { hasRecoveryWorkBeforePreparation, withCoursePreparation } from './lib/course-preparation.mjs';
 import { withCoursePractice } from './lib/course-practice.mjs';
 import { preparationOrigin } from './public/sensei-session.js';
-import { advanceWishes, initialWishes, wishesTopic, wishesVersion, wishesView,
-  advanceRequests, hasFreshFinal, initialRequests, requestsTopic, requestsVersion, requestsView } from './lib/wishes.mjs';
+import { hasFreshFinal } from './lib/wishes.mjs';
 import { applyRecoveryAction, publicRecoverySummary, recoveryKanaQuestionRevealId,
   recoveryProbeEligibility, recoveryView, selectRecoveryKanaFollowUp } from './lib/recovery-flow.mjs';
 import { gradeRecoveryPractice, publicRecoveryPractice, recoveryPracticeKey } from './lib/recovery-practice.mjs';
@@ -73,19 +72,15 @@ const build = readBuildIdentity(import.meta.dirname);
 if (build && build.version !== version) throw new Error('Версия манифеста сборки не совпадает с package.json.');
 const {
   course, assessmentSources, coverage, libraryGrammar, libraryReadingPractice, publishedCoverage,
-  recoveryBank, recoveryEditions, recoveryPractice, recoveryVariants, recoveryPrerequisites, recoveryAudioAssets, wishes, requests, lessonSound,
+  recoveryBank, recoveryEditions, recoveryPractice, recoveryVariants, recoveryPrerequisites, recoveryAudioAssets,
+  practices: deepLessons, practiceAudioAssets, lessonSound,
   recoveryTransfers, senseiCafe, senseiListening, senseiDictation, listeningTranslations,
   senseiComprehension, senseiRetell, senseiColloquial, senseiNoise, senseiConversation, senseiMeeting,
   conversationVoices, clarificationAudio, phraseParts, phonetics, senseiPronunciation, foundations, foundationsRoute,
   transferCourse, lessonRoutes, courseGlossary, courseKanjiGlossary, glossaryAudio, glossaryAccent,
   recoveryGlossary, glossaryRelations,
 } = loadLearningContent(import.meta.dirname);
-const deepLessons = new Map([
-  [wishesTopic, { page: 'wishes', version: wishesVersion, initial: initialWishes, advance: advanceWishes,
-    view: wishesView, bank: wishes.bank, reminder: 'Вспомните, как сказать о желаниях и цели движения в новой ситуации.' }],
-  [requestsTopic, { page: 'requests', version: requestsVersion, initial: initialRequests, advance: advanceRequests,
-    view: requestsView, bank: requests.bank, reminder: 'Потренируйтесь просить о помощи, предлагать её и описывать происходящее.' }],
-]);
+const practicePaths = new Map(Array.from(deepLessons, ([id, engine]) => ['/api/' + engine.page, id]));
 const coverageTopicsByLevel = coverageTopicSkills(coverage);
 const orderedTopics = orderCourseTopics(recoveryBank.topics.values());
 const coursePositions = minnaCoursePositions();
@@ -226,6 +221,7 @@ const staticFiles = new Map([
   ['/app.js', ['app.js', 'text/javascript; charset=utf-8']],
   ['/tutor-hybrid.js', ['tutor-hybrid.js', 'text/javascript; charset=utf-8']],
   ['/particle-practice.js', ['particle-practice.js', 'text/javascript; charset=utf-8']],
+  ['/practice-topics.js', ['practice-topics.js', 'text/javascript; charset=utf-8']],
   ['/wishes.js', ['wishes.js', 'text/javascript; charset=utf-8']],
   ['/card-format.js', ['card-format.js', 'text/javascript; charset=utf-8']],
   ['/card-collection-view.js', ['card-collection-view.js', 'text/javascript; charset=utf-8']],
@@ -263,7 +259,7 @@ for (const [file, body] of [...senseiListening.assets, ...senseiDictation.assets
   ...senseiNoise.assets,
   ...senseiConversation.assets,
   ...conversationVoices.assets, ...senseiMeeting.assets, ...clarificationAudio.assets, ...phraseParts.assets,
-  ...recoveryAudioAssets, ...glossaryAudio.assets, ...wishes.assets, ...requests.assets, ...lessonSound.assets]) {
+  ...recoveryAudioAssets, ...glossaryAudio.assets, ...practiceAudioAssets, ...lessonSound.assets]) {
   staticFiles.set('/audio/' + file, { type: 'audio/mpeg', body });
 }
 for (const [file, body] of [...phonetics.assets, ...senseiPronunciation.assets]) {
@@ -3563,8 +3559,8 @@ const server = createServer(async (request, response) => {
       json(response, 200, await localRecovery(request));
     } else if ((method === 'GET' || method === 'POST') && path === '/api/lesson-preparation') {
       json(response, 200, await localLessonPreparation(request));
-    } else if ((method === 'GET' || method === 'POST') && (path === '/api/wishes' || path === '/api/requests')) {
-      json(response, 200, await localWishes(request, path === '/api/wishes' ? wishesTopic : requestsTopic));
+    } else if ((method === 'GET' || method === 'POST') && practicePaths.has(path)) {
+      json(response, 200, await localWishes(request, practicePaths.get(path)));
     } else if ((method === 'GET' || method === 'POST') && path === '/api/particle-practice') {
       json(response, 200, await localParticlePractice(request));
     } else if (method === 'POST' && path === '/api/recovery/speaking-preview') {

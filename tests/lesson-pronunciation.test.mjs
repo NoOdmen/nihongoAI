@@ -5,12 +5,11 @@ import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { loadLearningContent } from '../lib/learning-content.mjs';
 import { lessonSpeechPlan, loadLessonSound } from '../lib/lesson-pronunciation.mjs';
-import { requestsExplanations, wishesExplanations } from '../lib/wishes.mjs';
-const help = { ...wishesExplanations, ...requestsExplanations };
 
 const root = resolve(import.meta.dirname, '..');
 const dir = join(root, 'knowledge');
-const context = { ...loadLearningContent(root), help };
+const context = loadLearningContent(root);
+const { help } = context;
 const { course, lessonRoutes, recoveryPractice, lessonSound, sourceRegistry, glossaryAudio } = context;
 const js = name => readFileSync(join(root, 'public', name + '.js'), 'utf8');
 const moduleUrl = source => 'data:text/javascript;base64,' + Buffer.from(source).toString('base64');
@@ -108,10 +107,11 @@ test('Примеры в карточках и библиотеке не повт
   assert.deepEqual([...lessonWords.values()].map(cards => cards.length), [12, 15, 15, 15, 15, 15, 15]);
   const checks = [
     ...[...context.recoveryBank.questions.values()].filter(item => lessonWords.has(item.topicId)),
-    ...[...context.wishes.bank.values(), ...context.requests.bank.values()].filter(item => ['final', 'delayed'].includes(item.section)),
+    ...[...context.practices.values()].flatMap(({ bank }) => [...bank.values()])
+      .filter(item => ['final', 'delayed'].includes(item.section)),
     ...Array.from(lessonWords.keys(), topic => context.recoveryTransfers.byTopic.get(topic).exercise),
   ];
-  assert.equal(checks.length, 211);
+  assert.equal(checks.length, 301);
   for (const item of checks) {
     for (const text of [item.ja, item.prompt, item.audio?.transcript, ...item.answers].filter(Boolean)) {
       for (const piece of [text, ...text.split(/[。！？\n]/u)]) {

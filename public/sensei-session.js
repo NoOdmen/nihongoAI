@@ -1,3 +1,5 @@
+import { practiceTopicByPage, practiceTopics } from './practice-topics.js';
+
 const endpoint = 'sensei-session';
 const availableDurations = [5, 10, 20, 30, 60, 90, 120];
 const idPattern = /^[a-z0-9][a-z0-9-]*$/u;
@@ -9,10 +11,6 @@ const receiptFallback = new Map();
 const preparationLabels = {
   words: { start: 'Изучить слова', resume: 'Продолжить изучение слов' },
   kanji: { start: 'Изучить кандзи', resume: 'Продолжить изучение кандзи' },
-};
-const deepPracticeLessons = {
-  wishes: { topicId: 'n5-wishes-and-purpose', level: 'N5', block: 'practice-n5-wishes' },
-  requests: { topicId: 'n4-requests-help-and-actions', level: 'N4', block: 'practice-n4-minna-14' },
 };
 const deepPracticeLabels = {
   start: 'Открыть углублённую практику', resume: 'Продолжить практику по теме', test: 'К итоговой проверке',
@@ -72,7 +70,7 @@ export function senseiSessionHref(budget) {
 export function preparationOrigin(value, acceptsBlock, budget, practicePage) {
   if (typeof value !== 'string' || value.length > 550) return null;
   const [path, query] = value.split('?');
-  if (Object.hasOwn(deepPracticeLessons, practicePage) && path === '#/' + practicePage) {
+  if (practiceTopicByPage(practicePage) && path === '#/' + practicePage) {
     const params = new URLSearchParams(query);
     const source = { ...(budget ?? readSenseiBudget(params, 'session')), step: undefined };
     const courseHref = deepPracticeCourseOrigin(practicePage, params.get('origin'), acceptsBlock, source);
@@ -89,10 +87,10 @@ export function preparationOrigin(value, acceptsBlock, budget, practicePage) {
 }
 
 export function deepPracticeCourseOrigin(page, value, acceptsBlock, budget) {
-  if (!Object.hasOwn(deepPracticeLessons, page)) return null;
-  const { block } = deepPracticeLessons[page];
+  const practice = practiceTopicByPage(page);
+  if (!practice) return null;
   const origin = preparationOrigin(value, id =>
-    courseTextSkills.some(skill => id === block + '-' + skill) && acceptsBlock(id), budget);
+    courseTextSkills.some(skill => id === practice.blockPrefix + '-' + skill) && acceptsBlock(id), budget);
   if (!origin) return null;
   const params = new URLSearchParams(origin.split('?')[1]);
   return params.get('from') === 'course' && !params.has('purpose') && !params.has('view') ? origin : null;
@@ -202,10 +200,10 @@ export function studyStep(step, course, budget) {
     const origin = link(path + (inCourse ? '?from=course' : ''), purpose === 'n4-entry' ? 'Начать N4'
       : inCourse ? 'Продолжить курс' : action === 'variation' ? 'Дополнительное упражнение' : 'Открыть практику');
     const page = practice?.page;
-    const pilot = Object.hasOwn(deepPracticeLessons, page) ? deepPracticeLessons[page] : null;
+    const topic = practiceTopicByPage(page);
     const validPhase = Object.hasOwn(deepPracticeActions, practice?.phase) && deepPracticeActions[practice.phase].includes(practice.action);
-    if (action === 'course' && !step.selected && !purpose && !preparation && pilot && pilot.topicId === topicId &&
-        level === pilot.level && courseTextSkills.includes(skillId) && blockId === pilot.block + '-' + skillId && validPhase) {
+    if (action === 'course' && !step.selected && !purpose && !preparation && topic && topic.topicId === topicId &&
+        level === topic.level && courseTextSkills.includes(skillId) && blockId === topic.blockPrefix + '-' + skillId && validPhase) {
       return { href: deepPracticeHref(page, origin.href, budget), label: deepPracticeLabels[practice.action],
         practicePage: page, courseHref: origin.href };
     }
@@ -287,7 +285,8 @@ function validatePlan(data, budget, course) {
   const suggested = nextRecovery && hasText(nextRecovery.title) ? studyStep(nextRecovery, course) : null;
   return { duration, minutes, steps, ending, nextAt, review, heavyQueue, nextTitle,
     ...((suggested?.preparationTopicId || suggested?.practicePage) && { nextRecovery }),
-    preparations: data.preparations, wishes: data.wishes, requests: data.requests,
+    preparations: data.preparations,
+    ...Object.fromEntries(practiceTopics.map(({ page }) => [page, data[page]])),
     ...(data.optionalContrast?.kind === 'particle-practice' && {
       optionalContrast: { waiting: data.optionalContrast.waiting === true },
     }),

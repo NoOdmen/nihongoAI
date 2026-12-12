@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { join, resolve } from 'node:path';
-import { loadWishes, loadRequests } from '../lib/wishes-bank.mjs';
+import { loadWishes, loadRequests, loadPractices } from '../lib/wishes-bank.mjs';
 import { loadSourceRegistry } from '../lib/source-registry.mjs';
 import { advanceWishes, wishesView, advanceRequests, requestsView, hasFreshFinal } from '../lib/wishes.mjs';
 
@@ -15,6 +15,8 @@ const { bank } = wishes;
 for (const [label, { bank, assets }, advance, present] of [
   ['I/2 13', wishes, advanceWishes, wishesView],
   ['I/2 14', requests, advanceRequests, requestsView],
+  ...[...load(loadPractices).values()].filter(engine => !['wishes', 'requests'].includes(engine.page))
+    .map(engine => [engine.page, engine, engine.advance, engine.view]),
 ]) {
   function learner() {
     let state;

@@ -8,7 +8,7 @@ import { launch } from '../scripts/qa-server.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 function forEachPractice(label, scenario) {
-  for (const endpoint of ['wishes', 'requests']) {
+  for (const endpoint of ['wishes', 'requests', 'permission', 'sequence', 'obligations']) {
     test(endpoint + ' · ' + label, t => scenario(t, endpoint));
   }
 }

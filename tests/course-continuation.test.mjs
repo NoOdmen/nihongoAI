@@ -26,6 +26,11 @@ const registry = loadSourceRegistry(join(knowledge, 'sources.json'));
 const coverage = loadCourseCoverage(join(knowledge, 'coverage.json'), course, verifyCourseAssessment(course, registry));
 const { current: bank, practice } = loadRecoveryEditions(knowledge, coverage, registry);
 const checks = loadRecoveryTransfers(knowledge, registry, bank, practice).byTopic;
+const practicePages = new Map([
+  ['n5-wishes-and-purpose', 'wishes'], ['n4-requests-help-and-actions', 'requests'],
+  ['n4-permission-and-state', 'permission'], ['n4-sequences-and-descriptions', 'sequence'],
+  ['n4-negative-requests-and-obligations', 'obligations'],
+]);
 const wishesTopic = 'n5-wishes-and-purpose';
 const obligationsTopic = 'n4-negative-requests-and-obligations';
 
@@ -177,8 +182,7 @@ test('После вводного курса план следует Minna до 
     assert.equal(entry.step, 'study');
     assert.deepEqual(await todayStep(), step);
 
-    const practice = new Map([['n5-wishes-and-purpose', 'wishes'], ['n4-requests-help-and-actions', 'requests']]);
-    const page = practice.get(grammar.topicId);
+    const page = practicePages.get(grammar.topicId);
     const words = await preparationAction(entry, 'next', page ? '#/' + page + '?session=20&remaining=7' : origin);
     assert.equal(words.phase, 'words');
     const wordsStep = await todayStep();
@@ -523,6 +527,9 @@ test('После вводного курса план следует Minna до 
         assert.equal(studyStep(kept, course).href, origin);
         assert.deepEqual((await request('recovery-practice?block=' + block.id)).feedback, attempted.feedback);
         assert.deepEqual(await preparationView(topicId), savedPreparation);
+      }
+      if (block.skillId === 'reading' && practicePages.has(topicId)) {
+        await completePractice(practicePages.get(topicId), offered);
       }
       await solveN4(block.id);
     }

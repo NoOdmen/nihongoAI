@@ -1,13 +1,7 @@
 import { lessonText, lessonVocabulary } from './lesson-sound.js';
+import { practiceTopicById, practiceTopics } from './practice-topics.js';
 import { nextStudyDate, readSenseiBudget, senseiSessionHref, withSenseiBudget } from './sensei-session.js';
 
-export const wishesTopicId = 'n5-wishes-and-purpose';
-export const requestsTopicId = 'n4-requests-help-and-actions';
-const lessons = new Map([
-  [wishesTopicId, { page: 'wishes', level: 'N5', version: 'wishes-v1' }],
-  [requestsTopicId, { page: 'requests', level: 'N4', version: 'requests-v1' }],
-]);
-export const deepLessonHref = topicId => lessons.has(topicId) ? '#/' + lessons.get(topicId).page : undefined;
 const steps = ['intro', 'question', 'feedback', 'summary'];
 const labels = {
   start: 'Начать', answer: 'Проверить', reveal: 'Сравнить с образцом', next: 'Дальше',
@@ -27,21 +21,29 @@ const feedbackLabels = {
   correct: 'Верно', incorrect: 'Разберём ответ', review: 'Нужно сверить ответ',
   self: 'Образец для самопроверки', skipped: 'Задание пропущено',
 };
-const listeningPath = /^\/audio\/(?:requests|wishes)-listening-[a-z0-9-]+\.mp3$/u;
+const listeningPath = /^\/audio\/[a-z]+-listening-[a-z0-9-]+\.mp3$/u;
+const inAssessment = question => ['final', 'delayed'].includes(question?.section);
+const allowedAction = (action, question) => Object.hasOwn(labels, action) &&
+  (!inAssessment(question) || ['answer', 'skip'].includes(action));
 const changed = 'Занятие обновилось. Проверьте текущий шаг перед ответом.';
 const japaneseLang = value => /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(value) &&
   !/\p{Script=Cyrillic}/u.test(value) ? ' lang="ja"' : '';
 
-export function wishesLink(style = 'outline', topicId = wishesTopicId, sessionReturn) {
-  const wishesHref = deepLessonHref(topicId);
-  if (!wishesHref) return '';
+export function deepLessonHref(topicId, sessionReturn) {
+  const topic = practiceTopicById(topicId);
+  if (!topic) return undefined;
+  const href = '#/' + topic.page;
   const budget = sessionReturn && readSenseiBudget(new URLSearchParams(sessionReturn().split('?')[1]));
-  const href = budget ? withSenseiBudget(wishesHref, budget) : wishesHref;
-  return `<a class="button ${style}" href="${href.replaceAll('&', '&amp;')}">Углублённая практика по теме</a>`;
+  return budget ? withSenseiBudget(href, budget) : href;
+}
+
+export function wishesLink(style, topicId, sessionReturn) {
+  const href = deepLessonHref(topicId, sessionReturn);
+  return href ? `<a class="button ${style}" href="${href.replaceAll('&', '&amp;')}">Углублённая практика по теме</a>` : '';
 }
 
 export function practicePanels(data, escape, pendingOnly = false, budget, hiddenPage) {
-  return [...lessons.values()].map(({ page }) => {
+  return practiceTopics.map(({ page }) => {
     const plan = data?.[page];
     if (page === hiddenPage && plan?.action !== 'delayed') return '';
     if (pendingOnly && !['resume', 'delayed'].includes(plan?.action)) return '';
@@ -68,14 +70,15 @@ function validView(data, version) {
     ['unique', 'answered', 'independent', 'correct', 'total'].every(key => Number.isSafeInteger(stats?.[key]) && stats[key] >= 0) &&
     typeof stats.passed === 'boolean' && typeof stats.mastered === 'boolean' &&
     (data.step !== 'question' || question) &&
+    (!inAssessment(question) || data.step === 'question') &&
     (!question || typeof question.id === 'string' && typeof question.prompt === 'string' &&
       ['choice', 'input', 'speak'].includes(question.kind) &&
       (question.kind !== 'choice' || Array.isArray(question.options) && question.options.every(option => typeof option === 'string'))) &&
     (data.step !== 'feedback' || Object.hasOwn(feedbackLabels, data.feedback?.status));
 }
 
-export function mountWishes(root, { profileId, sessionContext, refreshSession, request, escape, budget, preparationReturn, topicId = wishesTopicId }) {
-  const { page, version, level } = lessons.get(topicId);
+export function mountWishes(root, { profileId, sessionContext, refreshSession, request, escape, budget, preparationReturn, topicId }) {
+  const { page, version, level } = practiceTopicById(topicId);
   const related = href => budget ? withSenseiBudget(href, { ...budget, step: undefined }) : href;
   const reading = related('#/recovery/reading?level=' + level + '&topic=' + topicId);
   const lifetime = new AbortController();
@@ -121,7 +124,7 @@ export function mountWishes(root, { profileId, sessionContext, refreshSession, r
 
   function audioError() {
     return `<p>Запись недоступна.${view.actions.includes('skip') ? ' Этот вопрос можно пропустить.' : ''}
-      <a class="text-link" href="${escape(reading)}">Перейти к чтению по теме</a></p>`;
+      ${inAssessment(view.question) ? '' : `<a class="text-link" href="${escape(reading)}">Перейти к чтению по теме</a>`}</p>`;
   }
 
   function answerFields({ kind, options }) {
@@ -194,7 +197,8 @@ export function mountWishes(root, { profileId, sessionContext, refreshSession, r
     const section = Object.hasOwn(sections, question?.section) ? sections[question.section] : 'Задание';
     const heading = { intro: 'Перед началом', question: section, feedback: 'Разбор ответа', summary: 'Итоги практики' };
     const header = view ? `<h2 tabindex="-1">${heading[step]}</h2><p>${escape(description)}</p>` : '';
-    const actionList = actions.filter(action => Object.hasOwn(labels, action));
+    const assessment = inAssessment(question);
+    const actionList = actions.filter(action => allowedAction(action, question));
     const hasAnswer = step === 'question' && question.kind !== 'speak' && actionList.includes('answer');
     const buttons = actionButtons(hasAnswer ? actionList : actionList.filter(action => action !== 'answer'),
       question?.skillId === 'listening' || question?.section === 'listening' || Boolean(question?.audio));
@@ -204,7 +208,7 @@ export function mountWishes(root, { profileId, sessionContext, refreshSession, r
       ${question && ['question', 'feedback'].includes(step) ? questionContent(question) : ''}
       ${step === 'feedback' ? feedbackContent(feedback) : ''}
       ${step === 'summary' ? summary(view) : ''}
-      ${help && !['final', 'delayed'].includes(question?.section) && ['question', 'feedback'].includes(step) ? helpContent(help) : ''}
+      ${help && !assessment && ['question', 'feedback'].includes(step) ? helpContent(help) : ''}
       ${serverNotice ? `<p class="meta">${escape(serverNotice)}</p>` : ''}
       ${hasAnswer ? `<form data-wishes-answer aria-describedby="wishes-prompt">${answerFields(question)}${buttons}</form>` : buttons}
       ${step === 'summary' ? corrections(view.corrections) : ''}
@@ -293,7 +297,7 @@ export function mountWishes(root, { profileId, sessionContext, refreshSession, r
   }
 
   async function send(action, answer) {
-    if (!current() || busy || !view || !pending && !view.actions.includes(action)) return;
+    if (!current() || busy || !view || !pending && (!view.actions.includes(action) || !allowedAction(action, view.question))) return;
     if (loadedSessionContext !== sessionContext()) {
       view = pending = undefined;
       draft = '';

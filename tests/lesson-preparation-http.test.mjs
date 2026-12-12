@@ -338,6 +338,17 @@ test('Практика урока 14 хранит подготовку стар�
   assert.equal(intro14.stats.total, 117);
   assert.notEqual(intro13.attemptContext, intro14.attemptContext);
   const begin = wishesCommand(intro14, 'start');
+  const obligations = '/api/obligations';
+  const intro17 = await server.ok(obligations);
+  assert.equal(intro17.profileId, intro14.profileId);
+  assert.equal(intro17.revision, intro14.revision);
+  for (const version of [intro14.version, intro17.version]) {
+    const rejected = await server.request(obligations, { ...begin, version });
+    assert.equal(rejected.status, 409);
+    assert.equal(rejected.data.code, 'stale_session');
+  }
+  assert.deepEqual(await server.ok(path), intro14);
+  assert.deepEqual(await server.ok(obligations), intro17);
   assert.equal((await server.request(wishes, begin)).status, 409);
   assert.equal((await server.request(path, { ...begin, attemptContext: intro13.attemptContext })).status, 409);
   const preparation14 = await take(server, await server.view(lesson14), 'next');
