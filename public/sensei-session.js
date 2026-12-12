@@ -150,7 +150,7 @@ export function studyStep(step, course) {
     const scope = idPattern.test(topicId ?? '') && /^N[1-5]$/u.test(level ?? '')
       ? '?' + new URLSearchParams({ level, topic: topicId, ...(purpose === 'n4-entry' ? { purpose } : {}) }) : '';
     const label = action === 'resume' ? 'Продолжить проверку' :
-      purpose === 'n4-entry' ? 'Проверить основу N5' :
+      purpose === 'n4-entry' ? 'Пройти входную пробу' :
         action === 'recheck' ? 'Проверить тему' : 'Открыть проверку навыка';
     return { href: '#/recovery/' + skillId + scope, label };
   }

@@ -11,7 +11,7 @@ import { applyRecoveryAction, publicRecoverySummary, recoveryKanaQuestionRevealI
   recoveryProbeEligibility, recoveryView, selectRecoveryKanaFollowUp } from './lib/recovery-flow.mjs';
 import { gradeRecoveryPractice, publicRecoveryPractice, recoveryPracticeKey } from './lib/recovery-practice.mjs';
 import { nextRecoveryPracticeVariant } from './lib/recovery-practice-variants.mjs';
-import { coursePracticeRoute, isN4EntryProbe, isN4EntryScope, n4EntryPrerequisite, n4EntryPurpose,
+import { coursePracticeRoute, isN4EntryProbe, isN4EntryScope, n4EntryPurpose,
   selectCourseContinuation, selectN4EntryCheck, selectRecoveryNextStep } from './lib/recovery-next-step.mjs';
 import { publicRecoveryTransfer } from './lib/recovery-transfer.mjs';
 import { confirmsTopic, recentTopicProbes, supportingRecoveryPractice } from './lib/recovery-prerequisites.mjs';
@@ -56,7 +56,7 @@ import { buildStudyPlan, senseiSessionDurations, studyDurations } from './lib/st
 import { createSimulatedTutorProvider, createTutor } from './lib/tutor.mjs';
 import { createTutorShadow } from './lib/tutor-shadow.mjs';
 import { createHybridTutor } from './lib/tutor-hybrid.mjs';
-import { orderCourseTopics } from './lib/minna-sequence.mjs';
+import { orderCourseTopics, requiredCourseTopics } from './lib/minna-sequence.mjs';
 
 const publicDir = join(import.meta.dirname, 'public');
 const { version } = JSON.parse(readFileSync(join(import.meta.dirname, 'package.json'), 'utf8'));
@@ -71,6 +71,7 @@ const {
 } = loadLearningContent(import.meta.dirname);
 const coverageTopicsByLevel = coverageTopicSkills(coverage);
 const orderedTopics = orderCourseTopics(recoveryBank.topics.values());
+const requiredTopics = requiredCourseTopics(orderedTopics);
 const senseiListeningBanks = {
   choice: senseiListening, dictation: senseiDictation, comprehension: senseiComprehension,
   retell: senseiRetell, colloquial: senseiColloquial, noise: senseiNoise,
@@ -820,21 +821,22 @@ function activeRecoveryCourseStep(state, entry, writtenOnly = false) {
   const practice = progress.recoveryPracticeProgress;
   if (!practice) return undefined;
   const courseStep = (level, options) => selectCourseContinuation({
-    topics: orderedTopics, level, completed: state.completed, ...options,
+    topics: requiredTopics, level, completed: state.completed, ...options,
     getRoute: topic => recoveryCourseRoute(topic, writtenOnly), blocks: recoveryPractice.blocks,
     passed: practice.passed, latest: block => practice.latest(block.id, block.version),
   });
   const continuation = courseStep('N4', { attemptRevision: block => practice.revision(block.id, block.version) });
-  const afterN5 = entry?.path === 'beginner' && course.lessons.every(lesson => state.completed.includes(lesson.id));
-  const n5 = !continuation && afterN5 && courseStep('N5');
+  const automatic = entry?.path === 'beginner' && !remainingBeginnerFoundations(entry, state);
+  const n5 = !continuation && automatic && courseStep('N5');
   if (n5 || writtenOnly) return continuation || n5 || undefined;
-  if (!continuation && !afterN5) return undefined;
+  if (!continuation && !automatic) return undefined;
   const check = currentN4EntryCheck();
   const confirmed = check?.kind === 'entry-check-confirmed';
-  const n4 = continuation ?? (confirmed && courseStep('N4', { confirmedPrerequisites: [n4EntryPrerequisite] }));
+  const n4 = continuation ?? (confirmed && courseStep('N4'));
   if (n4) {
-    const basis = confirmed ? 'Основа N5 подтверждена.' : 'Выбранная тема N4. Основа N5 ожидает подтверждения.';
-    const entering = !continuation && recoveryBank.topics.get(n4.topicId)?.prerequisites.includes(n4EntryPrerequisite);
+    const basis = confirmed ? 'Пройдены входные пробы чтения, аудирования и письма.' :
+      'Выбранная тема N4. Входные пробы ещё не завершены.';
+    const entering = !continuation && requiredTopics.find(topic => topic.level === 'N4')?.id === n4.topicId;
     return { ...n4, ...(entering ? { purpose: n4EntryPurpose } : {}), reason: basis + ' ' + n4.reason };
   }
   return confirmed ? undefined : check;
