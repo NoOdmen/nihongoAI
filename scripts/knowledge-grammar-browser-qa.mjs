@@ -34,6 +34,17 @@ const digest = value => createHash('sha256').update(value).digest('hex');
 const button = (page, name) => page.getByRole('button', { name, exact: true });
 const grammar = scope => scope.locator('.library-grammar');
 const preparation = scope => scope.locator('[data-library-reading-guide]');
+const selectionButton = scope => button(scope, 'Пояснить выделение');
+const selectionStatus = scope => scope.locator('[data-library-grammar-selection-status]');
+const grammarHeading = scope => grammar(scope).locator('[data-library-grammar-note="synthetic-library-5"] [data-library-grammar-heading]');
+const selectText = (scope, mode) => scope.locator('[data-glossary-text]').evaluate((fragment, mode) => {
+  const range = document.createRange();
+  range.selectNodeContents(fragment);
+  if (mode === 'ending') range.setStart(fragment.lastChild, 0);
+  const selection = document.getSelection();
+  selection.removeAllRanges();
+  selection.addRange(range);
+}, mode);
 const read = async file => JSON.parse(await readFile(join(build, 'knowledge', file), 'utf8'));
 const write = (file, value) => writeFile(join(build, 'knowledge', file), JSON.stringify(value));
 let server, browser, store;
@@ -80,6 +91,8 @@ try {
   const notes = [5, 2].map(paragraph => ({ id: 'synthetic-library-' + paragraph, sourceSha256, paragraph, fragmentSha256,
     topicId, title, explanation: 'После この назови предмет.', example: { ja: 'この花は黄色いです。', ru: 'Этот цветок жёлтый.' } }));
   notes[0].readingGuide = readingGuide;
+  const selectionRange = { start: 0, end: 2 };
+  notes[0].selectionRange = selectionRange;
   notes.push({ id: 'synthetic-library-7', sourceSha256, paragraph: 7, fragmentSha256: digest(prohibitionText),
     topicId: prohibitionTopic, title: prohibitionTitle, explanation: 'Чтобы сообщить о запрете, поставь て-форму перед はいけません.',
     example: { ja: 'ここで泳いではいけません。', ru: 'Здесь нельзя плавать.' } });
@@ -221,6 +234,7 @@ try {
   await grammar(first).locator('summary').press('Enter');
   await grammar(first).getByText(title, { exact: true }).waitFor();
   assert.equal(await grammar(fragments.nth(1)).count(), 0);
+  assert.equal(await selectionButton(fragments.nth(1)).count(), 0);
   assert.equal(await first.locator('.library-fragment-text').evaluate(element => {
     const copy = element.cloneNode(true);
     copy.querySelectorAll('rt').forEach(reading => reading.remove());
@@ -235,9 +249,23 @@ try {
   await page.goto(materialHref);
   await button(first, 'Адаптация').press('Enter');
   assert.equal(await grammar(first).count(), 0);
+  assert.equal(await selectionButton(first).count(), 0);
   await button(first, 'Сравнить версии').press('Enter');
   const original = first.locator('[data-library-edition-panel="original"]');
   const adapted = first.locator('[data-library-edition-panel="adaptation"]');
+  await selectionButton(original).press('Enter');
+  await selectionStatus(original).getByText('Сначала выделите текст в оригинале.', { exact: true }).waitFor();
+  assert.equal(await selectionButton(adapted).count(), 0);
+  await selectText(adapted, 'all');
+  await selectionButton(original).click();
+  await selectionStatus(original).getByText('Выделите текст целиком внутри этого оригинала.', { exact: true }).waitFor();
+  await selectText(original, 'ending');
+  await selectionButton(original).click();
+  await selectionStatus(original).getByText(/Для выделения нет проверенного пояснения/u).waitFor();
+  assert.equal(await grammar(original).evaluate(panel => panel.open), false);
+  await selectText(original, 'all');
+  await selectionButton(original).click();
+  assert.equal(await grammarHeading(original).evaluate(heading => heading === document.activeElement), true);
   await preparation(original).locator('summary').press('Enter');
   await preparation(original).getByText('Базовая сложность', { exact: true }).waitFor();
   await preparation(original).getByText('2 из 4', { exact: true }).waitFor();
@@ -367,11 +395,17 @@ try {
   const saved = await copy();
   assert.match(saved.version, /^[a-f0-9]{64}\.[a-f0-9]{64}\.r[a-f0-9]{64}\.g[a-f0-9]{64}$/u);
   assert.deepEqual(saved.fragments[0].grammar[0].readingGuide, readingGuide);
+  assert.deepEqual(saved.fragments[0].grammar[0].selectionRange, selectionRange);
   await browser.setOffline(true);
   const offlineHref = url + '/#/library/offline/' + sourceId;
   await page.goto(offlineHref);
   await page.reload();
   const offlineFirst = page.locator('#offline-library-fragments [data-library-fragment]').first();
+  await selectionButton(offlineFirst).waitFor();
+  await selectText(offlineFirst, 'all');
+  await selectionButton(offlineFirst).press('Enter');
+  await grammarHeading(offlineFirst).waitFor();
+  assert.equal(await grammarHeading(offlineFirst).evaluate(heading => heading === document.activeElement), true);
   await preparation(offlineFirst).locator('summary').press('Enter');
   await preparation(offlineFirst).getByText('Базовая сложность', { exact: true }).waitFor();
   await button(preparation(offlineFirst), 'К грамматике').press('Enter');
@@ -388,6 +422,7 @@ try {
   await page.goto(offlineHref);
   await page.getByText(/Пояснения грамматики изменились/u).waitFor();
   assert.equal(await grammar(offlineFirst).count(), 0);
+  assert.equal(await selectionButton(offlineFirst).count(), 0);
   await preparation(offlineFirst).locator('summary').press('Enter');
   await preparation(offlineFirst).getByText('2 из 6', { exact: true }).waitFor();
   assert.equal(await preparation(offlineFirst).getByText('Базовая сложность', { exact: true }).count(), 0);

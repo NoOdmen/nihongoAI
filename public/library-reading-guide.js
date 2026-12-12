@@ -15,17 +15,22 @@ export function* libraryReadingSpans({ text, readings }) {
   }
 }
 
-export function readingGuideFor(guide, text) {
-  const { effort, reason, range } = guide ?? {};
+export function japaneseRangeFor(range, text) {
   const { start, end } = range ?? {};
-  if (!guideEfforts.has(effort) || typeof reason !== 'string' || !reason.isWellFormed() || !reason.trim() ||
-      reason.length > 300 || /[\r\n]/u.test(reason) || !Number.isSafeInteger(start) || !Number.isSafeInteger(end) ||
-      start < 0 || end <= start) return null;
+  if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start < 0 || end <= start) return null;
   if (text !== undefined) {
     const excerpt = text.slice(start, end);
     if (end > text.length || !excerpt.isWellFormed() || !japanese.test(excerpt)) return null;
   }
-  return { effort, reason, range: { start, end } };
+  return { start, end };
+}
+
+export function readingGuideFor(guide, text) {
+  const { effort, reason, range } = guide ?? {};
+  if (!guideEfforts.has(effort) || typeof reason !== 'string' || !reason.isWellFormed() || !reason.trim() ||
+      reason.length > 300 || /[\r\n]/u.test(reason)) return null;
+  const checkedRange = japaneseRangeFor(range, text);
+  return checkedRange ? { effort, reason, range: checkedRange } : null;
 }
 
 export function describeLibraryReading(edition, grammar = [], knownReadings) {

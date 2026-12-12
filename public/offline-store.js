@@ -1,4 +1,4 @@
-import { readingGuideFor } from './library-reading-guide.js';
+import { japaneseRangeFor, readingGuideFor } from './library-reading-guide.js';
 
 const databaseName = 'nihongoai-offline';
 const latestProfile = 'latestProfile';
@@ -323,13 +323,16 @@ function offlineGrammarOverlay(text, notes) {
   const isText = value => isNonemptyString(value) && value.isWellFormed() && Boolean(value.trim());
   if (!Array.isArray(notes) || !notes.length) throw new TypeError('Некорректные пояснения к офлайн-фрагменту.');
   return { grammar: notes.map(note => {
-    const { id, title, explanation, example, topic, readingGuide } = note ?? {};
+    const { id, title, explanation, example, topic, readingGuide, selectionRange } = note ?? {};
     if (![id, title, explanation, example?.ja, example?.ru, topic?.id, topic?.title].every(isText) ||
         !/^N[1-5]$/u.test(topic.level)) throw new TypeError('Некорректное пояснение к офлайн-фрагменту.');
     const editorial = readingGuideFor(readingGuide, text);
     if (readingGuide !== undefined && !editorial) throw new TypeError('Некорректный ориентир в офлайн-фрагменте.');
+    const selection = japaneseRangeFor(selectionRange, text);
+    if (selectionRange !== undefined && !selection) throw new TypeError('Некорректное выделение в офлайн-фрагменте.');
     return { id, title, explanation, example: { ja: example.ja, ru: example.ru },
-      topic: { id: topic.id, title: topic.title, level: topic.level }, ...(editorial ? { readingGuide: editorial } : {}) };
+      topic: { id: topic.id, title: topic.title, level: topic.level }, ...(editorial ? { readingGuide: editorial } : {}),
+      ...(selection ? { selectionRange: selection } : {}) };
   }) };
 }
 

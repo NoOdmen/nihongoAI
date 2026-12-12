@@ -12763,7 +12763,7 @@
         {
           "version": "library-grammar-v1",
           "locator": "knowledge/library-grammar.json",
-          "sha256": "4b9c8dcad75a0293bb9acbfe905c139bd56fcb1912bd7905e6db70be8f940c64",
+          "sha256": "2b06e46cdc258cbef4c74d36fd0e2b5785cd240d5af4c9027e26fc7befa2d04f",
           "rights": {
             "status": "approved",
             "study": true,
@@ -12784,7 +12784,7 @@
                     "kind": "json-pointer",
                     "pointer": "/notes"
                   },
-                  "sha256": "994edb7816368fe50e6eb42f6a0cd92f6f4de2586196abd3122b1378d423f652"
+                  "sha256": "d847be6ef0bede6aa099f0f3d8093e5bdee2a7f0e16fa803464e308150d2700c"
                 }
               ]
             }

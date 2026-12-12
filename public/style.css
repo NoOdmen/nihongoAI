@@ -501,6 +501,9 @@ textarea#lesson-route-answer { resize: vertical; }
 .library-preparation-exercises li + li { margin-top: .3rem; }
 .library-grammar ul { display: grid; gap: .75rem; margin-block: .45rem 0; padding: 0; list-style: none; }
 .library-grammar li { display: grid; min-width: 0; gap: .35rem; }
+.library-grammar-selection { margin-block: .55rem; overflow-wrap: anywhere; }
+.library-grammar-selection [role="status"]:not(:empty) { margin-top: .35rem; }
+[data-library-grammar-heading]:focus { outline: 2px solid var(--pine); outline-offset: 3px; }
 .library-grammar-example { padding: .35rem .65rem; border-inline-start: 2px solid var(--pine); overflow-wrap: anywhere; }
 .library-vocabulary ul { display: grid; gap: .25rem; margin-block: .4rem 0; padding: 0; list-style: none; }
 .library-vocabulary li { display: flex; flex-wrap: wrap; align-items: baseline; gap: .15rem .6rem; }

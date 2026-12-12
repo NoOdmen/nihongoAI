@@ -3859,10 +3859,10 @@ function libraryGrammar(notes, cached, openId) {
   const ordered = target ? [target, ...notes.filter(note => note !== target)] : notes;
   return `<details class="library-grammar"${target ? ' open' : ''}>
     <summary${target ? ' id="library-fragment-grammar-target"' : ''}>Грамматика в этом фрагменте</summary>
-    <ul>${ordered.map(({ title, explanation, example, topic }) => {
+    <ul>${ordered.map(({ id, title, explanation, example, topic }) => {
       const href = coverageHref(topic.level) + '&' + new URLSearchParams({ topic: topic.id });
-      return `<li>
-        <p><strong>${cardText(title)}</strong></p>
+      return `<li data-library-grammar-note="${escape(id)}">
+        <p tabindex="-1" data-library-grammar-heading><strong>${cardText(title)}</strong></p>
         <p>${cardText(explanation)}</p>
         <div class="library-grammar-example">
           <p class="meta">Авторский пример NihongoAI</p>
@@ -3880,6 +3880,11 @@ function libraryEditionText(active, fragment, { side, cached, position }) {
   const adaptation = libraryAdaptationFor(active, fragment, side);
   const { canReveal, revealed, html } = libraryReadingView(active, fragment, side);
   const text = `<p class="library-fragment-text" data-glossary-text>${html}</p>`;
+  const grammarSelectionControl = !adaptation && fragment.position?.kind === 'docx-paragraph' &&
+    fragment.grammar?.some(note => note.selectionRange) ? `<div class="library-grammar-selection" data-library-grammar-selection>
+      <button class="button outline" type="button" data-action="library-grammar-selection">Пояснить выделение</button>
+      <p class="meta" role="status" data-library-grammar-selection-status></p>
+    </div>` : '';
   const furigana = `
     <button class="button outline library-furigana-toggle" type="button" data-action="library-furigana-toggle"
       aria-pressed="${revealed}"${canReveal ? '' : ' hidden'}>Фуригана</button>`;
@@ -3892,7 +3897,7 @@ function libraryEditionText(active, fragment, { side, cached, position }) {
     const label = side === 'adaptation' ? 'Адаптация' : 'Оригинал';
     return `<section class="library-edition-panel" data-library-edition-panel="${side}" aria-label="${label}">
       <h3>${label}</h3>
-      ${text}
+      ${text}${grammarSelectionControl}
       ${adaptation ? `<p class="meta">${escape(libraryEditionCredit(adaptation))}</p>` : ''}
       <div class="actions library-edition-actions">
         ${furigana}${cached ? '' : libraryStudyActions(active, position)}
@@ -3903,7 +3908,7 @@ function libraryEditionText(active, fragment, { side, cached, position }) {
     </section>`;
   }
   const action = cached ? 'offline-library-edition' : 'library-edition';
-  return `${text}${furigana}
+  return `${text}${grammarSelectionControl}${furigana}
     ${fragment.adaptation ? `<p class="meta" data-library-edition-credit${adaptation ? '' : ' hidden'}>${escape(libraryEditionCredit(adaptation))}</p>
     <button class="button outline" type="button" data-action="${action}">${adaptation ? 'Оригинал' : 'Адаптация'}</button>` : ''}
     ${guide}${vocabulary}${grammar}`;
@@ -4472,6 +4477,55 @@ function baseReadingText(range) {
   text.querySelectorAll('rt').forEach(reading => reading.remove());
   text.querySelectorAll('br').forEach(lineBreak => lineBreak.replaceWith('\n'));
   return text.textContent;
+}
+
+function selectedLibraryGrammarRange(control) {
+  const scope = control.closest('[data-library-edition-panel], [data-library-fragment]');
+  const text = scope?.querySelector('[data-glossary-text]');
+  const selection = document.getSelection();
+  if (!selection || selection.rangeCount !== 1 || selection.isCollapsed) return { status: 'empty' };
+  const range = selection.getRangeAt(0);
+  if (!text?.contains(range.startContainer) || !text.contains(range.endContainer)) return { status: 'outside' };
+  const selected = baseReadingText(range);
+  if (!selected) return { status: 'empty' };
+  const prefix = document.createRange();
+  prefix.selectNodeContents(text);
+  const baseText = baseReadingText(prefix);
+  prefix.setEnd(range.startContainer, range.startOffset);
+  const start = baseReadingText(prefix).length;
+  return { status: 'selected', start, end: start + selected.length, baseText };
+}
+
+function explainLibraryGrammarSelection(active, control, click) {
+  const snapshot = readingSelection?.control === control ? readingSelection.grammar : null;
+  const live = selectedLibraryGrammarRange(control);
+  const selected = snapshot && (click.detail || live.status === 'empty') ? snapshot : live;
+  readingSelection = null;
+  const scope = control.closest('[data-library-edition-panel], [data-library-fragment]');
+  const container = control.closest('[data-library-fragment]');
+  const fragment = (active.copy?.fragments ?? active.items)[Number(container.dataset.libraryFragment)];
+  const output = scope.querySelector('[data-library-grammar-selection-status]');
+  if (selected.status === 'empty') {
+    output.textContent = 'Сначала выделите текст в оригинале.';
+    return;
+  }
+  if (selected.status === 'outside') {
+    output.textContent = 'Выделите текст целиком внутри этого оригинала.';
+    return;
+  }
+  const notes = selected.baseText === fragment?.text ? fragment.grammar?.filter(({ selectionRange }) =>
+    selectionRange && selected.start <= selectionRange.start && selected.end >= selectionRange.end) : [];
+  if (!notes?.length) {
+    output.textContent = 'Для выделения нет проверенного пояснения. Можно открыть грамматику фрагмента вручную.';
+    return;
+  }
+  const details = scope.querySelector('details.library-grammar');
+  if (!details) return;
+  details.open = true;
+  const heading = details.querySelector(`[data-library-grammar-note="${CSS.escape(notes[0].id)}"] [data-library-grammar-heading]`);
+  output.textContent = notes.length === 1 ? 'Проверенное пояснение открыто.' :
+    `Найдено пояснений: ${format(notes.length)}. Открыто первое.`;
+  heading?.focus();
 }
 
 function readingTextForClick(control, click) {
@@ -6430,6 +6484,13 @@ main.addEventListener('click', event => {
     openLibraryGuideTarget(control);
     return;
   }
+  if (action === 'library-grammar-selection') {
+    const active = offlineReading ?? knowledgeLibrary;
+    if (active && !active.busy && control.getAttribute('aria-disabled') !== 'true') {
+      explainLibraryGrammarSelection(active, control, event);
+    }
+    return;
+  }
   if (action === 'library-furigana-toggle' && offlineReading) {
     toggleLibraryFragmentReading(offlineReading, control);
     return;
@@ -6508,10 +6569,26 @@ main.addEventListener('click', event => {
 });
 
 main.addEventListener('pointerdown', event => {
-  const control = event.target.closest('[data-action="library-draft"], [data-action="glossary-open"]');
+  const control = event.target.closest('[data-action="library-draft"], [data-action="glossary-open"], [data-action="library-grammar-selection"]');
+  readingSelection = null;
   if (control && control.getAttribute('aria-disabled') !== 'true') {
     // The browser may collapse the selection when it moves focus to the button.
-    readingSelection = { control, text: selectedReadingText(control) };
+    readingSelection = control.dataset.action === 'library-grammar-selection'
+      ? { control, grammar: selectedLibraryGrammarRange(control) } : { control, text: selectedReadingText(control) };
+  }
+});
+
+document.addEventListener('keydown', event => {
+  if (event.key !== 'Tab') return;
+  readingSelection = null;
+  const selection = document.getSelection();
+  if (!selection || selection.isCollapsed || selection.rangeCount !== 1) return;
+  const start = selection.getRangeAt(0).startContainer;
+  const element = start.nodeType === Node.ELEMENT_NODE ? start : start.parentElement;
+  const scope = element?.closest('[data-library-edition-panel], [data-library-fragment]');
+  const control = scope?.querySelector('[data-action="library-grammar-selection"]');
+  if (control && element.closest('[data-glossary-text]')) {
+    readingSelection = { control, grammar: selectedLibraryGrammarRange(control) };
   }
 });
 
