@@ -545,7 +545,7 @@
       "level": "N4",
       "title": "Обстоятельства и вежливая просьба о помощи",
       "lessonId": null,
-      "prerequisites": ["n4-plain-conversation", "n4-favors-and-gifts"],
+      "prerequisites": ["n4-plain-conversation", "n4-favors-and-gifts", "n4-conditional-plans"],
       "skills": [
         { "id": "grammar", "exerciseIds": [] },
         { "id": "reading", "exerciseIds": [] },

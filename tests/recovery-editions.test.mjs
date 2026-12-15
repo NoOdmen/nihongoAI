@@ -44,7 +44,7 @@ const minna38 = [
   [25, 'n4-conditional-plans', ['n4-plain-conversation', 'n4-time-and-results']],
 ];
 const minna39 = [
-  [26, 'n4-explanations-and-help', ['n4-plain-conversation', 'n4-favors-and-gifts']],
+  [26, 'n4-explanations-and-help', ['n4-plain-conversation', 'n4-favors-and-gifts', 'n4-conditional-plans']],
   [27, 'n4-potential-and-perception', ['n4-abilities-and-hobbies', 'n5-presence-and-location']],
   [28, 'n4-habits-and-reasons',
     ['n4-sequences-and-descriptions', 'n5-quantity-duration-frequency', 'n5-preferences-understanding-and-reasons']],
