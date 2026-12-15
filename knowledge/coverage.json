@@ -667,6 +667,48 @@
       ]
     },
     {
+      "id": "n4-conditions-and-advice",
+      "level": "N4",
+      "title": "Условия и совет",
+      "lessonId": null,
+      "prerequisites": ["n4-conditional-plans", "n4-advice-and-probability"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
+      "id": "n4-goals-and-efforts",
+      "level": "N4",
+      "title": "Цели, новые умения и усилия",
+      "lessonId": null,
+      "prerequisites": ["n4-potential-and-perception", "n4-habits-and-reasons"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
+      "id": "n4-passive-events",
+      "level": "N4",
+      "title": "Пассив и участники события",
+      "lessonId": null,
+      "prerequisites": ["n4-plain-conversation", "n4-favors-and-gifts"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
       "id": "n3-cause-and-result",
       "level": "N3",
       "title": "Связки причины и результата",
