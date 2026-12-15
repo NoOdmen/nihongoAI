@@ -503,7 +503,7 @@ test('После вводного курса план следует Minna до 
   assert.equal(assertPreparationLink(media.route.skip.step), coursePracticeHref(nextTopic));
 
   const secondVolumeExtension = ['n4-resulting-states-and-mishaps', 'n4-preparations-and-arrangements',
-    'n4-intentions-and-schedules'];
+    'n4-intentions-and-schedules', 'n4-advice-and-probability', 'n4-signs-and-messages', 'n4-instructions-and-order'];
   for (const topicId of ['n4-permission-and-state', 'n4-sequences-and-descriptions', obligationsTopic, 'n4-abilities-and-hobbies',
     'n4-experience-and-changes', 'n4-plain-conversation', 'n4-opinions-and-quotes', 'n4-noun-modifiers',
     'n4-time-and-results', 'n4-favors-and-gifts', 'n4-conditional-plans',
@@ -598,7 +598,7 @@ test('После вводного курса план следует Minna до 
   }
   for (const gap of await plans()) {
     assert.equal(gap.ending.status, 'course-gap');
-    assert.equal(gap.ending.minna.lesson, 32);
+    assert.equal(gap.ending.minna.lesson, 35);
     assert.equal(gap.ending.minna.volume, 'II');
     assert.match(gap.ending.reason, /Учебная цель.*не подтверждена/u);
     assert.equal(gap.nextRecovery, undefined);
@@ -606,6 +606,9 @@ test('После вводного курса план следует Minna до 
   const oldPlans = await request('recovery?skill=grammar&level=N4&topic=n4-plain-forms-and-plans');
   assert.equal(oldPlans.target.id, 'n4-plain-forms-and-plans');
   assert.ok(oldPlans.target.remaining > 0);
+  const reportedSpeech = await request('recovery?skill=writing&level=N3&topic=n3-reported-speech');
+  assert.equal(reportedSpeech.target.id, 'n3-reported-speech');
+  assert.ok(reportedSpeech.target.remaining > 0);
   assert.deepEqual((await request('progress/export')).recovery, beforeN4.recovery);
 
   // Later independent errors in the same topic supersede the earlier correct result.
