@@ -1,5 +1,23 @@
 export const practiceTopics = Object.freeze([
   {
+    topicId: 'n5-nominal-identity', page: 'identity', level: 'N5', blockPrefix: 'practice-n5-identity',
+    title: 'Знакомство и именные формы', focuses: ['identity', 'question', 'also'],
+    intro: 'Потренируйтесь представляться, уточнять сведения о собеседнике и говорить, что у кого-то такая же роль.',
+    reminder: 'Вспомните, как представиться, задать вопрос и добавить «тоже».',
+  },
+  {
+    topicId: 'n5-reference-and-possession', page: 'objects', level: 'N5', blockPrefix: 'practice-n5-reference',
+    title: 'Предметы и принадлежность', focuses: ['reference', 'choice', 'possession'],
+    intro: 'Потренируйтесь указывать на предметы, уточнять, о каком из них идёт речь, и спрашивать, кому они принадлежат.',
+    reminder: 'Вспомните, как указать на предмет, различить два варианта и назвать владельца.',
+  },
+  {
+    topicId: 'n5-place-origin-and-price', page: 'places', level: 'N5', blockPrefix: 'practice-n5-place',
+    title: 'Место, происхождение и цена', focuses: ['place', 'origin', 'price'],
+    intro: 'Потренируйтесь спрашивать о месте, узнавать, откуда товар, и уточнять цену.',
+    reminder: 'Вспомните, как спросить, где нужное место, откуда вещь и сколько она стоит.',
+  },
+  {
     topicId: 'n5-wishes-and-purpose', page: 'wishes', level: 'N5', blockPrefix: 'practice-n5-wishes',
     title: 'Желания и цель движения', focuses: ['thing', 'action', 'purpose'],
     intro: 'Различайте желание получить вещь, желание что-то сделать и цель поездки. Начните с примеров. Можно ускориться или разобрать трудную форму.',

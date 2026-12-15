@@ -15,14 +15,17 @@ const sample = wishesFiles.map(file => JSON.parse(fs.readFileSync(new URL('../kn
 const now = new Date('2026-01-02T10:00:00Z');
 const day = 86_400_000;
 const start = { action: 'start' };
-const newPages = ['abilities', 'experience', 'plain'];
+const beginnerPages = ['identity', 'objects', 'places'];
+const laterPages = ['abilities', 'experience', 'plain'];
+const isolatedPages = [...beginnerPages, ...laterPages];
+const legacyPages = ['wishes', 'requests'];
 
 function fixture(t, { mutateHelp, mutateCatalog } = {}) {
   const files = new Map();
   const sources = [];
   const rights = { status: 'approved', study: true, assessment: true, redistribution: true, evidence: 'Тестовый реестр' };
   for (const { page, version, chapterId, focuses } of practiceTopics) {
-    const focusMap = new Map(practiceTopics[0].focuses.map((focus, index) => [focus, focuses[index]]));
+    const focusMap = new Map(practiceTopicByPage('wishes').focuses.map((focus, index) => [focus, focuses[index]]));
     for (const raw of sample) {
       const { version: oldVersion, items, ...rest } = structuredClone(raw);
       const catalogVersion = oldVersion.replace(/^wishes-/u, page + '-');
@@ -72,19 +75,21 @@ function fixture(t, { mutateHelp, mutateCatalog } = {}) {
   return { load: () => loadPractices(directory, directory, registry), registry };
 }
 
-test('Открытая регистрация восьми тем совпадает с файлами, состояниями и API двух первых уроков', t => {
+test('Регистрация одиннадцати тем совпадает с банками и сохраняет состояния прежних уроков', t => {
   const { load, registry } = fixture(t);
   const engines = load();
   assert.deepEqual([...engines.keys()], practiceTopics.map(({ topicId }) => topicId));
-  assert.deepEqual(practiceTopics.map(({ page }) => page), ['wishes', 'requests', 'permission', 'sequence', 'obligations', ...newPages]);
-  assert.equal(new Set(practiceFiles).size, 32);
-  assert.deepEqual(practiceFiles.slice(0, 8), [...wishesFiles, ...requestsFiles]);
+  assert.deepEqual(practiceTopics.map(({ page }) => page), [...beginnerPages, ...legacyPages,
+    'permission', 'sequence', 'obligations', ...laterPages]);
+  assert.equal(new Set(practiceFiles).size, 44);
+  assert.deepEqual(practiceFiles.filter(file => /^(?:wishes|requests)-/u.test(file)), [...wishesFiles, ...requestsFiles]);
   assert.ok(practiceFiles.every(file => /-(start|core|application|assessment)\.json$/u.test(file)));
   assert.doesNotMatch(JSON.stringify(practiceTopics), /"(?:answers|expected|explanations|bank|assets)"/u);
   for (const topic of practiceTopics) {
     const { topicId, page, version, title, reminder } = topic;
     assert.equal(practiceTopicByPage(page), topic);
     assert.equal(practiceTopicById(topicId), topic);
+    assert.equal(version, page + '-v1');
     const engine = engines.get(topicId);
     assert.equal(engine.page, page);
     assert.equal(engine.version, version);
@@ -107,17 +112,29 @@ test('Открытая регистрация восьми тем совпада
 
 test('Помощь загружается с ожидаемыми полями и общей регистрации следует главный маршрут', t => {
   const engines = fixture(t).load();
-  for (const topic of practiceTopics.slice(2)) {
+  for (const topic of practiceTopics.filter(({ page }) => !legacyPages.includes(page))) {
     const engine = engines.get(topic.topicId);
     const prepOnly = { preparation: { version: 'preparation-v1' }, preparationOrigin: '#/today', preparationArchive: [] };
     const step = { kind: 'recovery-practice', action: 'course', blockId: topic.blockPrefix + '-reading',
-      topicId: topic.topicId, skillId: 'reading' };
+      topicId: topic.topicId, level: topic.level, skillId: 'reading' };
     const grammar = { id: topic.blockPrefix + '-grammar', topicId: topic.topicId, skillId: 'grammar', status: 'correct' };
     const options = { automaticCourse: true, firstBlockFor: () => grammar.id, previousBlockFor: () => grammar,
       hasLaterWork: () => false, practiceFor: () => ({ page: engine.page, view: engine.view(engine.bank, prepOnly, now) }) };
     assert.deepEqual(withCoursePractice(step, options), { ...step, practice: { page: topic.page, action: 'start', phase: 'intro' } });
     const mixedStep = { ...step, blockId: 'practice-n4-minna-14-reading' };
     assert.equal(withCoursePractice(mixedStep, options), mixedStep);
+    if (beginnerPages.includes(topic.page)) {
+      const noPractice = () => assert.fail('Несвязанный шаг не должен открывать состояние практики.');
+      const guarded = { ...options, practiceFor: noPractice };
+      for (const other of [{ ...step, level: 'N4' }, { ...step, selected: true },
+        { ...step, blockId: topic.blockPrefix + '-writing' }, { ...step, blockId: step.blockId + '-old' }]) {
+        assert.equal(withCoursePractice(other, guarded), other);
+      }
+      assert.equal(withCoursePractice(step, { ...guarded, hasLaterWork: () => true }), step);
+      const unrelatedGrammar = { ...grammar, id: grammar.id + '-other' };
+      assert.equal(withCoursePractice(step, { ...guarded,
+        firstBlockFor: () => unrelatedGrammar.id, previousBlockFor: () => unrelatedGrammar }), step);
+    }
     const saved = engine.advance(engine.bank, prepOnly, start, now);
     assert.equal(saved.lessonVersion, topic.version);
     assert.deepEqual(saved.preparation, prepOnly.preparation);
@@ -151,7 +168,7 @@ test('Отклоняет постороннее поле в учебном об�
   assert.throws(load, /Проверьте объяснения углублённой практики permission-help\.json/u);
 });
 
-for (const page of newPages) {
+for (const page of isolatedPages) {
   test(`${page} отклоняет контрольный файл с другим ключом при прежней регистрации`, t => {
     let firstItemId;
     const { load } = fixture(t, { mutateCatalog(currentPage, name, data) {
@@ -164,7 +181,7 @@ for (const page of newPages) {
   });
 }
 
-for (const page of ['sequence', ...newPages]) {
+for (const page of ['sequence', ...isolatedPages]) {
   test(`${page} использует две неповторяющиеся итоговые формы и независимую проверку через 72 часа`, t =>
     exerciseIndependentForms(t, page));
 }
@@ -172,7 +189,7 @@ for (const page of ['sequence', ...newPages]) {
 function exerciseIndependentForms(t, page) {
   const engines = fixture(t).load();
   const engine = engines.get(practiceTopicByPage(page).topicId);
-  const otherPage = newPages[(newPages.indexOf(page) + 1) % newPages.length];
+  const otherPage = isolatedPages[(isolatedPages.indexOf(page) + 1) % isolatedPages.length];
   const foreign = engines.get(practiceTopicByPage(otherPage).topicId);
   const { bank, advance, view } = engine;
   let state;

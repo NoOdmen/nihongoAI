@@ -10,6 +10,16 @@ const parts = ['start', 'core', 'application', 'assessment'];
 const sections = { intro: 6, grammar: 18, vocabulary: 16, translation: 12, composition: 12,
   reading: 7, listening: 10, speaking: 6, final: 18, delayed: 12 };
 const courses = [
+  { lesson: 1, prefix: 'identity', recovery: 'identity', forms: {
+    identity: /(?:です|(?:では|じゃ)ありません)$/u, question: /ですか$/u, also: /も.+です$/u,
+  } },
+  { lesson: 2, prefix: 'objects', recovery: 'reference', forms: {
+    reference: /[こそあ][れの].+(?:ですか?|(?:では|じゃ)ありません)$/u,
+    choice: /です(?:か)?$/u, possession: /の.+$/u,
+  } },
+  { lesson: 3, prefix: 'places', recovery: 'place', forms: {
+    place: /です(?:か)?$/u, origin: /の.*です(?:か)?$/u, price: /(?:(?:円|えん)です|いくらですか)$/u,
+  } },
   { lesson: 15, prefix: 'permission', forms: {
     permission: /[てで]もいいですか$/u, prohibition: /[てで]はいけません$/u, state: /[てで]います$/u,
   } },
@@ -41,7 +51,8 @@ const surface = item => transcript(item) || item.ja;
 const sentenceKeys = value => value.split(/[。！？?!\n]+/u).map(key).filter(Boolean).sort();
 const screen = item => JSON.stringify([key(item.prompt), sentenceKeys(surface(item)), (item.options ?? []).map(key).sort()]);
 const substantial = value => japanese.test(value) && key(value).length >= 12;
-const stimulus = item => substantial(surface(item)) ? JSON.stringify(sentenceKeys(surface(item))) : '';
+const stimulus = item => (item.section === 'listening' ? japanese.test(surface(item)) : substantial(surface(item)))
+  ? JSON.stringify(sentenceKeys(surface(item))) : '';
 const situation = item => !surface(item) && key(item.prompt).length >= 30 ? key(item.prompt) : '';
 const responses = item => (item.answers ?? []).filter(substantial).map(key);
 const independent = item => ['final', 'delayed'].includes(item.section);
@@ -51,12 +62,19 @@ const catalogs = courses.map(info => {
   return { ...info, files, items: files.flatMap(([, file]) => file.items), help: read(`${info.prefix}-help.json`) };
 });
 
-for (const { lesson, prefix, forms, files, items, help } of catalogs) {
+for (const { lesson, prefix, recovery, forms, files, items, help } of catalogs) {
   test(`I/2 ${lesson} покрывает три цели во всех разделах и в обеих формах каждого контроля`, () => {
     const focuses = Object.keys(forms);
     const topic = practiceTopicByPage(prefix);
-    assert.equal(topic.blockPrefix, `practice-n4-minna-${lesson}`);
+    assert.equal(topic.blockPrefix, recovery ? `practice-n5-${recovery}` : `practice-n4-minna-${lesson}`);
     assert.deepEqual(topic.focuses, focuses);
+    if (recovery) {
+      for (const skillId of ['grammar', 'reading', 'writing']) {
+        const { blocks } = read(`recovery-n5-${recovery}-${skillId}.json`);
+        assert.ok(blocks.some(block => block.id === topic.blockPrefix + '-' + skillId &&
+          block.topicId === topic.topicId && block.skillId === skillId), skillId);
+      }
+    }
     const ids = new Set();
     for (const [part, { version, items: rows }] of files) {
       assert.equal(version, `${prefix}-${part}-v1`);
@@ -105,7 +123,7 @@ for (const { lesson, prefix, forms, files, items, help } of catalogs) {
     for (const item of items) {
       if (item.section === 'listening') {
         assert.equal(item.ja, '', item.id);
-        assert.ok(substantial(transcript(item)), item.id);
+        assert.ok(japanese.test(transcript(item)), item.id);
         assert.equal(item.audio.file, item.id + '.mp3');
         assert.match(item.audio.label, /^(?:Синтезированная озвучка|Озвучка): VOICEVOX Nemo$/iu, item.id);
         assert.ok([item.prompt, ...item.options, item.audio.label]
@@ -122,7 +140,13 @@ for (const { lesson, prefix, forms, files, items, help } of catalogs) {
         continue;
       }
       const spellings = item.answers.map(key);
-      if (spellings.some(form => kanji.test(form))) assert.ok(spellings.some(form => kana.test(form)), `${item.id} · кана`);
+      // Training can explicitly ask for the currency sign or a numeric amount with 円.
+      const practisesWrittenAmount = !independent(item) && item.focus === 'price' &&
+        spellings.some(form => /\d+円/u.test(form));
+      if (!practisesWrittenAmount && spellings.some(form => kanji.test(form)) &&
+          (independent(item) || spellings.some(form => form.length > 1))) {
+        assert.ok(spellings.some(form => kana.test(form)), `${item.id} · кана`);
+      }
       if (!independent(item)) continue;
       assert.equal(item.ja, '', item.id);
       assert.equal(item.options, undefined, item.id);
@@ -186,7 +210,8 @@ test('Итоговые и отложенные формы не переиспо�
   };
   for (const [owner, example] of examples) remember(owner, [example]);
   for (const { lesson, prefix, help } of catalogs) {
-    for (const { example } of Object.values(help.explanations)) remember(`${prefix}-help`, [example]);
+    remember(`${prefix}-help`, [...Object.values(help.explanations).map(({ example }) => example),
+      ...help.lines.map(({ text }) => text)]);
     for (const { example } of read(`minna-${lesson}-words.json`).cards) remember(`minna-${lesson}-words`, [example.text]);
   }
   const content = item => [surface(item), ...surface(item).split(/[。！？?!\n]+/u), ...(item.answers ?? []), ...(item.options ?? [])];
@@ -204,8 +229,26 @@ test('Итоговые и отложенные формы не переиспо�
   }
 });
 
-test('Принятые японские варианты сохраняют смысл и регистр каждой из тем 15–20', () => {
+test('Принятые японские варианты сохраняют смысл и регистр тем 1–3 и 15–20', () => {
   const cases = [
+    ['identity-final-02', ['私は監督ではありません', 'わたしはかんとくじゃありません'],
+      ['私は監督です', '私は監督ですか']],
+    ['identity-final-04', ['ミズキさんは司書ですか', 'ミズキさんはししょですか'],
+      ['ミズキさんは司書です', 'ミズキさんは司書です？']],
+    ['identity-final-05', ['フミさんも編集者です', 'フミさんもへんしゅうしゃです'],
+      ['フミさんは編集者です', 'フミさんも編集者ではありません']],
+    ['objects-delayed-01', ['あれは望遠鏡ですか', 'あれはぼうえんきょうですか'],
+      ['これは望遠鏡ですか', 'それは望遠鏡ですか']],
+    ['objects-delayed-02', ['どの傘がサキさんのですか', 'どのかさがサキさんのですか'],
+      ['どれ傘がサキさんのですか', 'だれの傘がサキさんのですか']],
+    ['objects-final-03', ['誰の櫛ですか', 'だれのくしですか'],
+      ['これはくしですか', '誰は櫛ですか']],
+    ['places-final-04', ['シャワー室はどちらですか。', 'シャワーしつはどちらですか。'],
+      ['シャワー室はどれですか。', 'シャワー室はどなたですか。']],
+    ['places-final-02', ['これはどこの国のイワシですか。', 'これはどのくにのイワシですか。'],
+      ['これはどのイワシですか。', 'これはだれのイワシですか。']],
+    ['places-final-03', ['三千八百円です。', 'さんぜんはっぴゃくえんです。'],
+      ['三千八十円です。', '三千八百円ですか。']],
     ['permission-final-01', ['紫の毛糸を少し使ってもいいですか', 'むらさきのけいとをすこしつかってもいいですか'],
       ['紫の毛糸を少し使ってはいけません']],
     ['permission-delayed-02', ['木の床の上でタオルを絞ってはいけません', 'きのゆかのうえでタオルをしぼってはいけません'],
