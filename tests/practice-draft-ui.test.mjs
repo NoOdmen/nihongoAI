@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { setImmediate } from 'node:timers/promises';
 import { test } from 'node:test';
+import { practiceResumeHref, readSenseiBudget, recordSenseiWork, senseiBalance, studyStep } from '../public/sensei-session.js';
 import { mountWishes } from '../public/wishes.js';
 
 const topicId = 'n4-negative-requests-and-obligations';
@@ -84,8 +85,9 @@ function frame() {
 
 function browser(t) {
   const saved = new Map();
-  const localStorage = { getItem: key => saved.get(key), setItem: (key, value) => saved.set(key, value),
-    removeItem: key => saved.delete(key) };
+  const localStorage = { getItem: key => saved.get(key),
+    setItem(key, value) { saved.set(key, value); this[key] = value; },
+    removeItem(key) { saved.delete(key); delete this[key]; } };
   const globals = { localStorage, window: null, FormData: class {
     constructor(form) { this.form = form; }
     get(name) { return this.form[name]; }
@@ -130,10 +132,10 @@ function service() {
   };
 }
 
-function open(t, request) {
+function open(t, request, options = {}) {
   const client = frame();
   globalThis.window = client.window;
-  const close = mountWishes(client.root, { topicId, profileId: 'draft-fixture', escape, request,
+  const close = mountWishes(client.root, { topicId, profileId: 'draft-fixture', escape, request, ...options,
     sessionContext: () => 'app-context', refreshSession: async () => {} });
   t.after(close);
   return { ...client, close };
@@ -493,3 +495,130 @@ test('Подтверждённый retry удаляет отправленный
   assert.match(client.root.innerHTML, /Итоги практики/u);
   assert.equal(local.size, 0);
 });
+
+test('Подтверждённый ответ в итоге передаёт остаток Sensei другому браузеру ровно один раз', async t => {
+  browser(t);
+  const profile = 'draft-fixture';
+  const budget = { duration: 20, remaining: 7, start: 17, run: Date.now() + '-' + crypto.randomUUID(),
+    step: crypto.randomUUID(), item: 0, cost: 2 };
+  const courseFinal = 'final';
+  const returnHref = practiceResumeHref(page, '#/' + page + '?course=final', () => false, budget);
+  const server = service();
+  const commands = [];
+  const desktop = open(t, async (path, options) => {
+    if (options.method !== 'POST') return server.request(path, options);
+    commands.push(JSON.parse(options.body));
+    if (commands.length === 1) throw new Error('Потеря подтверждения');
+    return practiceView({ revision: 2, step: 'summary' });
+  }, { budget, returnHref, courseFinal, onAnswer: id => recordSenseiWork(profile, budget, id) });
+  await setImmediate();
+  desktop.input(answer);
+  desktop.submit();
+  await setImmediate();
+  assert.equal(commands.length, 1);
+  assert.equal(senseiBalance(profile, budget).remaining, 7);
+  desktop.click('retry');
+  await setImmediate();
+  assert.equal(commands.length, 2);
+  assert.deepEqual(commands[0], commands[1]);
+  const saved = new URLSearchParams(commands[1].returnHref.split('?')[1]);
+  assert.equal(saved.get('course'), courseFinal);
+  assert.equal(saved.has('step'), false);
+  assert.equal(saved.get('remaining'), '5');
+  assert.equal(senseiBalance(profile, budget).remaining, 5);
+  assert.equal(senseiBalance('other', budget).remaining, 7);
+  recordSenseiWork(profile, budget, 'another-question');
+  assert.equal(senseiBalance(profile, budget).remaining, 5);
+  desktop.close();
+  browser(t);
+  const resumed = readSenseiBudget(saved, 'session');
+  assert.equal(resumed.run, budget.run);
+  assert.equal(senseiBalance(profile, resumed).remaining, 5);
+  const next = { ...resumed, step: crypto.randomUUID(), item: 1, cost: 2 };
+  recordSenseiWork(profile, next, 'first');
+  recordSenseiWork(profile, next, 'first');
+  assert.equal(senseiBalance(profile, next).remaining, 4);
+  recordSenseiWork(profile, next, 'second');
+  assert.equal(senseiBalance(profile, next).remaining, 3);
+});
+
+test('Открытая вкладка получает новый остаток с вопросом того же занятия, другой запуск изолирован', async t => {
+  browser(t);
+  const server = service();
+  const budget = { duration: 20, remaining: 7, start: 17, run: Date.now() + '-' + crypto.randomUUID(),
+    step: crypto.randomUUID(), item: 0, cost: 2 };
+  const courseFinal = 'final';
+  const base = '#/' + page + '?course=final';
+  const link = input => practiceResumeHref(page, base, () => false, input);
+  const other = { ...budget, remaining: 1, run: Date.now() + '-' + crypto.randomUUID() };
+  const updated = { ...budget, remaining: 5 };
+  server.setView(practiceView({ returnHref: link(other) }));
+  const seen = [];
+  const desktop = open(t, async (path, options) => {
+    if (options.method !== 'POST') return server.request(path, options);
+    seen.push(JSON.parse(options.body));
+    return practiceView({ revision: 3, step: 'summary' });
+  }, { budget, returnHref: link(budget), courseFinal,
+    onRemaining: remaining => { budget.remaining = remaining; },
+    onAnswer: id => recordSenseiWork('draft-fixture', budget, id) });
+  await setImmediate();
+  assert.equal(budget.remaining, 7);
+  server.setView(practiceView({ revision: 2, id: 'obligations-final-2', returnHref: link(updated) }));
+  desktop.close.refresh();
+  await setImmediate();
+  assert.equal(budget.remaining, 5);
+  desktop.input(answer);
+  desktop.submit();
+  await setImmediate();
+  assert.equal(seen.length, 1);
+  assert.equal(seen[0].questionId, 'obligations-final-2');
+  assert.equal(seen[0].returnHref, link({ ...budget, remaining: 3 }));
+  assert.equal(senseiBalance('draft-fixture', budget).remaining, 3);
+
+  const step = { kind: 'course-final', topicId, level: 'N4', action: 'course',
+    practice: { page, action: 'resume', phase: 'question', returnHref: seen[0].returnHref } };
+  assert.equal(studyStep(step).href, seen[0].returnHref);
+  assert.equal(studyStep(step, {}, other).href, studyStep({ ...step, practice: { ...step.practice, returnHref: undefined } }, {}, other).href);
+  for (const bad of [link(other).replace('obligations', 'requests'), link(other) + '&step=' + budget.step, 'https://example.test/']) {
+    assert.equal(studyStep({ ...step, practice: { ...step.practice, returnHref: bad } }).href, base);
+  }
+});
+
+for (const retry of [false, true]) {
+  test(retry ? 'Точный повтор принимает меньший остаток с сервера после ответа на другом устройстве'
+    : 'Запоздалая квитанция из соседней вкладки не списывает уже учтённые две минуты', async t => {
+    browser(t);
+    const profile = 'draft-fixture';
+    const budget = { duration: 20, remaining: 7, start: 17, run: Date.now() + '-' + crypto.randomUUID(),
+      step: crypto.randomUUID(), item: 0, cost: 2 };
+    const link = remaining => practiceResumeHref(page, '#/' + page + '?course=final', () => false, { ...budget, remaining });
+    const server = service();
+    const commands = [];
+    const ack = Promise.withResolvers();
+    const tab = open(t, async (path, options) => {
+      if (options.method !== 'POST') return server.request(path, options);
+      commands.push(JSON.parse(options.body));
+      if (retry && commands.length === 1) throw new Error('Потеря подтверждения');
+      return ack.promise;
+    }, { budget, returnHref: link(7), courseFinal: 'final',
+      onRemaining: remaining => { budget.remaining = remaining; },
+      onAnswer: (id, after) => recordSenseiWork(profile, budget, id, after) });
+    await setImmediate();
+    tab.input(answer);
+    tab.submit();
+    await setImmediate();
+    assert.equal(commands[0].returnHref, link(5));
+    if (retry) {
+      tab.click('retry');
+      await setImmediate();
+      assert.deepEqual(commands[0], commands[1]);
+    } else {
+      recordSenseiWork(profile, { ...budget, remaining: 5, step: crypto.randomUUID() }, 'newer', 3);
+    }
+    ack.resolve(practiceView({ revision: retry ? 4 : 2, step: 'summary', returnHref: link(retry ? 3 : 5) }));
+    await setImmediate();
+    assert.equal(senseiBalance(profile, budget).remaining, 3);
+    assert.ok(tab.root.innerHTML.includes('remaining=3'));
+    assert.equal(senseiBalance(profile, { ...budget, remaining: 7 }).remaining, 3);
+  });
+}

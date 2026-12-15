@@ -2261,9 +2261,9 @@ function senseiSessionBack(budget) {
     data-sensei-session-back>К занятию Sensei</a>` : '';
 }
 
-function recordSessionAnswer(budget, profileId, exerciseId) {
+function recordSessionAnswer(budget, profileId, exerciseId, confirmedRemaining) {
   if (!budget || offline.profileId !== profileId) return;
-  recordSenseiWork(profileId, budget, exerciseId);
+  recordSenseiWork(profileId, budget, exerciseId, confirmedRemaining);
   const back = main.querySelector('[data-sensei-session-back]');
   if (route.sessionBudget === budget && back) back.href = senseiSessionHref(senseiBalance(profileId, budget));
 }
@@ -2715,7 +2715,15 @@ function render(focus = true) {
     const acceptsBlock = block => topic?.blocks?.includes(block);
     const returnHref = practiceResumeHref(page, location.hash, acceptsBlock, budget);
     closeWishes = mountWishes(main.querySelector('#wishes'), {
-      topicId, budget, courseFinal: route.courseFinal, onAnswer: route.courseFinal ? onAnswer : undefined,
+      topicId, budget, courseFinal: route.courseFinal,
+      onAnswer: route.courseFinal && sessionBudget
+        ? (id, remaining) => recordSessionAnswer(sessionBudget, sessionProfile, id, remaining) : undefined,
+      onRemaining(remaining) {
+        if (!sessionBudget || route.sessionBudget !== sessionBudget || offline.profileId !== sessionProfile) return;
+        sessionBudget.remaining = Math.min(remaining, sessionBudget.remaining);
+        const back = main.querySelector('[data-sensei-session-back]');
+        if (back) back.href = senseiSessionHref(senseiBalance(sessionProfile, sessionBudget));
+      },
       returnHref: returnHref === '#/' + page ? undefined : returnHref,
       preparationReturn: route.courseHref || route.courseFinal
         ? preparationOrigin(location.hash, acceptsBlock, budget, page) : undefined,

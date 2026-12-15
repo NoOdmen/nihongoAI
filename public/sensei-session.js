@@ -141,6 +141,13 @@ export function practiceResumeHref(page, saved, acceptsBlock, budget) {
   return deepPracticeHref(page, origin, selected);
 }
 
+export function savedFinalBudget(page, href) {
+  if (typeof href !== 'string' || !href.startsWith('#/' + page + '?course=') ||
+      practiceResumeHref(page, href, () => false) !== href) return;
+  const budget = readSenseiBudget(new URLSearchParams(href.split('?')[1]), 'session');
+  if (budget.run && budget.remaining !== null) return budget;
+}
+
 export function coursePracticeLink(href, escape, style = 'outline') {
   return href ? `<a class="button ${style}" data-course-practice-continue href="${escape(href)}">Продолжить курс</a>` : '';
 }
@@ -175,21 +182,47 @@ function receiptPrefix(profileId, run) {
   return receiptRoot + run + ':' + profileId + ':';
 }
 
-export function senseiBalance(profileId, budget) {
-  if (!budget.run) return budget;
+function senseiLedger(profileId, budget) {
   const prefix = receiptPrefix(profileId, budget.run);
+  const receipts = receiptKeys();
   const steps = new Map();
-  for (const [key, receipt] of receiptKeys()) {
+  let limit = budget.remaining ?? budget.start;
+  for (const [key, receipt] of receipts) {
     if (!key.startsWith(prefix)) continue;
     const [step] = key.slice(prefix.length).split(':');
-    const [cost, amount] = (receipt ?? '').split(':').map(Number);
+    const [cost, amount, after] = (receipt ?? '').split(':').map(Number);
     if (!uuidPattern.test(step) || !Number.isInteger(cost) || cost < 1 || cost > budget.start ||
         !Number.isInteger(amount) || amount < 1 || amount > cost) continue;
-    const total = steps.get(step) ?? 0;
-    steps.set(step, Math.min(cost, total + amount));
+    if (count(after)) limit = Math.min(limit, after);
+    steps.set(step, Math.min(cost, (steps.get(step) ?? 0) + amount));
   }
   const spent = [...steps.values()].reduce((sum, amount) => sum + amount, 0);
-  return { ...budget, remaining: Math.min(budget.remaining ?? budget.start, Math.max(0, budget.start - spent)) };
+  // Legacy receipts contain only cost and amount. New receipts also cap the
+  // balance at the confirmed value, which can include work from another device.
+  const remaining = Math.min(limit, Math.max(0, budget.start - spent));
+  return { prefix, receipts, steps, remaining };
+}
+
+export function senseiBalance(profileId, budget) {
+  return budget.run ? { ...budget, remaining: senseiLedger(profileId, budget).remaining } : budget;
+}
+
+function pendingWork(profileId, budget, exerciseId) {
+  if (!budget?.run || !budget.step || (budget.item && !hasText(exerciseId))) return;
+  const { prefix, receipts, steps, remaining } = senseiLedger(profileId, budget);
+  const key = prefix + budget.step + ':' + (budget.item ? exerciseId : 'lesson');
+  const amount = budget.item || budget.cost;
+  const available = Math.max(0, budget.cost - (steps.get(budget.step) ?? 0));
+  const debit = receipts.has(key) ? 0 : Math.min(available, amount);
+  return { key, debit, receipt: budget.cost + ':' + amount,
+    remaining: Math.max(0, remaining - debit) };
+}
+
+// Include the post-answer balance in the same request as the answer. The
+// browser commits its own receipt only after the server acknowledges it.
+export function projectedSenseiBalance(profileId, budget, exerciseId) {
+  const work = pendingWork(profileId, budget, exerciseId);
+  return work ? { ...budget, remaining: work.remaining } : budget;
 }
 
 function newSenseiRun(plan) {
@@ -203,10 +236,15 @@ function newSenseiRun(plan) {
   return { duration: plan.duration, remaining: plan.minutes, start: plan.minutes, run: now + '-' + crypto.randomUUID() };
 }
 
-export function recordSenseiWork(profileId, budget, exerciseId) {
-  if (!budget?.run || !budget.step || (budget.item && !hasText(exerciseId))) return;
-  const key = receiptPrefix(profileId, budget.run) + budget.step + ':' + (budget.item ? exerciseId : 'lesson');
-  const receipt = budget.cost + ':' + (budget.item || budget.cost);
+export function recordSenseiWork(profileId, budget, exerciseId, confirmedRemaining) {
+  const work = pendingWork(profileId, budget, exerciseId);
+  if (!work?.debit) return;
+  const { key } = work;
+  // A late acknowledgement may already be included in a newer balance from
+  // another tab. Never subtract it a second time from that newer balance.
+  const after = count(confirmedRemaining) && confirmedRemaining <= budget.start
+    ? confirmedRemaining : work.remaining;
+  const receipt = work.receipt + ':' + after;
   try { localStorage.setItem(key, receipt); }
   catch { receiptFallback.set(key, receipt); }
 }
@@ -237,7 +275,8 @@ export function studyStep(step, course, budget) {
         !Object.hasOwn(deepPracticeActions, practice.phase) || !deepPracticeActions[practice.phase].includes(practice.action) ||
         practice.testing && practice.action !== 'resume') return null;
     const mode = step.textOnly === true ? 'final-text' : 'final';
-    const href = courseFinalHref(topic.page, mode, budget);
+    const saved = !budget && practice.action === 'resume' && savedFinalBudget(topic.page, practice.returnHref);
+    const href = courseFinalHref(topic.page, mode, budget ?? saved);
     const label = practice.testing ? 'Продолжить итоговую проверку' : deepPracticeLabels[practice.action];
     return { href, label, practicePage: topic.page, courseFinal: true };
   }

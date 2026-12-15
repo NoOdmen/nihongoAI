@@ -2,7 +2,7 @@ import { lessonText, lessonVocabulary } from './lesson-sound.js';
 import { assessmentDetails } from './answer-assessment.js';
 import { createAnswerDraft } from './answer-draft.js';
 import { practiceTopicById, practiceTopics } from './practice-topics.js';
-import { nextStudyDate, practiceFromCourseHref, practiceResumeHref, readSenseiBudget, senseiBalance, senseiSessionHref,
+import { nextStudyDate, practiceFromCourseHref, practiceResumeHref, projectedSenseiBalance, readSenseiBudget, savedFinalBudget, senseiBalance, senseiSessionHref,
   withSenseiBudget } from './sensei-session.js';
 
 const steps = ['intro', 'question', 'feedback', 'summary'];
@@ -81,7 +81,7 @@ function validView(data, version) {
 }
 
 export function mountWishes(root, { profileId, sessionContext, refreshSession, request, escape, budget, preparationReturn, returnHref,
-  topicId, courseFinal, onAnswer }) {
+  topicId, courseFinal, onAnswer, onRemaining }) {
   const { page, version, level } = practiceTopicById(topicId);
   const related = href => budget ? withSenseiBudget(href, { ...budget, step: undefined }) : href;
   const reading = related('#/recovery/reading?level=' + level + '&topic=' + topicId);
@@ -300,6 +300,14 @@ export function mountWishes(root, { profileId, sessionContext, refreshSession, r
         typeof data.attemptContext !== 'string' || !data.attemptContext ||
         pending && data.attemptContext !== pending.attemptContext ||
         data.attemptContext === view?.attemptContext && data.revision < view.revision) throw new Error();
+    if (courseFinal && budget?.run) {
+      const saved = savedFinalBudget(page, data.returnHref);
+      if (saved?.run === budget.run && saved.start === budget.start && saved.duration === budget.duration &&
+          saved.remaining < budget.remaining) {
+        budget = { ...budget, remaining: saved.remaining };
+        onRemaining?.(saved.remaining);
+      }
+    }
     const sameQuestion = data.attemptContext === view?.attemptContext &&
       data.step === 'question' && view.step === 'question' && data.question.id === view.question.id &&
       data.questionRound === view.questionRound;
@@ -407,9 +415,12 @@ export function mountWishes(root, { profileId, sessionContext, refreshSession, r
     if (!pending) {
       const { attemptContext, revision, question } = view;
       const receipt = action === 'answer' ? sharedDraft?.receipt() : undefined;
+      const resume = action === 'answer' && courseFinal && returnHref && budget?.step
+        ? practiceResumeHref(page, returnHref, () => false, projectedSenseiBalance(profileId, budget, question.id))
+        : returnHref;
       pending = { profileId, attemptContext, version, revision, requestId: crypto.randomUUID(), action,
         ...(courseFinal ? { courseFinal } : {}),
-        ...(returnHref ? { returnHref } : {}),
+        ...(resume ? { returnHref: resume } : {}),
         ...(action === 'answer' ? { questionId: question.id, answer, ...(receipt ? { draft: receipt } : {}) } : {}) };
     }
     busy = true;
@@ -424,7 +435,13 @@ export function mountWishes(root, { profileId, sessionContext, refreshSession, r
       if (loadedSessionContext !== sessionContext()) throw Object.assign(new Error(), { status: 409 });
       useView(data, { submission: pending, keepPrevious: pending.action === 'skip' });
       if (pending.action === 'help' && view.help) focus = '.wishes-help';
-      if (pending.action === 'answer') onAnswer?.(pending.questionId);
+      if (pending.action === 'answer') {
+        const accepted = savedFinalBudget(page, data.returnHref);
+        const sent = savedFinalBudget(page, pending.returnHref);
+        const confirmed = [accepted, sent].find(value => value && value.run === budget?.run &&
+          value.duration === budget.duration && value.start === budget.start);
+        onAnswer?.(pending.questionId, confirmed?.remaining);
+      }
       if (pending.action === 'decline-course-final' && window) window.location.hash = back();
       pending = undefined;
     } catch (failure) {
