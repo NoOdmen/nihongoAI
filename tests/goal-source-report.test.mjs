@@ -134,7 +134,7 @@ test('последовательность из 50 координат отлич
   assert.deepEqual(row.repeatedTopics.map(({ id }) => id), first.topicIds);
 });
 
-test('I/2 20–25 и II/2 26–34 отражают свои навыки и перенос, II/2 35 сохраняет только ручную ссылку', () => {
+test('I/2 20–25 и II/2 26–37 отражают свои навыки и перенос, II/2 38 остаётся открытой границей', () => {
   const entries = [
     [20, 'n4-plain-conversation', 'n4-plain-forms-and-plans'],
     [21, 'n4-opinions-and-quotes', 'n3-reported-speech'],
@@ -151,6 +151,9 @@ test('I/2 20–25 и II/2 26–34 отражают свои навыки и пе
     [32, 'n4-advice-and-probability', null],
     [33, 'n4-signs-and-messages', 'n3-reported-speech'],
     [34, 'n4-instructions-and-order', null],
+    [35, 'n4-conditions-and-advice', 'n3-conditions-and-assumptions'],
+    [36, 'n4-goals-and-efforts', null],
+    [37, 'n4-passive-events', null],
   ];
   const row = lesson => report.minnaSequence.find(item => item.lesson === lesson);
   for (const [lesson, id, reference] of entries) {
@@ -186,6 +189,9 @@ test('I/2 20–25 и II/2 26–34 отражают свои навыки и пе
     ['n4-advice-and-probability', /Vた／Vないほうがいい.*でしょう.*かもしれない／かもしれません/u],
     ['n4-signs-and-messages', /Повелительная форма.*запрет со словарной формой и な.*と書いてあります.*と読みます.*という意味です.*と言っていました.*と伝えていただけませんか/u],
     ['n4-instructions-and-order', /Vたとおりに／Nのとおりに.*Vたあとで／Nのあとで.*Vて.*выбор другого действия.*Vないで/u],
+    ['n4-conditions-and-advice', /Vば.*Vなければ.*Aければ.*どうすればいいですか.*なら/u],
+    ['n4-goals-and-efforts', /ように.*ようになる.*ようにしている.*ようにしてください/u],
+    ['n4-passive-events', /Прямой пассив.*пассив обладателя вещи или части тела.*пассив с неодушевлённой темой/u],
   ]) {
     const mapped = goal(id);
     assert.ok(mapped.basis.references.some(source => source.volume === 'II' && model.test(source.section)));
@@ -193,7 +199,7 @@ test('I/2 20–25 и II/2 26–34 отражают свои навыки и пе
   }
   const references = [
     ...[40, 47].map(n => [n, 'n3-reported-speech']),
-    ...[35, 45].map(n => [n, 'n3-conditions-and-assumptions']),
+    [45, 'n3-conditions-and-assumptions'],
   ];
   for (const [lesson, id] of references) {
     const position = row(lesson);
@@ -203,6 +209,11 @@ test('I/2 20–25 и II/2 26–34 отражают свои навыки и пе
     assert.deepEqual(position.referenceTopics.map(topic => topic.id), [id]);
     assert.ok(position.referenceTopics[0].skillCoverage.declared > 0);
   }
+  const boundary = row(38);
+  assert.equal(boundary.volume, 'II');
+  assert.equal(boundary.status, 'unlinked');
+  assert.deepEqual(boundary.introducedTopics, []);
+  assert.deepEqual(boundary.referenceTopics, []);
 });
 
 test('Minna I/2 13 отражает все шесть заявленных навыков, собственную опору и отложенное письмо', () => {
@@ -314,6 +325,9 @@ test('CLI выводит репозиторные координаты без т
   assert.match(markdown, /\| II-32 .*Первый ввод темы \| .*n4-advice-and-probability.* \| — \| — \|/u);
   assert.match(markdown, /\| II-33 .*Первый ввод темы \| .*n4-signs-and-messages.* \| — \| .*n3-reported-speech/u);
   assert.match(markdown, /\| II-34 .*Первый ввод темы \| .*n4-instructions-and-order.* \| — \| — \|/u);
-  assert.match(markdown, /\| II-35 .*Ручная практика \| — \| — \| .*n3-conditions-and-assumptions/u);
+  assert.match(markdown, /\| II-35 .*Первый ввод темы \| .*n4-conditions-and-advice.* \| — \| .*n3-conditions-and-assumptions/u);
+  assert.match(markdown, /\| II-36 .*Первый ввод темы \| .*n4-goals-and-efforts.* \| — \| — \|/u);
+  assert.match(markdown, /\| II-37 .*Первый ввод темы \| .*n4-passive-events.* \| — \| — \|/u);
+  assert.match(markdown, /\| II-38 .*Связи отсутствуют \| — \| — \| — \|/u);
   assert.match(markdown, /\| II-50 .*Связи отсутствуют \| — \| — \| — \|/u);
 });

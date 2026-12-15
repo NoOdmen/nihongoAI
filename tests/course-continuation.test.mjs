@@ -502,8 +502,10 @@ test('После вводного курса план следует Minna до 
   assert.deepEqual(media.route.skip.step.preparation, nextTopic.preparation);
   assert.equal(assertPreparationLink(media.route.skip.step), coursePracticeHref(nextTopic));
 
+  const textFallbackTopic = 'n4-goals-and-efforts';
   const secondVolumeExtension = ['n4-resulting-states-and-mishaps', 'n4-preparations-and-arrangements',
-    'n4-intentions-and-schedules', 'n4-advice-and-probability', 'n4-signs-and-messages', 'n4-instructions-and-order'];
+    'n4-intentions-and-schedules', 'n4-advice-and-probability', 'n4-signs-and-messages', 'n4-instructions-and-order',
+    'n4-conditions-and-advice', textFallbackTopic, 'n4-passive-events'];
   for (const topicId of ['n4-permission-and-state', 'n4-sequences-and-descriptions', obligationsTopic, 'n4-abilities-and-hobbies',
     'n4-experience-and-changes', 'n4-plain-conversation', 'n4-opinions-and-quotes', 'n4-noun-modifiers',
     'n4-time-and-results', 'n4-favors-and-gifts', 'n4-conditional-plans',
@@ -550,7 +552,30 @@ test('После вводного курса план следует Minna до 
       } else if (block.skillId === 'reading' && practicePages.has(topicId)) {
         await completePractice(practicePages.get(topicId), offered);
       }
-      await solveN4(block.id);
+      if (topicId === textFallbackTopic && block.skillId === 'listening') {
+        const page = practicePages.get(topicId);
+        const path = 'recovery-practice?block=' + block.id;
+        const before = await courseEvidence();
+        const media = await request(path);
+        assert.equal(media.feedback, null);
+        assert.equal(media.route.final.topicId, topicId);
+        assert.equal(studyStep(media.route.final, course).href, '#/' + page + '?course=final-text');
+        const view = await request(page + '?course=final-text');
+        assert.equal(view.courseFinalTextAvailable, true);
+        const { profileId, version, revision, attemptContext } = view;
+        const command = { profileId, version, revision, attemptContext, action: 'continue-course-final-text',
+          requestId: randomUUID(), courseFinal: 'final-text' };
+        const skipped = await request(page, command);
+        assert.deepEqual(await request(page, command), skipped);
+        assert.equal(skipped.revision, view.revision + 1);
+        assert.deepEqual(skipped.stats, view.stats);
+        assert.equal(skipped.question, undefined);
+        assert.equal(skipped.courseFinalTextAvailable, undefined);
+        assert.equal((await request(path)).feedback, null);
+        assert.deepEqual(await courseEvidence(), before);
+      } else {
+        await solveN4(block.id);
+      }
     }
     if (secondVolumeExtension.includes(topicId)) {
       // Обход практики после грамматики не должен незаметно закрывать проверку после аудирования.
@@ -598,7 +623,7 @@ test('После вводного курса план следует Minna до 
   }
   for (const gap of await plans()) {
     assert.equal(gap.ending.status, 'course-gap');
-    assert.equal(gap.ending.minna.lesson, 35);
+    assert.equal(gap.ending.minna.lesson, 38);
     assert.equal(gap.ending.minna.volume, 'II');
     assert.match(gap.ending.reason, /Учебная цель.*не подтверждена/u);
     assert.equal(gap.nextRecovery, undefined);
@@ -609,6 +634,9 @@ test('После вводного курса план следует Minna до 
   const reportedSpeech = await request('recovery?skill=writing&level=N3&topic=n3-reported-speech');
   assert.equal(reportedSpeech.target.id, 'n3-reported-speech');
   assert.ok(reportedSpeech.target.remaining > 0);
+  const complexConditions = await request('recovery?skill=writing&level=N3&topic=n3-conditions-and-assumptions');
+  assert.equal(complexConditions.target.id, 'n3-conditions-and-assumptions');
+  assert.ok(complexConditions.target.remaining > 0);
   assert.deepEqual((await request('progress/export')).recovery, beforeN4.recovery);
 
   // Later independent errors in the same topic supersede the earlier correct result.
