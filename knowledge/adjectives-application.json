@@ -1,0 +1,379 @@
+{
+  "version": "adjectives-application-v1",
+  "items": [
+    {
+      "id": "adjectives-listening-01",
+      "section": "listening",
+      "skillId": "listening",
+      "focus": "description",
+      "kind": "choice",
+      "prompt": "Что сказано о температуре на улице и в комнате? «Тёплый» — 暖かい（あたたかい）.",
+      "ja": "",
+      "options": [
+        "Снаружи холодно, в комнате тепло.",
+        "Снаружи тепло, в комнате тепло.",
+        "Снаружи холодно, в комнате холодно."
+      ],
+      "answers": [
+        "Снаружи холодно, в комнате тепло."
+      ],
+      "explanation": "寒いです относится к пространству за окном. 暖かいです относится к комнате.",
+      "transcript": "窓の外は寒いです。部屋の中は暖かいです。",
+      "audio": {
+        "file": "adjectives-listening-01.mp3",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo",
+        "sha256": "e97546a5bff5fbde13d9889d53dec0044439d8fdd4754e0762f7785d14fbf851",
+        "durationMs": 3755,
+        "speaker": 10005
+      }
+    },
+    {
+      "id": "adjectives-listening-02",
+      "section": "listening",
+      "skillId": "listening",
+      "focus": "negative",
+      "kind": "choice",
+      "prompt": "Каким назвали ремень сразу по двум признакам? «Крепкий» — 丈夫（じょうぶ）.",
+      "ja": "",
+      "options": [
+        "Длинным и крепким.",
+        "Недлинным и крепким.",
+        "Недлинным и непрочным."
+      ],
+      "answers": [
+        "Недлинным и крепким."
+      ],
+      "explanation": "По 長くありません понятно, что ремень недлинный. 丈夫です сообщает, что он прочный.",
+      "transcript": "このベルトは長くありません。でも、丈夫です。",
+      "audio": {
+        "file": "adjectives-listening-02.mp3",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo",
+        "sha256": "268a49ec1a1ea72aac0470091a717ea64cad38ce0a41c3c4767a49bd541e9f3f",
+        "durationMs": 3115,
+        "speaker": 10001
+      }
+    },
+    {
+      "id": "adjectives-listening-03",
+      "section": "listening",
+      "skillId": "listening",
+      "focus": "modifier",
+      "kind": "choice",
+      "prompt": "Как различаются два моста?",
+      "ja": "",
+      "options": [
+        "Оба моста новые.",
+        "Дальний мост новый, ближний старый.",
+        "Дальний мост старый, ближний новый."
+      ],
+      "answers": [
+        "Дальний мост старый, ближний новый."
+      ],
+      "explanation": "古い橋 — старый мост. 新しい橋 — новый. あれ о дальнем, これ о ближнем.",
+      "transcript": "あれは古い橋です。これは新しい橋です。",
+      "audio": {
+        "file": "adjectives-listening-03.mp3",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo",
+        "sha256": "7b6cc32ca3329fc529bb6260746c2f0bdc632884adb523a12014568975ea2391",
+        "durationMs": 3435,
+        "speaker": 10005
+      }
+    },
+    {
+      "id": "adjectives-listening-04",
+      "section": "listening",
+      "skillId": "listening",
+      "focus": "description",
+      "kind": "choice",
+      "prompt": "Как говорят о подушке?",
+      "ja": "",
+      "options": [
+        "Она мягкая.",
+        "Она прохладная.",
+        "Она жёсткая."
+      ],
+      "answers": [
+        "Она мягкая."
+      ],
+      "explanation": "柔らかいです означает «мягкая».",
+      "transcript": "このクッションは柔らかいです。",
+      "audio": {
+        "file": "adjectives-listening-04.mp3",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo",
+        "sha256": "44618761296207c578e5fd3b7e87b6bb304e410b22c3b1c6c17139d415488d69",
+        "durationMs": 1760,
+        "speaker": 10001
+      }
+    },
+    {
+      "id": "adjectives-listening-05",
+      "section": "listening",
+      "skillId": "listening",
+      "focus": "negative",
+      "kind": "choice",
+      "prompt": "Что сказано про чистоту и освещение магазина в подвале? «Подвальный этаж» — 地下（ちか）.",
+      "ja": "",
+      "options": [
+        "Там чисто, но несветло.",
+        "Там нечисто, но светло.",
+        "Там нечисто и несветло."
+      ],
+      "answers": [
+        "Там нечисто и несветло."
+      ],
+      "explanation": "きれいではありません отрицает чистоту, 明るくないです говорит, что в магазине несветло.",
+      "transcript": "地下の店はきれいではありません。明るくないです。",
+      "audio": {
+        "file": "adjectives-listening-05.mp3",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo",
+        "sha256": "026c8b9e6326fa0e521dd3781039f3b4e65d68af54d2feb8876217fa7202bf17",
+        "durationMs": 3680,
+        "speaker": 10005
+      }
+    },
+    {
+      "id": "adjectives-listening-06",
+      "section": "listening",
+      "skillId": "listening",
+      "focus": "modifier",
+      "kind": "choice",
+      "prompt": "Как названы улица поблизости и дорожка вдали?",
+      "ja": "",
+      "options": [
+        "Поблизости тихая улица, вдали тихая дорожка.",
+        "Поблизости оживлённая улица, вдали тихая дорожка.",
+        "Поблизости оживлённая улица, вдали оживлённая дорожка."
+      ],
+      "answers": [
+        "Поблизости оживлённая улица, вдали тихая дорожка."
+      ],
+      "explanation": "にぎやかな通り — оживлённая улица, 静かな道 — тихая дорожка.",
+      "transcript": "ここはにぎやかな通りです。あそこは静かな道です。",
+      "audio": {
+        "file": "adjectives-listening-06.mp3",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo",
+        "sha256": "ca93c13167c0cbc451473305a94e3aebc6205c03e6373f91dc2b4246b7c5d16e",
+        "durationMs": 3179,
+        "speaker": 10001
+      }
+    },
+    {
+      "id": "adjectives-listening-07",
+      "section": "listening",
+      "skillId": "listening",
+      "focus": "description",
+      "kind": "choice",
+      "prompt": "Каким назвали сотрудника кинотеатра?",
+      "ja": "",
+      "options": [
+        "Знаменитым.",
+        "Занятым.",
+        "Отзывчивым."
+      ],
+      "answers": [
+        "Отзывчивым."
+      ],
+      "explanation": "親切です значит «отзывчивый».",
+      "transcript": "映画館の人は親切です。",
+      "audio": {
+        "file": "adjectives-listening-07.mp3",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo",
+        "sha256": "bfec977417ad32584acac4afc18972483d4c28219f52fbed9358de5594c530a9",
+        "durationMs": 2101,
+        "speaker": 10005
+      }
+    },
+    {
+      "id": "adjectives-listening-08",
+      "section": "listening",
+      "skillId": "listening",
+      "focus": "negative",
+      "kind": "choice",
+      "prompt": "Что сказано о весе и размере коробки?",
+      "ja": "",
+      "options": [
+        "Лёгкая и не маленькая.",
+        "Тяжёлая и не маленькая.",
+        "Лёгкая и маленькая."
+      ],
+      "answers": [
+        "Лёгкая и не маленькая."
+      ],
+      "explanation": "軽いです сообщает о небольшом весе. 小さくないです отрицает маленький размер.",
+      "transcript": "この箱は軽いです。でも、小さくないです。",
+      "audio": {
+        "file": "adjectives-listening-08.mp3",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo",
+        "sha256": "0666acc99b7b5c292b59ff886556e5719d1ddeef1d045ad9209dfdaa46b79c23",
+        "durationMs": 3115,
+        "speaker": 10001
+      }
+    },
+    {
+      "id": "adjectives-listening-09",
+      "section": "listening",
+      "skillId": "listening",
+      "focus": "modifier",
+      "kind": "choice",
+      "prompt": "Какие два предмета описаны? «Записная книжка» — 手帳（てちょう）, «важный» — 大切（たいせつ）.",
+      "ja": "",
+      "options": [
+        "Важный блокнот и тяжёлая сумка.",
+        "Важный блокнот и лёгкая сумка.",
+        "Обычный блокнот и лёгкая сумка."
+      ],
+      "answers": [
+        "Важный блокнот и лёгкая сумка."
+      ],
+      "explanation": "大切な определяет 手帳, а 軽い — かばん.",
+      "transcript": "これは大切な手帳です。これは軽いかばんです。",
+      "audio": {
+        "file": "adjectives-listening-09.mp3",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo",
+        "sha256": "3fb73845da9c896a8218cce73afead31a5851f6696ec039e6de71969c7f048bb",
+        "durationMs": 3733,
+        "speaker": 10005
+      }
+    },
+    {
+      "id": "adjectives-listening-10",
+      "section": "listening",
+      "skillId": "listening",
+      "focus": "modifier",
+      "kind": "choice",
+      "prompt": "Какой фартук принадлежит Мине?",
+      "ja": "",
+      "options": [
+        "Красный фартук.",
+        "Ни один из этих фартуков.",
+        "Синий фартук."
+      ],
+      "answers": [
+        "Синий фартук."
+      ],
+      "explanation": "青いエプロン — синий фартук. После は указано, что он принадлежит Мине.",
+      "transcript": "これは赤いエプロンです。青いエプロンはミナさんのです。",
+      "audio": {
+        "file": "adjectives-listening-10.mp3",
+        "label": "Синтезированная озвучка: VOICEVOX Nemo",
+        "sha256": "8d8086f1d2f2f92f54ce3af16514cb0fbf2abd83ae5b15a3e56e48037628cc39",
+        "durationMs": 3168,
+        "speaker": 10001
+      }
+    },
+    {
+      "id": "adjectives-speaking-01",
+      "section": "speaking",
+      "skillId": "speaking",
+      "focus": "description",
+      "kind": "speak",
+      "prompt": "Ты показываешь одеяло. Одной вежливой фразой скажи, что оно толстое. Начни со слов «это одеяло». «Одеяло» — 毛布（もうふ）, «толстое» — 厚い（あつい）.",
+      "ja": "",
+      "answers": [
+        "この毛布は厚いです",
+        "この毛布はあついです",
+        "このもうふは厚いです",
+        "このもうふはあついです"
+      ],
+      "explanation": "У 厚い в сказуемом остаётся い."
+    },
+    {
+      "id": "adjectives-speaking-02",
+      "section": "speaking",
+      "skillId": "speaking",
+      "focus": "negative",
+      "kind": "speak",
+      "prompt": "Друг думает, что мандарин кислый. Вежливо скажи, что этот мандарин не кислый. Начни с «этот мандарин». «Кислый» — 酸っぱい（すっぱい）.",
+      "ja": "",
+      "answers": [
+        "このみかんは酸っぱくないです",
+        "このみかんは酸っぱくありません",
+        "このみかんはすっぱくないです",
+        "このみかんはすっぱくありません",
+        "このミカンは酸っぱくないです",
+        "このミカンは酸っぱくありません",
+        "このミカンはすっぱくないです",
+        "このミカンはすっぱくありません",
+        "この蜜柑は酸っぱくないです",
+        "この蜜柑は酸っぱくありません",
+        "この蜜柑はすっぱくないです",
+        "この蜜柑はすっぱくありません"
+      ],
+      "explanation": "酸っぱくないです отрицает кислый вкус."
+    },
+    {
+      "id": "adjectives-speaking-03",
+      "section": "speaking",
+      "skillId": "speaking",
+      "focus": "modifier",
+      "kind": "speak",
+      "prompt": "Покажи знакомому башню и скажи «Это знаменитая башня». Начни с これは. Используй 有名（ゆうめい） и 塔（とう）.",
+      "ja": "",
+      "answers": [
+        "これは有名な塔です",
+        "これは有名なとうです",
+        "これはゆうめいな塔です",
+        "これはゆうめいなとうです"
+      ],
+      "explanation": "Перед 塔 ставится 有名な."
+    },
+    {
+      "id": "adjectives-speaking-04",
+      "section": "speaking",
+      "skillId": "speaking",
+      "focus": "description",
+      "kind": "speak",
+      "prompt": "Опиши отделение почты в одной вежливой фразе. Скажи, что оно удобное. Начни с 郵便局（ゆうびんきょく）. Используй 便利（べんり）.",
+      "ja": "",
+      "answers": [
+        "郵便局は便利です",
+        "郵便局はべんりです",
+        "ゆうびんきょくは便利です",
+        "ゆうびんきょくはべんりです"
+      ],
+      "explanation": "У 便利 как сказуемого нет な перед です."
+    },
+    {
+      "id": "adjectives-speaking-05",
+      "section": "speaking",
+      "skillId": "speaking",
+      "focus": "negative",
+      "kind": "speak",
+      "prompt": "Участники прогулки спрашивают про лужайку. Вежливо скажи, что эта лужайка небезопасна. Для «лужайки» используй 芝生（しばふ）, а «безопасный» — 安全（あんぜん）.",
+      "ja": "",
+      "answers": [
+        "この芝生は安全じゃありません",
+        "この芝生は安全ではありません",
+        "この芝生は安全じゃないです",
+        "この芝生は安全ではないです",
+        "この芝生はあんぜんじゃありません",
+        "この芝生はあんぜんではありません",
+        "この芝生はあんぜんじゃないです",
+        "この芝生はあんぜんではないです",
+        "このしばふは安全じゃありません",
+        "このしばふは安全ではありません",
+        "このしばふは安全じゃないです",
+        "このしばふは安全ではないです",
+        "このしばふはあんぜんじゃありません",
+        "このしばふはあんぜんではありません",
+        "このしばふはあんぜんじゃないです",
+        "このしばふはあんぜんではないです"
+      ],
+      "explanation": "В 安全ではありません отрицается безопасность."
+    },
+    {
+      "id": "adjectives-speaking-06",
+      "section": "speaking",
+      "skillId": "speaking",
+      "focus": "modifier",
+      "kind": "speak",
+      "prompt": "На подносе лежит длинная ленточка. Покажи её: «Это длинная ленточка». Начни с これは. Используй 長い и リボン.",
+      "ja": "",
+      "answers": [
+        "これは長いリボンです",
+        "これはながいリボンです"
+      ],
+      "explanation": "Перед リボン у 長い сохраняется い."
+    }
+  ]
+}

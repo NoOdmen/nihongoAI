@@ -94,6 +94,8 @@ test('Чтение знака берётся из слова, без заимс�
   assert.equal(lessonClip('イヴォさんは先生です。', '', 'sentence').synthesis, 'いゔぉさんは先生です。');
   assert.equal(lessonClip('リンシーさんは中国人です。', '', 'sentence').synthesis, 'りんしーさんは中国人です。');
   assert.equal(lessonClip('働', 'はたら', 'kanji').synthesis, 'ハタラ');
+  assert.equal(lessonClip('有名な山です。', '', 'sentence').synthesis, '有名なやまです。');
+  assert.equal(lessonClip('大きい封筒です。', '', 'sentence').synthesis, '大きいふうとうです。');
   assert.equal(lessonClip('明日は十時十分に始まります。', '', 'sentence').synthesis, 'あしたは十時じゅっぷんに始まります。');
   assert.equal(lessonClip('この封筒は開けないでください。', '', 'sentence').synthesis, 'このふうとうは開けないでください。');
   assert.equal(lessonClip('使う', 'つかう', 'word').synthesis, '使う');
@@ -122,7 +124,7 @@ test('Примеры в карточках и библиотеке не повт
   const notes = JSON.parse(readFileSync(join(dir, 'library-grammar.json'), 'utf8')).notes;
   const visible = new Set([...notes.map(note => note.example.ja), ...lessonCards.map(card => card.example)]
     .flatMap(text => [text, ...text.split(/[。！？\n]/u)]).map(normalize).filter(Boolean));
-  assert.equal(lessonWords.size, 16);
+  assert.equal(lessonWords.size, 19);
   for (const [topicId, cards] of lessonWords) {
     assert.equal(cards.length, topicId === 'n5-wishes-and-purpose' ? 12 : 15, topicId);
   }
@@ -132,7 +134,7 @@ test('Примеры в карточках и библиотеке не повт
       .filter(item => ['final', 'delayed'].includes(item.section)),
     ...Array.from(lessonWords.keys(), topic => context.recoveryTransfers.byTopic.get(topic).exercise),
   ];
-  assert.equal(checks.length, 766);
+  assert.equal(checks.length, 919);
   for (const item of checks) {
     for (const text of [item.ja, item.prompt, item.audio?.transcript, ...item.answers].filter(Boolean)) {
       for (const piece of [text, ...text.split(/[。！？\n]/u)]) {

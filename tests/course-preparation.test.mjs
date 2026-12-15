@@ -33,7 +33,7 @@ test('Ручные пробы смешанных тем не скрывают н
 });
 
 test('Каждый урок Minna с колодой добавляет поля подготовки только к первому блоку', () => {
-  const lessons = [1, 2, 3, 4, 5, 6, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22];
+  const lessons = [1, 2, 3, 4, 5, 6, 7, 8, 9, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22];
   const positions = minnaCoursePositions().filter(({ lesson }) => lessons.includes(lesson));
   assert.deepEqual(positions.map(({ lesson }) => lesson), lessons);
   for (const { lesson, topicIds: [topicId] } of positions) {

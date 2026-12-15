@@ -1,0 +1,675 @@
+{
+  "version": "adjectives-start-v1",
+  "items": [
+    {
+      "id": "adjectives-intro-01",
+      "section": "intro",
+      "skillId": "grammar",
+      "focus": "description",
+      "kind": "choice",
+      "prompt": "Каким описывают чемодан?",
+      "ja": "スーツケースは大きいです。",
+      "options": [
+        "Маленьким.",
+        "Большим.",
+        "Новым."
+      ],
+      "answers": [
+        "Большим."
+      ],
+      "explanation": "大きいです предицирует размер: чемодан большой."
+    },
+    {
+      "id": "adjectives-intro-02",
+      "section": "intro",
+      "skillId": "grammar",
+      "focus": "negative",
+      "kind": "choice",
+      "prompt": "Бодр ли сегодня Маса?",
+      "ja": "マサさんは今日、元気ではありません。",
+      "options": [
+        "Нет, он сегодня не бодр.",
+        "Да, он сегодня бодр.",
+        "Самочувствие не названо."
+      ],
+      "answers": [
+        "Нет, он сегодня не бодр."
+      ],
+      "explanation": "元気ではありません отрицает 元気です."
+    },
+    {
+      "id": "adjectives-intro-03",
+      "section": "intro",
+      "skillId": "grammar",
+      "focus": "modifier",
+      "kind": "choice",
+      "prompt": "Как названа комната?",
+      "ja": "便利な部屋です。",
+      "options": [
+        "Светлая комната.",
+        "Неудобная комната.",
+        "Удобная комната."
+      ],
+      "answers": [
+        "Удобная комната."
+      ],
+      "explanation": "便利 стоит перед 部屋 как 便利な."
+    },
+    {
+      "id": "adjectives-intro-04",
+      "section": "intro",
+      "skillId": "grammar",
+      "focus": "description",
+      "kind": "choice",
+      "prompt": "Как охарактеризовали преподавателя?",
+      "ja": "先生は親切です。",
+      "options": [
+        "Приветливый и отзывчивый.",
+        "Занятой.",
+        "Известный."
+      ],
+      "answers": [
+        "Приветливый и отзывчивый."
+      ],
+      "explanation": "親切です описывает преподавателя как отзывчивого."
+    },
+    {
+      "id": "adjectives-intro-05",
+      "section": "intro",
+      "skillId": "grammar",
+      "focus": "negative",
+      "kind": "choice",
+      "prompt": "Выбери смысл реплики о мороженом.",
+      "ja": "このアイスは甘くないです。",
+      "options": [
+        "Это мороженое сладкое.",
+        "Это мороженое несладкое.",
+        "Это мороженое холодное."
+      ],
+      "answers": [
+        "Это мороженое несладкое."
+      ],
+      "explanation": "У 甘い конечное い меняется на くない."
+    },
+    {
+      "id": "adjectives-intro-06",
+      "section": "intro",
+      "skillId": "grammar",
+      "focus": "modifier",
+      "kind": "choice",
+      "prompt": "Выбери перевод слов о куртке.",
+      "ja": "古いジャケットです。",
+      "options": [
+        "Тёплая куртка.",
+        "Новая куртка.",
+        "Старая куртка."
+      ],
+      "answers": [
+        "Старая куртка."
+      ],
+      "explanation": "古い стоит перед названием вещи в исходной форме."
+    },
+    {
+      "id": "adjectives-grammar-01",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "description",
+      "kind": "choice",
+      "prompt": "Как вежливо сказать, что кухня просторная?",
+      "ja": "台所は＿＿。",
+      "options": [
+        "広いです",
+        "広なです",
+        "広いなです"
+      ],
+      "answers": [
+        "広いです"
+      ],
+      "explanation": "У 広い перед です сохраняется い."
+    },
+    {
+      "id": "adjectives-grammar-02",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "negative",
+      "kind": "choice",
+      "prompt": "Заполни пропуск, чтобы сказать: «Сумка не дешёвая».",
+      "ja": "かばんは＿＿。",
+      "options": [
+        "安いです",
+        "安いじゃありません",
+        "安くないです"
+      ],
+      "answers": [
+        "安くないです"
+      ],
+      "explanation": "安い отрицается через 安くないです."
+    },
+    {
+      "id": "adjectives-grammar-03",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "modifier",
+      "kind": "choice",
+      "prompt": "Заполни пропуск для описания занятого врача.",
+      "ja": "＿＿医者です。",
+      "options": [
+        "忙しな",
+        "忙しい",
+        "忙しいです"
+      ],
+      "answers": [
+        "忙しい"
+      ],
+      "explanation": "忙しい ставят перед 医者 без вставки な."
+    },
+    {
+      "id": "adjectives-grammar-04",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "description",
+      "kind": "choice",
+      "prompt": "Как вежливо сказать, что кот здоров и бодр?",
+      "ja": "猫は＿＿。",
+      "options": [
+        "元気なです",
+        "元気いです",
+        "元気です"
+      ],
+      "answers": [
+        "元気です"
+      ],
+      "explanation": "В сказуемом у 元気 сразу идёт です."
+    },
+    {
+      "id": "adjectives-grammar-05",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "negative",
+      "kind": "choice",
+      "prompt": "Выбери отрицание для реплики «Этот список не простой». «Простой» — 簡単（かんたん）.",
+      "ja": "このリストは＿＿。",
+      "options": [
+        "簡単くないです",
+        "簡単ではありません",
+        "簡単なです"
+      ],
+      "answers": [
+        "簡単ではありません"
+      ],
+      "explanation": "У 簡単 перед отрицанием можно поставить ではありません."
+    },
+    {
+      "id": "adjectives-grammar-06",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "modifier",
+      "kind": "choice",
+      "prompt": "Обозначь оживлённый ресторан.",
+      "ja": "＿＿レストランです。",
+      "options": [
+        "にぎやか",
+        "にぎやかです",
+        "にぎやかな"
+      ],
+      "answers": [
+        "にぎやかな"
+      ],
+      "explanation": "Перед レストラン нужно にぎやかな."
+    },
+    {
+      "id": "adjectives-grammar-07",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "description",
+      "kind": "input",
+      "prompt": "Продолжи вежливую реплику. Доска большая. Используй 大きい.",
+      "ja": "黒板は＿＿。",
+      "answers": [
+        "大きいです",
+        "おおきいです"
+      ],
+      "explanation": "У 大きい в сказуемом остаётся い, затем идёт です."
+    },
+    {
+      "id": "adjectives-grammar-08",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "negative",
+      "kind": "input",
+      "prompt": "Напиши вежливое отрицание. Одеяло не тонкое. Используй 薄い（うすい）.",
+      "ja": "毛布は＿＿。",
+      "answers": [
+        "薄くないです",
+        "薄くありません",
+        "うすくないです",
+        "うすくありません"
+      ],
+      "explanation": "Из 薄い получается 薄くないです или 薄くありません."
+    },
+    {
+      "id": "adjectives-grammar-09",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "modifier",
+      "kind": "input",
+      "prompt": "В подписи нужен признак «важный» перед словом «письмо». Используй 大切（たいせつ）.",
+      "ja": "＿＿手紙です。",
+      "answers": [
+        "大切な",
+        "たいせつな"
+      ],
+      "explanation": "大切 перед существительным получает な."
+    },
+    {
+      "id": "adjectives-grammar-10",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "description",
+      "kind": "input",
+      "prompt": "Скажи вежливо, что певица известна. Используй 有名（ゆうめい）.",
+      "ja": "この歌手は＿＿。",
+      "answers": [
+        "有名です",
+        "ゆうめいです"
+      ],
+      "explanation": "有名 стоит перед です без な."
+    },
+    {
+      "id": "adjectives-grammar-11",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "negative",
+      "kind": "input",
+      "prompt": "Сообщи об ответе вежливо: «Этот ответ нехороший». Используй отрицание いい.",
+      "ja": "この答えは＿＿。",
+      "answers": [
+        "よくないです",
+        "よくありません",
+        "良くないです",
+        "良くありません"
+      ],
+      "explanation": "Отрицание いい строится от よ."
+    },
+    {
+      "id": "adjectives-grammar-12",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "modifier",
+      "kind": "input",
+      "prompt": "Вставь «узкая» перед названием тропы. Используй 狭い（せまい）.",
+      "ja": "＿＿小道です。",
+      "answers": [
+        "狭い",
+        "せまい"
+      ],
+      "explanation": "В 狭い конечное い сохраняется."
+    },
+    {
+      "id": "adjectives-grammar-13",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "description",
+      "kind": "choice",
+      "prompt": "Объявление описывает предмет словами «Этот мяч ярко-красный». Какой конец подходит? «Ярко-красный» — 真っ赤（まっか）.",
+      "ja": "このボールは＿＿。",
+      "options": [
+        "真っ赤です",
+        "真っ赤なです",
+        "真っ赤くです"
+      ],
+      "answers": [
+        "真っ赤です"
+      ],
+      "explanation": "В сказуемом перед です употребляется 真っ赤 без な."
+    },
+    {
+      "id": "adjectives-grammar-14",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "negative",
+      "kind": "choice",
+      "prompt": "Как сказать «Плакат не яркий»? «Яркий» — 派手（はで）.",
+      "ja": "ポスターは＿＿。",
+      "options": [
+        "派手です",
+        "派手くないです",
+        "派手じゃありません"
+      ],
+      "answers": [
+        "派手じゃありません"
+      ],
+      "explanation": "派手じゃありません — вежливое отрицание у 派手."
+    },
+    {
+      "id": "adjectives-grammar-15",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "modifier",
+      "kind": "choice",
+      "prompt": "Как подписать снимок городского кафе: «знаменитое кафе»? Используй 有名（ゆうめい）.",
+      "ja": "＿＿カフェです。",
+      "options": [
+        "有名な",
+        "有名の",
+        "有名"
+      ],
+      "answers": [
+        "有名な"
+      ],
+      "explanation": "有名な ставится прямо перед カフェ."
+    },
+    {
+      "id": "adjectives-grammar-16",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "description",
+      "kind": "input",
+      "prompt": "Закончите вежливую реплику: «Этот зонт крепкий». Используй 丈夫（じょうぶ）.",
+      "ja": "このかさは＿＿。",
+      "answers": [
+        "丈夫です",
+        "じょうぶです"
+      ],
+      "explanation": "Перед です употребляется 丈夫 без な."
+    },
+    {
+      "id": "adjectives-grammar-17",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "negative",
+      "kind": "input",
+      "prompt": "Закончите вежливую реплику: «Рис не твёрдый». Используй 硬い（かたい）.",
+      "ja": "ご飯は＿＿。",
+      "answers": [
+        "硬くないです",
+        "硬くありません",
+        "かたくないです",
+        "かたくありません"
+      ],
+      "explanation": "硬い в отрицании даёт 硬くないです или 硬くありません."
+    },
+    {
+      "id": "adjectives-grammar-18",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "modifier",
+      "kind": "input",
+      "prompt": "Впиши «новая» перед названием камеры. Используй 新しい.",
+      "ja": "＿＿カメラです。",
+      "answers": [
+        "新しい",
+        "あたらしい"
+      ],
+      "explanation": "В 新しい перед названием вещи сохраняется い."
+    },
+    {
+      "id": "adjectives-vocabulary-01",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "description",
+      "kind": "choice",
+      "prompt": "Каково сейчас на складе?",
+      "ja": "倉庫は寒いです。",
+      "options": [
+        "Жарко.",
+        "Холодно.",
+        "Тихо."
+      ],
+      "answers": [
+        "Холодно."
+      ],
+      "explanation": "寒い описывает холод в помещении или на улице."
+    },
+    {
+      "id": "adjectives-vocabulary-02",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "negative",
+      "kind": "choice",
+      "prompt": "Как говорят о стеклянной бутылке?",
+      "ja": "びんは冷たくありません。",
+      "options": [
+        "Она не холодная на ощупь.",
+        "Она холодная.",
+        "Она старая."
+      ],
+      "answers": [
+        "Она не холодная на ощупь."
+      ],
+      "explanation": "冷たくありません отрицает холод предмета на ощупь."
+    },
+    {
+      "id": "adjectives-vocabulary-03",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "modifier",
+      "kind": "choice",
+      "prompt": "Как названы ножницы?",
+      "ja": "小さいはさみです。",
+      "options": [
+        "Тяжёлые ножницы.",
+        "Новые ножницы.",
+        "Маленькие ножницы."
+      ],
+      "answers": [
+        "Маленькие ножницы."
+      ],
+      "explanation": "小さい описывает размер ножниц."
+    },
+    {
+      "id": "adjectives-vocabulary-04",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "description",
+      "kind": "input",
+      "prompt": "Впиши изученное прилагательное «интересная», которое в чтении начинается на お. Пиши словарную форму.",
+      "ja": "この番組は＿＿です。",
+      "answers": [
+        "面白い",
+        "おもしろい"
+      ],
+      "explanation": "面白い означает «интересный, занятный»."
+    },
+    {
+      "id": "adjectives-vocabulary-05",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "negative",
+      "kind": "input",
+      "prompt": "Впиши вежливое отрицание: «Задание нетрудное». «Трудный» — 難しい.",
+      "ja": "課題は＿＿。",
+      "answers": [
+        "難しくないです",
+        "難しくありません",
+        "むずかしくないです",
+        "むずかしくありません"
+      ],
+      "explanation": "От 難しい образуется 難しくないです или 難しくありません."
+    },
+    {
+      "id": "adjectives-vocabulary-06",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "modifier",
+      "kind": "input",
+      "prompt": "Перед словом «мальчик» напиши «бодрый». Используй 元気.",
+      "ja": "＿＿男の子です。",
+      "answers": [
+        "元気な",
+        "げんきな"
+      ],
+      "explanation": "元気な описывает бодрого мальчика."
+    },
+    {
+      "id": "adjectives-vocabulary-07",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "description",
+      "kind": "choice",
+      "prompt": "Как описывают пальто?",
+      "ja": "このコートは古いです。",
+      "options": [
+        "Как старое.",
+        "Как тяжёлое.",
+        "Как новое."
+      ],
+      "answers": [
+        "Как старое."
+      ],
+      "explanation": "古い означает «старый»."
+    },
+    {
+      "id": "adjectives-vocabulary-08",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "negative",
+      "kind": "choice",
+      "prompt": "Что говорится о клубе?",
+      "ja": "このクラブは有名じゃありません。",
+      "options": [
+        "Клуб известен.",
+        "Клуб не знаменит.",
+        "Клуб дружелюбный."
+      ],
+      "answers": [
+        "Клуб не знаменит."
+      ],
+      "explanation": "有名じゃありません отрицает известность."
+    },
+    {
+      "id": "adjectives-vocabulary-09",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "modifier",
+      "kind": "choice",
+      "prompt": "Что сообщает подпись к блоку текста?",
+      "ja": "易しい言葉です。",
+      "options": [
+        "Вежливые слова.",
+        "Трудные слова.",
+        "Простые слова."
+      ],
+      "answers": [
+        "Простые слова."
+      ],
+      "explanation": "易しい значит «несложный»."
+    },
+    {
+      "id": "adjectives-vocabulary-10",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "description",
+      "kind": "input",
+      "prompt": "Напиши «жаркая». В контексте речь о погоде, не о горячей на ощупь вещи. Пиши словарную форму.",
+      "ja": "今日は＿＿です。",
+      "answers": [
+        "暑い",
+        "あつい"
+      ],
+      "explanation": "В разговоре о погоде употребляется 暑い."
+    },
+    {
+      "id": "adjectives-vocabulary-11",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "negative",
+      "kind": "input",
+      "prompt": "Сообщи об актёре: «Он не занят». «Занятый» — 忙しい. Используй вежливое отрицание.",
+      "ja": "この俳優は＿＿。",
+      "answers": [
+        "忙しくないです",
+        "忙しくありません",
+        "いそがしくないです",
+        "いそがしくありません"
+      ],
+      "explanation": "忙しい даёт 忙しくないです или 忙しくありません."
+    },
+    {
+      "id": "adjectives-vocabulary-12",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "modifier",
+      "kind": "input",
+      "prompt": "Напиши «отзывчивая» перед названием профессии. Используй 親切.",
+      "ja": "＿＿看護師です。",
+      "answers": [
+        "親切な",
+        "しんせつな"
+      ],
+      "explanation": "В именной группе нужно 親切な."
+    },
+    {
+      "id": "adjectives-vocabulary-13",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "description",
+      "kind": "choice",
+      "prompt": "Какова эта площадь?",
+      "ja": "広場はにぎやかです。",
+      "options": [
+        "Безлюдная.",
+        "Оживлённая.",
+        "Широкая."
+      ],
+      "answers": [
+        "Оживлённая."
+      ],
+      "explanation": "にぎやかです описывает оживлённость."
+    },
+    {
+      "id": "adjectives-vocabulary-14",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "negative",
+      "kind": "choice",
+      "prompt": "Что означает реплика про читателей?",
+      "ja": "あの人たちは静かじゃありません。",
+      "options": [
+        "Те люди ведут себя тихо.",
+        "Те люди выглядят уставшими.",
+        "Те люди не ведут себя тихо."
+      ],
+      "answers": [
+        "Те люди не ведут себя тихо."
+      ],
+      "explanation": "静かじゃありません значит, что тихо они себя не ведут."
+    },
+    {
+      "id": "adjectives-vocabulary-15",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "modifier",
+      "kind": "choice",
+      "prompt": "Какой сок указан в строке меню?",
+      "ja": "冷たいジュースです。",
+      "options": [
+        "Холодный сок.",
+        "Горячий сок.",
+        "Сладкий сок."
+      ],
+      "answers": [
+        "Холодный сок."
+      ],
+      "explanation": "冷たい — холодный на ощупь или вкус."
+    },
+    {
+      "id": "adjectives-vocabulary-16",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "modifier",
+      "kind": "choice",
+      "prompt": "Что сообщает описание к рюкзаку?",
+      "ja": "大きいリュックです。",
+      "options": [
+        "Маленький рюкзак.",
+        "Большой рюкзак.",
+        "Лёгкий рюкзак."
+      ],
+      "answers": [
+        "Большой рюкзак."
+      ],
+      "explanation": "大きい перед リュック значит «большой»."
+    }
+  ]
+}
