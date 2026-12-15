@@ -54,6 +54,24 @@ export const practiceTopics = Object.freeze([
     reminder: 'Вспомните, как выразить предпочтение, сказать, что понятно, и назвать причину своего решения.',
   },
   {
+    topicId: 'n5-presence-and-location', page: 'presence', level: 'N5', blockPrefix: 'practice-n5-location',
+    title: 'Наличие и расположение', focuses: ['living', 'object', 'location'],
+    intro: 'Потренируйтесь говорить, кто или что есть в указанном месте, и объяснять, где находится человек, животное или предмет.',
+    reminder: 'Вспомните, как различать います и あります и указывать точное местоположение.',
+  },
+  {
+    topicId: 'n5-quantity-duration-frequency', page: 'quantity', level: 'N5', blockPrefix: 'practice-n5-quantity',
+    title: 'Количество, длительность и частота', focuses: ['count', 'duration', 'frequency'],
+    intro: 'Потренируйтесь считать людей и предметы, называть длительность действия и говорить, как часто оно повторяется.',
+    reminder: 'Вспомните, как посчитать предметы, назвать длительность и указать число повторений за период.',
+  },
+  {
+    topicId: 'n5-past-descriptions-and-comparison', page: 'comparison', level: 'N5', blockPrefix: 'practice-n5-comparison',
+    title: 'Прошедшие описания и сравнение', focuses: ['past', 'comparison', 'superlative'],
+    intro: 'Потренируйтесь описывать, как было раньше, сравнивать два варианта и выделять один по общему признаку.',
+    reminder: 'Вспомните, как описать прошлый признак, сравнить два варианта и назвать самый подходящий из группы.',
+  },
+  {
     topicId: 'n5-wishes-and-purpose', page: 'wishes', level: 'N5', blockPrefix: 'practice-n5-wishes',
     title: 'Желания и цель движения', focuses: ['thing', 'action', 'purpose'],
     intro: 'Различайте желание получить вещь, желание что-то сделать и цель поездки. Начните с примеров. Можно ускориться или разобрать трудную форму.',
