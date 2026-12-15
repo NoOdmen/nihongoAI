@@ -244,7 +244,7 @@ export function mountWishes(root, { profileId, sessionContext, refreshSession, r
     if (field) {
       sharedDraft ??= createAnswerDraft({
         profileId, mode: 'practice', lessonId: topicId, exerciseId: question.id,
-        version: view.version, attemptContext: view.attemptContext,
+        version: view.version, attemptContext: view.attemptContext, questionRound: view.questionRound,
       }, request, '', { onStale: checkDraftStep });
       sharedDraft.attach(field, root.querySelector('[data-wishes-draft]'));
       if (selection) {
@@ -289,7 +289,8 @@ export function mountWishes(root, { profileId, sessionContext, refreshSession, r
         pending && data.attemptContext !== pending.attemptContext ||
         data.attemptContext === view?.attemptContext && data.revision < view.revision) throw new Error();
     const sameQuestion = data.attemptContext === view?.attemptContext &&
-      data.step === 'question' && view.step === 'question' && data.question.id === view.question.id;
+      data.step === 'question' && view.step === 'question' && data.question.id === view.question.id &&
+      data.questionRound === view.questionRound;
     if (submission?.action === 'answer') sharedDraft?.accepted(submission.answer);
     if (!sameQuestion || reopenDraft) {
       if (keepPrevious) keepDraft();

@@ -9,12 +9,13 @@ const answer = '庭に入らないでください。';
 const escape = text => String(text).replaceAll('&', '&amp;').replaceAll('<', '&lt;');
 const emptyDraft = { text: null, previousText: null, revision: 0, generation: 0 };
 
-function practiceView({ revision = 1, id = 'obligations-final-1', step = 'question', ...rest } = {}) {
+function practiceView({ revision = 1, id = 'obligations-final-1', step = 'question', questionRound = 1, ...rest } = {}) {
   return {
     profileId: 'draft-fixture', attemptContext: 'practice-generation', version: page + '-v1',
     revision, title: 'Отрицательная просьба и обязанность', description: 'Самостоятельное задание', step,
     actions: step === 'question' ? ['answer', 'skip'] : [],
     question: step === 'question' ? { id, section: 'final', kind: 'input', prompt: id } : undefined,
+    ...(step === 'question' && { questionRound }),
     stats: { unique: 1, total: 3, answered: 0, independent: 0, correct: 0, passed: false, mastered: false },
     ...rest,
   };
@@ -109,14 +110,19 @@ function service() {
       const input = body ? JSON.parse(body) : undefined;
       calls.push({ method, path, input });
       if (method === 'PUT') {
+        if (input.exerciseId !== active.question?.id || input.questionRound !== active.questionRound) {
+          throw Object.assign(new Error('Шаг сменился'), { status: 409, code: 'stale_question' });
+        }
         const previous = drafts.get(input.exerciseId) ?? emptyDraft;
         const draft = { ...previous, text: input.text, revision: previous.revision + 1 };
         drafts.set(input.exerciseId, draft);
         return { draft };
       }
       if (path.startsWith('answer-draft?')) {
-        const id = new URLSearchParams(path.split('?')[1]).get('exerciseId');
-        return id === active.question?.id ? { draft: drafts.get(id) ?? emptyDraft, available: true }
+        const search = new URLSearchParams(path.split('?')[1]);
+        const id = search.get('exerciseId');
+        return id === active.question?.id && Number(search.get('questionRound')) === active.questionRound
+          ? { draft: drafts.get(id) ?? emptyDraft, available: true }
           : { draft: emptyDraft, available: false };
       }
       return active;
@@ -142,9 +148,9 @@ test('Отложить ответ, открыть со второго устро
   assert.equal(load.path, page);
   const binding = {
     profileId: 'draft-fixture', mode: 'practice', lessonId: topicId, exerciseId: 'obligations-final-1',
-    version: 'obligations-v1', attemptContext: 'practice-generation',
+    version: 'obligations-v1', attemptContext: 'practice-generation', questionRound: 1,
   };
-  assert.deepEqual(Object.fromEntries(new URLSearchParams(fetchDraft.path.split('?')[1])), binding);
+  assert.deepEqual(Object.fromEntries(new URLSearchParams(fetchDraft.path.split('?')[1])), { ...binding, questionRound: '1' });
   desktop.input(answer);
   desktop.close();
   await setImmediate();
@@ -165,7 +171,7 @@ test('Отложить ответ, открыть со второго устро
   await setImmediate();
   const submitted = server.calls.find(item => item.method === 'POST').input;
   assert.equal(submitted.answer, answer);
-  assert.deepEqual(submitted.draft, { profileId: binding.profileId, revision: 1, generation: 0, writer });
+  assert.deepEqual(submitted.draft, { profileId: binding.profileId, revision: 1, generation: 0, writer, questionRound: 1 });
   assert.match(mobile.root.innerHTML, /Итоги практики/u);
   assert.equal(local.size, 0);
 });
@@ -393,6 +399,45 @@ test('Новое поколение того же вопроса восстан�
   assert.match(client.root.innerHTML, /data-wishes-previous-draft/u);
   assert.ok(client.root.innerHTML.includes(answer));
   assert.doesNotMatch(client.root.innerHTML, /data-wishes-action="answer" disabled/u);
+});
+
+test('Повторная выдача того же вопроса оставляет ввод прошлого окна для копирования', async t => {
+  browser(t);
+  const server = service();
+  const saved = 'ここに置かないでください。';
+  const id = 'obligations-final-1';
+  server.setDraft(id, { ...emptyDraft, text: saved, revision: 1 });
+  server.setView(practiceView({ questionRound: 1 }));
+  const client = open(t, server.request);
+  await setImmediate();
+  assert.equal(client.field().value, saved);
+  client.input(answer);
+  server.setView(practiceView({ revision: 9, questionRound: 2 }));
+  client.window.dispatchEvent(new Event('focus'));
+  await setImmediate();
+  assert.equal(client.field().value, saved);
+  assert.match(client.root.innerHTML, /data-wishes-previous-draft/u);
+  assert.ok(client.root.innerHTML.includes(answer));
+  const reads = server.calls.filter(call => call.path.startsWith('answer-draft?'));
+  assert.deepEqual(new Set(reads.map(call => new URLSearchParams(call.path.split('?')[1]).get('questionRound'))), new Set(['1', '2']));
+});
+
+test('Локальный черновик прежней версии без номера выдачи доступен для копирования', async t => {
+  const local = browser(t);
+  const scope = { version: page + '-v1', attemptContext: 'practice-generation' };
+  const identity = ['nihongo-answer-draft', 'draft-fixture', 'practice', topicId, 'obligations-final-1'];
+  local.set(JSON.stringify(identity), JSON.stringify(scope));
+  local.set(JSON.stringify([...identity, scope.version, scope.attemptContext]),
+    JSON.stringify({ ...scope, text: answer, revision: 1, generation: 0, dirty: true }));
+  const server = service();
+  const saved = 'ここに置かないでください。';
+  server.setDraft('obligations-final-1', { ...emptyDraft, text: saved, revision: 1 });
+  const client = open(t, server.request);
+  await setImmediate();
+  assert.equal(client.field().value, saved);
+  const cached = JSON.parse(local.get(JSON.stringify([...identity, scope.version, scope.attemptContext, 1])));
+  assert.equal(cached.archived, answer);
+  assert.equal(cached.dirty, false);
 });
 
 test('Пропущенный вопрос с тем же поколением снова доступен, если его явно открыл другой клиент', async t => {

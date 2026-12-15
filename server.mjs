@@ -523,7 +523,8 @@ async function localWishes(request, topicId) {
       Object.keys(input).some(key => !['action', 'profileId', 'attemptContext', 'version', 'requestId',
         'revision', 'questionId', 'answer', 'draft'].includes(key))) throw new RequestError(400, 'Проверьте действие и ответ.');
   validateDraftReceipt(draft);
-  const draftFor = action === 'answer' ? state => isPracticeInput(engine, state, questionId)
+  const draftFor = action === 'answer' ? state => isPracticeInput(engine, state, questionId) &&
+    (!draft || isCardRevision(draft.questionRound) && draft.questionRound > 0 && draft.questionRound === state.round)
     ? practiceDraftBinding(topicId, questionId, version) : null : undefined;
   const result = store.record(input, (state, now) => advance(bank, state, input, now), topicId, draftFor);
   if (!result) throw new RequestError(409, 'Шаг уже изменился. Откройте урок ещё раз.', 'wishes_changed');
@@ -584,12 +585,15 @@ function practiceAnswerDraft(input, saving, store) {
   if (!engine) throw new RequestError(404, 'Практика урока недоступна.');
   if (!isCardKey(exerciseId)) throw new RequestError(400, 'Проверьте идентификатор задания.');
   const binding = practiceDraftBinding(lessonId, exerciseId, version);
+  const questionRound = saving ? input.questionRound : Number(input.questionRound);
   const available = () => {
     if (profileId !== progress.profileId()) throw new RequestError(409, 'Открыт другой профиль.', 'profile_changed');
     if (version !== engine.version || input.attemptContext !== practiceContext(profileId, engine)) {
       throw new RequestError(409, 'Практика обновилась. Откройте текущий шаг.', 'stale_session');
     }
-    return isPracticeInput(engine, progress.wishes.get(lessonId)?.state, exerciseId);
+    const state = progress.wishes.get(lessonId)?.state;
+    return isCardRevision(questionRound) && questionRound > 0 && state?.round === questionRound &&
+      isPracticeInput(engine, state, exerciseId);
   };
   if (!saving) return progress.readSnapshot(() => {
     if (available()) return { draft: store.get(binding), available: true };

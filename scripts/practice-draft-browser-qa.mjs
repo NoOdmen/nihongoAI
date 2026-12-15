@@ -40,7 +40,7 @@ async function read(path, query, status = 200) {
 
 function draftBinding(engine, state, question = state.question) {
   return { profileId: state.profileId, attemptContext: state.attemptContext, mode: 'practice',
-    lessonId: engine.topicId, exerciseId: question.id, version: state.version };
+    lessonId: engine.topicId, exerciseId: question.id, version: state.version, questionRound: state.questionRound };
 }
 
 async function advance(endpoint, state, nextAction, answer) {
@@ -131,7 +131,7 @@ async function focusRefresh(page, engine, state) {
   assert.equal(response.status(), 200);
   const query = new URL(response.url()).searchParams;
   for (const [key, value] of Object.entries(draftBinding(engine, state))) {
-    assert.equal(query.get(key), value, key);
+    assert.equal(query.get(key), String(value), key);
   }
 }
 
@@ -153,6 +153,7 @@ async function conflictingDraft(desktop, mobile, engine, state) {
     assert.equal(outgoing.exerciseId, state.question.id);
     assert.equal(outgoing.mode, 'practice');
     assert.equal(outgoing.lessonId, engine.topicId);
+    assert.equal(outgoing.questionRound, state.questionRound);
     assert.equal(outgoing.text, own);
     await field(desktop).fill(other);
     await assertSaved(desktop, engine, state, other);
@@ -217,6 +218,7 @@ async function raceAnswer(desktop, mobile, engine, endpoint, state) {
     assert.equal(winning.answer, correct);
     for (const receipt of [winning.draft, losing.draft]) {
       assert.equal(receipt?.profileId, state.profileId);
+      assert.equal(receipt.questionRound, state.questionRound);
       assert.ok(Number.isSafeInteger(receipt.revision) && Number.isSafeInteger(receipt.generation));
       assert.ok(typeof receipt.writer === 'string' && receipt.writer);
     }
