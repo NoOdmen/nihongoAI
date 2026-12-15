@@ -1,0 +1,667 @@
+{
+  "version": "giving-start-v1",
+  "items": [
+    {
+      "id": "giving-intro-01",
+      "section": "intro",
+      "skillId": "grammar",
+      "focus": "tool",
+      "kind": "choice",
+      "prompt": "Чем Хаято подписал открытку? 鉛筆（えんぴつ） — карандаш.",
+      "ja": "ハヤトさんは鉛筆でカードに名前を書きました。",
+      "options": [
+        "Ручкой.",
+        "Карандашом.",
+        "Мелом."
+      ],
+      "answers": [
+        "Карандашом."
+      ],
+      "explanation": "После названия инструмента стоит で."
+    },
+    {
+      "id": "giving-intro-02",
+      "section": "intro",
+      "skillId": "grammar",
+      "focus": "tool",
+      "kind": "choice",
+      "prompt": "Мэй поговорила по телефону и написала ответ по-испански. В какой части указан язык?",
+      "ja": "メイさんは電話で話しました。返事をスペイン語で書きました。",
+      "options": [
+        "電話で",
+        "スペイン語で",
+        "返事を"
+      ],
+      "answers": [
+        "スペイン語で"
+      ],
+      "explanation": "で после названия языка показывает, на каком языке написали ответ."
+    },
+    {
+      "id": "giving-intro-03",
+      "section": "intro",
+      "skillId": "grammar",
+      "focus": "give",
+      "kind": "choice",
+      "prompt": "Кому Такэо подарил часы?",
+      "ja": "タケオさんはルカさんに時計をあげました。",
+      "options": [
+        "Такэо.",
+        "Луке.",
+        "Себе."
+      ],
+      "answers": [
+        "Луке."
+      ],
+      "explanation": "У глагола あげます получателя отмечает に."
+    },
+    {
+      "id": "giving-intro-04",
+      "section": "intro",
+      "skillId": "grammar",
+      "focus": "give",
+      "kind": "choice",
+      "prompt": "На встрече Ина вручила Сио пакет чая. Как закончить сообщение о том, что сделала Ина?",
+      "ja": "イナさんはシオさんにお茶を＿＿。",
+      "options": [
+        "もらいました",
+        "あげました",
+        "のみました"
+      ],
+      "answers": [
+        "あげました"
+      ],
+      "explanation": "Ина даёт, Сио получает. Пишем с позиции дарителя."
+    },
+    {
+      "id": "giving-intro-05",
+      "section": "intro",
+      "skillId": "grammar",
+      "focus": "receive",
+      "kind": "choice",
+      "prompt": "Кто получил сувенир от Ёко? おみやげ — сувенир.",
+      "ja": "ナツさんはヨウコさんからおみやげをもらいました。",
+      "options": [
+        "Ёко.",
+        "Нацу.",
+        "Не сказано, кто получил."
+      ],
+      "answers": [
+        "Нацу."
+      ],
+      "explanation": "В начале назван получатель. Ёко обозначена как источник через から."
+    },
+    {
+      "id": "giving-intro-06",
+      "section": "intro",
+      "skillId": "grammar",
+      "focus": "receive",
+      "kind": "choice",
+      "prompt": "Рё говорит, что получил от школы тетрадь. Что нужно после 学校?",
+      "ja": "リョウさんは学校＿＿ノートをもらいました。",
+      "options": [
+        "まで",
+        "から",
+        "を"
+      ],
+      "answers": [
+        "から"
+      ],
+      "explanation": "После учреждения-источника используем から."
+    },
+    {
+      "id": "giving-grammar-01",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "tool",
+      "kind": "choice",
+      "prompt": "Заполни пропуск. Юки сняла здание камерой.",
+      "ja": "ユキさんはカメラ＿＿建物を撮りました。",
+      "options": [
+        "に",
+        "で",
+        "を"
+      ],
+      "answers": [
+        "で"
+      ],
+      "explanation": "カメラで значит «камерой»."
+    },
+    {
+      "id": "giving-grammar-02",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "tool",
+      "kind": "input",
+      "prompt": "Мао режет бумагу резаком. Впиши частицу после названия инструмента. カッター — резак.",
+      "ja": "マオさんはカッター＿＿紙を切ります。",
+      "answers": [
+        "で"
+      ],
+      "explanation": "Средство действия отмечаем で."
+    },
+    {
+      "id": "giving-grammar-03",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "tool",
+      "kind": "choice",
+      "prompt": "Передай способ отправки. Лия послала матери файл по электронной почте. ファイル — файл.",
+      "ja": "リヤさんは母にファイルをメール＿＿送りました。",
+      "options": [
+        "に",
+        "で",
+        "と"
+      ],
+      "answers": [
+        "で"
+      ],
+      "explanation": "メールで обозначает способ отправки."
+    },
+    {
+      "id": "giving-grammar-04",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "tool",
+      "kind": "choice",
+      "prompt": "Эд говорил по-французски в местном общественном центре. Выбери обе частицы для места и языка. 公民館（こうみんかん） — местный общественный центр.",
+      "ja": "エドさんは公民館＿＿フランス語＿＿話しました。",
+      "options": [
+        "で・に",
+        "で・で",
+        "へ・で"
+      ],
+      "answers": [
+        "で・で"
+      ],
+      "explanation": "Первое で обозначает место, второе で — язык."
+    },
+    {
+      "id": "giving-grammar-05",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "tool",
+      "kind": "input",
+      "prompt": "Ику нарисовал круг циркулем. Впиши частицу после инструмента. コンパス — циркуль.",
+      "ja": "イクさんはコンパス＿＿丸をかきました。",
+      "answers": [
+        "で"
+      ],
+      "explanation": "コンパスで отвечает «с помощью чего»."
+    },
+    {
+      "id": "giving-grammar-06",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "tool",
+      "kind": "choice",
+      "prompt": "Выбери сочетание, которое называет средство связи при вызове такси.",
+      "ja": "ホテルで電話でタクシーをよびました。",
+      "options": [
+        "ホテルで",
+        "電話で",
+        "タクシーを"
+      ],
+      "answers": [
+        "電話で"
+      ],
+      "explanation": "Первое で относится к месту, второе — к средству связи."
+    },
+    {
+      "id": "giving-grammar-07",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "give",
+      "kind": "choice",
+      "prompt": "Нана подарила Тэо линейку. Отметь получателя. 定規（じょうぎ） — линейка.",
+      "ja": "ナナさんはテオさん＿＿定規をあげました。",
+      "options": [
+        "から",
+        "に",
+        "で"
+      ],
+      "answers": [
+        "に"
+      ],
+      "explanation": "С あげる получатель отмечается に."
+    },
+    {
+      "id": "giving-grammar-08",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "give",
+      "kind": "input",
+      "prompt": "Куми подарила Аде билет на поезд. Впиши глагол «дать» в вежливой прошедшей форме.",
+      "ja": "クミさんはアダさんに切符を＿＿。",
+      "answers": [
+        "あげました"
+      ],
+      "explanation": "Куми выступает дарителем, поэтому あげました."
+    },
+    {
+      "id": "giving-grammar-09",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "give",
+      "kind": "choice",
+      "prompt": "Сообщи, что Олег отдаёт Мине коробку. Заполни оба пропуска.",
+      "ja": "オレグさん＿＿ミナさん＿＿箱をあげます。",
+      "options": [
+        "に・は",
+        "は・に",
+        "は・から"
+      ],
+      "answers": [
+        "は・に"
+      ],
+      "explanation": "Олег задаёт тему и дарит, Мина получает."
+    },
+    {
+      "id": "giving-grammar-10",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "give",
+      "kind": "input",
+      "prompt": "Сай собирается подарить Афе ручку. Введи только частицу получателя.",
+      "ja": "サイさんはアファさん＿＿ペンをあげます。",
+      "answers": [
+        "に"
+      ],
+      "explanation": "Получатель — Афа."
+    },
+    {
+      "id": "giving-grammar-11",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "give",
+      "kind": "choice",
+      "prompt": "Ди подарил Рэе куклу. Какая реплика описывает действие Ди как дарителя? 人形（にんぎょう） — кукла.",
+      "ja": "",
+      "options": [
+        "レアさんはディーさんに人形をあげました。",
+        "ディーさんはレアさんに人形をあげました。",
+        "ディーさんはレアさんに人形をもらいました。"
+      ],
+      "answers": [
+        "ディーさんはレアさんに人形をあげました。"
+      ],
+      "explanation": "У あげました даритель назван первым, а получатель отмечен に."
+    },
+    {
+      "id": "giving-grammar-12",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "give",
+      "kind": "input",
+      "prompt": "Анна дала Виле нож. Впиши частицу перед あげました.",
+      "ja": "アンナさんはビレさんにナイフ＿＿あげました。",
+      "answers": [
+        "を"
+      ],
+      "explanation": "Предмет передачи отмечаем を."
+    },
+    {
+      "id": "giving-grammar-13",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "receive",
+      "kind": "choice",
+      "prompt": "Али получил очки от Дзина. Выбери частицу источника со значением «от».",
+      "ja": "アリさんはジンさん＿＿めがねをもらいました。",
+      "options": [
+        "で",
+        "から",
+        "を"
+      ],
+      "answers": [
+        "から"
+      ],
+      "explanation": "から называет источник."
+    },
+    {
+      "id": "giving-grammar-14",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "receive",
+      "kind": "input",
+      "prompt": "Ким получил блокнот от Саны. Впиши изученный глагол «получать» в вежливой прошедшей форме.",
+      "ja": "キムさんはサナさんからメモ帳を＿＿。",
+      "answers": [
+        "もらいました",
+        "貰いました"
+      ],
+      "explanation": "Реплика описывает событие с позиции Кима, получателя."
+    },
+    {
+      "id": "giving-grammar-15",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "receive",
+      "kind": "choice",
+      "prompt": "Сотрудник получил пропуск от компании. Выбери частицу у названия организации.",
+      "ja": "社員は会社＿＿カードをもらいました。",
+      "options": [
+        "を",
+        "から",
+        "へ"
+      ],
+      "answers": [
+        "から"
+      ],
+      "explanation": "От учреждения-источника ставим から."
+    },
+    {
+      "id": "giving-grammar-16",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "receive",
+      "kind": "input",
+      "prompt": "Мара получила полотенце от друга. Заполни пропуск одной из двух изученных частиц.",
+      "ja": "マラさんは友達＿＿タオルをもらいました。",
+      "answers": [
+        "に",
+        "から"
+      ],
+      "explanation": "У もらう источник-человек может быть с に или から."
+    },
+    {
+      "id": "giving-grammar-17",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "receive",
+      "kind": "choice",
+      "prompt": "Вао получил ключ от Соны. Кто назван темой реплики с もらう?",
+      "ja": "ワオさんはソナさんから鍵をもらいました。",
+      "options": [
+        "Сона, получатель.",
+        "Вао, получатель.",
+        "Вао, даритель."
+      ],
+      "answers": [
+        "Вао, получатель."
+      ],
+      "explanation": "Тема Вао, а Сона стоит с から и даёт вещь."
+    },
+    {
+      "id": "giving-grammar-18",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "receive",
+      "kind": "choice",
+      "prompt": "Илона получила коробку от организации. Как получится сказать, что она получила коробку от школы?",
+      "ja": "イロナさんは学校＿＿箱＿＿もらいました。",
+      "options": [
+        "に・を",
+        "から・を",
+        "へ・に"
+      ],
+      "answers": [
+        "から・を"
+      ],
+      "explanation": "学校から — от школы, 箱を — полученный предмет."
+    },
+    {
+      "id": "giving-vocabulary-01",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "tool",
+      "kind": "choice",
+      "prompt": "Какое слово описывает инструмент? ハンコ — печать, 日付（ひづけ） — дата.",
+      "ja": "ハンコで日付を入れました。",
+      "options": [
+        "Дата.",
+        "Печать.",
+        "Бумага."
+      ],
+      "answers": [
+        "Печать."
+      ],
+      "explanation": "В этом предложении ハンコ — средство, 日付 — внесённая информация."
+    },
+    {
+      "id": "giving-vocabulary-02",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "tool",
+      "kind": "choice",
+      "prompt": "Бек говорил с другом по телефону. Выбери средство связи.",
+      "ja": "ベクさんは＿＿で友達と話しました。",
+      "options": [
+        "手紙",
+        "電話",
+        "紙"
+      ],
+      "answers": [
+        "電話"
+      ],
+      "explanation": "電話で — по телефону. Здесь проверяем средство связи из условия."
+    },
+    {
+      "id": "giving-vocabulary-03",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "tool",
+      "kind": "choice",
+      "prompt": "По какому каналу Сато отправила адрес?",
+      "ja": "サトさんはチャットで住所を送りました。",
+      "options": [
+        "В письме на бумаге.",
+        "В чате.",
+        "По телефону обычным звонком."
+      ],
+      "answers": [
+        "В чате."
+      ],
+      "explanation": "チャットで обозначает канал отправки."
+    },
+    {
+      "id": "giving-vocabulary-04",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "tool",
+      "kind": "input",
+      "prompt": "Впиши название инструмента «кисть».",
+      "ja": "＿＿で花をかきました。",
+      "answers": [
+        "筆",
+        "ふで"
+      ],
+      "explanation": "筆で — кистью."
+    },
+    {
+      "id": "giving-vocabulary-05",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "tool",
+      "kind": "input",
+      "prompt": "Впиши название языка «итальянский», чтобы закончить описание работы переводчика.",
+      "ja": "＿＿で案内を書きました。",
+      "answers": [
+        "イタリア語",
+        "イタリアご"
+      ],
+      "explanation": "イタリア語で — на итальянском."
+    },
+    {
+      "id": "giving-vocabulary-06",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "tool",
+      "kind": "choice",
+      "prompt": "Нори напечатал текст. Каким устройством он воспользовался?",
+      "ja": "ノリさんはプリンターで文章を印刷しました。",
+      "options": [
+        "Телефоном.",
+        "Принтером.",
+        "Фотоаппаратом."
+      ],
+      "answers": [
+        "Принтером."
+      ],
+      "explanation": "プリンターで обозначает устройство."
+    },
+    {
+      "id": "giving-vocabulary-07",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "give",
+      "kind": "choice",
+      "prompt": "Что Мио подарила Доре?",
+      "ja": "ミオさんはドラさんに花束をあげました。",
+      "options": [
+        "Открытку.",
+        "Букет.",
+        "Книгу."
+      ],
+      "answers": [
+        "Букет."
+      ],
+      "explanation": "花束（はなたば） — букет, он стоит с を."
+    },
+    {
+      "id": "giving-vocabulary-08",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "give",
+      "kind": "choice",
+      "prompt": "Лена передаёт зонтик. Выбери название предмета.",
+      "ja": "レナさんはミカさんに＿＿をあげます。",
+      "options": [
+        "袋",
+        "傘",
+        "時計"
+      ],
+      "answers": [
+        "傘"
+      ],
+      "explanation": "傘（かさ） — зонт."
+    },
+    {
+      "id": "giving-vocabulary-09",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "give",
+      "kind": "input",
+      "prompt": "Впиши название подарка «календарь».",
+      "ja": "ヤスさんに＿＿をあげました。",
+      "answers": [
+        "カレンダー"
+      ],
+      "explanation": "Предмет после имени получателя будет カレンダー."
+    },
+    {
+      "id": "giving-vocabulary-10",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "give",
+      "kind": "choice",
+      "prompt": "Что досталось Фую, а не Коте?",
+      "ja": "モナさんはフユさんに文房具をあげました。コタさんにお菓子をあげました。",
+      "options": [
+        "Сладости.",
+        "Письменные принадлежности.",
+        "Обе вещи."
+      ],
+      "answers": [
+        "Письменные принадлежности."
+      ],
+      "explanation": "文房具（ぶんぼうぐ） относятся к Фую. Сладости получил Кота."
+    },
+    {
+      "id": "giving-vocabulary-11",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "give",
+      "kind": "input",
+      "prompt": "Подставь предмет «фотография».",
+      "ja": "ネリさんに＿＿をあげました。",
+      "answers": [
+        "写真",
+        "しゃしん"
+      ],
+      "explanation": "写真（しゃしん） — фотография."
+    },
+    {
+      "id": "giving-vocabulary-12",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "receive",
+      "kind": "choice",
+      "prompt": "Что Эли получила от коллеги?",
+      "ja": "エリさんは同僚から花をもらいました。",
+      "options": [
+        "Вазу.",
+        "Цветы.",
+        "Чай."
+      ],
+      "answers": [
+        "Цветы."
+      ],
+      "explanation": "花（はな） — цветы, полученный предмет."
+    },
+    {
+      "id": "giving-vocabulary-13",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "receive",
+      "kind": "choice",
+      "prompt": "Выбери слово «сосед» как источник.",
+      "ja": "セナさんは＿＿から梨をもらいました。",
+      "options": [
+        "学校",
+        "となりの人",
+        "友達"
+      ],
+      "answers": [
+        "となりの人"
+      ],
+      "explanation": "となりの人 — человек по соседству."
+    },
+    {
+      "id": "giving-vocabulary-14",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "receive",
+      "kind": "input",
+      "prompt": "Впиши источник «старшая сестра», говоря о своей семье.",
+      "ja": "私は＿＿から手袋をもらいました。",
+      "answers": [
+        "姉",
+        "あね"
+      ],
+      "explanation": "姉 употребляют о собственной старшей сестре."
+    },
+    {
+      "id": "giving-vocabulary-15",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "receive",
+      "kind": "input",
+      "prompt": "Как написать «образец»? Впиши, что получил Тоа.",
+      "ja": "トアさんは店から＿＿をもらいました。",
+      "answers": [
+        "見本",
+        "みほん"
+      ],
+      "explanation": "見本 — образец."
+    },
+    {
+      "id": "giving-vocabulary-16",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "receive",
+      "kind": "choice",
+      "prompt": "Кто дал Хине бейдж? 名札（なふだ） — именной бейдж.",
+      "ja": "ヒナさんは受付の人から名札をもらいました。",
+      "options": [
+        "Хина сама.",
+        "Сотрудник на регистрации.",
+        "Однокурсник."
+      ],
+      "answers": [
+        "Сотрудник на регистрации."
+      ],
+      "explanation": "受付の人から называет источник."
+    }
+  ]
+}
