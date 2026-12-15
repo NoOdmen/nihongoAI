@@ -227,6 +227,64 @@ test('II/2 28 · Одновременность, привычка и две пр
     '果物が新鮮だし、高いし、Ａの店にします', '果物が新鮮だし、安いし、Ｂの店にします');
 });
 
+test('II/2 26 · Уточняющий вопрос сохраняет обстоятельство и запрос совета', () => {
+  contextualReading(26, 'grammar', '足したら', 'たしたら');
+  const advice = question(26, 'writing', '04');
+  const expected = '囲碁を習いたいんですが、どのアプリを使ったらいいですか';
+  writing(advice, expected,
+    expected.replace('使ったらいいですか', '使ってもいいですか'),
+    expected.replace('使ったらいいですか', '使っていただけませんか'),
+    'どのアプリを使ったらいいですか',
+    expected.replace('どの', ''));
+  writing(advice, 'いごをならいたいんですがどのアプリをつかったらいいですか？');
+});
+
+test('II/2 27 · Ограничение с しか и отрицанием, противопоставление с は', () => {
+  const grammar = catalog(27, 'grammar');
+  contextualReading(27, 'grammar', '白黒', 'しろくろ');
+  assert.ok(grammar.readings.phrases.includes('このカメラでは白黒の写真しか撮れません'));
+  choice(grammar.blocks[0].exercise, 'しか', 'だけ', 'も');
+
+  const reading = catalog(27, 'reading');
+  contextualReading(27, 'reading', '配達', 'はいたつ');
+  assert.ok(reading.readings.phrases.includes('朝は配達できますが、夜は配達できません'));
+  const pharmacy = question(27, 'reading', '03');
+  assert.match(stimulus(pharmacy), /現金は使えますが、カードは使えません/u);
+  assert.match(stimulus(pharmacy), /午後しかできません/u);
+  choice(pharmacy, 'Наличными. Консультация доступна только после полудня.',
+    'Наличными. Консультация доступна только в первой половине дня.',
+    'Картой. Консультация доступна только после полудня.');
+
+  const recording = question(27, 'writing', '03');
+  const expected = '一つ目の録音ではギターの音しか聞こえませんが、二つ目の録音では歌声も聞こえます';
+  writing(recording, expected,
+    expected.replace('しか聞こえません', 'しか聞こえます'),
+    expected.replace('歌声も聞こえます', '歌声も聞こえません'));
+  writing(recording, 'ひとつめのろくおんではギターのおとしかきこえませんが、ふたつめのろくおんではうたごえもきこえます。');
+  writing(catalog(27, 'writing').blocks[0].exercise, 'このリュックには小さい物しか入れられません',
+    'このリュックには小さい物しか入れられます');
+});
+
+test('II/2 28 · Дополнение через それに и завершение объяснения через から', () => {
+  contextualReading(28, 'grammar', 'それに', 'それに');
+  contextualReading(28, 'writing', 'スケート靴', 'すけーとぐつ');
+  choice(question(28, 'grammar', '04'), 'それに', 'それでも', 'それなら');
+  const route = question(28, 'reading', '04');
+  assert.match(stimulus(route), /し、それに途中に売店もあります/u);
+  choice(route, 'По пути есть киоск.', 'Киоск есть на маршруте вдоль реки.');
+
+  const reason = question(28, 'writing', '03');
+  writing(reason, '道が混むし、九時までに駅に着きたいからです',
+    '道が混むし、九時までに駅に着きたいし',
+    '道が空いているし、九時までに駅に着きたいからです');
+  writing(reason, 'みちがこむしくじまでにえきにつきたいからです。');
+  writing(reason, '道が混むし、駅に九時までに着きたいからです');
+
+  const window = catalog(28, 'writing').blocks[0].exercise;
+  writing(window, '外がうるさいし、雨も降っているからです', '外がうるさいし、雨も降っているし');
+  writing(window, 'そとがうるさいしあめもふっているからです。');
+});
+
 const clauses = value => value.split(/[。！？?!\n]+/u).map(clause => clause.trim()).filter(Boolean);
 const transfers = [
   { number: 26, models: [/(?:文化祭|ぶんかさい)の(?:作品|さくひん)なんです$/u,
