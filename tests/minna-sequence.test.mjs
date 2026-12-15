@@ -44,7 +44,10 @@ test('тематические связи продолжаются после 12
   assert.deepEqual(links(23), ['n4-time-and-results']);
   assert.deepEqual(links(24), ['n4-favors-and-gifts']);
   assert.deepEqual(links(25), ['n4-conditional-plans', 'n3-conditions-and-assumptions']);
-  assert.deepEqual(links(26), ['n3-study-and-work-registers']);
+  assert.deepEqual(links(26), ['n4-explanations-and-help', 'n3-study-and-work-registers']);
+  assert.deepEqual(links(27), ['n4-potential-and-perception']);
+  assert.deepEqual(links(28), ['n4-habits-and-reasons']);
+  assert.deepEqual(links(29), []);
   assert.deepEqual(links(31), ['n4-plain-forms-and-plans']);
   assert.deepEqual(links(33), ['n3-reported-speech']);
   assert.deepEqual(links(35), ['n3-conditions-and-assumptions']);
@@ -145,7 +148,8 @@ test('обязательные позиции сохраняют пробелы 
   assert.ok(!goalsOf17.includes('n4-requests-help-and-actions') && !goalsOf17.includes('n4-permission-and-state'));
   const firstInSecondVolume = positions.find(position => position.volume === 'II');
   assert.equal(firstInSecondVolume.lesson, 26);
-  assert.deepEqual(firstInSecondVolume.topicIds, []);
+  assert.deepEqual(firstInSecondVolume.topicIds, ['n4-explanations-and-help']);
+  assert.deepEqual(positions.find(position => position.lesson === 29).topicIds, []);
 });
 
 test('цель I/2 13 удерживает автоход до своего результата, затем действует явный рубеж I/2 14', () => {
@@ -246,15 +250,16 @@ test('Отложенное медиа сохраняет входной барь
   assert.equal(run().minna.lesson, 14);
 });
 
-test('Маршрут 19–25 ведёт к пробелу II/2 26 при верных и незавершённых ответах по старым темам', () => {
+test('Маршрут 19–28 ведёт к пробелу II/2 29 при верных и незавершённых ответах по старым темам', () => {
   const lessons = [
     'n4-experience-and-changes', 'n4-plain-conversation', 'n4-opinions-and-quotes', 'n4-noun-modifiers',
     'n4-time-and-results', 'n4-favors-and-gifts', 'n4-conditional-plans',
+    'n4-explanations-and-help', 'n4-potential-and-perception', 'n4-habits-and-reasons',
   ];
-  const manual = ['n4-plain-forms-and-plans', 'n3-reported-speech', 'n3-conditions-and-assumptions',
-    'n3-study-and-work-registers'];
+  const manual = ['n4-plain-forms-and-plans', 'n3-reported-speech', 'n3-study-and-work-registers',
+    'n3-conditions-and-assumptions'];
   const allPositions = minnaCoursePositions();
-  const positions = allPositions.slice(18, 26);
+  const positions = allPositions.slice(18, 29);
   assert.deepEqual(positions.map(({ topicIds }) => topicIds), [...lessons.map(id => [id]), []]);
   assert.ok(allPositions.every(row => manual.every(id => !row.topicIds.includes(id))));
   const catalog = new Map([...manual, ...lessons].map(id =>
@@ -267,6 +272,15 @@ test('Маршрут 19–25 ведёт к пробелу II/2 26 при вер�
     passed: block => evidence.get(block.id)?.status === 'correct', latest: block => evidence.get(block.id),
   };
   for (const topicId of lessons) {
+    if (topicId === 'n4-explanations-and-help') {
+      // Верная попытка по прежней теме урока 26 не позволяет перескочить
+      // позицию, если собственные материалы урока отсутствуют.
+      const missing = selectCourseContinuation({ ...select, positions,
+        getRoute: topic => topic.id === topicId ? undefined : getRoute(topic),
+      });
+      assert.equal(missing.kind, 'course-gap');
+      assert.deepEqual(missing.minna, { edition: 2, volume: 'II', lesson: 26, title: minnaSequence[25].title });
+    }
     const step = selectCourseContinuation({ ...select, positions });
     assert.equal(step.topicId, topicId);
     assert.equal(step.action, 'course');
@@ -274,7 +288,7 @@ test('Маршрут 19–25 ведёт к пробелу II/2 26 при вер�
   }
   const gap = selectCourseContinuation({ ...select, positions });
   assert.equal(gap.kind, 'course-gap');
-  assert.deepEqual(gap.minna, { edition: 2, volume: 'II', lesson: 26, title: minnaSequence[25].title });
+  assert.deepEqual(gap.minna, { edition: 2, volume: 'II', lesson: 29, title: minnaSequence[28].title });
 
   for (const [index, id] of manual.entries()) {
     const saved = { status: index % 2 ? 'incorrect' : 'correct' };
@@ -287,10 +301,10 @@ test('Маршрут 19–25 ведёт к пробелу II/2 26 при вер�
   }
 });
 
-test('Продвинутая ручная диагностика не скрывает подготовку уроков 23–25', () => {
+test('Продвинутая ручная диагностика не скрывает подготовку ко второму тому', () => {
   const conditions = 'n3-conditions-and-assumptions';
   const registers = 'n3-study-and-work-registers';
-  const lesson = 23;
+  const lesson = 26;
   const belongsToCourse = id => {
     const position = courseTopicPosition(id);
     return position?.kind === 'goal' && position.lesson >= lesson;
@@ -300,6 +314,6 @@ test('Продвинутая ручная диагностика не скрыв
     { step: 'question', targetTopicId: registers, practice: false },
   ];
   assert.equal(hasRecoveryWorkBeforePreparation(states, belongsToCourse), false);
-  const activeCourse = { step: 'question', targetTopicId: 'n4-conditional-plans', practice: false };
+  const activeCourse = { step: 'question', targetTopicId: 'n4-explanations-and-help', practice: false };
   assert.equal(hasRecoveryWorkBeforePreparation([...states, activeCourse], belongsToCourse), true);
 });

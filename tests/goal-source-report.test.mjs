@@ -134,7 +134,7 @@ test('последовательность из 50 координат отлич
   assert.deepEqual(row.repeatedTopics.map(({ id }) => id), first.topicIds);
 });
 
-test('I/2 20–25 отражают свои навыки и перенос, II/2 26 сохраняет только ручную ссылку', () => {
+test('I/2 20–25 и II/2 26–28 отражают свои навыки и перенос, II/2 29 остаётся пробелом', () => {
   const entries = [
     [20, 'n4-plain-conversation', 'n4-plain-forms-and-plans'],
     [21, 'n4-opinions-and-quotes', 'n3-reported-speech'],
@@ -142,10 +142,16 @@ test('I/2 20–25 отражают свои навыки и перенос, II/2
     [23, 'n4-time-and-results', null],
     [24, 'n4-favors-and-gifts', null],
     [25, 'n4-conditional-plans', 'n3-conditions-and-assumptions'],
+    [26, 'n4-explanations-and-help', 'n3-study-and-work-registers'],
+    [27, 'n4-potential-and-perception', null],
+    [28, 'n4-habits-and-reasons', null],
   ];
   const row = lesson => report.minnaSequence.find(item => item.lesson === lesson);
   for (const [lesson, id, reference] of entries) {
     const position = row(lesson);
+    const volume = lesson <= 25 ? 'I' : 'II';
+    assert.equal(position.edition, 2);
+    assert.equal(position.volume, volume);
     assert.equal(position.status, 'introduction');
     assert.deepEqual(position.repeatedTopics, []);
     assert.deepEqual(position.referenceTopics.map(topic => topic.id), reference ? [reference] : []);
@@ -160,11 +166,18 @@ test('I/2 20–25 отражают свои навыки и перенос, II/2
     const mapped = goal(id);
     assert.equal(mapped.scope, 'minna');
     assert.equal(mapped.basis.minnaStatus, 'editorial-coordinate');
-    assert.ok(mapped.basis.references.some(source => source.volume === 'I' && source.lessons.includes(lesson)));
+    assert.ok(mapped.basis.references.some(source => source.volume === volume && source.version === '2-е издание'
+      && source.lessons.includes(lesson) && source.rights === '3a'));
     assert.deepEqual(mapped.transfer.map(({ id, skill }) => [id, skill]), [['recovery-transfer-n4-minna-' + lesson, 'writing']]);
   }
+  assert.ok(goal('n4-explanations-and-help').gaps.some(gap => gap.includes('Vたらいいですか')));
+  assert.ok(goal('n4-potential-and-perception').gaps.some(gap => gap.includes('しか') && gap.includes('двумя は')));
+  assert.equal(row(29).volume, 'II');
+  assert.equal(row(29).status, 'unlinked');
+  assert.deepEqual(row(29).introducedTopics, []);
+  assert.deepEqual(row(29).referenceTopics, []);
   const references = [
-    [26, 'n3-study-and-work-registers'], [31, 'n4-plain-forms-and-plans'],
+    [31, 'n4-plain-forms-and-plans'],
     ...[33, 40, 47].map(n => [n, 'n3-reported-speech']),
     ...[35, 45].map(n => [n, 'n3-conditions-and-assumptions']),
   ];
@@ -280,7 +293,8 @@ test('CLI выводит репозиторные координаты без т
   assert.equal((markdown.match(/^\| (?:I|II)-\d+ \|/gmu) ?? []).length, 50);
   assert.match(markdown, /\| I-13 .*6\/6 навыков.*Аудирование — 1 \/ 4 \/ недоступно.*Говорение — 1 \/ 4 \/ недоступно/u);
   assert.match(markdown, /\| I-25 .*Первый ввод темы \| .*n4-conditional-plans.* \| — \| .*n3-conditions-and-assumptions/u);
-  assert.match(markdown, /\| II-26 .*Ручная практика \| — \| — \| .*n3-study-and-work-registers/u);
+  assert.match(markdown, /\| II-26 .*Первый ввод темы \| .*n4-explanations-and-help.* \| — \| .*n3-study-and-work-registers/u);
+  assert.match(markdown, /\| II-29 .*Связи отсутствуют \| — \| — \| — \|/u);
   assert.match(markdown, /\| II-31 .*Ручная практика \| — \| — \| .*n4-plain-forms-and-plans/u);
   assert.match(markdown, /\| II-50 .*Связи отсутствуют \| — \| — \| — \|/u);
 });
