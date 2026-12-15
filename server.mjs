@@ -546,7 +546,11 @@ async function localWishes(request, topicId) {
     const lesson = view(bank, state);
     if (!lesson) throw new RequestError(409, 'Проверьте сохранённую версию практики.', 'stale_session');
     const final = currentCourseFinal(topicId, mode);
+    // A replay can arrive after another client finished the last question.
+    // The receipt still needs the saved balance when there is no next step.
+    const saved = ['final', 'final-text'].includes(mode) && practiceReturnFor(topicId, state?.practiceReturn);
     return { profileId, attemptContext: practiceContext(profileId, engine), revision, ...lesson,
+      ...(saved && saved.startsWith('#/' + engine.page + '?course=') && { returnHref: saved }),
       ...(final && { canDeclineCourseFinal: true, ...(final.textOnly && { courseFinalTextAvailable: true }) }) };
   };
   if (request.method === 'GET') {
@@ -1289,6 +1293,10 @@ function activeRecoveryCourseStep(state, entry, writtenOnly = false, finalTopic)
     if (writtenOnly && topic.id !== finalTopic) return undefined;
     const final = courseFinalStep(topic, coursePracticeFor(topic.id, savedFor(topic.id)));
     if (!final) return undefined;
+    if (final.practice.action === 'resume') {
+      const href = practiceReturnFor(topic.id, savedFor(topic.id)?.practiceReturn);
+      if (href?.startsWith('#/' + final.practice.page + '?course=')) final.practice.returnHref = href;
+    }
     latestCourseWork ??= furthestCourseWork(savedFor);
     return latestCourseWork <= lesson ? final : undefined;
   };

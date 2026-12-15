@@ -12,7 +12,7 @@ import { migrateProgress } from '../lib/schema.mjs';
 import { buildStudyPlan } from '../lib/study-plan.mjs';
 import { createPracticeEngine, hasFreshFinal } from '../lib/wishes.mjs';
 import { openWishesProgress } from '../lib/wishes-progress.mjs';
-import { studyStep, preparationOrigin, practiceResumeHref, recordSenseiWork, senseiBalance } from '../public/sensei-session.js';
+import { studyStep, preparationOrigin, practiceResumeHref, readSenseiBudget, recordSenseiWork, senseiBalance } from '../public/sensei-session.js';
 import { practiceTopicById } from '../public/practice-topics.js';
 
 const topicId = 'n4-permission-and-state';
@@ -27,7 +27,7 @@ const bank = new Map(['start', 'core', 'application', 'assessment'].flatMap(sect
 const engine = { ...createPracticeEngine(topicId, {}), bank, page: topic.page, version: topic.version };
 
 const server = readFileSync(new URL('../server.mjs', import.meta.url), 'utf8');
-const functions = ['currentCourseFinal', 'localWishes', 'coursePracticeFor', 'furthestCourseWork', 'activeRecoveryCourseStep'];
+const functions = ['practiceReturnFor', 'currentCourseFinal', 'localWishes', 'coursePracticeFor', 'furthestCourseWork', 'activeRecoveryCourseStep'];
 function setup(database, voiceAvailable = false) {
   migrateProgress(database);
   const recordStore = openWishesProgress(database, openAnswerDrafts(database));
@@ -76,7 +76,7 @@ function setup(database, voiceAvailable = false) {
     isCardKey: value => typeof value === 'string',
     isCardText: (value, limit) => typeof value === 'string' && value.length <= limit,
     validateDraftReceipt: () => {},
-    practiceReturnFor: () => undefined,
+    URLSearchParams, practiceResumeHref, readSenseiBudget,
     practiceDraftBinding: (id, exerciseId, version) => ({ mode: 'guided', version, exerciseId: id + ':' + exerciseId }),
     isPracticeInput: (engine, state, id) => engine.bank.get(id)?.kind === 'input' && state?.id === id && state.step === 'question',
   };
@@ -118,6 +118,10 @@ test('После медиа план подхватывает практику �
   assert.equal((await game.get('final')).question.id, issued);
   assert.equal(studyStep(game.recommendation(), course).label, 'Продолжить итоговую проверку');
   const seen = new Set();
+  const run = Date.now() + '-' + randomUUID();
+  const resume = remaining => practiceResumeHref('permission', '#/permission?course=final', () => false,
+    { duration: 20, start: 17, remaining, run });
+  let lost;
   while (view.step === 'question') {
     assert.equal(view.question.section, 'final');
     assert.ok(!seen.has(view.question.id));
@@ -125,9 +129,22 @@ test('После медиа план подхватывает практику �
     assert.equal(view.feedback, undefined);
     assert.equal(view.help, undefined);
     assert.equal(view.corrections, undefined);
-    view = await respond(view);
+    if (seen.size < 8) view = await respond(view);
+    else {
+      const command = game.payload(view, 'answer', { courseFinal: 'final', questionId: view.question.id,
+        answer: bank.get(view.question.id).answers[0], returnHref: resume(seen.size === 8 ? 5 : 3) });
+      lost ??= command;
+      view = await game.post(command);
+      if (seen.size === 8) assert.equal(studyStep(game.recommendation(), course).href, resume(5));
+    }
   }
   assert.equal(seen.size, 9);
+  assert.equal(view.returnHref, resume(3));
+  assert.equal(view.canDeclineCourseFinal, undefined);
+  const retry = await game.post(lost);
+  assert.equal(retry.revision, view.revision);
+  assert.equal(retry.returnHref, resume(3));
+  assert.equal((await game.get()).returnHref, undefined);
   assert.equal(view.stats.finalPassed, true);
   const stored = game.saved().state;
   assert.equal(Date.parse(stored.dueAt) - Date.parse(stored.lastAt), 72 * 60 * 60 * 1000);

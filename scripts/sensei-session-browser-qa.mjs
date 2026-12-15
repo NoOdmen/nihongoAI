@@ -323,7 +323,7 @@ async function optionalCardsScenario(page, course) {
   await assertSessionBudget(page, 60, 59);
 }
 
-async function continuationScenario(page, { course, recoveryPractice, recoveryTransfers }) {
+async function enterCourse(course) {
   const { profileId, attemptContext, learningEntry: previousEntry } = await api('session');
   const select = await fetch(server.url + '/api/learning-entry', {
     method: 'PUT', headers: { 'Content-Type': 'application/json' },
@@ -334,6 +334,88 @@ async function continuationScenario(page, { course, recoveryPractice, recoveryTr
     await submitAttempt(server.url, { requestId: crypto.randomUUID(), exerciseId: exercise.id,
       mode: 'lesson', answer: exercise.answers[0] });
   }
+  return profileId;
+}
+
+async function sharedFinalScenario(phone, { course, recoveryPractice, practices }) {
+  const profileId = await enterCourse(course);
+  const topic = 'n5-nominal-identity';
+  for (const skill of ['grammar', 'reading', 'writing']) {
+    const block = recoveryPractice.byTopicSkill.get(topic + ':' + skill);
+    const { attemptContext, attemptRevision } = await api('recovery-practice?block=' + block.id);
+    const result = await api('recovery-practice', { profileId, blockId: block.id, version: block.version,
+      exerciseId: block.exercise.id, attemptContext, attemptRevision, requestId: crypto.randomUUID(),
+      answer: block.exercise.answers[0] });
+    assert.equal(result.feedback.status, 'correct');
+  }
+  async function advance(action, courseFinal) {
+    const { attemptContext, version, revision } = await api('identity' + (courseFinal ? '?course=' + courseFinal : ''));
+    return api('identity', { profileId, attemptContext, version, revision, requestId: crypto.randomUUID(), action, courseFinal });
+  }
+  await advance('start');
+  const first = await advance('continue-course-final-text', 'final-text');
+  const desktop = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  desktop.on('pageerror', error => errors.push(error.message));
+  const run = Date.now() + '-' + crypto.randomUUID();
+  const url = server.url + '/' + sessionHash + '?minutes=20&remaining=7&start=17&run=' + run;
+  const back = (tab, minutes) => tab.locator('[data-sensei-session-back][href*="remaining=' + minutes + '"]');
+  async function open(tab) {
+    await tab.goto(url);
+    const plan = await assertSessionBudget(tab, 20, 7);
+    assert.equal(plan.steps[0].kind, 'course-final');
+    await use(sessionNext(tab));
+    await tab.locator('#wishes-prompt').waitFor();
+    await back(tab, 7).waitFor();
+    const { query } = parseHash(new URL(tab.url()).hash);
+    assert.equal(query.get('cost'), '2');
+    assert.ok(query.get('step'));
+    return query.get('step');
+  }
+  async function post(tab, action) {
+    const response = tab.waitForResponse(item => item.url() === server.url + '/api/identity' &&
+      item.request().method() === 'POST' && item.request().postDataJSON().action === action);
+    await tab.locator('#wishes [data-wishes-action="' + action + '"]').click();
+    const result = await response;
+    assert.equal(result.status(), 200);
+    return result.json();
+  }
+  async function answer(tab, view, expected) {
+    const item = practices.get(topic).bank.get(view.question.id);
+    const field = tab.locator('#wishes [name="answer"]');
+    if (item.kind === 'choice') await field.nth(view.question.options.indexOf(item.answers[0])).check();
+    else await field.fill(item.answers[0]);
+    const saved = await post(tab, 'answer');
+    await back(tab, expected).waitFor();
+    const plan = await api('study-plan?mode=today');
+    const href = plan.identity.returnHref;
+    assert.equal(saved.returnHref, href);
+    assert.equal(plan.steps[0].practice.returnHref, href);
+    const { query } = parseHash(href);
+    assert.deepEqual([query.get('run'), query.get('remaining'), query.has('step')], [run, String(expected), false]);
+    return href;
+  }
+  try {
+    assert.notEqual(await open(phone), await open(desktop));
+    await answer(desktop, first, 5);
+    const second = await post(desktop, 'next');
+    assert.notEqual(second.question.id, first.question.id);
+    await phone.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await back(phone, 5).waitFor();
+    const href = await answer(phone, second, 3);
+    await desktop.goto(server.url + '/#/today');
+    const resume = desktop.locator('[data-today-primary]');
+    await resume.waitFor();
+    assert.equal(await resume.getAttribute('href'), href);
+    await use(resume);
+    await back(desktop, 3).waitFor();
+    await desktop.reload();
+    await back(desktop, 3).waitFor();
+    console.log('Sensei, две открытые вкладки 320 и 1280 px, остаток 7 → 5 → 3 и возврат из «Сегодня».');
+  } finally { await desktop.close(); }
+}
+
+async function continuationScenario(page, { course, recoveryPractice, recoveryTransfers }) {
+  await enterCourse(course);
   const [identityGrammar, identityReading, identityWriting] = recoveryTransfers.byTopic.get('n5-nominal-identity').requiredBlocks
     .map(({ id }) => recoveryPractice.blocks.get(id));
   const [grammar, reading] = recoveryTransfers.byTopic.get('n5-reference-and-possession').requiredBlocks
@@ -636,7 +718,8 @@ try {
   browser = await chromium.launch({ executablePath: process.env.NIHONGO_BROWSER, headless: true });
   const scenarios = [[320, page => diagnosticScenario(page, course.diagnostic)],
     [390, page => guidedScenario(page, course.diagnostic)], [1280, foundationsScenario],
-    [390, page => optionalCardsScenario(page, course)], [390, backlogScenario], [320, page => continuationScenario(page, learningContent)]];
+    [390, page => optionalCardsScenario(page, course)], [390, backlogScenario], [320, page => continuationScenario(page, learningContent)],
+    [320, page => sharedFinalScenario(page, learningContent)]];
   for (const [index, [width, scenario]] of scenarios.entries()) {
     const profile = join(workspace, `profile-${index}`);
     server = await launch(build, profile);
