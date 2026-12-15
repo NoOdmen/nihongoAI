@@ -1,0 +1,662 @@
+{
+  "version": "invitations-start-v1",
+  "items": [
+    {
+      "id": "invitations-intro-01",
+      "section": "intro",
+      "skillId": "grammar",
+      "focus": "object",
+      "kind": "choice",
+      "prompt": "Что утром пьёт Маю?",
+      "ja": "マユさんは朝、牛乳を飲みます。",
+      "options": [
+        "Воду.",
+        "Чай.",
+        "Молоко."
+      ],
+      "answers": [
+        "Молоко."
+      ],
+      "explanation": "牛乳 означает «молоко». を связывает напиток с действием 飲みます."
+    },
+    {
+      "id": "invitations-intro-02",
+      "section": "intro",
+      "skillId": "grammar",
+      "focus": "object",
+      "kind": "choice",
+      "prompt": "Рэн готовится к уроку. Что он открывает?",
+      "ja": "レンさんはノートを開きます。",
+      "options": [
+        "Тетрадь.",
+        "Учебник.",
+        "Пенал."
+      ],
+      "answers": [
+        "Тетрадь."
+      ],
+      "explanation": "ノートを отвечает на вопрос «что открывает?»."
+    },
+    {
+      "id": "invitations-intro-03",
+      "section": "intro",
+      "skillId": "grammar",
+      "focus": "location",
+      "kind": "choice",
+      "prompt": "Где Хару ест яблоко?",
+      "ja": "ハルさんは庭でりんごを食べます。",
+      "options": [
+        "В доме.",
+        "В саду.",
+        "В магазине."
+      ],
+      "answers": [
+        "В саду."
+      ],
+      "explanation": "庭で значит «в саду» применительно к действию 食べます."
+    },
+    {
+      "id": "invitations-intro-04",
+      "section": "intro",
+      "skillId": "grammar",
+      "focus": "location",
+      "kind": "choice",
+      "prompt": "Где будет заниматься Нами?",
+      "ja": "今日、ナミさんは家で日本語を勉強します。",
+      "options": [
+        "Дома.",
+        "В школе.",
+        "В библиотеке."
+      ],
+      "answers": [
+        "Дома."
+      ],
+      "explanation": "家で называет место занятия."
+    },
+    {
+      "id": "invitations-intro-05",
+      "section": "intro",
+      "skillId": "grammar",
+      "focus": "invitation",
+      "kind": "choice",
+      "prompt": "Сэм говорит с Май. Какое действие он ей предлагает?",
+      "ja": "マイさん、土曜日、一緒に音楽を聞きませんか。",
+      "options": [
+        "Поработать вместе.",
+        "Послушать музыку вместе.",
+        "Встретиться в воскресенье."
+      ],
+      "answers": [
+        "Послушать музыку вместе."
+      ],
+      "explanation": "聞きませんか здесь вопрос-приглашение. 一緒に означает «вместе»."
+    },
+    {
+      "id": "invitations-intro-06",
+      "section": "intro",
+      "skillId": "grammar",
+      "focus": "invitation",
+      "kind": "choice",
+      "prompt": "Что говорит Эма после согласия товарища?",
+      "ja": "いいですね。公園で話しましょう。",
+      "options": [
+        "Спрашивает, беседует ли товарищ в парке.",
+        "Говорит, что уже побеседовала в парке.",
+        "Предлагает поговорить в парке."
+      ],
+      "answers": [
+        "Предлагает поговорить в парке."
+      ],
+      "explanation": "話しましょう предлагает совместное действие. 公園で задаёт место."
+    },
+    {
+      "id": "invitations-grammar-01",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "object",
+      "kind": "input",
+      "prompt": "На прилавке хлеб. Впиши частицу для того, что покупают.",
+      "ja": "パン＿＿買います。",
+      "answers": [
+        "を"
+      ],
+      "explanation": "パンを связывает хлеб с действием 買います."
+    },
+    {
+      "id": "invitations-grammar-02",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "object",
+      "kind": "choice",
+      "prompt": "Ученик действительно ест яйцо. Какая реплика подходит?",
+      "ja": "",
+      "options": [
+        "卵を食べません。",
+        "卵で食べます。",
+        "卵を食べます。"
+      ],
+      "answers": [
+        "卵を食べます。"
+      ],
+      "explanation": "卵を обозначает яйцо, которое едят. 食べません означает «не ем»."
+    },
+    {
+      "id": "invitations-grammar-03",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "object",
+      "kind": "input",
+      "prompt": "Пишут именно имя. Заполни пропуск частицей прямого объекта.",
+      "ja": "名前＿＿書きます。",
+      "answers": [
+        "を"
+      ],
+      "explanation": "名前を書きます значит «писать имя»."
+    },
+    {
+      "id": "invitations-grammar-04",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "object",
+      "kind": "choice",
+      "prompt": "Что обозначает частица を после ニュース?",
+      "ja": "夜、ニュースを見ます。",
+      "options": [
+        "Объект просмотра.",
+        "Место просмотра.",
+        "Время просмотра."
+      ],
+      "answers": [
+        "Объект просмотра."
+      ],
+      "explanation": "ニュースを — то, что смотрят. 夜 называет время."
+    },
+    {
+      "id": "invitations-grammar-05",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "object",
+      "kind": "input",
+      "prompt": "Запиши по-японски только «пить сок» одним вежливым предложением.",
+      "ja": "",
+      "answers": [
+        "ジュースを飲みます。",
+        "ジュースをのみます。"
+      ],
+      "explanation": "ジュースを называет напиток в роли прямого объекта."
+    },
+    {
+      "id": "invitations-grammar-06",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "object",
+      "kind": "choice",
+      "prompt": "Собеседница читает меню за завтраком. Какую часть можно вставить перед 読みます?",
+      "ja": "朝、＿＿読みます。",
+      "options": [
+        "メニューで",
+        "メニューを",
+        "メニューへ"
+      ],
+      "answers": [
+        "メニューを"
+      ],
+      "explanation": "メニューを обозначает меню как объект чтения."
+    },
+    {
+      "id": "invitations-grammar-07",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "location",
+      "kind": "input",
+      "prompt": "Книгу читают в комнате. Впиши частицу после 部屋.",
+      "ja": "部屋＿＿本を読みます。",
+      "answers": [
+        "で"
+      ],
+      "explanation": "部屋で обозначает место чтения."
+    },
+    {
+      "id": "invitations-grammar-08",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "location",
+      "kind": "choice",
+      "prompt": "Ты говоришь, что покупаешь воду в этом магазине. Что стоит после この店?",
+      "ja": "この店＿＿水を買います。",
+      "options": [
+        "で",
+        "へ",
+        "を"
+      ],
+      "answers": [
+        "で"
+      ],
+      "explanation": "Магазин — место покупки, поэтому この店で."
+    },
+    {
+      "id": "invitations-grammar-09",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "location",
+      "kind": "input",
+      "prompt": "Друг отвечает, где он обедает. Впиши частицу, которая связывает здесь с действием.",
+      "ja": "ここ＿＿昼ごはんを食べます。",
+      "answers": [
+        "で"
+      ],
+      "explanation": "ここで относится к месту, где происходит обед."
+    },
+    {
+      "id": "invitations-grammar-10",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "location",
+      "kind": "choice",
+      "prompt": "Одноклассник спрашивает, где ты пишешь. Какая реплика отвечает именно про место?",
+      "ja": "",
+      "options": [
+        "名前を書きます。",
+        "教室で書きます。",
+        "九時に書きます。"
+      ],
+      "answers": [
+        "教室で書きます。"
+      ],
+      "explanation": "教室で отвечает «где?». Другие реплики называют время и объект."
+    },
+    {
+      "id": "invitations-grammar-11",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "location",
+      "kind": "input",
+      "prompt": "Ты слушаешь радио в машине. Впиши полную реплику. Машина — 車（くるま）.",
+      "ja": "",
+      "answers": [
+        "車でラジオを聞きます。",
+        "車でラジオを聴きます。",
+        "車でラジオをききます。",
+        "くるまでラジオを聞きます。",
+        "くるまでラジオを聴きます。",
+        "くるまでラジオをききます。"
+      ],
+      "explanation": "車で здесь «в машине», потому что указан контекст места прослушивания."
+    },
+    {
+      "id": "invitations-grammar-12",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "location",
+      "kind": "choice",
+      "prompt": "Друзья остановились перед станцией и беседуют там. Какая частица называет место разговора?",
+      "ja": "駅の前＿＿話します。",
+      "options": [
+        "へ",
+        "を",
+        "で"
+      ],
+      "answers": [
+        "で"
+      ],
+      "explanation": "駅の前で значит «перед станцией» как место разговора."
+    },
+    {
+      "id": "invitations-grammar-13",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "invitation",
+      "kind": "input",
+      "prompt": "Пригласи собеседника вместе купить чай. Впиши глагол как мягкое приглашение-вопрос.",
+      "ja": "一緒にお茶を＿＿。",
+      "answers": [
+        "買いませんか",
+        "かいませんか"
+      ],
+      "explanation": "Глагол 買います меняется в приглашении на 買いませんか."
+    },
+    {
+      "id": "invitations-grammar-14",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "invitation",
+      "kind": "choice",
+      "prompt": "Участник предлагает «Давайте послушаем радио». Выбери предложение действовать вместе.",
+      "ja": "",
+      "options": [
+        "ラジオを聞きます。",
+        "ラジオを聞きましょう。",
+        "ラジオを聞きません。"
+      ],
+      "answers": [
+        "ラジオを聞きましょう。"
+      ],
+      "explanation": "聞きましょう — совместное предложение. Остальные формы сообщают о действии или его отсутствии."
+    },
+    {
+      "id": "invitations-grammar-15",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "invitation",
+      "kind": "input",
+      "prompt": "Собеседник уже согласился поесть. Впиши «давайте поедим» без вопроса.",
+      "ja": "じゃ、食堂で＿＿。",
+      "answers": [
+        "食べましょう",
+        "たべましょう"
+      ],
+      "explanation": "После согласия 食べましょう задаёт совместное действие. 食堂で называет место."
+    },
+    {
+      "id": "invitations-grammar-16",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "invitation",
+      "kind": "choice",
+      "prompt": "Какая реплика приглашает собеседника взглянуть на рисунок вместе и оставляет ему выбор?",
+      "ja": "",
+      "options": [
+        "一緒に絵を見ます。",
+        "一緒に絵を見ません。",
+        "一緒に絵を見ませんか。"
+      ],
+      "answers": [
+        "一緒に絵を見ませんか。"
+      ],
+      "explanation": "見ませんか приглашает посмотреть. Заключительная か оформляет вопрос."
+    },
+    {
+      "id": "invitations-grammar-17",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "invitation",
+      "kind": "input",
+      "prompt": "Предложи вместе почитать сказку и спроси, согласен ли собеседник. Впиши пропущенную часть вопроса целиком.",
+      "ja": "一緒にお話を＿＿。",
+      "answers": [
+        "読みませんか",
+        "よみませんか"
+      ],
+      "explanation": "読みませんか здесь вежливо приглашает к совместному чтению."
+    },
+    {
+      "id": "invitations-grammar-18",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "invitation",
+      "kind": "choice",
+      "prompt": "Сора уже согласился поговорить. Как выбрать точное место, предложив поговорить здесь?",
+      "ja": "いいですね。ここで＿＿。",
+      "options": [
+        "話しましょう",
+        "話しました",
+        "話しません"
+      ],
+      "answers": [
+        "話しましょう"
+      ],
+      "explanation": "話しましょう предлагает поговорить, а ここで уточняет место."
+    },
+    {
+      "id": "invitations-vocabulary-01",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "object",
+      "kind": "input",
+      "prompt": "Впиши японское слово «яйцо».",
+      "ja": "＿＿を食べます。",
+      "answers": [
+        "卵",
+        "たまご"
+      ],
+      "explanation": "卵 читается たまご. В этой фразе яйцо — объект действия."
+    },
+    {
+      "id": "invitations-vocabulary-02",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "object",
+      "kind": "choice",
+      "prompt": "Какой глагол добавить, если Юи смотрит телевизор?",
+      "ja": "テレビを＿＿。",
+      "options": [
+        "飲みます",
+        "書きます",
+        "見ます"
+      ],
+      "answers": [
+        "見ます"
+      ],
+      "explanation": "テレビを見ます — смотреть телевизор."
+    },
+    {
+      "id": "invitations-vocabulary-03",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "object",
+      "kind": "input",
+      "prompt": "Впиши слово «газета».",
+      "ja": "父は毎朝＿＿を読みます。",
+      "answers": [
+        "新聞",
+        "しんぶん"
+      ],
+      "explanation": "新聞 означает «газета» и читается しんぶん."
+    },
+    {
+      "id": "invitations-vocabulary-04",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "object",
+      "kind": "choice",
+      "prompt": "Что Мэй купит по своей записке?",
+      "ja": "店で切手を買います。",
+      "options": [
+        "Почтовые марки.",
+        "Почтовые открытки.",
+        "Конверты."
+      ],
+      "answers": [
+        "Почтовые марки."
+      ],
+      "explanation": "切手（きって） — почтовая марка."
+    },
+    {
+      "id": "invitations-vocabulary-05",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "object",
+      "kind": "input",
+      "prompt": "Ученик слушает музыку. Напиши пропущенное существительное «музыка».",
+      "ja": "＿＿を聞きます。",
+      "answers": [
+        "音楽",
+        "おんがく"
+      ],
+      "explanation": "音楽 читается おんがく. 音楽を聞きます — слушать музыку."
+    },
+    {
+      "id": "invitations-vocabulary-06",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "object",
+      "kind": "choice",
+      "prompt": "Какое слово описывает действие человека с камерой?",
+      "ja": "写真を＿＿。",
+      "options": [
+        "食べます",
+        "撮ります",
+        "読みます"
+      ],
+      "answers": [
+        "撮ります"
+      ],
+      "explanation": "写真を撮ります означает «фотографировать»."
+    },
+    {
+      "id": "invitations-vocabulary-07",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "location",
+      "kind": "input",
+      "prompt": "Впиши только японское слово «классная комната».",
+      "ja": "＿＿で名前を書きます。",
+      "answers": [
+        "教室",
+        "きょうしつ"
+      ],
+      "explanation": "教室 читается きょうしつ. Здесь оно обозначает помещение для уроков."
+    },
+    {
+      "id": "invitations-vocabulary-08",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "location",
+      "kind": "choice",
+      "prompt": "Как назвать место, если встреча проходит на станции?",
+      "ja": "＿＿で会います。",
+      "options": [
+        "駅",
+        "家",
+        "店"
+      ],
+      "answers": [
+        "駅"
+      ],
+      "explanation": "駅（えき） — станция. で связывает её со встречей."
+    },
+    {
+      "id": "invitations-vocabulary-09",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "location",
+      "kind": "input",
+      "prompt": "Впиши слово «парк».",
+      "ja": "＿＿で水を飲みます。",
+      "answers": [
+        "公園",
+        "こうえん"
+      ],
+      "explanation": "公園 читается こうえん. 公園で означает «в парке»."
+    },
+    {
+      "id": "invitations-vocabulary-10",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "location",
+      "kind": "choice",
+      "prompt": "Мио пишет, где она обедает. Где это происходит?",
+      "ja": "食堂でごはんを食べます。",
+      "options": [
+        "В классе.",
+        "В столовой.",
+        "На вокзале."
+      ],
+      "answers": [
+        "В столовой."
+      ],
+      "explanation": "食堂（しょくどう） — столовая, で отмечает место обеда."
+    },
+    {
+      "id": "invitations-vocabulary-11",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "location",
+      "kind": "choice",
+      "prompt": "Как сказать «за столом» в значении места, где человек пишет? Выбери обозначение стола.",
+      "ja": "＿＿で手紙を書きます。",
+      "options": [
+        "駅",
+        "庭",
+        "机"
+      ],
+      "answers": [
+        "机"
+      ],
+      "explanation": "机（つくえ） — стол для работы. 机で в этой ситуации означает «за столом»."
+    },
+    {
+      "id": "invitations-vocabulary-12",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "invitation",
+      "kind": "input",
+      "prompt": "Заполни пропуск словом «вместе».",
+      "ja": "＿＿お茶を飲みませんか。",
+      "answers": [
+        "一緒に",
+        "いっしょに"
+      ],
+      "explanation": "一緒に означает «вместе» и относится к совместному чаепитию."
+    },
+    {
+      "id": "invitations-vocabulary-13",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "invitation",
+      "kind": "choice",
+      "prompt": "Друзья выбирают вид спорта. Какое слово обозначает футбол?",
+      "ja": "一緒に＿＿をしませんか。",
+      "options": [
+        "バレーボール",
+        "サッカー",
+        "バスケットボール"
+      ],
+      "answers": [
+        "サッカー"
+      ],
+      "explanation": "サッカー — футбол. しませんか превращает вопрос в приглашение сыграть."
+    },
+    {
+      "id": "invitations-vocabulary-14",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "invitation",
+      "kind": "input",
+      "prompt": "Какой привычной вежливой репликой выразить согласие «Хорошая идея»? Впиши только эту реплику.",
+      "ja": "A：一緒に朝ごはんを食べませんか。\nB：＿＿。",
+      "answers": [
+        "いいですね",
+        "良いですね",
+        "よいですね"
+      ],
+      "explanation": "いいですね — дружелюбное согласие, «хорошая идея»."
+    },
+    {
+      "id": "invitations-vocabulary-15",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "invitation",
+      "kind": "choice",
+      "prompt": "Что собеседница предлагает нарисовать?",
+      "ja": "絵をかきませんか。",
+      "options": [
+        "Письмо.",
+        "Имя.",
+        "Рисунок."
+      ],
+      "answers": [
+        "Рисунок."
+      ],
+      "explanation": "絵（え） — картинка, рисунок. かきませんか в данном контексте — приглашение рисовать."
+    },
+    {
+      "id": "invitations-vocabulary-16",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "invitation",
+      "kind": "choice",
+      "prompt": "Какое слово взять, если ты зовёшь собеседника поиграть в волейбол?",
+      "ja": "一緒に＿＿をしましょう。",
+      "options": [
+        "バレーボール",
+        "ゴルフ",
+        "テニス"
+      ],
+      "answers": [
+        "バレーボール"
+      ],
+      "explanation": "バレーボール значит «волейбол». しましょう предлагает сыграть вместе."
+    }
+  ]
+}

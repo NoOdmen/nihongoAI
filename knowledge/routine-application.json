@@ -1,0 +1,361 @@
+{
+  "version": "routine-application-v1",
+  "items": [
+    {
+      "id": "routine-listening-01",
+      "section": "listening",
+      "skillId": "listening",
+      "focus": "clock",
+      "kind": "choice",
+      "prompt": "Который час по будильнику?",
+      "ja": "",
+      "options": [
+        "04:08",
+        "08:04",
+        "16:08"
+      ],
+      "answers": [
+        "04:08"
+      ],
+      "explanation": "午前四時八分 означает 04:08. 四時 читается よじ, 八分 — はっぷん.",
+      "transcript": "今は午前四時八分です。",
+      "audio": {
+        "file": "routine-listening-01.mp3",
+        "label": "Озвучка: VOICEVOX Nemo",
+        "speaker": 10005,
+        "sha256": "6e02339628646c5b70bdb3e718ea22ed11fb30deeccf267b633c177fd9e5739a",
+        "durationMs": 1941
+      }
+    },
+    {
+      "id": "routine-listening-02",
+      "section": "listening",
+      "skillId": "listening",
+      "focus": "hours",
+      "kind": "choice",
+      "prompt": "Во сколько заканчивается занятие в кружке?",
+      "ja": "",
+      "options": [
+        "В 14:00",
+        "В 16:00",
+        "В 16:30"
+      ],
+      "answers": [
+        "В 16:30"
+      ],
+      "explanation": "Конец — 四時半まで. Два часа — начало занятия, помеченное から.",
+      "transcript": "クラブは午後二時から四時半までです。",
+      "audio": {
+        "file": "routine-listening-02.mp3",
+        "label": "Озвучка: VOICEVOX Nemo",
+        "speaker": 10001,
+        "sha256": "b9679dd44445c17b80c9ed67486c3353b238f6e6bd80d8068d036651f0de58c3",
+        "durationMs": 2155
+      }
+    },
+    {
+      "id": "routine-listening-03",
+      "section": "listening",
+      "skillId": "listening",
+      "focus": "tense",
+      "kind": "choice",
+      "prompt": "Занимался ли человек во вторник и в среду?",
+      "ja": "",
+      "options": [
+        "Занимался во вторник, в среду не занимался.",
+        "Занимался в среду, во вторник не занимался.",
+        "Будет заниматься в оба дня."
+      ],
+      "answers": [
+        "Занимался во вторник, в среду не занимался."
+      ],
+      "explanation": "しました относится ко вторнику. しませんでした сообщает, что в среду занятия не было.",
+      "transcript": "火曜日は勉強しました。水曜日は勉強しませんでした。",
+      "audio": {
+        "file": "routine-listening-03.mp3",
+        "label": "Озвучка: VOICEVOX Nemo",
+        "speaker": 10005,
+        "sha256": "59a43944b813e539f6b021604bf95c75f3ab9b685262e095a2d23cb7a2c056b1",
+        "durationMs": 4107
+      }
+    },
+    {
+      "id": "routine-listening-04",
+      "section": "listening",
+      "skillId": "listening",
+      "focus": "clock",
+      "kind": "choice",
+      "prompt": "Во сколько откроется зал?",
+      "ja": "",
+      "options": [
+        "В 11:30",
+        "В 11:05",
+        "В 11:50"
+      ],
+      "answers": [
+        "В 11:05"
+      ],
+      "explanation": "十一時五分に относится к открытию зала. В 11:30 начинается собрание.",
+      "transcript": "ホールは午前十一時五分に開きます。会議は十一時半に始まります。",
+      "audio": {
+        "file": "routine-listening-04.mp3",
+        "label": "Озвучка: VOICEVOX Nemo",
+        "speaker": 10001,
+        "sha256": "5f826874646d03f59f70d9bd20af65addb68abed9ab0fa5e4c427cf40ee13624",
+        "durationMs": 4331
+      }
+    },
+    {
+      "id": "routine-listening-05",
+      "section": "listening",
+      "skillId": "listening",
+      "focus": "hours",
+      "kind": "choice",
+      "prompt": "В какие часы работает справочная в воскресенье?",
+      "ja": "",
+      "options": [
+        "14:00–17:00",
+        "14:30–17:00",
+        "14:30–19:00"
+      ],
+      "answers": [
+        "14:30–17:00"
+      ],
+      "explanation": "二時半から — с 14:30. 五時まで — до 17:00.",
+      "transcript": "日曜日は午後二時半から午後五時までです。土曜日は休みです。",
+      "audio": {
+        "file": "routine-listening-05.mp3",
+        "label": "Озвучка: VOICEVOX Nemo",
+        "speaker": 10005,
+        "sha256": "8e9c941361856627132d7ea23c1312534ee27a4ad4ac270da8e91b28f667b2c1",
+        "durationMs": 4907
+      }
+    },
+    {
+      "id": "routine-listening-06",
+      "section": "listening",
+      "skillId": "listening",
+      "focus": "tense",
+      "kind": "choice",
+      "prompt": "Отдыхал ли говорящий вчера и что будет сегодня?",
+      "ja": "",
+      "options": [
+        "Вчера не отдыхал, сегодня отдохнёт.",
+        "Вчера отдыхал, сегодня отдыхать не будет.",
+        "Ни вчера, ни сегодня отдыха нет."
+      ],
+      "answers": [
+        "Вчера не отдыхал, сегодня отдохнёт."
+      ],
+      "explanation": "休みませんでした отрицает отдых вчера. 休みます выражает сегодняшний план.",
+      "transcript": "昨日は休みませんでした。今日は休みます。",
+      "audio": {
+        "file": "routine-listening-06.mp3",
+        "label": "Озвучка: VOICEVOX Nemo",
+        "speaker": 10001,
+        "sha256": "ec2d7b862588dce72218bfd4b6bf083bc29d9819a35f8808cd2e484d62ae6ef0",
+        "durationMs": 2816
+      }
+    },
+    {
+      "id": "routine-listening-07",
+      "section": "listening",
+      "skillId": "listening",
+      "focus": "clock",
+      "kind": "choice",
+      "prompt": "Во сколько человек встал именно вчера?",
+      "ja": "",
+      "options": [
+        "06:20",
+        "06:30",
+        "06:02"
+      ],
+      "answers": [
+        "06:02"
+      ],
+      "explanation": "В первом предложении с きのう звучит 六時二分. Шесть тридцать относится к сегодняшнему утру.",
+      "transcript": "きのうは朝六時二分に起きました。今朝は六時半に起きました。",
+      "audio": {
+        "file": "routine-listening-07.mp3",
+        "label": "Озвучка: VOICEVOX Nemo",
+        "speaker": 10005,
+        "sha256": "6b63dc860de7bf043f3b40888b64d7bf6fab6dfd872c79b20ea027018c248c7a",
+        "durationMs": 4469
+      }
+    },
+    {
+      "id": "routine-listening-08",
+      "section": "listening",
+      "skillId": "listening",
+      "focus": "hours",
+      "kind": "choice",
+      "prompt": "Когда начинается перерыв и когда он заканчивается?",
+      "ja": "",
+      "options": [
+        "11:50–12:40",
+        "11:50–12:04",
+        "11:15–12:40"
+      ],
+      "answers": [
+        "11:50–12:40"
+      ],
+      "explanation": "五十分 — пятьдесят минут, 四十分 — сорок. から и まで задают порядок.",
+      "transcript": "昼休みは十一時五十分から十二時四十分までです。",
+      "audio": {
+        "file": "routine-listening-08.mp3",
+        "label": "Озвучка: VOICEVOX Nemo",
+        "speaker": 10001,
+        "sha256": "44b2e8fe91b8c67f29beae36420c79bd93074c512167273f5c59793eac83d6c2",
+        "durationMs": 3445
+      }
+    },
+    {
+      "id": "routine-listening-09",
+      "section": "listening",
+      "skillId": "listening",
+      "focus": "tense",
+      "kind": "choice",
+      "prompt": "Будет ли человек завтра работать?",
+      "ja": "",
+      "options": [
+        "Да, он будет работать завтра.",
+        "Нет, завтра он не работает.",
+        "Он ещё не работал сегодня и будет работать завтра."
+      ],
+      "answers": [
+        "Нет, завтра он не работает."
+      ],
+      "explanation": "Работа сегодня описана как состоявшаяся. Завтрашнюю работу говорящий отрицает: 働きません.",
+      "transcript": "今日は働きました。あしたは働きません。",
+      "audio": {
+        "file": "routine-listening-09.mp3",
+        "label": "Озвучка: VOICEVOX Nemo",
+        "speaker": 10005,
+        "sha256": "3fdbcf210226c0384bff0eeb0942666c657936b0f626674736726f4e06de44cc",
+        "durationMs": 3147
+      }
+    },
+    {
+      "id": "routine-listening-10",
+      "section": "listening",
+      "skillId": "listening",
+      "focus": "clock",
+      "kind": "choice",
+      "prompt": "Во сколько закончится выступление?",
+      "ja": "",
+      "options": [
+        "20:00",
+        "21:06",
+        "21:16"
+      ],
+      "answers": [
+        "21:06"
+      ],
+      "explanation": "終わります следует после 午後九時六分に. В восемь выступление только начнётся.",
+      "transcript": "発表は午後八時に始まります。午後九時六分に終わります。",
+      "audio": {
+        "file": "routine-listening-10.mp3",
+        "label": "Озвучка: VOICEVOX Nemo",
+        "speaker": 10001,
+        "sha256": "c1f0dba3679b7d193e90347e58ab793d49d182f62842f8e5fb7644edde4ba453",
+        "durationMs": 3701
+      }
+    },
+    {
+      "id": "routine-speaking-01",
+      "section": "speaking",
+      "skillId": "speaking",
+      "focus": "clock",
+      "kind": "speak",
+      "prompt": "Вежливо сообщи человеку, что сейчас 15:03. Начни с 今. Скажи 午後, затем часы и минуты.",
+      "ja": "",
+      "answers": [
+        "今は午後三時三分です",
+        "今、午後三時三分です",
+        "いまはごごさんじさんぷんです",
+        "今は午後3時3分です",
+        "今は午後3時03分です"
+      ],
+      "explanation": "午後三時三分 — три часа три минуты после полудня. 三分 произносится さんぷん."
+    },
+    {
+      "id": "routine-speaking-02",
+      "section": "speaking",
+      "skillId": "speaking",
+      "focus": "clock",
+      "kind": "speak",
+      "prompt": "Спроси по-японски, во сколько утром открывается стойка. Начни с 受付（うけつけ）. «Открывается» — 開きます（あきます）.",
+      "ja": "",
+      "answers": [
+        "受付は朝何時に開きますか",
+        "受付は午前何時に開きますか",
+        "うけつけはあさなんじにあきますか",
+        "受付は朝なんじに開きますか"
+      ],
+      "explanation": "何時に спрашивает точное время открытия, а 朝 или 午前 уточняет первую половину дня."
+    },
+    {
+      "id": "routine-speaking-03",
+      "section": "speaking",
+      "skillId": "speaking",
+      "focus": "hours",
+      "kind": "speak",
+      "prompt": "Сообщи гостю, что музей открыт с 10:30 до 17:15. Начни с 博物館（はくぶつかん） и используй です.",
+      "ja": "",
+      "answers": [
+        "博物館は午前十時半から午後五時十五分までです",
+        "博物館は午前十時三十分から午後五時十五分までです",
+        "博物館は午前10時半から午後5時15分までです",
+        "はくぶつかんはごぜんじゅうじはんからごごごじじゅうごふんまでです"
+      ],
+      "explanation": "午前十時半から означает начало в 10:30. 午後五時十五分まで — конец в 17:15."
+    },
+    {
+      "id": "routine-speaking-04",
+      "section": "speaking",
+      "skillId": "speaking",
+      "focus": "hours",
+      "kind": "speak",
+      "prompt": "Клуб иногда меняет дни посещения. Скажи вежливо, что открыт с понедельника по среду. Начни с クラブ, закончи на です.",
+      "ja": "",
+      "answers": [
+        "クラブは月曜日から水曜日までです",
+        "クラブはげつようびからすいようびまでです",
+        "クラブは月ようびから水ようびまでです"
+      ],
+      "explanation": "月曜日から начинается интервал, 水曜日まで заканчивает его."
+    },
+    {
+      "id": "routine-speaking-05",
+      "section": "speaking",
+      "skillId": "speaking",
+      "focus": "tense",
+      "kind": "speak",
+      "prompt": "Скажи вежливо «Вчера я не лёг спать рано». Начни со слова «вчера». «Рано» — 早く（はやく）, «ложиться спать» — 寝ます（ねます）.",
+      "ja": "",
+      "answers": [
+        "昨日は早く寝ませんでした",
+        "昨日早く寝ませんでした",
+        "きのうははやくねませんでした",
+        "きのうは早く寝ませんでした"
+      ],
+      "explanation": "寝ませんでした отрицает действие в прошлом. 昨日 задаёт день этого события."
+    },
+    {
+      "id": "routine-speaking-06",
+      "section": "speaking",
+      "skillId": "speaking",
+      "focus": "tense",
+      "kind": "speak",
+      "prompt": "Скажи одним вежливым предложением, что послезавтра будешь заниматься. Начни с послезавтра. «Заниматься» — 勉強します（べんきょうします）.",
+      "ja": "",
+      "answers": [
+        "あさっては勉強します",
+        "あさって勉強します",
+        "あさってはべんきょうします",
+        "明後日は勉強します"
+      ],
+      "explanation": "あさって — послезавтра, а 勉強します сообщает план."
+    }
+  ]
+}
