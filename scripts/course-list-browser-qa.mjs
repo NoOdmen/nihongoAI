@@ -6,6 +6,8 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { launch } from './qa-server.mjs';
+import { practiceTopics } from '../public/practice-topics.js';
+import { courseTopicPosition } from '../lib/minna-sequence.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const playwright = process.env.NIHONGO_PLAYWRIGHT_PATH;
@@ -78,13 +80,20 @@ async function courseList(page, width) {
   assert.equal(new URL(page.url()).hash, '#/course');
   await card(page, 1).waitFor();
   await card(page, 13).waitFor();
-  const lessons = await page.locator('[data-course-lesson]').evaluateAll(nodes =>
-    nodes.map(node => Number(node.getAttribute('data-course-lesson'))));
+  const cards = await page.locator('[data-course-lesson]').evaluateAll(nodes => nodes.map(node => ({
+    lesson: Number(node.getAttribute('data-course-lesson')),
+    links: Array.from(node.querySelectorAll('a'), link => [link.textContent.trim(), link.getAttribute('href')]),
+  })));
+  const lessons = cards.map(row => row.lesson);
   assert.equal(lessons[0], 1);
-  for (const [lesson, practicePage] of [[1, 'identity'], [2, 'objects'], [3, 'places']]) {
-    const links = card(page, lesson).getByRole('link');
-    assert.deepEqual(await links.allTextContents(), ['Слова и кандзи', 'Грамматика', 'Практика']);
-    assert.equal(await links.last().getAttribute('href'), '#/' + practicePage);
+  for (const { page: practicePage, topicId, blockPrefix } of practiceTopics) {
+    const { lesson } = courseTopicPosition(topicId);
+    const origin = grammarHref(blockPrefix + '-grammar');
+    assert.deepEqual(cards.find(row => row.lesson === lesson)?.links, [
+      ['Слова и кандзи', '#/lesson-preparation/' + topicId + '?' + new URLSearchParams({ origin })],
+      ['Грамматика', origin],
+      ['Практика', '#/' + practicePage],
+    ], 'Урок ' + lesson);
   }
   assert.ok(lessons.every(Number.isSafeInteger));
   assert.ok(lessons.every((lesson, index) => !index || lesson > lessons[index - 1]));

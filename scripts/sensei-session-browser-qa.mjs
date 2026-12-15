@@ -334,55 +334,165 @@ async function continuationScenario(page, { course, recoveryPractice, recoveryTr
     await submitAttempt(server.url, { requestId: crypto.randomUUID(), exerciseId: exercise.id,
       mode: 'lesson', answer: exercise.answers[0] });
   }
-  const route = '#/recovery-practice/practice-n5-identity-grammar?from=course';
+  const [identityGrammar, identityReading, identityWriting] = recoveryTransfers.byTopic.get('n5-nominal-identity').requiredBlocks
+    .map(({ id }) => recoveryPractice.blocks.get(id));
+  const [grammar, reading] = recoveryTransfers.byTopic.get('n5-reference-and-possession').requiredBlocks
+    .map(({ id }) => recoveryPractice.blocks.get(id));
+  const listening = recoveryPractice.blocks.get('practice-minna-listen-identity');
+  const blockRoute = block => '#/recovery-practice/' + block.id;
+  const courseRoute = block => blockRoute(block) + '?from=course';
+  const blockApi = block => 'recovery-practice?block=' + block.id;
+  const preparationHash = block => '#/lesson-preparation/' + block.topicId;
+  const preparationApi = block => 'lesson-preparation?topic=' + block.topicId;
+  const preparation = page.locator('#lesson-preparation');
+  const preparationBack = page.getByRole('link', { name: 'К занятию Sensei', exact: true });
+  const workspace = page.locator('#recovery-practice-workspace');
+  const practice = page.locator('#wishes');
+  const preparationAction = action => preparation.locator(`[data-preparation-action="${action}"]`);
+  const back = page.locator('[data-sensei-session-back]');
+  const courseLink = tab => tab.locator('[data-course-practice-continue]');
+  const courseEvidence = ({ wishes, ...history }) => history;
+  const deepRoute = (name, block) => '#/' + name + '?' + new URLSearchParams({ origin: courseRoute(block) });
+  const firstPreparation = preparationHash(identityGrammar) + '?' + new URLSearchParams({ origin: courseRoute(identityGrammar) });
+
+  function assertOrigin(href, target, block, minutes, remaining, run) {
+    const location = parseHash(href);
+    assert.equal(location.route, target);
+    const nested = location.query.get('origin');
+    assert.ok(nested, href);
+    const original = parseHash(nested);
+    assert.equal(original.route, blockRoute(block));
+    assert.equal(original.query.get('from'), 'course');
+    assert.equal(original.query.get('session'), String(minutes));
+    assert.equal(original.query.get('remaining'), String(remaining));
+    assert.equal(original.query.get('run'), run);
+    assert.ok(original.query.get('step'), nested);
+    return original;
+  }
+
+  async function pressPreparation(action) {
+    if (action === 'skip-phase') await use(preparationAction('skip-phase'));
+    const response = page.waitForResponse(item => item.url() === server.url + '/api/lesson-preparation' &&
+      item.request().method() === 'POST' && item.request().postDataJSON().action === action);
+    await use(preparationAction(action === 'skip-phase' ? 'confirm-skip' : action));
+    assert.equal((await response).status(), 200, action);
+    await page.locator('#lesson-preparation[aria-busy="false"]').waitFor();
+  }
+
+  async function openSenseiPreparation(block, phase, label, minutes, remaining, run) {
+    const next = sessionNext(page).and(page.getByRole('link', { name: label, exact: true }));
+    await next.waitFor();
+    assertOrigin(await next.getAttribute('href'), preparationHash(block), block, minutes, remaining, run);
+    await use(next);
+    await heading(preparation, phase).waitFor();
+    await assertWidth(page, 320);
+  }
+
+  async function assertPreparationBack(minutes, remaining, run) {
+    await preparationBack.waitFor();
+    const { route, query } = parseHash(await preparationBack.getAttribute('href'));
+    assert.equal(route, sessionHash);
+    assert.deepEqual([query.get('minutes'), query.get('remaining'), query.get('run')],
+      [String(minutes), String(remaining), run]);
+  }
+
+  async function answerRecovery(panel, block) {
+    await use(button(panel, 'Попробовать'));
+    const { kind, answers: [value] } = block.exercise;
+    if (kind === 'choice') await panel.getByRole('radio', { name: value, exact: true }).check();
+    else await panel.getByLabel('Ваш ответ', { exact: true }).fill(value);
+    await use(button(panel, 'Проверить ответ'));
+    await panel.getByText('Верно', { exact: true }).waitFor();
+  }
+
   for (const [hash, selector] of [['#/', '#home-next-step'], ['#/plan', '#plan-steps'], ['#/today', '#plan-steps']]) {
     await page.goto(server.url + '/' + hash);
-    await page.locator(selector + ' a[href="' + route + '"]').waitFor();
+    const style = hash === '#/plan' ? '' : '.button.primary';
+    await page.locator(`${selector} a${style}[href="${firstPreparation}"]`)
+      .and(page.getByRole('link', { name: 'Изучить слова', exact: true })).waitFor();
     await assertWidth(page, 320);
   }
   await page.getByRole('link', { name: /Дополнительно · Новые карточки/u }).waitFor();
   await openSession(page);
-  await use(sessionNext(page));
-  await heading(page, 'Практика по теме').waitFor();
-  await use(page.locator('[data-sensei-session-back]'));
+  const initial = await assertSessionBudget(page, 60, 60);
+  assert.equal(initial.steps[0].blockId, identityGrammar.id);
+  assert.deepEqual(initial.steps[0].preparation, { phase: 'words', action: 'start' });
+  const { query: initialBudget } = parseHash(new URL(page.url()).hash);
+  const firstRun = initialBudget.get('run');
+  assert.ok(firstRun);
+  const identityBefore = await api(preparationApi(identityGrammar));
+  const beforePreparation = courseEvidence(await api('progress/export'));
+  await openSenseiPreparation(identityGrammar, 'Слова', 'Изучить слова', 60, 60, firstRun);
+  await assertPreparationBack(60, 60, firstRun);
+  assert.deepEqual(await api(preparationApi(identityGrammar)), identityBefore);
+  await use(preparationBack);
   await assertSessionBudget(page, 60, 60);
+  await openSenseiPreparation(identityGrammar, 'Слова', 'Изучить слова', 60, 60, firstRun);
+  await pressPreparation('next');
+  assert.notEqual((await api(preparationApi(identityGrammar))).itemId, identityBefore.itemId);
+  await pressPreparation('skip-phase');
+  await heading(preparation, 'Кандзи').waitFor();
+  await assertPreparationBack(60, 60, firstRun);
+  await use(preparationBack);
+  const kanji = await assertSessionBudget(page, 60, 60);
+  assert.equal(kanji.steps[0].blockId, identityGrammar.id);
+  assert.deepEqual(kanji.steps[0].preparation, { phase: 'kanji', action: 'resume' });
+  await openSenseiPreparation(identityGrammar, 'Кандзи', 'Продолжить изучение кандзи', 60, 60, firstRun);
+  await pressPreparation('skip-phase');
+  await heading(preparation, 'Итоги подготовки').waitFor();
+  assert.deepEqual(courseEvidence(await api('progress/export')), beforePreparation);
+  await use(preparation.getByRole('link', { name: 'Перейти к грамматике', exact: true }));
+  await heading(page, 'Практика по теме').waitFor();
+  await use(back);
+  const grammarPlan = await assertSessionBudget(page, 60, 60);
+  assert.equal(grammarPlan.steps[0].blockId, identityGrammar.id);
+  assert.equal(grammarPlan.steps[0].preparation, undefined);
   await use(sessionNext(page));
-  const workspace = page.locator('#recovery-practice-workspace');
-  const answer = async value => {
-    await use(button(workspace, 'Попробовать'));
-    if (typeof value === 'string') await workspace.getByRole('radio', { name: value, exact: true }).check();
-    else await workspace.getByLabel('Ваш ответ').fill(value.text);
-    await use(button(workspace, 'Проверить ответ'));
-    await workspace.getByText('Верно', { exact: true }).waitFor();
-  };
-  await answer('も・じゃありません');
-  await use(workspace.getByRole('link', { name: 'К занятию Sensei' }));
+  await answerRecovery(workspace, identityGrammar);
+  await use(workspace.getByRole('link', { name: 'К занятию Sensei', exact: true }));
   const plan = await assertSessionBudget(page, 60, 58);
-  assert.equal(plan.steps[0].skillId, 'reading');
+  assert.equal(plan.steps[0].blockId, identityReading.id);
+  assert.deepEqual(plan.steps[0].practice, { page: 'identity', action: 'start', phase: 'intro' });
+  const deep = sessionNext(page).and(page.getByRole('link', { name: 'Открыть углублённую практику', exact: true }));
+  await deep.waitFor();
+  const readingOrigin = assertOrigin(await deep.getAttribute('href'), '#/identity', identityReading, 60, 58, firstRun);
+  await use(deep);
+  const alternate = parseHash(await courseLink(page).getAttribute('href'));
+  assert.equal(alternate.route, readingOrigin.route);
+  assert.deepEqual(Object.fromEntries(alternate.query), Object.fromEntries(readingOrigin.query));
+  await use(button(practice, 'Начать'));
+  await practice.locator('#wishes-prompt').waitFor();
+  const pendingIdentity = await api('identity');
+  assert.equal(pendingIdentity.step, 'question');
+  await use(back);
+  const resumed = await assertSessionBudget(page, 60, 58);
+  assert.deepEqual(resumed.steps[0].practice, { page: 'identity', action: 'resume', phase: 'question' });
+
   const desktop = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  desktop.on('pageerror', error => errors.push(error.message));
   try {
     await desktop.goto(server.url + '/#/today');
-    await use(desktop.locator('[data-today-primary]'));
-    await desktop.getByText(/Блок 2 из 4/u).waitFor();
-    await use(button(desktop, 'Попробовать'));
-    await desktop.getByRole('radio', { name: 'Тай и Ан', exact: true }).check();
-    await use(button(desktop, 'Проверить ответ'));
+    await use(desktop.locator(`[data-today-primary][href="${deepRoute('identity', identityReading)}"]`));
+    await desktop.locator('#wishes-prompt').waitFor();
+    assert.equal((await api('identity')).question.id, pendingIdentity.question.id);
+    assert.equal(await courseLink(desktop).getAttribute('href'), courseRoute(identityReading));
+    await use(courseLink(desktop));
+    const readingWorkspace = desktop.locator('#recovery-practice-workspace');
+    await readingWorkspace.getByText(/Блок 2 из 4/u).waitFor();
+    await answerRecovery(readingWorkspace, identityReading);
     await desktop.getByRole('link', { name: /Дальше · Представить себя/u }).waitFor();
   } finally { await desktop.close(); }
   await page.goto(server.url + '/#/today');
-  await use(page.locator('[data-today-primary]'));
+  await use(page.locator(`[data-today-primary][href="${courseRoute(identityWriting)}"]`));
   await page.reload();
   await workspace.getByText(/Блок 3 из 4/u).waitFor();
-  await answer({ text: '先生じゃありません。生徒です。' });
+  await answerRecovery(workspace, identityWriting);
   await workspace.locator('[data-recovery-delayed-check] time').waitFor();
   const hearing = workspace.getByRole('link', { name: /^Дальше ·/u });
-  const listening = recoveryPractice.blocks.get('practice-minna-listen-identity');
-  const [grammar, reading] = recoveryTransfers.byTopic.get('n5-reference-and-possession').requiredBlocks
-    .map(({ id }) => recoveryPractice.blocks.get(id));
-  const blockRoute = block => '#/recovery-practice/' + block.id;
-  const blockApi = block => 'recovery-practice?block=' + block.id;
-  assert.equal(await hearing.getAttribute('href'), blockRoute(listening) + '?from=course');
+  assert.equal(await hearing.getAttribute('href'), courseRoute(listening));
   const beforeSkip = await api('progress/export');
+  const wordsBeforeSkip = await api(preparationApi(grammar));
+  assert.equal(wordsBeforeSkip.revision, 0);
   await page.goto(server.url + '/#/sensei/session?minutes=10');
   const planWithListening = await assertSessionBudget(page, 10, 10, { reset: true });
   assert.equal(planWithListening.steps[0].blockId, listening.id);
@@ -394,30 +504,41 @@ async function continuationScenario(page, { course, recoveryPractice, recoveryTr
   await use(button(workspace, 'Прослушать'));
   await workspace.getByText(/Не удалось воспроизвести запись/u).waitFor();
   assert.equal(await button(workspace, 'Проверить ответ').isDisabled(), true);
-  const skip = workspace.getByRole('link', { name: /^Пропустить ·/u });
+  const skip = workspace.getByRole('link', { name: 'Пропустить · Изучить слова', exact: true });
   await skip.waitFor();
   const listeningLocation = parseHash(new URL(page.url()).hash);
-  const skipLocation = parseHash(await skip.getAttribute('href'));
-  assert.equal(skipLocation.route, blockRoute(grammar));
+  const mediaRun = listeningLocation.query.get('run');
+  assert.ok(mediaRun);
+  const skipLocation = assertOrigin(await skip.getAttribute('href'), preparationHash(grammar), grammar, 10, 10, mediaRun);
   assert.deepEqual(Object.fromEntries(skipLocation.query), Object.fromEntries(listeningLocation.query));
-  assert.equal(skipLocation.query.get('remaining'), '10');
   await use(skip);
-  await heading(workspace, grammar.title).waitFor();
-  const back = page.locator('[data-sensei-session-back]');
-  assert.equal(parseHash(await back.getAttribute('href')).query.get('remaining'), '10');
+  await heading(preparation, 'Слова').waitFor();
+  await assertPreparationBack(10, 10, mediaRun);
+  assert.deepEqual(await api(preparationApi(grammar)), wordsBeforeSkip);
   assert.deepEqual(await api('progress/export'), beforeSkip);
   assert.equal((await api(blockApi(listening))).feedback, null);
   await page.unroute(media);
 
-  await answer(grammar.exercise.answers[0]);
+  await pressPreparation('skip-phase');
+  await heading(preparation, 'Кандзи').waitFor();
+  await pressPreparation('skip-phase');
+  await heading(preparation, 'Итоги подготовки').waitFor();
+  assert.deepEqual(courseEvidence(await api('progress/export')), courseEvidence(beforeSkip));
+  await use(preparation.getByRole('link', { name: 'Перейти к грамматике', exact: true }));
+  await heading(workspace, grammar.title).waitFor();
+  assert.equal(parseHash(await back.getAttribute('href')).query.get('remaining'), '10');
+  await answerRecovery(workspace, grammar);
   const afterAnswer = await api('progress/export');
   assert.equal(afterAnswer.recoveryPractice.attempts.length, beforeSkip.recoveryPractice.attempts.length + 1);
   assert.equal(afterAnswer.recoveryPractice.attempts.some(attempt => attempt.blockId === listening.id), false);
   assert.equal((await api(blockApi(grammar))).feedback.status, 'correct');
   await page.goto(server.url + '/#/today');
-  await page.locator(`[data-today-primary][href="${blockRoute(reading)}?from=course"]`).waitFor();
+  await use(page.locator(`[data-today-primary][href="${deepRoute('objects', reading)}"]`));
+  assert.equal(await courseLink(page).getAttribute('href'), courseRoute(reading));
+  await use(courseLink(page));
+  await heading(workspace, reading.title).waitFor();
   await assertWidth(page, 320);
-  console.log('N5: отказ аудио, переход к письменному блоку без попытки и списания минут, ответ и продолжение чтения в «Сегодня».');
+  console.log('N5: слова и кандзи до грамматики, практика и явный выход к чтению, отказ аудио 1→2 без попытки и списания минут.');
 }
 
 async function backlogScenario(page, profile) {
