@@ -7,10 +7,11 @@ import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { progressFilename } from '../lib/profile.mjs';
 import { launch } from '../scripts/qa-server.mjs';
+import { practiceTopics } from '../public/practice-topics.js';
 
 const root = resolve(import.meta.dirname, '..');
 function forEachPractice(label, scenario) {
-  for (const endpoint of ['wishes', 'requests', 'permission', 'sequence', 'obligations', 'abilities', 'experience', 'plain']) {
+  for (const { page: endpoint } of practiceTopics) {
     test(endpoint + ' · ' + label, t => scenario(t, endpoint));
   }
 }

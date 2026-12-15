@@ -32,11 +32,12 @@ test('Ручные пробы смешанных тем не скрывают н
   }
 });
 
-test('Каждый из уроков Minna I/2 13–22 добавляет поля подготовки только к первому блоку', () => {
-  const positions = minnaCoursePositions().filter(({ lesson }) => lesson >= 13 && lesson <= 22);
-  assert.deepEqual(positions.map(({ lesson }) => lesson), [13, 14, 15, 16, 17, 18, 19, 20, 21, 22]);
+test('Каждый урок Minna с колодой добавляет поля подготовки только к первому блоку', () => {
+  const lessons = [1, 2, 3, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22];
+  const positions = minnaCoursePositions().filter(({ lesson }) => lessons.includes(lesson));
+  assert.deepEqual(positions.map(({ lesson }) => lesson), lessons);
   for (const { lesson, topicIds: [topicId] } of positions) {
-    const step = Object.freeze({ ...grammar, topicId, level: lesson === 13 ? 'N5' : 'N4',
+    const step = Object.freeze({ ...grammar, topicId, level: lesson <= 13 ? 'N5' : 'N4',
       ...(lesson !== 14 && { purpose: undefined }) });
     const options = createOptions({
       firstBlockFor: id => {

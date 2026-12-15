@@ -1,0 +1,360 @@
+{
+  "version": "places-application-v1",
+  "items": [
+    {
+      "id": "places-listening-01",
+      "section": "listening",
+      "skillId": "listening",
+      "focus": "place",
+      "kind": "choice",
+      "prompt": "В информационном киоске спрашивают, где комната для молитвы. Какой указатель направления произнёс сотрудник?",
+      "ja": "",
+      "options": [
+        "そちら",
+        "こちら",
+        "あちら"
+      ],
+      "answers": [
+        "こちら"
+      ],
+      "explanation": "こちら означает «сюда, в эту сторону».",
+      "transcript": "おいのりのへやはどちらですか。こちらです。",
+      "audio": {
+        "file": "places-listening-01.mp3",
+        "label": "Озвучка: VOICEVOX Nemo",
+        "speaker": 10005,
+        "sha256": "f2043255670de5a5528cce6574ece59661d355e39b8d536b619f29900f9dec4a",
+        "durationMs": 3285
+      }
+    },
+    {
+      "id": "places-listening-02",
+      "section": "listening",
+      "skillId": "listening",
+      "focus": "place",
+      "kind": "choice",
+      "prompt": "Участники выставки цветов стоят у разных входов. Что подтвердил второй человек о своём входе?",
+      "ja": "",
+      "options": [
+        "Это западный вход.",
+        "Это восточный вход.",
+        "Это вход в павильон без уточнения стороны."
+      ],
+      "answers": [
+        "Это западный вход."
+      ],
+      "explanation": "西（にし）の入り口 — западный вход. そちら в вопросе и こちら в ответе обозначают одно место.",
+      "transcript": "そちらはにしのいりぐちですか。はい、こちらはにしのいりぐちです。",
+      "audio": {
+        "file": "places-listening-02.mp3",
+        "label": "Озвучка: VOICEVOX Nemo",
+        "speaker": 10001,
+        "sha256": "9b3bad5ba8620a84fce8d1a8b6986c0f7f3a3b819636aab0b2fe4d2c096b30a4",
+        "durationMs": 4821
+      }
+    },
+    {
+      "id": "places-listening-03",
+      "section": "listening",
+      "skillId": "listening",
+      "focus": "place",
+      "kind": "choice",
+      "prompt": "Где находится зона Wi-Fi по словам отвечающего?",
+      "ja": "",
+      "options": [
+        "Там, где стоит отвечающий.",
+        "Там, где стоит спрашивающий.",
+        "Вдалеке от обоих собеседников."
+      ],
+      "answers": [
+        "Вдалеке от обоих собеседников."
+      ],
+      "explanation": "あそこ указывает на место далеко от обоих.",
+      "transcript": "ワイファイコーナーはどこですか。あそこです。",
+      "audio": {
+        "file": "places-listening-03.mp3",
+        "label": "Озвучка: VOICEVOX Nemo",
+        "speaker": 10005,
+        "sha256": "cf391ffeb2c44cb278515bbe115aaa6b208a1b8e06687969ef6c616fa2bdf81b",
+        "durationMs": 3221
+      }
+    },
+    {
+      "id": "places-listening-04",
+      "section": "listening",
+      "skillId": "listening",
+      "focus": "place",
+      "kind": "choice",
+      "prompt": "Вожатый говорит из столовой, ребёнок стоит в другом здании. Что вожатый называет местом рядом с ребёнком?",
+      "ja": "",
+      "options": [
+        "Столовую.",
+        "Актовый зал.",
+        "Спортивный зал."
+      ],
+      "answers": [
+        "Актовый зал."
+      ],
+      "explanation": "そこ указывает на место рядом с ребёнком, там актовый зал (講堂（こうどう）). ここ — место вожатого, столовая.",
+      "transcript": "ここはしょくどうです。そこはこうどうです。",
+      "audio": {
+        "file": "places-listening-04.mp3",
+        "label": "Озвучка: VOICEVOX Nemo",
+        "speaker": 10001,
+        "sha256": "7862c340ad11e5e67e179c5b375f4160c1b3094afe4a76abf8003a2f0ebac81c",
+        "durationMs": 2357
+      }
+    },
+    {
+      "id": "places-listening-05",
+      "section": "listening",
+      "skillId": "listening",
+      "focus": "origin",
+      "kind": "choice",
+      "prompt": "Покупатель сравнивает два джема. Какое происхождение указано для клубничного?",
+      "ja": "",
+      "options": [
+        "Польша.",
+        "Швеция.",
+        "Обе страны."
+      ],
+      "answers": [
+        "Польша."
+      ],
+      "explanation": "いちごジャム — клубничный джем. ポーランドのジャム значит «джем из Польши».",
+      "transcript": "いちごジャムはポーランドのジャムです。ブルーベリージャムはスウェーデンのジャムです。",
+      "audio": {
+        "file": "places-listening-05.mp3",
+        "label": "Озвучка: VOICEVOX Nemo",
+        "speaker": 10005,
+        "sha256": "92d6f4374f51115ef1c026419cdce3b12a1c16b15be56e567450a827d986c4d6",
+        "durationMs": 5013
+      }
+    },
+    {
+      "id": "places-listening-06",
+      "section": "listening",
+      "skillId": "listening",
+      "focus": "origin",
+      "kind": "choice",
+      "prompt": "Владелицу синтезатора зовут Хана, прибор изготовила одна из указанных фирм. Что о приборе сообщили в записи?",
+      "ja": "",
+      "options": [
+        "Производитель — фирма Хана.",
+        "Назван только владелец, Хана.",
+        "Производитель — фирма Хоси."
+      ],
+      "answers": [
+        "Производитель — фирма Хоси."
+      ],
+      "explanation": "ホシしゃの называет фирму-производителя, о которой спрашивают どこの.",
+      "transcript": "これはどこのシンセサイザーですか。ホシしゃのシンセサイザーです。",
+      "audio": {
+        "file": "places-listening-06.mp3",
+        "label": "Озвучка: VOICEVOX Nemo",
+        "speaker": 10001,
+        "sha256": "e7265e2d2c99924898e44a7c69bfe0d7afc487885ba29da0ce8074e592da1676",
+        "durationMs": 4395
+      }
+    },
+    {
+      "id": "places-listening-07",
+      "section": "listening",
+      "skillId": "listening",
+      "focus": "origin",
+      "kind": "choice",
+      "prompt": "На выставке пуговиц уточняют, где сделаны керамические пуговицы. Какой населённый пункт назвали?",
+      "ja": "",
+      "options": [
+        "Мацумото.",
+        "Масико.",
+        "Маэбаси."
+      ],
+      "answers": [
+        "Масико."
+      ],
+      "explanation": "ましこのボタン означает пуговицы из Масико. Вопрос どこの здесь о месте изготовления.",
+      "transcript": "これはどこのボタンですか。ましこのボタンです。",
+      "audio": {
+        "file": "places-listening-07.mp3",
+        "label": "Озвучка: VOICEVOX Nemo",
+        "speaker": 10005,
+        "sha256": "3da1e0d80474b59a95bcbac786d48b4ecbdf830c745682d7c3a4626d5b1de74a",
+        "durationMs": 3445
+      }
+    },
+    {
+      "id": "places-listening-08",
+      "section": "listening",
+      "skillId": "listening",
+      "focus": "price",
+      "kind": "choice",
+      "prompt": "В зале пинбола объявили цену жетона. Сколько он стоит?",
+      "ja": "",
+      "options": [
+        "600 иен",
+        "800 иен",
+        "300 иен"
+      ],
+      "answers": [
+        "300 иен"
+      ],
+      "explanation": "さんびゃくえん — 300 иен.",
+      "transcript": "トークンはいくらですか。さんびゃくえんです。",
+      "audio": {
+        "file": "places-listening-08.mp3",
+        "label": "Озвучка: VOICEVOX Nemo",
+        "speaker": 10001,
+        "sha256": "7652dd6a111b40be9c5016d8ec5a97ebf4b6fffbcc326b6101d7e1c90f4cdb0a",
+        "durationMs": 3083
+      }
+    },
+    {
+      "id": "places-listening-09",
+      "section": "listening",
+      "skillId": "listening",
+      "focus": "price",
+      "kind": "choice",
+      "prompt": "В магазине сухофруктов называют две цены. Сколько стоят финики (デーツ)?",
+      "ja": "",
+      "options": [
+        "800 иен",
+        "600 иен",
+        "8 000 иен"
+      ],
+      "answers": [
+        "800 иен"
+      ],
+      "explanation": "はっぴゃくえん относится к финикам. ろっぴゃくえん — цена изюма.",
+      "transcript": "デーツははっぴゃくえんです。レーズンはろっぴゃくえんです。",
+      "audio": {
+        "file": "places-listening-09.mp3",
+        "label": "Озвучка: VOICEVOX Nemo",
+        "speaker": 10005,
+        "sha256": "6c1d6d4edca7e396412275350edc13699d1724c0ec3e403c73b04f307c83d601",
+        "durationMs": 3701
+      }
+    },
+    {
+      "id": "places-listening-10",
+      "section": "listening",
+      "skillId": "listening",
+      "focus": "price",
+      "kind": "choice",
+      "prompt": "Какую цену за курс каллиграфии услышал посетитель? Разовый урок тоже назван.",
+      "ja": "",
+      "options": [
+        "3 000 иен",
+        "8 000 иен",
+        "800 иен"
+      ],
+      "answers": [
+        "8 000 иен"
+      ],
+      "explanation": "はっせんえん — 8000 иен за курс. さんぜんえん — 3000 иен за пробное занятие.",
+      "transcript": "しょどうのコースははっせんえんです。たいけんはさんぜんえんです。",
+      "audio": {
+        "file": "places-listening-10.mp3",
+        "label": "Озвучка: VOICEVOX Nemo",
+        "speaker": 10001,
+        "sha256": "e9924cb2c5707442ef93c700b600aa38942bf0782e544c36809d8348a2045505",
+        "durationMs": 3680
+      }
+    },
+    {
+      "id": "places-speaking-01",
+      "section": "speaking",
+      "skillId": "speaking",
+      "focus": "place",
+      "kind": "speak",
+      "prompt": "На бейсбольном стадионе вежливо спроси сотрудника, где пресс-центр. Назови его プレスセンター. После ответа сравни с образцом.",
+      "ja": "",
+      "answers": [
+        "プレスセンターはどちらですか。",
+        "プレスセンターはどこですか。",
+        "すみません、プレスセンターはどちらですか。",
+        "すみません、プレスセンターはどこですか。"
+      ],
+      "explanation": "Вопрос о месте можно задать с более вежливым どちら или обычным どこ."
+    },
+    {
+      "id": "places-speaking-02",
+      "section": "speaking",
+      "skillId": "speaking",
+      "focus": "place",
+      "kind": "speak",
+      "prompt": "Во дворе школы рядом с тобой место сбора. Скажи дежурному по рации «Место сбора здесь». Назови место сбора 集合場所（しゅうごうばしょ）. После ответа сравни с образцом.",
+      "ja": "",
+      "answers": [
+        "集合場所はここです。",
+        "しゅうごうばしょはここです。",
+        "ここは集合場所です。",
+        "ここはしゅうごうばしょです。"
+      ],
+      "explanation": "ここ указывает на место, у которого стоит говорящий."
+    },
+    {
+      "id": "places-speaking-03",
+      "section": "speaking",
+      "skillId": "speaking",
+      "focus": "origin",
+      "kind": "speak",
+      "prompt": "На выставке восточных ковров рядом с тобой образец без маркировки. Вежливо спроси, из какой страны этот ковёр. «Ковёр» — じゅうたん. После ответа сравни с образцом.",
+      "ja": "",
+      "answers": [
+        "これはどこの国のじゅうたんですか。",
+        "これはどの国のじゅうたんですか。",
+        "これはどこのくにのじゅうたんですか。",
+        "これはどのくにのじゅうたんですか。",
+        "このじゅうたんはどこの国のですか。",
+        "このじゅうたんはどの国のですか。"
+      ],
+      "explanation": "どこの国の или どの国の уточняет страну происхождения."
+    },
+    {
+      "id": "places-speaking-04",
+      "section": "speaking",
+      "skillId": "speaking",
+      "focus": "origin",
+      "kind": "speak",
+      "prompt": "Ты представляешь образец велосипедной фары. Скажи «Это фара фирмы Кумо». Фирма — クモ社（クモしゃ）, фара — ライト. После ответа сравни с образцом.",
+      "ja": "",
+      "answers": [
+        "これはクモ社のライトです。",
+        "これはクモしゃのライトです。"
+      ],
+      "explanation": "クモ社のライト обозначает изделие фирмы Кумо."
+    },
+    {
+      "id": "places-speaking-05",
+      "section": "speaking",
+      "skillId": "speaking",
+      "focus": "price",
+      "kind": "speak",
+      "prompt": "На шахматном турнире спроси, сколько стоит программа. Назови программу в вопросе: 大会（たいかい）のパンフレット. После ответа сравни с образцом.",
+      "ja": "",
+      "answers": [
+        "大会のパンフレットはいくらですか。",
+        "大会のパンフレットはおいくらですか。",
+        "たいかいのパンフレットはいくらですか。",
+        "たいかいのパンフレットはおいくらですか。"
+      ],
+      "explanation": "いくら или おいくら спрашивает цену. 大会のパンフレット задаёт, о какой программе речь."
+    },
+    {
+      "id": "places-speaking-06",
+      "section": "speaking",
+      "skillId": "speaking",
+      "focus": "price",
+      "kind": "speak",
+      "prompt": "В лавке для художников ответь на вопрос о цене губки для рисования. Её цена — 3600 иен. Произнеси только сумму в иенах и です. После ответа сравни с образцом.",
+      "ja": "",
+      "answers": [
+        "三千六百円です。",
+        "さんぜんろっぴゃくえんです。",
+        "3600円です。"
+      ],
+      "explanation": "三千 читается さんぜん, 六百 — ろっぴゃく."
+    }
+  ]
+}

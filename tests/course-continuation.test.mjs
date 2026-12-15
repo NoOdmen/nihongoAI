@@ -15,6 +15,7 @@ import { loadRecoveryTransfers } from '../lib/recovery-transfer.mjs';
 import { coursePracticeRoute } from '../lib/recovery-next-step.mjs';
 import { courseTopicPosition, minnaCoursePositions } from '../lib/minna-sequence.mjs';
 import { studyEnding, studyStep } from '../public/sensei-session.js';
+import { practiceTopics } from '../public/practice-topics.js';
 import { launch } from '../scripts/qa-server.mjs';
 import { bindAttempt } from './fixtures/attempt.mjs';
 import { practiceBinding } from './fixtures/recovery-practice.mjs';
@@ -26,13 +27,7 @@ const registry = loadSourceRegistry(join(knowledge, 'sources.json'));
 const coverage = loadCourseCoverage(join(knowledge, 'coverage.json'), course, verifyCourseAssessment(course, registry));
 const { current: bank, practice } = loadRecoveryEditions(knowledge, coverage, registry);
 const checks = loadRecoveryTransfers(knowledge, registry, bank, practice).byTopic;
-const practicePages = new Map([
-  ['n5-wishes-and-purpose', 'wishes'], ['n4-requests-help-and-actions', 'requests'],
-  ['n4-permission-and-state', 'permission'], ['n4-sequences-and-descriptions', 'sequence'],
-  ['n4-negative-requests-and-obligations', 'obligations'],
-  ['n4-abilities-and-hobbies', 'abilities'], ['n4-experience-and-changes', 'experience'],
-  ['n4-plain-conversation', 'plain'],
-]);
+const practicePages = new Map(practiceTopics.map(({ topicId, page }) => [topicId, page]));
 const wishesTopic = 'n5-wishes-and-purpose';
 const obligationsTopic = 'n4-negative-requests-and-obligations';
 
@@ -178,6 +173,7 @@ test('После вводного курса план следует Minna до 
     assert.equal(grammar.kind, 'recovery-practice');
     assert.equal(grammar.skillId, 'grammar');
     assert.deepEqual(preparation, { phase: 'words', action: 'start' });
+    assert.deepEqual((await request('sensei-session')).steps[0], step);
     const origin = assertPreparationLink(step);
     const before = await courseEvidence();
     const entry = await preparationView(grammar.topicId);
@@ -203,6 +199,7 @@ test('После вводного курса план следует Minna до 
     assert.equal(summary.stats.correct, 0);
     assert.ok(summary.stats.skipped > 0);
     assert.deepEqual(await todayStep(), grammar);
+    assert.deepEqual((await request('sensei-session')).steps[0], grammar);
     assert.equal(studyStep(grammar, course).href, origin);
     assert.deepEqual(await courseEvidence(), before);
     return grammar;
@@ -255,7 +252,9 @@ test('После вводного курса план следует Minna до 
     assert.equal(courseTopicPosition(step.topicId)?.kind, 'goal');
     order.add(step.topicId);
     if (previous?.route.next) assert.equal(previous.route.next.id, step.blockId);
-    if (step.topicId === wishesTopic && step.skillId === 'reading') await completePractice('wishes', step);
+    if (practicePages.has(step.topicId) && step.skillId === 'reading') {
+      await completePractice(practicePages.get(step.topicId), step);
+    }
     else assert.equal(step.practice, undefined);
     const path = 'recovery-practice?block=' + step.blockId;
     if (step.topicId === wishesTopic && step.skillId === 'grammar') {
@@ -270,6 +269,8 @@ test('После вводного курса план следует Minna до 
       await request('learning-entry', { ...await entryGuard(server), profileId, path: 'beginner', previousLevel: null }, 'PUT');
       assert.deepEqual(await courseEvidence(), before);
       assert.deepEqual(await todayStep(), step);
+    }
+    if (practicePages.has(step.topicId) && step.skillId === 'grammar') {
       await skipPreparation(step);
     } else {
       assert.equal(step.preparation, undefined);
@@ -280,7 +281,6 @@ test('После вводного курса план следует Minna до 
       exerciseId: item.exercise.id, answer: item.exercise.answers[0], ...practiceBinding(open) };
     if (!previous) {
       assert.equal((await request('study-plan')).steps.find(s => s.action === 'course').blockId, step.blockId);
-      assert.deepEqual((await request('sensei-session')).steps[0], step);
       assert.equal((await send('recovery-practice', { ...body, attemptContext: undefined })).status, 409);
       const competing = { ...body, requestId: randomUUID() };
       const pair = await Promise.all([send('recovery-practice', body), send('recovery-practice', competing)]);

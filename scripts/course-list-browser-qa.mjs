@@ -16,6 +16,7 @@ if (shared && !process.argv[3]) throw new Error('Укажите путь к об
 const workspace = await mkdtemp(join(tmpdir(), 'nihongo-course-list-browser-'));
 const build = shared ? resolve(process.argv[3]) : join(workspace, 'release');
 const identityBlock = 'practice-n5-identity-grammar';
+const identityTopic = 'n5-nominal-identity';
 const wishesBlock = 'practice-n5-wishes-grammar';
 const wishesTopic = 'n5-wishes-and-purpose';
 const grammarHref = id => '#/recovery-practice/' + id + '?from=course';
@@ -25,7 +26,7 @@ const diagnosticQuery = new URLSearchParams({ level: 'N4', topic: diagnostic.top
 const diagnosticHref = '#/recovery/' + diagnostic.skillId + '?' + diagnosticQuery;
 const diagnosticApi = 'recovery?' + new URLSearchParams({ skill: diagnostic.skillId, ...Object.fromEntries(diagnosticQuery) });
 const guardedPaths = new Set(['/api/attempts', '/api/learning-entry', '/api/recovery',
-  '/api/recovery-practice', '/api/lesson-preparation', '/api/wishes']);
+  '/api/recovery-practice', '/api/lesson-preparation', '/api/wishes', '/api/identity']);
 let server, browser;
 
 async function api(path, method = 'GET', body) {
@@ -80,6 +81,11 @@ async function courseList(page, width) {
   const lessons = await page.locator('[data-course-lesson]').evaluateAll(nodes =>
     nodes.map(node => Number(node.getAttribute('data-course-lesson'))));
   assert.equal(lessons[0], 1);
+  for (const [lesson, practicePage] of [[1, 'identity'], [2, 'objects'], [3, 'places']]) {
+    const links = card(page, lesson).getByRole('link');
+    assert.deepEqual(await links.allTextContents(), ['Слова и кандзи', 'Грамматика', 'Практика']);
+    assert.equal(await links.last().getAttribute('href'), '#/' + practicePage);
+  }
   assert.ok(lessons.every(Number.isSafeInteger));
   assert.ok(lessons.every((lesson, index) => !index || lesson > lessons[index - 1]));
   const search = page.getByLabel('Номер урока или тема');
@@ -116,6 +122,24 @@ async function checkEntry(width, saved) {
     await page.goto(server.url + '/#/');
     if (saved) await recommended.waitFor();
     await pick(page.getByRole('link', { name: 'Выбрать урок', exact: true }).and(page.locator('[href="#/course"]')));
+    await courseList(page, width);
+    const words = card(page, 1).getByRole('link', { name: 'Слова и кандзи' });
+    const firstHref = '#/lesson-preparation/' + identityTopic + '?' + new URLSearchParams({ origin: grammarHref(identityBlock) });
+    assert.equal(await words.getAttribute('href'), firstHref);
+    await pick(words);
+    await page.locator('#lesson-preparation').getByRole('heading', { name: 'Слова', exact: true }).waitFor();
+    const listen = page.locator('#lesson-preparation .lesson-preparation-word .lesson-preparation-item > .lesson-sound-control [data-lesson-audio="word"]');
+    await listen.waitFor();
+    assert.equal(await listen.getAttribute('data-lesson-reading'), 'わたし');
+    assert.equal(new URL(page.url()).hash, firstHref);
+    await assertWidth(page, width);
+    await page.goBack();
+    await courseList(page, width);
+    await pick(card(page, 1).locator('a[href="#/identity"]'));
+    await page.locator('#wishes [data-wishes-action="start"]').waitFor();
+    assert.equal(new URL(page.url()).hash, '#/identity');
+    await assertWidth(page, width);
+    await page.goBack();
     await courseList(page, width);
     await pick(card(page, 1).locator('a[href="' + grammarHref(identityBlock) + '"]'));
     await page.locator('#recovery-practice-workspace #recovery-practice-example').waitFor();
