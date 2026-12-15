@@ -68869,7 +68869,7 @@
         {
           "version": "instructions-start-v1",
           "locator": "knowledge/instructions-start.json",
-          "sha256": "81c4184df7eb440581669bd5f7da2ca4d7e88c329cc6f87ae6ad8955f413eb18",
+          "sha256": "0e344c185fb765251c3172061e2e3856513e774a5568d955c1fc6746568c0943",
           "rights": {
             "status": "approved",
             "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
@@ -68944,7 +68944,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/6"
                   },
-                  "sha256": "acc5d8e52b0701b237f97766fca23763398105fb0687ff7636dbbea5c0b3500c"
+                  "sha256": "4e6c26097bd85b2c46e5db02f8bb069446c7b9c732c8cd3727701b13203f0d7a"
                 },
                 {
                   "id": "instructions-grammar-02",
@@ -68953,7 +68953,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/7"
                   },
-                  "sha256": "4912b459e8ea1c35dedd6b272a29499b7930cf7547c9330ade606f0753d0f1d5"
+                  "sha256": "5975413bd4724e9c7c1a859edc2e47a9e6825339621afa8348d77f91fbd9a33e"
                 },
                 {
                   "id": "instructions-grammar-03",
@@ -68962,7 +68962,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/8"
                   },
-                  "sha256": "5f75a6739fb5f9a3cb448f3eacc912fef9543d3d473bae4376fce9c9035c07f9"
+                  "sha256": "43b18757e4c0396f63d49c2a339a3ba534addd14364dd6bdf694839293120b3d"
                 },
                 {
                   "id": "instructions-grammar-04",
@@ -68971,7 +68971,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/9"
                   },
-                  "sha256": "c407e5ae6b937fc621b6d85fe121a524218e4095a8971e536ccad4ee3ccc7dcb"
+                  "sha256": "598c75be1b0bae0fcaf198ec18beff1d40ca4fee32deaa02ce448670acfbd138"
                 },
                 {
                   "id": "instructions-grammar-05",
@@ -68980,7 +68980,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/10"
                   },
-                  "sha256": "844cae8e4a6caaa79ff9a37fcca44ba07d9069ab88b720378d79778958a56ad0"
+                  "sha256": "df2e9df8d90b192a9c97338a52e1311844c956d53f0242bfaa0b2169037253f7"
                 },
                 {
                   "id": "instructions-grammar-06",
@@ -68989,7 +68989,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/11"
                   },
-                  "sha256": "88bf8bf3d800b3c0ea6a1086ff36c8a065d0ba8a081f2eef4aa7e8b696043f9e"
+                  "sha256": "022efc65c9cd02d7b664ebbb903e981ad39768d7210d46a448e2b11c36205645"
                 },
                 {
                   "id": "instructions-grammar-07",
@@ -69106,7 +69106,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/24"
                   },
-                  "sha256": "8820ef2dd31ff97cf92dd6c58586fea55238c8c02558d0aa761002c44e8682a4"
+                  "sha256": "5c84a4e115f482f031a25b4ba65c970a1bcd3165b2cef978e1c894f10878bb68"
                 },
                 {
                   "id": "instructions-vocabulary-02",
@@ -69115,7 +69115,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/25"
                   },
-                  "sha256": "f97d19ba75ecc9f3c4a4f183d3487fbe3031b852de15a6cf910cbac86895760d"
+                  "sha256": "3d2b6690796af208acdc8d2292fec9fccc5800e5a967bd7e5d1e8c9bdca54fad"
                 },
                 {
                   "id": "instructions-vocabulary-03",
@@ -69124,7 +69124,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/26"
                   },
-                  "sha256": "fd9d9c545178dce0a826c4ecf668507c1e3f0e3c608c017393aedcf3e050cee9"
+                  "sha256": "9fd9ddc6031768b5b8e9ef2e3241fcf0456d9af00665266cdea17a86e7e8c9ae"
                 },
                 {
                   "id": "instructions-vocabulary-04",
@@ -69133,7 +69133,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/27"
                   },
-                  "sha256": "2b78340196aa4fa3dc5aaf81d0e8767b7efeac451ee4c1d3fc3d7e98e3f65d78"
+                  "sha256": "13e7a894ada12e94701e00f3e9f68ec82e193fc3dad7899a21a86443fc441c99"
                 },
                 {
                   "id": "instructions-vocabulary-05",
@@ -69142,7 +69142,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/28"
                   },
-                  "sha256": "fa835c1a8a0aeafb051eafe901d71fd485327e7d8c67c8e4334c93d5619f72f7"
+                  "sha256": "84d6b34973afbb0681941bad304fa0f4e68781c0cd8764831c67b3df774bfe7f"
                 },
                 {
                   "id": "instructions-vocabulary-06",
@@ -69151,7 +69151,7 @@
                     "kind": "json-pointer",
                     "pointer": "/items/29"
                   },
-                  "sha256": "97285beda026aea76a9d9d639ec297b5ad8a6018ff8304996844ff62775dea2e"
+                  "sha256": "92c7cae8fae21240929b1e87bc8ff719d7c1f09923734ec7061d9462febf7cfe"
                 },
                 {
                   "id": "instructions-vocabulary-07",
