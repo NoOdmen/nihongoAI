@@ -167,6 +167,24 @@ export const practiceTopics = Object.freeze([
     intro: 'Потренируйтесь описывать два одновременных действия, говорить о привычке и объяснять решение несколькими причинами.',
     reminder: 'Вспомните, как выделить главное действие, описать привычку и привести несколько доводов.',
   },
+  {
+    topicId: 'n4-resulting-states-and-mishaps', page: 'mishaps', level: 'N4', blockPrefix: 'practice-n4-minna-29',
+    title: 'Состояние после изменения, завершение и досадный результат', focuses: ['state', 'completion', 'regret'],
+    intro: 'Потренируйтесь описывать видимое состояние, сообщать о полном завершении дела и рассказывать о досадном происшествии.',
+    reminder: 'Вспомните, как описать результат изменения и различить полное завершение и нежелательный исход.',
+  },
+  {
+    topicId: 'n4-preparations-and-arrangements', page: 'arrangements', level: 'N4', blockPrefix: 'practice-n4-minna-30',
+    title: 'Что уже подготовлено и что сделать заранее', focuses: ['arranged', 'prepare', 'followup'],
+    intro: 'Потренируйтесь сообщать, что уже подготовлено, что нужно сделать заранее и что оставить к следующему разу.',
+    reminder: 'Вспомните, как различить готовое состояние, подготовку к событию и действие для следующей группы.',
+  },
+  {
+    topicId: 'n4-intentions-and-schedules', page: 'intentions', level: 'N4', blockPrefix: 'practice-n4-minna-31',
+    title: 'Совместное предложение, намерение и график', focuses: ['volitional', 'intention', 'schedule'],
+    intro: 'Потренируйтесь предлагать совместное действие, рассказывать о намерениях, сообщать о расписании и о том, что ещё предстоит сделать.',
+    reminder: 'Вспомните, как предложить действие, назвать своё намерение и уточнить, что запланировано или ещё не сделано.',
+  },
 ].map(topic => Object.freeze({ ...topic, focuses: Object.freeze(topic.focuses),
   chapterId: topic.level.toLowerCase(), version: topic.page + '-v1' })));
 

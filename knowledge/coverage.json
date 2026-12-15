@@ -583,6 +583,48 @@
       ]
     },
     {
+      "id": "n4-resulting-states-and-mishaps",
+      "level": "N4",
+      "title": "Состояние после изменения, завершение и досадный результат",
+      "lessonId": null,
+      "prerequisites": ["n4-experience-and-changes", "n4-habits-and-reasons"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
+      "id": "n4-preparations-and-arrangements",
+      "level": "N4",
+      "title": "Что уже подготовлено и что сделать заранее",
+      "lessonId": null,
+      "prerequisites": ["n4-resulting-states-and-mishaps", "n5-presence-and-location"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
+      "id": "n4-intentions-and-schedules",
+      "level": "N4",
+      "title": "Совместное предложение, намерение и график",
+      "lessonId": null,
+      "prerequisites": ["n5-actions-and-invitations", "n4-opinions-and-quotes", "n4-preparations-and-arrangements"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
       "id": "n3-cause-and-result",
       "level": "N3",
       "title": "Связки причины и результата",
