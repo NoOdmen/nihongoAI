@@ -119,6 +119,7 @@ async function checkEntry(width, saved) {
     await courseList(page, width);
     await pick(card(page, 1).locator('a[href="' + grammarHref(identityBlock) + '"]'));
     await page.locator('#recovery-practice-workspace #recovery-practice-example').waitFor();
+    await page.locator('#recovery-practice-workspace button.primary[data-practice-action="start"]').waitFor();
     assert.equal(new URL(page.url()).hash, grammarHref(identityBlock));
     await assertWidth(page, width);
 

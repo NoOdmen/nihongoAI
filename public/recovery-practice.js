@@ -141,7 +141,6 @@ export function mountRecoveryPractice(root, { blockId, showExample, fromCourse, 
   }
 
   function learning(block) {
-    const deepPractice = deepLessonHref(block.topicId);
     const origin = preparationOrigin(sourceHash, id => id === block.id);
     return `${lessonVocabulary(block.topicId, escape, origin)}
       <p data-lesson-sound-zone>${lessonText(block.explanation, { sentence: false })}</p>
@@ -152,8 +151,8 @@ export function mountRecoveryPractice(root, { blockId, showExample, fromCourse, 
         ${glossaryButton()}
       </div>
       <div class="actions">
-        ${wishesLink('primary', block.topicId, sessionReturn, fromCourse ? sourceHash : undefined)}
-        <button class="button ${deepPractice ? 'outline' : 'primary'}" type="button" data-practice-action="start">Попробовать</button>
+        <button class="button primary" type="button" data-practice-action="start">Попробовать</button>
+        ${wishesLink('outline', block.topicId, sessionReturn, fromCourse ? sourceHash : undefined)}
         ${guidedInputButton(block)}
       </div>`;
   }
