@@ -31,6 +31,9 @@ const beginnerPractice = [
   ['giving', 'n5-means-and-giving', 'practice-n5-means-reading'],
   ['adjectives', 'n5-adjective-description', 'practice-n5-adjective-reading'],
   ['preferences', 'n5-preferences-understanding-and-reasons', 'practice-n5-preference-reading'],
+  ['presence', 'n5-presence-and-location', 'practice-n5-location-reading'],
+  ['quantity', 'n5-quantity-duration-frequency', 'practice-n5-quantity-reading'],
+  ['comparison', 'n5-past-descriptions-and-comparison', 'practice-n5-comparison-reading'],
 ].map(([page, topicId, blockId]) => [{ ...requests, topicId, blockId, level: 'N5' }, page]);
 const newerPractice = [
   ['permission', 'n4-permission-and-state', 'practice-n4-minna-15-reading'],
@@ -50,7 +53,7 @@ const run = {
 const assigned = { ...run, step: '67d550c0-f31e-4af1-97b8-8d01c437d3c4', cost: 2, item: 0 };
 const escape = value => String(value).replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;');
 
-test('Поддержанные фазы практики 1–9 и 13–20 сохраняют назначенный блок курса', () => {
+test('Поддержанные фазы практики 1–20 сохраняют назначенный блок курса', () => {
   for (const [step, page] of practiceCases) {
     for (const [phase, action, label] of [
       ['intro', 'start', 'Открыть углублённую практику'], ['question', 'resume', 'Продолжить практику по теме'],
@@ -171,13 +174,13 @@ test('Общий экран восстанавливает только пров
 
 test('Главная и Сегодня передают все темы плана и учитывают показанный основной переход', () => {
   const choices = [];
-  const [[giving], [adjectives], [preferences]] = beginnerPractice.slice(-3);
-  const step = { ...adjectives, practice: { page: 'adjectives', phase: 'feedback', action: 'resume' } };
+  const [[presence], [quantity], [comparison]] = beginnerPractice.slice(-3);
+  const step = { ...quantity, practice: { page: 'quantity', phase: 'feedback', action: 'resume' } };
   const action = studyStep(step, course);
   const decorations = { wishes: { action: 'delayed' }, requests: { action: 'delayed' },
-    giving: { action: 'resume', title: giving.title, description: giving.reason },
-    adjectives: { action: 'resume', title: adjectives.title, description: adjectives.reason },
-    preferences: { action: 'delayed', title: preferences.title, description: preferences.reason } };
+    presence: { action: 'resume', title: presence.title, description: presence.reason },
+    quantity: { action: 'resume', title: quantity.title, description: quantity.reason },
+    comparison: { action: 'delayed', title: comparison.title, description: comparison.reason } };
   const scope = appScope(['homeStepButton', 'planStepLink', 'planContent'], {
     button: (href, label) => '<a href="' + href + '">' + label + '</a>',
     preparationLinks: () => '',
@@ -196,18 +199,18 @@ test('Главная и Сегодня передают все темы план
   const deferred = scope.planContent({ page: 'today', data: { ...data, steps: [] } });
   assert.match(deferred, /data-today-primary>Продолжить практику по теме/u);
   for (const markup of [home, today, deferred]) {
-    assert.match(markup, /href="#\/giving"/u);
-    assert.match(markup, /href="#\/preferences"/u);
-    assert.doesNotMatch(markup, /id="adjectives-plan-title"/u);
+    assert.match(markup, /href="#\/presence"/u);
+    assert.match(markup, /href="#\/comparison"/u);
+    assert.doesNotMatch(markup, /id="quantity-plan-title"/u);
   }
-  for (const choice of choices) assert.deepEqual(choice, { pendingOnly: false, budget: undefined, hiddenPage: 'adjectives' });
+  for (const choice of choices) assert.deepEqual(choice, { pendingOnly: false, budget: undefined, hiddenPage: 'quantity' });
 });
 
 test('Sensei сохраняет очередь, вторичный маршрут, следующее явное действие и панель отложенной проверки', async () => {
-  const [preferences, page] = beginnerPractice.at(-1);
-  const practice = { ...preferences, practice: { page, phase: 'question', action: 'resume' } };
+  const [comparison, page] = beginnerPractice.at(-1);
+  const practice = { ...comparison, practice: { page, phase: 'question', action: 'resume' } };
   const due = { kind: 'transfers', title: 'Повторение', reason: 'Наступил срок.', minutes: 2, limit: 1 };
-  const giving = { action: 'delayed', title: 'Передача предмета', description: 'Пора вернуться к повторной проверке.' };
+  const presence = { action: 'delayed', title: 'Наличие и расположение', description: 'Пора вернуться к повторной проверке.' };
   const originals = Object.getOwnPropertyDescriptors(globalThis);
   try {
     for (const [steps, nextRecovery, primary, hidden] of [
@@ -227,10 +230,10 @@ test('Sensei сохраняет очередь, вторичный маршру�
         request: async () => ({
           profileId: 'fixture', duration: budget.duration, minutes: budget.remaining, durations: [120], steps, nextRecovery,
           ending: { status: 'time' }, review: { errors: 0, cards: 0, transfers: 1 },
-          giving, preferences: { action: 'resume' },
+          presence, comparison: { action: 'resume' },
         }),
         practicePanels: (data, _, pendingOnly, returnBudget, hiddenPage) => {
-          panels.push({ pendingOnly, returnBudget, hiddenPage, giving: data.giving });
+          panels.push({ pendingOnly, returnBudget, hiddenPage, presence: data.presence });
           return practicePanels(data, escape, pendingOnly, returnBudget, hiddenPage);
         },
       });
@@ -238,9 +241,9 @@ test('Sensei сохраняет очередь, вторичный маршру�
         await setImmediate();
         assert.match(root.innerHTML, new RegExp('data-sensei-session-next>' + primary, 'u'));
         assert.equal(root.innerHTML.includes('data-course-practice-continue'), Boolean(hidden));
-        assert.ok(root.innerHTML.includes('href="#/giving?session=120&amp;remaining=' + budget.remaining));
+        assert.ok(root.innerHTML.includes('href="#/presence?session=120&amp;remaining=' + budget.remaining));
         assert.deepEqual(panels, [{ pendingOnly: true, returnBudget: { ...budget, step: undefined },
-          hiddenPage: hidden, giving }]);
+          hiddenPage: hidden, presence }]);
       } finally { close(); }
     }
   } finally {
@@ -272,7 +275,8 @@ test('Один экран открывает правильный API и скр�
     const view = {
       version: page + '-v1', profileId: 'fixture', attemptContext: 'attempt', revision: 3,
       title: 'Практика', description: 'Самостоятельное задание', step: 'question',
-      question: { id: 'check-1', section: ['objects', 'travel', 'adjectives', 'sequence', 'experience'].includes(page) ? 'delayed' : 'final',
+      question: { id: 'check-1', section: ['objects', 'travel', 'adjectives', 'quantity', 'sequence', 'experience'].includes(page)
+        ? 'delayed' : 'final',
         kind: 'input', prompt: 'Условие' },
       actions: ['answer', 'help', 'easy', 'skip'], help: { text: 'Учебная подсказка' },
       stats: { unique: 1, total: 3, answered: 0, independent: 0, correct: 0, passed: false, mastered: false },

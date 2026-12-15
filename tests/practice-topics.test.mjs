@@ -15,7 +15,8 @@ const sample = wishesFiles.map(file => JSON.parse(fs.readFileSync(new URL('../kn
 const now = new Date('2026-01-02T10:00:00Z');
 const day = 86_400_000;
 const start = { action: 'start' };
-const beginnerPages = ['identity', 'objects', 'places', 'routine', 'travel', 'invitations', 'giving', 'adjectives', 'preferences'];
+const beginnerPages = ['identity', 'objects', 'places', 'routine', 'travel', 'invitations', 'giving', 'adjectives', 'preferences',
+  'presence', 'quantity', 'comparison'];
 const laterPages = ['abilities', 'experience', 'plain'];
 const isolatedPages = [...beginnerPages, ...laterPages];
 const legacyPages = ['wishes', 'requests'];
@@ -75,13 +76,13 @@ function fixture(t, { mutateHelp, mutateCatalog } = {}) {
   return { load: () => loadPractices(directory, directory, registry), registry };
 }
 
-test('Регистрация семнадцати тем совпадает с банками и сохраняет состояния прежних уроков', t => {
+test('Регистрация двадцати тем совпадает с банками и сохраняет состояния прежних уроков', t => {
   const { load, registry } = fixture(t);
   const engines = load();
   assert.deepEqual([...engines.keys()], practiceTopics.map(({ topicId }) => topicId));
   assert.deepEqual(practiceTopics.map(({ page }) => page), [...beginnerPages, ...legacyPages,
     'permission', 'sequence', 'obligations', ...laterPages]);
-  assert.equal(new Set(practiceFiles).size, 68);
+  assert.equal(new Set(practiceFiles).size, 80);
   assert.deepEqual(practiceFiles.filter(file => /^(?:wishes|requests)-/u.test(file)), [...wishesFiles, ...requestsFiles]);
   assert.ok(practiceFiles.every(file => /-(start|core|application|assessment)\.json$/u.test(file)));
   assert.doesNotMatch(JSON.stringify(practiceTopics), /"(?:answers|expected|explanations|bank|assets)"/u);
@@ -126,7 +127,8 @@ test('Помощь загружается с ожидаемыми полями �
     if (beginnerPages.includes(topic.page)) {
       const noPractice = () => assert.fail('Несвязанный шаг не должен открывать состояние практики.');
       const guarded = { ...options, practiceFor: noPractice };
-      for (const other of [{ ...step, level: 'N4' }, { ...step, selected: true },
+      for (const other of [{ ...step, level: 'N4' }, { ...step, selected: true }, { ...step, action: 'resume' },
+        { ...step, purpose: 'n4-entry' },
         { ...step, blockId: topic.blockPrefix + '-writing' }, { ...step, blockId: step.blockId + '-old' }]) {
         assert.equal(withCoursePractice(other, guarded), other);
       }
@@ -134,6 +136,9 @@ test('Помощь загружается с ожидаемыми полями �
       const unrelatedGrammar = { ...grammar, id: grammar.id + '-other' };
       assert.equal(withCoursePractice(step, { ...guarded,
         firstBlockFor: () => unrelatedGrammar.id, previousBlockFor: () => unrelatedGrammar }), step);
+      const writing = { ...step, blockId: topic.blockPrefix + '-writing', skillId: 'writing' };
+      assert.equal(withCoursePractice(writing, { ...guarded,
+        previousBlockFor: () => ({ id: step.blockId, topicId: topic.topicId, skillId: 'reading', status: 'correct' }) }), writing);
     }
     const saved = engine.advance(engine.bank, prepOnly, start, now);
     assert.equal(saved.lessonVersion, topic.version);

@@ -42,6 +42,20 @@ const courses = [
     understanding: /(?:分か|わか)り(?:ます|ません)$/u,
     reason: /から.+(?:です|ます|ません|ました|ませんでした)$/u,
   } },
+  { lesson: 10, prefix: 'presence', recovery: 'location', forms: {
+    living: /い(?:ます|ません)(?:か)?$/u, object: /あり(?:ます|ません)(?:か)?$/u,
+    location: /(?:です|に(?:は)?(?:い|あり)(?:ます|ません))(?:か)?$/u,
+  } },
+  { lesson: 11, prefix: 'quantity', recovery: 'quantity', forms: {
+    count: /(?:[枚冊台人本]|つ|まい|さつ|だい|にん|[ほぼぽ]ん).*(?:です|ます|ました)$/u,
+    duration: /(?:時間|じかん|分|ふん|ぷん|[かカケヵヶ箇]月|かげつ).*(?:ます|ました)$/u,
+    frequency: /に.+(?:回|かい).+(?:ます|ました)$/u,
+  } },
+  { lesson: 12, prefix: 'comparison', recovery: 'comparison', forms: {
+    past: /(?:かったです|でした|ありませんでした)(?:か)?$/u,
+    comparison: /(?:より|ほうが|方が|どちらが).+です(?:か)?$/u,
+    superlative: /(?:一番|いちばん).+(?:です|ます|ました)(?:か)?$/u,
+  } },
   { lesson: 15, prefix: 'permission', forms: {
     permission: /[てで]もいいですか$/u, prohibition: /[てで]はいけません$/u, state: /[てで]います$/u,
   } },
@@ -167,7 +181,10 @@ for (const { lesson, prefix, recovery, forms, files, items, help } of catalogs) 
         spellings.some(form => /\d+円/u.test(form));
       if (!practisesWrittenAmount && spellings.some(form => kanji.test(form)) &&
           (independent(item) || spellings.some(form => form.length > 1))) {
-        assert.ok(spellings.some(form => kana.test(form)), `${item.id} · кана`);
+        // Japanese can be written in kana while preserving the explicit labels A and B.
+        const usesPairLabels = /\bA\b/u.test(item.prompt) && /\bB\b/u.test(item.prompt);
+        assert.ok(spellings.some(form => kana.test(usesPairLabels ? form.replace('a', '').replace('b', '') : form)),
+          `${item.id} · кана`);
       }
       if (!independent(item)) continue;
       assert.equal(item.ja, '', item.id);
@@ -251,7 +268,14 @@ test('Итоговые и отложенные формы не переиспо�
   }
 });
 
-test('Принятые японские варианты сохраняют смысл и регистр тем 1–9 и 15–20', () => {
+test('Урок 11 оставляет выбор счётного слова ученику во всех четырёх письменных проверках', () => {
+  const { items } = catalogs.find(row => row.prefix === 'quantity');
+  const written = items.filter(item => independent(item) && item.focus === 'count' && item.kind === 'input');
+  assert.equal(written.length, 4);
+  for (const item of written) assert.doesNotMatch(item.prompt, /[冊枚人台]/u, item.id);
+});
+
+test('Принятые японские варианты сохраняют смысл и регистр тем 1–12 и 15–20', () => {
   const cases = [
     ['identity-final-02', ['私は監督ではありません', 'わたしはかんとくじゃありません'],
       ['私は監督です', '私は監督ですか']],
@@ -308,6 +332,25 @@ test('Принятые японские варианты сохраняют см
       ['お知らせの文が少し分かります', 'お知らせの文がよく分かりません']],
     ['preferences-final-06', ['明日は試験ですから、遊びません', 'あしたはしけんですから、あそびません'],
       ['明日は試験ですから、遊びます', '遊びませんから、明日は試験です']],
+    ['presence-final-01', ['温室に係員がいます', 'おんしつにかかりいんがいます'],
+      ['温室に係員があります', '温室に係員がいません']],
+    ['presence-final-02', ['クロークに傘立てがあります', 'クロークにかさたてがあります'],
+      ['クロークに傘立てがいます', 'クロークに傘立てがありません']],
+    ['presence-final-03', ['定食屋は映画館の向かいにあります', 'ていしょくやはえいがかんのむかいにあります'],
+      ['定食屋は映画館の隣にあります', '定食屋は映画館の向かいにいます']],
+    ['quantity-final-01', ['雑誌を九冊買いました', 'ざっしをきゅうさつかいました'],
+      ['雑誌を九枚買いました', '雑誌を七冊買いました']],
+    ['quantity-final-02', ['昨日、四時間半働きました', 'きのうよじかんはんはたらきました'],
+      ['昨日四時に働きました', '昨日、四時間働きました']],
+    ['quantity-delayed-03', ['一か月に四回手紙を書きます', 'いっかげつによんかいてがみをかきます'],
+      ['一か月に一回手紙を書きます', '四日に一回手紙を書きます']],
+    ['comparison-final-01', ['昨日の入場は無料でした', 'きのうのにゅうじょうはむりょうでした'],
+      ['昨日の入場は無料です', '昨日の入場は無料じゃありませんでした']],
+    ['comparison-final-02', ['松の板は杉の板より長いです', 'まつのいたはすぎのいたよりながいです'],
+      ['杉の板は松の板より長いです', '松の板は杉の板より短いです']],
+    ['comparison-final-03', ['この三つの飲み物の中で、梅のソーダがいちばん甘かったです', 'このみっつののみもののなかで、うめのソーダがいちばんあまかったです'],
+      ['この三つの飲み物の中で、梅のソーダがいちばん甘いです',
+        'この三つの飲み物の中で、梅のソーダがいちばん甘くなかったです']],
     ['permission-final-01', ['紫の毛糸を少し使ってもいいですか', 'むらさきのけいとをすこしつかってもいいですか'],
       ['紫の毛糸を少し使ってはいけません']],
     ['permission-delayed-02', ['木の床の上でタオルを絞ってはいけません', 'きのゆかのうえでタオルをしぼってはいけません'],

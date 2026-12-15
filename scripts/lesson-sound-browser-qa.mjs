@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { launch } from './qa-server.mjs';
+import { practiceTopics } from '../public/practice-topics.js';
 
 const root = resolve(import.meta.dirname, '..');
 const externalPackage = process.env.NIHONGO_PLAYWRIGHT_PATH;
@@ -266,12 +267,16 @@ try {
   await phone.locator('#wishes-prompt').waitFor();
   assert.equal(await phone.locator('#wishes [data-lesson-audio], #wishes [data-lesson-reading-trigger]').count(), 0);
   const practice = phone.locator('#recovery-practice-workspace');
-  for (const id of [14, 15, 16, 17, 18, 19, 20, 21, 22]) {
-    const block = 'practice-n4-minna-' + id + '-grammar';
+  const grammarBlocks = [
+    ...practiceTopics.filter(topic => topic.level === 'N5' && topic.page !== 'wishes')
+      .map(topic => topic.blockPrefix + '-grammar'),
+    ...[14, 15, 16, 17, 18, 19, 20, 21, 22].map(id => 'practice-n4-minna-' + id + '-grammar'),
+  ];
+  for (const block of grammarBlocks) {
     await phone.goto(server.url + '/#/recovery-practice/' + block);
     await practice.locator('.wishes-vocabulary summary').tap();
     const deck = practice.locator('.wishes-vocabulary');
-    assert.ok(await deck.locator('h3 > .lesson-sound-control button:visible').count() >= 12);
+    assert.equal(await deck.locator('h3 > .lesson-sound-control button:visible').count(), 15, block);
     assert.ok(await deck.locator('[data-lesson-audio="kanji"]:visible').count() > 0);
     assert.equal(await phone.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth), false);
     await assertLocalMp3(phone, deck.locator('[data-lesson-audio="sentence"]').first(), 'Прослушать предложение', true);
@@ -302,7 +307,7 @@ try {
   await practice.locator('[data-practice-action="start"]').tap();
   await practice.locator('.recovery-speaking').waitFor({ state: 'attached' });
   assert.equal(await practice.locator('[data-lesson-audio], [data-lesson-reading-trigger]').count(), 0);
-  console.log('Уроки 14–22. Карточки на 320 px, прослушивание задания 16 до ответа и переход к говорению без подсказок.');
+  console.log('Колоды на 320 px · ' + grammarBlocks.length + '. Проверены кнопки слов, кандзи, MP3 примера, скрытие подсказок и переход к говорению в уроке 16.');
   assert.deepEqual(errors, []);
   console.log('Урок 13. На 320 px проверены 12 слов, 10 контекстов кандзи, 12 предложений, чтение 図 в 地図 и закрытие карточек.');
   console.log('Урок meeting-plans. Проверены 8 слов, 11 кандзи, чтения 四時 и 四, наведение на ПК, касание на 320 px и три отдельных MP3.');
