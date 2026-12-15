@@ -149,6 +149,24 @@ export const practiceTopics = Object.freeze([
     intro: 'Потренируйтесь предлагать запасной план, договариваться о порядке действий и объяснять, при каких условиях решение останется в силе.',
     reminder: 'Вспомните, как сказать «если», «после того как» и «даже если».',
   },
+  {
+    topicId: 'n4-explanations-and-help', page: 'explanations', level: 'N4', blockPrefix: 'practice-n4-minna-26',
+    title: 'Обстоятельства и вежливая просьба о помощи', focuses: ['context', 'request', 'advice'],
+    intro: 'Потренируйтесь объяснять обстоятельства, вежливо просить собеседника о действии и спрашивать совета.',
+    reminder: 'Вспомните, как пояснить ситуацию и выбрать между просьбой о действии и вопросом о совете.',
+  },
+  {
+    topicId: 'n4-potential-and-perception', page: 'potential', level: 'N4', blockPrefix: 'practice-n4-minna-27',
+    title: 'Умение, восприятие и появление объекта', focuses: ['ability', 'perception', 'change'],
+    intro: 'Потренируйтесь говорить, что можно сделать, что откуда видно или слышно и какой объект появился.',
+    reminder: 'Вспомните, как отличить умение или возможность от того, что видно или слышно само по себе.',
+  },
+  {
+    topicId: 'n4-habits-and-reasons', page: 'habits', level: 'N4', blockPrefix: 'practice-n4-minna-28',
+    title: 'Одновременные действия, привычки и причины', focuses: ['simultaneous', 'habit', 'reasons'],
+    intro: 'Потренируйтесь описывать два одновременных действия, говорить о привычке и объяснять решение несколькими причинами.',
+    reminder: 'Вспомните, как выделить главное действие, описать привычку и привести несколько доводов.',
+  },
 ].map(topic => Object.freeze({ ...topic, focuses: Object.freeze(topic.focuses),
   chapterId: topic.level.toLowerCase(), version: topic.page + '-v1' })));
 

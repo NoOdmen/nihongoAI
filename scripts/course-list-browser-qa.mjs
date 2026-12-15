@@ -85,7 +85,7 @@ async function courseList(page, width) {
     links: Array.from(node.querySelectorAll('a'), link => [link.textContent.trim(), link.getAttribute('href')]),
   })));
   const lessons = cards.map(row => row.lesson);
-  assert.equal(lessons[0], 1);
+  assert.deepEqual(lessons.slice(0, 28), Array.from({ length: 28 }, (_, index) => index + 1));
   for (const { page: practicePage, topicId, blockPrefix } of practiceTopics) {
     const { lesson } = courseTopicPosition(topicId);
     const origin = grammarHref(blockPrefix + '-grammar');
@@ -173,6 +173,19 @@ async function checkEntry(width, saved) {
     await pick(card(page, 13).locator('a[href="#/wishes"]'));
     await page.locator('#wishes [data-wishes-action="start"]').waitFor();
     assert.equal(new URL(page.url()).hash, '#/wishes');
+    await assertWidth(page, width);
+
+    // Вход во второй том не должен завершать первый или сбрасывать диагностику.
+    await page.goBack();
+    await courseList(page, width);
+    await page.getByLabel('Номер урока или тема').fill('26');
+    const secondVolume = card(page, 26);
+    await secondVolume.getByText('Урок 26 · Том II · N4', { exact: true }).waitFor();
+    await pick(secondVolume.getByRole('link', { name: 'Слова и кандзи' }));
+    await listen.waitFor();
+    assert.equal(await listen.getAttribute('data-lesson-reading'), 'きげん');
+    assert.equal(new URL(page.url()).hash, '#/lesson-preparation/n4-explanations-and-help?' +
+      new URLSearchParams({ origin: grammarHref('practice-n4-minna-26-grammar') }));
     await assertWidth(page, width);
 
     await page.goto(server.url + '/#/coverage?level=N5');

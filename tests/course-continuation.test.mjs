@@ -498,7 +498,8 @@ test('После вводного курса план следует Minna до 
 
   for (const topicId of ['n4-permission-and-state', 'n4-sequences-and-descriptions', obligationsTopic, 'n4-abilities-and-hobbies',
     'n4-experience-and-changes', 'n4-plain-conversation', 'n4-opinions-and-quotes', 'n4-noun-modifiers',
-    'n4-time-and-results', 'n4-favors-and-gifts', 'n4-conditional-plans']) {
+    'n4-time-and-results', 'n4-favors-and-gifts', 'n4-conditional-plans',
+    'n4-explanations-and-help', 'n4-potential-and-perception', 'n4-habits-and-reasons']) {
     const steps = coursePracticeRoute({ topic: bank.topics.get(topicId), voiceAvailable: false,
       written: checks.get(topicId).requiredBlocks, byTopicSkill: practice.byTopicSkill }).steps;
     assert.equal(steps[0].skillId, 'grammar');
@@ -540,7 +541,7 @@ test('После вводного курса план следует Minna до 
   }
   const gap = await request('study-plan?mode=today&home=1');
   assert.equal(gap.ending.status, 'course-gap');
-  assert.equal(gap.ending.minna.lesson, 26);
+  assert.equal(gap.ending.minna.lesson, 29);
   assert.equal(gap.ending.minna.volume, 'II');
   assert.match(gap.ending.reason, /Учебная цель.*не подтверждена/u);
   const oldPlans = await request('recovery?skill=grammar&level=N4&topic=n4-plain-forms-and-plans');

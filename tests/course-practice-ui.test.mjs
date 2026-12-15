@@ -35,7 +35,7 @@ const beginnerPractice = [
   ['quantity', 'n5-quantity-duration-frequency', 'practice-n5-quantity-reading'],
   ['comparison', 'n5-past-descriptions-and-comparison', 'practice-n5-comparison-reading'],
 ].map(([page, topicId, blockId]) => [{ ...requests, topicId, blockId, level: 'N5' }, page]);
-const newerPractice = [
+const firstVolumePractice = [
   ['permission', 'n4-permission-and-state', 'practice-n4-minna-15-reading'],
   ['sequence', 'n4-sequences-and-descriptions', 'practice-n4-minna-16-reading'],
   ['obligations', 'n4-negative-requests-and-obligations', 'practice-n4-minna-17-reading'],
@@ -48,6 +48,12 @@ const newerPractice = [
   ['favors', 'n4-favors-and-gifts', 'practice-n4-minna-24-reading'],
   ['conditions', 'n4-conditional-plans', 'practice-n4-minna-25-reading'],
 ].map(([page, topicId, blockId]) => [{ ...requests, topicId, blockId }, page]);
+const secondVolumePractice = [
+  ['explanations', 'n4-explanations-and-help', 'practice-n4-minna-26-reading'],
+  ['potential', 'n4-potential-and-perception', 'practice-n4-minna-27-reading'],
+  ['habits', 'n4-habits-and-reasons', 'practice-n4-minna-28-reading'],
+].map(([page, topicId, blockId]) => [{ ...requests, topicId, blockId }, page]);
+const newerPractice = [...firstVolumePractice, ...secondVolumePractice];
 const practiceCases = [...beginnerPractice, [wishes, 'wishes'], [requests, 'requests'], ...newerPractice];
 const baseOrigin = step => '#/recovery-practice/' + step.blockId + '?from=course';
 const params = href => new URLSearchParams(href.split('?')[1]);
@@ -58,7 +64,7 @@ const run = {
 const assigned = { ...run, step: '67d550c0-f31e-4af1-97b8-8d01c437d3c4', cost: 2, item: 0 };
 const escape = value => String(value).replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;');
 
-test('Поддержанные фазы практики 1–25 сохраняют назначенный блок курса', () => {
+test('Поддержанные фазы практики 1–28 сохраняют назначенный блок курса', () => {
   for (const [step, page] of practiceCases) {
     for (const [phase, action, label] of [
       ['intro', 'start', 'Открыть углублённую практику'], ['question', 'resume', 'Продолжить практику по теме'],
@@ -177,7 +183,8 @@ test('Общий экран восстанавливает только пров
   }
 });
 
-for (const group of [beginnerPractice.slice(-3), newerPractice.slice(-5, -2), newerPractice.slice(-3)]) {
+for (const group of [beginnerPractice.slice(-3), firstVolumePractice.slice(-5, -2), firstVolumePractice.slice(-3),
+  secondVolumePractice]) {
   test('Главная и Сегодня учитывают основной переход · ' + group[1][1], () => {
     const choices = [];
     const [[first, firstPage], [active, activePage], [last, lastPage]] = group;
@@ -282,7 +289,8 @@ test('Один экран открывает правильный API и скр�
     const view = {
       version: page + '-v1', profileId: 'fixture', attemptContext: 'attempt', revision: 3,
       title: 'Практика', description: 'Самостоятельное задание', step: 'question',
-      question: { id: 'check-1', section: ['objects', 'travel', 'adjectives', 'quantity', 'sequence', 'experience', 'modifiers', 'conditions'].includes(page)
+      question: { id: 'check-1', section: ['objects', 'travel', 'adjectives', 'quantity', 'sequence', 'experience', 'modifiers', 'conditions',
+        'potential'].includes(page)
         ? 'delayed' : 'final',
         kind: 'input', prompt: 'Условие' },
       actions: ['answer', 'help', 'easy', 'skip'], help: { text: 'Учебная подсказка' },

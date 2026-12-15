@@ -270,7 +270,7 @@ try {
   const grammarBlocks = [
     ...practiceTopics.filter(topic => topic.level === 'N5' && topic.page !== 'wishes')
       .map(topic => topic.blockPrefix + '-grammar'),
-    ...[14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25].map(id => 'practice-n4-minna-' + id + '-grammar'),
+    ...[14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28].map(id => 'practice-n4-minna-' + id + '-grammar'),
   ];
   for (const block of grammarBlocks) {
     await phone.goto(server.url + '/#/recovery-practice/' + block);

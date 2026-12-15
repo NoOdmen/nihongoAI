@@ -98,6 +98,17 @@ const courses = [
     condition: /(?:[な無]かったら|だったら).+ます$/u, sequence: /[ただ]ら.+ます$/u,
     concession: /[てで]も.+ます$/u,
   } },
+  { lesson: 26, prefix: 'explanations', forms: {
+    context: /んです$/u, request: /んですが.+[てで](?:いただ|頂)けませんか$/u, advice: /[ただ]らいいですか$/u,
+  } },
+  { lesson: 27, prefix: 'potential', forms: {
+    ability: /(?:[彫ほ]れます|られ(?:ます|ません)|しか.+できません)$/u,
+    perception: /(?:[見み]え|[聞き]こえ)(?:ます|ません)$/u,
+    change: /(?:でき|出来)ました(?:.*まだありません)?$/u,
+  } },
+  { lesson: 28, prefix: 'habits', forms: {
+    simultaneous: /ながら.+ました$/u, habit: /[てで]います$/u, reasons: /し.+からです$/u,
+  } },
 ];
 const key = value => value.normalize('NFKC').toLowerCase().replace(/[\p{P}\s]/gu, '');
 const japanese = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u;
@@ -120,14 +131,17 @@ const catalogs = courses.map(info => {
 });
 
 for (const { lesson, prefix, recovery, forms, files, items, help } of catalogs) {
-  test(`I/2 ${lesson} покрывает три цели во всех разделах и в обеих формах каждого контроля`, () => {
+  const position = `${lesson <= 25 ? 'I' : 'II'}/2 ${lesson}`;
+  test(`${position} покрывает три цели во всех разделах и в обеих формах каждого контроля`, () => {
     const focuses = Object.keys(forms);
     const topic = practiceTopicByPage(prefix);
     assert.equal(topic.blockPrefix, recovery ? `practice-n5-${recovery}` : `practice-n4-minna-${lesson}`);
     assert.deepEqual(topic.focuses, focuses);
-    if (recovery) {
-      for (const skillId of ['grammar', 'reading', 'writing']) {
-        const { blocks } = read(`recovery-n5-${recovery}-${skillId}.json`);
+    if (recovery || lesson >= 26) {
+      const bank = recovery ? `recovery-n5-${recovery}` : `recovery-n4-minna-${lesson}`;
+      const skills = recovery ? ['grammar', 'reading', 'writing'] : ['grammar', 'reading', 'writing', 'listening', 'speaking'];
+      for (const skillId of skills) {
+        const { blocks } = read(`${bank}-${skillId}.json`);
         assert.ok(blocks.some(block => block.id === topic.blockPrefix + '-' + skillId &&
           block.topicId === topic.topicId && block.skillId === skillId), skillId);
       }
@@ -180,7 +194,7 @@ for (const { lesson, prefix, recovery, forms, files, items, help } of catalogs) 
     }
   });
 
-  test(`I/2 ${lesson} скрывает образцы и принимает собственные японские варианты`, () => {
+  test(`${position} скрывает образцы и принимает собственные японские варианты`, () => {
     for (const item of items) {
       if (item.section === 'listening') {
         assert.equal(item.ja, '', item.id);
@@ -206,9 +220,9 @@ for (const { lesson, prefix, recovery, forms, files, items, help } of catalogs) 
         spellings.some(form => /\d+円/u.test(form));
       if (!practisesWrittenAmount && spellings.some(form => kanji.test(form)) &&
           (independent(item) || spellings.some(form => form.length > 1))) {
-        // Japanese can be written in kana while preserving the explicit labels A and B.
-        const usesPairLabels = /\bA\b/u.test(item.prompt) && /\bB\b/u.test(item.prompt);
-        assert.ok(spellings.some(form => kana.test(usesPairLabels ? form.replace('a', '').replace('b', '') : form)),
+        // A kana answer may still contain labels explicitly given in the prompt.
+        const labels = new Set((item.prompt.normalize('NFKC').match(/\b[AB]\b/gu) ?? []).map(label => label.toLowerCase()));
+        assert.ok(spellings.some(form => kana.test(form.replace(/[ab]/gu, label => labels.has(label) ? '' : label))),
           `${item.id} · кана`);
       }
       if (!independent(item)) continue;
@@ -308,7 +322,7 @@ test('Урок 11 оставляет выбор счётного слова уч
   for (const item of written) assert.doesNotMatch(item.prompt, /[冊枚人台]/u, item.id);
 });
 
-test('Принятые японские варианты сохраняют смысл и регистр тем 1–12 и 15–25', () => {
+test('Принятые японские варианты сохраняют смысл и регистр тем 1–12 и 15–28', () => {
   const cases = [
     ['identity-final-02', ['私は監督ではありません', 'わたしはかんとくじゃありません'],
       ['私は監督です', '私は監督ですか']],
@@ -459,6 +473,31 @@ test('Принятые японские варианты сохраняют см
       ['列が長かったら、当日券を買います']],
     ['conditions-delayed-04', ['車が無かったら、タクシーでベビーカーを運びます', '車がなかったら、タクシーでベビーカーを運びます'],
       ['車があったら、タクシーでベビーカーを運びます']],
+    ['explanations-final-01', ['今日は公開授業なんです', 'きょうはこうかいじゅぎょうなんです'],
+      ['今日は公開授業んです', '今日は公開授業なんですか']],
+    ['explanations-final-02', ['今日の日付が必要なんですが、通行証にはんこを押していただけませんか',
+      'きょうのひづけがひつようなんですが、つうこうしょうにはんこをおしていただけませんか'],
+      ['今日の日付が必要なんですが、通行証にはんこを押してもいいですか']],
+    ['explanations-delayed-03', ['どのテーブルから片づけたらいいですか', 'どのテーブルからかたづけたらいいですか'],
+      ['どのテーブルから片づけたんですか', 'どのテーブルから片づけていただけませんか']],
+    ['potential-final-02', ['西の坂からは学校の屋根が見えます。東の坂からは見えません',
+      'にしのさかからはがっこうのやねがみえます。ひがしのさかからはみえません'],
+      ['西の坂からは学校の屋根が見えません。東の坂からは見えます',
+        '西の坂からは学校の屋根が見られます。東の坂からは見られません']],
+    ['potential-final-04', ['このパソコンでは数字しか入力できません', 'このパソコンではすうじしかにゅうりょくできません'],
+      ['このパソコンでは数字しか入力できます']],
+    ['potential-delayed-01', ['予約は今、電話で変えられません', 'よやくはいま、でんわでかえられません'],
+      ['予約は今、電話で変えてはいけません', '予約は今、電話で変えられます']],
+    ['potential-delayed-03', ['二階には切符売り場ができました。一階にはまだありません',
+      'にかいにはきっぷうりばができました。いっかいにはまだありません'],
+      ['二階には切符売り場があります。一階にはまだありません',
+        '一階には切符売り場ができました。二階にはまだありません']],
+    ['habits-final-01', ['旗を振りながら、選手の名前を呼びました', 'はたをふりながら、せんしゅのなまえをよびました'],
+      ['選手の名前を呼びながら、旗を振りました', '旗を振ってから、選手の名前を呼びました']],
+    ['habits-final-02', ['毎晩、寝る前に肩の体操をしています', 'まいばん、ねるまえにかたのたいそうをしています'],
+      ['今、寝る前に肩の体操をしています', '毎晩、寝た後に肩の体操をしています']],
+    ['habits-delayed-03', ['予定がよく変わるし、鉛筆の字は消せるからです', 'よていがよくかわるし、えんぴつのじはけせるからです'],
+      ['鉛筆の字は消せるからです', '予定がよく変わるし、鉛筆の字は消せないからです']],
   ];
   const byId = new Map(catalogs.flatMap(catalog => catalog.items).map(item => [item.id, item]));
   for (const [id, accepted, rejected] of cases) {
