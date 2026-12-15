@@ -175,6 +175,19 @@ async function checkEntry(width, saved) {
     assert.equal(new URL(page.url()).hash, '#/wishes');
     await assertWidth(page, width);
 
+    await page.goto(server.url + '/#/coverage?level=N5');
+    await page.getByRole('heading', { name: 'Карта программы', level: 1, exact: true }).waitFor();
+    const choose = page.locator('.page-heading').getByRole('link', { name: 'Выбрать урок', exact: true });
+    await choose.waitFor();
+    assert.equal(await choose.getAttribute('href'), '#/course');
+    const box = await choose.boundingBox();
+    assert.ok(box && box.x >= 0 && box.x + box.width <= width && box.y >= 0 && box.y + box.height <= 844);
+    await pick(choose);
+    await card(page, 1).waitFor();
+    await pick(words);
+    await page.locator('#lesson-preparation').getByRole('heading', { name: 'Слова', exact: true }).waitFor();
+    assert.equal(new URL(page.url()).hash, firstHref);
+
     if (saved) {
       await page.goto(server.url + '/#/');
       await recommended.waitFor();

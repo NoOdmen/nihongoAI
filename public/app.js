@@ -1431,7 +1431,10 @@ function coveragePage() {
   const inLibrary = route.page === 'library-course-materials';
   const levelHref = inLibrary ? libraryCourseMaterialsHref : coverageHref;
   return `<a class="back text-link" href="${inLibrary ? '#/library' : '#/plan'}"><span aria-hidden="true">←</span> ${inLibrary ? 'В библиотеку' : 'К плану занятия'}</a>
-    <header class="page-heading"><h1 tabindex="-1">${inLibrary ? 'Материалы курса' : 'Карта программы'}</h1></header>
+    <header class="page-heading">
+      <h1 tabindex="-1">${inLibrary ? 'Материалы курса' : 'Карта программы'}</h1>
+      ${!inLibrary && course.units?.length ? button('#/course', 'Выбрать урок') : ''}
+    </header>
     <div id="coverage">
       <nav id="coverage-levels" aria-label="Уровни программы">
         ${coverageLevels.map(level => `<a href="${levelHref(level)}"${level === route.level ? ' aria-current="page"' : ''}>${level}</a>`).join('')}
