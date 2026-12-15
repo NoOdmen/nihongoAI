@@ -121,6 +121,21 @@ body[data-study-focus] .study-focus-button:hover { background: var(--surface); }
 .horizon { position: absolute; left: 15%; right: 12%; bottom: 30%; border-top: 1px solid #adb99e68; }
 
 .actions { display: flex; align-items: center; gap: .65rem; flex-wrap: wrap; margin-top: 1.35rem; }
+.home-course-actions #home-next-step { display: contents; }
+.home-course-actions > a { order: 1; }
+.home-course-actions #home-next-step > :not(.button) { order: 2; }
+.course-picker { display: grid; gap: .4rem; margin-block: 1.25rem; }
+.course-picker label { font-weight: 650; }
+.course-picker input { width: min(100%, 28rem); min-width: 0; padding: .8rem 1rem; color: var(--ink);
+  background: var(--surface); border: 1px solid #879c8f; border-radius: .65rem; }
+.course-picker p { margin: 0; }
+.course-units { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 25rem), 1fr)); margin-bottom: 1.5rem; }
+.course-units article:not([hidden]) { display: flex; flex-direction: column; padding: clamp(1rem, 3vw, 1.6rem);
+  border: 1px solid var(--line); border-radius: 1rem; background: var(--surface); }
+.course-units h2 { font-size: clamp(1.35rem, 2.4vw, 1.85rem); line-height: 1.15; margin: .5rem 0; }
+.course-goal { margin: 0 0 1rem; color: var(--muted); font-size: .94rem; }
+.course-units .actions { margin-top: auto; gap: .45rem; }
+.course-units .button { padding-inline: .8rem; }
 .button {
   display: inline-flex; align-items: center; justify-content: center; gap: .65rem;
   min-height: 46px; padding: .64rem 1rem; border: 1px solid transparent; border-radius: .63rem;

@@ -116,6 +116,14 @@ const practicePaths = new Map(Array.from(deepLessons, ([id, engine]) => ['/api/'
 const coverageTopicsByLevel = coverageTopicSkills(coverage);
 const orderedTopics = orderCourseTopics(recoveryBank.topics.values());
 const coursePositions = minnaCoursePositions();
+// The picker and the automatic route share the same first teaching block.
+const lessonDirectory = coursePositions.flatMap(({ volume, lesson, title, topicIds }) =>
+  topicIds.flatMap(topicId => {
+    const topic = recoveryBank.topics.get(topicId);
+    const first = recoveryTransfers.byTopic.get(topicId)?.requiredBlocks[0];
+    if (!['N5', 'N4'].includes(topic?.level) || first?.skillId !== 'grammar') return [];
+    return [{ volume, lesson, title: topic.title, goal: title, topicId, level: topic.level, grammar: first.id }];
+  }));
 const senseiListeningBanks = {
   choice: senseiListening, dictation: senseiDictation, comprehension: senseiComprehension,
   retell: senseiRetell, colloquial: senseiColloquial, noise: senseiNoise,
@@ -3583,7 +3591,8 @@ const server = createServer(async (request, response) => {
     } else if (method === 'GET' && path === '/api/session') {
       const profileId = progress.profileId?.();
       json(response, 200, {
-        course: publicCourse(course), ...await attemptSnapshot(),
+        course: { ...publicCourse(course), ...(progress.recoveryPracticeProgress && { units: lessonDirectory }) },
+        ...await attemptSnapshot(),
         ...(build && { build }),
         ...(profileId ? { profileId } : {}),
         ...(progress.lessonRouteProgress ? { guidedLessonIds: [...lessonRoutes.keys()] } : {}),

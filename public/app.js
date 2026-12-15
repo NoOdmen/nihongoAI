@@ -209,7 +209,7 @@ function updateNav() {
     offlineLink,
     ['progress', '#/progress', 'Прогресс'],
   ] : [offlineLink]).map(([page, href, label]) => {
-    const active = page === route.page || (page === 'home' && ['lesson', 'diagnostic'].includes(route.page)) ||
+    const active = page === route.page || (page === 'home' && ['lesson', 'diagnostic', 'course'].includes(route.page)) ||
       (page === 'sensei' && ['sensei-repair', 'sensei-session'].includes(route.page)) ||
       (page === 'plan' && route.page === 'coverage') ||
       (page === 'progress' && ['recovery', 'recovery-practice', 'phonetics'].includes(route.page)) ||
@@ -696,6 +696,51 @@ async function loadHomeStep(useFallback = false) {
   }
 }
 
+function courseListPage() {
+  const units = course.units ?? [];
+  return `<a class="text-link" href="#/">← К маршруту</a>
+    <header class="page-heading"><h1 tabindex="-1">Уроки курса</h1>
+      <p>Откройте любую тему. Пропущенные уроки останутся без зачёта.</p>
+    </header>
+    <div class="course-picker">
+      <label for="course-search">Номер урока или тема</label>
+      <input type="search" id="course-search" placeholder="Например, 3 или цена">
+      <p class="meta" role="status" id="course-count">Доступно тем · ${units.length}</p>
+    </div>
+    <div class="course-units">${units.map(({ lesson, volume, topicId, title, goal, level, grammar }) => {
+      const block = '#/recovery-practice/' + encodeURIComponent(grammar) + '?from=course';
+      const deck = lessonTopics.get(topicId);
+      const preparation = deck?.grammar === grammar
+        ? '#/lesson-preparation/' + encodeURIComponent(topicId) + '?' + new URLSearchParams({ origin: block }) : null;
+      const practice = deepLessonHref(topicId);
+      return `<article data-course-lesson="${lesson}">
+        <p class="eyebrow">Урок ${lesson} · Том ${escape(volume)} · ${escape(level)}</p>
+        <h2>${escape(title)}</h2>
+        <p class="course-goal">${escape(goal)}</p>
+        <div class="actions">
+          ${preparation ? button(escape(preparation), 'Слова и кандзи') : ''}
+          ${button(escape(block), 'Грамматика', preparation ? 'outline' : 'primary')}
+          ${practice ? button(escape(practice), 'Практика', 'outline') : ''}
+        </div>
+      </article>`;
+    }).join('')}</div>
+    <p class="meta">Здесь показаны доступные темы в порядке Minna no Nihongo. Подготовка и углублённая практика пока есть у части уроков.</p>
+    <a class="text-link" href="${coverageHref()}">Карта программы по навыкам</a>`;
+}
+
+function filterCourseLessons(value) {
+  const normalize = text => text.normalize('NFKC').toLowerCase().replaceAll('ё', 'е').trim();
+  const query = normalize(value);
+  const number = /^(?:урок\s*)?0*(\d+)$/u.exec(query)?.[1];
+  let visible = 0;
+  for (const card of main.querySelectorAll('[data-course-lesson]')) {
+    card.hidden = number ? card.dataset.courseLesson !== number : !normalize(card.textContent).includes(query);
+    if (!card.hidden) visible++;
+  }
+  main.querySelector('#course-count').textContent = visible ? 'Доступно тем · ' + visible :
+    'Подходящих уроков пока нет. Измените запрос или очистите поиск.';
+}
+
 function home() {
   const [title, description] = homeIntro();
 
@@ -704,7 +749,10 @@ function home() {
       <p class="eyebrow">Учебный маршрут</p>
       <h1 id="home-title" tabindex="-1">${escape(title)}</h1>
       <p id="home-description">${escape(description)}</p>
-      <div class="actions" id="home-next-step">${homeStepButton(homeStep())}</div>
+      <div class="actions home-course-actions">
+        <div id="home-next-step">${homeStepButton(homeStep())}</div>
+        ${course.units?.length ? button('#/course', 'Выбрать урок', 'light-outline') : ''}
+      </div>
     </div>
     <div class="hero-art" aria-hidden="true">
       <div class="art-frame"></div><div class="sun"></div>
@@ -2261,6 +2309,7 @@ function readRoute() {
     const origin = location.hash.length <= 550 ? params.get('origin') : null;
     return { page, practiceTopic, courseHref: deepPracticeCourseOrigin(page, origin, block => topic?.blocks?.includes(block)) };
   }
+  if (page === 'course' && course.units?.length) return { page };
   if (['progress', 'plan', 'today', 'review', 'cards', 'sensei', 'particle-practice'].includes(page)) return { page };
   return { page: 'home' };
 }
@@ -2354,7 +2403,7 @@ function render(focus = true) {
   const { sessionBudget } = route;
   const sessionProfile = offline.profileId;
   const onAnswer = sessionBudget ? exerciseId => recordSessionAnswer(sessionBudget, sessionProfile, exerciseId) : undefined;
-  const pages = { home, plan: planPage, today: todayPage, coverage: coveragePage, review: reviewPage, lesson: lessonPage, diagnostic: diagnosticPage,
+  const pages = { home, course: courseListPage, plan: planPage, today: todayPage, coverage: coveragePage, review: reviewPage, lesson: lessonPage, diagnostic: diagnosticPage,
     progress: progressPage, cards: cardLibraryPage, candidates: candidatePage, offline: offlinePage,
     library: knowledgeLibraryPage, 'library-notes': annotationsPage, 'library-offline': offlineReadingPage,
     'library-written-reviews': writtenReviewsPage,
@@ -9139,6 +9188,7 @@ main.addEventListener('reset', event => {
 });
 
 main.addEventListener('input', event => {
+  if (event.target.id === 'course-search') filterCourseLessons(event.target.value);
   recordFoundationDraft(event.target);
   if (event.target.matches('textarea[data-coverage-writing]')) {
     coverageWritingDraft(event.target.dataset.coverageWriting, event.target.value);
