@@ -134,28 +134,45 @@ async function checkPendingSessionAfterRestart(selection) {
   const planUrl = server.url + '/api/study-plan';
   const captured = Promise.withResolvers();
   const release = Promise.withResolvers();
-  await page.route(sessionUrl, async route => {
-    try {
-      const response = await route.fetch();
-      assert.equal(response.status(), 200);
-      captured.resolve(await response.json());
-      await release.promise;
-      await route.fulfill({ response });
-    } catch (error) {
-      captured.reject(error);
-      throw error;
-    }
-  }, { times: 1 });
+  // Hold delivery to the application after the real HTTP body has arrived.
+  // A slow server restart must not turn a stale-session test into a fetch timeout.
+  await page.exposeFunction('entryQAWaitForSession', async data => {
+    captured.resolve(data);
+    await release.promise;
+  });
+  await page.evaluate(url => {
+    window.entryQAOnlineEvents = 0;
+    window.addEventListener('online', () => { window.entryQAOnlineEvents++; });
+    const readJson = Response.prototype.json;
+    Response.prototype.json = async function (...args) {
+      const data = await readJson.apply(this, args);
+      if (this.url === url) {
+        Response.prototype.json = readJson;
+        window.entryQAHeldSession = true;
+        await window.entryQAWaitForSession(data);
+        window.entryQADeliveredSession = data.attemptContext;
+      }
+      return data;
+    };
+  }, sessionUrl);
 
   const timeOrigin = await page.evaluate(() => performance.timeOrigin);
   const originalPlan = page.waitForResponse(planUrl);
-  const originalRequest = page.waitForRequest(sessionUrl);
+  const originalSession = page.waitForResponse(sessionUrl);
+  const requests = [];
+  const track = request => {
+    if (request.url() === sessionUrl) requests.push(request.method());
+  };
+  page.on('request', track);
   try {
     await page.evaluate(() => { location.hash = '#/plan'; });
-    const [oldPlan, held, issued] = await Promise.all([
-      originalPlan.then(response => response.json()), captured.promise, originalRequest,
+    const [oldPlan, response] = await Promise.all([
+      originalPlan.then(response => response.json()), originalSession,
     ]);
-    assert.equal(issued.method(), 'GET');
+    assert.equal(response.status(), 200);
+    await page.waitForFunction(() => window.entryQAHeldSession === true);
+    const held = await captured.promise;
+    assert.deepEqual(held, await response.json());
     assert.equal(held.attemptContext, old.attemptContext);
     assert.equal(oldPlan.attemptContext, old.attemptContext);
     assert.deepEqual(held.learningEntry, selection);
@@ -189,22 +206,30 @@ async function checkPendingSessionAfterRestart(selection) {
     const home = page.waitForResponse(homeUrl);
     const startedSession = context => page.waitForResponse(async response => response.url() === sessionUrl &&
       response.status() === 200 && (await response.json()).attemptContext === context);
-    const late = startedSession(old.attemptContext);
     const fresh = startedSession(current.attemptContext);
     await page.evaluate(() => { location.hash = '#/'; });
     const homeData = await (await home).json();
     assert.equal(homeData.attemptContext, current.attemptContext);
     assert.deepEqual(homeData.homeSnapshot.learningEntry, replacement);
     await page.waitForFunction(context => window.entryQAObservedPlan === context, current.attemptContext);
+    assert.deepEqual(requests, ['GET']);
+    assert.equal(await page.evaluate(() => window.entryQADeliveredSession), undefined);
+    const retriedPlan = page.waitForResponse(homeUrl);
     release.resolve();
 
-    assert.deepEqual((await (await late).json()).learningEntry, selection);
-    assert.deepEqual((await (await fresh).json()).learningEntry, replacement);
+    const [newSession, newPlan] = await Promise.all([fresh, retriedPlan]);
+    assert.deepEqual((await newSession.json()).learningEntry, replacement);
+    assert.equal(newPlan.status(), 200);
+    assert.equal((await newPlan.json()).attemptContext, current.attemptContext);
+    assert.equal(await page.evaluate(() => window.entryQADeliveredSession), old.attemptContext);
+    assert.deepEqual(requests, ['GET', 'GET']);
     await homeTarget(replacement).waitFor();
-    assert.equal(await page.evaluate(() => performance.timeOrigin), timeOrigin);
+    assert.deepEqual(await page.evaluate(() => [performance.timeOrigin, window.entryQAFocusEvents, window.entryQAOnlineEvents]),
+      [timeOrigin, 0, 0]);
     assert.deepEqual(await get('progress/export'), before);
   } finally {
     release.resolve();
+    page.off('request', track);
   }
   await page.close();
 }
