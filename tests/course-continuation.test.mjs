@@ -496,10 +496,12 @@ test('После вводного курса план следует Minna до 
   assert.deepEqual(media.route.skip.step.preparation, nextTopic.preparation);
   assert.equal(assertPreparationLink(media.route.skip.step), coursePracticeHref(nextTopic));
 
+  const secondVolumeExtension = ['n4-resulting-states-and-mishaps', 'n4-preparations-and-arrangements',
+    'n4-intentions-and-schedules'];
   for (const topicId of ['n4-permission-and-state', 'n4-sequences-and-descriptions', obligationsTopic, 'n4-abilities-and-hobbies',
     'n4-experience-and-changes', 'n4-plain-conversation', 'n4-opinions-and-quotes', 'n4-noun-modifiers',
     'n4-time-and-results', 'n4-favors-and-gifts', 'n4-conditional-plans',
-    'n4-explanations-and-help', 'n4-potential-and-perception', 'n4-habits-and-reasons']) {
+    'n4-explanations-and-help', 'n4-potential-and-perception', 'n4-habits-and-reasons', ...secondVolumeExtension]) {
     const steps = coursePracticeRoute({ topic: bank.topics.get(topicId), voiceAvailable: false,
       written: checks.get(topicId).requiredBlocks, byTopicSkill: practice.byTopicSkill }).steps;
     assert.equal(steps[0].skillId, 'grammar');
@@ -533,21 +535,28 @@ test('После вводного курса план следует Minna до 
         assert.deepEqual((await request('recovery-practice?block=' + block.id)).feedback, attempted.feedback);
         assert.deepEqual(await preparationView(topicId), savedPreparation);
       }
-      if (block.skillId === 'reading' && practicePages.has(topicId)) {
+      if (block.skillId === 'reading' && secondVolumeExtension.includes(topicId)) {
+        // Новые банки проходят отдельную приёмку. Здесь проверяем выход к тому же блоку курса.
+        const page = practicePages.get(topicId);
+        assert.ok(page, topicId);
+        assert.deepEqual(offered.practice, { page, action: 'start', phase: 'intro' });
+        assert.equal(studyStep(offered, course).courseHref, coursePracticeHref(offered));
+      } else if (block.skillId === 'reading' && practicePages.has(topicId)) {
         await completePractice(practicePages.get(topicId), offered);
       }
       await solveN4(block.id);
     }
   }
-  const gap = await request('study-plan?mode=today&home=1');
-  assert.equal(gap.ending.status, 'course-gap');
-  assert.equal(gap.ending.minna.lesson, 29);
-  assert.equal(gap.ending.minna.volume, 'II');
-  assert.match(gap.ending.reason, /Учебная цель.*не подтверждена/u);
+  for (const gap of await plans()) {
+    assert.equal(gap.ending.status, 'course-gap');
+    assert.equal(gap.ending.minna.lesson, 32);
+    assert.equal(gap.ending.minna.volume, 'II');
+    assert.match(gap.ending.reason, /Учебная цель.*не подтверждена/u);
+    assert.equal(gap.nextRecovery, undefined);
+  }
   const oldPlans = await request('recovery?skill=grammar&level=N4&topic=n4-plain-forms-and-plans');
   assert.equal(oldPlans.target.id, 'n4-plain-forms-and-plans');
   assert.ok(oldPlans.target.remaining > 0);
-  assert.equal(gap.nextRecovery, undefined);
   assert.deepEqual((await request('progress/export')).recovery, beforeN4.recovery);
 
   // Later independent errors in the same topic supersede the earlier correct result.

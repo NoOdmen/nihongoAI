@@ -47,8 +47,10 @@ test('тематические связи продолжаются после 12
   assert.deepEqual(links(26), ['n4-explanations-and-help', 'n3-study-and-work-registers']);
   assert.deepEqual(links(27), ['n4-potential-and-perception']);
   assert.deepEqual(links(28), ['n4-habits-and-reasons']);
-  assert.deepEqual(links(29), []);
-  assert.deepEqual(links(31), ['n4-plain-forms-and-plans']);
+  assert.deepEqual(links(29), ['n4-resulting-states-and-mishaps']);
+  assert.deepEqual(links(30), ['n4-preparations-and-arrangements']);
+  assert.deepEqual(links(31), ['n4-intentions-and-schedules', 'n4-plain-forms-and-plans']);
+  assert.deepEqual(links(32), []);
   assert.deepEqual(links(33), ['n3-reported-speech']);
   assert.deepEqual(links(35), ['n3-conditions-and-assumptions']);
   assert.deepEqual(links(39), ['n4-reasons-and-short-story']);
@@ -149,7 +151,7 @@ test('обязательные позиции сохраняют пробелы 
   const firstInSecondVolume = positions.find(position => position.volume === 'II');
   assert.equal(firstInSecondVolume.lesson, 26);
   assert.deepEqual(firstInSecondVolume.topicIds, ['n4-explanations-and-help']);
-  assert.deepEqual(positions.find(position => position.lesson === 29).topicIds, []);
+  assert.deepEqual(positions.find(position => position.lesson === 32).topicIds, []);
 });
 
 test('цель I/2 13 удерживает автоход до своего результата, затем действует явный рубеж I/2 14', () => {
@@ -250,16 +252,17 @@ test('Отложенное медиа сохраняет входной барь
   assert.equal(run().minna.lesson, 14);
 });
 
-test('Маршрут 19–28 ведёт к пробелу II/2 29 при верных и незавершённых ответах по старым темам', () => {
+test('Маршрут 19–31 ведёт к пробелу II/2 32 при верных и незавершённых ответах по старым темам', () => {
   const lessons = [
     'n4-experience-and-changes', 'n4-plain-conversation', 'n4-opinions-and-quotes', 'n4-noun-modifiers',
     'n4-time-and-results', 'n4-favors-and-gifts', 'n4-conditional-plans',
     'n4-explanations-and-help', 'n4-potential-and-perception', 'n4-habits-and-reasons',
+    'n4-resulting-states-and-mishaps', 'n4-preparations-and-arrangements', 'n4-intentions-and-schedules',
   ];
   const manual = ['n4-plain-forms-and-plans', 'n3-reported-speech', 'n3-study-and-work-registers',
     'n3-conditions-and-assumptions'];
   const allPositions = minnaCoursePositions();
-  const positions = allPositions.slice(18, 29);
+  const positions = allPositions.slice(18, 32);
   assert.deepEqual(positions.map(({ topicIds }) => topicIds), [...lessons.map(id => [id]), []]);
   assert.ok(allPositions.every(row => manual.every(id => !row.topicIds.includes(id))));
   const catalog = new Map([...manual, ...lessons].map(id =>
@@ -272,14 +275,14 @@ test('Маршрут 19–28 ведёт к пробелу II/2 29 при вер�
     passed: block => evidence.get(block.id)?.status === 'correct', latest: block => evidence.get(block.id),
   };
   for (const topicId of lessons) {
-    if (topicId === 'n4-explanations-and-help') {
-      // Верная попытка по прежней теме урока 26 не позволяет перескочить
-      // позицию, если собственные материалы урока отсутствуют.
+    if (topicId === 'n4-explanations-and-help' || topicId === 'n4-intentions-and-schedules') {
+      const { edition, volume, lesson, title } = positions.find(position => position.topicIds.includes(topicId));
+      // Прежняя ручная практика не заменяет материал на этой позиции.
       const missing = selectCourseContinuation({ ...select, positions,
         getRoute: topic => topic.id === topicId ? undefined : getRoute(topic),
       });
       assert.equal(missing.kind, 'course-gap');
-      assert.deepEqual(missing.minna, { edition: 2, volume: 'II', lesson: 26, title: minnaSequence[25].title });
+      assert.deepEqual(missing.minna, { edition, volume, lesson, title });
     }
     const step = selectCourseContinuation({ ...select, positions });
     assert.equal(step.topicId, topicId);
@@ -288,7 +291,7 @@ test('Маршрут 19–28 ведёт к пробелу II/2 29 при вер�
   }
   const gap = selectCourseContinuation({ ...select, positions });
   assert.equal(gap.kind, 'course-gap');
-  assert.deepEqual(gap.minna, { edition: 2, volume: 'II', lesson: 29, title: minnaSequence[28].title });
+  assert.deepEqual(gap.minna, { edition: 2, volume: 'II', lesson: 32, title: minnaSequence[31].title });
 
   for (const [index, id] of manual.entries()) {
     const saved = { status: index % 2 ? 'incorrect' : 'correct' };
