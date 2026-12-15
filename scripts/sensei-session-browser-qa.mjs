@@ -491,6 +491,8 @@ async function continuationScenario(page, { course, recoveryPractice, recoveryTr
   const hearing = workspace.getByRole('link', { name: /^Дальше ·/u });
   assert.equal(await hearing.getAttribute('href'), courseRoute(listening));
   const beforeSkip = await api('progress/export');
+  const practiceBeforeSkip = await api('identity');
+  assert.equal(practiceBeforeSkip.question.id, pendingIdentity.question.id);
   const wordsBeforeSkip = await api(preparationApi(grammar));
   assert.equal(wordsBeforeSkip.revision, 0);
   await page.goto(server.url + '/#/sensei/session?minutes=10');
@@ -504,21 +506,71 @@ async function continuationScenario(page, { course, recoveryPractice, recoveryTr
   await use(button(workspace, 'Прослушать'));
   await workspace.getByText(/Не удалось воспроизвести запись/u).waitFor();
   assert.equal(await button(workspace, 'Проверить ответ').isDisabled(), true);
-  const skip = workspace.getByRole('link', { name: 'Пропустить · Изучить слова', exact: true });
-  await skip.waitFor();
   const listeningLocation = parseHash(new URL(page.url()).hash);
   const mediaRun = listeningLocation.query.get('run');
   assert.ok(mediaRun);
-  const skipLocation = assertOrigin(await skip.getAttribute('href'), preparationHash(grammar), grammar, 10, 10, mediaRun);
-  assert.deepEqual(Object.fromEntries(skipLocation.query), Object.fromEntries(listeningLocation.query));
-  await use(skip);
-  await heading(preparation, 'Слова').waitFor();
+  const identityCommand = (tab, action) => tab.waitForResponse(item =>
+    item.url() === server.url + '/api/identity' && item.request().method() === 'POST' &&
+    item.request().postDataJSON().action === action);
+  const skipped = identityCommand(page, 'continue-course-final-text');
+  await use(workspace.locator('[data-practice-action="final-text"]'));
+  const skipResponse = await skipped;
+  assert.equal(skipResponse.status(), 200);
+  assert.equal(skipResponse.request().postDataJSON().answer, undefined);
+  const resumedText = await skipResponse.json();
+  assert.equal(resumedText.revision, practiceBeforeSkip.revision + 1);
+  assert.equal(resumedText.question.id, practiceBeforeSkip.question.id);
+  assert.deepEqual(resumedText.stats, practiceBeforeSkip.stats);
+  await practice.locator('#wishes-prompt').waitFor();
+  const skipLocation = parseHash(new URL(page.url()).hash);
+  assert.equal(skipLocation.route, '#/identity');
+  assert.deepEqual(Object.fromEntries(skipLocation.query), {
+    course: 'final-text', session: '10', remaining: '10', run: mediaRun,
+  });
   await assertPreparationBack(10, 10, mediaRun);
   assert.deepEqual(await api(preparationApi(grammar)), wordsBeforeSkip);
-  assert.deepEqual(await api('progress/export'), beforeSkip);
+  assert.deepEqual(courseEvidence(await api('progress/export')), courseEvidence(beforeSkip));
   assert.equal((await api(blockApi(listening))).feedback, null);
   await page.unroute(media);
 
+  const finalDesktop = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  finalDesktop.on('pageerror', error => errors.push(error.message));
+  try {
+    await finalDesktop.goto(server.url + '/#/today');
+    await use(finalDesktop.locator('[data-today-primary][href="#/identity?course=final"]'));
+    const restoredPrompt = finalDesktop.locator('#wishes-prompt');
+    await restoredPrompt.waitFor();
+    assert.equal(await restoredPrompt.textContent(), practiceBeforeSkip.question.prompt);
+    await finalDesktop.locator('[data-wishes-action="decline-course-final"]').waitFor();
+    const saved = await api('identity?course=final');
+    assert.equal(saved.revision, resumedText.revision);
+    assert.equal(saved.question.id, practiceBeforeSkip.question.id);
+    assert.equal(saved.canDeclineCourseFinal, true);
+    await assertWidth(finalDesktop, 1280);
+
+    const declined = identityCommand(page, 'decline-course-final');
+    await use(practice.locator('[data-wishes-action="decline-course-final"]'));
+    const declineResponse = await declined;
+    assert.equal(declineResponse.status(), 200);
+    assert.equal(declineResponse.request().postDataJSON().answer, undefined);
+    const afterDecline = await declineResponse.json();
+    assert.equal(afterDecline.revision, resumedText.revision + 1);
+    assert.equal(afterDecline.question.id, practiceBeforeSkip.question.id);
+    assert.deepEqual(afterDecline.stats, practiceBeforeSkip.stats);
+    assert.equal(afterDecline.dueAt, practiceBeforeSkip.dueAt);
+    assert.equal(afterDecline.canDeclineCourseFinal, undefined);
+    await finalDesktop.goto(server.url + '/#/today');
+    const firstWords = preparationHash(grammar) + '?' + new URLSearchParams({ origin: courseRoute(grammar) });
+    await finalDesktop.locator(`[data-today-primary][href="${firstWords}"]`).waitFor();
+  } finally { await finalDesktop.close(); }
+
+  const afterText = await assertSessionBudget(page, 10, 10);
+  assert.equal(afterText.steps[0].blockId, grammar.id);
+  assert.deepEqual(afterText.steps[0].preparation, { phase: 'words', action: 'start' });
+  await openSenseiPreparation(grammar, 'Слова', 'Изучить слова', 10, 10, mediaRun);
+  await assertPreparationBack(10, 10, mediaRun);
+  assert.deepEqual(await api(preparationApi(grammar)), wordsBeforeSkip);
+  assert.deepEqual(courseEvidence(await api('progress/export')), courseEvidence(beforeSkip));
   await pressPreparation('skip-phase');
   await heading(preparation, 'Кандзи').waitFor();
   await pressPreparation('skip-phase');
@@ -538,7 +590,7 @@ async function continuationScenario(page, { course, recoveryPractice, recoveryTr
   await use(courseLink(page));
   await heading(workspace, reading.title).waitFor();
   await assertWidth(page, 320);
-  console.log('N5: слова и кандзи до грамматики, практика и явный выход к чтению, отказ аудио 1→2 без попытки и списания минут.');
+  console.log('N5: отказ аудио на уроке 1, возобновление текстовой практики на другом устройстве и выход к словам урока 2 без зачёта и списания минут.');
 }
 
 async function backlogScenario(page, profile) {
