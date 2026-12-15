@@ -45,6 +45,10 @@ const cardDate = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium', timeSty
 const candidateDate = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 const activityDate = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'long', timeZone: 'UTC' });
 const coverageLevels = ['N5', 'N4', 'N3', 'N2', 'N1'];
+const coverageOrigins = {
+  today: { href: '#/today', label: 'К разделу «Сегодня»' },
+  plan: { href: '#/plan', label: 'К плану занятия' },
+};
 const learningEntryLevels = ['unknown', ...coverageLevels];
 const cardRatings = {
   again: 'Не вспомнил',
@@ -211,7 +215,7 @@ function updateNav() {
   ] : [offlineLink]).map(([page, href, label]) => {
     const active = page === route.page || (page === 'home' && ['lesson', 'diagnostic', 'course'].includes(route.page)) ||
       (page === 'sensei' && ['sensei-repair', 'sensei-session'].includes(route.page)) ||
-      (page === 'plan' && route.page === 'coverage') ||
+      (route.page === 'coverage' && page === (route.from ?? 'plan')) ||
       (page === 'progress' && ['recovery', 'recovery-practice', 'phonetics'].includes(route.page)) ||
       (page === 'today' && route.page === 'transfers') ||
       (page === 'cards' && route.page === 'candidates') ||
@@ -945,7 +949,7 @@ function planPage() {
   const workload = planView.workload;
   return `${heading('Учебный маршрут', 'План занятия',
     'Здесь можно изменить длительность и посмотреть, что поместится в занятие.')}
-    <p class="plan-coverage-link">${button(coverageHref(), 'Карта программы', 'outline')}</p>
+    <p class="plan-coverage-link">${button(coverageHref(null, null, 'plan'), 'Карта программы', 'outline')}</p>
     ${learningEntryPanel()}
     <div class="plan narrow" id="plan"></div>
     ${workload ? `<details class="progress-list narrow study-activity-details" id="n5-workload">
@@ -961,7 +965,7 @@ function planPage() {
 function todayPage() {
   return `<header class="page-heading"><h1 tabindex="-1">Сегодня</h1></header>
     <div class="plan narrow" id="plan" data-mode="today"></div>
-    <p class="plan-coverage-link">${button(coverageHref(), 'Карта программы', 'outline')}
+    <p class="plan-coverage-link">${button(coverageHref(null, null, 'today'), 'Карта программы', 'outline')}
       ${button('#/plan', 'Изменить время занятия', 'outline')}</p>`;
 }
 
@@ -1233,6 +1237,9 @@ function planContent(active) {
   const routeNotice = isStudyRouteNotice(ending);
   const endingView = ending && (today || routeNotice)
     ? studyEnding(ending, course) : null;
+  const endingHref = /^#\/coverage(?:\?|$)/u.test(endingView?.href ?? '')
+    ? coverageHref(new URLSearchParams(endingView.href.split('?')[1]).get('level'), null, active.page)
+    : endingView?.href;
   const optionalCards = today && active.data.optionalCards && studyStep(active.data.optionalCards, course);
   const firstAction = steps[0] && studyStep(steps[0], course);
   const duplicateRecovery = (firstAction?.preparationTopicId || firstAction?.practicePage) && nextRecovery?.blockId === steps[0].blockId;
@@ -1264,10 +1271,10 @@ function planContent(active) {
       ${planStepLink(action, today)}
     </li>`;
     }).join('')}</ol>` : `<p id="plan-steps">${escape(endingView?.text ?? 'На сейчас шагов нет.')}</p>
-      ${endingView?.href ? `<a class="button ${primaryRecovery ? 'outline' : 'primary'}" href="${escape(endingView.href)}"
+      ${endingHref ? `<a class="button ${primaryRecovery ? 'outline' : 'primary'}" href="${escape(endingHref)}"
         ${primaryRecovery ? '' : 'data-today-primary'}>${escape(endingView.label)}</a>` : ''}`}
     ${steps.length && routeNotice ? `<p>${escape(endingView.text)}
-      <a class="text-link" href="${escape(endingView.href)}">${escape(endingView.label)}</a></p>` : ''}
+      <a class="text-link" href="${escape(endingHref)}">${escape(endingView.label)}</a></p>` : ''}
     ${evolving ? '<p class="meta">После ответа план дополнится по результату.</p>' : ''}
     ${active.data.optionalContrast ? `<p><a class="text-link" href="#/particle-practice">${active.data.optionalContrast.waiting
       ? 'Когда откроется проверка に и で' : 'Вернуться к практике に и で'}</a></p>` : ''}
@@ -1417,10 +1424,22 @@ async function loadPlan(active, minutes) {
   }
 }
 
-function coverageHref(level = coverageLevels[0], topic) {
-  const params = new URLSearchParams({ level });
+function coverageHref(level = coverageLevels[0], topic, from) {
+  const params = new URLSearchParams(level ? { level } : {});
   if (topic) params.set('topic', topic);
-  return '#/coverage?' + params;
+  if (Object.hasOwn(coverageOrigins, from)) params.set('from', from);
+  return '#/coverage' + (params.size ? '?' + params : '');
+}
+
+function readCoverageRoute(params, inLibrary) {
+  const level = params.get('level');
+  const topic = params.get('topic');
+  const origin = params.get('from');
+  const from = !inLibrary && Object.hasOwn(coverageOrigins, origin) ? origin : null;
+  return { page: inLibrary ? 'library-course-materials' : 'coverage',
+    level: coverageLevels.includes(level) ? level : coverageLevels[0],
+    topic: /^[a-z][a-z0-9-]*$/u.test(topic ?? '') ? topic : null,
+    from, followPlan: Boolean(from && !params.has('level') && !params.has('topic')) };
 }
 
 function libraryCourseMaterialsHref(level = coverageLevels[0]) {
@@ -1429,8 +1448,9 @@ function libraryCourseMaterialsHref(level = coverageLevels[0]) {
 
 function coveragePage() {
   const inLibrary = route.page === 'library-course-materials';
-  const levelHref = inLibrary ? libraryCourseMaterialsHref : coverageHref;
-  return `<a class="back text-link" href="${inLibrary ? '#/library' : '#/plan'}"><span aria-hidden="true">←</span> ${inLibrary ? 'В библиотеку' : 'К плану занятия'}</a>
+  const levelHref = inLibrary ? libraryCourseMaterialsHref : level => coverageHref(level, null, route.from);
+  const back = inLibrary ? { href: '#/library', label: 'В библиотеку' } : coverageOrigins[route.from ?? 'plan'];
+  return `<a class="back text-link" href="${back.href}"><span aria-hidden="true">←</span> ${back.label}</a>
     <header class="page-heading">
       <h1 tabindex="-1">${inLibrary ? 'Материалы курса' : 'Карта программы'}</h1>
       ${!inLibrary && course.units?.length ? button('#/course', 'Выбрать урок') : ''}
@@ -1451,11 +1471,14 @@ function coverageEvidence(exercise) {
   const href = path + '?' + new URLSearchParams({ exercise: exercise.id });
   return `<li class="coverage-evidence">
     <a class="text-link" href="${escape(href)}">${cardText(exercise.prompt)}</a>
-    <dl class="coverage-source">
-      <div><dt>Источник</dt><dd>${cardText(source.title)}</dd></div>
-      <div><dt>Версия источника</dt><dd>${escape(source.version)}</dd></div>
-      <div class="coverage-source-position"><dt>Позиция в источнике (JSON Pointer)</dt><dd><code>${escape(source.position.pointer)}</code></dd></div>
-    </dl>
+    <details class="coverage-details">
+      <summary>Сведения об источнике</summary>
+      <dl class="coverage-source">
+        <div><dt>Источник</dt><dd>${cardText(source.title)}</dd></div>
+        <div><dt>Версия источника</dt><dd>${escape(source.version)}</dd></div>
+        <div class="coverage-source-position"><dt>Позиция в источнике (JSON Pointer)</dt><dd><code>${escape(source.position.pointer)}</code></dd></div>
+      </dl>
+    </details>
   </li>`;
 }
 
@@ -1500,10 +1523,46 @@ function coverageExternalPractice(practice, skillId) {
   </details>`;
 }
 
-function coverageTopic(topic, index) {
-  return `<li class="memory-card coverage-topic" data-coverage-topic="${escape(topic.id)}" aria-labelledby="coverage-topic-${index}">
+function coveragePlanEntry(plan, levels) {
+  if (!Array.isArray(plan?.steps)) return null;
+  const kinds = ['foundations', 'diagnostic', 'recovery-check', 'recovery-practice', 'particle-practice', 'lesson', 'exercise'];
+  const index = plan.steps.findIndex(item => kinds.includes(item.kind));
+  const step = plan.steps[index] ?? plan.nextRecovery ??
+    (plan.nextLesson && { kind: 'lesson', lessonId: plan.nextLesson.id, title: plan.nextLesson.title,
+      reason: 'Это следующая незавершённая тема маршрута.' });
+  if (!step) return isStudyRouteNotice(plan.ending) ? { reason: plan.ending.reason } : null;
+  const topicId = step.kind === 'foundations' ? 'n5-kana-and-input' : step.topicId;
+  const levelId = step.kind === 'foundations' ? 'N5' : step.level;
+  const matches = topicId ? topic => topic.id === topicId
+    : step.lessonId ? topic => topic.lessonId === step.lessonId
+    : step.blockId ? topic => topic.skills.some(skill => skill.recoveryPracticeId === step.blockId) : null;
+  const level = matches && levels.find(item => (!levelId || item.id === levelId) && item.topics.some(matches));
+  const topic = level?.topics.find(matches);
+  if (!topic && matches) {
+    return { level: coverageLevels.includes(levelId) ? levelId : null,
+      reason: 'Тема из плана пока недоступна на карте. Откройте план, чтобы продолжить занятие.' };
+  }
+  const action = studyStep(step, course);
+  const afterReview = plan.steps.slice(0, index === -1 ? plan.steps.length : index)
+    .some(item => ['errors', 'cards', 'transfers'].includes(item.kind));
+  return action ? { topicId: topic?.id, level: level?.id, title: step.title, reason: step.reason, action, afterReview } : null;
+}
+
+function coverageGoal(entry, topicTitle) {
+  const label = entry.afterReview ? 'Следующая цель после повторения' : 'Цель занятия';
+  return `<div class="coverage-goal">
+    ${entry.action ? `<p><strong>${label}</strong>${entry.title && entry.title !== topicTitle ? ' · ' + cardText(entry.title) : ''}</p>` : ''}
+    ${entry.reason ? `<p>${cardText(entry.reason)}</p>` : ''}
+    ${planStepLink(entry.action)}
+  </div>`;
+}
+
+function coverageTopic(topic, index, entry) {
+  return `<li class="memory-card coverage-topic" data-coverage-topic="${escape(topic.id)}"${entry ? ' data-coverage-nearest' : ''}
+    aria-labelledby="coverage-topic-${index}">
     <h3 id="coverage-topic-${index}" tabindex="-1">${cardText(topic.title)}</h3>
-    ${wishesLink('primary', topic.id)}
+    ${entry ? coverageGoal(entry, topic.title) : ''}
+    ${entry?.action?.practicePage ? '' : wishesLink(entry ? 'outline' : 'primary', topic.id)}
     <div class="coverage-prerequisites">
       <h4>Предпосылки</h4>
       ${topic.prerequisites.length ? `<ul>${topic.prerequisites.map(item => `<li>${cardText(item.title)} · ${escape(item.level)}</li>`).join('')}</ul>` :
@@ -1551,33 +1610,70 @@ function renderCoverage(active) {
   const inLibrary = active.page === 'library-course-materials';
   const output = main.querySelector('#coverage-results');
   const error = main.querySelector('#coverage-error');
+  for (const link of main.querySelectorAll('#coverage-levels a')) {
+    if (link.textContent === active.level) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+  }
   error.textContent = active.error;
   if (active.busy && !active.data) {
     output.innerHTML = `<p role="status">${inLibrary ? 'Загружаем материалы курса…' : 'Загружаем карту программы…'}</p>`;
   } else if (active.data) {
     const level = active.data.levels.find(item => item.id === active.level);
-    const topics = inLibrary ? libraryCourseTopics(level) : (level?.topics ?? []).map(coverageTopic);
-    output.innerHTML = `<p class="meta">Версия программы ${escape(active.data.courseVersion)}</p>
-      <h2 tabindex="-1">${cardText(level?.title || active.level)}</h2>
+    const listed = level?.topics ?? [];
+    const entry = active.entry;
+    const nearest = entry?.topicId && listed.find(topic => topic.id === entry.topicId);
+    const ordered = nearest ? [nearest, ...listed.filter(topic => topic !== nearest)] : listed;
+    const topics = inLibrary ? libraryCourseTopics(level) : ordered.map((topic, index) =>
+      coverageTopic(topic, index, topic === nearest ? entry : null));
+    const version = `<p class="meta">Версия программы ${escape(active.data.courseVersion)}</p>`;
+    output.innerHTML = `<h2 tabindex="-1">${cardText(level?.title || active.level)}</h2>
+      ${inLibrary ? version : ''}
+      ${entry && !nearest ? coverageGoal(entry) : ''}
       ${inLibrary && topics.length ? libraryCourseSummary(level, topics.length) : ''}
       ${topics.length ? `<ul id="coverage-topics" class="coverage-topic-list">${topics.join('')}</ul>` :
-        `<p class="coverage-gap">Для уровня ${active.level} пока нет ${inLibrary ? 'внешних заданий' : 'проверенных тем'}.</p>`}`;
+        `<p class="coverage-gap">Для уровня ${active.level} пока нет ${inLibrary ? 'внешних заданий' : 'проверенных тем'}.</p>`}
+      ${inLibrary ? '' : `<details class="coverage-details"><summary>Версия программы</summary>${version}</details>`}`;
   } else {
     output.innerHTML = `<button class="button outline" type="button" data-action="coverage-retry">Загрузить ${inLibrary ? 'материалы' : 'карту'} ещё раз</button>`;
   }
   renderCoverageLocal(active);
 }
 
-async function loadCoverage(active) {
+async function loadCoverage(active, { refreshPlan = false } = {}) {
   if (active.busy) return;
   const { controller } = active;
+  const profileId = offline.profileId;
+  const reuseCatalog = refreshPlan && Boolean(active.data);
+  const previousLevel = active.level;
+  const previousError = active.error;
+  const entryExpired = active.entry && active.entryContext !== attemptContext;
   active.busy = true;
   active.error = '';
-  renderCoverage(active);
+  if (entryExpired) active.entry = null;
+  const previousEntry = JSON.stringify(active.entry);
+  if (!reuseCatalog || entryExpired) renderCoverage(active);
   try {
-    const data = await request('coverage', { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]) });
+    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]);
+    const readPlan = () => requestCurrentPlan(active.from === 'today' ? 'study-plan?mode=today' : 'study-plan', { signal });
+    const planRequest = active.followPlan && typeof attemptContext === 'string'
+      ? waitWithSignal(planDurationRequest?.catch(() => {}) ?? Promise.resolve(), signal).then(readPlan).catch(() => null) : null;
+    const [data, firstPlan] = await Promise.all([reuseCatalog ? active.data : request('coverage', { signal }), planRequest]);
     if (!Array.isArray(data?.levels)) throw new Error('Некорректная карта программы.');
-    if (!controller.signal.aborted) active.data = data;
+    const validPlan = plan => profileId === offline.profileId && plan?.attemptContext === attemptContext &&
+      (plan.stateRevision === undefined || plan.stateRevision >= stateRevision);
+    const plan = firstPlan && !validPlan(firstPlan) && profileId === offline.profileId && !signal.aborted
+      ? await readPlan().catch(() => null) : firstPlan;
+    if (controller.signal.aborted) return;
+    const entry = plan && validPlan(plan) ? coveragePlanEntry(plan, data.levels) : null;
+    const level = entry?.level ?? active.initialLevel;
+    if (level !== active.level) {
+      active.level = level;
+      lastCoverageLevel = level;
+      resetCoverageLocal(active);
+    }
+    active.data = data;
+    active.entry = entry;
+    active.entryContext = entry && attemptContext;
   } catch (error) {
     if (!controller.signal.aborted) {
       active.error = error.status ? error.message : active.page === 'library-course-materials'
@@ -1587,10 +1683,13 @@ async function loadCoverage(active) {
   } finally {
     if (!controller.signal.aborted) {
       active.busy = false;
-      renderCoverage(active);
-      if (active.topic && coverageView === active) {
-        main.querySelector(`[data-coverage-topic="${CSS.escape(active.topic)}"] h3`)?.focus();
+      if (!reuseCatalog || previousEntry !== JSON.stringify(active.entry) || previousError !== active.error) renderCoverage(active);
+      const topic = active.topic ?? active.entry?.topicId;
+      if (!reuseCatalog && topic && coverageView === active &&
+          (document.activeElement === document.body || document.activeElement === main.querySelector('.page-heading h1'))) {
+        main.querySelector(`[data-coverage-topic="${CSS.escape(topic)}"] h3`)?.focus();
       }
+      if (active.data && (!reuseCatalog || previousLevel !== active.level)) void loadCoverageLocal(active);
     }
   }
 }
@@ -1604,11 +1703,13 @@ function coverageLocalMaterial(link) {
   });
   return `<li class="coverage-local-material" data-coverage-local="${escape(link.id)}">
     <h6>${cardText(link.chapterTitle)}</h6>
-    <p class="coverage-local-position">${cardText(source.displayName)} · ${escape(libraryPosition(anchor.position))}
-      <a class="text-link" href="${escape(href)}">Открыть место</a>
-    </p>
-    <p class="coverage-local-rights">Локальный допуск</p>
-    <p class="coverage-local-attribution">Атрибуция: ${cardText(link.attribution)}</p>
+    <a class="text-link" href="${escape(href)}">Открыть место</a>
+    <details class="coverage-details">
+      <summary>Сведения об источнике</summary>
+      <p class="coverage-local-position">${cardText(source.displayName)} · ${escape(libraryPosition(anchor.position))}</p>
+      <p class="coverage-local-rights">Локальный допуск</p>
+      <p class="coverage-local-attribution">Атрибуция: ${cardText(link.attribution)}</p>
+    </details>
   </li>`;
 }
 
@@ -1655,7 +1756,8 @@ async function loadCoverageLocal(active, { append = false, focus = false } = {})
   const controller = new AbortController();
   const offset = append ? local.links.length : 0;
   const { profileId } = local;
-  const current = () => coverageView === active && active.local === local && readRoute().level === active.level &&
+  const { level } = active;
+  const current = () => coverageView === active && active.local === local && active.level === level &&
     offline.profileId === profileId && navigator.onLine && !controller.signal.aborted;
   Object.assign(local, { controller, error: '', busy: true });
   renderCoverageLocal(active);
@@ -1663,7 +1765,7 @@ async function loadCoverageLocal(active, { append = false, focus = false } = {})
   try {
     const confirmedProfile = await loadAppSession();
     if (!current() || confirmedProfile !== profileId) return;
-    const params = new URLSearchParams({ level: active.level, offset, limit: 30 });
+    const params = new URLSearchParams({ level, offset, limit: 30 });
     const result = await request('coverage/local?' + params, {
       signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]), cache: 'no-store',
     });
@@ -2219,10 +2321,7 @@ function readRoute() {
   if (page === 'transfers') return { page, unitId: id || '', limit };
   if (page === 'cards' && id === 'candidates') return { page: 'candidates' };
   if (page === 'coverage' || (page === 'library' && id === 'course-materials')) {
-    const level = params.get('level');
-    const topic = params.get('topic');
-    return { page: page === 'library' ? 'library-course-materials' : page, level: coverageLevels.includes(level) ? level : coverageLevels[0],
-      topic: /^[a-z][a-z0-9-]*$/u.test(topic ?? '') ? topic : null };
+    return readCoverageRoute(params, page === 'library');
   }
   if (page === 'library' && id === 'notes') return { page: 'library-notes', noteId: params.get('id') };
   if (page === 'library' && id === 'search') {
@@ -2455,7 +2554,7 @@ function render(focus = true) {
   foundationsView = ['foundations', 'transfers'].includes(page) ?
     { page, profileId: offline.profileId, unitId: route.unitId, limit: route.limit, error: '', busy: false } : null;
   coverageView = ['coverage', 'library-course-materials'].includes(page) ? {
-    page, level: route.level, topic: route.topic, controller: new AbortController(), data: null, error: '', busy: false,
+    ...route, initialLevel: route.level, controller: new AbortController(), data: null, error: '', busy: false,
   } : null;
   const previousLevel = learningEntryView?.saved?.previousLevel;
   skillProgressView = page === 'progress' ? {
@@ -2621,7 +2720,6 @@ function render(focus = true) {
   if (coverageView) {
     resetCoverageLocal(coverageView);
     void loadCoverage(coverageView);
-    void loadCoverageLocal(coverageView);
   }
   if (page === 'offline') {
     if (location.hash.split('?')[0] !== '#/offline') history.replaceState(null, '', '#/offline');
@@ -8392,6 +8490,7 @@ function loadAppSession() {
         render(Boolean(glossaryView || annotationEditor));
       }
     } else if (changedAttemptContext) {
+      if (coverageView?.followPlan) void loadCoverage(coverageView, { refreshPlan: true });
       if (candidateView?.context && !cardSnapshotMatchesSession(candidateView.context)) {
         candidateView.stale = true;
         candidateView.pending = null;
@@ -9234,6 +9333,7 @@ window.addEventListener('focus', () => {
       return loadHomeStep();
     }).catch(() => {});
   } else if (planView && !planView.busy) void loadPlan(planView);
+  else if (coverageView?.followPlan && navigator.onLine) void loadCoverage(coverageView, { refreshPlan: true });
 });
 window.addEventListener('online', () => {
   main.querySelectorAll('[data-library-question-control]').forEach(control => { control.hidden = false; });
@@ -9257,7 +9357,6 @@ window.addEventListener('online', () => {
     active.controller = new AbortController();
     active.busy = false;
     void loadCoverage(active);
-    void loadCoverageLocal(active);
   }
 });
 window.addEventListener('offline', () => {

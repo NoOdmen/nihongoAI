@@ -79,6 +79,10 @@ try {
   await page.goto(server.url + '/#/plan');
   await link('Карта программы').click();
   await heading('Карта программы').waitFor();
+  await page.waitForURL(server.url + '/#/coverage?from=plan');
+  await link('К плану занятия').waitFor();
+  await coverage().locator('.coverage-goal').getByRole('link', { name: 'Пройти диагностику', exact: true }).waitFor();
+  await link('Выбрать урок').waitFor();
   await levels().getByRole('link', { name: 'N5', exact: true }).waitFor();
   assert.deepEqual(await levels().getByRole('link').allTextContents(), ['N5', 'N4', 'N3', 'N2', 'N1']);
   const lessonQuestion = '#/lesson/meeting-plans?exercise=meeting-plans-combine';
@@ -86,8 +90,14 @@ try {
   await evidence().locator('a[href="' + lessonQuestion + '"]').first().waitFor();
   await evidence().locator('a[href="' + diagnosticQuestion + '"]').first().waitFor();
   assert.equal(await coverage().locator('.coverage-gap').count(), 0);
-  await coverage().locator('.coverage-source-position').getByText('/lessons/2/exercises/2', { exact: true }).first().waitFor();
+  const lessonEvidence = evidence().filter({ has: page.locator('a[href="' + lessonQuestion + '"]') }).first();
+  const position = lessonEvidence.locator('.coverage-source-position').getByText('/lessons/2/exercises/2', { exact: true });
+  assert.equal(await position.isVisible(), false);
+  await lessonEvidence.getByText('Сведения об источнике', { exact: true }).press('Enter');
+  await position.waitFor();
   await localChapter().getByRole('heading', { name: chapterTitle, exact: true }).waitFor();
+  assert.equal(await localChapter().getByText('Локальный допуск', { exact: true }).isVisible(), false);
+  await localChapter().getByText('Сведения об источнике', { exact: true }).press('Enter');
   await localChapter().getByText('Атрибуция: ' + attribution, { exact: true }).waitFor();
   await localChapter().getByText('Локальный допуск', { exact: true }).waitFor();
   await localChapter().locator('.coverage-local-position').filter({ hasText: 'Строка 3' }).waitFor();
@@ -118,6 +128,64 @@ try {
   const beforeExternal = (await session()).state;
   const { levels: publishedLevels } = await page.request.get(server.url + '/api/coverage').then(response => response.json());
   const levelByTopic = new Map(publishedLevels.flatMap(({ id, topics }) => topics.map(topic => [topic.id, id])));
+  const nextTopic = publishedLevels.find(level => level.id === 'N4').topics.find(topic => topic.id === 'n4-requests-help-and-actions');
+  const skill = nextTopic.skills.find(item => item.id === 'grammar');
+  assert.ok(skill.recoveryPracticeId);
+  const nextHref = '#/recovery-practice/' + skill.recoveryPracticeId + '?from=course';
+  const planRequest = url => url.pathname === '/api/study-plan' && !url.searchParams.has('home');
+  await page.route(planRequest, async route => {
+    const response = await route.fetch();
+    const data = await response.json();
+    await route.fulfill({ response, json: { ...data, steps: [
+      { kind: 'cards', title: 'Карточки', reason: 'Наступил срок повторения.', limit: 1, minutes: 1 },
+      { kind: 'recovery-practice', action: 'course', blockId: skill.recoveryPracticeId, topicId: nextTopic.id,
+        level: 'N4', skillId: skill.id, title: 'Грамматика просьб', reason: 'Сформулируйте просьбу о помощи.', minutes: 2 },
+    ] } });
+  });
+  await page.goto(server.url + '/#/plan');
+  const planAction = page.locator('#plan-steps [data-kind="recovery-practice"]').getByRole('link');
+  await planAction.waitFor();
+  assert.equal(await planAction.getAttribute('href'), nextHref);
+  await link('Карта программы').press('Enter');
+  await page.waitForURL(server.url + '/#/coverage?from=plan');
+  const planned = coverage().locator('[data-coverage-nearest] .coverage-goal a');
+  await planned.waitFor();
+  assert.equal(await planned.getAttribute('href'), nextHref);
+  await link('К плану занятия').press('Enter');
+  await page.waitForURL(server.url + '/#/plan');
+  for (const width of [320, 390, 1440]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto(server.url + '/#/today');
+    await page.locator('#plan-steps [data-kind="recovery-practice"]').waitFor();
+    assert.equal(await page.locator('[data-today-primary]').getAttribute('href'), '#/review?cards=1');
+    await link('Карта программы').press('Enter');
+    await page.waitForURL(server.url + '/#/coverage?from=today');
+    const nearest = coverage().locator('[data-coverage-nearest]');
+    await nearest.getByRole('heading', { name: nextTopic.title, exact: true }).waitFor();
+    assert.equal(await nearest.getAttribute('data-coverage-topic'), nextTopic.id);
+    assert.equal(await nearest.locator('.coverage-goal a').getAttribute('href'), nextHref);
+    await nearest.getByText('Следующая цель после повторения', { exact: true }).waitFor();
+    await nearest.getByText('Сформулируйте просьбу о помощи.', { exact: true }).waitFor();
+    assert.equal(await levels().getByRole('link', { name: 'N4', exact: true }).getAttribute('aria-current'), 'page');
+    await page.waitForFunction(() => document.activeElement === document.querySelector('[data-coverage-nearest] h3'));
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true);
+    await levels().getByRole('link', { name: 'N5', exact: true }).press('Enter');
+    await page.waitForURL(server.url + '/#/coverage?level=N5&from=today');
+    await coverage().locator('#coverage-topics').waitFor();
+    assert.equal(await nearest.count(), 0);
+    await link('К разделу «Сегодня»').press('Enter');
+    await page.waitForURL(server.url + '/#/today');
+  }
+  await page.unroute(planRequest);
+  await page.setViewportSize({ width: 320, height: 844 });
+  await page.goto(server.url + '/#/coverage');
+  await coverage().locator('#coverage-topics').waitFor();
+  assert.equal(await coverage().locator('.coverage-goal').count(), 0);
+  await page.goto(server.url + '/#/coverage?from=https%3A%2F%2Fexample.invalid%2F');
+  await coverage().locator('#coverage-topics').waitFor();
+  assert.equal(await link('К плану занятия').getAttribute('href'), '#/plan');
+  assert.equal(await coverage().locator('.coverage-goal').count(), 0);
+
   const sourceRequestUrl = url => url.split('#', 1)[0];
   const sourceUrls = new Set(practices.flatMap(item => item.sources.map(source => sourceRequestUrl(source.url))));
   const externalRequests = [];
