@@ -28,6 +28,9 @@ const beginnerPractice = [
   ['routine', 'n5-time-and-polite-verbs', 'practice-n5-routine-reading'],
   ['travel', 'n5-travel-and-companions', 'practice-n5-journey-reading'],
   ['invitations', 'n5-actions-and-invitations', 'practice-n5-invitation-reading'],
+  ['giving', 'n5-means-and-giving', 'practice-n5-means-reading'],
+  ['adjectives', 'n5-adjective-description', 'practice-n5-adjective-reading'],
+  ['preferences', 'n5-preferences-understanding-and-reasons', 'practice-n5-preference-reading'],
 ].map(([page, topicId, blockId]) => [{ ...requests, topicId, blockId, level: 'N5' }, page]);
 const newerPractice = [
   ['permission', 'n4-permission-and-state', 'practice-n4-minna-15-reading'],
@@ -47,7 +50,7 @@ const run = {
 const assigned = { ...run, step: '67d550c0-f31e-4af1-97b8-8d01c437d3c4', cost: 2, item: 0 };
 const escape = value => String(value).replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;');
 
-test('Поддержанные фазы практики 1–6 и 13–20 сохраняют назначенный блок курса', () => {
+test('Поддержанные фазы практики 1–9 и 13–20 сохраняют назначенный блок курса', () => {
   for (const [step, page] of practiceCases) {
     for (const [phase, action, label] of [
       ['intro', 'start', 'Открыть углублённую практику'], ['question', 'resume', 'Продолжить практику по теме'],
@@ -168,13 +171,13 @@ test('Общий экран восстанавливает только пров
 
 test('Главная и Сегодня передают все темы плана и учитывают показанный основной переход', () => {
   const choices = [];
-  const [[routine], [travel], [invitations]] = beginnerPractice.slice(-3);
-  const step = { ...travel, practice: { page: 'travel', phase: 'feedback', action: 'resume' } };
+  const [[giving], [adjectives], [preferences]] = beginnerPractice.slice(-3);
+  const step = { ...adjectives, practice: { page: 'adjectives', phase: 'feedback', action: 'resume' } };
   const action = studyStep(step, course);
   const decorations = { wishes: { action: 'delayed' }, requests: { action: 'delayed' },
-    routine: { action: 'resume', title: routine.title, description: routine.reason },
-    travel: { action: 'resume', title: travel.title, description: travel.reason },
-    invitations: { action: 'delayed', title: invitations.title, description: invitations.reason } };
+    giving: { action: 'resume', title: giving.title, description: giving.reason },
+    adjectives: { action: 'resume', title: adjectives.title, description: adjectives.reason },
+    preferences: { action: 'delayed', title: preferences.title, description: preferences.reason } };
   const scope = appScope(['homeStepButton', 'planStepLink', 'planContent'], {
     button: (href, label) => '<a href="' + href + '">' + label + '</a>',
     preparationLinks: () => '',
@@ -193,18 +196,18 @@ test('Главная и Сегодня передают все темы план
   const deferred = scope.planContent({ page: 'today', data: { ...data, steps: [] } });
   assert.match(deferred, /data-today-primary>Продолжить практику по теме/u);
   for (const markup of [home, today, deferred]) {
-    assert.match(markup, /href="#\/routine"/u);
-    assert.match(markup, /href="#\/invitations"/u);
-    assert.doesNotMatch(markup, /id="travel-plan-title"/u);
+    assert.match(markup, /href="#\/giving"/u);
+    assert.match(markup, /href="#\/preferences"/u);
+    assert.doesNotMatch(markup, /id="adjectives-plan-title"/u);
   }
-  for (const choice of choices) assert.deepEqual(choice, { pendingOnly: false, budget: undefined, hiddenPage: 'travel' });
+  for (const choice of choices) assert.deepEqual(choice, { pendingOnly: false, budget: undefined, hiddenPage: 'adjectives' });
 });
 
 test('Sensei сохраняет очередь, вторичный маршрут, следующее явное действие и панель отложенной проверки', async () => {
-  const [invitations, page] = beginnerPractice.at(-1);
-  const practice = { ...invitations, practice: { page, phase: 'question', action: 'resume' } };
+  const [preferences, page] = beginnerPractice.at(-1);
+  const practice = { ...preferences, practice: { page, phase: 'question', action: 'resume' } };
   const due = { kind: 'transfers', title: 'Повторение', reason: 'Наступил срок.', minutes: 2, limit: 1 };
-  const routine = { action: 'delayed', title: 'Часы работы', description: 'Пора вернуться к повторной проверке.' };
+  const giving = { action: 'delayed', title: 'Передача предмета', description: 'Пора вернуться к повторной проверке.' };
   const originals = Object.getOwnPropertyDescriptors(globalThis);
   try {
     for (const [steps, nextRecovery, primary, hidden] of [
@@ -224,10 +227,10 @@ test('Sensei сохраняет очередь, вторичный маршру�
         request: async () => ({
           profileId: 'fixture', duration: budget.duration, minutes: budget.remaining, durations: [120], steps, nextRecovery,
           ending: { status: 'time' }, review: { errors: 0, cards: 0, transfers: 1 },
-          routine, invitations: { action: 'resume' },
+          giving, preferences: { action: 'resume' },
         }),
         practicePanels: (data, _, pendingOnly, returnBudget, hiddenPage) => {
-          panels.push({ pendingOnly, returnBudget, hiddenPage, routine: data.routine });
+          panels.push({ pendingOnly, returnBudget, hiddenPage, giving: data.giving });
           return practicePanels(data, escape, pendingOnly, returnBudget, hiddenPage);
         },
       });
@@ -235,9 +238,9 @@ test('Sensei сохраняет очередь, вторичный маршру�
         await setImmediate();
         assert.match(root.innerHTML, new RegExp('data-sensei-session-next>' + primary, 'u'));
         assert.equal(root.innerHTML.includes('data-course-practice-continue'), Boolean(hidden));
-        assert.ok(root.innerHTML.includes('href="#/routine?session=120&amp;remaining=' + budget.remaining));
+        assert.ok(root.innerHTML.includes('href="#/giving?session=120&amp;remaining=' + budget.remaining));
         assert.deepEqual(panels, [{ pendingOnly: true, returnBudget: { ...budget, step: undefined },
-          hiddenPage: hidden, routine }]);
+          hiddenPage: hidden, giving }]);
       } finally { close(); }
     }
   } finally {
@@ -269,7 +272,7 @@ test('Один экран открывает правильный API и скр�
     const view = {
       version: page + '-v1', profileId: 'fixture', attemptContext: 'attempt', revision: 3,
       title: 'Практика', description: 'Самостоятельное задание', step: 'question',
-      question: { id: 'check-1', section: ['objects', 'travel', 'sequence', 'experience'].includes(page) ? 'delayed' : 'final',
+      question: { id: 'check-1', section: ['objects', 'travel', 'adjectives', 'sequence', 'experience'].includes(page) ? 'delayed' : 'final',
         kind: 'input', prompt: 'Условие' },
       actions: ['answer', 'help', 'easy', 'skip'], help: { text: 'Учебная подсказка' },
       stats: { unique: 1, total: 3, answered: 0, independent: 0, correct: 0, passed: false, mastered: false },

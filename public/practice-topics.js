@@ -36,6 +36,24 @@ export const practiceTopics = Object.freeze([
     reminder: 'Вспомните, как указать предмет и место действия и предложить сделать что-нибудь вместе.',
   },
   {
+    topicId: 'n5-means-and-giving', page: 'giving', level: 'N5', blockPrefix: 'practice-n5-means',
+    title: 'Средство действия и передача предмета', focuses: ['tool', 'give', 'receive'],
+    intro: 'Потренируйтесь говорить, чем или на каком языке выполняют действие, кто кому передал вещь и от кого её получили.',
+    reminder: 'Вспомните, как назвать средство действия и сохранить роли дарителя и получателя.',
+  },
+  {
+    topicId: 'n5-adjective-description', page: 'adjectives', level: 'N5', blockPrefix: 'practice-n5-adjective',
+    title: 'Описание предметов и мест', focuses: ['description', 'negative', 'modifier'],
+    intro: 'Потренируйтесь описывать предметы и места, отрицать признак и ставить прилагательное перед существительным.',
+    reminder: 'Вспомните формы двух типов прилагательных для описания предмета и отрицания признака.',
+  },
+  {
+    topicId: 'n5-preferences-understanding-and-reasons', page: 'preferences', level: 'N5', blockPrefix: 'practice-n5-preference',
+    title: 'Предпочтения, понимание и причина', focuses: ['preference', 'understanding', 'reason'],
+    intro: 'Потренируйтесь говорить, что вам нравится, насколько хорошо вы что-то понимаете и как объяснить причину.',
+    reminder: 'Вспомните, как выразить предпочтение, сказать, что понятно, и назвать причину своего решения.',
+  },
+  {
     topicId: 'n5-wishes-and-purpose', page: 'wishes', level: 'N5', blockPrefix: 'practice-n5-wishes',
     title: 'Желания и цель движения', focuses: ['thing', 'action', 'purpose'],
     intro: 'Различайте желание получить вещь, желание что-то сделать и цель поездки. Начните с примеров. Можно ускориться или разобрать трудную форму.',
