@@ -541,6 +541,48 @@
       ]
     },
     {
+      "id": "n4-explanations-and-help",
+      "level": "N4",
+      "title": "Обстоятельства и вежливая просьба о помощи",
+      "lessonId": null,
+      "prerequisites": ["n4-plain-conversation", "n4-favors-and-gifts"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
+      "id": "n4-potential-and-perception",
+      "level": "N4",
+      "title": "Умение, восприятие и появление объекта",
+      "lessonId": null,
+      "prerequisites": ["n4-abilities-and-hobbies", "n5-presence-and-location"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
+      "id": "n4-habits-and-reasons",
+      "level": "N4",
+      "title": "Одновременные действия, привычки и причины",
+      "lessonId": null,
+      "prerequisites": ["n4-sequences-and-descriptions", "n5-quantity-duration-frequency", "n5-preferences-understanding-and-reasons"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
       "id": "n3-cause-and-result",
       "level": "N3",
       "title": "Связки причины и результата",
