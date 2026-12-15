@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 import { grade, validateExercise } from '../lib/course.mjs';
+import { createPracticeEngine } from '../lib/wishes.mjs';
 import { practiceTopicByPage } from '../public/practice-topics.js';
 
 const knowledge = new URL('../knowledge/', import.meta.url);
@@ -131,6 +132,15 @@ const courses = [
   { lesson: 34, prefix: 'instructions', forms: {
     model: /(?:通り|とおり)に?.+ました$/u, after: /(?:後|あと)で.+(?:ます|ました)$/u,
     manner: /[てで].+(?:ます|ました)$/u,
+  } },
+  { lesson: 35, prefix: 'provisos', forms: {
+    condition: /(?:ば|なら).+/u, question: /ば(?:いい|よい)ですか$/u, advice: /なら.+がいいですよ$/u,
+  } },
+  { lesson: 36, prefix: 'efforts', forms: {
+    purpose: /ように.+ます$/u, change: /ようになりました$/u, effort: /ように(?:しています|してください)$/u,
+  } },
+  { lesson: 37, prefix: 'passive', forms: {
+    direct: /は.+に.+れました$/u, affected: /は.+に.+を.+れました$/u, event: /れ(?:ます|ました)$/u,
   } },
 ];
 const key = value => value.normalize('NFKC').toLowerCase().replace(/[\p{P}\s]/gu, '');
@@ -271,6 +281,26 @@ for (const { lesson, prefix, recovery, forms, files, items, help } of catalogs) 
   });
 }
 
+for (const { lesson, prefix, items, help } of catalogs.filter(({ lesson }) => lesson >= 35)) {
+  test(`II/2 ${lesson} предлагает 11 заданий с вводом из первых 24`, () => {
+    const { topicId, focuses } = practiceTopicByPage(prefix);
+    const bank = new Map(items.map(item => [item.id, item]));
+    const engine = createPracticeEngine(topicId, help.explanations);
+    const start = engine.advance(bank, null, { action: 'start' }, new Date('2026-01-02T10:00:00Z'));
+    const first = [start.id, ...start.queue].map(id => bank.get(id));
+    assert.equal(first.length, 24);
+    assert.equal(new Set(first.map(item => item.id)).size, 24);
+    assert.ok(first.every(item => !independent(item)));
+    const inputs = first.filter(item => item.kind === 'input');
+    assert.equal(inputs.length, 11);
+    const bySection = Object.groupBy(inputs, item => item.section);
+    assert.deepEqual(Object.fromEntries(Object.entries(bySection).map(([section, rows]) =>
+      [section, rows.map(item => item.focus)])), {
+      grammar: focuses, vocabulary: focuses, translation: focuses.slice(1), composition: focuses,
+    });
+  });
+}
+
 function existingContent() {
   const items = [];
   const examples = [];
@@ -345,7 +375,7 @@ test('Урок 11 оставляет выбор счётного слова уч
   for (const item of written) assert.doesNotMatch(item.prompt, /[冊枚人台]/u, item.id);
 });
 
-test('Принятые японские варианты сохраняют смысл и регистр тем 1–12 и 15–34', () => {
+test('Принятые японские варианты сохраняют смысл и регистр тем 1–12 и 15–37', () => {
   const cases = [
     ['identity-final-02', ['私は監督ではありません', 'わたしはかんとくじゃありません'],
       ['私は監督です', '私は監督ですか']],
@@ -563,6 +593,26 @@ test('Принятые японские варианты сохраняют см
       ['水族館に着く前に、音声ガイドを借りました']],
     ['instructions-delayed-03', ['電卓を使わないで、クイズに答えました', 'でんたくをつかわないで、クイズにこたえました'],
       ['電卓を使って、クイズに答えました', '電卓を使わないで、クイズに答えませんでした']],
+    ['provisos-final-05', ['ねじを締めれば取っ手がぐらぐらしません', 'ねじをしめればとってがぐらぐらしません'],
+      ['ねじを締めなければ取っ手がぐらぐらしません']],
+    ['provisos-final-11', ['いつまでに注文を取り消せばいいですか', 'いつまでにちゅうもんをとりけせばいいですか'],
+      ['いつ注文を取り消せばいいですか', 'いつまでに注文を出せばいいですか']],
+    ['provisos-delayed-12', ['スキーの返却なら階段の下の窓口がいいですよ', 'すきーのへんきゃくならかいだんのしたのまどぐちがいいですよ'],
+      ['スキーの返却なら階段の上の窓口がいいですよ']],
+    ['efforts-final-04', ['子どもが光で起きないように、ライトを壁に向けます', 'こどもがひかりでおきないように、ライトをかべにむけます'],
+      ['子どもが光で起きるように、ライトを壁に向けます']],
+    ['efforts-final-05', ['展望台まで自分で行けるようになりました', 'てんぼうだいまでじぶんでいけるようになりました'],
+      ['展望台まで自分で行くようにしています']],
+    ['efforts-delayed-06', ['使った電池は新しい電池と混ぜないようにしてください', 'つかったでんちはあたらしいでんちとまぜないようにしてください'],
+      ['使った電池は新しい電池と混ぜるようにしてください', '使った電池は新しい電池と混ぜないようにしています']],
+    ['passive-final-01', ['私はセンターの職員に招かれました', 'わたしはセンターのしょくいんにまねかれました'],
+      ['センターの職員は私に招かれました']],
+    ['passive-final-03', ['私は乗客にコートを汚されました', 'わたしはじょうきゃくにコートをよごされました'],
+      ['乗客は私にコートを汚されました', '私は乗客のコートを汚しました']],
+    ['passive-final-06', ['注文品は毎週金曜日発送されます', 'ちゅうもんひんはまいしゅうきんようびはっそうされます'],
+      ['注文品は毎週金曜日発送されました']],
+    ['passive-delayed-06', ['この道路標識は昨日移されました', 'このどうろひょうしきはきのううつされました'],
+      ['この道路標識は昨日移しました']],
   ];
   const byId = new Map(catalogs.flatMap(catalog => catalog.items).map(item => [item.id, item]));
   for (const [id, accepted, rejected] of cases) {

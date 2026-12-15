@@ -203,6 +203,24 @@ export const practiceTopics = Object.freeze([
     intro: 'Потренируйтесь говорить, как повторить действие по образцу, что сделать потом и какой шаг пропустить.',
     reminder: 'Вспомните, как указать образец, очередность и способ действия.',
   },
+  {
+    topicId: 'n4-conditions-and-advice', page: 'provisos', level: 'N4', blockPrefix: 'practice-n4-minna-35',
+    title: 'Условия и совет', focuses: ['condition', 'question', 'advice'],
+    intro: 'Потренируйтесь связывать результат с условием, спрашивать, как лучше поступить, и давать совет с учётом ситуации собеседника.',
+    reminder: 'Вспомните, как сформулировать условие, спросить о подходящем действии и подхватить тему собеседника в совете.',
+  },
+  {
+    topicId: 'n4-goals-and-efforts', page: 'efforts', level: 'N4', blockPrefix: 'practice-n4-minna-36',
+    title: 'Цели, новые умения и усилия', focuses: ['purpose', 'change', 'effort'],
+    intro: 'Потренируйтесь называть цель действия, сообщать о новом умении или привычке и говорить, что стараетесь делать регулярно.',
+    reminder: 'Вспомните, как различить цель, уже произошедшую перемену и сознательное усилие.',
+  },
+  {
+    topicId: 'n4-passive-events', page: 'passive', level: 'N4', blockPrefix: 'practice-n4-minna-37',
+    title: 'Пассив и участники события', focuses: ['direct', 'affected', 'event'],
+    intro: 'Потренируйтесь рассказывать о событии с позиции его участника и сообщать о том, что сделали с предметом или где проходит событие.',
+    reminder: 'Вспомните, как назвать действующего, того, кого затронуло действие, и отличить обычный порядок от завершённого события.',
+  },
 ].map(topic => Object.freeze({ ...topic, focuses: Object.freeze(topic.focuses),
   chapterId: topic.level.toLowerCase(), version: topic.page + '-v1' })));
 
