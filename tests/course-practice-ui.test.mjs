@@ -56,6 +56,9 @@ const secondVolumePractice = [
   ['mishaps', 'n4-resulting-states-and-mishaps', 'practice-n4-minna-29-reading'],
   ['arrangements', 'n4-preparations-and-arrangements', 'practice-n4-minna-30-reading'],
   ['intentions', 'n4-intentions-and-schedules', 'practice-n4-minna-31-reading'],
+  ['advice', 'n4-advice-and-probability', 'practice-n4-minna-32-reading'],
+  ['messages', 'n4-signs-and-messages', 'practice-n4-minna-33-reading'],
+  ['instructions', 'n4-instructions-and-order', 'practice-n4-minna-34-reading'],
 ].map(([page, topicId, blockId]) => [{ ...requests, topicId, blockId }, page]);
 const newerPractice = [...firstVolumePractice, ...secondVolumePractice];
 const practiceCases = [...beginnerPractice, [wishes, 'wishes'], [requests, 'requests'], ...newerPractice];
@@ -68,7 +71,7 @@ const run = {
 const assigned = { ...run, step: '67d550c0-f31e-4af1-97b8-8d01c437d3c4', cost: 2, item: 0 };
 const escape = value => String(value).replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;');
 
-test('Поддержанные фазы практики 1–31 сохраняют назначенный блок курса', () => {
+test('Поддержанные фазы практики 1–34 сохраняют назначенный блок курса', () => {
   for (const [step, page] of practiceCases) {
     for (const [phase, action, label] of [
       ['intro', 'start', 'Открыть углублённую практику'], ['question', 'resume', 'Продолжить практику по теме'],
@@ -188,7 +191,7 @@ test('Общий экран восстанавливает только пров
 });
 
 for (const group of [beginnerPractice.slice(-3), firstVolumePractice.slice(-5, -2), firstVolumePractice.slice(-3),
-  secondVolumePractice.slice(0, 3), secondVolumePractice.slice(3)]) {
+  secondVolumePractice.slice(0, 3), secondVolumePractice.slice(3, 6), secondVolumePractice.slice(6)]) {
   test('Главная и Сегодня учитывают основной переход · ' + group[1][1], () => {
     const choices = [];
     const [[first, firstPage], [active, activePage], [last, lastPage]] = group;
@@ -388,7 +391,7 @@ test('Один экран открывает правильный API и скр�
       version: page + '-v1', profileId: 'fixture', attemptContext: 'attempt', revision: 3,
       title: 'Практика', description: 'Самостоятельное задание', step: 'question',
       question: { id: 'check-1', section: ['objects', 'travel', 'adjectives', 'quantity', 'sequence', 'experience', 'modifiers', 'conditions',
-        'potential', 'arrangements'].includes(page)
+        'potential', 'arrangements', 'messages'].includes(page)
         ? 'delayed' : 'final',
         kind: 'input', prompt: 'Условие' },
       actions: ['answer', 'help', 'easy', 'skip'], help: { text: 'Учебная подсказка' },

@@ -77,6 +77,17 @@ function* japaneseFragments(text, splitSentences, sentence) {
       if (match.index < consumed || !japanese.test(match[0])) continue;
       // The final mark is part of an approved spoken question, including its intonation.
       // Keep surrounding prose unchanged when the catalogue only names a bare expression.
+      // A sign or label can itself start the approved example in a mixed-language note.
+      const opening = match.index - 1;
+      if (opening >= consumed && (text[opening] === '「' || text[opening] === '『')) {
+        const phrase = text.slice(opening, opening + 241)
+          .match(/^[「『][\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}々〆ヶー「」『』、]+[。！？]?/u)?.[0];
+        if (phrase && lessonPhrase(phrase) && lessonLine(phrase)) {
+          consumed = opening + phrase.length;
+          yield { phrase, index: opening };
+          continue;
+        }
+      }
       const mark = text[match.index + match[0].length];
       if (mark === '「' || mark === '『') {
         // A quotation belongs to the surrounding sentence only when the entire

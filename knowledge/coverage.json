@@ -625,6 +625,48 @@
       ]
     },
     {
+      "id": "n4-advice-and-probability",
+      "level": "N4",
+      "title": "Совет, прогноз и возможность",
+      "lessonId": null,
+      "prerequisites": ["n4-opinions-and-quotes", "n4-negative-requests-and-obligations"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
+      "id": "n4-signs-and-messages",
+      "level": "N4",
+      "title": "Команды, запреты и передача сообщений",
+      "lessonId": null,
+      "prerequisites": ["n4-permission-and-state", "n4-opinions-and-quotes"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
+      "id": "n4-instructions-and-order",
+      "level": "N4",
+      "title": "Инструкции по образцу и порядок действий",
+      "lessonId": null,
+      "prerequisites": ["n4-signs-and-messages", "n4-time-and-results", "n4-negative-requests-and-obligations"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
       "id": "n3-cause-and-result",
       "level": "N3",
       "title": "Связки причины и результата",

@@ -185,6 +185,24 @@ export const practiceTopics = Object.freeze([
     intro: 'Потренируйтесь предлагать совместное действие, рассказывать о намерениях, сообщать о расписании и о том, что ещё предстоит сделать.',
     reminder: 'Вспомните, как предложить действие, назвать своё намерение и уточнить, что запланировано или ещё не сделано.',
   },
+  {
+    topicId: 'n4-advice-and-probability', page: 'advice', level: 'N4', blockPrefix: 'practice-n4-minna-32',
+    title: 'Совет, прогноз и возможность', focuses: ['advice', 'forecast', 'possibility'],
+    intro: 'Потренируйтесь советовать, что делать и чего избегать, сообщать прогноз и говорить о возможном событии.',
+    reminder: 'Вспомните, как сформулировать совет, прогноз и предположение с учётом степени уверенности.',
+  },
+  {
+    topicId: 'n4-signs-and-messages', page: 'messages', level: 'N4', blockPrefix: 'practice-n4-minna-33',
+    title: 'Команды, запреты и передача сообщений', focuses: ['command', 'sign', 'message'],
+    intro: 'Потренируйтесь понимать прямые команды и запреты, объяснять надписи и передавать чужие слова.',
+    reminder: 'Вспомните, как назвать смысл надписи, автора слов или получателя сообщения.',
+  },
+  {
+    topicId: 'n4-instructions-and-order', page: 'instructions', level: 'N4', blockPrefix: 'practice-n4-minna-34',
+    title: 'Инструкции по образцу и порядок действий', focuses: ['model', 'after', 'manner'],
+    intro: 'Потренируйтесь говорить, как повторить действие по образцу, что сделать потом и какой шаг пропустить.',
+    reminder: 'Вспомните, как указать образец, очередность и способ действия.',
+  },
 ].map(topic => Object.freeze({ ...topic, focuses: Object.freeze(topic.focuses),
   chapterId: topic.level.toLowerCase(), version: topic.page + '-v1' })));
 

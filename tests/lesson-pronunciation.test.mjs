@@ -67,6 +67,7 @@ test('В смешанном объяснении остаются без соб�
 
 test('В русском объяснении вопросы и цитаты сохраняют чтения и запись целой фразы', () => {
   for (const phrase of ['今日、ひま？', '今日はどう？', '今度は土曜日でしょう？', '今日は休みでしょう？',
+    '「返却口」は「へんきゃくぐち」と読みます', '「返却口」は、本を返す場所という意味です',
     '朝はどう？', '次の港へ行きますか。', '今日はちょっと。', 'ミホさんは「鈴を使いません」と言いました。']) {
     const buttons = controls(lessonText('Пример «' + phrase + '»', { sentence: false }));
     assert.deepEqual(buttons.filter(row => row[1] === 'sentence').map(row => row[2]), [phrase]);
@@ -75,6 +76,9 @@ test('В русском объяснении вопросы и цитаты со
   }
   assert.deepEqual(controls(lessonText('Вопрос «今日、ひま»', { sentence: false }))
     .filter(row => row[1] === 'sentence'), []);
+  const sign = '「返却口」は「へんきゃくぐち」と読みます';
+  const mixed = controls(lessonText(sign + '. Затем ' + sign.replace('返却口', '出口') + '.', { sentence: false }));
+  assert.deepEqual(mixed.filter(row => row[1] === 'sentence' && row[2].startsWith('「')).map(row => row[2]), [sign]);
   const quote = 'ミホさんは「鈴を使いません」と言いました。';
   const changed = quote.replace('使いません', '使います');
   const paired = controls(lessonText(quote + ' ' + changed + ' Затем 今日、ひま？', { sentence: false }));
@@ -132,7 +136,7 @@ test('Примеры в карточках и библиотеке не повт
   const notes = JSON.parse(readFileSync(join(dir, 'library-grammar.json'), 'utf8')).notes;
   const visible = new Set([...notes.map(note => note.example.ja), ...lessonCards.map(card => card.example)]
     .flatMap(text => [text, ...text.split(/[。！？\n]/u)]).map(normalize).filter(Boolean));
-  assert.equal(lessonWords.size, 31);
+  assert.equal(lessonWords.size, 34);
   for (const [topicId, cards] of lessonWords) {
     assert.equal(cards.length, topicId === 'n5-wishes-and-purpose' ? 12 : 15, topicId);
   }
@@ -142,7 +146,7 @@ test('Примеры в карточках и библиотеке не повт
       .filter(item => ['final', 'delayed'].includes(item.section)),
     ...Array.from(lessonWords.keys(), topic => context.recoveryTransfers.byTopic.get(topic).exercise),
   ];
-  assert.equal(checks.length, 1591);
+  assert.equal(checks.length, 1744);
   for (const item of checks) {
     for (const text of [item.ja, item.prompt, item.audio?.transcript, ...item.answers].filter(Boolean)) {
       for (const piece of [text, ...text.split(/[。！？\n]/u)]) {

@@ -18,7 +18,7 @@ const start = { action: 'start' };
 const beginnerPages = ['identity', 'objects', 'places', 'routine', 'travel', 'invitations', 'giving', 'adjectives', 'preferences',
   'presence', 'quantity', 'comparison'];
 const laterPages = ['abilities', 'experience', 'plain', 'opinions', 'modifiers', 'timing', 'favors', 'conditions',
-  'explanations', 'potential', 'habits', 'mishaps', 'arrangements', 'intentions'];
+  'explanations', 'potential', 'habits', 'mishaps', 'arrangements', 'intentions', 'advice', 'messages', 'instructions'];
 const isolatedPages = [...beginnerPages, ...laterPages];
 const legacyPages = ['wishes', 'requests'];
 
@@ -77,13 +77,13 @@ function fixture(t, { mutateHelp, mutateCatalog } = {}) {
   return { load: () => loadPractices(directory, directory, registry), registry };
 }
 
-test('Регистрация 31 темы совпадает с банками и сохраняет состояния прежних уроков', t => {
+test('Регистрация 34 тем совпадает с банками и сохраняет состояния прежних уроков', t => {
   const { load, registry } = fixture(t);
   const engines = load();
   assert.deepEqual([...engines.keys()], practiceTopics.map(({ topicId }) => topicId));
   assert.deepEqual(practiceTopics.map(({ page }) => page), [...beginnerPages, ...legacyPages,
     'permission', 'sequence', 'obligations', ...laterPages]);
-  assert.equal(new Set(practiceFiles).size, 124);
+  assert.equal(new Set(practiceFiles).size, 136);
   assert.deepEqual(practiceFiles.filter(file => /^(?:wishes|requests)-/u.test(file)), [...wishesFiles, ...requestsFiles]);
   assert.ok(practiceFiles.every(file => /-(start|core|application|assessment)\.json$/u.test(file)));
   assert.doesNotMatch(JSON.stringify(practiceTopics), /"(?:answers|expected|explanations|bank|assets)":/u);
@@ -213,6 +213,7 @@ function exerciseIndependentForms(t, page) {
     while (state.step === 'question') {
       const shown = current();
       const item = bank.get(state.id);
+      assert.equal(['final', 'delayed'].includes(item.section), assessed, `${page} · ${mode} · ${item.id}`);
       assert.equal(shown.question.id, item.id);
       ids.push(item.id);
       if (assessed) {
