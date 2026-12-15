@@ -1,0 +1,647 @@
+{
+  "version": "identity-start-v1",
+  "items": [
+    {
+      "id": "identity-intro-01",
+      "section": "intro",
+      "skillId": "grammar",
+      "focus": "identity",
+      "kind": "choice",
+      "prompt": "О ком говорит Ото?",
+      "ja": "オト：私はオトです。",
+      "options": [
+        "О себе",
+        "О собеседнике",
+        "О незнакомом человеке"
+      ],
+      "answers": [
+        "О себе"
+      ],
+      "explanation": "私 — «я». Ото называет своё имя."
+    },
+    {
+      "id": "identity-intro-02",
+      "section": "intro",
+      "skillId": "grammar",
+      "focus": "identity",
+      "kind": "choice",
+      "prompt": "Кем, по словам Ноа, он не является?",
+      "ja": "ノア：私は学生じゃありません。",
+      "options": [
+        "Врачом",
+        "Преподавателем",
+        "Студентом"
+      ],
+      "answers": [
+        "Студентом"
+      ],
+      "explanation": "学生（がくせい） — студент. じゃありません означает «не является»."
+    },
+    {
+      "id": "identity-intro-03",
+      "section": "intro",
+      "skillId": "grammar",
+      "focus": "question",
+      "kind": "choice",
+      "prompt": "Сай уточняет, преподаватель ли Мана. Как звучит вопрос?",
+      "ja": "マナさんは先生＿＿。",
+      "options": [
+        "です",
+        "ですか",
+        "じゃありません"
+      ],
+      "answers": [
+        "ですか"
+      ],
+      "explanation": "先生（せんせい） — преподаватель. か превращает фразу с です в вопрос."
+    },
+    {
+      "id": "identity-intro-04",
+      "section": "intro",
+      "skillId": "grammar",
+      "focus": "question",
+      "kind": "choice",
+      "prompt": "Хару говорит о Рауле. Как понять, что он спрашивает?",
+      "ja": "ラウルさんは会社員ですか。",
+      "options": [
+        "По слову 会社員",
+        "По обращению さん",
+        "По か в конце"
+      ],
+      "answers": [
+        "По か в конце"
+      ],
+      "explanation": "会社員（かいしゃいん） — сотрудник компании. Вопрос выдаёт か в конце."
+    },
+    {
+      "id": "identity-intro-05",
+      "section": "intro",
+      "skillId": "grammar",
+      "focus": "also",
+      "kind": "choice",
+      "prompt": "Габи — старшеклассница. Кого добавили к той же группе?",
+      "ja": "ガビさんは高校生です。ルカさんも高校生です。",
+      "options": [
+        "Луку",
+        "Собеседника",
+        "Никого"
+      ],
+      "answers": [
+        "Луку"
+      ],
+      "explanation": "高校生（こうこうせい） — старшеклассник. も после ルカさん означает «Лука тоже»."
+    },
+    {
+      "id": "identity-intro-06",
+      "section": "intro",
+      "skillId": "grammar",
+      "focus": "also",
+      "kind": "choice",
+      "prompt": "Ася — певица. Паула тоже певица. Какая частица передаёт «тоже»?",
+      "ja": "アーシャさんは歌手です。パウラさん＿＿歌手です。",
+      "options": [
+        "か",
+        "は",
+        "も"
+      ],
+      "answers": [
+        "も"
+      ],
+      "explanation": "歌手（かしゅ） — певец или певица. も ставится после имени Паулы."
+    },
+    {
+      "id": "identity-grammar-01",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "identity",
+      "kind": "choice",
+      "prompt": "Кайо указывает, что Иори учится в университете. Что завершает утверждение?",
+      "ja": "イオリさんは大学生＿＿。",
+      "options": [
+        "ですか",
+        "です",
+        "ではありません"
+      ],
+      "answers": [
+        "です"
+      ],
+      "explanation": "大学生（だいがくせい） — студент университета. です подтверждает этот статус."
+    },
+    {
+      "id": "identity-grammar-02",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "identity",
+      "kind": "input",
+      "prompt": "Дик называет своё имя. Впиши частицу темы.",
+      "ja": "私＿＿ディックです。",
+      "answers": [
+        "は"
+      ],
+      "explanation": "は отмечает 私 как тему. В этой роли は произносится わ."
+    },
+    {
+      "id": "identity-grammar-03",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "identity",
+      "kind": "choice",
+      "prompt": "Рон говорит, что он не водитель. Вставь вежливое отрицание.",
+      "ja": "私は運転手＿＿。",
+      "options": [
+        "です",
+        "ですか",
+        "じゃありません"
+      ],
+      "answers": [
+        "じゃありません"
+      ],
+      "explanation": "運転手（うんてんしゅ） — водитель. После существительного отрицание — じゃありません."
+    },
+    {
+      "id": "identity-grammar-04",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "identity",
+      "kind": "input",
+      "prompt": "Представь Юми работницей магазина. Заполни конец утверждения.",
+      "ja": "ユミさんは店員＿＿。",
+      "answers": [
+        "です"
+      ],
+      "explanation": "店員（てんいん） — работник магазина. です завершает утверждение."
+    },
+    {
+      "id": "identity-grammar-05",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "identity",
+      "kind": "choice",
+      "prompt": "Кир исправляет догадку, что он старшеклассник. Где верно написано отрицание?",
+      "ja": "私は高校生＿＿。",
+      "options": [
+        "ではありません",
+        "ではあります",
+        "じゃあります"
+      ],
+      "answers": [
+        "ではありません"
+      ],
+      "explanation": "Для отрицания подходит ではありません. Частица は в этой форме произносится わ."
+    },
+    {
+      "id": "identity-grammar-06",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "identity",
+      "kind": "input",
+      "prompt": "Впиши одно из двух изученных вежливых отрицаний на ありません после «певица».",
+      "ja": "イネスさんは歌手＿＿。",
+      "answers": [
+        "じゃありません",
+        "ではありません"
+      ],
+      "explanation": "После 歌手（かしゅ） подходят じゃありません и ではありません."
+    },
+    {
+      "id": "identity-grammar-07",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "question",
+      "kind": "choice",
+      "prompt": "Уточни, зовут ли собеседника Лин. Какая фраза задаёт вопрос?",
+      "ja": "",
+      "options": [
+        "リンさんです。",
+        "リンさんじゃありません。",
+        "リンさんですか。"
+      ],
+      "answers": [
+        "リンさんですか。"
+      ],
+      "explanation": "リンさんですか подходит, когда ты уточняешь имя собеседника."
+    },
+    {
+      "id": "identity-grammar-08",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "question",
+      "kind": "input",
+      "prompt": "Коди прямо спрашивает, работает ли собеседник в магазине. Впиши окончание вопроса целиком.",
+      "ja": "店員＿＿。",
+      "answers": [
+        "ですか"
+      ],
+      "explanation": "店員（てんいん） — работник магазина. Если ты обращаешься к самому человеку, тему можно опустить."
+    },
+    {
+      "id": "identity-grammar-09",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "question",
+      "kind": "choice",
+      "prompt": "Слушатель уточняет, Син врач или нет. Как закончить реплику?",
+      "ja": "シンさんは医者＿＿。",
+      "options": [
+        "ですか",
+        "です",
+        "じゃありません"
+      ],
+      "answers": [
+        "ですか"
+      ],
+      "explanation": "医者（いしゃ） — врач. ですか служит для вежливого вопроса."
+    },
+    {
+      "id": "identity-grammar-10",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "question",
+      "kind": "input",
+      "prompt": "Нова спрашивает у организатора, танцор ли Чан. Добавь к готовой фразе только частицу вопроса.",
+      "ja": "チャンさんはダンサーです＿＿。",
+      "answers": [
+        "か"
+      ],
+      "explanation": "В конце вопроса нужна частица か."
+    },
+    {
+      "id": "identity-grammar-11",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "question",
+      "kind": "choice",
+      "prompt": "Где вопрос о Нире вместо утверждения о ней?",
+      "ja": "",
+      "options": [
+        "ニラさんは中国人です。",
+        "ニラさんは中国人ですか。",
+        "ニラさんは中国人じゃありません。"
+      ],
+      "answers": [
+        "ニラさんは中国人ですか。"
+      ],
+      "explanation": "中国人（ちゅうごくじん） — китаец или китаянка. ですか спрашивает, верно ли это."
+    },
+    {
+      "id": "identity-grammar-12",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "question",
+      "kind": "input",
+      "prompt": "Силь спрашивает Ай, японка ли она. Впиши окончание вопроса целиком.",
+      "ja": "日本人＿＿。",
+      "answers": [
+        "ですか"
+      ],
+      "explanation": "日本人（にほんじん） — японец или японка. Речь идёт о собеседнице, поэтому достаточно 日本人ですか。"
+    },
+    {
+      "id": "identity-grammar-13",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "also",
+      "kind": "choice",
+      "prompt": "Тала и Вера — работницы магазинов. Во второй фразе передай именно «тоже».",
+      "ja": "タラさんは店員です。ベラさん＿＿店員です。",
+      "options": [
+        "も",
+        "か",
+        "は"
+      ],
+      "answers": [
+        "も"
+      ],
+      "explanation": "も после имени Веры добавляет её к людям с той же ролью."
+    },
+    {
+      "id": "identity-grammar-14",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "also",
+      "kind": "input",
+      "prompt": "Су: «Я танцор». Эли хочет ответить «Я тоже танцор». Впиши частицу.",
+      "ja": "エリ：私＿＿ダンサーです。",
+      "answers": [
+        "も"
+      ],
+      "explanation": "Ставь も сразу после 私, чтобы сказать «я тоже»."
+    },
+    {
+      "id": "identity-grammar-15",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "also",
+      "kind": "input",
+      "prompt": "Томи — водитель. Добавь Мару к водителям. Впиши частицу.",
+      "ja": "トミさんは運転手です。マルさん＿＿運転手です。",
+      "answers": [
+        "も"
+      ],
+      "explanation": "Сначала водитель — Томи. も показывает, что Мару — тоже водитель."
+    },
+    {
+      "id": "identity-grammar-16",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "also",
+      "kind": "choice",
+      "prompt": "Ани уже назвали китаянкой. Добавь Лу. Какая фраза передаёт «Лу тоже китаянка»?",
+      "ja": "アニさんは中国人です。",
+      "options": [
+        "ルーさんは中国人ですか。",
+        "ルーさんは中国人です。",
+        "ルーさんも中国人です。"
+      ],
+      "answers": [
+        "ルーさんも中国人です。"
+      ],
+      "explanation": "В ルーさんも частица も буквально передаёт «Лу тоже»."
+    },
+    {
+      "id": "identity-grammar-17",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "also",
+      "kind": "input",
+      "prompt": "Ким — старшеклассник. Маи подхватывает: «Я тоже». Впиши частицу после 私.",
+      "ja": "キムさんは高校生です。マイ：私＿＿高校生です。",
+      "answers": [
+        "も"
+      ],
+      "explanation": "私も присоединяет говорящего к уже названному человеку."
+    },
+    {
+      "id": "identity-grammar-18",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "also",
+      "kind": "input",
+      "prompt": "Мадо — тоже студентка университета. Впиши частицу после её имени.",
+      "ja": "ミアさんは大学生です。マドさん＿＿大学生です。",
+      "answers": [
+        "も"
+      ],
+      "explanation": "大学生 относится и к Миа, и к Мадо, поэтому после マドさん стоит も."
+    },
+    {
+      "id": "identity-vocabulary-01",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "identity",
+      "kind": "choice",
+      "prompt": "Кем представился Оли?",
+      "ja": "オリ：私は運転手です。",
+      "options": [
+        "Водителем",
+        "Учителем",
+        "Студентом"
+      ],
+      "answers": [
+        "Водителем"
+      ],
+      "explanation": "運転手 читается うんてんしゅ и означает «водитель»."
+    },
+    {
+      "id": "identity-vocabulary-02",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "identity",
+      "kind": "choice",
+      "prompt": "Выбери слово «врач», чтобы закончить представление.",
+      "ja": "私は＿＿です。",
+      "options": [
+        "学生",
+        "医者",
+        "歌手"
+      ],
+      "answers": [
+        "医者"
+      ],
+      "explanation": "医者（いしゃ） — врач."
+    },
+    {
+      "id": "identity-vocabulary-03",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "identity",
+      "kind": "choice",
+      "prompt": "Кем назвали Тину?",
+      "ja": "ティナさんは会社員です。",
+      "options": [
+        "Студенткой",
+        "Работницей магазина",
+        "Сотрудницей компании"
+      ],
+      "answers": [
+        "Сотрудницей компании"
+      ],
+      "explanation": "会社員（かいしゃいん） означает «сотрудник компании»."
+    },
+    {
+      "id": "identity-vocabulary-04",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "identity",
+      "kind": "input",
+      "prompt": "Рика представляется старшеклассницей. Впиши «старшеклассница». «Старшая школа» — 高校（こうこう）.",
+      "ja": "私は＿＿です。",
+      "answers": [
+        "高校生",
+        "こうこうせい"
+      ],
+      "explanation": "高校生（こうこうせい） — учащийся старшей школы. 生 в этом слове читается せい."
+    },
+    {
+      "id": "identity-vocabulary-05",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "identity",
+      "kind": "input",
+      "prompt": "Организатор говорит: «Грета — певица». Впиши слово «певица». Можно опереться на чтение かしゅ.",
+      "ja": "グレタさんは＿＿です。",
+      "answers": [
+        "歌手",
+        "かしゅ"
+      ],
+      "explanation": "歌手（かしゅ） означает «певец» или «певица»."
+    },
+    {
+      "id": "identity-vocabulary-06",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "question",
+      "kind": "choice",
+      "prompt": "О какой профессии спрашивает Бен?",
+      "ja": "ラナさんは店員ですか。",
+      "options": [
+        "О певице",
+        "О работнице магазина",
+        "О враче"
+      ],
+      "answers": [
+        "О работнице магазина"
+      ],
+      "explanation": "店員（てんいん） — работник магазина. Бен спрашивает, работает ли Лана в магазине."
+    },
+    {
+      "id": "identity-vocabulary-07",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "question",
+      "kind": "choice",
+      "prompt": "О каком статусе Ники спрашивают?",
+      "ja": "ニキさんは大学生ですか。",
+      "options": [
+        "Студент университета",
+        "Ученик старшей школы",
+        "Сотрудник компании"
+      ],
+      "answers": [
+        "Студент университета"
+      ],
+      "explanation": "大学生（だいがくせい） — студент университета."
+    },
+    {
+      "id": "identity-vocabulary-08",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "question",
+      "kind": "choice",
+      "prompt": "Какой профессией интересуются у Фло?",
+      "ja": "フローさんは先生ですか。",
+      "options": [
+        "Сотрудник компании",
+        "Танцор",
+        "Преподаватель"
+      ],
+      "answers": [
+        "Преподаватель"
+      ],
+      "explanation": "先生（せんせい） в этом вопросе — преподаватель."
+    },
+    {
+      "id": "identity-vocabulary-09",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "question",
+      "kind": "input",
+      "prompt": "Марин уточняет, врач ли Карла. Впиши «врач».",
+      "ja": "カルラさんは＿＿ですか。",
+      "answers": [
+        "医者",
+        "いしゃ"
+      ],
+      "explanation": "医者 читается いしゃ."
+    },
+    {
+      "id": "identity-vocabulary-10",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "question",
+      "kind": "input",
+      "prompt": "Сай хочет спросить, танцор ли Виви. Впиши слово «танцор» катаканой. Это заимствование из английского dancer.",
+      "ja": "ビビさんは＿＿ですか。",
+      "answers": [
+        "ダンサー"
+      ],
+      "explanation": "ダンサー — «танцор» или «танцовщица». Долгий звук в конце отмечает ー."
+    },
+    {
+      "id": "identity-vocabulary-11",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "also",
+      "kind": "choice",
+      "prompt": "Какой общий факт сообщают о Сю и Клео?",
+      "ja": "シュウさんは日本人です。クレオさんも日本人です。",
+      "options": [
+        "Оба старшеклассники",
+        "Оба японцы",
+        "Оба учатся в университете"
+      ],
+      "answers": [
+        "Оба японцы"
+      ],
+      "explanation": "日本人（にほんじん） обозначает японца или японку."
+    },
+    {
+      "id": "identity-vocabulary-12",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "also",
+      "kind": "choice",
+      "prompt": "Как Лулу представилась после Тэмы?",
+      "ja": "テマさんは学生です。ルル：私も学生です。",
+      "options": [
+        "Преподавательницей",
+        "Сотрудницей компании",
+        "Учащейся"
+      ],
+      "answers": [
+        "Учащейся"
+      ],
+      "explanation": "学生（がくせい） — учащийся или студент."
+    },
+    {
+      "id": "identity-vocabulary-13",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "also",
+      "kind": "choice",
+      "prompt": "Обе — сотрудницы компаний. Какое слово обозначает их общий статус?",
+      "ja": "マリさんは会社員です。ネオさんも＿＿です。",
+      "options": [
+        "医者",
+        "会社員",
+        "歌手"
+      ],
+      "answers": [
+        "会社員"
+      ],
+      "explanation": "会社員（かいしゃいん） — сотрудник компании."
+    },
+    {
+      "id": "identity-vocabulary-14",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "also",
+      "kind": "input",
+      "prompt": "Тио — работник магазина. Пиа тоже работает в магазине. Впиши «работник магазина».",
+      "ja": "チオさんは店員です。ピアさんも＿＿です。",
+      "answers": [
+        "店員",
+        "てんいん"
+      ],
+      "explanation": "店員（てんいん） — работник магазина."
+    },
+    {
+      "id": "identity-vocabulary-15",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "also",
+      "kind": "input",
+      "prompt": "Энн — китаянка. Ун добавляет, что тоже китаец. Впиши слово, которое называет их общий факт.",
+      "ja": "アンさんは中国人です。ウン：私も＿＿です。",
+      "answers": [
+        "中国人",
+        "ちゅうごくじん"
+      ],
+      "explanation": "中国人（ちゅうごくじん） — китаец или китаянка. 人 здесь читается じん."
+    },
+    {
+      "id": "identity-vocabulary-16",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "also",
+      "kind": "input",
+      "prompt": "Мел и Эван — певцы. Заполни слово «певец» во второй фразе.",
+      "ja": "メルさんは歌手です。エバンさんも＿＿です。",
+      "answers": [
+        "歌手",
+        "かしゅ"
+      ],
+      "explanation": "歌手（かしゅ） обозначает профессию обоих. も присоединяет Эвана."
+    }
+  ]
+}
