@@ -18,6 +18,24 @@ export const practiceTopics = Object.freeze([
     reminder: 'Вспомните, как спросить, где нужное место, откуда вещь и сколько она стоит.',
   },
   {
+    topicId: 'n5-time-and-polite-verbs', page: 'routine', level: 'N5', blockPrefix: 'practice-n5-routine',
+    title: 'Часы работы и вежливые глагольные формы', focuses: ['clock', 'hours', 'tense'],
+    intro: 'Потренируйтесь называть точное время и часы работы, рассказывать о будущих и прошедших действиях в вежливой форме.',
+    reminder: 'Вспомните, как назвать время, обе границы расписания и выбрать вежливую форму глагола.',
+  },
+  {
+    topicId: 'n5-travel-and-companions', page: 'travel', level: 'N5', blockPrefix: 'practice-n5-journey',
+    title: 'Поездка, транспорт и спутник', focuses: ['destination', 'transport', 'companion'],
+    intro: 'Потренируйтесь рассказывать, куда, на чём и с кем вы едете, и различать «ехать», «приезжать» и «возвращаться».',
+    reminder: 'Вспомните, как назвать место назначения, транспорт и спутника в рассказе о поездке.',
+  },
+  {
+    topicId: 'n5-actions-and-invitations', page: 'invitations', level: 'N5', blockPrefix: 'practice-n5-invitation',
+    title: 'Приглашение и место действия', focuses: ['object', 'location', 'invitation'],
+    intro: 'Потренируйтесь говорить, что и где вы делаете, приглашать собеседника и предлагать совместное действие.',
+    reminder: 'Вспомните, как указать предмет и место действия и предложить сделать что-нибудь вместе.',
+  },
+  {
     topicId: 'n5-wishes-and-purpose', page: 'wishes', level: 'N5', blockPrefix: 'practice-n5-wishes',
     title: 'Желания и цель движения', focuses: ['thing', 'action', 'purpose'],
     intro: 'Различайте желание получить вещь, желание что-то сделать и цель поездки. Начните с примеров. Можно ускориться или разобрать трудную форму.',
