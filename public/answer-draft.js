@@ -16,19 +16,24 @@ function storageSet(key, value) {
 
 export function createAnswerDraft(binding, request, legacyText = '', { onStale } = {}) {
   const { profileId, version, mode, exerciseId } = binding;
-  const { attemptContext, ...query } = binding;
+  const { attemptContext, questionRound, ...query } = binding;
   const practice = mode === 'practice';
+  const draftScope = practice && Number.isSafeInteger(questionRound) ? { questionRound } : {};
   const identity = ['nihongo-answer-draft', profileId, mode, ...(practice ? [binding.lessonId] : []), exerciseId];
   // The unversioned practice key points to a copy-only fallback. Active writes use the full scope.
   const latestKey = JSON.stringify(identity);
-  const key = practice ? JSON.stringify([...identity, version, attemptContext]) : latestKey;
+  const practiceKey = (version, attemptContext, round) => JSON.stringify([...identity, version, attemptContext,
+    ...(Number.isSafeInteger(round) ? [round] : [])]);
+  const samePracticeScope = value => value?.version === version && value.attemptContext === attemptContext &&
+    value.questionRound === questionRound;
+  const key = practice ? practiceKey(version, attemptContext, questionRound) : latestKey;
   const cached = storageGet(key);
   const previous = practice && !cached ? storageGet(latestKey) : undefined;
   const previousDraft = previous && typeof previous.version === 'string' && typeof previous.attemptContext === 'string'
-    ? storageGet(JSON.stringify([...identity, previous.version, previous.attemptContext])) : undefined;
+    ? storageGet(practiceKey(previous.version, previous.attemptContext, previous.questionRound)) : undefined;
   const sameBinding = cached?.version === version && typeof cached.text === 'string';
-  const endpoint = 'answer-draft?' + new URLSearchParams(practice ? binding : query);
-  const cacheBinding = practice ? { version, attemptContext } : { version };
+  const endpoint = 'answer-draft?' + new URLSearchParams(practice ? { ...query, attemptContext, ...draftScope } : query);
+  const cacheBinding = practice ? { version, attemptContext, questionRound } : { version };
   let text = sameBinding ? cached.text : legacyText;
   let revision = sameBinding ? cached.revision : null;
   let generation = sameBinding ? cached.generation : null;
@@ -58,7 +63,11 @@ export function createAnswerDraft(binding, request, legacyText = '', { onStale }
   function cache() {
     const item = text || archived || dirty ? { ...cacheBinding, text, revision, generation, dirty, archived } : null;
     local = storageSet(key, item);
-    if (practice && local && item) storageSet(latestKey, cacheBinding);
+    if (practice && local && item) {
+      const latest = storageGet(latestKey);
+      if (latest?.version === version && latest.attemptContext === attemptContext && latest.questionRound > questionRound) return;
+      storageSet(latestKey, cacheBinding);
+    }
   }
 
   function render() {
@@ -180,7 +189,7 @@ export function createAnswerDraft(binding, request, legacyText = '', { onStale }
     try {
       const { draft } = await request('answer-draft', {
         method: 'PUT', keepalive: true, headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...query, attemptContext, revision, text: sent || null, writer }),
+        body: JSON.stringify({ ...query, ...draftScope, attemptContext, revision, text: sent || null, writer }),
         ...(practice ? { signal: AbortSignal.timeout(6000) } : {}),
       });
       if (accepted || answeredElsewhere) return;
@@ -194,7 +203,7 @@ export function createAnswerDraft(binding, request, legacyText = '', { onStale }
       dirty = text !== sent;
       disconnected = false;
       const current = storageGet(key);
-      if (!closed || (current?.text === text && (!practice || current?.attemptContext === attemptContext))) cache();
+      if (!closed || (current?.text === text && (!practice || samePracticeScope(current)))) cache();
     } catch (error) {
       stale = error.code === 'stale_session';
       if (practice && !closed && (stale || error.code === 'profile_changed' || error.code === 'stale_question')) {
@@ -296,13 +305,13 @@ export function createAnswerDraft(binding, request, legacyText = '', { onStale }
     isComposing: () => composing,
     unavailable: () => answeredElsewhere,
     textForCopy: () => text || archived,
-    receipt: () => writer ? { profileId, revision, generation, writer } : undefined,
+    receipt: () => writer ? { profileId, revision, generation, writer, ...draftScope } : undefined,
     refresh,
     accepted(answer) {
       accepted = true;
       clearTimeout(timer);
       const current = storageGet(key);
-      if (current?.version !== version || (practice && current.attemptContext !== attemptContext)) return;
+      if (current?.version !== version || (practice && !samePracticeScope(current))) return;
       const clearText = current.text === answer;
       const remainingArchive = practice && current.archived === answer ? undefined : current.archived;
       if (!clearText && remainingArchive === current.archived) return;
@@ -312,7 +321,7 @@ export function createAnswerDraft(binding, request, legacyText = '', { onStale }
       const keep = remaining.text || remaining.archived || remaining.dirty;
       storageSet(key, keep ? remaining : null);
       const latest = practice && storageGet(latestKey);
-      if (latest?.attemptContext === attemptContext && latest?.version === version && !keep) storageSet(latestKey, null);
+      if (practice && samePracticeScope(latest) && !keep) storageSet(latestKey, null);
     },
     close() {
       closed = true;

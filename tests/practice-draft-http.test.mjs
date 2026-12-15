@@ -48,8 +48,8 @@ async function fixture(t, { page, topicId }) {
   }
   const readDraft = fields => request('answer-draft?' + new URLSearchParams(fields));
   const writeDraft = fields => request('answer-draft', 'PUT', fields);
-  const binding = ({ profileId, version, attemptContext, question }) =>
-    ({ profileId, version, attemptContext, exerciseId: question.id, lessonId: topicId, mode: 'practice' });
+  const binding = ({ profileId, version, attemptContext, question, questionRound }) =>
+    ({ profileId, version, attemptContext, exerciseId: question.id, lessonId: topicId, mode: 'practice', questionRound });
   const catalogs = await Promise.all(['start', 'core', 'application', 'assessment'].map(async section =>
     JSON.parse(await readFile(join(root, 'knowledge', page + '-' + section + '.json'), 'utf8'))));
   const answers = new Map(catalogs.flatMap(catalog => catalog.items.map(item => [item.id, item.answers[0]])));
@@ -70,8 +70,8 @@ function command({ profileId, attemptContext, version, revision }, action, field
   return { profileId, attemptContext, version, revision, requestId: randomUUID(), action, ...fields };
 }
 
-function receipt({ profileId, writer }, { revision, generation }) {
-  return { profileId, writer, revision, generation };
+function receipt({ profileId, writer, questionRound }, { revision, generation }) {
+  return { profileId, writer, revision, generation, ...(questionRound === undefined ? {} : { questionRound }) };
 }
 
 async function until(api, head, matches) {
@@ -128,24 +128,65 @@ test('Minna 13. Два окна, точный повтор ответа, нов�
   const summary = await until(api, submitted, head => head.step === 'summary');
   let review = await api.view(command(summary, 'review'));
   review = await until(api, review, head => head.step === 'question' && head.question.id === fields.exerciseId);
+  const reviewFields = api.binding(review);
   const cleared = { revision: 3, generation: 1, text: null, previousText: second.text };
-  assert.deepEqual((await api.readDraft(fields)).data, { draft: cleared, available: true });
-  const stale = await api.request(wishes.page, 'POST', api.answer(review, { draft: answer.draft }));
+  assert.deepEqual((await api.readDraft(reviewFields)).data, { draft: cleared, available: true });
+  const stale = await api.request(wishes.page, 'POST', api.answer(review,
+    { draft: { ...answer.draft, questionRound: review.questionRound } }));
   assert.equal(stale.status, 409);
   assert.equal(stale.data.code, 'stale_draft');
   assert.deepEqual(await api.view(), review);
 
-  const fresh = { ...second, revision: cleared.revision, text: 'もう一度書きます' };
+  const fresh = { ...second, ...reviewFields, revision: cleared.revision, text: 'もう一度書きます' };
   const savedReview = await api.writeDraft(fresh);
   assert.equal(savedReview.status, 200);
   assert.deepEqual(await api.view(answer), review);
-  assert.deepEqual((await api.readDraft(fields)).data.draft, savedReview.data.draft);
+  assert.deepEqual((await api.readDraft(reviewFields)).data.draft, savedReview.data.draft);
   const skipped = await api.view(command(review, 'skip'));
   assert.equal(skipped.feedback.status, 'skipped');
-  assert.deepEqual(await api.readDraft(fields), { status: 200, data: unavailableDraft });
+  assert.deepEqual(await api.readDraft(reviewFields), { status: 200, data: unavailableDraft });
   using database = new DatabaseSync(join(api.original, progressFilename), { readOnly: true });
   assert.deepEqual(openAnswerDrafts(database).get({ mode: 'guided', version: fields.version,
     exerciseId: `practice:${fields.lessonId}:${fields.exerciseId}` }), savedReview.data.draft);
+});
+
+test('Поздний PUT первого тура отклоняется после повторной выдачи того же вопроса', async t => {
+  const api = await fixture(t, wishes);
+  const start = await api.view(command(await api.view(), 'start'));
+  const first = await until(api, start, head => head.step === 'question' && head.question.kind === 'input');
+  const binding = api.binding(first);
+  const writer = randomUUID();
+  const expedited = await api.view(command(first, 'easy'));
+  assert.equal(expedited.questionRound, first.questionRound);
+  const helped = await api.view(command(expedited, 'help'));
+  assert.equal(helped.questionRound, first.questionRound);
+  assert.ok(helped.revision > first.revision);
+  const initial = await api.writeDraft({ ...binding, writer, revision: 0, text: '保存した下書き' });
+  assert.equal(initial.status, 200);
+  const late = { ...binding, writer, revision: initial.data.draft.revision, text: '遅れて届いた下書き' };
+  const skipped = await api.view(command(helped, 'skip'));
+  const summary = await until(api, skipped, head => head.step === 'summary');
+  const review = await api.view(command(summary, 'review'));
+  const again = await until(api, review, head => head.step === 'question' && head.question.id === first.question.id);
+  assert.equal(again.attemptContext, first.attemptContext);
+  const current = api.binding(again);
+  assert.ok(current.questionRound > binding.questionRound);
+  assert.deepEqual((await api.readDraft(current)).data.draft, initial.data.draft);
+  assert.deepEqual(await api.readDraft(binding), { status: 200, data: unavailableDraft });
+  const rejected = await api.writeDraft(late);
+  assert.equal(rejected.status, 409);
+  assert.equal(rejected.data.code, 'stale_question');
+  assert.equal((await api.writeDraft({ ...late, questionRound: undefined })).data.code, 'stale_question');
+  const oldReceipt = receipt({ ...binding, writer }, initial.data.draft);
+  for (const draft of [oldReceipt, { ...oldReceipt, questionRound: undefined }]) {
+    const stale = await api.request(wishes.page, 'POST', api.answer(again, { draft }));
+    assert.equal(stale.status, 409);
+    assert.equal(stale.data.code, 'wishes_changed');
+  }
+  assert.deepEqual((await api.readDraft(current)).data.draft, initial.data.draft);
+  const fresh = await api.writeDraft({ ...late, ...current });
+  assert.equal(fresh.status, 200);
+  assert.equal(fresh.data.draft.text, late.text);
 });
 
 test('Minna 17. Черновик привязан к профилю и контексту после перезапуска и восстановления копии', async t => {
