@@ -91,7 +91,7 @@ try {
           const index = state.question.options.indexOf(item.answers[0]);
           await mobile.locator('#wishes input[name=answer]').nth(index).check();
         } else if (item.kind === 'input') {
-          await mobile.locator('#wishes textarea').fill(item.answers[0]);
+          await mobile.locator('#wishes textarea[name="answer"]').fill(item.answers[0]);
         }
         state = await press(mobile, item.kind === 'speak' ? 'reveal' : 'answer');
         if (stage === 'test') assert.ok(!state.feedback && !state.help);
@@ -113,7 +113,12 @@ try {
     assert.ok(help.help?.example);
     await mobile.reload();
     await mobile.locator('.wishes-help').waitFor();
-    await mobile.locator('.wishes-help .prompt-ja [data-lesson-audio="sentence"]').waitFor();
+    const recordings = mobile.locator('.wishes-help .prompt-ja [data-lesson-audio="sentence"]');
+    await recordings.first().waitFor();
+    for (const recording of await recordings.all()) {
+      assert.ok(await recording.isVisible());
+      assert.ok(await recording.getAttribute('data-lesson-text'));
+    }
     assert.equal(await mobile.locator('#wishes form [data-lesson-audio]').count(), 0);
     await layout(mobile);
     assert.equal((await current()).question.id, extra.question.id);

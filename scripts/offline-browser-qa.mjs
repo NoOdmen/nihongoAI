@@ -16,9 +16,9 @@ const build = join(workspace, 'release');
 const errors = [];
 let server, first, second, other;
 
-function beginBrowser(name) {
+function beginBrowser(name, offline = false) {
   return chromium.launchPersistentContext(join(workspace, name), {
-    executablePath: process.env.NIHONGO_BROWSER, headless: true, viewport: { width: 390, height: 844 },
+    executablePath: process.env.NIHONGO_BROWSER, headless: true, offline, viewport: { width: 390, height: 844 },
   });
 }
 
@@ -118,14 +118,40 @@ try {
   await openOffline(peer);
   await answerOffline(peer);
   assert.equal((await events(peer, profileId))[0].cardId, stored[0].cardId);
+  const receipts = async () => (await api('progress/export')).memory.reviews.map(row => row.request_id);
+  assert.deepEqual(await receipts(), [], 'Нет отправки со второго устройства без сети');
   await first.close();
-  first = await beginBrowser('device-a');
+  assert.deepEqual(await receipts(), [], 'Закрытие браузера не отправило оценку');
+  // Persisted pages can start synchronising before setOffline() on a running context.
+  first = await beginBrowser('device-a', true);
   page = watch(first.pages()[0]);
-  await first.setOffline(true);
+  const reviewUrl = '**/api/cards/offline/review';
+  let phase = 'disconnected';
+  const deliveries = [];
+  await first.route(reviewUrl, async route => {
+    const body = route.request().postDataJSON();
+    const atSend = phase;
+    deliveries.push([atSend, body.requestId]);
+    if (atSend === 'disconnected') return route.abort('internetdisconnected');
+    if (atSend === 'other') {
+      const response = await first.request.post(other.url + '/api/cards/offline/review', { data: body });
+      assert.equal(response.status(), 409);
+      assert.equal((await response.json()).code, 'profile_changed');
+      return route.fulfill({ response });
+    }
+    if (atSend === 'retry') return route.continue();
+    assert.equal(atSend, 'lose-receipt');
+    phase = 'await-retry';
+    const response = await route.fetch();
+    assert.equal(response.status(), 200);
+    await route.abort('connectionreset');
+  });
   await page.goto(`${server.url}/#/review`);
   await page.getByRole('heading', { name: 'Офлайн-повторение', exact: true }).waitFor();
   assert.equal(new URL(page.url()).hash, '#/offline');
   assert.deepEqual(await events(page, profileId), stored);
+  assert.deepEqual(await receipts(), [], 'Очередь сохранена после офлайн-перезапуска');
+  assert.deepEqual(deliveries, []);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true);
   const cached = await page.evaluate(async () => {
     const shell = (await caches.keys()).find(key => key.startsWith('nihongoai-shell-'));
@@ -138,31 +164,19 @@ try {
     '/sensei-workspace.js', '/speech-observations.js', '/study-focus.js', '/style.css', '/tutor-hybrid.js', '/wishes.js']);
 
   other = await launch(build, join(workspace, 'race-profile'));
-  let wrongProfile = true;
-  let lostResponse = false;
-  await page.route('**/api/cards/offline/review', async route => {
-    if (wrongProfile) {
-      const response = await page.request.post(other.url + '/api/cards/offline/review', { data: route.request().postDataJSON() });
-      assert.equal(response.status(), 409);
-      assert.equal((await response.json()).code, 'profile_changed');
-      return route.fulfill({ response });
-    }
-    if (lostResponse) return route.continue();
-    const response = await route.fetch();
-    assert.equal(response.status(), 200);
-    lostResponse = true;
-    await route.abort('connectionreset');
-  });
+  phase = 'other';
   await first.setOffline(false);
   await page.locator('#offline-error').getByText(/другой профиль/u).waitFor();
   assert.deepEqual(await events(page, profileId), stored);
   assert.equal((await (await fetch(other.url + '/api/progress/export')).json()).memory.reviews.length, 0);
   assert.equal((await api('progress/export')).memory.reviews.length, 0);
-  wrongProfile = false;
+  assert.deepEqual(deliveries, [['other', stored[0].requestId]]);
+  phase = 'lose-receipt';
   await button(page, 'Отправить оценки').click();
   await page.locator('#offline-error').getByText(/Отправка остановлена/u).waitFor();
-  assert.equal((await api('progress/export')).memory.reviews.length, 1);
+  assert.deepEqual(await receipts(), [stored[0].requestId]);
   assert.deepEqual(await events(page, profileId), stored);
+  phase = 'retry';
   assert.equal(await page.evaluate(async event => (await import('/offline-store.js')).markOfflineConflict(
     event, 'Офлайн-ответ относится к другому профилю.'), stored[1]), true);
   await button(page, 'Отправить оценки').click();
@@ -171,6 +185,10 @@ try {
   const reviews = (await api('progress/export')).memory.reviews;
   assert.deepEqual(reviews.map(row => [row.request_id, row.reviewed_at]),
     stored.map(row => [row.requestId, row.reviewedAt]));
+  assert.deepEqual(deliveries.slice(1), [['lose-receipt', stored[0].requestId],
+    ['retry', stored[0].requestId], ['retry', stored[1].requestId]]);
+  assert.equal((await (await fetch(other.url + '/api/progress/export')).json()).memory.reviews.length, 0);
+  await first.unroute(reviewUrl);
 
   await second.setOffline(false);
   await peer.getByText(/^Конфликт ·/u).waitFor();
