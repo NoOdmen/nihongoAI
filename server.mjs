@@ -11,7 +11,7 @@ import { particlePracticeVersion } from './lib/particle-practice.mjs';
 import { createLessonPreparation } from './lib/lesson-preparation.mjs';
 import { hasRecoveryWorkBeforePreparation, withCoursePreparation } from './lib/course-preparation.mjs';
 import { withCoursePractice } from './lib/course-practice.mjs';
-import { preparationOrigin } from './public/sensei-session.js';
+import { practiceResumeHref, preparationOrigin, readSenseiBudget } from './public/sensei-session.js';
 import { hasFreshFinal } from './lib/wishes.mjs';
 import { applyRecoveryAction, publicRecoverySummary, recoveryKanaQuestionRevealId,
   recoveryProbeEligibility, recoveryView, selectRecoveryKanaFollowUp } from './lib/recovery-flow.mjs';
@@ -494,6 +494,23 @@ function isPracticeInput({ bank, view }, state, exerciseId) {
   return view(bank, state) !== null;
 }
 
+function practiceReturnFor(topicId, value, previous) {
+  if (typeof value !== 'string') return undefined;
+  const page = deepLessons.get(topicId).page;
+  const acceptsBlock = blockId =>
+    recoveryPractice.blocks.get(blockId)?.topicId === topicId &&
+    recoveryTransfers.byTopic.get(topicId)?.requiredBlocks.some(block => block.id === blockId);
+  const href = practiceResumeHref(page, value, acceptsBlock);
+  if (!href || href === '#/' + page) return undefined;
+  if (!previous) return href;
+  const params = new URLSearchParams(href.split('?')[1]);
+  const budget = readSenseiBudget(params, 'session');
+  const merged = practiceResumeHref(page, previous, acceptsBlock, budget);
+  if (!params.has('origin')) return merged;
+  const mergedBudget = readSenseiBudget(new URLSearchParams(merged.split('?')[1]), 'session');
+  return practiceResumeHref(page, href, acceptsBlock, mergedBudget);
+}
+
 async function localWishes(request, topicId) {
   const engine = deepLessons.get(topicId);
   const { version, bank, view, advance } = engine;
@@ -511,17 +528,26 @@ async function localWishes(request, topicId) {
   if (input.attemptContext !== practiceContext(profileId, engine) || input.version !== version) {
     throw new RequestError(409, 'Обновите урок и продолжите с сохранённого места.', 'stale_session');
   }
-  const { action, requestId, revision, questionId, answer, draft } = input;
+  const { action, requestId, revision, questionId, answer, draft, returnHref } = input;
+  const practiceReturn = practiceReturnFor(topicId, returnHref);
   if (!isUuid(requestId) || !isCardRevision(revision) ||
+      (returnHref !== undefined && returnHref !== practiceReturn) ||
       !['start', 'next', 'answer', 'skip', 'reveal', 'help', 'easy', 'test', 'more', 'delayed', 'review'].includes(action) ||
       (action === 'answer' ? !isCardKey(questionId) || !isCardText(answer, 240) || !answer.trim() :
         questionId !== undefined || answer !== undefined || draft !== undefined) ||
       Object.keys(input).some(key => !['action', 'profileId', 'attemptContext', 'version', 'requestId',
-        'revision', 'questionId', 'answer', 'draft'].includes(key))) throw new RequestError(400, 'Проверьте действие и ответ.');
+        'revision', 'questionId', 'answer', 'draft', 'returnHref'].includes(key))) throw new RequestError(400, 'Проверьте действие и ответ.');
   validateDraftReceipt(draft);
   const draftFor = action === 'answer' ? state => isPracticeInput(engine, state, questionId)
     ? practiceDraftBinding(topicId, questionId, version) : null : undefined;
-  const result = store.record(input, (state, now) => advance(bank, state, input, now), topicId, draftFor);
+  const result = store.record(input, (state, now) => {
+    const updated = advance(bank, state, input, now);
+    if (!updated) return null;
+    const newRound = ['start', 'more', 'review', 'delayed'].includes(action);
+    if (practiceReturn) updated.practiceReturn = practiceReturnFor(topicId, practiceReturn, newRound ? undefined : state?.practiceReturn);
+    else if (newRound || action === 'test') delete updated.practiceReturn;
+    return updated;
+  }, topicId, draftFor);
   if (!result) throw new RequestError(409, 'Шаг уже изменился. Откройте урок ещё раз.', 'wishes_changed');
   if (result.staleDraft) throw new RequestError(409, 'Ответ уже отправлялся из другого окна. Откройте текущий шаг.', 'stale_draft');
   return present(profileId, result);
@@ -1142,7 +1168,8 @@ function planFromState(state, minutes, mode, reviewOnly) {
       const action = lesson.step === 'intro' ? 'start' : lesson.actions.includes('delayed') ? 'delayed' :
         lesson.step !== 'summary' || lesson.actions.includes('test') ? 'resume' :
           lesson.actions.includes('more') ? 'more' : 'review';
-      plan[engine.page] = { title: lesson.title, action,
+      const returnHref = action === 'resume' && practiceReturnFor(topicId, saved?.practiceReturn);
+      plan[engine.page] = { title: lesson.title, action, ...(returnHref ? { returnHref } : {}),
         description: wasPracticed && !state ? engine.reminder : lesson.description };
     }
   }

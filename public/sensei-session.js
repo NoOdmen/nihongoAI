@@ -101,6 +101,37 @@ function deepPracticeHref(page, courseHref, budget) {
   return budget ? withSenseiBudget(href, { ...budget, step: undefined }) : href;
 }
 
+export function practiceFromCourseHref(page, source, budget) {
+  const origin = deepPracticeCourseOrigin(page, source, () => true);
+  if (!origin) return deepPracticeHref(page, null, budget);
+  const [path, query] = origin.split('?');
+  const assigned = readSenseiBudget(new URLSearchParams(query), 'session');
+  const sameRun = budget?.run && assigned.run === budget.run && assigned.duration === budget.duration &&
+    assigned.start === budget.start && assigned.remaining !== null && budget.remaining !== null;
+  const balance = budget && { ...budget,
+    remaining: sameRun ? Math.min(budget.remaining, assigned.remaining) : budget.remaining,
+    step: sameRun ? assigned.step : undefined, cost: assigned.cost, item: assigned.item };
+  const courseHref = path + '?from=course';
+  return deepPracticeHref(page, balance ? withSenseiBudget(courseHref, balance) : courseHref, balance);
+}
+
+export function practiceResumeHref(page, saved, acceptsBlock, budget) {
+  if (!practiceTopicByPage(page)) return null;
+  const path = '#/' + page;
+  const [savedPath, query] = typeof saved === 'string' && saved.length <= 550 ? saved.split('?') : [];
+  const params = new URLSearchParams(savedPath === path ? query : undefined);
+  const stored = readSenseiBudget(params, 'session');
+  const portable = value => availableDurations.includes(value?.duration) && count(value.remaining) && value.remaining <= value.duration
+    ? { ...value, step: undefined, cost: undefined, item: undefined } : undefined;
+  const selected = portable(budget) ?? portable(stored);
+  if (selected?.run && selected.run === stored.run && stored.remaining !== null) {
+    selected.remaining = Math.min(selected.remaining, stored.remaining);
+  }
+  if (selected?.run) selected.remaining = Math.min(selected.remaining, selected.start);
+  const origin = deepPracticeCourseOrigin(page, params.get('origin'), acceptsBlock, selected ?? { duration: null, remaining: null });
+  return deepPracticeHref(page, origin, selected);
+}
+
 export function coursePracticeLink(href, escape, style = 'outline') {
   return href ? `<a class="button ${style}" data-course-practice-continue href="${escape(href)}">Продолжить курс</a>` : '';
 }

@@ -26,7 +26,7 @@ import { mountSenseiVoice } from './sensei-voice.js';
 import { mountSenseiWorkspace } from './sensei-workspace.js';
 import { mountTutorHybrid } from './tutor-hybrid.js';
 import { mountSenseiRepair } from './sensei-repair.js';
-import { mountSenseiSession, preparationOrigin, readSenseiBudget, recordSenseiWork, senseiBalance, senseiSessionHref,
+import { mountSenseiSession, practiceResumeHref, preparationOrigin, readSenseiBudget, recordSenseiWork, senseiBalance, senseiSessionHref,
   coursePracticeLink, deepPracticeCourseOrigin, isStudyRouteNotice, studyEnding, studyStep, withSenseiBudget } from './sensei-session.js';
 import { mountPhonetics, validPhoneticsId } from './phonetics.js';
 import { cardTypes, cardDirections, cardDetailFields, cardLevels } from './card-format.js';
@@ -2556,10 +2556,12 @@ function render(focus = true) {
     const { topicId } = practiceTopic;
     const budget = sessionBudget && senseiBalance(sessionProfile, sessionBudget);
     const topic = lessonTopics.get(topicId);
+    const acceptsBlock = block => topic?.blocks?.includes(block);
+    const returnHref = practiceResumeHref(page, location.hash, acceptsBlock, budget);
     closeWishes = mountWishes(main.querySelector('#wishes'), {
-      topicId, budget,
+      topicId, budget, returnHref: returnHref === '#/' + page ? undefined : returnHref,
       preparationReturn: route.courseHref
-        ? preparationOrigin(location.hash, block => topic?.blocks?.includes(block), budget, page) : undefined,
+        ? preparationOrigin(location.hash, acceptsBlock, budget, page) : undefined,
       profileId: sessionProfile, sessionContext: () => attemptContext, refreshSession: loadAppSession, request, escape,
     });
   }

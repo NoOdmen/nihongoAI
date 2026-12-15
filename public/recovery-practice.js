@@ -152,7 +152,7 @@ export function mountRecoveryPractice(root, { blockId, showExample, fromCourse, 
         ${glossaryButton()}
       </div>
       <div class="actions">
-        ${wishesLink('primary', block.topicId, sessionReturn)}
+        ${wishesLink('primary', block.topicId, sessionReturn, fromCourse ? sourceHash : undefined)}
         <button class="button ${deepPractice ? 'outline' : 'primary'}" type="button" data-practice-action="start">Попробовать</button>
         ${guidedInputButton(block)}
       </div>`;
@@ -272,7 +272,8 @@ export function mountRecoveryPractice(root, { blockId, showExample, fromCourse, 
         ${data.route?.speakingPending ? '<p class="meta">Распознавание речи недоступно. Говорение по этой теме ещё предстоит проверить.</p>' : ''}
         ${screen}${error}
         ${deepLessonHref(block.topicId) && view.stage === 'result' &&
-          !(fromCourse && !sessionReturn && !entryPractice && data.route?.next?.step?.practice) ? `<div class="actions">${wishesLink('outline', block.topicId, sessionReturn)}</div>` : ''}
+          !(fromCourse && !sessionReturn && !entryPractice && data.route?.next?.step?.practice)
+          ? `<div class="actions">${wishesLink('outline', block.topicId, sessionReturn, fromCourse ? sourceHash : undefined)}</div>` : ''}
       </section>`;
     } else {
       root.innerHTML = view.busy ? '<p role="status">Загружаем учебный блок…</p>' : error;

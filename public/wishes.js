@@ -1,7 +1,7 @@
 import { lessonText, lessonVocabulary } from './lesson-sound.js';
 import { createAnswerDraft } from './answer-draft.js';
 import { practiceTopicById, practiceTopics } from './practice-topics.js';
-import { nextStudyDate, readSenseiBudget, senseiSessionHref, withSenseiBudget } from './sensei-session.js';
+import { nextStudyDate, practiceFromCourseHref, practiceResumeHref, readSenseiBudget, senseiSessionHref, withSenseiBudget } from './sensei-session.js';
 
 const steps = ['intro', 'question', 'feedback', 'summary'];
 const labels = {
@@ -30,16 +30,15 @@ const changed = 'Занятие обновилось. Проверьте тек�
 const japaneseLang = value => /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(value) &&
   !/\p{Script=Cyrillic}/u.test(value) ? ' lang="ja"' : '';
 
-export function deepLessonHref(topicId, sessionReturn) {
+export function deepLessonHref(topicId, sessionReturn, courseOrigin) {
   const topic = practiceTopicById(topicId);
   if (!topic) return undefined;
-  const href = '#/' + topic.page;
   const budget = sessionReturn && readSenseiBudget(new URLSearchParams(sessionReturn().split('?')[1]));
-  return budget ? withSenseiBudget(href, budget) : href;
+  return practiceFromCourseHref(topic.page, courseOrigin, budget);
 }
 
-export function wishesLink(style, topicId, sessionReturn) {
-  const href = deepLessonHref(topicId, sessionReturn);
+export function wishesLink(style, topicId, sessionReturn, courseOrigin) {
+  const href = deepLessonHref(topicId, sessionReturn, courseOrigin);
   return href ? `<a class="button ${style}" href="${href.replaceAll('&', '&amp;')}">Углублённая практика по теме</a>` : '';
 }
 
@@ -53,8 +52,9 @@ export function practicePanels(data, escape, pendingOnly = false, budget, hidden
 }
 
 function practicePanel(page, plan, escape, budget) {
-  const href = budget ? withSenseiBudget('#/' + page, budget) : '#/' + page;
   if (!Object.hasOwn(planLabels, plan?.action) || typeof plan.title !== 'string' || typeof plan.description !== 'string') return '';
+  const saved = plan.action === 'resume' ? plan.returnHref : undefined;
+  const href = practiceResumeHref(page, saved, () => true, budget);
   const style = ['resume', 'delayed'].includes(plan.action) ? 'primary' : 'outline';
   return `<section class="wishes-plan" aria-labelledby="${page}-plan-title">
     <h2 id="${page}-plan-title">${escape(plan.title)}</h2>
@@ -78,7 +78,7 @@ function validView(data, version) {
     (data.step !== 'feedback' || Object.hasOwn(feedbackLabels, data.feedback?.status));
 }
 
-export function mountWishes(root, { profileId, sessionContext, refreshSession, request, escape, budget, preparationReturn, topicId }) {
+export function mountWishes(root, { profileId, sessionContext, refreshSession, request, escape, budget, preparationReturn, returnHref, topicId }) {
   const { page, version, level } = practiceTopicById(topicId);
   const related = href => budget ? withSenseiBudget(href, { ...budget, step: undefined }) : href;
   const reading = related('#/recovery/reading?level=' + level + '&topic=' + topicId);
@@ -391,6 +391,7 @@ export function mountWishes(root, { profileId, sessionContext, refreshSession, r
       const { attemptContext, revision, question } = view;
       const receipt = action === 'answer' ? sharedDraft?.receipt() : undefined;
       pending = { profileId, attemptContext, version, revision, requestId: crypto.randomUUID(), action,
+        ...(returnHref ? { returnHref } : {}),
         ...(action === 'answer' ? { questionId: question.id, answer, ...(receipt ? { draft: receipt } : {}) } : {}) };
     }
     busy = true;
