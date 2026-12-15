@@ -17965,7 +17965,7 @@
         {
           "version": "lesson-recordings-v1",
           "locator": "knowledge/lesson-recordings.json",
-          "sha256": "dbe72846ecd6d095c380d6a597c4e969e7a6768d22b183c17ecd8f4476892e88",
+          "sha256": "90fcbabcb29e8b1d388660c7ff707f2a19ea7bff054f8aff8bc6d5e3b1f6f419",
           "rights": {
             "status": "approved",
             "evidence": "Авторские задания NihongoAI. Озвучка VOICEVOX Nemo 0.26.0, стиль 10005, для прослушивания с указанием авторства. https://voicevox.hiroshiba.jp/nemo/term/",
@@ -17986,7 +17986,7 @@
                     "kind": "json-pointer",
                     "pointer": "/recordings"
                   },
-                  "sha256": "1e625c96491da4b53177af2977e1909ac0657a75d77e7b5b6319ca9dcbd098b8"
+                  "sha256": "59e20de65af10186e92f7b7ec3f564ab197f7d324be4e97c309deed796091a3a"
                 }
               ]
             }
@@ -45530,6 +45530,1914 @@
                     "pointer": "/cards"
                   },
                   "sha256": "3aa054309ab06524fcb3cbdd792558218f20352e9d6ac0c2449fe3cafa8cda45"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n4-minna-23-grammar",
+      "title": "Грамматика · Когда происходит действие и что за ним следует",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n4-minna-23-grammar-v1",
+          "locator": "knowledge/recovery-n4-minna-23-grammar.json",
+          "sha256": "49451f71d78054945cb4799c01276624942be2df92bdcddd8917e69f80fb4544",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "Грамматика · Когда происходит действие и что за ним следует",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-n4-minna-23-grammar-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "3d0f6b485e0d425b939b65ef93489464a1d61ab0dbb91cfdc8928d28007d2022"
+                },
+                {
+                  "id": "recovery-n4-minna-23-grammar-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "bb51b62798b429f173cab64faa75eb718a9fc5b2f402d28a69b6559cc70a9f8c"
+                },
+                {
+                  "id": "recovery-n4-minna-23-grammar-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "b354d14ee8e30fb73d597d536fc641275aaa26c7ce440e1c03ff210c55dae828"
+                },
+                {
+                  "id": "recovery-n4-minna-23-grammar-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "02a5e54477bd4c1df52db88941757023da413322c419acc31c3cea2b2ce20366"
+                },
+                {
+                  "id": "practice-n4-minna-23-grammar",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "bab0cd16301093bd86fa897908a45e8d1496cb8de9904fc2366b7d181708e9a1"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n4-minna-23-reading",
+      "title": "Чтение · Когда происходит действие и что за ним следует",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n4-minna-23-reading-v1",
+          "locator": "knowledge/recovery-n4-minna-23-reading.json",
+          "sha256": "2a7da7bb608c470733cb730151f2b982709cfdad26a4b45ebb6bad2e0f0a072a",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "Чтение · Когда происходит действие и что за ним следует",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-n4-minna-23-reading-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "d59ce9c023f3585204391b86d2c75b0b3301213aef14b91b628665dc224102b5"
+                },
+                {
+                  "id": "recovery-n4-minna-23-reading-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "1344b233246a35dc815fdc14f46dd35d5fce44c89e4d0cc4c28947e9dfd39cb4"
+                },
+                {
+                  "id": "recovery-n4-minna-23-reading-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "641584765e09f023a8d20b2d78bcff1aa588240bb063ead1e0aae7ad0ecf10fd"
+                },
+                {
+                  "id": "recovery-n4-minna-23-reading-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "70823ccfaab4648ed213e0289b13018747f4301fd2b174e43a3fd63611c594d8"
+                },
+                {
+                  "id": "practice-n4-minna-23-reading",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "47b47f074971323dbd61544e85ff1457e8ba2b71071d1c73d7b5fe16155419ef"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n4-minna-23-writing",
+      "title": "Письмо · Когда происходит действие и что за ним следует",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n4-minna-23-writing-v1",
+          "locator": "knowledge/recovery-n4-minna-23-writing.json",
+          "sha256": "a56298ddc71b9a6f56025a207c1f44d0f5621b59435eae4fc038753cbc89bb30",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "Письмо · Когда происходит действие и что за ним следует",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-n4-minna-23-writing-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "de901a597806bed319e3f7303e09054b5c5c08a6603578a9812e46bbcc04338f"
+                },
+                {
+                  "id": "recovery-n4-minna-23-writing-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "4e3e291f807bb1ad1ef6c70de11e467e27b850317cc2d0c2064c3cc465467efd"
+                },
+                {
+                  "id": "recovery-n4-minna-23-writing-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "d20b2d5bb24993a0525eeef3aff5f808efcffa48978e25d53b5ac8dce92e2f45"
+                },
+                {
+                  "id": "recovery-n4-minna-23-writing-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "ec75ad30ca75d5fee7ca5a6e6da9c95bf91f2960b40eb8b93fa2dcd3c86397f5"
+                },
+                {
+                  "id": "practice-n4-minna-23-writing",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "00bdb7954432c194b0de956d390711259c072c43a8ef0e67237ce9e21cbb7848"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n4-minna-23-listening",
+      "title": "Аудирование · Когда происходит действие и что за ним следует",
+      "owner": "Проект NihongoAI, синтез VOICEVOX Nemo",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n4-minna-23-listening-v1",
+          "locator": "knowledge/recovery-n4-minna-23-listening.json",
+          "sha256": "020e8072ed8441e5dc1faf4cc8d777ee5e028ffa1a5f36a64b41274f731fc289",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские задания NihongoAI. Озвучка VOICEVOX Nemo 0.26.0, стиль 10005, для прослушивания с указанием авторства. https://voicevox.hiroshiba.jp/nemo/term/",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "Аудирование · Когда происходит действие и что за ним следует",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "listen-minna-23-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "e6e307ca369046b7bc62f023d82d6f28ae5cbfceedb46e391cfca13722edd281"
+                },
+                {
+                  "id": "listen-minna-23-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "e924967d3e2c655a079047fab239a9828bf78896fb73d5e9ea309488cb7c5921"
+                },
+                {
+                  "id": "listen-minna-23-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "e15aab20586e37c70bcd5145678f1018507246434d782516920f0d19d1188430"
+                },
+                {
+                  "id": "listen-minna-23-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "2a2961818a977edb4ef849a7b14cf2ca7d166570b96e2022f736e4c4b396030f"
+                },
+                {
+                  "id": "practice-n4-minna-23-listening",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "19393885f83d29cd9b32ec9586008284e254c5c47c467678a8d4cb21e9f66570"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n4-minna-23-speaking",
+      "title": "Говорение · Когда происходит действие и что за ним следует",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n4-minna-23-speaking-v1",
+          "locator": "knowledge/recovery-n4-minna-23-speaking.json",
+          "sha256": "5bfd620792e5258c1ec73c319cc646d0243975bddd7fa0178838aeb2b522c3db",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "Говорение · Когда происходит действие и что за ним следует",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "speak-minna-23-bicycle-helmet",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "032949bc8e8053e205537d6046bff1c9c333039a5480160be43f70bd35abd6b7"
+                },
+                {
+                  "id": "speak-minna-23-after-teacher",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "6d8b4ffd72b85b06c84ca77f8a9ebb5478b78d0625de75364a3d77357a92502d"
+                },
+                {
+                  "id": "speak-minna-23-music-box",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "66a45dd0036d0a50929e51e11404394163e4a6db8a9859717b237cf3b7116f41"
+                },
+                {
+                  "id": "speak-minna-23-pharmacy-uphill",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "0a3825f0f0efeb109495ed81c9736e0df08f79dc70e6dda597e37df474e5e46a"
+                },
+                {
+                  "id": "practice-n4-minna-23-speaking",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "cac0689e0865a2469af0d4ad8e470b72654479f77a9e8fabee5c9d3157f69741"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n4-minna-23-transfer",
+      "title": "Отложенное письмо · Когда происходит действие и что за ним следует",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n4-minna-23-transfer-v1",
+          "locator": "knowledge/recovery-n4-minna-23-transfer.json",
+          "sha256": "061a2ad692ec9ccbedc5d47a92fb8eb36184bf02f00c49036e8ec53bc086e462",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "Отложенное письмо · Когда происходит действие и что за ним следует",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-transfer-n4-minna-23",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/0/exercise"
+                  },
+                  "sha256": "27887113ed36c258b003551f3929c146ef3355742e30280067a3733c8cc4fce0"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-lesson-readings-23-grammar",
+      "title": "Чтения примеров I/2 23 · Грамматика",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "lesson-readings-23-grammar-v1",
+          "locator": "knowledge/lesson-readings-23-grammar.json",
+          "sha256": "9c02e9ff7cc90ea59943c7be6222398d7ba4e037cd0db9511f23167c19adc257",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": false,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "pronunciation",
+              "title": "Чтения примеров I/2 23 · Грамматика",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "lines",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/lines"
+                  },
+                  "sha256": "977a20772cf444993afeb88d9d68f295b90f8775ffa74e369e18dad52f044cde"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-lesson-readings-23-reading",
+      "title": "Чтения примеров I/2 23 · Чтение",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "lesson-readings-23-reading-v1",
+          "locator": "knowledge/lesson-readings-23-reading.json",
+          "sha256": "53abaa367cc8aa1044b8716b8acaf8baaf9aee89025dde734a17d7a5e7644042",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": false,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "pronunciation",
+              "title": "Чтения примеров I/2 23 · Чтение",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "lines",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/lines"
+                  },
+                  "sha256": "97d2135842761138d4ab885c9821e3552301a466c40e2083454256c28f16688c"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-lesson-readings-23-writing",
+      "title": "Чтения примеров I/2 23 · Письмо",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "lesson-readings-23-writing-v1",
+          "locator": "knowledge/lesson-readings-23-writing.json",
+          "sha256": "83c0582e4469046c2d9b26bd7ed115c7b465ec71ed0b259ee75aac2a180f2931",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": false,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "pronunciation",
+              "title": "Чтения примеров I/2 23 · Письмо",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "lines",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/lines"
+                  },
+                  "sha256": "1db85c723c01c2ff73ca7ab0ae3013396edf517fc52c7464ed25f2ad81e3a669"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-lesson-readings-23-listening",
+      "title": "Чтения примеров I/2 23 · Аудирование",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "lesson-readings-23-listening-v1",
+          "locator": "knowledge/lesson-readings-23-listening.json",
+          "sha256": "b4b154580dc90b8dae66f434108215ff82a75ab0dd3def7ba23971104775220a",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": false,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "pronunciation",
+              "title": "Чтения примеров I/2 23 · Аудирование",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "lines",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/lines"
+                  },
+                  "sha256": "03cbb69c1e262aafcabfc13de452dd291aa1ceab5a5853183ec72bfdf78e0cac"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-lesson-readings-23-speaking",
+      "title": "Чтения примеров I/2 23 · Говорение",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "lesson-readings-23-speaking-v1",
+          "locator": "knowledge/lesson-readings-23-speaking.json",
+          "sha256": "70ebbf31feaf6501a2641c8ca8e23910e7caee46c8e64b9a2165ac8d54efec6e",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": false,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "pronunciation",
+              "title": "Чтения примеров I/2 23 · Говорение",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "lines",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/lines"
+                  },
+                  "sha256": "a2b75ad403ead941faf70de88ca2a21d2e32553f195f2fc9e31f4310b1bd0844"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-minna-23-words",
+      "title": "Слова и кандзи I/2 23 · Когда происходит действие и что за ним следует",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "minna-23-words-v1",
+          "locator": "knowledge/minna-23-words.json",
+          "sha256": "883edb4588b0ed602974c5b0c8ecc18e35c249636ef5543d4cf9cb7775e0ffc1",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": false,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "pronunciation",
+              "title": "Слова и кандзи I/2 23 · Когда происходит действие и что за ним следует",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "cards",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/cards"
+                  },
+                  "sha256": "10d9bfdb823f8bc3c0574f4a91da9a16f877ebcfb6cd50d6a086bdd3250733d6"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n4-minna-24-grammar",
+      "title": "Грамматика · Кто кому помог и кто получил подарок",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n4-minna-24-grammar-v1",
+          "locator": "knowledge/recovery-n4-minna-24-grammar.json",
+          "sha256": "d4beaecc293418f1103d956bc02b5dd59ad771faaa8fe011a458f8468f1efa70",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "Грамматика · Кто кому помог и кто получил подарок",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-n4-minna-24-grammar-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "b241c95b07f19ae1db7d71f80c389cdacacf4d2b5c4a49f808a55ddb09509da4"
+                },
+                {
+                  "id": "recovery-n4-minna-24-grammar-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "9b42b0b7d5ca6a0aa4ecfcf23ab83d8bb6ef4384d4b5aadc2fe1eb79301652ff"
+                },
+                {
+                  "id": "recovery-n4-minna-24-grammar-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "c168cd9cd46542a16ed6a25d7e8c69953da5594dab031f49511bdac3f458a676"
+                },
+                {
+                  "id": "recovery-n4-minna-24-grammar-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "c2ec19bf6efe5900bde7b694be8c63e68d59931ebf9ed82758ad18cf91c4ff15"
+                },
+                {
+                  "id": "practice-n4-minna-24-grammar",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "c0555bac9db73b072f29aabbe895665d52088c58e239021c601563196e6266d5"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n4-minna-24-reading",
+      "title": "Чтение · Кто кому помог и кто получил подарок",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n4-minna-24-reading-v1",
+          "locator": "knowledge/recovery-n4-minna-24-reading.json",
+          "sha256": "88194209ce3f2de1bf16056f7dbf21c8cb1ed126a4ca3119b26ecf120fcbf8fe",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "Чтение · Кто кому помог и кто получил подарок",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-n4-minna-24-reading-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "7e3e16f9e2bb1534cca3baca6ac23229909f39a0e2e8a720815c2c4adf970d88"
+                },
+                {
+                  "id": "recovery-n4-minna-24-reading-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "b98d7f8ba0ec9c96da3e82ca994457b65386ac6a31c4c4cd49535983c734e871"
+                },
+                {
+                  "id": "recovery-n4-minna-24-reading-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "e5dfeaa756ed06b3de3036021c469a6991eb56f07a76b30f3717a16e5cf378ad"
+                },
+                {
+                  "id": "recovery-n4-minna-24-reading-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "823870a33929f68e56d1a673bdde782f7fc3db178e732181c5d00a4f832b586f"
+                },
+                {
+                  "id": "practice-n4-minna-24-reading",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "d7802fe22a6cc8e53888091c5f3038e7693f692b45f4f009366d304a53c25303"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n4-minna-24-writing",
+      "title": "Письмо · Кто кому помог и кто получил подарок",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n4-minna-24-writing-v1",
+          "locator": "knowledge/recovery-n4-minna-24-writing.json",
+          "sha256": "2892707cebb9afeb1cfaedfa87a0f0cf8d372819381c94646ff1af48f84b8a13",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "Письмо · Кто кому помог и кто получил подарок",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-n4-minna-24-writing-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "a7e6c0c077498f736c3b4207d463cca67f26d1dacccdde12f717db23d178dcff"
+                },
+                {
+                  "id": "recovery-n4-minna-24-writing-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "45e336e21362c0a8c4033dff5568f5e580238bab3883cc8eb229f3e9be15c200"
+                },
+                {
+                  "id": "recovery-n4-minna-24-writing-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "10dcaf39ac706a47f68ad099df991356e68af13b6695ef99ce77f112145f2815"
+                },
+                {
+                  "id": "recovery-n4-minna-24-writing-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "52bea8c94364b7e5d87a74f50b3bfb569a621224fcf1f84b5efeccdfd655e8da"
+                },
+                {
+                  "id": "practice-n4-minna-24-writing",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "02c1db187fe3fe7fd87fc8103d5c220984bc96f60bb894c50e3812628510932f"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n4-minna-24-listening",
+      "title": "Аудирование · Кто кому помог и кто получил подарок",
+      "owner": "Проект NihongoAI, синтез VOICEVOX Nemo",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n4-minna-24-listening-v1",
+          "locator": "knowledge/recovery-n4-minna-24-listening.json",
+          "sha256": "e4043032ae41cbfa658901089204bb8166413a6a51abd232de2ef59659bd8523",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские задания NihongoAI. Озвучка VOICEVOX Nemo 0.26.0, стиль 10005, для прослушивания с указанием авторства. https://voicevox.hiroshiba.jp/nemo/term/",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "Аудирование · Кто кому помог и кто получил подарок",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "listen-minna-24-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "4d101e09b60fd77142bcf414d1eaef9b2f6af7fa00892fb2e7aa805a1fef9182"
+                },
+                {
+                  "id": "listen-minna-24-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "5005c4a9463bf2f290a2cae59064bd92584b104b9e849acf06d38bea833d5cbb"
+                },
+                {
+                  "id": "listen-minna-24-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "75d25917f9cbfd44942cc22bb0c81911334a5618dc8d6b27dbebaf5d18a24fc3"
+                },
+                {
+                  "id": "listen-minna-24-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "34cae9262d19e0abe0cd96dc7a64a56174427bacb4fec3fd38e8c3ac479e20a8"
+                },
+                {
+                  "id": "practice-n4-minna-24-listening",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "b364822a3e9ab1e476ea5fd80cc3dc719fbc340fbb75d1c48a80477874ac2fae"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n4-minna-24-speaking",
+      "title": "Говорение · Кто кому помог и кто получил подарок",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n4-minna-24-speaking-v1",
+          "locator": "knowledge/recovery-n4-minna-24-speaking.json",
+          "sha256": "ef2cbbe7fc1a3e611d2125d15f2f918faa11172a3b6b23b23db714825e6af940",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "Говорение · Кто кому помог и кто получил подарок",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "speak-minna-24-senior-notebook",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "8c034997a102b9bbb11d8c874ee8e3a95c70bd48edf60c771cbe6e52a0ab9ddd"
+                },
+                {
+                  "id": "speak-minna-24-french-note",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "bc2ed21f3e252da039690b5a6d1926de8be12acaa80110314000411fc25ab46f"
+                },
+                {
+                  "id": "speak-minna-24-brother-umbrella",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "a98a7c54679d9066085305789040969a64e82202a8b6128a2d3b619dd3b7a7f0"
+                },
+                {
+                  "id": "speak-minna-24-sister-bottle",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "c9fc410a62de20205f9bf113116bcb91078b5bda8ae2d23ddba9571dcdd20b2b"
+                },
+                {
+                  "id": "practice-n4-minna-24-speaking",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "93e97a922d810046826a82227ca31ae7c17e3907a33bbaf0e375a61e5d8512e7"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n4-minna-24-transfer",
+      "title": "Отложенное письмо · Кто кому помог и кто получил подарок",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n4-minna-24-transfer-v1",
+          "locator": "knowledge/recovery-n4-minna-24-transfer.json",
+          "sha256": "db3de81eac6cee95e0aa1f38b2170c2a9bcfd9e1d6ac033c887f99bb4e6f100f",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "Отложенное письмо · Кто кому помог и кто получил подарок",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-transfer-n4-minna-24",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/0/exercise"
+                  },
+                  "sha256": "4eda973e3b1f45e151623fc08e140e65266e08718bbb79d6fc52e93174e88aa8"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-lesson-readings-24-grammar",
+      "title": "Чтения примеров I/2 24 · Грамматика",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "lesson-readings-24-grammar-v1",
+          "locator": "knowledge/lesson-readings-24-grammar.json",
+          "sha256": "c1301efd62eeb9fc1eefc246d4d1a600ef455568aa7ba07ba6359b3a6cb3636e",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": false,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "pronunciation",
+              "title": "Чтения примеров I/2 24 · Грамматика",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "lines",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/lines"
+                  },
+                  "sha256": "5bb25aa40fc4e2a48d91db6cb7effe26b60206984ac6c24d6e9c57167ce85264"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-lesson-readings-24-reading",
+      "title": "Чтения примеров I/2 24 · Чтение",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "lesson-readings-24-reading-v1",
+          "locator": "knowledge/lesson-readings-24-reading.json",
+          "sha256": "a4d9615dae4b7c408f6553f84c7eba203e3af63e21baafcb1fc4c70d25dc7722",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": false,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "pronunciation",
+              "title": "Чтения примеров I/2 24 · Чтение",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "lines",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/lines"
+                  },
+                  "sha256": "f216b8ddc254e7a7a57fd74a15192707d502ecb558d4c3c93df787eb68279e33"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-lesson-readings-24-writing",
+      "title": "Чтения примеров I/2 24 · Письмо",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "lesson-readings-24-writing-v1",
+          "locator": "knowledge/lesson-readings-24-writing.json",
+          "sha256": "31f22712067e302eaef732bf93dbbb63f08083cfbcd064ad3696ac1b9761da27",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": false,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "pronunciation",
+              "title": "Чтения примеров I/2 24 · Письмо",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "lines",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/lines"
+                  },
+                  "sha256": "54ad6213044dc228a7db1c65bbee0857bb44fc89aa1d41fe9af49adb40b35ff3"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-lesson-readings-24-listening",
+      "title": "Чтения примеров I/2 24 · Аудирование",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "lesson-readings-24-listening-v1",
+          "locator": "knowledge/lesson-readings-24-listening.json",
+          "sha256": "3aa2197c12994c9366652cd99e842a5aecdf508d907140c96f061920bf3be30e",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": false,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "pronunciation",
+              "title": "Чтения примеров I/2 24 · Аудирование",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "lines",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/lines"
+                  },
+                  "sha256": "a38346ecba81c35b277008ef36993b9d66f3182c7546934205350af549adc0b4"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-lesson-readings-24-speaking",
+      "title": "Чтения примеров I/2 24 · Говорение",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "lesson-readings-24-speaking-v1",
+          "locator": "knowledge/lesson-readings-24-speaking.json",
+          "sha256": "8e7c809113e29a917f15c9c134b8a7a9d99f8bc8b1d2e70c1317019e003fdfd4",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": false,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "pronunciation",
+              "title": "Чтения примеров I/2 24 · Говорение",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "lines",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/lines"
+                  },
+                  "sha256": "e1860e0e767e0be1389f0bd1ff5dde33b45aecc6b053f960d10d99e3303edb7d"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-minna-24-words",
+      "title": "Слова и кандзи I/2 24 · Кто кому помог и кто получил подарок",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "minna-24-words-v1",
+          "locator": "knowledge/minna-24-words.json",
+          "sha256": "c65b5eae87b2ee5f60d2ace152609c0b85c0950a8b6bbfeba1a68e90b1a8c536",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": false,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "pronunciation",
+              "title": "Слова и кандзи I/2 24 · Кто кому помог и кто получил подарок",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "cards",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/cards"
+                  },
+                  "sha256": "7bcfa4440ecfb9af9146bd9ffb7bb8773afa2ad68bc817066de0e7b5a0949059"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n4-minna-25-grammar",
+      "title": "Грамматика · Как меняется план при условии",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n4-minna-25-grammar-v1",
+          "locator": "knowledge/recovery-n4-minna-25-grammar.json",
+          "sha256": "6a6aedf95b718e7090179d8296b266de6a59649bc8460d6cccdfd83b8d9e16b1",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "Грамматика · Как меняется план при условии",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-n4-minna-25-grammar-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "9dc007272c5a3bfc602899d040ed8d9dec0a871799edf8ca685bc5940e26d92a"
+                },
+                {
+                  "id": "recovery-n4-minna-25-grammar-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "4a3ac60f206ccbe239736c1afbf29649351acc60b2347d96157da3f5cb197519"
+                },
+                {
+                  "id": "recovery-n4-minna-25-grammar-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "5fdd61be6c4f8720a2325dbf650d4cd873ce0fc18484f94da92b776967bc44e1"
+                },
+                {
+                  "id": "recovery-n4-minna-25-grammar-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "0715eeac75de47327c00a5c400db27e9f864a24cd4e82c1eaf901abf3ad5be46"
+                },
+                {
+                  "id": "practice-n4-minna-25-grammar",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "716f48853f674207b4059358527cbeec1d4189210604d58e5ecb9d2085c26f0a"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n4-minna-25-reading",
+      "title": "Чтение · Как меняется план при условии",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n4-minna-25-reading-v1",
+          "locator": "knowledge/recovery-n4-minna-25-reading.json",
+          "sha256": "7de1a77dfd26f0b588f46d2b5619f6ecee6d81d441801e9040004eee27048d20",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "Чтение · Как меняется план при условии",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-n4-minna-25-reading-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "507b3c3838e3716271bc13f8c33517515dc6c75b59f78383b1a2e805fa6216ab"
+                },
+                {
+                  "id": "recovery-n4-minna-25-reading-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "38c822b05c49286475c5c4e74d0669ca8098e1130799316c08d3dab1d48caada"
+                },
+                {
+                  "id": "recovery-n4-minna-25-reading-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "7b10f08b27d62ed5c21fc28b0790bbf41ef1efe13e45d91fa6248b4a3043585b"
+                },
+                {
+                  "id": "recovery-n4-minna-25-reading-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "509da98530ed5a55cd1e386d9cc211cd8e27d12c889d31ef2b29718f09a7e530"
+                },
+                {
+                  "id": "practice-n4-minna-25-reading",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "1625ec9bc4c5241e2fb5e1545db00fa3e72a95afaca42efa82a944c5d445bbf0"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n4-minna-25-writing",
+      "title": "Письмо · Как меняется план при условии",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n4-minna-25-writing-v1",
+          "locator": "knowledge/recovery-n4-minna-25-writing.json",
+          "sha256": "635b7a417451bb02417e09ae1c44b2bae79668f542b5162e333f0ec3e7defe9e",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "Письмо · Как меняется план при условии",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-n4-minna-25-writing-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "dff78a2ba50abbc629a3685473872c8bfb86f83288098a8d2b3b6374adbd41c0"
+                },
+                {
+                  "id": "recovery-n4-minna-25-writing-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "f2e4975b2f0bbd4e3db1c1585c429561cac47d2d12668726c50d5ace7f96bcd5"
+                },
+                {
+                  "id": "recovery-n4-minna-25-writing-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "598077c48619eda845a6dbe69742403f360cb23b0db79cabb2d4b1fabb896181"
+                },
+                {
+                  "id": "recovery-n4-minna-25-writing-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "7058416214bd9e0fce370880bcc737ab8d91598dc4544e246ef4ad35e61790bd"
+                },
+                {
+                  "id": "practice-n4-minna-25-writing",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "42223b338655909ced80b84e9da03a8d291522e81c16d71d0c698fb7a641462c"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n4-minna-25-listening",
+      "title": "Аудирование · Как меняется план при условии",
+      "owner": "Проект NihongoAI, синтез VOICEVOX Nemo",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n4-minna-25-listening-v1",
+          "locator": "knowledge/recovery-n4-minna-25-listening.json",
+          "sha256": "0056e287c5c5becb3a2a44f86444e4c3c89a39482f3eebccac527b323c2cac0a",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские задания NihongoAI. Озвучка VOICEVOX Nemo 0.26.0, стиль 10005, для прослушивания с указанием авторства. https://voicevox.hiroshiba.jp/nemo/term/",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "Аудирование · Как меняется план при условии",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "listen-minna-25-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "d5306535f40c785fb451ee20644cf74098004c39323e3abf7d6b758aeb9632c6"
+                },
+                {
+                  "id": "listen-minna-25-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "1e908c7d0c39ca8ebb9f36100634323e778c3877744cd35a933c91ac305e86f8"
+                },
+                {
+                  "id": "listen-minna-25-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "1d3d65989da2f421b927d8d464837e706c6611bdf301b386a747d93764134b47"
+                },
+                {
+                  "id": "listen-minna-25-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "9e0b761ea8b0a520aa92c703bcba0bb49048f71ae5e69901d99229be603d8372"
+                },
+                {
+                  "id": "practice-n4-minna-25-listening",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "b26c3e5570bedd4cbea07b8a7747529fd99332c7a0374b780a71e9c82f1401b1"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n4-minna-25-speaking",
+      "title": "Говорение · Как меняется план при условии",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n4-minna-25-speaking-v1",
+          "locator": "knowledge/recovery-n4-minna-25-speaking.json",
+          "sha256": "97572836ec9c2892adb3d261305f8e6918272f9441b9c548afa50d95924f214c",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "Говорение · Как меняется план при условии",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "speak-minna-25-battery",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "71de02d85c4370ee0b242f3864ab664b63d7263528cab7486f9d68b526f303f3"
+                },
+                {
+                  "id": "speak-minna-25-warm-room",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "074913ffa4bbabd312dbd5e89dbb2d0b21477d175356ea2ffd0362777a96517a"
+                },
+                {
+                  "id": "speak-minna-25-thursday",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "db2db04f61580de4729c1c5f29b97aa56eeb388704065b5de7a836a028696957"
+                },
+                {
+                  "id": "speak-minna-25-map",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "7f7f84ffe1e3850e9b91a417d934bfef5b2afc627c0dc51c37ad77db62fea9ac"
+                },
+                {
+                  "id": "practice-n4-minna-25-speaking",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "b23437e427905742633f5074372988d729d7782b408193a672d5eb06956f2620"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n4-minna-25-transfer",
+      "title": "Отложенное письмо · Как меняется план при условии",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n4-minna-25-transfer-v1",
+          "locator": "knowledge/recovery-n4-minna-25-transfer.json",
+          "sha256": "8a7705f0afd43d9110265af436282ba3f7eceda12e2833778941e7290ef4deeb",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "Отложенное письмо · Как меняется план при условии",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-transfer-n4-minna-25",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/0/exercise"
+                  },
+                  "sha256": "93a1e41b6241b2a5a78c126e5f5f1b3710d0b0cec191779974824d8aacd62a8a"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-lesson-readings-25-grammar",
+      "title": "Чтения примеров I/2 25 · Грамматика",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "lesson-readings-25-grammar-v1",
+          "locator": "knowledge/lesson-readings-25-grammar.json",
+          "sha256": "3cf18ac8f464e45ade2c2d60ba90b88a75b11ac8154163626595f490a2ea7a4d",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": false,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "pronunciation",
+              "title": "Чтения примеров I/2 25 · Грамматика",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "lines",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/lines"
+                  },
+                  "sha256": "16e5ccede4756bed6feef31ee73741e6d6be3755d74c0b53dc202e710f36634c"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-lesson-readings-25-reading",
+      "title": "Чтения примеров I/2 25 · Чтение",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "lesson-readings-25-reading-v1",
+          "locator": "knowledge/lesson-readings-25-reading.json",
+          "sha256": "31bc913e37aabd59a125e26ba19cb7f7fabf3d5788bdb3be79b865aecdd7d9ab",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": false,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "pronunciation",
+              "title": "Чтения примеров I/2 25 · Чтение",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "lines",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/lines"
+                  },
+                  "sha256": "324359093074becc082023f8b69790d6e18701fe659d051bc266734554a28b5d"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-lesson-readings-25-writing",
+      "title": "Чтения примеров I/2 25 · Письмо",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "lesson-readings-25-writing-v1",
+          "locator": "knowledge/lesson-readings-25-writing.json",
+          "sha256": "7ad2dd5dbbbe4c34b558df8dec47940ce25f46cbed18cf9e922e85cfab730dd4",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": false,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "pronunciation",
+              "title": "Чтения примеров I/2 25 · Письмо",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "lines",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/lines"
+                  },
+                  "sha256": "09d1ba7f95f1e7e1667b8940e274a97bffac1f77c8b56e055401600b61a6764a"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-lesson-readings-25-listening",
+      "title": "Чтения примеров I/2 25 · Аудирование",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "lesson-readings-25-listening-v1",
+          "locator": "knowledge/lesson-readings-25-listening.json",
+          "sha256": "5cf5cb76ec5bf54201bfd28bfaefa5db0b238f2cd4214b4e33f8f958e4dd36c5",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": false,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "pronunciation",
+              "title": "Чтения примеров I/2 25 · Аудирование",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "lines",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/lines"
+                  },
+                  "sha256": "87d769388a1a16000636f1b5698e4f864f4c6eb471ea39cbf0dbb29638abc053"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-lesson-readings-25-speaking",
+      "title": "Чтения примеров I/2 25 · Говорение",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "lesson-readings-25-speaking-v1",
+          "locator": "knowledge/lesson-readings-25-speaking.json",
+          "sha256": "a763267d3fe3406d0ad51a2e7cad7418be74a51ccce71f1190ef8185ed77f388",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": false,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "pronunciation",
+              "title": "Чтения примеров I/2 25 · Говорение",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "lines",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/lines"
+                  },
+                  "sha256": "976d2c3820e81d391dd3345f85ff6b2fa4ba5b3248bef41c8dd14e679f43894f"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-minna-25-words",
+      "title": "Слова и кандзи I/2 25 · Как меняется план при условии",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "minna-25-words-v1",
+          "locator": "knowledge/minna-25-words.json",
+          "sha256": "24b33c424dca6f420a79c9a06ed9bda0138082703e7a2458c080a6d0bb43686a",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": false,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "pronunciation",
+              "title": "Слова и кандзи I/2 25 · Как меняется план при условии",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "cards",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/cards"
+                  },
+                  "sha256": "18308a8553733ee7a5a2e85be5c5f9c9c20f4c04dc8903d4b487837dc557e91d"
                 }
               ]
             }

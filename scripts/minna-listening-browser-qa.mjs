@@ -152,7 +152,7 @@ async function start(page, scope, title) {
   await layout(page, control, 320);
   const { view, sent } = await act(page, scope, 'start', control);
   assert.deepEqual([sent.topicId, sent.level, sent.skillId], [scope.topicId, scope.level, 'listening']);
-  assert.equal(view.version, 'recovery-v37');
+  assert.equal(view.version, 'recovery-v38');
   if (scope.firstId) assert.equal(view.question.id, scope.firstId);
   return view;
 }
@@ -209,6 +209,43 @@ async function assertFeedback(page, key) {
   assert.equal(await transcript(page).innerText(), key.audio.transcript);
 }
 
+async function checkLessonRecordings(page) {
+  const clips = [];
+  for (const lesson of [23, 24, 25]) {
+    const file = 'recovery-n4-minna-' + lesson + '-listening.json';
+    const { questions, blocks } = JSON.parse(await readFile(join(root, 'knowledge', file), 'utf8'));
+    const items = [...questions, ...blocks.map(block => block.exercise)];
+    assert.equal(items.length, 5);
+    for (const { audio } of items) clips.push({ file: audio.file, durationMs: audio.durationMs, sha256: audio.sha256 });
+  }
+  assert.equal(new Set(clips.map(clip => clip.file)).size, clips.length);
+  const results = await page.evaluate(async files => {
+    const decoder = new OfflineAudioContext(1, 1, 24000);
+    const decoded = [];
+    for (const file of files) {
+      const response = await fetch('/audio/' + file);
+      if (!response.ok) throw Error(file + ' HTTP ' + response.status);
+      const bytes = await response.arrayBuffer();
+      const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+      const buffer = await decoder.decodeAudioData(bytes);
+      decoded.push({
+        sha256: Array.from(hash, b => b.toString(16).padStart(2, '0')).join(''),
+        durationMs: Math.round(buffer.duration * 1000),
+        audible: buffer.getChannelData(0).some(sample => Math.abs(sample) > 0.01),
+      });
+    }
+    return decoded;
+  }, clips.map(clip => clip.file));
+  for (const [index, clip] of clips.entries()) {
+    const result = results[index];
+    assert.equal(result.sha256, clip.sha256, clip.file);
+    assert.ok(result.audible, clip.file);
+    // The browser trims the MP3 encoder's padding.
+    assert.ok(Math.abs(result.durationMs - clip.durationMs) < 150, clip.file);
+  }
+  console.log('Minna 23–25, Chrome декодировал 15 записей с проверкой длительности и SHA-256.');
+}
+
 async function finishFirstRun(page, scope, answered) {
   let view = answered;
   for (let index = 0; index < answered.progress.limit; index++) {
@@ -263,7 +300,7 @@ async function failAudioAndOpenReading(page, scope, view, reading) {
 try {
   if (!shared) execFileSync(process.execPath, [join(root, 'scripts', 'build.mjs'), build], { stdio: 'inherit' });
   const { recoveryBank, recoveryPractice } = loadLearningContent(build);
-  assert.equal(recoveryBank.version, 'recovery-v37', 'Сценарий приёмки активного банка Minna v37');
+  assert.equal(recoveryBank.version, 'recovery-v38', 'Сценарий приёмки активного банка Minna v38');
   const n5Topic = recoveryBank.topics.get(n5.topicId);
   const n4Topic = recoveryBank.topics.get(n4.topicId);
   const reading = recoveryPractice.byTopicSkill.get(recoveryPracticeKey(n4.topicId, 'reading'));
@@ -304,6 +341,7 @@ try {
   const restored = await api(checkPath(n4));
   assert.deepEqual(position(restored), position(upperAnswered));
   assert.deepEqual(restored.feedback, upperAnswered.feedback);
+  await checkLessonRecordings(desktop);
   assert.deepEqual(await api('progress/export'), recorded);
   assert.deepEqual(errors, []);
   console.log('N4, 320 → 1440 px: отказ точного MP3, чтение той же темы без зачёта, возврат к слуху и сохранённый разбор на ПК.');
