@@ -1,0 +1,662 @@
+{
+  "version": "presence-start-v1",
+  "items": [
+    {
+      "id": "presence-intro-01",
+      "section": "intro",
+      "skillId": "grammar",
+      "focus": "living",
+      "kind": "choice",
+      "prompt": "Кто есть на площадке?",
+      "ja": "グラウンドに子どもがいます。先生はいません。",
+      "options": [
+        "Дети",
+        "Преподаватель",
+        "Преподаватель и дети"
+      ],
+      "answers": [
+        "Дети"
+      ],
+      "explanation": "子どもがいます сообщает о детях. 先生はいません означает, что преподавателя нет."
+    },
+    {
+      "id": "presence-intro-02",
+      "section": "intro",
+      "skillId": "grammar",
+      "focus": "living",
+      "kind": "choice",
+      "prompt": "Какое животное есть во дворе?",
+      "ja": "庭にうさぎがいます。ねこはいません。",
+      "options": [
+        "Кошка",
+        "Кролик",
+        "Кошка и кролик"
+      ],
+      "answers": [
+        "Кролик"
+      ],
+      "explanation": "うさぎ — кролик. います подтверждает присутствие, いません его отрицает."
+    },
+    {
+      "id": "presence-intro-03",
+      "section": "intro",
+      "skillId": "grammar",
+      "focus": "object",
+      "kind": "choice",
+      "prompt": "Что есть в комнате отдыха?",
+      "ja": "休憩室にソファがあります。テレビはありません。",
+      "options": [
+        "Диван и телевизор",
+        "Только телевизор",
+        "Только диван"
+      ],
+      "answers": [
+        "Только диван"
+      ],
+      "explanation": "Для вещи используют あります. ソファ есть, а телевизора нет."
+    },
+    {
+      "id": "presence-intro-04",
+      "section": "intro",
+      "skillId": "grammar",
+      "focus": "object",
+      "kind": "choice",
+      "prompt": "Что есть на улице?",
+      "ja": "通りにパン屋があります。コンビニはありません。",
+      "options": [
+        "Булочная",
+        "Круглосуточный магазин",
+        "Оба магазина"
+      ],
+      "answers": [
+        "Булочная"
+      ],
+      "explanation": "パン屋 — булочная. あります сообщает о месте или вещи, а ありません — об отсутствии."
+    },
+    {
+      "id": "presence-intro-05",
+      "section": "intro",
+      "skillId": "grammar",
+      "focus": "location",
+      "kind": "choice",
+      "prompt": "Где находится стойка?",
+      "ja": "受付は階段の右にあります。",
+      "options": [
+        "Слева от лестницы",
+        "Под лестницей",
+        "Справа от лестницы"
+      ],
+      "answers": [
+        "Справа от лестницы"
+      ],
+      "explanation": "階段 — лестница, の右 — справа от неё."
+    },
+    {
+      "id": "presence-intro-06",
+      "section": "intro",
+      "skillId": "grammar",
+      "focus": "location",
+      "kind": "choice",
+      "prompt": "Где находится Нана?",
+      "ja": "ななさんはピアノの前にいます。",
+      "options": [
+        "Перед пианино",
+        "За пианино",
+        "Справа от пианино"
+      ],
+      "answers": [
+        "Перед пианино"
+      ],
+      "explanation": "ピアノの前 означает «перед пианино». Предложение говорит, где находится Нана."
+    },
+    {
+      "id": "presence-grammar-01",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "living",
+      "kind": "choice",
+      "prompt": "Ты впервые говоришь, что в аудитории есть студент. Выбери форму.",
+      "ja": "教室に学生が＿＿。",
+      "options": [
+        "あります",
+        "います",
+        "ありません"
+      ],
+      "answers": [
+        "います"
+      ],
+      "explanation": "学生 — человек, поэтому подходит います."
+    },
+    {
+      "id": "presence-grammar-02",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "living",
+      "kind": "input",
+      "prompt": "В коридоре есть человек. Впиши только вежливый глагол присутствия.",
+      "ja": "廊下に人が＿＿。",
+      "answers": [
+        "います",
+        "居ます"
+      ],
+      "explanation": "О человеке говорят います. Обычная запись этой конструкции — каной."
+    },
+    {
+      "id": "presence-grammar-03",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "living",
+      "kind": "input",
+      "prompt": "Впиши частицу места присутствия. В холле есть волонтёр.",
+      "ja": "ロビー＿＿ボランティアがいます。",
+      "answers": [
+        "に"
+      ],
+      "explanation": "ロビーに — «в холле». При います место отмечают に."
+    },
+    {
+      "id": "presence-grammar-04",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "living",
+      "kind": "choice",
+      "prompt": "Ямада уже упомянут. Выбери частицу, чтобы сделать его темой и сообщить, где он.",
+      "ja": "山田さん＿＿食堂にいます。",
+      "options": [
+        "が",
+        "を",
+        "は"
+      ],
+      "answers": [
+        "は"
+      ],
+      "explanation": "は обозначает тему 山田さん. Новая информация — 食堂に, «в столовой»."
+    },
+    {
+      "id": "presence-grammar-05",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "living",
+      "kind": "input",
+      "prompt": "В комнате ни одного взрослого. Впиши отрицание います.",
+      "ja": "部屋に大人が＿＿。",
+      "answers": [
+        "いません",
+        "居ません"
+      ],
+      "explanation": "Вежливое отрицание от います — いません."
+    },
+    {
+      "id": "presence-grammar-06",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "living",
+      "kind": "choice",
+      "prompt": "В каком ответе местом присутствия бабушки обозначена кухня?",
+      "ja": "",
+      "options": [
+        "台所で母が料理します。",
+        "台所に祖母がいます。",
+        "台所に冷蔵庫があります。"
+      ],
+      "answers": [
+        "台所に祖母がいます。"
+      ],
+      "explanation": "В 台所に祖母がいます частица に отмечает место, а 祖母 — бабушка говорящего. 台所で обозначает место действия."
+    },
+    {
+      "id": "presence-grammar-07",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "object",
+      "kind": "choice",
+      "prompt": "Скажи, что в здании есть лифт. Выбери глагол.",
+      "ja": "このビルにエレベーターが＿＿。",
+      "options": [
+        "います",
+        "あります",
+        "いません"
+      ],
+      "answers": [
+        "あります"
+      ],
+      "explanation": "Лифт — вещь, его наличие выражают с あります."
+    },
+    {
+      "id": "presence-grammar-08",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "object",
+      "kind": "input",
+      "prompt": "Впиши глагол наличия для неподвижного предмета. В зале есть сцена.",
+      "ja": "ホールにステージが＿＿。",
+      "answers": [
+        "あります",
+        "有ります"
+      ],
+      "explanation": "О наличии сцены говорят あります."
+    },
+    {
+      "id": "presence-grammar-09",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "object",
+      "kind": "input",
+      "prompt": "Впиши частицу, обозначающую место при あります. В мастерской есть радио.",
+      "ja": "工房＿＿ラジオがあります。",
+      "answers": [
+        "に"
+      ],
+      "explanation": "工房に показывает, где находится радиоприёмник."
+    },
+    {
+      "id": "presence-grammar-10",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "object",
+      "kind": "choice",
+      "prompt": "О доске уже говорили. Выбери частицу, чтобы сделать доску темой высказывания.",
+      "ja": "黒板＿＿二階にあります。",
+      "options": [
+        "を",
+        "は",
+        "が"
+      ],
+      "answers": [
+        "は"
+      ],
+      "explanation": "С は сообщают, где находится известная доска."
+    },
+    {
+      "id": "presence-grammar-11",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "object",
+      "kind": "input",
+      "prompt": "В аудитории нет кондиционера. Впиши только отрицание あります.",
+      "ja": "教室にエアコンが＿＿。",
+      "answers": [
+        "ありません",
+        "有りません"
+      ],
+      "explanation": "ありません — отрицательная форма для неживого предмета."
+    },
+    {
+      "id": "presence-grammar-12",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "object",
+      "kind": "choice",
+      "prompt": "Как сказать «На площади есть клён»? «Клён» — もみじの木.",
+      "ja": "広場にもみじの木が＿＿。",
+      "options": [
+        "います",
+        "ありません",
+        "あります"
+      ],
+      "answers": [
+        "あります"
+      ],
+      "explanation": "С неподвижным деревом употребляют あります. います используют для людей и животных."
+    },
+    {
+      "id": "presence-grammar-13",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "location",
+      "kind": "choice",
+      "prompt": "Скажи, что кофейня справа от книжной лавки.",
+      "ja": "喫茶店は本屋の＿＿にあります。",
+      "options": [
+        "左",
+        "中",
+        "右"
+      ],
+      "answers": [
+        "右"
+      ],
+      "explanation": "本屋の右 означает «справа от книжной лавки»."
+    },
+    {
+      "id": "presence-grammar-14",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "location",
+      "kind": "input",
+      "prompt": "Впиши частицу между 洗面所 и 前, чтобы передать «перед умывальной».",
+      "ja": "洗面所＿＿前にタオルがあります。",
+      "answers": [
+        "の"
+      ],
+      "explanation": "の связывает ориентир 洗面所 и сторону 前."
+    },
+    {
+      "id": "presence-grammar-15",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "location",
+      "kind": "input",
+      "prompt": "Впиши только «внутри» после バッグの.",
+      "ja": "手帳はバッグの＿＿にあります。",
+      "answers": [
+        "中",
+        "なか"
+      ],
+      "explanation": "バッグの中 — внутри сумки."
+    },
+    {
+      "id": "presence-grammar-16",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "location",
+      "kind": "choice",
+      "prompt": "Кошка находится между диваном и столом. Как указать место?",
+      "ja": "ねこはソファとテーブルの＿＿にいます。",
+      "options": [
+        "隣",
+        "間",
+        "後ろ"
+      ],
+      "answers": [
+        "間"
+      ],
+      "explanation": "A と B の間 — «между А и Б»."
+    },
+    {
+      "id": "presence-grammar-17",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "location",
+      "kind": "input",
+      "prompt": "Напиши по-японски только «позади» как слово для положения после の. Грузовик сзади спортзала.",
+      "ja": "トラックは体育館の＿＿にあります。",
+      "answers": [
+        "後ろ",
+        "うしろ"
+      ],
+      "explanation": "体育館の後ろ — за спортивным залом."
+    },
+    {
+      "id": "presence-grammar-18",
+      "section": "grammar",
+      "skillId": "grammar",
+      "focus": "location",
+      "kind": "choice",
+      "prompt": "Одни часы внутри коробки, другие снаружи здания. Выбери реплику, в которой указаны оба места.",
+      "ja": "",
+      "options": [
+        "時計は箱の外にあります。別の時計は建物の外にあります。",
+        "時計は箱の中にあります。別の時計は建物の中にあります。",
+        "時計は箱の中にあります。別の時計は建物の外にあります。"
+      ],
+      "answers": [
+        "時計は箱の中にあります。別の時計は建物の外にあります。"
+      ],
+      "explanation": "箱の中 — внутри коробки. 建物の外 — снаружи здания."
+    },
+    {
+      "id": "presence-vocabulary-01",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "living",
+      "kind": "choice",
+      "prompt": "Какое слово обозначает человека, которого можно назвать с います?",
+      "ja": "",
+      "options": [
+        "鏡",
+        "お客さん",
+        "黒板"
+      ],
+      "answers": [
+        "お客さん"
+      ],
+      "explanation": "お客さん означает «гость» или «клиент». Это человек."
+    },
+    {
+      "id": "presence-vocabulary-02",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "living",
+      "kind": "input",
+      "prompt": "Введи по-японски только «старший брат говорящего».",
+      "ja": "",
+      "answers": [
+        "兄",
+        "あに"
+      ],
+      "explanation": "О своём старшем брате говорят 兄（あに）."
+    },
+    {
+      "id": "presence-vocabulary-03",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "living",
+      "kind": "choice",
+      "prompt": "Кого обозначает こいぬ в объявлении о пропаже?",
+      "ja": "",
+      "options": [
+        "Котёнка",
+        "Щенка",
+        "Кролика"
+      ],
+      "answers": [
+        "Щенка"
+      ],
+      "explanation": "こいぬ — щенок. Для его наличия употребляют います."
+    },
+    {
+      "id": "presence-vocabulary-04",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "living",
+      "kind": "input",
+      "prompt": "Напиши только слово «птица» по-японски. Оно понадобится для сообщения, кто есть на крыше.",
+      "ja": "",
+      "answers": [
+        "鳥",
+        "とり"
+      ],
+      "explanation": "鳥 читается とり."
+    },
+    {
+      "id": "presence-vocabulary-05",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "living",
+      "kind": "choice",
+      "prompt": "В фразе 交番におまわりさんがいます。 кто находится в полицейском пункте?",
+      "ja": "",
+      "options": [
+        "Полицейский",
+        "Посетитель",
+        "Водитель"
+      ],
+      "answers": [
+        "Полицейский"
+      ],
+      "explanation": "おまわりさん — полицейский. Его присутствие выражено с います."
+    },
+    {
+      "id": "presence-vocabulary-06",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "object",
+      "kind": "choice",
+      "prompt": "Что есть на карте там, где подписано 橋?",
+      "ja": "",
+      "options": [
+        "Туннель",
+        "Мост",
+        "Сад"
+      ],
+      "answers": [
+        "Мост"
+      ],
+      "explanation": "橋 читается はし и означает «мост»."
+    },
+    {
+      "id": "presence-vocabulary-07",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "object",
+      "kind": "input",
+      "prompt": "Введи по-японски только «почтовый ящик» для писем на улице. Используй распространённое заимствование.",
+      "ja": "",
+      "answers": [
+        "ポスト"
+      ],
+      "explanation": "Уличный почтовый ящик обычно обозначают ポスト."
+    },
+    {
+      "id": "presence-vocabulary-08",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "object",
+      "kind": "choice",
+      "prompt": "О каком объекте речь в фразе 食堂に自動販売機があります。?",
+      "ja": "",
+      "options": [
+        "Доска объявлений",
+        "Торговый автомат",
+        "Кухонный стол"
+      ],
+      "answers": [
+        "Торговый автомат"
+      ],
+      "explanation": "自動販売機 — торговый автомат. Для него подходит あります."
+    },
+    {
+      "id": "presence-vocabulary-09",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "object",
+      "kind": "input",
+      "prompt": "Введи только «вход» по-японски.",
+      "ja": "",
+      "answers": [
+        "入口",
+        "入り口",
+        "いりぐち"
+      ],
+      "explanation": "入口 и 入り口 — обычные записи слова いりぐち."
+    },
+    {
+      "id": "presence-vocabulary-10",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "object",
+      "kind": "choice",
+      "prompt": "Какое слово означает «полка»?",
+      "ja": "",
+      "options": [
+        "庭",
+        "壁",
+        "棚"
+      ],
+      "answers": [
+        "棚"
+      ],
+      "explanation": "棚 читается たな. На полке могут находиться вещи."
+    },
+    {
+      "id": "presence-vocabulary-11",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "object",
+      "kind": "choice",
+      "prompt": "Какой объект обозначен надписью «駐車場があります»?",
+      "ja": "",
+      "options": [
+        "Стоянка",
+        "Больница",
+        "Остановка"
+      ],
+      "answers": [
+        "Стоянка"
+      ],
+      "explanation": "駐車場 читается ちゅうしゃじょう и означает стоянку."
+    },
+    {
+      "id": "presence-vocabulary-12",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "location",
+      "kind": "choice",
+      "prompt": "Куда указывает надпись 自販機の横?",
+      "ja": "",
+      "options": [
+        "В сторону к автомату, сбоку от него",
+        "Внутрь автомата",
+        "Под автомат"
+      ],
+      "answers": [
+        "В сторону к автомату, сбоку от него"
+      ],
+      "explanation": "横（よこ） означает расположение сбоку."
+    },
+    {
+      "id": "presence-vocabulary-13",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "location",
+      "kind": "input",
+      "prompt": "Напиши только слово «слева» для фразы 玄関の＿＿.",
+      "ja": "",
+      "answers": [
+        "左",
+        "ひだり"
+      ],
+      "explanation": "左 читается ひだり."
+    },
+    {
+      "id": "presence-vocabulary-14",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "location",
+      "kind": "choice",
+      "prompt": "Как соотносятся полка и книга во фразе «本は棚の上にあります»?",
+      "ja": "",
+      "options": [
+        "Книга лежит на полке.",
+        "Полка над книгой.",
+        "Книга под полкой."
+      ],
+      "answers": [
+        "Книга лежит на полке."
+      ],
+      "explanation": "棚の上 — на полке. に связывает это место с книгой."
+    },
+    {
+      "id": "presence-vocabulary-15",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "location",
+      "kind": "input",
+      "prompt": "Введи только «снаружи» для фразы 建物の＿＿.",
+      "ja": "",
+      "answers": [
+        "外",
+        "そと"
+      ],
+      "explanation": "建物の外 означает «снаружи здания»."
+    },
+    {
+      "id": "presence-vocabulary-16",
+      "section": "vocabulary",
+      "skillId": "vocabulary",
+      "focus": "location",
+      "kind": "choice",
+      "prompt": "Что значит 病院の近く?",
+      "ja": "",
+      "options": [
+        "Сразу справа от больницы",
+        "Возле больницы",
+        "В здании больницы"
+      ],
+      "answers": [
+        "Возле больницы"
+      ],
+      "explanation": "近く（ちかく） означает «поблизости», сторону это слово не задаёт."
+    }
+  ]
+}
