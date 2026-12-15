@@ -73,6 +73,8 @@ export function preparationOrigin(value, acceptsBlock, budget, practicePage) {
   if (practiceTopicByPage(practicePage) && path === '#/' + practicePage) {
     const params = new URLSearchParams(query);
     const source = { ...(budget ?? readSenseiBudget(params, 'session')), step: undefined };
+    const mode = params.get('course');
+    if (!params.has('origin') && ['final', 'final-text'].includes(mode)) return courseFinalHref(practicePage, mode, source);
     const courseHref = deepPracticeCourseOrigin(practicePage, params.get('origin'), acceptsBlock, source);
     return deepPracticeHref(practicePage, courseHref, source);
   }
@@ -99,6 +101,11 @@ export function deepPracticeCourseOrigin(page, value, acceptsBlock, budget) {
 function deepPracticeHref(page, courseHref, budget) {
   const href = '#/' + page + (courseHref ? '?' + new URLSearchParams({ origin: courseHref }) : '');
   return budget ? withSenseiBudget(href, { ...budget, step: undefined }) : href;
+}
+
+function courseFinalHref(page, mode, budget) {
+  const href = '#/' + page + '?' + new URLSearchParams({ course: mode });
+  return budget ? withSenseiBudget(href, budget) : href;
 }
 
 export function practiceFromCourseHref(page, source, budget) {
@@ -128,6 +135,8 @@ export function practiceResumeHref(page, saved, acceptsBlock, budget) {
     selected.remaining = Math.min(selected.remaining, stored.remaining);
   }
   if (selected?.run) selected.remaining = Math.min(selected.remaining, selected.start);
+  const mode = params.get('course');
+  if (!params.has('origin') && ['final', 'final-text'].includes(mode)) return courseFinalHref(page, mode, selected);
   const origin = deepPracticeCourseOrigin(page, params.get('origin'), acceptsBlock, selected ?? { duration: null, remaining: null });
   return deepPracticeHref(page, origin, selected);
 }
@@ -221,6 +230,16 @@ export function studyStep(step, course, budget) {
     if (limited) params.set(key, limit);
     if (kind === 'cards' && step.dueOnly) params.set('due', '1');
     return link(path + (params.size ? '?' + params : ''), label);
+  }
+  if (kind === 'course-final' && action === 'course' && !step.selected) {
+    const topic = practiceTopicByPage(practice?.page);
+    if (!topic || topic.topicId !== topicId || topic.level !== level ||
+        !Object.hasOwn(deepPracticeActions, practice.phase) || !deepPracticeActions[practice.phase].includes(practice.action) ||
+        practice.testing && practice.action !== 'resume') return null;
+    const mode = step.textOnly === true ? 'final-text' : 'final';
+    const href = courseFinalHref(topic.page, mode, budget);
+    const label = practice.testing ? 'Продолжить итоговую проверку' : deepPracticeLabels[practice.action];
+    return { href, label, practicePage: topic.page, courseFinal: true };
   }
   if (kind === 'recovery-practice' && idPattern.test(blockId ?? '')) {
     const path = '#/recovery-practice/' + blockId;
@@ -360,8 +379,9 @@ export function mountSenseiSession(root, { profileId, budget, request, escape, c
         step: crypto.randomUUID(), cost: first.minutes, item }) : null;
       const nextHref = action?.href;
       const returnBudget = { ...budget, duration, remaining: minutes, step: undefined };
-      const deferredCourseAction = nextRecovery && nextRecovery.topicId !== action?.preparationTopicId &&
-        !(action?.practicePage && nextRecovery.blockId === first.blockId)
+      const repeated = action?.courseFinal ? nextRecovery?.kind === 'course-final' && nextRecovery.topicId === first.topicId :
+        action?.practicePage && nextRecovery?.blockId === first.blockId;
+      const deferredCourseAction = nextRecovery && nextRecovery.topicId !== action?.preparationTopicId && !repeated
         ? studyStep(nextRecovery, course, returnBudget) : null;
       const primaryDeferred = deferredCourseAction && !first && !endingView.href;
       const contrastHref = plan.optionalContrast && withSenseiBudget('#/particle-practice', {

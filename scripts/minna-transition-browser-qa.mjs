@@ -238,7 +238,7 @@ async function answerPracticeInBrowser(page, block, { answer, status = 'correct'
 
 try {
   if (!shared) execFileSync(process.execPath, [join(root, 'scripts', 'build.mjs'), build], { stdio: 'inherit' });
-  const { foundationsRoute, recoveryBank, recoveryPractice, recoveryTransfers } = loadLearningContent(build);
+  const { foundationsRoute, recoveryBank, recoveryPractice, recoveryTransfers, practices } = loadLearningContent(build);
   const positions = minnaCoursePositions();
   const lessonIndex = positions.findIndex(({ topicIds }) => topicIds.includes(lesson13));
   assert.ok(lessonIndex > 0);
@@ -289,10 +289,23 @@ try {
     }
   }
   assert.equal((await api(foundationsPath)).remaining, 0);
+  async function declineAfterMedia(topicId) {
+    const { steps: [step] } = await api(homePath);
+    assert.deepEqual([step?.kind, step?.topicId], ['course-final', topicId]);
+    const page = step.practice.page;
+    const view = await api(page + '?course=final');
+    assert.equal(view.canDeclineCourseFinal, true);
+    const { attemptContext, revision, version } = view;
+    const skipped = await api(page, { profileId, version, revision, attemptContext, requestId: randomUUID(),
+      action: 'decline-course-final', courseFinal: 'final' });
+    assert.equal(skipped.stats.finalPassed, false);
+    assert.equal(skipped.stats.answered, 0);
+  }
   for (const block of earlierBlocks) {
     const { steps: [step] } = await api('study-plan?mode=today');
     assert.deepEqual([step?.kind, step?.action, step?.blockId], ['recovery-practice', 'course', block.id]);
     await completePracticeByApi(block, profileId);
+    if (block.id === routeFor(block.topicId).at(-1).id) await declineAfterMedia(block.topicId);
   }
 
   const { steps: [lessonStep] } = await api(homePath);
@@ -331,6 +344,7 @@ try {
   }
   console.log('Урок I/2 13 открывается с главной и предлагает обязательные блоки по порядку.');
 
+  await declineAfterMedia(lesson13);
   const { steps: [entryReading] } = await api(homePath);
   assert.deepEqual([entryReading.kind, entryReading.action, entryReading.skillId, entryReading.level, entryReading.purpose],
     ['recovery-check', 'start', 'reading', 'N5', purpose]);
@@ -619,6 +633,22 @@ try {
   const { steps: [mediaStep] } = await api(homePath);
   assert.equal(mediaStep.blockId, listening14.id);
   assert.equal(mediaStep.practice, undefined);
+  // При уже пройденном итоге сбой аудио не должен назначать его второй раз.
+  let lesson = await api('requests');
+  const bank = practices.get(listening14.topicId).bank;
+  for (let count = 0; !lesson.stats.finalPassed && count < 90; count++) {
+    const { attemptContext, revision, version, question, step } = lesson;
+    const item = question && bank.get(question.id);
+    const action = step === 'summary' ? 'test' : step === 'feedback' ? 'next' :
+      item?.kind === 'speak' ? 'reveal' : 'answer';
+    assert.ok(lesson.actions.includes(action), action);
+    lesson = await api('requests', { profileId, version, revision, attemptContext, requestId: randomUUID(), action,
+      ...(action === 'answer' && { questionId: item.id, answer: item.answers[0] }) });
+  }
+  assert.equal(lesson.stats.finalPassed, true);
+  assert.equal(lesson.stats.mastered, false);
+  assert.ok(lesson.dueAt);
+  assert.equal((await api(homePath)).steps[0].blockId, listening14.id);
   const beforeMedia = await api('progress/export');
   const listeningView = await api(practicePath(listening14.id));
   const preparationBeforeMedia = await api(preparationPath(grammar15.topicId));

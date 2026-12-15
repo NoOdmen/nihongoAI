@@ -119,10 +119,16 @@ test('После вводного курса план следует Minna до 
   async function completePractice(page, step) {
     const expected = { page, action: 'start', phase: 'intro' };
     assert.deepEqual(step.practice, expected);
-    const assertStep = async (action, phase) => {
+    const afterMedia = step.kind === 'course-final';
+    const assertStep = async (action, phase, testing = false) => {
       const current = await todayStep();
+      if (afterMedia) {
+        if (!action) return assert.notEqual(current.topicId, step.topicId);
+        assert.equal(current.kind, 'course-final');
+        assert.equal(current.topicId, step.topicId);
+      }
       assert.equal(current.blockId, step.blockId);
-      assert.deepEqual(current.practice, action ? { page, action, phase } : undefined);
+      assert.deepEqual(current.practice, action ? { page, action, phase, ...(afterMedia && testing && { testing: true }) } : undefined);
     };
     const before = await courseEvidence();
     const items = (await Promise.all(['start', 'core', 'application', 'assessment'].map(async name =>
@@ -136,7 +142,7 @@ test('После вводного курса план следует Minna до 
     const seen = new Set();
     for (const phase of ['start', 'test']) {
       await act(phase);
-      await assertStep('resume', 'question');
+      await assertStep('resume', 'question', phase === 'test');
       while (view.step === 'question') {
         const item = bank.get(view.question.id);
         assert.ok(!seen.has(item.id));
@@ -344,7 +350,7 @@ test('После вводного курса план следует Minna до 
   const assertPlan = async (kind, skillId, action, expectedPurpose = purpose) => {
     const snapshots = await plans();
     const suggestions = snapshots.map(plan => plan.steps.find(step =>
-      step.kind === 'recovery-check' || step.kind === 'recovery-practice') ?? plan.nextRecovery);
+      step.kind === 'recovery-check' || step.kind === 'recovery-practice' || step.kind === 'course-final') ?? plan.nextRecovery);
     for (const step of suggestions) {
       assert.equal(step?.kind, kind);
       assert.equal(step.skillId, skillId);
@@ -545,6 +551,49 @@ test('После вводного курса план следует Minna до 
         await completePractice(practicePages.get(topicId), offered);
       }
       await solveN4(block.id);
+    }
+    if (secondVolumeExtension.includes(topicId)) {
+      // Обход практики после грамматики не должен незаметно закрывать проверку после аудирования.
+      const offered = await assertPlan('course-final', undefined, 'course', null);
+      const page = practicePages.get(topicId);
+      assert.equal(offered.topicId, topicId);
+      assert.equal(studyStep(offered, course).href, '#/' + page + '?course=final');
+      if (topicId === secondVolumeExtension[0]) {
+        await server.stop();
+        server = await launch(root, dir);
+        assert.deepEqual(await assertPlan('course-final', undefined, 'course', null), offered);
+        await completePractice(page, offered);
+      } else {
+        const before = await courseEvidence();
+        const view = await request(page + '?course=final');
+        assert.equal(view.canDeclineCourseFinal, true);
+        const { profileId, version, revision, attemptContext } = view;
+        const skip = { profileId, version, revision, attemptContext, action: 'decline-course-final',
+          requestId: randomUUID(), courseFinal: 'final' };
+        const skipped = await request(page, skip);
+        assert.deepEqual(await request(page, skip), skipped);
+        assert.equal(skipped.stats.answered, 0);
+        assert.equal(skipped.stats.finalPassed, false);
+        assert.equal(skipped.stats.mastered, false);
+        assert.equal(skipped.question, undefined);
+        assert.equal(skipped.dueAt, view.dueAt);
+        if (topicId === secondVolumeExtension[1]) {
+          await server.stop();
+          server = await launch(root, dir);
+          const reopened = await request(page + '?course=final');
+          assert.equal(reopened.revision, skipped.revision);
+          assert.deepEqual(reopened.stats, skipped.stats);
+          assert.equal(reopened.canDeclineCourseFinal, undefined);
+          assert.equal((await send(page, skip)).status, 409);
+          const next = await assertPlan('recovery-practice', 'grammar', 'course', null);
+          assert.equal(next.topicId, secondVolumeExtension[2]);
+          // В обычном плане перед курсом могут стоять новые карточки.
+          for (const path of planPaths.filter(path => path !== 'study-plan')) {
+            assert.deepEqual((await request(path)).steps[0], next, path);
+          }
+        }
+        assert.deepEqual(await courseEvidence(), before);
+      }
     }
   }
   for (const gap of await plans()) {

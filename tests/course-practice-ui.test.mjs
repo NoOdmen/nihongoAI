@@ -5,6 +5,7 @@ import test from 'node:test';
 import { runInNewContext } from 'node:vm';
 import { practiceTopicByPage, practiceTopics } from '../public/practice-topics.js';
 import { mountRecovery } from '../public/recovery.js';
+import { mountRecoveryPractice } from '../public/recovery-practice.js';
 import {
   coursePracticeLink, deepPracticeCourseOrigin, isStudyRouteNotice, mountSenseiSession, preparationOrigin,
   readSenseiBudget, senseiSessionHref, studyEnding, studyStep,
@@ -271,7 +272,7 @@ for (const group of [beginnerPractice.slice(-3), firstVolumePractice.slice(-5, -
   });
 }
 
-function practiceRoot() {
+function practiceRoot(key = 'wishesAction') {
   const listeners = new Map();
   return {
     isConnected: true,
@@ -281,9 +282,103 @@ function practiceRoot() {
       listeners.set(type, listener);
       signal.addEventListener('abort', () => listeners.delete(type), { once: true });
     },
-    click(action) { listeners.get('click')?.({ target: { closest: () => ({ dataset: { wishesAction: action } }) } }); },
+    click(action) { listeners.get('click')?.({ target: { closest: () => ({ dataset: { [key]: action } }) } }); },
   };
 }
+
+test('Текстовый выход с говорения ждёт подтверждения и повторяет тот же пропуск', async () => {
+  const root = practiceRoot('practiceAction');
+  const blockId = 'practice-n4-minna-14-speaking';
+  const sourceHash = '#/recovery-practice/' + blockId + '?from=course';
+  const oldLocation = Object.getOwnPropertyDescriptor(globalThis, 'location');
+  Object.defineProperty(globalThis, 'location', { configurable: true, value: { hash: sourceHash } });
+  const commands = [];
+  const close = mountRecoveryPractice(root, {
+    blockId, fromCourse: true, sourceHash, profileId: 'fixture', escape, glossaryButton: () => '',
+    async request(path, { method = 'GET', body }) {
+      if (path === 'recovery-practice?block=' + blockId) return {
+        profileId: 'fixture', attemptContext: 'block-context', attemptRevision: 0, reviews: [],
+        block: { id: blockId, topicId: requestsTopicId, level: 'N4', skillId: 'speaking', title: 'Говорение',
+          topicTitle: 'Просьбы', version: 'block-v1', explanation: 'Пример', example: { ja: '例', ru: 'Пример' },
+          exercise: { id: 'speech', kind: 'input', spoken: true, prompt: 'Скажите фразу.' } },
+        route: { position: 5, total: 5, final: { kind: 'course-final', action: 'course', topicId: requestsTopicId, level: 'N4',
+          textOnly: true, practice: { page: 'requests', phase: 'intro', action: 'start' } } },
+      };
+      if (method === 'GET') {
+        assert.equal(path, 'requests?course=final-text');
+        return { profileId: 'fixture', attemptContext: 'practice-context', revision: 3, version: 'requests-v1',
+          canDeclineCourseFinal: true, courseFinalTextAvailable: true };
+      }
+      assert.equal(path, 'requests');
+      commands.push(JSON.parse(body));
+      if (commands.length === 1) throw new Error('Потеря подтверждения');
+      return { revision: 4 };
+    },
+  });
+  try {
+    await setImmediate();
+    root.click('start');
+    assert.match(root.innerHTML, /data-practice-action="final-text"/u);
+    root.click('final-text');
+    await setImmediate();
+    assert.match(root.innerHTML, /Повторить отправку/u);
+    assert.equal(location.hash, sourceHash);
+    root.click('final-text');
+    await setImmediate();
+    assert.equal(commands.length, 2);
+    assert.deepEqual(commands[0], commands[1]);
+    assert.equal(commands[1].action, 'continue-course-final-text');
+    assert.equal(commands[1].attemptContext, 'practice-context');
+    assert.equal(location.hash, '#/requests?course=final-text');
+  } finally {
+    close();
+    if (oldLocation) Object.defineProperty(globalThis, 'location', oldLocation);
+    else delete globalThis.location;
+  }
+});
+
+test('Отказ от итоговой формы использует ту же транзакцию после потери подтверждения', async () => {
+  const root = practiceRoot();
+  const window = new EventTarget();
+  window.location = { hash: '#/requests?course=final' };
+  root.ownerDocument = { defaultView: window };
+  const commands = [];
+  const view = {
+    version: 'requests-v1', profileId: 'fixture', attemptContext: 'attempt', revision: 3,
+    title: 'Практика', description: 'Самостоятельное задание', step: 'summary', actions: ['test'],
+    canDeclineCourseFinal: true,
+    stats: { unique: 1, total: 3, answered: 0, independent: 0, correct: 0, passed: true, mastered: false },
+  };
+  const close = mountWishes(root, {
+    topicId: requestsTopicId, courseFinal: 'final', profileId: 'fixture', sessionContext: () => 'session', escape,
+    onAnswer: () => assert.fail('Отказ не является ответом'),
+    async request(path, { method = 'GET', body }) {
+      if (method === 'GET') {
+        assert.equal(path, 'requests?course=final');
+        return view;
+      }
+      commands.push(JSON.parse(body));
+      if (commands.length === 1) throw new Error('Потеря подтверждения');
+      return { ...view, revision: 4, canDeclineCourseFinal: undefined };
+    },
+  });
+  try {
+    await setImmediate();
+    assert.match(root.innerHTML, /data-wishes-action="decline-course-final"/u);
+    root.click('decline-course-final');
+    await setImmediate();
+    assert.match(root.innerHTML, /data-wishes-action="retry"/u);
+    assert.equal(window.location.hash, '#/requests?course=final');
+    root.click('retry');
+    await setImmediate();
+    assert.equal(commands.length, 2);
+    assert.deepEqual(commands[0], commands[1]);
+    assert.equal(commands[1].action, 'decline-course-final');
+    assert.equal(commands[1].courseFinal, 'final');
+    assert.equal(commands[1].answer, undefined);
+    assert.equal(window.location.hash, '#/today');
+  } finally { close(); }
+});
 
 test('Один экран открывает правильный API и скрывает помощь во время итоговой и повторной проверки', async () => {
   for (const [step, page] of practiceCases) {

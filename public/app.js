@@ -1242,11 +1242,14 @@ function planContent(active) {
     : endingView?.href;
   const optionalCards = today && active.data.optionalCards && studyStep(active.data.optionalCards, course);
   const firstAction = steps[0] && studyStep(steps[0], course);
-  const duplicateRecovery = (firstAction?.preparationTopicId || firstAction?.practicePage) && nextRecovery?.blockId === steps[0].blockId;
+  const duplicateRecovery = (firstAction?.preparationTopicId || firstAction?.practicePage) &&
+    (firstAction.courseFinal ? nextRecovery?.kind === 'course-final' && nextRecovery.topicId === steps[0].topicId :
+      nextRecovery?.blockId === steps[0].blockId);
   const recoveryLink = today && nextRecovery && !duplicateRecovery ? studyStep(nextRecovery, course) : null;
   const recoveryHasOwnPage = recoveryLink?.preparationTopicId || recoveryLink?.practicePage;
   const primaryRecovery = !steps.length && Boolean(recoveryHasOwnPage);
-  const evolving = steps.some(step => ['foundations', 'diagnostic', 'recovery-check', 'recovery-practice', 'particle-practice'].includes(step.kind));
+  const evolving = steps.some(step => ['foundations', 'diagnostic', 'recovery-check', 'recovery-practice',
+    'particle-practice', 'course-final'].includes(step.kind));
   return `${today ? '' : `<section class="plan-budget" aria-labelledby="plan-budget-title">
     <h2 id="plan-budget-title">Время на занятие</h2>
     <div class="plan-durations" role="group" aria-labelledby="plan-budget-title">
@@ -1525,7 +1528,7 @@ function coverageExternalPractice(practice, skillId) {
 
 function coveragePlanEntry(plan, levels) {
   if (!Array.isArray(plan?.steps)) return null;
-  const kinds = ['foundations', 'diagnostic', 'recovery-check', 'recovery-practice', 'particle-practice', 'lesson', 'exercise'];
+  const kinds = ['foundations', 'diagnostic', 'recovery-check', 'recovery-practice', 'particle-practice', 'course-final', 'lesson', 'exercise'];
   const index = plan.steps.findIndex(item => kinds.includes(item.kind));
   const step = plan.steps[index] ?? plan.nextRecovery ??
     (plan.nextLesson && { kind: 'lesson', lessonId: plan.nextLesson.id, title: plan.nextLesson.title,
@@ -2409,7 +2412,9 @@ function readRoute() {
   if (practiceTopic && path === '#/' + page) {
     const topic = lessonTopics.get(practiceTopic.topicId);
     const origin = location.hash.length <= 550 ? params.get('origin') : null;
-    return { page, practiceTopic, courseHref: deepPracticeCourseOrigin(page, origin, block => topic?.blocks?.includes(block)) };
+    const course = params.get('course');
+    return { page, practiceTopic, courseFinal: ['final', 'final-text'].includes(course) ? course : undefined,
+      courseHref: deepPracticeCourseOrigin(page, origin, block => topic?.blocks?.includes(block)) };
   }
   if (page === 'course' && course.units?.length) return { page };
   if (['progress', 'plan', 'today', 'review', 'cards', 'sensei', 'particle-practice'].includes(page)) return { page };
@@ -2710,8 +2715,9 @@ function render(focus = true) {
     const acceptsBlock = block => topic?.blocks?.includes(block);
     const returnHref = practiceResumeHref(page, location.hash, acceptsBlock, budget);
     closeWishes = mountWishes(main.querySelector('#wishes'), {
-      topicId, budget, returnHref: returnHref === '#/' + page ? undefined : returnHref,
-      preparationReturn: route.courseHref
+      topicId, budget, courseFinal: route.courseFinal, onAnswer: route.courseFinal ? onAnswer : undefined,
+      returnHref: returnHref === '#/' + page ? undefined : returnHref,
+      preparationReturn: route.courseHref || route.courseFinal
         ? preparationOrigin(location.hash, acceptsBlock, budget, page) : undefined,
       profileId: sessionProfile, sessionContext: () => attemptContext, refreshSession: loadAppSession, request, escape,
     });
