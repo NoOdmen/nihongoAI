@@ -119,6 +119,36 @@ export const practiceTopics = Object.freeze([
     intro: 'Потренируйтесь говорить о действиях и признаках в обычной форме, задавать вопросы друзьям и выбирать вежливую форму по ситуации.',
     reminder: 'Вспомните обычные формы глаголов и описаний и выберите подходящий тон разговора.',
   },
+  {
+    topicId: 'n4-opinions-and-quotes', page: 'opinions', level: 'N4', blockPrefix: 'practice-n4-minna-21',
+    title: 'Мнение, чужая реплика и подтверждение', focuses: ['opinion', 'quote', 'confirmation'],
+    intro: 'Потренируйтесь высказывать своё мнение, передавать чужие слова и спрашивать, верно ли вы поняли собеседника.',
+    reminder: 'Вспомните, как высказать мнение, передать реплику и попросить подтверждения.',
+  },
+  {
+    topicId: 'n4-noun-modifiers', page: 'modifiers', level: 'N4', blockPrefix: 'practice-n4-minna-22',
+    title: 'Как уточнить, о ком или о чём идёт речь', focuses: ['object', 'person', 'time'],
+    intro: 'Потренируйтесь узнавать человека или предмет по описанию и объяснять, на какое действие есть время.',
+    reminder: 'Вспомните, как уточнить, о ком или о чём речь, и сказать, на что не хватает времени.',
+  },
+  {
+    topicId: 'n4-time-and-results', page: 'timing', level: 'N4', blockPrefix: 'practice-n4-minna-23',
+    title: 'Когда происходит действие и что за ним следует', focuses: ['before', 'after', 'result'],
+    intro: 'Потренируйтесь объяснять, что нужно сделать до события и после него, и говорить об обычном результате действия.',
+    reminder: 'Вспомните, как уточнить момент действия и описать обычный результат.',
+  },
+  {
+    topicId: 'n4-favors-and-gifts', page: 'favors', level: 'N4', blockPrefix: 'practice-n4-minna-24',
+    title: 'Подарки и помощь', focuses: ['gift', 'receive', 'help'],
+    intro: 'Потренируйтесь рассказывать, кто сделал подарок, кто кому помог и как это выглядит со стороны получателя.',
+    reminder: 'Вспомните, как меняется рассказ о помощи, когда вы говорите от лица другого участника.',
+  },
+  {
+    topicId: 'n4-conditional-plans', page: 'conditions', level: 'N4', blockPrefix: 'practice-n4-minna-25',
+    title: 'Условия и запасные планы', focuses: ['condition', 'sequence', 'concession'],
+    intro: 'Потренируйтесь предлагать запасной план, договариваться о порядке действий и объяснять, при каких условиях решение останется в силе.',
+    reminder: 'Вспомните, как сказать «если», «после того как» и «даже если».',
+  },
 ].map(topic => Object.freeze({ ...topic, focuses: Object.freeze(topic.focuses),
   chapterId: topic.level.toLowerCase(), version: topic.page + '-v1' })));
 

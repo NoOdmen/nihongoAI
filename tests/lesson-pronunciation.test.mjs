@@ -65,16 +65,20 @@ test('В смешанном объяснении остаются без соб�
   }
 });
 
-test('В русском объяснении вопрос со знаком сохраняет чтения и отдельную запись интонации', () => {
+test('В русском объяснении вопросы и цитаты сохраняют чтения и запись целой фразы', () => {
   for (const phrase of ['今日、ひま？', '今日はどう？', '今度は土曜日でしょう？', '今日は休みでしょう？',
-    '朝はどう？', '次の港へ行きますか。', '今日はちょっと。']) {
-    const buttons = controls(lessonText('Спроси собеседника «' + phrase + '»', { sentence: false }));
+    '朝はどう？', '次の港へ行きますか。', '今日はちょっと。', 'ミホさんは「鈴を使いません」と言いました。']) {
+    const buttons = controls(lessonText('Пример «' + phrase + '»', { sentence: false }));
     assert.deepEqual(buttons.filter(row => row[1] === 'sentence').map(row => row[2]), [phrase]);
     assert.deepEqual(buttons.filter(row => row[1] === 'word').map(row => row.slice(2)),
       lessonLine(phrase).filter(([, reading]) => reading));
   }
   assert.deepEqual(controls(lessonText('Вопрос «今日、ひま»', { sentence: false }))
     .filter(row => row[1] === 'sentence'), []);
+  const quote = 'ミホさんは「鈴を使いません」と言いました。';
+  const changed = quote.replace('使いません', '使います');
+  const paired = controls(lessonText(quote + ' ' + changed + ' Затем 今日、ひま？', { sentence: false }));
+  assert.deepEqual(paired.filter(row => row[1] === 'sentence').map(row => row[2]), [quote, '今日、ひま？']);
 });
 
 test('Чтение знака берётся из слова, без заимствований из другой карточки', () => {
@@ -138,7 +142,7 @@ test('Примеры в карточках и библиотеке не повт
       .filter(item => ['final', 'delayed'].includes(item.section)),
     ...Array.from(lessonWords.keys(), topic => context.recoveryTransfers.byTopic.get(topic).exercise),
   ];
-  assert.equal(checks.length, 1135);
+  assert.equal(checks.length, 1285);
   for (const item of checks) {
     for (const text of [item.ja, item.prompt, item.audio?.transcript, ...item.answers].filter(Boolean)) {
       for (const piece of [text, ...text.split(/[。！？\n]/u)]) {

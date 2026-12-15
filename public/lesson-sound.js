@@ -72,11 +72,22 @@ function* japaneseFragments(text, splitSentences, sentence) {
   if (!sentence) {
     // Keep template markers in the lookup key. Parenthesised furigana and Russian prose
     // are already visible and do not belong to the Japanese expression.
+    let consumed = 0;
     for (const match of text.matchAll(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}々〆ヶー〜～／…]+(?:、[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}々〆ヶー〜～／…]+)*/gu)) {
-      if (!japanese.test(match[0])) continue;
+      if (match.index < consumed || !japanese.test(match[0])) continue;
       // The final mark is part of an approved spoken question, including its intonation.
       // Keep surrounding prose unchanged when the catalogue only names a bare expression.
       const mark = text[match.index + match[0].length];
+      if (mark === '「' || mark === '『') {
+        // A quotation belongs to the surrounding sentence only when the entire
+        // example has an approved recording and its own word boundaries.
+        const phrase = text.slice(match.index, match.index + 240).match(/^[^。！？\r\n]+[。！？]/u)?.[0];
+        if (phrase && lessonPhrase(phrase) && lessonLine(phrase)) {
+          consumed = match.index + phrase.length;
+          yield { phrase, index: match.index };
+          continue;
+        }
+      }
       if (/[。！？]/u.test(mark) && lessonPhrase(match[0] + mark)) {
         yield { phrase: match[0] + mark, index: match.index };
         continue;

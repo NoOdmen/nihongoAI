@@ -14601,6 +14601,476 @@
       "text": "おう",
       "bytes": 4844,
       "sha256": "0c4f2a5885d5734ed0c52e4f7836e23a7436c0a8a77ba6fc4715a4d00e53cc15"
+    },
+    {
+      "text": "この像は立派だと思います。",
+      "bytes": 17132,
+      "sha256": "7a5a60704900bfb5d15749d77630a61f0284550446338734375759adf0d8228b"
+    },
+    {
+      "text": "ユウタさんは「ふたを開けました」と言いました。",
+      "bytes": 26348,
+      "sha256": "50f5ee382306b812ff212d8e95ff0587ac664d0fcee3c3007bf42a323d9c8906"
+    },
+    {
+      "text": "この板は必要でしょう？",
+      "bytes": 15212,
+      "sha256": "740ff7d5f6841981af4279f3711395791deb5d5cd63d3efd4d73c208f7c9fd58"
+    },
+    {
+      "text": "伯母が編んだマフラーを見せます。",
+      "bytes": 16940,
+      "sha256": "5089b411f2c0d50b80f5ee83a238c542ff789509da5b7ec461963247b1a3e958"
+    },
+    {
+      "text": "交差点で地図を見ている人は妹です。",
+      "bytes": 23852,
+      "sha256": "696546182c3959561c9c0d8aaea6832cd69ba6c69e2982ddae7de4d787d661da"
+    },
+    {
+      "text": "今日は図書室へ行く時間がありません。",
+      "bytes": 20972,
+      "sha256": "cc86c3d6b51bf8a78752ca3d89a00b420bfd6f9407d9711ad152c506de9cefc0"
+    },
+    {
+      "text": "金曜日に行きます。",
+      "bytes": 12524,
+      "sha256": "b10741d7b5975973a4597964b73665553f4e0361c5ddb444e1c0a27d97fe6cbf"
+    },
+    {
+      "text": "ミシンで縫うとき、先に糸の色を選んでください。",
+      "bytes": 28652,
+      "sha256": "4a4ff778531ff1a8b0766b91a8124f6963260e8b1665657791d34caa4e83a9e2"
+    },
+    {
+      "text": "手袋を両方はめたとき、両手を上げてください。",
+      "bytes": 28844,
+      "sha256": "2de134d1eb98af559c1bcc57767363fc654127eb2a40742477931aebf34015a1"
+    },
+    {
+      "text": "この木の輪は、水に入れると浮きます。",
+      "bytes": 22700,
+      "sha256": "2c6c2eee4269d91756349de6aedd67b4e7efb2ce7ecc6b0bf5db13398e06be8b"
+    },
+    {
+      "text": "ニコさんが妻にコースターをくれました。",
+      "bytes": 20972,
+      "sha256": "8f29891689d8f55f4bd023187cab5a4a87879cf9c89cb7696cd324ab25501718"
+    },
+    {
+      "text": "私はメラさんに手紙を手渡してもらいました。",
+      "bytes": 25580,
+      "sha256": "0e53467497812685bb19013a299b0d9428f555b665d112a83ece33228776a293"
+    },
+    {
+      "text": "ケイさんが星の位置を星図で示してくれました。",
+      "bytes": 25580,
+      "sha256": "a69fed0c71b262a9ff50235e5eb1deb79bee2b0eca9e1f7979e02258f321468d"
+    },
+    {
+      "text": "私は弟のパソコンにヘッドホンをつないであげました。",
+      "bytes": 29612,
+      "sha256": "d9b38a13128b070c785d296e62dd82ca4ddb016da7b2332bb6a7e3be1c3b01ec"
+    },
+    {
+      "text": "おつりがなかったら、カードで払います。",
+      "bytes": 23084,
+      "sha256": "42fc28991b74be71d5636362bce2d6a1ad40bd810a8e2446798e5ae3066d1f71"
+    },
+    {
+      "text": "鍵を棚に置いたら、日誌を書きます。",
+      "bytes": 23276,
+      "sha256": "01ddec0708bee85cb2470418a16953837b6dd96f3c4111928a562764ec2f96e3"
+    },
+    {
+      "text": "暖房がなくても、階段の掃除をします。",
+      "bytes": 25196,
+      "sha256": "8ad02ef2c214b9b213880d5f3e185fbc1399a57b3947c08582519e2a2b75ba9a"
+    },
+    {
+      "text": "この模様は細かいです。",
+      "bytes": 15020,
+      "sha256": "982bcadeddee2213873be697d33853584311330baf45ecb6b22d84c4875c78ef"
+    },
+    {
+      "text": "この模様は細かいと思います。",
+      "bytes": 18284,
+      "sha256": "f37110b9093caa45dae5ddbbc31ab02ec0750347ba931011b46af977ef5fbef5"
+    },
+    {
+      "text": "ミホさんは「鈴を使いません」と言いました。",
+      "bytes": 27692,
+      "sha256": "dcb673699fb426768e81ad5b64d9a8f94f9a43c508d9e28aa6a9cbb5d2b9ffac"
+    },
+    {
+      "text": "ミホさんは鈴を使わないと言いました。",
+      "bytes": 20972,
+      "sha256": "a943daa893d2e2ffbf36dcc5571de7adaa4eb8ce1f88a3668f63123b9c642292"
+    },
+    {
+      "text": "猫の場所は中庭でしょう？",
+      "bytes": 17516,
+      "sha256": "e13f38549159e84ef84a62bc3c72aefe8760330c0579f9cc2d0c26ca7e1a6920"
+    },
+    {
+      "text": "中庭だと思います。",
+      "bytes": 13868,
+      "sha256": "fc3776b50a33f4a9dd1726996d90badf2d6131faa58c99fdc6f1ab768a6ce568"
+    },
+    {
+      "text": "今朝ノートに写した語句を読みます。",
+      "bytes": 20204,
+      "sha256": "ca468fcb6addd17098fc2697db7ab1c9fbeb5ffa4948c3cfecbe7b68e85a0dec"
+    },
+    {
+      "text": "本屋の前にいる人はだれですか。",
+      "bytes": 18284,
+      "sha256": "fc697f2bf17de25a41ac04b68dc03351a6f8bfc76731cb52cfdd0bf2c31f1c6f"
+    },
+    {
+      "text": "夕方、散歩する時間がありますか。",
+      "bytes": 21932,
+      "sha256": "837e2fab9d92d85ab9a72788599ef2134b998a725932cd44914a7b0cbc549221"
+    },
+    {
+      "text": "テントを張るとき、何を先にしますか。",
+      "bytes": 22892,
+      "sha256": "13fa10046214b069ea665e65a998f368191fba32f63019fd9e68a0a8fb692adc"
+    },
+    {
+      "text": "テントを張るとき、先に地面を確かめます。",
+      "bytes": 25964,
+      "sha256": "ea42919f25701b9cf734c8b2d4b8bfea44a9da49c33765664381895c1020cf4a"
+    },
+    {
+      "text": "昼ご飯を食べ終わったとき、何をしましたか。",
+      "bytes": 26732,
+      "sha256": "bc4b80055bb2a79c3f930f2f6fc93381172ca9f56ba0fef9d69afb7f2ec066a4"
+    },
+    {
+      "text": "昼ご飯を食べ終わったとき、お皿を下げました。",
+      "bytes": 27308,
+      "sha256": "3ab865e8655f7b1f547c68af3a278e120d72bb0429b04ca2e44ab07a3ae333f7"
+    },
+    {
+      "text": "この粉を牛乳に入れると、どうなりますか。",
+      "bytes": 25580,
+      "sha256": "fd7dd516df87932df76c83861d134a0b2a8dbce8ad735fc636746d79ed41a03e"
+    },
+    {
+      "text": "この粉を牛乳に入れると、牛乳が茶色になります。",
+      "bytes": 30956,
+      "sha256": "91305d7da6749b980433357a9d2ae180f81e95bc65280a5e7afbccb21bfeaf74"
+    },
+    {
+      "text": "ぞう",
+      "bytes": 4844,
+      "sha256": "b7cf47b0846212e37b347e1d3c4f6e9263cd03d2a9c9a12b72547964d05111b3"
+    },
+    {
+      "text": "りっぱ",
+      "bytes": 5996,
+      "sha256": "02e4d6fea756ec61bbac7d7133e276b6bcb40c630778ff654bf7d22c5c18b54a"
+    },
+    {
+      "text": "こうげいひん",
+      "bytes": 8492,
+      "sha256": "389313f3cc0d0ad03fd7ee9ecf6251fee3c50db6e104c835d2b8f9aada409ce8"
+    },
+    {
+      "text": "こまかい",
+      "bytes": 7148,
+      "sha256": "46b0db6efe761f334d54e526c39625e880fca95bcf0f607a8c369277854ac352"
+    },
+    {
+      "text": "ひかる",
+      "bytes": 5804,
+      "sha256": "5355cb0177f2c608b04cc3d33c7cb2b9783bdb9448b5bb4771355355f95cebde"
+    },
+    {
+      "text": "ひからなかった",
+      "bytes": 9452,
+      "sha256": "b13144bcbb3f9a6e7540ebc335a870312fb2a301a1b169d065ec459c4534a05c"
+    },
+    {
+      "text": "もよう",
+      "bytes": 5804,
+      "sha256": "c12f701cb3a74e2088a2fa1d1cf0e82426243bd5c0ad181333800011bd21537b"
+    },
+    {
+      "text": "ゆうた",
+      "bytes": 5804,
+      "sha256": "429f370f907d8992d51a24386d12ae76f59ab1cc9b38b499bb4cf303ffe707df"
+    },
+    {
+      "text": "ふた",
+      "bytes": 5228,
+      "sha256": "c225fe986efbb59e6df00977b5a846b65647424cd9fd87328c0f23372b4e7ee5"
+    },
+    {
+      "text": "みほ",
+      "bytes": 5420,
+      "sha256": "fb29a9c33af286f9fb14592fb1b7ddc7e303a5dfc9b12423a2c171bcef28d55d"
+    },
+    {
+      "text": "すず",
+      "bytes": 5804,
+      "sha256": "90ccf75223db386611a0cd2e3a901e7f1b65ee250b74f5bf6358b663c9e854f6"
+    },
+    {
+      "text": "つかいません",
+      "bytes": 9068,
+      "sha256": "218c814650ff049d58000322b9e47cdf0ca3afeec9590da838ceed441966bce7"
+    },
+    {
+      "text": "ねこ",
+      "bytes": 5420,
+      "sha256": "80cb4be83b63fcca9236361d36c7cb1764f3605adc0dc44e3e9aa9d0cac6d02a"
+    },
+    {
+      "text": "みせます",
+      "bytes": 7724,
+      "sha256": "7c75584c556a0d4f762433e9ee15373f549d4f9d75ced8d2de68015c0bf66846"
+    },
+    {
+      "text": "ほんや",
+      "bytes": 5996,
+      "sha256": "9579f7570f80ee53fd3b7e623856e872153c78bbc9e43c2895995483e0977155"
+    },
+    {
+      "text": "みている",
+      "bytes": 6764,
+      "sha256": "5883da9c6262120e2ed09effe404249a1a704341297958dd9288719b6051c50a"
+    },
+    {
+      "text": "みしん",
+      "bytes": 6572,
+      "sha256": "b273a8984e50d379d55d017231438b4c4672579af50b67807f4923bc76ea01db"
+    },
+    {
+      "text": "さきに",
+      "bytes": 6764,
+      "sha256": "bdcaaf3dbb5c55f53ecdb9cefe866b16ebbc1fccd8d6823661524efb1e5faf02"
+    },
+    {
+      "text": "りょうほう",
+      "bytes": 6380,
+      "sha256": "32503f871089a8a401b1f27db183582c5d9c57d73856cbf19c3f3b53586cdcaa"
+    },
+    {
+      "text": "はめた",
+      "bytes": 6572,
+      "sha256": "eae56128de8389d3016ba024f5fd2b3bb533108dc9a0d1081d342c04eb197809"
+    },
+    {
+      "text": "りょうて",
+      "bytes": 6188,
+      "sha256": "e3041685d66c1bf8030f550eb79e195be3faf0d36b212e451564cad63d85b532"
+    },
+    {
+      "text": "あげて",
+      "bytes": 6572,
+      "sha256": "8023bbb18c44e64b547337c7d74076789f46b9330c65e6c630adfa203c15ad12"
+    },
+    {
+      "text": "うきます",
+      "bytes": 7148,
+      "sha256": "4c3cac00874869e1b5fbf13cf01d5b093f7db0854472d80031db546e4d6f2d99"
+    },
+    {
+      "text": "てんと",
+      "bytes": 5996,
+      "sha256": "dfd774e7320cdba811a8c4086a40912c42e8f9e6fa8261587e4315a509106861"
+    },
+    {
+      "text": "たしかめます",
+      "bytes": 9260,
+      "sha256": "6b6d0da25c1b7e1467af28c6ca464f4b3b578a901e81b982549b19aa3aeea777"
+    },
+    {
+      "text": "たべおわった",
+      "bytes": 8492,
+      "sha256": "d18ec0093ab2381a9780410301266671289991083cb6c9dcb41ceb8df969a182"
+    },
+    {
+      "text": "さげました",
+      "bytes": 8300,
+      "sha256": "33150e7e4752ff8b0487bacf77100e65f82953361336e46c46f1348d61f4ec34"
+    },
+    {
+      "text": "こな",
+      "bytes": 5420,
+      "sha256": "5130e7144cf4671c3030383d7c87e14457f33737403ac67b81049b5403302eeb"
+    },
+    {
+      "text": "ちゃいろ",
+      "bytes": 6188,
+      "sha256": "8745a5727164eebd9be1a59b6d6d3aa0711a04f6f6bc0dbf39eacdcd5709a834"
+    },
+    {
+      "text": "にこ",
+      "bytes": 5420,
+      "sha256": "8a736374b60a7800c95906ec9d75d4f0b5fbbaebe8b7859a8a8eb0aa50d6afa1"
+    },
+    {
+      "text": "つま",
+      "bytes": 5612,
+      "sha256": "ed1556e95033d0bd545debed658d39baa5976200208d75fe16740f614a0fbbdc"
+    },
+    {
+      "text": "こーすたー",
+      "bytes": 7340,
+      "sha256": "4abe8a7ecbc224d85d33d5e463097834e5bcf7947adaa579901a587f94e87e51"
+    },
+    {
+      "text": "めら",
+      "bytes": 4844,
+      "sha256": "87266e8912e00f26e01789775894f00dcb3ed6642f1801e1fb9337ecd85a630a"
+    },
+    {
+      "text": "てわたして",
+      "bytes": 7916,
+      "sha256": "40660a3bcb4e30a17adf07ed8aa4b03f5c830d3baf7256bdf141950f817ad238"
+    },
+    {
+      "text": "せいず",
+      "bytes": 6572,
+      "sha256": "3d820f407c53c3bd8bd9df034d7cf42461b831fe6e76fc1cba2d6c6a0e7d49b9"
+    },
+    {
+      "text": "しめして",
+      "bytes": 7532,
+      "sha256": "73c46b6f17f98f5abc94ebaa319687695fdc57f3002be93f4bfb1328e7164670"
+    },
+    {
+      "text": "ぱそこん",
+      "bytes": 7340,
+      "sha256": "16c493cdbbab174add91c5f0c819fd957c647fdcb609062f40672c3fe7890910"
+    },
+    {
+      "text": "へっどほん",
+      "bytes": 7724,
+      "sha256": "0e5236628e87993f71f2468098954bea224ed6e83bb283088898cae90698216e"
+    },
+    {
+      "text": "つないで",
+      "bytes": 7148,
+      "sha256": "8079a3b87756f2f355e8876be8b7f34ad42f038eabf4999e50ec5fe814b0180b"
+    },
+    {
+      "text": "くれます",
+      "bytes": 7340,
+      "sha256": "53cd5bb5cd92914a0e26d8ca6e29de0abe22e63d807d79f3578a96f937464282"
+    },
+    {
+      "text": "てもらいます",
+      "bytes": 8876,
+      "sha256": "834e4040c666020d58b14c2c8e26d3925a6a5ad729bd0410ad86086ea067bb9c"
+    },
+    {
+      "text": "てわたす",
+      "bytes": 7340,
+      "sha256": "582d4aac233e99333282f65ab9de5e542fd8de04b5923d35f270543d1e3edb2b"
+    },
+    {
+      "text": "てくれます",
+      "bytes": 8108,
+      "sha256": "f89208e51004b86d5107e79522f57360d1bf53196f0729eb5d7268f36bde65c2"
+    },
+    {
+      "text": "てあげます",
+      "bytes": 8108,
+      "sha256": "cbbe25f0826b66ce720f181098c839328f73c2da1da6abf971d3adfbd211b2ae"
+    },
+    {
+      "text": "つなぐ",
+      "bytes": 6572,
+      "sha256": "d0e153e94c627aeee457ef061bd1dc1fd0e28eda0130f9c87b61ecfcb3aed75d"
+    },
+    {
+      "text": "おつり",
+      "bytes": 5996,
+      "sha256": "de1fd8992ae3b8d764b0b1af57f2a804d6fe3ad62b3680b5c571b1bb1349e0ae"
+    },
+    {
+      "text": "おいたら",
+      "bytes": 6380,
+      "sha256": "09c8a05385b30157ee13c55abae7b20bba9a1ee4ff8c4a35fa38e64591867dbe"
+    },
+    {
+      "text": "にっし",
+      "bytes": 6572,
+      "sha256": "a11f593d300d4ed780d1a9456b547ebbc62fa811cf58032e613c8fa591b25553"
+    },
+    {
+      "text": "だんぼう",
+      "bytes": 6188,
+      "sha256": "2342b1200b9807c63e24c67e7eb28e74b1e12b8ea8f797fc70490ebdcbd7bae1"
+    },
+    {
+      "text": "ふった",
+      "bytes": 6572,
+      "sha256": "a63b37eba4d35418b939f6a44bad4dea15490f04d0fa4e63d248f0e5ae5ff0c1"
+    },
+    {
+      "text": "ふったら",
+      "bytes": 7148,
+      "sha256": "4dd1147b4d89f573bac6a80c5dffa1610f1e90d59285cfe8b300debc2a856814"
+    },
+    {
+      "text": "ふらない",
+      "bytes": 6956,
+      "sha256": "23ec4ce437785235d437eaed7dd87aa588c05aaebd8fd4b50caeae6fa828a1fc"
+    },
+    {
+      "text": "ふらなかったら",
+      "bytes": 9644,
+      "sha256": "6e6fc6a41cf74a35bb1e7fe748b345145827c1b24e565a9b4bbcb34b9605552a"
+    },
+    {
+      "text": "しずかだったら",
+      "bytes": 9836,
+      "sha256": "110d64500c7e33886d29c719664c49b06d145f6db14753fbcc6ee0a677db2089"
+    },
+    {
+      "text": "もし",
+      "bytes": 5804,
+      "sha256": "a517945aee4007d2ef2b855bea1acd14a9cb7368c1a665ad539356abcc11afcb"
+    },
+    {
+      "text": "かたづけたら",
+      "bytes": 9068,
+      "sha256": "63fe0ea97fb2cb08e553993abb5cdce0e681dc83787d43f281622f00d82de5bb"
+    },
+    {
+      "text": "でたら",
+      "bytes": 5996,
+      "sha256": "1207ae25b3f8cd4d45420b19299a6deb791d46fa061e3dcf02a549fee6027529"
+    },
+    {
+      "text": "おわったら",
+      "bytes": 7148,
+      "sha256": "12d9a5c8afaa0e16ab0022820a3174046015a7017483a358f09842756824ab3c"
+    },
+    {
+      "text": "まっても",
+      "bytes": 7340,
+      "sha256": "345c7be179e723d2f21ba6fdb917e369b6a8691d321b936ccd6df7322fa77ae5"
+    },
+    {
+      "text": "くらくても",
+      "bytes": 8108,
+      "sha256": "0d8f7a9351da17405aa098becd94de99116e28cae359541b2c4c9193e10fb3e6"
+    },
+    {
+      "text": "たいへんでも",
+      "bytes": 8492,
+      "sha256": "12205481a6c6aea7bd9cbba92db5aaf1c1234a754fb158b45cb96ec3c109213d"
+    },
+    {
+      "text": "きゅうじつでも",
+      "bytes": 9068,
+      "sha256": "ea6426921a45fb1d6438adcfc93cfdbb66ff2f37f04e63ae0dffe8a9180c6437"
     }
   ]
 }

@@ -77,6 +77,27 @@ const courses = [
     verb: /[ただ]$/u, description: /(?:だった|じゃなかった|ではなかった|くない)$/u,
     conversation: /(?:する|ない|[ただ]|ますか)$/u,
   } },
+  { lesson: 21, prefix: 'opinions', forms: {
+    opinion: /と(?:思|おも)(?:います|いました)$/u, quote: /と[言い](?:いました|っていました|っています)$/u,
+    confirmation: /でしょう$/u,
+  } },
+  { lesson: 22, prefix: 'modifiers', forms: {
+    object: /(?:[たるうくぐすつぬぶむ]|ない).+(?:です|ます|ました)$/u,
+    person: /(?:[たるうくぐすつぬぶむ]|ない)(?:人|ひと)(?:です|[がはにを].+)$/u,
+    time: /(?:時間|じかん)[がは]?(?:あります|ありません|ないです)/u,
+  } },
+  { lesson: 23, prefix: 'timing', forms: {
+    before: /[るうくぐすつぬぶむ](?:とき|時).+/u, after: /[ただ](?:とき|時).+/u,
+    result: /(?:[るうくぐすつぬぶむ]|ない)と.+/u,
+  } },
+  { lesson: 24, prefix: 'favors', forms: {
+    gift: /[がは].+をくれました$/u, receive: /に.+[てで]もらいました$/u,
+    help: /[てで](?:くれ|あげ)ました$/u,
+  } },
+  { lesson: 25, prefix: 'conditions', forms: {
+    condition: /(?:[な無]かったら|だったら).+ます$/u, sequence: /[ただ]ら.+ます$/u,
+    concession: /[てで]も.+ます$/u,
+  } },
 ];
 const key = value => value.normalize('NFKC').toLowerCase().replace(/[\p{P}\s]/gu, '');
 const japanese = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u;
@@ -153,6 +174,10 @@ for (const { lesson, prefix, recovery, forms, files, items, help } of catalogs) 
       }
     }
     for (const { example } of explanations) assert.ok(lines.has(example), example);
+    for (const phrase of help.phrases ?? []) {
+      assert.ok(explanations.some(({ text }) => text.includes(phrase)), phrase);
+      assert.ok(help.lines.some(({ text }) => text.split('／').includes(phrase)), phrase);
+    }
   });
 
   test(`I/2 ${lesson} скрывает образцы и принимает собственные японские варианты`, () => {
@@ -190,11 +215,19 @@ for (const { lesson, prefix, recovery, forms, files, items, help } of catalogs) 
       assert.equal(item.ja, '', item.id);
       assert.equal(item.options, undefined, item.id);
       assert.equal(transcript(item), '', item.id);
+      if (prefix === 'timing' && item.focus === 'result') {
+        assert.ok(item.answers.some(answer => /(?:[るうくぐすつぬぶむ]|ない)と[、,].+/u.test(answer)), item.id);
+      }
       for (const answer of item.answers) {
         assert.match(key(answer), forms[item.focus], item.id);
+        // くれました allows an implicit speaker, but a different recipient must remain explicit.
+        if (prefix === 'favors' && item.focus === 'gift' && !item.id.endsWith('-01')) {
+          assert.match(key(answer), /[がは].+に.+をくれました$/u, item.id);
+        }
         if (prefix === 'plain' && item.focus === 'conversation' && !key(answer).endsWith('か')) {
           assert.match(answer, /[?？]$/u, item.id);
         }
+        if (prefix === 'opinions' && item.focus === 'confirmation') assert.match(answer, /[?？]$/u, item.id);
         assert.equal(grade(item, answer), true, item.id);
       }
     }
@@ -275,7 +308,7 @@ test('Урок 11 оставляет выбор счётного слова уч
   for (const item of written) assert.doesNotMatch(item.prompt, /[冊枚人台]/u, item.id);
 });
 
-test('Принятые японские варианты сохраняют смысл и регистр тем 1–12 и 15–20', () => {
+test('Принятые японские варианты сохраняют смысл и регистр тем 1–12 и 15–25', () => {
   const cases = [
     ['identity-final-02', ['私は監督ではありません', 'わたしはかんとくじゃありません'],
       ['私は監督です', '私は監督ですか']],
@@ -386,6 +419,46 @@ test('Принятые японские варианты сохраняют см
       ['一緒にパズルをする', '一緒にパズルをしますか']],
     ['plain-delayed-05', ['ここは前は駐車場じゃなかった', 'ここはまえはちゅうしゃじょうじゃなかった'],
       ['ここは前は駐車場だった', 'ここは駐車場じゃない']],
+    ['opinions-final-01', ['これはエジプトのお土産だと思います', 'これはエジプトのお土産だとおもいます'],
+      ['これは日本のお土産だと思います', 'これはエジプトのお土産だと言いました']],
+    ['opinions-final-02', ['ナツキさんは、「ヘルメットをかぶりません。」と言いました',
+      'ナツキさんは、「ヘルメットをかぶりません。」といいました'],
+      ['ナツキさんは、「ヘルメットをかぶります。」と言いました', 'ナツキさんは、「ヘルメットをかぶりません。」と思います']],
+    ['opinions-final-03', ['にわとりの数は変わらなかったでしょう？', 'にわとりの数はかわらなかったでしょう？'],
+      ['にわとりの数は変わらなかったでしょう。', 'にわとりの数は変わったでしょう？']],
+    ['modifiers-final-01', ['これは先生が描いたパネルです。', 'これは先生の描いたパネルです。', 'これはせんせいがかいたパネルです。'],
+      ['これは先生が描きましたパネルです。', 'これは先生が描くパネルです。']],
+    ['modifiers-delayed-02', ['山田さんは門の前で体操している人です。', 'やまださんはもんのまえでたいそうしているひとです。'],
+      ['山田さんは門の前で体操していました。', '山田さんは門の後ろで体操している人です。']],
+    ['modifiers-final-03',
+      ['今日は地図を印刷する時間がありません。明日の朝印刷します。', 'きょうはちずをいんさつするじかんがありません。あしたのあさいんさつします。',
+        '今日は地図を印刷する時間がありません。明日の朝に印刷します。'],
+      ['今日は地図を印刷する時間があります。明日の朝印刷します。', '今日は地図を印刷する時間がありません。明日の夜印刷します。']],
+    ['modifiers-delayed-03',
+      ['水曜日は小包を包む時間がありません。木曜日の夜に包みます。', 'すいようびはこづつみをつつむじかんがありません。もくようびのよるにつつみます。'],
+      ['水曜日は小包を包む時間がありません。木曜日の朝に包みます。', '水曜日は小包を包む時間があります。木曜日の夜に包みます。']],
+    ['timing-final-01', ['買い物をするときは、先にかごを取ってください', '買い物をするときは、先にかごをとってください'],
+      ['買い物をしたときは、先にかごを取ってください']],
+    ['timing-final-02', ['人数を数えたとき、数を書きました', '人数を数えたとき、数をかきました'],
+      ['人数を数えるとき、数を書きました']],
+    ['timing-final-03', ['硬貨を入れると、金額が出ます', '硬貨を入れると、金額がでます'],
+      ['硬貨を入れないと、金額が出ます', '硬貨を入れるとき、金額が出ます']],
+    ['favors-final-01', ['カタリナさんが私にウールの帽子をくれました', 'カタリナさんがわたしにウールのぼうしをくれました',
+      'カタリナさんがウールの帽子をくれました'],
+      ['私がカタリナさんにウールの帽子をあげました']],
+    ['favors-final-02', ['ナリさんが母に額縁をくれました'], ['ナリさんが額縁をくれました']],
+    ['favors-final-03', ['職員に書類を整理してもらいました', 'しょくいんにしょるいをせいりしてもらいました'],
+      ['職員に書類を整理してあげました']],
+    ['favors-final-05', ['ナダさんが弟の積み木を拾ってくれました', 'ナダさんがおとうとのつみきをひろってくれました'],
+      ['弟がナダさんの積み木を拾ってくれました']],
+    ['conditions-final-01', ['予定表が見つからなかったら、メールを確認します', 'よていひょうがみつからなかったら、メールをかくにんします'],
+      ['予定表が見つかったら、メールを確認します']],
+    ['conditions-final-02', ['ペンキが乾いたら、棚を部屋に運びます', 'ペンキがかわいたら、たなをへやにはこびます'],
+      ['ペンキが乾く前に、棚を部屋に運びます']],
+    ['conditions-final-03', ['列が長くても、当日券を買います', 'れつがながくても、とうじつけんをかいます'],
+      ['列が長かったら、当日券を買います']],
+    ['conditions-delayed-04', ['車が無かったら、タクシーでベビーカーを運びます', '車がなかったら、タクシーでベビーカーを運びます'],
+      ['車があったら、タクシーでベビーカーを運びます']],
   ];
   const byId = new Map(catalogs.flatMap(catalog => catalog.items).map(item => [item.id, item]));
   for (const [id, accepted, rejected] of cases) {

@@ -42,6 +42,11 @@ const newerPractice = [
   ['abilities', 'n4-abilities-and-hobbies', 'practice-n4-minna-18-reading'],
   ['experience', 'n4-experience-and-changes', 'practice-n4-minna-19-reading'],
   ['plain', 'n4-plain-conversation', 'practice-n4-minna-20-reading'],
+  ['opinions', 'n4-opinions-and-quotes', 'practice-n4-minna-21-reading'],
+  ['modifiers', 'n4-noun-modifiers', 'practice-n4-minna-22-reading'],
+  ['timing', 'n4-time-and-results', 'practice-n4-minna-23-reading'],
+  ['favors', 'n4-favors-and-gifts', 'practice-n4-minna-24-reading'],
+  ['conditions', 'n4-conditional-plans', 'practice-n4-minna-25-reading'],
 ].map(([page, topicId, blockId]) => [{ ...requests, topicId, blockId }, page]);
 const practiceCases = [...beginnerPractice, [wishes, 'wishes'], [requests, 'requests'], ...newerPractice];
 const baseOrigin = step => '#/recovery-practice/' + step.blockId + '?from=course';
@@ -53,7 +58,7 @@ const run = {
 const assigned = { ...run, step: '67d550c0-f31e-4af1-97b8-8d01c437d3c4', cost: 2, item: 0 };
 const escape = value => String(value).replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;');
 
-test('Поддержанные фазы практики 1–20 сохраняют назначенный блок курса', () => {
+test('Поддержанные фазы практики 1–25 сохраняют назначенный блок курса', () => {
   for (const [step, page] of practiceCases) {
     for (const [phase, action, label] of [
       ['intro', 'start', 'Открыть углублённую практику'], ['question', 'resume', 'Продолжить практику по теме'],
@@ -172,87 +177,89 @@ test('Общий экран восстанавливает только пров
   }
 });
 
-test('Главная и Сегодня передают все темы плана и учитывают показанный основной переход', () => {
-  const choices = [];
-  const [[presence], [quantity], [comparison]] = beginnerPractice.slice(-3);
-  const step = { ...quantity, practice: { page: 'quantity', phase: 'feedback', action: 'resume' } };
-  const action = studyStep(step, course);
-  const decorations = { wishes: { action: 'delayed' }, requests: { action: 'delayed' },
-    presence: { action: 'resume', title: presence.title, description: presence.reason },
-    quantity: { action: 'resume', title: quantity.title, description: quantity.reason },
-    comparison: { action: 'delayed', title: comparison.title, description: comparison.reason } };
-  const scope = appScope(['homeStepButton', 'planStepLink', 'planContent'], {
-    button: (href, label) => '<a href="' + href + '">' + label + '</a>',
-    preparationLinks: () => '',
-    practicePanels: (data, _, pendingOnly, budget, hiddenPage) => {
-      choices.push({ pendingOnly, budget, hiddenPage });
-      return practicePanels(data, escape, pendingOnly, budget, hiddenPage);
-    },
-    format: String, cardText: escape,
+for (const group of [beginnerPractice.slice(-3), newerPractice.slice(-5, -2), newerPractice.slice(-3)]) {
+  test('Главная и Сегодня учитывают основной переход · ' + group[1][1], () => {
+    const choices = [];
+    const [[first, firstPage], [active, activePage], [last, lastPage]] = group;
+    const step = { ...active, practice: { page: activePage, phase: 'feedback', action: 'resume' } };
+    const action = studyStep(step, course);
+    const decorations = { wishes: { action: 'delayed' }, requests: { action: 'delayed' },
+      [firstPage]: { action: 'resume', title: first.title, description: first.reason },
+      [activePage]: { action: 'resume', title: active.title, description: active.reason },
+      [lastPage]: { action: 'delayed', title: last.title, description: last.reason } };
+    const scope = appScope(['homeStepButton', 'planStepLink', 'planContent'], {
+      button: (href, label) => '<a href="' + href + '">' + label + '</a>',
+      preparationLinks: () => '',
+      practicePanels: (data, _, pendingOnly, budget, hiddenPage) => {
+        choices.push({ pendingOnly, budget, hiddenPage });
+        return practicePanels(data, escape, pendingOnly, budget, hiddenPage);
+      },
+      format: String, cardText: escape,
+    });
+    const home = scope.homeStepButton({ ...action, plan: decorations });
+    assert.match(home, /data-course-practice-continue/u);
+    const data = { steps: [step], nextRecovery: step, deferred: { errors: 0, cards: 0, transfers: 0 }, ...decorations };
+    const today = scope.planContent({ page: 'today', data });
+    assert.equal((today.match(/data-course-practice-continue/gu) ?? []).length, 1);
+    assert.match(today, /data-today-primary>Продолжить практику по теме/u);
+    const deferred = scope.planContent({ page: 'today', data: { ...data, steps: [] } });
+    assert.match(deferred, /data-today-primary>Продолжить практику по теме/u);
+    for (const markup of [home, today, deferred]) {
+      assert.ok(markup.includes('href="#/' + firstPage + '"'));
+      assert.ok(markup.includes('href="#/' + lastPage + '"'));
+      assert.ok(!markup.includes('id="' + activePage + '-plan-title"'));
+    }
+    for (const choice of choices) assert.deepEqual(choice, { pendingOnly: false, budget: undefined, hiddenPage: activePage });
   });
-  const home = scope.homeStepButton({ ...action, plan: decorations });
-  assert.match(home, /data-course-practice-continue/u);
-  const data = { steps: [step], nextRecovery: step, deferred: { errors: 0, cards: 0, transfers: 0 }, ...decorations };
-  const today = scope.planContent({ page: 'today', data });
-  assert.equal((today.match(/data-course-practice-continue/gu) ?? []).length, 1);
-  assert.match(today, /data-today-primary>Продолжить практику по теме/u);
-  const deferred = scope.planContent({ page: 'today', data: { ...data, steps: [] } });
-  assert.match(deferred, /data-today-primary>Продолжить практику по теме/u);
-  for (const markup of [home, today, deferred]) {
-    assert.match(markup, /href="#\/presence"/u);
-    assert.match(markup, /href="#\/comparison"/u);
-    assert.doesNotMatch(markup, /id="quantity-plan-title"/u);
-  }
-  for (const choice of choices) assert.deepEqual(choice, { pendingOnly: false, budget: undefined, hiddenPage: 'quantity' });
-});
 
-test('Sensei сохраняет очередь, вторичный маршрут, следующее явное действие и панель отложенной проверки', async () => {
-  const [comparison, page] = beginnerPractice.at(-1);
-  const practice = { ...comparison, practice: { page, phase: 'question', action: 'resume' } };
-  const due = { kind: 'transfers', title: 'Повторение', reason: 'Наступил срок.', minutes: 2, limit: 1 };
-  const presence = { action: 'delayed', title: 'Наличие и расположение', description: 'Пора вернуться к повторной проверке.' };
-  const originals = Object.getOwnPropertyDescriptors(globalThis);
-  try {
-    for (const [steps, nextRecovery, primary, hidden] of [
-      [[practice], undefined, 'Продолжить практику по теме', page],
-      [[due, practice], undefined, 'Пройти отложенные проверки', undefined],
-      [[due], practice, 'Пройти отложенные проверки', page],
-      [[], practice, 'Продолжить практику по теме', page],
-    ]) {
-      const budget = steps.length ? run : { ...run, remaining: 0 };
-      const panels = [];
-      Object.assign(globalThis, {
-        document: { activeElement: null }, location: { hash: senseiSessionHref(budget) }, window: new EventTarget(),
-      });
-      const root = { isConnected: true, addEventListener() {}, contains() { return false; } };
-      const close = mountSenseiSession(root, {
-        profileId: 'fixture', budget, escape, course,
-        request: async () => ({
-          profileId: 'fixture', duration: budget.duration, minutes: budget.remaining, durations: [120], steps, nextRecovery,
-          ending: { status: 'time' }, review: { errors: 0, cards: 0, transfers: 1 },
-          presence, comparison: { action: 'resume' },
-        }),
-        practicePanels: (data, _, pendingOnly, returnBudget, hiddenPage) => {
-          panels.push({ pendingOnly, returnBudget, hiddenPage, presence: data.presence });
-          return practicePanels(data, escape, pendingOnly, returnBudget, hiddenPage);
-        },
-      });
-      try {
-        await setImmediate();
-        assert.match(root.innerHTML, new RegExp('data-sensei-session-next>' + primary, 'u'));
-        assert.equal(root.innerHTML.includes('data-course-practice-continue'), Boolean(hidden));
-        assert.ok(root.innerHTML.includes('href="#/presence?session=120&amp;remaining=' + budget.remaining));
-        assert.deepEqual(panels, [{ pendingOnly: true, returnBudget: { ...budget, step: undefined },
-          hiddenPage: hidden, presence }]);
-      } finally { close(); }
+  test('Sensei сохраняет очередь, вторичный маршрут, явное действие и отложенную проверку · ' + group[2][1], async () => {
+    const [[, delayedPage], , [last, page]] = group;
+    const practice = { ...last, practice: { page, phase: 'question', action: 'resume' } };
+    const due = { kind: 'transfers', title: 'Повторение', reason: 'Наступил срок.', minutes: 2, limit: 1 };
+    const delayed = { action: 'delayed', title: delayedPage, description: 'Пора вернуться к повторной проверке.' };
+    const originals = Object.getOwnPropertyDescriptors(globalThis);
+    try {
+      for (const [steps, nextRecovery, primary, hidden] of [
+        [[practice], undefined, 'Продолжить практику по теме', page],
+        [[due, practice], undefined, 'Пройти отложенные проверки', undefined],
+        [[due], practice, 'Пройти отложенные проверки', page],
+        [[], practice, 'Продолжить практику по теме', page],
+      ]) {
+        const budget = steps.length ? run : { ...run, remaining: 0 };
+        const panels = [];
+        Object.assign(globalThis, {
+          document: { activeElement: null }, location: { hash: senseiSessionHref(budget) }, window: new EventTarget(),
+        });
+        const root = { isConnected: true, addEventListener() {}, contains() { return false; } };
+        const close = mountSenseiSession(root, {
+          profileId: 'fixture', budget, escape, course,
+          request: async () => ({
+            profileId: 'fixture', duration: budget.duration, minutes: budget.remaining, durations: [120], steps, nextRecovery,
+            ending: { status: 'time' }, review: { errors: 0, cards: 0, transfers: 1 },
+            [delayedPage]: delayed, [page]: { action: 'resume' },
+          }),
+          practicePanels: (data, _, pendingOnly, returnBudget, hiddenPage) => {
+            panels.push({ pendingOnly, returnBudget, hiddenPage, delayed: data[delayedPage] });
+            return practicePanels(data, escape, pendingOnly, returnBudget, hiddenPage);
+          },
+        });
+        try {
+          await setImmediate();
+          assert.match(root.innerHTML, new RegExp('data-sensei-session-next>' + primary, 'u'));
+          assert.equal(root.innerHTML.includes('data-course-practice-continue'), Boolean(hidden));
+          assert.ok(root.innerHTML.includes('href="#/' + delayedPage + '?session=120&amp;remaining=' + budget.remaining));
+          assert.deepEqual(panels, [{ pendingOnly: true, returnBudget: { ...budget, step: undefined },
+            hiddenPage: hidden, delayed }]);
+        } finally { close(); }
+      }
+    } finally {
+      for (const key of ['document', 'location', 'window']) {
+        if (originals[key]) Object.defineProperty(globalThis, key, originals[key]);
+        else delete globalThis[key];
+      }
     }
-  } finally {
-    for (const key of ['document', 'location', 'window']) {
-      if (originals[key]) Object.defineProperty(globalThis, key, originals[key]);
-      else delete globalThis[key];
-    }
-  }
-});
+  });
+}
 
 function practiceRoot() {
   const listeners = new Map();
@@ -275,7 +282,7 @@ test('Один экран открывает правильный API и скр�
     const view = {
       version: page + '-v1', profileId: 'fixture', attemptContext: 'attempt', revision: 3,
       title: 'Практика', description: 'Самостоятельное задание', step: 'question',
-      question: { id: 'check-1', section: ['objects', 'travel', 'adjectives', 'quantity', 'sequence', 'experience'].includes(page)
+      question: { id: 'check-1', section: ['objects', 'travel', 'adjectives', 'quantity', 'sequence', 'experience', 'modifiers', 'conditions'].includes(page)
         ? 'delayed' : 'final',
         kind: 'input', prompt: 'Условие' },
       actions: ['answer', 'help', 'easy', 'skip'], help: { text: 'Учебная подсказка' },
