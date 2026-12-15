@@ -10,7 +10,7 @@ import { coverageTopicSkills } from './lib/course-coverage.mjs';
 import { particlePracticeVersion } from './lib/particle-practice.mjs';
 import { createLessonPreparation } from './lib/lesson-preparation.mjs';
 import { hasRecoveryWorkBeforePreparation, withCoursePreparation } from './lib/course-preparation.mjs';
-import { withCoursePractice } from './lib/course-practice.mjs';
+import { courseFinalStep, textCourseFinal, withCoursePractice } from './lib/course-practice.mjs';
 import { practiceResumeHref, preparationOrigin, readSenseiBudget } from './public/sensei-session.js';
 import { hasFreshFinal } from './lib/wishes.mjs';
 import { applyRecoveryAction, publicRecoverySummary, recoveryKanaQuestionRevealId,
@@ -518,9 +518,23 @@ function practiceReturnFor(topicId, value, previous) {
   const params = new URLSearchParams(href.split('?')[1]);
   const budget = readSenseiBudget(params, 'session');
   const merged = practiceResumeHref(page, previous, acceptsBlock, budget);
-  if (!params.has('origin')) return merged;
+  if (!params.has('origin') && !params.has('course')) return merged;
   const mergedBudget = readSenseiBudget(new URLSearchParams(merged.split('?')[1]), 'session');
   return practiceResumeHref(page, href, acceptsBlock, mergedBudget);
+}
+
+function currentCourseFinal(topicId, mode) {
+  if (!['final', 'final-text'].includes(mode)) return undefined;
+  const state = progress.snapshot();
+  const entry = progress.learningEntry?.();
+  if (entry?.path !== 'beginner' || entry.target) return undefined;
+  const step = activeRecoveryCourseStep(state, entry);
+  if (step?.topicId !== topicId) return undefined;
+  if (step.kind === 'course-final') return step;
+  if (mode === 'final-text' && step.kind === 'recovery-practice' &&
+      ['listening', 'speaking'].includes(step.skillId)) {
+    return textCourseFinal(step, activeRecoveryCourseStep(state, entry, true, topicId), topicId);
+  }
 }
 
 async function localWishes(request, topicId) {
@@ -528,32 +542,48 @@ async function localWishes(request, topicId) {
   const { version, bank, view, advance } = engine;
   const store = progress.wishes;
   if (!store) throw new RequestError(501, 'Практика урока доступна в локальном профиле.');
-  const present = (profileId, { revision, state }) => {
+  const present = (profileId, { revision, state }, mode) => {
     const lesson = view(bank, state);
     if (!lesson) throw new RequestError(409, 'Проверьте сохранённую версию практики.', 'stale_session');
-    return { profileId, attemptContext: practiceContext(profileId, engine), revision, ...lesson };
+    const final = currentCourseFinal(topicId, mode);
+    return { profileId, attemptContext: practiceContext(profileId, engine), revision, ...lesson,
+      ...(final && { canDeclineCourseFinal: true, ...(final.textOnly && { courseFinalTextAvailable: true }) }) };
   };
-  if (request.method === 'GET') return progress.readSnapshot(() => present(progress.profileId(), store.get(topicId)));
+  if (request.method === 'GET') {
+    const mode = new URL(request.url, 'http://localhost').searchParams.get('course');
+    return progress.readSnapshot(() => present(progress.profileId(), store.get(topicId), mode));
+  }
   const input = await readJson(request);
   const profileId = progress.profileId();
   if (input?.profileId !== profileId) throw new RequestError(409, 'Открыт другой профиль.', 'profile_changed');
   if (input.attemptContext !== practiceContext(profileId, engine) || input.version !== version) {
     throw new RequestError(409, 'Обновите урок и продолжите с сохранённого места.', 'stale_session');
   }
-  const { action, requestId, revision, questionId, answer, draft, returnHref } = input;
+  const { action, requestId, revision, questionId, answer, draft, returnHref, courseFinal } = input;
   const practiceReturn = practiceReturnFor(topicId, returnHref);
+  const declineFinal = action === 'decline-course-final';
+  const skipMedia = action === 'continue-course-final-text';
   if (!isUuid(requestId) || !isCardRevision(revision) ||
       (returnHref !== undefined && returnHref !== practiceReturn) ||
-      !['start', 'next', 'answer', 'skip', 'reveal', 'help', 'easy', 'test', 'more', 'delayed', 'review'].includes(action) ||
+      (courseFinal !== undefined && !['final', 'final-text'].includes(courseFinal)) ||
+      declineFinal && courseFinal === undefined || skipMedia && courseFinal !== 'final-text' ||
+      !declineFinal && !skipMedia && !['start', 'next', 'answer', 'skip', 'reveal', 'help', 'easy', 'test', 'more', 'delayed', 'review'].includes(action) ||
       (action === 'answer' ? !isCardKey(questionId) || !isCardText(answer, 240) || !answer.trim() :
         questionId !== undefined || answer !== undefined || draft !== undefined) ||
       Object.keys(input).some(key => !['action', 'profileId', 'attemptContext', 'version', 'requestId',
-        'revision', 'questionId', 'answer', 'draft', 'returnHref'].includes(key))) throw new RequestError(400, 'Проверьте действие и ответ.');
+        'revision', 'questionId', 'answer', 'draft', 'returnHref', 'courseFinal'].includes(key))) throw new RequestError(400, 'Проверьте действие и ответ.');
   validateDraftReceipt(draft);
   const draftFor = action === 'answer' ? state => isPracticeInput(engine, state, questionId) &&
     (!draft || isCardRevision(draft.questionRound) && draft.questionRound > 0 && draft.questionRound === state.round)
     ? practiceDraftBinding(topicId, questionId, version) : null : undefined;
   const result = store.record(input, (state, now) => {
+    if (declineFinal || skipMedia) {
+      const final = currentCourseFinal(topicId, courseFinal);
+      if (!final || skipMedia && !final.textOnly) return null;
+      return { ...(state?.step ? state : { ...engine.initial(), ...state }),
+        ...(declineFinal && { courseFinalDeclined: version }),
+        ...(final.textOnly && { courseFinalMediaSkipped: version }) };
+    }
     const updated = advance(bank, state, input, now);
     if (!updated) return null;
     const newRound = ['start', 'more', 'review', 'delayed'].includes(action);
@@ -563,7 +593,7 @@ async function localWishes(request, topicId) {
   }, topicId, draftFor);
   if (!result) throw new RequestError(409, 'Шаг уже изменился. Откройте урок ещё раз.', 'wishes_changed');
   if (result.staleDraft) throw new RequestError(409, 'Ответ уже отправлялся из другого окна. Откройте текущий шаг.', 'stale_draft');
-  return present(profileId, result);
+  return progress.readSnapshot(() => present(profileId, result, courseFinal));
 }
 
 async function localParticlePractice(request) {
@@ -1080,15 +1110,18 @@ function courseWorkSince(topicId, lesson, afterGrammar = false) {
   return Boolean(history?.attempts.some(alreadyStarted) || history?.guidedInputs?.some(alreadyStarted));
 }
 
-function coursePracticeFor(topicId) {
+function coursePracticeFor(topicId, savedState) {
   const engine = deepLessons.get(topicId);
   if (!engine || !progress.wishes) return;
-  const saved = progress.wishes.get(topicId).state;
+  const saved = savedState === undefined ? progress.wishes.get(topicId).state : savedState;
   const view = engine.view(engine.bank, saved);
   if (!view) return;
   const finals = saved?.runs?.filter(run => run.mode === 'test') ?? [];
   const failedFinal = finals.at(-1)?.passed === false;
-  return { page: engine.page, view, failedFinal, canRetryFinal: failedFinal && hasFreshFinal(engine.bank, saved) };
+  const freshFinal = hasFreshFinal(engine.bank, saved?.step ? saved : engine.initial());
+  return { page: engine.page, view, failedFinal, canRetryFinal: failedFinal && freshFinal, freshFinal,
+    activeFinal: saved?.mode === 'test' && view.step === 'question',
+    declined: saved?.courseFinalDeclined === engine.version };
 }
 
 function prepareCourseStep(step, automaticCourse) {
@@ -1139,7 +1172,8 @@ function planFromState(state, minutes, mode, reviewOnly) {
     (contrast.step !== 'complete' || contrast.actions.includes('start'));
   const ready = pendingContrast && contrast.step !== 'paused' &&
     (contrast.step !== 'waiting' || contrast.actions.includes('start-transfer'));
-  const prioritize = ready && !selected && !entryNotice && ordinary?.action !== 'resume' && ordinary?.purpose !== n4EntryPurpose;
+  const prioritize = ready && !selected && !entryNotice && ordinary?.action !== 'resume' &&
+    ordinary?.kind !== 'course-final' && ordinary?.purpose !== n4EntryPurpose;
   const recommendation = prioritize ? {
     kind: 'particle-practice', action: contrast.actions.includes('start') ? 'start' : 'resume',
     title: 'Где что-то есть и где что-то делают',
@@ -1214,18 +1248,63 @@ function currentN4EntryCheck(onlySkill) {
   });
 }
 
-function activeRecoveryCourseStep(state, entry, writtenOnly = false) {
+function furthestCourseWork(savedFor) {
+  const position = id => {
+    const place = courseTopicPosition(id);
+    return place?.kind === 'goal' ? place.lesson : 0;
+  };
+  let latest = 0;
+  const history = progress.recoveryPracticeProgress?.exportHistory();
+  for (const { blockId } of [...(history?.attempts ?? []), ...(history?.guidedInputs ?? [])]) {
+    const block = recoveryPractice.blocks.get(blockId) ?? recoveryVariants.byId.get(blockId)?.base;
+    latest = Math.max(latest, position(block?.topicId));
+  }
+  for (const skillId of recoverySkills.keys()) {
+    const state = progress.recoveryProgress?.getLatest(skillId)?.state;
+    if (['question', 'feedback'].includes(state?.step)) latest = Math.max(latest, position(state.targetTopicId));
+    for (const item of state?.evidence ?? []) {
+      if (['correct', 'incorrect', 'review'].includes(item.status)) latest = Math.max(latest, position(item.topicId));
+    }
+  }
+  for (const topicId of deepLessons.keys()) {
+    const lesson = position(topicId);
+    if (lesson <= latest) continue;
+    const saved = savedFor(topicId);
+    if (saved?.preparation || saved?.step && saved.step !== 'intro') latest = lesson;
+  }
+  return latest;
+}
+
+function activeRecoveryCourseStep(state, entry, writtenOnly = false, finalTopic) {
   const practice = progress.recoveryPracticeProgress;
   if (!practice || entry?.target || remainingBeginnerFoundations(entry, state)) return undefined;
   const automatic = entry?.path === 'beginner';
+  const saved = new Map();
+  const savedFor = id => {
+    if (!saved.has(id)) saved.set(id, progress.wishes?.get(id)?.state ?? null);
+    return saved.get(id);
+  };
+  let latestCourseWork;
+  const getCourseFinal = (topic, { lesson }) => {
+    if (writtenOnly && topic.id !== finalTopic) return undefined;
+    const final = courseFinalStep(topic, coursePracticeFor(topic.id, savedFor(topic.id)));
+    if (!final) return undefined;
+    latestCourseWork ??= furthestCourseWork(savedFor);
+    return latestCourseWork <= lesson ? final : undefined;
+  };
   const continuation = selectCourseContinuation({
     topics: recoveryBank.topics,
-    getRoute: topic => recoveryCourseRoute(topic, writtenOnly), blocks: recoveryPractice.blocks,
+    getRoute(topic) {
+      const engine = automatic && deepLessons.get(topic.id);
+      const textOnly = writtenOnly || engine && savedFor(topic.id)?.courseFinalMediaSkipped === engine.version;
+      return recoveryCourseRoute(topic, textOnly);
+    },
+    blocks: recoveryPractice.blocks,
     passed: practice.passed, latest: block => practice.latest(block.id, block.version),
-    ...(automatic ? { positions: coursePositions, getN4EntryCheck: currentN4EntryCheck } :
+    ...(automatic ? { positions: coursePositions, getN4EntryCheck: currentN4EntryCheck, getCourseFinal } :
       { attemptRevision: block => practice.revision(block.id, block.version) }),
   });
-  if (writtenOnly) return continuation?.kind === 'recovery-practice' && ['course', 'resume'].includes(continuation.action)
+  if (writtenOnly) return ['course-final', 'recovery-practice'].includes(continuation?.kind) && ['course', 'resume'].includes(continuation.action)
     ? continuation : undefined;
   if (automatic || continuation?.level !== 'N4') return continuation;
   const confirmed = currentN4EntryCheck()?.kind === 'entry-check-confirmed';
@@ -2455,8 +2534,14 @@ async function localRecoveryPractice(request) {
     if (assigned?.blockId === nextBlock.id) connected = prepareCourseStep(assigned, true);
   }
   const isMedia = block.skillId === 'listening' || block.skillId === 'speaking';
-  const fallback = position >= 0 && isMedia && !nextBlock
-    ? activeRecoveryCourseStep(progress.snapshot(), progress.learningEntry?.(), true) : null;
+  const blockPassed = store.passed(base);
+  const lastMedia = position >= 0 && isMedia && !nextBlock;
+  const fallback = lastMedia
+    ? activeRecoveryCourseStep(progress.snapshot(), progress.learningEntry?.(), true, block.topicId) : null;
+  const courseResult = position >= 0 && !nextBlock && (blockPassed || lastMedia)
+    ? activeRecoveryCourseStep(progress.snapshot(), progress.learningEntry?.()) : null;
+  const final = courseResult?.kind === 'course-final' && (lastMedia || courseResult.topicId === block.topicId) ? courseResult :
+    lastMedia ? textCourseFinal(courseResult, fallback, block.topicId) : null;
   const skipBlock = isMedia ? nextBlock ?? recoveryPractice.blocks.get(fallback?.blockId) : null;
   // A text fallback can cross a lesson boundary. Use the same entry point as the course plan.
   const skipStep = fallback && prepareCourseStep(fallback, fallback.action === 'course');
@@ -2483,6 +2568,7 @@ async function localRecoveryPractice(request) {
       ...(nextBlock ? { next: { id: nextBlock.id, title: nextBlock.title,
         ...(connected?.practice && { step: connected }) } } : {}),
       ...(position === courseRoute.written.length - 1 ? { lastWritten: true } : {}),
+      ...(final && { final }),
       ...(skipBlock ? { skip: { id: skipBlock.id, title: skipBlock.title,
         ...(skipStep?.preparation && { step: skipStep }) } } : {}),
       ...(speakingPending ? { speakingPending: true } : {}) } } : {}),

@@ -2,7 +2,8 @@ import { lessonText, lessonVocabulary } from './lesson-sound.js';
 import { assessmentDetails } from './answer-assessment.js';
 import { createAnswerDraft } from './answer-draft.js';
 import { practiceTopicById, practiceTopics } from './practice-topics.js';
-import { nextStudyDate, practiceFromCourseHref, practiceResumeHref, readSenseiBudget, senseiSessionHref, withSenseiBudget } from './sensei-session.js';
+import { nextStudyDate, practiceFromCourseHref, practiceResumeHref, readSenseiBudget, senseiBalance, senseiSessionHref,
+  withSenseiBudget } from './sensei-session.js';
 
 const steps = ['intro', 'question', 'feedback', 'summary'];
 const labels = {
@@ -79,10 +80,12 @@ function validView(data, version) {
     (data.step !== 'feedback' || Object.hasOwn(feedbackLabels, data.feedback?.status));
 }
 
-export function mountWishes(root, { profileId, sessionContext, refreshSession, request, escape, budget, preparationReturn, returnHref, topicId }) {
+export function mountWishes(root, { profileId, sessionContext, refreshSession, request, escape, budget, preparationReturn, returnHref,
+  topicId, courseFinal, onAnswer }) {
   const { page, version, level } = practiceTopicById(topicId);
   const related = href => budget ? withSenseiBudget(href, { ...budget, step: undefined }) : href;
   const reading = related('#/recovery/reading?level=' + level + '&topic=' + topicId);
+  const back = () => budget ? senseiSessionHref(courseFinal ? senseiBalance(profileId, budget) : budget) : '#/today';
   const lifetime = new AbortController();
   const { signal } = lifetime;
   const current = () => !signal.aborted && root.isConnected;
@@ -221,6 +224,7 @@ export function mountWishes(root, { profileId, sessionContext, refreshSession, r
       question?.skillId === 'listening' || question?.section === 'listening' || Boolean(question?.audio));
     root.setAttribute('aria-busy', String(busy));
     root.innerHTML = `${header}
+      ${courseFinal === 'final-text' && step === 'intro' ? '<p class="meta">Задания со звуком в углублённой практике можно пропустить отдельно.</p>' : ''}
       ${step === 'intro' || step === 'summary' ? lessonVocabulary(topicId, escape, preparationReturn ?? (budget && related('#/' + page))) : ''}
       ${question && ['question', 'feedback'].includes(step) ? questionContent(question) : ''}
       ${step === 'feedback' ? feedbackContent(feedback) : ''}
@@ -244,7 +248,9 @@ export function mountWishes(root, { profileId, sessionContext, refreshSession, r
         ${!busy && !pending && profileId && !view
           ? editionChanged ? '<button class="button primary" type="button" data-wishes-action="reload-page">Обновить страницу</button>'
             : '<button class="button primary" type="button" data-wishes-action="reload">Загрузить ещё раз</button>' : ''}
-        <a class="button outline" href="${budget ? escape(senseiSessionHref(budget)) : '#/today'}">${budget ? 'К занятию Sensei' : step === 'summary' ? 'Вернуться к курсу' : 'К дневному плану'}</a>
+        ${view?.canDeclineCourseFinal === true && courseFinal ? `<button type="button" class="button outline"
+          data-wishes-action="decline-course-final"${busy || pending ? ' disabled' : ''}>Продолжить курс без итоговой проверки</button>` : ''}
+        <a class="button outline" href="${escape(back())}">${budget ? 'К занятию Sensei' : step === 'summary' ? 'Вернуться к курсу' : 'К дневному плану'}</a>
       </div>`;
     const field = root.querySelector('[data-wishes-answer] textarea[name="answer"]');
     if (field) {
@@ -331,7 +337,8 @@ export function mountWishes(root, { profileId, sessionContext, refreshSession, r
     try {
       if (refresh) await refreshSession();
       if (!canApply()) return;
-      const read = () => request(page, { cache: 'no-store', signal: requestSignal() });
+      const read = () => request(page + (courseFinal ? '?' + new URLSearchParams({ course: courseFinal }) : ''),
+        { cache: 'no-store', signal: requestSignal() });
       let context = sessionContext();
       let data = await read();
       if (!canApply() || waitForComposition()) return;
@@ -386,8 +393,11 @@ export function mountWishes(root, { profileId, sessionContext, refreshSession, r
   }
 
   async function send(action, answer) {
-    if (!current() || busy || sharedDraft?.isComposing() || (!pending && sharedDraft?.unavailable()) || !view ||
-        !pending && (!view.actions.includes(action) || !allowedAction(action, view.question))) return;
+    const decline = action === 'decline-course-final';
+    const allowed = decline ? courseFinal && view?.canDeclineCourseFinal === true :
+      view?.actions.includes(action) && allowedAction(action, view.question);
+    if (!current() || busy || sharedDraft?.isComposing() || (!pending && !decline && sharedDraft?.unavailable()) || !view ||
+        !pending && !allowed) return;
     if (loadedSessionContext !== sessionContext()) {
       keepDraft();
       pending = undefined;
@@ -398,6 +408,7 @@ export function mountWishes(root, { profileId, sessionContext, refreshSession, r
       const { attemptContext, revision, question } = view;
       const receipt = action === 'answer' ? sharedDraft?.receipt() : undefined;
       pending = { profileId, attemptContext, version, revision, requestId: crypto.randomUUID(), action,
+        ...(courseFinal ? { courseFinal } : {}),
         ...(returnHref ? { returnHref } : {}),
         ...(action === 'answer' ? { questionId: question.id, answer, ...(receipt ? { draft: receipt } : {}) } : {}) };
     }
@@ -413,6 +424,8 @@ export function mountWishes(root, { profileId, sessionContext, refreshSession, r
       if (loadedSessionContext !== sessionContext()) throw Object.assign(new Error(), { status: 409 });
       useView(data, { submission: pending, keepPrevious: pending.action === 'skip' });
       if (pending.action === 'help' && view.help) focus = '.wishes-help';
+      if (pending.action === 'answer') onAnswer?.(pending.questionId);
+      if (pending.action === 'decline-course-final' && window) window.location.hash = back();
       pending = undefined;
     } catch (failure) {
       if (!current()) return;
@@ -424,7 +437,7 @@ export function mountWishes(root, { profileId, sessionContext, refreshSession, r
         pending = undefined;
         error = 'Действие отклонено. Проверьте введённые данные и попробуйте ещё раз.';
       } else {
-        error = 'Сервер не подтвердил отправку. Можно повторить её с тем же ответом.';
+        error = 'Сервер не подтвердил действие. Можно повторить отправку.';
       }
     } finally {
       busy = false;
@@ -472,7 +485,8 @@ export function mountWishes(root, { profileId, sessionContext, refreshSession, r
     const action = button.dataset.wishesAction;
     if (action === 'reload-page') window?.location.reload();
     else if (action === 'reload') void load({ focus: 'h2' });
-    else if (action === 'retry' ? pending : Object.hasOwn(labels, action) && action !== 'answer' && !pending) void send(action);
+    else if (action === 'retry' ? pending :
+      (action === 'decline-course-final' || Object.hasOwn(labels, action) && action !== 'answer') && !pending) void send(action);
   }, { signal });
   root.addEventListener('input', event => {
     if (event.target.name === 'answer' && event.target.type === 'radio') choice = event.target.value;

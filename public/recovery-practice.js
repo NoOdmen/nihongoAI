@@ -27,13 +27,79 @@ export function mountRecoveryPractice(root, { blockId, showExample, fromCourse, 
   let closeAudio;
   let speaking;
   let answerTimer;
+  let textFinalRequest;
   const current = () => !controller.signal.aborted && root.isConnected;
   const practiceHref = id => '#/recovery-practice/' + encodeURIComponent(id) + (fromCourse ? '?from=course' : '');
   const entryPractice = fromCourse && purpose === 'n4-entry';
 
+  function finalLink(data) {
+    const final = data.route?.final;
+    if (!fromCourse || entryPractice || final?.kind !== 'course-final' ||
+        final.textOnly && final.topicId !== data.block.topicId) return null;
+    const href = sessionReturn?.();
+    const budget = href && readSenseiBudget(new URLSearchParams(href.split('?')[1]));
+    const action = studyStep(final, null, budget);
+    return action && final.textOnly ? { ...action, textOnly: true,
+      label: 'Пропустить оставшиеся задания со звуком в уроке · ' + action.label } : action;
+  }
+
+  function courseActionLink(action, style = 'outline') {
+    if (action.textOnly) return `<button class="button ${style}" type="button" data-practice-action="final-text"
+      ${view.busy || view.pending || textFinalRequest ? ' disabled' : ''}>${escape(action.label)}</button>`;
+    return `<a class="button ${style}" href="${escape(action.href)}">${escape(action.label)}</a>`;
+  }
+
+  async function openTextFinal() {
+    if (!current() || view.busy || view.pending) return;
+    const action = view.data && finalLink(view.data);
+    if (!textFinalRequest && !action?.textOnly) return;
+    view.busy = true;
+    view.error = '';
+    render();
+    try {
+      const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]);
+      if (!textFinalRequest) {
+        const page = action.practicePage;
+        const snapshot = await request(page + '?course=final-text', { signal, cache: 'no-store' });
+        if (!current()) return;
+        if (snapshot.profileId !== profileId || snapshot.canDeclineCourseFinal !== true) {
+          throw Object.assign(new Error('Шаг курса изменился.'), { status: 409 });
+        }
+        if (snapshot.courseFinalTextAvailable !== true) {
+          location.hash = action.href;
+          return;
+        }
+        const { version, revision, attemptContext } = snapshot;
+        textFinalRequest = { page, href: action.href, input: { profileId, version, revision, attemptContext,
+          requestId: crypto.randomUUID(), action: 'continue-course-final-text', courseFinal: 'final-text' } };
+      }
+      const { page, href, input } = textFinalRequest;
+      await request(page, {
+        signal, method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input),
+      });
+      if (!current()) return;
+      textFinalRequest = undefined;
+      location.hash = href;
+    } catch (failure) {
+      if (!current()) return;
+      if (failure.status >= 400 && failure.status < 500) {
+        textFinalRequest = undefined;
+        if (failure.code === 'profile_changed') void profileChanged();
+      }
+      view.error = failure.status ? failure.message : 'Не удалось сохранить пропуск. Попробуйте ещё раз.';
+    } finally {
+      view.busy = false;
+      if (view.error) render('#recovery-practice-error');
+    }
+  }
+
   function mediaSkip(data) {
     if (!fromCourse || !['listening', 'speaking'].includes(data.block.skillId)) return null;
     if (entryPractice) return { href: sessionReturn?.() ?? '#/today', label: 'Пропустить и вернуться к плану' };
+    const final = finalLink(data);
+    if (final?.courseFinal) {
+      return final.textOnly ? final : { href: final.href, label: 'Пропустить · ' + final.label };
+    }
     if (data.route?.skip) {
       const { id, title, step } = data.route.skip;
       const budget = readSenseiBudget(new URLSearchParams(sourceHash?.split('?')[1]), 'session');
@@ -54,7 +120,7 @@ export function mountRecoveryPractice(root, { blockId, showExample, fromCourse, 
     const skillHref = '#/recovery/' + encodeURIComponent(view.data.block.skillId);
     const alternate = mediaSkip(view.data);
     const skipHref = alternate?.href ?? (view.data.variants?.baseId ? sessionReturn?.() ?? (fromCourse ? '#/today' : skillHref) : skillHref);
-    const skip = `<a class="button outline" href="${escape(skipHref)}">${escape(alternate?.label ?? 'Пропустить')}</a>`;
+    const skip = courseActionLink(alternate ?? { href: skipHref, label: 'Пропустить' });
     const textPractice = recoveryTextPractice(view.data.textAlternative);
     if (view.data.block.skillId === 'speaking' || exercise.spoken) return `${prompt}${speakingNote}
       ${view.pending ? '' : `<div class="recovery-speaking"></div><div class="actions">${skip}${textPractice}</div>`}`;
@@ -194,18 +260,19 @@ export function mountRecoveryPractice(root, { blockId, showExample, fromCourse, 
       const suggested = completed && nextBlock?.step?.practice && nextBlock.step.blockId === nextBlock.id &&
         !sessionReturn && !entryPractice && studyStep(nextBlock.step, null);
       const deep = suggested?.practicePage ? suggested : null;
-      const continuation = deep ?? (sessionReturn ? { href: sessionReturn(), label: 'К занятию Sensei' }
+      const final = completed ? finalLink(data) : null;
+      const continuation = final ?? deep ?? (sessionReturn ? { href: sessionReturn(), label: 'К занятию Sensei' }
         : completed && nextHref && !entryPractice ? { href: nextHref, label: 'Дальше · ' + nextBlock.title }
         : { href: '#/today', label: 'К дневному плану' });
-      const checkPrimary = completed && topicHref && !sessionReturn && (!nextHref || data.route?.lastWritten);
+      const checkPrimary = completed && !final && topicHref && !sessionReturn && (!nextHref || data.route?.lastWritten);
       const alternate = completed ? null : mediaSkip(data);
       return `<div class="actions">
           ${!completed && !variants?.baseId ? '<button class="button primary" type="button" data-practice-action="start">Попробовать ещё раз</button>' : ''}
           ${checkPrimary ? `<a class="button primary" href="${escape(topicHref)}">${topicLabel}</a>` : ''}
-          <a class="button ${completed && !checkPrimary ? 'primary' : 'outline'}" href="${escape(continuation.href)}">${escape(continuation.label)}</a>
+          ${courseActionLink(continuation, completed && !checkPrimary ? 'primary' : 'outline')}
           ${deep ? `<a class="button outline" href="${escape(nextHref)}">Дальше · ${escape(nextBlock.title)}</a>` : ''}
           ${topicHref && !checkPrimary ? `<a class="button outline" href="${escape(topicHref)}">${topicLabel}</a>` : ''}
-          ${alternate ? `<a class="button outline" href="${escape(alternate.href)}">${escape(alternate.label)}</a>
+          ${alternate ? `${courseActionLink(alternate)}
             ${recoveryTextPractice(data.textAlternative)}` : ''}
           ${baseLink}${extraLink}
           ${guidedInputButton(data.block)}
@@ -258,7 +325,8 @@ export function mountRecoveryPractice(root, { blockId, showExample, fromCourse, 
     const error = view.error ? `<p class="form-error" id="recovery-practice-error" role="alert" tabindex="-1">${escape(view.error)}</p>
       ${guidedRecoveryActive ? '<p><a class="text-link" href="#/recovery/kana">Продолжить проверку каны</a></p>' : ''}
       ${view.pending ? '<button class="button outline" type="button" data-practice-action="retry">Повторить отправку</button>'
-        : !data && profileId ? '<button class="button outline" type="button" data-practice-action="reload">Загрузить ещё раз</button>' : ''}` : '';
+        : textFinalRequest ? '<button class="button outline" type="button" data-practice-action="final-text">Повторить отправку</button>'
+          : !data && profileId ? '<button class="button outline" type="button" data-practice-action="reload">Загрузить ещё раз</button>' : ''}` : '';
     if (data) {
       const { block } = data;
       const label = text => view.stage === 'learn'
@@ -271,7 +339,7 @@ export function mountRecoveryPractice(root, { blockId, showExample, fromCourse, 
         ${data.route?.speakingPending ? '<p class="meta">Распознавание речи недоступно. Говорение по этой теме ещё предстоит проверить.</p>' : ''}
         ${screen}${error}
         ${deepLessonHref(block.topicId) && view.stage === 'result' &&
-          !(fromCourse && !sessionReturn && !entryPractice && data.route?.next?.step?.practice)
+          !finalLink(data) && !(fromCourse && !sessionReturn && !entryPractice && data.route?.next?.step?.practice)
           ? `<div class="actions">${wishesLink('outline', block.topicId, sessionReturn, fromCourse ? sourceHash : undefined)}</div>` : ''}
       </section>`;
     } else {
@@ -502,6 +570,7 @@ export function mountRecoveryPractice(root, { blockId, showExample, fromCourse, 
     if (!action) return;
     if (action === 'reload') void load(true);
     else if (action === 'retry') void send();
+    else if (action === 'final-text') void openTextFinal();
     else if (action === 'guided') void openGuidedInput();
     else if (action === 'leave-guided') leaveGuidedInput();
     else if (view.data && !view.pending) {
