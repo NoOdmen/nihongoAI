@@ -90,17 +90,23 @@ async function openProfile(t) {
   const act = (view, action, data, status) => api('recovery', command(view, action, data), status);
   const workload = async () => (await api('n5-workload?level=N5')).topics.find(topic => topic.id === topicId)
     .skills.find(skill => skill.id === skillId);
+  const grammarProgress = async () => (await api('skill-progress')).levels.find(item => item.id === level)
+    .skills.find(item => item.id === skillId);
   const today = async () => (await api('study-plan?mode=today')).steps[0];
   async function restart() {
     await server.stop();
     server = await launch(root, dir);
   }
   const guard = () => entryGuard(server);
-  return { choice, written, api, command, act, workload, today, restart, guard };
+  return { choice, written, api, command, act, workload, grammarProgress, today, restart, guard };
 }
 
 test('Сохранённая отработка v48 открывает закрытую пару v49, с которой можно продолжить после перезапуска', async t => {
-  const { choice, written, api, command, act, workload, today, restart, guard } = await openProfile(t);
+  const { choice, written, api, command, act, workload, grammarProgress, today, restart, guard } = await openProfile(t);
+  const originalStats = await grammarProgress();
+  assert.equal(originalStats.needsReview, 1);
+  assert.equal(originalStats.attempted, 4);
+  assert.equal(originalStats.correct, 3);
   const summary = await api(target);
   assert.equal(summary.version, 'recovery-v48');
   assert.equal(summary.result.bankVersion, 'recovery-v48');
@@ -124,6 +130,7 @@ test('Сохранённая отработка v48 открывает закр�
   assert.equal((await api(target)).target.remaining, 1);
   assert.equal((await workload()).freshProbes, 1);
   assert.equal((await workload()).grammarResults, undefined);
+  assert.deepEqual(await grammarProgress(), originalStats);
   const before = await api('progress/export');
   assert.ok(!JSON.stringify(before.recovery).includes(choice.id));
 
@@ -159,6 +166,7 @@ test('Сохранённая отработка v48 открывает закр�
   view = await act(view, 'answer', { exerciseId: written.id, answer: fullWidth });
   assert.deepEqual(view.feedback, { status: 'saved' });
   assert.notEqual((await workload()).status, 'confirmed');
+  assert.deepEqual(await grammarProgress(), originalStats);
   const finish = command(view, 'advance');
   view = await api('recovery', finish);
   assert.equal(view.step, 'complete');
@@ -167,6 +175,7 @@ test('Сохранённая отработка v48 открывает закр�
     reserveIds.map(id => [id, 'correct']));
   assert.deepEqual(await api('recovery', finish), view);
   assert.equal((await workload()).status, 'confirmed');
+  assert.deepEqual(await grammarProgress(), { ...originalStats, attempted: 6, correct: 5, needsReview: 0 });
   assert.equal((await api(target)).target.remaining, 0);
   assert.equal((await api(general)).history.filter(item => item.bankVersion === 'recovery-v48').length, 2);
   const after = await api('progress/export');
@@ -181,29 +190,43 @@ test('Сохранённая отработка v48 открывает закр�
     view = await act(view, 'advance');
   }
   assert.equal(view.step, 'complete');
+  assert.ok(view.result.attempts.every(attempt => attempt.status === 'skipped'));
+  assert.deepEqual(await grammarProgress(), { ...originalStats, attempted: 6, correct: 5, needsReview: 0 });
 });
 
-for (const correctChoice of [true, false]) {
-  const scores = correctChoice ? '1/0' : '0/1';
-  test('Грамматика не получает подтверждение и новую попытку пары при результате ' + scores, async t => {
-    const { choice, written, api, command, act, workload } = await openProfile(t);
+for (const [label, choiceStatus, writtenStatus] of [
+  ['1/2, верен выбор', 'correct', 'incorrect'],
+  ['1/2, верен ввод', 'incorrect', 'correct'],
+  ['0/1, ввод пропущен', 'incorrect', 'skipped'],
+]) {
+  test('Грамматика не получает подтверждение и новую попытку пары при результате ' + label, async t => {
+    const { choice, written, api, command, act, workload, grammarProgress } = await openProfile(t);
+    const originalStats = await grammarProgress();
     const targeted = { topicId, level };
     let view = await act(await api(target), 'start', targeted);
     const wrongChoice = choice.options.find(option => !choice.answers.includes(option));
-    view = await act(view, 'answer', { exerciseId: choice.id, answer: correctChoice ? choice.answers[0] : wrongChoice });
+    view = await act(view, 'answer', { exerciseId: choice.id, answer: choiceStatus === 'correct' ? choice.answers[0] : wrongChoice });
     assert.deepEqual(view.feedback, { status: 'saved' });
+    assert.deepEqual(await grammarProgress(), originalStats);
     view = await act(view, 'advance');
-    view = await act(view, 'answer', { exerciseId: written.id, answer: correctChoice ? 'いりません' : written.answers[0] });
-    assert.deepEqual(view.feedback, { status: 'saved' });
+    if (writtenStatus === 'skipped') {
+      view = await act(view, 'skip', { exerciseId: written.id });
+      assert.deepEqual(view.feedback, { status: 'skipped' });
+    } else {
+      view = await act(view, 'answer', { exerciseId: written.id, answer: writtenStatus === 'correct' ? written.answers[0] : 'いりません' });
+      assert.deepEqual(view.feedback, { status: 'saved' });
+    }
+    assert.deepEqual(await grammarProgress(), originalStats);
     const finish = command(view, 'advance');
     view = await api('recovery', finish);
-    assert.deepEqual(view.result.attempts.map(({ status }) => status),
-      correctChoice ? ['correct', 'incorrect'] : ['incorrect', 'correct']);
+    assert.deepEqual(view.result.attempts.map(({ status }) => status), [choiceStatus, writtenStatus]);
     assert.equal(view.result.highestSupportedLevel, null);
     assert.deepEqual(await api('recovery', finish), view);
     const remaining = await workload();
     assert.equal(remaining.status, 'recheck');
     assert.equal(remaining.freshProbes, 0);
+    const skipped = Number(writtenStatus === 'skipped');
+    assert.deepEqual(await grammarProgress(), { ...originalStats, attempted: 6 - skipped, correct: 4 - skipped, needsReview: 2 });
     const before = await api('progress/export');
     await act(await api(target), 'start', targeted, 409);
     assert.deepEqual(await api('progress/export'), before);

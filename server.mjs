@@ -13,8 +13,9 @@ import { hasRecoveryWorkBeforePreparation, withCoursePreparation } from './lib/c
 import { courseFinalStep, textCourseFinal, withCoursePractice } from './lib/course-practice.mjs';
 import { practiceResumeHref, preparationOrigin, readSenseiBudget, senseiBudgetCap } from './public/sensei-session.js';
 import { hasFreshFinal } from './lib/wishes.mjs';
-import { applyRecoveryAction, grammarRecoveryConfirmedForms, grammarRecoveryForms, grammarRecoveryResults, isGrammarRecheckId, publicRecoverySummary,
-  recoveryKanaQuestionRevealId, recoveryProbeEligibility, recoveryView, selectRecoveryKanaFollowUp } from './lib/recovery-flow.mjs';
+import { applyRecoveryAction, grammarRecoveryConfirmedForms, grammarRecoveryForms, grammarRecoveryResults, grammarRecoveryTopicIds,
+  isGrammarRecheckId, publicRecoverySummary, recoveryKanaQuestionRevealId, recoveryProbeEligibility, recoveryView,
+  selectRecoveryKanaFollowUp } from './lib/recovery-flow.mjs';
 import { assignVoiceDelayedPair, getVoiceDelayedStatus, isVoiceDelayedQuestion, isVoiceDelayedScope, voiceDelayedPurpose } from './lib/recovery-voice-delayed.mjs';
 import { gradeRecoveryPractice, publicRecoveryPractice, recoveryPracticeKey } from './lib/recovery-practice.mjs';
 import { nextRecoveryPracticeVariant, recoveryPracticeForError } from './lib/recovery-practice-variants.mjs';
@@ -3020,8 +3021,20 @@ async function localSkillProgress() {
   }
   if (progress.recoveryProgress) {
     const outcomesBySkill = new Map([...recoverySkills.keys()].map(skillId => {
-      const state = progress.recoveryProgress.getLatest(skillId)?.state;
-      return [skillId, new Map(state?.evidence.map(item => [item.exerciseId, item.status]) ?? [])];
+      const evidence = progress.recoveryProgress.getLatest(skillId)?.state.evidence ?? [];
+      const outcomes = new Map(evidence.map(item => [item.exerciseId, item.status]));
+      if (skillId === 'grammar') {
+        for (const topicId of grammarRecoveryTopicIds) {
+          const confirmed = grammarRecoveryConfirmedForms(topicId, evidence);
+          for (const { id, probeIds } of grammarRecoveryForms(topicId)) {
+            if (!confirmed.has(id)) continue;
+            for (const probeId of probeIds) {
+              if (outcomes.get(probeId) === 'incorrect') outcomes.set(probeId, 'resolved-incorrect');
+            }
+          }
+        }
+      }
+      return [skillId, outcomes];
     }));
     for (const question of recoveryBank.questions.values()) {
       add(question.topicId, [question.skillId], [question], outcomesBySkill.get(question.skillId));

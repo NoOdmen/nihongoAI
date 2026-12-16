@@ -46,6 +46,11 @@ async function fixture(t) {
   const recommendation = async () => (await api(assessment)).result.recommendedBlocks.find(row => row.topicId === topicId);
   const workload = async () => (await api('n5-workload?level=N4')).topics.find(topic => topic.id === topicId)
     .skills.find(skill => skill.id === skillId);
+  const grammarCounts = async () => {
+    const { attempted, correct, needsReview } = (await api('skill-progress')).levels.find(level => level.id === 'N4')
+      .skills.find(skill => skill.id === skillId);
+    return { attempted, correct, needsReview };
+  };
   const step = async () => (await api('study-plan?mode=today')).steps[0];
   const { profileId } = await api('session');
   async function returning(target) {
@@ -58,7 +63,7 @@ async function fixture(t) {
     server = await launch(root, dir);
   }
   await returning();
-  return { authored, api, act, practice, recommendation, workload, step, returning, restart };
+  return { authored, api, act, practice, recommendation, workload, grammarCounts, step, returning, restart };
 }
 
 test('Грамматика Minna 14: ошибка в предложении помощи ведёт к целевой отработке на всех экранах', async t => {
@@ -161,7 +166,7 @@ test('Грамматика Minna 14: ошибка в предложении по
 });
 
 test('Верные ответы по другим формам Minna 14 не закрывают ошибку в просьбе', async t => {
-  const { authored, api, act, practice, recommendation, workload, step, returning } = await fixture(t);
+  const { authored, api, act, practice, recommendation, workload, grammarCounts, step, returning } = await fixture(t);
   const choice = { level: 'N4', topicId };
   const submit = (view, answer) => act(view, 'answer', { exerciseId: view.question.id, answer });
   const start = async () => act(await api(assessment), 'start', choice);
@@ -225,6 +230,7 @@ test('Верные ответы по другим формам Minna 14 не з�
     reserve = await act(reserve, 'advance');
   }
   assert.equal(reserve.step, 'complete');
+  assert.deepEqual(await grammarCounts(), { attempted: 4, correct: 3, needsReview: 1 });
   assert.equal((await workload()).status, 'recheck');
   assert.equal((await workload()).freshProbes, 0);
   const plan = await api('study-plan?mode=today');
@@ -240,7 +246,7 @@ test('Верные ответы по другим формам Minna 14 не з�
 });
 
 test('Две ошибки Minna 14 требуют двух отработок, открытая проба прячет даже сохранённый разбор', async t => {
-  const { authored, api, act, practice, recommendation, workload, step } = await fixture(t);
+  const { authored, api, act, practice, recommendation, workload, grammarCounts, step } = await fixture(t);
   const choice = { level: 'N4', topicId };
   const start = async () => act(await api(assessment), 'start', choice);
   const submit = (view, answer) => act(view, 'answer', { exerciseId: view.question.id, answer });
@@ -307,6 +313,7 @@ test('Две ошибки Minna 14 требуют двух отработок, �
   fresh = await submit(fresh, authored.questions[3].answers[0]);
   assert.equal(fresh.feedback.status, 'correct');
   await act(fresh, 'advance');
+  assert.deepEqual(await grammarCounts(), { attempted: 4, correct: 1, needsReview: 2 });
   await expectPractice(baseId);
   const base = await api(practicePath(baseId));
   const previous = await api('recovery-practice', baseCommand);
