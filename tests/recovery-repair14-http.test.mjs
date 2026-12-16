@@ -34,11 +34,11 @@ async function fixture(t) {
     assert.equal(response.status, status, JSON.stringify(data).slice(0, 250));
     return data;
   }
-  const act = (view, action, fields) => api('recovery', {
+  const act = (view, action, fields, status = 200) => api('recovery', {
     profileId: view.profileId, attemptContext: view.attemptContext, skillId, action, requestId: randomUUID(),
     version: action === 'start' ? view.startVersion : view.version,
     revision: action === 'start' ? view.startRevision : view.revision, ...fields,
-  });
+  }, status);
   const practice = (view, answer) => ({
     profileId: view.profileId, exerciseId: view.block.exercise.id, blockId: view.block.id, version: view.block.version,
     requestId: randomUUID(), ...practiceBinding(view), answer,
@@ -160,7 +160,7 @@ test('Грамматика Minna 14: ошибка в предложении по
   assert.equal(fixed.recheck.id, topicId);
 });
 
-test('Верная вторая проба Minna 14 сохраняет первую ошибку, а два верных ответа закрывают прежнюю', async t => {
+test('Верные ответы по другим формам Minna 14 не закрывают ошибку в просьбе', async t => {
   const { authored, api, act, practice, recommendation, workload, step, returning } = await fixture(t);
   const choice = { level: 'N4', topicId };
   const submit = (view, answer) => act(view, 'answer', { exerciseId: view.question.id, answer });
@@ -205,12 +205,25 @@ test('Верная вторая проба Minna 14 сохраняет перв�
     fresh = await act(fresh, 'advance');
   }
   assert.equal(fresh.step, 'complete');
-  assert.notEqual((await recommendation())?.practiceBlockId, requestRepairId);
-  assert.equal((await workload()).status, 'confirmed');
+  await expectPractice(requestRepairId);
+  const target = await api(practicePath(requestRepairId));
+  const saved = await api('recovery-practice', practice(target, '呼んでください'));
+  assert.equal(saved.feedback.status, 'correct');
+  assert.equal(saved.recheck.remaining, 0);
+  assert.equal((await recommendation()).reason, 'further-check');
+  assert.equal((await recommendation()).check.remaining, 0);
+  assert.equal((await workload()).status, 'recheck');
+  assert.equal((await workload()).freshProbes, 0);
+  const plan = await api('study-plan?mode=today');
+  assert.equal(plan.ending.status, 'entry-check-exhausted');
+  assert.ok(!plan.steps.some(step => step.blockId === requestRepairId || step.topicId === topicId));
   await returning();
-  assert.notEqual((await step())?.blockId, requestRepairId);
-  await api(practicePath(requestRepairId), undefined, 409);
-  assert.equal((await api(practicePath(baseId))).repairPractice, undefined);
+  const ordinaryPlan = await api('study-plan?mode=today');
+  assert.ok(!ordinaryPlan.steps.some(step => step.blockId === requestRepairId ||
+    step.kind === 'recovery-check' && step.topicId === topicId && step.skillId === skillId));
+  const before = await api('progress/export');
+  await act(await api(assessment), 'start', choice, 409);
+  assert.deepEqual(await api('progress/export'), before);
 });
 
 test('Две ошибки Minna 14 требуют двух отработок, открытая проба прячет даже сохранённый разбор', async t => {

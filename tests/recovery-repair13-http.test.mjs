@@ -23,7 +23,7 @@ const general = 'recovery?' + new URLSearchParams({ skill: skillId });
 const target = 'recovery?' + new URLSearchParams({ skill: skillId, level: 'N5', topic: topicId });
 const practicePath = block => 'recovery-practice?' + new URLSearchParams({ block });
 
-test('Грамматика Minna 13 использует общую очередь и защищает открытую самостоятельную пробу', async t => {
+async function verifyGrammarRecovery(t, correctThirdInGeneral) {
   const authored = JSON.parse(await readFile(join(root, 'knowledge', 'recovery-n5-wishes-grammar.json'), 'utf8'));
   const { recoveryBank: bank, recoveryVariants } = loadLearningContent(root);
   const variants = new Map(Object.values(variantIds).map(id => {
@@ -57,11 +57,11 @@ test('Грамматика Minna 13 использует общую очеред
     assert.equal(response.status, status, JSON.stringify(data).slice(0, 250));
     return data;
   }
-  const act = (view, action, fields) => api('recovery', {
+  const act = (view, action, fields, status = 200) => api('recovery', {
     profileId: view.profileId, attemptContext: view.attemptContext, skillId, action, requestId: randomUUID(),
     version: action === 'start' ? view.startVersion : view.version,
     revision: action === 'start' ? view.startRevision : view.revision, ...fields,
-  });
+  }, status);
   const practice = (view, answer) => ({
     profileId: view.profileId, exerciseId: view.block.exercise.id, blockId: view.block.id, version: view.block.version,
     requestId: randomUUID(), ...practiceBinding(view), answer,
@@ -98,6 +98,13 @@ test('Грамматика Minna 13 использует общую очеред
   view = await act(view, 'answer', { exerciseId: view.question.id, answer: authored.questions[1].answers[0] });
   assert.equal(view.feedback.status, 'correct');
   view = await act(view, 'advance');
+  if (correctThirdInGeneral) {
+    assert.equal(view.question.prompt, authored.questions[2].prompt);
+    assert.equal(view.question.practice, false);
+    view = await act(view, 'answer', { exerciseId: view.question.id, answer: authored.questions[2].answers[0] });
+    assert.equal(view.feedback.status, 'correct');
+    view = await act(view, 'advance');
+  }
   while (view.step === 'question') {
     view = await act(view, 'skip', { exerciseId: view.question.id });
     view = await act(view, 'advance');
@@ -130,7 +137,7 @@ test('Грамматика Minna 13 использует общую очеред
   assert.equal((await recommendation()).reason, 'further-check');
 
   let next = await act(await api(target), 'start', { level: 'N5', topicId });
-  for (const index of [2, 3]) {
+  for (const index of correctThirdInGeneral ? [3] : [2, 3]) {
     const probe = authored.questions[index];
     assert.equal(next.question.prompt, probe.prompt);
     assert.equal(next.question.practice, false);
@@ -139,12 +146,26 @@ test('Грамматика Minna 13 использует общую очеред
     next = await act(next, 'advance');
   }
   assert.equal(next.step, 'complete');
-  const third = variantIds['question-negative'], fourth = variantIds.purpose;
-  await expectRepair(third);
-  assert.equal((await solveRepair(third)).recheck, undefined);
-  await expectRepair(fourth);
-  assert.equal((await solveRepair(fourth)).recheck.remaining, 0);
+  const blocks = [baseId, firstVariant];
+  if (!correctThirdInGeneral) {
+    const third = variantIds['question-negative'];
+    await expectRepair(third);
+    assert.equal((await solveRepair(third)).recheck, undefined);
+    blocks.push(third);
+  }
+  await expectRepair(variantIds.purpose);
+  assert.equal((await solveRepair(variantIds.purpose)).recheck.remaining, 0);
   assert.equal((await workload()).status, 'recheck');
-  const { recoveryPractice } = await api('progress/export');
-  assert.deepEqual(recoveryPractice.attempts.map(row => row.blockId), [baseId, firstVariant, third, fourth]);
-});
+  assert.equal((await workload()).freshProbes, 0);
+  assert.equal((await recommendation()).check.remaining, 0);
+  const before = await api('progress/export');
+  assert.deepEqual(before.recoveryPractice.attempts.map(row => row.blockId), [...blocks, variantIds.purpose]);
+  await act(await api(target), 'start', { level: 'N5', topicId }, 409);
+  assert.deepEqual(await api('progress/export'), before);
+}
+
+test('Грамматика Minna 13 использует общую очередь и защищает открытую самостоятельную пробу', t =>
+  verifyGrammarRecovery(t, false));
+
+test('Общая диагностика Minna 13 сохраняет ошибку по одной форме после двух чужих верных', t =>
+  verifyGrammarRecovery(t, true));
