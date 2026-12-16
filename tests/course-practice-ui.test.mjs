@@ -7,7 +7,7 @@ import { practiceTopicByPage, practiceTopics } from '../public/practice-topics.j
 import { mountRecovery } from '../public/recovery.js';
 import { mountRecoveryPractice } from '../public/recovery-practice.js';
 import {
-  coursePracticeLink, deepPracticeCourseOrigin, isStudyRouteNotice, mountSenseiSession, preparationOrigin,
+  coursePracticeLink, deepPracticeCourseOrigin, isStudyRouteNotice, mountSenseiSession, nextStudyDate, preparationOrigin,
   readSenseiBudget, senseiSessionHref, studyEnding, studyStep,
 } from '../public/sensei-session.js';
 import { mountWishes, practicePanels } from '../public/wishes.js';
@@ -86,6 +86,41 @@ const run = {
 };
 const assigned = { ...run, step: '67d550c0-f31e-4af1-97b8-8d01c437d3c4', cost: 2, item: 0 };
 const escape = value => String(value).replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;');
+
+test('Итог Sensei показывает оба срока независимо от очередности и совпадения дат', async t => {
+  const first = '2026-12-19T05:03:00Z';
+  const later = '2026-12-20T23:43:00Z';
+  const budget = { ...run, finished: true };
+  for (const [name, value] of Object.entries({
+    window: new EventTarget(), document: { activeElement: null }, location: { hash: senseiSessionHref(budget) },
+  })) {
+    const saved = Object.getOwnPropertyDescriptor(globalThis, name);
+    t.after(() => { if (saved) Object.defineProperty(globalThis, name, saved); else delete globalThis[name]; });
+    globalThis[name] = value;
+  }
+  for (const [card, transfer] of [[later, first], [first, later], [first, first], [null, first], [first, null], [null, null]]) {
+    const root = { isConnected: true, addEventListener() {}, querySelector: () => ({ focus() {} }), contains() { return false; } };
+    const close = mountSenseiSession(root, {
+      profileId: 'fixture', budget, escape, course,
+      request: async () => ({
+        profileId: 'fixture', duration: budget.duration, minutes: budget.remaining, durations: [120], steps: [],
+        ending: { status: 'time' }, review: { errors: 0, cards: 0, transfers: 0 },
+        nextAt: [card, transfer].filter(Boolean).sort()[0] ?? null, nextDueAt: card,
+        ...(transfer && { transfers: { due: 0, nextDueAt: transfer } }),
+      }),
+    });
+    try {
+      await setImmediate();
+      assert.match(root.innerHTML, /Итог занятия/u);
+      const repeat = 'Ближайший новый срок повторения';
+      const delayed = 'Ближайшая отложенная проверка откроется';
+      assert.equal(root.innerHTML.includes(repeat), Boolean(card));
+      assert.equal(root.innerHTML.includes(delayed), Boolean(transfer));
+      if (card) assert.ok(root.innerHTML.includes(repeat + ' — ' + nextStudyDate(card)));
+      if (transfer) assert.ok(root.innerHTML.includes(delayed + ' ' + nextStudyDate(transfer)));
+    } finally { close(); }
+  }
+});
 
 test('Поддержанные фазы практики 1–50 сохраняют назначенный блок курса', () => {
   for (const [step, page] of practiceCases) {

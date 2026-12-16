@@ -426,7 +426,10 @@ function validatePlan(data, budget, course) {
   }
   const nextTitle = course.lessons.find(lesson => lesson.id === nextLesson?.id)?.title;
   const suggested = nextRecovery && hasText(nextRecovery.title) ? studyStep(nextRecovery, course) : null;
-  return { duration, minutes, steps, ending, nextAt, nextTransferAt: data.transfers?.nextDueAt, review, heavyQueue, nextTitle,
+  // nextAt is the earlier of the two deadlines. Older plans may only have that field.
+  const nextTransferAt = data.transfers?.nextDueAt;
+  const nextCardAt = data.nextDueAt === undefined ? (nextAt === nextTransferAt ? null : nextAt) : data.nextDueAt;
+  return { duration, minutes, steps, ending, nextCardAt, nextTransferAt, review, heavyQueue, nextTitle,
     ...(proofPattern.test(data.senseiBudget?.proof ?? '') && { recoveryProof: data.senseiBudget.proof }),
     ...((suggested?.preparationTopicId || suggested?.practicePage) && { nextRecovery }),
     preparations: data.preparations,
@@ -464,9 +467,9 @@ export function mountSenseiSession(root, { profileId, budget, request, escape, c
     else if (!plan) root.innerHTML = `<p role="alert" class="form-error" data-sensei-session-error tabindex="-1">${escape(error)}</p>
       <div class="actions"><button type="button" class="button outline" data-sensei-session-reload>Загрузить ещё раз</button></div>`;
     else {
-      const { duration, minutes, steps, ending, nextAt, nextTransferAt, review, heavyQueue, durations, nextTitle, nextRecovery } = plan;
+      const { duration, minutes, steps, ending, nextCardAt, nextTransferAt, review, heavyQueue, durations, nextTitle, nextRecovery } = plan;
       const finish = senseiSessionHref({ ...budget, finished: true });
-      const date = nextStudyDate(nextAt === nextTransferAt ? null : nextAt);
+      const date = nextStudyDate(nextCardAt);
       const transferDate = nextStudyDate(nextTransferAt);
       const transferNotice = transferDate ? `<p>Ближайшая отложенная проверка откроется ${escape(transferDate)}.</p>` : '';
       if (budget.finished) {
