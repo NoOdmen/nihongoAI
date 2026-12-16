@@ -835,6 +835,48 @@
       ]
     },
     {
+      "id": "n4-reports-and-clues",
+      "level": "N4",
+      "title": "Сообщения и выводы по признакам",
+      "lessonId": null,
+      "prerequisites": ["n4-opinions-and-quotes", "n4-signs-and-messages", "n4-appearances-and-returns"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
+      "id": "n4-instructions-and-permission",
+      "level": "N4",
+      "title": "Понимание поручений и разрешений",
+      "lessonId": null,
+      "prerequisites": ["n4-permission-and-state", "n4-passive-events"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
+      "id": "n4-respectful-actions",
+      "level": "N4",
+      "title": "Понимание уважительных реплик",
+      "lessonId": null,
+      "prerequisites": ["n4-requests-help-and-actions", "n4-polite-gifts-and-help", "n4-instructions-and-permission"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
       "id": "n3-cause-and-result",
       "level": "N3",
       "title": "Связки причины и результата",
