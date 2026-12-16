@@ -22,6 +22,28 @@ const voiceDelayedMessages = {
   exhausted: 'Свежие задания для отложенной проверки закончились.',
 };
 
+const grammarLabels = new Map([
+  ['item-action', 'Желание получить вещь и сделать что-то'],
+  ['purpose', 'Цель движения'],
+  ['question-negative', 'Вопрос о желании и отрицательный ответ'],
+  ['request', 'Просьба к собеседнику'],
+  ['offer', 'Предложение своей помощи'],
+  ['ongoing', 'Действие прямо сейчас'],
+]);
+
+export function grammarResultsMarkup(rows) {
+  if (!Array.isArray(rows) || !rows.length || !rows.every(row =>
+    grammarLabels.has(row?.id) && Number.isSafeInteger(row.answered) && row.answered >= 0 &&
+    Number.isSafeInteger(row.correct) && row.correct >= 0 && row.correct <= row.answered)) return '';
+  const items = rows.map(({ id, answered, correct }) => {
+    const score = answered ? 'верно ' + correct + ' из ' + answered : 'пока нет ответа';
+    return '<li>' + grammarLabels.get(id) + ' · <strong>' + score + '</strong></li>';
+  });
+  return '<div class="grammar-results"><p><strong>Самостоятельные ответы по теме</strong></p>' +
+    '<ul class="recovery-bands">' + items.join('') + '</ul>' +
+    '<p class="meta">По каждому заданию учтён последний самостоятельный ответ. Тренировка и пропуски в счёт не входят.</p></div>';
+}
+
 export function voiceDelayedHref({ skillId, level, topicId }) {
   if (!['listening', 'speaking'].includes(skillId) || !voiceDelayedTopics.has(topicId) ||
       voiceDelayedTopics.get(topicId) !== level) return null;
@@ -309,6 +331,7 @@ export function mountRecovery(root, { skillId, preferredLevel, preferredTopic, p
         ${band.recognition ? `· из них расшифровка отклонена ${band.recognition}` : ''}
         ${band.practiceCorrect || band.practiceIncorrect ? `· повторная практика ${band.practiceCorrect + band.practiceIncorrect}` : ''}
       </li>`).join('')}</ul>` : ''}
+      ${grammarResultsMarkup(result.grammarResults)}
       ${reviewAnswers(result)}
       ${topics(hasContinuation ? 'Продолжить практику' : 'Темы для восстановления', result.recommendedBlocks, true)}
       ${supportingPractice(result.supportingPractice)}

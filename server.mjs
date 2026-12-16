@@ -13,12 +13,12 @@ import { hasRecoveryWorkBeforePreparation, withCoursePreparation } from './lib/c
 import { courseFinalStep, textCourseFinal, withCoursePractice } from './lib/course-practice.mjs';
 import { practiceResumeHref, preparationOrigin, readSenseiBudget, senseiBudgetCap } from './public/sensei-session.js';
 import { hasFreshFinal } from './lib/wishes.mjs';
-import { applyRecoveryAction, minna14GrammarTopicId, publicRecoverySummary, recoveryKanaQuestionRevealId,
+import { applyRecoveryAction, grammarRecoveryForms, grammarRecoveryResults, publicRecoverySummary, recoveryKanaQuestionRevealId,
   recoveryProbeEligibility, recoveryView, selectRecoveryKanaFollowUp } from './lib/recovery-flow.mjs';
 import { assignVoiceDelayedPair, getVoiceDelayedStatus, isVoiceDelayedQuestion, isVoiceDelayedScope, voiceDelayedPurpose } from './lib/recovery-voice-delayed.mjs';
 import { gradeRecoveryPractice, publicRecoveryPractice, recoveryPracticeKey } from './lib/recovery-practice.mjs';
 import { nextRecoveryPracticeVariant, recoveryPracticeForError } from './lib/recovery-practice-variants.mjs';
-import { coursePracticeRoute, isN4EntryProbe, isN4EntryScope, minna14GrammarRepair, n4EntryPurpose,
+import { coursePracticeRoute, grammarRecoveryRepair, isN4EntryProbe, isN4EntryScope, n4EntryPurpose,
   recoveryErrorRepaired, selectCourseContinuation, selectN4EntryCheck, selectRecoveryNextStep } from './lib/recovery-next-step.mjs';
 import { publicRecoveryTransfer } from './lib/recovery-transfer.mjs';
 import { createRecoverySourceLookup } from './lib/recovery-prompt-history.mjs';
@@ -118,7 +118,6 @@ const recoverySourceLookup = createRecoverySourceLookup({
   directory: import.meta.dirname, registry: sourceRegistry, editions: recoveryEditions, transfers: recoveryTransfers,
 });
 const practicePaths = new Map(Array.from(deepLessons, ([id, engine]) => ['/api/' + engine.page, id]));
-const recoveryRepairBases = new Set([...recoveryVariants.byRepairProbe.values()].map(({ base }) => base.id));
 const coverageTopicsByLevel = coverageTopicSkills(coverage);
 const orderedTopics = orderCourseTopics(recoveryBank.topics.values());
 const coursePositions = minnaCoursePositions();
@@ -1549,18 +1548,18 @@ function practiceForRecoveryError(base, answer) {
   return recoveryPracticeForError(recoveryVariants, base, answer);
 }
 
-function activeMinna14GrammarCheck(state) {
-  if (!['question', 'feedback'].includes(state?.step)) return false;
+function activeGrammarRecoveryTopics(state) {
+  if (state?.skillId !== 'grammar' || !['question', 'feedback'].includes(state.step)) return [];
   const question = recoveryEditions.get(state.bankVersion)?.questions.get(state.exerciseId);
-  return state.targetTopicId === minna14GrammarTopicId || question?.topicId === minna14GrammarTopicId ||
-    state.attempts?.some(answer => answer.topicId === minna14GrammarTopicId);
+  const topics = new Set([state.targetTopicId, question?.topicId, ...(state.attempts ?? []).map(answer => answer.topicId)]);
+  return [...topics].filter(topicId => grammarRecoveryForms(topicId).length);
 }
 
 function currentRecoveryRepair(base) {
-  if (!recoveryRepairBases.has(base?.id)) return;
+  if (base?.skillId !== 'grammar' || !grammarRecoveryForms(base.topicId).length) return;
   const { state } = progress.recoveryProgress.getLatest(base.skillId) ?? {};
-  if (activeMinna14GrammarCheck(state)) return { active: true };
-  return minna14GrammarRepair(base, state?.evidence ?? [], {
+  if (activeGrammarRecoveryTopics(state).includes(base.topicId)) return { active: true };
+  return grammarRecoveryRepair(base, state?.evidence ?? [], {
     practiceForError: practiceForRecoveryError,
     getPractice: block => progress.recoveryPracticeProgress.latest(block.id, block.version),
   });
@@ -2601,8 +2600,10 @@ async function localRecovery(request) {
   if (view.result) {
     const supportingPractice = supportingRecoveryPractice(view.result, bank.topics, recoveryPrerequisites,
       id => store.getLatest(id)?.state.evidence);
+    const grammarResults = skillId === 'grammar' && view.step === 'complete' &&
+      grammarRecoveryResults(view.result.targetTopic?.id, state.evidence);
     view.result = {
-      ...view.result,
+      ...view.result, ...(grammarResults ? { grammarResults } : {}),
       recommendedBlocks: view.result.recommendedBlocks.map(item => {
         const base = recoveryPractice.byTopicSkill.get(recoveryPracticeKey(item.topicId, skillId));
         const repair = currentRecoveryRepair(base);
@@ -2922,7 +2923,8 @@ function localN5Workload(request) {
     const { activeTopicId, ...result } = recoveryProbeHistory(diagnostics, skillId, head?.state, now);
     const { step, practice, exerciseId, startLevel } = head?.state ?? {};
     if (activeTopicId && startLevel === level.id) result.activeTopicId = activeTopicId;
-    if (skillId === 'grammar' && activeMinna14GrammarCheck(head?.state)) result.activeRepairTopicId = minna14GrammarTopicId;
+    const activeRepairTopicIds = activeGrammarRecoveryTopics(head?.state);
+    if (activeRepairTopicIds.length) result.activeRepairTopicIds = activeRepairTopicIds;
     if (step === 'question' && practice === false) {
       const current = recoveryBank.questions.get(exerciseId);
       const recorded = recoveryEditions.get(head.version)?.questions.get(exerciseId);

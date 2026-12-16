@@ -960,6 +960,8 @@ textarea#lesson-route-answer { resize: vertical; }
 .study-activity-days { list-style: none; margin: .55rem 0 0; padding: 0; }
 .study-activity-days li { display: grid; gap: .25rem .8rem; padding: .5rem 0; border-top: 1px solid var(--line); }
 .study-activity-days time { font-weight: 650; }
+.grammar-results .recovery-bands li { display: list-item; border: 0; padding: .15rem 0; }
+.grammar-results strong { overflow-wrap: anywhere; }
 .study-activity-days dl, .study-activity-days dl div { display: flex; flex-wrap: wrap; gap: .15rem .65rem; margin: 0; }
 .study-activity-days dd { margin: 0; font-weight: 650; }
 .skill-progress { margin-bottom: 1rem; }

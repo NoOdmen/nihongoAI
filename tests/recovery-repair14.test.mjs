@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import test from 'node:test';
 import { loadLearningContent } from '../lib/learning-content.mjs';
+import { grammarRecoveryErrors, grammarRecoveryForms, grammarRecoveryTopicIds } from '../lib/recovery-flow.mjs';
 import { buildLevelWorkload } from '../lib/n5-workload.mjs';
 import { selectRecoveryNextStep } from '../lib/recovery-next-step.mjs';
 import { recoveryPracticeKey } from '../lib/recovery-practice.mjs';
@@ -64,3 +65,66 @@ test('План и нагрузка ждут верного результата 
   assert.equal(plan().action, 'recheck');
   assert.equal(workload().status, 'recheck');
 });
+
+test('Общая карта форм связывает пробы 13 и 14, подтверждение одной темы не закрывает ошибку в другой', () => {
+  const wishes = 'n5-wishes-and-purpose';
+  assert.deepEqual(grammarRecoveryTopicIds, [wishes, topicId]);
+  const wishesForms = grammarRecoveryForms(wishes);
+  assert.deepEqual(wishesForms.map(form => [form.id, form.probeIds.length]),
+    [['item-action', 1], ['purpose', 2], ['question-negative', 1]]);
+  assert.deepEqual(grammarRecoveryForms(topicId).map(form => [form.id, form.probeIds.length]),
+    [['request', 1], ['offer', 2], ['ongoing', 1]]);
+  assert.deepEqual(grammarRecoveryForms('unrelated'), []);
+  for (const id of grammarRecoveryTopicIds) {
+    for (const { probeIds } of grammarRecoveryForms(id)) {
+      for (const probeId of probeIds) {
+        const question = bank.questions.get(probeId);
+        assert.equal(question?.topicId, id);
+        assert.equal(question?.skillId, skillId);
+      }
+    }
+  }
+  const missed = { ...probe(0), topicId: wishes, level: 'N5', exerciseId: wishesForms[0].probeIds[0] };
+  const n4Confirmed = [probe(0), probe(1)].map(answer => ({ ...answer, status: 'correct' }));
+  assert.deepEqual(grammarRecoveryErrors(wishes, [missed, ...n4Confirmed]), [missed]);
+  assert.deepEqual(grammarRecoveryErrors(topicId, [missed, ...n4Confirmed]), []);
+});
+
+for (const id of grammarRecoveryTopicIds) {
+  test('Последний ответ по каждой форме определяет подтверждение ' + id, () => {
+    const { level, title } = bank.topics.get(id);
+    const [first, repeated, third] = grammarRecoveryForms(id).map(form => form.probeIds);
+    const probeIds = [...first, ...repeated, ...third];
+    const answer = (exerciseId, status) => ({ topicId: id, skillId, level, exerciseId, status, practice: false, at: errorAt });
+    const good = exerciseId => answer(exerciseId, 'correct');
+    const bad = exerciseId => answer(exerciseId, 'incorrect');
+    const practice = recoveryPractice.byTopicSkill;
+    const passed = new Map();
+    const snapshot = (evidence, reviewedIds = new Set(), activeExerciseId) => {
+      const report = buildLevelWorkload({ level: { id: level, topics: [{ id, title,
+        skills: [{ id: skillId, title: 'Грамматика' }] }] }, questions: bank.questions.values(), practice,
+        getPractice: block => passed.get(block.id), practiceForError,
+        getEvidence: () => ({ evidence, reviewedIds, activeExerciseId }), dueCards: 0, pace: [] });
+      return { status: report.topics[0].skills[0].status, remaining: report.workload.checks.count };
+    };
+
+    const firstTwo = [good(first[0]), good(repeated[0])];
+    assert.deepEqual(snapshot([]), { status: 'check', remaining: 3 });
+    assert.deepEqual(snapshot(firstTwo), { status: 'check', remaining: 1 });
+    assert.deepEqual(snapshot(firstTwo, new Set(third), third[0]), { status: 'check', remaining: 1 });
+    assert.deepEqual(snapshot([...firstTwo, good(third[0])]), { status: 'confirmed', remaining: 0 });
+
+    const failed = [bad(first[0]), bad(repeated[0]), good(third[0]), good(repeated[1])];
+    assert.deepEqual(grammarRecoveryErrors(id, failed), [failed[0]]);
+    assert.deepEqual(snapshot(failed), { status: 'practice', remaining: 0 });
+    const base = practice.get(recoveryPracticeKey(id, skillId));
+    passed.set(practiceForError(base, failed[0]).id, correct('2026-01-04T00:00:00.000Z'));
+    assert.deepEqual(snapshot(failed, new Set(probeIds)), { status: 'recheck', remaining: 0 });
+
+    const retried = [bad(repeated[0]), good(first[0]), good(third[0]), good(repeated[1])];
+    assert.deepEqual(grammarRecoveryErrors(id, retried), []);
+    assert.deepEqual(snapshot(retried), { status: 'confirmed', remaining: 0 });
+    assert.deepEqual(grammarRecoveryErrors(id, [...retried, bad(repeated[0])]), [bad(repeated[0])]);
+    assert.deepEqual(snapshot([...retried, bad(repeated[0])]), { status: 'practice', remaining: 0 });
+  });
+}

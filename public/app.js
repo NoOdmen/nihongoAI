@@ -13,7 +13,7 @@ import { describeLibraryReading, libraryReadingSpans, recommendLibraryStudy } fr
 import { mountStudyFocus } from './study-focus.js';
 import { mountOfflinePersonalLessons, mountPersonalLessons, openPersonalLessonPicker, personalLessonId } from './personal-lessons.js';
 import { mountAnswerTimer } from './answer-timer.js';
-import { mountRecovery, voiceDelayedHref } from './recovery.js';
+import { grammarResultsMarkup, mountRecovery, voiceDelayedHref } from './recovery.js';
 import { mountRecoveryPractice } from './recovery-practice.js';
 import { mountParticlePractice } from './particle-practice.js';
 import { lessonTopics } from './lesson-pronunciation.js';
@@ -1075,7 +1075,10 @@ function n5WorkloadSkill(skill, topicId, level) {
         `<a class="text-link" href="${checkLink}">Проверка навыка «${escape(skill.title)}» (${level})</a>`;
     }
   }
-  return `<li><strong>${escape(skill.title)}</strong> · ${n5WorkloadStatus.get(skill.status)}
+  const grammar = !skill.activeCheck && skill.id === 'grammar' ? grammarResultsMarkup(skill.grammarResults) : '';
+  const status = grammar && skill.status === 'confirmed' ? 'Последний ответ по каждой конструкции верный' : n5WorkloadStatus.get(skill.status);
+  return `<li><strong>${escape(skill.title)}</strong> · ${status}
+    ${grammar}
     ${skill.forms ? `<p>Чтение и ввод похожих знаков · верно ${format(skill.forms.correct)} из ${format(skill.forms.total)}</p>` : ''}
     ${skill.transferForms !== undefined ? `<p>Через 72 часа в новых словах · верно ${format(skill.transferForms)} из ${format(skill.forms.total)}</p>` : ''}
     ${next ? `<p>${next}</p>` : ''}${action ? `<p>${action}</p>` : ''}</li>`;
