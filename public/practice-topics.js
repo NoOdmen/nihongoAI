@@ -239,6 +239,24 @@ export const practiceTopics = Object.freeze([
     intro: 'Потренируйтесь уточнять недостающую деталь, проверять ответ «да» или «нет» и просить разрешения попробовать действие.',
     reminder: 'Вспомните, как встроить вопрос в другую фразу и попросить разрешения на пробу.',
   },
+  {
+    topicId: 'n4-polite-gifts-and-help', page: 'courtesies', level: 'N4', blockPrefix: 'practice-n4-minna-41',
+    title: 'Подарки, помощь и вежливые просьбы', focuses: ['gift', 'help', 'request'],
+    intro: 'Потренируйтесь уважительно говорить о полученном подарке и помощи, а также вежливо просить об услуге.',
+    reminder: 'Вспомните, как выбрать выражение со стороны получателя, дарителя или помощника и как обратиться с просьбой.',
+  },
+  {
+    topicId: 'n4-purpose-and-use', page: 'purposes', level: 'N4', blockPrefix: 'practice-n4-minna-42',
+    title: 'Цель, назначение и затраты', focuses: ['purpose', 'use', 'cost'],
+    intro: 'Потренируйтесь объяснять цель действия, назначение вещи и то, сколько времени или денег потребовалось.',
+    reminder: 'Вспомните, как связать намерение с действием и сообщить о пригодности, назначении или затратах.',
+  },
+  {
+    topicId: 'n4-appearances-and-returns', page: 'appearances', level: 'N4', blockPrefix: 'practice-n4-minna-43',
+    title: 'Прогноз, впечатление и короткая отлучка', focuses: ['forecast', 'impression', 'return'],
+    intro: 'Потренируйтесь предсказывать близкое событие по видимым признакам, описывать впечатление и говорить, зачем ненадолго отлучитесь.',
+    reminder: 'Вспомните, как передать наблюдение и сообщить, что сходите по делу и вернётесь.',
+  },
 ].map(topic => Object.freeze({ ...topic, focuses: Object.freeze(topic.focuses),
   chapterId: topic.level.toLowerCase(), version: topic.page + '-v1' })));
 
