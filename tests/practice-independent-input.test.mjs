@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { recoveryTransferFiles } from '../lib/recovery-transfer.mjs';
 import { practiceTopics } from '../public/practice-topics.js';
 
 const knowledge = new URL('../knowledge/', import.meta.url);
@@ -83,4 +84,34 @@ test('Итоговые и отложенные письменные ответы
     }
   }
   assert.equal(violations.length, 0, 'Из условия собираются готовые ответы:\n' + violations.join('\n'));
+});
+
+// Ограничиваем поиск явными указаниями формы. Словарь и исходные японские реплики нужны для понимания.
+const formHint = /(?:используй(?:те)?|употреби(?:те)?|с помощью|форм(?:у|ой|ы) на|через|модел(?:ь|и) с|связк[уи])\s+[ぁ-ん]+(?=[\s.。！!？?,]|$)|[ぁ-ん]-форм[а-я]+/iu;
+
+test('Явное указание конструкции отличается от словаря и исходной реплики', () => {
+  for (const text of ['Используй てみてもいいですか.', 'Выдели день с помощью のは.', 'Используй форму на ば.']) {
+    assert.match(text, formHint);
+  }
+  for (const text of ['Слово «клей» — のり.', 'В объявлении сказано 「雨が降るそうです」。', 'Используй 午前（ごぜん）.']) {
+    assert.doesNotMatch(text, formHint);
+  }
+});
+
+test('Самостоятельный перенос по темам курса оставляет выбор формы ученику', () => {
+  const topics = new Set(practiceTopics.map(topic => topic.topicId));
+  for (const file of recoveryTransferFiles) {
+    const { units } = JSON.parse(readFileSync(new URL(file, knowledge), 'utf8'));
+    for (const { topicId, title, intro, exercise } of units) {
+      if (!topics.has(topicId)) continue;
+      const visible = [title, intro, exercise.prompt, exercise.ja].join('\n');
+      assert.doesNotMatch(visible, formHint, exercise.id);
+      const replies = new Set(exercise.answers.flatMap(answer => answer.split(/[。！？!?\n]+/u))
+        .map(reply => reply.trim()).filter(reply => japanese.test(reply)));
+      assert.ok(replies.size, exercise.id);
+      assert.equal(assembledAnswer(visible, [...replies]), null, exercise.id);
+      topics.delete(topicId);
+    }
+  }
+  assert.deepEqual([...topics], []);
 });
