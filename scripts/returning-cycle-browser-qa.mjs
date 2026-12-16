@@ -151,6 +151,52 @@ async function layout(page, control) {
     box.y < height && box.y + box.height > 0, 'Кнопка доступна в видимой области');
 }
 
+async function openMapProgress(page, scope) {
+  const { level, topicId } = scope;
+  await page.goto(new URL('/#/coverage?' + new URLSearchParams({ level, topic: topicId }), page.url()).href);
+  const panel = page.locator('[data-topic-progress="' + topicId + '"]');
+  const summary = panel.locator('summary');
+  await layout(page, summary);
+  await click(page, summary);
+  await panel.locator('.coverage-skill-list').waitFor();
+  return panel;
+}
+
+async function verifyRestartedMap(page, scope, restart) {
+  const panel = page.locator('[data-topic-progress="' + scope.topicId + '"]');
+  const summary = panel.locator('summary');
+  const requested = Promise.withResolvers();
+  const release = Promise.withResolvers();
+  await page.route('**/api/n5-workload?*', async route => {
+    try {
+      const response = await route.fetch();
+      const json = await response.json();
+      const topic = json.topics.find(row => row.id === scope.topicId);
+      topic.skills[0].title = 'Снимок старого запуска';
+      requested.resolve();
+      await release.promise;
+      await route.fulfill({ response, json });
+    } catch (error) {
+      requested.reject(error);
+    }
+  }, { times: 1 });
+  await click(page, summary);
+  await panel.locator('[data-topic-result]:empty').waitFor({ state: 'attached' });
+  await click(page, summary);
+  try {
+    await Promise.race([requested.promise, page.waitForTimeout(10000).then(() => { throw Error('Нет запроса карты'); })]);
+    await restart();
+  } finally {
+    release.resolve();
+  }
+  await panel.locator('[data-topic-result]').getByText('Снимок старого запуска', { exact: true })
+    .or(page.locator('[data-topic-progress="' + scope.topicId + '"]:not([open]) > summary')).waitFor();
+  assert.equal(await panel.locator('[data-topic-result]').innerText(), '');
+  assert.equal(await panel.evaluate(details => details.open), false);
+  await click(page, summary);
+  await panel.locator('.grammar-results').waitFor();
+}
+
 async function openToday(page, reload = false) {
   const nav = page.locator('#nav a[href="#/today"]');
   const { view } = await observe(page, todayPath, 'GET', () => reload ? page.reload() : click(page, nav));
@@ -424,6 +470,11 @@ async function runScenario(scenario) {
     assert.deepEqual(mobile.question, second.question);
     await assertQuestion(phone, mobile, secondProbe, scope);
     assert.equal(mobile.progress.answered, 1);
+    const pendingMap = await openMapProgress(phone, scope);
+    assert.equal(await pendingMap.locator('.grammar-results').count(), 0);
+    const resumeLink = pendingMap.getByRole('link', { name: 'Продолжить проверку', exact: true });
+    assert.equal(await resumeLink.getAttribute('href'), scope.checkHash);
+    await layout(phone, resumeLink);
 
     // Resume the active probe through Today after restarting the same profile.
     const resumePlan = await openToday(desktop);
@@ -446,6 +497,9 @@ async function runScenario(scenario) {
     assert.equal(work.status, 'practice');
     assert.equal(work.freshProbes, freshCount - 2);
     await assertGrammarResult(desktop, gap.result, work, repair, 1, 0);
+    const mapRepair = await openMapProgress(desktop, scope);
+    await mapRepair.locator('.grammar-results').getByText(repair.goalLabel + ' · верно 0 из 1', { exact: true }).waitFor();
+    await layout(desktop, mapRepair.locator('a[href="' + scope.practiceHash + '"]'));
 
     const repairPlan = await openToday(desktop);
     assert.match(repairPlan.steps[0]?.reason ?? '', /Разберите ошибку в выбранной теме/u);
@@ -546,6 +600,14 @@ async function runScenario(scenario) {
       const area = element.getBoundingClientRect();
       return area.left >= 0 && area.right <= window.innerWidth && element.scrollWidth <= element.clientWidth;
     }), 'Результаты по конструкции должны помещаться на 320 px');
+    const finalMap = await openMapProgress(phone, scope);
+    const mapScore = finalMap.locator('.grammar-results').getByText(repair.goalLabel + ' · ' + goalScore, { exact: true });
+    await layout(phone, mapScore);
+    assert.ok((await finalMap.innerText()).includes('Последний ответ по каждой конструкции верный'));
+    if (lesson === 13) await verifyRestartedMap(phone, scope, restart);
+    const snapshot = await api('progress/export');
+    assert.deepEqual(snapshot.recovery, after.recovery);
+    assert.deepEqual(snapshot.recoveryPractice, after.recoveryPractice);
     assert.deepEqual(errors, []);
     console.log('Возвращение · Minna ' + lesson + ', ' + level +
       (requestRecheck ? ' · ' + repair.goalLabel + ' · 2/3 по конструкции и сохранённый ввод после перезапуска.' :

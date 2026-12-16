@@ -160,3 +160,85 @@ test('Карта принимает план без открытого ID про
   await globals.loadCoverage(active, { refreshPlan: true });
   assert.equal(renders, 0);
 });
+
+function progressFixture() {
+  const box = { textContent: '', innerHTML: '', replaceChildren() { this.textContent = this.innerHTML = ''; } };
+  const details = { open: true, isConnected: true, dataset: { topicProgress: 'topic' }, querySelector: () => box };
+  const active = { page: 'coverage', level: 'N4', controller: new AbortController() };
+  const calls = [];
+  const env = {
+    AbortController, AbortSignal, URLSearchParams, coverageView: active, offline: { profileId: 'student' },
+    navigator: { onLine: true }, attemptContext: 'boot', main: { querySelectorAll: () => [details] },
+    request(path, { signal }) {
+      const job = Promise.withResolvers();
+      calls.push({ path, signal, ...job });
+      return job.promise;
+    },
+    sessionRequest: null, loadAppSession: async () => env.offline.profileId,
+    validN5Workload: (data, profile, level) => data.profileId === profile && data.level === level,
+    n5WorkloadLesson: () => '', n5WorkloadTopicTransfer: () => '', n5WorkloadSkill: skill => skill.title,
+  };
+  runInNewContext(source.slice(source.indexOf('async function showCoverageProgress('),
+    source.indexOf('function libraryCourseTopics(')), env);
+  const response = title => ({ level: 'N4', profileId: 'student',
+    topics: [{ id: 'other', skills: [{ title: 'другая тема' }] }, { id: 'topic', skills: [{ title }] }] });
+  return { env, active, box, details, calls, response, open: () => env.showCoverageProgress(details) };
+}
+
+test('Прогресс на карте не запрашивается для закрытого раздела, библиотеки и отключённой сети', async () => {
+  const { active, env, box, details, calls, open } = progressFixture();
+  details.open = false;
+  await open();
+  details.open = true;
+  active.page = 'library-course-materials';
+  await open();
+  active.page = 'coverage';
+  env.navigator.onLine = false;
+  await open();
+  assert.equal(calls.length, 0);
+  assert.match(box.textContent, /локальному профилю/u);
+});
+
+test('Прогресс ограничен темой, профилем, сеансом и последним открытием на карте', async () => {
+  const { active, env, box, details, calls, response, open } = progressFixture();
+  const old = open();
+  assert.match(calls[0].path, /^n5-workload\?timeZone=.+&level=N4$/u);
+  details.open = false;
+  await open();
+  assert.ok(calls[0].signal.aborted);
+  details.open = true;
+  const fresh = open();
+  calls[1].resolve(response('доступная практика'));
+  await fresh;
+  calls[0].resolve(response('прежний результат'));
+  await old;
+  assert.match(box.innerHTML, /доступная практика/u);
+  assert.doesNotMatch(box.innerHTML, /другая тема|прежний результат/u);
+  const stale = open();
+  env.attemptContext = 'new boot';
+  env.clearCoverageProgress(active);
+  calls[2].resolve(response('прошлый сеанс'));
+  await stale;
+  assert.equal(box.innerHTML, '');
+  assert.equal(details.open, false);
+  details.open = true;
+  const foreign = open();
+  calls[3].resolve({ ...response('чужая попытка'), profileId: 'another' });
+  await foreign;
+  assert.equal(box.innerHTML, '');
+  assert.match(box.textContent, /Не удалось загрузить/u);
+});
+
+test('При смене уровня или профиля поздний ответ не подменяет карточку', async () => {
+  for (const change of ['level', 'profile', 'controller', 'route']) {
+    const { env, active, box, details, calls, response, open } = progressFixture();
+    const pending = open();
+    if (change === 'level') active.level = 'N5';
+    if (change === 'profile') env.offline.profileId = 'another';
+    if (change === 'controller') active.controller.abort();
+    if (change === 'route') details.isConnected = false;
+    calls[0].resolve(response('устарело'));
+    await pending;
+    assert.equal(box.innerHTML, '', change);
+  }
+});

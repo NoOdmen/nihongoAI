@@ -1569,6 +1569,10 @@ function coverageTopic(topic, index, entry) {
     <h3 id="coverage-topic-${index}" tabindex="-1">${cardText(topic.title)}</h3>
     ${entry ? coverageGoal(entry, topic.title) : ''}
     ${entry?.action?.practicePage ? '' : wishesLink(entry ? 'outline' : 'primary', topic.id)}
+    <details class="coverage-progress" name="topic-progress" data-topic-progress="${escape(topic.id)}">
+      <summary>Мой прогресс по теме</summary>
+      <div data-topic-result aria-live="polite"></div>
+    </details>
     <div class="coverage-prerequisites">
       <h4>Предпосылки</h4>
       ${topic.prerequisites.length ? `<ul>${topic.prerequisites.map(item => `<li>${cardText(item.title)} · ${escape(item.level)}</li>`).join('')}</ul>` :
@@ -1588,6 +1592,58 @@ function coverageTopic(topic, index, entry) {
       </li>`).join('')}</ul>` : '<p class="coverage-gap">Для темы пока нет проверенных навыков.</p>'}
     </div>
   </li>`;
+}
+
+async function showCoverageProgress(details) {
+  const active = coverageView;
+  if (!active || active.page !== 'coverage' || !details.isConnected) return;
+  const output = details.querySelector('[data-topic-result]');
+  output.replaceChildren();
+  if (active.progress?.details === details || details.open) {
+    active.progress?.pending.abort();
+    active.progress = null;
+  }
+  if (!details.open) return;
+  const { level, controller } = active;
+  const profile = offline.profileId;
+  const context = attemptContext;
+  if (!navigator.onLine || !profile || !context) {
+    output.textContent = 'Для просмотра результатов нужен доступ к локальному профилю. Подключитесь и откройте раздел снова.';
+    return;
+  }
+  const pending = new AbortController();
+  active.progress = { pending, details };
+  const current = () => coverageView === active && active.level === level && details.isConnected &&
+    details.open && active.progress?.pending === pending && profile === offline.profileId && context === attemptContext &&
+    !controller.signal.aborted && !pending.signal.aborted;
+  output.textContent = 'Загружаем результаты…';
+  try {
+    const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+    const data = await request('n5-workload?' + new URLSearchParams({ timeZone, level }), {
+      signal: AbortSignal.any([controller.signal, pending.signal, AbortSignal.timeout(8000)]),
+    });
+    if (!current()) return;
+    // A restore can keep the profile ID while replacing the server session.
+    // Revalidate after the result arrives, before exposing it on the map.
+    if (sessionRequest) await sessionRequest;
+    if (!current() || await loadAppSession() !== profile || !current()) return;
+    if (!validN5Workload(data, profile, level)) throw Error('Некорректные данные практики');
+    const topic = data.topics.find(item => item.id === details.dataset.topicProgress);
+    if (!topic) throw Error('Нет темы');
+    output.innerHTML = n5WorkloadLesson(topic) + n5WorkloadTopicTransfer(topic) +
+      '<ul class="coverage-skill-list">' + topic.skills.map(skill => n5WorkloadSkill(skill, topic.id, level)).join('') + '</ul>';
+  } catch {
+    if (current()) output.textContent = 'Не удалось загрузить результаты. Закройте и снова откройте раздел, чтобы повторить.';
+  }
+}
+
+function clearCoverageProgress(active) {
+  active?.progress?.pending.abort();
+  if (active) active.progress = null;
+  for (const details of main.querySelectorAll('[data-topic-progress][open]')) {
+    details.querySelector('[data-topic-result]').replaceChildren();
+    details.open = false;
+  }
 }
 
 function libraryCourseTopics(level) {
@@ -8524,6 +8580,7 @@ function loadAppSession() {
         render(Boolean(glossaryView || annotationEditor));
       }
     } else if (changedAttemptContext) {
+      if (coverageView) clearCoverageProgress(coverageView);
       if (coverageView?.followPlan) void loadCoverage(coverageView, { refreshPlan: true });
       if (candidateView?.context && !cardSnapshotMatchesSession(candidateView.context)) {
         candidateView.stale = true;
@@ -9358,6 +9415,10 @@ document.querySelector('.skip').addEventListener('click', event => {
   main.focus();
 });
 
+main.addEventListener('toggle', event => {
+  if (event.target.matches?.('[data-topic-progress]')) void showCoverageProgress(event.target);
+}, true);
+
 window.addEventListener('hashchange', () => render());
 window.addEventListener('focus', () => {
   if (route.page === 'home' && offline.profileId) {
@@ -9367,7 +9428,11 @@ window.addEventListener('focus', () => {
       return loadHomeStep();
     }).catch(() => {});
   } else if (planView && !planView.busy) void loadPlan(planView);
-  else if (coverageView?.followPlan && navigator.onLine) void loadCoverage(coverageView, { refreshPlan: true });
+  else if (coverageView && navigator.onLine) {
+    if (coverageView.followPlan) void loadCoverage(coverageView, { refreshPlan: true });
+    const details = main.querySelector('[data-topic-progress][open]');
+    if (details) void showCoverageProgress(details);
+  }
 });
 window.addEventListener('online', () => {
   main.querySelectorAll('[data-library-question-control]').forEach(control => { control.hidden = false; });
@@ -9394,6 +9459,7 @@ window.addEventListener('online', () => {
   }
 });
 window.addEventListener('offline', () => {
+  if (coverageView) clearCoverageProgress(coverageView);
   closeLibraryExerciseVoice();
   closeLibraryQuestion(false);
   stopLibraryAudio();

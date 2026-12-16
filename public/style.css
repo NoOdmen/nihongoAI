@@ -921,6 +921,11 @@ textarea#lesson-route-answer { resize: vertical; }
 .coverage-details summary { width: fit-content; color: var(--muted); cursor: pointer; }
 .coverage-details:not([open]) summary { padding-block: .25rem; }
 .coverage-prerequisites, .coverage-skills { margin-top: .75rem; }
+.coverage-progress { margin-block-start: .65rem; }
+.coverage-progress > summary { cursor: pointer; color: var(--pine); font-weight: 650; padding-block: .65rem; }
+.coverage-progress > [data-topic-result] { border-inline-start: 2px solid var(--pine); padding-inline-start: .7rem; overflow-wrap: anywhere; }
+.coverage-progress .coverage-skill-list { margin: .6rem 0; }
+.coverage-progress .coverage-skill-list p { margin: .3rem 0; }
 .coverage-prerequisites ul { margin: .25rem 0 0; padding-inline-start: 1.15rem; }
 .coverage-topic h4, .coverage-topic h5 { margin: 0 0 .25rem; font-size: 1rem; line-height: 1.3; }
 .coverage-skill-list { gap: .75rem; }
