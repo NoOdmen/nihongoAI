@@ -163,9 +163,9 @@ test('Незачтённые речь, аудирование и итог ост
   assert.equal(passed.has(identity(speaking)), false);
 });
 
-test('Профиль на последнем уроке видит незачтённую речь и сроки в трёх HTTP-планах', {
-  skip: !publishedPositions.at(-1).topicIds.length && 'Ожидает публикации каталога II/2 50',
-}, async t => {
+test('Профиль на последнем уроке видит незачтённую речь и сроки в трёх HTTP-планах', async t => {
+  assert.equal(publishedPositions.at(-1).lesson, 50);
+  assert.deepEqual(publishedPositions.at(-1).topicIds, ['n4-humble-messages']);
   const { DatabaseSync } = await import('node:sqlite');
   const { loadLearningContent } = await import('../lib/learning-content.mjs');
   const { progressFilename } = await import('../lib/profile.mjs');
