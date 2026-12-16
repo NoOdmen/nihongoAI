@@ -183,8 +183,8 @@ export function mountWishes(root, { profileId, sessionContext, refreshSession, r
       <div><dt>Практика по теме</dt><dd>${stats.passed ? 'Пройдена' : 'Пока не пройдена'}</dd></div>
       ${typeof stats.finalPassed === 'boolean' ? `<div><dt>Итоговая проверка</dt>
         <dd>${stats.finalPassed ? 'Пройдена' : 'Пока не пройдена'}</dd></div>` : ''}
-      <div><dt>Удержание трёх конструкций</dt><dd>${stats.mastered ? 'Подтверждено в итоговой и повторной письменной проверке'
-        : 'Пока не подтверждено'}</dd></div>
+      <div><dt>Письменные ответы по трём целям урока</dt><dd>${stats.mastered ? 'Подтверждены в итоговой и отложенной проверках'
+        : 'Пока не подтверждены'}</dd></div>
     </dl>
     <p class="meta">Аудирование проверяется отдельно. Устные задания здесь служат для самопроверки.</p>
     ${due ? `<p>Повторная проверка доступна с <time datetime="${escape(dueAt)}">${escape(due)}</time>.</p>` : ''}`;

@@ -85,6 +85,10 @@ test('Разбор в новом окне экранирует собствен�
   assert.equal(completed.corrections.length, 1);
   assert.ok(!JSON.stringify(checked.runs).includes('onerror'));
   const reviewMarkup = await windowMarkup(completed);
+  assert.match(reviewMarkup, /Письменные ответы по трём целям урока<\/dt><dd>Пока не подтверждены/u);
+  const mastery = await windowMarkup({ ...completed, stats: { ...completed.stats, mastered: true, finalPassed: true } });
+  assert.match(mastery, /Подтверждены в итоговой и отложенной проверках/u);
+  assert.match(mastery, /Аудирование проверяется отдельно/u);
   assert.ok(reviewMarkup.includes(escape(untrusted)));
   assert.doesNotMatch(reviewMarkup, /<img\b/u);
   const resumed = advanceWishes(bank, checked, { action: 'more' }, now);
