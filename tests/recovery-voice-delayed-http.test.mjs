@@ -432,14 +432,71 @@ test('Через 72 часа открывается отдельная пара 
     };
     completed(await speakCorrectly(await advance(voiceSkip), 2), 'failed', ['skipped', 'correct']);
     const secondVoice = await start(speaking14, await schedule(speaking14, 'due', due));
-    completed(await speakCorrectly(await speakCorrectly(secondVoice, 3), 4), 'passed', ['correct', 'correct']);
+    const pendingVoice = await speakCorrectly(secondVoice, 3);
+    const last = verifyQuestion(pendingVoice, speaking14, 4);
+    const preview = await voicePreview({ ...pendingVoice, exerciseId: last.id }, last.answers[0]);
+    assert.equal(typeof preview.ticket, 'string');
+    const interrupted = command(pendingVoice, 'speak', { exerciseId: last.id, ticket: preview.ticket });
+
+    // Restart at the same time with the same profile, without the recognition tools.
+    await server.stop();
+    server = undefined;
+    server = await launch(root, profile, '0', undefined, { NODE_OPTIONS: env.NODE_OPTIONS });
+    const checkPendingVoice = async transcription => {
+      const current = await schedule(speaking14, 'active', due);
+      verifyQuestion(current, speaking14, 4);
+      assert.equal(current.profileId, pendingVoice.profileId);
+      assert.equal(current.revision, pendingVoice.revision);
+      assert.equal(current.voice.transcription, transcription);
+      assert.notEqual(current.attemptContext, pendingVoice.attemptContext);
+      const { voiceChecks } = await today();
+      assert.equal(voiceChecks.length, 1);
+      const [check] = voiceChecks;
+      assert.equal(check.topicId, speaking14.topicId);
+      assert.equal(check.skillId, 'speaking');
+      assert.equal(check.status, 'active');
+      assert.equal(Boolean(check.unavailable), !transcription);
+      assertHidden(check);
+      return current;
+    };
+    await checkPendingVoice(false);
+    const beforeRetry = await api('progress/export');
+    await post(interrupted, 409);
+    assert.deepEqual(await api('progress/export'), beforeRetry);
+
+    // Writing can finish independently while the last spoken answer is still pending.
+    assert.equal((await today()).transfers.due, 1);
+    assert.deepEqual(await projected(writing), writtenSkill);
+    const transfers = await api('transfers');
+    const catalog = JSON.parse(await readFile(join(root, 'knowledge', 'recovery-n4-minna-14-transfer.json'), 'utf8'));
+    const { exercise } = catalog.units[0];
+    const writtenCheck = transfers.units.find(unit => unit.id === writing.topicId).exercises[0];
+    assert.equal(writtenCheck.id, exercise.id);
+    assert.equal(writtenCheck.checkVersion, catalog.version);
+    assertHidden(writtenCheck);
+    const accepted = await api('transfers', {
+      profileId: transfers.profileId, attemptRevision: transfers.attemptRevisions[exercise.id],
+      attemptContext: transfers.attemptContext, version: transfers.version, checkVersion: writtenCheck.checkVersion,
+      requestId: randomUUID(), exerciseId: exercise.id, answer: exercise.answers[0],
+    });
+    assert.equal(accepted.result.status, 'independent');
+    assert.equal((await today()).transfers, undefined);
+    const afterWriting = await projected(writing);
+    await checkPendingVoice(false);
+
+    await server.stop();
+    server = undefined;
+    server = await launchServer();
+    const resumedVoice = await checkPendingVoice(true);
+    await post(command(resumedVoice, 'speak', { exerciseId: last.id, ticket: preview.ticket }), 409);
+    completed(await speakCorrectly(resumedVoice, 4), 'passed', ['correct', 'correct']);
     await schedule(speaking14, 'complete', due);
     await checkPlan(speaking14, 'complete', due);
     const finished = await today();
     assert.equal(finished.voiceChecks, undefined);
-    assert.equal(finished.transfers.due, 1);
+    assert.equal(finished.transfers, undefined);
     await checkPlan(listening14, 'exhausted', due + hour);
-    assert.deepEqual(await projected(writing), writtenSkill);
+    assert.deepEqual(await projected(writing), afterWriting);
     await schedule(speaking13, 'locked');
   } finally {
     await server?.stop();
