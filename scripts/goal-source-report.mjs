@@ -35,6 +35,7 @@ const rightsAxes = {
   audio: 'Аудио', redistribution: 'Распространение',
 };
 const unknown = 'Неизвестно.';
+const writtenTransferLimit = 'Отложенный перенос в этом маршруте охватывает только письмо.';
 
 function readJson(root, file) {
   return JSON.parse(readFileSync(join(root, file), 'utf8').replace(/^\uFEFF/u, ''));
@@ -103,6 +104,30 @@ function buildMinnaSequenceReport(sequence, topics, { byTopicSkill, probesBySkil
     return { edition, volume, lesson, title, status,
       introducedTopics: topicIds.map(describeTopic), repeatedTopics: repeatedIds.map(describeTopic),
       referenceTopics: [...referenceIds].map(describeTopic) };
+  });
+}
+
+
+function buildLevelCoverage(topics, minna, practices, goals) {
+  const introduced = new Set(minna.flatMap(lesson => lesson.introducedTopics.map(({ id }) => id)));
+  const goalsByTopic = new Map(goals.map(goal => [goal.id, goal]));
+  return ['N5', 'N4'].map(level => {
+    const topicIds = [...topics.values()].filter(topic => topic.level === level).map(({ id }) => id);
+    const sequenceTopicIds = topicIds.filter(id => introduced.has(id));
+    const sequencePracticeTopicIds = sequenceTopicIds.filter(id => practices?.has(id));
+    const sequenceWithoutPracticeTopicIds = sequenceTopicIds.filter(id => !practices?.has(id));
+    const outsideSequenceTopicIds = topicIds.filter(id => !introduced.has(id));
+    const sourceMappedTopicIds = topicIds.filter(id => goalsByTopic.has(id));
+    const openRequiredGaps = sequenceTopicIds.flatMap(topicId => {
+      const goal = goalsByTopic.get(topicId);
+      const gaps = new Set(goal?.gaps.filter(gap => gap !== writtenTransferLimit));
+      if (!practices?.has(topicId)) gaps.add('Отсутствует отдельный банк практики для цели последовательности.');
+      if (!goal) gaps.add('В файле источников отсутствует сопоставление для цели последовательности.');
+      return gaps.size ? [{ topicId, gaps: [...gaps] }] : [];
+    });
+    // Итоговый перечень ещё не утверждён. Наличие материалов не подтверждает приёмку.
+    return { level, topicIds, sequencePracticeTopicIds, sequenceWithoutPracticeTopicIds, outsideSequenceTopicIds,
+      sourceMappedTopicIds, openRequiredGaps, requiredGoalCount: null, acceptedFullCycleTopicIds: [] };
   });
 }
 
@@ -220,7 +245,7 @@ export function buildGoalSourceReport({ root = rootPath, content = loadLearningC
     if (goal.scope === 'minna') {
       if (!preparation) gaps.push('Нет этапов слов и кандзи с сохранением места.');
       if (transfer.length && transfer.every(item => item.skill === 'writing')) {
-        gaps.push('Отложенный перенос в этом маршруте охватывает только письмо.');
+        gaps.push(writtenTransferLimit);
       }
       gaps.push('Открыты проверка звучания на слух и независимая оценка живой речи.');
     }
@@ -242,10 +267,14 @@ export function buildGoalSourceReport({ root = rootPath, content = loadLearningC
   const documentedTransfers = new Map(goals.map(({ id, transfer }) => [id, transfer]));
   const minna = buildMinnaSequenceReport(sequence, covered, { byTopicSkill: recoveryPractice.byTopicSkill, probesBySkill,
     transferForTopic: topic => documentedTransfers.get(topic.id) ?? transferForTopic(topic) });
+  const unmappedMinnaPositions = minna.filter(lesson =>
+    ![...lesson.introducedTopics, ...lesson.repeatedTopics, ...lesson.referenceTopics].some(({ id }) => covered.has(id)))
+    .map(({ edition, volume, lesson }) => ({ edition, volume, lesson }));
   return { formatVersion: 1, courseVersion: coverage.courseVersion, recoveryVersion: recoveryBank.version,
     scope: 'Minna задаёт цели, последовательность тем и связи программы по изданию, тому и уроку. Другие пособия служат справкой, проверкой объяснений и источниками дополнительных упражнений по тем же целям. JLPT размечает уровень и проверку охвата. Выборка 1–12 сохраняет исторические материалы, вход возможен с любого места по отдельным навыкам. Редакторская опора — второе издание, издание владельца неизвестно. В F8 наполняются N5 и N4. Общий механизм рассчитан на N5–N1, наполнение N3–N1 относится к F11. Доли навыков в последовательности отражают наличие локальных блоков восстановления и самостоятельных проб.',
     discrepancy: 'LOCAL_TUTOR.md обозначает просьбы N4 как пилот методики. Пилот изменения плана n4-plain-forms-and-plans доступен по выбору темы. n4-te-form-and-requests — отдельная цель и предпосылка со своим банком и переносом. Редакторская приёмка просьб остаётся открытой.',
-    rightsProfiles: mapping.rightsProfiles, goals, minnaSequence: minna };
+    rightsProfiles: mapping.rightsProfiles, goals, minnaSequence: minna, unmappedMinnaPositions,
+    levelCoverage: buildLevelCoverage(covered, minna, content.practices, goals) };
 }
 
 function link(title, target) {
@@ -271,6 +300,33 @@ function formatMinnaTopics(topics) {
   }).join('<br><br>') || '—';
 }
 
+function formatLevelCoverage(levels) {
+  const rows = ['## Сводка покрытия F5-02e', '',
+    'Числа относятся к действующей карте. Отдельная практика Minna предполагает ввод темы в последовательности и подключённый банк практики. ' +
+      'Полный учебный цикл требует отдельной приёмки. Итоговый перечень обязательных целей N5 и N4 ещё не утверждён.',
+    '', '| Уровень | Темы карты | С отдельной практикой Minna | Ввод в Minna, банк отсутствует | Вне последовательности Minna | Сопоставлены с источниками | Принятые полные циклы | Итоговое число обязательных целей |',
+    '|---|---:|---:|---:|---:|---:|---:|---|'];
+  for (const data of levels) {
+    rows.push(`| ${data.level} | ${data.topicIds.length} | ${data.sequencePracticeTopicIds.length} | ${data.sequenceWithoutPracticeTopicIds.length} | ` +
+      `${data.outsideSequenceTopicIds.length} | ${data.sourceMappedTopicIds.length} | ${data.acceptedFullCycleTopicIds.length} | ${data.requiredGoalCount ?? unknown} |`);
+  }
+  const list = ids => ids.map(id => '`' + id + '`').join(', ') || '—';
+  for (const data of levels) {
+    rows.push('', `### ${data.level}`, '',
+      `- Отдельная практика Minna — ${list(data.sequencePracticeTopicIds)}.`,
+      `- Ввод в Minna с отсутствующим банком — ${list(data.sequenceWithoutPracticeTopicIds)}.`,
+      `- Вне последовательности Minna — ${list(data.outsideSequenceTopicIds)}.`,
+      `- Сопоставление в файле источников — ${list(data.sourceMappedTopicIds)}.`);
+    rows.push('', 'Открытые обязательные пробелы по целям первого ввода Minna', '');
+    const groups = Map.groupBy(data.openRequiredGaps, ({ gaps }) => JSON.stringify(gaps));
+    for (const entries of groups.values()) {
+      rows.push(`- ${list(entries.map(({ topicId }) => topicId))} · ${entries[0].gaps.join(' ')}`);
+    }
+    if (!groups.size) rows.push('В текущем срезе нет записей о таких пробелах.');
+  }
+  return rows;
+}
+
 export function formatGoalSourceReport(report) {
   const lines = ['# Источники и пробелы учебных целей', '', `Курс \`${report.courseVersion}\`, банк \`${report.recoveryVersion}\`.`,
     '', report.scope, '', report.discrepancy, '',
@@ -278,6 +334,11 @@ export function formatGoalSourceReport(report) {
     '', 'Права из реестра авторских заданий относятся к материалу приложения. Для внешних позиций применяются условия ниже. Внешняя самопроверка не входит в число локальных независимых проб.',
     '', 'Для синтезированных локальных записей действуют условия VOICEVOX Nemo с указанием авторства и запретом обучения модели на записях. ' +
       link('Аудио и права', 'SOURCES.md#озвучка-sensei') + ' · ' + link('Условия VOICEVOX Nemo', 'https://voicevox.hiroshiba.jp/nemo/term/')];
+  if (report.levelCoverage) lines.push('', ...formatLevelCoverage(report.levelCoverage));
+  if (report.unmappedMinnaPositions?.length) {
+    const positions = report.unmappedMinnaPositions.map(({ edition, volume, lesson }) => volume + '/' + edition + ' ' + lesson);
+    lines.push('', 'Позиции Minna без связи с действующей картой — ' + positions.join(', ') + '.');
+  }
   lines.push('', '## Последовательность Minna no Nihongo 初級 I и II, 2-е издание', '',
     'Ввод отмечен на первой подтверждённой позиции темы приложения. Повторная связь указывает на уже введённую тему. ' +
       'Связи со смешанными темами для ручной практики показаны отдельно. Дополнительные модели урока требуют собственной сверки.',
