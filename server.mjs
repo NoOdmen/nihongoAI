@@ -1167,7 +1167,6 @@ function prepareCourseStep(step, automaticCourse) {
 
 function planFromState(state, minutes, mode, reviewOnly) {
   const useTodayQueue = mode === 'today' || mode === 'session';
-  const transfers = useTodayQueue && progress.transferStatus ? currentTransferSchedule() : undefined;
   const entry = progress.learningEntry?.();
   const beginnerFoundations = remainingBeginnerFoundations(entry, state);
   const automaticCourse = entry?.path === 'beginner' && !beginnerFoundations;
@@ -1181,13 +1180,17 @@ function planFromState(state, minutes, mode, reviewOnly) {
       ordinary = nextRecoveryStep(entry?.previousLevel, continuation);
     }
   }
-  const entryNotice = ['entry-check-exhausted', 'course-gap'].includes(ordinary?.kind) ? ordinary : undefined;
+  const notice = continuation?.atCourseEnd ? continuation : ordinary;
+  const entryNotice = ['entry-check-exhausted', 'course-gap', 'course-end', 'course-follow-up'].includes(notice?.kind)
+    ? notice : undefined;
+  const transfers = (useTodayQueue || continuation?.atCourseEnd) && progress.transferStatus
+    ? currentTransferSchedule() : undefined;
   const contrast = !reviewOnly && progress.particlePractice?.getView(new Date());
   const pendingContrast = contrast && contrast.step !== 'unavailable' &&
     (contrast.step !== 'complete' || contrast.actions.includes('start'));
   const ready = pendingContrast && contrast.step !== 'paused' &&
     (contrast.step !== 'waiting' || contrast.actions.includes('start-transfer'));
-  const prioritize = ready && !selected && !entryNotice && ordinary?.action !== 'resume' &&
+  const prioritize = ready && !selected && !continuation?.atCourseEnd && !entryNotice && ordinary?.action !== 'resume' &&
     ordinary?.kind !== 'course-final' && ordinary?.purpose !== n4EntryPurpose;
   const recommendation = prioritize ? {
     kind: 'particle-practice', action: contrast.actions.includes('start') ? 'start' : 'resume',
@@ -1195,8 +1198,9 @@ function planFromState(state, minutes, mode, reviewOnly) {
     reason: contrast.actions.includes('start-transfer') ? 'Прошло три дня. Попробуйте применить に и で в новой ситуации.' :
       'В разных заданиях возникла одна и та же ошибка. Сравните частицы に и で.',
   } : ordinary;
-  const recoveryStep = entryNotice ? undefined :
-    prepareCourseStep(recommendation, automaticCourse && !reviewOnly && !entry?.target);
+  const recoveryStep = recommendation === entryNotice ? undefined : prepareCourseStep(
+    continuation?.atCourseEnd && recommendation ? { ...recommendation, atCourseEnd: true } : recommendation,
+    automaticCourse && !reviewOnly && !entry?.target);
   const plan = buildStudyPlan({ course, state, memory: progress.cardStudyQueue?.() ?? null, minutes, mode, transfers, beginnerFoundations,
     recoveryStep, entryNotice, automaticCourse, reviewOnly,
     guidedLessonIds: [...lessonRoutes.keys()] });
@@ -1227,7 +1231,8 @@ function planFromState(state, minutes, mode, reviewOnly) {
         const block = recoveryPractice.byTopicSkill.get(recoveryPracticeKey(topicId, skill));
         return block && progress.recoveryPracticeProgress?.latest(block.id, block.version)?.status === 'correct';
       });
-      if (!state && !wasPracticed && ordinary?.topicId !== topicId && entry?.target?.topicId !== topicId) continue;
+      if (!state && !wasPracticed && entryNotice?.kind !== 'course-follow-up' &&
+          ordinary?.topicId !== topicId && entry?.target?.topicId !== topicId) continue;
       const lesson = engine.view(engine.bank, saved);
       if (!lesson) continue;
       const action = lesson.step === 'intro' ? 'start' : lesson.actions.includes('delayed') ? 'delayed' :
@@ -1313,19 +1318,26 @@ function activeRecoveryCourseStep(state, entry, writtenOnly = false, finalTopic)
   };
   const continuation = selectCourseContinuation({
     topics: recoveryBank.topics,
-    getRoute(topic) {
-      const engine = automatic && deepLessons.get(topic.id);
+    getRoute(topic, ordered) {
+      const engine = (automatic || ordered) && deepLessons.get(topic.id);
       const textOnly = writtenOnly || engine && savedFor(topic.id)?.courseFinalMediaSkipped === engine.version;
       return recoveryCourseRoute(topic, textOnly);
     },
     blocks: recoveryPractice.blocks,
     passed: practice.passed, latest: block => practice.latest(block.id, block.version),
-    ...(automatic ? { positions: coursePositions, getN4EntryCheck: currentN4EntryCheck, getCourseFinal } :
+    ...((automatic || entry?.path === 'returning') && { positions: coursePositions, resumeOnly: !automatic }),
+    ...(automatic ? { getN4EntryCheck: currentN4EntryCheck, getCourseFinal } :
       { attemptRevision: block => practice.revision(block.id, block.version) }),
+    hasPendingCourseFinal(topic) {
+      const lesson = deepLessons.get(topic.id);
+      if (!lesson) return false;
+      const snapshot = savedFor(topic.id);
+      return snapshot?.finalPassed !== true || snapshot.lessonVersion !== lesson.initial().lessonVersion;
+    },
   });
   if (writtenOnly) return ['course-final', 'recovery-practice'].includes(continuation?.kind) && ['course', 'resume'].includes(continuation.action)
     ? continuation : undefined;
-  if (automatic || continuation?.level !== 'N4') return continuation;
+  if (automatic || continuation?.atCourseEnd || continuation?.level !== 'N4') return continuation;
   const confirmed = currentN4EntryCheck()?.kind === 'entry-check-confirmed';
   const basis = confirmed ? 'Пройдены входные пробы чтения, аудирования и письма.' :
     'Выбранная тема N4. Входные пробы ещё не завершены.';

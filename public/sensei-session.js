@@ -371,10 +371,16 @@ export function studyStep(step, course, budget) {
 }
 
 export function isStudyRouteNotice(ending) {
-  return ending?.status === 'entry-check-exhausted' || ending?.status === 'course-gap';
+  return ['entry-check-exhausted', 'course-gap', 'course-end', 'course-follow-up'].includes(ending?.status);
 }
 
 export function studyEnding(ending, course) {
+  if (ending?.status === 'course-end') return {
+    text: ending.reason, href: '#/progress', label: 'Посмотреть прогресс',
+  };
+  if (ending?.status === 'course-follow-up') return {
+    text: ending.reason, href: '#/course', label: 'Открыть программу курса',
+  };
   if (ending?.status === 'course-gap') return {
     text: ending.reason, href: '#/coverage', label: 'Выбрать тему',
   };
@@ -420,7 +426,7 @@ function validatePlan(data, budget, course) {
   }
   const nextTitle = course.lessons.find(lesson => lesson.id === nextLesson?.id)?.title;
   const suggested = nextRecovery && hasText(nextRecovery.title) ? studyStep(nextRecovery, course) : null;
-  return { duration, minutes, steps, ending, nextAt, review, heavyQueue, nextTitle,
+  return { duration, minutes, steps, ending, nextAt, nextTransferAt: data.transfers?.nextDueAt, review, heavyQueue, nextTitle,
     ...(proofPattern.test(data.senseiBudget?.proof ?? '') && { recoveryProof: data.senseiBudget.proof }),
     ...((suggested?.preparationTopicId || suggested?.practicePage) && { nextRecovery }),
     preparations: data.preparations,
@@ -458,15 +464,18 @@ export function mountSenseiSession(root, { profileId, budget, request, escape, c
     else if (!plan) root.innerHTML = `<p role="alert" class="form-error" data-sensei-session-error tabindex="-1">${escape(error)}</p>
       <div class="actions"><button type="button" class="button outline" data-sensei-session-reload>Загрузить ещё раз</button></div>`;
     else {
-      const { duration, minutes, steps, ending, nextAt, review, heavyQueue, durations, nextTitle, nextRecovery } = plan;
+      const { duration, minutes, steps, ending, nextAt, nextTransferAt, review, heavyQueue, durations, nextTitle, nextRecovery } = plan;
       const finish = senseiSessionHref({ ...budget, finished: true });
-      const date = nextStudyDate(nextAt);
+      const date = nextStudyDate(nextAt === nextTransferAt ? null : nextAt);
+      const transferDate = nextStudyDate(nextTransferAt);
+      const transferNotice = transferDate ? `<p>Ближайшая отложенная проверка откроется ${escape(transferDate)}.</p>` : '';
       if (budget.finished) {
         root.innerHTML = `<section class="plan-agenda" aria-labelledby="sensei-session-result">
           <h2 id="sensei-session-result" tabindex="-1">Итог занятия</h2>
           <p>Учтено ${duration - minutes} из ${duration} расчётных минут.</p>
           <p>К следующему занятию осталось ${review.cards} карточек, ${review.errors} ошибок и ${review.transfers} отложенных проверок.</p>
           ${date ? `<p>Ближайший новый срок повторения — ${escape(date)}.</p>` : ''}
+          ${transferNotice}
           <div class="actions"><a class="button primary" href="#/today">Открыть дневной план</a>
             <a class="button outline" href="${escape(senseiSessionHref({ ...budget, finished: false }))}">Продолжить занятие</a></div>
         </section>`;
@@ -520,6 +529,7 @@ export function mountSenseiSession(root, { profileId, budget, request, escape, c
           ${date ? `<p>Ближайший срок повторения — ${escape(date)}.</p>` : ''}
           ${endingView.href ? `<div class="actions"><a class="button primary" href="${escape(nextHref ?? endingView.href)}"
             ${nextHref ? 'data-sensei-session-next' : ''}>${escape(endingView.label)}</a></div>` : ''}`}
+        ${transferNotice}
         ${steps.length && isStudyRouteNotice(ending) ? `<p>${escape(endingView.text)}
           <a class="text-link" href="${escape(endingView.href)}">${escape(endingView.label)}</a></p>` : ''}
         ${deferredCourseAction ? `<p>${escape(nextRecovery.title)}</p>
