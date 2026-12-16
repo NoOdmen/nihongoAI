@@ -18,7 +18,7 @@ import { practiceBinding } from './fixtures/recovery-practice.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const listening = 'recovery?skill=listening';
-const currentVersion = 'recovery-v47';
+const currentVersion = 'recovery-v48';
 const catalogs = await Promise.all(recoveryVoiceFiles.filter(file => file.includes('listening'))
   .map(async file => JSON.parse(await readFile(join(root, 'knowledge', file), 'utf8'))));
 
