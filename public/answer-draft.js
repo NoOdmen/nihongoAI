@@ -14,12 +14,45 @@ function storageSet(key, value) {
   } catch { return false; }
 }
 
+const practiceIdentity = ({ profileId, lessonId }) => ['nihongo-answer-draft', profileId, 'practice', lessonId];
+const copyableText = value => typeof value === 'string' && value.trim() && value.length <= maxLength ? value : '';
+const pendingLocalText = item => (item?.dirty === true && copyableText(item.text)) ||
+  (item?.archivedLocal === true && copyableText(item.archived)) || '';
+
+export function previousPracticeDraft(binding) {
+  const prefix = JSON.stringify(practiceIdentity(binding)).slice(0, -1) + ',';
+  let latest;
+  try {
+    for (let index = localStorage.length - 1; index >= 0; index--) {
+      const key = localStorage.key(index);
+      if (!key?.startsWith(prefix)) continue;
+      let scope;
+      try { scope = JSON.parse(key); } catch { continue; }
+      if (scope.length !== 7 && scope.length !== 8) continue;
+      const [, , , , exerciseId, version, attemptContext, questionRound] = scope;
+      if (typeof exerciseId !== 'string' || exerciseId === binding.exerciseId ||
+          typeof version !== 'string' || typeof attemptContext !== 'string' ||
+          (scope.length === 8 && (!Number.isSafeInteger(questionRound) || questionRound < 1))) continue;
+      const item = storageGet(key);
+      if (item?.version !== version || item.attemptContext !== attemptContext || item.questionRound !== questionRound) continue;
+      const text = pendingLocalText(item);
+      if (!text) continue;
+      const editedAt = Number.isSafeInteger(item.editedAt) ? item.editedAt : 0;
+      const round = Number.isSafeInteger(questionRound) ? questionRound : 0;
+      if (!latest || editedAt > latest.editedAt || (editedAt === latest.editedAt && round > latest.round)) {
+        latest = { text, editedAt, round };
+      }
+    }
+  } catch { /* Local storage may be unavailable. */ }
+  return latest?.text ?? '';
+}
+
 export function createAnswerDraft(binding, request, legacyText = '', { onStale } = {}) {
   const { profileId, version, mode, exerciseId } = binding;
   const { attemptContext, questionRound, ...query } = binding;
   const practice = mode === 'practice';
   const draftScope = practice && Number.isSafeInteger(questionRound) ? { questionRound } : {};
-  const identity = ['nihongo-answer-draft', profileId, mode, ...(practice ? [binding.lessonId] : []), exerciseId];
+  const identity = practice ? [...practiceIdentity(binding), exerciseId] : ['nihongo-answer-draft', profileId, mode, exerciseId];
   // The unversioned practice key points to a copy-only fallback. Active writes use the full scope.
   const latestKey = JSON.stringify(identity);
   const practiceKey = (version, attemptContext, round) => JSON.stringify([...identity, version, attemptContext,
@@ -38,7 +71,13 @@ export function createAnswerDraft(binding, request, legacyText = '', { onStale }
   let revision = sameBinding ? cached.revision : null;
   let generation = sameBinding ? cached.generation : null;
   let dirty = sameBinding ? cached.dirty : Boolean(text);
-  let archived = sameBinding ? cached.archived : cached?.text || cached?.archived || previousDraft?.text || previousDraft?.archived;
+  const copy = cached ?? previousDraft;
+  let archived = sameBinding ? cached.archived : copy?.text || copy?.archived;
+  let archivedLocal = sameBinding ? cached.archivedLocal === true : Boolean(copy?.text ? copy.dirty : copy?.archivedLocal);
+  let editedAt = copy?.editedAt;
+  const localWriter = practice ? globalThis.crypto?.randomUUID?.() : undefined;
+  let cacheWriter = cached?.cacheWriter;
+  let lastStored = JSON.stringify(cached);
   let local = Boolean(cached);
   let remote;
   let available = true;
@@ -60,9 +99,24 @@ export function createAnswerDraft(binding, request, legacyText = '', { onStale }
   let fieldEvents;
   const events = new AbortController();
 
-  function cache() {
-    const item = text || archived || dirty ? { ...cacheBinding, text, revision, generation, dirty, archived } : null;
+  function cache(edit = false) {
+    if (practice) {
+      const stored = storageGet(key);
+      if (JSON.stringify(stored) !== lastStored) {
+        // Passive work in this window must not replace another window's newer input.
+        if (!edit) return;
+        const otherText = pendingLocalText(stored);
+        const otherLocal = otherText !== text ? otherText : stored?.archivedLocal && copyableText(stored.archived);
+        if (otherLocal && otherLocal !== text) {
+          archived = otherLocal;
+          archivedLocal = true;
+        }
+      }
+    }
+    const localDetails = practice ? { cacheWriter, editedAt, ...(archivedLocal && { archivedLocal }) } : {};
+    const item = text || archived || dirty ? { ...cacheBinding, text, revision, generation, dirty, archived, ...localDetails } : null;
     local = storageSet(key, item);
+    if (local) lastStored = JSON.stringify(item);
     if (practice && local && item) {
       const latest = storageGet(latestKey);
       if (latest?.version === version && latest.attemptContext === attemptContext && latest.questionRound > questionRound) return;
@@ -105,10 +159,14 @@ export function createAnswerDraft(binding, request, legacyText = '', { onStale }
     retireAfterComposition = undefined;
     clearTimeout(timer);
     answeredElsewhere = true;
-    if (dirty || practice) archived = text || archived;
+    const keepLocalPair = practice && dirty && copyableText(text) && archivedLocal && archived !== text;
+    if ((dirty || practice && !archivedLocal) && (practice ? copyableText(text) : text)) {
+      archived = text;
+      archivedLocal = practice && dirty;
+    }
     apply('');
     dirty = false;
-    cache();
+    if (!keepLocalPair) cache();
     if (!closed && (reopen ? !reportedReopen : !reportedStale)) {
       reportedStale = true;
       reportedReopen ||= reopen;
@@ -152,7 +210,7 @@ export function createAnswerDraft(binding, request, legacyText = '', { onStale }
         return;
       }
       if (!dirty || text === (draft.text ?? '') && (generation === draft.generation || generation === null)) {
-        if (practice && text && text !== draft.text) archived = text;
+        if (practice && text && text !== draft.text && !archivedLocal) archived = text;
         apply(draft.text);
         revision = draft.revision;
         generation = draft.generation;
@@ -226,7 +284,11 @@ export function createAnswerDraft(binding, request, legacyText = '', { onStale }
   function changed(field) {
     text = field.value.slice(0, maxLength);
     dirty = true;
-    cache();
+    if (practice) {
+      editedAt = Date.now();
+      cacheWriter = localWriter;
+    }
+    cache(true);
     schedule();
     if (revision === null) void refresh();
     render();
@@ -271,7 +333,10 @@ export function createAnswerDraft(binding, request, legacyText = '', { onStale }
     }, options);
     elements.keep.addEventListener('click', () => {
       if (!conflict || !remote || !available) return;
-      archived = remote.text || archived;
+      if (remote.text && !archivedLocal) {
+        archived = remote.text;
+        archivedLocal = false;
+      }
       revision = remote.revision;
       generation = remote.generation;
       conflict = false;
@@ -281,7 +346,10 @@ export function createAnswerDraft(binding, request, legacyText = '', { onStale }
     }, options);
     elements.use.addEventListener('click', () => {
       if (!conflict || !remote) return;
-      archived = text || archived;
+      if (practice ? copyableText(text) : text) {
+        archived = text;
+        archivedLocal = practice && dirty;
+      }
       apply(remote.text);
       revision = remote.revision;
       generation = remote.generation;
@@ -311,13 +379,19 @@ export function createAnswerDraft(binding, request, legacyText = '', { onStale }
       accepted = true;
       clearTimeout(timer);
       const current = storageGet(key);
-      if (current?.version !== version || (practice && !samePracticeScope(current))) return;
+      if (current?.version !== version || (practice && (!samePracticeScope(current) ||
+          current.cacheWriter !== cacheWriter || current.editedAt !== editedAt))) return;
       const clearText = current.text === answer;
       const remainingArchive = practice && current.archived === answer ? undefined : current.archived;
       if (!clearText && remainingArchive === current.archived) return;
       const remaining = clearText
         ? { ...cacheBinding, text: '', revision: null, generation: null, dirty: false, archived: remainingArchive }
         : { ...current, archived: remainingArchive };
+      if (practice && remainingArchive) {
+        remaining.cacheWriter = current.cacheWriter;
+        remaining.editedAt = current.editedAt;
+        if (current.archivedLocal) remaining.archivedLocal = true;
+      }
       const keep = remaining.text || remaining.archived || remaining.dirty;
       storageSet(key, keep ? remaining : null);
       const latest = practice && storageGet(latestKey);
