@@ -4,7 +4,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createHybridTutor } from '../lib/tutor-hybrid.mjs';
+import { DatabaseSync } from 'node:sqlite';
+import { createHybridTutor, createTutorExerciseGate } from '../lib/tutor-hybrid.mjs';
+import { createPracticeEngine } from '../lib/wishes.mjs';
 
 const secret = 'fixture.server-key.only';
 const env = { NIHONGO_TUTOR_MODE: 'hybrid', NIHONGO_DEEPSEEK_ENABLED: '1',
@@ -141,6 +143,125 @@ test('При дефиците упражнений отправляется то
   f.time += 301_000;
   assert.equal((await ask()).body.source, 'local');
   assert.equal(f.calls.length, 2);
+});
+
+test('Платный черновик требует фактических ответов в точной версии целевого банка', async t => {
+  const presence = 'n5-presence-and-location';
+  const habits = 'n4-habits-and-reasons';
+  const makeLesson = (topicId, page, entries) => {
+    const bank = new Map(entries.map(([section, number, focus, kind]) => {
+      const id = page + '-' + section + '-' + number;
+      return [id, { id, section, focus, kind, skillId: 'grammar', prompt: 'Синтетическое условие',
+        ja: '', ...(kind === 'choice' && { options: ['いる', 'ある'] }), answers: ['いる'] }];
+    }));
+    return { version: page + '-v1', bank, ...createPracticeEngine(topicId, {}) };
+  };
+  const n5 = makeLesson(presence, 'presence', [
+    ['intro', '01', 'living', 'choice'], ['intro', '02', 'object', 'input'],
+    ['intro', '03', 'location', 'choice'], ['intro', '04', 'location', 'choice'],
+    ['listening', '01', 'living', 'choice'], ['final', '01', 'living', 'choice'],
+  ]);
+  const n4 = makeLesson(habits, 'habits', [['intro', '01', 'simultaneous', 'input']]);
+  const practices = new Map([[presence, n5], [habits, n4]]);
+  const states = new Map();
+  const gate = createTutorExerciseGate(practices, id => states.get(id));
+  const f = fixture(t, { exerciseLevels: gate.levels });
+  const now = new Date(f.time);
+  function act(topicId, input) {
+    const lesson = practices.get(topicId);
+    const previous = states.get(topicId);
+    const state = lesson.advance(lesson.bank, previous, input, now);
+    if (!state) return null;
+    if (input.action === 'answer') gate.recordAnswer(topicId, state);
+    states.set(topicId, state);
+    return state;
+  }
+  function finish(topicId, missed) {
+    const lesson = practices.get(topicId);
+    while (states.get(topicId).step !== 'summary') {
+      const { id, step } = states.get(topicId);
+      const input = step === 'feedback' ? { action: 'next' }
+        : missed?.includes(id) ? { action: 'skip' }
+          : { action: 'answer', questionId: id, answer: lesson.bank.get(id).answers[0] };
+      assert.ok(act(topicId, input), id);
+    }
+  }
+  const ask = changes => f.tutor.ask(f.input({ role: 'exercise', text: 'presence', ...changes }));
+  const rows = () => {
+    using budget = new DatabaseSync(join(f.budgetDir, 'tutor-budget.sqlite'), { readOnly: true });
+    return budget.prepare('SELECT count(*) AS total FROM tutor_budget_requests').get().total;
+  };
+
+  act(presence, { action: 'start' });
+  assert.equal(act(presence, { action: 'answer', questionId: 'presence-intro-02', answer: 'いる' }), null);
+  finish(presence, ['presence-intro-02', 'presence-listening-01']);
+  const partial = states.get(presence);
+  assert.ok(partial.seen.includes('presence-intro-02'));
+  assert.ok(n5.view(n5.bank, partial, now).actions.includes('more'));
+  assert.deepEqual(partial.hybridPracticeAttempts.ids, ['presence-intro-01']);
+  states.set('meeting-plans', structuredClone(partial));
+  assert.deepEqual(gate.levels(), []);
+  assert.equal((await ask()).body.source, 'local');
+  assert.equal(rows(), 0);
+  assert.equal(f.calls.length, 0);
+
+  act(presence, { action: 'review' });
+  finish(presence);
+  const completed = JSON.parse(JSON.stringify(states.get(presence)));
+  states.set(presence, completed);
+  assert.deepEqual(completed.hybridPracticeAttempts.ids, ['presence-intro-01', 'presence-intro-02']);
+  assert.ok(n5.view(n5.bank, completed, now).actions.includes('more'), 'Свежая практика другого фокуса остаётся доступна');
+  assert.deepEqual(gate.levels(), ['N5']);
+  assert.equal((await ask({ level: 'N4', text: 'simultaneous-actions' })).body.source, 'local');
+  assert.equal((await ask({ consent: false })).body.source, 'local');
+  assert.equal(rows(), 0);
+
+  let finishDraft;
+  f.respond = ({ model }) => new Promise(resolve => {
+    finishDraft = () => resolve(completion(model, { prompt: '庭に犬が___。', options: ['います', 'あります', 'です'] }));
+  });
+  const request = f.input({ role: 'exercise', text: 'presence' });
+  const pending = f.tutor.ask(request);
+  const retry = f.tutor.ask(request);
+  assert.equal(rows(), 1);
+  assert.equal(f.calls.length, 1);
+  assert.ok(f.tutor.describe().budget.reservedNano > 0);
+  assert.deepEqual(f.calls[0].body.messages[1], { role: 'user', content: 'Presence of objects and living beings.' });
+  finishDraft();
+  const ready = await pending;
+  assert.equal(ready.body.source, 'deepseek-flash');
+  assert.deepEqual(await retry, ready);
+  assert.equal(ready.body.budget.reservedNano, 0);
+  assert.ok(ready.body.budget.spentNano > 0);
+  assert.equal(rows(), 1);
+  assert.deepEqual(states.get(presence), completed);
+
+  for (const patch of [
+    { lessonVersion: 'presence-v0' },
+    { hybridPracticeAttempts: { ...completed.hybridPracticeAttempts, ids: ['presence-intro-01', 'presence-intro-01'] } },
+    { hybridPracticeAttempts: { ...completed.hybridPracticeAttempts, catalogHash: '0'.repeat(64) } },
+    { hybridPracticeAttempts: undefined },
+  ]) {
+    states.set(presence, { ...completed, ...patch });
+    assert.deepEqual(gate.levels(), []);
+    assert.equal((await ask()).body.source, 'local');
+  }
+  states.set(presence, completed);
+  const changedBank = new Map(n5.bank);
+  const item = changedBank.get('presence-intro-01');
+  changedBank.set(item.id, { ...item, prompt: 'Изменённое условие с прежним ID' });
+  for (const edition of [{ ...n5, version: 'presence-v2' }, { ...n5, bank: changedBank }]) {
+    const changed = createTutorExerciseGate(new Map([[presence, edition]]), id => states.get(id));
+    assert.deepEqual(changed.levels(), []);
+  }
+  states.set(habits, { ...completed, lessonVersion: 'habits-v1' });
+  assert.deepEqual(gate.levels(), ['N5']);
+  states.delete(habits);
+  act(habits, { action: 'start' });
+  finish(habits);
+  assert.deepEqual(gate.levels(), ['N5', 'N4']);
+  assert.equal(rows(), 1);
+  assert.equal(f.calls.length, 1);
 });
 
 test('При 429 и потере связи расход удержан, до исчерпания лимита новые вызовы прекращаются', async t => {

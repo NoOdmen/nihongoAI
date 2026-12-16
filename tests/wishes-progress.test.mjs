@@ -179,7 +179,7 @@ test('Миграция v45 сохраняет профиль и позволяе
   } finally { progress.close(); }
 });
 
-test('Резерв всего профиля восстанавливает снимки и квитанции двух уроков в актуальной схеме', async t => {
+test('Резерв всего профиля восстанавливает снимки, квитанции и свидетельство практики', async t => {
   const directory = await workspace(t);
   const source = join(directory, 'source');
   const snapshot = join(directory, 'snapshot');
@@ -193,6 +193,12 @@ test('Резерв всего профиля восстанавливает сн
     const secondInput = command(first.profileId(), 0, { requestId: input.requestId, action: 'start-lesson-14' });
     const secondResult = first.wishes.record(secondInput, () => ({ question: 'lesson-14-item' }), secondLesson);
     assert.deepEqual(secondResult, { revision: 1, state: { question: 'lesson-14-item' } });
+    const presence = 'n5-presence-and-location';
+    const practiceInput = command(first.profileId(), 0, { action: 'answer' });
+    const practiceState = { lessonVersion: 'presence-v1', step: 'summary', seen: ['presence-intro-01'],
+      hybridPracticeAttempts: { catalogHash: 'a'.repeat(64), ids: ['presence-intro-01'] } };
+    const practiceResult = first.wishes.record(practiceInput, () => practiceState, presence);
+    assert.deepEqual(practiceResult, { revision: 1, state: practiceState });
     const savedStudyRevision = first.stateRevision();
     await transferLocalProfile(source, snapshot, false);
     await transferLocalProfile(snapshot, restored, true);
@@ -207,6 +213,8 @@ test('Резерв всего профиля восстанавливает сн
       assert.deepEqual(reopened.wishes.record(input, shouldNotTransition), result);
       assert.deepEqual(reopened.wishes.get(secondLesson), secondResult);
       assert.deepEqual(reopened.wishes.record(secondInput, shouldNotTransition, secondLesson), secondResult);
+      assert.deepEqual(reopened.wishes.get(presence), practiceResult);
+      assert.deepEqual(reopened.wishes.record(practiceInput, shouldNotTransition, presence), practiceResult);
       assert.equal(reopened.stateRevision(), savedStudyRevision);
       assert.equal(reopened.wishes.record({ ...input, action: 'changed' }, shouldNotTransition), null);
     } finally { reopened.close(); }

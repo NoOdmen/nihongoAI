@@ -1,10 +1,14 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { backupProfile, restoreProfile } from '../lib/backup.mjs';
+import { loadLearningContent } from '../lib/learning-content.mjs';
+import { progressFilename } from '../lib/profile.mjs';
+import { openRecoveryPracticeProgress } from '../lib/recovery-practice-progress.mjs';
 import { launch } from '../scripts/qa-server.mjs';
 import { bindAttempt } from './fixtures/attempt.mjs';
 
@@ -160,6 +164,68 @@ test('Гибридный режим без бюджета и ключа закр
 
     assertLocal(await ok(server, endpoint, requestFor(current, { role: 'feedback', level: 'N4', consent: true })));
     assert.deepEqual(await ok(server, 'progress/export'), before);
+  } finally {
+    await server?.stop();
+    await rm(workspace, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  }
+});
+
+test('Профиль с исчерпанным пилотом и свежей темой Minna 10 не резервирует внешний черновик', async () => {
+  const workspace = await mkdtemp(join(tmpdir(), 'nihongo-tutor-deficit-http-'));
+  const profile = join(workspace, 'profile');
+  const sandboxHome = join(workspace, 'isolated-home');
+  let server;
+  try {
+    await mkdir(sandboxHome);
+    const isolateLedger = [
+      "import os from 'node:os';",
+      "import { syncBuiltinESMExports } from 'node:module';",
+      'os.homedir = () => ' + JSON.stringify(sandboxHome) + ';',
+      'syncBuiltinESMExports();',
+      transportGuard,
+    ].join('\n');
+    server = await launch(root, profile, '0', 'hybrid', {
+      NODE_OPTIONS: '--import=data:text/javascript,' + encodeURIComponent(isolateLedger),
+      NIHONGO_DEEPSEEK_ENABLED: '1',
+      NIHONGO_DEEPSEEK_MONTHLY_CENTS: '1',
+      DEEPSEEK_API_KEY: syntheticKey,
+    });
+    const { recoveryVariants, recoveryPractice } = loadLearningContent(root);
+    const pilot = [...recoveryVariants.byBase].flatMap(([baseId, variants]) => {
+      const base = recoveryPractice.blocks.get(baseId);
+      return base.topicId === 'meeting-plans' ? [base, ...variants] : [];
+    });
+    assert.ok(pilot.length);
+    {
+      using database = new DatabaseSync(join(profile, progressFilename));
+      const practice = openRecoveryPracticeProgress(database);
+      for (const { id, version } of pilot) {
+        assert.ok(practice.record({ requestId: randomUUID(), blockId: id, contentVersion: version,
+          answer: '合成テスト', status: 'correct' }));
+      }
+    }
+
+    const status = await ok(server, endpoint);
+    assert.equal(status.enabled, true);
+    assert.deepEqual(status.exerciseLevels, []);
+    const view = await ok(server, 'presence');
+    assert.equal(view.step, 'intro');
+    const action = (current, name) => ok(server, 'presence', {
+      action: name, requestId: randomUUID(), profileId: current.profileId, attemptContext: current.attemptContext,
+      version: current.version, revision: current.revision,
+    });
+    const question = await action(view, 'start');
+    assert.equal((await action(question, 'skip')).feedback.status, 'skipped');
+
+    const before = await ok(server, 'progress/export');
+    const reply = await ok(server, endpoint, requestFor(status, { role: 'exercise', text: 'presence', consent: true }));
+    assert.equal(reply.source, 'local');
+    assert.deepEqual(reply.exerciseLevels, []);
+    assert.equal(reply.budget.reservedNano, 0);
+    assert.equal(reply.budget.spentNano, 0);
+    assert.deepEqual(await ok(server, 'progress/export'), before);
+    using ledger = new DatabaseSync(join(sandboxHome, '.nihongoai', 'tutor-budget.sqlite'), { readOnly: true });
+    assert.equal(ledger.prepare('SELECT count(*) AS total FROM tutor_budget_requests').get().total, 0);
   } finally {
     await server?.stop();
     await rm(workspace, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
