@@ -83,9 +83,9 @@ async function prepareFinal(engine, endpoint) {
   return state;
 }
 
-async function openPage(slug, mobile) {
+async function openPage(slug, mobile, context) {
   const width = mobile ? 320 : 1440;
-  const context = await browser.newContext({
+  context ??= await browser.newContext({
     viewport: { width, height: 844 }, isMobile: mobile, hasTouch: mobile, deviceScaleFactor: 1,
   });
   const page = await context.newPage();
@@ -94,8 +94,12 @@ async function openPage(slug, mobile) {
   await page.goto(server.url + (mobile ? '/#/today' : '/#/recovery'));
   const entry = mobile ? page.locator('.wishes-plan a[href="#/' + slug + '"]')
     : page.locator('.wishes-recovery-entry a[href="#/' + slug + '"]');
+  const reading = responseFor(page, draftPath, 'GET');
   await entry.first().click();
   await field(page).waitFor();
+  const response = await reading;
+  assert.equal(response.status(), 200);
+  assert.equal(await response.finished(), null);
   const layout = await page.evaluate(() => ({ viewport: document.documentElement.clientWidth,
     content: document.documentElement.scrollWidth, touchPoints: navigator.maxTouchPoints }));
   assert.equal(layout.viewport, width);
@@ -122,6 +126,11 @@ async function assertSaved(page, engine, state, text) {
   const response = await read(draftPath, draftBinding(engine, state));
   assert.equal(response.available, true);
   assert.equal(response.draft.text, text);
+}
+
+async function assertEmptyDraft(engine, state) {
+  const response = await read(draftPath, draftBinding(engine, state));
+  assert.deepEqual(response, { available: true, draft: { revision: 0, generation: 0, text: null, previousText: null } });
 }
 
 async function focusRefresh(page, engine, state) {
@@ -262,9 +271,169 @@ async function raceAnswer(desktop, mobile, engine, endpoint, state) {
   }
 }
 
+function practiceEngine(content, slug) {
+  const match = [...content.practices].find(([, practice]) => practice.page === slug);
+  assert.ok(match, slug);
+  const [topicId, engine] = match;
+  return { ...engine, topicId };
+}
+
+function isTrainingInput(state) {
+  return state.step === 'question' && state.question.kind === 'input' &&
+    !['final', 'delayed'].includes(state.question.section);
+}
+
+async function prepareTrainingInput(engine, endpoint) {
+  let state = await advance(endpoint, await read(endpoint), 'start');
+  for (let count = 0; count <= engine.bank.size && state.step !== 'summary'; count++) {
+    if (isTrainingInput(state)) return state;
+    state = await answerViaApi(engine, endpoint, state);
+  }
+  assert.fail('Учебный вопрос с вводом не выдан: ' + endpoint);
+}
+
+async function beginComposition(page) {
+  await field(page).evaluate(input => {
+    input.focus();
+    input.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
+    input.value = 'にほんごのしたがき';
+    input.dispatchEvent(new InputEvent('input', { bubbles: true, isComposing: true }));
+  });
+}
+
+async function endComposition(page, text) {
+  await field(page).evaluate((input, value) => {
+    input.value = value;
+    input.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: value }));
+  }, text);
+}
+
+async function assertTraining(page, state) {
+  assert.ok(isTrainingInput(state), state.question?.id);
+  await panel(page).locator('#wishes-prompt').filter({ hasText: state.question.prompt }).waitFor();
+}
+
+async function runReopenedTraining(content, slug, other) {
+  const engine = practiceEngine(content, slug);
+  const endpoint = '/api/' + slug;
+  const otherEndpoint = '/api/' + other;
+  const otherState = await prepareTrainingInput(practiceEngine(content, other), otherEndpoint);
+  const state = await prepareTrainingInput(engine, endpoint);
+  const originalProgress = await read('/api/progress/export');
+  const mobile = await openPage(slug, true);
+  const mobileContext = mobile.context();
+  const desktop = await openPage(slug, false);
+  try {
+    await assertTraining(mobile, state);
+    await assertTraining(desktop, state);
+    const submissions = [];
+    mobileContext.on('request', request => {
+      const path = new URL(request.url()).pathname;
+      if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(request.method()) &&
+          (path === endpoint || path === otherEndpoint || /^\/api\/progress(?:\/|$)/u.test(path))) {
+        submissions.push(path);
+      }
+    });
+    const text = '再開まで端末に残す下書き';
+    const { profileId, lessonId, exerciseId, version, attemptContext, questionRound } = draftBinding(engine, state);
+    const key = JSON.stringify(['nihongo-answer-draft', profileId, 'practice', lessonId, exerciseId,
+      version, attemptContext, questionRound]);
+    await mobileContext.setOffline(true);
+    await mobile.waitForFunction(() => !navigator.onLine);
+    await beginComposition(mobile);
+    assert.equal(await mobile.evaluate(storageKey => localStorage.getItem(storageKey), key), null);
+    const failedWrite = () => mobile.waitForEvent('requestfailed', request => matches(request, draftPath, 'PUT'));
+    const failed = failedWrite();
+    await endComposition(mobile, text);
+    await mobile.waitForFunction(({ storageKey, expected }) => {
+      const draft = JSON.parse(localStorage.getItem(storageKey));
+      return draft?.dirty === true && draft.text === expected;
+    }, { storageKey: key, expected: text });
+    assert.equal((await failed).postDataJSON().text, text);
+    await panel(mobile).locator('[data-draft-status]').filter({ hasText: 'сохранён в этом браузере' }).waitFor();
+    // Close the exercise while the tab still has offline emulation. A keepalive
+    // sent only on pagehide could otherwise reach the server after CDP detached.
+    const closing = failedWrite();
+    await mobile.evaluate(() => { location.hash = '#/today'; });
+    assert.equal((await closing).postDataJSON().text, text);
+    await mobile.close();
+    await assertEmptyDraft(engine, state);
+    assert.deepEqual(await read(endpoint), state);
+    assert.deepEqual(await read('/api/progress/export'), originalProgress);
+
+    const answer = engine.bank.get(state.question.id).answers[0];
+    await field(desktop).fill(answer);
+    await assertSaved(desktop, engine, state, answer);
+    const answering = responseFor(desktop, endpoint, 'POST');
+    await action(desktop, 'answer').click();
+    const accepted = await answering;
+    assert.equal(accepted.status(), 200);
+    const command = accepted.request().postDataJSON();
+    assert.equal(command.questionId, state.question.id);
+    assert.equal(command.answer, answer);
+    const feedback = await accepted.json();
+    assert.equal(feedback.step, 'feedback');
+    assert.equal(feedback.stats.answered, state.stats.answered + 1);
+    assert.equal(feedback.stats.correct, state.stats.correct + 1);
+
+    const continuing = responseFor(desktop, endpoint, 'POST');
+    await action(desktop, 'next').click();
+    const continued = await continuing;
+    assert.equal(continued.status(), 200);
+    assert.equal(continued.request().postDataJSON().action, 'next');
+    const next = await continued.json();
+    await assertTraining(desktop, next);
+    assert.notEqual(next.question.id, state.question.id);
+    assert.equal(next.stats.answered, feedback.stats.answered);
+    const afterDesktop = await read('/api/progress/export');
+
+    const writesAfterReopen = [];
+    mobileContext.on('request', request => {
+      if (matches(request, draftPath, 'PUT')) writesAfterReopen.push(request.postDataJSON());
+    });
+    await mobileContext.setOffline(false);
+    await mobileContext.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(server.url).origin });
+    const reopened = await openPage(slug, true, mobileContext);
+    await assertTraining(reopened, next);
+    const archive = panel(reopened).locator('[data-wishes-previous-draft]');
+    await archive.waitFor();
+    const oldText = archive.getByRole('textbox', { name: 'Текст из прежнего задания', exact: true });
+    assert.equal(await oldText.inputValue(), text);
+    assert.ok(await oldText.evaluate(input => input.readOnly && !input.closest('form')));
+    assert.equal(await field(reopened).inputValue(), '');
+
+    await reopened.bringToFront();
+    await archive.locator('[data-wishes-copy-draft]').click();
+    await archive.locator('[data-wishes-copy-status]').filter({ hasText: 'Текст скопирован.' }).waitFor();
+    assert.equal(await reopened.evaluate(() => navigator.clipboard.readText()), text);
+    // Leave the new question open past the draft debounce after copying.
+    await reopened.waitForTimeout(500);
+    assert.deepEqual(submissions, []);
+    assert.deepEqual(writesAfterReopen, []);
+    assert.equal(await field(reopened).inputValue(), '');
+    await assertEmptyDraft(engine, next);
+
+    await reopened.goto(server.url + '/#/' + other);
+    await assertTraining(reopened, otherState);
+    await field(reopened).waitFor();
+    assert.equal(await panel(reopened).locator('[data-wishes-previous-draft]').count(), 0);
+    assert.equal(await field(reopened).inputValue(), '');
+    assert.deepEqual(submissions, []);
+    assert.deepEqual(writesAfterReopen, []);
+    assert.deepEqual(await read(endpoint), next);
+    assert.deepEqual(await read(otherEndpoint), otherState);
+    const afterCopy = await read('/api/progress/export');
+    assert.deepEqual(afterCopy, afterDesktop);
+    assert.ok(!JSON.stringify(afterCopy).includes(text));
+    assert.deepEqual(errors, []);
+    console.log(slug + ' · офлайн IME, закрытие вкладки, ответ на ПК и явное копирование при возврате.');
+  } finally {
+    await Promise.all([mobileContext.close(), desktop.context().close()]);
+  }
+}
+
 async function runLesson(content, slug, other) {
-  const [topicId, engine] = [...content.practices].find(([, practice]) => practice.page === slug);
-  const target = { ...engine, topicId };
+  const target = practiceEngine(content, slug);
   const endpoint = '/api/' + slug;
   const outside = await read('/api/' + other);
   const state = await prepareFinal(target, endpoint);
@@ -278,22 +447,14 @@ async function runLesson(content, slug, other) {
     if (matches(request, endpoint, 'POST')) submissions.push(request.postDataJSON());
   });
   const composed = '日本語の下書き';
-  await field(desktop).evaluate(input => {
-    input.focus();
-    input.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
-    input.value = 'にほんごのしたがき';
-    input.dispatchEvent(new InputEvent('input', { bubbles: true, isComposing: true }));
-  });
+  await beginComposition(desktop);
   await action(desktop, 'answer').click();
   // Cross the draft debounce interval to detect any premature write, even without an answer POST.
   await desktop.waitForTimeout(500);
   assert.deepEqual(writes, []);
   assert.deepEqual(submissions, []);
   assert.deepEqual(await read(endpoint), state);
-  await field(desktop).evaluate((input, text) => {
-    input.value = text;
-    input.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: text }));
-  }, composed);
+  await endComposition(desktop, composed);
   await assertSaved(desktop, target, state, composed);
   assert.deepEqual(writes, [composed]);
 
@@ -338,7 +499,8 @@ try {
   browser = await chromium.launch({ executablePath: process.env.NIHONGO_BROWSER, headless: true });
   await runLesson(content, 'wishes', 'obligations');
   await runLesson(content, 'obligations', 'wishes');
-  console.log('Chrome ' + browser.version() + ' · проверен перенос черновика Minna I/2 13 и 17.');
+  await runReopenedTraining(content, 'requests', 'permission');
+  console.log('Chrome ' + browser.version() + ' · проверены черновики Minna I/2 13, 14 и 17.');
 } finally {
   await browser?.close();
   await server?.stop();
