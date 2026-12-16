@@ -174,13 +174,28 @@ const courses = [
   { lesson: 46, prefix: 'stages', forms: {
     phase: /ところです$/u, recent: /たばかりです$/u, expectation: /はずです$/u,
   } },
+  { lesson: 47, prefix: 'reports', forms: {
+    report: /そうです$/u, evidence: /かもしれません$/u, contrast: /そうです.+そうです$/u,
+  } },
+  { lesson: 48, prefix: 'assignments', forms: {
+    instruction: /[うくぐすつぬぶむる]$/u, permission: /[てで]も(?:いい|よい|良い)(?:です)?$/u, roles: /[うくぐすつぬぶむる]$/u,
+  } },
+  { lesson: 49, prefix: 'respect', forms: {
+    subject: /ました$/u, actions: /ました$/u, request: /ます$/u,
+  } },
 ];
 const key = value => value.normalize('NFKC').toLowerCase().replace(/[\p{P}\s]/gu, '');
 const japanese = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u;
 const kana = /^[\p{Script=Hiragana}\p{Script=Katakana}ー]+$/u;
 const kanji = /\p{Script=Han}/u;
 const transcript = item => item.transcript ?? item.audio?.transcript ?? '';
-const surface = item => transcript(item) || item.ja;
+function quotedJapanese(prompt = '') {
+  return prompt.split(/\r?\n/u)
+    .map(line => /^(?:«(.+)»|「(.+)」|Сообщение:\s*(.+))$/u.exec(line.trim()))
+    .map(match => match?.slice(1).find(Boolean) ?? '')
+    .find(text => japanese.test(text) && !/\p{Script=Cyrillic}/u.test(text)) ?? '';
+}
+const surface = item => transcript(item) || item.ja || quotedJapanese(item.prompt);
 const sentenceKeys = value => value.split(/[。！？?!\n]+/u).map(key).filter(Boolean).sort();
 const screen = item => JSON.stringify([key(item.prompt), sentenceKeys(surface(item)), (item.options ?? []).map(key).sort()]);
 const substantial = value => japanese.test(value) && key(value).length >= 12;
@@ -298,6 +313,12 @@ for (const { lesson, prefix, recovery, forms, files, items, help } of catalogs) 
       if (prefix === 'excess') assert.doesNotMatch(item.prompt, /すぎ|過ぎ|やすい|易い|にくい|難い|(?:に|く)する/u, item.id);
       if (prefix === 'setbacks') assert.doesNotMatch(item.prompt, /場合|ばあい|のに/u, item.id);
       if (prefix === 'stages') assert.doesNotMatch(item.prompt, /ところ|ばかり|はず/u, item.id);
+      if (prefix === 'assignments' || prefix === 'respect') {
+        assert.ok(quotedJapanese(item.prompt), item.id);
+        const advancedForm = prefix === 'assignments' ? /(?:させ|らせ|かせ|がせ|ばせ|ませ|わせ|たせ|なせ)る|させます/u
+            : /なさい|お[\p{Script=Han}\p{Script=Hiragana}]+になり|(?:[かがさたなばまら]|ら)れました/u;
+        for (const answer of item.answers) assert.doesNotMatch(answer, advancedForm, item.id);
+      }
       if (prefix === 'purposes') {
         // The learner selects the construction from the situation. Glosses are dictionary forms.
         assert.doesNotMatch(item.prompt, /ために|のに|(?:^|[\s「『（])に(?:[\s」』）.,。、]|$)|です|ます/u, item.id);
@@ -677,6 +698,91 @@ const productiveChecks = [
       ],
     ],
   },
+  {
+    page: 'reports',
+    final: [
+      [
+        ['final-01', 'report', /そうです$/u, '店長によると、午後五時にゲームが二階に届くそうです'],
+        ['final-07', 'evidence', /かもしれません$/u, 'ベンチの横の水たまりに氷があります。夜はとても暖かかったかもしれません'],
+        ['final-13', 'contrast', /そうです.+そうです$/u, '郵便局の人によると、用紙はダウンロードできるそうです。この用紙は書きにくそうです'],
+      ],
+      [
+        ['final-02', 'report', /そうです$/u, '係の人によると、明日はフェリーの代わりにバスが十一時に出るそうです'],
+        ['final-08', 'evidence', /かもしれません$/u, '門の前に金づちがあります。門は明日直すかもしれません'],
+        ['final-14', 'contrast', /そうです.+そうです$/u, ['係の人によると、明日は木を植えるそうです。この木は弱そうです',
+          '係の人によると、明日は木を植えそうです。この木は丈夫だそうです']],
+      ],
+    ],
+    delayed: [
+      [
+        ['delayed-01', 'report', /そうです$/u, '店の人によると、明日は午前三時にエスカレーターを止めるそうです'],
+        ['delayed-05', 'evidence', /かもしれません$/u, '瓶はまだいっぱいです。もうジャムを使い切ったかもしれません'],
+        ['delayed-09', 'contrast', /そうです.+そうです$/u, '店の人によると、今日はぶどうが届くそうです。このぶどうは酸っぱそうです'],
+      ],
+      [
+        ['delayed-02', 'report', /そうです$/u, '店の人によると、金曜日から新しい看板を出すそうです'],
+        ['delayed-06', 'evidence', /かもしれません$/u, '赤い筆はまだぬれています。今日、台車を塗ったかもしれません'],
+        ['delayed-10', 'contrast', /そうです.+そうです$/u, ['係の人によると、今日は無料で入れるそうです。空きそうです',
+          '係の人によると、今日は無料で入れそうです。混むそうです']],
+      ],
+    ],
+  },
+  {
+    page: 'assignments',
+    final: [
+      [
+        ['final-01', 'instruction', /(?:外|はず)す$/u, ['主任が壁から竹の札を外す', 'フミさんが壁から竹の札を外させます']],
+        ['final-07', 'permission', /[てで]も(?:いい|よい|良い)(?:です)?$/u, 'イサムさんがその手紙を読んだ'],
+        ['final-13', 'roles', /[うくぐすつぬぶむる]$/u, ['イオさんが三脚を運ぶ。ツキさんが電池を交換する', 'ツキさんが三脚を運ぶ']],
+      ],
+      [
+        ['final-02', 'instruction', /(?:戻|もど)る$/u, '係の人が受付まで戻る'],
+        ['final-08', 'permission', /[てで]も(?:いい|よい|良い)(?:です)?$/u, 'モナさんがその見本をもう持って帰った'],
+        ['final-14', 'roles', /[うくぐすつぬぶむる]$/u, 'セキさんが布を畳む。タナさんがひもを外す'],
+      ],
+    ],
+    delayed: [
+      [
+        ['delayed-01', 'instruction', /(?:直|なお)す$/u, '放送局の係が時刻の表を直す'],
+        ['delayed-05', 'permission', /[てで]も(?:いい|よい|良い)(?:です)?$/u, 'シゲさんがその椅子に座った'],
+        ['delayed-09', 'roles', /[うくぐすつぬぶむる]$/u, 'アサさんが糸を切る。ケイタさんが部品を並べる'],
+      ],
+      [
+        ['delayed-02', 'instruction', /(?:届|とど)ける$/u, 'キョウさんが工具を届ける'],
+        ['delayed-06', 'permission', /[てで]も(?:いい|よい|良い)(?:です)?$/u, 'ユラさんが新しいピアノを弾いた'],
+        ['delayed-10', 'roles', /[うくぐすつぬぶむる]$/u, 'シノさんが椅子を運ぶ。ナオキさんが窓を開ける'],
+      ],
+    ],
+  },
+  {
+    page: 'respect',
+    final: [
+      [
+        ['final-01', 'subject', /ました$/u, '助手は古い手紙を返しました', ['ふくかんちょうがふるいてがみをかえしました']],
+        ['final-07', 'actions', /ました$/u, '校長が廊下で地図を広げました'],
+        ['final-13', 'request', /ます$/u, '赤い扉の前で待ちます'],
+      ],
+      [
+        ['final-02', 'subject', /ました$/u, ['見習いは木の板を切りました', '職人が木の板を切られました']],
+        ['final-08', 'actions', /ました.+ました$/u, [
+          '担当の先生は当日の予定を決めました。委員長は会場を予約しました', '委員長は当日の予定を決めました',
+        ]],
+        ['final-14', 'request', /ます$/u, '右側の窓口へ行きます'],
+      ],
+    ],
+    delayed: [
+      [
+        ['delayed-01', 'subject', /ました$/u, '生徒は庭のバケツを洗いました'],
+        ['delayed-05', 'actions', /ました$/u, '審査員が結果を発表しました'],
+        ['delayed-09', 'request', /ます$/u, '建物の正面の入口から入ります'],
+      ],
+      [
+        ['delayed-02', 'subject', /ました$/u, '職員が港の写真を撮りました'],
+        ['delayed-06', 'actions', /ました.+ました$/u, '会長は皿の絵を描きました。講師は飾りの準備をしました'],
+        ['delayed-10', 'request', /ます$/u, '半券に学年を書きます', ['はんけんにせきばんごうをかきます']],
+      ],
+    ],
+  },
 ];
 
 for (const { page, final, delayed } of productiveChecks) {
@@ -694,6 +800,13 @@ for (const { page, final, delayed } of productiveChecks) {
       assert.ok(state, `${page} · ${mode}`);
       while (state.step === 'question') {
         const item = bank.get(state.id);
+        if (['reports', 'assignments', 'respect'].includes(page) && independent(item)) {
+          const view = engine.view(bank, state, now);
+          assert.equal(view.question.prompt, item.prompt);
+          assert.deepEqual(view.actions, ['answer', 'skip']);
+          assert.ok(!view.help && !view.feedback && !view.corrections);
+          for (const field of ['answers', 'explanation', 'transcript']) assert.ok(!(field in view.question), item.id);
+        }
         const response = item.id === substitute?.questionId ? substitute :
           item.kind === 'speak' ? { action: 'reveal' } : { action: 'answer', questionId: item.id, answer: item.answers[0] };
         state = engine.advance(bank, state, response, now);
