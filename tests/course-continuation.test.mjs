@@ -257,7 +257,14 @@ test('После вводного курса план следует Minna до 
       assert.equal(view.stats.mastered, false);
       if (phase === 'start') {
         assert.equal(seen.size, 24);
-        await assertStep('test', 'summary');
+        // В самостоятельной тренировке тест доступен сразу. В курсе сначала идут
+        // оставшиеся учебные блоки. Уже открытую форму по-прежнему можно продолжить.
+        assert.ok(view.actions.includes('test'));
+        if (afterMedia) await assertStep('test', 'summary');
+        else {
+          assert.equal(step.skillId, 'reading');
+          await assertStep();
+        }
       }
     }
     assert.equal(view.stats.finalPassed, true);

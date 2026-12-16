@@ -11,6 +11,7 @@ import { coursePracticeRoute, selectCourseContinuation } from '../lib/recovery-n
 import { migrateProgress } from '../lib/schema.mjs';
 import { buildStudyPlan } from '../lib/study-plan.mjs';
 import { createPracticeEngine, hasFreshFinal } from '../lib/wishes.mjs';
+import { createTutorExerciseGate } from '../lib/tutor-hybrid.mjs';
 import { openWishesProgress } from '../lib/wishes-progress.mjs';
 import { studyStep, preparationOrigin, practiceResumeHref, readSenseiBudget, recordSenseiWork, senseiBalance } from '../public/sensei-session.js';
 import { practiceTopicById } from '../public/practice-topics.js';
@@ -47,9 +48,11 @@ function setup(database, voiceAvailable = false) {
   class RequestError extends Error {
     constructor(status, text, code) { super(text); Object.assign(this, { status, code }); }
   }
+  const deepLessons = new Map([[topicId, engine]]);
   const scope = {
+    tutorExerciseGate: createTutorExerciseGate(deepLessons, id => recordStore.get(id)?.state),
     URL, RequestError, courseTopicPosition, courseFinalStep, textCourseFinal, selectCourseContinuation, hasFreshFinal,
-    deepLessons: new Map([[topicId, engine]]), recoverySkills: new Map(),
+    deepLessons, recoverySkills: new Map(),
     recoveryBank: { topics }, recoveryPractice: { blocks }, recoveryVariants: { byId: new Map() },
     coursePositions: minnaCoursePositions().slice(14, 16), remainingBeginnerFoundations: () => 0,
     currentN4EntryCheck: () => assert.fail('Входные пробы предшествуют этому срезу'),
