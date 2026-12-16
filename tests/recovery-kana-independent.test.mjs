@@ -63,10 +63,20 @@ test('обе независимые серии закрывают 16 ролей 
   }
 });
 
+// В записи さんは練習用の каной は завершает тему, а れ начинает слово 練習用.
+// Отмечаем только эту границу. Остальные части ответа тоже проверяем.
+const markWordBoundary = text => text.replace(/さんは(?=れんしゅうようの)/gu, 'さんは ');
+
+test('граница частицы и 練習用 не скрывает повтор отдельного слова はれ', () => {
+  assert.equal(markWordBoundary('今井さんはれんしゅうようの文字盤').includes('はれ'), false);
+  assert.equal(markWordBoundary('今井さんはれんしゅうようの紙にはれと書いた').includes('はれ'), true);
+  assert.equal(markWordBoundary('「はれ」'), '「はれ」');
+});
+
 test('контексты независимых проб не повторяют друг друга и прежние задания', () => {
   const existing = readdirSync(directory)
     .filter(file => /^recovery(?:-.*)?\.json$/u.test(file) && file !== catalogFile)
-    .map(file => [file, removeBrackets(readSource(file)).normalize('NFKC')]);
+    .map(file => [file, markWordBoundary(removeBrackets(readSource(file)).normalize('NFKC'))]);
   const words = allProbes.map(probe => contextWord(probe).normalize('NFKC'));
   assert.equal(new Set(words).size, allProbes.length);
   for (const word of words) {

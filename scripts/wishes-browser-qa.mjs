@@ -79,6 +79,24 @@ try {
       while (state.step === 'question') {
         assert.equal(await mobile.locator('#wishes [data-lesson-audio], #wishes [data-lesson-reading-trigger]').count(), 0);
         const item = bank.get(state.question.id);
+        if (stage === 'test' && item.kind === 'input' && ['assignments', 'respect', 'humility'].includes(pageId)) {
+          // Проверяем один и тот же вопрос без повторного получения или отправки ответа.
+          const prompt = mobile.locator('#wishes-prompt');
+          const source = prompt.locator(':scope > span[lang="ja"]');
+          for (const width of [320, 1440]) {
+            if (width !== 320) await mobile.setViewportSize({ width, height: 844 });
+            await layout(mobile);
+            assert.equal(await prompt.textContent(), item.prompt, item.id);
+            assert.ok(await source.count() > 0, item.id);
+            for (const quote of await source.all()) {
+              assert.ok(await quote.isVisible(), item.id);
+              assert.ok(await quote.evaluate(element => [...element.getClientRects()].every(rect =>
+                rect.left >= 0 && rect.right <= document.documentElement.clientWidth + 1)), item.id);
+            }
+            assert.equal(await prompt.locator('audio, button, [data-lesson-audio], [data-lesson-reading-trigger]').count(), 0);
+          }
+          await mobile.setViewportSize({ width: 320, height: 844 });
+        }
         assert.ok(!seen.has(item.id));
         seen.add(item.id);
         if (item.audio) {

@@ -275,6 +275,24 @@ export const practiceTopics = Object.freeze([
     intro: 'Потренируйтесь сообщать, на каком этапе действие, что произошло недавно и чего ждёте по известным сведениям.',
     reminder: 'Вспомните, как назвать текущий этап, выразить ощущение недавности и сделать вывод по простой опоре.',
   },
+  {
+    topicId: 'n4-reports-and-clues', page: 'reports', level: 'N4', blockPrefix: 'practice-n4-minna-47',
+    title: 'Сообщения и выводы по признакам', focuses: ['report', 'evidence', 'contrast'],
+    intro: 'Потренируйтесь пересказывать новость с источником и делать вывод по заметному признаку.',
+    reminder: 'Вспомните, как указать источник сообщения и отличить услышанное от собственного вывода или впечатления.',
+  },
+  {
+    topicId: 'n4-instructions-and-permission', page: 'assignments', level: 'N4', blockPrefix: 'practice-n4-minna-48',
+    title: 'Понимание поручений и разрешений', focuses: ['instruction', 'permission', 'roles'],
+    intro: 'Потренируйтесь понимать, кто получил поручение, кому разрешили действовать и кто за что отвечает.',
+    reminder: 'Назовите исполнителя и действие обычной формой. Если действие разрешили, укажите, что теперь можно сделать.',
+  },
+  {
+    topicId: 'n4-respectful-actions', page: 'respect', level: 'N4', blockPrefix: 'practice-n4-minna-49',
+    title: 'Понимание уважительных реплик', focuses: ['subject', 'actions', 'request'],
+    intro: 'Потренируйтесь понимать, чьё действие названо уважительно и о чём просят посетителя.',
+    reminder: 'Назовите участников и их действия обычной вежливой формой или ответьте на просьбу от своего лица.',
+  },
 ].map(topic => Object.freeze({ ...topic, focuses: Object.freeze(topic.focuses),
   chapterId: topic.level.toLowerCase(), version: topic.page + '-v1' })));
 

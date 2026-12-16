@@ -85,7 +85,7 @@ async function courseList(page, width) {
     links: Array.from(node.querySelectorAll('a'), link => [link.textContent.trim(), link.getAttribute('href')]),
   })));
   const lessons = cards.map(row => row.lesson);
-  assert.deepEqual(lessons.slice(0, 46), Array.from({ length: 46 }, (_, index) => index + 1));
+  assert.deepEqual(lessons.slice(0, 49), Array.from({ length: 49 }, (_, index) => index + 1));
   for (const { page: practicePage, topicId, blockPrefix } of practiceTopics) {
     const { lesson } = courseTopicPosition(topicId);
     const origin = grammarHref(blockPrefix + '-grammar');
