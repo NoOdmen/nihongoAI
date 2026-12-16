@@ -219,7 +219,7 @@ export function mountRecoveryPractice(root, { blockId, showExample, fromCourse, 
         ${glossaryButton()}
       </div>
       <div class="actions">
-        <button class="button primary" type="button" data-practice-action="start">Попробовать</button>
+        <button class="button ${view.data.repairPractice ? 'outline' : 'primary'}" type="button" data-practice-action="start">Попробовать</button>
         ${wishesLink('outline', block.topicId, sessionReturn, fromCourse ? sourceHash : undefined)}
         ${guidedInputButton(block)}
       </div>`;
@@ -272,9 +272,9 @@ export function mountRecoveryPractice(root, { blockId, showExample, fromCourse, 
       const checkPrimary = completed && !final && topicHref && !sessionReturn && (!nextHref || data.route?.lastWritten);
       const alternate = completed ? null : mediaSkip(data);
       return `<div class="actions">
-          ${!completed && !variants?.baseId ? '<button class="button primary" type="button" data-practice-action="start">Попробовать ещё раз</button>' : ''}
+          ${!completed && !variants?.baseId ? `<button class="button ${data.repairPractice ? 'outline' : 'primary'}" type="button" data-practice-action="start">Попробовать ещё раз</button>` : ''}
           ${checkPrimary ? `<a class="button primary" href="${escape(topicHref)}">${topicLabel}</a>` : ''}
-          ${courseActionLink(continuation, completed && !checkPrimary ? 'primary' : 'outline')}
+          ${courseActionLink(continuation, completed && !checkPrimary && !data.repairPractice ? 'primary' : 'outline')}
           ${deep ? `<a class="button outline" href="${escape(nextHref)}">Дальше · ${escape(nextBlock.title)}</a>` : ''}
           ${topicHref && !checkPrimary ? `<a class="button outline" href="${escape(topicHref)}">${topicLabel}</a>` : ''}
           ${alternate ? `${courseActionLink(alternate)}
@@ -284,7 +284,7 @@ export function mountRecoveryPractice(root, { blockId, showExample, fromCourse, 
           <button class="button outline" type="button" data-practice-action="learn">К объяснению</button>
         </div>`;
     }
-    const nextPrimary = nextHref && (variants?.basePassed ?? hasCorrect);
+    const nextPrimary = nextHref && !data.repairPractice && (variants?.basePassed ?? hasCorrect);
     const feedbackClass = speechReview ? 'lesson-route-example' : feedback.status === 'incorrect' ? 'feedback incorrect' : 'feedback';
     return `<div class="${feedbackClass}" id="recovery-practice-focus" tabindex="-1">
         <p class="feedback-title">${speechReview ? 'Устный ответ на сверке' : feedbackLabels[feedback.status]}</p>
@@ -311,12 +311,21 @@ export function mountRecoveryPractice(root, { blockId, showExample, fromCourse, 
         ${variants?.baseId && sessionReturn ? `<a class="button outline" href="${escape(sessionReturn())}">К занятию Sensei</a>` : ''}
         ${nextHref ? `<a class="button ${nextPrimary ? 'primary' : 'outline'}" href="${nextHref}">Дальше · ${escape(nextBlock.title)}</a>` : ''}
         ${topicHref ? `<a class="button ${nextPrimary ? 'outline' : 'primary'}" href="${escape(topicHref)}">${topicLabel}</a>` : ''}
-        <a class="button ${topicHref || nextHref ? 'outline' : 'primary'}" href="${skillHref}">К оценке навыка</a>
+        <a class="button ${topicHref || nextHref || data.repairPractice ? 'outline' : 'primary'}" href="${skillHref}">К оценке навыка</a>
         ${baseLink}${extraLink}
         ${guidedInputButton(data.block)}
         <button class="button outline" type="button" data-practice-action="start">Попробовать ещё раз</button>
         <button class="button outline" type="button" data-practice-action="learn">К объяснению</button>
       </div>`}`;
+  }
+
+  function repairPracticeLink(repair) {
+    if (!repair || view.busy || view.pending || !['learn', 'result'].includes(view.stage)) return '';
+    const path = '#/recovery-practice/' + encodeURIComponent(repair.id);
+    const session = sessionReturn?.();
+    const budget = session && readSenseiBudget(new URLSearchParams(session.split('?')[1]));
+    const href = budget ? withSenseiBudget(path, budget) : path;
+    return `<div class="actions"><a class="button primary" href="${escape(href)}">Отработать ошибку · ${escape(repair.title)}</a></div>`;
   }
 
   function voiceDelayedNotice(data) {
@@ -360,7 +369,7 @@ export function mountRecoveryPractice(root, { blockId, showExample, fromCourse, 
         <p class="meta">${escape(block.level)} · ${label(block.topicTitle)}${data.route ? ` · Блок ${data.route.position} из ${data.route.total}` : ''}</p>
         <h2 tabindex="-1" id="recovery-practice-title">${label(block.title)}</h2>
         ${data.route?.speakingPending ? '<p class="meta">Распознавание речи недоступно. Говорение по этой теме ещё предстоит проверить.</p>' : ''}
-        ${screen}${error}${voiceDelayedNotice(data)}
+        ${repairPracticeLink(data.repairPractice)}${screen}${error}${voiceDelayedNotice(data)}
         ${deepLessonHref(block.topicId) && view.stage === 'result' &&
           !finalLink(data) && !(fromCourse && !sessionReturn && !entryPractice && data.route?.next?.step?.practice)
           ? `<div class="actions">${wishesLink('outline', block.topicId, sessionReturn, fromCourse ? sourceHash : undefined)}</div>` : ''}
@@ -441,8 +450,12 @@ export function mountRecoveryPractice(root, { blockId, showExample, fromCourse, 
         route.speakingPending !== undefined && typeof route.speakingPending !== 'boolean')) {
       throw new Error('Сервер вернул неполные данные последовательности блоков.');
     }
-    const { variants } = data;
+    const { variants, repairPractice } = data;
     const validBlockId = id => typeof id === 'string' && /^[a-z][a-z0-9-]+$/u.test(id);
+    if (repairPractice != null && (!validBlockId(repairPractice.id) || repairPractice.id === blockId ||
+        typeof repairPractice.title !== 'string' || !repairPractice.title.trim())) {
+      throw new Error('Сервер вернул неполные данные целевой практики.');
+    }
     if (variants != null && (typeof variants.exhausted !== 'boolean' ||
         variants.nextId !== undefined && !validBlockId(variants.nextId) ||
         variants.baseId !== undefined && (!validBlockId(variants.baseId) || typeof variants.basePassed !== 'boolean' ||
