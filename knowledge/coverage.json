@@ -793,6 +793,48 @@
       ]
     },
     {
+      "id": "n4-excess-ease-and-change",
+      "level": "N4",
+      "title": "Избыточность, удобство и изменение свойств",
+      "lessonId": null,
+      "prerequisites": ["n5-adjective-description", "n4-experience-and-changes", "n4-requests-help-and-actions"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
+      "id": "n4-contingencies-and-setbacks",
+      "level": "N4",
+      "title": "Действие на случай сбоя и несбывшееся ожидание",
+      "lessonId": null,
+      "prerequisites": ["n4-plain-conversation", "n4-conditions-and-advice", "n4-purpose-and-use"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
+      "id": "n4-stages-and-expectations",
+      "level": "N4",
+      "title": "Стадии действия, недавность и ожидания",
+      "lessonId": null,
+      "prerequisites": ["n4-plain-conversation", "n4-advice-and-probability", "n4-appearances-and-returns"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
       "id": "n3-cause-and-result",
       "level": "N3",
       "title": "Связки причины и результата",

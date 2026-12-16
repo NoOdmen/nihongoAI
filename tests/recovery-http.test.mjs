@@ -22,7 +22,7 @@ const root = resolve(import.meta.dirname, '..');
 const catalogs = await Promise.all(recoveryTextFiles.map(async file => JSON.parse(await readFile(join(root, 'knowledge', file), 'utf8'))));
 const questions = new Map(catalogs.flatMap(({ questions }) => questions.map(question => [question.publicId ?? question.id, question])));
 const recoveryPath = 'recovery?skill=';
-const currentVersion = 'recovery-v44';
+const currentVersion = 'recovery-v45';
 const sequenceTopic = 'n4-sequences-and-descriptions';
 const obligationsTopic = 'n4-negative-requests-and-obligations';
 const abilitiesTopic = 'n4-abilities-and-hobbies';
@@ -35,6 +35,7 @@ const adviceTopic = 'n4-advice-and-probability';
 const conditionsTopic = 'n4-conditions-and-advice';
 const actionsAsTopics = 'n4-actions-as-topics';
 const politeGiftsTopic = 'n4-polite-gifts-and-help';
+const excessTopic = 'n4-excess-ease-and-change';
 const minnaN4Topics = ['n4-requests-help-and-actions', 'n4-permission-and-state', sequenceTopic,
   obligationsTopic, abilitiesTopic, experienceTopic, conversationTopic, 'n4-opinions-and-quotes', 'n4-noun-modifiers',
   timeTopic, 'n4-favors-and-gifts', 'n4-conditional-plans',
@@ -43,7 +44,8 @@ const minnaN4Topics = ['n4-requests-help-and-actions', 'n4-permission-and-state'
   adviceTopic, 'n4-signs-and-messages', 'n4-instructions-and-order',
   conditionsTopic, 'n4-goals-and-efforts', 'n4-passive-events',
   actionsAsTopics, 'n4-causes-and-reactions', 'n4-indirect-questions-and-trials',
-  politeGiftsTopic, 'n4-purpose-and-use', 'n4-appearances-and-returns'];
+  politeGiftsTopic, 'n4-purpose-and-use', 'n4-appearances-and-returns',
+  excessTopic, 'n4-contingencies-and-setbacks', 'n4-stages-and-expectations'];
 
 async function call(server, path, body, method = body === undefined ? 'GET' : 'POST') {
   const response = await fetch(server.url + '/api/' + path, {
@@ -523,6 +525,10 @@ test('Урок 41 доступен после завершения восста�
   checkTopicRecovery({ topicId: politeGiftsTopic, oldVersion: 'recovery-v43', oldTopicId: 'n4-indirect-questions-and-trials',
     level: 'N4', unlistedAnswer: '来週は新しい自転車を買います。' }));
 
+test('Урок 44 доступен после завершения восстановленного сеанса v44 урока 43', () =>
+  checkTopicRecovery({ topicId: excessTopic, oldVersion: 'recovery-v44', oldTopicId: 'n4-appearances-and-returns',
+    level: 'N4', unlistedAnswer: '昨日の夕方、川で魚を見ました。' }));
+
 test('Предметы и принадлежность открываются из карты, дают свежие пробы и сохраняют сеанс v10', () =>
   checkTopicRecovery({ topicId: 'n5-reference-and-possession', oldVersion: 'recovery-v10', oldTopicId: 'introductions',
     unlistedAnswer: 'あれはナナさんのギターだと思います。' }));
@@ -961,7 +967,7 @@ test('HTTP восстановления по Minna I/2 13 показывает �
   }
 });
 
-test('HTTP восстановления по Minna 14–43 показывает доступные текстовые и голосовые пробы', async t => {
+test('HTTP восстановления по Minna 14–46 показывает доступные текстовые и голосовые пробы', async t => {
   const profile = await mkdtemp(join(tmpdir(), 'nihongo-n4-minna-topics-'));
   let server;
   t.after(async () => {
