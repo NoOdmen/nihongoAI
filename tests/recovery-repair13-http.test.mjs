@@ -156,7 +156,8 @@ async function verifyGrammarRecovery(t, correctThirdInGeneral) {
   await expectRepair(variantIds.purpose);
   assert.equal((await solveRepair(variantIds.purpose)).recheck.remaining, 2);
   assert.equal((await workload()).status, 'recheck');
-  assert.equal((await workload()).freshProbes, 2);
+  // The estimate covers the entire queue, while the link opens one fresh pair.
+  assert.equal((await workload()).freshProbes, correctThirdInGeneral ? 4 : 6);
   assert.equal((await recommendation()).check.remaining, 2);
   const before = await api('progress/export');
   assert.deepEqual(before.recoveryPractice.attempts.map(row => row.blockId), [...blocks, variantIds.purpose]);

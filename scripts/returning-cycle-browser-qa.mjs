@@ -74,6 +74,30 @@ const requestRecheckScenario = {
   },
 };
 
+const laterRechecks = [
+  {
+    lesson: 15, topicId: 'n4-permission-and-state', mistakenAnswer: '置きます', construction: /てもいいですか$/u,
+    repair: { focus: 'permission', goalLabel: 'Разрешение', ja: 'この引き出しを＿＿。',
+      correct: '開けてもいいですか', incorrect: '開けてはいけません', explanation: /разрешено ли тебе/u,
+      feedback: /開けてもいいですか/u },
+  },
+  {
+    lesson: 16, topicId: 'n4-sequences-and-descriptions', mistakenAnswer: '選びます', construction: /選んで$/u,
+    repair: { focus: 'sequence', goalLabel: 'Последовательность действий', ja: '手帳を机に［置きます］、明日の予定を書きます。',
+      correct: '置いて', incorrect: '置いた', explanation: /Первое действие/u, feedback: /置いて присоединяет/u },
+  },
+  {
+    lesson: 17, topicId: 'n4-negative-requests-and-obligations', mistakenAnswer: '運んでください', construction: /ないでください$/u,
+    repair: { focus: 'refrain', goalLabel: 'Просьба воздержаться от действия', ja: 'まだ地図を＿＿。',
+      correct: '畳まないでください', incorrect: '畳んでください', explanation: /отрицательную форму/u,
+      feedback: /畳まないでください/u },
+  },
+].map(scenario => {
+  const name = 'recovery-n4-minna-' + scenario.lesson + '-grammar';
+  return { ...scenario, level: 'N4', requestRecheck: true, errorAt: 0, bankFile: name + '.json',
+    probeIds: [1, 2, 3, 4].map(position => name + '-0' + position) };
+});
+
 const skillId = 'grammar';
 const todayPath = 'study-plan?mode=today';
 let browser;
@@ -270,9 +294,9 @@ async function assertReserveHidden(page, view, probe) {
 
 async function runRequestRecheck(desktop, phone, scope, api, restart) {
   const { checkPath, topicId } = scope;
-  const bank = JSON.parse(await readFile(join(build, 'knowledge', 'recovery-minna-14-grammar-recheck.json'), 'utf8'));
+  const bank = JSON.parse(await readFile(join(build, 'knowledge', 'recovery-minna-' + scope.lesson + '-grammar-recheck.json'), 'utf8'));
   const probes = [1, 2].map(position => {
-    const id = 'grammar-minna-14-request-0' + position;
+    const id = 'grammar-minna-' + scope.lesson + '-' + scope.focus + '-0' + position;
     const probe = bank.questions.find(item => item.id === id);
     assert.ok(probe, 'Нет новой самостоятельной пробы ' + id);
     return probe;
@@ -320,7 +344,7 @@ async function runScenario(scenario) {
   const { lesson, level, topicId, bankFile, probeIds, mistakenAnswer, construction, repair, requestRecheck,
     errorAt = 1 } = scenario;
   const blockId = 'practice-variant-' + topicId + '-repair-' + repair.focus;
-  const scope = { topicId, level, blockId, ...routes({ topicId, level, blockId }) };
+  const scope = { lesson, focus: repair.focus, topicId, level, blockId, ...routes({ topicId, level, blockId }) };
   const { checkPath, practicePath } = scope;
   const entry = { path: 'returning', previousLevel: level, target: { topicId, skillId } };
   const profile = join(workspace, 'profile-' + lesson + (requestRecheck ? '-request-recheck' : ''));
@@ -524,7 +548,7 @@ async function runScenario(scenario) {
     }), 'Результаты по конструкции должны помещаться на 320 px');
     assert.deepEqual(errors, []);
     console.log('Возвращение · Minna ' + lesson + ', ' + level +
-      (requestRecheck ? ' · новая пара просьб, 2/3 по конструкции и сохранённый ввод после перезапуска.' :
+      (requestRecheck ? ' · ' + repair.goalLabel + ' · 2/3 по конструкции и сохранённый ввод после перезапуска.' :
         ' · 1440 → 320 → 1440 через «Сегодня» и перезапуск. Целевая отработка и две свежие верные пробы.'));
   } finally {
     await Promise.all([desktop?.context().close(), phone?.context().close(), server?.stop()]);
@@ -535,7 +559,9 @@ try {
   if (!shared) execFileSync(process.execPath, [join(root, 'scripts', 'build.mjs'), build], { stdio: 'inherit' });
   browser = await chromium.launch({ executablePath: process.env.NIHONGO_BROWSER, headless: true });
   for (const scenario of scenarios) await runScenario(scenario);
-  if (args.includes('--recheck')) await runScenario(requestRecheckScenario);
+  if (args.includes('--recheck')) {
+    for (const scenario of [requestRecheckScenario, ...laterRechecks]) await runScenario(scenario);
+  }
 } finally {
   await browser?.close();
   await rm(workspace, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });

@@ -99980,6 +99980,291 @@
           ]
         }
       ]
+    },
+    {
+      "id": "nihongoai-recovery-minna-15-grammar-recheck",
+      "title": "Независимые повторные пробы грамматики · I/2 15 · Разрешение, запрет и состояние",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-minna-15-grammar-recheck-v1",
+          "locator": "knowledge/recovery-minna-15-grammar-recheck.json",
+          "sha256": "2d3ca4f89bba116a0b80d8a6ac960bffaa05d0db4c18d76fa55a5abda69cd1dd",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские задания, варианты ответа и объяснения NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "Независимые повторные пробы грамматики · I/2 15 · Разрешение, запрет и состояние",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "grammar-minna-15-permission-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "06987871529e0219d72f5c4873e86c622e8a49f67602aaffcdec4772eba9730e"
+                },
+                {
+                  "id": "grammar-minna-15-permission-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "486f27dd5f281d97aa9c63c5b3c9617986e925c93f9f503b88fee464910960e0"
+                },
+                {
+                  "id": "grammar-minna-15-prohibition-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "44fdb464cb68b92e65e8f0ea06b1191acee44d5e1dbcf6680a306675799ee61d"
+                },
+                {
+                  "id": "grammar-minna-15-prohibition-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "4d57ae9ae078dd21fab5a6f4b213f857a4a76de21a3737f0d2137dd89dd7f529"
+                },
+                {
+                  "id": "grammar-minna-15-state-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/4"
+                  },
+                  "sha256": "660b4b639e991b1cb1dadec8c2afebf0159a2e30066110ab8641f0da02ef8a7a"
+                },
+                {
+                  "id": "grammar-minna-15-state-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/5"
+                  },
+                  "sha256": "c7bdc01ffe12c149a21a4fe73c6e308f32febde68411d2947ea95aed34c93b8d"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-minna-16-grammar-recheck",
+      "title": "Независимые повторные пробы грамматики · I/2 16 · Последовательность действий и описание признаков",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-minna-16-grammar-recheck-v1",
+          "locator": "knowledge/recovery-minna-16-grammar-recheck.json",
+          "sha256": "57a39a3f7dbc8fbb7ae14c0a85f323553ae2867e6436947b5bfd0842dd929198",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские задания, варианты ответа и объяснения NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "Независимые повторные пробы грамматики · I/2 16 · Последовательность действий и описание признаков",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "grammar-minna-16-sequence-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "d25806f80cf9930809100b5b0f0cfbb65a2e5b46aade44cd5b77b29117893473"
+                },
+                {
+                  "id": "grammar-minna-16-sequence-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "154bbbba78b6856e2517328d11017adeaac162b472b914d8fcab19763b503c3a"
+                },
+                {
+                  "id": "grammar-minna-16-after-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "292202ac391e17fec2f931e0c748b04918d601b8342d0c78cb14388d23d99754"
+                },
+                {
+                  "id": "grammar-minna-16-after-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "bf745c9854b6e55d9367a0370d5acd44082873c89255ae06032f08b320172290"
+                },
+                {
+                  "id": "grammar-minna-16-part-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/4"
+                  },
+                  "sha256": "9fe29184e7b89d9150d46d589f72eed5504e64af1cd3c3ff8e443377fb46f2b6"
+                },
+                {
+                  "id": "grammar-minna-16-part-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/5"
+                  },
+                  "sha256": "0241aac972385a1c2f881852a42ce2f47089e4a3d8ee8e0e46c55b5725b7e976"
+                },
+                {
+                  "id": "grammar-minna-16-attributes-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/6"
+                  },
+                  "sha256": "02eb22afc388bce5a7a02dcabb1834d90ffdf6722c728d770fbb66cf0ac5ce3a"
+                },
+                {
+                  "id": "grammar-minna-16-attributes-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/7"
+                  },
+                  "sha256": "a4278c937475b93a5f0045cb8226f41b3db1a9da577fd25bdad96286d4ccb7f8"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-minna-17-grammar-recheck",
+      "title": "Независимые повторные пробы грамматики · I/2 17 · Просьба, обязанность и срок",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-minna-17-grammar-recheck-v1",
+          "locator": "knowledge/recovery-minna-17-grammar-recheck.json",
+          "sha256": "45a75d0cd1b480ffe9453ea8859db4002de4f31fa87758c3b240bc9a3ca7a602",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские задания, варианты ответа и объяснения NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "Независимые повторные пробы грамматики · I/2 17 · Просьба, обязанность и срок",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "grammar-minna-17-refrain-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "59b71b081b731d22ad0ee5dcfb091edf15de690f37cfe08e3aab037470d44176"
+                },
+                {
+                  "id": "grammar-minna-17-refrain-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "dacaf0a9bd09fe145b453d82ade766a4a2845729700d09d54e591c6a3426b499"
+                },
+                {
+                  "id": "grammar-minna-17-obligation-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "68509738c860e280608dc14ff511332ff3d82710101f067c0d845d7ff8832525"
+                },
+                {
+                  "id": "grammar-minna-17-obligation-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "924550bc05890bab23e1610a9c2c9e0eaec3805f840da665f11719f3307f257d"
+                },
+                {
+                  "id": "grammar-minna-17-optional-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/4"
+                  },
+                  "sha256": "19f777a916c5e140dd4f243bc2342d8b892afcf36f7e6b50db99e51935c6ee47"
+                },
+                {
+                  "id": "grammar-minna-17-optional-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/5"
+                  },
+                  "sha256": "302606deb2b1fdd624c169c38447966704b2f41dd46744f6f6a46365e6a2dc6b"
+                },
+                {
+                  "id": "grammar-minna-17-deadline-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/6"
+                  },
+                  "sha256": "dfa6db8c0e5fc5d37427fefc7d451a573d3dd09e05fcd1524ee964cc2759b4a1"
+                },
+                {
+                  "id": "grammar-minna-17-deadline-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/7"
+                  },
+                  "sha256": "42e9295991d91d850b8348b009265f0d1af6acf5b4a02dc70607aab544edb97f"
+                }
+              ]
+            }
+          ]
+        }
+      ]
     }
   ]
 }
