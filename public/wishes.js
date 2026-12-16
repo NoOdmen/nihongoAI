@@ -31,6 +31,19 @@ const allowedAction = (action, question) => Object.hasOwn(labels, action) &&
 const changed = 'Занятие обновилось. Проверьте текущий шаг перед ответом.';
 const japaneseLang = value => /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(value) &&
   !/\p{Script=Cyrillic}/u.test(value) ? ' lang="ja"' : '';
+const quotedLine = /^([ \t]*(?:«[^»]+»|「[^」]+」)[ \t]*)(?=\r?$)/mu;
+
+function assessmentPrompt(prompt, escape) {
+  if (typeof prompt !== 'string') return escape(prompt);
+  const parts = prompt.split(quotedLine);
+  const isSource = (part, index) => index % 2 === 1 && japaneseLang(part);
+  if (!parts.some(isSource)) return escape(prompt);
+  return parts.map((part, index) => {
+    const text = escape(part);
+    if (isSource(part, index)) return `<span class="prompt-ja wishes-ja" lang="ja">${text}</span>`;
+    return text.replace(/\r?\n/gu, '$&<br>');
+  }).join('');
+}
 
 export function deepLessonHref(topicId, sessionReturn, courseOrigin) {
   const topic = practiceTopicById(topicId);
@@ -119,8 +132,10 @@ export function mountWishes(root, { profileId, sessionContext, refreshSession, r
     const availableAudio = listeningPath.test(audio?.url ?? '') && audio.url.startsWith('/audio/' + page + '-listening-');
     const listening = skillId === 'listening' || question.section === 'listening' || Boolean(audio);
     const hideJa = listening && (view.step === 'question' || view.feedback?.status === 'skipped');
+    const promptHtml = inAssessment(question) && kind === 'input' && !listening && !ja
+      ? assessmentPrompt(prompt, escape) : escape(prompt);
     return `<div class="wishes-question">
-      <p id="wishes-prompt" tabindex="-1">${escape(prompt)}</p>
+      <p id="wishes-prompt" tabindex="-1">${promptHtml}</p>
       ${!hideJa && ja && (view.step !== 'feedback' || ja !== view.feedback.transcript)
         ? `<p class="prompt-ja wishes-ja" lang="ja">${escape(ja)}</p>` : ''}
       ${availableAudio ? `<figure class="wishes-audio">
@@ -197,7 +212,7 @@ export function mountWishes(root, { profileId, sessionContext, refreshSession, r
       <summary>Разобрать ответы (${reviewed.length})</summary>
       <ol>${reviewed.map(row => `<li>
         <p><strong>${feedbackLabels[row.status]}</strong></p>
-        <p>${escape(row.prompt)}</p>
+        <p>${row.ja ? escape(row.prompt) : assessmentPrompt(row.prompt, escape)}</p>
         ${row.ja ? `<p class="wishes-ja" lang="ja">${escape(row.ja)}</p>` : ''}
         ${assessmentDetails({ entered: row.entered }, escape)}
         ${row.expected ? `<p>Образец ответа</p>

@@ -20,7 +20,7 @@ const items = [
 const bank = new Map(items.map(item => [item.id, item]));
 
 function at(id, queue = []) {
-  return { ...initialWishes(), id, seen: [id], queue, round: 1, run: [], roundSize: 1 + queue.length,
+  return { ...initialWishes(), id, seen: [id], queue, round: 1, run: [], roundCorrect: 0, roundSize: 1 + queue.length,
     step: 'question', mode: bank.get(id).section === 'final' ? 'test' : 'start' };
 }
 
@@ -94,4 +94,54 @@ test('Разбор в новом окне экранирует собствен�
   const resumed = advanceWishes(bank, checked, { action: 'more' }, now);
   assert.ok(resumed);
   assert.ok(!JSON.stringify(resumed).includes('onerror'));
+});
+
+test('Письменная проверка размечает отдельную японскую цитату и сохраняет порядок текста', async () => {
+  const [, , final] = items;
+  const base = wishesView(bank, at(final.id), now);
+  const key = 'Проверочный ключ';
+  const instruction = 'Назовите исполнителя <button>в простой форме</button>.';
+  const original = '主任はフミさんに竹の札を外させます。';
+  const longOriginal = '先に校長が注意書きをお読みになりました。\n'
+    + 'そのあと、案内役が廊下で地図をお広げになりました。'.repeat(4) + '<img src=x onerror="alert(1)">';
+  for (const [section, source, prompt] of [
+    ['final', `«${original}»`, `«${original}»\n\n${instruction}`],
+    ['delayed', `「${longOriginal}」`, `${instruction}\r\n「${longOriginal}」`],
+  ]) {
+    const markup = await windowMarkup({
+      ...base, actions: ['answer', 'skip', 'help'],
+      question: { ...base.question, section, prompt, expected: key, answers: [key] },
+      help: { text: key, example: key }, feedback: { status: 'incorrect', expected: key },
+    });
+    const rendered = markup.match(/<p id="wishes-prompt" tabindex="-1">([\s\S]*?)<\/p>/u)?.[1];
+    assert.ok(rendered);
+    const tag = '<span class="prompt-ja wishes-ja" lang="ja">';
+    assert.ok(rendered.includes(tag + escape(source) + '</span>'));
+    assert.equal((rendered.match(/<br>/gu) ?? []).length, (prompt.replace(source, '').match(/\n/gu) ?? []).length);
+    assert.equal(rendered.replace(tag, '').replace('</span>', '').replaceAll('<br>', ''), escape(prompt));
+    assert.match(markup, /<form data-wishes-answer aria-describedby="wishes-prompt">/u);
+    assert.doesNotMatch(markup, /<img\b|<audio\b|data-lesson-audio|data-lesson-reading-trigger|data-wishes-action="help"/u);
+    assert.ok(!markup.includes(key));
+  }
+});
+
+test('Разметка цитаты не меняет привычные условия и повторяется в разборе ответа', async () => {
+  const [ordinary, , final] = items;
+  const source = '「先生が説明されました。」';
+  const prompt = `Назовите действие.\n${source}`;
+  const practice = wishesView(bank, at(ordinary.id), now);
+  const finalView = wishesView(bank, at(final.id), now);
+  const tag = '<span class="prompt-ja wishes-ja" lang="ja">';
+  const exercise = await windowMarkup({ ...practice, question: { ...practice.question, prompt } });
+  assert.ok(exercise.includes('tabindex="-1">' + escape(prompt) + '</p>'));
+  assert.ok(!exercise.includes(tag));
+  const inline = `Назовите действие в реплике ${source}`;
+  const uncheckedQuote = await windowMarkup({ ...finalView, question: { ...finalView.question, prompt: inline } });
+  assert.ok(uncheckedQuote.includes('tabindex="-1">' + escape(inline) + '</p>'));
+  assert.ok(!uncheckedQuote.includes(tag));
+
+  const summary = wishesView(bank, answer(at(final.id), '違います'), now);
+  const reviewed = await windowMarkup({ ...summary, corrections: [{ ...summary.corrections[0], prompt }] });
+  assert.ok(reviewed.includes(tag + source + '</span>'));
+  assert.match(reviewed, /Образец ответа/u);
 });
