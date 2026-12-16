@@ -1502,8 +1502,10 @@ async function localSenseiSession(request) {
     const budget = Math.max(0, cap - spent);
     const plan = localStudyPlan(budget, 'session', requested.reviewOnly);
     const step = plan.steps[0] ?? plan.ending?.step;
-    const block = step?.kind === 'recovery-practice' && ['course', 'resume'].includes(step.action) &&
-      !step.selected && !step.purpose && recoveryPractice.blocks.get(step.blockId);
+    const variant = step?.kind === 'recovery-practice' && recoveryVariants.byId.get(step.blockId);
+    const block = variant?.repair ? variant.block : step?.kind === 'recovery-practice' &&
+      ['course', 'resume'].includes(step.action) && !step.selected && !step.purpose &&
+      recoveryPractice.blocks.get(step.blockId);
     const proof = senseiRecoveryBlock(block) && step.minutes <= budget
       ? senseiRecoveryProof(scope, block, step.minutes) : undefined;
     return { profileId, duration, durations: senseiSessionDurations, ...plan,
@@ -2710,7 +2712,7 @@ async function localRecoveryPractice(request) {
     }
     const attempt = { requestId: input.requestId, blockId: block.id, contentVersion: block.version,
       attemptRevision: input.attemptRevision };
-    const sensei = senseiRecoveryAttempt(input.sensei, profileId, variant ? null : block);
+    const sensei = senseiRecoveryAttempt(input.sensei, profileId, variant && !variant.repair ? null : block);
     if (block.exercise.spoken) {
       if (!isUuid(input.ticket) || input.answer !== undefined) throw new RequestError(400, 'Подтвердите распознанную реплику.');
       attempt.answer = 'voice:' + input.ticket;
