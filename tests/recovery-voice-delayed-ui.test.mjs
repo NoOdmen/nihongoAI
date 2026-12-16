@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { setImmediate } from 'node:timers/promises';
 import { runInNewContext } from 'node:vm';
 import test from 'node:test';
-import { mountRecovery, voiceDelayedHref } from '../public/recovery.js';
+import { mountRecovery, voiceDelayedHref, voiceDelayedStatus } from '../public/recovery.js';
 import { mountRecoveryPractice } from '../public/recovery-practice.js';
 import { readSenseiBudget, studyStep } from '../public/sensei-session.js';
 
@@ -125,6 +125,27 @@ function voiceQuestion(skillId, answered, topic = wishes) {
       ...(skillId === 'listening' && { audio: { url: '/audio/recovery-private.mp3', durationMs: 1200, label: 'Авторская запись' } }) },
   };
 }
+
+test('Карта и план не предлагают начать вторую проверку или говорить без локального распознавания', () => {
+  const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
+  const start = app.indexOf('function n5WorkloadSkill(');
+  const scope = { escape, voiceDelayedHref, voiceDelayedStatus, n5WorkloadStatus: new Map([['check', 'Нужна проверка']]) };
+  runInNewContext(app.slice(start, app.indexOf('\n}', start) + 2), scope);
+  const render = (voiceDelayed, extra = {}) => scope.n5WorkloadSkill({
+    status: 'check', id: 'speaking', title: 'Говорение', freshProbes: 2, checkAvailable: true, voiceDelayed, ...extra,
+  }, requests.id, requests.level);
+  const due = { status: 'due', dueAt };
+  const unavailable = render(due, { checkAvailable: false });
+  assert.match(unavailable, /включите распознавание речи/u);
+  assert.doesNotMatch(unavailable, /purpose=voice-delayed/u);
+  const blocked = render({ ...due, pendingCheck: true });
+  assert.match(blocked, /сначала завершите текущую проверку/u);
+  assert.doesNotMatch(blocked, /purpose=voice-delayed/u);
+  assert.match(render(due), /purpose=voice-delayed">Открыть отложенную проверку/u);
+  const active = render({ status: 'active', dueAt }, { activeCheck: true });
+  assert.match(active, /purpose=voice-delayed">Продолжить отложенную проверку/u);
+  assert.equal(active.match(/href=/gu).length, 1);
+});
 
 test('Прямой маршрут отложенных проб ограничен слухом и речью двух тем', () => {
   const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');

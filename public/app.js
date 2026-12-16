@@ -13,7 +13,7 @@ import { describeLibraryReading, libraryReadingSpans, recommendLibraryStudy } fr
 import { mountStudyFocus } from './study-focus.js';
 import { mountOfflinePersonalLessons, mountPersonalLessons, openPersonalLessonPicker, personalLessonId } from './personal-lessons.js';
 import { mountAnswerTimer } from './answer-timer.js';
-import { grammarResultsMarkup, mountRecovery, voiceDelayedHref } from './recovery.js';
+import { grammarResultsMarkup, mountRecovery, voiceDelayedHref, voiceDelayedStatus } from './recovery.js';
 import { mountRecoveryPractice } from './recovery-practice.js';
 import { mountParticlePractice } from './particle-practice.js';
 import { lessonTopics } from './lesson-pronunciation.js';
@@ -1050,9 +1050,18 @@ function n5WorkloadSkill(skill, topicId, level) {
   const unavailable = 'Локальное распознавание речи сейчас недоступно.';
   const { practice } = skill;
   const practiceHref = practice?.available ? '#/recovery-practice/' + encodeURIComponent(practice.id) : null;
+  const delayedHref = skill.voiceDelayed && voiceDelayedHref({ skillId: skill.id, topicId, level });
+  const delayed = delayedHref && (skill.voiceDelayed.status === 'due' && skill.voiceDelayed.pendingCheck
+    ? '<p class="meta">Чтобы открыть отложенную проверку, сначала завершите текущую проверку этого навыка.</p>'
+    : voiceDelayedStatus(skill.voiceDelayed, escape, skill.checkAvailable === false));
+  const resumeDelayed = delayed && skill.voiceDelayed.status === 'active';
+  const openDelayed = delayed && skill.voiceDelayed.status === 'due' && !skill.voiceDelayed.pendingCheck &&
+    skill.checkAvailable !== false && !skill.activeCheck;
   let next = '';
   let action = '';
-  if (skill.activeCheck === true) {
+  if (resumeDelayed) {
+    next = `<a class="text-link" href="${escape(delayedHref)}">Продолжить отложенную проверку</a>`;
+  } else if (skill.activeCheck === true) {
     next = skill.checkAvailable === false ? unavailable :
       `<a class="text-link" href="${checkLink}">Продолжить проверку</a>`;
   } else if (skill.status === 'practice') {
@@ -1079,6 +1088,8 @@ function n5WorkloadSkill(skill, topicId, level) {
   const status = grammar && skill.status === 'confirmed' ? 'Последний ответ по каждой конструкции верный' : n5WorkloadStatus.get(skill.status);
   return `<li><strong>${escape(skill.title)}</strong> · ${status}
     ${grammar}
+    ${delayed || ''}
+    ${openDelayed ? `<p><a class="text-link" href="${escape(delayedHref)}">Открыть отложенную проверку</a></p>` : ''}
     ${skill.forms ? `<p>Чтение и ввод похожих знаков · верно ${format(skill.forms.correct)} из ${format(skill.forms.total)}</p>` : ''}
     ${skill.transferForms !== undefined ? `<p>Через 72 часа в новых словах · верно ${format(skill.transferForms)} из ${format(skill.forms.total)}</p>` : ''}
     ${next ? `<p>${next}</p>` : ''}${action ? `<p>${action}</p>` : ''}</li>`;

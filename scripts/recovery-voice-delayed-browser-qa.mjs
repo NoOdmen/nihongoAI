@@ -188,6 +188,35 @@ async function train(page, lesson, exercise, expectedTime) {
   assert.equal(await delayedLink(page).count(), 0);
 }
 
+async function delayedProgress(page, lesson, status, fromPlan = false) {
+  let panel;
+  if (fromPlan) {
+    await page.goto(server.url + '/#/plan');
+    panel = page.locator('#n5-workload');
+    await click(page, panel.locator('summary'));
+    const select = panel.locator('#n5-workload-level');
+    if (await select.inputValue() !== lesson.level) await select.selectOption(lesson.level);
+  } else {
+    const url = server.url + '/#/coverage?' + new URLSearchParams({ level: lesson.level, topic: lesson.topic });
+    if (page.url() === url) await page.reload();
+    else await page.goto(url);
+    panel = page.locator('[data-topic-progress="' + lesson.topic + '"]');
+    await click(page, panel.locator('summary'));
+  }
+  const state = panel.locator('[data-voice-delayed-status="' + status + '"]');
+  await state.waitFor();
+  const link = panel.locator('a[href="' + lesson.delayedHash + '"]');
+  if (status === 'waiting' || status === 'complete') {
+    assert.equal(await link.count(), 0);
+    if (status === 'waiting') assert.equal(await state.locator('time').getAttribute('datetime'),
+      new Date(openedAt + delay).toISOString());
+  } else {
+    await layout(page, link);
+    assert.equal(await link.innerText(), status === 'active' ? 'Продолжить отложенную проверку' : 'Открыть отложенную проверку');
+  }
+  return link;
+}
+
 async function start(page, lesson) {
   await visit(page, lesson.practiceHash, lesson.practicePath);
   const link = delayedLink(page);
@@ -254,6 +283,7 @@ try {
 
   await train(desktop, lesson13, trainingExercise(lesson13), openedAt);
   await setTime(openedAt + delay - 1);
+  await delayedProgress(phone, lesson13, 'waiting');
   const early = await visit(desktop, lesson13.delayedHash, lesson13.delayedPath);
   assert.equal(early.target.voiceDelayed.status, 'waiting');
   await recoveryPanel(desktop).locator('[data-voice-delayed-status="waiting"]').waitFor();
@@ -265,10 +295,16 @@ try {
   await recoveryPanel(desktop).getByRole('button', { name: 'Проверить эту тему', exact: true }).waitFor();
   assert.equal(await recoveryPanel(desktop).getByRole('button', { name: 'Начать отложенную проверку', exact: true }).count(), 0);
 
+  const due = await delayedProgress(desktop, lesson13, 'due', true);
+  const dueEntry = await follow(desktop, due, lesson13.delayedHash, lesson13.delayedPath);
+  assert.equal(dueEntry.target.voiceDelayed.status, 'due');
   const first = await start(desktop, lesson13);
   const firstProbe = probes.get(lesson13.ids[0]);
   const secondProbe = probes.get(lesson13.ids[1]);
   await question(desktop, lesson13, first, firstProbe, 1);
+  const active = await delayedProgress(phone, lesson13, 'active');
+  const same = await follow(phone, active, lesson13.delayedHash, lesson13.delayedPath);
+  assert.deepEqual(position(same), position(first));
   const ordinary = await visit(phone, lesson13.ordinaryHash, lesson13.ordinaryPath);
   assert.equal(ordinary.step, 'resume');
   for (const key of ['question', 'feedback', 'result']) assert.equal(Object.hasOwn(ordinary, key), false, key);
@@ -299,10 +335,12 @@ try {
   await blockPanel(desktop).locator('[data-voice-delayed-status="complete"]').waitFor();
   assert.equal(await delayedLink(desktop).count(), 0);
 
+  await delayedProgress(phone, lesson13, 'complete', true);
   // The N4 clip is the authored two-speaker dialogue; exercise it on the narrow screen.
   const secondOpenedAt = openedAt + delay;
   await train(phone, lesson14, trainingExercise(lesson14), secondOpenedAt);
   await setTime(secondOpenedAt + delay);
+  await delayedProgress(phone, lesson14, 'due');
   let dialogue = await start(phone, lesson14);
   for (const [index, id] of lesson14.ids.entries()) {
     const probe = probes.get(id);

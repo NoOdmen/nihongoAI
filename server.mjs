@@ -2973,6 +2973,15 @@ function localN5Workload(request) {
       level, questions: recoveryBank.questions.values(), practice: recoveryPractice.byTopicSkill,
       getEvidence, now, probeEligibility: recoveryProbeEligibility, practiceForError: practiceForRecoveryError,
       getPractice: block => practice.latest(block.id, block.version, { includeVoiceReview: false }),
+      getVoiceDelayed(topicId, skillId) {
+        if (!isVoiceDelayedScope(skillId, level.id, topicId)) return;
+        const options = delayedVoiceOptions(topicId, skillId, now);
+        const check = options && getVoiceDelayedStatus(recoveryBank, options);
+        if (check?.status === 'due' && ['question', 'feedback'].includes(diagnostics.getLatest(skillId)?.state.step)) {
+          return { ...check, pendingCheck: true };
+        }
+        if (check && check.status !== 'locked') return check;
+      },
       voiceAvailable: voiceAvailability.transcription,
       dueCards: progress.listCards().summary.due,
       pace: pace.periods[30],

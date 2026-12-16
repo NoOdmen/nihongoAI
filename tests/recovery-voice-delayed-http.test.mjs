@@ -121,6 +121,16 @@ test('Через 72 часа открывается отдельная пара 
       return data;
     };
     const post = (body, status) => api('recovery', body, status);
+    const projected = async media => {
+      const report = await api('n5-workload?timeZone=UTC&level=' + media.level);
+      const topic = report.topics.find(item => item.id === media.topicId);
+      return topic.skills.find(item => item.id === media.skillId);
+    };
+    const checkPlan = async (media, status, dueTime) => {
+      const skill = await projected(media);
+      assert.deepEqual(skill.voiceDelayed, { status, dueAt: new Date(dueTime).toISOString() });
+      assert.equal(media.ids.some(id => JSON.stringify(skill).includes(id)), false);
+    };
     const checkAudio = async (id, status) => {
       const expected = questions.get(id).audio;
       const url = server.url + '/audio/' + expected.file;
@@ -247,7 +257,22 @@ test('Через 72 часа открывается отдельная пара 
     const first = await train(listening13);
     assert.equal(first.result.feedback.createdAt, new Date(firstCorrect).toISOString());
     await schedule(listening13, 'waiting', due);
+    // An actual written request is a separate skill. It must not start the speaking timer.
+    const writing = { ...speaking14, skillId: 'writing', blockId: 'practice-n4-minna-14-writing',
+      practice: 'recovery-practice?block=practice-n4-minna-14-writing' };
+    const written = await api(writing.practice);
+    const savedWriting = await api('recovery-practice', {
+      ...practiceBinding(written), profileId: written.profileId, version: written.block.version,
+      exerciseId: written.block.exercise.id, blockId: writing.blockId, requestId: randomUUID(), answer: '袋を開けてください。',
+    });
+    assert.equal(savedWriting.feedback.status, 'correct');
+    await schedule(speaking14, 'locked');
+    assert.equal((await projected(speaking14)).voiceDelayed, undefined);
+    const writtenSkill = await projected(writing);
+    assert.equal(writtenSkill.voiceDelayed, undefined);
     await train(speaking14);
+    await checkPlan(speaking14, 'waiting', due);
+    assert.deepEqual(await projected(writing), writtenSkill);
     await schedule(speaking14, 'waiting', due);
     await schedule(speaking13, 'locked');
 
@@ -260,12 +285,16 @@ test('Через 72 часа открывается отдельная пара 
     await schedule(listening14, 'waiting', due + hour);
 
     await setTime(due - 1);
+    await checkPlan(speaking14, 'waiting', due);
     const tooSoon = await schedule(listening13, 'waiting', due);
     await start(listening13, tooSoon, 409);
     await setTime(due);
     await schedule(listening13, 'due', due);
     await checkAudio(listening13.ids[0], 404);
     await schedule(speaking14, 'due', due);
+    await checkPlan(speaking14, 'due', due);
+    await checkPlan(listening13, 'due', due);
+    await checkPlan(listening14, 'waiting', due + hour);
     const ordinary = await api(listening13.ordinary);
     assert.equal(ordinary.target.remaining, originalOrdinary.target.remaining);
     assert.equal(ordinary.step, 'intro');
@@ -302,6 +331,7 @@ test('Через 72 часа открывается отдельная пара 
     const otherScope = await api(listening14.delayed);
     assert.deepEqual(otherScope.target.voiceDelayed, { status: 'due', dueAt: new Date(due + hour).toISOString() });
     assert.equal(otherScope.target.remaining, 0);
+    assert.deepEqual((await projected(listening14)).voiceDelayed, { ...otherScope.target.voiceDelayed, pendingCheck: true });
     for (const interrupted of [otherScope, await api(listening13.ordinary), await api('recovery?skill=listening')]) {
       assert.equal(interrupted.step, 'resume');
       assert.equal(interrupted.voiceDelayedResume.id, listening13.topicId);
@@ -359,6 +389,7 @@ test('Через 72 часа открывается отдельная пара 
     await start(listening14, await schedule(listening14, 'exhausted', due + hour), 409);
 
     const voice = await start(speaking14, await schedule(speaking14, 'due', due));
+    await checkPlan(speaking14, 'active', due);
     const rejectedQuestion = verifyQuestion(voice, speaking14, 1);
     const rejected = await voicePreview({ ...voice, exerciseId: rejectedQuestion.id }, 'no recognizable words');
     assert.equal(rejected.ticket, null);
@@ -378,6 +409,9 @@ test('Через 72 часа открывается отдельная пара 
     const secondVoice = await start(speaking14, await schedule(speaking14, 'due', due));
     completed(await speakCorrectly(await speakCorrectly(secondVoice, 3), 4), 'passed', ['correct', 'correct']);
     await schedule(speaking14, 'complete', due);
+    await checkPlan(speaking14, 'complete', due);
+    await checkPlan(listening14, 'exhausted', due + hour);
+    assert.deepEqual(await projected(writing), writtenSkill);
     await schedule(speaking13, 'locked');
   } finally {
     await server?.stop();
