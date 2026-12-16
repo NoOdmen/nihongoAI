@@ -99907,7 +99907,7 @@
         {
           "version": "recovery-minna-14-grammar-recheck-v1",
           "locator": "knowledge/recovery-minna-14-grammar-recheck.json",
-          "sha256": "3042bc704580eaa89b521c706350233af672fc1852297bbe37a53a30b7d4d88e",
+          "sha256": "52943e24d07a639d86425b386fdd7d2aa24901b1045b67c03fa183df0b564533",
           "rights": {
             "status": "approved",
             "evidence": "Авторские задания, варианты ответа и объяснения NihongoAI. Материалы учебника не воспроизводятся.",
@@ -99946,7 +99946,7 @@
                     "kind": "json-pointer",
                     "pointer": "/questions/2"
                   },
-                  "sha256": "ce6778fa793e5b5b7f8f514641d451ab85e2cf0044633e3b663585fbebdddfd5"
+                  "sha256": "9a5c1c88e0f614bf6663c2349f27adee8fc151e2024c67eeb0ea571b1072534c"
                 },
                 {
                   "id": "grammar-minna-14-offer-02",
@@ -99964,7 +99964,7 @@
                     "kind": "json-pointer",
                     "pointer": "/questions/4"
                   },
-                  "sha256": "780d2ed06cc3275a8dff3a0dfb64ffe0b201c11d13930f5972e378d6ab5baff9"
+                  "sha256": "323fbea43544a9ba570bf58effc30e67296b950b93cfe4f4423922685b88a670"
                 },
                 {
                   "id": "grammar-minna-14-ongoing-02",
