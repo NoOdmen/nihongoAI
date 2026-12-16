@@ -93,6 +93,29 @@ test('Снимок пилота и квитанции защищают реви�
     { revision: 1, state: { status: 'separate' } });
 });
 
+test('Поиск работы в уроках учитывает только активный профиль и запрошенные темы', () => {
+  using db = memoryProfile();
+  const wishes = openWishesProgress(db);
+  const id = profileId(db);
+  const thirdLesson = 'n4-permission-and-state';
+  const save = db.prepare('INSERT INTO wishes_state (profile_id, lesson_key, revision, state_json) VALUES (?, ?, 1, ?)');
+  save.run(randomUUID(), thirdLesson, JSON.stringify({ step: 'feedback' }));
+  assert.deepEqual(wishes.get(secondLesson), empty);
+  assert.equal(wishes.hasWorkIn([secondLesson, thirdLesson]), false);
+
+  wishes.record(command(id, 0), () => ({ step: 'intro', courseFinalDeclined: 'requests-v1' }), secondLesson);
+  wishes.record(command(id, 0), () => ({ step: 'intro', preparation: { version: 'old-deck', round: 1 } }));
+  assert.equal(wishes.hasWorkIn([secondLesson, thirdLesson]), false);
+  assert.equal(wishes.hasWorkIn([legacyWishesLessonKey]), true);
+  assert.equal(wishes.hasWorkIn([]), false);
+
+  wishes.record(command(id, 1), () => ({ step: 'summary' }), secondLesson);
+  const revision = studyRevision(db);
+  assert.equal(wishes.hasWorkIn([thirdLesson]), false);
+  assert.equal(wishes.hasWorkIn([thirdLesson, secondLesson]), true);
+  assert.equal(studyRevision(db), revision);
+});
+
 test('Отказ перехода, некорректный JSON и ошибка квитанции откатывают запись', () => {
   using db = memoryProfile();
   const wishes = openWishesProgress(db);

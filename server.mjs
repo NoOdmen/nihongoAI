@@ -1111,7 +1111,11 @@ function courseWorkSince(topicId, lesson, afterGrammar = false) {
     if (afterGrammar && block?.topicId === topicId && block.skillId === 'grammar') return false;
     return atOrAfter(block?.topicId);
   };
-  return Boolean(history?.attempts.some(alreadyStarted) || history?.guidedInputs?.some(alreadyStarted));
+  if (history?.attempts.some(alreadyStarted) || history?.guidedInputs?.some(alreadyStarted)) return true;
+  // Independent practice and preparation have separate snapshots, even on older profiles.
+  const laterTopicIds = coursePositions.filter(position => position.lesson > lesson)
+    .flatMap(position => position.topicIds);
+  return progress.wishes?.hasWorkIn(laterTopicIds) ?? false;
 }
 
 function coursePracticeFor(topicId, savedState) {
