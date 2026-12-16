@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { minnaCoursePositions } from '../lib/minna-sequence.mjs';
+import { recoveryTextFiles, recoveryVoiceFiles } from '../lib/recovery-editions.mjs';
 import { recoveryTransferFiles } from '../lib/recovery-transfer.mjs';
 import { practiceTopics } from '../public/practice-topics.js';
 
@@ -114,4 +116,109 @@ test('Самостоятельный перенос по темам курса �
     }
   }
   assert.deepEqual([...topics], []);
+});
+
+const writtenOrSpoken = new Set(['writing', 'speaking']);
+const writtenFormName = /[ぁ-ん]+[-‐‑–—]форм\p{L}*/iu;
+const instruction = /(?<!\p{L})(?:использу(?:й(?:те)?|я)|употреби(?:те)?|поставь(?:те)?|добавь(?:те)?|с\s+помощью|через|начни(?:те)?\s+с|закончи(?:те)?\s+на|(?:частиц|форм|конструкци|модел|связк|окончани)\p{L}*|с(?=\s+["«「『]?[ぁ-ん一-龯〜~]))/giu;
+const lexicalInstruction = /^\s+(?:(?:счётное\s+)?слов[оа]|глагол|существительное|прилагательное|числительное|наречие)(?!\p{L})/iu;
+const markedForm = /([〜~]|(?<!\p{L})[VNA])([\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]+)/gu;
+const grammarForms = [
+  /^(?:[はがをでにへとてばしか]|くて|なくて|しか|ながら|とき|のに|のは|ので|から|たら|なら|までに|前に|(?:の)?ために|(?:の|な)?場合(?:は)?)$/u,
+  /^(?:ないで(?:ください)?|なくてもいい(?:ですか?)?|なければ(?:なりません)?)$/u,
+  /^(?:こと(?:ができます)?|て(?:から|ある|おく|しまう|みる|みてもいいですか|い(?:ます|ません)))$/u,
+  /^(?:て)?(?:あげる|くれる|もらう|いただく|いただきました|くださいました|くださいませんか|やりました)$/u,
+  /^(?:(?:と)?思っています|かどうか|でしょう|かもしれません|(?:ん|そう)です(?:が|か)?)$/u,
+  /^(?:だ|だった|じゃない|ではない|(?:じゃ|では)ありません(?:でした)?|(?:です|ます|ません|ましょう)か?)$/u,
+  /^(?:ように|ほうがいい|ばいい)(?:なりました|しています|してください|ですか?)?$/u,
+  /^(?:た|ている|る)?(?:ところ|ばかり|つもり|はず)(?:です)?$/u,
+  /^(?:すぎる|すぎます|やすい|にくい)(?:です)?$/u,
+  /^(?:と|の[をがは])\p{L}+(?:ます|ました|ません(?:でした)?|です)か?$/u,
+];
+
+function probeFormHint(visible) {
+  const prompt = visible.normalize('NFKC');
+  const explicitName = prompt.match(writtenFormName);
+  if (explicitName) return explicitName[0];
+  const isGrammar = fragment => grammarForms.some(pattern => pattern.test(fragment));
+  for (const sentence of prompt.split(/[.!?。！？\n]+/u)) {
+    const directives = [...sentence.matchAll(instruction)];
+    for (const [index, directive] of directives.entries()) {
+      const text = sentence.slice(directive.index + directive[0].length, directives[index + 1]?.index);
+      if (lexicalInstruction.test(text)) continue;
+      for (const [notation, prefix, form] of text.matchAll(markedForm)) {
+        if (prefix === '~' || prefix === '〜' || isGrammar(form)) return notation;
+      }
+      const form = availableFragments(text).find(isGrammar);
+      if (form) return form;
+    }
+  }
+  return null;
+}
+
+function independentProductionQuestions(catalog, topics) {
+  return (catalog.questions ?? []).filter(({ topicId, skillId, kind }) =>
+    topics.has(topicId) && writtenOrSpoken.has(skillId) && kind === 'input');
+}
+
+test('Прямая опора на грамматику отличается от словарной и ситуативной подсказки', () => {
+  for (const [text, expected] of [
+    ['Свяжи действия обычной соединительной て-формой.', 'て-формой'],
+    ['Используй と伝えていただけませんか.', 'と伝えていただけませんか'],
+    ['Вежливо попроси уточнить, используя «てみてもいいですか».', 'てみてもいいですか'],
+    ['Используй まだ и ていません.', 'ていません'],
+    ['Сформулируй памятку с 場合は.', '場合は'],
+    ['Вырази сожаление через ～てしまう.', '~てしまう'],
+    ['Свяжи действия, используя Ｖたら.', 'Vたら'],
+    ['Попроси передать сообщение с と言っていました.', 'と言っていました'],
+    ['В утвердительном предложении поставь だ.', 'だ'],
+    ['Укажи результат через たら.', 'たら'],
+    ['Используй そうです для сообщения.', 'そうです'],
+    ['Поясни обстоятельство с помощью んです.', 'んです'],
+    ['Поставь после глагола なくてもいいです.', 'なくてもいいです'],
+  ]) assert.equal(probeFormHint(text), expected, text);
+  for (const text of [
+    'Используй ふた и 見える. Сформулируй наблюдение.',
+    'Опоры: 乗り換える（のりかえる） и 階段（かいだん）.',
+    'Турист не понял надпись 「柵を越えるな」. Вежливо объясни её смысл.',
+    'Скажи, что начал это делать недавно. Слово «получать» — もらう.',
+    'Используй слово «получать» — もらう.',
+    'Используй вежливый стиль и добавь глагол もらう.',
+    'Используй слово 場合 в значении «случай».',
+    'Используй A店 («магазин A»).',
+    'Используй прошедшее время и название «три дня назад» — 三日前.',
+    'Используй слово со значением «кажется» — 思われる（おもわれる）.',
+  ]) assert.equal(probeFormHint(text), null, text);
+});
+
+test('Область проверки включает только самостоятельные устные и письменные вопросы курса', () => {
+  const topicId = 'minna-topic';
+  const writing = { id: 'writing', topicId, kind: 'input', skillId: 'writing' };
+  const speaking = { ...writing, id: 'speaking', skillId: 'speaking' };
+  const catalog = {
+    questions: [writing, speaking, { ...writing, kind: 'choice' }, { ...writing, skillId: 'grammar' },
+      { ...writing, topicId: 'other-topic' }],
+    blocks: [{ exercise: { ...writing, id: 'guided' } }],
+  };
+  assert.deepEqual(independentProductionQuestions(catalog, new Set([topicId])), [writing, speaking]);
+});
+
+test('Самостоятельные устные и письменные пробы Minna оставляют выбор формы ученику', () => {
+  const topics = new Set(minnaCoursePositions().flatMap(({ topicIds }) => topicIds));
+  const files = new Set([...recoveryTextFiles, ...recoveryVoiceFiles]);
+  const missing = new Set([...topics].flatMap(topicId => [...writtenOrSpoken].map(skill => topicId + ' · ' + skill)));
+  const violations = [];
+  for (const file of files) {
+    const catalog = JSON.parse(readFileSync(new URL(file, knowledge), 'utf8').replace(/^\uFEFF/u, ''));
+    for (const { id, topicId, skillId, prompt, ja, answers } of independentProductionQuestions(catalog, topics)) {
+      missing.delete(topicId + ' · ' + skillId);
+      const visible = [prompt, ja].join('\n');
+      const form = probeFormHint(visible);
+      if (form) violations.push(id + ' · форма «' + form + '»');
+      const assembled = assembledAnswer(visible, answers);
+      if (assembled) violations.push(id + ' · ' + assembled.parts.join(' + ') + ' = ' + assembled.answer);
+    }
+  }
+  assert.deepEqual([...missing], [], 'Нет самостоятельных проб по зарегистрированным темам и навыкам');
+  assert.equal(violations.length, 0, 'Готовые формы или ответы в условиях самостоятельных проб:\n' + violations.join('\n'));
 });
