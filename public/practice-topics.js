@@ -293,6 +293,12 @@ export const practiceTopics = Object.freeze([
     intro: 'Потренируйтесь понимать, чьё действие названо уважительно и о чём просят посетителя.',
     reminder: 'Назовите участников и их действия обычной вежливой формой или ответьте на просьбу от своего лица.',
   },
+  {
+    topicId: 'n4-humble-messages', page: 'humility', level: 'N4', blockPrefix: 'practice-n4-minna-50',
+    title: 'Понимание вежливых сообщений о своих действиях', focuses: ['promise', 'visit', 'travel'],
+    intro: 'Потренируйтесь понимать, кто обещал что-то сделать, придёт к вам или отправится в другое место.',
+    reminder: 'Передайте услышанное или прочитанное обычной вежливой фразой. Назовите исполнителя, адресата, место или время, если это нужно собеседнику.',
+  },
 ].map(topic => Object.freeze({ ...topic, focuses: Object.freeze(topic.focuses),
   chapterId: topic.level.toLowerCase(), version: topic.page + '-v1' })));
 
