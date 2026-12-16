@@ -63,7 +63,7 @@ import { buildLevelWorkload } from './lib/n5-workload.mjs';
 import { buildStudyPlan, senseiSessionDurations, studyDurations } from './lib/study-plan.mjs';
 import { createSimulatedTutorProvider, createTutor } from './lib/tutor.mjs';
 import { createTutorShadow } from './lib/tutor-shadow.mjs';
-import { createHybridTutor } from './lib/tutor-hybrid.mjs';
+import { createHybridTutor, createTutorExerciseGate } from './lib/tutor-hybrid.mjs';
 import { courseTopicPosition, minnaCoursePositions, orderCourseTopics } from './lib/minna-sequence.mjs';
 
 import { readBuildIdentity } from './lib/build-identity.mjs';
@@ -204,6 +204,7 @@ if (!['local', 'hybrid', 'simulated-ok', 'simulated-timeout', 'simulated-failure
 const shadowEnabled = tutorMode === 'qwen-shadow' || (tutorMode === 'hybrid' && process.env.NIHONGO_QWEN_SHADOW === '1');
 const tutorShadow = shadowEnabled && !hosted && !sqliteLan && !localVoice.enabled
   ? createTutorShadow({ port: Number(process.env.NIHONGO_TUTOR_OLLAMA_PORT ?? 11438) }) : null;
+const tutorExerciseGate = createTutorExerciseGate(deepLessons, topicId => progress.wishes?.get(topicId)?.state);
 const hybrid = createHybridTutor({
   env: hosted ? {} : {
     NIHONGO_TUTOR_MODE: tutorMode, DEEPSEEK_API_KEY: tutorKey,
@@ -215,14 +216,7 @@ const hybrid = createHybridTutor({
     const profileId = progress.profileId?.() ?? '';
     return { profileId, attemptContext: attemptContext([profileId, 'tutor/hybrid']) };
   },
-  exerciseLevels() {
-    const attempted = block => progress.recoveryPracticeProgress.latest(block.id, block.version);
-    const decks = [...recoveryVariants.byBase].map(([id, variants]) => [recoveryPractice.blocks.get(id), ...variants]);
-    return ['N5', 'N4'].filter(level => {
-      const available = decks.filter(([base]) => base.level === level);
-      return available.length && available.every(deck => deck.every(attempted));
-    });
-  },
+  exerciseLevels: () => progress.readSnapshot(tutorExerciseGate.levels),
 });
 const askTutor = createTutor({
   course,
@@ -594,6 +588,7 @@ async function localWishes(request, topicId) {
     }
     const updated = advance(bank, state, input, now);
     if (!updated) return null;
+    if (action === 'answer') tutorExerciseGate.recordAnswer(topicId, updated);
     const newRound = ['start', 'more', 'review', 'delayed'].includes(action);
     if (practiceReturn) updated.practiceReturn = practiceReturnFor(topicId, practiceReturn, newRound ? undefined : state?.practiceReturn);
     else if (newRound || action === 'test') delete updated.practiceReturn;
