@@ -10,12 +10,12 @@ const answer = '庭に入らないでください。';
 const escape = text => String(text).replaceAll('&', '&amp;').replaceAll('<', '&lt;');
 const emptyDraft = { text: null, previousText: null, revision: 0, generation: 0 };
 
-function practiceView({ revision = 1, id = 'obligations-final-1', step = 'question', questionRound = 1, ...rest } = {}) {
+function practiceView({ revision = 1, id = 'obligations-final-1', step = 'question', section = 'final', questionRound = 1, ...rest } = {}) {
   return {
     profileId: 'draft-fixture', attemptContext: 'practice-generation', version: page + '-v1',
     revision, title: 'Отрицательная просьба и обязанность', description: 'Самостоятельное задание', step,
     actions: step === 'question' ? ['answer', 'skip'] : [],
-    question: step === 'question' ? { id, section: 'final', kind: 'input', prompt: id } : undefined,
+    question: step === 'question' ? { id, section, kind: 'input', prompt: id } : undefined,
     ...(step === 'question' && { questionRound }),
     stats: { unique: 1, total: 3, answered: 0, independent: 0, correct: 0, passed: false, mastered: false },
     ...rest,
@@ -30,6 +30,7 @@ class FixtureElement extends EventTarget {
     this.value = '';
   }
   focus() { this.ownerDocument.activeElement = this; }
+  select() { this.selected = true; }
   matches(selector) { return selector.includes('textarea') && this.name === 'answer'; }
   setSelectionRange(start, end, direction) {
     Object.assign(this, { selectionStart: start, selectionEnd: end, selectionDirection: direction });
@@ -39,7 +40,9 @@ class FixtureElement extends EventTarget {
 function frame() {
   const document = { defaultView: new EventTarget() };
   const root = new FixtureElement(document);
-  let html, field, panel;
+  let html, field, panel, previous, copyStatus;
+  const copied = [];
+  document.defaultView.navigator = { clipboard: { async writeText(text) { copied.push(text); } } };
   const panelSelectors = ['[data-draft-status]', 'details', 'textarea', '[data-draft-copy]',
     '[data-draft-keep]', '[data-draft-use]', '[data-draft-reload]'];
   Object.defineProperty(root, 'innerHTML', {
@@ -47,7 +50,13 @@ function frame() {
     set(value) {
       if (field) field.isConnected = false;
       html = value;
-      field = panel = null;
+      field = panel = previous = copyStatus = null;
+      const saved = /data-wishes-previous-draft open>[\s\S]*?<textarea[^>]*>\n([\s\S]*?)<\/textarea>/u.exec(value);
+      if (saved) {
+        previous = new FixtureElement(document);
+        previous.value = saved[1].replaceAll('&lt;', '<').replaceAll('&amp;', '&');
+        copyStatus = new FixtureElement(document);
+      }
       if (!value.includes('data-wishes-draft')) return;
       field = Object.assign(new FixtureElement(document), { name: 'answer' });
       panel = { querySelector: selector => elements.get(selector) };
@@ -62,11 +71,14 @@ function frame() {
   root.querySelector = selector => {
     if (selector === '[data-wishes-answer] textarea[name="answer"]') return field;
     if (selector === '[data-wishes-draft]') return panel;
+    if (selector === '[data-wishes-previous-draft] textarea') return previous;
+    if (selector === '[data-wishes-copy-status]') return copyStatus;
     return null;
   };
   return {
-    root, window: document.defaultView,
-    field: () => field,
+    root, window: document.defaultView, copied,
+    field: () => field, previous: () => previous, copyStatus: () => copyStatus,
+    copyPrevious() { events.get('click')({ target: { closest: () => ({ dataset: { wishesCopyDraft: '' } }) } }); },
     input(text, isComposing = false) {
       field.value = text;
       field.dispatchEvent(Object.assign(new Event('input'), { isComposing }));
@@ -83,11 +95,19 @@ function frame() {
   };
 }
 
+function storageFor(saved = new Map()) {
+  return {
+    get length() { return saved.size; },
+    key(index) { return [...saved.keys()][index] ?? null; },
+    getItem: key => saved.get(key) ?? null,
+    setItem(key, value) { saved.set(key, value); this[key] = value; },
+    removeItem(key) { saved.delete(key); delete this[key]; },
+  };
+}
+
 function browser(t) {
   const saved = new Map();
-  const localStorage = { getItem: key => saved.get(key),
-    setItem(key, value) { saved.set(key, value); this[key] = value; },
-    removeItem(key) { saved.delete(key); delete this[key]; } };
+  const localStorage = storageFor(saved);
   const globals = { localStorage, window: null, FormData: class {
     constructor(form) { this.form = form; }
     get(name) { return this.form[name]; }
@@ -135,8 +155,8 @@ function service() {
 function open(t, request, options = {}) {
   const client = frame();
   globalThis.window = client.window;
-  const close = mountWishes(client.root, { topicId, profileId: 'draft-fixture', escape, request, ...options,
-    sessionContext: () => 'app-context', refreshSession: async () => {} });
+  const close = mountWishes(client.root, { topicId, profileId: 'draft-fixture', escape, request,
+    sessionContext: () => 'app-context', refreshSession: async () => {}, ...options });
   t.after(close);
   return { ...client, close };
 }
@@ -176,6 +196,265 @@ test('Отложить ответ, открыть со второго устро
   assert.deepEqual(submitted.draft, { profileId: binding.profileId, revision: 1, generation: 0, writer, questionRound: 1 });
   assert.match(mobile.root.innerHTML, /Итоги практики/u);
   assert.equal(local.size, 0);
+});
+
+const firstTraining = 'obligations-composition-1';
+const secondTraining = 'obligations-composition-2';
+const trainingView = (id = firstTraining, revision = 1) => practiceView({ id, revision, section: 'composition' });
+
+function seedLocalDraft(saved, id, fields, { profileId = 'draft-fixture', lessonId = topicId } = {}) {
+  const version = page + '-v1', attemptContext = 'practice-generation', questionRound = 1;
+  const key = JSON.stringify(['nihongo-answer-draft', profileId, 'practice', lessonId, id, version, attemptContext, questionRound]);
+  saved.set(key, JSON.stringify({ version, attemptContext, questionRound, ...emptyDraft, dirty: true, ...fields }));
+  return key;
+}
+
+test('Перезапуск после офлайн IME и ответа на другом устройстве предлагает только явное копирование', async t => {
+  const saved = browser(t);
+  const originalStorage = localStorage;
+  const server = service();
+  server.setView(trainingView());
+  const entered = '「<例>&」庭に入らないでください。';
+  const saves = [];
+  const first = open(t, (path, options) => {
+    if (options.method === 'PUT') {
+      saves.push(JSON.parse(options.body));
+      throw new Error('Вкладка офлайн');
+    }
+    return server.request(path, options);
+  });
+  await setImmediate();
+  first.compose('compositionstart');
+  first.input(entered, true);
+  assert.equal(saved.size, 0);
+  first.compose('compositionend');
+  first.window.dispatchEvent(new Event('pagehide'));
+  first.close();
+  await setImmediate();
+  assert.ok([...saved.values()].some(value => JSON.parse(value).text === entered));
+  assert.ok(saves.length && saves.every(write => write.exerciseId === firstTraining));
+
+  globalThis.localStorage = storageFor();
+  const other = open(t, (path, options) => {
+    if (options.method === 'POST') server.setView(trainingView(secondTraining, 2));
+    return server.request(path, options);
+  });
+  await setImmediate();
+  other.input('ここに置かないでください。');
+  other.submit();
+  await setImmediate();
+  other.close();
+  globalThis.localStorage = originalStorage;
+
+  const reopened = open(t, server.request);
+  await setImmediate();
+  assert.equal(reopened.field().value, '');
+  assert.equal(reopened.previous().value, entered);
+  assert.match(reopened.root.innerHTML, /&lt;例>&amp;/u);
+  const storedBeforeCopy = [...saved];
+  const callsBeforeCopy = server.calls.length;
+  assert.deepEqual(reopened.copied, []);
+  reopened.copyPrevious();
+  await setImmediate();
+  assert.deepEqual(reopened.copied, [entered]);
+  assert.equal(reopened.copyStatus().textContent, 'Текст скопирован.');
+  assert.equal(reopened.field().value, '');
+  assert.deepEqual([...saved], storedBeforeCopy);
+  assert.equal(server.calls.length, callsBeforeCopy);
+  assert.equal(server.calls.filter(call => call.method === 'POST').length, 1);
+});
+
+test('Поиск читает только ключи своей темы и профиля и восстанавливает текущий черновик как обычно', async t => {
+  const saved = browser(t);
+  const foreign = seedLocalDraft(saved, 'obligations-other-1', { text: '別の利用者。', editedAt: 900 }, { profileId: 'different-profile' });
+  const unrelated = seedLocalDraft(saved, 'permissions-other-1', { text: '別の練習。', editedAt: 950 }, { lessonId: 'other-topic' });
+  seedLocalDraft(saved, 'obligations-synced-1', { text: '同期済み。', dirty: false, editedAt: 999 });
+  seedLocalDraft(saved, 'obligations-older-1', { text: '前の練習。', editedAt: 1 });
+  const currentText = 'ここで待たなくてもいいです。';
+  seedLocalDraft(saved, secondTraining, { text: currentText, editedAt: 200 });
+  const getCurrent = localStorage.getItem;
+  const readKeys = [];
+  localStorage.getItem = key => { readKeys.push(key); return getCurrent(key); };
+  const server = service();
+  server.setView(trainingView(secondTraining, 2));
+  let context = 'app-context';
+  const client = open(t, server.request, { sessionContext: () => context });
+  await setImmediate();
+  assert.equal(client.field().value, currentText);
+  assert.equal(client.previous().value, '前の練習。');
+  assert.ok(!readKeys.includes(foreign) && !readKeys.includes(unrelated));
+  assert.doesNotMatch(client.root.innerHTML, /同期済み|別の利用者|別の練習/u);
+  context = 'changed-profile';
+  client.copyPrevious();
+  assert.deepEqual(client.copied, []);
+  client.close();
+
+  seedLocalDraft(saved, 'obligations-legacy-1', { text: '前の未送信。' }, { profileId: 'different-profile' });
+  const oldProfileView = service();
+  oldProfileView.setView(trainingView(secondTraining, 2));
+  const other = open(t, oldProfileView.request, { profileId: 'different-profile' });
+  await setImmediate();
+  assert.doesNotMatch(other.root.innerHTML, /前の未送信|前の練習/u);
+  assert.equal(other.field(), null);
+});
+
+test('При открытии final, delayed и итогов предыдущие задания не ищутся, текущий ввод восстанавливается', async t => {
+  const saved = browser(t);
+  const prior = 'これは別の問題の答えです。';
+  seedLocalDraft(saved, firstTraining, { text: prior });
+  const currentAnswer = 'ここでたばこを吸ってはいけません。';
+  let enumerations = 0;
+  const keyAt = localStorage.key;
+  localStorage.key = index => { enumerations++; return keyAt(index); };
+  for (const section of ['final', 'delayed']) {
+    const id = 'obligations-' + section + '-2';
+    seedLocalDraft(saved, id, { text: currentAnswer });
+    const server = service();
+    server.setView(practiceView({ id, section, revision: 2 }));
+    const current = open(t, server.request);
+    await setImmediate();
+    assert.equal(current.field().value, currentAnswer);
+    assert.equal(current.previous(), null);
+    current.close();
+  }
+  const done = service();
+  done.setView(practiceView({ step: 'summary' }));
+  const summary = open(t, done.request);
+  await setImmediate();
+  assert.match(summary.root.innerHTML, /Итоги практики/u);
+  assert.equal(summary.previous(), null);
+  assert.equal(enumerations, 0);
+});
+
+test('Пустой текущий черновик не скрывает локальный вариант из другой вкладки после перезапуска', async t => {
+  const saved = browser(t);
+  const server = service();
+  server.setView(trainingView());
+  const offline = (path, options) => {
+    if (options.method === 'PUT') throw new Error('Вкладка офлайн');
+    return server.request(path, options);
+  };
+  const first = open(t, offline);
+  const second = open(t, offline);
+  const third = open(t, offline);
+  await setImmediate();
+  first.input(answer);
+  second.input('少し待ってください。');
+  second.input(' ');
+  third.input('読んでください。');
+  third.input('');
+  first.close();
+  second.close();
+  third.close();
+  await setImmediate();
+  assert.ok([...saved.values()].some(value => JSON.parse(value).archived === answer));
+  server.setView(trainingView(secondTraining, 2));
+  const reopened = open(t, server.request);
+  await setImmediate();
+  assert.equal(reopened.previous().value, answer);
+  assert.equal(reopened.field().value, '');
+});
+
+test('Смена шага не стирает ни один из двух локальных вариантов из соседних вкладок', async t => {
+  const local = browser(t);
+  const server = service();
+  server.setView(trainingView());
+  const offline = (path, options) => {
+    if (options.method === 'PUT') throw new Error('Вкладка офлайн');
+    return server.request(path, options);
+  };
+  const first = open(t, offline);
+  const second = open(t, offline);
+  await setImmediate();
+  first.input(answer);
+  const otherAnswer = 'ここで止まらないでください。';
+  second.input(otherAnswer);
+  const [key, snapshot] = [...local].find(([, value]) => JSON.parse(value).text === otherAnswer);
+  assert.equal(JSON.parse(snapshot).archived, answer);
+
+  server.setView(trainingView(secondTraining, 2));
+  second.window.dispatchEvent(new Event('online'));
+  await setImmediate();
+  assert.equal(second.field().value, '');
+  assert.equal(second.previous().value, otherAnswer);
+  assert.equal(local.get(key), snapshot);
+  assert.ok(server.calls.every(call => call.method !== 'POST'));
+});
+
+test('Подтверждение после чтения из соседней вкладки удаляет только принятый ввод', async t => {
+  const local = browser(t);
+  const server = service();
+  server.setView(trainingView());
+  const requests = Promise.withResolvers();
+  const first = open(t, (path, options) => {
+    if (options.method === 'POST') return requests.promise;
+    if (options.method === 'PUT') throw new Error('Отдельное сохранение офлайн');
+    return server.request(path, options);
+  });
+  await setImmediate();
+  first.input(answer);
+  first.submit();
+
+  // Reading another tab's draft is not a new edit, even when it updates server metadata.
+  server.setDraft(firstTraining, { ...emptyDraft, revision: 1 });
+  const reader = open(t, server.request);
+  await setImmediate();
+  assert.equal(reader.field().value, answer);
+  reader.close();
+  await setImmediate();
+  const next = trainingView(secondTraining, 2);
+  server.setView(next);
+  requests.resolve(next);
+  await setImmediate();
+  assert.ok(![...local.values()].some(value => JSON.parse(value).text === answer));
+  assert.equal(first.previous(), null);
+});
+
+test('Подтверждение из одной вкладки сохраняет одинаковый, но более свежий ввод другой вкладки', async t => {
+  const local = browser(t);
+  const server = service();
+  server.setView(trainingView());
+  const accepted = Promise.withResolvers();
+  const first = open(t, (path, options) => {
+    if (options.method === 'POST') return accepted.promise;
+    return server.request(path, options);
+  });
+  const other = open(t, (path, options) => {
+    if (options.method === 'PUT') throw new Error('Вкладка офлайн');
+    return server.request(path, options);
+  });
+  await setImmediate();
+  first.input(answer);
+  first.submit();
+  other.input(answer);
+  const [key, newer] = [...local].find(([, value]) => JSON.parse(value).text === answer);
+  other.close();
+  const next = trainingView(secondTraining, 2);
+  server.setView(next);
+  accepted.resolve(next);
+  await setImmediate();
+  assert.equal(local.get(key), newer);
+  assert.equal(first.field().value, '');
+});
+
+test('Недоступное хранилище не мешает открывать вопрос и отправлять текущий ответ', async t => {
+  browser(t);
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true, get() { throw new Error('Хранилище недоступно'); },
+  });
+  const server = service();
+  server.setView(trainingView());
+  const client = open(t, (path, options) => {
+    if (options.method === 'POST') server.setView(practiceView({ revision: 2, step: 'summary' }));
+    return server.request(path, options);
+  });
+  await setImmediate();
+  assert.equal(client.previous(), null);
+  client.input(answer);
+  client.submit();
+  await setImmediate();
+  assert.equal(server.calls.find(call => call.method === 'POST').input.answer, answer);
+  assert.match(client.root.innerHTML, /Итоги практики/u);
 });
 
 test('Возврат с IME не перерисовывает поле, смена вопроса оставляет отдельный текст для копирования', async t => {
@@ -353,6 +632,13 @@ test('Stale PUT ждёт конца IME и перечитывает шаг по�
   assert.match(client.root.innerHTML, /obligations-final-2/u);
   assert.match(client.root.innerHTML, /data-wishes-previous-draft/u);
   assert.ok(client.root.innerHTML.includes(committed));
+  assert.ok(server.calls.every(call => call.method !== 'POST'));
+  client.close();
+  server.setView(trainingView(secondTraining, 3));
+  const reopened = open(t, server.request);
+  await setImmediate();
+  assert.equal(reopened.field().value, '');
+  assert.equal(reopened.previous().value, committed);
   assert.ok(server.calls.every(call => call.method !== 'POST'));
 });
 

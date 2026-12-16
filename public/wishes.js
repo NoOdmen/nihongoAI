@@ -1,6 +1,6 @@
 import { lessonText, lessonVocabulary } from './lesson-sound.js';
 import { assessmentDetails } from './answer-assessment.js';
-import { createAnswerDraft } from './answer-draft.js';
+import { createAnswerDraft, previousPracticeDraft } from './answer-draft.js';
 import { practiceTopicById, practiceTopics } from './practice-topics.js';
 import { coursePracticeLink, lowerSenseiBudget, nextStudyDate, practiceFromCourseHref, practiceResumeHref, projectedSenseiBalance, readSenseiBudget, savedFinalBudget, senseiBalance, senseiSessionHref,
   withSenseiBudget } from './sensei-session.js';
@@ -243,6 +243,8 @@ export function mountWishes(root, { profileId, sessionContext, refreshSession, r
     const vocabulary = step === 'intro' || step === 'summary'
       ? lessonVocabulary(topicId, escape, preparationReturn ?? (budget && related('#/' + page))) : '';
     const assessment = inAssessment(question);
+    const copyableDraft = loadedSessionContext === sessionContext() ? previousDraft || (step === 'question' && !assessment
+      ? previousPracticeDraft({ profileId, lessonId: topicId, exerciseId: question?.id }) : '') : '';
     const actionList = actions.filter(action => allowedAction(action, question) && !(continueCourse && action === 'test'));
     const hasAnswer = step === 'question' && question.kind !== 'speak' && actionList.includes('answer');
     const buttons = actionButtons(hasAnswer ? actionList : actionList.filter(action => action !== 'answer'),
@@ -258,9 +260,9 @@ export function mountWishes(root, { profileId, sessionContext, refreshSession, r
       ${serverNotice ? `<p class="meta">${escape(serverNotice)}</p>` : ''}
       ${hasAnswer ? `<form data-wishes-answer aria-describedby="wishes-prompt">${answerFields(question)}${buttons}</form>` : buttons}
       ${continueCourse ? vocabulary : ''}
-      ${previousDraft ? `<details class="feedback-source" data-wishes-previous-draft open>
+      ${copyableDraft ? `<details class="feedback-source" data-wishes-previous-draft open>
         <summary>Текст из прежнего задания</summary>
-        <textarea readonly rows="2" lang="ja" aria-label="Текст из прежнего задания">\n${escape(previousDraft)}</textarea>
+        <textarea readonly rows="2" lang="ja" aria-label="Текст из прежнего задания">\n${escape(copyableDraft)}</textarea>
         <button type="button" class="button outline" data-wishes-copy-draft>Скопировать текст</button>
         <p class="meta" role="status" data-wishes-copy-status></p>
       </details>` : ''}
@@ -387,7 +389,9 @@ export function mountWishes(root, { profileId, sessionContext, refreshSession, r
         if (!canApply() || waitForComposition()) return;
         message = changed;
       }
-      if (data?.profileId !== profileId || context !== sessionContext()) throw Object.assign(new Error(), { status: 409 });
+      if (data?.profileId !== profileId || context !== sessionContext()) {
+        throw Object.assign(new Error(), { status: 409, code: 'profile_changed' });
+      }
       if (typeof data.version === 'string' && data.version !== version) {
         throw Object.assign(new Error(), { status: 409, code: 'practice_edition_changed' });
       }
@@ -406,7 +410,8 @@ export function mountWishes(root, { profileId, sessionContext, refreshSession, r
       update = true;
     } catch (failure) {
       if (!canApply() || waitForComposition() || (background && view && failure.status !== 409)) return;
-      keepDraft();
+      if (failure.code === 'profile_changed') previousDraft = '';
+      else keepDraft();
       sharedDraft?.close();
       sharedDraft = undefined;
       view = undefined;
@@ -519,11 +524,13 @@ export function mountWishes(root, { profileId, sessionContext, refreshSession, r
     if (!button || button.disabled) return;
     if (button.dataset.wishesCopyDraft !== undefined) {
       const text = root.querySelector('[data-wishes-previous-draft] textarea');
+      if (!text || loadedSessionContext !== sessionContext()) return;
       text.focus();
       text.select();
+      const status = root.querySelector('[data-wishes-copy-status]');
+      if (status) status.textContent = 'Текст выделен. Его можно скопировать вручную.';
       void window?.navigator?.clipboard?.writeText(text.value).then(() => {
-        const status = root.querySelector('[data-wishes-copy-status]');
-        if (status && current()) status.textContent = 'Текст скопирован.';
+        if (status && current() && root.querySelector('[data-wishes-copy-status]') === status) status.textContent = 'Текст скопирован.';
       }).catch(() => {});
       return;
     }
