@@ -1,5 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { randomUUID } from 'node:crypto';
+import { DatabaseSync } from 'node:sqlite';
+import { openRecoveryPracticeProgress } from '../lib/recovery-practice-progress.mjs';
+import { migrateProgress } from '../lib/schema.mjs';
 import { gradeSpeaking, openSpeakingReviews, speakingKey, verifySpeakingExercise } from '../lib/recovery-speaking.mjs';
 
 const coffee = {
@@ -17,9 +21,15 @@ test('Устный рубрикатор различает подходящий 
   assert.equal(gradeSpeaking(coffee, '温かいコーヒーを一杯お願いします。'), true);
   assert.equal(gradeSpeaking(coffee, 'アイスコーヒーを1杯ください。'), false);
   assert.equal(gradeSpeaking(coffee, 'ホットコーヒーをお願いします。'), null);
+  const review = { reviewUnlisted: true };
+  assert.equal(gradeSpeaking(coffee, 'ホットコーヒーをお願いします。', review), 'review');
+  assert.equal(gradeSpeaking(coffee, coffee.answers[0], review), true);
+  assert.equal(gradeSpeaking(coffee, coffee.missed[0], review), false);
+  assert.equal(gradeSpeaking(coffee, '請給我一杯咖啡。', review), null);
   assert.equal(gradeSpeaking({ ...coffee, spoken: false }, coffee.answers[0]), null);
   for (const invalid of ['', ' \u3000', 'coffee', 'コーヒー\u0000', 'コーヒー\ud800', 'あ'.repeat(241), undefined]) {
     assert.equal(gradeSpeaking(coffee, invalid), null);
+    assert.equal(gradeSpeaking(coffee, invalid, review), null);
   }
 });
 
@@ -52,12 +62,18 @@ test('Билет привязан к своей области и после и�
   const scope = 'profile-a:session-a:question-a';
   const acceptedId = tickets.issue(scope, true, 1460);
   const missedId = tickets.issue(scope, false, NaN);
+  const reviewId = tickets.issue(scope, 'review', 1250);
+  assert.equal(tickets.issue(scope, null), null);
+  assert.deepEqual(tickets.get(reviewId, scope), { reviewOnly: true, speechDurationMs: 1250 });
   assert.notEqual(acceptedId, missedId);
   for (const otherScope of ['profile-b:session-a:question-a', 'profile-a:session-b:question-a', 'profile-a:session-a:question-b']) {
     assert.equal(tickets.get(acceptedId, otherScope), undefined);
+    assert.equal(tickets.get(reviewId, otherScope), undefined);
   }
   assert.deepEqual(tickets.get(acceptedId, scope), { correct: true, speechDurationMs: 1460 });
   assert.deepEqual(tickets.get(missedId, scope), { correct: false });
+  tickets.consume(reviewId);
+  assert.equal(tickets.get(reviewId, scope), undefined);
   tickets.consume(acceptedId);
   assert.equal(tickets.get(acceptedId, scope), undefined);
   assert.deepEqual(tickets.get(missedId, scope), { correct: false });
@@ -92,4 +108,47 @@ test('При заполнении лимита вытесняется самый
   assert.equal(tickets.get(oldest, 'oldest'), undefined);
   assert.deepEqual(tickets.get(newer, 'newer'), { correct: false });
   assert.deepEqual(tickets.get(latest, 'latest'), { correct: true });
+});
+
+test('Устный блок сохраняет факт сверки и длительность без текста, зачёта и повторной записи', () => {
+  using db = new DatabaseSync(':memory:');
+  migrateProgress(db);
+  const block = { id: 'plain-speaking', version: 'v1' };
+  const at = new Date('2026-01-02T03:04:05.000Z');
+  const review = { requestId: randomUUID(), attemptRevision: 0, blockId: block.id, contentVersion: block.version,
+    status: 'review', answer: 'voice:' + randomUUID(), voiceReview: true, speechDurationMs: 1250 };
+  const store = openRecoveryPracticeProgress(db);
+  for (const change of [{ answer: '日本語' }, { status: 'correct' }, { activeAnswerMs: 300 }, { speechDurationMs: -1 }]) {
+    assert.equal(store.record({ ...review, ...change }, at), null);
+  }
+  assert.equal(store.exportHistory(), null);
+  const receipt = store.record(review, at);
+  assert.deepEqual(receipt, { status: 'review', createdAt: at.toISOString() });
+  const peer = openRecoveryPracticeProgress(db);
+  assert.deepEqual(peer.latest(block.id, block.version), receipt);
+  assert.deepEqual(peer.replay(review), receipt);
+  assert.deepEqual(peer.record(review, at), receipt);
+  assert.equal(peer.record({ ...review, requestId: randomUUID() }, at), null);
+  assert.equal(peer.passed(block), false);
+  assert.deepEqual(peer.reviews(block.id, block.version), []);
+  const row = db.prepare('SELECT review_answer, voice_review FROM recovery_practice_attempts').get();
+  assert.equal(row.review_answer, null);
+  assert.equal(row.voice_review, 1);
+  assert.deepEqual(peer.exportHistory().attempts, [{
+    sequence: 1, id: review.requestId, blockId: block.id, contentVersion: block.version, status: 'review',
+    voiceReview: true, createdAt: at.toISOString(), speechDurationMs: 1250,
+  }]);
+
+  const resultForPlan = () => peer.latest(block.id, block.version, { includeVoiceReview: false });
+  assert.equal(resultForPlan(), null);
+  const correct = { ...review, requestId: randomUUID(), answer: 'voice:' + randomUUID(),
+    attemptRevision: 1, status: 'correct', voiceReview: false };
+  assert.equal(store.record(correct, at).status, 'correct');
+  const later = { ...review, requestId: randomUUID(), attemptRevision: 2, answer: 'voice:' + randomUUID() };
+  assert.equal(store.record(later, at).status, 'review');
+  assert.equal(peer.latest(block.id, block.version).status, 'review');
+  assert.equal(resultForPlan().status, 'correct');
+  assert.equal(peer.passed(block), true);
+  assert.equal(store.record({ ...correct, requestId: randomUUID(), attemptRevision: 3, status: 'incorrect' }, at).status, 'incorrect');
+  assert.equal(resultForPlan().status, 'incorrect');
 });
