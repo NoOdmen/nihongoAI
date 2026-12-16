@@ -15,6 +15,7 @@ import { practiceResumeHref, preparationOrigin, readSenseiBudget, senseiBudgetCa
 import { hasFreshFinal } from './lib/wishes.mjs';
 import { applyRecoveryAction, publicRecoverySummary, recoveryKanaQuestionRevealId,
   recoveryProbeEligibility, recoveryView, selectRecoveryKanaFollowUp } from './lib/recovery-flow.mjs';
+import { assignVoiceDelayedPair, getVoiceDelayedStatus, isVoiceDelayedQuestion, isVoiceDelayedScope, voiceDelayedPurpose } from './lib/recovery-voice-delayed.mjs';
 import { gradeRecoveryPractice, publicRecoveryPractice, recoveryPracticeKey } from './lib/recovery-practice.mjs';
 import { nextRecoveryPracticeVariant } from './lib/recovery-practice-variants.mjs';
 import { coursePracticeRoute, isN4EntryProbe, isN4EntryScope, n4EntryPurpose,
@@ -226,6 +227,12 @@ const askTutor = createTutor({
   provider: tutorMode.startsWith('simulated-') ? createSimulatedTutorProvider(tutorMode.slice('simulated-'.length)) : null,
   shadow: tutorShadow,
 });
+const delayedListeningFiles = new Map();
+for (const question of recoveryBank.questions.values()) {
+  if (question.audio && isVoiceDelayedQuestion(question)) {
+    delayedListeningFiles.set(question.audio.url, question.id);
+  }
+}
 const staticFiles = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
   ['/app.js', ['app.js', 'text/javascript; charset=utf-8']],
@@ -2343,6 +2350,30 @@ function recoveryTextAlternative(topicId, skillId) {
   return block ? { blockId: block.id, skillId: textSkill } : null;
 }
 
+function isAssignedCheck(purpose, skillId, level, topicId) {
+  if (purpose === n4EntryPurpose) return isN4EntryScope(skillId, level, topicId);
+  return purpose === voiceDelayedPurpose && isVoiceDelayedScope(skillId, level, topicId);
+}
+
+// The practical block and the voice attempts belong to the same profile.
+// A start reads both inside recoveryProgress.record's transaction.
+function delayedVoiceOptions(topicId, skillId, now) {
+  const block = recoveryPractice.byTopicSkill.get(recoveryPracticeKey(topicId, skillId));
+  if (!block || !isVoiceDelayedScope(skillId, block.level, topicId)) return null;
+  return { topicId, skillId, now,
+    firstCorrectAt: progress.recoveryPracticeProgress.firstCorrectAt(block),
+    pastPairs: progress.recoveryProgress.voiceDelayedPairs(skillId, topicId) };
+}
+
+function delayedVoicePreview(topic, skillId, now, step) {
+  const { id, title, level } = topic;
+  const options = delayedVoiceOptions(id, skillId, now);
+  const voiceDelayed = options && getVoiceDelayedStatus(recoveryBank, options);
+  const ready = voiceDelayed?.status === 'due' && !['question', 'feedback'].includes(step) &&
+    (skillId !== 'speaking' || voiceAvailability.transcription);
+  return { id, title, level, remaining: ready ? 2 : 0, voiceDelayed };
+}
+
 async function localRecovery(request) {
   const store = progress.recoveryProgress;
   if (!store) throw new RequestError(501, 'Оценка навыков доступна в локальном профиле.');
@@ -2361,9 +2392,9 @@ async function localRecovery(request) {
   // requires the current scope and an assigned step in the same transaction.
   const legacyEntry = previewTopicId === 'n5-message-and-dialogue' && params.get('level') === 'N5' &&
     ['reading', 'listening', 'writing'].includes(skillId);
-  if (previewPurpose !== null && (previewPurpose !== n4EntryPurpose ||
-      !legacyEntry && !isN4EntryScope(skillId, params.get('level'), previewTopicId))) {
-    throw new RequestError(400, 'Укажите навык и тему для проверки основы N5.');
+  if (previewPurpose !== null && !(legacyEntry && previewPurpose === n4EntryPurpose) &&
+      !isAssignedCheck(previewPurpose, skillId, params.get('level'), previewTopicId)) {
+    throw new RequestError(400, 'Укажите навык и тему назначенной проверки.');
   }
   if (skillId == null && !saving && previewTopicId === null) {
     const skills = [...recoverySkills].map(([id, title]) => {
@@ -2407,8 +2438,7 @@ async function localRecovery(request) {
     if (!isUuid(requestId) || !isCardRevision(revision) || !['start', 'answer', 'skip', 'advance', 'speak'].includes(action) ||
         (action === 'start' && level !== undefined && !coverageTopicsByLevel.has(level)) ||
         (action !== 'start' && topicId !== undefined) ||
-        (purpose !== undefined && (action !== 'start' || purpose !== n4EntryPurpose ||
-          !isN4EntryScope(skillId, level, topicId))) ||
+        (purpose !== undefined && (action !== 'start' || !isAssignedCheck(purpose, skillId, level, topicId))) ||
         (['answer', 'skip', 'speak'].includes(action) && !isCardKey(submittedExerciseId)) ||
         (action === 'answer' && (exercise?.spoken || !isCardText(answer, 240) || !answer.trim())) ||
         (spoken && (skillId !== 'speaking' || !exercise?.spoken || !isUuid(ticket) || answer !== undefined)) ||
@@ -2451,6 +2481,7 @@ async function localRecovery(request) {
           }
           const result = applyRecoveryAction(bank, saved, { ...input, exerciseId }, recordedAt, previousLevel, confirmed?.correct, reveals);
           if (action === 'answer' && saved?.step === 'question' && saved.practice === false &&
+              saved.purpose !== voiceDelayedPurpose &&
               ['correct', 'incorrect'].includes(result?.state.feedback?.status)) {
             progress.particlePractice.recordFact('recovery', requestId, exercise, answer, recordedAt);
           }
@@ -2461,6 +2492,21 @@ async function localRecovery(request) {
         const prior = saved ?? (head ? { ...head.state, revision: 0 } : null);
         const history = recoveryProbeHistory(store, skillId, prior, recordedAt);
         if (startTopic && (!prior || prior.step === 'complete')) {
+          if (purpose === voiceDelayedPurpose) {
+            if (skillId === 'speaking' && !voiceAvailability.transcription) {
+              throw new RequestError(409, 'Для устной проверки включите распознавание речи на ПК.', 'voice_unavailable');
+            }
+            const options = delayedVoiceOptions(topicId, skillId, recordedAt);
+            const pair = options && assignVoiceDelayedPair(bank, options);
+            if (!pair) {
+              const status = options && getVoiceDelayedStatus(bank, options);
+              if (status?.status === 'waiting') boundary = { availableAt: status.dueAt };
+              else if (['complete', 'exhausted'].includes(status?.status)) boundary = {};
+              return null;
+            }
+            return applyRecoveryAction(bank, { ...prior, skillId, seenIds: [...history.reviewedIds] }, input, recordedAt,
+              previousLevel, undefined, history.reveals, undefined, pair);
+          }
           const entryCheck = purpose ? { purpose, matches: isN4EntryProbe } : undefined;
           const target = recoveryTargetPreview(startTopic, skillId, history, recordedAt, entryCheck?.matches);
           if (target.remaining === 0) {
@@ -2491,11 +2537,10 @@ async function localRecovery(request) {
       recorded.exerciseId === recoveryKanaQuestionRevealId || typeof recorded.feedback?.expected === 'string' &&
       recoveryBank.protectedRevealIds.has(recorded.feedback.exerciseId)
     );
-    if (exposesPairedProbe) {
-      const head = store.getLatest(skillId);
-      if (head?.version !== bank.version || head.state.revision !== recorded.revision) {
-        throw new RequestError(409, 'Задание уже обновилось. Откройте текущий шаг.', 'recovery_changed');
-      }
+    const head = store.getLatest(skillId);
+    if ((exposesPairedProbe || recorded.purpose === voiceDelayedPurpose || head?.state.purpose === voiceDelayedPurpose) &&
+        (head?.version !== bank.version || head.state.revision !== recorded.revision)) {
+      throw new RequestError(409, 'Задание уже обновилось. Откройте текущий шаг.', 'recovery_changed');
     }
     if (spoken) speakingReviews.consume(ticket);
     state = recorded;
@@ -2525,8 +2570,9 @@ async function localRecovery(request) {
       supportingPractice: supportingPractice.map(item => ({ ...item, skillTitle: recoverySkills.get(item.skillId) })),
     };
   }
-  let entryTarget = previewPurpose ? currentN4EntryCheck(skillId) : undefined;
-  if (previewPurpose && (legacyEntry || entryTarget?.kind === 'recovery-check')) {
+  const previewEntry = previewPurpose === n4EntryPurpose;
+  let entryTarget = previewEntry ? currentN4EntryCheck(skillId) : undefined;
+  if (previewEntry && (legacyEntry || entryTarget?.kind === 'recovery-check')) {
     const assigned = assignedTransitionStep();
     if (legacyEntry || assigned?.purpose !== previewPurpose || assigned.skillId !== skillId ||
         assigned.topicId !== previewTopicId || assigned.kind !== 'recovery-check') {
@@ -2538,9 +2584,8 @@ async function localRecovery(request) {
     history: store.history(skillId).map(summary => publicRecoverySummary(recoveryBank, summary)),
     ...(textAlternative ? { textAlternative } : {}),
     ...(previewTopic ? { target: {
-      ...recoveryTargetPreview(previewTopic, skillId,
-        history, now,
-        previewPurpose ? isN4EntryProbe : undefined),
+      ...(previewPurpose === voiceDelayedPurpose ? delayedVoicePreview(previewTopic, skillId, now, view.step) :
+        recoveryTargetPreview(previewTopic, skillId, history, now, previewEntry ? isN4EntryProbe : undefined)),
       ...(entryTarget ? { entryStatus: entryTarget.kind } : {}),
     } } : {}),
     ...(skillId === 'speaking' ? { voice: voiceAvailability } : {}),
@@ -2654,6 +2699,8 @@ function recoveryPracticeSnapshot(block, variant, profileId, context, receipt) {
     const history = recoveryProbeHistory(diagnostics, block.skillId, diagnostics.getLatest(block.skillId)?.state);
     recheck = { ...recoveryTargetPreview(topic, block.skillId, history), active: history.activeTopicId === topic.id };
   }
+  const voiceOptions = delayedVoiceOptions(base.topicId, base.skillId, new Date());
+  const voiceDelayed = voiceOptions && getVoiceDelayedStatus(recoveryBank, voiceOptions);
   const delayed = recoveryTransfers.byTopic.get(block.topicId);
   const delayedCheck = delayed && progress.recoveryTransferProgress.status(delayed);
   const courseRoute = recoveryCourseRoute(recoveryBank.topics.get(block.topicId));
@@ -2688,6 +2735,7 @@ function recoveryPracticeSnapshot(block, variant, profileId, context, receipt) {
     profileId, attemptContext: context, attemptRevision: store.revision(block.id, block.version),
     block: { ...publicRecoveryPractice(block), ...(glossary.length ? { glossary } : {}) },
     feedback: practiceFeedback(block, latest),
+    ...(voiceDelayed && { voiceDelayed }),
     ...(receipt?.sensei && { sensei: receipt.sensei }),
     reviews: store.reviews(block.id, block.version),
     ...(deck ? { variants: {
@@ -3996,6 +4044,16 @@ const server = createServer(async (request, response) => {
     } else if (method === 'POST' && ['/api/cards/reveal', '/api/cards/review', '/api/cards/correct', '/api/cards/undo'].includes(path)) {
       json(response, 200, await cardAction(request, path));
     } else if ((method === 'GET' || method === 'HEAD') && staticFiles.has(path)) {
+      const reserved = delayedListeningFiles.get(path);
+      if (reserved) {
+        const head = progress.recoveryProgress?.getLatest('listening');
+        const state = head?.state;
+        const question = recoveryEditions.get(head?.version)?.questions.get(reserved);
+        if (state?.purpose !== voiceDelayedPurpose || state.step !== 'question' ||
+            state.exerciseId !== reserved || question?.audio?.url !== path) {
+          throw new RequestError(404, 'Страница не найдена.');
+        }
+      }
       const listeningReplay = listeningFeedbackAudio.get(path);
       if (listeningReplay) {
         const saved = progress.senseiCafeProgress?.latest(listeningReplay.id, listeningReplay.version);
