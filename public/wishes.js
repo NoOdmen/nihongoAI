@@ -2,7 +2,7 @@ import { lessonText, lessonVocabulary } from './lesson-sound.js';
 import { assessmentDetails } from './answer-assessment.js';
 import { createAnswerDraft } from './answer-draft.js';
 import { practiceTopicById, practiceTopics } from './practice-topics.js';
-import { lowerSenseiBudget, nextStudyDate, practiceFromCourseHref, practiceResumeHref, projectedSenseiBalance, readSenseiBudget, savedFinalBudget, senseiBalance, senseiSessionHref,
+import { coursePracticeLink, lowerSenseiBudget, nextStudyDate, practiceFromCourseHref, practiceResumeHref, projectedSenseiBalance, readSenseiBudget, savedFinalBudget, senseiBalance, senseiSessionHref,
   withSenseiBudget } from './sensei-session.js';
 
 const steps = ['intro', 'question', 'feedback', 'summary'];
@@ -94,7 +94,7 @@ function validView(data, version) {
 }
 
 export function mountWishes(root, { profileId, sessionContext, refreshSession, request, escape, budget, preparationReturn, returnHref,
-  topicId, courseFinal, onAnswer, onRemaining }) {
+  topicId, courseFinal, courseHref, onAnswer, onRemaining }) {
   const { page, version, level } = practiceTopicById(topicId);
   const related = href => budget ? withSenseiBudget(href, { ...budget, step: undefined }) : href;
   const reading = related('#/recovery/reading?level=' + level + '&topic=' + topicId);
@@ -118,11 +118,13 @@ export function mountWishes(root, { profileId, sessionContext, refreshSession, r
   let heard = false;
   let audioPlayback;
 
-  function actionButtons(actions, listening) {
+  const readyToContinueCourse = () => !courseFinal && courseHref && view?.step === 'summary' && view.actions.includes('test');
+
+  function actionButtons(actions, listening, primary) {
     return `<div class="actions wishes-actions">${actions.map((action, index) => {
       const submit = action === 'answer';
       const gated = submit && listening && !heard;
-      return `<button type="${submit ? 'submit' : 'button'}" class="button ${index === 0 ? 'primary' : 'outline'}"
+      return `<button type="${submit ? 'submit' : 'button'}" class="button ${primary && index === 0 ? 'primary' : 'outline'}"
         data-wishes-action="${action}"${busy || pending || gated || sharedDraft?.unavailable() ? ' disabled' : ''}>${labels[action]}</button>`;
     }).join('')}</div>`;
   }
@@ -231,22 +233,31 @@ export function mountWishes(root, { profileId, sessionContext, refreshSession, r
     const { question, feedback, notice: serverNotice, help, description, step, actions = [] } = view ?? {};
     const section = Object.hasOwn(sections, question?.section) ? sections[question.section] : 'Задание';
     const heading = { intro: 'Перед началом', question: section, feedback: 'Разбор ответа', summary: 'Итоги практики' };
-    const header = view ? `<h2 tabindex="-1">${heading[step]}</h2><p>${escape(description)}</p>` : '';
+    const continueCourse = readyToContinueCourse();
+    const descriptionText = continueCourse
+      ? 'После чтения и письма курс предложит доступные задания по аудированию и говорению. Затем откроется итоговая проверка.'
+      : description;
+    const header = view ? `<h2 tabindex="-1">${heading[step]}</h2><p>${escape(descriptionText)}</p>` : '';
+    const courseLink = courseHref
+      ? `<div class="actions">${coursePracticeLink(courseHref, escape, continueCourse ? 'primary' : 'outline')}</div>` : '';
+    const vocabulary = step === 'intro' || step === 'summary'
+      ? lessonVocabulary(topicId, escape, preparationReturn ?? (budget && related('#/' + page))) : '';
     const assessment = inAssessment(question);
-    const actionList = actions.filter(action => allowedAction(action, question));
+    const actionList = actions.filter(action => allowedAction(action, question) && !(continueCourse && action === 'test'));
     const hasAnswer = step === 'question' && question.kind !== 'speak' && actionList.includes('answer');
     const buttons = actionButtons(hasAnswer ? actionList : actionList.filter(action => action !== 'answer'),
-      question?.skillId === 'listening' || question?.section === 'listening' || Boolean(question?.audio));
+      question?.skillId === 'listening' || question?.section === 'listening' || Boolean(question?.audio), !continueCourse);
     root.setAttribute('aria-busy', String(busy));
-    root.innerHTML = `${header}
+    root.innerHTML = `${continueCourse ? header + courseLink : courseLink + header}
       ${courseFinal === 'final-text' && step === 'intro' ? '<p class="meta">Задания со звуком в углублённой практике можно пропустить отдельно.</p>' : ''}
-      ${step === 'intro' || step === 'summary' ? lessonVocabulary(topicId, escape, preparationReturn ?? (budget && related('#/' + page))) : ''}
+      ${!continueCourse ? vocabulary : ''}
       ${question && ['question', 'feedback'].includes(step) ? questionContent(question) : ''}
       ${step === 'feedback' ? feedbackContent(feedback) : ''}
       ${step === 'summary' ? summary(view) : ''}
       ${help && !assessment && ['question', 'feedback'].includes(step) ? helpContent(help) : ''}
       ${serverNotice ? `<p class="meta">${escape(serverNotice)}</p>` : ''}
       ${hasAnswer ? `<form data-wishes-answer aria-describedby="wishes-prompt">${answerFields(question)}${buttons}</form>` : buttons}
+      ${continueCourse ? vocabulary : ''}
       ${previousDraft ? `<details class="feedback-source" data-wishes-previous-draft open>
         <summary>Текст из прежнего задания</summary>
         <textarea readonly rows="2" lang="ja" aria-label="Текст из прежнего задания">\n${escape(previousDraft)}</textarea>
@@ -420,7 +431,7 @@ export function mountWishes(root, { profileId, sessionContext, refreshSession, r
   async function send(action, answer) {
     const decline = action === 'decline-course-final';
     const allowed = decline ? courseFinal && view?.canDeclineCourseFinal === true :
-      view?.actions.includes(action) && allowedAction(action, view.question);
+      view?.actions.includes(action) && allowedAction(action, view.question) && !(action === 'test' && readyToContinueCourse());
     if (!current() || busy || sharedDraft?.isComposing() || (!pending && !decline && sharedDraft?.unavailable()) || !view ||
         !pending && !allowed) return;
     if (loadedSessionContext !== sessionContext()) {
