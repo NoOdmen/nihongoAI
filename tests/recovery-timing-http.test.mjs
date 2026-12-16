@@ -49,8 +49,13 @@ test('Свежие текстовые пробы измеряются один �
     const initial = await call(server, 'n5-workload' + timeZone);
     const textSkills = initial.topics.flatMap(topic => topic.skills).filter(skill => skill.practice?.mode === 'text');
     assert.deepEqual(textSkills.filter(skill => skill.forms).map(skill => skill.forms), [{ correct: 0, total: 16 }]);
+    // Three distinct forms appear in the first three probes of lesson 13.
+    // The fourth repeats a form and the six reserved questions are still locked.
+    const wishes = initial.topics.find(topic => topic.id === 'n5-wishes-and-purpose')
+      .skills.find(skill => skill.id === 'grammar');
+    assert.equal(wishes.freshProbes, 4);
     const baseCount = textSkills.reduce((count, skill) =>
-      count + Math.min(skill.freshProbes, skill.forms?.total ?? 2), 0);
+      count + Math.min(skill.freshProbes, skill === wishes ? 3 : skill.forms?.total ?? 2), 0);
     assert.ok(baseCount > 5);
     assert.deepEqual(initial.workload.checks, { count: baseCount, samples: 0, days: 0, estimate: null });
     const answers = [];

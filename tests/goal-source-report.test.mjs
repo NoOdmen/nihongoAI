@@ -235,7 +235,7 @@ test('Minna I/2 13 отражает все шесть заявленных на�
   assert.deepEqual(wishes.skillCoverage, { available: 6, declared: 6 });
   assert.deepEqual(wishes.skills.map(({ id, learningBlocks, independentProbes, delayedChecks, status }) =>
     [id, learningBlocks, independentProbes, delayedChecks, status]), [
-    ['grammar', 1, 4, 0, 'available'],
+    ['grammar', 1, 10, 0, 'available'],
     ['vocabulary', 1, 4, 0, 'available'],
     ['reading', 1, 4, 0, 'available'],
     ['writing', 1, 4, 1, 'available'],
@@ -277,7 +277,15 @@ test('Отчёт Minna отделяет учебные карточки с за�
       ref.verification === 'editorial-coordinate'));
     assert.ok(item.gaps.some(text => text.includes('только письмо')));
     assert.ok(!item.gaps.some(text => text.includes('Добавить аудирование')));
-    assert.equal(skill(item, 'grammar').independent.length, 4);
+    const grammar = skill(item, 'grammar').independent;
+    const reserve = grammar.filter(probe => probe.id.startsWith('grammar-minna-'));
+    assert.equal(grammar.length - reserve.length, 4);
+    assert.equal(reserve.length, [13, 14].includes(rows[index].lesson) ? 6 : 0);
+    for (const probe of reserve) {
+      assert.ok(probe.id.startsWith('grammar-minna-' + rows[index].lesson + '-'));
+      assert.equal(probe.provenance, 'registered');
+      assert.equal(probe.source.rights.status, 'approved');
+    }
   }
   const withoutAudio = buildGoalSourceReport({ root, content: { ...content, lessonSound: null } });
   assert.equal(goal(goals[0].id, withoutAudio).preparation, null);

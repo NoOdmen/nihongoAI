@@ -146,7 +146,9 @@ test('Примеры в карточках и библиотеке не повт
       .filter(item => ['final', 'delayed'].includes(item.section)),
     ...Array.from(lessonWords.keys(), topic => context.recoveryTransfers.byTopic.get(topic).exercise),
   ];
-  assert.equal(checks.length, 2576);
+  const reserved = checks.filter(item => item.id.startsWith('grammar-minna-'));
+  assert.equal(new Set(reserved.map(item => item.id)).size, 12);
+  assert.equal(checks.length - reserved.length, 2576);
   for (const item of checks) {
     for (const text of [item.ja, item.prompt, item.audio?.transcript, ...item.answers].filter(Boolean)) {
       for (const piece of [text, ...text.split(/[。！？\n]/u)]) {
