@@ -145,7 +145,7 @@ test('Отказ перехода, некорректный JSON и ошибка
   assert.equal(studyRevision(db), initialStudyRevision + 1);
 });
 
-test('Миграция 45 → 48 сохраняет профиль и позволяет управлять пилотом из двух подключений', async t => {
+test('Миграция v45 сохраняет профиль и позволяет управлять пилотом из двух подключений', async t => {
   const directory = await workspace(t);
   const path = join(directory, progressFilename);
   let before;
@@ -160,8 +160,7 @@ test('Миграция 45 → 48 сохраняет профиль и позво
   try {
     using second = new DatabaseSync(path);
     const parallel = openWishesProgress(second);
-    assert.equal(progressSchemaVersion, 48);
-    assert.equal(second.prepare('PRAGMA user_version').get().user_version, 48);
+    assert.equal(second.prepare('PRAGMA user_version').get().user_version, progressSchemaVersion);
     assert.equal(progress.profileId(), before.id);
     assert.equal(second.prepare('SELECT minutes FROM study_preferences').get().minutes, 30);
     assert.equal(progress.stateRevision(), before.revision);
@@ -290,7 +289,7 @@ test('Снимок v46 с историей и квитанциями прохо�
   const progress = openProgress(restoredPath, course);
   try {
     using db = new DatabaseSync(restoredPath);
-    assert.equal(db.prepare('PRAGMA user_version').get().user_version, 48);
+    assert.equal(db.prepare('PRAGMA user_version').get().user_version, progressSchemaVersion);
     assert.equal(progress.profileId(), id);
     assert.equal(progress.stateRevision(), savedStudyRevision);
     const head = { revision: 2, state: JSON.parse(stateJson) };

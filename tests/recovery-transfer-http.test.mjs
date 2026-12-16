@@ -1,6 +1,6 @@
 import { planChange } from './fixtures/plan.mjs';
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -120,7 +120,9 @@ test('Отложенная проверка N5 после трёх блоков 
     await post('transfers', { ...attempt, activeAnswerMs: 900_001, requestId: randomUUID() }, 400);
 
     const unknownAnswer = 'あのマフラーの持ち主はどなたですか。';
-    const pending = { ...attempt, answer: unknownAnswer, requestId: randomUUID(), activeAnswerMs: 3000 };
+    const promptSha256 = createHash('sha256').update(unit.exercises[0].prompt, 'utf8').digest('hex');
+    const pending = { ...attempt, answer: unknownAnswer, requestId: randomUUID(), activeAnswerMs: 3000,
+      prompt: 'Подменённое условие', promptSha256: '0'.repeat(64) };
     const review = await post('transfers', pending);
     assert.deepEqual(review.result, { correct: false, status: 'review' });
     assert.ok(!review.solvedIds.includes(check.exercise.id));
@@ -136,6 +138,7 @@ test('Отложенная проверка N5 после трёх блоков 
     const reviewedExport = await get('progress/export');
     assert.equal(reviewedExport.recoveryTransfers.attempts.length, 1);
     assert.equal(reviewedExport.recoveryTransfers.attempts[0].activeAnswerMs, 3000);
+    assert.equal(reviewedExport.recoveryTransfers.attempts[0].promptSha256, promptSha256);
     assert.equal(JSON.stringify(reviewedExport).includes(unknownAnswer), false);
     let activity = await get('study-activity?timeZone=UTC');
     const date = scheduled(afterReview.schedule).result.createdAt.slice(0, 10);
@@ -156,9 +159,8 @@ test('Отложенная проверка N5 после трёх блоков 
     const completed = scheduled((await get('transfers')).schedule);
     assert.equal(completed.status, 'complete');
     const history = await get('progress/export');
-    assert.deepEqual(history.recoveryTransfers.attempts.map(({ status, activeAnswerMs }) => [status, activeAnswerMs]), [
-      ['review', 3000], ['independent', 5000],
-    ]);
+    assert.deepEqual(history.recoveryTransfers.attempts.map(({ status, activeAnswerMs, promptSha256 }) =>
+      [status, activeAnswerMs, promptSha256]), [['review', 3000, promptSha256], ['independent', 5000, promptSha256]]);
     assert.deepEqual(history.memory, snapshot.memory);
     assert.deepEqual(history.attempts, snapshot.attempts);
     activity = await get('study-activity?timeZone=UTC');
