@@ -384,14 +384,14 @@ test('Миграция с v47 и резерв сохраняют обычную 
   await assert.rejects(backupProfile(restored, join(workspace, 'invalid')), /схема квитанций занятия Sensei/u);
 });
 
-test('Резерв переноса v48 и v49 сохраняет прежний зачёт, разбор и новый отпечаток условия', async t => {
+test('Резерв переноса v48 до и после миграции сохраняет зачёт, разбор и отпечаток условия', async t => {
   const workspace = await mkdtemp(join(tmpdir(), 'nihongo-transfer-evidence-'));
   t.after(() => rm(workspace, { recursive: true, force: true, maxRetries: 3 }));
   const profile = join(workspace, 'profile');
   const snapshot48 = join(workspace, 'snapshot-48');
   const restored48 = join(workspace, 'restored-48');
-  const snapshot49 = join(workspace, 'snapshot-49');
-  const restored49 = join(workspace, 'restored-49');
+  const snapshotCurrent = join(workspace, 'snapshot-upgraded');
+  const restoredCurrent = join(workspace, 'restored-upgraded');
   const block = { id: 'legacy-block', version: 'v1' };
   const makeCheck = id => ({ topicId: 'legacy-topic', version: 'v1', requiredBlocks: [block],
     exercise: { id, prompt: 'Серверное условие。' } });
@@ -428,7 +428,7 @@ test('Резерв переноса v48 и v49 сохраняет прежний
     using db = new DatabaseSync(join(restored48, progressFilename));
     assert.equal(db.prepare('PRAGMA user_version').get().user_version, 48);
     migrateProgress(db);
-    assert.equal(db.prepare('PRAGMA user_version').get().user_version, 49);
+    assert.equal(db.prepare('PRAGMA user_version').get().user_version, progressSchemaVersion);
     assert.equal(db.prepare('SELECT id FROM profile_metadata').get().id, originalProfile);
     assert.equal(db.prepare('SELECT revision FROM study_revision').get().revision, oldRevision);
     const store = openRecoveryTransferProgress(db);
@@ -443,17 +443,17 @@ test('Резерв переноса v48 и v49 сохраняет прежний
     upgradedHistory = store.exportHistory();
     assert.equal(upgradedHistory.attempts.at(-1).promptSha256, promptSha256);
   }
-  await backupProfile(restored48, snapshot49);
-  await restoreProfile(snapshot49, restored49);
+  await backupProfile(restored48, snapshotCurrent);
+  await restoreProfile(snapshotCurrent, restoredCurrent);
   {
-    using db = new DatabaseSync(join(restored49, progressFilename));
+    using db = new DatabaseSync(join(restoredCurrent, progressFilename));
     const store = openRecoveryTransferProgress(db);
     assert.deepEqual(store.exportHistory(), upgradedHistory);
     assert.equal(store.status(pending, at).status, 'complete');
     assert.equal(db.prepare('SELECT revision FROM study_revision').get().revision, oldRevision + 1);
     assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
   }
-  const databaseFile = join(restored49, progressFilename);
+  const databaseFile = join(restoredCurrent, progressFilename);
   const validDatabase = await readFile(databaseFile);
   const brokenDefinitions = ['', 'TEXT', 'TEXT CHECK (1)', "TEXT DEFAULT 'bogus'"];
   for (const [index, definition] of brokenDefinitions.entries()) {
@@ -464,11 +464,11 @@ test('Резерв переноса v48 и v49 сохраняет прежний
       if (definition) db.exec('ALTER TABLE recovery_transfer_attempts ADD COLUMN prompt_sha256 ' + definition);
       assert.throws(() => migrateProgress(db), /prompt_sha256/u);
     }
-    await assert.rejects(backupProfile(restored49, join(workspace, 'invalid-v49-' + index)), /prompt_sha256/u);
+    await assert.rejects(backupProfile(restoredCurrent, join(workspace, 'invalid-v49-' + index)), /prompt_sha256/u);
     const bytes = await readFile(databaseFile);
     const checksum = createHash('sha256').update(bytes).digest('hex') + '\n';
-    await writeFile(join(restored49, checksumFilename), checksum);
-    await assert.rejects(restoreProfile(restored49, join(workspace, 'invalid-restore-v49-' + index)), /prompt_sha256/u);
+    await writeFile(join(restoredCurrent, checksumFilename), checksum);
+    await assert.rejects(restoreProfile(restoredCurrent, join(workspace, 'invalid-restore-v49-' + index)), /prompt_sha256/u);
   }
   using db = new DatabaseSync(databaseFile);
   db.exec('PRAGMA user_version = 48');
@@ -894,4 +894,47 @@ test('Профиль не открывается до завершения пу�
   const server = await launch(root, recovered);
   await server.stop();
   assert.ok(!(await readdir(workspace)).includes('.recovered.nihongo-publishing'));
+});
+
+test('Резерв v50 сохраняет устную сверку без текста и отклоняет несовместимую схему', async t => {
+  const workspace = await mkdtemp(join(tmpdir(), 'nihongo-voice-review-backup-'));
+  t.after(() => rm(workspace, { recursive: true, force: true, maxRetries: 3 }));
+  const profile = join(workspace, 'profile');
+  const snapshot = join(workspace, 'snapshot');
+  const restored = join(workspace, 'restored');
+  const block = { id: 'legacy-speech', version: 'v1' };
+  const at = new Date('2026-01-02T03:04:05.000Z');
+  const command = { blockId: block.id, contentVersion: block.version, requestId: randomUUID(), attemptRevision: 0,
+    answer: 'voice:' + randomUUID(), status: 'review', voiceReview: true, speechDurationMs: 1250 };
+  await mkdir(profile);
+  let profileId, history, receipt;
+  {
+    using db = new DatabaseSync(join(profile, progressFilename));
+    migrateProgress(db);
+    profileId = db.prepare('SELECT id FROM profile_metadata').get().id;
+    const store = openRecoveryPracticeProgress(db);
+    receipt = store.record(command, at);
+    assert.ok(receipt);
+    history = store.exportHistory();
+  }
+  await backupProfile(profile, snapshot);
+  await restoreProfile(snapshot, restored);
+  {
+    using db = new DatabaseSync(join(restored, progressFilename));
+    assert.equal(db.prepare('PRAGMA user_version').get().user_version, progressSchemaVersion);
+    assert.equal(db.prepare('SELECT id FROM profile_metadata').get().id, profileId);
+    const store = openRecoveryPracticeProgress(db);
+    assert.equal(store.passed(block), false);
+    assert.deepEqual(store.exportHistory(), history);
+    assert.deepEqual(store.replay(command), receipt);
+    assert.equal(db.prepare('SELECT review_answer FROM recovery_practice_attempts').get().review_answer, null);
+    const trigger = 'study_revision_recovery_practice_attempts_INSERT';
+    const { sql } = db.prepare('SELECT sql FROM sqlite_schema WHERE name = ?').get(trigger);
+    db.exec('DROP TRIGGER ' + trigger);
+    assert.throws(() => migrateProgress(db), /схема устного ответа/u);
+    db.exec(sql);
+    db.exec('ALTER TABLE recovery_practice_attempts RENAME COLUMN voice_review TO obsolete_review');
+    assert.throws(() => migrateProgress(db), /схема устного ответа/u);
+  }
+  await assert.rejects(backupProfile(restored, join(workspace, 'invalid-backup')), /схема устного ответа/u);
 });

@@ -1,5 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { randomUUID } from 'node:crypto';
+import { DatabaseSync } from 'node:sqlite';
+import { openRecoveryProgress } from '../lib/recovery-progress.mjs';
+import { migrateProgress } from '../lib/schema.mjs';
 import { applyRecoveryAction, recoveryView } from '../lib/recovery-flow.mjs';
 
 const initialTime = new Date('2026-01-02T03:04:05.000Z');
@@ -283,4 +287,50 @@ test('Новая версия предпочитает незнакомые за
   assert.equal(result.evidenceBands[0].correct, 7);
   assert.equal(result.highestSupportedLevel, 'N5');
   assert.equal(new Set(result.attempts.map(item => item.exerciseId)).size, 6);
+});
+
+test('Подтверждённая речь на сверку восстанавливается без ключа, зачёта или закрытия пробы', () => {
+  using db = new DatabaseSync(':memory:');
+  migrateProgress(db);
+  const profileId = db.prepare('SELECT id FROM profile_metadata').get().id;
+  const skillId = 'speaking', topicId = 'oral-topic', exerciseId = 'fresh-voice';
+  const bank = bankFrom([[exerciseId, 'N5', topicId, skillId, { spoken: true, ja: '' }]],
+    { [topicId]: { skillIds: [skillId] } });
+  const store = openRecoveryProgress(db);
+  function write(input, saved, verdict, speechDurationMs) {
+    const command = { profileId, requestId: randomUUID(), expectedRevision: saved?.revision ?? 0,
+      signature: JSON.stringify(input) };
+    const transition = (previous, date) => {
+      const result = applyRecoveryAction(bank, previous, { skillId, ...input }, date, 'N5', verdict);
+      return result && { ...result, speechDurationMs };
+    };
+    return { command, transition, result: store.record(skillId, bank.version, command, transition, initialTime) };
+  }
+  const start = { action: 'start', topicId, level: 'N5' };
+  const opened = write(start).result.state;
+  const input = { action: 'speak', exerciseId };
+  assert.equal(applyRecoveryAction(bank, opened, { skillId, ...input, reviewOnly: true }, initialTime, 'N5'), null);
+  const saved = write(input, opened, 'review', 1250);
+  const peer = openRecoveryProgress(db);
+  assert.deepEqual(peer.getLatest(skillId).state, saved.result.state);
+  const view = recoveryView(bank, peer.getLatest(skillId).state, skillId, 'N5');
+  assert.equal(view.feedback.status, 'review');
+  assert.equal(view.feedback.skipReason, undefined);
+  assert.equal(view.feedback.expected, undefined);
+  assert.equal(view.feedback.reviewAnswer, undefined);
+  assert.deepEqual(saved.result.state.evidence, []);
+  assert.deepEqual(peer.record(skillId, bank.version, saved.command, () => assert.fail('Повтор не должен записывать ответ')), saved.result);
+  assert.equal(write(input, opened, 'review', 1100).result, null);
+  assert.deepEqual(peer.exportHistory().events.map(event => event.speechDurationMs), [undefined, 1250]);
+
+  const finished = write({ action: 'advance' }, saved.result.state).result.state;
+  assert.equal(finished.result.highestSupportedLevel, null);
+  assert.deepEqual(finished.result.evidenceBands, []);
+  assert.deepEqual(finished.result.checkedBands, [
+    { level: 'N5', correct: 0, incorrect: 0, skipped: 0, review: 1, practiceCorrect: 0, practiceIncorrect: 0 },
+  ]);
+  assert.deepEqual(peer.reviewedExerciseIds(skillId), []);
+  const reopened = write(start, finished).result.state;
+  assert.equal(reopened.exerciseId, exerciseId);
+  assert.equal(reopened.practice, false);
 });
