@@ -17,7 +17,7 @@ const requestRepairId = 'practice-variant-' + topicId + '-repair-request';
 const assessment = 'recovery?' + new URLSearchParams({ skill: skillId, level: 'N4', topic: topicId });
 const practicePath = block => 'recovery-practice?' + new URLSearchParams({ block });
 
-test('Грамматика Minna 14: ошибка в предложении помощи ведёт к целевой отработке на всех экранах', async t => {
+async function fixture(t) {
   const authored = JSON.parse(await readFile(join(root, 'knowledge', 'recovery-n4-minna-14-grammar.json'), 'utf8'));
   const dir = await mkdtemp(join(tmpdir(), 'nihongo-repair14-http-'));
   let server;
@@ -53,7 +53,16 @@ test('Грамматика Minna 14: ошибка в предложении по
       ...(target && { target }) }, 200, 'PUT');
   }
 
+  async function restart() {
+    await server.stop();
+    server = await launch(root, dir);
+  }
   await returning();
+  return { authored, api, act, practice, recommendation, workload, step, returning, restart };
+}
+
+test('Грамматика Minna 14: ошибка в предложении помощи ведёт к целевой отработке на всех экранах', async t => {
+  const { authored, api, act, practice, recommendation, workload, step, returning, restart } = await fixture(t);
   await api(practicePath(offerId), undefined, 409);
   const choice = { level: 'N4', topicId };
   let view = await act(await api(assessment), 'start', choice);
@@ -110,8 +119,7 @@ test('Грамматика Minna 14: ошибка в предложении по
   assert.equal((await step()).action, 'recheck');
   const beforeRestart = await api('progress/export');
 
-  await server.stop();
-  server = await launch(root, dir);
+  await restart();
   assert.equal((await api(practicePath(offerId))).feedback.status, 'correct');
   await api('recovery-practice', submitted, 409);
   assert.deepEqual(await api('progress/export'), beforeRestart);
@@ -136,4 +144,121 @@ test('Грамматика Minna 14: ошибка в предложении по
   const fixed = await api('recovery-practice', practice(request, '呼んでください'));
   assert.equal(fixed.feedback.status, 'correct');
   assert.equal(fixed.recheck.id, topicId);
+});
+
+test('Верная вторая проба Minna 14 сохраняет первую ошибку, а два верных ответа закрывают прежнюю', async t => {
+  const { authored, api, act, practice, recommendation, workload, step, returning } = await fixture(t);
+  const choice = { level: 'N4', topicId };
+  const submit = (view, answer) => act(view, 'answer', { exerciseId: view.question.id, answer });
+  const start = async () => act(await api(assessment), 'start', choice);
+  const expectPractice = async id => {
+    assert.equal((await step()).blockId, id);
+    assert.equal((await recommendation()).practiceBlockId, id);
+    assert.equal((await workload()).practice.id, id);
+    assert.equal((await workload()).status, 'practice');
+  };
+  let view = await start();
+  view = await submit(view, '開けましょうか');
+  assert.equal(view.feedback.status, 'incorrect');
+  assert.equal((await step()).action, 'resume');
+  const blocked = await api(practicePath(requestRepairId), undefined, 409);
+  assert.equal(blocked.code, 'recovery_active');
+  assert.equal(blocked.block, undefined);
+  assert.equal((await api(practicePath(baseId))).repairPractice, undefined);
+  const activeWorkload = await workload();
+  assert.notEqual(activeWorkload.practice?.id, requestRepairId);
+  assert.equal(activeWorkload.activeCheck, true);
+  view = await act(view, 'advance');
+  assert.equal(view.question.prompt, authored.questions[1].prompt);
+  view = await submit(view, authored.questions[1].answers[0]);
+  assert.equal(view.feedback.status, 'correct');
+  await act(view, 'advance');
+  await expectPractice(requestRepairId);
+  const base = await api(practicePath(baseId));
+  assert.equal(base.repairPractice.id, requestRepairId);
+  const doneBase = await api('recovery-practice', practice(base, '聞いています'));
+  assert.equal(doneBase.recheck, undefined);
+  await expectPractice(requestRepairId);
+
+  await returning({ topicId, skillId });
+  assert.equal((await step()).blockId, requestRepairId);
+  let fresh = await start();
+  for (const index of [2, 3]) {
+    assert.equal(fresh.question.prompt, authored.questions[index].prompt);
+    fresh = await submit(fresh, authored.questions[index].answers[0]);
+    fresh = await act(fresh, 'advance');
+  }
+  assert.equal(fresh.step, 'complete');
+  assert.notEqual((await recommendation())?.practiceBlockId, requestRepairId);
+  assert.equal((await workload()).status, 'confirmed');
+  await returning();
+  assert.notEqual((await step())?.blockId, requestRepairId);
+  await api(practicePath(requestRepairId), undefined, 409);
+  assert.equal((await api(practicePath(baseId))).repairPractice, undefined);
+});
+
+test('Две ошибки Minna 14 требуют двух отработок, открытая проба прячет даже сохранённый разбор', async t => {
+  const { authored, api, act, practice, recommendation, workload, step } = await fixture(t);
+  const choice = { level: 'N4', topicId };
+  const start = async () => act(await api(assessment), 'start', choice);
+  const submit = (view, answer) => act(view, 'answer', { exerciseId: view.question.id, answer });
+  const expectPractice = async id => {
+    assert.equal((await step()).blockId, id);
+    assert.equal((await recommendation()).practiceBlockId, id);
+    assert.equal((await workload()).practice.id, id);
+    assert.equal((await workload()).status, 'practice');
+  };
+  let view = await start();
+  for (const wrong of ['開けましょうか', '運んでください']) {
+    view = await submit(view, wrong);
+    assert.equal(view.feedback.status, 'incorrect');
+    view = await act(view, 'advance');
+  }
+  await expectPractice(requestRepairId);
+  await api(practicePath(offerId), undefined, 409);
+  const request = await api(practicePath(requestRepairId));
+  assert.equal(request.block.example.ja, 'この紙を切ってください。');
+  const command = practice(request, '呼んでください');
+  const fixed = await api('recovery-practice', command);
+  assert.equal(fixed.feedback.status, 'correct');
+  assert.equal(fixed.recheck, undefined);
+  assert.equal(fixed.repairPractice.id, offerId);
+  await expectPractice(offerId);
+
+  const offer = await api(practicePath(offerId));
+  const offerCommand = practice(offer, '掃除しましょうか');
+  const offered = await api('recovery-practice', offerCommand);
+  assert.equal(offered.recheck.id, topicId);
+  assert.equal((await step()).action, 'recheck');
+  assert.equal((await workload()).status, 'recheck');
+  assert.equal((await recommendation()).reason, 'further-check');
+
+  let fresh = await start();
+  assert.equal(fresh.question.prompt, authored.questions[2].prompt);
+  const duringCheck = await api('progress/export');
+  assert.equal((await api(practicePath(offerId), undefined, 409)).code, 'recovery_active');
+  const replay = await api('recovery-practice', offerCommand, 409);
+  assert.equal(replay.code, 'practice_already_saved');
+  assert.equal(replay.block, undefined);
+  assert.equal(replay.feedback, undefined);
+  const stale = await api('recovery-practice', { ...offerCommand, requestId: randomUUID(),
+    attemptRevision: offered.attemptRevision }, 409);
+  assert.equal(stale.code, 'recovery_active');
+  assert.deepEqual(await api('progress/export'), duringCheck);
+
+  fresh = await submit(fresh, '作りましょうか');
+  assert.equal(fresh.feedback.status, 'incorrect');
+  fresh = await act(fresh, 'advance');
+  assert.equal(fresh.question.prompt, authored.questions[3].prompt);
+  fresh = await submit(fresh, authored.questions[3].answers[0]);
+  assert.equal(fresh.feedback.status, 'correct');
+  await act(fresh, 'advance');
+  await expectPractice(baseId);
+  const base = await api(practicePath(baseId));
+  const saved = await api('recovery-practice', practice(base, '聞いています'));
+  assert.equal(saved.feedback.status, 'correct');
+  assert.equal(saved.recheck.remaining, 0);
+  assert.equal((await workload()).status, 'recheck');
+  assert.equal((await recommendation()).reason, 'further-check');
+  assert.equal((await api('recovery-practice', offerCommand)).feedback.status, 'correct');
 });
