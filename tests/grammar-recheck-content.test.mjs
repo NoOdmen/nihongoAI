@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
+import { phraseWithOptionalPunctuation } from '../lib/answer-format.mjs';
 import { assessmentContentHash } from '../lib/course-assessment.mjs';
 import { normalizeAnswer } from '../lib/course.mjs';
 import { recoveryScreen, verifyRecoveryBank } from '../lib/recovery-bank.mjs';
@@ -13,6 +14,7 @@ const file = name => new URL('../knowledge/' + name + '.json', import.meta.url);
 const read = name => JSON.parse(readFileSync(file(name), 'utf8'));
 const registry = loadSourceRegistry(fileURLToPath(file('sources')));
 const coverage = read('coverage');
+const blanks = question => ((question.ja ?? '').match(/[＿_]{2,}/gu) ?? []).length;
 const cases = [
   {
     lesson: 13, level: 'N5', topicId: 'n5-wishes-and-purpose', practice: 'wishes',
@@ -61,6 +63,12 @@ for (const lesson of cases) {
       assert.equal(question.kind, suffix === '-01' ? 'choice' : 'input');
       assert.equal(question.skillId, 'grammar');
       assert.ok(!oldScreens.has(recoveryScreen(question)));
+      if (question.kind === 'choice') {
+        const key = phraseWithOptionalPunctuation(question.answers[0]);
+        const duplicate = old.find(previous => blanks(previous) === blanks(question) &&
+          previous.answers.some(answer => phraseWithOptionalPunctuation(answer) === key));
+        assert.ok(!duplicate, question.id + ' повторяет ключ ' + duplicate?.id);
+      }
       const match = findSourceFragment(registry, bank.questions.get(question.id).source);
       assert.ok(allowsSourceAssessment(match, { bundled: true }));
       assert.equal(match.edition.sha256, assessmentContentHash(content));
