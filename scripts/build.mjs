@@ -30,7 +30,7 @@ const files = [
   'lib/lesson-pronunciation.mjs', 'public/lesson-pronunciation.js', 'public/lesson-sound.js',
   'public/audio/lesson-recordings.bin', ...lessonSoundFiles.map(file => 'knowledge/' + file),
   'lib/lesson-route-flow.mjs', 'lib/lesson-routes.mjs', 'lib/lesson-route-progress.mjs', 'knowledge/lesson-routes.json',
-  'lib/recovery-bank.mjs', 'lib/recovery-flow.mjs', 'lib/recovery-progress.mjs', 'lib/lesson-audio.mjs', 'lib/recovery-editions.mjs',
+  'lib/recovery-prompt-history.mjs', 'lib/recovery-bank.mjs', 'lib/recovery-flow.mjs', 'lib/recovery-progress.mjs', 'lib/lesson-audio.mjs', 'lib/recovery-editions.mjs',
   'lib/recovery-next-step.mjs',
   ...recoveryTextFiles.map(file => 'knowledge/' + file),
   'lib/recovery-kana-independent.mjs', 'knowledge/' + recoveryKanaIndependentFile,

@@ -163,6 +163,17 @@ const courses = [
   { lesson: 43, prefix: 'appearances', forms: {
     forecast: /そうです$/u, impression: /そうです$/u, return: /[てで](?:き|来)ます$/u,
   } },
+  { lesson: 44, prefix: 'excess', forms: {
+    excess: /(?:す|過)ぎ(?:ました|ます)$/u,
+    ease: /(?:やす|易|にく|難)いです$/u, change: /(?:く|に)して(?:くだ|下)さい$|にします$/u,
+  } },
+  { lesson: 45, prefix: 'setbacks', forms: {
+    event: /(?:場合|ばあい)は?.+(?:くだ|下)さい$/u, state: /(?:場合|ばあい)は?.+(?:くだ|下)さい$/u,
+    contrast: /のに.+(?:ます|ません|でした|ました|です)$/u,
+  } },
+  { lesson: 46, prefix: 'stages', forms: {
+    phase: /ところです$/u, recent: /たばかりです$/u, expectation: /はずです$/u,
+  } },
 ];
 const key = value => value.normalize('NFKC').toLowerCase().replace(/[\p{P}\s]/gu, '');
 const japanese = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u;
@@ -283,6 +294,10 @@ for (const { lesson, prefix, recovery, forms, files, items, help } of catalogs) 
       assert.equal(item.ja, '', item.id);
       assert.equal(item.options, undefined, item.id);
       assert.equal(transcript(item), '', item.id);
+      // The visible instructions may supply vocabulary but leave the target construction to recall.
+      if (prefix === 'excess') assert.doesNotMatch(item.prompt, /すぎ|過ぎ|やすい|易い|にくい|難い|(?:に|く)する/u, item.id);
+      if (prefix === 'setbacks') assert.doesNotMatch(item.prompt, /場合|ばあい|のに/u, item.id);
+      if (prefix === 'stages') assert.doesNotMatch(item.prompt, /ところ|ばかり|はず/u, item.id);
       if (prefix === 'purposes') {
         // The learner selects the construction from the situation. Glosses are dictionary forms.
         assert.doesNotMatch(item.prompt, /ために|のに|(?:^|[\s「『（])に(?:[\s」』）.,。、]|$)|です|ます/u, item.id);
@@ -572,6 +587,96 @@ const productiveChecks = [
       ],
     ],
   },
+  {
+    page: 'excess',
+    final: [
+      [
+        ['final-01', 'excess', /(?:食|た)べ(?:す|過)ぎました$/u, 'アイスクリームを少しだけ食べました', ['アイスをたべ過ぎました']],
+        ['final-07', 'ease', /(?:乗|の)り(?:やす|易)いです$/u, 'この電車は乗りにくいです'],
+        ['final-13', 'change', /(?:冷|つめ)たくして(?:くだ|下)さい$/u, 'お茶を温かくしてください'],
+      ],
+      [
+        ['final-02', 'excess', /(?:高|たか|こうか)(?:す|過)ぎます$|高価(?:す|過)ぎます$/u, 'このジャケットは安すぎます',
+          ['このうわぎはたかすぎます']],
+        ['final-08', 'ease', /(?:下|降|お)り(?:にく|難)いです$/u, 'この階段は下りやすいです'],
+        ['final-14', 'change', /(?:安全|あんぜん)にして(?:くだ|下)さい$/u, '出口を安全にしてください'],
+      ],
+    ],
+    delayed: [
+      [
+        ['delayed-01', 'excess', /(?:入|い)れ(?:す|過)ぎました$/u, '洗剤を入れませんでした'],
+        ['delayed-05', 'ease', /(?:外|はず)れ(?:やす|易)いです$/u, 'このボタンは外れにくいです'],
+        ['delayed-09', 'change', /(?:列|れつ)(?:目|め)?にします$/u, '二列目にします', ['いちばんまえのれつにします']],
+      ],
+      [
+        ['delayed-02', 'excess', /(?:硬|固|かた)(?:す|過)ぎます$/u, 'この椅子は柔らかすぎます'],
+        ['delayed-06', 'ease', /(?:拭|ふ)き(?:にく|難)いです$/u, 'この棚は拭きやすいです'],
+        ['delayed-10', 'change', /(?:安|やす)くして(?:くだ|下)さい$/u, '値段を少し高くしてください',
+          ['かかくをちょっとやすくしてください']],
+      ],
+    ],
+  },
+  {
+    page: 'setbacks',
+    final: [
+      [
+        ['final-01', 'event', /(?:つ|付|点)かない(?:場合|ばあい)は?/u, '画面がつかない場合は赤いボタンを押してください',
+          ['がめんがつかないばあいは、きいろのぼたんをおしてください']],
+        ['final-07', 'state', /(?:狭|せま)い(?:場合|ばあい)は?/u, '道が広い場合は自転車から降りてください'],
+        ['final-13', 'contrast', /ているのに/u, [
+          '猫はおなかが空いているので魚を食べます', '猫の食事を用意するのに魚を使います',
+        ]],
+      ],
+      [
+        ['final-02', 'event', /(?:こぼ|零)した(?:場合|ばあい)は?/u, 'ジュースをこぼした場合は椅子を拭いてください'],
+        ['final-08', 'state', /(?:急行|きゅうこう)の(?:場合|ばあい)は?/u, '急行の場合は三番ホームで待ってください',
+          ['きゅうこうのばあいは、にばんほーむでおまちください']],
+        ['final-14', 'contrast', /なのに.+(?:作|つく)りませんでした$/u, '兄は料理が上手なのに今日は朝ご飯を作りました'],
+      ],
+    ],
+    delayed: [
+      [
+        ['delayed-01', 'event', /(?:弾|ひ)く(?:場合|ばあい)は?/u, 'ピアノを弾く場合は住所を書いてください'],
+        ['delayed-05', 'state', /(?:複雑|ふくざつ)な(?:場合|ばあい)は?/u, '説明が簡単な場合は図を見てください'],
+        ['delayed-09', 'contrast', /(?:朝|あさ|午前中|ごぜんちゅう)なのに/u, 'まだ朝なのに牛乳はもう売り切れました',
+          ['まだあさなのに、ぱんがもううりきれています']],
+      ],
+      [
+        ['delayed-02', 'event', /(?:逃|に)げた(?:場合|ばあい)は?/u, '犬が逃げた場合は受付に名前を書いてください'],
+        ['delayed-06', 'state', /(?:小学生|しょうがくせい)の(?:場合|ばあい)は?/u, '中学生の場合は学年を言ってください'],
+        ['delayed-10', 'contrast', /(?:面白|おもしろ)いのに/u, '映画は面白いので客が多いです', ['えいががおもしろいのに、みるひとがすくないです']],
+      ],
+    ],
+  },
+  {
+    page: 'stages',
+    final: [
+      [
+        ['final-01', 'phase', /(?:鳴|な)らすところです$/u, '蓄音機を鳴らしたところです', ['ちくおんきをならすところです']],
+        ['final-07', 'recent', /(?:取り替|取り換|とりか)えたばかりです$/u, '三週間前に自転車のかごを取り替えたところです'],
+        ['final-13', 'expectation', /(?:暖|あたた)かいはずです$/u, 'この寝袋は暖かくないはずです'],
+      ],
+      [
+        ['final-02', 'phase', /(?:描|か)いているところです$/u, '子どもたちは段ボールに星を描いたところです'],
+        ['final-08', 'recent', /(?:習い始|ならいはじ)めたばかりです$/u, '一週間前に茶道を習い始めるところです'],
+        ['final-14', 'expectation', /(?:更衣室|こういしつ)のはずです$/u, '次の部屋は更衣室だそうです', ['つぎのへやは、こういしつのはずです']],
+      ],
+    ],
+    delayed: [
+      [
+        ['delayed-01', 'phase', /(?:押|お)したところです$/u, 'スタンプを押すところです'],
+        ['delayed-05', 'recent', /(?:変|か)えたばかりです$/u, '三日前に郵便受けの暗証番号を変えたところです',
+          ['みっかまえゆうびんうけのあんしょうばんごうをかえたばかりです']],
+        ['delayed-09', 'expectation', /(?:安全|あんぜん)なはずです$/u, 'この道具は安全ではないはずです'],
+      ],
+      [
+        ['delayed-02', 'phase', /(?:取り付|取付|とりつ)けるところです$/u, 'カーテンを取り付けたところです'],
+        ['delayed-06', 'recent', /(?:植|う)えたばかりです$/u, '二か月前に庭に果物の木を植えたところです'],
+        ['delayed-10', 'expectation', /(?:使|つか)える(?:ようになる)?はずです$/u, 'お昼までには水道が使えないはずです',
+          ['すいどうがひるまでにつかえるようになるはずです']],
+      ],
+    ],
+  },
 ];
 
 for (const { page, final, delayed } of productiveChecks) {
@@ -605,7 +710,7 @@ for (const { page, final, delayed } of productiveChecks) {
       assert.equal(result.passed, true);
       assert.equal(result.items.length, mode === 'test' ? 9 : 6);
       let failed;
-      for (const [suffix, focus, construction, wrongAnswer, validAlternatives = []] of targets) {
+      for (const [suffix, focus, construction, wrongAnswers, validAlternatives = []] of targets) {
         const id = page + '-' + suffix;
         const item = bank.get(id);
         const productive = result.items.filter(row => bank.get(row.id).focus === focus && bank.get(row.id).kind === 'input');
@@ -620,7 +725,7 @@ for (const { page, final, delayed } of productiveChecks) {
         }
 
         for (const [response, expectedStatus] of [
-          [{ action: 'answer', questionId: id, answer: wrongAnswer }, 'review'],
+          ...[wrongAnswers].flat().map(answer => [{ action: 'answer', questionId: id, answer }, 'review']),
           [{ action: 'skip', questionId: id }, 'skipped'],
         ]) {
           const attempt = completeRound(previous, mode, now, response);

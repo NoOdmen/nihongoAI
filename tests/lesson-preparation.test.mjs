@@ -175,7 +175,7 @@ test('Все колоды проходят обе фазы, а 歯 и 葉 не �
   const catalog = JSON.parse(binding.slice('bindLessonAudio('.length, -2));
   const glossary = new Map(catalog.glossary.map(([term, reading, path]) => [JSON.stringify([term, reading]), path]));
   const files = new Map(catalog.files.map(([reading, path]) => [reading, path]));
-  assert.equal(catalog.vocabulary.length, 43);
+  assert.equal(catalog.vocabulary.length, 46);
 
   for (const [topicId, words] of catalog.vocabulary) {
     const deck = words.map(card => ({

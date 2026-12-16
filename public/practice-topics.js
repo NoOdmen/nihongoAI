@@ -257,6 +257,24 @@ export const practiceTopics = Object.freeze([
     intro: 'Потренируйтесь предсказывать близкое событие по видимым признакам, описывать впечатление и говорить, зачем ненадолго отлучитесь.',
     reminder: 'Вспомните, как передать наблюдение и сообщить, что сходите по делу и вернётесь.',
   },
+  {
+    topicId: 'n4-excess-ease-and-change', page: 'excess', level: 'N4', blockPrefix: 'practice-n4-minna-44',
+    title: 'Избыточность, удобство и изменение свойств', focuses: ['excess', 'ease', 'change'],
+    intro: 'Потренируйтесь говорить о чрезмерности, описывать удобство действия и просить изменить свойство.',
+    reminder: 'Вспомните, как выразить избыточность, лёгкость или трудность и как обозначить нужное изменение или выбор.',
+  },
+  {
+    topicId: 'n4-contingencies-and-setbacks', page: 'setbacks', level: 'N4', blockPrefix: 'practice-n4-minna-45',
+    title: 'Действие на случай сбоя и несбывшееся ожидание', focuses: ['event', 'state', 'contrast'],
+    intro: 'Потренируйтесь давать указание на случай события или ситуации и описывать неожиданный исход.',
+    reminder: 'Вспомните, как назвать условие в инструкции и как связать два факта, если второй противоречит ожиданию.',
+  },
+  {
+    topicId: 'n4-stages-and-expectations', page: 'stages', level: 'N4', blockPrefix: 'practice-n4-minna-46',
+    title: 'Стадии действия, недавность и ожидания', focuses: ['phase', 'recent', 'expectation'],
+    intro: 'Потренируйтесь сообщать, на каком этапе действие, что произошло недавно и чего ждёте по известным сведениям.',
+    reminder: 'Вспомните, как назвать текущий этап, выразить ощущение недавности и сделать вывод по простой опоре.',
+  },
 ].map(topic => Object.freeze({ ...topic, focuses: Object.freeze(topic.focuses),
   chapterId: topic.level.toLowerCase(), version: topic.page + '-v1' })));
 

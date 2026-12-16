@@ -135,7 +135,7 @@ test('последовательность из 50 координат отлич
   assert.deepEqual(row.repeatedTopics.map(({ id }) => id), first.topicIds);
 });
 
-test('I/2 20–25 и II/2 26–43 отражают свои навыки и перенос, II/2 44 остаётся открытой границей', () => {
+test('I/2 20–25 и II/2 26–46 отражают свои навыки и перенос, II/2 47 сохраняет ручную ссылку', () => {
   const entries = [
     [20, 'n4-plain-conversation', 'n4-plain-forms-and-plans'],
     [21, 'n4-opinions-and-quotes', 'n3-reported-speech'],
@@ -161,6 +161,9 @@ test('I/2 20–25 и II/2 26–43 отражают свои навыки и пе
     [41, 'n4-polite-gifts-and-help', null],
     [42, 'n4-purpose-and-use', null],
     [43, 'n4-appearances-and-returns', null],
+    [44, 'n4-excess-ease-and-change', null],
+    [45, 'n4-contingencies-and-setbacks', 'n3-conditions-and-assumptions'],
+    [46, 'n4-stages-and-expectations', null],
   ];
   const row = lesson => report.minnaSequence.find(item => item.lesson === lesson);
   for (const [lesson, id, reference] of entries) {
@@ -205,28 +208,20 @@ test('I/2 20–25 и II/2 26–43 отражают свои навыки и пе
     ['n4-polite-gifts-and-help', /いただく／くださる.*やる питомцу или растению.*Vていただく／Vてくださる.*Vてやる.*Vてくださいませんか/u],
     ['n4-purpose-and-use', /Vるために／Nのために.*Vるのに／Nに.*使う／いい.*Vるのに／Nに～かかります/u],
     ['n4-appearances-and-returns', /Прогноз.*основой глагола.*そうです.*впечатление.*основой прилагательного.*そうです.*よさそう.*Vてくる/u],
+    ['n4-excess-ease-and-change', /V／いA／なAすぎる.*Vやすい／Vにくい.*Aくする／ANにする.*Nにする/u],
+    ['n4-contingencies-and-setbacks', /場合は.*уступительным のに.*なのに/u],
+    ['n4-stages-and-expectations', /Vる／Vている／Vたところ.*Vたばかり.*はずだ.*な／の перед はず/u],
   ]) {
     const mapped = goal(id);
     assert.ok(mapped.basis.references.some(source => source.volume === 'II' && model.test(source.section)));
     assert.ok(!mapped.gaps.some(gap => model.test(gap)));
   }
-  const references = [
-    [45, 'n3-conditions-and-assumptions'],
-    [47, 'n3-reported-speech'],
-  ];
-  for (const [lesson, id] of references) {
-    const position = row(lesson);
-    assert.equal(position.status, 'reference');
-    assert.equal(position.volume, 'II');
-    assert.deepEqual(position.introducedTopics, []);
-    assert.deepEqual(position.referenceTopics.map(topic => topic.id), [id]);
-    assert.ok(position.referenceTopics[0].skillCoverage.declared > 0);
-  }
-  const boundary = row(44);
+  const boundary = row(47);
   assert.equal(boundary.volume, 'II');
-  assert.equal(boundary.status, 'unlinked');
+  assert.equal(boundary.status, 'reference');
   assert.deepEqual(boundary.introducedTopics, []);
-  assert.deepEqual(boundary.referenceTopics, []);
+  assert.deepEqual(boundary.referenceTopics.map(topic => topic.id), ['n3-reported-speech']);
+  assert.ok(boundary.referenceTopics[0].skillCoverage.declared > 0);
 });
 
 test('Minna I/2 13 отражает все шесть заявленных навыков, собственную опору и отложенное письмо', () => {
@@ -347,6 +342,9 @@ test('CLI выводит репозиторные координаты без т
   assert.match(markdown, /\| II-41 .*Первый ввод темы \| .*n4-polite-gifts-and-help.* \| — \| — \|/u);
   assert.match(markdown, /\| II-42 .*Первый ввод темы \| .*n4-purpose-and-use.* \| — \| — \|/u);
   assert.match(markdown, /\| II-43 .*Первый ввод темы \| .*n4-appearances-and-returns.* \| — \| — \|/u);
-  assert.match(markdown, /\| II-44 .*Связи отсутствуют \| — \| — \| — \|/u);
+  assert.match(markdown, /\| II-44 .*Первый ввод темы \| .*n4-excess-ease-and-change.* \| — \| — \|/u);
+  assert.match(markdown, /\| II-45 .*Первый ввод темы \| .*n4-contingencies-and-setbacks.* \| — \| .*n3-conditions-and-assumptions/u);
+  assert.match(markdown, /\| II-46 .*Первый ввод темы \| .*n4-stages-and-expectations.* \| — \| — \|/u);
+  assert.match(markdown, /\| II-47 .*Ручная практика \| — \| — \| .*n3-reported-speech/u);
   assert.match(markdown, /\| II-50 .*Связи отсутствуют \| — \| — \| — \|/u);
 });
