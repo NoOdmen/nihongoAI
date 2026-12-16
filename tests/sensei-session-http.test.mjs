@@ -7,6 +7,7 @@ import { join, resolve } from 'node:path';
 import test from 'node:test';
 import { launch } from '../scripts/qa-server.mjs';
 import { bindAttempt } from './fixtures/attempt.mjs';
+import { preparationOrigin, practiceResumeHref, readSenseiBudget, studyStep } from '../public/sensei-session.js';
 
 const root = resolve(import.meta.dirname, '..');
 const course = JSON.parse(await readFile(join(root, 'public', 'course.json'), 'utf8'));
@@ -106,6 +107,112 @@ test('Короткое занятие новичка берёт посильну
     const today = await ok(server, 'study-plan?mode=today');
     assert.equal(today.minutes, 60);
     assert.deepEqual(today.steps.map(({ kind, minutes, limit }) => [kind, minutes, limit]), [['foundations', 6, 3]]);
+  } finally {
+    await server?.stop();
+    await rm(temp, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  }
+});
+
+test('Обычный шаг Sensei сохраняет серверные минуты в том же сеансе между клиентами', async () => {
+  const temp = await mkdtemp(join(tmpdir(), 'nihongo-session-recovery-budget-'));
+  let server;
+  try {
+    server = await launch(root, temp);
+    const { profileId } = await ok(server, 'session');
+    await ok(server, 'learning-entry', { ...await entryGuard(server), profileId, path: 'beginner', previousLevel: null }, 'PUT');
+    for (const lesson of course.lessons) for (const exercise of lesson.exercises) {
+      await ok(server, 'attempts', await bindAttempt(server.url, { requestId: randomUUID(), mode: 'lesson',
+        exerciseId: exercise.id, answer: exercise.answers[0] }));
+    }
+
+    const run = Date.now() + '-' + randomUUID();
+    const planPath = (remaining, spent = 0, id = run) =>
+      endpoint + '?' + new URLSearchParams({ minutes: 60, remaining, run: id, spent });
+    const oldLink = planPath(59);
+    const first = await ok(server, oldLink);
+    const prepare = async (plan, skillId) => {
+      const { blocks: [block] } = JSON.parse(await readFile(join(root, 'knowledge', 'recovery-n5-identity-' + skillId + '.json')));
+      assert.equal(plan.steps[0].blockId, block.id);
+      assert.equal(plan.steps[0].minutes, 2);
+      const view = await ok(server, 'recovery-practice?block=' + block.id);
+      assert.ok(plan.senseiBudget.proof);
+      const { run, start, proof } = plan.senseiBudget;
+      return { profileId, blockId: block.id, version: view.block.version, exerciseId: block.exercise.id,
+        answer: block.exercise.answers[0], attemptContext: view.attemptContext, attemptRevision: view.attemptRevision,
+        requestId: randomUUID(), sensei: { run, duration: plan.duration, start, proof } };
+    };
+    const answer = await prepare(first, 'grammar');
+    assert.equal(first.minutes, 59);
+    assert.equal(first.senseiBudget.spent, 0);
+    assert.equal((await ok(server, oldLink)).minutes, 59);
+    for (const rejected of [
+      { ...answer, profileId: randomUUID() },
+      { ...answer, attemptRevision: answer.attemptRevision + 1 },
+      { ...answer, sensei: { ...answer.sensei, run: Date.now() + '-' + randomUUID() } },
+      { ...answer, sensei: { ...answer.sensei, proof: answer.sensei.proof.replace(/^2\./u, '3.') } },
+    ]) assert.equal((await call(server, 'recovery-practice', rejected)).status, 409);
+    assert.equal((await call(server, 'recovery-practice', { ...answer, answer: '' })).status, 400);
+    assert.equal((await ok(server, oldLink)).minutes, 59);
+    const competitor = { ...answer, requestId: randomUUID() };
+    const results = await Promise.all([answer, competitor].map(body => call(server, 'recovery-practice', body)));
+    assert.deepEqual(results.map(item => item.status).sort(), [200, 409]);
+    const winner = results[0].status === 200 ? answer : competitor;
+    const saved = await ok(server, 'recovery-practice', winner);
+    assert.equal(saved.feedback.status, 'correct');
+    assert.deepEqual(saved.sensei, { run, spent: 2 });
+    assert.equal((await call(server, 'recovery-practice', { ...winner, sensei: undefined })).status, 409);
+    const oldView = await ok(server, oldLink);
+    assert.equal(oldView.minutes, 57);
+    assert.equal(oldView.senseiBudget.run, run);
+    const fromLaterSnapshot = await ok(server, planPath(55, 4));
+    assert.equal(fromLaterSnapshot.minutes, 57);
+    assert.equal(fromLaterSnapshot.senseiBudget.spent, 2);
+    assert.equal((await ok(server, planPath(57, 2))).minutes, 57);
+    const fromZero = await ok(server, planPath(0, 4) + '&cap=3');
+    assert.equal(fromZero.minutes, 1);
+    assert.equal(fromZero.senseiBudget.cap, undefined);
+    assert.equal((await ok(server, planPath(1, 2))).minutes, 1);
+    const mixedLink = planPath(56, 2);
+    const next = await ok(server, mixedLink);
+    assert.equal(next.minutes, 56);
+    const reading = await prepare(next, 'reading');
+    const budget = { duration: next.duration, remaining: next.minutes, ...next.senseiBudget,
+      step: randomUUID(), cost: 2, item: 0 };
+    const deep = studyStep(next.steps[0], course, budget).href;
+    const accepts = id => id === reading.blockId;
+    const lessonBudget = { ...budget, step: undefined, proof: undefined };
+    const preparation = preparationOrigin(deep, accepts, lessonBudget, 'identity');
+    const resumed = practiceResumeHref('identity', preparation, accepts, lessonBudget);
+    const nested = new URLSearchParams(resumed.split('?')[1]).get('origin');
+    assert.ok(nested.startsWith('#/recovery-practice/' + reading.blockId));
+    const { proof, start, spent, remaining } = readSenseiBudget(new URLSearchParams(nested.split('?')[1]), 'session');
+    assert.deepEqual({ proof, start, spent, remaining }, { proof: reading.sensei.proof, start: 60, spent: 2, remaining: 56 });
+    assert.deepEqual((await ok(server, 'recovery-practice', { ...reading, sensei: { ...reading.sensei, proof } })).sensei,
+      { run, spent: 4 });
+    assert.equal((await ok(server, mixedLink)).minutes, 54);
+    assert.equal((await ok(server, planPath(54, 4))).minutes, 54);
+    const empty = await ok(server, planPath(0, 4));
+    assert.equal(empty.minutes, 0);
+    assert.equal(empty.senseiBudget.proof, undefined);
+    assert.equal((await ok(server, planPath(3))).senseiBudget.cap, 3);
+    assert.equal((await ok(server, endpoint)).minutes, 60);
+    assert.equal((await ok(server, planPath(60, 0, Date.now() + '-' + randomUUID()))).minutes, 60);
+    const beforeRestart = await prepare(await ok(server, mixedLink), 'writing');
+    const history = await ok(server, 'progress/export');
+    assert.equal(history.recoveryPractice.attempts.length, 2);
+
+    await server.stop();
+    server = await launch(root, temp);
+    assert.equal((await ok(server, mixedLink)).minutes, 54);
+    assert.equal((await call(server, 'recovery-practice', reading)).status, 409);
+    assert.deepEqual(await ok(server, 'progress/export'), history);
+    const reopened = await prepare(await ok(server, mixedLink), 'writing');
+    const stale = await call(server, 'recovery-practice', { ...reopened, sensei: beforeRestart.sensei });
+    assert.equal(stale.status, 409);
+    assert.equal(stale.data.code, 'sensei_step_changed');
+    assert.equal((await ok(server, mixedLink)).minutes, 54);
+    assert.deepEqual((await ok(server, 'recovery-practice', reopened)).sensei, { run, spent: 6 });
+    assert.equal((await ok(server, planPath(52, 6))).minutes, 52);
   } finally {
     await server?.stop();
     await rm(temp, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });

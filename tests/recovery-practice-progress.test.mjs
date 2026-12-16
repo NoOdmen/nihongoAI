@@ -121,6 +121,42 @@ test('откат записи оставляет запрос свободным
   assert.deepEqual(progress.record(attempt, later), { status: 'review', createdAt: later.toISOString() });
 });
 
+test('Квитанция занятия Sensei атомарна с учебной попыткой и списывает блок один раз за сеанс', () => {
+  using database = new DatabaseSync(':memory:');
+  migrateProgress(database);
+  const progress = openRecoveryPracticeProgress(database);
+  const profileId = database.prepare('SELECT id FROM profile_metadata').get().id;
+  const run = Date.now() + '-' + randomUUID();
+  const sensei = { profileId, run, duration: 60, start: 60, cost: 2 };
+  const attempt = { ...input('incorrect', 'вариант ответа'), attemptRevision: 0, sensei };
+  const revision = () => database.prepare('SELECT revision FROM study_revision').get().revision;
+  const initialRevision = revision();
+  const balance = spent => ({ run, spent });
+  database.exec(`
+    CREATE TRIGGER reject_test_sensei BEFORE INSERT ON sensei_recovery_receipts
+      BEGIN SELECT RAISE(ABORT, 'injected'); END;
+  `);
+  assert.throws(() => progress.record(attempt, now), /injected/u);
+  assert.equal(progress.latest(blockId, contentVersion), null);
+  assert.deepEqual(progress.senseiBalance(sensei), balance(0));
+  assert.equal(revision(), initialRevision);
+  database.exec('DROP TRIGGER reject_test_sensei');
+
+  const accepted = { status: 'incorrect', createdAt: now.toISOString(), sensei: balance(2) };
+  assert.deepEqual(progress.record(attempt, now), accepted);
+  assert.deepEqual(progress.record(attempt, later), accepted);
+  assert.equal(progress.record({ ...attempt, requestId: randomUUID() }, later), null);
+  assert.equal(progress.record({ ...attempt, sensei: undefined }, later), null);
+  assert.equal(progress.record({ ...attempt, sensei: { ...sensei, run: Date.now() + '-' + randomUUID() } }, later), null);
+  assert.equal(progress.senseiBalance({ ...sensei, profileId: randomUUID() }), null);
+  assert.equal(progress.senseiBalance({ ...sensei, start: 50 }), null);
+  const repeat = { ...input('correct', 'новая попытка'), attemptRevision: progress.revision(blockId, contentVersion), sensei };
+  assert.deepEqual(progress.record(repeat, later), { status: 'correct', createdAt: later.toISOString(), sensei: balance(2) });
+  assert.deepEqual(progress.senseiBalance(sensei), balance(2));
+  assert.equal(progress.exportHistory().attempts.length, 2);
+  assert.equal(revision(), initialRevision + 2);
+});
+
 test('резерв v17 восстанавливает частный разбор, повторы и прежнюю оценку навыка', async () => {
   const workspace = await mkdtemp(join(tmpdir(), 'nihongo-recovery-practice-progress-'));
   const source = join(workspace, 'source');

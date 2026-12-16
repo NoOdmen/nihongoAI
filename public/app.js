@@ -26,7 +26,7 @@ import { mountSenseiVoice } from './sensei-voice.js';
 import { mountSenseiWorkspace } from './sensei-workspace.js';
 import { mountTutorHybrid } from './tutor-hybrid.js';
 import { mountSenseiRepair } from './sensei-repair.js';
-import { mountSenseiSession, practiceResumeHref, preparationOrigin, readSenseiBudget, recordSenseiWork, senseiBalance, senseiSessionHref,
+import { lowerSenseiBudget, mountSenseiSession, practiceResumeHref, preparationOrigin, readSenseiBudget, recordSenseiWork, senseiBalance, senseiSessionHref,
   coursePracticeLink, deepPracticeCourseOrigin, isStudyRouteNotice, studyEnding, studyStep, withSenseiBudget } from './sensei-session.js';
 import { mountPhonetics, validPhoneticsId } from './phonetics.js';
 import { cardTypes, cardDirections, cardDetailFields, cardLevels } from './card-format.js';
@@ -2261,9 +2261,15 @@ function senseiSessionBack(budget) {
     data-sensei-session-back>К занятию Sensei</a>` : '';
 }
 
-function recordSessionAnswer(budget, profileId, exerciseId, confirmedRemaining) {
+function recordSessionAnswer(budget, profileId, exerciseId, confirmedRemaining, recoveryConfirmation) {
   if (!budget || offline.profileId !== profileId) return;
-  recordSenseiWork(profileId, budget, exerciseId, confirmedRemaining);
+  if (recoveryConfirmation) {
+    if (recoveryConfirmation.run !== budget.run) return;
+    const confirmed = senseiBalance(profileId, budget, recoveryConfirmation.spent);
+    Object.assign(budget, confirmed);
+    if (confirmed.cap === undefined) delete budget.cap;
+    if (route.sessionBudget === budget) history.replaceState(history.state, '', withSenseiBudget(location.hash, budget));
+  } else recordSenseiWork(profileId, budget, exerciseId, confirmedRemaining);
   const back = main.querySelector('[data-sensei-session-back]');
   if (route.sessionBudget === budget && back) back.href = senseiSessionHref(senseiBalance(profileId, budget));
 }
@@ -2690,7 +2696,11 @@ function render(focus = true) {
       fromCourse: route.fromCourse,
       purpose: route.purpose,
       sessionReturn: sessionBudget ? () => senseiSessionHref(senseiBalance(sessionProfile, sessionBudget)) : null,
-      blockId: route.blockId, showExample: route.showExample, profileId: offline.profileId, request, escape, glossaryButton, feedbackSource, onAnswer,
+      blockId: route.blockId, showExample: route.showExample, profileId: offline.profileId, request, escape, glossaryButton, feedbackSource,
+      sensei: sessionBudget?.proof ? { run: sessionBudget.run, duration: sessionBudget.duration,
+        start: sessionBudget.start, proof: sessionBudget.proof } : undefined,
+      onAnswer: sessionBudget ? (id, confirmation) =>
+        recordSessionAnswer(sessionBudget, sessionProfile, id, undefined, confirmation) : undefined,
       profileChanged: () => loadAppSession().catch(() => {}),
     });
   }
@@ -2718,9 +2728,11 @@ function render(focus = true) {
       topicId, budget, courseFinal: route.courseFinal,
       onAnswer: route.courseFinal && sessionBudget
         ? (id, remaining) => recordSessionAnswer(sessionBudget, sessionProfile, id, remaining) : undefined,
-      onRemaining(remaining) {
+      onRemaining(remaining, spent, cap) {
         if (!sessionBudget || route.sessionBudget !== sessionBudget || offline.profileId !== sessionProfile) return;
-        sessionBudget.remaining = Math.min(remaining, sessionBudget.remaining);
+        const merged = lowerSenseiBudget(sessionBudget, { remaining, spent, cap });
+        Object.assign(sessionBudget, merged);
+        if (merged.cap === undefined) delete sessionBudget.cap;
         const back = main.querySelector('[data-sensei-session-back]');
         if (back) back.href = senseiSessionHref(senseiBalance(sessionProfile, sessionBudget));
       },

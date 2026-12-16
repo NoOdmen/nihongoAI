@@ -622,3 +622,80 @@ for (const retry of [false, true]) {
     assert.equal(senseiBalance(profile, { ...budget, remaining: 7 }).remaining, 3);
   });
 }
+
+test('Позднее подтверждение итога сохраняет уже учтённые серверные минуты обычного блока', async t => {
+  browser(t);
+  const profile = 'draft-fixture';
+  const budget = { duration: 20, remaining: 7, start: 17, run: Date.now() + '-' + crypto.randomUUID(),
+    step: crypto.randomUUID(), item: 0, cost: 2 };
+  const old = { ...budget };
+  const link = value => practiceResumeHref(page, '#/' + page + '?course=final', () => false, value);
+  const server = service();
+  const ack = Promise.withResolvers();
+  const commands = [];
+  const tab = open(t, async (path, options) => {
+    if (options.method !== 'POST') return server.request(path, options);
+    commands.push(JSON.parse(options.body));
+    if (commands.length === 1) throw new Error('Потеря подтверждения');
+    return ack.promise;
+  }, { budget, returnHref: link(budget), courseFinal: 'final',
+    onRemaining: (remaining, spent) => Object.assign(budget, { remaining, spent }),
+    onAnswer: (id, after) => recordSenseiWork(profile, budget, id, after) });
+  await setImmediate();
+  tab.input(answer);
+  tab.submit();
+  await setImmediate();
+  assert.equal(commands[0].returnHref, link({ ...old, remaining: 5 }));
+  tab.click('retry');
+  await setImmediate();
+  assert.deepEqual(commands[0], commands[1]);
+  ack.resolve(practiceView({ revision: 3, step: 'summary', returnHref: link({ ...old, remaining: 3, spent: 2 }) }));
+  await setImmediate();
+  assert.equal(budget.remaining, 3);
+  assert.equal(budget.spent, 2);
+  assert.match(tab.root.innerHTML, /remaining=3/u);
+  assert.match(tab.root.innerHTML, /spent=2/u);
+  assert.equal(senseiBalance(profile, old).remaining, 3);
+  assert.equal(senseiBalance(profile, { ...old, remaining: 3, spent: 2 }, 2).remaining, 3);
+});
+
+test('Локальные расходы между двумя серверными блоками сохраняются при чтении старого адреса', t => {
+  browser(t);
+  const profile = 'mixed-budget';
+  const old = { duration: 60, remaining: 60, start: 60, run: Date.now() + '-' + crypto.randomUUID() };
+  const local = budget => ({ ...budget, step: crypto.randomUUID(), item: 1, cost: 1 });
+  recordSenseiWork(profile, local(old), 'first');
+  const afterServer = senseiBalance(profile, old, 2);
+  assert.equal(afterServer.remaining, 57);
+  assert.equal(afterServer.spent, 2);
+  recordSenseiWork(profile, local(afterServer), 'second');
+  const beforeNext = senseiBalance(profile, old);
+  assert.equal(beforeNext.remaining, 56);
+  assert.equal(beforeNext.spent, 2);
+  const confirmed = senseiBalance(profile, old, 4);
+  assert.equal(confirmed.remaining, 54);
+  assert.equal(senseiBalance(profile, confirmed, 4).remaining, 54);
+  assert.deepEqual(senseiBalance(profile, beforeNext, 4), confirmed);
+  recordSenseiWork(profile, local(confirmed), 'after-snapshot');
+  const rolledBack = senseiBalance(profile, confirmed, 2);
+  assert.equal(rolledBack.remaining, 55);
+  assert.equal(rolledBack.spent, 2);
+  for (let reload = 0; reload < 2; reload++) {
+    const localBudget = senseiBalance(profile, rolledBack);
+    assert.equal(localBudget.remaining, 53);
+    assert.equal(localBudget.spent, 4);
+    assert.deepEqual(senseiBalance(profile, localBudget, 2), rolledBack);
+  }
+
+  const short = { ...old, run: Date.now() + '-' + crypto.randomUUID(), remaining: 3 };
+  const exhausted = senseiBalance(profile, short, 4);
+  assert.equal(exhausted.remaining, 0);
+  const href = practiceResumeHref(page, '#/' + page + '?course=final', () => false, exhausted);
+  const portable = readSenseiBudget(new URLSearchParams(href.split('?')[1]), 'session');
+  assert.equal(portable.cap, 3);
+  assert.equal(senseiBalance(profile, portable, 4).remaining, 0);
+  const restored = senseiBalance(profile, portable, 2);
+  assert.equal(restored.remaining, 1);
+  assert.equal(restored.cap, undefined);
+  assert.deepEqual(senseiBalance(profile, restored, 2), restored);
+});

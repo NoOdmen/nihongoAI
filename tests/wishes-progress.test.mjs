@@ -145,14 +145,14 @@ test('Отказ перехода, некорректный JSON и ошибка
   assert.equal(studyRevision(db), initialStudyRevision + 1);
 });
 
-test('Миграция 45 → 47 сохраняет профиль и позволяет управлять пилотом из двух подключений', async t => {
+test('Миграция 45 → 48 сохраняет профиль и позволяет управлять пилотом из двух подключений', async t => {
   const directory = await workspace(t);
   const path = join(directory, progressFilename);
   let before;
   {
     using db = new DatabaseSync(path);
     migrateProgress(db);
-    db.exec('DROP TABLE wishes_receipts; DROP TABLE wishes_state; PRAGMA user_version = 45');
+    db.exec('DROP TABLE sensei_recovery_receipts; DROP TABLE wishes_receipts; DROP TABLE wishes_state; PRAGMA user_version = 45');
     db.exec('INSERT INTO study_preferences (singleton, minutes) VALUES (1, 30) ON CONFLICT DO UPDATE SET minutes = 30');
     before = { id: profileId(db), revision: studyRevision(db) };
   }
@@ -160,8 +160,8 @@ test('Миграция 45 → 47 сохраняет профиль и позво
   try {
     using second = new DatabaseSync(path);
     const parallel = openWishesProgress(second);
-    assert.equal(progressSchemaVersion, 47);
-    assert.equal(second.prepare('PRAGMA user_version').get().user_version, 47);
+    assert.equal(progressSchemaVersion, 48);
+    assert.equal(second.prepare('PRAGMA user_version').get().user_version, 48);
     assert.equal(progress.profileId(), before.id);
     assert.equal(second.prepare('SELECT minutes FROM study_preferences').get().minutes, 30);
     assert.equal(progress.stateRevision(), before.revision);
@@ -180,7 +180,7 @@ test('Миграция 45 → 47 сохраняет профиль и позво
   } finally { progress.close(); }
 });
 
-test('Резерв всего профиля восстанавливает снимки и квитанции двух уроков v47', async t => {
+test('Резерв всего профиля восстанавливает снимки и квитанции двух уроков в актуальной схеме', async t => {
   const directory = await workspace(t);
   const source = join(directory, 'source');
   const snapshot = join(directory, 'snapshot');
@@ -214,7 +214,7 @@ test('Резерв всего профиля восстанавливает сн
   } finally { first.close(); }
 });
 
-test('Копирование и восстановление v47 отклоняют VIEW, отсутствие триггера и старый первичный ключ', async t => {
+test('Копирование и восстановление отклоняют VIEW, отсутствие триггера v47 и старый первичный ключ', async t => {
   const directory = await workspace(t);
   for (const [name, invalidSchema, reason] of [
     ['view', `DROP TABLE wishes_state;
@@ -257,6 +257,7 @@ function restoreV46Schema(db) {
     CREATE TRIGGER study_revision_wishes_receipts_INSERT AFTER INSERT ON wishes_receipts BEGIN
       UPDATE study_revision SET revision = revision + 1 WHERE singleton = 1;
     END;
+    DROP TABLE sensei_recovery_receipts;
     PRAGMA user_version = 46;
   `);
 }
@@ -289,7 +290,7 @@ test('Снимок v46 с историей и квитанциями прохо�
   const progress = openProgress(restoredPath, course);
   try {
     using db = new DatabaseSync(restoredPath);
-    assert.equal(db.prepare('PRAGMA user_version').get().user_version, 47);
+    assert.equal(db.prepare('PRAGMA user_version').get().user_version, 48);
     assert.equal(progress.profileId(), id);
     assert.equal(progress.stateRevision(), savedStudyRevision);
     const head = { revision: 2, state: JSON.parse(stateJson) };

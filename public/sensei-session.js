@@ -5,6 +5,7 @@ const availableDurations = [5, 10, 20, 30, 60, 90, 120];
 const idPattern = /^[a-z0-9][a-z0-9-]*$/u;
 const uuidPattern = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/u;
 const runPattern = /^(\d{13})-([a-f0-9-]{36})$/u;
+const proofPattern = /^[1-9][0-9]{0,2}\.[a-f0-9]{64}$/u;
 const receiptRoot = 'nihongo:sensei:receipt:';
 const receiptLifetime = 30 * 24 * 60 * 60 * 1000;
 const receiptFallback = new Map();
@@ -24,7 +25,7 @@ const count = value => Number.isSafeInteger(value) && value >= 0;
 const hasText = value => typeof value === 'string' && Boolean(value.trim());
 
 function validRun(id) {
-  const match = id?.match(runPattern);
+  const match = typeof id === 'string' && id.match(runPattern);
   return Boolean(match && uuidPattern.test(match[2]));
 }
 
@@ -43,16 +44,27 @@ export function readSenseiBudget(params, key = 'minutes') {
   const step = params.get('step');
   const cost = Number(params.get('cost'));
   const item = Number(params.get('item'));
+  const rawSpent = params.get('spent');
+  const spent = /^(0|[1-9]\d*)$/u.test(rawSpent ?? '') ? Number(rawSpent) : null;
+  const rawCap = params.get('cap');
+  const cap = /^(0|[1-9]\d*)$/u.test(rawCap ?? '') ? Number(rawCap) : null;
+  const proof = params.get('proof');
   return { ...view, run, start,
+    ...(count(spent) && spent <= start && { spent }),
+    ...(remaining === 0 && count(cap) && count(spent) && spent <= start && cap < spent && { cap }),
     ...(uuidPattern.test(step ?? '') && Number.isInteger(cost) && cost > 0 && cost <= duration &&
-      [0, 1, 2].includes(item) && item <= cost ? { step, cost, item } : {}) };
+      [0, 1, 2].includes(item) && item <= cost ? { step, cost, item, ...(proofPattern.test(proof ?? '') && { proof }) } : {}) };
 }
 
-function writeRun(params, { run, start, duration, reviewOnly }) {
+function writeRun(params, { run, start, duration, reviewOnly, spent, cap }) {
   if (reviewOnly) params.set('review', '1');
   if (!run) return;
   params.set('run', run);
   if (start !== duration) params.set('start', start);
+  if (spent > 0) params.set('spent', spent);
+  else params.delete('spent');
+  if (count(cap) && cap < spent) params.set('cap', cap);
+  else params.delete('cap');
 }
 
 export function senseiSessionHref(budget) {
@@ -72,7 +84,7 @@ export function preparationOrigin(value, acceptsBlock, budget, practicePage) {
   const [path, query] = value.split('?');
   if (practiceTopicByPage(practicePage) && path === '#/' + practicePage) {
     const params = new URLSearchParams(query);
-    const source = { ...(budget ?? readSenseiBudget(params, 'session')), step: undefined };
+    const source = { ...(budget ?? readSenseiBudget(params, 'session')), step: undefined, proof: undefined };
     const mode = params.get('course');
     if (!params.has('origin') && ['final', 'final-text'].includes(mode)) return courseFinalHref(practicePage, mode, source);
     const courseHref = deepPracticeCourseOrigin(practicePage, params.get('origin'), acceptsBlock, source);
@@ -85,7 +97,13 @@ export function preparationOrigin(value, acceptsBlock, budget, practicePage) {
   if (input.get('from') === 'course') allowed.set('from', 'course');
   if (input.get('purpose') === 'n4-entry') allowed.set('purpose', 'n4-entry');
   if (input.get('view') === 'example') allowed.set('view', 'example');
-  return withSenseiBudget(path + (allowed.size ? '?' + allowed : ''), budget ?? readSenseiBudget(input, 'session'));
+  const assigned = readSenseiBudget(input, 'session');
+  // The deep page is optional. Its nested course link still owns the issued text step.
+  const source = assigned.proof && sameSenseiRun(budget, assigned)
+    ? { ...lowerSenseiBudget(budget, assigned), step: assigned.step, cost: assigned.cost,
+      item: assigned.item, proof: assigned.proof }
+    : budget ?? assigned;
+  return withSenseiBudget(path + (allowed.size ? '?' + allowed : ''), source);
 }
 
 export function deepPracticeCourseOrigin(page, value, acceptsBlock, budget) {
@@ -108,16 +126,37 @@ function courseFinalHref(page, mode, budget) {
   return budget ? withSenseiBudget(href, budget) : href;
 }
 
+export function senseiBudgetCap(budget) {
+  return budget.cap ?? ((budget.remaining ?? budget.start) + (budget.spent ?? 0));
+}
+
+function balanceSenseiCap(budget, cap, spent) {
+  const result = { ...budget, remaining: Math.max(0, cap - spent),
+    ...((spent > 0 || budget.spent !== undefined) && { spent }) };
+  if (cap < spent) result.cap = cap;
+  else delete result.cap;
+  return result;
+}
+
+export function lowerSenseiBudget(selected, stored) {
+  const spent = Math.max(selected.spent ?? 0, stored.spent ?? 0);
+  return balanceSenseiCap(selected, Math.min(senseiBudgetCap(selected), senseiBudgetCap(stored)), spent);
+}
+
+function sameSenseiRun(left, right) {
+  return left?.run && right.run === left.run && right.duration === left.duration &&
+    right.start === left.start && right.remaining !== null && left.remaining !== null;
+}
+
 export function practiceFromCourseHref(page, source, budget) {
   const origin = deepPracticeCourseOrigin(page, source, () => true);
   if (!origin) return deepPracticeHref(page, null, budget);
   const [path, query] = origin.split('?');
   const assigned = readSenseiBudget(new URLSearchParams(query), 'session');
-  const sameRun = budget?.run && assigned.run === budget.run && assigned.duration === budget.duration &&
-    assigned.start === budget.start && assigned.remaining !== null && budget.remaining !== null;
-  const balance = budget && { ...budget,
-    remaining: sameRun ? Math.min(budget.remaining, assigned.remaining) : budget.remaining,
-    step: sameRun ? assigned.step : undefined, cost: assigned.cost, item: assigned.item };
+  const sameRun = sameSenseiRun(budget, assigned);
+  const balance = budget && { ...(sameRun ? lowerSenseiBudget(budget, assigned) : budget),
+    step: sameRun ? assigned.step : undefined, cost: assigned.cost, item: assigned.item,
+    proof: sameRun ? assigned.proof : undefined };
   const courseHref = path + '?from=course';
   return deepPracticeHref(page, balance ? withSenseiBudget(courseHref, balance) : courseHref, balance);
 }
@@ -129,10 +168,10 @@ export function practiceResumeHref(page, saved, acceptsBlock, budget) {
   const params = new URLSearchParams(savedPath === path ? query : undefined);
   const stored = readSenseiBudget(params, 'session');
   const portable = value => availableDurations.includes(value?.duration) && count(value.remaining) && value.remaining <= value.duration
-    ? { ...value, step: undefined, cost: undefined, item: undefined } : undefined;
-  const selected = portable(budget) ?? portable(stored);
-  if (selected?.run && selected.run === stored.run && stored.remaining !== null) {
-    selected.remaining = Math.min(selected.remaining, stored.remaining);
+    ? { ...value, step: undefined, cost: undefined, item: undefined, proof: undefined } : undefined;
+  let selected = portable(budget) ?? portable(stored);
+  if (sameSenseiRun(selected, stored)) {
+    selected = lowerSenseiBudget(selected, stored);
   }
   if (selected?.run) selected.remaining = Math.min(selected.remaining, selected.start);
   const mode = params.get('course');
@@ -153,7 +192,7 @@ export function coursePracticeLink(href, escape, style = 'outline') {
 }
 
 export function withSenseiBudget(href, budget) {
-  const { duration, remaining, step, cost, item } = budget;
+  const { duration, remaining, step, cost, item, proof } = budget;
   if (duration === null || remaining === null) return href;
   const [path, query] = href.split('?');
   const params = new URLSearchParams(query);
@@ -165,6 +204,8 @@ export function withSenseiBudget(href, budget) {
     params.set('cost', cost);
     params.set('item', item);
   }
+  if (step && proof) params.set('proof', proof);
+  else params.delete('proof');
   return path + '?' + params;
 }
 
@@ -182,47 +223,52 @@ function receiptPrefix(profileId, run) {
   return receiptRoot + run + ':' + profileId + ':';
 }
 
-function senseiLedger(profileId, budget) {
+function senseiLedger(profileId, budget, confirmedSpent) {
   const prefix = receiptPrefix(profileId, budget.run);
   const receipts = receiptKeys();
   const steps = new Map();
-  let limit = budget.remaining ?? budget.start;
+  let serverSpent = budget.spent ?? 0;
+  let limit = senseiBudgetCap(budget);
   for (const [key, receipt] of receipts) {
     if (!key.startsWith(prefix)) continue;
     const [step] = key.slice(prefix.length).split(':');
-    const [cost, amount, after] = (receipt ?? '').split(':').map(Number);
+    const [cost, amount, after, seen = 0, cap] = (receipt ?? '').split(':').map(Number);
     if (!uuidPattern.test(step) || !Number.isInteger(cost) || cost < 1 || cost > budget.start ||
         !Number.isInteger(amount) || amount < 1 || amount > cost) continue;
-    if (count(after)) limit = Math.min(limit, after);
+    if (count(after) && count(seen) && after + seen <= budget.start) {
+      limit = Math.min(limit, after === 0 && count(cap) && cap < seen ? cap : after + seen);
+      serverSpent = Math.max(serverSpent, seen);
+    }
     steps.set(step, Math.min(cost, (steps.get(step) ?? 0) + amount));
   }
   const spent = [...steps.values()].reduce((sum, amount) => sum + amount, 0);
   // Legacy receipts contain only cost and amount. New receipts also cap the
   // balance at the confirmed value, which can include work from another device.
-  const remaining = Math.min(limit, Math.max(0, budget.start - spent));
-  return { prefix, receipts, steps, remaining };
+  serverSpent = confirmedSpent ?? serverSpent;
+  return { prefix, receipts, steps, cap: Math.max(0, Math.min(limit, budget.start - spent)), serverSpent };
 }
 
-export function senseiBalance(profileId, budget) {
-  return budget.run ? { ...budget, remaining: senseiLedger(profileId, budget).remaining } : budget;
+export function senseiBalance(profileId, budget, confirmedSpent) {
+  if (!budget.run) return budget;
+  const { cap, serverSpent } = senseiLedger(profileId, budget, confirmedSpent);
+  return balanceSenseiCap(budget, cap, serverSpent);
 }
 
 function pendingWork(profileId, budget, exerciseId) {
   if (!budget?.run || !budget.step || (budget.item && !hasText(exerciseId))) return;
-  const { prefix, receipts, steps, remaining } = senseiLedger(profileId, budget);
+  const { prefix, receipts, steps, cap, serverSpent } = senseiLedger(profileId, budget);
   const key = prefix + budget.step + ':' + (budget.item ? exerciseId : 'lesson');
   const amount = budget.item || budget.cost;
   const available = Math.max(0, budget.cost - (steps.get(budget.step) ?? 0));
   const debit = receipts.has(key) ? 0 : Math.min(available, amount);
-  return { key, debit, receipt: budget.cost + ':' + amount,
-    remaining: Math.max(0, remaining - debit) };
+  return { key, debit, receipt: budget.cost + ':' + amount, serverSpent, cap: Math.max(0, cap - debit) };
 }
 
 // Include the post-answer balance in the same request as the answer. The
 // browser commits its own receipt only after the server acknowledges it.
 export function projectedSenseiBalance(profileId, budget, exerciseId) {
   const work = pendingWork(profileId, budget, exerciseId);
-  return work ? { ...budget, remaining: work.remaining } : budget;
+  return work ? balanceSenseiCap(budget, work.cap, work.serverSpent) : budget;
 }
 
 function newSenseiRun(plan) {
@@ -242,9 +288,11 @@ export function recordSenseiWork(profileId, budget, exerciseId, confirmedRemaini
   const { key } = work;
   // A late acknowledgement may already be included in a newer balance from
   // another tab. Never subtract it a second time from that newer balance.
-  const after = count(confirmedRemaining) && confirmedRemaining <= budget.start
-    ? confirmedRemaining : work.remaining;
-  const receipt = work.receipt + ':' + after;
+  const confirmed = count(confirmedRemaining) && confirmedRemaining <= budget.start;
+  const after = confirmed ? confirmedRemaining : Math.max(0, work.cap - work.serverSpent);
+  const cap = confirmed ? budget.cap : work.cap;
+  const storedCap = after === 0 && count(cap) && cap < work.serverSpent ? ':' + cap : '';
+  const receipt = work.receipt + ':' + after + (work.serverSpent > 0 ? ':' + work.serverSpent + storedCap : '');
   try { localStorage.setItem(key, receipt); }
   catch { receiptFallback.set(key, receipt); }
 }
@@ -373,6 +421,7 @@ function validatePlan(data, budget, course) {
   const nextTitle = course.lessons.find(lesson => lesson.id === nextLesson?.id)?.title;
   const suggested = nextRecovery && hasText(nextRecovery.title) ? studyStep(nextRecovery, course) : null;
   return { duration, minutes, steps, ending, nextAt, review, heavyQueue, nextTitle,
+    ...(proofPattern.test(data.senseiBudget?.proof ?? '') && { recoveryProof: data.senseiBudget.proof }),
     ...((suggested?.preparationTopicId || suggested?.practicePage) && { nextRecovery }),
     preparations: data.preparations,
     ...Object.fromEntries(practiceTopics.map(({ page }) => [page, data[page]])),
@@ -380,6 +429,19 @@ function validatePlan(data, budget, course) {
       optionalContrast: { waiting: data.optionalContrast.waiting === true },
     }),
     durations: availableDurations.filter(value => durations.includes(value)) };
+}
+
+function confirmedSenseiBudget(budget, data) {
+  if (data.senseiBudget === undefined) return budget;
+  const { run, start, spent, cap } = data.senseiBudget;
+  const requested = budget.remaining ?? data.duration;
+  const baseCap = Math.min(start, senseiBudgetCap({ ...budget, remaining: requested }));
+  const updated = balanceSenseiCap({ ...budget, duration: data.duration, run, start, spent }, baseCap, spent);
+  if (!validRun(run) || !count(start) || start > data.duration || !count(spent) || spent > start ||
+      budget.run && (budget.run !== run || budget.start !== start) || updated.remaining !== data.minutes || updated.cap !== cap) {
+    throw new Error('Сервер вернул другой сеанс Sensei.');
+  }
+  return updated;
 }
 
 export function mountSenseiSession(root, { profileId, budget, request, escape, course, refreshProfile, preparationLinks, practicePanels }) {
@@ -415,7 +477,7 @@ export function mountSenseiSession(root, { profileId, budget, request, escape, c
       const first = steps[0] ?? ending?.step;
       const item = first?.limit ? first.minutes / first.limit : 0;
       const action = first ? studyStep(first, course, { ...budget, duration, remaining: minutes,
-        step: crypto.randomUUID(), cost: first.minutes, item }) : null;
+        step: crypto.randomUUID(), cost: first.minutes, item, proof: plan.recoveryProof }) : null;
       const nextHref = action?.href;
       const returnBudget = { ...budget, duration, remaining: minutes, step: undefined };
       const repeated = action?.courseFinal ? nextRecovery?.kind === 'course-final' && nextRecovery.topicId === first.topicId :
@@ -489,8 +551,11 @@ export function mountSenseiSession(root, { profileId, budget, request, escape, c
       });
       if (!current()) return;
       if (data?.profileId !== profileId) throw Object.assign(new Error(), { status: 409 });
-      const updated = validatePlan(data, budget, course);
-      if (background && JSON.stringify(updated) === JSON.stringify(plan)) return;
+      const confirmed = confirmedSenseiBudget(budget, data);
+      const updated = validatePlan(data, confirmed, course);
+      const before = senseiSessionHref(budget);
+      budget = confirmed;
+      if (background && senseiSessionHref(budget) === before && JSON.stringify(updated) === JSON.stringify(plan)) return;
       plan = updated;
       background = false;
       if (!budget.run) budget = { ...budget, ...newSenseiRun(plan) };
