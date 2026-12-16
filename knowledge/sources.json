@@ -16492,7 +16492,7 @@
         {
           "version": "recovery-n4-minna-16-transfer-v1",
           "locator": "knowledge/recovery-n4-minna-16-transfer.json",
-          "sha256": "d680732ff36ecc3db92e1ddb18b3316b7c082ea74cfa7eb500bd3e51ce45569c",
+          "sha256": "807d47b9f6d17b5d52ffd7f3a2f9b02e5e824724ad5333581e2e87fb3af5eae1",
           "rights": {
             "status": "approved",
             "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
@@ -16513,7 +16513,7 @@
                     "kind": "json-pointer",
                     "pointer": "/units/0/exercise"
                   },
-                  "sha256": "e0b8f6bbc5ab6d3ac1ced339f27b80b00985ddb490d23aedfd40da6a675c0fe2"
+                  "sha256": "a8d99840af18f605b1e0094596f4c214ebe79385bba47278152fee56173018ee"
                 }
               ]
             }
@@ -45916,7 +45916,7 @@
         {
           "version": "recovery-n4-minna-23-transfer-v1",
           "locator": "knowledge/recovery-n4-minna-23-transfer.json",
-          "sha256": "061a2ad692ec9ccbedc5d47a92fb8eb36184bf02f00c49036e8ec53bc086e462",
+          "sha256": "65876eed4b00e109866954ed6315895f24d66b4cef35cce64e7f007334f24c2b",
           "rights": {
             "status": "approved",
             "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
@@ -45937,7 +45937,7 @@
                     "kind": "json-pointer",
                     "pointer": "/units/0/exercise"
                   },
-                  "sha256": "27887113ed36c258b003551f3929c146ef3355742e30280067a3733c8cc4fce0"
+                  "sha256": "b9d85d2abf5e78a8d5050e3128d9140c86f460701ec67b052d7a3145d0461d38"
                 }
               ]
             }
@@ -46552,7 +46552,7 @@
         {
           "version": "recovery-n4-minna-24-transfer-v1",
           "locator": "knowledge/recovery-n4-minna-24-transfer.json",
-          "sha256": "db3de81eac6cee95e0aa1f38b2170c2a9bcfd9e1d6ac033c887f99bb4e6f100f",
+          "sha256": "fc4b180d894ce857d389659aab6907206ef52b73838b46767c9dd1490d2b258d",
           "rights": {
             "status": "approved",
             "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
@@ -46573,7 +46573,7 @@
                     "kind": "json-pointer",
                     "pointer": "/units/0/exercise"
                   },
-                  "sha256": "4eda973e3b1f45e151623fc08e140e65266e08718bbb79d6fc52e93174e88aa8"
+                  "sha256": "fba279ac32205e8ceaeff7dd9e38e623674f2e906ec52aea2d29890aabc04840"
                 }
               ]
             }
@@ -54495,7 +54495,7 @@
         {
           "version": "recovery-n4-minna-27-transfer-v1",
           "locator": "knowledge/recovery-n4-minna-27-transfer.json",
-          "sha256": "bd258fac8cf18603c19bb0ab9d864152774a6104804143d263325c835b569752",
+          "sha256": "59dacddafae99fdd0e2cae35bbe9bafcf342d9bcf130b13e1dfab19aea86ebc1",
           "rights": {
             "status": "approved",
             "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
@@ -54516,7 +54516,7 @@
                     "kind": "json-pointer",
                     "pointer": "/units/0/exercise"
                   },
-                  "sha256": "030dbc35172ffbddad67d56b2b93f8a884fa1bb1d1f317d498bbf1d107bd6ac0"
+                  "sha256": "3d89ed6a00cdba997aa0b16c243b45c5077490dc639b490fb129fccc3cfbb11d"
                 }
               ]
             }
@@ -55131,7 +55131,7 @@
         {
           "version": "recovery-n4-minna-28-transfer-v1",
           "locator": "knowledge/recovery-n4-minna-28-transfer.json",
-          "sha256": "7a451a26234fab756a45710f744c87b9eb0e249ae9997ddf5cd6cb913e1f8d27",
+          "sha256": "1a89d793a93e3ebe7bc0abd71474441dc042e9c70752a71e14fdf58395b985eb",
           "rights": {
             "status": "approved",
             "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
@@ -55152,7 +55152,7 @@
                     "kind": "json-pointer",
                     "pointer": "/units/0/exercise"
                   },
-                  "sha256": "f67a8e113b80150610f60599521e31941235eaa01e97e8a9cd81bd64cfd0c231"
+                  "sha256": "fb4c11b3737b0bdb4b94a1d328f6974c873898b66693d1499038984918402934"
                 }
               ]
             }
@@ -59388,7 +59388,7 @@
         {
           "version": "recovery-n4-minna-29-transfer-v1",
           "locator": "knowledge/recovery-n4-minna-29-transfer.json",
-          "sha256": "3a94f333776f47d1c2849da08a448f255ceab27c56c5edbbad11537cee058730",
+          "sha256": "865dab6169ca716a51410ce3400a0eb9cb5eef13246156fa1148296ed0616895",
           "rights": {
             "status": "approved",
             "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
@@ -59409,7 +59409,7 @@
                     "kind": "json-pointer",
                     "pointer": "/units/0/exercise"
                   },
-                  "sha256": "108cb0eb6129679d8b55c943502070f810f7e54b1a85f34a0dbc13b435458dd3"
+                  "sha256": "b6c86f48065303c349482d778382511ab947a60f799d804ef526a2882501bff8"
                 }
               ]
             }
@@ -61231,7 +61231,7 @@
         {
           "version": "recovery-n4-minna-30-transfer-v1",
           "locator": "knowledge/recovery-n4-minna-30-transfer.json",
-          "sha256": "5b09b92f327b7c70e7cd38ae796e636c7bff750ae2ef168a7f1619f480e39050",
+          "sha256": "bf717722e9e6ba5c24a972d6abbc97838667fa830501c95f5383ee2ded403cdc",
           "rights": {
             "status": "approved",
             "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
@@ -61252,7 +61252,7 @@
                     "kind": "json-pointer",
                     "pointer": "/units/0/exercise"
                   },
-                  "sha256": "bb9192ff6d8caa93a21ecc891a193c062ba894b4e6282d81fc315270ce965177"
+                  "sha256": "bcf1c8926ba058349ca03bb8b208a07c8d561ca08634919a2066dd50870d2eb1"
                 }
               ]
             }
@@ -63074,7 +63074,7 @@
         {
           "version": "recovery-n4-minna-31-transfer-v1",
           "locator": "knowledge/recovery-n4-minna-31-transfer.json",
-          "sha256": "5d32c853e2a9e6adbfeab48f6122b2f11c9122ff19a8332a1552d713e10b04b9",
+          "sha256": "d54512238373085bc8bc4402c45c801e322f677c8c6eaaaed5400bd3555045e1",
           "rights": {
             "status": "approved",
             "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
@@ -63095,7 +63095,7 @@
                     "kind": "json-pointer",
                     "pointer": "/units/0/exercise"
                   },
-                  "sha256": "103a381f3d0396197999114cdb2b45e4f3ddad365b9656608c5dc54644588fe1"
+                  "sha256": "a697adf508a44f364d94c5f4a8fb427aeae733335db7ec6c3097f7e77275f3d4"
                 }
               ]
             }
@@ -64917,7 +64917,7 @@
         {
           "version": "recovery-n4-minna-32-transfer-v1",
           "locator": "knowledge/recovery-n4-minna-32-transfer.json",
-          "sha256": "4f9d0d54912b409654d564bc4a97cf8e79f3b59a697e19928c6266caf279ef7d",
+          "sha256": "3295713d09ec3d0bc06e656bac7fc746b7f17da63ba72d994e6cc4821afc2637",
           "rights": {
             "status": "approved",
             "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
@@ -64938,7 +64938,7 @@
                     "kind": "json-pointer",
                     "pointer": "/units/0/exercise"
                   },
-                  "sha256": "b18f5befeb95657775cc4e4f339f960c7bdd3b01ac04a01d4a9af1db889cafaf"
+                  "sha256": "fd3a4433a4b8ee33d2eff144cad787f67ea8e2f615f4a336c3607f09f2eb0496"
                 }
               ]
             }
@@ -66760,7 +66760,7 @@
         {
           "version": "recovery-n4-minna-33-transfer-v1",
           "locator": "knowledge/recovery-n4-minna-33-transfer.json",
-          "sha256": "64fd34ba36b12475de8679c36ed6eb0f90abb38e4e091a667889fbfaa1ff3082",
+          "sha256": "48f945f3c9c15cfaa3587c42e83be35342de9be91e7206ed656e77a1ed2ca1cb",
           "rights": {
             "status": "approved",
             "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
@@ -66781,7 +66781,7 @@
                     "kind": "json-pointer",
                     "pointer": "/units/0/exercise"
                   },
-                  "sha256": "494f12111450090a1e8488ba6259682bc83abdbe8e82cb743d455d5a3b0d2d18"
+                  "sha256": "09f754ebe61593e95c09d10ecd9e13789ab026856488c479729e73ec3cb56252"
                 }
               ]
             }
@@ -68603,7 +68603,7 @@
         {
           "version": "recovery-n4-minna-34-transfer-v1",
           "locator": "knowledge/recovery-n4-minna-34-transfer.json",
-          "sha256": "ce82a71e5b54b2c09518a01c4c4bed48fe3f6f9eb68803147dbf73c10e3a2de9",
+          "sha256": "d2bfa017a7e541d5952ad7547aa7efb25310762267983a38f3c9df0a5359e1dd",
           "rights": {
             "status": "approved",
             "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
@@ -68624,7 +68624,7 @@
                     "kind": "json-pointer",
                     "pointer": "/units/0/exercise"
                   },
-                  "sha256": "2f36018df90f6c38db3871ac80434d36ce0f2a8dcc785b6185f0c95479f6f255"
+                  "sha256": "cbb3b438a9c915ed22be5f84ca7e8fba81f01382403181d42552a5547670eda5"
                 }
               ]
             }
@@ -70446,7 +70446,7 @@
         {
           "version": "recovery-n4-minna-35-transfer-v1",
           "locator": "knowledge/recovery-n4-minna-35-transfer.json",
-          "sha256": "b4cc88d4811938b03cdcbd52c620d61f79ea42ccc4e81668e63b23ba9eddca7d",
+          "sha256": "fe23df619f5fbeceaab42bac917ca1af597ffb114e647c54dfeae7834c5340e9",
           "rights": {
             "status": "approved",
             "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
@@ -70467,7 +70467,7 @@
                     "kind": "json-pointer",
                     "pointer": "/units/0/exercise"
                   },
-                  "sha256": "3f205391ff121f6019edf88dc2ea54fd856558cc6d133579b0004dc1f009d4b2"
+                  "sha256": "a4a19171ca1d4d416155bfdf7db4f8e45c51a58d16c3c0c53019dcb3070bef53"
                 }
               ]
             }
@@ -72289,7 +72289,7 @@
         {
           "version": "recovery-n4-minna-36-transfer-v1",
           "locator": "knowledge/recovery-n4-minna-36-transfer.json",
-          "sha256": "8aebcfe62234e0b08d9751545561687636284cf130b0e113a3aad321ffa901cb",
+          "sha256": "88f6af8c2adaf5c6de4f7359711d58f9e513ea07b7f330f70c9b92f23c4fc69f",
           "rights": {
             "status": "approved",
             "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
@@ -72310,7 +72310,7 @@
                     "kind": "json-pointer",
                     "pointer": "/units/0/exercise"
                   },
-                  "sha256": "a992a23e1f761f23d7f8f589e625d9cb78cee7329ba671bcab1b4a43c72ebdf3"
+                  "sha256": "10aeea76a040b63110dbccd6d9d1a44ceb2949d8baf70d45f424bde036255d8e"
                 }
               ]
             }
@@ -74132,7 +74132,7 @@
         {
           "version": "recovery-n4-minna-37-transfer-v1",
           "locator": "knowledge/recovery-n4-minna-37-transfer.json",
-          "sha256": "f5fd82f46257258d7876fd3f690c6529e6effa3781d8675e989c462b9807572c",
+          "sha256": "d47e73a00b14b1b2262b74d3192a279ea4aa7fa546b98d127afecbdd821b4365",
           "rights": {
             "status": "approved",
             "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
@@ -74153,7 +74153,7 @@
                     "kind": "json-pointer",
                     "pointer": "/units/0/exercise"
                   },
-                  "sha256": "c058cbbceebd95937941ae0f91381dfaadcb7644cb9fc8efb87f7b6ab6f6b03d"
+                  "sha256": "5192c47b2ecd943db348a59fab0e569fc042a7ce595554fab9f6008f0cca7169"
                 }
               ]
             }
@@ -75975,7 +75975,7 @@
         {
           "version": "recovery-n4-minna-38-transfer-v1",
           "locator": "knowledge/recovery-n4-minna-38-transfer.json",
-          "sha256": "9ae5ed7bc72f82a1b1ffba5e916d8fb7008c797c1eed20d1a9b451642f0e46da",
+          "sha256": "864c8050d8f97884671d5ccad5d83177beb4291da2e650a1ffc587bf134375e6",
           "rights": {
             "status": "approved",
             "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
@@ -75996,7 +75996,7 @@
                     "kind": "json-pointer",
                     "pointer": "/units/0/exercise"
                   },
-                  "sha256": "3efb0997391392c155e4cd61a8eecc976d576a919967e91437205404ba73d8e7"
+                  "sha256": "b424d295498a0b9027f568d1e8b71e85e6cc0c79006ae68e102776b5e9e7cfa1"
                 }
               ]
             }
@@ -77818,7 +77818,7 @@
         {
           "version": "recovery-n4-minna-39-transfer-v1",
           "locator": "knowledge/recovery-n4-minna-39-transfer.json",
-          "sha256": "7f3972d0d186671911900aa6c9603b47053f8db56b78777267acd76dbb14b9d2",
+          "sha256": "9aecb21a6b71362b09c53b4165ff2006772e07278271563050a5a089a5c68032",
           "rights": {
             "status": "approved",
             "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
@@ -77839,7 +77839,7 @@
                     "kind": "json-pointer",
                     "pointer": "/units/0/exercise"
                   },
-                  "sha256": "eeb16a42847b5a1060c7265c4011dd2aab225cb8aa7fc6b4e273514adcc404cf"
+                  "sha256": "a6887485b07e80675df0dc0f8d01a7e7989d789cce40f2a21e9facc17b5381e4"
                 }
               ]
             }
@@ -79661,7 +79661,7 @@
         {
           "version": "recovery-n4-minna-40-transfer-v1",
           "locator": "knowledge/recovery-n4-minna-40-transfer.json",
-          "sha256": "38cac27ff97f324fa6bbc06624b4b255b2e3f01299521c67e69b540000536cce",
+          "sha256": "867b6371b9e2e93f8a238d156553d23a3e141173d8da7ce8773036ced2578699",
           "rights": {
             "status": "approved",
             "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
@@ -79682,7 +79682,7 @@
                     "kind": "json-pointer",
                     "pointer": "/units/0/exercise"
                   },
-                  "sha256": "14f74aed40fe5454305a4d8e3f53942e57155d2fddcc66ff45fcfbb5b4043661"
+                  "sha256": "b878129452159bc28d07590d62eab7d7860800a096ceb7356946dcdb016f4189"
                 }
               ]
             }
@@ -81504,7 +81504,7 @@
         {
           "version": "recovery-n4-minna-41-transfer-v1",
           "locator": "knowledge/recovery-n4-minna-41-transfer.json",
-          "sha256": "6de094f21468cb861b48b4e0662cc08619c012ce7a25b288e5285755addf09a9",
+          "sha256": "d599fd48f0f3d5a5e11ed7dab49e2534aa5f0596239a37c1f5459b7e9ef200f6",
           "rights": {
             "status": "approved",
             "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
@@ -81525,7 +81525,7 @@
                     "kind": "json-pointer",
                     "pointer": "/units/0/exercise"
                   },
-                  "sha256": "0a67cd112545f128edd6bed6c3ebfeda7247f064c81a15cbb9c0fe69bf9440c8"
+                  "sha256": "86d2b5459ff909d5460277c4dec11648f5459518f023b3425278b82fab70d5ef"
                 }
               ]
             }
@@ -83347,7 +83347,7 @@
         {
           "version": "recovery-n4-minna-42-transfer-v1",
           "locator": "knowledge/recovery-n4-minna-42-transfer.json",
-          "sha256": "effe0fc6b9fc9a48d5096451058a6ac18d488d7f53db942af45960a77882566e",
+          "sha256": "4ed37142b9cce1d7f730ba1956bdc57d35a72e2d2e2f4da8a6fd3aaad7fbda62",
           "rights": {
             "status": "approved",
             "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
@@ -83368,7 +83368,7 @@
                     "kind": "json-pointer",
                     "pointer": "/units/0/exercise"
                   },
-                  "sha256": "d35facf745ccc990a9d0f2d5de1f659c33f8e4f2d61d24d23cec09182c39b345"
+                  "sha256": "206adf7147a4306df530e07f1883e10893941bb6fa420c6702ef11f77a73eaa9"
                 }
               ]
             }
@@ -85190,7 +85190,7 @@
         {
           "version": "recovery-n4-minna-43-transfer-v1",
           "locator": "knowledge/recovery-n4-minna-43-transfer.json",
-          "sha256": "ebadc038d0255110161ab98e0e2e0b015ed7470473a1ba6bf4c59310461a0a5f",
+          "sha256": "8f3e75ce42312a9233de2451fbcea5666396c631fe1410b160012f2798f14032",
           "rights": {
             "status": "approved",
             "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
@@ -85211,7 +85211,7 @@
                     "kind": "json-pointer",
                     "pointer": "/units/0/exercise"
                   },
-                  "sha256": "08f9cd0bc81994f180bfaa62396076ce384853cac5f9739edd8f891269706f96"
+                  "sha256": "b2f66c6a23572655bd4e8fa71f754460e60a3f11071d3a175259748dd04fc90b"
                 }
               ]
             }
