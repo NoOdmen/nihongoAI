@@ -99814,6 +99814,172 @@
           ]
         }
       ]
+    },
+    {
+      "id": "nihongoai-recovery-minna-13-grammar-recheck",
+      "title": "Независимые повторные пробы грамматики · I/2 13 · Желания и цель движения",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-minna-13-grammar-recheck-v1",
+          "locator": "knowledge/recovery-minna-13-grammar-recheck.json",
+          "sha256": "bdfcf9a05e9cecca6ad02bc9e06383f79e4bd0297d800e290ce4834e8133af97",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские задания, варианты ответа и объяснения NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n5",
+              "title": "Независимые повторные пробы грамматики · I/2 13 · Желания и цель движения",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "grammar-minna-13-item-action-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "e29c664db416ffbc9af3ea01b9c39591964b3d153db773e99e0ec3fad6c74cee"
+                },
+                {
+                  "id": "grammar-minna-13-item-action-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "0d9a1250188d5dfab24bc884c56fd9bf7efe948f4cf6994d2a5c331055a6913d"
+                },
+                {
+                  "id": "grammar-minna-13-purpose-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "d95dc5f34950a38ac3476ef91b03d18b4acb6c9c48fbfffd98b3e61ce4dbbd8e"
+                },
+                {
+                  "id": "grammar-minna-13-purpose-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "18c7d149de8c4bedb0dac58a831b649f0b6206e6956288cd7689c7938184464a"
+                },
+                {
+                  "id": "grammar-minna-13-question-negative-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/4"
+                  },
+                  "sha256": "901c4961a44da1a8aea21a506bf3beed6e176db598ba0e4fa0dc9115f9169ddd"
+                },
+                {
+                  "id": "grammar-minna-13-question-negative-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/5"
+                  },
+                  "sha256": "7ed0ac6486e299e00d443656575f97b14a4699bc4ab40f4aa5e8bdd5a36bd380"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-minna-14-grammar-recheck",
+      "title": "Независимые повторные пробы грамматики · I/2 14 · Просьбы, помощь и действия сейчас",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-minna-14-grammar-recheck-v1",
+          "locator": "knowledge/recovery-minna-14-grammar-recheck.json",
+          "sha256": "52943e24d07a639d86425b386fdd7d2aa24901b1045b67c03fa183df0b564533",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские задания, варианты ответа и объяснения NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "Независимые повторные пробы грамматики · I/2 14 · Просьбы, помощь и действия сейчас",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "grammar-minna-14-request-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "fcb6cd3f3c4f0a235e187cdcab6314edef05816c8874f01592a15a067efe51a2"
+                },
+                {
+                  "id": "grammar-minna-14-request-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "a2686970c7d63ad3affe2c183f113af9680a00cbad4618d7a566924db3475790"
+                },
+                {
+                  "id": "grammar-minna-14-offer-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "9a5c1c88e0f614bf6663c2349f27adee8fc151e2024c67eeb0ea571b1072534c"
+                },
+                {
+                  "id": "grammar-minna-14-offer-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "ba1aada86f869180159bd1878b10452f6f9a5b52bdc4882e3a64dbd28e9c6e32"
+                },
+                {
+                  "id": "grammar-minna-14-ongoing-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/4"
+                  },
+                  "sha256": "323fbea43544a9ba570bf58effc30e67296b950b93cfe4f4423922685b88a670"
+                },
+                {
+                  "id": "grammar-minna-14-ongoing-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/5"
+                  },
+                  "sha256": "11d7efa16c25a417457371c8142299c8ec6cf3d030a34a5be4098b13812acc3a"
+                }
+              ]
+            }
+          ]
+        }
+      ]
     }
   ]
 }

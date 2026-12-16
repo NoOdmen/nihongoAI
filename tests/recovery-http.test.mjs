@@ -22,7 +22,7 @@ const root = resolve(import.meta.dirname, '..');
 const catalogs = await Promise.all(recoveryTextFiles.map(async file => JSON.parse(await readFile(join(root, 'knowledge', file), 'utf8'))));
 const questions = new Map(catalogs.flatMap(({ questions }) => questions.map(question => [question.publicId ?? question.id, question])));
 const recoveryPath = 'recovery?skill=';
-const currentVersion = 'recovery-v48';
+const currentVersion = 'recovery-v49';
 const sequenceTopic = 'n4-sequences-and-descriptions';
 const obligationsTopic = 'n4-negative-requests-and-obligations';
 const abilitiesTopic = 'n4-abilities-and-hobbies';

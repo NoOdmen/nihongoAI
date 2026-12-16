@@ -13,12 +13,12 @@ import { hasRecoveryWorkBeforePreparation, withCoursePreparation } from './lib/c
 import { courseFinalStep, textCourseFinal, withCoursePractice } from './lib/course-practice.mjs';
 import { practiceResumeHref, preparationOrigin, readSenseiBudget, senseiBudgetCap } from './public/sensei-session.js';
 import { hasFreshFinal } from './lib/wishes.mjs';
-import { applyRecoveryAction, grammarRecoveryForms, grammarRecoveryResults, publicRecoverySummary, recoveryKanaQuestionRevealId,
-  recoveryProbeEligibility, recoveryView, selectRecoveryKanaFollowUp } from './lib/recovery-flow.mjs';
+import { applyRecoveryAction, grammarRecoveryConfirmedForms, grammarRecoveryForms, grammarRecoveryResults, isGrammarRecheckId, publicRecoverySummary,
+  recoveryKanaQuestionRevealId, recoveryProbeEligibility, recoveryView, selectRecoveryKanaFollowUp } from './lib/recovery-flow.mjs';
 import { assignVoiceDelayedPair, getVoiceDelayedStatus, isVoiceDelayedQuestion, isVoiceDelayedScope, voiceDelayedPurpose } from './lib/recovery-voice-delayed.mjs';
 import { gradeRecoveryPractice, publicRecoveryPractice, recoveryPracticeKey } from './lib/recovery-practice.mjs';
 import { nextRecoveryPracticeVariant, recoveryPracticeForError } from './lib/recovery-practice-variants.mjs';
-import { coursePracticeRoute, grammarRecoveryRepair, isN4EntryProbe, isN4EntryScope, n4EntryPurpose,
+import { coursePracticeRoute, grammarRecoveryRecheck, grammarRecoveryRepair, isN4EntryProbe, isN4EntryScope, n4EntryPurpose,
   recoveryErrorRepaired, selectCourseContinuation, selectN4EntryCheck, selectRecoveryNextStep } from './lib/recovery-next-step.mjs';
 import { publicRecoveryTransfer } from './lib/recovery-transfer.mjs';
 import { createRecoverySourceLookup } from './lib/recovery-prompt-history.mjs';
@@ -1421,18 +1421,20 @@ function nextRecoveryStep(previousLevel, continuation, resumePurpose) {
       const { state } = current ?? {};
       const bank = recoveryEditions.get(current?.version) ?? recoveryBank;
       const now = new Date();
+      const reveals = recentRecoveryReveals(diagnostics, skillId, now);
       return {
-        evidence: state?.evidence ?? [],
+        evidence: state?.evidence ?? [], reveals,
         get reviewedIds() {
-          const { reviewedIds, reveals, evidence } = recoveryProbeHistory(diagnostics, skillId, state, now);
+          const { reviewedIds, evidence } = recoveryProbeHistory(diagnostics, skillId, state, now);
           for (const question of recoveryBank.questions.values()) {
-            if (question.skillId === skillId && !recoveryProbeEligibility(question, evidence, reveals, now).eligible) {
+            if (question.skillId === skillId && !isGrammarRecheckId(question.id) &&
+                !recoveryProbeEligibility(question, evidence, reveals, now).eligible) {
               reviewedIds.add(question.id);
             }
           }
           return reviewedIds;
         },
-        view: recoveryView(bank, state, skillId, previousLevel, now, recentRecoveryReveals(diagnostics, skillId, now)),
+        view: recoveryView(bank, state, skillId, previousLevel, now, reveals),
         latestAt: state?.attempts?.at(-1)?.at ?? state?.startedAt,
         get assessed() {
           return Boolean(diagnostics.latestSummary(skillId, { targeted: false, requireIndependentAnswer: true }));
@@ -2345,13 +2347,19 @@ function recoveryProbeHistory(store, skillId, state, now = new Date()) {
   const { evidence = [], attempts = [] } = state ?? {};
   const reviewedIds = new Set(store.reviewedExerciseIds(skillId));
   for (const item of [...evidence, ...attempts]) {
-    if (item.status === 'correct' || item.status === 'incorrect' || skillId !== 'speaking' && item.status === 'review') {
+    if (item.status === 'correct' || item.status === 'incorrect' || skillId !== 'speaking' && item.status === 'review' ||
+        isGrammarRecheckId(item.exerciseId)) {
       reviewedIds.add(item.exerciseId);
     }
   }
   if (state?.step === 'question') reviewedIds.add(state.exerciseId);
-  const activeTopicId = ['question', 'feedback'].includes(state?.step) ? state.targetTopicId : undefined;
-  return { evidence, reviewedIds, activeTopicId, reveals: recentRecoveryReveals(store, skillId, now) };
+  const active = ['question', 'feedback'].includes(state?.step);
+  const activeTopicId = active ? state.targetTopicId : undefined;
+  const activeGrammarCheck = active && skillId === 'grammar';
+  const activeGrammarRecheck = activeGrammarCheck && state.grammarRecheckIds
+    ? { topicId: activeTopicId, remaining: state.grammarRecheckIds.length - attempts.length } : undefined;
+  return { evidence, reviewedIds, activeTopicId, activeGrammarCheck, activeGrammarRecheck,
+    reveals: recentRecoveryReveals(store, skillId, now) };
 }
 
 function checkedRecoveryTopic(skillId, level, topicId) {
@@ -2361,8 +2369,19 @@ function checkedRecoveryTopic(skillId, level, topicId) {
   return recoveryBank.topics.get(topicId);
 }
 
-function recoveryTargetPreview(topic, skillId, { reviewedIds, reveals, evidence }, now = new Date(), matches) {
+function grammarReserveForTarget(topicId, skillId, history, now) {
+  if (skillId !== 'grammar' || history.activeGrammarCheck || !grammarRecoveryForms(topicId).length) return;
+  const base = recoveryPractice.byTopicSkill.get(recoveryPracticeKey(topicId, skillId));
+  return grammarRecoveryRecheck(recoveryBank.questions, base, history, {
+    practiceForError: practiceForRecoveryError,
+    getPractice: block => progress.recoveryPracticeProgress.latest(block.id, block.version), now,
+  });
+}
+
+function recoveryTargetPreview(topic, skillId, history, now = new Date(), matches) {
   const { id, title, level } = topic;
+  const { reviewedIds, reveals, evidence, activeGrammarRecheck } = history;
+  if (!matches && activeGrammarRecheck?.topicId === id) return { id, title, level, remaining: activeGrammarRecheck.remaining };
   let remaining = 0;
   let availableAt;
   for (const question of recoveryBank.questions.values()) {
@@ -2373,6 +2392,11 @@ function recoveryTargetPreview(topic, skillId, { reviewedIds, reveals, evidence 
     else if (eligibility.availableAt && (!availableAt || eligibility.availableAt < availableAt)) {
       availableAt = eligibility.availableAt;
     }
+  }
+  if (!remaining && !matches) {
+    const reserve = grammarReserveForTarget(id, skillId, history, now);
+    remaining = reserve?.questionIds?.length ?? 0;
+    availableAt ??= reserve?.availableAt;
   }
   return { id, title, level, remaining, ...(availableAt ? { availableAt } : {}) };
 }
@@ -2514,7 +2538,8 @@ async function localRecovery(request) {
           })) : undefined;
           const reveals = recentRecoveryReveals(store, skillId, recordedAt);
           const release = saved?.step === 'question' && saved.exerciseId === exerciseId && exercise &&
-            recoveryProbeEligibility(exercise, saved.evidence ?? [], reveals, recordedAt).availableAt;
+            recoveryProbeEligibility(exercise, saved.evidence ?? [], reveals, recordedAt,
+              saved.grammarRecheckIds ? 'grammar-recheck' : false).availableAt;
           if (release) {
             boundary = { availableAt: release };
             return null;
@@ -2522,7 +2547,7 @@ async function localRecovery(request) {
           const verdict = confirmed?.reviewOnly ? 'review' : confirmed?.correct;
           const result = applyRecoveryAction(bank, saved, { ...input, exerciseId }, recordedAt, previousLevel, verdict, reveals);
           if (action === 'answer' && saved?.step === 'question' && saved.practice === false &&
-              saved.purpose !== voiceDelayedPurpose &&
+              saved.purpose !== voiceDelayedPurpose && !saved.grammarRecheckIds &&
               ['correct', 'incorrect'].includes(result?.state.feedback?.status)) {
             progress.particlePractice.recordFact('recovery', requestId, exercise, answer, recordedAt);
           }
@@ -2561,8 +2586,9 @@ async function localRecovery(request) {
               throw new RequestError(409, 'Следующий шаг изменился. Вернитесь к плану.', 'recovery_changed');
             }
           }
+          const reserve = !entryCheck && grammarReserveForTarget(startTopic.id, skillId, history, recordedAt);
           return applyRecoveryAction(bank, { ...prior, skillId, seenIds: [...history.reviewedIds] }, input, recordedAt,
-            previousLevel, undefined, history.reveals, entryCheck);
+            previousLevel, undefined, history.reveals, entryCheck, undefined, reserve?.questionIds);
         }
         const savedRun = prior?.step === 'complete' ? { ...prior, seenIds: [...history.reviewedIds] } : prior;
         return applyRecoveryAction(bank, savedRun, input, recordedAt, previousLevel, undefined, history.reveals);
@@ -2579,7 +2605,8 @@ async function localRecovery(request) {
       recoveryBank.protectedRevealIds.has(recorded.feedback.exerciseId)
     );
     const head = store.getLatest(skillId);
-    if ((exposesPairedProbe || recorded.purpose === voiceDelayedPurpose || head?.state.purpose === voiceDelayedPurpose) &&
+    if ((exposesPairedProbe || recorded.purpose === voiceDelayedPurpose || head?.state.purpose === voiceDelayedPurpose ||
+        recorded.grammarRecheckIds || head?.state.grammarRecheckIds) &&
         (head?.version !== bank.version || head.state.revision !== recorded.revision)) {
       throw new RequestError(409, 'Задание уже обновилось. Откройте текущий шаг.', 'recovery_changed');
     }
@@ -2626,6 +2653,12 @@ async function localRecovery(request) {
     view.step = active ? 'resume' : 'intro';
     view.progress = { answered: 0, limit: 0 };
     if (resume) view.voiceDelayedResume = resume;
+  }
+  if (!saving && view.grammarRecheck && previewTopicId !== state.targetTopicId) {
+    view.grammarRecheckResume = view.targetTopic;
+    for (const key of ['grammarRecheck', 'targetTopic', 'question', 'feedback', 'availableAt']) delete view[key];
+    view.step = 'intro';
+    view.progress = { answered: 0, limit: 0 };
   }
   const previewEntry = previewPurpose === n4EntryPurpose;
   let entryTarget = previewEntry ? currentN4EntryCheck(skillId) : undefined;
@@ -3342,7 +3375,8 @@ function libraryGrammarChecks(fragments) {
   const store = progress.recoveryProgress;
   if (!topics.size || !store) return null;
   const head = store.getLatest(skillId);
-  const { evidence, reviewedIds } = recoveryProbeHistory(store, skillId, head?.state);
+  const history = recoveryProbeHistory(store, skillId, head?.state);
+  const { evidence, reviewedIds } = history;
   const activeQuestion = ['question', 'feedback'].includes(head?.state.step)
     ? recoveryEditions.get(head.version)?.questions.get(head.state.exerciseId) : null;
   const byTopic = recentTopicProbes(evidence.filter(({ exerciseId, topicId, level, practice }) => {
@@ -3358,15 +3392,24 @@ function libraryGrammarChecks(fragments) {
   }
   const checks = new Map();
   for (const [topicId, { level }] of topics) {
-    const remaining = remainingByTopic.get(topicId) ?? 0;
+    const forms = grammarRecoveryForms(topicId);
+    const remaining = forms.length
+      ? recoveryTargetPreview(topics.get(topicId), skillId, history).remaining
+      : remainingByTopic.get(topicId) ?? 0;
     const probes = byTopic.get(topicId);
+    const confirmed = forms.length
+      ? grammarRecoveryConfirmedForms(topicId, evidence).size === forms.length
+      : confirmsTopic(probes);
     let status = 'unchecked';
     if (!remainingByTopic.has(topicId)) status = 'uncovered';
-    else if (confirmsTopic(probes)) status = 'confirmed';
+    else if (confirmed) status = 'confirmed';
     else if (probes?.at(-1) === 'incorrect') status = 'needs-review';
     else if (probes?.length) status = 'partial';
     const resume = activeQuestion?.skillId === skillId && activeQuestion.topicId === topicId && activeQuestion.level === level;
-    const practice = recoveryPractice.byTopicSkill.get(recoveryPracticeKey(topicId, skillId));
+    const base = recoveryPractice.byTopicSkill.get(recoveryPracticeKey(topicId, skillId));
+    const repair = forms.length && currentRecoveryRepair(base);
+    const practice = repair?.active ? null : repair?.block ?? base;
+    if (repair?.block && !repair.repaired) status = 'needs-review';
     checks.set(topicId, { topicId, status, remaining, ...(resume ? { resume } : {}),
       ...(practice ? { practiceId: practice.id } : {}) });
   }

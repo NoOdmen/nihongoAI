@@ -111,6 +111,8 @@ for (const id of grammarRecoveryTopicIds) {
     const firstTwo = [good(first[0]), good(repeated[0])];
     assert.deepEqual(snapshot([]), { status: 'check', remaining: 3 });
     assert.deepEqual(snapshot(firstTwo), { status: 'check', remaining: 1 });
+    // A previous skip returns the other probe on this form before the missing third construction.
+    assert.deepEqual(snapshot([good(first[0]), good(repeated[1])]), { status: 'check', remaining: 2 });
     assert.deepEqual(snapshot(firstTwo, new Set(third), third[0]), { status: 'check', remaining: 1 });
     assert.deepEqual(snapshot([...firstTwo, good(third[0])]), { status: 'confirmed', remaining: 0 });
 
@@ -119,7 +121,7 @@ for (const id of grammarRecoveryTopicIds) {
     assert.deepEqual(snapshot(failed), { status: 'practice', remaining: 0 });
     const base = practice.get(recoveryPracticeKey(id, skillId));
     passed.set(practiceForError(base, failed[0]).id, correct('2026-01-04T00:00:00.000Z'));
-    assert.deepEqual(snapshot(failed, new Set(probeIds)), { status: 'recheck', remaining: 0 });
+    assert.deepEqual(snapshot(failed, new Set(probeIds)), { status: 'recheck', remaining: 2 });
 
     const retried = [bad(repeated[0]), good(first[0]), good(third[0]), good(repeated[1])];
     assert.deepEqual(grammarRecoveryErrors(id, retried), []);

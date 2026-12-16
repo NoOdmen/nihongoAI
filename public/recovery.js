@@ -82,6 +82,7 @@ export function mountRecovery(root, { skillId, preferredLevel, preferredTopic, p
   let closeAudio;
   let speaking;
   let answerTimer;
+  let composing = false;
   let nextPreferredLevel = params.has('topic') ? null : preferredLevel;
   const current = () => !controller.signal.aborted && root.isConnected;
   const actButton = (action, label, style = 'primary') =>
@@ -232,7 +233,12 @@ export function mountRecovery(root, { skillId, preferredLevel, preferredTopic, p
       </form>`;
   }
 
-  function feedbackScreen({ feedback, question, textAlternative, purpose: feedbackPurpose, progress }) {
+  function feedbackScreen({ feedback, question, textAlternative, purpose: feedbackPurpose, progress, grammarRecheck }) {
+    if (grammarRecheck) {
+      const message = feedback.status === 'skipped' ? 'Задание пропущено.' : 'Ответ сохранён.';
+      return `<p class="meta">Задание ${progress.answered} из 2</p><p>${message}</p>
+        <div class="actions">${actButton('advance', 'Продолжить')}</div>`;
+    }
     if (feedbackPurpose === 'voice-delayed') {
       const message = feedback.skipReason === 'recognition' ? 'Расшифровка отклонена.' :
         feedback.status === 'skipped' ? 'Задание пропущено.' :
@@ -395,6 +401,12 @@ export function mountRecovery(root, { skillId, preferredLevel, preferredTopic, p
     else if (data.step === 'feedback') panel = feedbackScreen(data);
     else if (showDelayedPreview) panel = delayedEntry(data);
     else if (data.step === 'complete') panel = resultScreen(data);
+    else if (data.grammarRecheckResume) {
+      const { id, level } = data.grammarRecheckResume;
+      const href = '#/recovery/grammar?' + new URLSearchParams({ level, topic: id });
+      panel = `<p>Завершите начатую проверку грамматики.</p>
+        <a class="button primary" href="${escape(href)}">Продолжить проверку</a>`;
+    }
     else panel = `${data.coveredLevels.length
       ? `<p>Для этого навыка есть задания ${escape(data.coveredLevels.join(', '))}.</p>`
       : '<p>Проверяемые задания для этого навыка ещё готовятся.</p>'}
@@ -411,7 +423,8 @@ export function mountRecovery(root, { skillId, preferredLevel, preferredTopic, p
         ${['question', 'feedback'].includes(data.step) && data.target && data.target.id !== data.targetTopic?.id
           ? `<p class="meta">После текущей проверки можно выбрать тему «${escape(data.target.title)}».</p>` : ''}
         ${panel}
-        ${!delayed && !delayedRequested && ['intro', 'complete', 'feedback'].includes(data.step)
+        ${!delayed && !delayedRequested && !data.grammarRecheck && !data.grammarRecheckResume &&
+          ['intro', 'complete', 'feedback'].includes(data.step)
           ? [data.targetTopic?.id, data.target?.id, data.result?.targetTopic?.id].filter(id => deepLessonHref(id)).slice(0, 1)
             .map(id => `<div class="actions">${wishesLink('outline', id, sessionReturn)}</div>`).join('') : ''}
         ${data.uncoveredLevels?.length && ['intro', 'complete'].includes(data.step)
@@ -493,6 +506,7 @@ export function mountRecovery(root, { skillId, preferredLevel, preferredTopic, p
         !Number.isSafeInteger(data.target.remaining) || data.target.remaining < 0 ||
         data.target.availableAt !== undefined && !Number.isFinite(Date.parse(data.target.availableAt)))) ||
         (data.targetTopic != null && !validTopic(data.targetTopic)) ||
+        (data.grammarRecheckResume != null && (skillId !== 'grammar' || !validTopic(data.grammarRecheckResume))) ||
         (data.availableAt !== undefined && (data.step !== 'question' || !Number.isFinite(Date.parse(data.availableAt)))) ||
         (data.result?.targetTopic != null && !validTopic(data.result.targetTopic))) {
       throw new Error('Сервер вернул неполные данные о теме диагностики.');
@@ -609,10 +623,17 @@ export function mountRecovery(root, { skillId, preferredLevel, preferredTopic, p
   root.addEventListener('input', event => {
     if (event.target.name === 'answer') view.draft = event.target.value;
   }, eventOptions);
+  root.addEventListener('compositionstart', event => {
+    if (event.target.name === 'answer') composing = true;
+  }, eventOptions);
+  root.addEventListener('compositionend', event => {
+    if (event.target.name === 'answer') composing = false;
+  }, eventOptions);
   root.addEventListener('submit', event => {
     const form = event.target.dataset.recoveryForm;
     if (!form) return;
     event.preventDefault();
+    if (form === 'answer' && composing) return;
     const values = new FormData(event.target);
     if (form === 'start') {
       if (!delayedRequested) void send('start', { level: values.get('level') });

@@ -206,12 +206,25 @@ test('Верные ответы по другим формам Minna 14 не з�
   }
   assert.equal(fresh.step, 'complete');
   await expectPractice(requestRepairId);
+  const locked = await api(assessment);
+  assert.equal(locked.target.remaining, 0);
+  assert.equal((await act(locked, 'start', choice, 409)).code, 'recovery_exhausted');
   const target = await api(practicePath(requestRepairId));
   const saved = await api('recovery-practice', practice(target, '呼んでください'));
   assert.equal(saved.feedback.status, 'correct');
-  assert.equal(saved.recheck.remaining, 0);
+  assert.equal(saved.recheck.remaining, 2);
   assert.equal((await recommendation()).reason, 'further-check');
-  assert.equal((await recommendation()).check.remaining, 0);
+  assert.equal((await recommendation()).check.remaining, 2);
+  assert.equal((await workload()).status, 'recheck');
+  assert.equal((await workload()).freshProbes, 2);
+  let reserve = await start();
+  for (const suffix of ['01', '02']) {
+    assert.equal(reserve.question.id, 'grammar-minna-14-request-' + suffix);
+    reserve = await act(reserve, 'skip', { exerciseId: reserve.question.id });
+    assert.deepEqual(reserve.feedback, { status: 'skipped' });
+    reserve = await act(reserve, 'advance');
+  }
+  assert.equal(reserve.step, 'complete');
   assert.equal((await workload()).status, 'recheck');
   assert.equal((await workload()).freshProbes, 0);
   const plan = await api('study-plan?mode=today');
@@ -301,7 +314,7 @@ test('Две ошибки Minna 14 требуют двух отработок, �
   assert.equal(previous.recheck, undefined);
   const saved = await api('recovery-practice', practice(base, '聞いています'));
   assert.equal(saved.feedback.status, 'correct');
-  assert.equal(saved.recheck.remaining, 0);
+  assert.equal(saved.recheck.remaining, 2);
   assert.equal((await workload()).status, 'recheck');
   assert.equal((await recommendation()).reason, 'further-check');
   assert.equal((await api('recovery-practice', offerCommand)).feedback.status, 'correct');
