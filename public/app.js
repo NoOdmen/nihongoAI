@@ -13,7 +13,7 @@ import { describeLibraryReading, libraryReadingSpans, recommendLibraryStudy } fr
 import { mountStudyFocus } from './study-focus.js';
 import { mountOfflinePersonalLessons, mountPersonalLessons, openPersonalLessonPicker, personalLessonId } from './personal-lessons.js';
 import { mountAnswerTimer } from './answer-timer.js';
-import { mountRecovery } from './recovery.js';
+import { mountRecovery, voiceDelayedHref } from './recovery.js';
 import { mountRecoveryPractice } from './recovery-practice.js';
 import { mountParticlePractice } from './particle-practice.js';
 import { lessonTopics } from './lesson-pronunciation.js';
@@ -2301,9 +2301,15 @@ function readRoute() {
   }
   if (page === 'sensei' && id === 'session') return { page: 'sensei-session', budget: readSenseiBudget(params) };
   if (page === 'foundations') return { page, unitId: id || '', limit: id ? null : limit };
-  if (page === 'recovery') return { page, skillId: /^[a-z]+$/u.test(id ?? '') ? id : '',
-    preferredLevel: params.get('level'), preferredTopic: /^[a-z][a-z0-9-]*$/u.test(params.get('topic') ?? '') ? params.get('topic') : null,
-    purpose: params.get('purpose') === 'n4-entry' ? 'n4-entry' : null };
+  if (page === 'recovery') {
+    const skillId = /^[a-z]+$/u.test(id ?? '') ? id : '';
+    const preferredLevel = params.get('level');
+    const preferredTopic = /^[a-z][a-z0-9-]*$/u.test(params.get('topic') ?? '') ? params.get('topic') : null;
+    const purpose = params.get('purpose');
+    const delayed = purpose === 'voice-delayed' && documentId === undefined &&
+      voiceDelayedHref({ skillId, level: preferredLevel, topicId: preferredTopic });
+    return { page, skillId, preferredLevel, preferredTopic, purpose: delayed || purpose === 'n4-entry' ? purpose : null };
+  }
   if (page === 'lesson-preparation') {
     const topic = lessonTopics.get(id);
     const origin = preparationOrigin(params.get('origin'), block => topic?.blocks.includes(block), undefined, deepLessonHref(id)?.slice(2));

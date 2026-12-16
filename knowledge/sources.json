@@ -99554,6 +99554,266 @@
           ]
         }
       ]
+    },
+    {
+      "id": "nihongoai-recovery-minna-13-late-listening",
+      "title": "Независимый резерв аудирования · I/2 13 · Желания и цель движения",
+      "owner": "Проект NihongoAI, синтез VOICEVOX Nemo",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-minna-13-late-listening-v1",
+          "locator": "knowledge/recovery-minna-13-late-listening.json",
+          "sha256": "955522c486161847d791cf7eabe9d9517c2868416156ae3203e48f6995c317b4",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские задания NihongoAI. Озвучка VOICEVOX Nemo для прослушивания с указанием авторства. https://voicevox.hiroshiba.jp/nemo/term/",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n5",
+              "title": "Независимый резерв аудирования · I/2 13 · Желания и цель движения",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "listen-minna-13-late-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "0f6afc6a56be32c361e9e5197b561380888f54188e900fc25e971fba3aa3381b"
+                },
+                {
+                  "id": "listen-minna-13-late-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "8b80c2c464437424ad7c906c9a0244775139588053e4bf679450c40cac821380"
+                },
+                {
+                  "id": "listen-minna-13-late-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "682af242466402c5249084233073a116a4ddf95179acb42a6ee9b85cd70cd532"
+                },
+                {
+                  "id": "listen-minna-13-late-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "b9591697fcc9e60052c1427e7f1fbff8591b01fa9bea107a501ccf2e3f12d1af"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-minna-13-late-speaking",
+      "title": "Независимый резерв говорения · I/2 13 · Желания и цель движения",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-minna-13-late-speaking-v1",
+          "locator": "knowledge/recovery-minna-13-late-speaking.json",
+          "sha256": "174a683a42a264ff51c8400ccea501b9dde11cd69d1a91385705978b52a88333",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские ситуации и варианты ответа NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n5",
+              "title": "Независимый резерв говорения · I/2 13 · Желания и цель движения",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "speak-minna-13-late-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "f47548235953ff4298dc29f8c292e6460663babdcccf65802e003c9c6c626652"
+                },
+                {
+                  "id": "speak-minna-13-late-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "2121acdb29c75a88eb1fcac3324bef91d1deba5133e26b52ffddac6b48787a0d"
+                },
+                {
+                  "id": "speak-minna-13-late-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "001c8e2dc5a7f99155a10fa3380c142715b49f6507acf29d976b894d2f1d3c5e"
+                },
+                {
+                  "id": "speak-minna-13-late-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "a6ad92d30ffffc7dd61d1890ac8f92d4193325461257a8ed155ece4bf2e74939"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-minna-14-late-listening",
+      "title": "Независимый резерв аудирования · I/2 14 · Просьбы, предложение помощи и действия сейчас",
+      "owner": "Проект NihongoAI, синтез VOICEVOX Nemo",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-minna-14-late-listening-v1",
+          "locator": "knowledge/recovery-minna-14-late-listening.json",
+          "sha256": "458b14bc75cf0bab0da3dd76ec2a4eeef4a9e27a018b38d3dc05446af6916727",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские задания NihongoAI. Озвучка VOICEVOX Nemo для прослушивания с указанием авторства. https://voicevox.hiroshiba.jp/nemo/term/",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "Независимый резерв аудирования · I/2 14 · Просьбы, предложение помощи и действия сейчас",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "listen-minna-14-late-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "98428d01e12a924d5d5c4fa8871e43e962cd7185e9efed11bcddbe5833dadafe"
+                },
+                {
+                  "id": "listen-minna-14-late-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "abcce8df96fa90954d64700adda8ddfb0942ebbc88e2925755a19b23f76abd1d"
+                },
+                {
+                  "id": "listen-minna-14-late-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "f2ac67854332404ed2021b3ac1b19075034d474e29ff8d78e7d24594b9c565e9"
+                },
+                {
+                  "id": "listen-minna-14-late-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "f82e8abd625fe698aaa957fb69ef7c673fdedcacb58f3884d09d06fb8e4ad01f"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-minna-14-late-speaking",
+      "title": "Независимый резерв говорения · I/2 14 · Просьбы, предложение помощи и действия сейчас",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-minna-14-late-speaking-v1",
+          "locator": "knowledge/recovery-minna-14-late-speaking.json",
+          "sha256": "0bdaffa4f314604caeea8921bdb89045b0160776cf73fec2684947b17964e360",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские ситуации и варианты ответа NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "Независимый резерв говорения · I/2 14 · Просьбы, предложение помощи и действия сейчас",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "speak-minna-14-late-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "55f4732b5bcc84e22cb6fc3b6f6e339f94a4285bc72bef1f56ff6dcbe467f769"
+                },
+                {
+                  "id": "speak-minna-14-late-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "fe267cf5cef9c1080921a1de21a029f4a024df8882ef8610a539423ee092b7e6"
+                },
+                {
+                  "id": "speak-minna-14-late-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "27df139f77aced5fb60912444a75697b4aba19d0a8e34a3b24a2e8d5233995bb"
+                },
+                {
+                  "id": "speak-minna-14-late-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "3b3a0649500b94dfc54c0cbd746af194b904d0dac26962fb83110312bbac45ec"
+                }
+              ]
+            }
+          ]
+        }
+      ]
     }
   ]
 }

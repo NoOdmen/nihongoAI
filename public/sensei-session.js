@@ -353,8 +353,9 @@ export function studyStep(step, course, budget) {
   }
   if (kind === 'recovery-check' && idPattern.test(skillId ?? '')) {
     const scope = idPattern.test(topicId ?? '') && /^N[1-5]$/u.test(level ?? '')
-      ? '?' + new URLSearchParams({ level, topic: topicId, ...(purpose === 'n4-entry' ? { purpose } : {}) }) : '';
-    const label = action === 'resume' ? 'Продолжить проверку' :
+      ? '?' + new URLSearchParams({ level, topic: topicId, ...(['n4-entry', 'voice-delayed'].includes(purpose) ? { purpose } : {}) }) : '';
+    const label = purpose === 'voice-delayed' ? 'Продолжить отложенную проверку' :
+      action === 'resume' ? 'Продолжить проверку' :
       purpose === 'n4-entry' ? 'Пройти входную пробу' :
         action === 'recheck' ? 'Проверить тему' : 'Открыть проверку навыка';
     return link('#/recovery/' + skillId + scope, label);
