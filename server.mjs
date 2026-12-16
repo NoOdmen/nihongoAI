@@ -13,7 +13,7 @@ import { hasRecoveryWorkBeforePreparation, withCoursePreparation } from './lib/c
 import { courseFinalStep, textCourseFinal, withCoursePractice } from './lib/course-practice.mjs';
 import { practiceResumeHref, preparationOrigin, readSenseiBudget, senseiBudgetCap } from './public/sensei-session.js';
 import { hasFreshFinal } from './lib/wishes.mjs';
-import { applyRecoveryAction, grammarRecoveryForms, grammarRecoveryResults, isGrammarRecheckId, publicRecoverySummary,
+import { applyRecoveryAction, grammarRecoveryConfirmedForms, grammarRecoveryForms, grammarRecoveryResults, isGrammarRecheckId, publicRecoverySummary,
   recoveryKanaQuestionRevealId, recoveryProbeEligibility, recoveryView, selectRecoveryKanaFollowUp } from './lib/recovery-flow.mjs';
 import { assignVoiceDelayedPair, getVoiceDelayedStatus, isVoiceDelayedQuestion, isVoiceDelayedScope, voiceDelayedPurpose } from './lib/recovery-voice-delayed.mjs';
 import { gradeRecoveryPractice, publicRecoveryPractice, recoveryPracticeKey } from './lib/recovery-practice.mjs';
@@ -3375,7 +3375,8 @@ function libraryGrammarChecks(fragments) {
   const store = progress.recoveryProgress;
   if (!topics.size || !store) return null;
   const head = store.getLatest(skillId);
-  const { evidence, reviewedIds } = recoveryProbeHistory(store, skillId, head?.state);
+  const history = recoveryProbeHistory(store, skillId, head?.state);
+  const { evidence, reviewedIds } = history;
   const activeQuestion = ['question', 'feedback'].includes(head?.state.step)
     ? recoveryEditions.get(head.version)?.questions.get(head.state.exerciseId) : null;
   const byTopic = recentTopicProbes(evidence.filter(({ exerciseId, topicId, level, practice }) => {
@@ -3391,15 +3392,24 @@ function libraryGrammarChecks(fragments) {
   }
   const checks = new Map();
   for (const [topicId, { level }] of topics) {
-    const remaining = remainingByTopic.get(topicId) ?? 0;
+    const forms = grammarRecoveryForms(topicId);
+    const remaining = forms.length
+      ? recoveryTargetPreview(topics.get(topicId), skillId, history).remaining
+      : remainingByTopic.get(topicId) ?? 0;
     const probes = byTopic.get(topicId);
+    const confirmed = forms.length
+      ? grammarRecoveryConfirmedForms(topicId, evidence).size === forms.length
+      : confirmsTopic(probes);
     let status = 'unchecked';
     if (!remainingByTopic.has(topicId)) status = 'uncovered';
-    else if (confirmsTopic(probes)) status = 'confirmed';
+    else if (confirmed) status = 'confirmed';
     else if (probes?.at(-1) === 'incorrect') status = 'needs-review';
     else if (probes?.length) status = 'partial';
     const resume = activeQuestion?.skillId === skillId && activeQuestion.topicId === topicId && activeQuestion.level === level;
-    const practice = recoveryPractice.byTopicSkill.get(recoveryPracticeKey(topicId, skillId));
+    const base = recoveryPractice.byTopicSkill.get(recoveryPracticeKey(topicId, skillId));
+    const repair = forms.length && currentRecoveryRepair(base);
+    const practice = repair?.active ? null : repair?.block ?? base;
+    if (repair?.block && !repair.repaired) status = 'needs-review';
     checks.set(topicId, { topicId, status, remaining, ...(resume ? { resume } : {}),
       ...(practice ? { practiceId: practice.id } : {}) });
   }

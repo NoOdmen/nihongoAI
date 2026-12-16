@@ -111,6 +111,8 @@ for (const id of grammarRecoveryTopicIds) {
     const firstTwo = [good(first[0]), good(repeated[0])];
     assert.deepEqual(snapshot([]), { status: 'check', remaining: 3 });
     assert.deepEqual(snapshot(firstTwo), { status: 'check', remaining: 1 });
+    // A previous skip returns the other probe on this form before the missing third construction.
+    assert.deepEqual(snapshot([good(first[0]), good(repeated[1])]), { status: 'check', remaining: 2 });
     assert.deepEqual(snapshot(firstTwo, new Set(third), third[0]), { status: 'check', remaining: 1 });
     assert.deepEqual(snapshot([...firstTwo, good(third[0])]), { status: 'confirmed', remaining: 0 });
 
