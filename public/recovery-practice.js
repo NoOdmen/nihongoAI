@@ -250,7 +250,8 @@ export function mountRecoveryPractice(root, { blockId, showExample, fromCourse, 
     const { audio } = data.block.exercise;
     const spoken = data.block.skillId === 'speaking' || data.block.exercise.spoken;
     const speechReview = spoken && feedback.status === 'review';
-    const recheck = feedback.status === 'correct' || variants?.baseId ? data.recheck : null;
+    const hasCorrect = feedback.status === 'correct' || speechReview && feedback.previousCorrect === true;
+    const recheck = hasCorrect || variants?.baseId ? data.recheck : null;
     const canCheck = recheck && (recheck.active || recheck.remaining > 0);
     const skillHref = '#/recovery/' + encodeURIComponent(data.block.skillId);
     const topicHref = canCheck && !entryPractice ? skillHref + '?' + new URLSearchParams({ level: recheck.level, topic: recheck.id }) : null;
@@ -260,7 +261,7 @@ export function mountRecoveryPractice(root, { blockId, showExample, fromCourse, 
     const extraLink = variants?.nextId ? `<a class="button outline" href="${practiceHref(variants.nextId)}">Дай ещё упражнение</a>` : '';
     const baseLink = variants?.baseId ? `<a class="button outline" href="${practiceHref(variants.baseId)}">К основному упражнению</a>` : '';
     function courseActions() {
-      const completed = variants?.basePassed ?? feedback.status === 'correct';
+      const completed = variants?.basePassed ?? hasCorrect;
       const suggested = completed && nextBlock?.step?.practice && nextBlock.step.blockId === nextBlock.id &&
         !sessionReturn && !entryPractice && studyStep(nextBlock.step, null);
       const deep = suggested?.practicePage ? suggested : null;
@@ -283,7 +284,7 @@ export function mountRecoveryPractice(root, { blockId, showExample, fromCourse, 
           <button class="button outline" type="button" data-practice-action="learn">К объяснению</button>
         </div>`;
     }
-    const nextPrimary = nextHref && (variants?.basePassed ?? feedback.status === 'correct');
+    const nextPrimary = nextHref && (variants?.basePassed ?? hasCorrect);
     const feedbackClass = speechReview ? 'lesson-route-example' : feedback.status === 'incorrect' ? 'feedback incorrect' : 'feedback';
     return `<div class="${feedbackClass}" id="recovery-practice-focus" tabindex="-1">
         <p class="feedback-title">${speechReview ? 'Устный ответ на сверке' : feedbackLabels[feedback.status]}</p>

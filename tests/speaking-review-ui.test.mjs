@@ -304,3 +304,32 @@ test('Учебный блок отправляет билет обычной к�
   assert.match(host.innerHTML, /Попробовать ещё раз/u);
   assert.doesNotMatch(host.innerHTML, /Верно|Разберём ответ|非公開|voice:|この道/u);
 });
+
+test('Прежний верный устный ответ сохраняет маршрут при новой сверке', async t => {
+  const blockId = 'practice-n4-speaking';
+  const topic = { id: 'synthetic-topic', title: 'Просьбы', level: 'N4' };
+  for (const [fromCourse, spoken, previousCorrect, advances] of [
+    [true, true, true, true], [false, true, true, true], [true, true, false, false],
+    [false, true, false, false], [true, false, true, false],
+  ]) {
+    const host = recoveryHost();
+    const skillId = spoken ? 'speaking' : 'writing';
+    const data = { ...scope, reviews: [], attemptRevision: 7, feedback: { ...reviewed, previousCorrect },
+      recheck: { ...topic, remaining: 1, active: false },
+      block: { id: blockId, version: scope.version, skillId, title: 'Учебный блок',
+        level: topic.level, topicTitle: topic.title, topicId: topic.id, exercise: { ...question, spoken } },
+      route: { position: 1, total: 2, next: { id: 'practice-next', title: 'Следующий шаг' } },
+    };
+    const close = mountRecoveryPractice(host, {
+      blockId, fromCourse, profileId, escape, feedbackSource: () => '', request: async () => data,
+    });
+    t.after(close);
+    await setImmediate();
+    assert.equal(/Проверить тему самостоятельно/u.test(host.innerHTML), advances);
+    assert.equal(/class="button primary" href="#\/recovery-practice\/practice-next(?:\?from=course)?"/u.test(host.innerHTML), advances);
+    if (spoken) {
+      assert.match(host.innerHTML, /class="lesson-route-example"[^>]*>\s*<p class="feedback-title">Устный ответ на сверке/u);
+      assert.match(host.innerHTML, /Отметка сохранена без зачёта/u);
+    } else assert.match(host.innerHTML, /Ответ сохранён для разбора/u);
+  }
+});
