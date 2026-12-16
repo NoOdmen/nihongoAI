@@ -247,6 +247,8 @@ export function mountRecoveryPractice(root, { blockId, showExample, fromCourse, 
   function result(data) {
     const { feedback, reviews, variants } = data;
     const { audio } = data.block.exercise;
+    const spoken = data.block.skillId === 'speaking' || data.block.exercise.spoken;
+    const speechReview = spoken && feedback.status === 'review';
     const recheck = feedback.status === 'correct' || variants?.baseId ? data.recheck : null;
     const canCheck = recheck && (recheck.active || recheck.remaining > 0);
     const skillHref = '#/recovery/' + encodeURIComponent(data.block.skillId);
@@ -281,17 +283,19 @@ export function mountRecoveryPractice(root, { blockId, showExample, fromCourse, 
         </div>`;
     }
     const nextPrimary = nextHref && (variants?.basePassed ?? feedback.status === 'correct');
-    return `<div class="feedback${feedback.status === 'incorrect' ? ' incorrect' : ''}" id="recovery-practice-focus" tabindex="-1">
-        <p class="feedback-title">${feedbackLabels[feedback.status]}</p>
-        ${data.block.skillId === 'speaking' ? speakingNote : ''}
-        ${feedback.expected ? `<p class="prompt-ja" lang="${audio ? 'ru' : 'ja'}">${escape(feedback.expected)}</p>` : ''}
-        ${recoveryAudioTranscript(feedback, audio, escape)}
-        ${feedback.explanation ? `<p>${escape(feedback.explanation)}</p>` : ''}
-        ${feedback.status === 'review' ? '<p>Этот вариант пока не оценён. Ответ сохранён без штрафа.</p>' : ''}
+    const feedbackClass = speechReview ? 'lesson-route-example' : feedback.status === 'incorrect' ? 'feedback incorrect' : 'feedback';
+    return `<div class="${feedbackClass}" id="recovery-practice-focus" tabindex="-1">
+        <p class="feedback-title">${speechReview ? 'Устный ответ на сверке' : feedbackLabels[feedback.status]}</p>
+        ${spoken && !speechReview ? speakingNote : ''}
+        ${!speechReview && feedback.expected ? `<p class="prompt-ja" lang="${audio ? 'ru' : 'ja'}">${escape(feedback.expected)}</p>` : ''}
+        ${!speechReview ? recoveryAudioTranscript(feedback, audio, escape) : ''}
+        ${!speechReview && feedback.explanation ? `<p>${escape(feedback.explanation)}</p>` : ''}
+        ${speechReview ? '<p>Отметка сохранена без зачёта. Произношение не оценивалось.</p>' :
+          feedback.status === 'review' ? '<p>Этот вариант пока не оценён. Ответ сохранён без штрафа.</p>' : ''}
         ${feedbackSource(feedback.source)}
         ${variants?.baseId ? `<p class="meta">Авторский шаблон NihongoAI · ${escape(data.block.version)}</p>` : ''}
       </div>
-      ${reviews.length ? `<details class="recovery-topics">
+      ${reviews.length && !spoken ? `<details class="recovery-topics">
         <summary>Ответы на разбор</summary>
         <ul>${reviews.map(review => `<li><span lang="ja">${escape(review.answer)}</span>
           <time class="meta" datetime="${escape(review.createdAt)}">${escape(dateFormat.format(new Date(review.createdAt)))}</time></li>`).join('')}</ul>
