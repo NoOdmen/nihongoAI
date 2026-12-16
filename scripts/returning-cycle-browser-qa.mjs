@@ -10,10 +10,12 @@ const root = resolve(import.meta.dirname, '..');
 const playwright = process.env.NIHONGO_PLAYWRIGHT_PATH;
 const { chromium } = await import(playwright
   ? pathToFileURL(resolve(playwright, 'index.mjs')).href : 'playwright-core');
-const shared = process.argv[2] === '--shared-release';
-if (shared && !process.argv[3]) throw Error('Укажите путь к общей сборке');
+const args = process.argv.slice(2);
+const shared = args.indexOf('--shared-release');
+const releasePath = args[shared + 1];
+if (shared !== -1 && (!releasePath || releasePath.startsWith('--'))) throw Error('Укажите путь к общей сборке');
 const workspace = await mkdtemp(join(tmpdir(), 'nihongo-returning-cycle-'));
-const build = shared ? resolve(process.argv[3]) : join(workspace, 'release');
+const build = shared !== -1 ? resolve(releasePath) : join(workspace, 'release');
 const scenarios = [
   {
     lesson: 13,
@@ -53,6 +55,23 @@ const scenarios = [
     },
   },
 ];
+
+const requestRecheckScenario = {
+  ...scenarios[1],
+  requestRecheck: true,
+  errorAt: 0,
+  mistakenAnswer: '開けましょうか',
+  construction: /てください$/u,
+  repair: {
+    focus: 'request',
+    goalLabel: 'Просьба к собеседнику',
+    ja: 'バスの運転手さんを＿＿。',
+    correct: '呼んでください',
+    incorrect: '呼びましょうか',
+    explanation: /てください обращена к собеседнику/u,
+    feedback: /呼んでください/u,
+  },
+};
 
 const skillId = 'grammar';
 const todayPath = 'study-plan?mode=today';
@@ -148,8 +167,10 @@ async function assertQuestion(page, view, probe, { topicId, level }) {
   const stimulus = area.locator('.prompt-ja[lang="ja"]');
   if (probe.ja) assert.equal(await stimulus.textContent(), probe.ja);
   else assert.equal(await stimulus.count(), 0);
+  assert.equal(view.question.kind, probe.kind);
   assert.deepEqual(view.question.options, probe.options);
-  for (const option of probe.options) {
+  if (probe.kind === 'input') assert.equal(await area.getByRole('textbox', { name: 'Ваш ответ' }).inputValue(), '');
+  for (const option of probe.options ?? []) {
     assert.equal(await area.getByRole('radio', { name: option, exact: true }).isChecked(), false);
   }
   await layout(page, button(area, 'Проверить ответ'));
@@ -171,13 +192,32 @@ async function choose(page, area, answer) {
   assert.equal(await option.isChecked(), true);
 }
 
-async function answerAndAdvance(page, view, probe, answer, status, checkPath) {
+async function submitAnswer(page, view, probe, answer, status, checkPath) {
   const area = recovery(page);
-  await choose(page, area, answer);
+  if (probe.kind === 'input') {
+    const field = area.getByRole('textbox', { name: 'Ваш ответ' });
+    await layout(page, field);
+    await click(page, field);
+    await field.fill(answer);
+    assert.equal(await field.inputValue(), answer);
+  } else {
+    await choose(page, area, answer);
+  }
   const { view: feedback, sent } = await observe(page, checkPath, 'POST', () => click(page, button(area, 'Проверить ответ')));
-  assert.deepEqual([sent.exerciseId, feedback.step, feedback.feedback.status, feedback.revision],
-    [probe.id, 'feedback', status, view.revision + 1]);
+  assert.deepEqual([sent.exerciseId, sent.answer, feedback.step, feedback.feedback.status, feedback.revision],
+    [probe.id, answer, 'feedback', status, view.revision + 1]);
   assert.equal(sent.attemptContext, view.attemptContext);
+  return feedback;
+}
+
+async function advance(page, checkPath) {
+  const next = recovery(page).locator('[data-recovery-action="advance"]');
+  return (await observe(page, checkPath, 'POST', () => click(page, next))).view;
+}
+
+async function answerAndAdvance(page, view, probe, answer, status, checkPath) {
+  const feedback = await submitAnswer(page, view, probe, answer, status, checkPath);
+  const area = recovery(page);
   const label = status === 'correct' ? 'Верно' : 'Разберём ответ';
   const title = area.locator('.feedback-title');
   await title.waitFor();
@@ -186,7 +226,7 @@ async function answerAndAdvance(page, view, probe, answer, status, checkPath) {
     assert.equal(feedback.feedback.expected, probe.answers[0]);
     await area.locator('.feedback').getByText(probe.explanation, { exact: true }).waitFor();
   }
-  return (await observe(page, checkPath, 'POST', () => click(page, button(area, 'Продолжить')))).view;
+  return advance(page, checkPath);
 }
 
 function summary(view, topicId, probes, statuses) {
@@ -206,24 +246,95 @@ async function assertGrammarResult(page, result, work, repair, answered, correct
     repair.goalLabel + ' · верно ' + correct + ' из ' + answered, { exact: true }).waitFor();
 }
 
+async function assertReserveHidden(page, view, probe) {
+  assert.equal(view.grammarRecheck, true);
+  for (const payload of [view.question, view.feedback].filter(Boolean)) {
+    for (const key of ['answers', 'expected', 'explanation', 'source', 'assessment', 'reviewAnswer']) {
+      assert.equal(Object.hasOwn(payload, key), false, key);
+    }
+  }
+  const area = recovery(page);
+  if (view.step === 'feedback') {
+    assert.deepEqual(view.feedback, { status: 'saved' });
+    await area.getByText('Ответ сохранён.', { exact: true }).waitFor();
+    for (const label of ['Верно', 'Разберём ответ', 'Пример ответа']) {
+      assert.equal(await area.getByText(label, { exact: true }).count(), 0);
+    }
+  }
+  assert.equal(await area.getByText(probe.explanation, { exact: true }).count(), 0);
+  assert.equal(await area.getByText(probe.answers[0], { exact: true }).count(),
+    view.step === 'question' && probe.kind === 'choice' ? 1 : 0);
+  assert.equal(await area.locator('.grammar-results').count(), 0);
+}
+
+async function runRequestRecheck(desktop, phone, scope, api, restart) {
+  const { checkPath, topicId } = scope;
+  const bank = JSON.parse(await readFile(join(build, 'knowledge', 'recovery-minna-14-grammar-recheck.json'), 'utf8'));
+  const probes = [1, 2].map(position => {
+    const id = 'grammar-minna-14-request-0' + position;
+    const probe = bank.questions.find(item => item.id === id);
+    assert.ok(probe, 'Нет новой самостоятельной пробы ' + id);
+    return probe;
+  });
+  const [choice, writing] = probes;
+  assert.deepEqual(probes.map(({ kind }) => kind), ['choice', 'input']);
+
+  const entry = await fromToday(desktop, await openToday(desktop), 'recheck', scope);
+  assert.equal(entry.target.remaining, 2);
+  const initial = await startCheck(desktop, scope);
+  await assertQuestion(desktop, initial, choice, scope);
+  await assertReserveHidden(desktop, initial, choice);
+  const choiceFeedback = await submitAnswer(desktop, initial, choice, choice.answers[0], 'saved', checkPath);
+  await assertReserveHidden(desktop, choiceFeedback, choice);
+  const pending = await advance(desktop, checkPath);
+  await assertQuestion(desktop, pending, writing, scope);
+  await assertReserveHidden(desktop, pending, writing);
+  assert.equal(pending.progress.answered, 1);
+
+  const mobilePlan = await openToday(phone);
+  assert.equal(mobilePlan.steps[0]?.action, 'resume');
+  await restart();
+  const resumed = await fromToday(phone, await openToday(phone, true), 'resume', scope);
+  assert.deepEqual(position(resumed), position(pending));
+  assert.deepEqual(resumed.question, pending.question);
+  assert.equal(resumed.progress.answered, 1);
+  assert.equal(resumed.target.remaining, 1);
+  assert.notEqual(resumed.attemptContext, pending.attemptContext);
+  await assertQuestion(phone, resumed, writing, scope);
+  await assertReserveHidden(phone, resumed, writing);
+
+  const before = (await api('progress/export')).recovery.events;
+  const writingFeedback = await submitAnswer(phone, resumed, writing, writing.answers[0], 'saved', checkPath);
+  await assertReserveHidden(phone, writingFeedback, writing);
+  const after = (await api('progress/export')).recovery.events;
+  assert.deepEqual(after.slice(0, before.length), before);
+  assert.deepEqual(after.slice(before.length).map(({ skillId, revision }) => [skillId, revision]),
+    [[skillId, writingFeedback.revision]]);
+  const completed = await advance(phone, checkPath);
+  summary(completed, topicId, probes, ['correct', 'correct']);
+  return { completed, probes };
+}
+
 async function runScenario(scenario) {
-  const { lesson, level, topicId, bankFile, probeIds, mistakenAnswer, construction, repair } = scenario;
+  const { lesson, level, topicId, bankFile, probeIds, mistakenAnswer, construction, repair, requestRecheck,
+    errorAt = 1 } = scenario;
   const blockId = 'practice-variant-' + topicId + '-repair-' + repair.focus;
   const scope = { topicId, level, blockId, ...routes({ topicId, level, blockId }) };
   const { checkPath, practicePath } = scope;
   const entry = { path: 'returning', previousLevel: level, target: { topicId, skillId } };
-  const profile = join(workspace, 'profile-' + lesson);
+  const profile = join(workspace, 'profile-' + lesson + (requestRecheck ? '-request-recheck' : ''));
   const bank = JSON.parse(await readFile(join(build, 'knowledge', bankFile), 'utf8'));
-  const [firstProbe, errorProbe, freshProbe, followUpProbe] = probeIds.map(id => {
+  const [firstProbe, secondProbe, freshProbe, followUpProbe] = probeIds.map(id => {
     const probe = bank.questions.find(item => item.id === id);
     assert.ok(probe, 'Нет авторской пробы ' + id);
     return probe;
   });
   const base = bank.blocks.find(item => item.topicId === topicId && item.skillId === skillId);
   assert.ok(base, 'Нет базового блока ' + topicId);
+  const errorProbe = [firstProbe, secondProbe][errorAt];
   assert.ok(errorProbe.options.includes(mistakenAnswer) && !errorProbe.answers.includes(mistakenAnswer));
   assert.match(errorProbe.answers[0], construction);
-  assert.match(followUpProbe.answers[0], construction);
+  if (!requestRecheck) assert.match(followUpProbe.answers[0], construction);
 
   const errors = [];
   let server, desktop, phone;
@@ -241,6 +352,11 @@ async function runScenario(scenario) {
   try {
     server = await launch(build, profile);
     const port = new URL(server.url).port;
+    const restart = async () => {
+      await server.stop();
+      server = undefined;
+      server = await launch(build, profile, port);
+    };
     const before = await api('progress/export');
     const courseBefore = (await api('session')).state;
     const otherLevel = level === 'N4' ? 'N5' : 'N4';
@@ -271,31 +387,33 @@ async function runScenario(scenario) {
     assert.equal(firstView.step, 'intro');
     const first = await startCheck(desktop, scope);
     await assertQuestion(desktop, first, firstProbe, scope);
-    const second = await answerAndAdvance(desktop, first, firstProbe, firstProbe.answers[0], 'correct', checkPath);
-    await assertQuestion(desktop, second, errorProbe, scope);
+    const firstStatus = errorAt === 0 ? 'incorrect' : 'correct';
+    const firstAnswer = errorAt === 0 ? mistakenAnswer : firstProbe.answers[0];
+    const second = await answerAndAdvance(desktop, first, firstProbe, firstAnswer, firstStatus, checkPath);
+    await assertQuestion(desktop, second, secondProbe, scope);
     assert.equal(second.progress.answered, 1);
 
     await phone.goto(server.url + '/#/');
     const mobile = await fromToday(phone, await openToday(phone), 'resume', scope);
     assert.deepEqual(position(mobile), position(second));
     assert.deepEqual(mobile.question, second.question);
-    await assertQuestion(phone, mobile, errorProbe, scope);
+    await assertQuestion(phone, mobile, secondProbe, scope);
     assert.equal(mobile.progress.answered, 1);
 
     // Resume the active probe through Today after restarting the same profile.
     const resumePlan = await openToday(desktop);
     assert.equal(resumePlan.steps[0]?.action, 'resume');
-    await server.stop();
-    server = undefined;
-    server = await launch(build, profile, port);
+    await restart();
     const resumed = await fromToday(desktop, await openToday(desktop, true), 'resume', scope);
     assert.deepEqual(position(resumed), position(mobile));
     assert.deepEqual(resumed.question, mobile.question);
     assert.notEqual(resumed.attemptContext, mobile.attemptContext);
-    await assertQuestion(desktop, resumed, errorProbe, scope);
+    await assertQuestion(desktop, resumed, secondProbe, scope);
 
-    const gap = await answerAndAdvance(desktop, resumed, errorProbe, mistakenAnswer, 'incorrect', checkPath);
-    summary(gap, topicId, [firstProbe, errorProbe], ['correct', 'incorrect']);
+    const secondStatus = errorAt === 1 ? 'incorrect' : 'correct';
+    const secondAnswer = errorAt === 1 ? mistakenAnswer : secondProbe.answers[0];
+    const gap = await answerAndAdvance(desktop, resumed, secondProbe, secondAnswer, secondStatus, checkPath);
+    summary(gap, topicId, [firstProbe, secondProbe], [firstStatus, secondStatus]);
     await recovery(desktop).locator('.recovery-bands').getByText(/верно 1 · к разбору 1/u).waitFor();
     assert.ok(gap.result.recommendedBlocks.some(item =>
       item.topicId === topicId && item.reason === 'gap' && item.practiceBlockId === blockId));
@@ -335,7 +453,7 @@ async function runScenario(scenario) {
     await training.locator('.feedback-title').waitFor();
     work = chosen(await workload(level));
     assert.equal(work.status, 'recheck');
-    assert.equal(work.freshProbes, freshCount - 2);
+    if (!requestRecheck) assert.equal(work.freshProbes, freshCount - 2);
 
     await fromToday(desktop, await openToday(desktop), 'recheck', scope);
     // The second pair includes a fresh use of the construction that caused the error.
@@ -346,25 +464,44 @@ async function runScenario(scenario) {
     const confirmed = await answerAndAdvance(desktop, last, followUpProbe, followUpProbe.answers[0], 'correct', checkPath);
     summary(confirmed, topicId, [freshProbe, followUpProbe], ['correct', 'correct']);
     await recovery(desktop).locator('.recovery-bands').getByText(/верно 2 · к разбору 0/u).waitFor();
-    const finalWork = await workload(level);
-    await assertGrammarResult(desktop, confirmed.result, chosen(finalWork), repair, 2, 1);
+    const regularWork = await workload(level);
+    const expectedSessions = [[firstProbe.id, secondProbe.id], [freshProbe.id, followUpProbe.id]];
+    let finalWork = regularWork;
+    let finalPage = desktop;
+    let goalScore = 'верно 1 из 2';
+    if (requestRecheck) {
+      const prior = chosen(regularWork);
+      await assertGrammarResult(desktop, confirmed.result, prior, repair, 1, 0);
+      assert.equal(prior.status, 'recheck');
+      const { completed, probes } = await runRequestRecheck(desktop, phone, scope, api, restart);
+      finalPage = phone;
+      finalWork = await workload(level);
+      const current = chosen(finalWork);
+      await assertGrammarResult(phone, completed.result, current, repair, 3, 2);
+      const otherResults = rows => rows.filter(row => row.id !== repair.focus);
+      assert.deepEqual(otherResults(current.grammarResults), otherResults(prior.grammarResults));
+      expectedSessions.push(probes.map(({ id }) => id));
+      goalScore = 'верно 2 из 3';
+    } else {
+      await assertGrammarResult(desktop, confirmed.result, chosen(finalWork), repair, 2, 1);
+    }
 
-    const done = await openToday(desktop);
+    const done = await openToday(finalPage);
+    if (requestRecheck) assert.equal(done.steps.some(step => step.kind === 'recovery-check'), false);
     assert.equal(done.ending?.status, 'entry-check-exhausted');
     assert.equal(done.ending.selectedLevel, level);
     assert.match(done.ending.reason, /Доступные пробы выбранного навыка пройдены/u);
-    await primary(desktop).waitFor();
-    assert.equal(await primary(desktop).innerText(), 'Посмотреть другие темы');
-    const [coveragePath, coverageQuery] = (await primary(desktop).getAttribute('href')).split('?');
+    await primary(finalPage).waitFor();
+    assert.equal(await primary(finalPage).innerText(), 'Посмотреть другие темы');
+    const [coveragePath, coverageQuery] = (await primary(finalPage).getAttribute('href')).split('?');
     assert.equal(coveragePath, '#/coverage');
     assert.equal(new URLSearchParams(coverageQuery).get('level'), level);
 
     const after = await api('progress/export');
     assert.deepEqual(after.preferences.learningEntry, entry);
     assert.deepEqual(after.recovery.sessions.map(({ skillId, targetTopic, attempts }) =>
-      [skillId, targetTopic.id, attempts.map(({ exerciseId }) => exerciseId)]), [
-      [skillId, topicId, [firstProbe.id, errorProbe.id]], [skillId, topicId, [freshProbe.id, followUpProbe.id]],
-    ]);
+      [skillId, targetTopic.id, attempts.map(({ exerciseId }) => exerciseId)]),
+    expectedSessions.map(ids => [skillId, topicId, ids]));
     assert.deepEqual(after.recoveryPractice.attempts.map(({ blockId, status }) => [blockId, status]), [[blockId, 'correct']]);
     assert.deepEqual((await api('session')).state, courseBefore);
     assert.deepEqual(unrelated(await workload(otherLevel)), otherLevelBefore);
@@ -377,7 +514,7 @@ async function runScenario(scenario) {
     await click(phone, panel.locator('summary'));
     const selectedLevel = panel.locator('#n5-workload-level');
     if (await selectedLevel.inputValue() !== level) await selectedLevel.selectOption(level);
-    const score = panel.locator('.grammar-results').getByText(repair.goalLabel + ' · верно 1 из 2', { exact: true });
+    const score = panel.locator('.grammar-results').getByText(repair.goalLabel + ' · ' + goalScore, { exact: true });
     await score.scrollIntoViewIfNeeded();
     assert.equal(await score.isVisible(), true);
     assert.ok(await score.evaluate(element => {
@@ -386,7 +523,8 @@ async function runScenario(scenario) {
     }), 'Результаты по конструкции должны помещаться на 320 px');
     assert.deepEqual(errors, []);
     console.log('Возвращение · Minna ' + lesson + ', ' + level +
-      ' · 1440 → 320 → 1440 через «Сегодня» и перезапуск. Целевая отработка и две свежие верные пробы.');
+      (requestRecheck ? ' · новая пара просьб, 2/3 по конструкции и сохранённый ввод после перезапуска.' :
+        ' · 1440 → 320 → 1440 через «Сегодня» и перезапуск. Целевая отработка и две свежие верные пробы.'));
   } finally {
     await Promise.all([desktop?.context().close(), phone?.context().close(), server?.stop()]);
   }
@@ -396,6 +534,7 @@ try {
   if (!shared) execFileSync(process.execPath, [join(root, 'scripts', 'build.mjs'), build], { stdio: 'inherit' });
   browser = await chromium.launch({ executablePath: process.env.NIHONGO_BROWSER, headless: true });
   for (const scenario of scenarios) await runScenario(scenario);
+  if (args.includes('--recheck')) await runScenario(requestRecheckScenario);
 } finally {
   await browser?.close();
   await rm(workspace, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
