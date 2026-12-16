@@ -118,7 +118,7 @@ test('последовательность из 50 координат отлич
   assert.deepEqual(sequence.skillCoverage, { available: 5, declared: 5 });
   assert.deepEqual(sequence.skills.map(({ id, learningBlocks, independentProbes, delayedChecks }) =>
     [id, learningBlocks, independentProbes, delayedChecks]), [
-    ['grammar', 1, 4, 0], ['reading', 1, 4, 0], ['writing', 1, 4, 1],
+    ['grammar', 1, 12, 0], ['reading', 1, 4, 0], ['writing', 1, 4, 1],
     ['listening', 1, 4, 0], ['speaking', 1, 4, 0],
   ]);
   const [obligations] = rows.find(row => row.volume === 'I' && row.lesson === 17).introducedTopics;
@@ -280,7 +280,7 @@ test('Отчёт Minna отделяет учебные карточки с за�
     const grammar = skill(item, 'grammar').independent;
     const reserve = grammar.filter(probe => probe.id.startsWith('grammar-minna-'));
     assert.equal(grammar.length - reserve.length, 4);
-    assert.equal(reserve.length, [13, 14].includes(rows[index].lesson) ? 6 : 0);
+    assert.equal(reserve.length, [6, 6, 6, 8, 8, 0, 0][index]);
     for (const probe of reserve) {
       assert.ok(probe.id.startsWith('grammar-minna-' + rows[index].lesson + '-'));
       assert.equal(probe.provenance, 'registered');

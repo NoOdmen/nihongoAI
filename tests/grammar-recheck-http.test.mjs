@@ -101,7 +101,7 @@ async function openProfile(t) {
   return { choice, written, api, command, act, workload, grammarProgress, today, restart, guard };
 }
 
-test('Сохранённая отработка v48 открывает закрытую пару v49, с которой можно продолжить после перезапуска', async t => {
+test('Сохранённая отработка v48 открывает закрытую пару v50, с которой можно продолжить после перезапуска', async t => {
   const { choice, written, api, command, act, workload, grammarProgress, today, restart, guard } = await openProfile(t);
   const originalStats = await grammarProgress();
   assert.equal(originalStats.needsReview, 1);
@@ -110,7 +110,7 @@ test('Сохранённая отработка v48 открывает закр�
   const summary = await api(target);
   assert.equal(summary.version, 'recovery-v48');
   assert.equal(summary.result.bankVersion, 'recovery-v48');
-  assert.equal(summary.startVersion, 'recovery-v49');
+  assert.equal(summary.startVersion, 'recovery-v50');
   assert.equal(summary.target.remaining, 2);
   assert.equal((await workload()).freshProbes, 2);
   const { profileId } = summary;

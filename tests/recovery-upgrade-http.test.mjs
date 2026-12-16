@@ -87,12 +87,16 @@ function seedPriorProfile(directory, oldBank, skillId, { level = 'N5', topicId, 
   }
 }
 
-test('Открытая грамматика урока 14 из v48 завершается в своей редакции, v49 продолжает с новых вопросов', async t => {
+for (const [lesson, topicId, version] of [
+  [14, 'n4-requests-help-and-actions', 'recovery-v48'],
+  [15, 'n4-permission-and-state', 'recovery-v49'],
+  [16, 'n4-sequences-and-descriptions', 'recovery-v49'],
+  [17, 'n4-negative-requests-and-obligations', 'recovery-v49'],
+]) test(`Открытая грамматика урока ${lesson} из ${version} завершается в своей редакции, v50 продолжает с новых вопросов`, async t => {
   const skillId = 'grammar';
-  const topicId = 'n4-requests-help-and-actions';
   const level = 'N4';
   const path = 'recovery?' + new URLSearchParams({ skill: skillId, level, topic: topicId });
-  const old = editions.get('recovery-v48');
+  const old = editions.get(version);
   const workspace = await mkdtemp(join(tmpdir(), 'nihongo-grammar-upgrade-'));
   const profile = join(workspace, 'profile');
   let server;

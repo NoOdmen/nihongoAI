@@ -68,7 +68,8 @@ test('План и нагрузка ждут верного результата 
 
 test('Общая карта форм связывает пробы 13 и 14, подтверждение одной темы не закрывает ошибку в другой', () => {
   const wishes = 'n5-wishes-and-purpose';
-  assert.deepEqual(grammarRecoveryTopicIds, [wishes, topicId]);
+  assert.deepEqual(grammarRecoveryTopicIds, [wishes, topicId,
+    'n4-permission-and-state', 'n4-sequences-and-descriptions', 'n4-negative-requests-and-obligations']);
   const wishesForms = grammarRecoveryForms(wishes);
   assert.deepEqual(wishesForms.map(form => [form.id, form.probeIds.length]),
     [['item-action', 1], ['purpose', 2], ['question-negative', 1]]);
@@ -90,7 +91,8 @@ test('Общая карта форм связывает пробы 13 и 14, п�
   assert.deepEqual(grammarRecoveryErrors(topicId, [missed, ...n4Confirmed]), []);
 });
 
-for (const id of grammarRecoveryTopicIds) {
+// In these two lessons the second form is repeated by the fourth probe.
+for (const id of ['n5-wishes-and-purpose', topicId]) {
   test('Последний ответ по каждой форме определяет подтверждение ' + id, () => {
     const { level, title } = bank.topics.get(id);
     const [first, repeated, third] = grammarRecoveryForms(id).map(form => form.probeIds);

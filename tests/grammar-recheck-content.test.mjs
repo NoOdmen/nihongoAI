@@ -38,6 +38,38 @@ const cases = [
       ['待ってください', '待ちます'],
     ],
   },
+  {
+    lesson: 15, level: 'N4', topicId: 'n4-permission-and-state', practice: 'permission',
+    original: 'recovery-n4-minna-15-grammar', transfer: 'recovery-n4-minna-15-transfer',
+    groups: ['permission', 'prohibition', 'state'],
+    misses: [
+      ['掛けてはいけません', '掛けましょうか'],
+      ['鳴らしてもいいです', '鳴らします'],
+      ['ラケットを持ちます', 'ラケットがあります'],
+    ],
+  },
+  {
+    lesson: 16, level: 'N4', topicId: 'n4-sequences-and-descriptions', practice: 'sequence',
+    original: 'recovery-n4-minna-16-grammar', transfer: 'recovery-n4-minna-16-transfer',
+    groups: ['sequence', 'after', 'part', 'attributes'],
+    misses: [
+      ['抜く', '抜かないで'],
+      ['合わせて', '合わせる前に'],
+      ['が', 'この水筒が口を広いです', 'この水筒は口が狭いです'],
+      ['この猫は黒いで元気で小さいです', 'この猫は黒くて元気くて小さいです'],
+    ],
+  },
+  {
+    lesson: 17, level: 'N4', topicId: 'n4-negative-requests-and-obligations', practice: 'obligations',
+    original: 'recovery-n4-minna-17-grammar', transfer: 'recovery-n4-minna-17-transfer',
+    groups: ['refrain', 'obligation', 'optional', 'deadline'],
+    misses: [
+      ['結んでください', '結びません'],
+      ['返さなくてもいいです', '返しません'],
+      ['読まなければなりません', '読んではいけません'],
+      ['まで までに', 'までに までに', 'まで'],
+    ],
+  },
 ];
 
 for (const lesson of cases) {
@@ -58,7 +90,7 @@ for (const lesson of cases) {
     assert.equal(content.version, name + '-v1');
     assert.deepEqual(Object.keys(content).sort(), ['questions', 'version']);
     const bank = verifyRecoveryBank(content, scope, registry, { sourceId, locator });
-    assert.equal(bank.questions.size, 6);
+    assert.equal(bank.questions.size, groups.length * 2);
     for (const [index, question] of content.questions.entries()) {
       const suffix = index % 2 === 0 ? '-01' : '-02';
       assert.equal(question.id, 'grammar-minna-' + lesson.lesson + '-' + groups[Math.floor(index / 2)] + suffix);
@@ -83,6 +115,11 @@ for (const lesson of cases) {
     const bank = recoveryBank;
     for (const [index, question] of content.questions.entries()) {
       for (const answer of question.answers) assert.equal(gradeRecoveryPractice(question, answer), 'correct', question.id);
+      if (question.id === 'grammar-minna-16-attributes-02') {
+        for (const answer of ['この猫は、黒くて元気で小さいです。', 'この猫は黒くて、元気で小さいです。']) {
+          assert.equal(gradeRecoveryPractice(question, answer), 'correct', question.id);
+        }
+      }
       if (question.kind === 'choice') {
         for (const option of question.options.filter(option => !question.answers.includes(option))) {
           assert.equal(gradeRecoveryPractice(question, option), 'incorrect', question.id);
