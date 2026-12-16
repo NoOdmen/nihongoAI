@@ -50,6 +50,45 @@ test('Письмо принимает проверенные варианты, �
   assert.equal(gradeRecoveryPractice(choice, choice.options.find(option => option !== choice.answers[0])), 'incorrect');
 });
 
+test('В письменном восстановлении конечный вопросительный знак необязателен после вежливой формы', () => {
+  const questions = ['ここは出口ですか', '何時に始まりますか', '見ていただけませんか', '一緒に行きましょうか'];
+  for (const phrase of questions) {
+    for (const keyMark of ['', '?', '？']) {
+      const exercise = { id: 'polite-question', kind: 'input', reviewUnlisted: true, answers: [phrase + keyMark] };
+      for (const enteredMark of ['', '?', '？']) {
+        assert.equal(gradeRecoveryPractice(exercise, phrase + enteredMark), 'correct', phrase + enteredMark);
+      }
+    }
+  }
+});
+
+test('Знак вопроса остаётся значимым для утверждений, слов и письменной истории библиотеки', () => {
+  const input = { id: 'written-input', kind: 'input', reviewUnlisted: true };
+  for (const phrase of ['これは水です', 'すいか', 'いいのか']) {
+    const exercise = { ...input, answers: [phrase] };
+    assert.equal(gradeRecoveryPractice(exercise, phrase), 'correct');
+    assert.equal(gradeRecoveryPractice(exercise, phrase + '?'), 'review');
+    assert.equal(gradeRecoveryPractice(exercise, phrase + '？'), 'review');
+  }
+
+  const librarySpecification = { answers: ['ここは出口ですか'], reviewUnlisted: true };
+  assert.equal(gradeRecoveryPractice(librarySpecification, 'ここは出口ですか？'), 'review');
+  assert.equal(gradeRecoveryPractice(librarySpecification, 'ここは出口ですか'), 'correct');
+  assert.equal(gradeRecoveryPractice({ ...librarySpecification, kind: 'input' }, 'ここは出口ですか？'), 'review');
+});
+
+test('В письменном переносе правило затрагивает только конечный вопросительный знак', () => {
+  const answer = 'これは見本ですか？係の人に確認します。自分で動かしてみてもいいですか';
+  const exercise = { id: 'three-utterance-transfer', kind: 'input', reviewUnlisted: true, multiline: true, answers: [answer] };
+  assert.equal(gradeRecoveryPractice(exercise, answer), 'correct');
+  assert.equal(gradeRecoveryPractice(exercise, answer + '？'), 'correct');
+  assert.equal(gradeRecoveryPractice(exercise, answer.replace('？', '?') + '?'), 'correct');
+  assert.equal(gradeRecoveryPractice(exercise, answer.replace('？', '。')), 'review');
+  assert.equal(gradeRecoveryPractice(exercise, answer.replace('確認します。', '確認します？')), 'review');
+  assert.equal(gradeRecoveryPractice(exercise, answer + '??'), 'review');
+  assert.equal(gradeRecoveryPractice(exercise, answer + '？。'), 'review');
+});
+
 test('Отдельный учебный ввод сохраняет исторический блок и показывает в его публичном представлении только доступность', () => {
   const practice = loadRecoveryPractice(directory, diagnosis, registry);
   const base = practice.byTopicSkill.get('n5-kana-and-input:kana');
