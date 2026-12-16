@@ -301,6 +301,138 @@ for (const { lesson, prefix, items, help } of catalogs.filter(({ lesson }) => le
   });
 }
 
+const directPassive = /は.+に.+れました$/u;
+const affectedPassive = /は.+に.+を.+れました$/u;
+const newAbility = /(?:[取捕と]れる|[行い]ける|(?:漕|こ)げる|[言い]える)ようになりました$/u;
+const productiveChecks = [
+  {
+    page: 'provisos',
+    final: [
+      [['final-05', 'condition', /(?:締|し)めれば/u, 'ねじを締めなければ取っ手がぐらぐらしません']],
+      [['final-06', 'condition', /(?:通|とお)さなければ/u, 'ミシンに糸を通せば布は縫えません']],
+    ],
+    delayed: [
+      [['delayed-03', 'condition', /(?:涼|すず)しければ/u, '暑ければ切り花は月曜日までもちます']],
+      [['delayed-04', 'condition', /(?:明|あか)るければ/u, '暗ければ遠くからでも時計が見えます']],
+    ],
+  },
+  {
+    page: 'efforts',
+    final: [
+      [['final-02', 'change', newAbility, '両手で大きなボールを取るようにしています']],
+      [['final-05', 'change', newAbility, '展望台まで自分で行くようにしています']],
+    ],
+    delayed: [
+      [['delayed-02', 'change', newAbility, '一人でカヌーをまっすぐこぐようにしています']],
+      [['delayed-05', 'change', newAbility, '長いせりふを全部言うようにしています']],
+    ],
+  },
+  {
+    page: 'passive',
+    final: [
+      [
+        ['final-01', 'direct', directPassive, 'センターの職員は私に招かれました'],
+        ['final-03', 'affected', affectedPassive, '乗客は私にコートを汚されました'],
+        ['final-05', 'event', /(?:出版|しゅっぱん)されました$/u, 'この教材は先月出版しました'],
+      ],
+      [
+        ['final-02', 'direct', directPassive, '獣医は私に質問されました'],
+        ['final-04', 'affected', affectedPassive, 'ほかの客は私に傘を取られました'],
+        ['final-06', 'event', /(?:発送|はっそう)されます$/u, '注文品は毎週金曜日発送されました'],
+      ],
+    ],
+    delayed: [
+      [
+        ['delayed-01', 'direct', directPassive, '郵便局の職員は私に注意されました'],
+        ['delayed-03', 'affected', affectedPassive, '隣の人は私に手袋を隠されました'],
+        ['delayed-05', 'event', /(?:包装|ほうそう)されます$/u, 'お茶はここで毎朝包装されました'],
+      ],
+      [
+        ['delayed-02', 'direct', directPassive, 'クラブの代表は私に紹介されました'],
+        ['delayed-04', 'affected', affectedPassive, '同僚は私にタブレットのケースを壊されました'],
+        ['delayed-06', 'event', /(?:移|うつ)されました$/u, 'この道路標識は昨日移しました'],
+      ],
+    ],
+  },
+];
+
+for (const { page, final, delayed } of productiveChecks) {
+  test(`${page} требует самостоятельно написать целевую конструкцию в первой и резервной формах`, () => {
+    const { items, help } = catalogs.find(catalog => catalog.prefix === page);
+    const { topicId } = practiceTopicByPage(page);
+    const bank = new Map(items.map(item => [item.id, item]));
+    const engine = createPracticeEngine(topicId, help.explanations);
+    const start = new Date('2026-01-02T10:00:00Z');
+    const hour = 60 * 60 * 1000;
+    const after72Hours = time => new Date(+time + 72 * hour);
+
+    function completeRound(previous, mode, now, substitute) {
+      let state = engine.advance(bank, previous, { action: mode }, now);
+      assert.ok(state, `${page} · ${mode}`);
+      while (state.step === 'question') {
+        const item = bank.get(state.id);
+        const response = item.id === substitute?.questionId ? substitute :
+          item.kind === 'speak' ? { action: 'reveal' } : { action: 'answer', questionId: item.id, answer: item.answers[0] };
+        state = engine.advance(bank, state, response, now);
+        assert.ok(state, item.id);
+        if (state.step === 'feedback') state = engine.advance(bank, state, { action: 'next' }, now);
+      }
+      assert.equal(state.step, 'summary');
+      return state;
+    }
+
+    function verifyForm(previous, mode, now, targets) {
+      const passed = completeRound(previous, mode, now);
+      const result = passed.runs.at(-1);
+      assert.equal(result.passed, true);
+      assert.equal(result.items.length, mode === 'test' ? 9 : 6);
+      let failed;
+      for (const [suffix, focus, construction, wrongAnswer] of targets) {
+        const id = page + '-' + suffix;
+        const item = bank.get(id);
+        const productive = result.items.filter(row => bank.get(row.id).focus === focus && bank.get(row.id).kind === 'input');
+        assert.deepEqual(productive.map(row => row.id), [id]);
+        for (const answer of item.answers) assert.match(key(answer), construction, id);
+
+        for (const [response, expectedStatus] of [
+          [{ action: 'answer', questionId: id, answer: wrongAnswer }, 'review'],
+          [{ action: 'skip', questionId: id }, 'skipped'],
+        ]) {
+          const attempt = completeRound(previous, mode, now, response);
+          const failure = attempt.runs.at(-1);
+          assert.equal(failure.passed, false, id);
+          assert.deepEqual(failure.items.map(row => row.id), result.items.map(row => row.id));
+          assert.deepEqual(failure.items.filter(row => !row.correct).map(row => [row.id, row.status]), [[id, expectedStatus]]);
+          failed ??= attempt;
+        }
+      }
+      return { passed, failed };
+    }
+
+    const trained = completeRound(null, 'start', start);
+    const firstFinalAt = new Date(+start + hour);
+    const firstFinal = verifyForm(trained, 'test', firstFinalAt, final[0]);
+    assert.equal(firstFinal.failed.finalPassed, false);
+    const reserveReady = completeRound(firstFinal.failed, 'more', firstFinalAt);
+    const secondFinalAt = new Date(+firstFinalAt + hour);
+    const secondFinal = verifyForm(reserveReady, 'test', secondFinalAt, final[1]);
+    assert.equal(secondFinal.failed.finalPassed, false);
+    assert.equal(secondFinal.passed.finalPassed, true);
+
+    const due = after72Hours(secondFinalAt);
+    assert.equal(engine.advance(bank, secondFinal.passed, { action: 'delayed' }, new Date(+due - 1)), null);
+    const firstDelayed = verifyForm(secondFinal.passed, 'delayed', due, delayed[0]);
+    assert.equal(firstDelayed.failed.mastered, false);
+    const practicedAgain = completeRound(firstDelayed.failed, 'more', new Date(+due + hour));
+    const dueAgain = after72Hours(due);
+    assert.equal(engine.advance(bank, practicedAgain, { action: 'delayed' }, new Date(+dueAgain - 1)), null);
+    const secondDelayed = verifyForm(practicedAgain, 'delayed', dueAgain, delayed[1]);
+    assert.equal(secondDelayed.failed.mastered, false);
+    assert.equal(secondDelayed.passed.mastered, true);
+    assert.equal(new Set(secondDelayed.passed.runs.flatMap(run => run.items.map(item => item.id))).size, 30);
+  });
+}
+
 function existingContent() {
   const items = [];
   const examples = [];
