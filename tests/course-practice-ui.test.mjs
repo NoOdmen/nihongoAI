@@ -65,6 +65,9 @@ const secondVolumePractice = [
   ['nominalization', 'n4-actions-as-topics', 'practice-n4-minna-38-reading'],
   ['causes', 'n4-causes-and-reactions', 'practice-n4-minna-39-reading'],
   ['inquiries', 'n4-indirect-questions-and-trials', 'practice-n4-minna-40-reading'],
+  ['courtesies', 'n4-polite-gifts-and-help', 'practice-n4-minna-41-reading'],
+  ['purposes', 'n4-purpose-and-use', 'practice-n4-minna-42-reading'],
+  ['appearances', 'n4-appearances-and-returns', 'practice-n4-minna-43-reading'],
 ].map(([page, topicId, blockId]) => [{ ...requests, topicId, blockId }, page]);
 const newerPractice = [...firstVolumePractice, ...secondVolumePractice];
 const practiceCases = [...beginnerPractice, [wishes, 'wishes'], [requests, 'requests'], ...newerPractice];
@@ -77,7 +80,7 @@ const run = {
 const assigned = { ...run, step: '67d550c0-f31e-4af1-97b8-8d01c437d3c4', cost: 2, item: 0 };
 const escape = value => String(value).replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;');
 
-test('Поддержанные фазы практики 1–40 сохраняют назначенный блок курса', () => {
+test('Поддержанные фазы практики 1–43 сохраняют назначенный блок курса', () => {
   for (const [step, page] of practiceCases) {
     for (const [phase, action, label] of [
       ['intro', 'start', 'Открыть углублённую практику'], ['question', 'resume', 'Продолжить практику по теме'],
@@ -198,7 +201,7 @@ test('Общий экран восстанавливает только пров
 
 for (const group of [beginnerPractice.slice(-3), firstVolumePractice.slice(-5, -2), firstVolumePractice.slice(-3),
   secondVolumePractice.slice(0, 3), secondVolumePractice.slice(3, 6), secondVolumePractice.slice(6, 9),
-  secondVolumePractice.slice(9, 12), secondVolumePractice.slice(12)]) {
+  secondVolumePractice.slice(9, 12), secondVolumePractice.slice(12, 15), secondVolumePractice.slice(15)]) {
   test('Главная и Сегодня учитывают основной переход · ' + group[1][1], () => {
     const choices = [];
     const [[first, firstPage], [active, activePage], [last, lastPage]] = group;
@@ -398,7 +401,7 @@ test('Один экран открывает правильный API и скр�
       version: page + '-v1', profileId: 'fixture', attemptContext: 'attempt', revision: 3,
       title: 'Практика', description: 'Самостоятельное задание', step: 'question',
       question: { id: 'check-1', section: ['objects', 'travel', 'adjectives', 'quantity', 'sequence', 'experience', 'modifiers', 'conditions',
-        'potential', 'arrangements', 'messages', 'efforts', 'causes'].includes(page)
+        'potential', 'arrangements', 'messages', 'efforts', 'causes', 'purposes'].includes(page)
         ? 'delayed' : 'final',
         kind: 'input', prompt: 'Условие' },
       actions: ['answer', 'help', 'easy', 'skip'], help: { text: 'Учебная подсказка' },

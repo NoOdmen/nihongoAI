@@ -136,7 +136,7 @@ test('Примеры в карточках и библиотеке не повт
   const notes = JSON.parse(readFileSync(join(dir, 'library-grammar.json'), 'utf8')).notes;
   const visible = new Set([...notes.map(note => note.example.ja), ...lessonCards.map(card => card.example)]
     .flatMap(text => [text, ...text.split(/[。！？\n]/u)]).map(normalize).filter(Boolean));
-  assert.equal(lessonWords.size, 40);
+  assert.equal(lessonWords.size, 43);
   for (const [topicId, cards] of lessonWords) {
     assert.equal(cards.length, topicId === 'n5-wishes-and-purpose' ? 12 : 15, topicId);
   }
@@ -146,7 +146,7 @@ test('Примеры в карточках и библиотеке не повт
       .filter(item => ['final', 'delayed'].includes(item.section)),
     ...Array.from(lessonWords.keys(), topic => context.recoveryTransfers.byTopic.get(topic).exercise),
   ];
-  assert.equal(checks.length, 2050);
+  assert.equal(checks.length, 2203);
   for (const item of checks) {
     for (const text of [item.ja, item.prompt, item.audio?.transcript, ...item.answers].filter(Boolean)) {
       for (const piece of [text, ...text.split(/[。！？\n]/u)]) {

@@ -751,6 +751,48 @@
       ]
     },
     {
+      "id": "n4-polite-gifts-and-help",
+      "level": "N4",
+      "title": "Подарки, помощь и вежливые просьбы",
+      "lessonId": null,
+      "prerequisites": ["n4-favors-and-gifts", "n4-explanations-and-help"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
+      "id": "n4-purpose-and-use",
+      "level": "N4",
+      "title": "Цель, назначение и затраты",
+      "lessonId": null,
+      "prerequisites": ["n4-goals-and-efforts", "n4-actions-as-topics", "n5-quantity-duration-frequency"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
+      "id": "n4-appearances-and-returns",
+      "level": "N4",
+      "title": "Прогноз, впечатление и короткая отлучка",
+      "lessonId": null,
+      "prerequisites": ["n4-advice-and-probability", "n4-sequences-and-descriptions", "n5-travel-and-companions"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
       "id": "n3-cause-and-result",
       "level": "N3",
       "title": "Связки причины и результата",
