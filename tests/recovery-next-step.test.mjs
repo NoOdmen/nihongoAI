@@ -190,6 +190,8 @@ test('resumes the freshest eligible check before suggesting practice and preserv
     kind: 'recovery-check', action: 'resume', skillId: 'listening', topicId: 'second', level: 'N4', title: 'Покупки',
   });
   assert.deepEqual(action(run(true)), { kind: 'recovery-check', action: 'resume', skillId: 'speaking', title: 'Речь' });
+  snapshots.get('listening').view.purpose = 'voice-delayed';
+  assert.equal(action(run(false)).purpose, 'voice-delayed');
   snapshots.get('listening').view.step = 'complete';
   assert.deepEqual(action(run(false)), { kind: 'recovery-check', action: 'resume', skillId: 'grammar', title: 'Грамматика' });
 });

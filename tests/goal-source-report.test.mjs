@@ -239,8 +239,14 @@ test('Minna I/2 13 отражает все шесть заявленных на�
     ['vocabulary', 1, 4, 0, 'available'],
     ['reading', 1, 4, 0, 'available'],
     ['writing', 1, 4, 1, 'available'],
-    ['listening', 1, 4, 0, 'available'],
-    ['speaking', 1, 4, 0, 'available'],
+    ['listening', 1, 8, 0, 'available'],
+    ['speaking', 1, 8, 0, 'available'],
+  ]);
+  const [requests] = report.minnaSequence.find(item => item.volume === 'I' && item.lesson === 14).introducedTopics;
+  const media = requests.skills.filter(({ id }) => ['listening', 'speaking'].includes(id));
+  assert.deepEqual(media.map(({ id, learningBlocks, independentProbes, delayedChecks }) =>
+    [id, learningBlocks, independentProbes, delayedChecks]), [
+    ['listening', 1, 8, 0], ['speaking', 1, 8, 0],
   ]);
   const mapped = goal(wishes.id);
   assert.equal(mapped.scope, 'minna');
@@ -327,7 +333,7 @@ test('CLI выводит репозиторные координаты без т
   assert.match(markdown, /Перенос — 72 ч · письмо/u);
   assert.match(markdown, /доступность внешних страниц/u);
   assert.equal((markdown.match(/^\| (?:I|II)-\d+ \|/gmu) ?? []).length, 50);
-  assert.match(markdown, /\| I-13 .*6\/6 навыков.*Аудирование — 1 \/ 4 \/ недоступно.*Говорение — 1 \/ 4 \/ недоступно/u);
+  assert.match(markdown, /\| I-13 .*6\/6 навыков.*Аудирование — 1 \/ 8 \/ недоступно.*Говорение — 1 \/ 8 \/ недоступно/u);
   assert.match(markdown, /\| I-25 .*Первый ввод темы \| .*n4-conditional-plans.* \| — \| .*n3-conditions-and-assumptions/u);
   assert.match(markdown, /\| II-26 .*Первый ввод темы \| .*n4-explanations-and-help.* \| — \| .*n3-study-and-work-registers/u);
   assert.match(markdown, /\| II-29 .*Первый ввод темы \| .*n4-resulting-states-and-mishaps.* \| — \| — \|/u);

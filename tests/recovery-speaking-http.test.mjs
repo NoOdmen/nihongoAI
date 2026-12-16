@@ -139,13 +139,17 @@ test('Длительность реплик N5 отделена от други�
   assert.equal(topics.length, 17);
   assert.ok(topics.every(topic => practice.byTopicSkill.has(recoveryPracticeKey(topic.id, 'speaking'))));
   const questions = [...current.questions.values()].filter(question => question.level === 'N5' && question.spoken);
-  assert.equal(questions.length, 68);
+  assert.equal(questions.length, 72);
+  assert.deepEqual(questions.filter(question => question.independentOnly).map(({ id }) => id),
+    ['01', '02', '03', '04'].map(position => 'speak-minna-13-late-' + position));
   const voice = { NIHONGO_VOICE_FFMPEG: process.execPath, NIHONGO_VOICE_WHISPER: process.execPath, NIHONGO_VOICE_MODEL: process.execPath };
   const planPath = 'n5-workload?timeZone=UTC';
   let server;
   try {
     server = await launch(root, profile, '0', undefined, voice);
     const opening = await api(server, planPath);
+    const wishes = opening.topics.find(topic => topic.id === 'n5-wishes-and-purpose');
+    assert.equal(wishes.skills.find(skill => skill.id === 'speaking').freshProbes, 4);
     assert.deepEqual(opening.workload.speakingChecks, { count: 34, samples: 0, days: 0, estimate: null });
     assert.equal(opening.workload.unavailableSpeakingChecks, 0);
     await server.stop();
