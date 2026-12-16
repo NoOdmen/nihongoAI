@@ -164,9 +164,11 @@ test('Верная вторая проба Minna 14 сохраняет перв�
   const blocked = await api(practicePath(requestRepairId), undefined, 409);
   assert.equal(blocked.code, 'recovery_active');
   assert.equal(blocked.block, undefined);
-  assert.equal((await api(practicePath(baseId))).repairPractice, undefined);
+  const blockedBase = await api(practicePath(baseId), undefined, 409);
+  assert.equal(blockedBase.code, 'recovery_active');
+  assert.equal(blockedBase.block, undefined);
   const activeWorkload = await workload();
-  assert.notEqual(activeWorkload.practice?.id, requestRepairId);
+  assert.equal(activeWorkload.practice, null);
   assert.equal(activeWorkload.activeCheck, true);
   view = await act(view, 'advance');
   assert.equal(view.question.prompt, authored.questions[1].prompt);
@@ -233,10 +235,19 @@ test('Две ошибки Minna 14 требуют двух отработок, �
   assert.equal((await workload()).status, 'recheck');
   assert.equal((await recommendation()).reason, 'further-check');
 
+  const baseBeforeCheck = await api(practicePath(baseId));
+  const baseCommand = practice(baseBeforeCheck, '聞いています');
+  const baseReceipt = await api('recovery-practice', baseCommand);
   let fresh = await start();
   assert.equal(fresh.question.prompt, authored.questions[2].prompt);
   const duringCheck = await api('progress/export');
   assert.equal((await api(practicePath(offerId), undefined, 409)).code, 'recovery_active');
+  assert.equal((await api(practicePath(baseId), undefined, 409)).code, 'recovery_active');
+  const baseReplay = await api('recovery-practice', baseCommand, 409);
+  assert.equal(baseReplay.code, 'practice_already_saved');
+  assert.equal(baseReplay.block, undefined);
+  const freshBase = { ...baseCommand, requestId: randomUUID(), attemptRevision: baseReceipt.attemptRevision };
+  assert.equal((await api('recovery-practice', freshBase, 409)).code, 'recovery_active');
   const replay = await api('recovery-practice', offerCommand, 409);
   assert.equal(replay.code, 'practice_already_saved');
   assert.equal(replay.block, undefined);
@@ -248,13 +259,19 @@ test('Две ошибки Minna 14 требуют двух отработок, �
 
   fresh = await submit(fresh, '作りましょうか');
   assert.equal(fresh.feedback.status, 'incorrect');
+  assert.equal((await api(practicePath(baseId), undefined, 409)).code, 'recovery_active');
+  assert.equal((await workload()).practice, null);
   fresh = await act(fresh, 'advance');
   assert.equal(fresh.question.prompt, authored.questions[3].prompt);
+  assert.equal((await api(practicePath(baseId), undefined, 409)).code, 'recovery_active');
   fresh = await submit(fresh, authored.questions[3].answers[0]);
   assert.equal(fresh.feedback.status, 'correct');
   await act(fresh, 'advance');
   await expectPractice(baseId);
   const base = await api(practicePath(baseId));
+  const previous = await api('recovery-practice', baseCommand);
+  assert.equal(previous.feedback.status, 'correct');
+  assert.equal(previous.recheck, undefined);
   const saved = await api('recovery-practice', practice(base, '聞いています'));
   assert.equal(saved.feedback.status, 'correct');
   assert.equal(saved.recheck.remaining, 0);

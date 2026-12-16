@@ -2692,7 +2692,8 @@ async function localRecoveryPractice(request) {
   const block = variant?.block ?? recoveryPractice.blocks.get(blockId);
   if (!block) throw new RequestError(404, 'Такого блока нет в программе.');
   const lastAttempt = item => store.latest(item.id, item.version);
-  const repair = variant?.repair ? currentRecoveryRepair(variant.base) : undefined;
+  const repairBase = variant?.base ?? block;
+  const repair = currentRecoveryRepair(repairBase);
   const repairConflict = saved => saved
     ? new RequestError(409, 'Ответ уже сохранён. Завершите проверку, чтобы вернуться к разбору.', 'practice_already_saved')
     : new RequestError(409, 'Завершите самостоятельную проверку, чтобы открыть отработку.', 'recovery_active');
@@ -2748,7 +2749,7 @@ async function localRecoveryPractice(request) {
   }
   return progress.readSnapshot(() => {
     if (profileId !== progress.profileId()) throw new RequestError(409, 'Открыт другой локальный профиль.');
-    if (variant?.repair && currentRecoveryRepair(variant.base)?.active) throw repairConflict(receipt);
+    if (currentRecoveryRepair(repairBase)?.active) throw repairConflict(receipt);
     return recoveryPracticeSnapshot(block, variant, profileId, context, receipt);
   });
 }
