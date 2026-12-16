@@ -152,7 +152,7 @@ async function start(page, scope, title) {
   await layout(page, control, 320);
   const { view, sent } = await act(page, scope, 'start', control);
   assert.deepEqual([sent.topicId, sent.level, sent.skillId], [scope.topicId, scope.level, 'listening']);
-  assert.equal(view.version, 'recovery-v46');
+  assert.equal(view.version, 'recovery-v47');
   if (scope.firstId) assert.equal(view.question.id, scope.firstId);
   return view;
 }
@@ -211,7 +211,7 @@ async function assertFeedback(page, key) {
 
 async function checkLessonRecordings(page) {
   const clips = [];
-  for (const lesson of [23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49]) {
+  for (const lesson of [23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50]) {
     const file = 'recovery-n4-minna-' + lesson + '-listening.json';
     const { questions, blocks } = JSON.parse(await readFile(join(root, 'knowledge', file), 'utf8'));
     const items = [...questions, ...blocks.map(block => block.exercise)];
@@ -243,7 +243,7 @@ async function checkLessonRecordings(page) {
     // The browser trims the MP3 encoder's padding.
     assert.ok(Math.abs(result.durationMs - clip.durationMs) < 150, clip.file);
   }
-  console.log('Minna 23–49, Chrome декодировал 135 записей с проверкой длительности и SHA-256.');
+  console.log('Minna 23–50, Chrome декодировал 140 записей с проверкой длительности и SHA-256.');
 }
 
 async function finishFirstRun(page, scope, answered) {
@@ -300,7 +300,7 @@ async function failAudioAndOpenReading(page, scope, view, reading) {
 try {
   if (!shared) execFileSync(process.execPath, [join(root, 'scripts', 'build.mjs'), build], { stdio: 'inherit' });
   const { recoveryBank, recoveryPractice } = loadLearningContent(build);
-  assert.equal(recoveryBank.version, 'recovery-v46', 'Сценарий приёмки активного банка Minna v46');
+  assert.equal(recoveryBank.version, 'recovery-v47', 'Сценарий приёмки активного банка Minna v47');
   const n5Topic = recoveryBank.topics.get(n5.topicId);
   const n4Topic = recoveryBank.topics.get(n4.topicId);
   const reading = recoveryPractice.byTopicSkill.get(recoveryPracticeKey(n4.topicId, 'reading'));

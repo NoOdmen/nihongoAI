@@ -17965,7 +17965,7 @@
         {
           "version": "lesson-recordings-v1",
           "locator": "knowledge/lesson-recordings.json",
-          "sha256": "356825f6d2f76e1c2eef09a067e2532663dbfd4b45168c5a96d44d1523c9b516",
+          "sha256": "9fed6d617aee4372988f27703db8a17776f0d87091fb2018217f38325f0e8414",
           "rights": {
             "status": "approved",
             "evidence": "Авторские задания NihongoAI. Озвучка VOICEVOX Nemo 0.26.0, стиль 10005, для прослушивания с указанием авторства. https://voicevox.hiroshiba.jp/nemo/term/",
@@ -17986,7 +17986,7 @@
                     "kind": "json-pointer",
                     "pointer": "/recordings"
                   },
-                  "sha256": "133967a1d28802e9112659f5076dcceda087093b2dde47e91faf57ab0a8c4ce7"
+                  "sha256": "78ba5d7350cb936d4fe850ec33ad4ee1d347d6bcc08f29e016e2fc8195150063"
                 }
               ]
             }
@@ -97705,6 +97705,1849 @@
                     "pointer": "/lines"
                   },
                   "sha256": "1676c0fc87db5136ae52e1700ae952de11c68d34c610bf364d9299b5b3184a8a"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n4-minna-50-grammar",
+      "title": "Грамматика · Понимание вежливых сообщений о своих действиях",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n4-minna-50-grammar-v1",
+          "locator": "knowledge/recovery-n4-minna-50-grammar.json",
+          "sha256": "9841f114a285aa8a0164bb8fd7c6920f0acf238fb725bb475878132c90b81057",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "Грамматика · Понимание вежливых сообщений о своих действиях",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-n4-minna-50-grammar-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "25b29f93b5e6b9c747e035adfb4a1549e9345589183b6e628c2743f5cdbb0d92"
+                },
+                {
+                  "id": "recovery-n4-minna-50-grammar-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "b34253a1e3a8d4ae27ba5910485918f8c1f1ef3a91431f313f6093fcac9a69ec"
+                },
+                {
+                  "id": "recovery-n4-minna-50-grammar-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "3349f28250111c848268bd218ffd5f7edf0722d730fe74df9d9bdd50fba219b8"
+                },
+                {
+                  "id": "recovery-n4-minna-50-grammar-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "892682594a35f1cdfec7b99631bbc984ace24cb1f7b89fbc48c117ac0d8d2cc4"
+                },
+                {
+                  "id": "practice-n4-minna-50-grammar",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "e7786261048268ca720d22b8ab88e3a6a5a4450a13696555d14da4433319f9ba"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n4-minna-50-reading",
+      "title": "Чтение · Понимание вежливых сообщений о своих действиях",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n4-minna-50-reading-v1",
+          "locator": "knowledge/recovery-n4-minna-50-reading.json",
+          "sha256": "c5ca4b303bb41cd4f0e268ea409e82e939ce900815906d61e6f7bf075518bc6a",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "Чтение · Понимание вежливых сообщений о своих действиях",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-n4-minna-50-reading-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "16a077b5b2377ff80c897c4f4396d6dde85a567fb8c66d82bf70c414dc780d43"
+                },
+                {
+                  "id": "recovery-n4-minna-50-reading-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "2beb16138dc24684defcbb4db03b42d2e25760f1f0b18ebfa3d45003fe4d3b72"
+                },
+                {
+                  "id": "recovery-n4-minna-50-reading-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "43b770a38c50ebfce6c560f8ba1b19b7726b6d9f689b2646cc26050272ad4a96"
+                },
+                {
+                  "id": "recovery-n4-minna-50-reading-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "b5be39a2185676214847e86c51a102035ebe096118f1244dc064bcbff35d323a"
+                },
+                {
+                  "id": "practice-n4-minna-50-reading",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "0b79c2ff2e0fc1793e32b983f455c6ec09284cefb494469b59cb4256907fb8b4"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n4-minna-50-writing",
+      "title": "Письмо · Понимание вежливых сообщений о своих действиях",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n4-minna-50-writing-v1",
+          "locator": "knowledge/recovery-n4-minna-50-writing.json",
+          "sha256": "9523f2cfc0da1a102ac1ee61918645dba9ffa7dec2cbb1ec861a7110dd08f8d6",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "Письмо · Понимание вежливых сообщений о своих действиях",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-n4-minna-50-writing-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "bc33e8d334ca71cb3cc6512304ff0986f46196963b51f1fd320bcce728cc4577"
+                },
+                {
+                  "id": "recovery-n4-minna-50-writing-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "1c887b7763ad42e3069ec5535372d866b50214ca2da4be9117c8119fcd33e587"
+                },
+                {
+                  "id": "recovery-n4-minna-50-writing-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "6afbb2f36405639246982b5e2341aa94d7b7f5bd266a262ecbd420d1a31cf516"
+                },
+                {
+                  "id": "recovery-n4-minna-50-writing-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "74a3f65224095d670336392ce95657c2ca1ae6a9d2fbc3050fb937bd9ab8538f"
+                },
+                {
+                  "id": "practice-n4-minna-50-writing",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "64989fbb8b1744c1d5121e41f6422bc525ee0dfe47b7ff88c8b658d41606b3e2"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n4-minna-50-listening",
+      "title": "Аудирование · Понимание вежливых сообщений о своих действиях",
+      "owner": "Проект NihongoAI, синтез VOICEVOX Nemo",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n4-minna-50-listening-v1",
+          "locator": "knowledge/recovery-n4-minna-50-listening.json",
+          "sha256": "98046c89c017502ba1ab95b33958d6e3e5a5228a2326bb6af756f7523af2a24c",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские задания NihongoAI. Озвучка VOICEVOX Nemo 0.26.0, стиль 10005, для прослушивания с указанием авторства. https://voicevox.hiroshiba.jp/nemo/term/",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "Аудирование · Понимание вежливых сообщений о своих действиях",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "listen-minna-50-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "390dc9067268f06131947a4762c915ccfaba69cc6b7239bcf246a7cef607c8d6"
+                },
+                {
+                  "id": "listen-minna-50-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "6bc0702d4b02ef78e2ccf9c9cb4f5906814d53e5f5a626c31a6b4a0f897d8477"
+                },
+                {
+                  "id": "listen-minna-50-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "1912046d97cbbda6516bf184f5c5cc35faf8e8199140d13fa61db633f63ef20f"
+                },
+                {
+                  "id": "listen-minna-50-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "42fc4cad2c5159ff9daaa3d8c267d5924ce6b78383fcaf39cd041368c2221267"
+                },
+                {
+                  "id": "practice-n4-minna-50-listening",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "d6476025406d2f2ea9e123b8774c43f0e9858f4c8772e1e77f8646acc6a05429"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n4-minna-50-speaking",
+      "title": "Говорение · Понимание вежливых сообщений о своих действиях",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n4-minna-50-speaking-v1",
+          "locator": "knowledge/recovery-n4-minna-50-speaking.json",
+          "sha256": "aadd22fd299a37af1cb12ef1c2ca9587115d73588f5e914fe33524e6265e6dbc",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "Говорение · Понимание вежливых сообщений о своих действиях",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "speak-minna-50-bike-parking",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/0"
+                  },
+                  "sha256": "63d12290a23e6878f306aef92bc5bb68c002ac8aa0a172ff0332d6997bfb22e8"
+                },
+                {
+                  "id": "speak-minna-50-soundproof-room",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/1"
+                  },
+                  "sha256": "754ee8e1eb86d253cb698dac1f7a965f33b137867be661c8d572208b47399a23"
+                },
+                {
+                  "id": "speak-minna-50-indoor-court",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/2"
+                  },
+                  "sha256": "d3d5dbe9d76dbcb28942103198d1818356eb7760b294958b26120aea0391adb0"
+                },
+                {
+                  "id": "speak-minna-50-city-records",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/questions/3"
+                  },
+                  "sha256": "4927bcedb4f5b057e2fab32cdbdad38bc89039643fb3d4a2b10e0f593cc4b57d"
+                },
+                {
+                  "id": "practice-n4-minna-50-speaking",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/blocks/0"
+                  },
+                  "sha256": "8431e164129715367f4c833bdd3167b7e8e1847a7d23c110aa5f9b3c8b7985e0"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-recovery-n4-minna-50-transfer",
+      "title": "Отложенное письмо · Понимание вежливых сообщений о своих действиях",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "recovery-n4-minna-50-transfer-v1",
+          "locator": "knowledge/recovery-n4-minna-50-transfer.json",
+          "sha256": "b2bfebf0f857d5c31703b3b531d22e4e2edebc4d18307a569e1d73cafab131ca",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "Отложенное письмо · Понимание вежливых сообщений о своих действиях",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "recovery-transfer-n4-minna-50",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/units/0/exercise"
+                  },
+                  "sha256": "2886170e1be25e8d75298df4ae5758b53070c503bf5c6f44e2fe7d8e52d7b5ca"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-lesson-readings-50-grammar",
+      "title": "Чтения примеров II/2 50 · Грамматика",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "lesson-readings-50-grammar-v1",
+          "locator": "knowledge/lesson-readings-50-grammar.json",
+          "sha256": "e798b488101d8810f1d05035dc6219b9f8a1dba384062d2800f2ff899727e5e1",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": false,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "pronunciation",
+              "title": "Чтения примеров II/2 50 · Грамматика",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "lines",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/lines"
+                  },
+                  "sha256": "80a4a80026747f9e3692d866af05670d20d7e17032eef2f6fbb1c87b2b7974f7"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-lesson-readings-50-reading",
+      "title": "Чтения примеров II/2 50 · Чтение",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "lesson-readings-50-reading-v1",
+          "locator": "knowledge/lesson-readings-50-reading.json",
+          "sha256": "b4efde5640aaa6f2c942c1a7564f04d6a81666caf29e41323a6de0b3347a4398",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": false,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "pronunciation",
+              "title": "Чтения примеров II/2 50 · Чтение",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "lines",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/lines"
+                  },
+                  "sha256": "3eb46b2ecebdc9dcc741f5c322682b788eaa9baad73dbbe17d59c3e7f982c29c"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-lesson-readings-50-writing",
+      "title": "Чтения примеров II/2 50 · Письмо",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "lesson-readings-50-writing-v1",
+          "locator": "knowledge/lesson-readings-50-writing.json",
+          "sha256": "87fb878bd837b47270a3053001b6e5258542dc4bc179af9ad3030d79014c27af",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": false,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "pronunciation",
+              "title": "Чтения примеров II/2 50 · Письмо",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "lines",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/lines"
+                  },
+                  "sha256": "4f3659c6e89ea209f7f4d8fa29d18474cba6bb233ded1d30c219c1c047b66086"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-lesson-readings-50-listening",
+      "title": "Чтения примеров II/2 50 · Аудирование",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "lesson-readings-50-listening-v1",
+          "locator": "knowledge/lesson-readings-50-listening.json",
+          "sha256": "64d7ec2ecaed4034a18aee4491bc8b06fae8f90507155b08981e29dfe4de5957",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": false,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "pronunciation",
+              "title": "Чтения примеров II/2 50 · Аудирование",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "lines",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/lines"
+                  },
+                  "sha256": "b07bbf7e59f82fea1c05930a1732a46b26156d643e81d7b5282775a01964daca"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-lesson-readings-50-speaking",
+      "title": "Чтения примеров II/2 50 · Говорение",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "lesson-readings-50-speaking-v1",
+          "locator": "knowledge/lesson-readings-50-speaking.json",
+          "sha256": "646743d3bf7df1feaf97367f8751b1b1e6fbfc54e5939b1c6495a1a760aa2ce9",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": false,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "pronunciation",
+              "title": "Чтения примеров II/2 50 · Говорение",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "lines",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/lines"
+                  },
+                  "sha256": "bd9b26b70c0c99a314313d32e661078ef39d42e033f764469b607b6eeb8374ab"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-minna-50-words",
+      "title": "Слова и кандзи II/2 50 · Понимание вежливых сообщений о своих действиях",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "minna-50-words-v1",
+          "locator": "knowledge/minna-50-words.json",
+          "sha256": "e0031da79a7717943d2056c55705c6055f6612d1c48f65265d9f9830af704ed9",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": false,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "pronunciation",
+              "title": "Слова и кандзи II/2 50 · Понимание вежливых сообщений о своих действиях",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "cards",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/cards"
+                  },
+                  "sha256": "27e1bccae98150aaeeb3034485070f18aa1401bf205a367b7dcafd1b6c4b9bd6"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-humility-start",
+      "title": "II/2 50 · Введение, грамматика и лексика",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "humility-start-v1",
+          "locator": "knowledge/humility-start.json",
+          "sha256": "10b6af87871a2d9d06b5f8e91415c5dee1c3c635d36868b03949e5356a5fe6e1",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "II/2 50 · Введение, грамматика и лексика · N4",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "humility-intro-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/0"
+                  },
+                  "sha256": "7e39d77af8063963d11635c084f204273fb7743fbb7e0ef47f7b08b0642a5497"
+                },
+                {
+                  "id": "humility-intro-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/1"
+                  },
+                  "sha256": "12e90844a91fd10596278eae049d86013cf192c3c25e20f17a91ec44b9d7dadd"
+                },
+                {
+                  "id": "humility-intro-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/2"
+                  },
+                  "sha256": "1b429a4f7dff4771d55a693ef6b10facd423ae8be36914a0c98e69f880388448"
+                },
+                {
+                  "id": "humility-intro-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/3"
+                  },
+                  "sha256": "a8957f66cbfed5b5a766278d8344448cedb2e6f1a1203c0821a6fddd4082c203"
+                },
+                {
+                  "id": "humility-intro-05",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/4"
+                  },
+                  "sha256": "3c5ac50b486aeff74f30380c7b404a13b53f3baa4892a2be7f52e2540c428ef3"
+                },
+                {
+                  "id": "humility-intro-06",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/5"
+                  },
+                  "sha256": "6886f8057ca71ec3f4d6f92b359d06b252639c7d31e64d72c58f708f2ce6d920"
+                },
+                {
+                  "id": "humility-grammar-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/6"
+                  },
+                  "sha256": "22149241dd660270e5555c63d4b6a24f6dac215f426c9ee18efb7231c1c30388"
+                },
+                {
+                  "id": "humility-grammar-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/7"
+                  },
+                  "sha256": "d4d7d151ac5a343610c00c42a18ee0882b39770c4161a83372cbd264ed1cf885"
+                },
+                {
+                  "id": "humility-grammar-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/8"
+                  },
+                  "sha256": "84cd091cff8643870e1ef05b76bf4cb30b0f78a967194158c05bb87b79cb26bf"
+                },
+                {
+                  "id": "humility-grammar-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/9"
+                  },
+                  "sha256": "ca445c39e92092dd97e09a57825bf64c924e0b66e0e6dd56cda11424ec62b7f0"
+                },
+                {
+                  "id": "humility-grammar-05",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/10"
+                  },
+                  "sha256": "da1424e7346b6eda2472c6928880b54d4bacf30e9a2e9a9e398d518b950df6ae"
+                },
+                {
+                  "id": "humility-grammar-06",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/11"
+                  },
+                  "sha256": "a891945816e492161102eb588c3f9f2335fe94f68b36db2d8e7579b62550f890"
+                },
+                {
+                  "id": "humility-grammar-07",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/12"
+                  },
+                  "sha256": "fce0af8d852fdfa8952225593fa9f9b9f516fa4826a45189eefe00e77e38d902"
+                },
+                {
+                  "id": "humility-grammar-08",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/13"
+                  },
+                  "sha256": "63a4df4777509b4d3b8ad142ac5d388ad9d9baed9e2114aef29da393298ed371"
+                },
+                {
+                  "id": "humility-grammar-09",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/14"
+                  },
+                  "sha256": "d315601ad8ea41222c3fca5bcd062a7aa342cc385e85590833c827bfbf060c6b"
+                },
+                {
+                  "id": "humility-grammar-10",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/15"
+                  },
+                  "sha256": "b83ef2d3039a6fe7f5e395bb49580fb022610b03536bcb2339be8ed4e00bd777"
+                },
+                {
+                  "id": "humility-grammar-11",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/16"
+                  },
+                  "sha256": "ff96c96ef67708b87f276ae1d610c99787cfaa48eb37e2510875f370f81ec09e"
+                },
+                {
+                  "id": "humility-grammar-12",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/17"
+                  },
+                  "sha256": "92868ea1141f3f72f214a3f3adaa65c2a6b957e88b0dfa542e247e73269defc0"
+                },
+                {
+                  "id": "humility-grammar-13",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/18"
+                  },
+                  "sha256": "8e322a6d3b0eb64b4a04721b5d150cec2a5ebe1b66bfe3a74f1e9a2d82aadb8c"
+                },
+                {
+                  "id": "humility-grammar-14",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/19"
+                  },
+                  "sha256": "1fe7a5f4282e45ff8f5529e47341684ce50c883a27df0ae62407d4ac26e7d7b5"
+                },
+                {
+                  "id": "humility-grammar-15",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/20"
+                  },
+                  "sha256": "e2151897a76b7cd4401a53fc1a376f27ab8abe9f23bdea8f55a231bbe70c3145"
+                },
+                {
+                  "id": "humility-grammar-16",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/21"
+                  },
+                  "sha256": "051aa2e900eaf1da8767c8f1c8e0e1bd046a36cb3c01ded23fa6dd7122888553"
+                },
+                {
+                  "id": "humility-grammar-17",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/22"
+                  },
+                  "sha256": "83d055dd0fa527e93e13b5ba7360e0e46dd6c4472a4efbfc8903b749f5d70b16"
+                },
+                {
+                  "id": "humility-grammar-18",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/23"
+                  },
+                  "sha256": "6f45efe508d5148c03dafeee8c83fdb642653d494f66cdd6b2a2973b622e2f21"
+                },
+                {
+                  "id": "humility-vocabulary-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/24"
+                  },
+                  "sha256": "3d17b70ffcfad7fee1d4d39816854d3e85c244bcd997dd30a94b7c29f4515388"
+                },
+                {
+                  "id": "humility-vocabulary-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/25"
+                  },
+                  "sha256": "04d22569e67cc3b36c6c2d49dc495432a3c3017d6337ee7fb692beeb14343a2b"
+                },
+                {
+                  "id": "humility-vocabulary-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/26"
+                  },
+                  "sha256": "9a0b8c56bd815643bdad28a45ce55dd236b620423326a0318b16384a0b236c73"
+                },
+                {
+                  "id": "humility-vocabulary-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/27"
+                  },
+                  "sha256": "56033e083e6656ecac215ed861ee620584a11ee609191bd8ef086134df5d4fce"
+                },
+                {
+                  "id": "humility-vocabulary-05",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/28"
+                  },
+                  "sha256": "fca54936c3eb7b027766996cfb764435d217b27234365c578423ad9fb78e3c38"
+                },
+                {
+                  "id": "humility-vocabulary-06",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/29"
+                  },
+                  "sha256": "435089fcdb6939acd35629e5017bc5f860078d5beb00e9c994d3605fab630881"
+                },
+                {
+                  "id": "humility-vocabulary-07",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/30"
+                  },
+                  "sha256": "b084de6be0169635d099ae839caaaf4ada1249c88eaf56887d15c2bda00578bf"
+                },
+                {
+                  "id": "humility-vocabulary-08",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/31"
+                  },
+                  "sha256": "0188573dac79d16a8dabbde30b27a7c508afd4eb3da62cd7ae9a85c1b71b4150"
+                },
+                {
+                  "id": "humility-vocabulary-09",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/32"
+                  },
+                  "sha256": "f7e9e4720ca00deeebeacf65d94537778caf8d354017e00a16cb94be74532352"
+                },
+                {
+                  "id": "humility-vocabulary-10",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/33"
+                  },
+                  "sha256": "e46f56b738ad5fc6f5931396523419c7fa21adacf4c4ed350314833811b27446"
+                },
+                {
+                  "id": "humility-vocabulary-11",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/34"
+                  },
+                  "sha256": "b0d7a430cf12a07d2e10f86e127d8633643e2e0a80604478a9b5e38ed56705fc"
+                },
+                {
+                  "id": "humility-vocabulary-12",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/35"
+                  },
+                  "sha256": "e77e1159ea74577265e40c24d061638351ff50c0b6393110b15de5498a08820f"
+                },
+                {
+                  "id": "humility-vocabulary-13",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/36"
+                  },
+                  "sha256": "696625d5a1411b0733b3c5aeece935152000c3baabd71a195f3d8e75ec4a946c"
+                },
+                {
+                  "id": "humility-vocabulary-14",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/37"
+                  },
+                  "sha256": "ef03d488d0f16406a114825f964ac0e75ecbe13462aa61896577f0f90b9b3eb9"
+                },
+                {
+                  "id": "humility-vocabulary-15",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/38"
+                  },
+                  "sha256": "26d6faa47931657169f896463735e2e07ea62e04e2467759d6fb5ab9758c9287"
+                },
+                {
+                  "id": "humility-vocabulary-16",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/39"
+                  },
+                  "sha256": "b098a58623afebe8545433f6db7822ded63560f07d169a83969959de387338e6"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-humility-core",
+      "title": "II/2 50 · Перевод, составление фраз и чтение",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "humility-core-v1",
+          "locator": "knowledge/humility-core.json",
+          "sha256": "5f6efa0c991a59f0688e57f595937d965de9d4866632a7203792ed30525667a9",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "II/2 50 · Перевод, составление фраз и чтение · N4",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "humility-translation-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/0"
+                  },
+                  "sha256": "6395770d540af03bd4729e6fdf6c17c6d5d8872de63265531fcc2cfdedc204d7"
+                },
+                {
+                  "id": "humility-translation-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/1"
+                  },
+                  "sha256": "55696f86f76bdbcf8a80fc83a4cfe602f5359954a8066dc6718a90948be2d24f"
+                },
+                {
+                  "id": "humility-translation-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/2"
+                  },
+                  "sha256": "78b1fcf728a53aa17072b4edfcb3f8478e3f2b1211bf94a3a5d22ad3bc560408"
+                },
+                {
+                  "id": "humility-translation-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/3"
+                  },
+                  "sha256": "7bf882b062814aefbb5a6c42041bc10973c643ac3ce25f4cba4bad705478fe7b"
+                },
+                {
+                  "id": "humility-translation-05",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/4"
+                  },
+                  "sha256": "d64904ec99e597a7fb2db3d5a313af9aff1b921a32ac32401229c41eaf826522"
+                },
+                {
+                  "id": "humility-translation-06",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/5"
+                  },
+                  "sha256": "9249e84bb6d47a02a82f23687993a6d2031b6c05c77a412e2bf96699ec8a5ff6"
+                },
+                {
+                  "id": "humility-translation-07",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/6"
+                  },
+                  "sha256": "7260b1ba31fbec9373f82a2b03ee3674302bbc8737278717d27c47a556d390c9"
+                },
+                {
+                  "id": "humility-translation-08",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/7"
+                  },
+                  "sha256": "ff1ed17b0d9d2ff4d5c68ac069f537a5fc667d35fb0dcbaea83d3795bd34eaa7"
+                },
+                {
+                  "id": "humility-translation-09",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/8"
+                  },
+                  "sha256": "9e49e26e190ca9a270da9799b60b7896e2817e9404983736c15a706ba33037c6"
+                },
+                {
+                  "id": "humility-translation-10",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/9"
+                  },
+                  "sha256": "69a89e19e0e1a2d6e795db61ea9239f86d29f04d1bd332f022ba43c13256f89b"
+                },
+                {
+                  "id": "humility-translation-11",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/10"
+                  },
+                  "sha256": "14e6a31e2843400060680cc269cdaee1322ddfce7fd09bc0239684c20f5cd33f"
+                },
+                {
+                  "id": "humility-translation-12",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/11"
+                  },
+                  "sha256": "543090d63f8c120cdc43236c6b0efaf1e5b34ab43cfed97e9f90e5a8915b2c40"
+                },
+                {
+                  "id": "humility-composition-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/12"
+                  },
+                  "sha256": "62bb3b4788c5fb361eaad778385d7752afda811312f50ff552a2f81b0aa729f9"
+                },
+                {
+                  "id": "humility-composition-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/13"
+                  },
+                  "sha256": "59c1d8f00de64db3a88944dad802c9fe9943a01d012325a6ead53f19c226b73a"
+                },
+                {
+                  "id": "humility-composition-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/14"
+                  },
+                  "sha256": "df22a638e786fa20ca6bc6483a9f271cf18060b46fe1a0b4e5f035f26f17e4ad"
+                },
+                {
+                  "id": "humility-composition-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/15"
+                  },
+                  "sha256": "6633b859973e3cab9461da7bbc33a3cec8fdfc8b0e7ae3e89a3aaadbfb2c5cf0"
+                },
+                {
+                  "id": "humility-composition-05",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/16"
+                  },
+                  "sha256": "11c5273b9c0589657e2d5fa91d15dfa45832ab33acbddd183b16f4935c743677"
+                },
+                {
+                  "id": "humility-composition-06",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/17"
+                  },
+                  "sha256": "80dcd52ed6cd41321b019c527b03d1a9aa8535ea3204eb5793f7916bcfb8ba1a"
+                },
+                {
+                  "id": "humility-composition-07",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/18"
+                  },
+                  "sha256": "e7fcad08640a69bf93aaa123f990700c678e3e0e01146c19ca924771e491fe53"
+                },
+                {
+                  "id": "humility-composition-08",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/19"
+                  },
+                  "sha256": "f011dfa18b0b972fd01a36a006943dda25fcf1c8d225af6da129d6e5eacb485c"
+                },
+                {
+                  "id": "humility-composition-09",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/20"
+                  },
+                  "sha256": "311aabe8b101bb7b2f2f95fb551b132b7c848e82043da9fa6afe1b10ebe9ccae"
+                },
+                {
+                  "id": "humility-composition-10",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/21"
+                  },
+                  "sha256": "b0f515966a608323fe18b0a6b6784fe2f91391626d1c30c997579219d230383b"
+                },
+                {
+                  "id": "humility-composition-11",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/22"
+                  },
+                  "sha256": "8a61194ec007f2163bd47d0cffc40acb870edd403ac1f6f605258ba3acfb315f"
+                },
+                {
+                  "id": "humility-composition-12",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/23"
+                  },
+                  "sha256": "49ff62bed8380887fa5a49feb6edeca36e7fc5b829d073ef5f8bec645fc4c9c3"
+                },
+                {
+                  "id": "humility-reading-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/24"
+                  },
+                  "sha256": "3744d4e216d077f4c5a136e5bb91b05fb381cfc6fa4c2dbcdcad44fcfe4a5aaf"
+                },
+                {
+                  "id": "humility-reading-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/25"
+                  },
+                  "sha256": "5028d90833fbd2006cd2938f3362b0c1a7c0532f96a39144918d705a8090bf97"
+                },
+                {
+                  "id": "humility-reading-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/26"
+                  },
+                  "sha256": "f7f6840b65a2ec2f9cab3fee4e55c9ac50d8c168d3f18f4d6c8e9e76bb39e0ba"
+                },
+                {
+                  "id": "humility-reading-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/27"
+                  },
+                  "sha256": "3bf993db6c1a20896e050bf66ad308ccd67839efa9e37b34e881234bf97d8f88"
+                },
+                {
+                  "id": "humility-reading-05",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/28"
+                  },
+                  "sha256": "b056d1d02f354f73e8674d22bf73f4d71361c2479a4bf36e28f15441616efb58"
+                },
+                {
+                  "id": "humility-reading-06",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/29"
+                  },
+                  "sha256": "d6510f51fd522a88a8bf4fb0929944a46c412b518b5bd92ff9b72541d5585043"
+                },
+                {
+                  "id": "humility-reading-07",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/30"
+                  },
+                  "sha256": "a85f5c4765178b0683c968653977e343e0534183005a0cb541ed16c5dc972e2b"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-humility-application",
+      "title": "II/2 50 · Аудирование и говорение",
+      "owner": "Проект NihongoAI, синтез VOICEVOX Nemo",
+      "format": "json",
+      "editions": [
+        {
+          "version": "humility-application-v1",
+          "locator": "knowledge/humility-application.json",
+          "sha256": "212ef61a989be870237322a589b0d98cfa02c3cc1e94750784fbb69abde893c6",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские задания NihongoAI. Озвучка VOICEVOX Nemo 0.26.0, стили 10005 и 10001, для прослушивания с указанием авторства. https://voicevox.hiroshiba.jp/nemo/term/",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "II/2 50 · Аудирование и говорение · N4",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "humility-listening-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/0"
+                  },
+                  "sha256": "663ab83bbdd664c619023bd38635a546af085d16401ebbcb53bb9743d93fe74f"
+                },
+                {
+                  "id": "humility-listening-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/1"
+                  },
+                  "sha256": "edf679649d7b88eed6f53d12e5c8ffdedff16c10e03d5989147490199f46b0a2"
+                },
+                {
+                  "id": "humility-listening-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/2"
+                  },
+                  "sha256": "351d368241a12d5f52909c91a40b18042f022231829e43a43010949c83804f14"
+                },
+                {
+                  "id": "humility-listening-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/3"
+                  },
+                  "sha256": "aae8b0fc269f3ed729053a222f44784a1d8f9d5693de8fc2f3d98f25498da2d6"
+                },
+                {
+                  "id": "humility-listening-05",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/4"
+                  },
+                  "sha256": "ab591252dbb6461ceba3ca404f7a7afaabe0b95a264b442834314f475955175f"
+                },
+                {
+                  "id": "humility-listening-06",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/5"
+                  },
+                  "sha256": "c86e16cfd9e10a390919441b67a2a56cd542ed96076cd5c6fe70e4b53a7a35d9"
+                },
+                {
+                  "id": "humility-listening-07",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/6"
+                  },
+                  "sha256": "cba14f6b5c40214480239756bdfd987e4703dbcade80482ef0122e3502466443"
+                },
+                {
+                  "id": "humility-listening-08",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/7"
+                  },
+                  "sha256": "23178fcfd291b4c63883ab4781082615da2db7c4146911e92da51c4f845b189f"
+                },
+                {
+                  "id": "humility-listening-09",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/8"
+                  },
+                  "sha256": "7866a4e03f0b7a29fe7ce0d59db9e74b6a1aec8d722d9fe529dfdec4a618882d"
+                },
+                {
+                  "id": "humility-listening-10",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/9"
+                  },
+                  "sha256": "4a7ee5f5c7d7e041ff262ec1d8fa5efa6708a2b93f7f71a088cc08785d1b2262"
+                },
+                {
+                  "id": "humility-speaking-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/10"
+                  },
+                  "sha256": "cd4a5b3d2fff7a3aee4fc1c307929a1a4507ecad9a5a21021ca3e397a5363aa1"
+                },
+                {
+                  "id": "humility-speaking-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/11"
+                  },
+                  "sha256": "fa7891f86efbf0748ad9611a1c998ec970c8c6d2c48d065a0b2e63277abafe3f"
+                },
+                {
+                  "id": "humility-speaking-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/12"
+                  },
+                  "sha256": "295cf0199159657657d5cabd04788311e554d218835884187a1d603fdec71eac"
+                },
+                {
+                  "id": "humility-speaking-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/13"
+                  },
+                  "sha256": "5c8a6c7be5635edd4a06183f762a391e3764fb1cb0b8d17fea9a7c6370e10ded"
+                },
+                {
+                  "id": "humility-speaking-05",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/14"
+                  },
+                  "sha256": "dbf088fc9166239693e33c050bd583c574089f2b0ad1aeb05653f01772d17339"
+                },
+                {
+                  "id": "humility-speaking-06",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/15"
+                  },
+                  "sha256": "b3ae53e49ecef9772344748f33c3b43c5644cbe12a036b7cd8ca973ce9f802c8"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-humility-assessment",
+      "title": "II/2 50 · Самостоятельная и отложенная проверка",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "humility-assessment-v1",
+          "locator": "knowledge/humility-assessment.json",
+          "sha256": "fda06b76c1eab37d1e60bec3e62ac38ba972c4052b6d5db7a461edb1c9bea48d",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": true,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "n4",
+              "title": "II/2 50 · Самостоятельная и отложенная проверка · N4",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "humility-final-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/0"
+                  },
+                  "sha256": "48949ee0a9e0f8a09115855da47864cfc36c6a5e693454e4342c7620c4836c87"
+                },
+                {
+                  "id": "humility-final-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/1"
+                  },
+                  "sha256": "e23ab61001f5b3b6ad1afd4c5f5e6b8be4ae32a8879e85dd99ef25078916414a"
+                },
+                {
+                  "id": "humility-final-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/2"
+                  },
+                  "sha256": "ad54b769d86c594c19ff930926bec157809d6b125c843ad02690d6873899ff50"
+                },
+                {
+                  "id": "humility-final-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/3"
+                  },
+                  "sha256": "32ec47fd42e51686b2120ee381c83b9307a1c3e3965f687f6023aaf30f831613"
+                },
+                {
+                  "id": "humility-final-05",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/4"
+                  },
+                  "sha256": "abe7b4346fff32f8901aab30d7325edfb50094b5b5b126935974e35e52d48196"
+                },
+                {
+                  "id": "humility-final-06",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/5"
+                  },
+                  "sha256": "ffeb27fca73fc0dd3148478c6ffe697914569b19b7edfdb4621dd5ae8f061426"
+                },
+                {
+                  "id": "humility-final-07",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/6"
+                  },
+                  "sha256": "290c5cd16b2dad3bfea44162892ed464cfe41a43789470bbd7a0091deb656edc"
+                },
+                {
+                  "id": "humility-final-08",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/7"
+                  },
+                  "sha256": "db6fb939ff02a39d9f231d9d0468acd2550bc86abb6d3ae2efad554bc9bd007f"
+                },
+                {
+                  "id": "humility-final-09",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/8"
+                  },
+                  "sha256": "929bb6d616b55d38e6f75f9f057509b2c75535e81c2f978990855c1ac067c60f"
+                },
+                {
+                  "id": "humility-final-10",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/9"
+                  },
+                  "sha256": "2715f62632f2a1b3dc09b4eed6f685754ca26405d9d9e82873d132b6a1029548"
+                },
+                {
+                  "id": "humility-final-11",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/10"
+                  },
+                  "sha256": "4b953c9bb23d3e31dd9a648df58aeeba029dc8702a4305da153442288261d422"
+                },
+                {
+                  "id": "humility-final-12",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/11"
+                  },
+                  "sha256": "3309f85e83bb3b431b5eef4bfee7f5a8c4cd9cad355c244d8c4fe27cd385328b"
+                },
+                {
+                  "id": "humility-final-13",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/12"
+                  },
+                  "sha256": "a904d3afd47861af090dc3bed77052e9ea020c70da78887ff7d11e35cb31dd7a"
+                },
+                {
+                  "id": "humility-final-14",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/13"
+                  },
+                  "sha256": "7b22ae525d7682bb35011bcef96d12e8f780a1f52ccc48c077b060fb97af7f68"
+                },
+                {
+                  "id": "humility-final-15",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/14"
+                  },
+                  "sha256": "4bdc0a2d35a06d34a1c5e767ea54f0a35fa7a9301476726ac41a74cea2441d87"
+                },
+                {
+                  "id": "humility-final-16",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/15"
+                  },
+                  "sha256": "8e3a07d236dd9c053c4b21ae2fb563a26a553e930c5267d479e798a59aeac96a"
+                },
+                {
+                  "id": "humility-final-17",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/16"
+                  },
+                  "sha256": "84f103e0a83ec28aab1e57bcb97a6875e9e971f35420693b732591d83b164278"
+                },
+                {
+                  "id": "humility-final-18",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/17"
+                  },
+                  "sha256": "8f64928c88bc5f9e2cb8876eb7e89ea83442f66a129d236820ff3c3468382be2"
+                },
+                {
+                  "id": "humility-delayed-01",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/18"
+                  },
+                  "sha256": "b41e6c4d049814f12a1e63c548bf28057f8c9b83b20234aaa7af1e27c6dac867"
+                },
+                {
+                  "id": "humility-delayed-02",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/19"
+                  },
+                  "sha256": "fab6f90b21a6bc23b70a39a68d72681b858e9c1eec8a9a08ffa47174d662eceb"
+                },
+                {
+                  "id": "humility-delayed-03",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/20"
+                  },
+                  "sha256": "95e7f99110ffbd77f1aae0fbe2d34902526845ffd23ae48982a3f836a7d5aa52"
+                },
+                {
+                  "id": "humility-delayed-04",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/21"
+                  },
+                  "sha256": "8c7dfa839ca46e424b216a4639f8d3553ac36e8db1608e0ca360676142439341"
+                },
+                {
+                  "id": "humility-delayed-05",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/22"
+                  },
+                  "sha256": "cbae19c6e4feb1953116e7fa6d2c02ee7ef40fbf4e750683f88859b8ee750c76"
+                },
+                {
+                  "id": "humility-delayed-06",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/23"
+                  },
+                  "sha256": "a58346af7625cebe52a3883da9ba20379d5b7cf4817c0d82342132ef161ea227"
+                },
+                {
+                  "id": "humility-delayed-07",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/24"
+                  },
+                  "sha256": "71910e9b96823c9c76af1122cef7528083ffdf64fce8e45d39dc3b662a011b50"
+                },
+                {
+                  "id": "humility-delayed-08",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/25"
+                  },
+                  "sha256": "8c7d858a7135b6f2404be2b0d788f5dd5a6d5530b3a0bffc67da6e0f4407a629"
+                },
+                {
+                  "id": "humility-delayed-09",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/26"
+                  },
+                  "sha256": "61034389f61f23af802b4413b21b1e26a2b2b63d9043087e678a5de0effde8d9"
+                },
+                {
+                  "id": "humility-delayed-10",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/27"
+                  },
+                  "sha256": "468aac85c4ee1c3c420ac6c2e65401e296ca6571b86a19f646046591b1f73874"
+                },
+                {
+                  "id": "humility-delayed-11",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/28"
+                  },
+                  "sha256": "20a2d9a09cf3bee198c5559ef60ad0d58fd2bc77981b1563b85a097ac38b6a09"
+                },
+                {
+                  "id": "humility-delayed-12",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/items/29"
+                  },
+                  "sha256": "d7a3adc577423066fedcf29e242fbf539ce741603d3bb13a34c7e08af7db39ee"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nihongoai-humility-help",
+      "title": "Чтения пояснений II/2 50",
+      "owner": "Проект NihongoAI",
+      "format": "json",
+      "editions": [
+        {
+          "version": "humility-help-v1",
+          "locator": "knowledge/humility-help.json",
+          "sha256": "a2072e132f5f0df150fab5cd66843e2b331ba96b64d27ddcf65e53cd8061f23c",
+          "rights": {
+            "status": "approved",
+            "evidence": "Авторские тексты и задания NihongoAI. Материалы учебника не воспроизводятся.",
+            "study": true,
+            "assessment": false,
+            "redistribution": true
+          },
+          "chapters": [
+            {
+              "id": "pronunciation",
+              "title": "Чтения пояснений II/2 50",
+              "status": "reviewed",
+              "fragments": [
+                {
+                  "id": "lines",
+                  "status": "verified",
+                  "position": {
+                    "kind": "json-pointer",
+                    "pointer": "/lines"
+                  },
+                  "sha256": "41b05abbe6807f7c54de94330240f44e6fadc8d5e2f4b7ed8bda4a336a088073"
                 }
               ]
             }

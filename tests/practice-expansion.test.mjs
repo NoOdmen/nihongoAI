@@ -11,6 +11,11 @@ const parts = ['start', 'core', 'application', 'assessment'];
 const sections = { intro: 6, grammar: 18, vocabulary: 16, translation: 12, composition: 12,
   reading: 7, listening: 10, speaking: 6, final: 18, delayed: 12 };
 const trialPermission = /[てで]みても(?:いい|よい|良い)ですか$/u;
+const advancedAnswers = {
+  assignments: /(?:させ|らせ|かせ|がせ|ばせ|ませ|わせ|たせ|なせ)る|させます/u,
+  respect: /なさい|お[\p{Script=Han}\p{Script=Hiragana}]+になり|(?:[かがさたなばまら]|ら)れました/u,
+  humility: /(?:伺|うかが)いま|(?:参|まい)りま|(?:お(?:(?:送|おく)り|(?:渡|わた)し|(?:届|とど)け)|ご(?:案内|あんない))しま/u,
+};
 const courses = [
   { lesson: 1, prefix: 'identity', recovery: 'identity', forms: {
     identity: /(?:です|(?:では|じゃ)ありません)$/u, question: /ですか$/u, also: /も.+です$/u,
@@ -183,6 +188,10 @@ const courses = [
   { lesson: 49, prefix: 'respect', forms: {
     subject: /ました$/u, actions: /ました$/u, request: /ます$/u,
   } },
+  { lesson: 50, prefix: 'humility', forms: {
+    promise: /(?:(?:送|おく)り|(?:渡|わた)し|(?:届|とど)け|(?:案内|あんない)し)ます$/u,
+    visit: /(?:来|き)ます$/u, travel: /(?:行|い)きます$/u,
+  } },
 ];
 const key = value => value.normalize('NFKC').toLowerCase().replace(/[\p{P}\s]/gu, '');
 const japanese = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u;
@@ -313,10 +322,9 @@ for (const { lesson, prefix, recovery, forms, files, items, help } of catalogs) 
       if (prefix === 'excess') assert.doesNotMatch(item.prompt, /すぎ|過ぎ|やすい|易い|にくい|難い|(?:に|く)する/u, item.id);
       if (prefix === 'setbacks') assert.doesNotMatch(item.prompt, /場合|ばあい|のに/u, item.id);
       if (prefix === 'stages') assert.doesNotMatch(item.prompt, /ところ|ばかり|はず/u, item.id);
-      if (prefix === 'assignments' || prefix === 'respect') {
+      const advancedForm = advancedAnswers[prefix];
+      if (advancedForm) {
         assert.ok(quotedJapanese(item.prompt), item.id);
-        const advancedForm = prefix === 'assignments' ? /(?:させ|らせ|かせ|がせ|ばせ|ませ|わせ|たせ|なせ)る|させます/u
-            : /なさい|お[\p{Script=Han}\p{Script=Hiragana}]+になり|(?:[かがさたなばまら]|ら)れました/u;
         for (const answer of item.answers) assert.doesNotMatch(answer, advancedForm, item.id);
       }
       if (prefix === 'purposes') {
@@ -783,6 +791,41 @@ const productiveChecks = [
       ],
     ],
   },
+  {
+    page: 'humility',
+    final: [
+      [
+        ['final-01', 'promise', /(?:送|おく)ります$/u, '高田さんは手塚さんに調律の請求書を送ります',
+          ['てづかさんがたかださんにせいきゅうしょをおくります']],
+        ['final-07', 'visit', /(?:来|き)ます$/u, [
+          '今井さんは午後九時十五分に温室の入口に来ます', '今井さんは午前九時十五分に温室の入口へ行きます',
+        ]],
+        ['final-13', 'travel', /(?:行|い)きます$/u, [
+          '河野さんは午前八時に風車のある丘に行きます', '河野さんは午前六時半に風車のある丘へ来ます',
+        ]],
+      ],
+      [
+        ['final-02', 'promise', /(?:渡|わた)します$/u, '小田さんは小ホールで林さんに楽譜を渡します'],
+        ['final-08', 'visit', /(?:来|き)ます$/u, '矢野さんは木曜日に製粉所の受付に来ます',
+          ['きんようびに、やのさんはせいふんじょのうけつけへきます']],
+        ['final-14', 'travel', /(?:行|い)きます$/u, '安井さんは予備の帆を取りに事務所に行きます'],
+      ],
+    ],
+    delayed: [
+      [
+        ['delayed-01', 'promise', /(?:届|とど)けます$/u, '永井さんは星野さんに古い電球を届けます'],
+        ['delayed-05', 'visit', /(?:来|き)ます$/u, '渡辺さんは午後二時に車庫へ来ます'],
+        ['delayed-09', 'travel', /(?:行|い)きます$/u, '星さんは午後七時半に事務所に行きます',
+          ['ごごしちじはんに、ほしさんはてんもんだいへいきます']],
+      ],
+      [
+        ['delayed-02', 'promise', /(?:案内|あんない)します$/u, '藤田さんは大森さんを冬の庭へ案内します'],
+        ['delayed-06', 'visit', /(?:来|き)ます$/u, '米田さんは火曜日に南の通用口へ来ます'],
+        ['delayed-10', 'travel', /(?:行|い)きます$/u, '白川さんは旗を立てに南の丘へ行きます',
+          ['しらかわさんがスキーのコースにめじるしのはたをたてにきたのおかへいきます']],
+      ],
+    ],
+  },
 ];
 
 for (const { page, final, delayed } of productiveChecks) {
@@ -800,7 +843,7 @@ for (const { page, final, delayed } of productiveChecks) {
       assert.ok(state, `${page} · ${mode}`);
       while (state.step === 'question') {
         const item = bank.get(state.id);
-        if (['reports', 'assignments', 'respect'].includes(page) && independent(item)) {
+        if (['reports', 'assignments', 'respect', 'humility'].includes(page) && independent(item)) {
           const view = engine.view(bank, state, now);
           assert.equal(view.question.prompt, item.prompt);
           assert.deepEqual(view.actions, ['answer', 'skip']);

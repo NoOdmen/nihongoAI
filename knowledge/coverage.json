@@ -877,6 +877,20 @@
       ]
     },
     {
+      "id": "n4-humble-messages",
+      "level": "N4",
+      "title": "Понимание вежливых сообщений о своих действиях",
+      "lessonId": null,
+      "prerequisites": ["n4-respectful-actions", "n4-polite-gifts-and-help", "n5-travel-and-companions"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
       "id": "n3-cause-and-result",
       "level": "N3",
       "title": "Связки причины и результата",
