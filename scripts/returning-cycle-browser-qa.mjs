@@ -19,7 +19,7 @@ const profile = join(workspace, 'profile');
 const level = 'N4';
 const topicId = 'n4-requests-help-and-actions';
 const skillId = 'grammar';
-const blockId = 'practice-n4-minna-14-grammar';
+const blockId = 'practice-variant-' + topicId + '-repair-offer';
 const entry = { path: 'returning', previousLevel: level, target: { topicId, skillId } };
 const query = new URLSearchParams({ level, topic: topicId });
 const checkPath = 'recovery?skill=' + skillId + '&' + query;
@@ -173,7 +173,7 @@ try {
   const bank = JSON.parse(await readFile(join(build, 'knowledge', 'recovery-n4-minna-14-grammar.json'), 'utf8'));
   const [requestProbe, missedOffer, ongoingProbe, freshOffer] = [1, 2, 3, 4].map(position =>
     bank.questions.find(probe => probe.id === 'recovery-n4-minna-14-grammar-0' + position));
-  const block = bank.blocks.find(item => item.id === blockId);
+  const offer = '掃除しましょうか';
   const mistakenAnswer = '運んでください';
   assert.ok(missedOffer.options.includes(mistakenAnswer) && !missedOffer.answers.includes(mistakenAnswer));
   assert.match(missedOffer.answers[0], /ましょうか$/u);
@@ -249,15 +249,26 @@ try {
   assert.equal(teaching.block.id, blockId);
   assert.equal(teaching.block.skillId, skillId);
   assert.equal(teaching.feedback, null);
-  assert.match(teaching.block.explanation, /предложить помощь от своего имени/u);
+  assert.match(teaching.block.explanation, /ましょうか.*сам/u);
+  assert.equal(teaching.variants.baseId, 'practice-n4-minna-14-grammar');
+  assert.equal(teaching.variants.basePassed, false);
+  assert.equal(teaching.route, undefined);
+  const mobileRepair = await fromToday(phone, await openToday(phone), 'repair');
+  assert.deepEqual(mobileRepair.block, teaching.block);
+  await layout(phone, button(practice(phone), 'Попробовать'));
   const training = practice(desktop);
-  await training.locator('[data-lesson-sound-zone]').filter({ hasText: /Чтобы предложить помощь от своего имени/u }).waitFor();
+  await training.locator('[data-lesson-sound-zone]').filter({ hasText: /ましょうか.*сам/u }).waitFor();
   await button(training, 'Попробовать').click();
-  await training.getByText(block.exercise.prompt, { exact: true }).waitFor();
-  await choose(desktop, training, block.exercise.answers[0]);
+  const exercise = teaching.block.exercise;
+  assert.equal(exercise.id, blockId + '-exercise');
+  assert.equal(exercise.ja, '猫の部屋を＿＿。');
+  assert.ok(exercise.options.includes(offer) && exercise.options.includes('掃除してください'));
+  assert.equal(Object.hasOwn(exercise, 'answers'), false);
+  await training.getByText(exercise.prompt, { exact: true }).waitFor();
+  await choose(desktop, training, offer);
   const { view: repaired, sent: repairedCommand } = await observe(desktop, practicePath, 'POST',
     () => button(training, 'Проверить ответ').click());
-  assert.equal(repairedCommand.exerciseId, block.exercise.id);
+  assert.equal(repairedCommand.exerciseId, exercise.id);
   assert.equal(repaired.feedback.status, 'correct');
   await training.locator('.feedback-title').waitFor();
   work = chosen(await workload('N4'));
@@ -296,7 +307,7 @@ try {
   assert.equal(chosen(finalWork).status, 'confirmed');
   assert.equal(chosen(finalWork).freshProbes, 0);
   assert.deepEqual(errors, []);
-  console.log('Возвращение с N4 · 1440 → 320 → 1440 через «Сегодня» и перезапуск. Ошибка → практика → две свежие верные пробы.');
+  console.log('Возвращение с N4 · 1440 → 320 → 1440 через «Сегодня» и перезапуск. Ошибка в предложении помощи → уборка комнаты с кошками → две свежие верные пробы.');
 } finally {
   await browser?.close();
   await server?.stop();
