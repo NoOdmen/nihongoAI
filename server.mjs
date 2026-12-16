@@ -2529,10 +2529,10 @@ async function localGuidedInput(request) {
 async function localRecoveryPractice(request) {
   const store = progress.recoveryPracticeProgress;
   if (!store) throw new RequestError(501, 'Практика восстановления доступна в локальном профиле.');
-  const profileId = progress.profileId();
   const saving = request.method === 'POST';
   const params = new URL(request.url, 'http://localhost').searchParams;
   const input = saving ? await readJson(request) : null;
+  const profileId = progress.profileId();
   if (saving && input?.profileId !== profileId) {
     throw new RequestError(409, 'Открыт другой локальный профиль.');
   }
@@ -2540,14 +2540,12 @@ async function localRecoveryPractice(request) {
   const variant = recoveryVariants.byId.get(blockId);
   const block = variant?.block ?? recoveryPractice.blocks.get(blockId);
   if (!block) throw new RequestError(404, 'Такого блока нет в программе.');
-  const base = variant?.base ?? block;
   const lastAttempt = item => store.latest(item.id, item.version);
-  const nextVariant = () => nextRecoveryPracticeVariant(recoveryVariants, base, lastAttempt);
-  if (variant && !lastAttempt(block) && nextVariant() !== block) {
+  if (variant && !lastAttempt(block) && nextRecoveryPracticeVariant(recoveryVariants, variant.base, lastAttempt) !== block) {
     throw new RequestError(409, 'Сначала выполните предыдущее задание практики.', 'practice_changed');
   }
   const context = attemptContext([profileId, block.id, block.version, block.exercise.id]);
-  let latest;
+  let receipt;
   if (saving) {
     if (input.version !== block.version) throw new RequestError(409, 'Блок обновился. Откройте его ещё раз.');
     if (!isUuid(input.requestId) || input.exerciseId !== block.exercise.id) {
@@ -2569,26 +2567,36 @@ async function localRecoveryPractice(request) {
     if (block.exercise.spoken) {
       if (!isUuid(input.ticket) || input.answer !== undefined) throw new RequestError(400, 'Подтвердите распознанную реплику.');
       attempt.answer = 'voice:' + input.ticket;
-      latest = store.replay(attempt);
-      if (!latest) {
+      receipt = store.replay(attempt);
+      if (!receipt) {
         const confirmed = speakingReviews.get(input.ticket, speakingScope({
           profileId, version: block.version, exerciseId: block.exercise.id, blockId: block.id,
         }));
         if (!confirmed) throw new RequestError(409, 'Распознайте запись ещё раз.');
-        latest = store.record({
+        receipt = store.record({
           ...attempt, status: confirmed.correct ? 'correct' : 'incorrect', speechDurationMs: confirmed.speechDurationMs,
         });
       }
-      if (latest) speakingReviews.consume(input.ticket);
+      if (receipt) speakingReviews.consume(input.ticket);
     } else {
       const status = isCardText(input.answer, 240) && input.answer.trim() ? gradeRecoveryPractice(block.exercise, input.answer) : null;
       if (status === null) throw new RequestError(400, 'Введите или выберите ответ в указанном формате.');
-      latest = store.record({ ...attempt, answer: input.answer, status, activeAnswerMs, answerTimeMode, playbackMs, sensei });
+      receipt = store.record({ ...attempt, answer: input.answer, status, activeAnswerMs, answerTimeMode, playbackMs, sensei });
     }
-    if (!latest) throw new RequestError(409, 'Ответ или блок уже изменился. Откройте блок ещё раз.', 'practice_changed');
-  } else {
-    latest = lastAttempt(block);
+    if (!receipt) throw new RequestError(409, 'Ответ или блок уже изменился. Откройте блок ещё раз.', 'practice_changed');
   }
+  return progress.readSnapshot(() => {
+    if (profileId !== progress.profileId()) throw new RequestError(409, 'Открыт другой локальный профиль.');
+    return recoveryPracticeSnapshot(block, variant, profileId, context, receipt);
+  });
+}
+
+function recoveryPracticeSnapshot(block, variant, profileId, context, receipt) {
+  const store = progress.recoveryPracticeProgress;
+  const base = variant?.base ?? block;
+  const lastAttempt = item => store.latest(item.id, item.version);
+  // A retry acknowledges the original command, but the block reflects the current profile.
+  const latest = lastAttempt(block);
   let recheck;
   if ((variant ? lastAttempt(base) : latest)?.status === 'correct') {
     const diagnostics = progress.recoveryProgress;
@@ -2625,12 +2633,12 @@ async function localRecoveryPractice(request) {
   const glossary = recoveryGlossary.forBlock(base.id);
   const textAlternative = recoveryTextAlternative(block.topicId, block.skillId);
   const deck = recoveryVariants.byBase.get(base.id);
-  const nextPractice = deck && nextVariant();
+  const nextPractice = deck && nextRecoveryPracticeVariant(recoveryVariants, base, lastAttempt);
   return {
     profileId, attemptContext: context, attemptRevision: store.revision(block.id, block.version),
     block: { ...publicRecoveryPractice(block), ...(glossary.length ? { glossary } : {}) },
     feedback: practiceFeedback(block, latest),
-    ...(latest?.sensei && { sensei: latest.sensei }),
+    ...(receipt?.sensei && { sensei: receipt.sensei }),
     reviews: store.reviews(block.id, block.version),
     ...(deck ? { variants: {
       ...(variant ? { seed: variant.seed, baseId: base.id, basePassed: store.passed(base) } : {}),

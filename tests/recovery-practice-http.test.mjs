@@ -130,6 +130,7 @@ test('Блок из карты принимает проверенный вар�
     assert.equal(Object.hasOwn(pending.feedback, 'expected'), false);
     assert.equal(pending.reviews[0].answer, alternative);
     const current = await ok(server, getPath);
+    assert.deepEqual(await ok(server, submitPath, request), current);
     const invalid = { ...request, requestId: randomUUID(), answer: 'no Japanese', ...practiceBinding(current) };
     assert.equal((await call(server, submitPath, invalid)).status, 400);
 
@@ -145,6 +146,9 @@ test('Блок из карты принимает проверенный вар�
     const restored = await ok(server, getPath);
     assert.equal(restored.feedback.status, 'review');
     assert.equal(restored.reviews[0].answer, alternative);
+    const stale = await call(server, submitPath, request);
+    assert.equal(stale.status, 409);
+    assert.equal(stale.data.code, 'stale_session');
     assert.deepEqual((await ok(server, 'progress/export')).recoveryPractice, after.recoveryPractice);
     const { days, pace } = await ok(server, 'study-activity');
     assert.deepEqual(days.flatMap(day => day.answerTime ?? []), [{ attempts: 1, activeMs: 4800 }]);
@@ -157,6 +161,59 @@ test('Блок из карты принимает проверенный вар�
     await Promise.all([server.stop(), peer?.stop()]);
     await rm(workspace, { recursive: true, force: true, maxRetries: 3 });
   }
+});
+
+test('Поздний повтор возвращает свой баланс Sensei и текущий разбор блока', async t => {
+  const { blocks: [item] } = JSON.parse(await readFile(join(root, 'knowledge', 'recovery-n5-identity-grammar.json'), 'utf8'));
+  const dir = await mkdtemp(join(tmpdir(), 'nihongo-recovery-replay-'));
+  let server;
+  t.after(async () => {
+    await server?.stop();
+    await rm(dir, { recursive: true, force: true, maxRetries: 3 });
+  });
+  server = await launch(root, dir);
+  const submit = 'recovery-practice';
+  const path = submit + '?block=' + item.id;
+  const firstView = await ok(server, path);
+  const wrong = item.exercise.options.find(option => !item.exercise.answers.includes(option));
+  const command = (view, answer, sensei) => ({
+    profileId: view.profileId, blockId: item.id, version: view.block.version,
+    exerciseId: item.exercise.id, answer, requestId: randomUUID(), ...practiceBinding(view),
+    ...(sensei && { sensei }),
+  });
+  // An existing written attempt makes this block the next step for either session.
+  await ok(server, submit, command(firstView, wrong));
+  const before = (await ok(server, 'progress/export')).recoveryPractice.attempts;
+  const openSession = async minutes => {
+    const plan = await ok(server, 'sensei-session?minutes=' + minutes);
+    assert.equal(plan.steps[0]?.blockId, item.id);
+    const { run, start, proof } = plan.senseiBudget;
+    assert.ok(proof);
+    return { run, start, proof, duration: plan.duration };
+  };
+  const phone = await openSession(20);
+  const computer = await openSession(30);
+  const first = command(await ok(server, path), wrong, phone);
+  const confirmed = await ok(server, submit, first);
+  assert.equal(confirmed.feedback.status, 'incorrect');
+  assert.deepEqual(confirmed.sensei, { run: phone.run, spent: 2 });
+
+  const second = command(await ok(server, path), item.exercise.answers[0], computer);
+  const updated = await ok(server, submit, second);
+  assert.equal(updated.feedback.status, 'correct');
+  assert.deepEqual(updated.sensei, { run: computer.run, spent: 2 });
+  const expected = await ok(server, path);
+  assert.equal(expected.recheck?.id, item.topicId);
+  const saved = await ok(server, 'progress/export');
+
+  const { sensei, ...view } = await ok(server, submit, first);
+  assert.deepEqual(sensei, confirmed.sensei);
+  assert.deepEqual(view, expected);
+  assert.equal((await call(server, submit, { ...first, requestId: randomUUID() })).status, 409);
+  assert.deepEqual(await ok(server, 'progress/export'), saved);
+  const after = saved.recoveryPractice.attempts;
+  assert.deepEqual(after.slice(0, before.length), before);
+  assert.deepEqual(after.slice(before.length).map(({ id }) => id), [first.requestId, second.requestId]);
 });
 
 test('Оба пилота выдают конечные авторские варианты и не меняют независимый зачёт', async () => {
