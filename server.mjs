@@ -20,6 +20,7 @@ import { nextRecoveryPracticeVariant } from './lib/recovery-practice-variants.mj
 import { coursePracticeRoute, isN4EntryProbe, isN4EntryScope, n4EntryPurpose,
   selectCourseContinuation, selectN4EntryCheck, selectRecoveryNextStep } from './lib/recovery-next-step.mjs';
 import { publicRecoveryTransfer } from './lib/recovery-transfer.mjs';
+import { createRecoverySourceLookup } from './lib/recovery-prompt-history.mjs';
 import { confirmsTopic, recentTopicProbes, supportingRecoveryPractice } from './lib/recovery-prerequisites.mjs';
 import { gradeSpeaking, openSpeakingReviews } from './lib/recovery-speaking.mjs';
 import { gradeSenseiCafe } from './lib/sensei-cafe.mjs';
@@ -103,7 +104,7 @@ const { version } = JSON.parse(readFileSync(join(import.meta.dirname, 'package.j
 const build = readBuildIdentity(import.meta.dirname);
 if (build && build.version !== version) throw new Error('Версия манифеста сборки не совпадает с package.json.');
 const {
-  course, assessmentSources, coverage, libraryGrammar, libraryReadingPractice, publishedCoverage,
+  course, sourceRegistry, assessmentSources, coverage, libraryGrammar, libraryReadingPractice, publishedCoverage,
   recoveryBank, recoveryEditions, recoveryPractice, recoveryVariants, recoveryPrerequisites, recoveryAudioAssets,
   practices: deepLessons, practiceAudioAssets, lessonSound,
   recoveryTransfers, senseiCafe, senseiListening, senseiDictation, listeningTranslations,
@@ -112,6 +113,9 @@ const {
   transferCourse, lessonRoutes, courseGlossary, courseKanjiGlossary, glossaryAudio, glossaryAccent,
   recoveryGlossary, glossaryRelations,
 } = loadLearningContent(import.meta.dirname);
+const recoverySourceLookup = createRecoverySourceLookup({
+  directory: import.meta.dirname, registry: sourceRegistry, editions: recoveryEditions, transfers: recoveryTransfers,
+});
 const practicePaths = new Map(Array.from(deepLessons, ([id, engine]) => ['/api/' + engine.page, id]));
 const coverageTopicsByLevel = coverageTopicSkills(coverage);
 const orderedTopics = orderCourseTopics(recoveryBank.topics.values());
@@ -2441,7 +2445,7 @@ async function localRecovery(request) {
   }
   const now = new Date();
   const history = recoveryProbeHistory(store, skillId, saving ? store.getLatest(skillId)?.state : state, now);
-  const view = showSavedAnswerAssessment(recoveryView(bank, state, skillId, previousLevel, now, history.reveals));
+  const view = showSavedAnswerAssessment(recoveryView(bank, state, skillId, previousLevel, now, history.reveals, recoverySourceLookup));
   // The issued exercise and result belong to the saved edition. The next start uses today's catalog.
   if (bank !== recoveryBank) {
     const availability = recoveryView(recoveryBank, null, skillId, previousLevel, now);
