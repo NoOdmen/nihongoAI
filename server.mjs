@@ -441,6 +441,22 @@ function lessonOrigin(value, topicId) {
     undefined, deepLessons.get(topicId)?.page);
 }
 
+function preparationContext(profileId, topicId, version) {
+  return attemptContext([profileId, 'lesson-preparation', topicId, version]);
+}
+
+function preparationDraftBinding(topicId, itemId, version) {
+  // Preparation item IDs identify an edition, round and position.
+  return { mode: 'guided', exerciseId: `preparation:${topicId}:${itemId}`, version };
+}
+
+function isPreparationInput(lesson, state, itemId) {
+  const { snapshot } = preparationEdition(lesson, state);
+  const active = lesson.view(snapshot);
+  return active?.step === 'question' && active.itemId === itemId &&
+    active.question?.kind === 'input' && !active.question.audio;
+}
+
 async function localLessonPreparation(request) {
   const store = progress.wishes;
   if (!store) throw new RequestError(501, 'Занятие доступно в локальном профиле.');
@@ -449,7 +465,7 @@ async function localLessonPreparation(request) {
   const topicId = read ? new URL(request.url, 'http://localhost').searchParams.get('topic') : input?.topicId;
   const lesson = preparationLessons.get(topicId);
   if (!lesson) throw new RequestError(404, 'Для этой темы ещё нет этапов слов и кандзи.');
-  const context = profileId => attemptContext([profileId, 'lesson-preparation', topicId, lesson.version]);
+  const context = profileId => preparationContext(profileId, topicId, lesson.version);
   const present = (profileId, { revision, state }) => {
     const { snapshot, editionNotice } = preparationEdition(lesson, state);
     const view = lesson.view(snapshot);
@@ -462,17 +478,28 @@ async function localLessonPreparation(request) {
   if (input.attemptContext !== context(profileId) || input.version !== lesson.version) {
     throw new RequestError(409, 'Обновите занятие и продолжите с текущего шага.', 'stale_session');
   }
-  const { action, requestId, revision, itemId, answer } = input;
+  const { action, requestId, revision, itemId, answer, draft } = input;
   const origin = lessonOrigin(input.origin, topicId);
   if (!isUuid(requestId) || !isCardRevision(revision) || !isCardKey(itemId) ||
-      (input.heard !== undefined && (action !== 'answer' || input.heard !== true)) ||
+      ((input.heard !== undefined || draft !== undefined) && action !== 'answer') ||
+      (input.heard !== undefined && input.heard !== true) ||
       (input.origin !== undefined && (!origin || origin !== input.origin)) ||
       !['next', 'answer', 'skip', 'skip-phase', 'repeat'].includes(action) ||
       (action === 'answer' ? !isCardText(answer, 240) || !answer.trim() : answer !== undefined) ||
       Object.keys(input).some(key => !['action', 'profileId', 'topicId', 'attemptContext', 'version',
-        'revision', 'requestId', 'itemId', 'answer', 'origin', 'heard'].includes(key))) {
+        'revision', 'requestId', 'itemId', 'answer', 'origin', 'heard', 'draft'].includes(key))) {
     throw new RequestError(400, 'Проверьте действие и ответ.');
   }
+  validateDraftReceipt(draft);
+  if (draft && (draft.itemId !== itemId || draft.attemptContext !== input.attemptContext)) {
+    throw new RequestError(409, 'Черновик относится к другому вопросу или запуску.', 'stale_draft');
+  }
+  const draftFor = action === 'answer' ? state => {
+    if (!isPreparationInput(lesson, state, itemId)) return null;
+    const binding = preparationDraftBinding(topicId, itemId, lesson.version);
+    // Older clients may still submit an answer without a shared draft.
+    return draft || progress.answerDrafts.get(binding).revision > 0 ? binding : null;
+  } : undefined;
   const result = store.record(input, state => {
     const { snapshot, editionNotice } = preparationEdition(lesson, state);
     // This is a client-reported end of playback for practice only. It cannot certify mastery.
@@ -485,8 +512,9 @@ async function localLessonPreparation(request) {
       return { ...saved, preparationArchive: [...archive, saved.preparation], preparation };
     }
     return { ...saved, preparation };
-  }, topicId);
+  }, topicId, draftFor);
   if (!result) throw new RequestError(409, 'Занятие уже изменилось. Проверьте текущий шаг.', 'preparation_changed');
+  if (result.staleDraft) throw new RequestError(409, 'Ответ уже отправлялся из другого окна. Откройте текущий шаг.', 'stale_draft');
   return present(profileId, result);
 }
 
@@ -646,8 +674,21 @@ function requireDraftWrite({ revision, text, writer }) {
   }
 }
 
+function scopedAnswerDraft(input, saving, store, binding, available) {
+  if (!saving) return progress.readSnapshot(() => {
+    if (available()) return { draft: store.get(binding), available: true };
+    return { draft: { revision: 0, generation: 0, text: null, previousText: null }, available: false };
+  });
+  requireDraftWrite(input);
+  const { revision, text, writer } = input;
+  return store.save({ ...binding, revision, text, writer }, () => {
+    if (!available()) throw new RequestError(409, 'Откройте текущий письменный вопрос.', 'stale_question');
+    return true;
+  });
+}
+
 function practiceAnswerDraft(input, saving, store) {
-  const { profileId, lessonId, exerciseId, version, revision, text, writer } = input;
+  const { profileId, lessonId, exerciseId, version } = input;
   const engine = deepLessons.get(lessonId);
   if (!engine) throw new RequestError(404, 'Практика урока недоступна.');
   if (!isCardKey(exerciseId)) throw new RequestError(400, 'Проверьте идентификатор задания.');
@@ -662,15 +703,23 @@ function practiceAnswerDraft(input, saving, store) {
     return isCardRevision(questionRound) && questionRound > 0 && state?.round === questionRound &&
       isPracticeInput(engine, state, exerciseId);
   };
-  if (!saving) return progress.readSnapshot(() => {
-    if (available()) return { draft: store.get(binding), available: true };
-    return { draft: { revision: 0, generation: 0, text: null, previousText: null }, available: false };
-  });
-  requireDraftWrite(input);
-  return store.save({ ...binding, revision, text, writer }, () => {
-    if (!available()) throw new RequestError(409, 'Откройте текущий письменный вопрос.', 'stale_question');
-    return true;
-  });
+  return scopedAnswerDraft(input, saving, store, binding, available);
+}
+
+function preparationAnswerDraft(input, saving, store) {
+  const { profileId, lessonId, exerciseId, version } = input;
+  const lesson = preparationLessons.get(lessonId);
+  if (!lesson) throw new RequestError(404, 'Для этой темы ещё нет этапов слов и кандзи.');
+  if (!isCardKey(exerciseId)) throw new RequestError(400, 'Проверьте идентификатор задания.');
+  const binding = preparationDraftBinding(lessonId, exerciseId, version);
+  const available = () => {
+    if (profileId !== progress.profileId()) throw new RequestError(409, 'Открыт другой профиль.', 'profile_changed');
+    if (version !== lesson.version || input.attemptContext !== preparationContext(profileId, lessonId, lesson.version)) {
+      throw new RequestError(409, 'Занятие обновилось. Откройте текущий шаг.', 'stale_session');
+    }
+    return isPreparationInput(lesson, progress.wishes.get(lessonId)?.state, exerciseId);
+  };
+  return scopedAnswerDraft(input, saving, store, binding, available);
 }
 
 async function localAnswerDraft(request) {
@@ -680,6 +729,7 @@ async function localAnswerDraft(request) {
   const input = saving ? await readJson(request) : Object.fromEntries(new URL(request.url, 'http://localhost').searchParams);
   const { profileId, mode, exerciseId, version, lessonId, revision, text, writer } = input ?? {};
   if (mode === 'practice') return practiceAnswerDraft(input, saving, store);
+  if (mode === 'preparation') return preparationAnswerDraft(input, saving, store);
   if (profileId !== progress.profileId()) throw new RequestError(409, 'Открыт другой локальный профиль.');
   let actualVersion, question, available;
   if (mode === 'guided' || mode === 'guided-delayed') {
