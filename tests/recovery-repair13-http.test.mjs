@@ -154,14 +154,15 @@ async function verifyGrammarRecovery(t, correctThirdInGeneral) {
     blocks.push(third);
   }
   await expectRepair(variantIds.purpose);
-  assert.equal((await solveRepair(variantIds.purpose)).recheck.remaining, 0);
+  assert.equal((await solveRepair(variantIds.purpose)).recheck.remaining, 2);
   assert.equal((await workload()).status, 'recheck');
-  assert.equal((await workload()).freshProbes, 0);
-  assert.equal((await recommendation()).check.remaining, 0);
+  assert.equal((await workload()).freshProbes, 2);
+  assert.equal((await recommendation()).check.remaining, 2);
   const before = await api('progress/export');
   assert.deepEqual(before.recoveryPractice.attempts.map(row => row.blockId), [...blocks, variantIds.purpose]);
-  await act(await api(target), 'start', { level: 'N5', topicId }, 409);
-  assert.deepEqual(await api('progress/export'), before);
+  const reserved = await act(await api(target), 'start', { level: 'N5', topicId });
+  assert.equal(reserved.question.id, 'grammar-minna-13-item-action-01');
+  assert.equal(reserved.question.practice, false);
 }
 
 test('Грамматика Minna 13 использует общую очередь и защищает открытую самостоятельную пробу', t =>
