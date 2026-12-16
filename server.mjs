@@ -1,5 +1,5 @@
 import { createServer } from 'node:http';
-import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import { readFileSync, mkdirSync } from 'node:fs';
 import { access } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -11,7 +11,7 @@ import { particlePracticeVersion } from './lib/particle-practice.mjs';
 import { createLessonPreparation } from './lib/lesson-preparation.mjs';
 import { hasRecoveryWorkBeforePreparation, withCoursePreparation } from './lib/course-preparation.mjs';
 import { courseFinalStep, textCourseFinal, withCoursePractice } from './lib/course-practice.mjs';
-import { practiceResumeHref, preparationOrigin, readSenseiBudget } from './public/sensei-session.js';
+import { practiceResumeHref, preparationOrigin, readSenseiBudget, senseiBudgetCap } from './public/sensei-session.js';
 import { hasFreshFinal } from './lib/wishes.mjs';
 import { applyRecoveryAction, publicRecoverySummary, recoveryKanaQuestionRevealId,
   recoveryProbeEligibility, recoveryView, selectRecoveryKanaFollowUp } from './lib/recovery-flow.mjs';
@@ -1075,15 +1075,18 @@ async function studyPlan(request) {
 async function planForMinutes(minutes, mode, reviewOnly = false, home = false) {
   if (progress.readSnapshot) return progress.readSnapshot(() => {
     const snapshot = home ? localAttemptSnapshot() : null;
-    const state = snapshot?.state ?? progress.snapshot();
     const duration = mode === 'session' ? minutes : progress.studyMinutes();
-    return { ...planFromState(state, duration, mode, reviewOnly), stateRevision: progress.stateRevision(),
-      attemptContext: attemptContext(progress.profileId()),
-      ...(home ? { homeSnapshot: snapshot } : {}) };
+    return localStudyPlan(duration, mode, reviewOnly, snapshot);
   });
   const context = {};
   const state = await progress.snapshot(context);
   return { ...planFromState(state, minutes, mode, reviewOnly), attemptContext: attemptContext(context.profileId) };
+}
+
+function localStudyPlan(minutes, mode, reviewOnly, homeSnapshot) {
+  const state = homeSnapshot?.state ?? progress.snapshot();
+  return { ...planFromState(state, minutes, mode, reviewOnly), stateRevision: progress.stateRevision(),
+    attemptContext: attemptContext(progress.profileId()), ...(homeSnapshot && { homeSnapshot }) };
 }
 
 function coursePreparationFor(topicId) {
@@ -1358,9 +1361,33 @@ function nextRecoveryStep(previousLevel, continuation, resumePurpose) {
   });
 }
 
+function senseiRecoveryBlock(block) {
+  return block && ['grammar', 'reading', 'writing'].includes(block.skillId) &&
+    !block.exercise.audio && !block.exercise.spoken;
+}
+
+function senseiRecoveryProof({ profileId, run, duration, start }, block, cost) {
+  const signature = createHmac('sha256', serverGeneration)
+    .update(JSON.stringify([profileId, run, duration, start, block.id, block.version, block.exercise.id, cost]))
+    .digest('hex');
+  return cost + '.' + signature;
+}
+
+function senseiRecoveryAttempt(input, profileId, block) {
+  if (input === undefined) return;
+  const { run, duration, start, proof } = input ?? {};
+  const match = typeof proof === 'string' && /^([1-9][0-9]{0,2})\.[a-f0-9]{64}$/u.exec(proof);
+  const scope = { profileId, run, duration, start };
+  if (!match || !senseiRecoveryBlock(block) || !senseiSessionDurations.includes(duration) ||
+      typeof run !== 'string' || !Number.isSafeInteger(start) || start < Number(match[1]) || start > duration ||
+      !timingSafeEqual(Buffer.from(proof), Buffer.from(senseiRecoveryProof(scope, block, Number(match[1]))))) {
+    throw new RequestError(409, 'Шаг занятия изменился. Вернитесь к занятию Sensei.', 'sensei_step_changed');
+  }
+  return { ...scope, cost: Number(match[1]) };
+}
+
 async function localSenseiSession(request) {
-  const profileId = progress.profileId?.();
-  if (!profileId) throw new RequestError(501, 'Занятие Sensei доступно в локальном профиле SQLite.');
+  if (!progress.recoveryPracticeProgress) throw new RequestError(501, 'Занятие Sensei доступно в локальном профиле SQLite.');
   const { searchParams } = new URL(request.url, 'http://localhost');
   const initial = searchParams.get('minutes');
   const budget = searchParams.get('remaining');
@@ -1374,8 +1401,33 @@ async function localSenseiSession(request) {
       (budget !== null && budget !== String(remaining)) || searchParams.getAll('remaining').length > 1) {
     throw new RequestError(400, 'Укажите остаток времени в пределах занятия.');
   }
-  const reviewOnly = searchParams.get('review') === '1';
-  return { profileId, duration, durations: senseiSessionDurations, ...await planForMinutes(remaining, 'session', reviewOnly) };
+  searchParams.set('minutes', duration);
+  const requested = readSenseiBudget(searchParams);
+  if (['run', 'start', 'spent', 'cap'].some(key => searchParams.getAll(key).length > 1) ||
+      searchParams.has('run') && !requested.run ||
+      searchParams.has('spent') && requested.spent === undefined ||
+      searchParams.has('cap') && requested.cap === undefined) {
+    throw new RequestError(400, 'Проверьте ссылку на занятие Sensei.');
+  }
+  return progress.readSnapshot(() => {
+    const profileId = progress.profileId();
+    const scope = { profileId, duration, run: requested.run ?? Date.now() + '-' + randomUUID(),
+      start: requested.start ?? remaining };
+    const balance = progress.recoveryPracticeProgress.senseiBalance(scope);
+    if (!balance) throw new RequestError(409, 'Длительность этого занятия изменилась.', 'sensei_run_changed');
+    const spent = balance.spent;
+    const cap = Math.min(scope.start, senseiBudgetCap({ ...requested, remaining }));
+    const budget = Math.max(0, cap - spent);
+    const plan = localStudyPlan(budget, 'session', requested.reviewOnly);
+    const step = plan.steps[0] ?? plan.ending?.step;
+    const block = step?.kind === 'recovery-practice' && ['course', 'resume'].includes(step.action) &&
+      !step.selected && !step.purpose && recoveryPractice.blocks.get(step.blockId);
+    const proof = senseiRecoveryBlock(block) && step.minutes <= budget
+      ? senseiRecoveryProof(scope, block, step.minutes) : undefined;
+    return { profileId, duration, durations: senseiSessionDurations, ...plan,
+      ...((requested.run || proof) && { senseiBudget: { run: scope.run, start: scope.start, spent,
+        ...(cap < spent && { cap }), ...(proof && { proof }) } }) };
+  });
 }
 
 function remainingBeginnerFoundations(learningEntry, state) {
@@ -2498,6 +2550,7 @@ async function localRecoveryPractice(request) {
     }
     const attempt = { requestId: input.requestId, blockId: block.id, contentVersion: block.version,
       attemptRevision: input.attemptRevision };
+    const sensei = senseiRecoveryAttempt(input.sensei, profileId, variant ? null : block);
     if (block.exercise.spoken) {
       if (!isUuid(input.ticket) || input.answer !== undefined) throw new RequestError(400, 'Подтвердите распознанную реплику.');
       attempt.answer = 'voice:' + input.ticket;
@@ -2515,7 +2568,7 @@ async function localRecoveryPractice(request) {
     } else {
       const status = isCardText(input.answer, 240) && input.answer.trim() ? gradeRecoveryPractice(block.exercise, input.answer) : null;
       if (status === null) throw new RequestError(400, 'Введите или выберите ответ в указанном формате.');
-      latest = store.record({ ...attempt, answer: input.answer, status, activeAnswerMs, answerTimeMode, playbackMs });
+      latest = store.record({ ...attempt, answer: input.answer, status, activeAnswerMs, answerTimeMode, playbackMs, sensei });
     }
     if (!latest) throw new RequestError(409, 'Ответ или блок уже изменился. Откройте блок ещё раз.', 'practice_changed');
   } else {
@@ -2562,6 +2615,7 @@ async function localRecoveryPractice(request) {
     profileId, attemptContext: context, attemptRevision: store.revision(block.id, block.version),
     block: { ...publicRecoveryPractice(block), ...(glossary.length ? { glossary } : {}) },
     feedback: practiceFeedback(block, latest),
+    ...(latest?.sensei && { sensei: latest.sensei }),
     reviews: store.reviews(block.id, block.version),
     ...(deck ? { variants: {
       ...(variant ? { seed: variant.seed, baseId: base.id, basePassed: store.passed(base) } : {}),

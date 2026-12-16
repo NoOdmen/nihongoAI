@@ -2,7 +2,7 @@ import { lessonText, lessonVocabulary } from './lesson-sound.js';
 import { assessmentDetails } from './answer-assessment.js';
 import { createAnswerDraft } from './answer-draft.js';
 import { practiceTopicById, practiceTopics } from './practice-topics.js';
-import { nextStudyDate, practiceFromCourseHref, practiceResumeHref, projectedSenseiBalance, readSenseiBudget, savedFinalBudget, senseiBalance, senseiSessionHref,
+import { lowerSenseiBudget, nextStudyDate, practiceFromCourseHref, practiceResumeHref, projectedSenseiBalance, readSenseiBudget, savedFinalBudget, senseiBalance, senseiSessionHref,
   withSenseiBudget } from './sensei-session.js';
 
 const steps = ['intro', 'question', 'feedback', 'summary'];
@@ -302,10 +302,12 @@ export function mountWishes(root, { profileId, sessionContext, refreshSession, r
         data.attemptContext === view?.attemptContext && data.revision < view.revision) throw new Error();
     if (courseFinal && budget?.run) {
       const saved = savedFinalBudget(page, data.returnHref);
-      if (saved?.run === budget.run && saved.start === budget.start && saved.duration === budget.duration &&
-          saved.remaining < budget.remaining) {
-        budget = { ...budget, remaining: saved.remaining };
-        onRemaining?.(saved.remaining);
+      if (saved?.run === budget.run && saved.start === budget.start && saved.duration === budget.duration) {
+        const merged = lowerSenseiBudget(budget, saved);
+        if (merged.remaining !== budget.remaining || merged.spent !== budget.spent || merged.cap !== budget.cap) {
+          budget = merged;
+          onRemaining?.(budget.remaining, budget.spent, budget.cap);
+        }
       }
     }
     const sameQuestion = data.attemptContext === view?.attemptContext &&

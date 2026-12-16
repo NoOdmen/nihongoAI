@@ -415,7 +415,7 @@ async function sharedFinalScenario(phone, { course, recoveryPractice, practices 
 }
 
 async function continuationScenario(page, { course, recoveryPractice, recoveryTransfers }) {
-  await enterCourse(course);
+  const profileId = await enterCourse(course);
   const [identityGrammar, identityReading, identityWriting] = recoveryTransfers.byTopic.get('n5-nominal-identity').requiredBlocks
     .map(({ id }) => recoveryPractice.blocks.get(id));
   const [grammar, reading] = recoveryTransfers.byTopic.get('n5-reference-and-possession').requiredBlocks
@@ -529,12 +529,59 @@ async function continuationScenario(page, { course, recoveryPractice, recoveryTr
   const grammarPlan = await assertSessionBudget(page, 60, 60);
   assert.equal(grammarPlan.steps[0].blockId, identityGrammar.id);
   assert.equal(grammarPlan.steps[0].preparation, undefined);
-  await use(sessionNext(page));
-  await answerRecovery(workspace, identityGrammar);
-  await use(workspace.getByRole('link', { name: 'К занятию Sensei', exact: true }));
-  const plan = await assertSessionBudget(page, 60, 58);
-  assert.equal(plan.steps[0].blockId, identityReading.id);
-  assert.deepEqual(plan.steps[0].practice, { page: 'identity', action: 'start', phase: 'intro' });
+  const savedRunUrl = page.url();
+  assert.equal(parseHash(new URL(savedRunUrl).hash).query.get('run'), firstRun);
+  const otherContext = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  try {
+    assert.deepEqual((await otherContext.storageState()).origins, []);
+    const other = await otherContext.newPage();
+    other.setDefaultTimeout(15000);
+    other.on('pageerror', error => errors.push(error.message));
+    const session = await other.request.get(server.url + '/api/session');
+    assert.ok(session.ok());
+    assert.equal((await session.json()).profileId, profileId);
+    await other.goto(savedRunUrl);
+    const untouched = await assertSessionBudget(other, 60, 60);
+    assert.equal(untouched.steps[0].blockId, identityGrammar.id);
+    assert.equal(untouched.steps[0].preparation, undefined);
+    assert.equal(parseHash(new URL(other.url()).hash).query.get('run'), firstRun);
+
+    async function assertReadingBudget(tab) {
+      const plan = await assertSessionBudget(tab, 60, 58);
+      assert.equal(plan.steps[0].blockId, identityReading.id);
+      assert.deepEqual(plan.steps[0].practice, { page: 'identity', action: 'start', phase: 'intro' });
+      assert.equal(parseHash(new URL(tab.url()).hash).query.get('run'), firstRun);
+      assertOrigin(await sessionNext(tab).getAttribute('href'), '#/identity', identityReading, 60, 58, firstRun);
+    }
+
+    assert.equal(parseHash(await sessionNext(page).getAttribute('href')).query.get('cost'), '2');
+    await use(sessionNext(page));
+    await answerRecovery(workspace, identityGrammar);
+    await use(workspace.getByRole('link', { name: 'К занятию Sensei', exact: true }));
+    await assertReadingBudget(page);
+    const afterGrammar = await api('progress/export');
+    assert.equal(afterGrammar.recoveryPractice.attempts.filter(attempt => attempt.blockId === identityGrammar.id).length, 1);
+
+    // Load the address copied before the answer, even if the second tab refreshed on focus.
+    await other.goto(savedRunUrl);
+    await other.reload();
+    await assertReadingBudget(other);
+    await use(sessionNext(other));
+    const otherIntro = button(other.locator('#wishes'), 'Начать');
+    const otherBack = other.locator('[data-sensei-session-back]');
+    await otherIntro.waitFor();
+    await assertPreparationBack(60, 58, firstRun, otherBack);
+    await other.reload();
+    await otherIntro.waitFor();
+    await assertPreparationBack(60, 58, firstRun, otherBack);
+    await use(otherBack);
+    await assertReadingBudget(other);
+    await other.reload();
+    await assertReadingBudget(other);
+    await assertReadingBudget(page);
+    assert.deepEqual(await api('progress/export'), afterGrammar);
+    console.log('Sensei, два независимых контекста: старый адрес после грамматики подхватил остаток 58 из 60 минут.');
+  } finally { await otherContext.close(); }
   const deep = sessionNext(page).and(page.getByRole('link', { name: 'Открыть углублённую практику', exact: true }));
   await deep.waitFor();
   const readingOrigin = assertOrigin(await deep.getAttribute('href'), '#/identity', identityReading, 60, 58, firstRun);

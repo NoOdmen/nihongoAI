@@ -9,11 +9,12 @@ import { basename, join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { launch } from '../scripts/qa-server.mjs';
-import { transferLocalProfile } from '../lib/backup.mjs';
+import { backupProfile, restoreProfile, transferLocalProfile } from '../lib/backup.mjs';
 import { openKnowledgeStore } from '../lib/knowledge-store.mjs';
 import { loadCourse } from '../lib/course.mjs';
 import { openProgress } from '../lib/progress.mjs';
 import { progressFilename } from '../lib/profile.mjs';
+import { openRecoveryPracticeProgress } from '../lib/recovery-practice-progress.mjs';
 import { migrateProgress, progressSchemaVersion } from '../lib/schema.mjs';
 import { bindAttempt } from './fixtures/attempt.mjs';
 
@@ -336,6 +337,50 @@ test('восстановление v11 сохраняет историю, а м�
   } finally {
     await rm(workspace, { recursive: true, force: true, maxRetries: 3 });
   }
+});
+
+test('Миграция 47 → 48 и резерв сохраняют обычную историю и серверные минуты Sensei', async t => {
+  const workspace = await mkdtemp(join(tmpdir(), 'nihongo-backup-sensei-budget-'));
+  t.after(() => rm(workspace, { recursive: true, force: true, maxRetries: 3 }));
+  const profile = join(workspace, 'profile');
+  const snapshot = join(workspace, 'snapshot');
+  const restored = join(workspace, 'restored');
+  await mkdir(profile);
+  const path = join(profile, progressFilename);
+  const run = Date.now() + '-' + randomUUID();
+  let sensei, practiceHistory;
+  {
+    using db = new DatabaseSync(path);
+    migrateProgress(db);
+    const old = openRecoveryPracticeProgress(db);
+    const prior = { requestId: randomUUID(), blockId: 'earlier-block', contentVersion: 'practice-v1',
+      status: 'correct', answer: 'いち' };
+    assert.ok(old.record(prior));
+    const previous = old.exportHistory();
+    const profileId = db.prepare('SELECT id FROM profile_metadata').get().id;
+    sensei = { profileId, run, duration: 60, start: 60, cost: 2 };
+    db.exec('DROP TABLE sensei_recovery_receipts; PRAGMA user_version = 47');
+    migrateProgress(db);
+    assert.equal(db.prepare('PRAGMA user_version').get().user_version, 48);
+    const progress = openRecoveryPracticeProgress(db);
+    assert.deepEqual(progress.exportHistory(), previous);
+    assert.deepEqual(progress.senseiBalance(sensei), { run, spent: 0 });
+    const current = { ...prior, requestId: randomUUID(), blockId: 'ongoing-block', sensei };
+    assert.deepEqual(progress.record(current).sensei, { run, spent: 2 });
+    assert.deepEqual(progress.exportHistory().attempts.slice(0, 1), previous.attempts);
+    practiceHistory = progress.exportHistory();
+  }
+  await backupProfile(profile, snapshot);
+  await restoreProfile(snapshot, restored);
+  {
+    using db = new DatabaseSync(join(restored, progressFilename));
+    const progress = openRecoveryPracticeProgress(db);
+    assert.deepEqual(progress.exportHistory(), practiceHistory);
+    assert.deepEqual(progress.senseiBalance(sensei), { run, spent: 2 });
+    assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
+    db.exec('DROP INDEX sensei_recovery_one_charge');
+  }
+  await assert.rejects(backupProfile(restored, join(workspace, 'invalid')), /схема квитанций занятия Sensei/u);
 });
 
 test('снимки v12–v46 с неполной схемой отклоняются при копировании и восстановлении', async t => {

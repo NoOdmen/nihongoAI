@@ -14,7 +14,7 @@ const dateFormat = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium', timeS
 const speakingNote = '<p class="meta">Оценка содержания устного ответа. Произношение не оценивается.</p>';
 
 export function mountRecoveryPractice(root, { blockId, showExample, fromCourse, purpose, sessionReturn, sourceHash,
-  profileId, request, escape, glossaryButton, feedbackSource, profileChanged, onAnswer }) {
+  profileId, request, escape, glossaryButton, feedbackSource, profileChanged, onAnswer, sensei }) {
   const controller = new AbortController();
   const path = 'recovery-practice?' + new URLSearchParams({ block: blockId });
   const view = { data: null, stage: 'learn', busy: false, error: '', draft: '', pending: null, heard: false, playbackMeasure: null };
@@ -28,6 +28,7 @@ export function mountRecoveryPractice(root, { blockId, showExample, fromCourse, 
   let speaking;
   let answerTimer;
   let textFinalRequest;
+  let senseiStepChanged = false;
   const current = () => !controller.signal.aborted && root.isConnected;
   const practiceHref = id => '#/recovery-practice/' + encodeURIComponent(id) + (fromCourse ? '?from=course' : '');
   const entryPractice = fromCourse && purpose === 'n4-entry';
@@ -322,11 +323,13 @@ export function mountRecoveryPractice(root, { blockId, showExample, fromCourse, 
     speaking = null;
     root.setAttribute('aria-busy', String(view.busy));
     const { data } = view;
+    const updatedSession = senseiStepChanged && sessionReturn?.();
     const error = view.error ? `<p class="form-error" id="recovery-practice-error" role="alert" tabindex="-1">${escape(view.error)}</p>
       ${guidedRecoveryActive ? '<p><a class="text-link" href="#/recovery/kana">Продолжить проверку каны</a></p>' : ''}
       ${view.pending ? '<button class="button outline" type="button" data-practice-action="retry">Повторить отправку</button>'
         : textFinalRequest ? '<button class="button outline" type="button" data-practice-action="final-text">Повторить отправку</button>'
-          : !data && profileId ? '<button class="button outline" type="button" data-practice-action="reload">Загрузить ещё раз</button>' : ''}` : '';
+          : updatedSession ? `<a class="button primary" href="${escape(updatedSession)}">Обновить занятие Sensei</a>`
+            : !data && profileId ? '<button class="button outline" type="button" data-practice-action="reload">Загрузить ещё раз</button>' : ''}` : '';
     if (data) {
       const { block } = data;
       const label = text => view.stage === 'learn'
@@ -505,6 +508,7 @@ export function mountRecoveryPractice(root, { blockId, showExample, fromCourse, 
       }
       view.pending = { profileId, blockId, version, exerciseId: exercise.id, ...response,
         attemptContext: view.data.attemptContext, attemptRevision: view.data.attemptRevision,
+        ...(sensei && { sensei }),
         ...(activeAnswerMs === undefined ? {} : { activeAnswerMs }),
         ...(playbackMs === undefined ? {} : { playbackMs }),
         requestId: crypto.randomUUID() };
@@ -520,7 +524,11 @@ export function mountRecoveryPractice(root, { blockId, showExample, fromCourse, 
       });
       if (!current()) return;
       view.data = checked(data);
-      onAnswer?.(view.pending.exerciseId);
+      if (sensei && (data.sensei?.run !== sensei.run || !Number.isSafeInteger(data.sensei.spent) ||
+          data.sensei.spent < 0 || data.sensei.spent > sensei.start)) {
+        throw new Error('Проверьте подтверждение занятия Sensei.');
+      }
+      onAnswer?.(view.pending.exerciseId, data.sensei);
       view.pending = null;
       view.draft = '';
       view.heard = false;
@@ -530,6 +538,7 @@ export function mountRecoveryPractice(root, { blockId, showExample, fromCourse, 
       focus = '#recovery-practice-error';
       if (error.status && error.status < 500) {
         view.pending = null;
+        if (sensei && sessionReturn && ['sensei_step_changed', 'stale_session'].includes(error.code)) senseiStepChanged = true;
         if (error.status !== 400) {
           view.data = null;
           view.heard = false;
