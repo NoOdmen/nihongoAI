@@ -135,7 +135,7 @@ test('последовательность из 50 координат отлич
   assert.deepEqual(row.repeatedTopics.map(({ id }) => id), first.topicIds);
 });
 
-test('I/2 20–25 и II/2 26–49 отражают свои навыки и перенос, II/2 50 остаётся открытой границей', () => {
+test('I/2 20–25 и II/2 26–50 отражают свои навыки и перенос', () => {
   const entries = [
     [20, 'n4-plain-conversation', 'n4-plain-forms-and-plans'],
     [21, 'n4-opinions-and-quotes', 'n3-reported-speech'],
@@ -167,6 +167,7 @@ test('I/2 20–25 и II/2 26–49 отражают свои навыки и пе
     [47, 'n4-reports-and-clues', 'n3-reported-speech'],
     [48, 'n4-instructions-and-permission', null],
     [49, 'n4-respectful-actions', null],
+    [50, 'n4-humble-messages', null],
   ];
   const row = lesson => report.minnaSequence.find(item => item.lesson === lesson);
   for (const [lesson, id, reference] of entries) {
@@ -217,16 +218,13 @@ test('I/2 20–25 и II/2 26–49 отражают свои навыки и пе
     ['n4-reports-and-clues', /Пересказ.*источника.*простой формой перед そうです.*наблюдению.*ようです/u],
     ['n4-instructions-and-permission', /распознавания.*を／に.*поручения и разрешения.*Пересказ обычной формой/u],
     ['n4-respectful-actions', /распознавания.*\(ら\)れる.*お〜になる.*なさる.*お〜ください.*обычной вежливой формой/u],
+    ['n4-humble-messages', /распознавания.*お／ご〜する.*伺う.*参る.*обычной вежливой формой.*направление/u],
   ]) {
     const mapped = goal(id);
     assert.ok(mapped.basis.references.some(source => source.volume === 'II' && model.test(source.section)));
     assert.ok(!mapped.gaps.some(gap => model.test(gap)));
   }
-  const boundary = row(50);
-  assert.equal(boundary.volume, 'II');
-  assert.equal(boundary.status, 'unlinked');
-  assert.deepEqual(boundary.introducedTopics, []);
-  assert.deepEqual(boundary.referenceTopics, []);
+  assert.equal(report.minnaSequence.at(-1), row(50));
 });
 
 test('Minna I/2 13 отражает все шесть заявленных навыков, собственную опору и отложенное письмо', () => {
@@ -353,5 +351,5 @@ test('CLI выводит репозиторные координаты без т
   assert.match(markdown, /\| II-47 .*Первый ввод темы \| .*n4-reports-and-clues.* \| — \| .*n3-reported-speech/u);
   assert.match(markdown, /\| II-48 .*Первый ввод темы \| .*n4-instructions-and-permission.* \| — \| — \|/u);
   assert.match(markdown, /\| II-49 .*Первый ввод темы \| .*n4-respectful-actions.* \| — \| — \|/u);
-  assert.match(markdown, /\| II-50 .*Связи отсутствуют \| — \| — \| — \|/u);
+  assert.match(markdown, /\| II-50 .*Первый ввод темы \| .*n4-humble-messages.* \| — \| — \|/u);
 });
