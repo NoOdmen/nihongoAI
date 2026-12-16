@@ -604,7 +604,8 @@ test('После вводного курса план следует Minna до 
     'n4-conditions-and-advice', textFallbackTopic, 'n4-passive-events',
     'n4-actions-as-topics', causesTopic, 'n4-indirect-questions-and-trials',
     'n4-polite-gifts-and-help', 'n4-purpose-and-use', 'n4-appearances-and-returns',
-    'n4-excess-ease-and-change', 'n4-contingencies-and-setbacks', 'n4-stages-and-expectations'];
+    'n4-excess-ease-and-change', 'n4-contingencies-and-setbacks', 'n4-stages-and-expectations',
+    'n4-reports-and-clues', 'n4-instructions-and-permission', 'n4-respectful-actions'];
   for (const topicId of ['n4-permission-and-state', 'n4-sequences-and-descriptions', obligationsTopic, 'n4-abilities-and-hobbies',
     'n4-experience-and-changes', 'n4-plain-conversation', 'n4-opinions-and-quotes', 'n4-noun-modifiers',
     'n4-time-and-results', 'n4-favors-and-gifts', 'n4-conditional-plans',
@@ -726,7 +727,7 @@ test('После вводного курса план следует Minna до 
   }
   for (const gap of await plans()) {
     assert.equal(gap.ending.status, 'course-gap');
-    assert.equal(gap.ending.minna.lesson, 47);
+    assert.equal(gap.ending.minna.lesson, 50);
     assert.equal(gap.ending.minna.volume, 'II');
     assert.match(gap.ending.reason, /Учебная цель.*не подтверждена/u);
     assert.equal(gap.nextRecovery, undefined);
