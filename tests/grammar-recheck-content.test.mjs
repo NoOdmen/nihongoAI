@@ -7,6 +7,7 @@ import { assessmentContentHash } from '../lib/course-assessment.mjs';
 import { normalizeAnswer } from '../lib/course.mjs';
 import { recoveryScreen, verifyRecoveryBank } from '../lib/recovery-bank.mjs';
 import { recoveryView } from '../lib/recovery-flow.mjs';
+import { loadLearningContent } from '../lib/learning-content.mjs';
 import { gradeRecoveryPractice } from '../lib/recovery-practice.mjs';
 import { allowsSourceAssessment, findSourceFragment, loadSourceRegistry } from '../lib/source-registry.mjs';
 
@@ -15,6 +16,7 @@ const read = name => JSON.parse(readFileSync(file(name), 'utf8'));
 const registry = loadSourceRegistry(fileURLToPath(file('sources')));
 const coverage = read('coverage');
 const blanks = question => ((question.ja ?? '').match(/[＿_]{2,}/gu) ?? []).length;
+const { recoveryBank } = loadLearningContent(fileURLToPath(new URL('../', import.meta.url)));
 const cases = [
   {
     lesson: 13, level: 'N5', topicId: 'n5-wishes-and-purpose', practice: 'wishes',
@@ -78,7 +80,7 @@ for (const lesson of cases) {
   });
 
   test(name + ' · все ключи засчитываются, подмены отклоняются', () => {
-    const bank = verifyRecoveryBank(content, scope, registry, { sourceId, locator });
+    const bank = recoveryBank;
     for (const [index, question] of content.questions.entries()) {
       for (const answer of question.answers) assert.equal(gradeRecoveryPractice(question, answer), 'correct', question.id);
       if (question.kind === 'choice') {
@@ -96,6 +98,11 @@ for (const lesson of cases) {
       }
       const state = { step: 'question', skillId: 'grammar', bankVersion: bank.version, exerciseId: question.id,
         targetTopicId: topicId, currentLevel: level, startLevel: level, attempts: [], targetLimit: 2 };
+      assert.equal(recoveryView(bank, state, 'grammar', level).question, undefined);
+      const pairStart = index - index % 2;
+      state.grammarRecheckIds = content.questions.slice(pairStart, pairStart + 2).map(item => item.id);
+      state.practice = false;
+      if (index % 2) state.attempts = [{ exerciseId: state.grammarRecheckIds[0], practice: false, status: 'correct' }];
       const publicQuestion = recoveryView(bank, state, 'grammar', level).question;
       assert.equal(publicQuestion.id, question.id);
       assert.equal(publicQuestion.answers, undefined);

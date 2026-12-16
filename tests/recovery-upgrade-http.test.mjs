@@ -39,7 +39,7 @@ const command = (view, action, changes) => ({
   attemptContext: view.attemptContext, requestId: randomUUID(), action, ...changes,
 });
 
-function seedPriorProfile(directory, oldBank, skillId, { level = 'N5', topicId, exhaust = false, measure = false } = {}) {
+function seedPriorProfile(directory, oldBank, skillId, { level = 'N5', topicId, exhaust = false, measure = false, startOnly = false } = {}) {
   const progress = openProgress(join(directory, progressFilename), course);
   const store = progress.recoveryProgress;
   const profileId = progress.profileId();
@@ -78,6 +78,7 @@ function seedPriorProfile(directory, oldBank, skillId, { level = 'N5', topicId, 
       return { profileId, history: store.history(skillId), seen };
     }
     start();
+    if (startOnly) return { profileId, state };
     const exerciseId = state.exerciseId;
     const firstAnswer = accept('answer', { exerciseId, answer: oldBank.questions.get(exerciseId).answers[0] });
     return { profileId, state, firstAnswer };
@@ -85,6 +86,62 @@ function seedPriorProfile(directory, oldBank, skillId, { level = 'N5', topicId, 
     progress.close();
   }
 }
+
+test('Открытая грамматика урока 14 из v48 завершается в своей редакции, v49 продолжает с новых вопросов', async t => {
+  const skillId = 'grammar';
+  const topicId = 'n4-requests-help-and-actions';
+  const level = 'N4';
+  const path = 'recovery?' + new URLSearchParams({ skill: skillId, level, topic: topicId });
+  const old = editions.get('recovery-v48');
+  const workspace = await mkdtemp(join(tmpdir(), 'nihongo-grammar-upgrade-'));
+  const profile = join(workspace, 'profile');
+  let server;
+  t.after(async () => {
+    await server?.stop();
+    await rm(workspace, { recursive: true, force: true, maxRetries: 5 });
+  });
+  await mkdir(profile);
+  const previous = seedPriorProfile(profile, old, skillId, { level, topicId, startOnly: true });
+  server = await launch(root, profile);
+  const send = (view, action, changes) => ok(server, 'recovery', command(view, action, changes));
+  const openNew = view => command(view, 'start', { version: view.startVersion, revision: view.startRevision, level, topicId });
+  let view = await ok(server, path);
+  assert.equal(view.profileId, previous.profileId);
+  assert.equal(view.version, old.version);
+  assert.equal(view.startVersion, current.version);
+  assert.equal(view.question.id, previous.state.exerciseId);
+  assert.equal((await request(server, 'recovery', openNew(view))).status, 409);
+  const oldIds = [...old.questions.values()].filter(q => q.topicId === topicId && q.skillId === skillId).map(q => q.id);
+  assert.equal(oldIds.length, 4);
+  for (let n = 0; n < 4; n++) {
+    if (n === 2) {
+      const completed = view;
+      assert.equal(completed.result.bankVersion, old.version);
+      await server.stop();
+      server = await launch(root, profile);
+      const resume = await ok(server, path);
+      assert.equal(resume.target.remaining, 2);
+      view = await ok(server, 'recovery', openNew(resume));
+    }
+    const exerciseId = oldIds[n];
+    assert.equal(view.step, 'question');
+    assert.equal(view.question.id, exerciseId);
+    assert.equal(view.question.practice, false);
+    assert.equal(view.version, n < 2 ? old.version : current.version);
+    assert.equal(view.question.answers, undefined);
+    const answer = old.questions.get(exerciseId).answers[0];
+    const feedback = await send(view, 'answer', { exerciseId, answer });
+    assert.equal(feedback.feedback.status, 'correct');
+    view = await send(feedback, 'advance');
+  }
+  assert.equal(view.result.bankVersion, current.version);
+  const sessions = (await ok(server, 'progress/export')).recovery.sessions;
+  assert.deepEqual(sessions.map(session => session.version), [old.version, current.version]);
+  assert.deepEqual(sessions.flatMap(session => session.attempts.map(row => row.exerciseId)), oldIds);
+  assert.equal((await ok(server, path)).target.remaining, 0);
+  assert.equal((await request(server, 'recovery', openNew(view))).status, 409);
+  assert.deepEqual((await ok(server, 'progress/export')).recovery.sessions, sessions);
+});
 
 const archivedVersions = [
   'recovery-v1', 'recovery-v2', 'recovery-v3', 'recovery-v4', 'recovery-v5',

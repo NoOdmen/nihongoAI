@@ -11,11 +11,12 @@ const playwright = process.env.NIHONGO_PLAYWRIGHT_PATH;
 const { chromium } = await import(playwright
   ? pathToFileURL(resolve(playwright, 'index.mjs')).href : 'playwright-core');
 const args = process.argv.slice(2);
-const shared = args.indexOf('--shared-release');
-const releasePath = args[shared + 1];
-if (shared !== -1 && (!releasePath || releasePath.startsWith('--'))) throw Error('Укажите путь к общей сборке');
+const sharedIndex = args.indexOf('--shared-release');
+const shared = sharedIndex !== -1;
+const releasePath = shared ? args[sharedIndex + 1] : undefined;
+if (shared && (!releasePath || releasePath.startsWith('--'))) throw Error('Укажите путь к общей сборке');
 const workspace = await mkdtemp(join(tmpdir(), 'nihongo-returning-cycle-'));
-const build = shared !== -1 ? resolve(releasePath) : join(workspace, 'release');
+const build = shared ? resolve(releasePath) : join(workspace, 'release');
 const scenarios = [
   {
     lesson: 13,
