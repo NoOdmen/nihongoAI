@@ -709,6 +709,48 @@
       ]
     },
     {
+      "id": "n4-actions-as-topics",
+      "level": "N4",
+      "title": "Действие как тема высказывания",
+      "lessonId": null,
+      "prerequisites": ["n4-plain-conversation", "n5-preferences-understanding-and-reasons", "n4-resulting-states-and-mishaps"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
+      "id": "n4-causes-and-reactions",
+      "level": "N4",
+      "title": "Причины, последствия и реакции",
+      "lessonId": null,
+      "prerequisites": ["n4-sequences-and-descriptions", "n4-plain-conversation", "n5-means-and-giving"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
+      "id": "n4-indirect-questions-and-trials",
+      "level": "N4",
+      "title": "Косвенные вопросы и проба действия",
+      "lessonId": null,
+      "prerequisites": ["n4-opinions-and-quotes", "n4-permission-and-state"],
+      "skills": [
+        { "id": "grammar", "exerciseIds": [] },
+        { "id": "reading", "exerciseIds": [] },
+        { "id": "writing", "exerciseIds": [] },
+        { "id": "listening", "exerciseIds": [] },
+        { "id": "speaking", "exerciseIds": [] }
+      ]
+    },
+    {
       "id": "n3-cause-and-result",
       "level": "N3",
       "title": "Связки причины и результата",

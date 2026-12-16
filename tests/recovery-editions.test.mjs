@@ -66,6 +66,14 @@ const minna42 = [
   [36, 'n4-goals-and-efforts', ['n4-potential-and-perception', 'n4-habits-and-reasons']],
   [37, 'n4-passive-events', ['n4-plain-conversation', 'n4-favors-and-gifts']],
 ];
+const minna43 = [
+  [38, 'n4-actions-as-topics',
+    ['n4-plain-conversation', 'n5-preferences-understanding-and-reasons', 'n4-resulting-states-and-mishaps']],
+  [39, 'n4-causes-and-reactions',
+    ['n4-sequences-and-descriptions', 'n4-plain-conversation', 'n5-means-and-giving']],
+  [40, 'n4-indirect-questions-and-trials',
+    ['n4-opinions-and-quotes', 'n4-permission-and-state']],
+];
 const voicedTopics = [wishesId, ...minnaN4.map(([, id]) => id)];
 
 test('После исчерпания прежних проб переход к N4 получает отдельную пару по каждому навыку', () => {
@@ -222,13 +230,17 @@ test('Прежние банки неизменны, а текущий покры
   assert.equal(minna41Bank.questions.size, 1270);
   assert.equal(minna41Bank.topics.size, 58);
   assert.equal(bankHash(minna41Bank), '476f0d0ea8e5703c40029dddaef41cbb277accc43c186b9538c367a9427c5545');
-  assert.equal(assessmentContentHash([...editions].slice(0, 41).map(([version, bank]) => [version, bankHash(bank)])),
-    '7f5652e19d9b5b73086456b6e2ceeb4288aefc0f778b77402f15943712c64ab0');
-  assert.equal(current.version, 'recovery-v42');
-  assert.equal(current.questions.size, 1330);
-  assert.equal(current.topics.size, 61);
-  assert.equal(editions.size, 42);
-  assert.equal(assets.size, 262);
+  const minna42Bank = editions.get('recovery-v42');
+  assert.equal(minna42Bank.questions.size, 1330);
+  assert.equal(minna42Bank.topics.size, 61);
+  assert.equal(bankHash(minna42Bank), '864def4253158107a0d58e93c118e701962e33a0b1afd89e16fbf5f1c9b1e479');
+  assert.equal(assessmentContentHash([...editions].slice(0, 42).map(([version, bank]) => [version, bankHash(bank)])),
+    '6893c12b2c9146c316590d75a4b9988b9e6a5ca1f4676a30f76bd5214aa6affc');
+  assert.equal(current.version, 'recovery-v43');
+  assert.equal(current.questions.size, 1390);
+  assert.equal(current.topics.size, 64);
+  assert.equal(editions.size, 43);
+  assert.equal(assets.size, 277);
   assert.deepEqual(sequenceVoice.topics, sequenceText.topics);
   assert.deepEqual(new Map([...obligationsBank.topics].filter(([id]) => id !== obligations[1])), sequenceVoice.topics);
   assert.deepEqual(new Map([...abilitiesBank.topics].filter(([id]) => id !== abilities[1])), obligationsBank.topics);
@@ -238,7 +250,8 @@ test('Прежние банки неизменны, а текущий покры
   assert.deepEqual(new Map([...minna39Bank.topics].filter(([id]) => minna38Bank.topics.has(id))), minna38Bank.topics);
   assert.deepEqual(new Map([...minna40Bank.topics].filter(([id]) => minna39Bank.topics.has(id))), minna39Bank.topics);
   assert.deepEqual(new Map([...minna41Bank.topics].filter(([id]) => minna40Bank.topics.has(id))), minna40Bank.topics);
-  assert.deepEqual(new Map([...current.topics].filter(([id]) => minna41Bank.topics.has(id))), minna41Bank.topics);
+  assert.deepEqual(new Map([...minna42Bank.topics].filter(([id]) => minna41Bank.topics.has(id))), minna41Bank.topics);
+  assert.deepEqual(new Map([...current.topics].filter(([id]) => minna42Bank.topics.has(id))), minna42Bank.topics);
   for (const [id, question] of sequenceText.questions) assert.equal(sequenceVoice.questions.get(id), question);
   for (const [id, question] of sequenceVoice.questions) assert.equal(obligationsBank.questions.get(id), question);
   for (const [id, question] of obligationsBank.questions) assert.equal(abilitiesBank.questions.get(id), question);
@@ -248,7 +261,8 @@ test('Прежние банки неизменны, а текущий покры
   for (const [id, question] of minna38Bank.questions) assert.equal(minna39Bank.questions.get(id), question);
   for (const [id, question] of minna39Bank.questions) assert.equal(minna40Bank.questions.get(id), question);
   for (const [id, question] of minna40Bank.questions) assert.equal(minna41Bank.questions.get(id), question);
-  for (const [id, question] of minna41Bank.questions) assert.equal(current.questions.get(id), question);
+  for (const [id, question] of minna41Bank.questions) assert.equal(minna42Bank.questions.get(id), question);
+  for (const [id, question] of minna42Bank.questions) assert.equal(current.questions.get(id), question);
   const freshVoice = [...sequenceVoice.questions.values()].filter(question => !sequenceText.questions.has(question.id));
   assert.ok(freshVoice.every(({ level, topicId }) => level === 'N4' && topicId === sequences[1]));
   assert.deepEqual(voiceSkills.map(skill => freshVoice.filter(({ skillId }) => skillId === skill).length), [4, 4]);
@@ -256,7 +270,8 @@ test('Прежние банки неизменны, а текущий покры
   for (const [previous, bank, lessons] of [[sequenceVoice, obligationsBank, [obligations]],
     [obligationsBank, abilitiesBank, [abilities]], [abilitiesBank, experienceBank, [experience]],
     [experienceBank, minna37Bank, minna37], [minna37Bank, minna38Bank, minna38], [minna38Bank, minna39Bank, minna39],
-    [minna39Bank, minna40Bank, minna40], [minna40Bank, minna41Bank, minna41], [minna41Bank, current, minna42]]) {
+    [minna39Bank, minna40Bank, minna40], [minna40Bank, minna41Bank, minna41], [minna41Bank, minna42Bank, minna42],
+    [minna42Bank, current, minna43]]) {
     const fresh = [...bank.questions.values()].filter(question => !previous.questions.has(question.id));
     assert.ok(fresh.every(({ level, topicId }) => level === 'N4' && lessons.some(([, id]) => id === topicId)));
     for (const [, id] of lessons) {
@@ -358,6 +373,8 @@ test('Прежние банки неизменны, а текущий покры
     .map(({ topicId, skillId }) => recoveryPracticeKey(topicId, skillId)));
   const minna41Pairs = new Set([...minna41Bank.questions.values()]
     .map(({ topicId, skillId }) => recoveryPracticeKey(topicId, skillId)));
+  const minna42Pairs = new Set([...minna42Bank.questions.values()]
+    .map(({ topicId, skillId }) => recoveryPracticeKey(topicId, skillId)));
   const referenceId = 'n5-reference-and-possession';
   const placeId = 'n5-place-origin-and-price';
   const meansId = 'n5-means-and-giving';
@@ -403,11 +420,12 @@ test('Прежние банки неизменны, а текущий покры
   assert.equal(minna39Pairs.size, 273);
   assert.equal(minna40Pairs.size, 288);
   assert.equal(minna41Pairs.size, 303);
-  assert.equal(expected.size, 318);
-  assert.equal(practice.blocks.size, 318);
-  const archivedBlocks = [...practice.blocks].filter(([, block]) => minna41Bank.topics.has(block.topicId));
-  assert.equal(archivedBlocks.length, 303);
-  assert.equal(assessmentContentHash(archivedBlocks), 'fc0c014fb4533f1dad6ae8daed04d260c5d8121d06d78a94197f09ef1fa32ad7');
+  assert.equal(minna42Pairs.size, 318);
+  assert.equal(expected.size, 333);
+  assert.equal(practice.blocks.size, 333);
+  const archivedBlocks = [...practice.blocks].filter(([, block]) => minna42Bank.topics.has(block.topicId));
+  assert.equal(archivedBlocks.length, 318);
+  assert.equal(assessmentContentHash(archivedBlocks), 'fe608609bf98d424efe8f45cc37afc24603b0de640eb655763d1e66ee25e9971');
   assert.deepEqual([...sequenceVoicePairs].filter(key => !sequenceTextPairs.has(key)),
     voiceSkills.map(skill => recoveryPracticeKey(sequences[1], skill)));
   assert.deepEqual([...obligationsPairs].filter(key => !sequenceVoicePairs.has(key)),
@@ -426,8 +444,10 @@ test('Прежние банки неизменны, а текущий покры
     minna40.flatMap(([, id]) => lessonSkills.map(skill => recoveryPracticeKey(id, skill))));
   assert.deepEqual([...minna41Pairs].filter(key => !minna40Pairs.has(key)),
     minna41.flatMap(([, id]) => lessonSkills.map(skill => recoveryPracticeKey(id, skill))));
-  assert.deepEqual([...expected].filter(key => !minna41Pairs.has(key)),
+  assert.deepEqual([...minna42Pairs].filter(key => !minna41Pairs.has(key)),
     minna42.flatMap(([, id]) => lessonSkills.map(skill => recoveryPracticeKey(id, skill))));
+  assert.deepEqual([...expected].filter(key => !minna42Pairs.has(key)),
+    minna43.flatMap(([, id]) => lessonSkills.map(skill => recoveryPracticeKey(id, skill))));
   for (const topicId of voicedTopics) {
     for (const skillId of voiceSkills) {
       const row = recoveryView(textMinna, null, skillId).uncoveredTopics.find(item => item.topicId === topicId);
@@ -812,7 +832,44 @@ test('Урок 13 использует разные самостоятельны
   }
 });
 
-test('Minna 14–37 открывают текстовую и голосовую практику и сохраняют прежние банки', () => {
+test('Сеанс v42 по прежним причинам сохраняется, а урок 39 получает свои пробы', () => {
+  const { current, editions } = loadRecoveryEditions(knowledge, coverage, registry);
+  const archive = editions.get('recovery-v42');
+  const oldTopicId = 'n4-reasons-and-short-story';
+  const topicId = 'n4-causes-and-reactions';
+  const skillId = 'grammar';
+  const now = new Date('2026-12-16T12:00:00Z');
+  const start = target => ({ action: 'start', topicId: target, level: 'N4', skillId });
+  const issued = applyRecoveryAction(archive, null, start(oldTopicId), now).state;
+  let saved = JSON.parse(JSON.stringify(issued));
+
+  assert.equal(archive.topics.has(topicId), false);
+  assert.deepEqual(current.topics.get(oldTopicId), archive.topics.get(oldTopicId));
+  assert.equal(recoveryView(archive, saved, skillId).question.id, issued.exerciseId);
+  for (let index = 0; index < 2; index++) {
+    const { id, answers } = archive.questions.get(saved.exerciseId);
+    saved = applyRecoveryAction(archive, saved, { action: 'answer', skillId, exerciseId: id, answer: answers[0] }, now).state;
+    assert.equal(saved.feedback.status, 'correct');
+    saved = applyRecoveryAction(archive, saved, { action: 'advance', skillId }, now).state;
+  }
+  assert.equal(saved.result.bankVersion, archive.version);
+  assert.equal(saved.result.targetTopic.id, oldTopicId);
+  assert.equal(saved.result.highestSupportedLevel, null);
+
+  const opened = applyRecoveryAction(current, saved, start(topicId), now).state;
+  assert.equal(opened.bankVersion, current.version);
+  assert.equal(opened.targetTopicId, topicId);
+  assert.equal(opened.attempts.length, 0);
+  assert.deepEqual(opened.evidence, saved.evidence);
+  assert.equal(opened.evidence.length, 2);
+  assert.ok(opened.evidence.every(attempt => attempt.topicId === oldTopicId));
+  const probes = [...current.questions.values()].filter(item => item.topicId === topicId && item.skillId === skillId);
+  assert.equal(probes.length, 4);
+  assert.deepEqual(probes.filter(item => opened.seenIds.includes(item.id)).map(item => item.id), [opened.exerciseId]);
+  assert.equal(recoveryView(current, opened, skillId).question.topicId, topicId);
+});
+
+test('Minna 14–40 открывают текстовую и голосовую практику и сохраняют прежние банки', () => {
   const { current, editions, practice } = loadRecoveryEditions(knowledge, coverage, registry);
   const transfers = loadRecoveryTransfers(knowledge, registry, current, practice);
   const written = ['grammar', 'reading', 'writing'];
@@ -851,13 +908,18 @@ test('Minna 14–37 открывают текстовую и голосовую 
   assert.equal(minna41Transfers.byExercise.size, 54);
   assert.equal(assessmentContentHash([...minna41Transfers.byExercise]),
     '81dc70f4604a763beb3c6ceb9d206e2fd031f5a5c8e14c0cfcd9c429e59b950d');
-  assert.equal(transfers.byExercise.size, 57);
+  const minna42Transfers = loadRecoveryTransfers(knowledge, registry, editions.get('recovery-v42'), practice);
+  assert.equal(minna42Transfers.byExercise.size, 57);
+  assert.equal(assessmentContentHash([...minna42Transfers.byExercise]),
+    '8f8521a2555d0de27470e927b9891d0171c10660731833c9ee487717db76a1e4');
+  assert.equal(transfers.byExercise.size, 60);
   for (const [, id] of minna37) assert.equal(experienceTransfers.byTopic.has(id), false);
   for (const [, id] of minna38) assert.equal(minna37Transfers.byTopic.has(id), false);
   for (const [, id] of minna39) assert.equal(minna38Transfers.byTopic.has(id), false);
   for (const [, id] of minna40) assert.equal(minna39Transfers.byTopic.has(id), false);
   for (const [, id] of minna41) assert.equal(minna40Transfers.byTopic.has(id), false);
   for (const [, id] of minna42) assert.equal(minna41Transfers.byTopic.has(id), false);
+  for (const [, id] of minna43) assert.equal(minna42Transfers.byTopic.has(id), false);
   for (const [id, check] of archivedTransfers.byExercise) assert.deepEqual(transfers.byExercise.get(id), check);
   for (const [id, check] of previousTransfers.byExercise) assert.deepEqual(transfers.byExercise.get(id), check);
   for (const [id, check] of abilitiesTransfers.byExercise) assert.deepEqual(transfers.byExercise.get(id), check);
@@ -867,12 +929,14 @@ test('Minna 14–37 открывают текстовую и голосовую 
   for (const [id, check] of minna39Transfers.byExercise) assert.deepEqual(transfers.byExercise.get(id), check);
   for (const [id, check] of minna40Transfers.byExercise) assert.deepEqual(transfers.byExercise.get(id), check);
   for (const [id, check] of minna41Transfers.byExercise) assert.deepEqual(transfers.byExercise.get(id), check);
+  for (const [id, check] of minna42Transfers.byExercise) assert.deepEqual(transfers.byExercise.get(id), check);
   const introduced = new Map([[14, 30], [15, 30], [16, 32], [17, 34], [18, 35], [19, 36],
     ...minna37.map(([lesson]) => [lesson, 37]), ...minna38.map(([lesson]) => [lesson, 38]),
     ...minna39.map(([lesson]) => [lesson, 39]), ...minna40.map(([lesson]) => [lesson, 40]),
-    ...minna41.map(([lesson]) => [lesson, 41]), ...minna42.map(([lesson]) => [lesson, 42])]);
+    ...minna41.map(([lesson]) => [lesson, 41]), ...minna42.map(([lesson]) => [lesson, 42]),
+    ...minna43.map(([lesson]) => [lesson, 43])]);
   for (const [lesson, topicId, prerequisites] of [...minnaN4, sequences, obligations, abilities, experience,
-    ...minna37, ...minna38, ...minna39, ...minna40, ...minna41, ...minna42]) {
+    ...minna37, ...minna38, ...minna39, ...minna40, ...minna41, ...minna42, ...minna43]) {
     const firstEdition = introduced.get(lesson);
     for (const archive of [...editions.values()].slice(0, firstEdition - 1)) {
       assert.equal(archive.topics.has(topicId), false, archive.version);
